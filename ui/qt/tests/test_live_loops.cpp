@@ -89,6 +89,13 @@ int refusal_is_held() {
     return 0;
 }
 
+QQuickItem* find_item(QQuickItem* root, const char* name) {
+    if (root->objectName() == name) return root;
+    for (QQuickItem* c : root->childItems())
+        if (QQuickItem* f = find_item(c, name)) return f;
+    return nullptr;
+}
+
 int qml_loads() {
     Rig r;
     r.model.triggerScene(0);
@@ -102,9 +109,12 @@ int qml_loads() {
     if (o == nullptr) std::fprintf(stderr, "%s\n", qPrintable(comp.errorString()));
     CHECK(o != nullptr);
     auto* item = qobject_cast<QQuickItem*>(o);
-    CHECK(item->findChild<QQuickItem*>("llCell0_0")->property("cellState").toString() == "playing");
-    CHECK(item->findChild<QQuickItem*>("llScene1") != nullptr);
-    CHECK(item->findChild<QQuickItem*>("llQuantize4") != nullptr);
+    CHECK(item != nullptr);
+    QQuickItem* cell = find_item(item, "llCell0_0");
+    CHECK(cell != nullptr);
+    CHECK(cell->property("cellState").toString() == "playing");
+    CHECK(find_item(item, "llScene1") != nullptr);
+    CHECK(find_item(item, "llQuantize4") != nullptr);
     delete o;
     return 0;
 }
