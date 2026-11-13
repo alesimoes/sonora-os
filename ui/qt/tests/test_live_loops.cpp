@@ -72,7 +72,7 @@ int quantise_and_queued() {
     r.model.setQuantize(2);
     r.launcher.set_transport(launch::TransportSnapshot{});
     r.model.triggerCell(0, 1);
-    r.launcher.advance(0, 256);
+    r.launcher.advance(1, 256);
     CHECK(r.state(0, 1) == "queued");  // waits for the bar, never shown playing early
     r.model.setQuantize(99);
     CHECK(r.model.quantize() == 2);
