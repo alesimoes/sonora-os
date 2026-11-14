@@ -64,6 +64,7 @@ int main() {
     CHECK(back.file == BounceFile::Opus && back.bitrate_kbps == 96 && back.name == "Web bitrate=1");
     lossy.file = BounceFile::Ogg;
     lossy.bitrate_kbps = 0;   // the default is not written
+    lossy.name = "Web";
     CHECK(format_bounce_argument(lossy).find("bitrate") == std::string::npos);
     CHECK(parse_bounce_argument(format_bounce_argument(lossy), back, why));
     CHECK(back.file == BounceFile::Ogg && back.bitrate_kbps == 0);

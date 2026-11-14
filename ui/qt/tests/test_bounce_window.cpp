@@ -88,7 +88,7 @@ int bounce_window_over_the_fake_engine() {
     const int base = model.notices().size();   // what the shell holds already
 
     QQuickView view;
-    view.resize(1280, 720);
+    view.resize(1280, 1100);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
