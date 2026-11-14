@@ -14,6 +14,7 @@
 
 using namespace sonora;
 using namespace sonora::ui;
+using namespace sonora::ui::model;
 using ui_stems::Method;
 using ui_stems::Phase;
 
@@ -136,20 +137,20 @@ int test_refusals_are_held_and_reset_on_open() {
     return 0;
 }
 
-model::Snapshot one_clip_session() {
-    model::Snapshot s = model::make_empty_session(2, 48000);
-    auto edit = std::make_shared<model::EditState>(*s.edit);
-    auto t = std::make_shared<model::TrackEdit>(*edit->tracks[0]);
-    auto p = std::make_shared<model::Playlist>(*t->playlists[0]);
-    auto pool = std::make_shared<model::SourcePool>();
-    model::Source src;
+Snapshot one_clip_session() {
+    Snapshot s = make_empty_session(2, 48000);
+    auto edit = std::make_shared<EditState>(*s.edit);
+    auto t = std::make_shared<TrackEdit>(*edit->tracks[0]);
+    auto p = std::make_shared<Playlist>(*t->playlists[0]);
+    auto pool = std::make_shared<SourcePool>();
+    Source src;
     src.id = 100;
     src.path = "Audio Files/Mix.wav";
     src.length = 4800;
     pool->sources.push_back(src);
     s.sources = pool;
     s.next_id = 1000;
-    model::Region r;
+    Region r;
     r.id = 10;
     r.name = "Mix";
     r.position = 960;
@@ -163,11 +164,11 @@ model::Snapshot one_clip_session() {
 }
 
 int test_real_importer_adds_tracks_beside_source() {
-    model::ModelDocument doc(one_clip_session());
+    ModelDocument doc(one_clip_session());
     EditController ctl(doc);
     const std::size_t tracks_before = doc.snapshot().edit->tracks.size();
-    const auto& src_lane = *model::active_playlist(doc.snapshot().edit->tracks[0].get());
-    const model::Region before = src_lane.regions[0];
+    const auto& src_lane = *active_playlist(doc.snapshot().edit->tracks[0].get());
+    const Region before = src_lane.regions[0];
 
     StemTrackImporter imp(ctl, StemPlacement{960, 4800, 1});
     std::string err;
@@ -175,10 +176,10 @@ int test_real_importer_adds_tracks_beside_source() {
                             {"Mix Drums", "/s/Audio Files/Mix_drums.wav"}},
                            &err));
     CHECK(doc.snapshot().edit->tracks.size() == tracks_before + 2);
-    const auto& lane = *model::active_playlist(doc.snapshot().edit->tracks[0].get());
+    const auto& lane = *active_playlist(doc.snapshot().edit->tracks[0].get());
     CHECK(lane.regions.size() == 1 && lane.regions[0].id == before.id &&
           lane.regions[0].position == before.position && lane.regions[0].length == before.length);
-    const auto& added = *model::active_playlist(doc.snapshot().edit->tracks.back().get());
+    const auto& added = *active_playlist(doc.snapshot().edit->tracks.back().get());
     CHECK(added.regions.size() == 1 && added.regions[0].position == 960);
     CHECK(doc.history().undo_depth() == 1);
     std::string why;
