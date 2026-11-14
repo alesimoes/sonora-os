@@ -151,6 +151,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_panels.cpp
   src/edit_arrangement_session.cpp
   src/session_model_state.cpp
+  src/implicit_solo.h src/implicit_solo.cpp
   src/session_model_gestures.cpp
   src/session_model_save.cpp
   src/session_model_open.cpp

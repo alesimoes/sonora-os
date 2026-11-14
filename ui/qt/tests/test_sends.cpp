@@ -563,12 +563,60 @@ int ride_ends_are_never_lost() {
     return 0;
 }
 
+// Implicit solo (ADR-0024 section 4), outlined on the strips: a soloed
+// strip makes the buses it feeds audible, a soloed bus what feeds it, through
+// a chain; a strip soloed itself is lit, not outlined.
+int implicit_solo_follows_routing() {
+    Rig r;
+    CHECK(r.connect());
+    std::string why;
+    CHECK(r.ctl().new_bus(why) && r.ctl().new_bus(why));   // Bus 1, Bus 2
+    r.settle();
+    const int bus1 = r.ctl().track_count();
+    const auto tracks = [&r]() { return r.session.implicitSolos(); };
+    const auto aux = [&r](int b) {
+        return r.sends.auxes()[b].toMap()[QStringLiteral("implicitSolo")].toBool();
+    };
+    CHECK(tracks() == QList<bool>({false, false, false, false}) && !aux(0) && !aux(1));
+
+    // Track 0 -> Bus 1 (send), Track 1 -> Bus 1 (output), Bus 1 -> Bus 2.
+    CHECK(r.ctl().assign(0, 0, 0, why));
+    CHECK(r.ctl().set_output(1, 0, why));
+    CHECK(r.ctl().set_output(bus1, 1, why));
+    r.settle();
+    // No solo anywhere: nothing is outlined.
+    CHECK(tracks() == QList<bool>({false, false, false, false}) && !aux(0) && !aux(1));
+
+    // Soloing a track outlines every bus it reaches, and no other track.
+    CHECK(r.session.controller().toggle_solo(0, why));
+    r.settle();
+    CHECK(tracks() == QList<bool>({false, false, false, false}));
+    CHECK(aux(0) && aux(1));
+    CHECK(r.session.controller().toggle_solo(0, why));
+    r.settle();
+
+    // Soloing the last bus outlines what feeds it through the chain, not
+    // the track that feeds nothing there, and not the bus itself.
+    r.sends.toggleAuxSolo(1);
+    r.settle();
+    CHECK(tracks() == QList<bool>({true, true, false, false}));
+    CHECK(aux(0) && !aux(1));
+    // Soloing a feeder lights it instead of outlining it.
+    CHECK(r.session.controller().toggle_solo(1, why));
+    r.settle();
+    CHECK(tracks() == QList<bool>({true, false, false, false}));
+    CHECK(r.refused.empty());
+    std::printf("  implicit solo follows sends and outputs: ok\n");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     if (new_bus_send_and_values() != 0) return 1;
     if (reassign_loop_and_remove_bus() != 0) return 1;
     if (outputs_and_aux_solo() != 0) return 1;
+    if (implicit_solo_follows_routing() != 0) return 1;
     if (rides_are_live_and_saved_once() != 0) return 1;
     if (ride_ends_are_never_lost() != 0) return 1;
     if (qml() != 0) return 1;

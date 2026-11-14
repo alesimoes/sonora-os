@@ -29,7 +29,7 @@ from harness import (autoadopt, closed, cli, cli_mailbox, console, daemonlock, d
                      routing, scheduler, selfupdate, shadow, status,
                      supervisor, supervisor_sys)
 from harness import (blockinfo, closures, feature_merge, feature_sync, findings, handoff,  # noqa: E402
-                     prepr, siblings,
+                     prepr, siblings, wt_holder,
                      leadwake, owner_infer, owner_route, pr_sync, prtext, triage, triage_pr, triage_sweep, wakes)
 from harness.tick_guard import Guard  # noqa: E402
 from harness.brokerhost import BrokerHost, NullBroker  # noqa: E402
@@ -417,6 +417,9 @@ class Orchestrator:
                 self.cfg.max_turns, self.cfg.permission_mode,
                 agents_root=self.root, model=tier_model)
             proc = launcher.spawn(argv, env, wt, stream)
+        except wt_holder.BranchHeld as e:   # not the run's fault
+            wt_holder.on_held(self, t, e, now)
+            return None
         except Exception as e:  # launch failure counts like a dead run
             self.store.event(t["id"], "launch_failed", str(e))
             self._count_failure(t, f"launch failed: {e}", now)
@@ -807,7 +810,7 @@ class Orchestrator:
         fid = t["feature_id"]
         self.store.set_meta(f"ready:{fid}", json.dumps({
             k: data.get(k) for k in ("summary", "followups", "unverified",
-                                     "commit")}))
+                                     "commit", "open_parts")}))
         for x in self._feature_tasks(fid):
             self.store.set_task(x["id"], integrated=1)
         self._open_pending_prs(now)
