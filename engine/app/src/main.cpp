@@ -32,6 +32,7 @@
 #include "sonora/device_policy.h"
 #include "sonora/engine_control_in_process.h"
 #include "sonora/engine_control_server.h"
+#include "sonora/engine_settings_store.h"
 #include "sonora/exit_watchdog.h"
 #include "sonora/alsa_backend.h"
 #include "sonora/fake_backend.h"
@@ -472,6 +473,52 @@ int run_headless(sonora::Session& session, AudioBackend& audio, sonora::InProces
 
 }  // namespace
 
+// Which Preferences values a flag set for this run.
+struct GivenFlags {
+    bool autosave = false;
+    bool backups = false;
+    bool automatch = false;
+    bool alsa_period = false;
+};
+
+// What this run uses of the Preferences file: each value no flag set.
+sonora::api::EngineSettings take_settings(const sonora::api::EngineSettings& stored,
+                                          GivenFlags given,
+                                          sonora::EngineControlServer::Options& control,
+                                          sonora::SessionConfig& cfg, std::string& capture_device) {
+    sonora::api::EngineSettings running = stored;
+    if (given.autosave) {
+        running.autosave_interval_s = static_cast<uint32_t>(control.autosave_period_ms / 1000);
+    } else {
+        control.autosave_period_ms = uint64_t{stored.autosave_interval_s} * 1000;
+    }
+    if (given.backups) {
+        running.backup_count = static_cast<uint32_t>(control.backups);
+    } else {
+        control.backups = stored.backup_count;
+    }
+    if (given.automatch) {
+        running.automatch_ms = cfg.touch_return_ms;
+    } else {
+        cfg.touch_return_ms = stored.automatch_ms;
+    }
+    if (!capture_device.empty()) {
+        running.device_id = capture_device;
+    } else if (!stored.device_id.empty()) {
+        capture_device = stored.device_id;
+        std::printf("sonora: capture device \"%s\", from Preferences\n", capture_device.c_str());
+    }
+    // Only ALSA takes its period from the engine; a JACK or PipeWire
+    // server's is the server's (whether changing it needs a graph restart is
+    // unmeasured, ADR-0204).
+    if (given.alsa_period) {
+        running.buffer_frames = g_alsa_options.period_frames;
+    } else if (stored.buffer_frames != 0) {
+        g_alsa_options.period_frames = stored.buffer_frames;
+    }
+    return running;
+}
+
 int main(int argc, char** argv) {
     sonora::SessionConfig cfg;
     cfg.track_loudness = true;   // the strips' loudness readouts (N1 meters)
@@ -512,6 +559,13 @@ int main(int argc, char** argv) {
     bool plugin_cache_given = false;
     bool plugin_block_list_given = false;
     bool latency_file_given = false;
+    // The Preferences file (ADR-0204): a flag given for a run wins over it.
+    std::string settings_file;
+    bool settings_file_given = false;
+    bool autosave_given = false;
+    bool automatch_given = false;
+    bool alsa_period_given = false;
+    bool backups_given = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--dir") == 0 && i + 1 < argc) {
@@ -614,6 +668,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             control.autosave_period_ms = static_cast<uint64_t>(n) * 1000;
+            autosave_given = true;
         } else if (std::strcmp(argv[i], "--automatch-ms") == 0 && i + 1 < argc) {
             char* end = nullptr;
             const long long n = std::strtoll(argv[++i], &end, 10);
@@ -624,6 +679,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             cfg.touch_return_ms = static_cast<uint32_t>(n);
+            automatch_given = true;
         } else if (std::strcmp(argv[i], "--alsa-period") == 0 && i + 1 < argc) {
             char* end = nullptr;
             const long long n = std::strtoll(argv[++i], &end, 10);
@@ -632,6 +688,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             g_alsa_options.period_frames = static_cast<uint32_t>(n);
+            alsa_period_given = true;
         } else if (std::strcmp(argv[i], "--alsa-periods") == 0 && i + 1 < argc) {
             char* end = nullptr;
             const long long n = std::strtoll(argv[++i], &end, 10);
@@ -656,6 +713,10 @@ int main(int argc, char** argv) {
                 return 2;
             }
             control.backups = static_cast<std::size_t>(n);
+            backups_given = true;
+        } else if (std::strcmp(argv[i], "--settings-file") == 0 && i + 1 < argc) {
+            settings_file = argv[++i];
+            settings_file_given = true;
         } else if (std::strcmp(argv[i], "--announce-versions") == 0 && i + 2 < argc) {
             control.protocol_version = static_cast<uint32_t>(std::atoi(argv[++i]));
             control.state_layout_version = static_cast<uint32_t>(std::atoi(argv[++i]));
@@ -724,6 +785,11 @@ int main(int argc, char** argv) {
                 "                    default 250, 10 to 5000)\n"
                 "  --backups N       earlier session files each save keeps in\n"
                 "                    \"Session File Backups\" (default 20; 0: none)\n"
+                "  --settings-file PATH  the Preferences values: autosave, backups,\n"
+                "                    AutoMatch, device, buffer (alsa's period)\n"
+                "                    (default: ~/.config/sonora/engine-settings.conf;\n"
+                "                    \"\": the defaults, kept in memory). A value out\n"
+                "                    of range refuses the start; a flag wins for a run\n"
                 "  --record SECONDS  record for SECONDS, then exit (headless)\n"
                 "  --wait-for-inputs SECONDS\n"
                 "                    wait for a capture connection, or a USB\n"
@@ -761,6 +827,28 @@ int main(int argc, char** argv) {
                      " pass --arm-all or --arm N.\n");
         return 2;
     }
+
+    // Before the device is chosen and the session sized: both take from it.
+    if (!settings_file_given) {
+        settings_file = sonora::engine_settings_file(sonora::platform::user_config_dir());
+    }
+    sonora::api::EngineSettings stored;
+    {
+        std::string why;
+        if (!sonora::load_engine_settings(settings_file, stored, why)) {
+            std::fprintf(stderr,
+                         "sonora: %s. Refusing to start: correct the value or remove the"
+                         " file to start from the defaults.\n",
+                         why.c_str());
+            return 2;
+        }
+    }
+    const sonora::api::EngineSettings running =
+        take_settings(stored, {autosave_given, backups_given, automatch_given, alsa_period_given},
+                      control, cfg, capture_device);
+    // Outlives the control server, which answers EngineSettingsSet with it.
+    sonora::EngineSettingsFile settings_store(settings_file, stored, running);
+    control.settings = &settings_store;
 
     // The appliance's unit passes no --device, so a choice that has to
     // survive a reboot lives in a file the operator can edit instead.

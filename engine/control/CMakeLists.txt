@@ -23,6 +23,8 @@ add_library(sonora_control STATIC
   src/session_saver.cpp
   src/active_folder.cpp
   src/machine_latency.cpp
+  src/engine_settings_store.cpp
+  src/engine_settings_commands.cpp
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
@@ -70,6 +72,12 @@ endif()
 add_executable(test_machine_latency tests/test_machine_latency.cpp)
 target_link_libraries(test_machine_latency PRIVATE sonora_control)
 add_test(NAME machine_latency COMMAND test_machine_latency)
+
+# The Preferences values (ADR-0204, protocol 71): kept between runs, refused
+# at start with a reason, stored or refused whole, answered over the wire.
+add_executable(test_engine_settings_store tests/engine_settings_store_test.cpp)
+target_link_libraries(test_engine_settings_store PRIVATE sonora_control Threads::Threads)
+add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 
 # The user preset store (ADR-0029 slice 4): layout, names, hashes checked at
 # load, newer and hostile sidecars, shared blobs through cleanup, a missing

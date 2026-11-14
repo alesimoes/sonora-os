@@ -42,6 +42,12 @@ add_test(NAME engine_fake_record
 set_tests_properties(engine_fake_record PROPERTIES
   SKIP_REGULAR_EXPRESSION "cannot lock memory")
 
+# The Preferences file read at start (ADR-0204): out of range refuses it.
+add_test(NAME engine_settings_refusal
+  COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:sonora-engine>
+          -DDIR=${CMAKE_CURRENT_BINARY_DIR}/settings_refusal
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine_settings_refusal.cmake)
+
 # One session folder, one engine (the folder lock, common/platform).
 add_test(NAME engine_two_engines_one_session
   COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:sonora-engine>
