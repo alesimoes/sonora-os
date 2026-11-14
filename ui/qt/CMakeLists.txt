@@ -130,6 +130,7 @@ target_link_libraries(sonora_ui_shell PRIVATE sonora_platform)
 
 sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_files.h src/session_files.cpp
+  src/paste_bring_in.h src/paste_bring_in.cpp
   src/window_layouts.h src/window_layouts.cpp
   src/track_views.h src/track_views.cpp src/track_row_geometry.h
   src/track_view_model.h src/track_view_model.cpp
@@ -158,7 +159,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_mix.cpp
   src/edit_preferences.cpp
 )
-target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell)
+target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell sonora_session_files)
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
@@ -306,6 +307,12 @@ target_link_libraries(test_ui_clipboard PRIVATE sonora_ui_qt Qt6::Test)
 target_compile_definitions(test_ui_clipboard PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_clipboard COMMAND test_ui_clipboard)
+
+# Paste across sessions as SessionModel wires it, over real folders.
+add_executable(test_ui_paste_wiring tests/test_paste_wiring.cpp)
+target_link_libraries(test_ui_paste_wiring PRIVATE sonora_ui_session)
+add_test(NAME ui_paste_wiring COMMAND test_ui_paste_wiring)
+set_tests_properties(ui_paste_wiring PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 set_tests_properties(ui_clipboard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The loop handle drag: 2.4 lengths lays two repeats as one undo step; Esc none.

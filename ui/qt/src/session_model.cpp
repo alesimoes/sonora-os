@@ -18,6 +18,7 @@
 #include "scene_item.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
+#include "paste_bring_in.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/render.h"
@@ -73,6 +74,10 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       saved_revision_(doc.revision()),
       ctl_(doc) {
     ctl_.set_marker_views(&marker_views_, {});
+    // Paste across sessions (ADR-0142): the clipboard remembers where its audio came from.
+    const auto folder = [this] { return engine_folder_.toStdString(); };
+    ctl_.set_session_folder_source(folder);
+    ctl_.set_bring_in(make_paste_bring_in(folder));
     updateCounters(true);
     // The list is a view over this session's work; the next one starts
     // without it.
