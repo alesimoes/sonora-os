@@ -101,6 +101,36 @@ class Sweep(Case):
         self.assertEqual([r["next"] for r in remainder.continuable(o.store)],
                          [FID + ".rest2"])
 
+    def stays_whole(self, extra, data):
+        """2026-11-14: logic.loop_browser, mixassist.* are optional items
+        (progress.is_optional); their merges must stay whole."""
+        o = self.make()
+        doc = json.loads(progress(dict(item(), **extra)))
+        self.forge.main[catalogue.PATH] = json.dumps(dict(doc, **data))
+        self.feature(o)
+        self.tick(o, catalogue.GRACE_S + 1)
+        self.assertFalse(o.store.get_feature(FID)["partial"])
+        self.assertEqual(o.store.get_meta(f"catalogue:{FID}"), "settled")
+
+    def test_an_optional_item_never_reopens(self):
+        self.stays_whole({"optional": True}, {})
+
+    def test_a_post_launch_item_never_reopens(self):
+        self.stays_whole({"phase": "9"}, {"post_launch_phases": ["9"]})
+
+    def test_the_grace_counts_from_the_merge_not_the_last_write(self):
+        """store._update stamps `updated` on every write; the grace is read
+        from merged_at."""
+        o = self.make()
+        self.on_main(item(evidence="PR #600: the codec seam"))
+        self.feature(o)
+        merged = o.store.get_feature(FID)["merged_at"]
+        self.clock.offset += catalogue.GRACE_S - 60
+        o.store.set_feature(FID, fixes=1)      # any later write
+        self.assertEqual(o.store.get_feature(FID)["merged_at"], merged)
+        self.tick(o, 120)
+        self.assertTrue(o.store.get_feature(FID)["partial"])
+
     def test_no_catalogue_changes_nothing(self):
         o = self.make()
         self.feature(o)

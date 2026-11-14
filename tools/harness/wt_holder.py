@@ -21,6 +21,8 @@ import os
 import re
 import subprocess
 
+from . import proctree
+
 _HELD = re.compile(r"'(?P<branch>[^']+)' is already (?:used by worktree|"
                    r"checked out) at '?(?P<path>[^'\r\n]+?)'?\s*$", re.M)
 BUSY_RETRY_S = 300
@@ -49,10 +51,21 @@ def holder_of(stderr):
 
 
 def run_git(args, cwd, timeout=GIT_TIMEOUT_S):
+    """subprocess.run's own timeout kills git but then waits for the pipes,
+    which a child (git-remote-https, an alias's shell) still holds: the
+    whole tree is killed and the wait for the pipes is bounded too."""
+    p = subprocess.Popen(["git", "-C", cwd, *args], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, text=True)
     try:
-        return subprocess.run(["git", "-C", cwd, *args], capture_output=True,
-                              text=True, timeout=timeout)
+        out, err = p.communicate(timeout=timeout)
+        return subprocess.CompletedProcess(args, p.returncode, out, err)
     except subprocess.TimeoutExpired:
+        proctree.kill_tree(p.pid)
+        p.kill()
+        try:
+            p.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
         return subprocess.CompletedProcess(
             args, 124, "", f"{TIMED_OUT} after {timeout} s")
 
