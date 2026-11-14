@@ -471,8 +471,6 @@ int run_headless(sonora::Session& session, AudioBackend& audio, sonora::InProces
     return 0;
 }
 
-}  // namespace
-
 // Which Preferences values a flag set for this run.
 struct GivenFlags {
     bool autosave = false;
@@ -518,6 +516,8 @@ sonora::api::EngineSettings take_settings(const sonora::api::EngineSettings& sto
     }
     return running;
 }
+
+}  // namespace
 
 int main(int argc, char** argv) {
     sonora::SessionConfig cfg;
