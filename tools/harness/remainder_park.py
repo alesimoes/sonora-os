@@ -12,14 +12,21 @@ Now:
     `.rest`/`.restN` feature, blocked with the hardware cause);
   * the lead's prompt lists what that wake said is left, not only the id;
   * a later merge that touches the feature (a feature of the same chain or
-    sharing a backlog id merged after the block), or PARK_TTL_S, ends the
-    parking: the wake is closed and the remainder is planned again, with a
-    brief that says to plan every software part and leave out only the
-    hardware run (remainder.plan_lines).
+    sharing a backlog id merged after the block) ends the parking: the wake
+    is closed and the remainder is planned again, with a brief that says to
+    plan every software part and leave out only the hardware run
+    (remainder.plan_lines);
+  * PARK_TTL_S ends it too, but only when the wake's note lists a software
+    part (park_note). A hardware-only remainder re-planned every 72 h would
+    spend an architect run each time only to park again; it waits for a
+    merge (owner 2026-11-13: hardware validations wait until the product is
+    complete);
+  * a merge is read from the feature's merged_at (feature_stamps), never
+    `updated`, which every write stamps.
 """
 import json
 
-from . import blockinfo, owner_route
+from . import blockinfo, feature_stamps, owner_route, park_note
 
 PARK_TTL_S = 72 * 3600
 RECHECK_WHY = "hardware parking re-checked"
@@ -73,7 +80,7 @@ def touched_since(store, w):
     root = _root_of(w["feature_id"])
     mine = _ids(store, root) | _ids(store, w["feature_id"])
     for f in store.features():
-        if f["state"] != "merged" or (f.get("updated") or 0) <= w["updated"] \
+        if (feature_stamps.merged_at(f) or 0) <= w["updated"] \
                 or _root_of(f["id"]) == root:
             continue
         if _ids(store, f["id"]) & mine:
@@ -81,12 +88,19 @@ def touched_since(store, w):
     return None
 
 
+def expired(w, now):
+    """Past the TTL with a software part left in the wake's note."""
+    return now - w["updated"] >= PARK_TTL_S \
+        and bool(park_note.software_parts(w.get("note")))
+
+
 def recheck(flow, now):
-    """Tick: end expired parkings and plan the remainder again."""
+    """Tick: end parkings a merge touched, or expired ones with software
+    left, and plan the remainder again."""
     store = flow.store
     for w in wakes(store):
         by = touched_since(store, w)
-        if by is None and now - w["updated"] < PARK_TTL_S:
+        if by is None and not expired(w, now):
             continue
         why = f"merge of {by}" if by else f"{PARK_TTL_S // 3600} h passed"
         store.set_task(w["id"], state="closed",
