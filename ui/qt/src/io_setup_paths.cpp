@@ -183,6 +183,26 @@ bool IoSetupModel::dropPath(int row, std::string& why) {
     return ok;
 }
 
+int IoSetupModel::masterPair() const { return doc_.snapshot().mix.bus.outputs[0] / 2 * 2; }
+
+bool IoSetupModel::moveMaster(int pair, std::string& why) {
+    refresh();
+    if (pairProblem(pair, why)) return false;
+    MonitorBus bus = doc_.snapshot().mix.bus;
+    if (bus.outputs[0] == pair && bus.outputs[1] == pair + 1) return true;
+    bus.outputs = {{static_cast<std::uint16_t>(pair), static_cast<std::uint16_t>(pair + 1)}};
+    const bool ok = doc_.submit(SetMonitorBus{bus}, why);
+    refresh();
+    return ok;
+}
+
+bool IoSetupModel::setMasterPair(int pair) {
+    std::string why;
+    const bool ok = moveMaster(pair, why);
+    session_.reportEdit(ok, why);
+    return done(ok, why);
+}
+
 bool IoSetupModel::addPath(const QString& name, int pair) {
     std::string why;
     return done(makePath(name.toStdString(), pair, why), why);

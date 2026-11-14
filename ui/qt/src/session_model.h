@@ -164,6 +164,9 @@ class SessionModel : public QObject {
     // the "I" button); Auto and Off are not.
     Q_PROPERTY(QList<bool> inputMonitors READ inputMonitors NOTIFY mixChanged)
     Q_PROPERTY(QList<bool> implicitMutes READ implicitMutes NOTIFY mixChanged)
+    // Tracks a soloed bus makes audible, ADR-0024 section 4; the aux strips' are
+    // SendModel::auxes()[i].implicitSolo.
+    Q_PROPERTY(QList<bool> implicitSolos READ implicitSolos NOTIFY mixChanged)
     Q_PROPERTY(QList<qreal> gains READ gains NOTIFY mixChanged)
     Q_PROPERTY(QList<qreal> pans READ pans NOTIFY mixChanged)
     Q_PROPERTY(qreal busGain READ busGain NOTIFY mixChanged)
@@ -517,6 +520,7 @@ public:
     // soloed, this one is not, and it is not solo safe. The engine's rule
     // (Session::process()), so the Mix window's outline says what is heard.
     QList<bool> implicitMutes() const;
+    QList<bool> implicitSolos() const;
     QList<qreal> gains() const;
     QList<qreal> pans() const;
     qreal busGain() const { return ctl_.snapshot().mix.bus.gain_db; }
