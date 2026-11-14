@@ -3,7 +3,7 @@
 Status: accepted (architect, 2026-11-09)
 
 ## Summary
-LTC (SMPTE 12M linear timecode, an 80-bit biphase-mark signal carried as audio) gets its own module `drivers/ltc`, separate from the MIDI surfaces. A pure codec (decoder fed samples, encoder filling samples) and a control-thread chase/generate driver sit behind two small interfaces, `LtcSampleSource` and `LtcSampleSink`. Wiring to the audio thread is a later item. No protocol, `contracts/` or format change.
+LTC (SMPTE 12M linear timecode, an 80-bit biphase-mark signal carried as audio) gets its own module `drivers/ltc`, separate from the MIDI surfaces. A pure codec (decoder fed samples, encoder filling samples) and a control-thread chase/generate driver sit behind two small interfaces, `LtcSampleSource` and `LtcSampleSink`. The ring hand-off to the audio thread is `LtcTap` (§7); the engine callback calls and settings UI are still to wire. No protocol, `contracts/` or format change.
 
 ## Context
 MTC (ADR-0122) rides a `MidiPort`. LTC is audio: the decoder must see samples of one input channel, the generator must write samples to one output channel. Tapping a channel on the audio thread is real-time-path work with its own risk, and it needs a hardware answer (UMC1820 line-level LTC, jitter) we do not have.
@@ -43,3 +43,5 @@ of the following is measured yet; the tests above run only through the fakes.
 - Generator read by an external device: the samples LTC out writes on a
   UMC1820 output are read back by an external timecode reader and agree with
   the published position. Pending, handed to the researcher.
+
+Amendment (tap, 2026-11-14): `LtcTap` (drivers/ltc/include/sonora/ltc/ltc_tap.h) is the section 7 RingBuffer hand-off, one SPSC ring per direction; push_input/pull_output are the allocation-free audio-side calls, overruns and underruns are counted. Calling them from the engine callback and the settings UI stay with the engine wiring item; drivers never depend on engine/core.
