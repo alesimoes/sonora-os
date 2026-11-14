@@ -17,6 +17,7 @@ import threading
 
 from .agent_perms import writable_rules
 from .tiers import ALLOWED_MODELS, DEFAULT_MODEL
+from .wt_holder import BranchHeld, holder_of
 
 MODEL = DEFAULT_MODEL
 # agent -> model, whatever the task's tier says.
@@ -250,7 +251,9 @@ def build_prompt(task, run_id, name, kind, result_path, extra=""):
         "Schema: role, task, status (done|fail|blocked), summary, commit, "
         "branch, findings, followups, unverified, and needs_owner (with "
         "status blocked, only when the owner alone can unblock it: a "
-        "decision with no recommended default, or the host).",
+        "decision with no recommended default, or the host), and "
+        "open_parts (a closure with no code: each part of the progress "
+        "item it leaves open; cite the item id in summary).",
     ]
     if task.get("brief"):
         lines += ["", task["brief"]]
@@ -292,6 +295,9 @@ class GitWorktrees:
             else ["-b", branch, wt, start]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
+            held = holder_of(r.stderr)
+            if held:    # a stale checkout of the branch (wt_holder.py)
+                raise BranchHeld(held[0], held[1], r.stderr.strip())
             raise RuntimeError("git worktree add: " + r.stderr.strip())
         return wt
 
