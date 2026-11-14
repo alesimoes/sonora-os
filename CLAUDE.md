@@ -69,7 +69,10 @@ Context is the main cost: short sessions, one agent per task and review round.
 The SessionStart hook (`tools/session-start.sh`) prints a starting summary
 from `planning/handoffs/`; run the branch handoff's Verify command before
 relying on it. Starting and stopping: `handoff` skill. Testing and keeping
-output out of the context: `test-loop` skill.
+output out of the context: `test-loop` skill. In a harness run, a
+`[context: ~N% full ... (measured)]` line after a tool call is your real
+context size: do what it says (close the stage at 60%, hand off at 80%).
+Recurring failures become measured rule changes through the `retro` skill.
 Never read `planning/BACKLOG.md`, `planning/progress.json`, `brain/specs/*.md`
 or an ADR whole: read the ADR's Summary, grep the heading, Read with
 offset/limit. Progress goes through `tools/progress.sh get|list|set`.

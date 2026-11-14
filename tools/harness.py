@@ -83,19 +83,48 @@ def cmd_recv(cfg, a):
         time.sleep(0.5)
 
 
+def context_notice(data):
+    """The measured context line for this run (context_meter.py), or ""."""
+    path = data.get("transcript_path")
+    if not path:
+        return ""
+    try:
+        import context_meter
+        return context_meter.notice(path)
+    except Exception:  # noqa: BLE001 - a meter bug must never cost the mail
+        return ""
+
+
+def inbox_hook(cfg, data):
+    """PostToolUse / UserPromptSubmit: the run's new messages and, when the
+    run crossed a context band, the measured context line. Printed as
+    additionalContext under the event that called, which is what reaches
+    the model (plain stdout from PostToolUse does not)."""
+    parts = []
+    note = context_notice(data)
+    if note:
+        parts.append(note)
+    try:
+        r = oneshot(cfg["port"], cfg["name"], cfg["token"], "peek")
+        msgs = r.get("messages", []) if r.get("ok") else []
+    except (HarnessError, OSError, ValueError):
+        msgs = []
+    if msgs:  # never block the agent on a read-only notice
+        parts.append("Harness messages:\n" + "\n".join(brief(m) for m in msgs))
+    if parts:
+        event = data.get("hook_event_name") or "PostToolUse"
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": event, "additionalContext": "\n".join(parts)}}))
+    return 0
+
+
 def run_hook(a, hook_inbox):
     """Hooks run beside the agent's MCP connection (which owns the registered
     name), so they use token-authenticated one-shot requests, not register."""
     try:
         cfg = env_config()
         if hook_inbox:
-            r = oneshot(cfg["port"], cfg["name"], cfg["token"], "peek")
-            msgs = r.get("messages", []) if r.get("ok") else []
-            if msgs:  # never block the agent on a read-only notice
-                text = "Harness messages:\n" + "\n".join(brief(m) for m in msgs)
-                print(json.dumps({"hookSpecificOutput": {
-                    "hookEventName": "PostToolUse", "additionalContext": text}}))
-            return 0
+            return inbox_hook(cfg, hook_input())
         data = hook_input()
         if data.get("tool_name") == "Bash":
             return bash_guard(data)
