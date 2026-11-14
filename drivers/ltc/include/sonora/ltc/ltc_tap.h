@@ -6,7 +6,8 @@
 // chase driver reads it through source(). Output: the generator writes
 // through sink(); the callback calls pull_output() and gets silence for
 // whatever the ring lacks. Both audio-side calls are allocation-, lock- and
-// IO-free; a full input ring drops the newest samples and counts them.
+// IO-free; a full input ring drops the newest samples; overruns()/underruns()
+// count calls that came up short, not samples.
 #pragma once
 
 #include <atomic>
@@ -19,8 +20,12 @@
 
 namespace sonora::ltc {
 
+// One producer and one consumer per ring: the audio thread owns push_input and
+// pull_output, the control thread owns source() and sink().
 class LtcTap {
 public:
+    static_assert(std::atomic<std::uint64_t>::is_always_lock_free, "audio-side counters must not lock");
+
     explicit LtcTap(std::size_t capacity_samples)
         : in_(capacity_samples), out_(capacity_samples), source_(in_), sink_(out_) {}
 

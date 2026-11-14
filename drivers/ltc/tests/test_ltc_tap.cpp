@@ -47,7 +47,7 @@ int main() {
     std::size_t good = 0;
     LtcTime last;
     std::uint64_t allocs_audio = 0;
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < 200; ++i) {
         next = enc.render(next, Span<float>{block.data(), block.size()});
         CHECK(tap.sink().write(Span<const float>{block.data(), block.size()}) == block.size());
         const std::uint64_t before = g_allocations.load();
@@ -65,7 +65,7 @@ int main() {
         }
     }
     CHECK(allocs_audio == 0);
-    CHECK(good > 80);
+    CHECK(good > 80 && good + 2 >= 200u * 1024u / 1920u);
     CHECK(last.s >= 5);
     CHECK(tap.overruns() == 0 && tap.underruns() == 0);
 

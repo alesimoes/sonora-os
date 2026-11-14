@@ -1,5 +1,5 @@
-# LTC chase and generate (ADR-0124). Control thread only; the audio-thread
-# tap is a later item. Sources and tests are globbed so the codec, driver
+# LTC chase and generate (ADR-0124). Drivers run on the control thread; the audio-thread
+# tap is LtcTap (ltc_tap.h). Sources and tests are globbed so the codec, driver
 # and test slices add files without a CMake edit (plan drivers.sync.ltc §3).
 # Hooked from drivers/support until the root list is free; the tests carry
 # the drivers label themselves for the same reason.
