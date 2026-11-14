@@ -85,6 +85,11 @@ struct InsertChainRef {
     // signal (ADR-0012 amendment 2026-11-01); 0 for an unkeyed chain. The
     // slot's Layout::channels is channels + key_channels.
     uint32_t key_channels = 0;
+    // The host's latency_generation the plan's alignment was built from
+    // (contracts/plugin, "Latency"). The audio thread reads it for one thing
+    // only: a plan built from a newer generation than an excuse was given
+    // under ends the excuse (excuse()). 0 where the builder has none.
+    uint32_t latency_generation = 0;
 };
 
 // A parameter change the audio thread has for a node this callback: from an
@@ -120,7 +125,9 @@ struct SlotStatus {
     uint32_t streak = 0;
     uint64_t submitted = 0;
     uint64_t collected = 0;
-    uint64_t misses = 0;              // counted toward the streak
+    uint64_t misses = 0;              // the host's: toward the streak unless excused
+    uint64_t excused_misses = 0;      // of those, the ones under a Reconfigure excuse
+    bool excused = false;
     uint64_t busy_skips = 0;          // submits skipped: the host still on an older block
     uint64_t nonfinite_samples = 0;   // NaN/Inf in collected copies (collect_output)
     uint64_t nonfinite_blocks = 0;    // blocks those made a miss and a fault
@@ -192,6 +199,10 @@ public:
     NodeStatus node_status(uint32_t node) const;
     // The removal flag of §3, for the control thread's poll (acquire).
     bool removed(uint32_t slot) const;
+    // Ends a Reconfigure excuse with the kill of the slot's host: a
+    // Reconfigured that never came (kReconfigureTimeoutMs), or any other
+    // kill while one was outstanding (host_control.h, "Reconfigure").
+    void end_excuse(uint32_t slot);
     // Callbacks since construction, for the control thread's diagnostics.
     uint64_t callbacks() const { return callbacks_seen_.load(std::memory_order_relaxed); }
 
@@ -239,6 +250,15 @@ public:
     // is silence, counted with the bad references.
     void fade_node(uint32_t node_state, float* const* out, uint32_t channels,
                    uint32_t frames) noexcept SONORA_RT;
+    // The RtCommand the control thread sends BEFORE it sends Reconfigure
+    // (host_control.h, "Reconfigure"; rt-engineer M4 on PR #51): the slot's
+    // host is about to pause. Until a plan whose ref carries a
+    // latency_generation newer than `latency_generation` (the one the
+    // excuse is given under, the live plan's) is processed for the slot,
+    // its misses still fade, play silence and count (misses,
+    // excused_misses), but never toward the 8-miss removal. A slot of
+    // another generation is left alone. One atomic store; anywhere.
+    void excuse(uint32_t slot, uint32_t channel_generation, uint32_t latency_generation) noexcept SONORA_RT;
 
     struct Slot;
     struct Store;
