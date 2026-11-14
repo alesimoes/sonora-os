@@ -1,12 +1,12 @@
-# LTC chase and generate (ADR-0124). Control thread only; the audio-thread
-# tap is a later item. Sources and tests are globbed so the codec, driver
+# LTC chase and generate (ADR-0124). Drivers run on the control thread; the audio-thread
+# tap is LtcTap (ltc_tap.h). Sources and tests are globbed so the codec, driver
 # and test slices add files without a CMake edit (plan drivers.sync.ltc §3).
 # Hooked from drivers/support until the root list is free; the tests carry
 # the drivers label themselves for the same reason.
 file(GLOB _ltc_sources CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 add_library(sonora_ltc STATIC ${_ltc_sources})
 target_include_directories(sonora_ltc PUBLIC include)
-target_link_libraries(sonora_ltc PUBLIC sonora_api)
+target_link_libraries(sonora_ltc PUBLIC sonora_api sonora_base)
 
 # One executable per test file, so the chase and generator behaviour tests are
 # ctest ltc_chase_behaviour and ltc_generator_behaviour; their shared fixtures
