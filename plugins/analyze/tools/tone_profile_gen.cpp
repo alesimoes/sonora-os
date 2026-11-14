@@ -222,8 +222,7 @@ int main(int argc, char** argv) {
     }
     if (o.check) {
         if (sonora::analyze::check_tone_profiles({o.captures, o.cards, o.out}, ids, error) != 0) {
-            std::fprintf(stderr, "ampcab-tone-profile: %s
-", error.c_str());
+            std::fprintf(stderr, "ampcab-tone-profile: %s\n", error.c_str());
             return 1;
         }
         std::puts("profiles fresh");
