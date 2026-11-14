@@ -45,6 +45,7 @@
 #include "sonora/platform/process_setup.h"
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
+#include "sonora/settings_flags.h"
 
 namespace {
 
@@ -471,52 +472,6 @@ int run_headless(sonora::Session& session, AudioBackend& audio, sonora::InProces
     return 0;
 }
 
-// Which Preferences values a flag set for this run.
-struct GivenFlags {
-    bool autosave = false;
-    bool backups = false;
-    bool automatch = false;
-    bool alsa_period = false;
-};
-
-// What this run uses of the Preferences file: each value no flag set.
-sonora::api::EngineSettings take_settings(const sonora::api::EngineSettings& stored,
-                                          GivenFlags given,
-                                          sonora::EngineControlServer::Options& control,
-                                          sonora::SessionConfig& cfg, std::string& capture_device) {
-    sonora::api::EngineSettings running = stored;
-    if (given.autosave) {
-        running.autosave_interval_s = static_cast<uint32_t>(control.autosave_period_ms / 1000);
-    } else {
-        control.autosave_period_ms = uint64_t{stored.autosave_interval_s} * 1000;
-    }
-    if (given.backups) {
-        running.backup_count = static_cast<uint32_t>(control.backups);
-    } else {
-        control.backups = stored.backup_count;
-    }
-    if (given.automatch) {
-        running.automatch_ms = cfg.touch_return_ms;
-    } else {
-        cfg.touch_return_ms = stored.automatch_ms;
-    }
-    if (!capture_device.empty()) {
-        running.device_id = capture_device;
-    } else if (!stored.device_id.empty()) {
-        capture_device = stored.device_id;
-        std::printf("sonora: capture device \"%s\", from Preferences\n", capture_device.c_str());
-    }
-    // Only ALSA takes its period from the engine; a JACK or PipeWire
-    // server's is the server's (whether changing it needs a graph restart is
-    // unmeasured, ADR-0204).
-    if (given.alsa_period) {
-        running.buffer_frames = g_alsa_options.period_frames;
-    } else if (stored.buffer_frames != 0) {
-        g_alsa_options.period_frames = stored.buffer_frames;
-    }
-    return running;
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -843,9 +798,22 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
-    const sonora::api::EngineSettings running =
-        take_settings(stored, {autosave_given, backups_given, automatch_given, alsa_period_given},
-                      control, cfg, capture_device);
+    sonora::RunSettings run{control.autosave_period_ms, control.backups, cfg.touch_return_ms,
+                            capture_device, g_alsa_options.period_frames};
+    const sonora::api::EngineSettings running = sonora::take_settings(
+        stored,
+        {autosave_given, backups_given, automatch_given, !capture_device.empty(), alsa_period_given},
+        run);
+    control.autosave_period_ms = run.autosave_period_ms;
+    control.backups = run.backups;
+    cfg.touch_return_ms = run.automatch_ms;
+    g_alsa_options.period_frames = run.alsa_period_frames;
+    if (capture_device.empty() && !run.device.empty()) {
+        capture_device = run.device;
+        std::printf("sonora: capture device \"%s\", from %s
+", capture_device.c_str(),
+                    settings_file.c_str());
+    }
     // Outlives the control server, which answers EngineSettingsSet with it.
     sonora::EngineSettingsFile settings_store(settings_file, stored, running);
     control.settings = &settings_store;
