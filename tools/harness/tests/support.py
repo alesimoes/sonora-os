@@ -113,6 +113,13 @@ class FakeForge(Forge):
         self._chk("changed_files")
         return getattr(self, "changed", {}).get(branch)
 
+    def differs_from_main(self, branch, paths):
+        self._chk("differs_from_main")
+        if branch not in getattr(self, "tips", {}):
+            return None
+        off = getattr(self, "off_main", {}).get(branch, ())
+        return [p for p in paths if p in off]
+
     def sync_local(self, branch):
         self._chk("sync_local")
         self.synced = getattr(self, "synced", []) + [branch]
