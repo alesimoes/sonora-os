@@ -41,6 +41,7 @@ drivers/fake -> drivers/support
 drivers/jack -> common/base
 drivers/jack -> contracts/backend
 drivers/jack -> drivers/support
+drivers/ltc -> common/base
 drivers/ltc -> contracts/api
 drivers/support -> common/base
 drivers/support -> contracts/backend

@@ -43,3 +43,5 @@ of the following is measured yet; the tests above run only through the fakes.
 - Generator read by an external device: the samples LTC out writes on a
   UMC1820 output are read back by an external timecode reader and agree with
   the published position. Pending, handed to the researcher.
+
+Amendment (tap, 2026-11-14): `LtcTap` (drivers/ltc/include/sonora/ltc/ltc_tap.h) is the section 7 RingBuffer hand-off, one SPSC ring per direction; push_input/pull_output are the allocation-free audio-side calls, overruns and underruns are counted. Calling them from the engine callback and the settings UI stay with the engine wiring item; drivers never depend on engine/core.
