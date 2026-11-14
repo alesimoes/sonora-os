@@ -24,6 +24,7 @@ add_library(sonora_core STATIC
   src/plan_graph.cpp
   src/plan_exchange.cpp
   src/disk_reader.cpp
+  src/launch_voice_mixer.cpp
   $<TARGET_OBJECTS:sonora_core_chain_runner>
 )
 target_include_directories(sonora_core PUBLIC include)
@@ -131,6 +132,12 @@ add_test(NAME punch_points COMMAND test_punch_points)
 # where it flaked beside the other tests (2026-11-07).
 set_tests_properties(punch_points PROPERTIES RUN_SERIAL TRUE)
 set_property(TEST punch_points APPEND PROPERTY LABELS timing)
+
+# The clip launcher's voices (ADR-0224 section 1): sample-exact starts and
+# stops across block edges, and no heap over 8000 blocks.
+add_executable(launch_voice_mixer_test tests/launch_voice_mixer_test.cpp)
+target_link_libraries(launch_voice_mixer_test PRIVATE sonora_core)
+add_test(NAME launch_voice_mixer COMMAND launch_voice_mixer_test)
 
 add_executable(test_heap_counter tests/test_heap_counter.cpp)
 target_link_libraries(test_heap_counter PRIVATE sonora_core)
