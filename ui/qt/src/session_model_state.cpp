@@ -207,6 +207,11 @@ QList<bool> SessionModel::inputMonitors() const {
     });
 }
 
+QList<bool> SessionModel::trackPunches() const {
+    return per_strip<bool>(ctl_.snapshot(),
+                           [](const model::TrackMix& m) { return m.track_punch; });
+}
+
 QList<bool> SessionModel::implicitMutes() const {
     const bool any = anySolo();
     return per_strip<bool>(ctl_.snapshot(), [any](const model::TrackMix& m) {
