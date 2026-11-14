@@ -239,6 +239,46 @@ int bounce_window_over_the_fake_engine() {
     CHECK(model.notices().last().startsWith(QStringLiteral("Stems stopped")));
     click(view, named(win, QStringLiteral("bounceDismiss")));
 
+    // Opus and Ogg (ADR-0182): a bitrate row instead of depth, rate and
+    // dither; the window's 44.1k left from above is not sent with them.
+    CHECK(!named(win, QStringLiteral("bounceBitrate"))->isVisible());
+    click(view, named(win, QStringLiteral("bounceFile_opus")));
+    CHECK(named(win, QStringLiteral("bounceBitrate"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceDepth"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceRate_44100"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceDither_auto"))->isVisible());
+    CHECK(text_of(win, "bounceFileHelp").contains(QStringLiteral("48 kHz")));
+    named(win, QStringLiteral("bounceName"))->setProperty("text", QString());
+    sent_argument.clear();
+    click(view, named(win, QStringLiteral("bounceStart")));
+    CHECK(sent_argument.find("file=opus") != std::string::npos);
+    CHECK(sent_argument.find("bitrate=128") != std::string::npos);
+    CHECK(api::parse_bounce_argument(sent_argument, sent, why));
+    CHECK(sent.file == api::BounceFile::Opus && sent.bitrate_kbps == 128 && sent.sample_rate == 0);
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+    // Called with no bitrate, as an older caller does: the default is sent.
+    sent_argument.clear();
+    model.startBounce(false, QStringLiteral("opus"), 16, 96000, QStringLiteral("shaped"), false,
+                      -16.0, QString());
+    CHECK(sent_argument.find("file=opus") != std::string::npos);
+    CHECK(sent_argument.find("bitrate=128") != std::string::npos);
+    CHECK(api::parse_bounce_argument(sent_argument, sent, why));
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+    // Stems take the same words: Ogg at 192 kb/s is not a BWF.
+    click(view, named(win, QStringLiteral("bounceFile_ogg")));
+    click(view, named(win, QStringLiteral("bounceKbps_192")));
+    sent_stems.clear();
+    click(view, named(win, QStringLiteral("stemsStart")));
+    CHECK(api::parse_stems_argument(sent_stems, stems, why));
+    CHECK(stems.base.file == api::BounceFile::Ogg && stems.base.bitrate_kbps == 192);
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+
     click(view, named(win, QStringLiteral("bounceClose")));
     CHECK(!session.bounceOpen() && !win->isVisible());
     return 0;
