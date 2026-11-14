@@ -62,3 +62,15 @@ six stems). Streamed separation is a later change behind the same interface.
 
 - Import-as-tracks itself (the next slice consumes the list).
 - Behaviour on a full real disk beyond the fake writer's failure path.
+
+## Amendment 2026-11-14: the Qt layer
+
+`StemSplitController` (`ui/qt`) wraps `StemSplitModel`: `start()` copies the
+region audio on the UI thread, a 50 ms timer polls progress and calls
+`finish()` on the UI thread. `StemTrackImporter` is the real `TrackImporter`:
+one `Compound` ("Split into Stems") of `AddTrack`/`AddSource`/`PlaceRegion`
+per stem at the source region's position, so one undo removes them; the
+source clip and track are never edited. A refusal (no region, mono for
+centre, failure) is a held notice in `StemSplitDialog.qml`, not the status
+line. Not yet wired: the region context action and the session hook that
+captures the selected region's audio (`StemSplitController::Capture`).
