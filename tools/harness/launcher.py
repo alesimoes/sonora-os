@@ -180,7 +180,10 @@ def claude_argv(fake_claude=None, which="claude"):
 def hook_settings(harness_py):
     def cmd(*a):
         return " ".join([f'"{sys.executable}"', f'"{harness_py}"', *a])
-    recv = {"type": "command", "command": cmd("recv", "--brief", "--hook")}
+    # `inbox --hook` answers with additionalContext, the only hook output
+    # that reaches the model after a tool call. `recv --hook` acked the
+    # messages and printed plain text the agent never saw (fixed 2026-11-14).
+    recv = {"type": "command", "command": cmd("inbox", "--brief", "--hook")}
     return {"permissions": {"allow": writable_rules()}, "hooks": {
         "PostToolUse": [{"matcher": "*", "hooks": [recv]}],
         "UserPromptSubmit": [{"hooks": [recv]}],
