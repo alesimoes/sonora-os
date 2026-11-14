@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "send_model.h"
+#include "implicit_solo.h"
 
 #include "fader_taper.h"
 #include "session_model.h"
@@ -96,6 +97,7 @@ void SendModel::refresh() {
         strips_.append(strip);
     }
     auxes_.clear();
+    const ImplicitSolo implicit = implicit_solo(ctl_.snapshot());
     for (int b = 0; b < ctl_.bus_count(); ++b) {
         const AuxView v = ctl_.aux(b);
         QVariantMap m;
@@ -106,6 +108,7 @@ void SendModel::refresh() {
         m.insert(QStringLiteral("panText"), q(pan_text(v.pan)));
         m.insert(QStringLiteral("mute"), v.mute);
         m.insert(QStringLiteral("solo"), v.solo);
+        m.insert(QStringLiteral("implicitSolo"), implicit.buses[static_cast<std::size_t>(b)]);
         m.insert(QStringLiteral("output"), q(ctl_.output_name(ctl_.track_count() + b)));
         auxes_.append(m);
     }

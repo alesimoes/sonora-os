@@ -113,6 +113,7 @@ Rectangle {
             session: root.session
             inserts: root.inserts
             sends: root.sends
+            io: root.io
             mixer: root.mixer
             loudness: root.loudness
         }

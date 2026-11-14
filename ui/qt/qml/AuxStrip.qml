@@ -131,6 +131,7 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "S"; implicitWidth: 18; implicitHeight: 18; fontPx: Theme.textCaption
             active: aux.info.solo === true; activeColour: Theme.solo
+            border.color: active ? Qt.darker(Theme.solo, 1.15) : aux.info.implicitSolo === true ? Theme.solo : Theme.borderSubtle
             onClicked: aux.sends.toggleAuxSolo(aux.bus)
         }
     }

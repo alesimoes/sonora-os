@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "session_model.h"
+#include "implicit_solo.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -212,6 +213,12 @@ QList<bool> SessionModel::implicitMutes() const {
     return per_strip<bool>(ctl_.snapshot(), [any](const model::TrackMix& m) {
         return any && !m.solo && !m.solo_safe;
     });
+}
+
+QList<bool> SessionModel::implicitSolos() const {
+    QList<bool> out;
+    for (const bool b : implicit_solo(ctl_.snapshot()).tracks) out << b;
+    return out;
 }
 
 QList<qreal> SessionModel::gains() const {
