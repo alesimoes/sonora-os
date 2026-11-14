@@ -251,7 +251,9 @@ def build_prompt(task, run_id, name, kind, result_path, extra=""):
         "Schema: role, task, status (done|fail|blocked), summary, commit, "
         "branch, findings, followups, unverified, and needs_owner (with "
         "status blocked, only when the owner alone can unblock it: a "
-        "decision with no recommended default, or the host).",
+        "decision with no recommended default, or the host), and "
+        "open_parts (a closure with no code: each part of the progress "
+        "item it leaves open; cite the item id in summary).",
     ]
     if task.get("brief"):
         lines += ["", task["brief"]]

@@ -810,7 +810,7 @@ class Orchestrator:
         fid = t["feature_id"]
         self.store.set_meta(f"ready:{fid}", json.dumps({
             k: data.get(k) for k in ("summary", "followups", "unverified",
-                                     "commit")}))
+                                     "commit", "open_parts")}))
         for x in self._feature_tasks(fid):
             self.store.set_task(x["id"], integrated=1)
         self._open_pending_prs(now)

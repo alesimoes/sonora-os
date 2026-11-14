@@ -25,7 +25,7 @@ branch, worktree and progress names and the root's history is untouched.
 import json
 import re
 
-from . import closed, queueimport, remainder_park
+from . import catalogue, closed, queueimport, remainder_park
 
 SUFFIX = ".rest"
 MAX_ROUNDS = 3
@@ -209,13 +209,20 @@ def plan_lines(flow, fid):
     nums = ", ".join(f"#{p}" for p in info.get("prs", [])) or "(PR unknown)"
     reads = sorted({f"planning/plans/{root}.md", f"planning/plans/{prev}.md"})
     adr = info.get("root_adr")
+    left = catalogue.open_parts(flow.store, root)
     return [
         f"REMAINDER (round {info.get('round')} of at most {MAX_ROUNDS}): "
         f"{root} ended partially, its earlier part(s) as PR {nums}.",
         f"Read those PRs' bodies (`gh pr view N`) and {', '.join(reads)}; "
         "plan ONLY what is still open, never what already merged.",
-        f"Nothing left: write {flow.plan_file(fid)} with \"tasks\": [] and "
-        "the feature is marked complete (partial false).",
+        *([f"Still open per planning/progress.json on main or the last "
+           f"closure: {left}"] if left else []),
+        f"Nothing left: write {flow.plan_file(fid)} with \"tasks\": [], "
+        "plus \"closure\": {\"item\": <the progress item id>, "
+        "\"open_parts\": []} citing the catalogue item you checked; the "
+        "feature is then marked complete (partial false). An empty plan "
+        "that leaves an open item uncited, or lists open parts, is "
+        "rejected.",
         "Plan every part that can be built and tested without hardware, "
         "even when a hardware run is also left, and name the hardware run "
         "in pr.partial_reason. Only when NOTHING but an owner decision or a "
@@ -249,6 +256,9 @@ def ingest(flow, fid):
         return flow.ingest_plan(fid)
     plan, err = flow._read_json(flow.plan_file(fid))
     if err is None and isinstance(plan, dict) and plan.get("tasks") == []:
+        errs = catalogue.empty_plan_errors(flow, fid, plan)
+        if errs:
+            return False, errs
         complete(flow.store, fid)
         closed.close_feature(flow.o, flow.store.get_feature(fid), EMPTY_WHY)
         return True, []

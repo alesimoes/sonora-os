@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from . import (dispatch, plan_numbers, plangate, plans, pool_prompt,
+from . import (catalogue, dispatch, plan_numbers, plangate, plans, pool_prompt,
                proposal, queueimport, remainder, remainder_park, replan,
                routing, siblings)
 from .forge import ForgeError
@@ -441,6 +441,7 @@ class Flow:
         self.sync_states()
         remainder.settle(self.store)
         remainder_park.recheck(self, now)
+        catalogue.sweep(self.o, now)
 
     def _release_holds(self):
         for f in self.store.features():
