@@ -25,7 +25,7 @@ branch, worktree and progress names and the root's history is untouched.
 import json
 import re
 
-from . import blockinfo, closed, owner_route, queueimport
+from . import closed, queueimport, remainder_park
 
 SUFFIX = ".rest"
 MAX_ROUNDS = 3
@@ -76,7 +76,10 @@ def _open_link(f):
 def next_id(store, fid):
     """The id the chain of fid continues with, or None."""
     links = chain(store, root_of(fid))
-    if not links or not links[0]["partial"] or links[0]["state"] != "merged":
+    # A closed root counts too (2026-11-14: drivers.sync.ltc was closed by
+    # closures with partial=1 and nothing tracked its rest).
+    if not links or not links[0]["partial"] \
+            or links[0]["state"] not in TERMINAL:
         return None
     tip = links[-1]
     if _open_link(tip) or (tip["state"] == "merged" and not tip["partial"]):
@@ -112,18 +115,14 @@ def _in_scope(store, f):
 
 
 def _parked_roots(store):
-    """Roots whose chain has a link found to need only a hardware run."""
-    return {root_of(w["feature_id"]) for w in store.tasks(kind="wake")
-            if w["state"] == "blocked" and w.get("feature_id")
-            and blockinfo.cause_of(w) == owner_route.HARDWARE}
+    return remainder_park.roots(store)
 
 
 def parked(store, track=None):
     """Roots parked for a hardware run (owner 2026-11-13: until the product
-    is complete), never offered again."""
-    roots = _parked_roots(store)
-    return [f["id"] for f in store.features() if f["id"] in roots
-            and not (track and f["track"] != track)]
+    is complete), not offered until the parking is re-checked
+    (remainder_park.py)."""
+    return [root for root, _ in remainder_park.rows(store, track)]
 
 
 def continuable(store, track=None):
@@ -145,7 +144,8 @@ def spent(store, track=None):
     """Roots still partial whose chain used every round: the owner's call."""
     out = []
     for f in store.features():
-        if round_of(f["id"]) or not f["partial"] or f["state"] != "merged" \
+        if round_of(f["id"]) or not f["partial"] \
+                or f["state"] not in TERMINAL \
                 or (track and f["track"] != track):
             continue
         links = chain(store, f["id"])
@@ -211,14 +211,17 @@ def plan_lines(flow, fid):
     adr = info.get("root_adr")
     return [
         f"REMAINDER (round {info.get('round')} of at most {MAX_ROUNDS}): "
-        f"{root} merged partially, its earlier part(s) as PR {nums}.",
+        f"{root} ended partially, its earlier part(s) as PR {nums}.",
         f"Read those PRs' bodies (`gh pr view N`) and {', '.join(reads)}; "
         "plan ONLY what is still open, never what already merged.",
         f"Nothing left: write {flow.plan_file(fid)} with \"tasks\": [] and "
         "the feature is marked complete (partial false).",
-        "What is left needs hardware or an owner decision: finish with "
-        "status blocked and `needs_owner` saying what the owner must decide; "
-        "it goes to waits_on_owner.",
+        "Plan every part that can be built and tested without hardware, "
+        "even when a hardware run is also left, and name the hardware run "
+        "in pr.partial_reason. Only when NOTHING but an owner decision or a "
+        "hardware run is left: finish with status blocked, `needs_owner` "
+        "saying what the owner must decide, and a summary that lists each "
+        "open part.",
         "No new ADR number is reserved for a remainder: set adr and "
         f"reserved.adr to null and amend ADR-{adr:04d} as a file of a task."
         if adr else "No ADR number is reserved for a remainder: adr and "
