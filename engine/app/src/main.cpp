@@ -810,8 +810,7 @@ int main(int argc, char** argv) {
     g_alsa_options.period_frames = run.alsa_period_frames;
     if (capture_device.empty() && !run.device.empty()) {
         capture_device = run.device;
-        std::printf("sonora: capture device \"%s\", from %s
-", capture_device.c_str(),
+        std::printf("sonora: capture device \"%s\", from %s\n", capture_device.c_str(),
                     settings_file.c_str());
     }
     // Outlives the control server, which answers EngineSettingsSet with it.
