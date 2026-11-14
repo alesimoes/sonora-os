@@ -18,6 +18,7 @@
 // in test_plugin_client.cpp. The timeout scenario's host is this binary
 // (SONORA_FAKE_HOST), and its clock is the now_ms the test passes, so the
 // 10 s are never waited for.
+#include "sonora/platform/process.h"
 #include "sonora/plugin/host_control.h"
 #include "sonora/plugin_client/host_supervisor.h"
 #include "sonora/plugin_client/plugin_client.h"
@@ -184,8 +185,7 @@ void a_plan_from_a_newer_latency_generation_ends_the_excuse() {
     InsertChainRef same = r, older = r;
     same.latency_generation = 5;
     older.latency_generation = 4;
-    for (const InsertChainRef* p : {&r, &same, &older, &same})
-        CHECK(rig.step(*p) == Outcome::Missed);
+    for (const InsertChainRef& p : {r, same, older, same}) CHECK(rig.step(p) == Outcome::Missed);
     CHECK(rig.client.slot_status(r.channel_slot).excused);
     CHECK(rig.client.slot_status(r.channel_slot).streak == 0);
     // The plan built from Reconfigured's generation is swapped in: its first
