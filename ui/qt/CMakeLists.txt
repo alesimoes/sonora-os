@@ -171,6 +171,13 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/plugin_favourites.h src/plugin_favourites.cpp
   src/plugin_manager_model.h src/plugin_manager_model.cpp
 )
+# Split into stems (ADR-0223): the dialog's controller and the real importer.
+sonora_ui_library(sonora_ui_stemsplit QT SOURCES
+  src/stem_split_controller.h src/stem_split_controller.cpp
+  src/stem_track_importer.h src/stem_track_importer.cpp
+)
+target_link_libraries(sonora_ui_stemsplit PUBLIC sonora_ui_edit sonora_ui_stems)
+
 target_link_libraries(sonora_ui_mixer PUBLIC sonora_ui_session sonora_ui_inserts sonora_stepseq)
 
 # The loop browser (ADR-0163): its model over the catalog interfaces only.
@@ -185,12 +192,12 @@ set(SONORA_UI_QML_FILES
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/SoloButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/RecordButton.qml qml/ImportPanel.qml qml/LoudnessPanel.qml
-  qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml
+  qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_stemsplit)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -670,3 +677,10 @@ target_link_libraries(test_ui_knob_keys PRIVATE sonora_ui_qt Qt6::Test)
 set_target_properties(test_ui_knob_keys PROPERTIES AUTOMOC ON)
 add_test(NAME ui_knob_keys COMMAND test_ui_knob_keys)
 set_tests_properties(ui_knob_keys PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Split into stems (ADR-0223): the controller on a fake importer, the real
+# importer on a ModelDocument. Cancel or failure adds no tracks.
+add_executable(test_ui_stem_split_controller tests/test_stem_split_controller.cpp)
+target_link_libraries(test_ui_stem_split_controller PRIVATE sonora_ui_stemsplit Qt6::Test)
+add_test(NAME ui_stem_split_controller COMMAND test_ui_stem_split_controller)
+set_tests_properties(ui_stem_split_controller PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
