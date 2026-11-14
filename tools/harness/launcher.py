@@ -17,6 +17,7 @@ import threading
 
 from .agent_perms import writable_rules
 from .tiers import ALLOWED_MODELS, DEFAULT_MODEL
+from .wt_holder import BranchHeld, holder_of
 
 MODEL = DEFAULT_MODEL
 # agent -> model, whatever the task's tier says.
@@ -292,6 +293,9 @@ class GitWorktrees:
             else ["-b", branch, wt, start]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
+            held = holder_of(r.stderr)
+            if held:    # a stale checkout of the branch (wt_holder.py)
+                raise BranchHeld(held[0], held[1], r.stderr.strip())
             raise RuntimeError("git worktree add: " + r.stderr.strip())
         return wt
 
