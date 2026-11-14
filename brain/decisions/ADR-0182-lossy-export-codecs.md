@@ -22,6 +22,8 @@
 - §3: a codec that is not in the build is refused when the bounce starts,
   with an error naming it. No fallback to another format.
 - §4: no wire change in this ADR; protocol stays.
+  Amended 2026-11-14: `file=opus|ogg` and an optional `bitrate=<kb/s>` on
+  `mix.bounce`, additive, still no protocol bump.
 
 ## Context
 
