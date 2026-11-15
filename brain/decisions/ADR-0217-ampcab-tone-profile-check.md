@@ -59,4 +59,3 @@ No capture is installed yet (ADR-0072 §5, no capture cards). The check therefor
 - **Check the stamp inside `sonora-analyze tone` only.** Rejected: that runs at use time, not at build time, and the owner would find a stale profile only when matching a reference.
 - **Fail the check when no captures are installed.** Rejected: it would block every build before the first capture exists, which is the intended shipped state (ADR-0072 §5).
 - **A separate checker script.** Rejected: it would re-implement the stamp rule and could drift from the generator. A script calling the generator is still possible for CI wiring.
-
