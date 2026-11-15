@@ -5,6 +5,7 @@
 // reach the engine as mix.bounce's argument; progress shows while it runs;
 // how it ended is a held notice in the footer, not the status line, until the
 // window's Dismiss puts it away; a refusal is held in the window.
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -49,9 +50,37 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
     return nullptr;
 }
 
+int g_qml_errors = 0;
+
+void count_qml_errors(QtMsgType type, const QMessageLogContext& ctx, const QString& msg) {
+    if (msg.contains(QStringLiteral("ReferenceError")) || msg.contains(QStringLiteral("TypeError"))) {
+        ++g_qml_errors;
+    }
+    // Keep the default output so a failure shows what the QML said.
+    qt_message_output(type, ctx, msg);
+}
+
+// Positioners and bindings re-lay out from queued events, so after a change
+// the item can still be where it was a moment ago. A click goes to the
+// centre once it is visible, enabled and has stayed put over two passes of
+// the event loop: progress on the scene, not a delay.
+QPoint settled_centre(QQuickItem* item) {
+    QPoint last(-1, -1);
+    int stable = 0;
+    QPoint now;
+    QTest::qWaitFor([&]() {
+        QCoreApplication::sendPostedEvents(nullptr, 0);
+        QCoreApplication::processEvents();
+        now = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        stable = (now == last && item->isVisible() && item->isEnabled()) ? stable + 1 : 0;
+        last = now;
+        return stable >= 2;
+    });
+    return now;
+}
+
 void click(QQuickView& view, QQuickItem* item) {
-    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
-                      item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(item));
 }
 
 QString text_of(QQuickItem* root, const char* name) {
@@ -342,8 +371,13 @@ int stems_hidden_without_the_capability() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
+    qInstallMessageHandler(count_qml_errors);
     if (bounce_window_over_the_fake_engine()) return 1;
     if (stems_hidden_without_the_capability()) return 1;
+    if (g_qml_errors != 0) {
+        std::fprintf(stderr, "QML raised %d ReferenceError/TypeError\n", g_qml_errors);
+        return 1;
+    }
     std::printf("ui bounce window: ok\n");
     return 0;
 }
