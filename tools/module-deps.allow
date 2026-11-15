@@ -19,6 +19,7 @@ assistant -> common/model
 common/audiofile -> common/platform
 common/dsp -> common/base
 common/groove -> common/model
+common/launch -> common/base
 common/model -> common/base
 common/stretch -> common/model
 common/model -> common/json
@@ -129,6 +130,7 @@ ui/keymap -> common/json
 ui/keymap -> contracts/api
 ui/qt -> common/audiofile
 ui/qt -> common/base
+ui/qt -> common/launch
 ui/qt -> common/loops
 ui/qt -> common/model
 ui/qt -> common/platform
