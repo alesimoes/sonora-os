@@ -338,7 +338,7 @@ class DaemonCase(unittest.TestCase):
              **cfg):
         c = scheduler.Config(cap=cfg.pop("cap", 20),
                              floors=floors or {"daw": 2, "os": 1},
-                             backoff_s=(0, 0, 0), local_builds=3, **cfg)
+                             backoff_s=(0, 0, 0), **cfg)
         self.forge = FakeForge()
         o = orchestrator.Orchestrator(
             self.tmp, cfg=c, broker=broker or StubBroker(), dry_run=dry_run,
