@@ -32,6 +32,7 @@
 #include "refusal_page.h"
 #include "register_types.h"
 #include "render_path.h"
+#include "roll_drag.h"
 #include "replica_document.h"
 #include "sample_window.h"
 #include "scenes/screenshot_scene.h"
@@ -893,6 +894,8 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
+    sonora::ui::RollDrag roll_drag;
+    view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     if (view.status() == QQuickView::Error) {
         for (const auto& e : view.errors()) {

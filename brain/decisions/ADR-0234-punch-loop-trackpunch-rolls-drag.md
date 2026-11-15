@@ -29,6 +29,14 @@ refusal is reported by the shell as for any command.
 One new read-only property; no protocol or session-format change. The button is
 visible only for armed tracks. The roll gesture is still missing until the follow-up.
 
+## Amendment: instance wired
+`RollDragArea` now sits over each time ruler in `EditWindow.qml` (it accepts only
+Alt presses, so a plain click still reaches `rulerClick`); `main.cpp` exposes a
+`RollDrag` as context property `rollDrag`. Open: `SessionModel` does not expose
+frames-per-pixel, so `EditWindow.rollPixelsPerSecond` is the area's default 100,
+not the zoom; the amount shown and sent is wrong at other zooms until a
+read-only scale property lands. Drag feel needs a human run.
+
 ## Alternatives
 - A `punch` field in `TrackViewModel` rows: needs a new policy callback wired in
   `main.cpp`; duplicates replica state.
