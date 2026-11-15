@@ -98,26 +98,7 @@ void read_track(const TrackState& t, TrackSnapshot& s) {
 
 // Outside the seqlock read, so they do not lengthen the window a publish
 // can collide with; each is one word and needs no other.
-void read_insert_counters(const TrackState& t, TrackSnapshot& s) {
-    constexpr auto acq = std::memory_order_acquire;
-    for (uint32_t k = 0; k < kInsertSlots; ++k) {
-        const InsertState& from = t.inserts[k];
-        InsertSnapshot& to = s.inserts[k];
-        to.misses = from.misses.load(acq);
-        to.worst_run_us = from.worst_run_us.load(acq);
-        to.nonfinite = from.nonfinite.load(acq);
-        to.work_refused = from.work_refused.load(acq);
-    }
-}
-
-void read_slots(const InsertState* from, std::array<InsertSnapshot, kInsertSlots>& to) {
-    constexpr auto acq = std::memory_order_acquire;
-    for (uint32_t k = 0; k < kInsertSlots; ++k) {
-        to[k].flags = from[k].flags.load(acq);
-        to[k].latency_frames = from[k].latency_frames.load(acq);
-    }
-}
-
+// A strip's insert counters, a track's, a return's or the Master's.
 void read_slot_counters(const InsertState* from, std::array<InsertSnapshot, kInsertSlots>& to) {
     constexpr auto acq = std::memory_order_acquire;
     for (uint32_t k = 0; k < kInsertSlots; ++k) {
@@ -125,6 +106,20 @@ void read_slot_counters(const InsertState* from, std::array<InsertSnapshot, kIns
         to[k].worst_run_us = from[k].worst_run_us.load(acq);
         to[k].nonfinite = from[k].nonfinite.load(acq);
         to[k].work_refused = from[k].work_refused.load(acq);
+        to[k].touches_unmapped = from[k].touches_unmapped.load(acq);
+    }
+}
+
+void read_insert_counters(const TrackState& t, TrackSnapshot& s) {
+    read_slot_counters(t.inserts, s.inserts);
+    s.touches_lost = t.touches_lost.load(std::memory_order_acquire);
+}
+
+void read_slots(const InsertState* from, std::array<InsertSnapshot, kInsertSlots>& to) {
+    constexpr auto acq = std::memory_order_acquire;
+    for (uint32_t k = 0; k < kInsertSlots; ++k) {
+        to[k].flags = from[k].flags.load(acq);
+        to[k].latency_frames = from[k].latency_frames.load(acq);
     }
 }
 

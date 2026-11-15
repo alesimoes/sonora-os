@@ -52,6 +52,7 @@ struct InsertSnapshot {
     uint32_t worst_run_us = 0;
     uint32_t nonfinite = 0;
     uint32_t work_refused = 0;
+    uint32_t touches_unmapped = 0;   // layout 9; only rises
 
     bool present() const { return (flags & kInsertPresent) != 0; }
     bool faulted() const { return (flags & kInsertFaulted) != 0; }
@@ -64,6 +65,9 @@ struct TrackSnapshot {
     uint32_t clip_count = 0;
     uint32_t latency_frames = 0;
     std::array<InsertSnapshot, kInsertSlots> inserts{};   // slot A first
+    // Layout 9: touches the track's plug-in host lost; read with the insert
+    // counters, outside the seqlock. Only rises while the session is open.
+    uint32_t touches_lost = 0;
     bool stale = false;
 
     bool armed() const { return (flags & kTrackArmed) != 0; }
@@ -73,14 +77,14 @@ struct TrackSnapshot {
     bool compensation_short() const { return (flags & kTrackCompensationShort) != 0; }
 };
 
-// An aux bus's return (layout 9, ADR-0244).
+// An aux bus's return (layout 10, ADR-0244).
 struct BusSnapshot {
     uint32_t latency_frames = 0;
     std::array<InsertSnapshot, kInsertSlots> inserts{};   // slot A first
     bool stale = false;
 };
 
-// The Master's insert chain (layout 9).
+// The Master's insert chain (layout 10).
 struct MasterSnapshot {
     uint32_t latency_frames = 0;
     std::array<InsertSnapshot, kInsertSlots> inserts{};
@@ -120,7 +124,7 @@ public:
     bool attached() const { return header_ != nullptr; }
 
     uint32_t track_count() const;
-    // Layout 9: the aux buses the playing document has.
+    // Layout 10: the aux buses the playing document has.
     uint32_t bus_count() const;
     uint64_t publish_period_ns() const;
 
@@ -148,7 +152,7 @@ public:
     // cursor per track and side. 0 for a track past track_count or another
     // side.
     float take_post_peak(uint32_t index, uint32_t side);
-    // An aux return's post-fader peak (layout 9), the same way, a cursor
+    // An aux return's post-fader peak (layout 10), the same way, a cursor
     // per bus and side. 0 for a bus past bus_count or another side.
     float take_aux_peak(uint32_t index, uint32_t side);
 

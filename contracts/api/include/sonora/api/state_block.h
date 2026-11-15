@@ -10,7 +10,7 @@
 // with another sits under the seqlock.
 //
 // Layout: one StateHeader, then capacity_tracks TrackState entries, then
-// capacity_buses BusState entries (layout 9), each on its own cache line.
+// capacity_buses BusState entries (layout 10), each on its own cache line.
 // state_block_bytes() gives the size to allocate.
 //
 // Peaks are not under the seqlock. Each publish writes the peak since the
@@ -43,10 +43,13 @@ namespace sonora::api {
 //   loudness, true-peak and non-finite count of the master (in the header)
 //   and of each track, and a non-finite bus sample published as
 //   kNonfinitePeak, a clip, instead of silence.
-// 9 (ADR-0244): a BusState per aux bus after the tracks (each return's
+// 9 (ADR-0012 checklist 5, 2026-11-15): InsertState::touches_unmapped and
+//   TrackState::touches_lost, the plug-in touches the session could not
+//   record, which the engine counted and only said once in a Notice.
+// 10 (ADR-0244): a BusState per aux bus after the tracks (each return's
 //   post-fader peaks, latency and insert slots), the header's
 //   capacity_buses and bus_count, and the Master's insert slots.
-constexpr uint32_t kStateLayoutVersion = 9;
+constexpr uint32_t kStateLayoutVersion = 10;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -135,6 +138,9 @@ struct InsertState {
     std::atomic<uint32_t> worst_run_us;     // the longest block its host took; monotonic
     std::atomic<uint32_t> nonfinite;        // NaN or Inf samples replaced; monotonic
     std::atomic<uint32_t> work_refused;     // worker messages refused, its ring full; monotonic
+    // Layout 9: touches of a parameter the plug-in offers no dense index
+    // for (Fault{ParamUnmapped}), so the change is not in the document.
+    std::atomic<uint32_t> touches_unmapped; // monotonic
 };
 
 // A slot packs the publish tick's low 32 bits above the peak's float bits,
@@ -190,9 +196,14 @@ struct alignas(64) TrackState {
     PeakRing post_peaks[kPostPeakSides];
     // Layout 8. Not under the seqlock.
     MeterState meter;
+    // Layout 9. Touches the track's plug-in host lost before they reached
+    // the engine (Fault{EventsDropped}); the chain's, not one slot's, as the
+    // host cannot say which plug-in they came from. Monotonic while the
+    // session stays open; not under the seqlock.
+    std::atomic<uint32_t> touches_lost;
 };
 
-// One aux bus's return strip (layout 9, ADR-0244). Engine bus b is the
+// One aux bus's return strip (layout 10, ADR-0244). Engine bus b is the
 // document's bus b in display order, as engine track t is its track t.
 struct alignas(64) BusState {
     // Under the header's seqlock: the bus's insert chain, IPC block
@@ -247,7 +258,7 @@ struct alignas(64) StateHeader {
     // Layout 8. The master meter. Not under the seqlock.
     MeterState master_meter;
 
-    // Layout 9 (ADR-0244). Written once, as capacity_tracks is.
+    // Layout 10 (ADR-0244). Written once, as capacity_tracks is.
     uint32_t capacity_buses;
     // Under the seqlock: the buses the playing document has, at most
     // capacity_buses.
@@ -341,6 +352,7 @@ struct InsertFields {
     uint32_t worst_run_us = 0;
     uint32_t nonfinite = 0;
     uint32_t work_refused = 0;
+    uint32_t touches_unmapped = 0;   // layout 9
 };
 
 struct TrackFields {
@@ -350,15 +362,16 @@ struct TrackFields {
     uint32_t clip_count = 0;
     uint32_t latency_frames = 0;
     InsertFields inserts[kInsertSlots];
+    uint32_t touches_lost = 0;       // layout 9
 };
 
-// Layout 9: one aux bus's return.
+// Layout 10: one aux bus's return.
 struct BusFields {
     uint32_t latency_frames = 0;
     InsertFields inserts[kInsertSlots];
 };
 
-// Layout 9: what one publish writes of the buses and the Master's chain.
+// Layout 10: what one publish writes of the buses and the Master's chain.
 // `buses` has bus_count entries and `peaks` kPostPeakSides per bus, bus by
 // bus; a null `peaks` publishes silence, still tagged with the tick.
 // bus_count past the block's capacity_buses is cut to it.
@@ -378,7 +391,7 @@ public:
     // 64-byte aligned) and leaves it valid and empty: heartbeat 0, nothing
     // published. Returns false, writing nothing, if the memory is too small
     // or misaligned.
-    // `capacity_buses` (layout 9): BusState entries after the tracks.
+    // `capacity_buses` (layout 10): BusState entries after the tracks.
     bool init(void* memory, std::size_t bytes, uint32_t capacity_tracks,
               uint32_t track_count, uint64_t publish_period_ns, uint32_t capacity_buses = 0);
 
@@ -387,7 +400,7 @@ public:
     // `tracks` and `peaks` have track_count entries, `bus_peaks`
     // kBusPeakSides, `post_peaks` kPostPeakSides per track, track by track;
     // a null `bus_peaks` or `post_peaks` publishes silence, still tagged
-    // with the tick. `buses` (layout 9): the aux returns and the Master's
+    // with the tick. `buses` (layout 10): the aux returns and the Master's
     // chain; null publishes no bus, silent and with empty slots. Short and
     // bounded: it never loops and never waits for a reader.
     void publish(const TransportFields& transport, const TrackFields* tracks,
@@ -429,6 +442,8 @@ private:
     std::unique_ptr<InsertFields[]> inserts_;
     // The same for the buses' slots, then the Master's kInsertSlots.
     std::unique_ptr<InsertFields[]> bus_inserts_;
+    // The same for each track's touches_lost.
+    std::unique_ptr<uint32_t[]> touches_lost_;
 };
 
 // Where the TrackState array starts in a block.

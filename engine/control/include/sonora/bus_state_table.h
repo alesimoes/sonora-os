@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // What the control thread tells the state publisher about the aux returns
-// and the Master's chain (ADR-0244, state layout 9): each strip's insert
+// and the Master's chain (ADR-0244, state layout 10): each strip's insert
 // slots and chain latency, and how many buses the document has. Lock-free
 // words the control thread stores and the publisher thread loads, sized
 // once for the session's buses, as StatePublisher's per-track ones are.
@@ -30,6 +30,8 @@ public:
     void set_bus_count(uint32_t n);
     void set_insert_flags(uint32_t strip, uint32_t slot, uint32_t flags);
     void set_insert_work_refused(uint32_t strip, uint32_t slot, uint32_t count);
+    // InsertState::touches_unmapped (state layout 9, #822).
+    void set_insert_touches_unmapped(uint32_t strip, uint32_t slot, uint32_t count);
     void set_latency(uint32_t strip, uint32_t frames);
 
     // --- the publisher thread ---
@@ -46,6 +48,7 @@ private:
     std::atomic<uint32_t> bus_count_{0};
     std::unique_ptr<std::atomic<uint32_t>[]> flags_;     // strip * kInsertSlots + slot
     std::unique_ptr<std::atomic<uint32_t>[]> refused_;   // the same index
+    std::unique_ptr<std::atomic<uint32_t>[]> unmapped_;  // the same index
     std::unique_ptr<std::atomic<uint32_t>[]> latency_;   // per strip
 };
 

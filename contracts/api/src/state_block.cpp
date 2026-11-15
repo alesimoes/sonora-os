@@ -41,6 +41,7 @@ void init_slots(InsertState* slots) {
         in.worst_run_us.store(0, std::memory_order_relaxed);
         in.nonfinite.store(0, std::memory_order_relaxed);
         in.work_refused.store(0, std::memory_order_relaxed);
+        in.touches_unmapped.store(0, std::memory_order_relaxed);
     }
 }
 
@@ -110,6 +111,7 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
             for (auto& s : ring.entries) s.store(0, std::memory_order_relaxed);
         }
         init_meter(ts->meter);
+        ts->touches_lost.store(0, std::memory_order_relaxed);
         init_slots(ts->inserts);
     }
     BusState* b = state_buses(memory, capacity_tracks);
@@ -131,6 +133,7 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
     // Value-initialised: zero, as the block's slots are now.
     inserts_.reset(new InsertFields[std::size_t{capacity_tracks} * kInsertSlots]());
     bus_inserts_.reset(new InsertFields[(std::size_t{capacity_buses} + 1) * kInsertSlots]());
+    touches_lost_.reset(new uint32_t[capacity_tracks]());
     return true;
 }
 
@@ -158,10 +161,14 @@ void StateWriter::store_counters(InsertState* to, const InsertFields* from,
         if (f.worst_run_us != was.worst_run_us) to[k].worst_run_us.store(f.worst_run_us, rel);
         if (f.nonfinite != was.nonfinite) to[k].nonfinite.store(f.nonfinite, rel);
         if (f.work_refused != was.work_refused) to[k].work_refused.store(f.work_refused, rel);
+        if (f.touches_unmapped != was.touches_unmapped) {
+            to[k].touches_unmapped.store(f.touches_unmapped, rel);
+        }
         was.misses = f.misses;
         was.worst_run_us = f.worst_run_us;
         was.nonfinite = f.nonfinite;
         was.work_refused = f.work_refused;
+        was.touches_unmapped = f.touches_unmapped;
     }
 }
 
@@ -251,6 +258,10 @@ void StateWriter::publish(const TransportFields& transport, const TrackFields* t
     for (uint32_t i = 0; i < track_count_; ++i) {
         store_counters(tracks_[i].inserts, tracks[i].inserts,
                        &inserts_[std::size_t{i} * kInsertSlots]);
+        if (tracks[i].touches_lost != touches_lost_[i]) {
+            tracks_[i].touches_lost.store(tracks[i].touches_lost, rel);
+            touches_lost_[i] = tracks[i].touches_lost;
+        }
     }
     publish_bus_counters(buses);
 

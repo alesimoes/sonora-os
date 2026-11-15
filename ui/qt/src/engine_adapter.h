@@ -160,7 +160,7 @@ struct LoudnessReading {
     uint32_t nonfinite = 0;
 };
 
-// An aux return's or the Master's insert chain (state block layout 9,
+// An aux return's or the Master's insert chain (state block layout 10,
 // ADR-0244): its slots and its latency, as a track's.
 struct ChainSnapshot {
     uint32_t latency_frames = 0;
@@ -258,7 +258,7 @@ public:
         (void)side;
         return 0.0f;
     }
-    // An aux return's post-fader peak (state layout 9, ADR-0244), by engine
+    // An aux return's post-fader peak (state layout 10, ADR-0244), by engine
     // bus, side 0 left and 1 right, a cursor each. Not pure, as above.
     virtual float take_aux_peak(uint32_t bus, uint32_t side) {
         (void)bus;

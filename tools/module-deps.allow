@@ -138,6 +138,7 @@ ui/qt -> contracts/api
 ui/qt -> ui/beat
 ui/qt -> ui/client
 ui/qt -> ui/conductor
+ui/qt -> ui/edit_tools
 ui/qt -> ui/elastic
 ui/qt -> ui/groove
 ui/qt -> ui/keymap

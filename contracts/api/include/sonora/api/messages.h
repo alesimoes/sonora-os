@@ -248,7 +248,7 @@ namespace sonora::api {
 //   an aux bus and the Master carry insert chains. The undo window's aux bus
 //   carries `inserts`, its edit state `master_inserts` (window format 22);
 //   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
-//   state block is layout 9. A peer of 73 or lower is refused at Hello.
+//   state block is layout 10. A peer of 73 or lower is refused at Hello.
 constexpr uint32_t kProtocolVersion = 74;
 
 // ModelAction::Load's file, when it starts with this and names a template's

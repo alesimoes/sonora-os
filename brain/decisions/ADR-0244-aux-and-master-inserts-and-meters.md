@@ -5,7 +5,7 @@
 - Item: `ui.mixer.io` (the open parts "Aux and Master inserts" and "Aux and
   Master meters in the state block", ADR-0024 section 5)
 - Versions: protocol **74** (reserved by the coordinator; 70 to 73 belong to
-  other open work), state layout **9**, session format **27**, window
+  other open work), state layout **10** (9 is #822's touch counts), session format **27**, window
   format **22**
 - Amends: ADR-0012 section 2 ("one chain per track"), ADR-0024 section 5
   (two of its later slices), ADR-0007 section 4.1 (the state block's layout)
@@ -81,7 +81,7 @@ The Mix window drew aux strips with empty slots and a dead meter.
   per bus and one for the Master beside one per track (`scratch_buffers_`,
   the store-to-node order tables). Nothing is sized on the audio thread.
 
-### 3. The state block, layout 9
+### 3. The state block, layout 10
 
 - After the tracks, `capacity_buses` `BusState` entries, one cache line
   aligned each: the return's post-fader peak rings (left, right), its chain
@@ -99,7 +99,7 @@ The Mix window drew aux strips with empty slots and a dead meter.
 ## Consequences
 
 - The Mix window's aux strips meter and host plug-ins; the Master strip
-  hosts plug-ins. A version 73 peer, a layout 8 reader or a version 26
+  hosts plug-ins. A version 73 peer, a layout 9 reader or a version 26
   reader refuses the new data rather than misread it.
 - Plugin lanes on a bus or Master insert, a keyed bus insert, and render in
   place of a bus are refused for now: each is a BACKLOG line.

@@ -278,7 +278,7 @@ Rectangle {
         }
     }
 
-    // The return's left and right after its fader (state layout 9); with
+    // The return's left and right after its fader (state layout 10); with
     // the engine gone the meters say so themselves.
     Row {
         id: auxMeters

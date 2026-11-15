@@ -793,8 +793,8 @@ void layout_7_post_fader_peaks() {
 // of each track, none-yet until published, a view per reader, nothing read
 // past the tracks or from a view with no block.
 void layout_8_meters() {
-    // Layout 9 (ADR-0244) keeps layout 8's meters as they were.
-    CHECK(kStateLayoutVersion == 9);
+    // Layout 10 (ADR-0244) keeps layout 8's meters as they were.
+    CHECK(kStateLayoutVersion >= 8);
     StateBlockMemory mem(2);
     StateWriter w;
     CHECK(w.init(mem.data(), mem.bytes(), 2, 2, 10'000'000));

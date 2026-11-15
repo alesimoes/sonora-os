@@ -1390,6 +1390,18 @@ are untouched.
    every open editor is answered `EditorClosed{ByOperator}` and the display
    is dropped; the next `OpenEditor` connects anew.
 
+**Amendment, 2026-11-15: the touch counts in the state block (checklist 5).**
+The engine counted touches it could not record (`Fault{ParamUnmapped}` per
+insert, `Fault{EventsDropped}` per chain) and said each once in a Notice; a
+client attaching later saw nothing. State layout 9 carries them:
+`InsertState::touches_unmapped` and `TrackState::touches_lost` (per track,
+because a host cannot say which plug-in a lost touch came from), outside the
+seqlock like the other insert counters, 0 from each session open. The control
+thread gathers them through `PluginCounts` (`engine/control`,
+`plugin_insert_counts.h`, implemented by `PluginHosting`) after every turn.
+Breaking for readers of layout 8 (`kStateLayoutVersion` 9); no wire change.
+Showing them on the mixer strip is the UI's follow-up.
+
 ## Rationale
 
 - **What each choice costs later.**

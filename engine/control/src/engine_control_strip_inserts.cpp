@@ -10,6 +10,7 @@
 #include "sonora/model/insert_strips.h"
 #include "sonora/plan_builder.h"
 #include "sonora/plugin_hosting.h"
+#include "sonora/plugin_insert_counts.h"
 #include "sonora/state_publisher.h"
 
 namespace sonora {
@@ -23,7 +24,6 @@ void EngineControlServer::publish_strip_inserts(
     const auto strip = [&](uint32_t row, const std::string& name,
                            const std::vector<model::Insert>& inserts) {
         uint32_t flags[api::kInsertSlots] = {};
-        uint32_t refused[api::kInsertSlots] = {};
         for (const model::Insert& in : inserts) {
             if (in.slot >= api::kInsertSlots) continue;
             const model::InsertMix* m = doc.mix.find_insert(in.id);
@@ -32,10 +32,6 @@ void EngineControlServer::publish_strip_inserts(
             else if (in.active) hosted = hosting_->insert_flags(in.id);
             flags[in.slot] = api::kInsertPresent | hosted | (in.active ? api::kInsertActive : 0u) |
                              (m != nullptr && m->bypass ? api::kInsertBypassed : 0u);
-            if (hosting_) {
-                refused[in.slot] =
-                    static_cast<uint32_t>(std::min<uint64_t>(hosting_->work_refused(in.id), UINT32_MAX));
-            }
             if (!in.active) continue;
             std::string text;
             if (!hosting_) {
@@ -52,10 +48,7 @@ void EngineControlServer::publish_strip_inserts(
             }
             say(in.id, text);
         }
-        for (uint32_t k = 0; k < api::kInsertSlots; ++k) {
-            table.set_insert_flags(row, k, flags[k]);
-            table.set_insert_work_refused(row, k, refused[k]);
-        }
+        for (uint32_t k = 0; k < api::kInsertSlots; ++k) table.set_insert_flags(row, k, flags[k]);
     };
     // A row past the document's buses is cleared, so a removed bus leaves
     // no slot standing for the next one to take that row.
@@ -68,6 +61,9 @@ void EngineControlServer::publish_strip_inserts(
         }
     }
     strip(table.master(), "Master", doc.edit->master_inserts);
+    // The counters as #822 gathers a track's.
+    publish_strip_plugin_counts(gather_strip_plugin_counts(hosting_.get(), doc, table.max_buses()),
+                                *publisher_);
 }
 
 void EngineControlServer::publish_strip_latency(const PlanReport& report) {

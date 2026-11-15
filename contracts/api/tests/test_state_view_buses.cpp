@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The aux returns and the Master's chain in the state block (layout 9,
+// The aux returns and the Master's chain in the state block (layout 10,
 // ADR-0244): a return's post-fader peaks reach a reader per bus and side,
 // its insert slots and latency come in one frame with the tracks, the
 // Master's slots likewise, a bus past the count reads as nothing, and a
@@ -90,6 +90,7 @@ void slots_and_latency_come_in_the_frame() {
     b.buses[1].inserts[2].flags = kInsertPresent | kInsertActive | kInsertRunning;
     b.buses[1].inserts[2].latency_frames = 64;
     b.buses[1].inserts[2].misses = 5;
+    b.buses[1].inserts[2].touches_unmapped = 7;
     b.mix.master_latency_frames = 32;
     b.mix.master_inserts[0].flags = kInsertPresent | kInsertFaulted;
     b.mix.master_inserts[0].work_refused = 2;
@@ -101,6 +102,7 @@ void slots_and_latency_come_in_the_frame() {
     CHECK(!f.buses[1].stale && f.buses[1].latency_frames == 96);
     CHECK(f.buses[1].inserts[2].present() && f.buses[1].inserts[2].latency_frames == 64);
     CHECK(f.buses[1].inserts[2].misses == 5);
+    CHECK(f.buses[1].inserts[2].touches_unmapped == 7);
     CHECK(!f.buses[0].inserts[2].present());
     CHECK(!f.master.stale && f.master.latency_frames == 32);
     CHECK(f.master.inserts[0].faulted() && f.master.inserts[0].work_refused == 2);
@@ -116,6 +118,8 @@ void slots_and_latency_come_in_the_frame() {
     b.publish();
     b.view.frame(f);
     CHECK(!f.buses[1].inserts[2].present() && !f.master.inserts[0].present());
+    // A counter back at 0 (a new insert in the slot) is stored as 0.
+    CHECK(f.buses[1].inserts[2].touches_unmapped == 0 && f.buses[1].inserts[2].misses == 0);
 
     // A publish that names no buses: none, and an empty Master chain.
     b.mix.master_inserts[4].flags = kInsertPresent;
