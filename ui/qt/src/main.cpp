@@ -24,6 +24,7 @@
 
 #include "audio_device_controls.h"
 #include "control_adapter.h"
+#include "engine_wait.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
 #include "measure.h"
@@ -491,7 +492,8 @@ int main(int argc, char** argv) {
     }
 
     // The real engine when one listens; the fake otherwise, said on screen,
-    // so nobody mistakes the fake's synthetic tones for their inputs.
+    // so nobody mistakes the fake's synthetic tones for their inputs. The
+    // kiosk never falls back: it waits for the real one (engine_wait.h).
     const std::string endpoint = a.opt.engine_socket.isEmpty()
                                      ? platform::default_control_endpoint()
                                      : a.opt.engine_socket.toStdString();
@@ -499,7 +501,33 @@ int main(int argc, char** argv) {
     api::testing::FakeEngine* fake = nullptr;
     client::SocketEngine* socket = nullptr;
     std::string engine_notice;
-    if (!a.opt.fake_engine && !endpoint.empty() && platform::endpoint_live(endpoint)) {
+    const EngineChoice choice = choose_engine(
+        {a.opt.fake_engine, a.opt.demo, a.opt.kiosk,
+         !endpoint.empty() && platform::endpoint_live(endpoint)});
+    if (choice == EngineChoice::WaitForSocket) {
+        std::unique_ptr<client::SocketEngine> s;
+        EngineWaiter waiter(QString::fromStdString(endpoint),
+                            [&endpoint]() { return platform::endpoint_live(endpoint); },
+                            socket_attacher(endpoint, 5000, s));
+        QQuickView wait_view;
+        const EngineWaiter::Step got = waiter.run(500, [&]() {
+            std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
+            register_types();   // the page's Theme
+            QString why;
+            if (!load_engine_wait_page(wait_view, waiter, why)) {
+                std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(why));
+            }
+            if (!a.opt.kiosk) wait_view.resize(1280, 720);
+            wait_view.show();
+        });
+        if (got == EngineWaiter::Step::Refused) {
+            std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(waiter.refusal()));
+            return show_refusal(app, a.opt, waiter.refusal());
+        }
+        socket = s.get();
+        backend = std::move(s);
+        std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());
+    } else if (choice == EngineChoice::Socket) {
         client::SocketEngine::Options so;
         so.endpoint = endpoint;
         if (a.opt.kiosk) so.connect_timeout_ms = client::kKioskConnectTimeoutMs;

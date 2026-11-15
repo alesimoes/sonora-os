@@ -23,7 +23,11 @@ namespace sonora::ui {
 // The `Sonora` QML module: the scene-graph items (meter, timeline, ruler),
 // the two models as types QML can name but not create (there is exactly one
 // of each, made in main()), and the Theme singleton.
+// Once per process: the kiosk's wait page needs the Theme before the shell.
 inline void register_types() {
+    static bool registered = false;
+    if (registered) return;
+    registered = true;
     qmlRegisterType<MeterItem>("Sonora", 1, 0, "Meter");
     qmlRegisterType<TimelineItem>("Sonora", 1, 0, "Timeline");
     qmlRegisterType<RulerItem>("Sonora", 1, 0, "Ruler");
