@@ -184,6 +184,10 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/plugin_manager_model.h src/plugin_manager_model.cpp
 )
 # Split into stems (ADR-0223): the dialog's controller and the real importer.
+if(NOT TARGET sonora_ui_stems)
+  # The portable build (ADR-0071) never reaches the root's ui/stems hook.
+  add_subdirectory(${CMAKE_SOURCE_DIR}/ui/stems ${CMAKE_BINARY_DIR}/ui/stems)
+endif()
 sonora_ui_library(sonora_ui_stemsplit QT SOURCES
   src/stem_split_controller.h src/stem_split_controller.cpp
   src/stem_track_importer.h src/stem_track_importer.cpp
