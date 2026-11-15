@@ -2507,14 +2507,15 @@ Order and owners are in ADR-0008 §5.
       first 10 run durations are recorded. Widen its ctest filter to
       `dsp_|native_|json|measure_` (`test_dsp_transformer` is in the Build step since
       #222; the filter waits for the job to be proven).
-- [ ] P8, inside M6: put the ADR-0008 §1 table into OPERATIONS.md and the
-      charters, and propose the rule for CLAUDE.md. The CLAUDE.md edit is
-      the owner's.
+- [x] P8, inside M6: put the ADR-0008 §1 table into OPERATIONS.md and the
+      charters, and propose the rule for CLAUDE.md (#843, ADR-0246).
+- [ ] P8 follow-up: adopt the CLAUDE.md portability line proposed in
+      ADR-0246. The CLAUDE.md edit is the owner's.
 - [x] P9, inside M7: socket and shared memory behind `common/platform`
       (`ControlChannel`, `SharedRegion`). No socket or mapping code in
       `engine/control` or `ui/client`. rt-engineer and ui-engineer.
-- [ ] P10, once `ui/qt` is on main: Qt in the `portable` job, from a cached
-      install. distro-engineer.
+- [x] P10, once `ui/qt` is on main: Qt in the `portable` job, from a cached
+      install. distro-engineer (#784, #823).
 - [ ] Only when the owner opens a Windows ADR: read the ASIO SDK licence
       from Steinberg's current distribution (it is reported as dual
       proprietary/GPLv3 since 2025-10-15, and that is unverified), and
