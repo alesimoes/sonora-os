@@ -183,6 +183,8 @@ public:
     void setReplyHook(const std::string& command, ReplyHook hook) {
         reply_hooks_[command] = std::move(hook);
     }
+    // The owner of a hook's target removes it before the target goes.
+    void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
     // From the render-path probe, on the GUI thread.
     void setRenderPath(const QString& text, bool software, bool meters_available);
 

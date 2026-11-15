@@ -802,4 +802,11 @@ if(TARGET sonora_ui_pitchentry)
   target_link_libraries(test_ui_pitch_panel_entry PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
   add_test(NAME ui_pitch_panel_entry COMMAND test_ui_pitch_panel_entry)
   set_tests_properties(ui_pitch_panel_entry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_shell_reply_hook tests/test_shell_reply_hook.cpp)
+  target_link_libraries(test_ui_shell_reply_hook PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
+  target_compile_definitions(test_ui_shell_reply_hook PRIVATE
+    SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+  add_test(NAME ui_shell_reply_hook COMMAND test_ui_shell_reply_hook)
+  set_tests_properties(ui_shell_reply_hook PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

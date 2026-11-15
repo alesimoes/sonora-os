@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pitch_panel_hookup.h"
 
+#include <QPointer>
+
 #include "edit_controller.h"
 #include "engine_adapter.h"
 #include "model_access.h"
@@ -104,9 +106,15 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
     auto panel = make_pitch_panel(session.controller(), shell.engineAdapter(),
                                   [&session] { return session.engineFolder().toStdString(); });
     panel->setSink(std::make_unique<EngineSink>(shell.engineAdapter()));
-    PitchPanelController* raw = panel.get();
-    shell.setReplyHook(ui_pitch::kSampleEditCommand, [raw](const CommandOutcome& r) {
-        raw->applyReply(r.seq, r.result == DispatchResult::Ok, r.message);
+    // The shell outlives the controller (main declares it first) and must not
+    // call a freed one: the hook goes when the controller does, and a QPointer
+    // covers the reply already in flight.
+    QPointer<PitchPanelController> guarded(panel.get());
+    shell.setReplyHook(ui_pitch::kSampleEditCommand, [guarded](const CommandOutcome& r) {
+        if (guarded) guarded->applyReply(r.seq, r.result == DispatchResult::Ok, r.message);
+    });
+    QObject::connect(panel.get(), &QObject::destroyed, [&shell] {
+        shell.clearReplyHook(ui_pitch::kSampleEditCommand);
     });
     root->setProperty("pitchPanel", QVariant::fromValue(panel.get()));
     return panel;
