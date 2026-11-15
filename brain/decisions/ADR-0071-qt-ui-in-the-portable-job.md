@@ -36,3 +36,7 @@ The one place a Windows compiler is available is this job; a Qt module that incl
 ## Unverified
 
 No Windows runner was available to the author; nothing here has been configured, compiled or run under MSVC. The first nightly run is the proof. Specifically unverified: that Qt 6.8.2 is the patch version of the trixie image; that aqt's base install provides Qml, Quick and Test for `find_package`; that `common/model`, `common/midi`, `ui/keymap`, `contracts/api` and `ui/client` compile under MSVC; that the `ui` tests pass offscreen. The P10 line stays open until that run is green and its duration recorded.
+
+## Result (2026-11-15)
+
+First green Portable job: nightly run 43712281437 on `feat/ci-windows-green`, head 4bf608c2, 26 min (12:08:04 to 12:34:03 UTC): the neutral build and 62/62 `dsp_`/`native_` tests, then the Qt build and 69/69 `ui` tests offscreen. Earlier red runs of the same job took 19 to 32 min (5.6 min when `native_fet`'s denormals CPU ratio flaked and stopped the neutral stage). Qt 6.8.2 from aqt, `find_package` and every target compiled; what the red runs found is in PR #823: Windows `create_exclusive`/`sync_data`, the offscreen font directory, UTF-8 as the process code page (`tools/windows-utf8.manifest`), the Windows path-length refusal, separator-normalised kept-file keys. Branch protection ("required") is a repository setting the owner marks.

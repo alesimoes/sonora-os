@@ -186,6 +186,9 @@ jobs:
       - name: Test the Qt interface (label ui)
         env:
           QT_QPA_PLATFORM: offscreen
+          # The offscreen plugin looks for fonts in the Qt install's lib/fonts,
+          # which the aqt package lacks: text then measures zero wide.
+          QT_QPA_FONTDIR: C:\Windows\Fonts
         run: ctest --test-dir build-ui -C Release --output-on-failure -L ui
 
   ui:

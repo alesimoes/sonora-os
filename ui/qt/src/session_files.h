@@ -40,6 +40,11 @@ QString default_templates_dir();
 // rather than rewritten, so the folder is called what the session is.
 std::string session_name_problem(const QString& name);
 
+// Windows refuses a path past MAX_PATH (260 with its terminator), and a save
+// writes <root>/<name>/<name>.sonora.tmp first. Why that would not fit, or
+// empty: always empty where the filesystem has no such limit.
+std::string session_path_problem(const QString& root, const QString& name);
+
 // <dir>/<name>/<name>.sonora
 QString session_file_path(const QString& dir, const QString& name);
 

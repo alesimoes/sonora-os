@@ -1964,28 +1964,36 @@ bool full_disk(const std::string&, const std::string&, const Snapshot&, std::str
 // #164 review: the interface finds the autosave the engine writes, so its
 // regex and common/session_files' rotated_backup_stem() must not drift.
 int test_autosave_names_agree() {
+    // Rooted where the platform roots paths: "/s" alone is not absolute on Windows.
+#ifdef _WIN32
+    const std::string root = "C:/s";
+#else
+    const std::string root = "/s";
+#endif
     const char* const files[] = {
-        "/s/Mix/Mix.sonora",
-        "/s/Mix/Song alt.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000.sonora",
-        "/s/Mix/Session File Backups/Song alt.20270115-080000-2.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-123456.sonora",
-        "/s/Mix/Session File Backups/v1.2.20270115-080000-17.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-1.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-02.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-1234567.sonora",
-        "/s/Mix/Session File Backups/Mix.v3.sonora",
-        "/s/Mix/Session File Backups/Mix.autosave.sonora",
-        "/s/Mix/Session File Backups/Mix.autosave.recovered-20270115-080000.sonora",
+        "/Mix/Mix.sonora",
+        "/Mix/Song alt.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000.sonora",
+        "/Mix/Session File Backups/Song alt.20270115-080000-2.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-123456.sonora",
+        "/Mix/Session File Backups/v1.2.20270115-080000-17.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-1.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-02.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-1234567.sonora",
+        "/Mix/Session File Backups/Mix.v3.sonora",
+        "/Mix/Session File Backups/Mix.autosave.sonora",
+        "/Mix/Session File Backups/Mix.autosave.recovered-20270115-080000.sonora",
     };
-    for (const char* f : files) {
+    for (const char* name : files) {
+        const std::string f = root + name;
         const std::string engine = sonora::session_files::autosave_file_of(f);
-        const std::string ui = sonora::ui::autosave_file_of(QString::fromUtf8(f)).toStdString();
-        if (engine != ui) std::fprintf(stderr, "autosave of %s: engine %s, interface %s\n", f, engine.c_str(), ui.c_str());
+        const std::string ui = sonora::ui::autosave_file_of(QString::fromStdString(f)).toStdString();
+        if (engine != ui) std::fprintf(stderr, "autosave of %s: engine %s, interface %s\n", f.c_str(), engine.c_str(), ui.c_str());
         OK(engine == ui);
     }
-    OK(sonora::ui::autosave_file_of(QStringLiteral("/s/Mix/Session File Backups/Song alt.20270115-080000-2.sonora")) ==
-       QStringLiteral("/s/Mix/Session File Backups/Song alt.autosave.sonora"));
+    const QString qroot = QString::fromStdString(root);
+    OK(sonora::ui::autosave_file_of(qroot + QStringLiteral("/Mix/Session File Backups/Song alt.20270115-080000-2.sonora")) ==
+       qroot + QStringLiteral("/Mix/Session File Backups/Song alt.autosave.sonora"));
     return 0;
 }
 
@@ -2070,7 +2078,25 @@ int test_save_failures() {
     wide_session.setSessionsDir(dir.path());
     OK(!wide_session.saveSession(why) && contains(why, "bytes"));
     // The longest name the rule allows saves, temporary file and all.
-    for (const QString& longest : {QString(80, QChar(0x97F3)), QString(241, QLatin1Char('a'))}) {
+    // Windows adds MAX_PATH (260): the folder and the file both carry the name, so
+    // the longest name that saves there is what the sessions folder leaves room for,
+    // and 241 is refused with a message naming the limit.
+    int longest_ascii = 241;
+#ifdef _WIN32
+    longest_ascii = static_cast<int>((259 - QDir(dir.path()).absolutePath().size() - 2 -
+                                      QStringLiteral(".sonora.tmp").size()) / 2);
+    {
+        ModelDocument too_long(named_session(""));
+        too_long.set_saver(engine_saver());
+        SessionSettings s = too_long.snapshot().settings;
+        s.name = std::string(241, 'a');
+        OK(too_long.submit(SetSettings{s}, why));
+        SessionModel refused(too_long, peaks, true);
+        refused.setSessionsDir(dir.path());
+        OK(!refused.saveSession(why) && contains(why, "Windows allows at most 259"));
+    }
+#endif
+    for (const QString& longest : {QString(80, QChar(0x97F3)), QString(longest_ascii, QLatin1Char('a'))}) {
         ModelDocument ok_doc(named_session(""));
         ok_doc.set_saver(engine_saver());
         SessionSettings s = ok_doc.snapshot().settings;
@@ -2078,9 +2104,16 @@ int test_save_failures() {
         OK(ok_doc.submit(SetSettings{s}, why));
         SessionModel ok_session(ok_doc, peaks, true);
         ok_session.setSessionsDir(dir.path());
-        OK(ok_session.saveSession(why));
+        const bool saved = ok_session.saveSession(why);
+        if (!saved) {
+            std::fprintf(stderr, "save of a %d-character name under %d characters of folder: %s\n",
+                         static_cast<int>(longest.size()), static_cast<int>(dir.path().size()), why.c_str());
+        }
+        OK(saved);
         OK(QFileInfo(session_file_path(dir.path(), longest)).isFile());
     }
+#ifndef _WIN32
+    // (Windows never holds a 241-character name: see above.)
     // A name the rule allows that "<name> 2" would push past it is refused,
     // not written under a name the folder cannot hold.
     {
@@ -2094,6 +2127,7 @@ int test_save_failures() {
         OK(!dup_session.saveSession(why) && contains(why, "bytes"));
         OK(dup.snapshot().settings.name == std::string(241, 'a'));
     }
+#endif
     return 0;
 }
 

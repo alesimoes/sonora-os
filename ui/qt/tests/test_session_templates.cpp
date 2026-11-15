@@ -9,6 +9,8 @@
 // the template's folder. On FakeEngine, through the replica: the Save As is
 // sent only once the engine has taken the Load, and never after a refused
 // one.
+#include <filesystem>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -638,7 +640,11 @@ int folders_compare_canonically() {
     CHECK(sessions_dir.isValid() && templates_dir.isValid() && links_dir.isValid());
     const QString real = templates_dir.path();
     const QString linked = QDir(links_dir.path()).filePath(QStringLiteral("Templates"));
-    CHECK(QFile::link(real, linked));
+    // A real directory symlink: QFile::link makes a ".lnk" shortcut on Windows,
+    // which is no folder to open.
+    std::error_code link_error;
+    std::filesystem::create_directory_symlink(real.toStdString(), linked.toStdString(), link_error);
+    CHECK(!link_error);
     CHECK(write_template(real, QStringLiteral("Band"), make_empty_session(1, 48000)));
     ModelDocument doc(make_empty_session(1, 48000));
     SyntheticPeakSource peaks(48000, 120.0);
