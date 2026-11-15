@@ -85,7 +85,9 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             case api::EventKind::Consolidate: o.kind = EngineEventKind::Consolidate; break;
             case api::EventKind::Bounce: o.kind = EngineEventKind::Bounce; break;
             case api::EventKind::Render: o.kind = EngineEventKind::Render; break;
+            case api::EventKind::PluginEditor: o.kind = EngineEventKind::PluginEditor; break;
         }
+        o.track = e.track;
         o.take = e.frame;
         o.insert = e.insert;
         o.text = e.text;

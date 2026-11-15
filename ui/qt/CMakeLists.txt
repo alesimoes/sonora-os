@@ -111,6 +111,7 @@ target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core)
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
+  src/insert_editor_controller.h src/insert_editor_controller.cpp
   src/send_controller.h src/send_controller.cpp
 )
 target_link_libraries(sonora_ui_inserts PUBLIC sonora_ui_core)
@@ -171,7 +172,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_vcas.cpp
   src/mix_groups.cpp
   src/send_model.h src/send_model.cpp
-  src/insert_model.h src/insert_model.cpp
+  src/insert_model.h src/insert_model.cpp src/insert_model_editor.cpp
   src/loudness_model.h src/loudness_model.cpp
   src/step_sequencer_model.h src/step_sequencer_model.cpp
   src/plugin_favourites.h src/plugin_favourites.cpp
@@ -199,6 +200,7 @@ set(SONORA_UI_QML_FILES
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
+  qml/EditorStatusBanner.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -534,6 +536,15 @@ set_tests_properties(ui_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscree
 add_executable(test_ui_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_ui_insert_key PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_key COMMAND test_ui_insert_key)
+
+# A plug-in's own editor from the insert panel (ADR-0088) on FakeEngine: open,
+# raise, a failure's held banner with the generic controls offered, a host
+# that stopped, a closed editor, a new connection's replay; then the panel's
+# Editor button and banner loaded offscreen.
+add_executable(test_ui_insert_editor tests/test_insert_editor.cpp)
+target_link_libraries(test_ui_insert_editor PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_insert_editor COMMAND test_ui_insert_editor)
+set_tests_properties(ui_insert_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The plug-in manager (ADR-0065) on FakeEngine: the catalog's three kinds of
 # entry, the filters, block and unblock round-tripping through the engine's

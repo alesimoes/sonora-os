@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "sonora/api/bounce.h"
+#include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
 #include "sonora/console_probe.h"
 #include "sonora/tty_mode.h"
@@ -225,6 +226,11 @@ void TerminalView::tick(uint64_t /*now_ns*/) {
                 if (e.flags != static_cast<uint32_t>(api::RenderState::Running)) {
                     notices_.push_back("render: " + e.text);
                 }
+                break;
+            case api::EventKind::PluginEditor:
+                // Opened from the Qt interface's insert panel; a failure is
+                // worth a line here too, as the operator may be looking here.
+                if (e.flags == static_cast<uint32_t>(api::PluginEditorStatus::Failed) && !e.text.empty()) notices_.push_back("plug-in editor: " + e.text);
                 break;
         }
     }

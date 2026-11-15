@@ -425,7 +425,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "mix.bounce", "mix.bounce_cancel", "mix.stems", "track.freeze", "track.commit", "track.process_selection",
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
-        "sample.edit",
+        "sample.edit", "plugin.editor.open", "plugin.editor.close",
     };
     return ids;
 }
@@ -543,6 +543,7 @@ bool FakeEngine::connect(std::string& error) {
     if (!bounce_event_.empty()) queue(outbound_, bounce_event_);
     if (!consolidate_event_.empty()) queue(outbound_, consolidate_event_);
     if (!render_event_.empty()) queue(outbound_, render_event_);
+    replay_editors();
     return true;
 }
 
@@ -1756,6 +1757,7 @@ void FakeEngine::handle(const std::string& bytes) {
             offer_recovered();
         }
         if (m.action != ModelAction::Resync) refresh_faults(m.action == ModelAction::Load);
+        if (m.action != ModelAction::Resync) follow_editors(m.action == ModelAction::Load);
     }
 }
 
@@ -1980,6 +1982,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
                         "the render was cancelled; nothing was changed");
         return true;
     }
+    if (id == kCommandOpenPluginEditor || id == kCommandClosePluginEditor) return editor_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {
         if (offered_.empty()) {

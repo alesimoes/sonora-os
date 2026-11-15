@@ -225,9 +225,9 @@ public:
     // answers it, and only that reply is then accepted. False, with
     // `error`, for a request id already outstanding, or when the queue
     // would pass its cap: the caller then treats the host as not reading
-    // its socket. A Reconfigure not answered within kReconfigureTimeoutMs
-    // of the first pump after it is a fault (pump() false): the host is
-    // hung, and its owner kills it.
+    // its socket. A Reconfigure not answered within kReconfigureTimeoutMs,
+    // or an OpenEditor within kReplyTimeoutMs, of the first pump after it is
+    // a fault (pump() false): the host is hung, and its owner kills it.
     bool send(const std::string& encoded, std::string& error);
     // For a poll set (M3 on #78): the engine's end of the socket, and
     // whether frames wait to be sent (poll it for POLLOUT then).
@@ -263,7 +263,9 @@ private:
     bool fault(std::string why);
     bool on_message(std::string_view m, uint64_t now_ms);
     bool hold(std::string_view m, bool unsolicited);
-    bool reconfigure_overdue(uint64_t now_ms);
+    // A Reconfigure past kReconfigureTimeoutMs, or an OpenEditor past
+    // kReplyTimeoutMs, without its answer; `why` names which.
+    bool reply_overdue(uint64_t now_ms, std::string& why);
     // A coalesced GestureEnd of (instance, param), held before a newer
     // message of that parameter passes (#78 note 1).
     void flush_coalesced(uint32_t instance, uint32_t param);
@@ -299,7 +301,7 @@ private:
     struct Outstanding {
         plugin::control::Type reply = plugin::control::Type::State;
         uint32_t instance = 0;
-        uint64_t deadline_ms = 0;  // a Reconfigure's bound, set by the first pump after it; 0 = none yet
+        uint64_t deadline_ms = 0;  // a Reconfigure's or OpenEditor's bound, set by the first pump after it; 0 = none yet
     };
     std::map<uint32_t, Outstanding> outstanding_;
     std::set<uint32_t> open_editors_;

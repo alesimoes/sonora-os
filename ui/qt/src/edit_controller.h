@@ -275,6 +275,9 @@ public:
     NudgeController& nudge_controller() { return nudge_; }
     const NudgeController& nudge_controller() const { return nudge_; }
     void set_grid(GridValue g) { grid_ = g; }
+    // How far Nudge moves (ADR-0149); FollowGrid is the grid's step.
+    void set_nudge_value(NudgeValue v) { nudge_.set(v); }
+    NudgeValue nudge_value() const { return nudge_.value(); }
     bool grid_lines() const { return mode_ == EditMode::Grid; }
     // Pro Tools' Automation Follows Edit (Options menu), on by default as
     // there: a region moved or cleared takes the automation under it along
