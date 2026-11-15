@@ -820,7 +820,8 @@ private:
     // in-flight list.
     void graph_settle(uint32_t ni) noexcept SONORA_RT;
     void refresh_graph_fences() noexcept SONORA_RT;
-    // The engine track whose state node `ni` writes, or ~0u.
+    // The engine track whose state node `ni` writes, or ~0u; an AuxFader's
+    // bus as tracks().size() + bus.
     uint32_t graph_state_track(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
     // An in-flight worker writes node `ni`'s scratch buffer or track state.
     bool graph_fenced_node(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
