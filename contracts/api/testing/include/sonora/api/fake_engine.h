@@ -528,6 +528,10 @@ private:
     std::set<uint64_t> editor_holds_;
     uint32_t editor_raises_ = 0;
     bool editor_command(const CommandRequest& r, std::string& why);
+    // audio.device.list and .select (fake_engine_devices.cpp, ADR-0248).
+    bool audio_device_command(const CommandRequest& r, std::string& why);
+    std::string audio_device_;
+    std::string audio_device_refused_;
     void set_editor(uint64_t insert, const PluginEditorAddress& at, PluginEditorStatus state,
                     std::string reason);
     // After a model change: an editor whose insert left the document is
