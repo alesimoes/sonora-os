@@ -954,8 +954,8 @@ Against `common/model` and `FakeEngine` now; wired to M4 when it lands.
              Ctrl+K) without losing the amounts: a `transport.rolls_on`
              session setting (session format bump); and Option-drag in the
              ruler to set them.
-       - [ ] ui.record.punch_loop: the loop and punch ranges drawn on the
-             ruler (Pro Tools' timeline markers), punch in the record colour.
+       - [x] ui.record.punch_loop: the loop and punch ranges drawn on the
+             ruler (Pro Tools' timeline markers), punch in the record colour. Done: build_ruler_scene draws the bands (#439, 7c794eef), tested in ui/qt/tests/test_edit.cpp.
        - [x] #156 review N1 (`t3-transport-followups`): engine handlers for
              `transport.punch_selection` (the selection attached by the Qt
              router, as for `transport.toggle_cycle`) and
