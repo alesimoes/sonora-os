@@ -3,7 +3,7 @@
 # runs it, nothing else. The per-PR gate on GitHub's runners (ci.yml "Micro
 # build"); the same run on a developer's machine, through the lock.
 #
-#   tools/micro-build.sh [--base REF] [--image build|ui] [--rtsan|--no-rtsan]
+#   tools/micro-build.sh [--base REF] [--image build|ui|plugins] [--rtsan|--no-rtsan]
 #                        [--dry-run] [--files-from F]
 #
 # The changed paths are the diff from the merge base with REF (default
@@ -34,7 +34,7 @@ while (($#)); do
     --rtsan-only) RTSAN=1 PLAN_ONLY=1 ;;
     --dry-run) DRY=1 ;;
     --files-from) FILES_FROM="$2"; shift ;;
-    *) echo "usage: $0 [--base REF] [--image build|ui] [--rtsan|--no-rtsan|--rtsan-only] [--dry-run] [--files-from F]" >&2; exit 2 ;;
+    *) echo "usage: $0 [--base REF] [--image build|ui|plugins] [--rtsan|--no-rtsan|--rtsan-only] [--dry-run] [--files-from F]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -65,18 +65,24 @@ fi
 # Which image, and whether the real-time stage applies. The table of RT
 # paths is ci.yml's `rt` output: engine, drivers, common
 # but dsp, the native processors and the plugin client.
-ui=0 rt=0 build=0
+ui=0 rt=0 build=0 host=0
 while IFS= read -r f; do
   case "$f" in
     ui/*|keymaps/*) ui=1 build=1 ;;
     engine/*|drivers/*|plugins/client/*|plugins/native/*|plugins/sdk/*) rt=1 build=1 ;;
     common/dsp/*) build=1 ;;
     common/*|contracts/*) rt=1 build=1 ;;
+    plugins/host/*) host=1 build=1 ;;
     plugins/*|interchange/*|CMakeLists.txt|cmake/*|tools/*.cmake) build=1 ;;
     *) ;;
   esac
 done <"$OUT/files"
-[[ -n "$IMAGE" ]] || IMAGE=$([[ $ui == 1 ]] && echo ui || echo build)
+# plugins/host links lilv and tests against real LV2/VST3 plugins: only the
+# plugins image has them, so a PR touching it must build there or the host is
+# skipped and the gate passes it untested (PR #812). Qt wins when both change.
+if [[ -z "$IMAGE" ]]; then
+  if [[ $ui == 1 ]]; then IMAGE=ui; elif [[ $host == 1 ]]; then IMAGE=plugins; else IMAGE=build; fi
+fi
 [[ "$RTSAN" != auto ]] || RTSAN=$rt
 
 echo "micro-build: $(wc -l <"$OUT/files" | tr -d ' ') changed paths, image sonora-$IMAGE, rtsan=$RTSAN"
@@ -105,6 +111,8 @@ docker image inspect "sonora-$IMAGE:trixie" >/dev/null 2>&1 || {
     cp tools/Dockerfile.ui "$ctx/Dockerfile"; cp audio-stack/pipewire-sonora.conf "$ctx/audio-stack/"
     docker build -q -t sonora-ui:trixie --label org.sonora=1 "$(host_path "$ctx")" >/dev/null || exit 1
     rm -rf "$ctx"
+  elif [[ "$IMAGE" == plugins ]]; then
+    docker build -q -t sonora-plugins:trixie --label org.sonora=1       -f "$(host_path "$ROOT/tools")/Dockerfile.plugins" "$(host_path "$ROOT/tools")" >/dev/null || exit 1
   else
     docker build -q -t sonora-build:trixie --label org.sonora=1 \
       -f "$(host_path "$ROOT/tools")/Dockerfile.build" "$(host_path "$ROOT/tools")" >/dev/null || exit 1
