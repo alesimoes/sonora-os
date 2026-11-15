@@ -3,6 +3,7 @@
 
 #include <QVariantMap>
 #include <algorithm>
+#include <chrono>
 
 namespace sonora::ui {
 
@@ -10,7 +11,15 @@ using session_files::CopyOutcome;
 
 SessionImportModel::SessionImportModel(ImportPlanner& planner, ImportCopier& copier,
                                        ImportApplier& applier, QObject* parent)
-    : QObject(parent), planner_(planner), copier_(copier), applier_(applier) {}
+    : QObject(parent), planner_(planner), copier_(copier), applier_(applier) {
+    timer_.setInterval(50);
+    connect(&timer_, &QTimer::timeout, this, &SessionImportModel::poll);
+    timer_.start();
+}
+
+void SessionImportModel::poll() {
+    if (running_ && job_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) finishNow();
+}
 
 SessionImportModel::~SessionImportModel() {
     cancel_ = true;

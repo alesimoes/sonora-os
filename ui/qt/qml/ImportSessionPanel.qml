@@ -43,6 +43,22 @@ Item {
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
             }
+            Row {
+                spacing: Theme.space2
+                TextInput {
+                    id: folderField
+                    objectName: "importSessionFolder"
+                    width: 480
+                    color: Theme.text
+                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                    onAccepted: panel.model.openSource(text)
+                }
+                SButton {
+                    objectName: "importSessionOpen"
+                    text: "Open"
+                    onClicked: panel.model.openSource(folderField.text)
+                }
+            }
             ListView {
                 objectName: "importSessionTracks"
                 width: parent.width

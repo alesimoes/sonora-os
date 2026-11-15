@@ -13,6 +13,7 @@
 #include <QString>
 #include <QVariantList>
 #include <atomic>
+#include <QTimer>
 #include <future>
 #include <set>
 #include <vector>
@@ -98,6 +99,8 @@ public:
     // Waits for the worker and applies, as the poll would. Tests, and the
     // app's timer.
     bool finishNow();
+    // Applies the result once the worker is done; the timer calls it.
+    void poll();
 
 signals:
     void tracksChanged();
@@ -128,6 +131,7 @@ private:
     QString refusal_;
     QString notes_;
     QString folder_;
+    QTimer timer_;
 };
 
 }  // namespace sonora::ui

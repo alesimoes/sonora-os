@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The real planner, copier and applier behind the Import Session Data panel
+// (ADR-0123 item 6): the source session read from disk, the files copied by
+// common/session_files, the Compound submitted as one undo step.
+#pragma once
+
+#include <functional>
+#include <string>
+
+#include "edit_controller.h"
+#include "session_import_model.h"
+#include "sonora/model/session_file.h"
+
+namespace sonora::ui {
+
+class DiskImportPlanner : public ImportPlanner {
+public:
+    explicit DiskImportPlanner(EditController& ctl) : ctl_(ctl) {}
+    bool open_source(const std::string& folder, std::string& error) override;
+    std::vector<session_files::ImportableTrack> tracks() override;
+    bool plan(const session_files::SessionImportRequest& request, session_files::ImportPlan& plan,
+              session_files::ImportRefusal& refusal) override;
+
+private:
+    EditController& ctl_;
+    model::Loaded source_;
+    bool open_ = false;
+};
+
+class DiskImportCopier : public ImportCopier {
+public:
+    explicit DiskImportCopier(std::function<std::string()> folder) : folder_(std::move(folder)) {}
+    session_files::CopyOutcome copy(const session_files::ImportPlan& plan,
+                                    const std::atomic<bool>& cancel,
+                                    const session_files::CopyProgressFn& progress,
+                                    session_files::CopyReport& report) override;
+
+private:
+    std::function<std::string()> folder_;
+};
+
+class ControllerImportApplier : public ImportApplier {
+public:
+    ControllerImportApplier(EditController& ctl, std::function<bool()> recording)
+        : ctl_(ctl), recording_(std::move(recording)) {}
+    bool take_open() override { return recording_(); }
+    bool apply(const model::Compound& ops) override;
+
+private:
+    EditController& ctl_;
+    std::function<bool()> recording_;
+};
+
+}  // namespace sonora::ui
