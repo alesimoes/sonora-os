@@ -18,6 +18,7 @@ SessionImportModel::SessionImportModel(ImportPlanner& planner, ImportCopier& cop
 }
 
 void SessionImportModel::poll() {
+    if (running_) emit progressChanged();
     if (running_ && job_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) finishNow();
 }
 
@@ -108,10 +109,11 @@ bool SessionImportModel::startImport() {
     progress_ = 0;
     running_ = true;
     report_ = {};
-    job_ = std::async(std::launch::async, [this] {
+    const std::string destination = applier_.destination();
+    job_ = std::async(std::launch::async, [this, destination] {
         return copier_.copy(plan_, cancel_, [this](const session_files::CopyProgress& p) {
             progress_ = p.bytes_total ? static_cast<int>(p.bytes_done * 100 / p.bytes_total) : 100;
-        }, report_);
+        }, report_, destination);
     });
     emit busyChanged();
     return true;

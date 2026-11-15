@@ -39,8 +39,9 @@ bool DiskImportPlanner::plan(const session_files::SessionImportRequest& request,
 session_files::CopyOutcome DiskImportCopier::copy(const session_files::ImportPlan& plan,
                                                   const std::atomic<bool>& cancel,
                                                   const session_files::CopyProgressFn& progress,
-                                                  session_files::CopyReport& report) {
-    return session_files::perform_copies(plan, folder_(), cancel, progress, report);
+                                                  session_files::CopyReport& report,
+                                                  const std::string& destination) {
+    return session_files::perform_copies(plan, destination, cancel, progress, report);
 }
 
 bool ControllerImportApplier::apply(const model::Compound& ops) {

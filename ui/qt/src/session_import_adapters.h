@@ -30,26 +30,26 @@ private:
 
 class DiskImportCopier : public ImportCopier {
 public:
-    explicit DiskImportCopier(std::function<std::string()> folder) : folder_(std::move(folder)) {}
     session_files::CopyOutcome copy(const session_files::ImportPlan& plan,
                                     const std::atomic<bool>& cancel,
                                     const session_files::CopyProgressFn& progress,
-                                    session_files::CopyReport& report) override;
-
-private:
-    std::function<std::string()> folder_;
+                                    session_files::CopyReport& report,
+                                    const std::string& destination) override;
 };
 
 class ControllerImportApplier : public ImportApplier {
 public:
-    ControllerImportApplier(EditController& ctl, std::function<bool()> recording)
-        : ctl_(ctl), recording_(std::move(recording)) {}
+    ControllerImportApplier(EditController& ctl, std::function<bool()> recording,
+                            std::function<std::string()> folder)
+        : ctl_(ctl), recording_(std::move(recording)), folder_(std::move(folder)) {}
+    std::string destination() override { return folder_(); }
     bool take_open() override { return recording_(); }
     bool apply(const model::Compound& ops) override;
 
 private:
     EditController& ctl_;
     std::function<bool()> recording_;
+    std::function<std::string()> folder_;
 };
 
 }  // namespace sonora::ui

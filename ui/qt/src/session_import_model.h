@@ -41,7 +41,8 @@ public:
     virtual session_files::CopyOutcome copy(const session_files::ImportPlan& plan,
                                             const std::atomic<bool>& cancel,
                                             const session_files::CopyProgressFn& progress,
-                                            session_files::CopyReport& report) = 0;
+                                            session_files::CopyReport& report,
+                                            const std::string& destination) = 0;
 };
 
 class ImportApplier {
@@ -49,6 +50,8 @@ public:
     virtual ~ImportApplier() = default;
     virtual bool take_open() = 0;
     virtual bool apply(const model::Compound& ops) = 0;
+    // The session folder the files land in, read on the UI thread.
+    virtual std::string destination() = 0;
 };
 
 class SessionImportModel : public QObject {

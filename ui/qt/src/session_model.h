@@ -200,6 +200,11 @@ class SessionModel : public QObject {
 public:
     // `synthetic_peaks`: the waveforms `peaks` draws are not the sources'
     // audio, and the window must say so whenever there is a region to draw.
+    // The import worker uses the adapters below: stop it before they go.
+    ~SessionModel() override {
+        delete session_import_;
+        session_import_ = nullptr;
+    }
     SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool synthetic_peaks,
                  QObject* parent = nullptr);
 

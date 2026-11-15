@@ -101,10 +101,10 @@ QObject* SessionModel::importer() {
 QObject* SessionModel::sessionImporter() {
     if (session_import_ == nullptr) {
         session_planner_ = std::make_unique<DiskImportPlanner>(ctl_);
-        session_copier_ = std::make_unique<DiskImportCopier>(
-            [this] { return engine_folder_.toStdString(); });
+        session_copier_ = std::make_unique<DiskImportCopier>();
         session_applier_ = std::make_unique<ControllerImportApplier>(
-            ctl_, [this] { return overlay_.recording; });
+            ctl_, [this] { return overlay_.recording; },
+            [this] { return engine_folder_.toStdString(); });
         session_import_ = new SessionImportModel(*session_planner_, *session_copier_,
                                                  *session_applier_, this);
         connect(session_import_, &SessionImportModel::imported, this, [this](int) { sync(); });

@@ -5,7 +5,9 @@
 // the ticked order to the planner, applies the Compound only after a
 // successful copy, and holds a refusal or failed copy without applying.
 #include <QCoreApplication>
+#include <atomic>
 #include <cstdio>
+#include <thread>
 
 #include "session_import_model.h"
 
@@ -49,7 +51,7 @@ struct FakeCopier : ImportCopier {
     CopyOutcome result = CopyOutcome::Done;
     int calls = 0;
     CopyOutcome copy(const ImportPlan&, const std::atomic<bool>&, const CopyProgressFn&,
-                     CopyReport& report) override {
+                     CopyReport& report, const std::string&) override {
         ++calls;
         if (result == CopyOutcome::Failed) report.message = "disk full";
         return result;
@@ -58,14 +60,49 @@ struct FakeCopier : ImportCopier {
 struct FakeApplier : ImportApplier {
     bool take = false;
     int applied = 0;
+    std::string dest = "/dest";
     bool take_open() override { return take; }
+    std::string destination() override { return dest; }
     bool apply(const model::Compound&) override { ++applied; return true; }
 };
+
+// Blocks until cancelled and records the destination it was handed.
+struct BlockingCopier : ImportCopier {
+    std::atomic<bool> started{false};
+    std::string seen;
+    CopyOutcome copy(const ImportPlan&, const std::atomic<bool>& cancel, const CopyProgressFn&,
+                     CopyReport&, const std::string& destination) override {
+        seen = destination;
+        started = true;
+        while (!cancel.load()) std::this_thread::yield();
+        return CopyOutcome::Cancelled;
+    }
+};
+
+// Destroying the model mid-copy cancels and joins the worker (it would
+// otherwise outlive the copier it calls), and the worker was given the
+// destination captured on the UI thread.
+int teardown_cancels_a_running_copy() {
+    FakePlanner planner;
+    FakeApplier applier;
+    BlockingCopier copier;
+    {
+        SessionImportModel m(planner, copier, applier);
+        CHECK(m.openSource("/x"));
+        m.toggle(1);
+        CHECK(m.startImport());
+        while (!copier.started.load()) std::this_thread::yield();
+        applier.dest = "/changed";
+    }
+    CHECK(copier.seen == "/dest");
+    return 0;
+}
 
 }  // namespace
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
+    if (teardown_cancels_a_running_copy() != 0) return 1;
     FakePlanner planner;
     FakeCopier copier;
     FakeApplier applier;
