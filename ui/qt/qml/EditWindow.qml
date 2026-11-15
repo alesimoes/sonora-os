@@ -18,6 +18,9 @@ Item {
     // Ruler scale for the roll drag. SessionModel does not expose the view's
     // frames-per-pixel yet, so this is the area's default, not the zoom.
     property real rollPixelsPerSecond: 100
+    // The transport's loop and punch ranges, drawn on the rulers; null where
+    // the transport is not wired, which draws neither band.
+    property var transport: null
     // A track header was right-clicked: the window draws the Track menu there.
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
@@ -209,6 +212,27 @@ Item {
                     session: edit.session
                     format: index
                     MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
+                    // Loop (neutral) and punch (record colour) ranges, hidden when unset.
+                    Rectangle {
+                        objectName: "loopBand" + index
+                        visible: edit.transport !== null && edit.transport.loopSet
+                        x: visible ? edit.transport.loopStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.loopEndSeconds - edit.transport.loopStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.bottom: parent.bottom
+                        color: Theme.textSecondary
+                        opacity: 0.8
+                    }
+                    Rectangle {
+                        objectName: "punchBand" + index
+                        visible: edit.transport !== null && edit.transport.punchSet
+                        x: visible ? edit.transport.punchStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.punchEndSeconds - edit.transport.punchStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.top: parent.top
+                        color: Theme.record
+                        opacity: 0.8
+                    }
                     // Option-drag sets pre/post-roll; plain press falls through above.
                     RollDragArea {
                         anchors.fill: parent

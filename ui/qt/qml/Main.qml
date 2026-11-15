@@ -102,6 +102,7 @@ Rectangle {
             shell: root.shell
             session: root.session
             mixer: root.mixer
+            transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
             onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
         }
