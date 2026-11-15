@@ -599,9 +599,9 @@ bool FakeEngine::name_folder(const std::string& file, std::string& why) {
         }
     }
     for (auto& [take, folder] : take_folders_) {
-        if (folder == folder_) folder = target.string();
+        if (folder == folder_) folder = target.generic_string();
     }
-    folder_ = target.string();
+    folder_ = target.generic_string();
     folder_untitled_ = false;
     announce_folder();
     return true;
@@ -659,7 +659,7 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
                 fs::copy_file(it->path(), to, fs::copy_options::skip_existing, type);
             }
         }
-        folder = made.lexically_normal().string();
+        folder = made.lexically_normal().generic_string();
         untitled = true;
         file.clear();
     }
@@ -693,7 +693,7 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
                 why = file + " is not a session folder: it has no \"Audio Files\" folder";
                 return false;
             }
-            folder = p.lexically_normal().string();
+            folder = p.lexically_normal().generic_string();
             untitled = true;
         } else if (!fs::is_regular_file(p, ec)) {
             why = "there is no session file at " + file;
@@ -704,7 +704,7 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
             // folder above.
             fs::path dir = p.parent_path();
             if (dir.filename() == "Session File Backups") dir = dir.parent_path();
-            folder = dir.lexically_normal().string();
+            folder = dir.lexically_normal().generic_string();
         }
     }
     // As engine/control: refused, the old session kept, when the new one's
@@ -1026,7 +1026,7 @@ bool FakeEngine::save_as(const std::string& op, std::string& why) {
     }
     if (!write_session(file, bytes, why)) return fail(why);
     if (!copy) {
-        folder_ = target.string();
+        folder_ = target.generic_string();
         folder_untitled_ = false;
         announce_folder();
     }

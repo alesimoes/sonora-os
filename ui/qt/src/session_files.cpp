@@ -99,6 +99,23 @@ QString default_templates_dir() {
         .filePath(QStringLiteral("sonora/Session Templates"));
 }
 
+std::string session_path_problem(const QString& root, const QString& name) {
+#ifdef _WIN32
+    constexpr qsizetype kMaxPathChars = 259;
+    const qsizetype need = QDir(root).absolutePath().size() + 1 + name.size() + 1 + name.size() +
+                           QStringLiteral(".sonora.tmp").size();
+    if (need > kMaxPathChars) {
+        return "the path to this session would be " + std::to_string(need) +
+               " characters, and Windows allows at most " + std::to_string(kMaxPathChars) +
+               "; use a shorter name or a shorter sessions folder";
+    }
+#else
+    Q_UNUSED(root);
+    Q_UNUSED(name);
+#endif
+    return {};
+}
+
 std::string session_name_problem(const QString& name) {
     if (name.trimmed().isEmpty()) return "a session needs a name";
     if (name != name.trimmed()) return "a session name cannot start or end with a space";
