@@ -13,9 +13,13 @@
 //
 // A loop wrap inside the block splits it at the wrap frame into segments,
 // each advanced with its own anchor; their transitions are merged with
-// offsets counted from the block's first frame.
+// offsets counted from the block's first frame. Only the first segment
+// applies the queued commands (Launcher::advance_held for the rest): a loop
+// shorter than the block wraps any number of times, and a command applied in
+// each segment would fill the merged list however large it were sized.
 
 #include "sonora/launch/launcher.h"
+#include "sonora/rt.h"
 
 #include <cstdint>
 #include <vector>
@@ -44,7 +48,7 @@ public:
 
     // Audio thread: no allocation, lock or throw. The list stays valid until
     // the next call.
-    TransitionList process(const BlockTransport& transport, std::uint32_t frames);
+    TransitionList process(const BlockTransport& transport, std::uint32_t frames) noexcept SONORA_RT;
 
     // Launch-clock frame of the next block's first frame.
     std::int64_t now() const { return clock_; }
@@ -56,7 +60,7 @@ private:
     static std::uint32_t segment_length(const BlockTransport& t, std::int64_t position,
                                         std::uint32_t remaining);
     void run_segment(const BlockTransport& t, std::int64_t position, std::uint32_t frames,
-                     std::uint32_t block_offset);
+                     std::uint32_t block_offset, bool first);
 
     Launcher& launcher_;
     std::vector<Transition> merged_;

@@ -83,7 +83,7 @@ bool StateMachineLauncher::arm_record(std::uint32_t track, std::uint32_t scene, 
 
 // ---- audio thread -----------------------------------------------------------
 
-void StateMachineLauncher::set_transport(const TransportSnapshot& t) {
+void StateMachineLauncher::set_transport(const TransportSnapshot& t) noexcept SONORA_RT {
     const bool moved = t.sample_rate != transport_.sample_rate ||
                        t.tempo_bpm != transport_.tempo_bpm ||
                        t.beats_per_bar != transport_.beats_per_bar ||
@@ -99,13 +99,25 @@ void StateMachineLauncher::set_transport(const TransportSnapshot& t) {
     }
 }
 
-TransitionList StateMachineLauncher::advance(std::int64_t block_start, std::uint32_t frames) {
+TransitionList StateMachineLauncher::advance(std::int64_t block_start,
+                                             std::uint32_t frames) noexcept SONORA_RT {
+    return step(block_start, frames, true);
+}
+
+TransitionList StateMachineLauncher::advance_held(std::int64_t block_start,
+                                                  std::uint32_t frames) noexcept SONORA_RT {
+    return step(block_start, frames, false);
+}
+
+TransitionList StateMachineLauncher::step(std::int64_t block_start, std::uint32_t frames,
+                                          bool drain) {
     transition_count_ = 0;
     dropped_ = 0;
     // Bounded by the capacity so a producer pushing while we drain cannot
     // keep the callback here.
     Command c;
-    for (std::size_t i = 0; i < queue_.capacity() && queue_.pop(c); ++i) apply(c, block_start);
+    for (std::size_t i = 0; drain && i < queue_.capacity() && queue_.pop(c); ++i)
+        apply(c, block_start);
     if (frames > 0) {
         for (std::uint32_t t = 0; t < grid_.tracks(); ++t) fire_due(t, block_start, frames);
     }

@@ -40,8 +40,10 @@ public:
                     std::uint32_t bars) override;
     std::uint64_t overruns() const override { return overruns_.load(std::memory_order_relaxed); }
 
-    void set_transport(const TransportSnapshot& t) override;
-    TransitionList advance(std::int64_t block_start, std::uint32_t frames) override;
+    void set_transport(const TransportSnapshot& t) noexcept SONORA_RT override;
+    TransitionList advance(std::int64_t block_start, std::uint32_t frames) noexcept SONORA_RT override;
+    TransitionList advance_held(std::int64_t block_start,
+                                std::uint32_t frames) noexcept SONORA_RT override;
     const LaunchGrid& grid() const override { return grid_; }
 
     // The producer reads this to stamp arrivals; a lock-free atomic or the
@@ -70,6 +72,7 @@ private:
     };
 
     bool enqueue(Command c);
+    TransitionList step(std::int64_t block_start, std::uint32_t frames, bool drain);
     void apply(const Command& c, std::int64_t now);
     void queue_start(std::uint32_t track, std::uint32_t scene, std::int64_t at);
     void queue_stop(std::uint32_t track, std::int64_t at);
