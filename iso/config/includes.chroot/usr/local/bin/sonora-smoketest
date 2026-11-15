@@ -330,7 +330,7 @@ gui_checks() {
   # many seconds.
   i=0
   FRAME_MS=""
-  while [ "$i" -lt $((60 * SLOW)) ] && [ -z "$FRAME_MS" ]; do
+  while [ "$i" -lt $((20 * SLOW)) ] && [ -z "$FRAME_MS" ]; do
     FRAME_MS="$(journalctl -b -u sonora-ui.service -o cat --no-pager 2>/dev/null |
       sed -n 's/.*first frame after \([0-9][0-9]*\) ms.*/\1/p' | tail -n 1)"
     [ -n "$FRAME_MS" ] || { i=$((i + 1)); sleep 1; }
@@ -357,7 +357,7 @@ gui_checks() {
   ENG_PID=""
   i=0
   stable=0
-  while [ "$i" -lt $((60 * SLOW)) ] && [ "$stable" -lt 3 ]; do
+  while [ "$i" -lt $((20 * SLOW)) ] && [ "$stable" -lt 3 ]; do
     cur="$(unit_pid sonora-engine.service)"
     if [ -n "$cur" ] && [ "$cur" != 0 ] && [ "$cur" = "$ENG_PID" ]; then
       stable=$((stable + 1))
