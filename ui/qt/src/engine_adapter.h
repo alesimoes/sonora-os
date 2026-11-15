@@ -160,11 +160,21 @@ struct LoudnessReading {
     uint32_t nonfinite = 0;
 };
 
-// StateView::frame: the transport and every track from one publish.
+// An aux return's or the Master's insert chain (state block layout 9,
+// ADR-0244): its slots and its latency, as a track's.
+struct ChainSnapshot {
+    uint32_t latency_frames = 0;
+    std::array<InsertSlotSnapshot, kInsertSlotCount> inserts{};   // slot A first
+};
+
+// StateView::frame: the transport, every track, every aux return and the
+// Master's chain from one publish.
 struct EngineFrame {
     LoudnessReading master_loudness;
     TransportSnapshot transport;
     std::vector<TrackSnapshot> tracks;   // info().track_count entries
+    std::vector<ChainSnapshot> buses;    // the engine's buses, the document's order
+    ChainSnapshot master;
 };
 
 // api::EventKind, spelled again for the same reason as TransportMode.
@@ -239,6 +249,13 @@ public:
     // and read 0 here, which only a post-fader meter on such a fake shows.
     virtual float take_post_peak(uint32_t index, uint32_t side) {
         (void)index;
+        (void)side;
+        return 0.0f;
+    }
+    // An aux return's post-fader peak (state layout 9, ADR-0244), by engine
+    // bus, side 0 left and 1 right, a cursor each. Not pure, as above.
+    virtual float take_aux_peak(uint32_t bus, uint32_t side) {
+        (void)bus;
         (void)side;
         return 0.0f;
     }

@@ -109,7 +109,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
 target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
-  src/insert_controller.h src/insert_controller.cpp
+  src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/send_controller.h src/send_controller.cpp
 )
@@ -528,6 +528,11 @@ add_executable(test_ui_inserts tests/test_inserts.cpp)
 target_link_libraries(test_ui_inserts PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_inserts COMMAND test_ui_inserts)
 set_tests_properties(ui_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Inserts on the aux returns and the Master, the returns' meters (ADR-0244).
+add_executable(test_ui_aux_inserts tests/test_aux_inserts.cpp)
+target_link_libraries(test_ui_aux_inserts PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_aux_inserts COMMAND test_ui_aux_inserts)
+set_tests_properties(ui_aux_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The side-chain key chooser's logic (ADR-0058): offered only to a plugin with
 # a key input, None plus every bus, one undo step, a loop refused, a stale bus.

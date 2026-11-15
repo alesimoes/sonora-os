@@ -173,29 +173,11 @@ std::string param_text(const api::PluginInfo& plugin, const api::PluginParam& p,
 
 InsertController::InsertController(TimelineDocument& doc) : doc_(doc) {}
 
-const TrackEdit* InsertController::track(int index) const {
-    const auto& ts = snapshot().edit->tracks;
-    if (index < 0 || index >= static_cast<int>(ts.size())) return nullptr;
-    return ts[static_cast<std::size_t>(index)].get();
-}
-
 const Insert* InsertController::insert_at(int t, int s) const {
     const TrackEdit* tr = track(t);
     if (tr == nullptr) return nullptr;
     for (const Insert& in : tr->inserts) {
         if (in.slot == s) return &in;
-    }
-    return nullptr;
-}
-
-const Insert* InsertController::find(Id insert, int* track_index) const {
-    const auto& ts = snapshot().edit->tracks;
-    for (std::size_t t = 0; t < ts.size(); ++t) {
-        for (const Insert& in : ts[t]->inserts) {
-            if (in.id != insert) continue;
-            if (track_index != nullptr) *track_index = static_cast<int>(t);
-            return &in;
-        }
     }
     return nullptr;
 }
@@ -244,13 +226,22 @@ bool InsertController::set_frame(const EngineFrame& f, bool alive) {
         now[i].latency = f.tracks[i].latency_frames;
         now[i].cells = f.tracks[i].inserts;
     }
+    // The returns' and the Master's chains (ADR-0244), after them.
+    std::vector<TrackState> chains(f.buses.size() + 1);
+    for (std::size_t b = 0; b < f.buses.size(); ++b) {
+        chains[b].latency = f.buses[b].latency_frames;
+        chains[b].cells = f.buses[b].inserts;
+    }
+    chains.back().latency = f.master.latency_frames;
+    chains.back().cells = f.master.inserts;
     const bool disabled = (f.transport.health_flags & kHealthPluginsDisabled) != 0;
     const auto comp = static_cast<int64_t>(f.transport.compensation_frames);
     const auto short_by = static_cast<int64_t>(f.transport.compensation_shortfall_frames);
-    const bool changed = !alive_ || now != tracks_ || disabled != plugins_disabled_ ||
+    const bool changed = !alive_ || now != tracks_ || chains != chains_ || disabled != plugins_disabled_ ||
                          comp != compensation_ || short_by != shortfall_;
     alive_ = true;
     tracks_ = std::move(now);
+    chains_ = std::move(chains);
     plugins_disabled_ = disabled;
     compensation_ = comp;
     shortfall_ = short_by;
@@ -271,8 +262,9 @@ SlotView InsertController::slot(int t, int s) const {
     uint32_t flags = 0;
     // The block may not have caught up with an edit shown ahead of the
     // engine's answer; a slot it says is empty tells nothing about this one.
-    if (alive_ && t < static_cast<int>(tracks_.size())) {
-        const InsertSlotSnapshot& b = tracks_[static_cast<std::size_t>(t)].cells[static_cast<std::size_t>(s)];
+    const TrackState* state = alive_ ? state_of(t) : nullptr;
+    if (state != nullptr) {
+        const InsertSlotSnapshot& b = state->cells[static_cast<std::size_t>(s)];
         if ((b.flags & kSlotPresent) != 0) {
             flags = b.flags;
             v.latency_frames = b.latency_frames;
@@ -303,8 +295,8 @@ SlotView InsertController::slot(int t, int s) const {
 }
 
 int64_t InsertController::track_latency(int t) const {
-    if (!alive_ || t < 0 || t >= static_cast<int>(tracks_.size())) return -1;
-    return tracks_[static_cast<std::size_t>(t)].latency;
+    const TrackState* state = alive_ ? state_of(t) : nullptr;
+    return state == nullptr ? -1 : state->latency;
 }
 
 // --- the chooser ---
@@ -383,7 +375,7 @@ bool InsertController::add(int t, int s, int plugin, std::string& why) {
     why = refusal(plugin, t);
     if (!why.empty()) return false;
     AddInsert op;
-    op.track = track(t)->id;
+    op.track = strip_id(t);
     op.insert = doc_.reserve_id();
     op.slot = static_cast<uint8_t>(s);
     op.plugin = ref_of(catalog_.plugins[static_cast<std::size_t>(plugin)]);
@@ -434,7 +426,7 @@ bool InsertController::move(int ft, int fs, int tt, int ts, std::string& why) {
               ". Choose the plugin there instead";
         return false;
     }
-    return doc_.submit(MoveInsert{in->id, to->id, static_cast<uint8_t>(ts)}, why);
+    return doc_.submit(MoveInsert{in->id, strip_id(tt), static_cast<uint8_t>(ts)}, why);
 }
 
 void InsertController::copy(int ft, int fs, int tt, int ts, Done done) {
@@ -455,7 +447,7 @@ void InsertController::copy(int ft, int fs, int tt, int ts, Done done) {
         return;
     }
     const Id source = in->id;
-    const Id to_track = track(tt)->id;
+    const Id to_track = strip_id(tt);
     const uint64_t generation = doc_.session_generation();
     doc_.flush_plugin_state(source, [this, source, to_track, ts, done, generation](
                                         bool flushed, const std::string& fw) {
@@ -469,7 +461,7 @@ void InsertController::copy(int ft, int fs, int tt, int ts, Done done) {
         // The same session may have moved on: find both ends again by id.
         int from_index = -1;
         const Insert* src = find(source, &from_index);
-        const int to_index = track_index(snapshot(), to_track);
+        const int to_index = strip_index(to_track);
         std::string why;
         if (src == nullptr) {
             done(false, "the insert to copy is gone");

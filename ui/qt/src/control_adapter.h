@@ -44,6 +44,7 @@ public:
     float take_peak(uint32_t index) override;
     float take_bus_peak(uint32_t side) override;
     float take_post_peak(uint32_t index, uint32_t side) override;
+    float take_aux_peak(uint32_t bus, uint32_t side) override;
     bool engine_alive(uint64_t now_ns) const override;
     uint64_t send_track_param(uint32_t track, api::ParamId param, float value,
                               api::Gesture gesture) override;

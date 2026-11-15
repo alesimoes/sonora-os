@@ -243,6 +243,10 @@ void ShellModel::feedMeter(MeterItem* m, bool alive, float dt) {
     bool ok = false;
     if (m->busSide() >= 0) {
         ok = feed_.bus(engine_, static_cast<std::size_t>(m->busSide()), peak);
+    } else if (m->auxBus() >= 0) {
+        // A return's meter is always after its fader, whatever the tracks'.
+        ok = feed_.aux(engine_, static_cast<std::size_t>(m->auxBus()),
+                       static_cast<std::size_t>(m->side() > 0 ? 1 : 0), peak);
     } else {
         const auto ch = static_cast<std::size_t>(m->channel());
         if (meter_point_ == MeterPoint::Pre) {
@@ -262,7 +266,7 @@ void ShellModel::setMeterPoint(MeterPoint p) {
     // The ballistics and the over latch belong to the point they were read
     // at: a clip before the fader says nothing about after it.
     for (MeterItem* m : meters_) {
-        if (m->busSide() < 0) m->reset();
+        if (m->busSide() < 0 && m->auxBus() < 0) m->reset();
     }
 }
 
