@@ -16,6 +16,11 @@ add_compile_options(
   $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wextra>
   $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
+# Executables read narrow strings as UTF-8 (tools/windows-utf8.manifest).
+if(MSVC)
+  add_link_options("/MANIFEST:EMBED" "/MANIFESTINPUT:${CMAKE_CURRENT_SOURCE_DIR}/tools/windows-utf8.manifest")
+endif()
+
 # The platform selection (ADR-0008 §3). linux builds everything the appliance
 # ships; neutral builds the modules that are standard C++17 only, which the
 # `portable` CI job compiles on Windows with MSVC; windows is reserved.
