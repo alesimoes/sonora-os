@@ -42,7 +42,9 @@
 namespace sonora::ui {
 
 enum class EditMode { Shuffle, Slip, Spot, Grid };
-enum class Tool { Smart, Trim, Select, Grab, Pencil };
+// Zoomer and Scrubber are view tools (ADR-0158, ADR-0219): they move the
+// view or the playhead and never touch the session, so they leave no undo step.
+enum class Tool { Smart, Trim, Select, Grab, Pencil, Zoomer, Scrubber };
 
 const char* edit_mode_name(EditMode m);
 const char* tool_name(Tool t);
@@ -316,6 +318,21 @@ public:
     const Drag& drag() const { return drag_; }
     // Esc during a gesture: nothing is submitted, the session is untouched.
     void cancel_drag() { drag_ = Drag{}; }
+
+    // The Zoomer and Scrubber's pointer, apart from press/move/release so the
+    // Edit tools' own gestures stay as they are. Each returns false when the
+    // current tool is not a view tool (the caller then uses press/move).
+    // `dt_us` is the time since the last move, from the event timestamps.
+    bool view_press(double x, double y);
+    bool view_move(double x, double y, int64_t dt_us);
+    bool view_release(double x, double y, bool alt);
+    bool is_view_tool() const { return tool_ == Tool::Zoomer || tool_ == Tool::Scrubber; }
+    // The Zoomer's rubber band while dragging, for the window to draw.
+    bool zoom_box(double& x0, double& y0, double& x1, double& y1) const;
+    // UI-side bounded audition: the signed speed (+-4x) the scrub asks for,
+    // 0 on release. Never reaches the audio thread but through transport.
+    using Auditioner = std::function<void(double speed)>;
+    void set_auditioner(Auditioner a) { audition_ = std::move(a); }
 
     // --- edit commands; each one operation at most ---
     bool separate(std::string& why);
@@ -941,6 +958,13 @@ private:
     Locator locate_;
     MarkerViewStore* marker_views_ = nullptr;
     TrackHider hide_tracks_;
+    Auditioner audition_;
+    // View tools (view_tool_gestures.cpp).
+    struct ViewDrag {
+        bool active = false;
+        double x0 = 0, y0 = 0, x = 0, y = 0;
+    };
+    ViewDrag view_drag_;
     uint64_t clipboard_serial_ = 0;
     model::Id spot_request_ = kNoId;
     const SampleSource* samples_ = nullptr;
