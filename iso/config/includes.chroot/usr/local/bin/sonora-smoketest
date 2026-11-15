@@ -42,13 +42,15 @@ fail() {
 # line, so the same image can be asserted against a real interface:
 #   sonora.expect_capture=18
 EXPECT_CAPTURE=1
-# sonora.gui: the display stack runs on tty1 and the session stands down.
+# The display stack runs on tty1 and the session stands down, unless the boot
+# carries sonora.nogui (the boot menu's text-mode entry; ADR-0118, owner
+# 2026-11-15). sonora.gui is still accepted and changes nothing.
 # sonora.expect_fallback: the harness broke the UI on purpose, so the display
 # fallback must have handed tty1 back to the session (ADR-0010 stage 1).
 # sonora.break_ui: this script breaks the UI itself, then expects the fallback
 # (ADR-0010 stage 1: an injected repeated UI failure ends on tty1 with the
-# session). It implies sonora.gui and sonora.expect_fallback.
-GUI=0
+# session). It implies sonora.expect_fallback, and the display stack.
+GUI=1
 EXPECT_FALLBACK=0
 BREAK_UI=0
 # sonora.virtualcard: load snd-dummy (26 capture channels) and record from it.
@@ -71,7 +73,7 @@ SLOW=1
 for word in $(cat /proc/cmdline); do
   case "$word" in
     sonora.expect_capture=*) EXPECT_CAPTURE="${word#sonora.expect_capture=}" ;;
-    sonora.gui) GUI=1 ;;
+    sonora.nogui) GUI=0 ;;
     sonora.virtualcard) VIRTUALCARD=1 ;;
     sonora.policycheck) POLICYCHECK=1 ;;
     sonora.expect_fallback) EXPECT_FALLBACK=1 ;;
@@ -87,8 +89,8 @@ if [ "$BREAK_UI" = 1 ]; then
   GUI=1
   EXPECT_FALLBACK=1
 fi
-# The engine runs from sonora-session, which under sonora.gui starts only
-# through the fallback.
+# The engine runs from sonora-session only under sonora.nogui or through the
+# fallback; otherwise from sonora-engine.service.
 SESSION_EXPECTED=1
 [ "$GUI" = 1 ] && [ "$EXPECT_FALLBACK" = 0 ] && SESSION_EXPECTED=0
 FLAG=/run/sonora-display-failed
@@ -175,7 +177,7 @@ else
   fail "engine pid changed: $PID_BEFORE then $PID_AFTER"
 fi
 else
-  echo "SMOKETEST info  sonora.gui without fallback: the engine runs as sonora-engine.service (checked with the display stack)"
+  echo "SMOKETEST info  display stack without fallback: the engine runs as sonora-engine.service (checked with the display stack)"
 fi
 
 # --- 3. the kernel is the real-time one ---
@@ -300,7 +302,8 @@ unit_running() {
     systemctl is-active --quiet "$1"
 }
 
-# sonora.gui without the fallback: the kiosk really runs (ADR-0118 decision 1).
+# The default boot without the fallback: the kiosk really runs (ADR-0118
+# decision 1).
 kiosk_running() {
   check "sonora-compositor.service loaded and active" unit_running sonora-compositor.service
   check "sonora-ui.service loaded and active" unit_running sonora-ui.service
@@ -402,7 +405,7 @@ done
 if [ "$GUI" = 1 ] && [ "$EXPECT_FALLBACK" = 1 ]; then
   # ADR-0010 stage 1 recovery: a failing UI must end with the engine on tty1,
   # never with a blank console.
-  echo "SMOKETEST info  sonora.gui with a broken UI; fallback expected"
+  echo "SMOKETEST info  display stack with a broken UI; fallback expected"
   fallback_ran
   check "sonora-compositor.service stopped after fallback" sh -c '! systemctl is-active --quiet sonora-compositor.service'
   check "sonora-ui.service not running after fallback" sh -c '! systemctl is-active --quiet sonora-ui.service'
@@ -410,29 +413,37 @@ if [ "$GUI" = 1 ] && [ "$EXPECT_FALLBACK" = 1 ]; then
   # shellcheck disable=SC2016 # expanded by the inner sh
   check "tty1 is the foreground VT" sh -c '[ "$(fgconsole)" = 1 ]'
 elif [ "$GUI" = 1 ]; then
-  echo "SMOKETEST info  sonora.gui set; display stack expected to run"
+  echo "SMOKETEST info  default boot; display stack expected to run"
   kiosk_running
   check "sonora-engine.service active (started before the UI)" systemctl is-active --quiet sonora-engine.service
+  # The engine starts without waiting for inputs (owner, 2026-11-15); a device
+  # situation it cannot start with must show here, not as a quiet restart loop
+  # behind a UI that says "engine away". Sampled before gui_checks' kills,
+  # which never touch the engine anyway.
+  ENGINE_RESTARTS="$(systemctl show -p NRestarts --value sonora-engine.service 2>/dev/null)"
+  echo "SMOKETEST info  sonora-engine.service restarts ${ENGINE_RESTARTS:-?}"
+  check "sonora-engine.service has not restarted" test "${ENGINE_RESTARTS:-x}" = 0
   check "display fallback did not run" test ! -e "$FLAG"
-  check "sonora-session.service not running under sonora.gui" sh -c '! systemctl is-active --quiet sonora-session.service'
+  check "sonora-session.service not running beside the display stack" sh -c '! systemctl is-active --quiet sonora-session.service'
   check "sonora-ui is executable" test -x /usr/local/bin/sonora-ui
   gui_checks
 else
-  # Default boot: the compositor must be enabled (so the flag alone turns it
-  # on) yet skipped, and the session must own tty1.
+  # sonora.nogui: the compositor must be enabled (so the default boot runs
+  # it) yet skipped, and the session must own tty1.
   # shellcheck disable=SC2016 # expanded by the inner sh
   check "sonora-compositor.service enabled" sh -c '[ "$(systemctl is-enabled sonora-compositor.service)" = enabled ]'
-  check "sonora-compositor.service skipped without sonora.gui" sh -c '! systemctl is-active --quiet sonora-compositor.service'
-  check "sonora-ui.service skipped without sonora.gui" sh -c '! systemctl is-active --quiet sonora-ui.service'
+  check "sonora-compositor.service skipped under sonora.nogui" sh -c '! systemctl is-active --quiet sonora-compositor.service'
+  check "sonora-ui.service skipped under sonora.nogui" sh -c '! systemctl is-active --quiet sonora-ui.service'
+  check "sonora-engine.service skipped under sonora.nogui" sh -c '! systemctl is-active --quiet sonora-engine.service'
 fi
 # Both units claim tty1, so they must never be startable together: their
 # kernel-command-line conditions have to be opposites. Read from the unit text:
 # systemd exposes conditions only as the Conditions= array, so
 # `systemctl show -p ConditionKernelCommandLine` printed nothing and this
 # check failed the first boot of a built image (2026-11-03).
-check "session and compositor have opposite sonora.gui conditions" sh -c \
-  'systemctl cat sonora-session.service | grep -Eq "^ConditionKernelCommandLine=\|?!sonora\.gui$" &&
-   systemctl cat sonora-compositor.service | grep -Eq "^ConditionKernelCommandLine=sonora\.gui$"'
+check "session and compositor have opposite sonora.nogui conditions" sh -c \
+  'systemctl cat sonora-session.service | grep -Eq "^ConditionKernelCommandLine=\|?sonora\.nogui$" &&
+   systemctl cat sonora-compositor.service | grep -Eq "^ConditionKernelCommandLine=!sonora\.nogui$"'
 
 # --- 6. an installed system (ADR-0032) ---
 if [ "$EXPECT_INSTALLED" = 1 ]; then

@@ -35,6 +35,12 @@
 # The binary mirrors stay live on purpose: they are what the shipped system's
 # sources.list names, and a frozen source there would never get a security fix.
 #
+# The default entry boots the display stack (ADR-0118, owner 2026-11-15). The
+# second, live-build's "fail-safe mode" entry, is the text-mode and safe boot:
+# sonora.nogui hands tty1 to the session and its terminal UI, nomodeset keeps a
+# GPU driver that hangs the screen out of the way, and no quiet, so the boot
+# says what it is doing. Same user and persistence, so the takes are the same.
+#
 # --firmware-chroot false: live-build's default reads the archive's Contents
 # files and installs every package shipping a file under lib/firmware, contrib
 # included. That added firmware-b43-installer, whose postinst downloads the
@@ -61,6 +67,7 @@ lb config noauto \
   --firmware-binary false \
   --binary-images iso-hybrid \
   --bootappend-live "boot=live components quiet splash persistence username=sonora hostname=sonora threadirqs" \
+  --bootappend-live-failsafe "boot=live components persistence username=sonora hostname=sonora threadirqs sonora.nogui nomodeset" \
   --debian-installer none \
   --iso-application "SonoraOS" \
   --iso-publisher "SonoraOS" \
