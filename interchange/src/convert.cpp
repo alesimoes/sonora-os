@@ -50,8 +50,28 @@ bool has_ext(const std::string& p, const char* ext) {
            });
 }
 
+// An AAF that points at "../res/x.wav" loses that directory when the mapper
+// rewrites a path outside the session; the file is then looked for by name in
+// the AAF's folder, its parent and their direct subfolders. Bounded, because
+// the folder is the user's own but the count is not ours to trust.
+bool find_by_name(const fs::path& root, const std::string& base, fs::path& found) {
+    std::error_code ec;
+    int seen = 0;
+    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+         !ec && it != end; it.increment(ec)) {
+        if (++seen > 2000) return false;
+        if (it.depth() >= 2) it.disable_recursion_pending();
+        if (it->path().filename() == base && it->is_regular_file(ec)) {
+            found = it->path();
+            return true;
+        }
+    }
+    return false;
+}
+
 // The mapper names a source "Audio Files/<name>"; the file itself sits beside
-// the .aaf, in its own Audio Files/ or Media/, or at the path the AAF gave.
+// the .aaf, in its own Audio Files/ or Media/, at the path the AAF gave, or
+// (last resort) under a neighbouring folder such as res/.
 bool find_essence(const fs::path& aaf_dir, const std::string& rel, fs::path& found) {
     const std::string base = fs::path(rel).filename().string();
     for (const fs::path& c : {aaf_dir / rel, aaf_dir / base, aaf_dir / "Audio Files" / base,
@@ -62,7 +82,8 @@ bool find_essence(const fs::path& aaf_dir, const std::string& rel, fs::path& fou
             return true;
         }
     }
-    return false;
+    return find_by_name(aaf_dir, base, found) ||
+           (aaf_dir.has_parent_path() && find_by_name(aaf_dir.parent_path(), base, found));
 }
 
 // A missing file is an error naming it, never a silent gap.
