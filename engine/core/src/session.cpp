@@ -417,6 +417,8 @@ Session::Session(SessionConfig cfg)
     feeds_node_.reset(new uint8_t[scratch_buffers_ + 1]());
     feeds_track_.reset(new uint8_t[tracks + 1]());
     aux_solo_.reset(new uint8_t[max_buses_ + 1]());
+    aux_fader_seen_.reset(new uint64_t[max_buses_ + 1]());
+    aux_chain_seen_.reset(new uint64_t[max_buses_ + 1]());
     edge_ramps_.allocate(tracks, max_buses_, cfg_.sample_rate / 1000 * kEdgeRampMs);
     fade_buf_.reset(new float[2 * static_cast<std::size_t>(max_block_)]());
     aux_gain_.reset(new float[2 * static_cast<std::size_t>(max_buses_) + 2]());
@@ -1564,6 +1566,10 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
             vs_phase_ = reached - whole;
         }
     }
+    // Once for every begin(), after the whole mix (ADR-0012 §7.2 step 3):
+    // inside the last InsertChain node it was skipped whenever a late
+    // worker's fence dropped that node, and the hosts got no tick.
+    if (runner_ != nullptr) runner_->end();
     // An automated fader left its last applied coefficient in track_target_.
     for (std::size_t i = 0; i < 2 * tracks_.size(); ++i) track_gain_[i] = track_target_[i];
     for (std::size_t e = 0; e < tracks_.size(); ++e) {
@@ -1865,13 +1871,16 @@ void Session::step_meter_reset() noexcept SONORA_RT {
     }
     // Each meter clears its histograms inside its own process() of this
     // callback, so the flags raised here are the callback's whole share.
-    const std::size_t total = tracks_.size() + 1;
+    // The master, the tracks, then the returns (ADR-0244).
+    const std::size_t total = tracks_.size() + 1 + max_buses_;
     for (uint32_t budget = kMeterResetsPerCallback; budget != 0 && meter_reset_next_ < total;
          --budget, ++meter_reset_next_) {
         if (meter_reset_next_ == 0) {
             master_meter_.request_reset();
-        } else {
+        } else if (meter_reset_next_ <= tracks_.size()) {
             track_meters_[meter_reset_next_ - 1].request_reset();
+        } else {
+            aux_meters_[meter_reset_next_ - 1 - tracks_.size()].request_reset();
         }
     }
 }
@@ -1998,7 +2007,6 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                         }
                     }
                 }
-                if (runner_ != nullptr && ni == plan.last_insert_node) runner_->end();
                 return;
             }
             case NodeKind::TrackFader: {
@@ -2757,6 +2765,9 @@ bool Session::plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT {
     // would reserve past node_params_: the counts must sum to no more than
     // the lanes there are.
     uint32_t node_lanes = 0;
+    // One Master chain per plan; per bus, one AuxFader and one chain
+    // (ADR-0244): each writes state of its own, a meter or a host channel.
+    bool master_chain_seen = false;
     for (uint32_t ni = 0; ni < plan.node_count; ++ni) {
         const PlanNode& node = plan.nodes[ni];
         if (node.scratch_buffer >= scratch_buffers_) return false;
@@ -2798,10 +2809,17 @@ bool Session::plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT {
                     case ChainStrip::Track:
                         if (node.track >= plan.track_count) return false;
                         break;
-                    case ChainStrip::Bus:
+                    case ChainStrip::Bus: {
                         if (node.track >= max_buses_) return false;
-                        [[fallthrough]];
+                        uint64_t& seen = aux_chain_seen_[node.track];
+                        if (seen == bounds_pass_) return false;
+                        seen = bounds_pass_;
+                        if (node.key_channels != 0 || node.plugin_lane_count != 0) return false;
+                        break;
+                    }
                     case ChainStrip::Master:
+                        if (master_chain_seen) return false;
+                        master_chain_seen = true;
                         if (node.key_channels != 0 || node.plugin_lane_count != 0) return false;
                         break;
                     default:
@@ -2811,10 +2829,14 @@ bool Session::plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT {
             case NodeKind::AuxSum:
                 if (node.track >= max_buses_) return false;
                 break;
-            case NodeKind::AuxFader:
+            case NodeKind::AuxFader: {
                 if (node.track >= max_buses_) return false;
                 if (node.input_edge_count != 1) return false;
+                uint64_t& seen = aux_fader_seen_[node.track];
+                if (seen == bounds_pass_) return false;
+                seen = bounds_pass_;
                 break;
+            }
             case NodeKind::BusSum:
             case NodeKind::HardwareOut:
                 break;

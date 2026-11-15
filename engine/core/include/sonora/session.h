@@ -1113,6 +1113,9 @@ private:
     // Per engine track, the plan_in_bounds() pass that last saw a source
     // node for it.
     std::unique_ptr<uint64_t[]> source_seen_;
+    // The same per engine bus, for its AuxFader and its chain (ADR-0244).
+    std::unique_ptr<uint64_t[]> aux_fader_seen_;
+    std::unique_ptr<uint64_t[]> aux_chain_seen_;
     uint64_t bounds_pass_ = 0;
     uint32_t max_block_ = 0;
     uint32_t scratch_buffers_ = 0;           // the most nodes a plan has
