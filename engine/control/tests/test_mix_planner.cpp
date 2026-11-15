@@ -501,6 +501,37 @@ int test_reverb_delay() {
     CHECK(vsend.strip == vocal && vsend.mix.level_db == -14.0f);
     CHECK(check_apply_and_undo(r, plan, true) == 0);
 
+    // Each aux carries its effect as an AddInsert on the bus, after the bus
+    // it needs, with the suggested settings; accepting the plan puts them on
+    // the returns (ADR-0244), and the preview is the applied state.
+    {
+        std::size_t inserts = 0;
+        for (std::size_t i = 0; i < plan.steps.size(); ++i) {
+            const auto* ai = model::get_if<AddInsert>(&plan.steps[i].op);
+            if (ai == nullptr) continue;
+            ++inserts;
+            CHECK(!plan.steps[i].needs.empty());
+            const auto* ab = model::get_if<AddBus>(&plan.steps[plan.steps[i].needs[0]].op);
+            CHECK(ab != nullptr && ai->track == ab->bus && ai->slot == 0);
+            CHECK(ai->plugin.id == "urn:sonora:native:reverb" ||
+                  ai->plugin.id == "urn:sonora:native:delay");
+        }
+        CHECK(inserts == 3);
+        PlanReceipt rc;
+        CHECK(accept_plan(r.h, plan, Selection::all(plan), rc, error));
+        std::size_t on_buses = 0;
+        for (const Bus& b : r.h.current().edit->buses) {
+            if (b.name == "Vocal Reverb") {
+                CHECK(b.inserts.size() == 1 && b.inserts[0].plugin.id == "urn:sonora:native:reverb");
+                CHECK(b.inserts[0].plugin.name == "Sonora Reverb");
+            }
+            on_buses += b.inserts.size();
+        }
+        CHECK(on_buses == 3);
+        CHECK(undo_plan(r.h, rc, error));
+        for (const Bus& b : r.h.current().edit->buses) CHECK(b.inserts.empty());
+    }
+
     // The same session at 60 bpm: the times follow the tempo.
     SessionSettings slow = r.h.current().settings;
     slow.tempo[0].bpm = 60.0f;
