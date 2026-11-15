@@ -98,6 +98,7 @@ namespace sonora {
 class ActiveFolder;
 class FactoryPresetReader;
 class PlaybackController;
+class PluginEditors;
 class PluginHosting;
 class PluginScanner;
 class SessionSaver;
@@ -561,6 +562,14 @@ private:
     // Its document operations (editor gestures) applied and sent.
     void apply_hosting_ops(std::vector<model::Operation>& ops);
     bool hosting_tried_ = false;
+    // Plug-in editors (ADR-0088): built with hosting_ and released before
+    // it. Its events go to every client each turn; the editors that stand
+    // are sent to a client that attaches.
+    std::unique_ptr<PluginEditors> editors_;
+    void post_editor_events();
+    // Every editor Closed with `why`, said, and the service released: the
+    // hosts are about to go.
+    void release_editors(const std::string& why);
     // Play from a freshly opened session, held until its plug-ins have
     // loaded or failed, or until open_deadline_ms_ (the owner's decision of
     // 2026-10-18). Record is never held.

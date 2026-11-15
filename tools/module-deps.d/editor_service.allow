@@ -1,0 +1,4 @@
+# plugins.host.editors (ADR-0088, amendment of 2026-11-15): engine/control
+# implements the editor service's EditorHost over PluginHosting. Folded into
+# tools/module-deps.allow once that file is free.
+engine/control -> engine/editor_service

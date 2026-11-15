@@ -35,7 +35,8 @@ EngineSettings sample() {
 }
 
 int round_trip() {
-    CHECK(kProtocolVersion == 71);
+    // Engine settings arrived in 71; test_wire.cpp pins the current number.
+    CHECK(kProtocolVersion >= 71);
     std::string bytes;
     std::string error;
 
