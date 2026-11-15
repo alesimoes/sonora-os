@@ -37,6 +37,7 @@
 #include "sample_window.h"
 #include "scenes/screenshot_scene.h"
 #include "session_model.h"
+#include "stem_split_controller.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
 #include "sonora/api/render.h"
@@ -913,6 +914,17 @@ int main(int argc, char** argv) {
     }
     view.rootObject()->setProperty("transport", QVariant::fromValue(&transport));
     view.rootObject()->setProperty("io", QVariant::fromValue(&io));
+    // Split into stems (ADR-0223) on the real session: its selected region,
+    // its folder and the undoable importer.
+    sonora::stems::WavStemWriter stem_writer;
+    sonora::ui::StemSplitController stem_split(
+        stem_writer, sonora::ui_stems::default_separator_factory(),
+        sonora::ui::session_stem_capture(session.controller(), [&session] {
+            return session.engineFolder().toStdString();
+        }));
+    stem_split.setHasRegion(
+        [&session] { return sonora::ui::session_has_region(session.controller()); });
+    view.rootObject()->setProperty("stemSplit", QVariant::fromValue(&stem_split));
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     // One line, for the boot-time check (ADR-0010 migration, stage 1).
