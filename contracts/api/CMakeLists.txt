@@ -64,6 +64,11 @@ add_executable(test_api_engine_settings_wire tests/test_engine_settings_wire.cpp
 target_include_directories(test_api_engine_settings_wire PRIVATE testing/include)
 target_link_libraries(test_api_engine_settings_wire PRIVATE sonora_api)
 add_test(NAME api_engine_settings_wire COMMAND test_api_engine_settings_wire)
+# The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76).
+add_executable(test_api_record_folder_wire tests/test_record_folder_wire.cpp)
+target_include_directories(test_api_record_folder_wire PRIVATE testing/include)
+target_link_libraries(test_api_record_folder_wire PRIVATE sonora_api)
+add_test(NAME api_record_folder_wire COMMAND test_api_record_folder_wire)
 
 add_executable(test_api_state_view tests/test_state_view.cpp)
 target_link_libraries(test_api_state_view PRIVATE sonora_api)

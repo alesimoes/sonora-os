@@ -30,6 +30,11 @@ public:
         EngineSettingsReport r;
         r.seq = request.seq;
         r.refusal = validate(request.settings, r.reason);
+        if (r.refusal == SettingsRefusal::None && !folder_refusal_.empty() &&
+            request.settings.record_folder != held_.record_folder) {
+            r.refusal = SettingsRefusal::RecordFolder;
+            r.reason = folder_refusal_;
+        }
         if (r.refusal == SettingsRefusal::None && fail_store_) {
             r.refusal = SettingsRefusal::NotStored;
             r.reason = "the engine's preferences file could not be written";
@@ -58,6 +63,9 @@ public:
     void open_session() { running_.automatch_ms = held_.automatch_ms; }
     // The next valid set is refused NotStored, as a full disk would make it.
     void fail_store(bool fail) { fail_store_ = fail; }
+    // A new record folder is refused with `reason`, as the engine's own
+    // check refuses one it cannot make or write in; empty: taken.
+    void refuse_record_folder(std::string reason) { folder_refusal_ = std::move(reason); }
 
     const EngineSettings& held() const { return held_; }
     int sets() const { return sets_; }
@@ -77,6 +85,7 @@ private:
     EngineSettings running_;
     EngineSettings held_;
     bool fail_store_ = false;
+    std::string folder_refusal_;
     int sets_ = 0;
     int refusals_ = 0;
     std::string last_reason_;

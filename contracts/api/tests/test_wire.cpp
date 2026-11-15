@@ -472,7 +472,8 @@ void version_check() {
     // 71: EngineSettingsSet and EngineSettingsReport (ADR-0204; 70 is another PR's).
     // 73: plugin.editor.open and .close, EventKind::PluginEditor (ADR-0088).
     // 74: aux and Master insert chains, state layout 10 (ADR-0244).
-    CHECK(kProtocolVersion == 74);
+    // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
+    CHECK(kProtocolVersion == 76);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -485,7 +486,7 @@ void version_check() {
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 74 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 76 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a

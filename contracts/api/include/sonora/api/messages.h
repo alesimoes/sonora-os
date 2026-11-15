@@ -249,7 +249,13 @@ namespace sonora::api {
 //   carries `inserts`, its edit state `master_inserts` (window format 22);
 //   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
 //   state block is layout 10. A peer of 73 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 74;
+// 76 (ADR-0204 amendment of 2026-11-15, the default record folder; the
+//   coordinator reserved it, 74 and 75 being other work's): EngineSettings
+//   carries `record_folder` after the buffer, and SettingsRefusal has
+//   RecordFolder (7), which an older decoder refuses as unknown. A peer of
+//   75 or lower is refused at Hello, so neither side meets a settings
+//   message of the other length.
+constexpr uint32_t kProtocolVersion = 76;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
