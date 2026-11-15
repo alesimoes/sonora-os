@@ -61,6 +61,7 @@ class EngineSettingsControls : public QObject {
     Q_PROPERTY(QString device READ device NOTIFY changed)
     Q_PROPERTY(QString buffer READ buffer NOTIFY changed)
     Q_PROPERTY(QString recordFolder READ recordFolder NOTIFY changed)
+    Q_PROPERTY(bool recordFolderInUse READ recordFolderInUse NOTIFY changed)
     Q_PROPERTY(QObject* recordFolderPicker READ recordFolderPickerObject CONSTANT)
     Q_PROPERTY(QString pendingText READ pendingText NOTIFY changed)
     Q_PROPERTY(QString refusal READ refusal NOTIFY changed)
@@ -89,6 +90,9 @@ public:
     QString device() const;
     QString buffer() const;
     QString recordFolder() const;
+    // False while the engine holds a folder new sessions do not go to
+    // (kSettingsPendingRecordFolder): the row must not claim they do.
+    bool recordFolderInUse() const { return (pending_ & api::kSettingsPendingRecordFolder) == 0; }
     FolderPicker* recordFolderPicker() { return &picker_; }
     QObject* recordFolderPickerObject() { return &picker_; }
     QString pendingText() const;

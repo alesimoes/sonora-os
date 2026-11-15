@@ -644,8 +644,10 @@ int main(int argc, char** argv) {
     engine_settings.set_sender([&engine](const api::EngineSettingsSet& set) {
         return engine.send_settings(set);
     });
-    engine.setSettingsSink([&engine_settings](const api::EngineSettingsReport& report) {
+    engine.setSettingsSink([&engine_settings, &session](const api::EngineSettingsReport& report) {
         engine_settings.on_report(report);
+        // Sessions saved in the record folder are found by File > Open.
+        session.setRecordFolder(QString::fromStdString(report.settings.record_folder));
     });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {

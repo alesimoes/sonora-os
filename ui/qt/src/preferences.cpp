@@ -249,6 +249,11 @@ QString EngineSettingsControls::pendingText() const {
     if (pending_ & api::kSettingsPendingRestart) {
         parts << QStringLiteral("the device and buffer apply when the engine next starts");
     }
+    if (pending_ & api::kSettingsPendingRecordFolder) {
+        parts << QStringLiteral("the record folder is not in use: new sessions go to the "
+                                "sessions folder (its drive was missing at start, or the "
+                                "engine was started with --sessions); choose it again to use it");
+    }
     return parts.join(QStringLiteral("; "));
 }
 

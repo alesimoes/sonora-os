@@ -7,6 +7,8 @@
 // chooser browses folders, skipping hidden ones, opening where a folder
 // that is gone used to be. The real QML, with engineSettings in its context.
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -130,6 +132,66 @@ int the_chooser_browses() {
     return 0;
 }
 
+int not_in_use_is_said() {
+    EngineSettingsControls m;
+    api::FakeEngineSettings fake;
+    int sent = 0;
+    wire(m, fake, sent);
+    CHECK(m.set("recordfolder", "/media/usb/Takes") && m.recordFolderInUse());
+    CHECK(!m.pendingText().contains("record folder"));
+    // The engine started without the drive: held, but new sessions go to
+    // the sessions folder, and the window says so instead of claiming it.
+    fake.record_folder_unusable();
+    m.on_report(fake.report());
+    CHECK(m.recordFolder() == "/media/usb/Takes" && !m.recordFolderInUse());
+    CHECK(m.pendingText().contains("record folder is not in use"));
+    CHECK(m.pendingText().contains("sessions folder"));
+    // Chosen again once it is there: in use.
+    CHECK(m.set("recordfolder", m.recordFolder()) && m.recordFolderInUse());
+    return 0;
+}
+
+bool write_file(const QString& path) {
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) return false;
+    QFile f(path);
+    return f.open(QIODevice::WriteOnly) && f.write("x") == 1;
+}
+
+int open_lists_the_record_folder() {
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QDir root(tmp.path());
+    const QString sessions = root.filePath("Sessions");
+    const QString takes = root.filePath("Takes");
+    CHECK(write_file(sessions + "/Old/Old.sonora"));
+    // A session saved in the record folder, and an Untitled recording the
+    // engine left there with a take and no session file.
+    CHECK(write_file(takes + "/Song/Song.sonora"));
+    CHECK(write_file(takes + "/Untitled/Audio Files/Audio 1_01.wav"));
+
+    ModelDocument doc(make_empty_session(2, kRate));
+    SyntheticPeakSource peaks(kRate, 120.0);
+    SessionModel session(doc, peaks, true);
+    session.setSessionsDir(sessions);
+    const auto names = [](const QVariantList& list) {
+        QStringList out;
+        for (const QVariant& v : list) out << v.toMap().value("name").toString();
+        return out;
+    };
+    CHECK(names(session.sessionList()) == QStringList{"Old"});
+    CHECK(names(session.unsavedRecordingList()).isEmpty());
+
+    session.setRecordFolder(takes);
+    CHECK(names(session.sessionList()) == (QStringList{"Old", "Song"}));
+    CHECK(session.sessionList().at(1).toMap().value("file").toString() ==
+          takes + "/Song/Song.sonora");
+    CHECK(names(session.unsavedRecordingList()) == QStringList{"Untitled"});
+    // The record folder being the sessions folder lists nothing twice.
+    session.setRecordFolder(sessions + "/");
+    CHECK(names(session.sessionList()) == QStringList{"Old"});
+    return 0;
+}
+
 int the_window_row() {
     api::testing::FakeEngine::Config cfg;
     cfg.tracks = 2;
@@ -216,7 +278,10 @@ int the_window_row() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
-    if (the_row_follows_the_engine() || the_chooser_browses() || the_window_row()) return 1;
+    if (the_row_follows_the_engine() || not_in_use_is_said() || open_lists_the_record_folder() ||
+        the_chooser_browses() || the_window_row()) {
+        return 1;
+    }
     std::printf("ui preferences record folder: ok\n");
     return 0;
 }

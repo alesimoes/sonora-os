@@ -99,6 +99,8 @@ Rectangle {
         property string what
         property string value
         property bool browsable: false
+        // Held but not what the engine uses: shown in the caution colour.
+        property bool caution: false
         signal browse()
         spacing: Theme.space2
         width: parent.width
@@ -116,6 +118,7 @@ Rectangle {
             width: ev.width - 96 - Theme.space2 - (browseButton.visible ? browseButton.width + Theme.space2 : 0)
             height: 22
             text: ev.value
+            textColour: ev.caution ? Theme.caution : Theme.text
             editable: win.engineValues !== null && win.engineValues.reported
             onSubmitted: (typed) => {
                 if (win.engineValues.set(ev.what, typed)) evField.finish()
@@ -226,6 +229,7 @@ Rectangle {
                 label: "Record folder"; what: "recordfolder"
                 value: win.engineValues ? win.engineValues.recordFolder : ""
                 browsable: true
+                caution: win.engineValues ? !win.engineValues.recordFolderInUse : false
                 onBrowse: win.engineValues.browseRecordFolder()
             }
             FolderPickerPanel {
