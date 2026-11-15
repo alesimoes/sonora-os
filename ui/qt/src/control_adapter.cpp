@@ -204,7 +204,9 @@ void ControlAdapter::frame(EngineFrame& out) const {
                 ((f & api::kInsertFaulted) ? kSlotFaulted : 0u) |
                 ((f & api::kInsertMissing) ? kSlotMissing : 0u);
             o.inserts[slot].latency_frames = a.inserts[slot].latency_frames;
+            o.inserts[slot].touches_unmapped = a.inserts[slot].touches_unmapped;
         }
+        o.touches_lost = a.touches_lost;
     }
     const auto chain = [](const std::array<api::InsertSnapshot, api::kInsertSlots>& from,
                           uint32_t latency, ChainSnapshot& to) {
@@ -219,6 +221,7 @@ void ControlAdapter::frame(EngineFrame& out) const {
                                      ((f & api::kInsertFaulted) ? kSlotFaulted : 0u) |
                                      ((f & api::kInsertMissing) ? kSlotMissing : 0u);
             to.inserts[slot].latency_frames = from[slot].latency_frames;
+            to.inserts[slot].touches_unmapped = from[slot].touches_unmapped;
         }
     };
     out.buses.resize(state_.buses.size());

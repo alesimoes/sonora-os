@@ -234,6 +234,11 @@ public:
     void script_catalog(std::vector<PluginInfo> plugins);
     // The latency a plugin reports, by catalog id, for every insert of it.
     void script_plugin_latency(const std::string& plugin_id, uint32_t frames);
+    // Layout 9 counts as a host would publish them: touches of `insert`'s
+    // parameters the session could not map, and the touches a track's host
+    // lost. They only rise in the real engine; a script may set any value.
+    void script_touches_unmapped(uint64_t insert, uint32_t count) { touches_unmapped_[insert] = count; }
+    void script_touches_lost(uint32_t track, uint32_t count) { touches_lost_[track] = count; }
     // The plugin of `insert` published a frame (ADR-0057): sent to the client
     // as PluginTelemetry unless the engine's throttle would hold it back
     // (more than kTelemetryMaxHz, or a sequence the client has). Returns
@@ -458,6 +463,8 @@ private:
     uint64_t catalog_generation_ = 1;
     TelemetryThrottle telemetry_throttle_;
     std::map<std::string, uint32_t> plugin_latency_;   // by catalog id
+    std::map<uint64_t, uint32_t> touches_unmapped_;    // scripted, by insert id
+    std::map<uint32_t, uint32_t> touches_lost_;        // scripted, by track
     std::map<uint64_t, std::string> faults_;           // scripted, by insert id
     std::map<uint64_t, std::string> said_faults_;      // standing, as sent
     std::map<uint64_t, uint32_t> misses_;              // by insert id

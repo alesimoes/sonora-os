@@ -491,6 +491,19 @@ Rectangle {
             color: strip.insertInfo !== null && strip.insertInfo.latency > 0 ? Theme.textSecondary : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
+        // Touches the strip's plug-in host lost; absent while none were.
+        Text {
+            objectName: strip.isBus ? "" : "touchesLost" + strip.track
+            anchors { left: parent.left; bottom: parent.bottom }
+            height: 12
+            visible: strip.insertInfo !== null && strip.insertInfo.touchesLost > 0
+            text: strip.insertInfo !== null ? strip.insertInfo.touchesLostText : ""
+            color: Theme.alarm
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
+            ToolTip.visible: touchesHover.hovered
+            ToolTip.text: strip.insertInfo !== null ? strip.insertInfo.touchesLostNote : ""
+            HoverHandler { id: touchesHover }
+        }
         // A collapsed bank with a plugin in it says so.
         Text {
             objectName: strip.isBus ? "masterInsertsMore" : "insertsMore" + strip.track
