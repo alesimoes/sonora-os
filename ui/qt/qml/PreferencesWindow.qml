@@ -19,6 +19,7 @@ Rectangle {
     property Item mover: win
     // Absent in a scene that does not provide it: the rows then do not show.
     readonly property var engineValues: typeof engineSettings !== "undefined" ? engineSettings : null
+    readonly property var deviceValues: typeof audioDevices !== "undefined" ? audioDevices : null
 
     width: 440
     height: column.implicitHeight + 2 * Theme.space3
@@ -166,8 +167,8 @@ Rectangle {
         }
 
         // Facts only: what the engine runs with now, a row appearing only
-        // when its value exists. The device and buffer it is asked to use
-        // next are under ENGINE SETTINGS (ADR-0204).
+        // when its value exists. The buffer it is asked to use next is under
+        // ENGINE SETTINGS (ADR-0204), the device under AUDIO DEVICE (ADR-0248).
         Overline { text: "PLAYBACK ENGINE (SET WHEN THE ENGINE STARTS)" }
         Fact {
             objectName: "prefAudio"; label: "Format"; value: win.shell.formatText
@@ -176,6 +177,81 @@ Rectangle {
         Fact {
             objectName: "prefInputs"; label: "Inputs"; value: win.shell.trackCount + " tracks"
             visible: win.shell.trackCount > 0
+        }
+
+        // The device the engine records from (ADR-0248), from the engine's
+        // own list; Apply moves the stream while the engine runs, Refresh
+        // looks again for a card plugged in since. What is shown is what the
+        // engine says it uses, and a refused Apply holds its reason here.
+        Overline {
+            text: "AUDIO DEVICE"
+            visible: win.deviceValues !== null
+        }
+        Column {
+            objectName: "prefAudioDevice"
+            width: parent.width
+            spacing: Theme.space1
+            visible: win.deviceValues !== null
+            Text {
+                objectName: "prefAudioDeviceState"
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: !win.deviceValues ? ""
+                      : (win.deviceValues.available || win.deviceValues.reported)
+                        ? win.deviceValues.stateText
+                        : "This engine cannot change its audio device from here."
+                color: win.deviceValues && win.deviceValues.noDevice ? Theme.caution : Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall
+                       weight: win.deviceValues && win.deviceValues.noDevice ? Font.DemiBold : Font.Normal }
+            }
+            Text {
+                objectName: "prefAudioDevicePrompt"
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: win.deviceValues !== null && win.deviceValues.needsChoice
+                text: "Pick the interface to record from, then Apply."
+                color: Theme.caution
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+            Repeater {
+                model: win.deviceValues ? win.deviceValues.devices : []
+                SButton {
+                    required property string modelData
+                    required property int index
+                    objectName: "pref_device_" + index
+                    width: parent.width
+                    implicitHeight: 22
+                    alignLeft: true
+                    bold: index === win.deviceValues.currentIndex
+                    text: modelData + (index === win.deviceValues.currentIndex ? "  - in use" : "")
+                    active: index === win.deviceValues.selectedIndex
+                    onClicked: win.deviceValues.choose(index)
+                }
+            }
+            Row {
+                spacing: Theme.space1
+                SButton {
+                    objectName: "prefAudioDeviceRefresh"
+                    text: "Refresh"; implicitWidth: 72; implicitHeight: 22
+                    available: win.deviceValues !== null && win.deviceValues.available
+                    onClicked: win.deviceValues.refresh()
+                }
+                SButton {
+                    objectName: "prefAudioDeviceApply"
+                    text: "Apply"; implicitWidth: 72; implicitHeight: 22
+                    available: win.deviceValues !== null && win.deviceValues.canApply
+                    onClicked: win.deviceValues.apply()
+                }
+            }
+            Text {
+                objectName: "prefAudioDeviceRefusal"
+                width: parent.width
+                wrapMode: Text.Wrap
+                visible: text.length > 0
+                text: win.deviceValues ? win.deviceValues.refusal : ""
+                color: Theme.alarm
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
+            }
         }
 
         Overline { text: "CLICK / COUNT OFF (AT START)" }
@@ -214,10 +290,8 @@ Rectangle {
                 label: "AutoMatch time"; what: "automatch"
                 value: win.engineValues ? win.engineValues.automatch : ""
             }
-            EngineValue {
-                label: "Audio device"; what: "device"
-                value: win.engineValues ? win.engineValues.device : ""
-            }
+            // The device is picked under AUDIO DEVICE above; the buffer
+            // stays here, for the next start (ADR-0248).
             EngineValue {
                 label: "Buffer"; what: "buffer"
                 value: win.engineValues ? win.engineValues.buffer : ""

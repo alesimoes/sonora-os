@@ -47,6 +47,7 @@
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
 #include "sonora/settings_flags.h"
+#include "sonora/switchable_backend.h"
 
 namespace {
 
@@ -749,7 +750,10 @@ int main(int argc, char** argv) {
                 "  --record SECONDS  record for SECONDS, then exit (headless)\n"
                 "  --wait-for-inputs SECONDS\n"
                 "                    wait for a capture connection, or a USB\n"
-                "                    interface, before recording\n"
+                "                    interface, before recording (default 0: start at\n"
+                "                    once; with no device ready the engine starts\n"
+                "                    without one, says so, and opens it once it comes\n"
+                "                    or is picked in Preferences)\n"
                 "  --control-socket PATH\n"
                 "                    where interfaces connect (default\n"
                 "                    $XDG_RUNTIME_DIR/sonora/engine.sock)\n"
@@ -897,7 +901,9 @@ int main(int argc, char** argv) {
             all = probe->physical_capture_ports();
             if (!sonora::backend::select_device(all, capture_device, ports, why, over)) {
                 std::fprintf(stderr, "sonora: --tracks auto: %s\n", why.c_str());
-                return 1;
+                if (record_seconds > 0.0) return 1;
+                ports.clear();
+                break;
             }
             if (!ports.empty() || over) {
                 wait_left = std::max(0.0, wait_for_inputs_seconds - waited);
@@ -916,18 +922,22 @@ int main(int argc, char** argv) {
         if (channels == 0) {
             std::fprintf(stderr, "sonora: --tracks auto found no capture channels: %s.\n",
                          sonora::backend::describe_absent(all, capture_device).c_str());
-            return 1;
+            // Interactive starts anyway, at the default track count, and the
+            // operator picks a device (ADR-0248).
+            if (record_seconds > 0.0) return 1;
+            cfg.track_count = sonora::SessionConfig{}.track_count;
+        } else {
+            cfg.track_count = channels;
+            // Pinned by name, so a second card appearing before open() cannot
+            // change the device the session was sized to.
+            capture_device = ports.front().device;
+            if (!device_named && !ports.front().usb) {
+                onboard_notice = sonora::onboard_notice(capture_device);
+                std::fprintf(stderr, "sonora: %s\n", onboard_notice.c_str());
+            }
+            std::printf("sonora: %d capture channels detected on %s\n", channels,
+                        capture_device.c_str());
         }
-        cfg.track_count = channels;
-        // Pinned by name, so a second card appearing before open() cannot
-        // change the device the session was sized to.
-        capture_device = ports.front().device;
-        if (!device_named && !ports.front().usb) {
-            onboard_notice = sonora::onboard_notice(capture_device);
-            std::fprintf(stderr, "sonora: %s\n", onboard_notice.c_str());
-        }
-        std::printf("sonora: %d capture channels detected on %s\n", channels,
-                    capture_device.c_str());
     }
 
     // --dir and the tests keep the folder they name for every session;
@@ -993,7 +1003,10 @@ int main(int argc, char** argv) {
 
     // Declared after the session, so it is destroyed first: its destructor
     // deactivates, and the callback never outlives what it calls into.
-    const std::unique_ptr<AudioBackend> audio = make_backend(backend_name);
+    // The one backend the engine keeps; the stream moves between real ones
+    // under it when the operator picks another device (ADR-0248).
+    const auto audio = std::make_unique<sonora::SwitchableBackend>(
+        [backend_name]() { return make_backend(backend_name); });
     std::string backend_error;
     // Destroyed before `audio`, so every way out from here bounds the
     // backend's teardown; the explicit deactivate() calls below arm it first
@@ -1016,18 +1029,20 @@ int main(int argc, char** argv) {
                      session, backend_error) ||
         !audio->activate(backend_error)) {
         std::fprintf(stderr, "sonora: %s\n", backend_error.c_str());
-        return 1;
+        // Interactive starts with no device and says so; it opens one when
+        // the operator picks it or the audio comes up (ADR-0248).
+        if (record_seconds > 0.0) return 1;
     }
     audio->connect_inputs_in_order();
     int connected = wait_for_inputs(*audio, wait_left);
     // The wait is over with nothing connected, by the interface or by hand:
     // the laptop's own audio, if it is the only device, rather than an
     // engine that records nothing until the interface it may never get.
-    if (connected == 0 && !audio->fatal() && capture_device.empty()) {
+    if (connected == 0 && !audio->fatal() && capture_device.empty() && audio->has_backend()) {
         const sonora::Fallback fallback = sonora::fall_back_after_wait(*audio);
         if (!fallback.ok) {
             std::fprintf(stderr, "sonora: %s.\n", fallback.error.c_str());
-            return 1;
+            if (record_seconds > 0.0) return 1;
         }
         if (!fallback.device.empty()) {
             capture_device = fallback.device;
@@ -1048,14 +1063,15 @@ int main(int argc, char** argv) {
         // choice between interfaces that nobody made.
         std::vector<sonora::backend::PortInfo> chosen;
         std::string several;
+        // Interactive carries on and shows it, for the operator to pick a
+        // device (ADR-0248).
         if (device_named ||
             !sonora::backend::select_device(audio->physical_capture_ports(), "",
                                             chosen, several)) {
             std::fprintf(stderr, "sonora: %s.\n", why.c_str());
-            return 1;
-        }
-        // Headless says it once, as its refusal; interactive draws it.
-        if (record_seconds <= 0.0) {
+            if (record_seconds > 0.0) return 1;
+        } else if (record_seconds <= 0.0) {
+            // Headless says it once, as its refusal; interactive draws it.
             std::fprintf(stderr, "sonora: no capture ports are connected: %s.\n",
                          why.c_str());
         }
@@ -1147,7 +1163,10 @@ int main(int argc, char** argv) {
             server.post_event(e);
         };
         std::string fallback_error;
-        if (audio->connected_input_count() == 0) {
+        // No stream yet (no audio server, the card named not there): tried
+        // again each period, so the engine records once its audio comes up.
+        const bool open = audio->try_open(capture_device, fallback_error);
+        if (open && audio->connected_input_count() == 0) {
             audio->connect_inputs_in_order();
             // A device that appeared only after the wait gets the same
             // fallback; several are named on screen instead of exiting, so
@@ -1189,6 +1208,14 @@ int main(int argc, char** argv) {
                 late_usb_said = true;
             }
         }
+    };
+    control.devices = audio.get();
+    control.device_switched = [&](const std::string& device) {
+        capture_device = audio->in_use();
+        // The operator chose: the onboard fallback no longer stands.
+        onboard_notice.clear();
+        late_usb_said = false;
+        settings_store.use_device(device);
     };
 
     // The state block in shared memory that every interface maps read-only.

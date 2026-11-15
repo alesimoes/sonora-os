@@ -232,6 +232,9 @@ void TerminalView::tick(uint64_t /*now_ns*/) {
                 // worth a line here too, as the operator may be looking here.
                 if (e.flags == static_cast<uint32_t>(api::PluginEditorStatus::Failed) && !e.text.empty()) notices_.push_back("plug-in editor: " + e.text);
                 break;
+            // The device is picked in the Qt interface's Preferences; here
+            // InputsMissing already says when nothing is connected.
+            case api::EventKind::AudioDevices: break;
         }
     }
     // Model updates are for an editor's replica; this interface draws none.

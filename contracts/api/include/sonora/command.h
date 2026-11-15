@@ -462,6 +462,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // outcome is a PluginEditor event.
         {"plugin.editor.open", CommandTarget::Track, "Open a plugin's own editor", true},
         {"plugin.editor.close", CommandTarget::Track, "Close a plugin's own editor", true},
+        // --- the audio device (ADR-0248, protocol 78, api/audio_device.h) ---
+        {"audio.device.list", CommandTarget::None, "List the audio devices again"},
+        // Argument: the device id as the list names it; "" for the default.
+        {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
+         true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 

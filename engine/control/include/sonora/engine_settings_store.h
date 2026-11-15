@@ -45,6 +45,9 @@ public:
     // which a set then lifts only by changing the folder. Reported as
     // kSettingsPendingRecordFolder while it differs from the held one.
     void use_record_folder(std::string in_use, bool overridden);
+    // The device a select moved the stream to (ADR-0248): in use now, so a
+    // held device equal to it is not pending a restart.
+    void use_device(std::string device);
 
     const api::EngineSettings& held() const { return held_; }
     const api::EngineSettings& running() const { return running_; }

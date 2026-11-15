@@ -7,6 +7,7 @@ add_library(sonora_api STATIC
   src/state_block.cpp
   src/state_view.cpp
   src/automatch_wire.cpp
+  src/audio_device.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -46,6 +47,12 @@ add_test(NAME api_wire_automatch COMMAND test_api_wire_automatch)
 add_executable(test_api_plugin_editor tests/test_plugin_editor_wire.cpp)
 target_link_libraries(test_api_plugin_editor PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
+
+# The audio device list and select (ADR-0248, protocol 78): the event text
+# round-trip, the wire's refusals, the commands.
+add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
+target_link_libraries(test_api_audio_device PRIVATE sonora_api)
+add_test(NAME api_audio_device COMMAND test_api_audio_device)
 
 # The blocked-by-operator marker on PluginInfo::refusal (ADR-0065).
 add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)
