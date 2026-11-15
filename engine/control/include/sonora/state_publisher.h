@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "sonora/api/state_block.h"
+#include "sonora/bus_state_table.h"
 
 namespace sonora {
 
@@ -80,6 +81,10 @@ public:
     // open: kTransportRecordReady.
     void set_record_ready(bool on) { record_ready_.store(on, std::memory_order_relaxed); }
 
+    // The aux returns and the Master's chain (ADR-0244): set from the
+    // control thread, as the per-track words above are.
+    BusStateTable& buses() { return buses_; }
+
     uint64_t period_ns() const { return period_ns_; }
     uint64_t publishes() const { return publishes_.load(std::memory_order_relaxed); }
 
@@ -111,6 +116,10 @@ private:
     std::vector<uint32_t> clips_;
     std::vector<api::MeterFields> meters_;   // tracks, then the master
     std::vector<uint64_t> nonfinite_seen_;   // the same order
+    BusStateTable buses_;
+    std::vector<api::BusFields> bus_fields_;   // per engine bus
+    std::vector<float> aux_peaks_;             // bus * kPostPeakSides + side
+    std::vector<uint64_t> aux_nonfinite_seen_;
 
     std::atomic<bool> stop_{false};
     std::atomic<uint64_t> publishes_{0};

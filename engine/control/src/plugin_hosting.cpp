@@ -19,6 +19,7 @@
 
 #include "sonora/api/state_block.h"
 #include "sonora/json/json.h"
+#include "sonora/model/insert_strips.h"
 #include "sonora/plan_builder.h"
 #include "sonora/platform/process.h"
 #include "sonora/plugin/host_control.h"
@@ -130,10 +131,8 @@ std::string make_run_dir(std::string root, std::string& why) {
 }
 
 bool insert_in(const model::Snapshot& doc, model::Id insert) {
-    for (const auto& t : doc.edit->tracks)
-        for (const model::Insert& in : t->inserts)
-            if (in.id == insert) return true;
-    return false;
+    model::StripInsertAt at;
+    return model::find_strip_insert(*doc.edit, insert, at);
 }
 
 }  // namespace
@@ -562,7 +561,7 @@ bool PluginHosting::desired_spec(const model::TrackEdit& track, const model::Sna
 
 void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want) {
     const model::TrackEdit* track = nullptr;
-    for (const auto& t : doc.edit->tracks)
+    for (const auto& t : strips(doc))
         if (t->id == c.track) track = t.get();
     if (!track) return;
     std::vector<Member> spec_members;
@@ -697,7 +696,7 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
         it = it->first != 0 && !insert_in(doc, it->first) ? held_.erase(it) : std::next(it);
     if (opened) verify_plugin_files(doc);
     std::set<model::Id> seen;
-    for (const auto& tp : doc.edit->tracks) {
+    for (const auto& tp : strips(doc)) {
         const model::TrackEdit& t = *tp;
         const bool any_active =
             std::any_of(t.inserts.begin(), t.inserts.end(), [](const model::Insert& in) { return in.active; });
@@ -1224,7 +1223,7 @@ void PluginHosting::handle_host_message(model::Id track, const std::string& byte
                                                                      : n + count;
             };
             const model::TrackEdit* t = nullptr;
-            for (const auto& tp : doc.edit->tracks)
+            for (const auto& tp : strips(doc))
                 if (tp->id == track) t = tp.get();
             if (m.kind == pc::FaultKind::EventsDropped) {
                 add(touches_lost_[track], m.count);
@@ -1296,7 +1295,7 @@ uint64_t PluginHosting::request_states(model::Id only, const model::Snapshot& do
     for (auto& [track, cp] : chains_) {
         Chain& c = *cp;
         const model::TrackEdit* t = nullptr;
-        for (const auto& tp : doc.edit->tracks)
+        for (const auto& tp : strips(doc))
             if (tp->id == c.track) t = tp.get();
         for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
             const model::Id insert = c.running_spec[i].insert;
@@ -1495,7 +1494,7 @@ void PluginHosting::note_refused_states(Chain& c, const model::Snapshot& doc) {
 
 void PluginHosting::recompute_faults(const model::Snapshot& doc) {
     std::map<model::Id, std::string> faults;
-    for (const auto& tp : doc.edit->tracks) {
+    for (const auto& tp : strips(doc)) {
         const model::TrackEdit& t = *tp;
         for (const model::Insert& in : t.inserts) {
             if (!in.active) continue;
@@ -1592,7 +1591,7 @@ void PluginHosting::verify_plugin_files(const model::Snapshot& doc) {
     plugin_files_.open();
     const std::shared_ptr<const std::string> folder = session_.folder();
     if (!folder || folder->empty()) return;
-    for (const auto& tp : doc.edit->tracks) {
+    for (const auto& tp : strips(doc)) {
         for (const model::Insert& in : tp->inserts) {
             const model::InsertMix* m = doc.mix.find_insert(in.id);
             if (!m || !m->state || m->state->files.empty()) continue;
@@ -1765,6 +1764,23 @@ bool PluginHosting::host_value(model::Id insert, const std::string& key, float& 
         }
     }
     return false;
+}
+
+}  // namespace sonora
+
+namespace sonora {
+
+const std::vector<std::shared_ptr<const model::TrackEdit>>& PluginHosting::strips(
+    const model::Snapshot& doc) const {
+    if (strips_of_ == doc.edit) return strips_;
+    // Held, so the address is never another state's while it is the key.
+    strips_of_ = doc.edit;
+    strips_ = doc.edit->tracks;
+    for (const model::Bus& b : doc.edit->buses) {
+        if (!b.inserts.empty()) strips_.push_back(model::bus_chain_track(b));
+    }
+    if (!doc.edit->master_inserts.empty()) strips_.push_back(model::master_chain_track(*doc.edit));
+    return strips_;
 }
 
 }  // namespace sonora

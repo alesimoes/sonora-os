@@ -47,7 +47,11 @@ StatePublisher::StatePublisher(Session& session, const backend::AudioBackend* au
       post_peaks_(session.tracks().size() * api::kPostPeakSides, 0.0f),
       clips_(session.tracks().size(), 0),
       meters_(session.tracks().size() + 1),
-      nonfinite_seen_(session.tracks().size() + 1, 0) {
+      nonfinite_seen_(session.tracks().size() + 1, 0),
+      buses_(session.max_buses()),
+      bus_fields_(session.max_buses()),
+      aux_peaks_(std::size_t{session.max_buses()} * api::kPostPeakSides, 0.0f),
+      aux_nonfinite_seen_(session.max_buses(), 0) {
     for (std::size_t i = 0; i < session.tracks().size(); ++i) {
         input_connected_[i].store(false, std::memory_order_relaxed);
         track_latency_[i].store(0, std::memory_order_relaxed);
@@ -199,7 +203,22 @@ void StatePublisher::publish_once() {
                 insert_work_refused_[i * api::kInsertSlots + k].load(std::memory_order_relaxed);
         }
     }
-    writer_.publish(t, tracks_.data(), peaks_.data(), bus, post_peaks_.data());
+    // Every return's meter is taken, named by the document or not, so a bus
+    // added later starts from its own first publish (ADR-0244).
+    for (uint32_t b = 0; b < session_.max_buses(); ++b) {
+        dsp::TrackMeter& m = session_.aux_meter(b);
+        const uint64_t nf = m.nonfinite_samples();
+        const bool blown = nf != aux_nonfinite_seen_[b] && nf != 0;
+        aux_nonfinite_seen_[b] = nf;
+        for (uint32_t side = 0; side < api::kPostPeakSides; ++side) {
+            const float p = m.take_peak(side);
+            aux_peaks_[std::size_t{b} * api::kPostPeakSides + side] = blown ? api::kNonfinitePeak : p;
+        }
+    }
+    api::MixBusFields mix;
+    buses_.fill(mix, bus_fields_);
+    mix.peaks = aux_peaks_.data();
+    writer_.publish(t, tracks_.data(), peaks_.data(), bus, post_peaks_.data(), &mix);
     writer_.publish_meters(&meters_[master_at], meters_.data());
     publishes_.fetch_add(1, std::memory_order_relaxed);
 }
