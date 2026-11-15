@@ -166,6 +166,12 @@ add_executable(test_automation tests/test_automation.cpp)
 target_link_libraries(test_automation PRIVATE sonora_core)
 add_test(NAME automation COMMAND test_automation)
 
+# The AutoMatch time changed while the engine runs (ADR-0233): the glide
+# length follows the accepted time, a refusal keeps the old one, no heap.
+add_executable(test_automatch_live tests/test_automatch_live.cpp)
+target_link_libraries(test_automatch_live PRIVATE sonora_core)
+add_test(NAME automatch_live COMMAND test_automatch_live)
+
 # Region fades through process(): every shape in and out, the same output
 # however the roll is cut into blocks, a locate into a fade, a loop wrapping
 # from a fade out into a fade in, with no allocation in process().
