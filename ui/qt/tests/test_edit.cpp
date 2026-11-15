@@ -2089,7 +2089,13 @@ int test_save_failures() {
         OK(ok_doc.submit(SetSettings{s}, why));
         SessionModel ok_session(ok_doc, peaks, true);
         ok_session.setSessionsDir(dir.path());
-        OK(ok_session.saveSession(why));
+        const bool saved = ok_session.saveSession(why);
+        if (!saved) {
+            std::fprintf(stderr, "save of a %d-character name under %d characters of folder: %s
+",
+                         static_cast<int>(longest.size()), static_cast<int>(dir.path().size()), why.c_str());
+        }
+        OK(saved);
         OK(QFileInfo(session_file_path(dir.path(), longest)).isFile());
     }
 #ifndef _WIN32
