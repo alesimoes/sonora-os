@@ -5,9 +5,7 @@
 #include <cstdio>
 #include <QCoreApplication>
 
-#include "peak_source.h"
-#include "session_model.h"
-#include "timeline_document.h"
+#include "preferences.h"
 #include "sonora/api/fake_engine_settings.h"
 
 using namespace sonora;
@@ -24,21 +22,19 @@ using namespace sonora::ui::model;
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    ModelDocument doc(make_empty_session(4, 48000));
-    SyntheticPeakSource peaks(48000, 120.0);
-    SessionModel m(doc, peaks, true);
+    EngineSettingsControls m;
     api::FakeEngineSettings fake;
-    m.setSettingsSender([&](const api::EngineSettingsSet& s) {
-        m.onSettingsReport(fake.set(s));
+    m.set_sender([&](const api::EngineSettingsSet& s) {
+        m.on_report(fake.set(s));
     });
-    m.onSettingsReport(fake.report());
-    CHECK(m.engAutomatchMs() == 250);
-    CHECK(m.setEngineSetting("automatch", "400"));
-    CHECK(m.engAutomatchMs() == 400 && m.engSettingsRefusal().isEmpty());
-    CHECK(m.setEngineSetting("automatch", "5"));   // sent, engine refuses
-    CHECK(m.engAutomatchMs() == 400);
-    CHECK(m.engSettingsRefusal().contains("AutoMatch"));
-    CHECK(!m.setEngineSetting("buffer", "abc"));
-    CHECK(m.engBufferFrames() == 0 && !m.engSettingsRefusal().isEmpty());
+    m.on_report(fake.report());
+    CHECK(m.settings().automatch_ms == 250);
+    CHECK(m.set("automatch", "400"));
+    CHECK(m.settings().automatch_ms == 400 && m.refusal().isEmpty());
+    CHECK(m.set("automatch", "5"));   // sent, engine refuses
+    CHECK(m.settings().automatch_ms == 400);
+    CHECK(m.refusal().contains("AutoMatch"));
+    CHECK(!m.set("buffer", "abc"));
+    CHECK(m.settings().buffer_frames == 0 && !m.refusal().isEmpty());
     return 0;
 }

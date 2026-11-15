@@ -110,7 +110,7 @@ bool SessionModel::setPreference(const QString& what, const QString& value) {
     return prefs_refusal_.isEmpty();
 }
 
-bool SessionModel::setEngineSetting(const QString& what, const QString& value) {
+bool EngineSettingsControls::set(const QString& what, const QString& value) {
     bool ok = false;
     const uint32_t n = value.toUInt(&ok);
     api::EngineSettings next = eng_;
@@ -129,29 +129,26 @@ bool SessionModel::setEngineSetting(const QString& what, const QString& value) {
         ok = false;
     }
     if (!ok) {
-        eng_refusal_ = QStringLiteral("\"%1\" is not a value for %2").arg(value, what);
-        emit preferencesChanged();
-        return false;
+        refusal_ = QStringLiteral("\"%1\" is not a value for %2").arg(value, what);
+            return false;
     }
-    if (!send_settings_) {
-        eng_refusal_ = QStringLiteral("no engine connected: the setting was not sent");
-        emit preferencesChanged();
-        return false;
+    if (!send_) {
+        refusal_ = QStringLiteral("no engine connected: the setting was not sent");
+            return false;
     }
-    eng_refusal_.clear();
+    refusal_.clear();
     api::EngineSettingsSet set;
     set.settings = next;
-    send_settings_(set);
+    send_(set);
     return true;
 }
 
-void SessionModel::onSettingsReport(const api::EngineSettingsReport& r) {
+void EngineSettingsControls::on_report(const api::EngineSettingsReport& r) {
     // The Report holds what the engine kept, so a refusal leaves the old value.
     eng_ = r.settings;
-    eng_pending_ = r.pending;
-    eng_refusal_ = r.refusal == api::SettingsRefusal::None ? QString()
+    pending_ = r.pending;
+    refusal_ = r.refusal == api::SettingsRefusal::None ? QString()
                                                            : QString::fromStdString(r.reason);
-    emit preferencesChanged();
 }
 
 }  // namespace sonora::ui
