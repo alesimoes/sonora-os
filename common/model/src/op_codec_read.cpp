@@ -284,9 +284,21 @@ bool read_bus(Reader& rd, const Value& obj, MonitorBus& b) {
 bool read_settings(Reader& rd, const Value& obj, SessionSettings& s) {
     const Value& v = *obj.find("settings");
     const std::string p = "settings";
-    if (!rd.keys(v, p, {"name", "sample_rate", "audio_format", "timecode", "tempo",
-                        "transport", "session_id", "left_takes"})) {
+    // "key" is there only when the session has one (ADR-0247).
+    const bool keyed = v.is_object() && v.find("key") != nullptr;
+    if (keyed ? !rd.keys(v, p, {"name", "sample_rate", "audio_format", "timecode", "tempo",
+                                "transport", "session_id", "left_takes", "key"})
+              : !rd.keys(v, p, {"name", "sample_rate", "audio_format", "timecode", "tempo",
+                                "transport", "session_id", "left_takes"})) {
         return false;
+    }
+    s.key = SessionKey{};
+    if (keyed) {
+        std::string text;
+        if (!rd.text(v, p, "key", text)) return false;
+        if (!read_canonical_key(text, s.key)) {
+            return rd.fail(p + ".key", "must be a tonic and a mode, as \"A minor\" or \"C# major\"");
+        }
     }
     std::int64_t rate = 0;
     if (!rd.text(v, p, "name", s.name) || !rd.integer(v, p, "sample_rate", 0xFFFFFFFF, rate) ||

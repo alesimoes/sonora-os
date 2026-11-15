@@ -505,6 +505,8 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    edit state "master_inserts".
 // 23 (ADR-0245, record safe): each track mix carries
 //    record_safe.
-constexpr std::int64_t kWindowFormat = 23;
+// 24 (ADR-0247, session key): the settings carry "key" when the session has
+//    one.
+constexpr std::int64_t kWindowFormat = 24;
 
 }  // namespace sonora::model::codec

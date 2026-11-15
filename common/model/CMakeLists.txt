@@ -24,6 +24,7 @@ set(SONORA_MODEL_SOURCES
   src/groups.cpp
   src/history.cpp
   src/insert_key.cpp
+  src/key_follow.cpp
   src/insert_strips.cpp
   src/local_edit.cpp
   src/midi_json.cpp
@@ -49,7 +50,9 @@ set(SONORA_MODEL_SOURCES
   src/render_in_place.cpp
   src/replication.cpp
   src/session_file.cpp
+  src/session_file_key.cpp
   src/session_file_record_safe.cpp
+  src/session_key.cpp
   src/session_template.cpp
   src/tempo_edit.cpp
 )
@@ -135,6 +138,10 @@ add_test(NAME model_insert_key COMMAND test_model_insert_key)
 add_executable(test_model_record_safe tests/test_record_safe.cpp)
 target_link_libraries(test_model_record_safe PRIVATE sonora_model_audited)
 add_test(NAME model_record_safe COMMAND test_model_record_safe)
+# The session key and the tuners that follow it (ADR-0247).
+add_executable(test_model_session_key tests/test_session_key.cpp)
+target_link_libraries(test_model_session_key PRIVATE sonora_model_audited)
+add_test(NAME model_session_key COMMAND test_model_session_key)
 # Automation lanes and modes (ADR-0027).
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)

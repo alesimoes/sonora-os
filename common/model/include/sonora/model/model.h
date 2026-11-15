@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "sonora/midi/notes.h"
+#include "sonora/model/session_key.h"
 
 namespace sonora::model {
 
@@ -1174,11 +1175,15 @@ struct SessionSettings {
     // Take files in "Audio Files/" the operator chose to leave when they
     // were offered for recovery: never offered again. Sorted, no repeats.
     std::vector<std::string> left_takes;
+    // The key the music is in (ADR-0247), or none: what every Sonora Tuner's
+    // Key and Scale are set to when it changes. Outside edit undo, as every
+    // setting is.
+    SessionKey key;
     bool operator==(const SessionSettings& o) const {
         return name == o.name && sample_rate == o.sample_rate &&
                audio_format == o.audio_format && timecode == o.timecode &&
                tempo == o.tempo && transport == o.transport &&
-               session_id == o.session_id && left_takes == o.left_takes;
+               session_id == o.session_id && left_takes == o.left_takes && key == o.key;
     }
 };
 

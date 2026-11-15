@@ -760,6 +760,8 @@ signals:
     // tempo.edit without a text: the dialog opens offering the tempo in
     // force at the range start or the insertion point.
     void tempoRequested(const QString& current);
+    // session.key without a text: the dialog opens offering the key ("none").
+    void sessionKeyRequested(const QString& current);
     // marker.add with no name, stopped: the window asks for one, offering
     // `name`, and sends marker.add again with it. `what` says where the
     // marker goes ("at 5|1|000", "from 5|1|000 to 9|1|000").
