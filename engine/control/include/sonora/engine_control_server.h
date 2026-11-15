@@ -424,6 +424,9 @@ private:
     void send_settings_report(Client& client);
     // Where a Load with an empty path makes the new session's folder.
     const std::string& new_session_root() const;
+    // That folder, made: in the record folder only after
+    // check_record_folder(), which never makes its missing parents.
+    std::string make_new_session_folder(std::string& why);
     void tick();
     // To every client.
     void send(const std::string& bytes);

@@ -28,8 +28,14 @@ public:
     // The first free of `root`/Untitled, Untitled 2, Untitled 3.. (the
     // interface's unused_session_name rule), made now, `root` with it if
     // missing. Made, not only found, so two engines never take one name.
-    // Empty, with `why`, when none could be made.
-    static std::string make_untitled(const std::string& root, std::string& why);
+    // Empty, with `why`, when none could be made. Without `make_root`,
+    // `root` must exist already: the record folder (ADR-0204 amendment of
+    // 2026-11-15), which only check_record_folder() makes, and never its
+    // missing parents.
+    static std::string make_untitled(const std::string& root, std::string& why,
+                                     bool make_root = true);
+    // "Untitled" or "Untitled <n>": a name make_untitled() gives.
+    static bool untitled_name(const std::string& name);
     // Removes each "Untitled" or "Untitled <n>" folder of `root` that holds
     // no data, as above, and that no engine holds: what an engine that died
     // left of a session nothing was recorded or saved in.

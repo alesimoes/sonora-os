@@ -13,8 +13,10 @@
 namespace sonora {
 
 // Whether new sessions can be made in `folder`: an absolute folder that
-// exists or can be made now, and in which a file can be created (a probe,
-// made and removed). False, with `why` naming the folder and the cause.
+// exists, or whose parent exists so that only it is made (never the missing
+// folders above it: an unplugged drive's mount point must not take the
+// takes), and in which a file can be created (a probe, made and removed).
+// False, with `why` naming the folder and the cause.
 bool check_record_folder(const std::string& folder, std::string& why);
 
 // Where a new session's folder is made: the record folder when one is set,

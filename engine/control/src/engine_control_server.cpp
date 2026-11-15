@@ -1758,7 +1758,8 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
             // Entered Untitled, the first Save would rename it: only a
             // session folder, never any directory such as ~/Music.
             if (!fs::is_directory(p / "Audio Files", ec) && !folder_of_root(p, opts_.sessions_root) &&
-                !folder_of_root(p, opts_.record_folder)) {
+                !(folder_of_root(p, opts_.record_folder) &&
+                  ActiveFolder::untitled_name(p.lexically_normal().filename().string()))) {
                 why = file + " is not a session folder: it has no \"Audio Files\" folder";
                 return false;
             }
@@ -1790,7 +1791,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     }
     if (new_folder) {
         // Made only now, so a refused document leaves no folder behind.
-        folder = ActiveFolder::make_untitled(new_session_root(), why);
+        folder = make_new_session_folder(why);
         if (folder.empty()) {
             why = "the new session's folder could not be made: " + why;
             return false;

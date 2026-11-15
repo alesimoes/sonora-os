@@ -214,12 +214,22 @@ api::EngineSettingsReport EngineSettingsFile::set(const api::EngineSettingsSet& 
         }
     }
     if (r.refusal == api::SettingsRefusal::None) {
+        const bool folder_changed = request.settings.record_folder != held_.record_folder;
         held_ = request.settings;
         // The control server applies these at once (ADR-0204 section 4; the
         // record folder at the next new session, which is "at once" too).
         running_.autosave_interval_s = held_.autosave_interval_s;
         running_.backup_count = held_.backup_count;
-        running_.record_folder = held_.record_folder;
+        if (folder_changed) {
+            running_.record_folder = held_.record_folder;
+        } else if (held_.record_folder != running_.record_folder && !folder_overridden_) {
+            // Unusable since start-up: taken once it can be used (the drive
+            // plugged in since), and otherwise still said as pending.
+            std::string why;
+            if (check_record_folder(held_.record_folder, why)) {
+                running_.record_folder = held_.record_folder;
+            }
+        }
     }
     r.settings = held_;
     r.pending = pending();
@@ -237,11 +247,18 @@ uint32_t EngineSettingsFile::pending() const {
     // AutoMatch is fixed when the Session is built, and the Session lives as
     // long as the engine: a session opened later keeps it. So it waits for a
     // restart, like the device and the buffer, never for a session open.
+    uint32_t p = 0;
     if (held_.automatch_ms != running_.automatch_ms || held_.device_id != running_.device_id ||
         held_.buffer_frames != running_.buffer_frames) {
-        return api::kSettingsPendingRestart;
+        p |= api::kSettingsPendingRestart;
     }
-    return 0;
+    if (held_.record_folder != running_.record_folder) p |= api::kSettingsPendingRecordFolder;
+    return p;
+}
+
+void EngineSettingsFile::use_record_folder(std::string in_use, bool overridden) {
+    running_.record_folder = std::move(in_use);
+    folder_overridden_ = overridden;
 }
 
 }  // namespace sonora

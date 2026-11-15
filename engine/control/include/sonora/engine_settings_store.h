@@ -40,6 +40,12 @@ public:
     api::EngineSettingsReport set(const api::EngineSettingsSet& request) override;
     api::EngineSettingsReport report() const override;
 
+    // The record folder new sessions go to this run (start-up's choice):
+    // empty when the held one was unusable, or `overridden` by --sessions,
+    // which a set then lifts only by changing the folder. Reported as
+    // kSettingsPendingRecordFolder while it differs from the held one.
+    void use_record_folder(std::string in_use, bool overridden);
+
     const api::EngineSettings& held() const { return held_; }
     const api::EngineSettings& running() const { return running_; }
 
@@ -49,6 +55,7 @@ private:
     std::string path_;
     api::EngineSettings held_;
     api::EngineSettings running_;
+    bool folder_overridden_ = false;
 };
 
 }  // namespace sonora

@@ -93,6 +93,10 @@ add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 add_executable(test_record_folder tests/record_folder_test.cpp)
 target_link_libraries(test_record_folder PRIVATE sonora_control sonora_model Threads::Threads)
 add_test(NAME record_folder COMMAND test_record_folder)
+# Held but not in use (unusable at start, --sessions): said, and followed.
+add_executable(test_record_folder_fallback tests/record_folder_fallback_test.cpp)
+target_link_libraries(test_record_folder_fallback PRIVATE sonora_control sonora_model Threads::Threads)
+add_test(NAME record_folder_fallback COMMAND test_record_folder_fallback)
 
 # The user preset store (ADR-0029 slice 4): layout, names, hashes checked at
 # load, newer and hostile sidecars, shared blobs through cleanup, a missing

@@ -250,11 +250,12 @@ namespace sonora::api {
 //   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
 //   state block is layout 10. A peer of 73 or lower is refused at Hello.
 // 76 (ADR-0204 amendment of 2026-11-15, the default record folder; the
-//   coordinator reserved it, 74 and 75 being other work's): EngineSettings
-//   carries `record_folder` after the buffer, and SettingsRefusal has
-//   RecordFolder (7), which an older decoder refuses as unknown. A peer of
-//   75 or lower is refused at Hello, so neither side meets a settings
-//   message of the other length.
+//   coordinator reserved it, 74 being #817's and 75 #824's): EngineSettings
+//   carries `record_folder` after the buffer, SettingsRefusal has
+//   RecordFolder (7) and the report's pending flags
+//   kSettingsPendingRecordFolder, which an older decoder refuses as
+//   unknown. A peer of 75 or lower is refused at Hello, so neither side
+//   meets a settings message of the other length.
 constexpr uint32_t kProtocolVersion = 76;
 
 // ModelAction::Load's file, when it starts with this and names a template's

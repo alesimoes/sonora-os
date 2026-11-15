@@ -22,11 +22,25 @@ bool check_record_folder(const std::string& folder, std::string& why) {
         return false;
     }
     std::error_code ec;
-    fs::create_directories(folder, ec);
-    if (ec || !fs::is_directory(folder, ec)) {
-        why = "record folder " + folder + " cannot be made" +
-              (ec ? ": " + ec.message() : std::string(": something else is there"));
-        return false;
+    fs::path p = fs::path(folder).lexically_normal();
+    if (p.filename().empty()) p = p.parent_path();   // a trailing '/'
+    if (!fs::is_directory(p, ec)) {
+        // Only the last component is made. A drive that is not plugged in
+        // leaves its mount point, an ordinary folder on the system disk:
+        // making the missing folders under it would record the takes there,
+        // and they would vanish under the drive when it is mounted.
+        const fs::path parent = p.parent_path();
+        if (!fs::is_directory(parent, ec)) {
+            why = "record folder " + folder + " cannot be made: " + parent.string() +
+                  " is not there (is its drive plugged in?)";
+            return false;
+        }
+        fs::create_directory(p, ec);
+        if (ec || !fs::is_directory(p, ec)) {
+            why = "record folder " + folder + " cannot be made" +
+                  (ec ? ": " + ec.message() : std::string(": something else is there"));
+            return false;
+        }
     }
     // Permission bits do not say it (a read-only mount, a full card, root in
     // a container): creating a file does.

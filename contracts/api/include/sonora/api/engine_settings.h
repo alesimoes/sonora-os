@@ -101,8 +101,15 @@ inline std::string control_byte_in(const std::string& text, const char* what) {
 // engine start (ADR-0204 section 4).
 inline constexpr uint32_t kSettingsPendingSessionOpen = 1u << 0;
 inline constexpr uint32_t kSettingsPendingRestart = 1u << 1;
+// Protocol 76: the record folder held is not the one new sessions go to.
+// The engine started with it unusable (a drive not plugged in), or a
+// --sessions flag overrides it for the run: new sessions go to the sessions
+// folder, and the window must not say they go to the record folder. A set
+// that keeps the folder checks it again and takes it once it can be used
+// (unless --sessions holds); a set that changes it takes it at once.
+inline constexpr uint32_t kSettingsPendingRecordFolder = 1u << 2;
 inline constexpr uint32_t kSettingsPendingFlags =
-    kSettingsPendingSessionOpen | kSettingsPendingRestart;
+    kSettingsPendingSessionOpen | kSettingsPendingRestart | kSettingsPendingRecordFolder;
 
 // None, with `reason` cleared, when every value is in range; otherwise the
 // first value out of range and words naming it, its value and its range.

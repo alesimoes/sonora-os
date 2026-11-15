@@ -140,6 +140,21 @@ int fake_store() {
     set.settings.backup_count = 4;
     r = fake.set(set);
     CHECK(r.refusal == SettingsRefusal::None && fake.held().backup_count == 4);
+
+    // Held but not in use (unusable at start): said, so the window does not
+    // claim new sessions go there; the flag crosses the wire.
+    fake.refuse_record_folder("");
+    fake.record_folder_unusable();
+    r = fake.report();
+    CHECK(r.pending == kSettingsPendingRecordFolder);
+    std::string bytes;
+    std::string error;
+    wire::encode(r, bytes);
+    EngineSettingsReport back;
+    CHECK(wire::decode(bytes, back, error) && back.pending == kSettingsPendingRecordFolder);
+    // A set that keeps it, once it can be used, takes it.
+    r = fake.set(set);
+    CHECK(r.refusal == SettingsRefusal::None && r.pending == 0);
     return 0;
 }
 

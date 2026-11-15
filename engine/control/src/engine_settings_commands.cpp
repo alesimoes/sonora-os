@@ -7,6 +7,7 @@
 #include <chrono>
 #include <string>
 
+#include "sonora/active_folder.h"
 #include "sonora/api/engine_settings.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_server.h"
@@ -54,7 +55,12 @@ void EngineControlServer::handle_settings(ClientId from, const std::string& byte
         opts_.backups = r.settings.backup_count;
         saver_->set_backups(opts_.backups);
         // The next new session's folder is made there; the open one stays.
-        opts_.record_folder = r.settings.record_folder;
+        // The store says when the held folder is not the one in use: still
+        // unusable since start-up, or overridden by --sessions for the run
+        // until a set changes it (ADR-0204 amendment, 4).
+        if ((r.pending & api::kSettingsPendingRecordFolder) == 0) {
+            opts_.record_folder = r.settings.record_folder;
+        }
     }
 
     std::string answer;
@@ -73,6 +79,13 @@ void EngineControlServer::handle_settings(ClientId from, const std::string& byte
 
 const std::string& EngineControlServer::new_session_root() const {
     return sonora::new_session_root(opts_.record_folder, opts_.sessions_root);
+}
+
+std::string EngineControlServer::make_new_session_folder(std::string& why) {
+    if (opts_.record_folder.empty()) return ActiveFolder::make_untitled(opts_.sessions_root, why);
+    // Checked again: the drive may have gone since the folder was set.
+    if (!check_record_folder(opts_.record_folder, why)) return {};
+    return ActiveFolder::make_untitled(opts_.record_folder, why, false);
 }
 
 void EngineControlServer::send_settings_report(Client& client) {

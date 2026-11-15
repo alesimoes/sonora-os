@@ -934,20 +934,28 @@ int main(int argc, char** argv) {
     // --sessions, or neither, gives each new session its own: in the
     // Preferences record folder when one is set and --sessions is not given
     // (a flag wins for its run), else in the sessions folder.
-    if (!dir_given && sessions_root.empty()) {
+    // An unusable record folder is said as a Notice once the server runs,
+    // and reported as not in use (kSettingsPendingRecordFolder).
+    std::string record_folder_notice;
+    const bool sessions_given = !sessions_root.empty();
+    if (!dir_given && !sessions_given) {
         sessions_root = sonora::platform::default_session_root(std::getenv("HOME"));
-        control.record_folder = stored.record_folder;
     }
+    settings_store.use_record_folder({}, dir_given || sessions_given);
     if (!dir_given) {
-        std::string notice;
-        const std::string start_root =
-            sonora::start_session_root(control.record_folder, sessions_root, notice);
-        if (!notice.empty()) std::fprintf(stderr, "sonora: %s\n", notice.c_str());
+        const std::string start_root = sonora::start_session_root(
+            sessions_given ? std::string() : stored.record_folder, sessions_root,
+            record_folder_notice);
+        if (start_root != sessions_root) control.record_folder = start_root;
+        settings_store.use_record_folder(control.record_folder, sessions_given);
+        if (!record_folder_notice.empty()) {
+            std::fprintf(stderr, "sonora: %s\n", record_folder_notice.c_str());
+        }
         // An earlier engine that died left empty ones behind; they would
         // push this session's name on to "Untitled 2".
         sonora::ActiveFolder::remove_empty_untitled(start_root);
         std::string why;
-        cfg.dir = sonora::ActiveFolder::make_untitled(start_root, why);
+        cfg.dir = sonora::ActiveFolder::make_untitled(start_root, why, start_root == sessions_root);
         if (cfg.dir.empty()) {
             std::fprintf(stderr, "sonora: %s\n", why.c_str());
             return 1;
@@ -1237,10 +1245,11 @@ int main(int argc, char** argv) {
     // Kept on screen for the whole session, by every interface that ever
     // connects: the operator must not take the laptop's microphone for the
     // interface.
-    if (!onboard_notice.empty()) {
+    for (const std::string* line : {&onboard_notice, &record_folder_notice}) {
+        if (line->empty()) continue;
         sonora::api::EngineEvent e;
         e.kind = sonora::api::EventKind::Notice;
-        e.text = onboard_notice;
+        e.text = *line;
         server.post_event(e);
     }
     for (const std::string& line : recovered) {

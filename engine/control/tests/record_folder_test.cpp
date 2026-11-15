@@ -69,10 +69,18 @@ bool contains(const std::string& s, const std::string& what) {
 int the_folder_is_checked() {
     const fs::path dir = fresh("check");
     std::string why;
-    // Missing folders are made, nested ones too, and no probe is left.
+    // A missing folder whose parent is there is made, and no probe is left.
     const fs::path deep = dir / "drive" / "Takes";
-    CHECK(check_record_folder(deep.string(), why));
+    // Its missing parents are never made: an unplugged drive's mount point
+    // is an ordinary folder that must not take the takes.
+    CHECK(!check_record_folder(deep.string(), why));
+    CHECK(contains(why, "is not there") && !fs::exists(dir / "drive"));
+    fs::create_directories(dir / "drive");
+    CHECK(check_record_folder(deep.string() + "/", why));
     CHECK(fs::is_directory(deep) && fs::is_empty(deep));
+    std::string made_why;
+    CHECK(ActiveFolder::make_untitled((dir / "gone" / "Takes").string(), made_why, false).empty());
+    CHECK(!fs::exists(dir / "gone") && contains(made_why, "is not there"));
 
     CHECK(!check_record_folder("Takes", why));
     CHECK(contains(why, "not an absolute folder"));
@@ -188,6 +196,7 @@ int a_new_session_records_into_the_folder() {
     const fs::path takes = dir / "Drive" / "Takes";
     const fs::path first = sessions / "Open";
     fs::create_directories(first / "Audio Files");
+    fs::create_directories(dir / "Drive");   // the drive is plugged in
     CHECK(touch(first / "Audio Files" / "Audio 1_01.wav"));
 
     SessionConfig cfg;
