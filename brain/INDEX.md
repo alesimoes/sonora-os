@@ -101,3 +101,4 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0218](decisions/ADR-0218-graph-benchmark-lives-in-engine-core.md) - Accepted. plugins.graph.benchmark: sonora-graph-bench (engine/core/bench) 18 tracks x 4 plugins at q128; CI gates on counts, fake clock for misses.
 - [ADR-0199](decisions/ADR-0199-offline-close-out.md) — **Accepted** (2026-11-14). plugins.offline close-out: Process Selection With is complete end to end (one insert, real time); faster-than-real-time hosts stay out of scope, measurement handed to the researcher (ADR-0087 Unverified).
 - ADR-0190: varispeed control is the catalog command transport.varispeed, no protocol bump
+- [ADR-0234](decisions/ADR-0234-punch-loop-trackpunch-rolls-drag.md) - Accepted. ui.record.punch_loop: the TP button on armed track headers lights from the replica's track_punch (SessionModel.trackPunches); Option-drag roll deferred to a follow-up.
