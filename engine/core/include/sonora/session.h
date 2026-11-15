@@ -531,6 +531,9 @@ public:
     dsp::TrackMeter& track_meter(std::size_t track) { return track_meters_[track]; }
     std::size_t track_meter_count() const { return tracks_.size(); }
     dsp::TrackMeter& master_meter() { return master_meter_; }
+    // An aux return's meter (ADR-0244), by engine bus, below max_buses():
+    // what the return sends on, after its fader, peak only.
+    dsp::TrackMeter& aux_meter(uint32_t bus) { return aux_meters_[bus]; }
     // The operator's "reset all meters" (any thread). The audio thread
     // restarts at most kMeterResetsPerCallback meters per callback, the
     // master first, so 64 stereo loudness meters (66.6 us of histogram
@@ -817,7 +820,8 @@ private:
     // in-flight list.
     void graph_settle(uint32_t ni) noexcept SONORA_RT;
     void refresh_graph_fences() noexcept SONORA_RT;
-    // The engine track whose state node `ni` writes, or ~0u.
+    // The engine track whose state node `ni` writes, or ~0u; an AuxFader's
+    // bus as tracks().size() + bus.
     uint32_t graph_state_track(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
     // An in-flight worker writes node `ni`'s scratch buffer or track state.
     bool graph_fenced_node(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
@@ -1109,6 +1113,9 @@ private:
     // Per engine track, the plan_in_bounds() pass that last saw a source
     // node for it.
     std::unique_ptr<uint64_t[]> source_seen_;
+    // The same per engine bus, for its AuxFader and its chain (ADR-0244).
+    std::unique_ptr<uint64_t[]> aux_fader_seen_;
+    std::unique_ptr<uint64_t[]> aux_chain_seen_;
     uint64_t bounds_pass_ = 0;
     uint32_t max_block_ = 0;
     uint32_t scratch_buffers_ = 0;           // the most nodes a plan has
@@ -1338,6 +1345,7 @@ private:
 
     std::atomic<float> bus_gain_{1.0f};
     std::unique_ptr<dsp::TrackMeter[]> track_meters_;   // one per engine track
+    std::unique_ptr<dsp::TrackMeter[]> aux_meters_;     // one per engine bus
     dsp::TrackMeter master_meter_;
     std::atomic<uint32_t> meter_reset_gen_{0};
     uint32_t meter_reset_seen_ = 0;     // audio thread only

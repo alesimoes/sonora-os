@@ -49,4 +49,12 @@ std::vector<TrackPluginCounts> gather_plugin_counts(const PluginCounts* counts,
 // Hands every entry to the publisher's setters.
 void publish_plugin_counts(const std::vector<TrackPluginCounts>& counts, StatePublisher& out);
 
+// The same for the aux returns and the Master's chain (ADR-0244): one entry
+// per engine bus up to `max_buses`, the document's buses in display order,
+// then the Master's; touches_lost is a track's alone and stays 0.
+std::vector<TrackPluginCounts> gather_strip_plugin_counts(const PluginCounts* counts,
+                                                          const model::Snapshot& doc,
+                                                          std::size_t max_buses);
+void publish_strip_plugin_counts(const std::vector<TrackPluginCounts>& counts, StatePublisher& out);
+
 }  // namespace sonora

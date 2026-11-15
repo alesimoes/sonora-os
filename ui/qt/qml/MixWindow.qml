@@ -342,6 +342,7 @@ Rectangle {
             }
         }
         Repeater {
+            id: auxRepeater
             model: mix.sends !== null ? mix.sends.auxes : []
             AuxStrip {
                 required property int index
@@ -354,6 +355,8 @@ Rectangle {
                 session: mix.session
                 sends: mix.sends
                 mixer: mix.mixer
+                inserts: mix.inserts
+                dragHost: dragLayer
                 bus: index
                 info: modelData
             }
@@ -416,6 +419,7 @@ Rectangle {
         sends: mix.sends
         io: mix.io
         mixer: mix.mixer
+        dragHost: dragLayer
         track: -1
         name: "Master"
         hasPan: false
@@ -444,22 +448,34 @@ Rectangle {
             targetTrack = -1; targetSlot = -1
             dragging = true
         }
+        function slotIn(st, x, y) {
+            if (st === null || !st.visible) return -1
+            const f = dragLayer.mapToItem(st.insertFrame, x, y)
+            if (f.x < 0 || f.y < 0 || f.x >= st.insertFrame.width || f.y >= st.insertFrame.height) return -1
+            const col = st.insertColumn
+            const p = dragLayer.mapToItem(col, x, y)
+            if (p.x < 0 || p.y < 0 || p.x >= col.width || p.y >= col.height) return -1
+            const c = col.childAt(p.x, p.y)
+            return c !== null && c.slot !== undefined ? c.slot : -1
+        }
         function slotUnder(x, y) {
+            // The Master's slots, outside the scrolling strips (ADR-0244).
+            const m = slotIn(bus, x, y)
+            if (m >= 0) return { track: bus.insertStrip, slot: m }
             // Strips scrolled out of view, and slots scrolled out of their
             // frame, are not drop targets: the pointer is over something else.
             const v = dragLayer.mapToItem(strips, x, y)
             if (v.x < 0 || v.y < 0 || v.x >= strips.width || v.y >= strips.height)
                 return { track: -1, slot: -1 }
             for (let i = 0; i < stripRepeater.count; ++i) {
-                const st = stripRepeater.itemAt(i)
-                if (st === null || !st.visible) continue
-                const f = dragLayer.mapToItem(st.insertFrame, x, y)
-                if (f.x < 0 || f.y < 0 || f.x >= st.insertFrame.width || f.y >= st.insertFrame.height) continue
-                const col = st.insertColumn
-                const p = dragLayer.mapToItem(col, x, y)
-                if (p.x < 0 || p.y < 0 || p.x >= col.width || p.y >= col.height) continue
-                const c = col.childAt(p.x, p.y)
-                if (c !== null && c.slot !== undefined) return { track: i, slot: c.slot }
+                const s = slotIn(stripRepeater.itemAt(i), x, y)
+                if (s >= 0) return { track: i, slot: s }
+            }
+            // The returns' rows follow the tracks' in InsertModel::strips.
+            for (let a = 0; a < auxRepeater.count; ++a) {
+                const st = auxRepeater.itemAt(a)
+                const s = slotIn(st, x, y)
+                if (s >= 0) return { track: st.strip, slot: s }
             }
             return { track: -1, slot: -1 }
         }

@@ -398,6 +398,11 @@ private:
     // A session opened: each state's plugin files hashed against their
     // digests now, before a take (ADR-0151 §2); a bad one is held by name.
     void verify_plugin_files(const model::Snapshot& doc);
+    // Every strip that may carry a chain, as a TrackEdit (ADR-0244): the
+    // document's tracks, then each aux return and the Master that holds an
+    // insert (model::insert_chain_strips' bus and Master entries). Cached by
+    // edit state, which is immutable.
+    const std::vector<std::shared_ptr<const model::TrackEdit>>& strips(const model::Snapshot& doc) const;
     // The running host is let go (an edit swapped it, the chain dropped):
     // CloseEditor for each of its instances, so no window outlives the
     // chain while the host waits to retire, and the link told why.
@@ -405,6 +410,8 @@ private:
 
     Session& session_;
     PluginHostingConfig config_;
+    mutable std::shared_ptr<const model::EditState> strips_of_;
+    mutable std::vector<std::shared_ptr<const model::TrackEdit>> strips_;
     PluginScanner& scanner_;
     bool ok_ = false;
     std::string why_;

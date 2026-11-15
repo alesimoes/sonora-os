@@ -13,6 +13,7 @@ class NudgeController {
 public:
     NudgeValue value() const { return value_; }
     const char* label() const { return nudge_value_name(value_); }
+    void set(NudgeValue v) { value_ = v; }
     void advance() { value_ = next_nudge_value(value_); }
     void reset() { value_ = NudgeValue::FollowGrid; }
     model::Frames target(model::Frames f, int direction, GridValue grid,

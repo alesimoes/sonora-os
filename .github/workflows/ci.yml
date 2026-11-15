@@ -596,11 +596,13 @@ jobs:
           python -m pip install --quiet pyyaml
           python tools/check_syntax.py yaml .github/workflows/*.yml
       - name: Harness shell scripts
-        run: shellcheck tools/build-slot.sh tools/test-build-slot.sh tools/build-job.sh tools/build-wait.sh tools/test-build-job.sh tools/micro-build.sh tools/micro-build-entrypoint.sh tools/ci-micro-label.sh tools/dashboard-up.sh
+        run: shellcheck tools/build-slot.sh tools/test-build-slot.sh tools/build-job.sh tools/build-wait.sh tools/test-build-job.sh tools/micro-build.sh tools/lib/python.sh tools/test-python-lib.sh tools/micro-build-entrypoint.sh tools/ci-micro-label.sh tools/dashboard-up.sh
       - name: Build slot limiter
         run: tools/test-build-slot.sh
       - name: Detached build jobs
         run: tools/test-build-job.sh
+      - name: Python picker
+        run: tools/test-python-lib.sh
       - name: Harness unit tests
         # Output goes to a file, not the step's pipes: a child that outlives
         # the suite then cannot keep the step open until the job timeout,

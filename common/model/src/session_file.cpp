@@ -682,11 +682,31 @@ bool v25_to_v26(Value& root, std::vector<Repair>&, std::string& error) {
     return true;
 }
 
+// v26 -> v27 (ADR-0244): an aux bus and the monitor bus may carry
+// "inserts". A version 26 file opens with none, and one that holds them is
+// refused, as a version 26 reader would.
+bool v26_to_v27(Value& root, std::vector<Repair>&, std::string& error) {
+    const Value* buses = root.find("buses");
+    for (std::size_t b = 0; buses != nullptr && buses->is_array() && b < buses->items().size(); ++b) {
+        const Value& bv = buses->items()[b];
+        if (bv.is_object() && bv.find("inserts") != nullptr) {
+            error = "buses[" + std::to_string(b) + "] has \"inserts\", which version 26 does not define";
+            return false;
+        }
+    }
+    const Value* master = root.find("monitor_bus");
+    if (master != nullptr && master->is_object() && master->find("inserts") != nullptr) {
+        error = "monitor_bus has \"inserts\", which version 26 does not define";
+        return false;
+    }
+    return true;
+}
+
 const std::array<Migration, kFormatVersion - 1> kMigrations{
     {v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
      v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
      v16_to_v17, v17_to_v18, v18_to_v19, v19_to_v20, carried, carried, v22_to_v23, v23_to_v24, v24_to_v25,
-     v25_to_v26}};
+     v25_to_v26, v26_to_v27}};
 
 bool migrate(Value& root, std::int64_t from, std::vector<Repair>& repairs,
              std::string& error) {
@@ -1181,7 +1201,10 @@ bool read_settings(Reader& rd, const Value& root, SessionSettings& s) {
 bool read_bus(Reader& rd, const Value& root, MonitorBus& b) {
     const Value& v = *root.find("monitor_bus");
     const std::string p = "monitor_bus";
-    if (!rd.keys(v, p, {"outputs", "gain_db", "pan_law_db", "automation"})) return false;
+    // Its "inserts" are read_master_automation's, beside its lanes.
+    if (!rd.keys(v, p, {"outputs", "gain_db", "pan_law_db", "automation"}, {"inserts"})) {
+        return false;
+    }
     std::array<Frames, 2> outs{};
     if (!rd.range(v, p, "outputs", outs)) return false;
     if (outs[0] > 0xFFFF || outs[1] > 0xFFFF) {
@@ -1725,6 +1748,21 @@ bool read_inserts(Reader& rd, const Value& track, const std::string& path, Track
     return true;
 }
 
+// An aux bus's or the monitor bus's "inserts" (ADR-0244), present only
+// when it holds one: a track's rules, the key refused by check_invariants.
+bool read_strip_inserts(Reader& rd, const Value& strip, const std::string& path,
+                        std::vector<Insert>& out, MixState& mix) {
+    if (strip.find("inserts") == nullptr) return true;
+    const Value* list = strip.find("inserts");
+    if (!list->is_array() || list->items().empty()) {
+        return rd.fail(*list, path + ".inserts", "is written only when the strip holds an insert");
+    }
+    TrackEdit holder;
+    if (!read_inserts(rd, strip, path, holder, mix)) return false;
+    out = std::move(holder.inserts);
+    return true;
+}
+
 // "automation": [{"param": "volume", "points": [[at, value], ...]}, ...]
 // (ADR-0027 §6), a plugin lane with "insert" and "key", a send lane with
 // "send" (§9). The shape only; the strip's check judges the lanes.
@@ -1778,9 +1816,10 @@ bool read_automation(Reader& rd, const Value& track, const std::string& path, Tr
 }
 
 // "monitor_bus.automation": the Master's lanes (ADR-0027 §9).
-bool read_master_automation(Reader& rd, const Value& root, EditState& edit) {
+bool read_master_automation(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
     const Value& v = *root.find("monitor_bus");
     const std::string p = "monitor_bus";
+    if (!read_strip_inserts(rd, v, p, edit.master_inserts, mix)) return false;
     if (!read_lanes(rd, v, p, edit.master_automation)) return false;
     std::string where;
     return rd.checked(detail::lanes_problem(detail::master_strip(), edit.master_automation, where),
@@ -1916,7 +1955,7 @@ bool read_buses(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
         if (!rd.keys(v, p,
                      {"id", "name", "gain_db", "pan", "mute", "solo", "output", "sends",
                       "automation"},
-                     {"hardware"})) {
+                     {"hardware", "inserts"})) {
             return false;
         }
         Bus b;
@@ -1949,6 +1988,7 @@ bool read_buses(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
         std::string where;
         if (!rd.checked(detail::bus_mix_problem(m, where), v, p, where)) return false;
         if (!read_sends(rd, v, p, b.sends, mix)) return false;
+        if (!read_strip_inserts(rd, v, p, b.inserts, mix)) return false;
         if (!read_lanes(rd, v, p, b.automation)) return false;
         if (!rd.checked(detail::lanes_problem(detail::lane_strip(b), b.automation, where), v, p,
                         where)) {
@@ -2204,6 +2244,12 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
     bus.set("gain_db", Value::number_float(s.mix.bus.gain_db));
     bus.set("pan_law_db", Value::number_float(s.mix.bus.pan_law_db));
     bus.set("automation", lanes_value(s.edit->master_automation));
+    if (!s.edit->master_inserts.empty()) {
+        Value& mins = bus.set("inserts", Value::array());
+        for (const Insert& in : s.edit->master_inserts) {
+            mins.push(insert_value(in, *s.mix.find_insert(in.id)));
+        }
+    }
 
     Value& sources = root.set("sources", Value::array());
     for (const Source& src : s.sources->sources) sources.push(source_value(src));
@@ -2300,6 +2346,12 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
         Value& sends = bv.set("sends", Value::array());
         for (const Send& sd : b.sends) sends.push(send_value(sd, *s.mix.find_send(sd.id)));
         bv.set("automation", lanes_value(b.automation));
+        if (!b.inserts.empty()) {
+            Value& bins = bv.set("inserts", Value::array());
+            for (const Insert& in : b.inserts) {
+                bins.push(insert_value(in, *s.mix.find_insert(in.id)));
+            }
+        }
     }
 
     if (!s.edit->groups.empty()) {
@@ -2434,7 +2486,7 @@ bool deserialize(std::string_view bytes, Loaded& out, LoadError& error,
     if (!read_buses(rd, root, *edit, mix)) return false;
     if (!read_groups(rd, root, *edit)) return false;
     if (!read_vcas_and_folders(rd, root, *edit, mix)) return false;
-    if (!read_master_automation(rd, root, *edit)) return false;
+    if (!read_master_automation(rd, root, *edit, mix)) return false;
     auto markers = std::make_shared<MarkerList>();
     if (!read_markers(rd, root, *markers)) return false;
     edit->markers = std::move(markers);

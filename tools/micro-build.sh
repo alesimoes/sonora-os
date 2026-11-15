@@ -19,6 +19,8 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=tools/lib/python.sh
+. "$ROOT/tools/lib/python.sh"
 cd "$ROOT" || exit 2
 BASE=origin/main IMAGE="" DRY=0 RTSAN=auto FILES_FROM="" PLAN_ONLY=0
 while (($#)); do
@@ -159,8 +161,10 @@ fi
 SUMMARY_TITLE="Build + test"
 if [[ "$RTSAN" == 1 && "$PLAN_ONLY" == 1 ]]; then SUMMARY_TITLE="RTSan"; fi
 summary() {
-  [[ -z "${GITHUB_STEP_SUMMARY:-}" ]] ||
-    python3 "$ROOT/tools/micro_summary.py" "$OUT" "$SUMMARY_TITLE" >>"$GITHUB_STEP_SUMMARY" || true
+  [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] || return 0
+  local py
+  py="$(find_python)" || return 0
+  "$py" "$ROOT/tools/micro_summary.py" "$OUT" "$SUMMARY_TITLE" >>"$GITHUB_STEP_SUMMARY" || true
 }
 trap summary EXIT
 phase volumes
@@ -181,13 +185,16 @@ echo "micro-build: phase lock-queue $lock_wait s"
 ((PLAN_ONLY)) || echo "micro-build: ok build ($((SECONDS - start)) s, of which $lock_wait s waiting for the lock)"
 
 # --- stage 2: the same targets under RealtimeSanitizer ---------------------------------
-if [[ "$RTSAN" == 1 && -f "$OUT/plan.json" ]]; then
-  scope=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["scope"])' "$OUT/plan.json" 2>/dev/null || echo none)
+if [[ "$RTSAN" == 1 ]]; then
+  # A plan that cannot be read is an error: a skipped RTSan must never look like a pass.
+  [[ -f "$OUT/plan.json" ]] || { echo "micro-build: FAIL rtsan: no plan at $OUT/plan.json" >&2; exit 1; }
+  scope=$(plan_field "$OUT/plan.json" 'd["scope"]') ||
+    { echo "micro-build: FAIL rtsan: cannot read the plan scope" >&2; exit 1; }
   if [[ "$scope" == none ]]; then
     echo "micro-build: rtsan skipped (nothing built)"
   else
-    targets=$(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["targets"]))' "$OUT/plan.json")
-    regex=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("ctest_regex") or "")' "$OUT/plan.json")
+    targets=$(plan_field "$OUT/plan.json" '" ".join(d["targets"])') || exit 1
+    regex=$(plan_field "$OUT/plan.json" 'd.get("ctest_regex") or ""') || exit 1
     args=()
     [[ "$scope" == all ]] || { export SONORA_RTSAN_TARGETS="$targets"; args=(-R "${regex:-^$}"); }
     echo "micro-build: rtsan: building and running the tests of: $targets"

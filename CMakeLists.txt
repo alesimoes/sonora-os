@@ -272,7 +272,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/ui/groove/CMakeLists.txt)
   add_subdirectory(ui/groove)
 endif()
 # The Split into stems dialog model (ADR-0223).
-if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt)
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt AND NOT TARGET sonora_ui_stems)
   add_subdirectory(ui/stems)
 endif()
 # tempo.edit detect (ADR-0114).

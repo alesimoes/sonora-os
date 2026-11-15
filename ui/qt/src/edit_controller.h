@@ -274,10 +274,12 @@ public:
     void set_tool(Tool t) { tool_ = t; }
     void next_tool();
     GridValue grid() const { return grid_; }
+    NudgeController& nudge_controller() { return nudge_; }
+    const NudgeController& nudge_controller() const { return nudge_; }
     void set_grid(GridValue g) { grid_ = g; }
     // How far Nudge moves (ADR-0149); FollowGrid is the grid's step.
-    void set_nudge_value(NudgeValue v) { nudge_value_ = v; }
-    NudgeValue nudge_value() const { return nudge_value_; }
+    void set_nudge_value(NudgeValue v) { nudge_.set(v); }
+    NudgeValue nudge_value() const { return nudge_.value(); }
     bool grid_lines() const { return mode_ == EditMode::Grid; }
     // Pro Tools' Automation Follows Edit (Options menu), on by default as
     // there: a region moved or cleared takes the automation under it along
@@ -928,7 +930,7 @@ private:
     std::string follow_notice_;
     Tool tool_ = Tool::Smart;
     GridValue grid_ = GridValue::Beat;
-    NudgeValue nudge_value_ = NudgeValue::FollowGrid;
+    NudgeController nudge_;
     Selection sel_;
     SelectionLink* link_ = nullptr;
     struct TempoStep {

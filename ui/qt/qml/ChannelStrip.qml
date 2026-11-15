@@ -3,9 +3,9 @@
 // One channel strip, top to bottom as a console reads: input, pan, record /
 // input monitor / solo / mute, inserts A to J and the chain's delay, five
 // sends (A-E or F-J, SendModel::bank), fader beside its meter, gain
-// readout, name. `track` -1 is the monitor bus, which has a
-// fader and two meters and nothing else; its insert area is left empty so
-// every fader starts at the same height.
+// readout, name. `track` -1 is the monitor bus, the Master: a fader, two
+// meters and its own inserts A to J (ADR-0244), the last row of
+// InsertModel::strips; it has no sends, input or record.
 //
 // Fader: drag to ride it, Ctrl-drag for fine (a tenth of the travel),
 // Alt-click to return to 0 dB; click the readout under it to type a gain.
@@ -84,8 +84,10 @@ Rectangle {
     // Null where no send slots are wired.
     property SendModel sends: null
     property Item dragHost: null
-    readonly property var insertInfo: inserts !== null && !isBus && track < inserts.strips.length
-                                      ? inserts.strips[track] : null
+    // The InsertModel row: the track's, or for the Master the last one.
+    readonly property int insertStrip: inserts === null ? -1 : isBus ? inserts.strips.length - 1 : track
+    readonly property var insertInfo: insertStrip >= 0 && insertStrip < inserts.strips.length
+                                      ? inserts.strips[insertStrip] : null
     readonly property alias insertColumn: insertColumn
 
     readonly property bool isBus: track < 0
@@ -450,31 +452,29 @@ Rectangle {
     // --- inserts A to J, and the chain's delay ---
     Item {
         id: insertArea
-        objectName: strip.isBus ? "" : "inserts" + strip.track
+        objectName: strip.isBus ? "masterInserts" : "inserts" + strip.track
         anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space2
                   leftMargin: Theme.space1; rightMargin: Theme.space1 }
-        // The same on the bus (no inserts), which keeps its fader level with the tracks'.
         height: strip.insertsHeight
         visible: strip.inserts !== null && (strip.insertCount > 0 || strip.hiddenInserts > 0)
 
         ScrollFrame {
             id: insertFrame
             contentHeight: insertColumn.height
-            objectName: strip.isBus ? "" : "insertFrame" + strip.track
+            objectName: strip.isBus ? "masterInsertFrame" : "insertFrame" + strip.track
             anchors { left: parent.left; right: parent.right; top: parent.top; bottom: delay.top }
             Column {
                 id: insertColumn
                 width: parent.width
                 spacing: 1
-                visible: !strip.isBus
                 Repeater {
-                    model: strip.isBus || strip.inserts === null ? 0 : strip.insertCount
+                    model: strip.inserts === null || strip.insertStrip < 0 ? 0 : strip.insertCount
                     InsertSlot {
                         required property int index
                         width: insertColumn.width
                         inserts: strip.inserts
                         dragHost: strip.dragHost
-                        track: strip.track
+                        track: strip.insertStrip
                         slot: strip.firstInsert + index
                         info: strip.insertInfo !== null ? strip.insertInfo.slots[slot]
                                                         : ({ present: false, letter: String.fromCharCode(65 + slot) })
@@ -484,20 +484,19 @@ Rectangle {
         }
         Text {
             id: delay
-            objectName: strip.isBus ? "" : "delay" + strip.track
+            objectName: strip.isBus ? "masterDelay" : "delay" + strip.track
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
             height: 12
-            visible: !strip.isBus
             text: strip.insertInfo !== null ? strip.insertInfo.latencyText : ""
             color: strip.insertInfo !== null && strip.insertInfo.latency > 0 ? Theme.textSecondary : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
         // A collapsed bank with a plugin in it says so.
         Text {
-            objectName: strip.isBus ? "" : "insertsMore" + strip.track
+            objectName: strip.isBus ? "masterInsertsMore" : "insertsMore" + strip.track
             anchors { right: parent.right; bottom: parent.bottom }
             height: 12
-            visible: !strip.isBus && strip.hiddenInserts > 0
+            visible: strip.hiddenInserts > 0
             text: "+" + strip.hiddenInserts
             color: Theme.accent
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold

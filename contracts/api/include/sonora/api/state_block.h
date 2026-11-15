@@ -9,8 +9,9 @@
 // wider than 8 bytes (update item 2); a value that has to be read together
 // with another sits under the seqlock.
 //
-// Layout: one StateHeader, then capacity_tracks TrackState entries, each on
-// its own cache line. state_block_bytes() gives the size to allocate.
+// Layout: one StateHeader, then capacity_tracks TrackState entries, then
+// capacity_buses BusState entries (layout 10), each on its own cache line.
+// state_block_bytes() gives the size to allocate.
 //
 // Peaks are not under the seqlock. Each publish writes the peak since the
 // previous publish into a ring slot tagged with the publish tick, so every
@@ -45,7 +46,10 @@ namespace sonora::api {
 // 9 (ADR-0012 checklist 5, 2026-11-15): InsertState::touches_unmapped and
 //   TrackState::touches_lost, the plug-in touches the session could not
 //   record, which the engine counted and only said once in a Notice.
-constexpr uint32_t kStateLayoutVersion = 9;
+// 10 (ADR-0244): a BusState per aux bus after the tracks (each return's
+//   post-fader peaks, latency and insert slots), the header's
+//   capacity_buses and bus_count, and the Master's insert slots.
+constexpr uint32_t kStateLayoutVersion = 10;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -199,6 +203,19 @@ struct alignas(64) TrackState {
     std::atomic<uint32_t> touches_lost;
 };
 
+// One aux bus's return strip (layout 10, ADR-0244). Engine bus b is the
+// document's bus b in display order, as engine track t is its track t.
+struct alignas(64) BusState {
+    // Under the header's seqlock: the bus's insert chain, IPC block
+    // included, as the playing plan compensates it.
+    std::atomic<uint32_t> latency_frames;
+    // What the return sends on, after its fader, left then right. Not under
+    // the seqlock.
+    PeakRing peaks[kPostPeakSides];
+    // Slot A first; flags and latency under the seqlock, the counters not.
+    InsertState inserts[kInsertSlots];
+};
+
 struct alignas(64) StateHeader {
     // Written once before the block is handed to any reader.
     uint32_t magic;
@@ -240,6 +257,16 @@ struct alignas(64) StateHeader {
     PeakRing bus_peaks[kBusPeakSides];
     // Layout 8. The master meter. Not under the seqlock.
     MeterState master_meter;
+
+    // Layout 10 (ADR-0244). Written once, as capacity_tracks is.
+    uint32_t capacity_buses;
+    // Under the seqlock: the buses the playing document has, at most
+    // capacity_buses.
+    std::atomic<uint32_t> bus_count;
+    // The Master's insert chain between its sum and its fader: slots under
+    // the seqlock as a track's are, the counters not; its latency too.
+    std::atomic<uint32_t> master_latency_frames;
+    InsertState master_inserts[kInsertSlots];
 };
 
 // Shared memory needs atomics that never fall back to libatomic's lock
@@ -256,8 +283,9 @@ constexpr std::size_t state_header_bytes() {
     return (sizeof(StateHeader) + 63) / 64 * 64;
 }
 
-constexpr std::size_t state_block_bytes(uint32_t capacity_tracks) {
-    return state_header_bytes() + std::size_t{capacity_tracks} * sizeof(TrackState);
+constexpr std::size_t state_block_bytes(uint32_t capacity_tracks, uint32_t capacity_buses = 0) {
+    return state_header_bytes() + std::size_t{capacity_tracks} * sizeof(TrackState) +
+           std::size_t{capacity_buses} * sizeof(BusState);
 }
 
 // Anonymous memory for a block, 64-byte aligned: the in-process home of
@@ -266,8 +294,8 @@ constexpr std::size_t state_block_bytes(uint32_t capacity_tracks) {
 class StateBlockMemory {
 public:
     StateBlockMemory() = default;
-    explicit StateBlockMemory(uint32_t capacity_tracks)
-        : bytes_(state_block_bytes(capacity_tracks)),
+    explicit StateBlockMemory(uint32_t capacity_tracks, uint32_t capacity_buses = 0)
+        : bytes_(state_block_bytes(capacity_tracks, capacity_buses)),
           data_(::operator new(bytes_, std::align_val_t{64})) {}
     ~StateBlockMemory() { release(); }
     StateBlockMemory(const StateBlockMemory&) = delete;
@@ -337,6 +365,24 @@ struct TrackFields {
     uint32_t touches_lost = 0;       // layout 9
 };
 
+// Layout 10: one aux bus's return.
+struct BusFields {
+    uint32_t latency_frames = 0;
+    InsertFields inserts[kInsertSlots];
+};
+
+// Layout 10: what one publish writes of the buses and the Master's chain.
+// `buses` has bus_count entries and `peaks` kPostPeakSides per bus, bus by
+// bus; a null `peaks` publishes silence, still tagged with the tick.
+// bus_count past the block's capacity_buses is cut to it.
+struct MixBusFields {
+    uint32_t bus_count = 0;
+    const BusFields* buses = nullptr;
+    const float* peaks = nullptr;
+    uint32_t master_latency_frames = 0;
+    InsertFields master_inserts[kInsertSlots];
+};
+
 // The writer's side. Not a thread: the publisher (engine/control) and
 // FakeEngine call it from their own. One writer per block, ever.
 class StateWriter {
@@ -345,19 +391,21 @@ public:
     // 64-byte aligned) and leaves it valid and empty: heartbeat 0, nothing
     // published. Returns false, writing nothing, if the memory is too small
     // or misaligned.
+    // `capacity_buses` (layout 10): BusState entries after the tracks.
     bool init(void* memory, std::size_t bytes, uint32_t capacity_tracks,
-              uint32_t track_count, uint64_t publish_period_ns);
+              uint32_t track_count, uint64_t publish_period_ns, uint32_t capacity_buses = 0);
 
     // One publish: the seqlock section, then the insert counters and the
     // peaks, then the heartbeat.
     // `tracks` and `peaks` have track_count entries, `bus_peaks`
     // kBusPeakSides, `post_peaks` kPostPeakSides per track, track by track;
     // a null `bus_peaks` or `post_peaks` publishes silence, still tagged
-    // with the tick. Short and bounded: it never loops and never waits for
-    // a reader.
+    // with the tick. `buses` (layout 10): the aux returns and the Master's
+    // chain; null publishes no bus, silent and with empty slots. Short and
+    // bounded: it never loops and never waits for a reader.
     void publish(const TransportFields& transport, const TrackFields* tracks,
                  const float* peaks, const float* bus_peaks = nullptr,
-                 const float* post_peaks = nullptr);
+                 const float* post_peaks = nullptr, const MixBusFields* buses = nullptr);
 
     // Layout 8: the meters' loudness, `tracks` track_count entries, after
     // publish() on the same thread. A null `master` or `tracks` leaves what
@@ -374,13 +422,26 @@ public:
     uint32_t track_count() const { return track_count_; }
 
 private:
+    // Inside the seqlock section: a slot's flags and latency, stored only
+    // when they changed since `published`.
+    static void store_slots(InsertState* to, const InsertFields* from, InsertFields* published);
+    // Outside it: the counters, the same way.
+    static void store_counters(InsertState* to, const InsertFields* from, InsertFields* published);
+    void publish_buses_locked(const MixBusFields* buses);
+    void publish_bus_counters(const MixBusFields* buses);
+    void publish_bus_peaks(const MixBusFields* buses, uint64_t tick);
+
     StateHeader* header_ = nullptr;
     TrackState* tracks_ = nullptr;
+    BusState* buses_ = nullptr;
+    uint32_t capacity_buses_ = 0;
     uint32_t track_count_ = 0;
     uint64_t tick_ = 0;
     // What the block's insert slots hold, so a publish stores only the
     // slots that changed (see publish()). Sized by init(), never by publish.
     std::unique_ptr<InsertFields[]> inserts_;
+    // The same for the buses' slots, then the Master's kInsertSlots.
+    std::unique_ptr<InsertFields[]> bus_inserts_;
     // The same for each track's touches_lost.
     std::unique_ptr<uint32_t[]> touches_lost_;
 };
@@ -393,6 +454,17 @@ inline TrackState* state_tracks(void* block) {
 inline const TrackState* state_tracks(const void* block) {
     return reinterpret_cast<const TrackState*>(static_cast<const unsigned char*>(block) +
                                                state_header_bytes());
+}
+
+// Where the BusState array starts in a block of `capacity_tracks` tracks.
+inline BusState* state_buses(void* block, uint32_t capacity_tracks) {
+    return reinterpret_cast<BusState*>(static_cast<unsigned char*>(block) + state_header_bytes() +
+                                       std::size_t{capacity_tracks} * sizeof(TrackState));
+}
+inline const BusState* state_buses(const void* block, uint32_t capacity_tracks) {
+    return reinterpret_cast<const BusState*>(static_cast<const unsigned char*>(block) +
+                                             state_header_bytes() +
+                                             std::size_t{capacity_tracks} * sizeof(TrackState));
 }
 
 }  // namespace sonora::api

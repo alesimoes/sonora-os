@@ -63,9 +63,13 @@ public:
         for (const Bus& b : e.buses) {
             Value bv = aux_bus_value(b);
             bv.set("automation", lane_refs(b.automation));
+            Value& bins = bv.set("inserts", Value::array());
+            for (const Insert& in : b.inserts) bins.push(insert_value(in));
             bs.push(std::move(bv));
         }
         ev.set("master_automation", lane_refs(e.master_automation));
+        Value& mins = ev.set("master_inserts", Value::array());
+        for (const Insert& in : e.master_inserts) mins.push(insert_value(in));
         Value& gs = ev.set("groups", Value::array());
         for (const Group& g : e.groups) gs.push(group_value(g));
         Value& vs = ev.set("vcas", Value::array());
