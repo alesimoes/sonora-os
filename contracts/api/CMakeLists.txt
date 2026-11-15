@@ -6,6 +6,7 @@ add_library(sonora_api STATIC
   src/engine_settings_wire.cpp
   src/state_block.cpp
   src/state_view.cpp
+  src/automatch_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -34,6 +35,11 @@ add_test(NAME stems_wire COMMAND test_stems_wire)
 add_executable(test_render_wire tests/test_render_wire.cpp)
 target_link_libraries(test_render_wire PRIVATE sonora_api)
 add_test(NAME render_wire COMMAND test_render_wire)
+
+# SetAutomatchMs, the AutoMatch time preference (ADR-0233, protocol 72).
+add_executable(test_api_wire_automatch tests/test_wire_automatch.cpp)
+target_link_libraries(test_api_wire_automatch PRIVATE sonora_api)
+add_test(NAME api_wire_automatch COMMAND test_api_wire_automatch)
 
 # Plug-in editors on the wire (ADR-0088, protocol 73): the commands and the
 # event round-trip, refusals, and the fake engine's editor rules.
