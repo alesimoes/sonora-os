@@ -27,6 +27,7 @@ add_library(sonora_control STATIC
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
+  src/bounce_lossy.cpp
   src/bounce_job.cpp
   src/stems.cpp
   src/stems_job.cpp
@@ -124,6 +125,12 @@ if(UNIX)
   # time into a tap that holds 2 s, so a worker starved for ~0.6 s by the
   # other tests overruns it (2 of 25 runs beside the native renders).
   set_tests_properties(bounce PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Opus and Ogg bounces (ADR-0182): an Ogg stream from the render, or, in a
+  # build without the codec, a refusal that names it and writes nothing.
+  add_executable(test_bounce_lossy tests/test_bounce_lossy.cpp)
+  target_link_libraries(test_bounce_lossy PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_lossy COMMAND test_bounce_lossy)
 
   # Export Stems (ADR-0085): the plan, the file names, the refusals, and no
   # folder left by a cancel or a failure; the passes are a fake renderer.

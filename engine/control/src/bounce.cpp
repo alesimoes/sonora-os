@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "sonora/audio_export.h"
+#include "sonora/bounce_lossy.h"
 #include "sonora/dsp/loudness.h"
 #include "sonora/master_tap.h"
 #include "sonora/playback_controller.h"
@@ -62,6 +63,7 @@ public:
               std::string& error) {
         spec_ = export_spec_of(opts);
         error = export_spec_problem(spec_);
+        if (error.empty()) error = bounce_lossy_problem(opts);
         if (!error.empty()) return false;
         dir_ = session_dir + "/" + kBouncedDir;
         std::error_code ec;
@@ -80,7 +82,7 @@ public:
             char digits[16];
             std::snprintf(digits, sizeof digits, "%02d", n);
             const std::string name =
-                file_safe(stem) + "_" + digits + export_extension(spec_.container);
+                file_safe(stem) + "_" + digits + bounce_file_extension(opts, spec_);
             std::FILE* f = std::fopen((dir_ + "/" + name).c_str(), "wbx");
             if (f == nullptr) {
                 if (errno == EEXIST) continue;
@@ -167,16 +169,16 @@ public:
         meta.description = description_;
         meta.time_reference = start_;
         meta.loudness_lufs = lufs > -70.0 ? lufs + gain_db : lufs;
-        if (!export_audio(render_path(), path(), spec_, meta, gain_db, error)) {
+        if (!bounce_convert(render_path(), path(), opts, spec_, meta, gain_db, error)) {
             abandon();
             return false;
         }
         std::remove(render_path().c_str());
         out.relative_path = std::string(kBouncedDir) + "/" + file_;
-        out.frames = spec_.sample_rate == 0 || spec_.sample_rate == rate_
-                         ? frames_
-                         : static_cast<uint64_t>(std::llround(static_cast<double>(frames_) *
-                                                              spec_.sample_rate / rate_));
+        const uint32_t file_rate = bounce_file_rate(opts, spec_, rate_);
+        out.frames = file_rate == rate_ ? frames_
+                     : static_cast<uint64_t>(std::llround(static_cast<double>(frames_) *
+                                                          file_rate / rate_));
         out.integrated_lufs = lufs > -70.0 ? lufs + gain_db : lufs;
         out.peak_dbfs = peak_ > 0.0f ? 20.0 * std::log10(static_cast<double>(peak_)) + gain_db
                                      : -200.0;
@@ -262,6 +264,8 @@ bool bounce_check(const model::Snapshot& snapshot, const api::BounceOptions& opt
                 " holds 16 or 24 bits, not 32-bit float";
         return false;
     }
+    error = bounce_lossy_problem(opts);
+    if (!error.empty()) return false;
     if (opts.mode == api::BounceMode::Offline && any_active_insert(snapshot)) {
         error = "offline bounce does not run plug-in inserts; bounce in real time instead";
         return false;

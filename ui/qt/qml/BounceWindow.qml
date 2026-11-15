@@ -19,6 +19,10 @@ Rectangle {
     property int bits: 24
     property int rate: 0
     property string dither: "auto"
+    property int kbps: 128
+    // Opus and Ogg Vorbis (ADR-0182) are encoded from the float render: they
+    // have a bitrate, and no depth, rate or dither to choose.
+    readonly property bool lossy: file === "opus" || file === "ogg"
     property bool normalise: false
     property int targetLufs: -16
 
@@ -151,6 +155,36 @@ Rectangle {
         }
         Row {
             spacing: Theme.space2
+            Repeater {
+                model: [["opus", "Opus"], ["ogg", "Ogg Vorbis"]]
+                SButton {
+                    required property var modelData
+                    objectName: "bounceFile_" + modelData[0]
+                    text: modelData[1]; implicitWidth: 90
+                    active: win.file === modelData[0]
+                    onClicked: win.setFile(modelData[0])
+                }
+            }
+        }
+        Row {
+            objectName: "bounceBitrate"
+            visible: win.lossy
+            spacing: Theme.space2
+            Repeater {
+                model: [64, 96, 128, 192, 256]
+                SButton {
+                    required property int modelData
+                    objectName: "bounceKbps_" + modelData
+                    text: modelData + "k"; implicitWidth: 72
+                    active: win.kbps === modelData
+                    onClicked: win.kbps = modelData
+                }
+            }
+        }
+        Row {
+            objectName: "bounceDepth"
+            visible: !win.lossy
+            spacing: Theme.space2
             SButton {
                 objectName: "bounceInt16"
                 text: "16-bit"; implicitWidth: 90
@@ -179,13 +213,16 @@ Rectangle {
                   ? "Broadcast Wave: a WAV that also says where on the timeline it starts."
                   : win.file === "wav" ? "Plain WAV, no timeline origin."
                   : win.file === "aiff" ? "AIFF, 16 or 24 bits."
-                  : "FLAC, lossless and about half the size; 16 or 24 bits."
+                  : win.file === "flac" ? "FLAC, lossless and about half the size; 16 or 24 bits."
+                  : win.file === "opus" ? "Opus, compressed for delivery, always 48 kHz. Not for further mixing."
+                  : "Ogg Vorbis, compressed for delivery, at the session's rate. Not for further mixing."
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }
 
-        Overline { text: "SAMPLE RATE" }
+        Overline { text: "SAMPLE RATE"; visible: !win.lossy }
         Row {
+            visible: !win.lossy
             spacing: Theme.space2
             Repeater {
                 model: [[0, "Session"], [44100, "44.1k"], [48000, "48k"], [88200, "88.2k"], [96000, "96k"]]
@@ -199,8 +236,9 @@ Rectangle {
             }
         }
 
-        Overline { text: "DITHER" }
+        Overline { text: "DITHER"; visible: !win.lossy }
         Row {
+            visible: !win.lossy
             spacing: Theme.space2
             Repeater {
                 model: [["auto", "Auto"], ["none", "Off"], ["tpdf", "TPDF"], ["shaped", "Shaped"]]
@@ -215,6 +253,7 @@ Rectangle {
             }
         }
         Text {
+            visible: !win.lossy
             width: parent.width
             wrapMode: Text.Wrap
             text: "Auto adds TPDF dither when the file is 16-bit. Shaped moves the noise up, out of the middle of the spectrum. 32-bit float is never dithered."
@@ -353,7 +392,8 @@ Rectangle {
             onClicked: {
                 win.shell.startStems(win.realTime, win.stemsBy,
                                      win.stemsBy === "track" ? win.stemsChecked() : [],
-                                     win.file, win.bits, win.rate, win.dither, nameInput.text)
+                                     win.file, win.bits, win.rate, win.dither, nameInput.text,
+                                     win.kbps)
                 nameInput.focus = false
             }
         }
@@ -394,7 +434,7 @@ Rectangle {
                 onClicked: {
                     win.shell.startBounce(win.realTime, win.file, win.bits, win.rate,
                                           win.dither, win.normalise, win.targetLufs,
-                                          nameInput.text)
+                                          nameInput.text, win.kbps)
                     nameInput.focus = false
                 }
             }
