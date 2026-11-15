@@ -98,6 +98,7 @@ namespace sonora {
 class ActiveFolder;
 class FactoryPresetReader;
 class PlaybackController;
+struct PlanReport;
 class PluginEditors;
 class PluginHosting;
 class PluginScanner;
@@ -448,6 +449,13 @@ private:
     // inactive). With `new_session`, every standing fault is cleared first:
     // the ids are another session's.
     void show_inserts(bool new_session);
+    // The same for every aux return's chain and the Master's (ADR-0244),
+    // into the state block's bus rows (engine_control_strip_inserts.cpp).
+    void publish_strip_inserts(const model::Snapshot& doc, const char* no_hosting,
+                               std::set<uint64_t>& in_chain,
+                               const std::function<void(uint64_t, const std::string&)>& say);
+    // Each return's and the Master's chain latency from the playing plan.
+    void publish_strip_latency(const PlanReport& report);
     // A Notice once the document's MIDI reaches 90 % of midi_max_entries
     // (ADR-0015 §5), so the operator learns of the budget before a take, not
     // after. Said again only after it has fallen below and risen again.

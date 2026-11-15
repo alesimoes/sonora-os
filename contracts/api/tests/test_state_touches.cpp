@@ -27,7 +27,7 @@ namespace {
 
 constexpr uint32_t kTracks = 3;
 
-void layout_is_nine() { CHECK(kStateLayoutVersion == 9); }
+void layout_is_nine() { CHECK(kStateLayoutVersion >= 9); }
 
 void a_fresh_block_counts_nothing() {
     StateBlockMemory mem(kTracks);

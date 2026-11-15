@@ -98,18 +98,39 @@ void read_track(const TrackState& t, TrackSnapshot& s) {
 
 // Outside the seqlock read, so they do not lengthen the window a publish
 // can collide with; each is one word and needs no other.
-void read_insert_counters(const TrackState& t, TrackSnapshot& s) {
+// A strip's insert counters, a track's, a return's or the Master's.
+void read_slot_counters(const InsertState* from, std::array<InsertSnapshot, kInsertSlots>& to) {
     constexpr auto acq = std::memory_order_acquire;
     for (uint32_t k = 0; k < kInsertSlots; ++k) {
-        const InsertState& from = t.inserts[k];
-        InsertSnapshot& to = s.inserts[k];
-        to.misses = from.misses.load(acq);
-        to.worst_run_us = from.worst_run_us.load(acq);
-        to.nonfinite = from.nonfinite.load(acq);
-        to.work_refused = from.work_refused.load(acq);
-        to.touches_unmapped = from.touches_unmapped.load(acq);
+        to[k].misses = from[k].misses.load(acq);
+        to[k].worst_run_us = from[k].worst_run_us.load(acq);
+        to[k].nonfinite = from[k].nonfinite.load(acq);
+        to[k].work_refused = from[k].work_refused.load(acq);
+        to[k].touches_unmapped = from[k].touches_unmapped.load(acq);
     }
-    s.touches_lost = t.touches_lost.load(acq);
+}
+
+void read_insert_counters(const TrackState& t, TrackSnapshot& s) {
+    read_slot_counters(t.inserts, s.inserts);
+    s.touches_lost = t.touches_lost.load(std::memory_order_acquire);
+}
+
+void read_slots(const InsertState* from, std::array<InsertSnapshot, kInsertSlots>& to) {
+    constexpr auto acq = std::memory_order_acquire;
+    for (uint32_t k = 0; k < kInsertSlots; ++k) {
+        to[k].flags = from[k].flags.load(acq);
+        to[k].latency_frames = from[k].latency_frames.load(acq);
+    }
+}
+
+void read_bus(const BusState& b, BusSnapshot& s) {
+    s.latency_frames = b.latency_frames.load(std::memory_order_acquire);
+    read_slots(b.inserts, s.inserts);
+}
+
+void read_master(const StateHeader& h, MasterSnapshot& s) {
+    s.latency_frames = h.master_latency_frames.load(std::memory_order_acquire);
+    read_slots(h.master_inserts, s.inserts);
 }
 
 // A value the writer never writes is a torn or foreign block.
@@ -123,6 +144,7 @@ bool known_state(TransportState s) {
 bool StateView::attach(const void* block, std::size_t bytes, std::string& error) {
     header_ = nullptr;
     tracks_ = nullptr;
+    buses_ = nullptr;
     if (block == nullptr || bytes < sizeof(StateHeader)) {
         error = "the engine's state block is missing or too small to hold a header";
         return false;
@@ -139,7 +161,7 @@ bool StateView::attach(const void* block, std::size_t bytes, std::string& error)
                 "; install an interface and an engine from the same build";
         return false;
     }
-    if (h->peak_slots != kPeakSlots || h->block_bytes != state_block_bytes(h->capacity_tracks) ||
+    if (h->peak_slots != kPeakSlots || h->block_bytes != state_block_bytes(h->capacity_tracks, h->capacity_buses) ||
         bytes < h->block_bytes) {
         error = "the engine's state block is " + std::to_string(bytes) +
                 " bytes, which does not match the size its header declares";
@@ -151,12 +173,14 @@ bool StateView::attach(const void* block, std::size_t bytes, std::string& error)
     }
     header_ = h;
     tracks_ = state_tracks(block);
+    buses_ = state_buses(block, h->capacity_tracks);
     // From now on, not from the start of the session: a reader that attaches
     // late is not shown every peak since the engine started.
     const uint64_t now = h->heartbeat.load(std::memory_order_acquire);
     cursors_.assign(h->capacity_tracks, now);
     bus_cursors_.fill(now);
     post_cursors_.assign(std::size_t{h->capacity_tracks} * kPostPeakSides, now);
+    aux_cursors_.assign(std::size_t{h->capacity_buses} * kPostPeakSides, now);
     seen_any_ = false;
     return true;
 }
@@ -165,6 +189,11 @@ uint32_t StateView::track_count() const {
     if (header_ == nullptr) return 0;
     return std::min(header_->track_count.load(std::memory_order_acquire),
                     header_->capacity_tracks);
+}
+
+uint32_t StateView::bus_count() const {
+    if (header_ == nullptr) return 0;
+    return std::min(header_->bus_count.load(std::memory_order_acquire), header_->capacity_buses);
 }
 
 uint64_t StateView::publish_period_ns() const {
@@ -213,9 +242,46 @@ TrackSnapshot StateView::track(uint32_t index) const {
     return s;
 }
 
+BusSnapshot StateView::bus(uint32_t index) const {
+    BusSnapshot out;
+    if (header_ == nullptr || index >= bus_count()) {
+        out.stale = true;
+        return out;
+    }
+    const BusState& b = buses_[index];
+    BusSnapshot s;
+    if (!seqlock_read(*header_, stuck_seq_, retries_, [&]() { read_bus(b, s); })) {
+        ++stale_reads_;
+        out.stale = true;
+        return out;
+    }
+    read_slot_counters(b.inserts, s.inserts);
+    return s;
+}
+
+MasterSnapshot StateView::master() const {
+    MasterSnapshot out;
+    if (header_ == nullptr) {
+        out.stale = true;
+        return out;
+    }
+    MasterSnapshot s;
+    if (!seqlock_read(*header_, stuck_seq_, retries_, [&]() { read_master(*header_, s); })) {
+        ++stale_reads_;
+        out.stale = true;
+        return out;
+    }
+    read_slot_counters(header_->master_inserts, s.inserts);
+    return s;
+}
+
 void StateView::frame(StateFrame& out) const {
     const uint32_t n = track_count();
     out.tracks.resize(n);
+    // Read before the section: a count that grows under it leaves the new
+    // bus to the next frame, never a slot past the vector.
+    const uint32_t nb = bus_count();
+    out.buses.resize(nb);
     const auto all_stale = [&out]() {
         out.transport = TransportSnapshot{};
         out.transport.stale = true;
@@ -223,6 +289,12 @@ void StateView::frame(StateFrame& out) const {
             t = TrackSnapshot{};
             t.stale = true;
         }
+        for (BusSnapshot& b : out.buses) {
+            b = BusSnapshot{};
+            b.stale = true;
+        }
+        out.master = MasterSnapshot{};
+        out.master.stale = true;
     };
     if (header_ == nullptr) {
         all_stale();
@@ -232,6 +304,8 @@ void StateView::frame(StateFrame& out) const {
     const bool ok = seqlock_read(h, stuck_seq_, retries_, [&]() {
         read_transport(h, out.transport);
         for (uint32_t i = 0; i < n; ++i) read_track(tracks_[i], out.tracks[i]);
+        for (uint32_t i = 0; i < nb; ++i) read_bus(buses_[i], out.buses[i]);
+        read_master(h, out.master);
     });
     if (!ok || !known_state(out.transport.state)) {
         if (!ok) ++stale_reads_;
@@ -244,6 +318,12 @@ void StateView::frame(StateFrame& out) const {
         out.tracks[i].stale = false;
         read_insert_counters(tracks_[i], out.tracks[i]);
     }
+    for (uint32_t i = 0; i < nb; ++i) {
+        out.buses[i].stale = false;
+        read_slot_counters(buses_[i].inserts, out.buses[i].inserts);
+    }
+    out.master.stale = false;
+    read_slot_counters(h.master_inserts, out.master.inserts);
     out.transport.heartbeat = h.heartbeat.load(std::memory_order_acquire);
 }
 
@@ -261,6 +341,12 @@ float StateView::take_post_peak(uint32_t index, uint32_t side) {
     if (header_ == nullptr || index >= track_count() || side >= kPostPeakSides) return 0.0f;
     return take_from(tracks_[index].post_peaks[side],
                      post_cursors_[std::size_t{index} * kPostPeakSides + side]);
+}
+
+float StateView::take_aux_peak(uint32_t index, uint32_t side) {
+    if (header_ == nullptr || index >= bus_count() || side >= kPostPeakSides) return 0.0f;
+    return take_from(buses_[index].peaks[side],
+                     aux_cursors_[std::size_t{index} * kPostPeakSides + side]);
 }
 
 namespace {

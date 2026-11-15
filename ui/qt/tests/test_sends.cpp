@@ -355,11 +355,16 @@ int qml() {
     QTest::qWait(30);
     CHECK(r.ctl().bus_count() == 1);
     CHECK(named(root, QStringLiteral("aux0")) != nullptr);
-    // The engine publishes no aux level: the strip says so where a meter
-    // would be, instead of a bar at zero that reads as silence.
-    QQuickItem* nodata = named(root, QStringLiteral("auxMeterNoData0"));
-    CHECK(nodata != nullptr &&
-          nodata->property("text").toString() == QStringLiteral("NO DATA"));
+    // The return meters its two sides after its fader (ADR-0244), each
+    // reading that bus.
+    QQuickItem* left = named(root, QStringLiteral("auxMeterL0"));
+    QQuickItem* right = named(root, QStringLiteral("auxMeterR0"));
+    CHECK(left != nullptr && right != nullptr);
+    CHECK(left->property("auxBus").toInt() == 0 && left->property("side").toInt() == 0);
+    CHECK(right->property("auxBus").toInt() == 0 && right->property("side").toInt() == 1);
+    CHECK(named(root, QStringLiteral("auxMeterNoData0")) == nullptr);
+    // Its insert slots, A first, in the row after the tracks'.
+    CHECK(named(root, QStringLiteral("auxInserts0")) != nullptr);
 
     // A click on track 0's empty send A: the chooser; a click on the bus
     // makes the send, shown on the slot.

@@ -120,6 +120,12 @@ public:
 
     // --- what a slot shows ---
     int track_count() const { return static_cast<int>(snapshot().edit->tracks.size()); }
+    // Every strip with insert slots (ADR-0244): the tracks, then each aux
+    // return in display order, then the Master; a strip index below is one
+    // of these. Beyond the tracks there is no automation lane and no key.
+    int strip_count() const;
+    // The display name of strip `index` ("Master" for the Master).
+    std::string strip_name(int index) const;
     // Where an insert is now: display track and slot. False when it is gone.
     bool locate(model::Id insert, int& track, int& slot) const;
     SlotView slot(int track, int slot) const;
@@ -203,7 +209,14 @@ public:
     void compare_reset() { compare_.clear(); }
 
 private:
+    // A strip as a TrackEdit: the track, or the return's or Master's chain
+    // (model::bus_chain_track, master_chain_track), cached per edit state.
     const model::TrackEdit* track(int index) const;
+    // The id an operation names strip `index` by (the Master: 0), and back.
+    model::Id strip_id(int index) const;
+    int strip_index(model::Id op_id) const;
+    struct TrackState;
+    const TrackState* state_of(int index) const;
     const model::Insert* insert_at(int track, int slot) const;
     const model::Insert* find(model::Id insert, int* track_index = nullptr) const;
     bool target_slot(int track, int slot, std::string& why) const;
@@ -233,6 +246,10 @@ private:
         }
     };
     std::vector<TrackState> tracks_;
+    // The returns' chains in engine order, then the Master's.
+    std::vector<TrackState> chains_;
+    mutable std::shared_ptr<const model::EditState> strips_of_;
+    mutable std::vector<std::shared_ptr<const model::TrackEdit>> strips_;
 
     model::Id gesture_insert_ = kNoId;
     std::map<std::string, float> gesture_;   // by key, the values moved

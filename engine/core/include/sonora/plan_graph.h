@@ -81,7 +81,17 @@ struct MixLayout {
     // output of its pair or kNoHardware. A path's return feeds a PathOut
     // sink, aligned with the Master, and not the BusSum. Null: none.
     const uint16_t* bus_hardware = nullptr;
+    // Insert chains on the returns and the Master (ADR-0244): one binding
+    // per engine bus, and one for the Master; an active one puts an
+    // InsertChain between AuxSum and AuxFader, or between BusSum and
+    // HardwareOut. Null: none.
+    const ChainBinding* bus_chains = nullptr;
+    const ChainBinding* master_chain = nullptr;
 };
+
+// Stable ids of a return's chain, over its bus key, and of the Master's.
+constexpr uint32_t kAuxChainIdTag = 0x07000000u;
+constexpr uint32_t kMasterChainStableId = 0xFFFF0003u;
 
 // A bus that is not an output path (MixLayout::bus_hardware).
 constexpr uint16_t kNoHardware = 0xFFFF;
@@ -97,7 +107,8 @@ struct GraphSize {
 };
 
 // What layout_mix_graph() needs for `tracks` tracks: a track with an active
-// chain or a send is split, three nodes with a chain and two without.
+// chain or a send is split, three nodes with a chain and two without; an
+// active bus or Master chain is one node and one edge more.
 GraphSize mix_graph_size(uint32_t tracks, const ChainBinding* chains, const MixLayout& mix);
 
 // Stable id tags of an aux bus's nodes, over its key.

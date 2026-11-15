@@ -244,7 +244,12 @@ namespace sonora::api {
 //   "plugin.editor", and EventKind::PluginEditor (11), which an older
 //   decoder refuses as an unknown kind (api/plugin_editor.h). A peer of 72
 //   or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 73;
+// 74 (ADR-0244, reserved by the coordinator):
+//   an aux bus and the Master carry insert chains. The undo window's aux bus
+//   carries `inserts`, its edit state `master_inserts` (window format 22);
+//   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
+//   state block is layout 10. A peer of 73 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 74;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
