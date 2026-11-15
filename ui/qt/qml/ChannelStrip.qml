@@ -502,9 +502,7 @@ Rectangle {
             text: strip.insertInfo !== null ? strip.insertInfo.touchesLostText : ""
             color: Theme.alarm
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
-            ToolTip.visible: touchesHover.hovered
-            ToolTip.text: strip.insertInfo !== null ? strip.insertInfo.touchesLostNote : ""
-            HoverHandler { id: touchesHover }
+            Accessible.description: strip.insertInfo !== null ? strip.insertInfo.touchesLostNote : ""
         }
         // A collapsed bank with a plugin in it says so.
         Text {
