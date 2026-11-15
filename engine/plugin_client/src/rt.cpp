@@ -94,6 +94,14 @@ void PluginClient::fade_node(uint32_t node_state, float* const* out, uint32_t ch
     fade_out(node, out, channels, frames);
 }
 
+void PluginClient::excuse(uint32_t slot, uint32_t channel_generation,
+                          uint32_t latency_generation) noexcept SONORA_RT {
+    // The command may arrive after the slot went to another host (the epoch
+    // rule, H1): that host is not the one pausing.
+    if (slot >= config_.max_channels || !plugin::slot_current(slots_[slot].generation, channel_generation)) return;
+    slots_[slot].excused.store(kExcusedBit | latency_generation, std::memory_order_relaxed);
+}
+
 void PluginClient::end_callback() noexcept SONORA_RT {
     if (submitted_any_ && cb_clock_) {
         plugin::publish_tick(*cb_clock_);
@@ -193,6 +201,15 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
     const LastSubmit last = s.last;
     s.last = LastSubmit::None;
 
+    // A Reconfigure excuse ends with the first plan built from a newer
+    // latency generation (Reconfigured's), not with the message. Serial
+    // arithmetic, so a generation that wrapped is still newer.
+    uint64_t excused = s.excused.load(std::memory_order_relaxed);
+    if (excused && int32_t(ref.latency_generation - uint32_t(excused)) > 0) {
+        s.excused.store(0, std::memory_order_relaxed);
+        excused = 0;
+    }
+
     if (s.removed.load(std::memory_order_relaxed)) {
         node.silent_blocks.bump();
         fade_out(node, out, ref.channels, frames);
@@ -240,7 +257,12 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
         // time, or kept the previous one so long nothing could be given.
         // Not a channel's first callbacks, nor a swap's silent block.
         const bool counted = !switched && (bad || last == LastSubmit::Submitted || last == LastSubmit::Busy);
-        if (counted) {
+        if (counted && excused) {
+            // The host is re-activating its plugins on request: played and
+            // counted as any miss, never toward the removal.
+            s.misses.bump();
+            s.excused_misses.bump();
+        } else if (counted) {
             s.misses.bump();
             ++s.streak_count;
             s.streak.store(s.streak_count, std::memory_order_relaxed);
