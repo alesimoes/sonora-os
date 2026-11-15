@@ -257,6 +257,12 @@ Rectangle {
             options: ["1 bar", "1/4", "1/8", "1/16"]
             current: win.session.prefGrid
         }
+        Choice {
+            objectName: "prefNudge"
+            label: "Nudge"; what: "nudge"
+            options: ["GRID", "BAR", "1/4", "1/8", "1/16", "100 ms", "10 ms", "1 ms"]
+            current: win.session.prefNudge
+        }
 
         Text {
             width: parent.width

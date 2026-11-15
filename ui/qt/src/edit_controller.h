@@ -31,6 +31,7 @@
 #include "automation_edit.h"
 #include "sonora/model/arrangement.h"
 #include "edit_clipboard.h"
+#include "nudge_controller.h"
 #include "peak_source.h"
 #include "sample_view.h"
 #include "strip_silence.h"
@@ -272,6 +273,9 @@ public:
     void next_tool();
     GridValue grid() const { return grid_; }
     void set_grid(GridValue g) { grid_ = g; }
+    // How far Nudge moves (ADR-0149); FollowGrid is the grid's step.
+    void set_nudge_value(NudgeValue v) { nudge_value_ = v; }
+    NudgeValue nudge_value() const { return nudge_value_; }
     bool grid_lines() const { return mode_ == EditMode::Grid; }
     // Pro Tools' Automation Follows Edit (Options menu), on by default as
     // there: a region moved or cleared takes the automation under it along
@@ -907,6 +911,7 @@ private:
     std::string follow_notice_;
     Tool tool_ = Tool::Smart;
     GridValue grid_ = GridValue::Beat;
+    NudgeValue nudge_value_ = NudgeValue::FollowGrid;
     Selection sel_;
     SelectionLink* link_ = nullptr;
     struct TempoStep {

@@ -240,11 +240,16 @@ int test_v2_round_trip() {
         CHECK(session.setPreference(QStringLiteral("mode"), QStringLiteral("Grid")));
         CHECK(session.setPreference(QStringLiteral("click"), QStringLiteral("on")));
         CHECK(session.setPreference(QStringLiteral("countoff"), QStringLiteral("on")));
+        CHECK(session.setPreference(QStringLiteral("nudge"), QStringLiteral("10 ms")));
+        CHECK(session.controller().nudge_value() == NudgeValue::Ms10);   // in force at once
+        CHECK(!session.setPreference(QStringLiteral("nudge"), QStringLiteral("2 ms")));
+        CHECK(session.prefNudge() == QStringLiteral("10 ms"));
     }
     QFile f(file);
     CHECK(f.open(QIODevice::ReadOnly));
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    CHECK(o.value(QStringLiteral("version")).toInt() == 2);
+    CHECK(o.value(QStringLiteral("version")).toInt() == 3);
+    CHECK(o.value(QStringLiteral("nudge")).toString() == QStringLiteral("10 ms"));
     CHECK(o.value(QStringLiteral("counter")).toString() == QStringLiteral("Samples"));
     CHECK(o.value(QStringLiteral("grid")).toString() == QStringLiteral("1/8"));
     CHECK(o.value(QStringLiteral("mode")).toString() == QStringLiteral("Grid"));
@@ -258,6 +263,8 @@ int test_v2_round_trip() {
     CHECK(next.mainCounterFormat() == QStringLiteral("Samples"));
     CHECK(next.gridValue() == QStringLiteral("1/8") && next.editMode() == QStringLiteral("Grid"));
     CHECK(next.prefClick() && next.prefCountOff());
+    CHECK(next.prefNudge() == QStringLiteral("10 ms") &&
+          next.controller().nudge_value() == NudgeValue::Ms10);
     return 0;
 }
 
