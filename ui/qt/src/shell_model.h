@@ -22,6 +22,8 @@
 #include <QVariantList>
 #include <array>
 #include <functional>
+#include <map>
+#include <string>
 #include <vector>
 
 #include "engine_adapter.h"
@@ -173,6 +175,16 @@ public:
     // and says why it could not; empty, nothing is remembered.
     using Remember = std::function<bool(const std::string& file, std::string& why)>;
     void setProfiles(std::vector<ProfileEntry> entries, std::string current, Remember remember);
+    // A reply for `command` goes to `hook` as well as to the status line: one
+    // consumer of the engine's reply stream, observed, never a second poller.
+    // For a panel that waits on its own command (the Note Pitch render);
+    // called on the interface thread.
+    using ReplyHook = std::function<void(const CommandOutcome&)>;
+    void setReplyHook(const std::string& command, ReplyHook hook) {
+        reply_hooks_[command] = std::move(hook);
+    }
+    // The owner of a hook's target removes it before the target goes.
+    void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
     // From the render-path probe, on the GUI thread.
     void setRenderPath(const QString& text, bool software, bool meters_available);
 
@@ -443,6 +455,7 @@ private:
     api::PluginCatalog catalog_;   // kept, so taking one reuses its storage
     std::vector<api::PluginTelemetry> telemetry_;   // likewise
     std::vector<CommandOutcome> replies_;
+    std::map<std::string, ReplyHook> reply_hooks_;
     std::vector<EngineEvent> events_;
     EngineFrame frame_;
     // readTransport()'s own, so a read between ticks never changes the

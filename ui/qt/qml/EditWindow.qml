@@ -21,6 +21,9 @@ Item {
     // The transport's loop and punch ranges, drawn on the rulers; null where
     // the transport is not wired, which draws neither band.
     property var transport: null
+    // The shell sets `rollDrag` as a context property; a host without it (a
+    // test view) gets null, and the ruler's Option-drag is then inert.
+    readonly property var rollMaths: typeof rollDrag !== "undefined" ? rollDrag : null
     // A track header was right-clicked: the window draws the Track menu there.
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
@@ -237,7 +240,7 @@ Item {
                     RollDragArea {
                         anchors.fill: parent
                         session: edit.session
-                        maths: rollDrag
+                        maths: edit.rollMaths
                         pixelsPerSecond: edit.rollPixelsPerSecond
                     }
                 }

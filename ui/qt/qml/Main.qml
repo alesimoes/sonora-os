@@ -25,6 +25,9 @@ Rectangle {
     // Split into stems (ADR-0223); null where it is not wired, and then the
     // playlist menu does not offer it.
     property var stemSplit: null
+    // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
+    // item is hidden when the engine does not advertise pitch edit.
+    property var pitchPanel: null
 
     width: 1280
     height: 720
@@ -1845,9 +1848,13 @@ Rectangle {
         property var names: []
         // Re-read each time the menu opens: offered only with a region selected.
         property bool canSplit: false
+        property bool offerPitch: false
+        property bool canPitch: false
         function show(t, px, py) {
             track = t
             canSplit = root.stemSplit !== null && root.stemSplit.hasRegion()
+            offerPitch = root.pitchPanel !== null && root.pitchPanel.available()
+            canPitch = offerPitch && root.pitchPanel.hasRegion()
             names = root.session.trackPlaylists(t)
             x = Math.min(px, root.width - width - Theme.space2)
             y = Math.min(py + Theme.space1, root.height - height - Theme.space2)
@@ -1878,6 +1885,10 @@ Rectangle {
                         items.push({ name: "playlistSplitStems", label: "Split into stems…", command: "stems", argument: "", on: true })
                         items.push({ name: "", label: "", command: "", argument: "", on: false })
                     }
+                    if (playlistMenu.offerPitch) {
+                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch", argument: "", on: playlistMenu.canPitch })
+                        items.push({ name: "", label: "", command: "", argument: "", on: false })
+                    }
                     for (let i = 0; i < playlistMenu.names.length; ++i) {
                         const n = playlistMenu.names[i]
                         items.push({ name: "playlistChoose" + i, label: (n === active ? "\u2713  " : "     ") + n,
@@ -1906,7 +1917,9 @@ Rectangle {
                         text: modelData.label
                         onClicked: {
                             playlistMenu.visible = false
-                            if (modelData.command === "stems") {
+                            if (modelData.command === "pitch") {
+                                root.pitchPanel.open(root)
+                            } else if (modelData.command === "stems") {
                                 if (stemSplitLoader.item) stemSplitLoader.item.show()
                             } else {
                                 root.shell.invokeWith(modelData.command, playlistMenu.track, modelData.argument)
