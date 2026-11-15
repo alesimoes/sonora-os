@@ -644,6 +644,11 @@ runs local narrow tests only, so qa concurrency is limited by local CPU: a
 semaphore `build-slot` limit (`local_builds`, default 3) shared by all
 roles, via `tools/build-slot.sh` once it lands (a lock-directory fallback
 until then).
+*Amended 2026-11-14:* `local_builds` is gone. `build-slot.sh` became one
+machine-wide lock for every role (owner, 2026-11-05), and the leftover gate
+refused testers alone while 4 runs held or waited on it; engineers kept
+the queue full and QA starved for hours (claude.assistant). Testers are
+bounded by `max_testers` and queue on the lock like everyone else.
 
 Kill switch: `touch planning/orchestrator/STOP` stops new launches within one
 tick (drain); `STOP.NOW` also terminates the process trees; removing the file

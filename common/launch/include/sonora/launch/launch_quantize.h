@@ -3,6 +3,8 @@
 // Launch quantisation (ADR-0164): where a queued clip start or stop lands.
 // Pure functions, no allocation; safe on the audio thread.
 
+#include "sonora/rt.h"
+
 #include <cstdint>
 
 namespace sonora::launch {
@@ -22,14 +24,16 @@ struct TransportSnapshot {
 
 // Length of one quantisation step in frames (fractional: 44.1 kHz at 123 BPM
 // has no whole-frame beat). 0 for Immediate or an invalid snapshot.
-double step_frames(const TransportSnapshot& t, Quantize q);
+double step_frames(const TransportSnapshot& t, Quantize q) noexcept SONORA_RT;
 
 // Frame of boundary k: anchor + round(k * step). Each boundary is computed
 // from k alone, never by accumulating steps, so it does not drift.
-std::int64_t boundary_frame(const TransportSnapshot& t, Quantize q, std::int64_t k);
+std::int64_t boundary_frame(const TransportSnapshot& t, Quantize q,
+                            std::int64_t k) noexcept SONORA_RT;
 
 // The first boundary at or after pos. A pos on a boundary is that boundary.
 // Immediate, or a snapshot with no tempo, returns pos.
-std::int64_t next_boundary(std::int64_t pos_frames, const TransportSnapshot& t, Quantize q);
+std::int64_t next_boundary(std::int64_t pos_frames, const TransportSnapshot& t,
+                           Quantize q) noexcept SONORA_RT;
 
 }  // namespace sonora::launch

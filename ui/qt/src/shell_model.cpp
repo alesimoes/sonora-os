@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 
+#include "bounce_request.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/render.h"
 
@@ -242,6 +243,10 @@ void ShellModel::feedMeter(MeterItem* m, bool alive, float dt) {
     bool ok = false;
     if (m->busSide() >= 0) {
         ok = feed_.bus(engine_, static_cast<std::size_t>(m->busSide()), peak);
+    } else if (m->auxBus() >= 0) {
+        // A return's meter is always after its fader, whatever the tracks'.
+        ok = feed_.aux(engine_, static_cast<std::size_t>(m->auxBus()),
+                       static_cast<std::size_t>(m->side() > 0 ? 1 : 0), peak);
     } else {
         const auto ch = static_cast<std::size_t>(m->channel());
         if (meter_point_ == MeterPoint::Pre) {
@@ -261,7 +266,7 @@ void ShellModel::setMeterPoint(MeterPoint p) {
     // The ballistics and the over latch belong to the point they were read
     // at: a clip before the fader says nothing about after it.
     for (MeterItem* m : meters_) {
-        if (m->busSide() < 0) m->reset();
+        if (m->busSide() < 0 && m->auxBus() < 0) m->reset();
     }
 }
 
@@ -319,6 +324,11 @@ void ShellModel::invoke(const QString& command, int target) {
 
 void ShellModel::armClick(int track, int modifiers, const QList<int>& selected) {
     static const QString toggle = QStringLiteral("track.toggle_arm");
+    // Pro Tools' Command-click: Record Safe, as Ctrl-click on S is solo safe.
+    if ((modifiers & Qt::ControlModifier) != 0) {
+        invoke(QStringLiteral("track.toggle_record_safe"), track);
+        return;
+    }
     const bool alt = (modifiers & Qt::AltModifier) != 0;
     const bool shift = (modifiers & Qt::ShiftModifier) != 0;
     if (!alt && !shift) {
@@ -358,8 +368,13 @@ bool ShellModel::clearsRecordRefusal(const std::string& c) {
     return c == "transport.stop" || c == "transport.play" || c == "transport.toggle_play";
 }
 
+// The arm commands too: a refused arm (a record-safe track, ADR-0245) is why
+// the next take will not record that track, so it is held with the rest.
 bool ShellModel::isRecordCommand(const std::string& c) {
-    return c == "transport.record_ready" || c == "transport.record";
+    return c == "transport.record_ready" || c == "transport.record" ||
+           c == "transport.toggle_input_only" || c == "transport.toggle_pre_post_roll" ||
+           c == "transport.toggle_quick_punch" || c == "track.toggle_arm" ||
+           c == "track.arm_all" || c == "track.arm";
 }
 
 void ShellModel::holdRecordRefusal(const QString& why) {
@@ -465,20 +480,10 @@ void ShellModel::setBounceNotice(const QString& text) {
 
 void ShellModel::startBounce(bool real_time, const QString& file, int bits, int rate,
                              const QString& dither, bool normalise, qreal target_lufs,
-                             const QString& name) {
+                             const QString& name, int kbps) {
     holdBounceRefusal(QString());
-    api::BounceOptions o;
-    o.mode = real_time ? api::BounceMode::RealTime : api::BounceMode::Offline;
-    o.format = bits == 32 ? api::BounceFormat::Float32
-               : bits == 16 ? api::BounceFormat::Int16 : api::BounceFormat::Int24;
-    o.file = file == QStringLiteral("wav") ? api::BounceFile::Wav
-             : file == QStringLiteral("aiff") ? api::BounceFile::Aiff
-             : file == QStringLiteral("flac") ? api::BounceFile::Flac : api::BounceFile::Bwf;
-    o.sample_rate = rate > 0 ? static_cast<uint32_t>(rate) : 0;
-    o.dither = dither == QStringLiteral("none") ? api::BounceDither::None
-               : dither == QStringLiteral("tpdf") ? api::BounceDither::Tpdf
-               : dither == QStringLiteral("shaped") ? api::BounceDither::Shaped
-                                                    : api::BounceDither::Auto;
+    if (!bounceRunning()) bounce_is_stems_ = false;
+    api::BounceOptions o = bounce_request(real_time, file, bits, rate, dither, kbps);
     o.normalise = normalise;
     o.target_lufs = static_cast<double>(target_lufs);
     o.name = name.trimmed().toStdString();
@@ -640,7 +645,7 @@ void ShellModel::tick() {
         if (r.command == "sample.edit") {
             addNotice(QStringLiteral("Sample edit refused: ") + QString::fromStdString(why));
         }
-        if (r.command.compare(0, 10, "mix.bounce") == 0) {
+        if (r.command.compare(0, 10, "mix.bounce") == 0 || r.command == "mix.stems") {
             holdBounceRefusal(QString::fromStdString(why));
         }
         // The refusal of a render stays in the footer, not on the 2.5 s line.
@@ -767,13 +772,19 @@ void ShellModel::takeEvents() {
                 switch (state) {
                     case api::BounceState::Running: setBounceNotice(QString()); break;
                     case api::BounceState::Done:
-                        setBounceNotice(QStringLiteral("Bounced to ") + text);
+                        setBounceNotice(bounce_is_stems_
+                                            ? QStringLiteral("Stems written to folder ") + text +
+                                                  QStringLiteral(" (") + QString::number(e.insert) +
+                                                  QStringLiteral(" files)")
+                                            : QStringLiteral("Bounced to ") + text);
                         break;
                     case api::BounceState::Failed:
-                        setBounceNotice(QStringLiteral("Bounce failed: ") + text);
+                        setBounceNotice((bounce_is_stems_ ? QStringLiteral("Stems failed: ")
+                                                          : QStringLiteral("Bounce failed: ")) + text);
                         break;
                     case api::BounceState::Cancelled:
-                        setBounceNotice(QStringLiteral("Bounce stopped: ") + text);
+                        setBounceNotice((bounce_is_stems_ ? QStringLiteral("Stems stopped: ")
+                                                          : QStringLiteral("Bounce stopped: ")) + text);
                         break;
                 }
                 emit bounceChanged();
@@ -805,6 +816,9 @@ void ShellModel::takeEvents() {
                 emit renderChanged();
                 break;
             }
+            case EngineEventKind::PluginEditor:
+                if (plugin_sinks_.editor) plugin_sinks_.editor(e);
+                break;
             case EngineEventKind::PluginFault:
                 if (plugin_sinks_.fault) {
                     plugin_sinks_.fault(e.insert, e.text);
@@ -859,10 +873,12 @@ void ShellModel::refreshState(bool read_frame) {
                              : t.record_ready                    ? QStringLiteral("READY")
                                                                  : QStringLiteral("STOP");
         set(transport_text_, mode);
+        const bool was_recording = recording_;
         set(recording_, t.state == TransportMode::Recording);
         set(record_ready_, t.record_ready && t.state != TransportMode::Recording);
         // A take that started answers a refusal made before it.
-        if (t.state == TransportMode::Recording) holdRecordRefusal(QString());
+        // Only on the transition: a switch refused during the take stays held.
+        if (t.state == TransportMode::Recording && !was_recording) holdRecordRefusal(QString());
         set(clock_text_, clock_text(t.playhead_frames, engine_.info().sample_rate));
         set(take_, static_cast<int>(t.take));
         set(xruns_, static_cast<int>(t.xruns));

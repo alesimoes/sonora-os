@@ -954,8 +954,8 @@ Against `common/model` and `FakeEngine` now; wired to M4 when it lands.
              Ctrl+K) without losing the amounts: a `transport.rolls_on`
              session setting (session format bump); and Option-drag in the
              ruler to set them.
-       - [ ] ui.record.punch_loop: the loop and punch ranges drawn on the
-             ruler (Pro Tools' timeline markers), punch in the record colour.
+       - [x] ui.record.punch_loop: the loop and punch ranges drawn on the
+             ruler (Pro Tools' timeline markers), punch in the record colour. Done: build_ruler_scene draws the bands (#439, 7c794eef), tested in ui/qt/tests/test_edit.cpp.
        - [x] #156 review N1 (`t3-transport-followups`): engine handlers for
              `transport.punch_selection` (the selection attached by the Qt
              router, as for `transport.toggle_cycle`) and
@@ -3135,3 +3135,91 @@ ADR-0011 "For the owner".
       audio; graceful fallback to native suggestions. ui-engineer.
 - [ ] M-1c follow-up: a fader ride during an unanswered Open may change the
       gain of the track at that index in A. Non-blocking; ui-engineer.
+
+## Harness follow-ups (chore 2026-11-14)
+
+- [ ] harness: build-slot.sh reap() and supervisor lock_remove delete a slot by path after a slow liveness probe; re-read the owner file (pid/start token) immediately before removal, or rename-then-verify, so a reaper never deletes a slot claimed since its probe
+- [ ] harness: RealSys.container_kill returns success and kill_entry returns False when the container could not be confirmed stopped, so the slot is kept while docker is unresponsive
+- [ ] harness: build-wait.sh exit codes collide with the build's own (70/75/2); print a machine-readable state line or map the build's rc out of the reserved range
+- [ ] harness: build-job state "lost" checks the lock for a holder/waiter from the job's cwd before telling the caller to start again
+- [ ] harness: build-job.sh start takes a mkdir lock around the one-job-per-checkout check
+- [ ] harness: test that a build-job runner survives its starting shell's process-tree kill (and document the no-breakaway outcome)
+- [ ] harness: status.py tasks_total still counts closed slices (from #706)
+- [ ] harness: lock_probe.entry_alive treats a recycled winpid as a live holder (pid_alive only); with no container the slot stays until build-slot.sh's MSYS reaper drops it — use is_holder there too (supervisor_checks.py:105)
+- [ ] harness: supervisor_sys._created_nt sets no restype/argtypes on OpenProcess/GetProcessTimes/CloseHandle; declare HANDLE types so a 64-bit handle cannot be truncated
+- [ ] harness: _created_linux uses btime+starttime, which can drift from wall time after suspend or a WSL2 clock resync; compare against a start read on the same clock, or also check the cmdline
+- [ ] harness: remainder._parked_roots parks a root forever on any blocked wake with a hardware cause (a stall-resolver wake included), with no expiry and no check that software slices remain; key parking on the remainder-plan wake only and list what is left (#726 follow-up)
+- [ ] harness: a re-plan's _retire closes a slice blocked with cause hardware, so the parked hardware run drops out of tracking; keep cause=hardware slices in replan.KEEP or record them (#726 follow-up)
+- [ ] harness: console_session._ended_ok reads an 8 KB tail, so a final result line longer than 8 KB loses its "type" key and the clean exit counts as dead; find the last result line instead (#726 follow-up)
+- [ ] harness: blockinfo.kept_open keeps any blocked task with an owner set, including the legacy false asks (docker, coordinator, third bounce); use waits_on_owner or the hardware cause (#726 follow-up)
+- [ ] harness: a third-bounced slice whose re-plan wake blocks (max_attempts) or whose pending re-plan is invalid (replan_invalid) is never retried when no sibling stalls; route it to the owner or re-queue the re-plan (#726 review)
+- [ ] harness: stall_resolver.resolve skips a feature with replan_pending (meta replan_pending:fid) so no resolver is queued while a re-plan waits to apply (#726 review)
+- [ ] harness.selfupdate.restore-scope: selfupdate_runtime.restore() writes back only files git removed or that match HEAD's tracked copy, not ones another writer changed during the move (paused.json pause reverted; event lines appended mid-move lost) (follow-up #767)
+- [ ] harness.selfupdate.restore-atomic: selfupdate_runtime reuses store.write_json_atomic (Windows PermissionError retry) and _move_to calls store.mark_dirty() unconditionally after a move (follow-up #767)
+- [ ] harness.store.empty-refusal-expiry: refuse_start keeps refusing past 24 h while a .bak with content exists, unless an explicit reset marker is given; alert deduplicated per backup (follow-up #767)
+- [ ] harness.selfupdate.runtime-strip-event: a self-update that only strips runtime files logs self_update_runtime_stripped, not the "touched more than plans" ALERT (follow-up #767)
+- [ ] harness.gitguard.nested-shell: gitguard/commitguard parse bash -c / sh -c / eval arguments (follow-up #767)
+- [ ] harness.untrack-harness-plans: git rm --cached the 4 .harness/plan/*.plan.json files main still tracks (follow-up #767)
+- [ ] ui: ChannelStrip.qml master-pair block sits between the implicit-mute comment and implicitlyMuted; move it above the comment (follow-up #792)
+- [ ] ui: implicit_solo() runs per QML binding read (SessionModel::implicitSolos and SendModel::refresh); compute once per snapshot and cache (follow-up #792)
+- [ ] ui: QML test for the Master 'Out' button pair cycle (nextMasterPair) (follow-up #792)
+- [ ] ltc: replace the ltc_tap test's `good + 2 >= 200*1024/1920` slack with the decoder's measured start-up frame loss (follow-up #788)
+- [ ] interchange.audio.export: refuse an Ogg Vorbis bitrate/rate libvorbis cannot encode in bounce_check (trial vorbis_encode_init), not in Sink::finish after the render (bounce.h allows 6..512 for ogg) (follow-up #789)
+- [ ] docs: ARCHITECTURE.md Bounce Mix section names Opus/Ogg Vorbis files and the bitrate word (ADR-0182 amendment 2026-11-14) (follow-up #789)
+- [ ] refactor: split engine/control/src/bounce.cpp (570 lines) - move Sink into its own file (follow-up #789)
+- [ ] harness: micro-build prints "rtsan skipped (nothing built)" while the plan says rtsan=1 (#769 merge commit 160a224b, job 20261114-200012-720177); RTSan must build its targets or fail, never skip silently
+- [ ] ui.editing.commands: paste_bring_in.cpp must not append "; nothing was pasted" to disk_copier's error (already included); assert the notice text in test_paste_wiring (follow-up #794)
+- [ ] ui.editing.commands: run the paste copy (disk_copier) on a worker with a cancel flag and progress; BringInFn is synchronous today and freezes the UI on large files (follow-up #794)
+- [ ] ADR-0142: rewrite the Unverified bullets to match the 2026-11-14 wiring line (worker still open) (follow-up #794)
+- [ ] test_paste_wiring: unique temp dir plus RAII cleanup; cover empty destination folder and a failing copy (follow-up #794)
+- [ ] harness: wt_holder.why_kept treats a timed-out/failed fetch as TIMED_OUT (wait) instead of reading stale origin refs and blocking as "unpushed commits" (follow-up #795)
+- [ ] harness: alert when a hardware-parked remainder has no open-parts marker in its note, so un-marked software work is not parked forever (follow-up #795)
+- [ ] harness: one-off backfill of merged_at/closed_at for features merged before #795 (follow-up #795)
+- [ ] harness: wt_holder.run_git starts git with start_new_session=True on POSIX so a timeout kills the whole git tree (follow-up #795)
+- [ ] harness: a branch held by the main checkout goes to the coordinator, not cause infra, so no agent acts on the "switch that checkout" note (follow-up #795)
+- [ ] ui_session_import: end-to-end test on the fake engine (DiskImportPlanner on a temp source session, apply, single undo restores, refused while recording), driven by finishNow and bounded event processing, no sleeps (follow-up #805)
+- [ ] ImportSessionPanel: visible styled folder field with placeholder and a folder picker (follow-up #805)
+- [ ] ControllerImportApplier: surface the submit() refusal text, and chunk or refuse cleanly a plan over kMaxCompoundMembers (follow-up #805)
+- [ ] harness: hold_check.landed requires every non-merged slice of a closed feature to carry a landed note (all, not any), so a partly-landed dependency keeps its dependents held and alerts (review of #804)
+- [ ] harness: reset the [triage:infra n] mark when a task changes state, so infra retries spent while building do not shorten the integrator's and fixer's budget (review of #804)
+- [ ] harness: pr_sync.sync_tasks sets state_since when it moves a stray task to pr_open/ci_fix (or goes through store.advance), so #803's fixer FIFO order holds (review of #803)
+- [ ] ui.session_import: move the synthetic_peaks comment back above the SessionModel constructor in session_model.h (follow-up #805)
+- [ ] harness tests: unittest discover from tools/harness/tests errors in test_broker/test_daemon_alias (cannot import tools) and test_build_job_killed (only inside the full suite); make the suite pass when discovered from tests/ (from #804 report)
+- [ ] harness: a run whose task is closed by the coordinator/console keeps running (interchange.audio.export.rest.contract-r526 ran >1 h after its task closed, holding a seat); the daemon kills or ends runs of closed tasks (2026-11-14)
+- [ ] harness: an engineer/tester whose sub-branch was cut from an old main lacks current tools (build-slot --detach, build-wait.sh); the launcher merges origin/main into the sub-branch (or rebases tools/) before the run starts (ampcab.artist_tone.tests 2026-11-15)
+- [ ] plugins.host.editors follow-up: integration test of PluginEditors over PluginHosting with the real sonora-plugin-host (open/raise/close, swap closes windows, crash -> Closed with reason, LV2 -> Failed) (#813)
+- [ ] split engine/control/src/plugin_hosting.cpp (1858 lines): move Chain/Member to a private header and the editor section to plugin_hosting_editors.cpp (#813)
+- [ ] fold tools/module-deps.d/editor_service.allow into tools/module-deps.allow (#813)
+- [ ] harness: tools/pre-pr.sh runs tools/contracts-lock.sh so a stale CONTRACTS.lock is caught before push (missed on #813)
+- [ ] harness: tools/pre-pr.sh flags 'ADR-NNNN is also added by open PR #N' when #N is the PR being checked (self-reference false positive, seen on #814)
+- [ ] plugins.host.editors follow-up: a PluginHosting test where a host deaf to OpenEditor is faulted and the editor's Closed reason carries "no answer to OpenEditor" (not a hand-fed host_gone string) (#813)
+- [ ] plugins.host.editors follow-up: measure OpenEditor reply time on heavy VST3 editors; if any exceed kReplyTimeoutMs, the host answers EditorOpened before the window finishes building instead of the chain being killed (#813)
+- [ ] flake: plugin_rescan_presets fails at cleanup 'cannot remove: Directory not empty' in a shared build tree (seen on #813 micro build); unique temp dir per run
+- [ ] ui.mixer.io.followup: test a non-zero aux peak reaches the aux Meter (RecordingAdapter take_aux_peak override or FakeEngine bus data) and that frame() chains reach InsertModel slot state for aux/Master (#817)
+- [ ] ui.mixer.io.followup: aux meter for a bus the engine has not published yet shows NO DATA, not a zero bar (#817)
+- [ ] ui.mixer.io.followup: tooltip explains why a keyable plugin on an aux/Master insert has no key chooser (#817)
+- [ ] engine: test of the AuxFader fence path (late worker writing the aux meter across a plan swap) in test_session_parallel (#817 audit)
+- [ ] engine: bus and Master chain PDC shortfall reported per strip (compensate sets track_shortfall only for track edges) (#817 audit)
+- [ ] engine: PluginHosting::strips() returns a reference to a mutable cache; return by value or make nested calls safe (#817 audit)
+Harness follow-ups from the review of PR #725 (2026-11-13), for the coordinator's next chore PR:
+- [ ] plugins.host.oop: a server_touch_counts scenario in test_plugin_hosting (real host, Fault{EventsDropped}/Fault{ParamUnmapped}) asserting touches_lost/touches_unmapped in the client's state block (#822 follow-up)
+- [ ] plugins.host.oop: reuse one TrackPluginCounts buffer in EngineControlServer instead of a vector per turn (#822 follow-up)
+- [ ] plugins.host.oop: show touches_lost / touches_unmapped in the UI (insert slot / track strip) (#822 follow-up)
+- [ ] ADR-0149: dated amendment 2026-11-15 (architect): a new session starts at the default Nudge preference (#819), not GRID; NudgeController is the single holder of the nudge value (#816)
+- [ ] ADR-0245 Consequences: state the merge-order rule (if it lands before ADR-0244, ADR-0244 renumbers to session 29 / window 24) (#824 follow-up)
+- [ ] flake: native_fet denormals CPU-timing ratio 1.40 vs bar 1.2 on the windows-latest runner (run 43697885449), passed on rerun with no change; make the measurement load-independent (fix-flaky-test), do not raise the bar
+- [ ] docs: insert_chain_runner.h end() comment and ADR-0012 §7.2 step 3 say the tick follows the last InsertChain node; now it runs once after the whole mix (#817)
+- [ ] engine tests: second bus chain on one bus refused; aux meter reset; opening an editor on a bus/Master insert at control/UI level (#817 follow-up)
+- [ ] engine: varispeed piecing may call InsertChainRunner::run() more than once per node per callback (begin() not gated on vs_on_, session.cpp:1326); prove with a counting-runner test (max_block 256, nframes 200, ratio 1.5) and fix (pre-existing)
+- [ ] model: locate_strip_slot switch needs a default for future StripKind values (#817)
+- [ ] session_files: kept_file_key folds case on Windows (or save() re-keys from the folder scan / fs::equivalent), so a session opened as "mix.sonora" over "Mix.sonora" does not lose its new MIDI sequence to clean(); regression in test_kept_file_key (#823 follow-up, Windows data-loss)
+- [ ] ci: build and run session_kept_file_key in the Windows Portable job so its _WIN32 separator cases actually run (#823 follow-up)
+- [ ] ui: session_path_problem measures the saver's longest path (Session File Backups/<name>.<stamp>-NNNNNN.sonora.tmp, root + 2*name + 57), or embed longPathAware in tools/windows-utf8.manifest, so accepted names can autosave and keep backups on Windows (#823 follow-up)
+- [ ] ui.workflow.preferences follow-up: an engine-app test that starts with an unusable stored record_folder and asserts the session is in the sessions folder and a Notice event says so (#827)
+- [ ] record folder: refuse a record folder whose parent is an unmounted static mount point (same st_dev as its parent's parent / not in the mount list), so takes never land under a mount point while the drive is unplugged (#827 follow-up)
+- [ ] Preferences record folder: when overridden by --sessions/--dir, say "until the engine starts without --sessions" (not "choose it again"); model the override in FakeEngineSettings (#827 follow-up)
+- [ ] Open panel: show the parent folder for sessions whose name appears in both the sessions and the record folder (#827 follow-up)
+- [ ] engine start: a record folder equal to the sessions folder is reported as in use, not kSettingsPendingRecordFolder (#827 follow-up)
+- [ ] ui.record.punch_loop: surface a refused transport.punch_selection (loop record on) sent before Record, and do not send the record when the punch was refused (#835)
+- [ ] ui.record.punch_loop: decide and test whether a punch range set by Record-over-selection is cleared when the take ends (#835)
+- [ ] ui.record.punch_loop: test that a bar-button record click and record_ready then play behave like the key path for selection-as-punch (#835)

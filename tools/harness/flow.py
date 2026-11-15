@@ -11,9 +11,9 @@ import json
 import os
 import re
 
-from . import (dispatch, plan_numbers, plangate, plans, pool_prompt,
-               proposal, queueimport, remainder, replan, routing,
-               siblings)
+from . import (catalogue, dispatch, hold_check, plan_numbers, plangate, plans,
+               pool_prompt, proposal, queueimport, remainder, remainder_park,
+               replan, routing, siblings)
 from .forge import ForgeError
 from .scheduler import HOLD
 from .status import write_atomic
@@ -428,18 +428,17 @@ class Flow:
         self.store.event(None, "assignments_updated", fid)
 
     def _dep_unmet(self, plan):
-        dep = plan.get("depends_on_feature")
-        if not dep:
-            return False
-        d = self.store.get_feature(dep)
-        return d is None or d["state"] != "merged"
+        return hold_check.dep_unmet(self.store, plan)
 
     # -- ticks ----------------------------------------------------------
     def tick(self, now):
         self.promote_queued(now)
         self._release_holds()
         self.sync_states()
+        plan_numbers.backfill(self, now, ACTIVE)
         remainder.settle(self.store)
+        remainder_park.recheck(self, now)
+        catalogue.sweep(self.o, now)
 
     def _release_holds(self):
         for f in self.store.features():

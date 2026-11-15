@@ -85,6 +85,8 @@ void SessionModel::installEditStateCommands(CommandRegistry& local, const Instal
     simple("tool.select", tool(Tool::Select));
     simple("tool.grab", tool(Tool::Grab));
     simple("tool.pencil", tool(Tool::Pencil));
+    simple("tool.zoom", tool(Tool::Zoomer));
+    simple("tool.scrub", tool(Tool::Scrubber));
     simple("tool.next", [this](const CommandContext&, Why&) {
         ctl_.next_tool();
         return true;

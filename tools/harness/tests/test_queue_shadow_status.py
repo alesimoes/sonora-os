@@ -167,7 +167,7 @@ class Shadow(support.DaemonCase):
             {"name": "mystery", "role": "engineer", "task": "zzz",
              "track": "daw"}])
         c = support.scheduler.Config(cap=20, floors={"daw": 3},
-                                     backoff_s=(0, 0, 0), local_builds=3)
+                                     backoff_s=(0, 0, 0))
         o = orchestrator.Orchestrator(
             self.tmp, cfg=c, broker=support.StubBroker(), dry_run=False,
             fake_claude=support.FAKE, clock=self.clock,

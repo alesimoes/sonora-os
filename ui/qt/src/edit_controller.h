@@ -31,6 +31,7 @@
 #include "automation_edit.h"
 #include "sonora/model/arrangement.h"
 #include "edit_clipboard.h"
+#include "nudge_controller.h"
 #include "peak_source.h"
 #include "sample_view.h"
 #include "strip_silence.h"
@@ -41,7 +42,9 @@
 namespace sonora::ui {
 
 enum class EditMode { Shuffle, Slip, Spot, Grid };
-enum class Tool { Smart, Trim, Select, Grab, Pencil };
+// Zoomer and Scrubber are view tools (ADR-0158, ADR-0219): they move the
+// view or the playhead and never touch the session, so they leave no undo step.
+enum class Tool { Smart, Trim, Select, Grab, Pencil, Zoomer, Scrubber };
 
 const char* edit_mode_name(EditMode m);
 const char* tool_name(Tool t);
@@ -153,6 +156,7 @@ struct Selection {
 // FadeIn / FadeOut: the Smart Tool's top corners, as in Pro Tools.
 enum class HitZone {
     None, Lane, Body, Select, TrimStart, TrimEnd, FadeIn, FadeOut, Automation,
+    LoopHandle,   // a selected clip's bottom-right corner: drag past it to loop (ADR-0098 4a)
     TakeLane   // a take lane under the track: Hit::lane, and its region if one is there
 };
 
@@ -171,7 +175,7 @@ struct Drag {
     // Swipe: a range dragged across a take lane (`lane` its playlist).
     // Pencil: the Pencil on a clip's waveform at sample zoom (ADR-0096).
     enum class Kind { None, Move, TrimStart, TrimEnd, Range, FadeIn, FadeOut, Point, Stroke, Swipe,
-                      Pencil };
+                      Pencil, Loop };
     Kind kind = Kind::None;
     model::Id lane = 0;
     // An automation gesture: its lane (-1 for the others); the point it
@@ -193,6 +197,8 @@ struct Drag {
     bool moved = false;
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
+    // A Loop drag: the whole repeats the drop would lay (0 lays none).
+    int loops = 0;
     // A trim's playlist as the drop would leave it, neighbours overwritten;
     // null when there is nothing to show beyond start and end.
     std::shared_ptr<const model::Playlist> preview;
@@ -227,6 +233,8 @@ public:
     void apply_timeline_range(model::Frames a, model::Frames b);
 
     TimelineDocument& document() { return doc_; }
+    // Import Session Data: the planned Compound as one undo step.
+    bool apply_import(const model::Compound& ops, std::string& why);
     // After TimelineDocument::reset (a session was opened): the selection,
     // the drag and the scroll belonged to the old session and are dropped.
     // Zoom, mode, tool and grid are how the operator works and are kept.
@@ -266,7 +274,12 @@ public:
     void set_tool(Tool t) { tool_ = t; }
     void next_tool();
     GridValue grid() const { return grid_; }
+    NudgeController& nudge_controller() { return nudge_; }
+    const NudgeController& nudge_controller() const { return nudge_; }
     void set_grid(GridValue g) { grid_ = g; }
+    // How far Nudge moves (ADR-0149); FollowGrid is the grid's step.
+    void set_nudge_value(NudgeValue v) { nudge_.set(v); }
+    NudgeValue nudge_value() const { return nudge_.value(); }
     bool grid_lines() const { return mode_ == EditMode::Grid; }
     // Pro Tools' Automation Follows Edit (Options menu), on by default as
     // there: a region moved or cleared takes the automation under it along
@@ -305,6 +318,23 @@ public:
     void move(double x, double y);
     bool release(double x, double y, std::string& why);
     const Drag& drag() const { return drag_; }
+    // Esc during a gesture: nothing is submitted, the session is untouched.
+    void cancel_drag() { drag_ = Drag{}; }
+
+    // The Zoomer and Scrubber's pointer, apart from press/move/release so the
+    // Edit tools' own gestures stay as they are. Each returns false when the
+    // current tool is not a view tool (the caller then uses press/move).
+    // `dt_us` is the time since the last move, from the event timestamps.
+    bool view_press(double x, double y);
+    bool view_move(double x, double y, int64_t dt_us);
+    bool view_release(double x, double y, bool alt);
+    bool is_view_tool() const { return tool_ == Tool::Zoomer || tool_ == Tool::Scrubber; }
+    // The Zoomer's rubber band while dragging, for the window to draw.
+    bool zoom_box(double& x0, double& y0, double& x1, double& y1) const;
+    // UI-side bounded audition: the signed speed (+-4x) the scrub asks for,
+    // 0 on release. Never reaches the audio thread but through transport.
+    using Auditioner = std::function<void(double speed)>;
+    void set_auditioner(Auditioner a) { audition_ = std::move(a); }
 
     // --- edit commands; each one operation at most ---
     bool separate(std::string& why);
@@ -782,6 +812,9 @@ public:
     // TrackPunch (TrackMix::track_punch, ADR-0043): whether the armed track
     // records in punch takes. Refused on a MIDI or instrument track.
     bool toggle_track_punch(int track, std::string& why);
+    // Record Safe (TrackMix::record_safe, ADR-0245): the engine refuses to
+    // arm the track. Refused on a MIDI or instrument track.
+    bool toggle_record_safe(int track, std::string& why);
     // Off, Read, Touch, Latch, Write, Trim (Touch/Trim), Write/Trim and
     // round to Off: the selector's order. Pro Tools' own order is unverified
     // (brain/research/protools-logic-key-bindings.md has no automation modes).
@@ -900,6 +933,7 @@ private:
     std::string follow_notice_;
     Tool tool_ = Tool::Smart;
     GridValue grid_ = GridValue::Beat;
+    NudgeController nudge_;
     Selection sel_;
     SelectionLink* link_ = nullptr;
     struct TempoStep {
@@ -929,6 +963,13 @@ private:
     Locator locate_;
     MarkerViewStore* marker_views_ = nullptr;
     TrackHider hide_tracks_;
+    Auditioner audition_;
+    // View tools (view_tool_gestures.cpp).
+    struct ViewDrag {
+        bool active = false;
+        double x0 = 0, y0 = 0, x = 0, y = 0;
+    };
+    ViewDrag view_drag_;
     uint64_t clipboard_serial_ = 0;
     model::Id spot_request_ = kNoId;
     const SampleSource* samples_ = nullptr;

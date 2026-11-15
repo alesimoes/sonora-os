@@ -113,6 +113,13 @@ class FakeForge(Forge):
         self._chk("changed_files")
         return getattr(self, "changed", {}).get(branch)
 
+    def differs_from_main(self, branch, paths):
+        self._chk("differs_from_main")
+        if branch not in getattr(self, "tips", {}):
+            return None
+        off = getattr(self, "off_main", {}).get(branch, ())
+        return [p for p in paths if p in off]
+
     def sync_local(self, branch):
         self._chk("sync_local")
         self.synced = getattr(self, "synced", []) + [branch]
@@ -123,6 +130,9 @@ class FakeForge(Forge):
         self.dispatched.append((workflow, ref))
 
     def _chk(self, what):
+        if what == "push" and "push_conflict" in self.fail:
+            from harness.forge import ForgeConflict
+            raise ForgeConflict("merge conflict in: a.cpp", ["a.cpp"])
         if what in self.fail:
             raise ForgeError(f"{what} failed")
 
@@ -249,6 +259,10 @@ class FakeForge(Forge):
         self._chk("retarget")
         self.prs[pr]["base"] = base
 
+    def commit_all(self, worktree, message):
+        self._chk("commit_all")
+        self.commits = getattr(self, "commits", []) + [(worktree, message)]
+
     def push_head(self, worktree, branch):
         self._chk("push")
         self.pushed.append(branch)
@@ -324,7 +338,7 @@ class DaemonCase(unittest.TestCase):
              **cfg):
         c = scheduler.Config(cap=cfg.pop("cap", 20),
                              floors=floors or {"daw": 2, "os": 1},
-                             backoff_s=(0, 0, 0), local_builds=3, **cfg)
+                             backoff_s=(0, 0, 0), **cfg)
         self.forge = FakeForge()
         o = orchestrator.Orchestrator(
             self.tmp, cfg=c, broker=broker or StubBroker(), dry_run=dry_run,

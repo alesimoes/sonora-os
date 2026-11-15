@@ -161,7 +161,8 @@ bool same_lanes(const AutomationLanes& a, const AutomationLanes& b) {
 
 bool Bus::operator==(const Bus& o) const {
     return id == o.id && name == o.name && sends == o.sends && output == o.output &&
-           hardware == o.hardware && same_lanes(automation, o.automation);
+           hardware == o.hardware && same_lanes(automation, o.automation) &&
+           inserts == o.inserts;
 }
 
 const AutomationLane* TrackEdit::lane(AutomationParam param) const {
@@ -204,7 +205,7 @@ const AutomationLane* find_lane(const AutomationLanes& lanes, const AutomationLa
 
 bool EditState::operator==(const EditState& o) const {
     if (tracks.size() != o.tracks.size() || buses != o.buses || groups != o.groups || vcas != o.vcas ||
-        folders != o.folders ||
+        folders != o.folders || master_inserts != o.master_inserts ||
         !same_lanes(master_automation, o.master_automation)) {
         return false;
     }
@@ -236,7 +237,8 @@ bool TrackMix::operator==(const TrackMix& o) const {
     return track == o.track && input == o.input && monitor == o.monitor &&
            gain_db == o.gain_db && pan == o.pan && mute == o.mute &&
            solo == o.solo && solo_safe == o.solo_safe && midi == o.midi &&
-           automation == o.automation && track_punch == o.track_punch;
+           automation == o.automation && track_punch == o.track_punch &&
+           record_safe == o.record_safe;
 }
 
 const Source* SourcePool::find(Id id) const {
@@ -651,6 +653,14 @@ bool same_document(const Snapshot& a, const Snapshot& b) {
             if (ia == nullptr || ib == nullptr || !(*ia == *ib)) return false;
         }
     }
+    const auto same_values = [&](const std::vector<Insert>& inserts) {
+        for (const Insert& i : inserts) {
+            const InsertMix* ia = a.mix.find_insert(i.id);
+            const InsertMix* ib = b.mix.find_insert(i.id);
+            if (ia == nullptr || ib == nullptr || !(*ia == *ib)) return false;
+        }
+        return true;
+    };
     const auto same_sends = [&](const std::vector<Send>& sends) {
         for (const Send& sd : sends) {
             const SendMix* sa = a.mix.find_send(sd.id);
@@ -667,8 +677,9 @@ bool same_document(const Snapshot& a, const Snapshot& b) {
         const BusMix* bb = b.mix.find_bus(bus.id);
         if (ba == nullptr || bb == nullptr || !(*ba == *bb)) return false;
         if (!same_sends(bus.sends)) return false;
+        if (!same_values(bus.inserts)) return false;
     }
-    return true;
+    return same_values(a.edit->master_inserts);
 }
 
 namespace detail {
@@ -1244,6 +1255,12 @@ std::string mix_problem(const TrackMix& m, TrackKind kind, std::uint16_t track_c
     if (kind == TrackKind::Midi && m.automation != AutomationMode::Read) {
         where = "automation";
         return "a MIDI track has no audio automation; it must be read";
+    }
+    // Only an audio track arms to record audio, and the file writes the flag
+    // on audio tracks only (ADR-0245).
+    if (kind != TrackKind::Audio && m.record_safe) {
+        where = "record_safe";
+        return "only an audio track records, so only one can be record-safe";
     }
     return {};
 }
@@ -1987,6 +2004,36 @@ bool check_invariants(const Snapshot& s, std::string& error) {
     }
     std::unordered_set<Id> bus_ids;
     for (const Bus& b : s.edit->buses) bus_ids.insert(b.id);
+    // An aux return's chain or the Master's (ADR-0244): a track's rules,
+    // and no key, which only a track's chain hears.
+    const auto check_strip_inserts = [&](const std::vector<Insert>& inserts,
+                                         const std::string& path) {
+        why = inserts_problem(inserts, where);
+        if (!why.empty()) {
+            error = path + "." + where + ": " + why;
+            return false;
+        }
+        for (std::size_t i = 0; i < inserts.size(); ++i) {
+            const Insert& in = inserts[i];
+            const std::string ipath = path + ".inserts[" + std::to_string(i) + "]";
+            if (!claim(in.id, ipath)) return false;
+            if (in.key_bus != 0) {
+                error = ipath + ".key_bus: only a track's insert takes a side-chain key";
+                return false;
+            }
+            const InsertMix* im = s.mix.find_insert(in.id);
+            if (im == nullptr) {
+                error = ipath + ": has no values (bypass, params, state)";
+                return false;
+            }
+            why = insert_mix_problem(*im, in.plugin.format, where);
+            if (!why.empty()) {
+                error = ipath + "." + where + ": " + why;
+                return false;
+            }
+        }
+        return true;
+    };
     const auto check_sends = [&](const std::vector<Send>& sends, const std::string& path) {
         why = sends_problem(sends, where);
         if (!why.empty()) {
@@ -2133,6 +2180,7 @@ bool check_invariants(const Snapshot& s, std::string& error) {
             return false;
         }
         if (!check_sends(bus.sends, path)) return false;
+        if (!check_strip_inserts(bus.inserts, path)) return false;
         why = lanes_problem(lane_strip(bus), bus.automation, where);
         if (!why.empty()) {
             error = path + "." + where + ": " + why;
@@ -2221,6 +2269,7 @@ bool check_invariants(const Snapshot& s, std::string& error) {
         error = "master_" + where + ": " + why;
         return false;
     }
+    if (!check_strip_inserts(s.edit->master_inserts, "master")) return false;
 
     const auto& markers = s.edit->markers->markers;
     for (std::size_t i = 0; i < markers.size(); ++i) {

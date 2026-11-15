@@ -18,9 +18,10 @@ Each tick, for features the PR watch does not cover:
 
 The same step closes the features a stall resolver's PR carried
 (resolver_link), the slices whose own sub-branch PR merged (slice_pr_link),
-and applies the re-plans that waited for a run (replan).
+and applies the re-plans that waited for a run (replan), and closes the
+features whose every slice is already on main (stale_feature).
 """
-from . import replan, resolver_link, slice_pr_link
+from . import replan, resolver_link, slice_pr_link, stale_feature
 from .forge import ForgeError
 
 TERMINAL_TASK = ("merged", "closed")
@@ -90,5 +91,6 @@ def sync(o, now):
     o.guard.step("carried_prs", resolver_link.sweep, o)
     o.guard.step("slice_prs", slice_pr_link.sweep, o)
     o.guard.step("replan_pending", replan.apply_pending, o)
+    o.guard.step("stale_features", stale_feature.sweep, o, now)
     o.guard.each("feature_sync", o.store.features(), sync_one, o, now,
                  key=lambda f: f["id"], task=o._rep_task)

@@ -15,6 +15,7 @@ file(GLOB _sonora_core_graph_sources CONFIGURE_DEPENDS src/graph_*.cpp)
 add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
+  src/edge_ramp.cpp
   src/click.cpp
   src/latency_probe.cpp
   src/track.cpp
@@ -98,6 +99,20 @@ add_test(NAME sends COMMAND test_sends)
 add_executable(test_routing tests/test_routing.cpp)
 target_link_libraries(test_routing PRIVATE sonora_core)
 add_test(NAME routing COMMAND test_routing)
+# Insert chains on the returns and the Master, the returns' meters (ADR-0244).
+add_executable(test_strip_chains tests/test_strip_chains.cpp)
+target_link_libraries(test_strip_chains PRIVATE sonora_core)
+add_test(NAME strip_chains COMMAND test_strip_chains)
+# The runner's end() once per begun callback, a fenced last chain included;
+# one fader and chain per bus, one Master chain (ADR-0244).
+add_executable(test_chain_end tests/test_chain_end.cpp)
+target_link_libraries(test_chain_end PRIVATE sonora_core)
+add_test(NAME chain_end COMMAND test_chain_end)
+# A strip rerouted at a swap crossfades, undelayed and through PDC lines
+# (ADR-0202).
+add_executable(test_edge_ramp tests/test_edge_ramp.cpp)
+target_link_libraries(test_edge_ramp PRIVATE sonora_core)
+add_test(NAME edge_ramp COMMAND test_edge_ramp)
 
 # Takes closed while rolling, by in-band boundary records (timeline-model.md,
 # "Closing a take while rolling"), and the take-epoch race's regression test.
@@ -159,6 +174,12 @@ add_test(NAME varispeed COMMAND test_varispeed)
 add_executable(test_automation tests/test_automation.cpp)
 target_link_libraries(test_automation PRIVATE sonora_core)
 add_test(NAME automation COMMAND test_automation)
+
+# The AutoMatch time changed while the engine runs (ADR-0233): the glide
+# length follows the accepted time, a refusal keeps the old one, no heap.
+add_executable(test_automatch_live tests/test_automatch_live.cpp)
+target_link_libraries(test_automatch_live PRIVATE sonora_core)
+add_test(NAME automatch_live COMMAND test_automatch_live)
 
 # Region fades through process(): every shape in and out, the same output
 # however the roll is cut into blocks, a locate into a fade, a loop wrapping
@@ -267,3 +288,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(measure_disk_write tests/posix/measure_disk_write.cpp)
   target_link_libraries(measure_disk_write PRIVATE sonora_audiofile Threads::Threads)
 endif()
+
+# sonora-graph-bench (ADR-0218): Session::process() under 18 x 4 plugin
+# chains at quantum 128. Here, not in engine/plugin_client: that module must
+# not depend on core.
+include(bench/bench.cmake)

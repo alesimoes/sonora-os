@@ -254,6 +254,41 @@ void test_generator(const fs::path& nam) {
     CHECK(run(base + "\"" + (lib / "out3").string() + "\"").rc == 1);
 }
 
+// ampcab-tone-profile --check: never writes; exit 1 names the capture.
+void test_check(const fs::path& nam) {
+    const fs::path lib = g_root / "chk";
+    const std::string base = "\"" + g_gen + "\" --check --captures \"" + (lib / "captures").string() +
+                             "\" --cards \"" + (lib / "cards").string() + "\"";
+
+    spit(lib / "captures" / "manifest.json", manifest({}));
+    fs::create_directories(lib / "cards");
+    CHECK(run(base).rc == 0);  // empty captures dir
+
+    const std::string nam_bytes = slurp(nam);
+    auto c = sonora::ampcab::valid_capture_card();
+    c.id = "fixture-chk";
+    c.file.name = "tiny.nam";
+    c.file.size = nam_bytes.size();
+    c.file.sha256 = sonora::sha256_hex(nam_bytes);
+    const std::string md = sonora::ampcab::format_card(c);
+    spit(lib / "cards" / "fixture-chk.md", md);
+    spit(lib / "captures" / "manifest.json", manifest({"fixture-chk"}));
+    spit(lib / "captures" / "tiny.nam", nam_bytes);
+
+    const Run missing = run(base);  // installed capture, no profile
+    CHECK(missing.rc == 1 && missing.out.find("fixture-chk") != std::string::npos);
+    CHECK(!fs::exists(lib / "captures" / "profiles"));  // --check never writes
+
+    const std::string gen = "\"" + g_gen + "\" --captures \"" + (lib / "captures").string() + "\" --cards \"" +
+                            (lib / "cards").string() + "\"";
+    CHECK(run(gen).rc == 0);
+    CHECK(run(base).rc == 0);  // fresh
+
+    spit(lib / "cards" / "fixture-chk.md", md + "\nedited\n");
+    const Run stale = run(base);  // card changed after the profile
+    CHECK(stale.rc == 1 && stale.out.find("fixture-chk") != std::string::npos);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -280,6 +315,7 @@ int main(int argc, char** argv) {
     test_fixture_library(ref);
     test_name_hygiene(ref);
     test_generator(argv[3]);
+    test_check(argv[3]);
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);
     return failures ? 1 : 0;
 }

@@ -16,6 +16,12 @@ target_include_directories(test_session_import PRIVATE ${CMAKE_SOURCE_DIR}/commo
 target_link_libraries(test_session_import PRIVATE sonora_session_files)
 add_test(NAME session_import COMMAND test_session_import)
 
+# The key a kept session file is known by: every platform, Windows' two
+# separators included.
+add_executable(test_kept_file_key tests/test_kept_file_key.cpp)
+target_include_directories(test_kept_file_key PRIVATE src)
+add_test(NAME session_kept_file_key COMMAND test_kept_file_key)
+
 # Cross-session paste (ADR-0142): the planner is pure and runs everywhere;
 # the case through the real copier needs its POSIX file handling.
 add_executable(test_paste_sources tests/test_paste_sources.cpp)

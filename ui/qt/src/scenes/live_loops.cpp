@@ -6,6 +6,7 @@
 #include <QQmlComponent>
 #include <QQuickItem>
 #include <QVariantMap>
+#include <cstdio>
 #include <memory>
 
 #include "live_loops_model.h"

@@ -76,6 +76,11 @@ bool SessionModel::saveSessionAs(const QString& name, bool copy, std::string& wh
         return false;
     }
     const QString root = saveAsRoot();
+    bad = session_path_problem(root, wanted);
+    if (!bad.empty()) {
+        why = "cannot save as \"" + wanted.toStdString() + "\": " + bad;
+        return false;
+    }
     if (QFileInfo::exists(QDir(root).filePath(wanted))) {
         why = "a folder named \"" + wanted.toStdString() + "\" is already in " + root.toStdString() +
               "; choose another name";
@@ -311,6 +316,7 @@ bool SessionModel::writeSession(std::string& why, std::string caution) {
         }
         const QString name = unused_session_name(root, wanted);
         bad = session_name_problem(name);
+        if (bad.empty()) bad = session_path_problem(root, name);
         if (!bad.empty()) {
             why = "cannot save as \"" + name.toStdString() + "\", the first free name: " + bad;
             return false;

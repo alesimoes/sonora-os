@@ -2,8 +2,8 @@
 //
 // What the strips' meters read: post-fader peaks per side, the Pre/Post
 // toggle and its latch, a non-finite peak, and one engine read per channel
-// side per tick however many meters show it. The aux strip's NO DATA is in
-// test_sends.cpp, where the aux strip exists.
+// side per tick however many meters show it. The aux strip's meters are in
+// test_sends.cpp, where the aux strip exists, and test_aux_inserts.cpp.
 #include <QGuiApplication>
 #include <string>
 #include <cmath>

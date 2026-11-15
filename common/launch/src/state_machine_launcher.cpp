@@ -83,7 +83,7 @@ bool StateMachineLauncher::arm_record(std::uint32_t track, std::uint32_t scene, 
 
 // ---- audio thread -----------------------------------------------------------
 
-void StateMachineLauncher::set_transport(const TransportSnapshot& t) {
+void StateMachineLauncher::set_transport(const TransportSnapshot& t) noexcept SONORA_RT {
     const bool moved = t.sample_rate != transport_.sample_rate ||
                        t.tempo_bpm != transport_.tempo_bpm ||
                        t.beats_per_bar != transport_.beats_per_bar ||
@@ -99,13 +99,25 @@ void StateMachineLauncher::set_transport(const TransportSnapshot& t) {
     }
 }
 
-TransitionList StateMachineLauncher::advance(std::int64_t block_start, std::uint32_t frames) {
+TransitionList StateMachineLauncher::advance(std::int64_t block_start,
+                                             std::uint32_t frames) noexcept SONORA_RT {
+    return step(block_start, frames, true);
+}
+
+TransitionList StateMachineLauncher::advance_held(std::int64_t block_start,
+                                                  std::uint32_t frames) noexcept SONORA_RT {
+    return step(block_start, frames, false);
+}
+
+TransitionList StateMachineLauncher::step(std::int64_t block_start, std::uint32_t frames,
+                                          bool drain) noexcept SONORA_RT {
     transition_count_ = 0;
     dropped_ = 0;
     // Bounded by the capacity so a producer pushing while we drain cannot
     // keep the callback here.
     Command c;
-    for (std::size_t i = 0; i < queue_.capacity() && queue_.pop(c); ++i) apply(c, block_start);
+    for (std::size_t i = 0; drain && i < queue_.capacity() && queue_.pop(c); ++i)
+        apply(c, block_start);
     if (frames > 0) {
         for (std::uint32_t t = 0; t < grid_.tracks(); ++t) fire_due(t, block_start, frames);
     }
@@ -114,7 +126,7 @@ TransitionList StateMachineLauncher::advance(std::int64_t block_start, std::uint
     return TransitionList{transitions_.data(), transition_count_, dropped_};
 }
 
-void StateMachineLauncher::apply(const Command& c, std::int64_t now) {
+void StateMachineLauncher::apply(const Command& c, std::int64_t now) noexcept SONORA_RT {
     // Before the first block there is no arrival stamp; a block_start behind
     // the stamp means the caller's clock went back, and now is all we know.
     const std::int64_t from = (c.arrival == kUnknown || c.arrival > now) ? now : c.arrival;
@@ -145,7 +157,7 @@ void StateMachineLauncher::apply(const Command& c, std::int64_t now) {
 }
 
 void StateMachineLauncher::set_pending(std::uint32_t track, Pending p, std::int32_t scene,
-                                       std::int64_t at) {
+                                       std::int64_t at) noexcept SONORA_RT {
     Column& col = columns_[track];
     col.pending = p;
     col.pending_scene = scene;
@@ -154,7 +166,8 @@ void StateMachineLauncher::set_pending(std::uint32_t track, Pending p, std::int3
     col.pending_resnaps = quantize_ != Quantize::Immediate;
 }
 
-void StateMachineLauncher::queue_start(std::uint32_t track, std::uint32_t scene, std::int64_t at) {
+void StateMachineLauncher::queue_start(std::uint32_t track, std::uint32_t scene,
+                                       std::int64_t at) noexcept SONORA_RT {
     // Triggering the cell being recorded ends the capture and plays it,
     // although the cell gets its clip only when the capture ends.
     const bool finishes_capture = columns_[track].recording == static_cast<std::int32_t>(scene);
@@ -168,7 +181,7 @@ void StateMachineLauncher::queue_start(std::uint32_t track, std::uint32_t scene,
     mark(track);
 }
 
-void StateMachineLauncher::queue_stop(std::uint32_t track, std::int64_t at) {
+void StateMachineLauncher::queue_stop(std::uint32_t track, std::int64_t at) noexcept SONORA_RT {
     clear_marks(track);
     const Column& col = columns_[track];
     // Nothing sounding or capturing: cancelling a queued start needs no
@@ -178,7 +191,7 @@ void StateMachineLauncher::queue_stop(std::uint32_t track, std::int64_t at) {
     mark(track);
 }
 
-void StateMachineLauncher::queue_record(const Command& c, std::int64_t at) {
+void StateMachineLauncher::queue_record(const Command& c, std::int64_t at) noexcept SONORA_RT {
     clear_marks(c.track);
     set_pending(c.track, Pending::Record, static_cast<std::int32_t>(c.scene), at);
     Column& col = columns_[c.track];
@@ -188,7 +201,7 @@ void StateMachineLauncher::queue_record(const Command& c, std::int64_t at) {
 }
 
 void StateMachineLauncher::fire_due(std::uint32_t track, std::int64_t block_start,
-                                    std::uint32_t frames) {
+                                    std::uint32_t frames) noexcept SONORA_RT {
     Column& col = columns_[track];
     if (col.pending == Pending::None) return;
     if (col.pending_frame >= block_start + static_cast<std::int64_t>(frames)) return;
@@ -202,7 +215,7 @@ void StateMachineLauncher::fire_due(std::uint32_t track, std::int64_t block_star
     col.pending = Pending::None;
     col.pending_scene = kNone;
     if (col.playing != kNone) {
-        emit(Transition::Kind::Stop, track, col.playing, col.playing_clip, offset);
+        push_transition(Transition::Kind::Stop, track, col.playing, col.playing_clip, offset);
         col.playing = kNone;
         col.playing_clip = kNoClip;
     }
@@ -211,7 +224,7 @@ void StateMachineLauncher::fire_due(std::uint32_t track, std::int64_t block_star
         // The cell may have been emptied after the start was queued.
         const ClipId next = grid_.cell(track, static_cast<std::uint32_t>(scene)).clip;
         if (next != kNoClip) {
-            emit(Transition::Kind::Start, track, scene, next, offset);
+            push_transition(Transition::Kind::Start, track, scene, next, offset);
             col.playing = scene;
             col.playing_clip = next;
         }
@@ -222,19 +235,20 @@ void StateMachineLauncher::fire_due(std::uint32_t track, std::int64_t block_star
     mark(track);
 }
 
-void StateMachineLauncher::end_capture(std::uint32_t track, std::uint32_t offset) {
+void StateMachineLauncher::end_capture(std::uint32_t track,
+                                       std::uint32_t offset) noexcept SONORA_RT {
     Column& col = columns_[track];
-    emit(Transition::Kind::RecordStop, track, col.recording, col.recording_clip, offset);
+    push_transition(Transition::Kind::RecordStop, track, col.recording, col.recording_clip, offset);
     grid_.cell(track, static_cast<std::uint32_t>(col.recording)).clip = col.recording_clip;
     col.recording = kNone;
     col.recording_clip = kNoClip;
 }
 
 void StateMachineLauncher::begin_capture(std::uint32_t track, std::int64_t frame,
-                                         std::uint32_t offset) {
+                                         std::uint32_t offset) noexcept SONORA_RT {
     Column& col = columns_[track];
     col.recording_clip = col.pending_clip;
-    emit(Transition::Kind::RecordStart, track, col.recording, col.recording_clip, offset);
+    push_transition(Transition::Kind::RecordStart, track, col.recording, col.recording_clip, offset);
     const double bar = step_frames(transport_, Quantize::Bar);
     if (col.pending_bars == 0 || !(bar > 0.0)) return;
     // A fixed-length capture ends by starting its own cell: the capture
@@ -247,8 +261,8 @@ void StateMachineLauncher::begin_capture(std::uint32_t track, std::int64_t frame
     col.pending_resnaps = false;
 }
 
-void StateMachineLauncher::emit(Transition::Kind kind, std::uint32_t track, std::int32_t scene,
-                                ClipId clip, std::uint32_t offset) {
+void StateMachineLauncher::push_transition(Transition::Kind kind, std::uint32_t track, std::int32_t scene,
+                                ClipId clip, std::uint32_t offset) noexcept SONORA_RT {
     if (transition_count_ == transitions_.size()) {
         ++dropped_;
         return;
@@ -261,7 +275,7 @@ void StateMachineLauncher::emit(Transition::Kind kind, std::uint32_t track, std:
     tr.offset = offset;
 }
 
-void StateMachineLauncher::clear_marks(std::uint32_t track) {
+void StateMachineLauncher::clear_marks(std::uint32_t track) noexcept SONORA_RT {
     const Column& col = columns_[track];
     const std::int32_t scenes[] = {col.playing, col.recording, col.pending_scene};
     for (const std::int32_t s : scenes) {
@@ -269,7 +283,7 @@ void StateMachineLauncher::clear_marks(std::uint32_t track) {
     }
 }
 
-void StateMachineLauncher::mark(std::uint32_t track) {
+void StateMachineLauncher::mark(std::uint32_t track) noexcept SONORA_RT {
     const Column& col = columns_[track];
     if (col.playing != kNone) {
         grid_.cell(track, static_cast<std::uint32_t>(col.playing)).state =

@@ -202,7 +202,8 @@ bool read_midi_region_value(Reader& rd, const Value& v, const std::string& p, Mi
 bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& m) {
     if (!rd.keys(v, p,
                  {"track", "input", "monitor", "gain_db", "pan", "mute", "solo", "solo_safe",
-                  "midi_input", "midi_output", "automation", "track_punch"}) ||
+                  "midi_input", "midi_output", "automation", "track_punch",
+                  "record_safe"}) ||
         !rd.id(v, p, "track", m.track)) {
         return false;
     }
@@ -220,7 +221,8 @@ bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& 
            rd.flag(v, p, "mute", m.mute) && rd.flag(v, p, "solo", m.solo) &&
            rd.flag(v, p, "solo_safe", m.solo_safe) && read_routing(rd, v, p, m.midi) &&
            rd.choice(v, p, "automation", kAutomationModes, m.automation) &&
-           rd.flag(v, p, "track_punch", m.track_punch);
+           rd.flag(v, p, "track_punch", m.track_punch) &&
+           rd.flag(v, p, "record_safe", m.record_safe);
 }
 
 bool read_points(Reader& rd, const Value& obj, const std::string& p,
@@ -477,7 +479,8 @@ bool read_named_set(Reader& rd, const Value& v, const std::string& p, bool with_
 bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b) {
     const Value* sends = nullptr;
     // Its "automation" is table indices, which read_edits resolves.
-    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware"}) ||
+    // Its "inserts" are the window reader's (window format 22).
+    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware", "inserts"}) ||
         !rd.id(v, p, "id", b.id) ||
         !rd.text(v, p, "name", b.name) || !rd.array(v, p, "sends", sends) ||
         !rd.id(v, p, "output", b.output)) {

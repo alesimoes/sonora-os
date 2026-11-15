@@ -699,6 +699,10 @@ struct Bus {
     // The return's lanes, as a track's AutomationLanes: Volume, Pan, Mute
     // and its sends' (ADR-0027 §9).
     std::vector<std::shared_ptr<const AutomationLane>> automation;
+    // The return's insert chain, between its sum and its fader (ADR-0244,
+    // session format 27): stereo, sorted by slot, as a track's. No insert
+    // here is keyed and none carries a plugin lane.
+    std::vector<Insert> inserts;
     bool operator==(const Bus& o) const;
 };
 
@@ -900,6 +904,10 @@ struct EditState {
     std::vector<Folder> folders;    // creation order
     // The Master's lanes: Volume only (ADR-0027 §9).
     AutomationLanes master_automation;
+    // The Master's insert chain, between its sum and its fader (ADR-0244):
+    // stereo, sorted by slot; structure, so undoable, as a track's. Ops name
+    // the Master as kMasterOutput.
+    std::vector<Insert> master_inserts;
     std::vector<Group> groups;   // creation order
     bool operator==(const EditState& o) const;
 };
@@ -985,6 +993,10 @@ struct TrackMix {
     // (no file, playback heard) and records in plain takes as any other.
     // Audio tracks only; saved and not undoable, like `monitor`.
     bool track_punch = true;
+    // Pro Tools' Record Safe (ADR-0245): the track cannot be record-armed, so
+    // an Arm All or a stray arm key never records over a finished take.
+    // Audio tracks only; saved and not undoable, like `track_punch`.
+    bool record_safe = false;
     bool operator==(const TrackMix& o) const;
 };
 

@@ -19,7 +19,7 @@ Now the daemon applies a re-plan itself:
                                     close, the next generation of task ids
                                     starts, and the lead distributes it.
 """
-from . import closed, remainder
+from . import catalogue, closed, remainder
 
 EVENT = "stall_resolver"
 AGENT = "architect"
@@ -62,6 +62,9 @@ def ingest(flow, t):
         _unchanged(flow.o, fid)
         return True, []
     if isinstance(plan, dict) and plan.get("tasks") == []:
+        errs = catalogue.empty_plan_errors(flow, fid, plan)
+        if errs:
+            return False, errs
         _nothing_left(flow.o, fid)
         return True, []
     if _running(flow.store, fid):

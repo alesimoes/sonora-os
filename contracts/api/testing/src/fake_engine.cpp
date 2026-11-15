@@ -16,9 +16,11 @@
 
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/elastic.h"
+#include "sonora/api/varispeed.h"
 #include "sonora/api/wire.h"
 #include "sonora/frame_text.h"
 #include "sonora/model/op_codec.h"
+#include "sonora/model/record_arm.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/sequence_file.h"
 #include "sonora/model/session_file.h"
@@ -420,11 +422,11 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.cycle_selection", "transport.punch_selection", "transport.clear_punch",
         "transport.set_pre_roll", "transport.set_post_roll", "transport.record_ready", "meters.reset",
         "transport.toggle_input_only", "transport.toggle_pre_post_roll",
-        "transport.toggle_quick_punch",
+        "transport.toggle_quick_punch", "transport.varispeed",
         "mix.bounce", "mix.bounce_cancel", "mix.stems", "track.freeze", "track.commit", "track.process_selection",
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
-        "sample.edit",
+        "sample.edit", "plugin.editor.open", "plugin.editor.close",
     };
     return ids;
 }
@@ -542,6 +544,7 @@ bool FakeEngine::connect(std::string& error) {
     if (!bounce_event_.empty()) queue(outbound_, bounce_event_);
     if (!consolidate_event_.empty()) queue(outbound_, consolidate_event_);
     if (!render_event_.empty()) queue(outbound_, render_event_);
+    replay_editors();
     return true;
 }
 
@@ -596,9 +599,9 @@ bool FakeEngine::name_folder(const std::string& file, std::string& why) {
         }
     }
     for (auto& [take, folder] : take_folders_) {
-        if (folder == folder_) folder = target.string();
+        if (folder == folder_) folder = target.generic_string();
     }
-    folder_ = target.string();
+    folder_ = target.generic_string();
     folder_untitled_ = false;
     announce_folder();
     return true;
@@ -656,7 +659,7 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
                 fs::copy_file(it->path(), to, fs::copy_options::skip_existing, type);
             }
         }
-        folder = made.lexically_normal().string();
+        folder = made.lexically_normal().generic_string();
         untitled = true;
         file.clear();
     }
@@ -690,7 +693,7 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
                 why = file + " is not a session folder: it has no \"Audio Files\" folder";
                 return false;
             }
-            folder = p.lexically_normal().string();
+            folder = p.lexically_normal().generic_string();
             untitled = true;
         } else if (!fs::is_regular_file(p, ec)) {
             why = "there is no session file at " + file;
@@ -701,7 +704,7 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
             // folder above.
             fs::path dir = p.parent_path();
             if (dir.filename() == "Session File Backups") dir = dir.parent_path();
-            folder = dir.lexically_normal().string();
+            folder = dir.lexically_normal().generic_string();
         }
     }
     // As engine/control: refused, the old session kept, when the new one's
@@ -709,8 +712,10 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
     if (!document_->load(bytes, cfg_.sample_rate, why, load_parts_.get(), wire::kMaxModelBytes)) {
         return false;
     }
-    // Per-session, as the engine's: the next session opens not ready.
+    // Per-session, as the engine's: the next session opens not ready and
+    // at normal speed (ADR-0190: the ratio is not saved).
     record_ready_ = false;
+    varispeed_ = 1.0;
     if (!folder.empty()) {
         folder_ = folder;
         folder_untitled_ = untitled;
@@ -809,9 +814,10 @@ void FakeEngine::apply_mix() {
         silent_[i] = i < tracks.size() && tracks[i]->kind != model::TrackKind::Audio;
         if (!silent_[i]) continue;
         ++silent;
-        // As the engine: an arm left on it goes, but not during a take.
-        if (mode_ != TransportState::Recording) armed_[i] = false;
     }
+    // As the engine: an arm left on a MIDI or record-safe track goes, but
+    // not during a take.
+    if (mode_ != TransportState::Recording) disarm_unarmable();
     // The real engine's notice, said when the count changes
     // (EngineControlServer::show_document).
     if (silent != silent_said_) {
@@ -1020,7 +1026,7 @@ bool FakeEngine::save_as(const std::string& op, std::string& why) {
     }
     if (!write_session(file, bytes, why)) return fail(why);
     if (!copy) {
-        folder_ = target.string();
+        folder_ = target.generic_string();
         folder_untitled_ = false;
         announce_folder();
     }
@@ -1222,6 +1228,8 @@ void FakeEngine::insert_fields(TrackFields* tracks, uint32_t count, TransportFie
                       (m != nullptr && m->bypass ? kInsertBypassed : 0u);
             const auto miss = misses_.find(in.id);
             f.misses = miss != misses_.end() ? miss->second : 0;
+            const auto unmapped = touches_unmapped_.find(in.id);
+            f.touches_unmapped = unmapped != touches_unmapped_.end() ? unmapped->second : 0;
             if (find_plugin(cfg_.plugins, in.plugin.format, in.plugin.id) == nullptr) {
                 f.flags |= kInsertMissing;
             } else if (faults_.count(in.id) != 0) {
@@ -1235,6 +1243,8 @@ void FakeEngine::insert_fields(TrackFields* tracks, uint32_t count, TransportFie
             }
         }
         tracks[t].latency_frames = running ? chain + cfg_.buffer_frames : 0;
+        const auto lost = touches_lost_.find(t);
+        tracks[t].touches_lost = lost != touches_lost_.end() ? lost->second : 0;
         worst = std::max(worst, tracks[t].latency_frames);
     }
     tf.compensation_frames = worst;
@@ -1262,6 +1272,21 @@ std::string FakeEngine::take_file(int32_t take) {
 }
 
 // The engine control thread's check, in the same words.
+void FakeEngine::disarm_unarmable() {
+    std::string ignored;
+    for (std::size_t i = 0; i < armed_.size(); ++i) {
+        if (armed_[i] && !model::may_record_arm(document_->current(), i, ignored)) {
+            armed_[i] = false;
+        }
+    }
+}
+
+void FakeEngine::follow_take_end() {
+    const bool recording = mode_ == TransportState::Recording;
+    if (was_recording_ && !recording) disarm_unarmable();
+    was_recording_ = recording;
+}
+
 void FakeEngine::check_take() {
     if (mode_ != TransportState::Recording) return;
     if (fail_takes_ && failed_take_ != take_) {
@@ -1515,6 +1540,7 @@ void FakeEngine::poll(Inbox& inbox) {
             handle(bytes);
         }
     }
+    follow_take_end();
     check_take();
     check_latency();
     check_bounce();
@@ -1567,6 +1593,7 @@ void FakeEngine::handle(const std::string& bytes) {
         }
         std::string why;
         const bool ok = command(r, why);
+        follow_take_end();
         reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
     } else if (type == wire::Type::ParameterChange) {
         ParameterChange c;
@@ -1753,6 +1780,7 @@ void FakeEngine::handle(const std::string& bytes) {
             offer_recovered();
         }
         if (m.action != ModelAction::Resync) refresh_faults(m.action == ModelAction::Load);
+        if (m.action != ModelAction::Resync) follow_editors(m.action == ModelAction::Load);
     }
 }
 
@@ -1977,6 +2005,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
                         "the render was cancelled; nothing was changed");
         return true;
     }
+    if (id == kCommandOpenPluginEditor || id == kCommandClosePluginEditor) return editor_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {
         if (offered_.empty()) {
@@ -2038,6 +2067,9 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         transport_flags_ ^= kTransportCountOff;
         return true;
     }
+    // ADR-0190: allowed mid-take, as Session::set_varispeed is; a refusal
+    // keeps the ratio that was.
+    if (id == kVarispeedCommand) return parse_varispeed(r.argument, varispeed_, why);
     // As the engine's: the selection becomes the range when loop playback
     // or loop record turns on, and turning either off keeps the range;
     // Cycle sets both from loop playback's and takes the selection only
@@ -2146,15 +2178,9 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
             return false;
         }
         if (take_running()) return false;
-        // As the engine (may_arm_track): a MIDI or instrument track records
-        // no audio in this version.
-        if (!armed_[idx] && silent_[idx]) {
-            const model::TrackEdit& t = *document_->current().edit->tracks[idx];
-            why = "\"" + t.name + "\" is a " +
-                  (t.kind == model::TrackKind::Midi ? "MIDI" : "instrument") +
-                  " track; this version records audio only";
-            return false;
-        }
+        // As the engine (may_arm_track): not a MIDI or instrument track, which
+        // records no audio in this version, nor a record-safe one.
+        if (!armed_[idx] && !model::may_record_arm(document_->current(), idx, why)) return false;
         armed_[idx] = !armed_[idx];
         return true;
     }
@@ -2180,10 +2206,28 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         }
         return true;
     }
-    if (id == "track.arm_all" || id == "track.disarm_all") {
+    if (id == "track.disarm_all") {
         if (take_running()) return false;
+        armed_.assign(armed_.size(), false);
+        return true;
+    }
+    if (id == "track.arm_all") {
+        if (take_running()) return false;
+        // As the engine: every track that may record; a refused one is left
+        // as it is, and an Arm All that arms nothing is refused.
+        std::size_t skipped = 0;
+        std::string first_refusal;
         for (std::size_t i = 0; i < armed_.size(); ++i) {
-            armed_[i] = id == "track.arm_all" && !silent_[i];
+            std::string refused;
+            if (!model::may_record_arm(document_->current(), i, refused)) {
+                if (skipped++ == 0) first_refusal = refused;
+                continue;
+            }
+            armed_[i] = true;
+        }
+        if (skipped != 0 && skipped == armed_.size()) {
+            why = "no track can be armed: " + first_refusal;
+            return false;
         }
         return true;
     }

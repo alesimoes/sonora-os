@@ -98,6 +98,8 @@ namespace sonora {
 class ActiveFolder;
 class FactoryPresetReader;
 class PlaybackController;
+struct PlanReport;
+class PluginEditors;
 class PluginHosting;
 class PluginScanner;
 class SessionSaver;
@@ -221,6 +223,10 @@ public:
         // folder there. Empty: such a Load keeps the active folder, as a
         // --dir run and the tests have it.
         std::string sessions_root;
+        // The Preferences record folder (ADR-0204 amendment of 2026-11-15):
+        // when set, a new session's Untitled folder is made there instead of
+        // in sessions_root. A taken EngineSettingsSet replaces it.
+        std::string record_folder;
         // The saver's folder sync (SessionFolder::SyncDirectory), for the
         // tests; null: the platform's.
         bool (*save_sync_directory)(const std::string& path) = nullptr;
@@ -249,6 +255,10 @@ public:
         uint32_t latency_outputs = 2;
         // The outputs the backend was opened with (Hello::output_count).
         uint32_t output_count = 2;
+        // The Preferences values (ADR-0204), outliving the server; engine/app
+        // passes the file it read at start. Null: an EngineSettingsSet is
+        // refused NotStored and Hello is followed by no report.
+        api::EngineSettingsStore* settings = nullptr;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -408,6 +418,15 @@ private:
     void write_frames(Client& client, const std::vector<Frame>& frames);
     void refuse(ClientId id, const std::string& why);
     void handle(ClientId from, const std::string& bytes);
+    // EngineSettingsSet (engine_settings_commands.cpp): stored or refused
+    // whole, the autosave interval and the backup count applied at once.
+    void handle_settings(ClientId from, const std::string& bytes);
+    void send_settings_report(Client& client);
+    // Where a Load with an empty path makes the new session's folder.
+    const std::string& new_session_root() const;
+    // That folder, made: in the record folder only after
+    // check_record_folder(), which never makes its missing parents.
+    std::string make_new_session_folder(std::string& why);
     void tick();
     // To every client.
     void send(const std::string& bytes);
@@ -439,6 +458,13 @@ private:
     // inactive). With `new_session`, every standing fault is cleared first:
     // the ids are another session's.
     void show_inserts(bool new_session);
+    // The same for every aux return's chain and the Master's (ADR-0244),
+    // into the state block's bus rows (engine_control_strip_inserts.cpp).
+    void publish_strip_inserts(const model::Snapshot& doc, const char* no_hosting,
+                               std::set<uint64_t>& in_chain,
+                               const std::function<void(uint64_t, const std::string&)>& say);
+    // Each return's and the Master's chain latency from the playing plan.
+    void publish_strip_latency(const PlanReport& report);
     // A Notice once the document's MIDI reaches 90 % of midi_max_entries
     // (ADR-0015 §5), so the operator learns of the budget before a take, not
     // after. Said again only after it has fallen below and risen again.
@@ -553,6 +579,14 @@ private:
     // Its document operations (editor gestures) applied and sent.
     void apply_hosting_ops(std::vector<model::Operation>& ops);
     bool hosting_tried_ = false;
+    // Plug-in editors (ADR-0088): built with hosting_ and released before
+    // it. Its events go to every client each turn; the editors that stand
+    // are sent to a client that attaches.
+    std::unique_ptr<PluginEditors> editors_;
+    void post_editor_events();
+    // Every editor Closed with `why`, said, and the service released: the
+    // hosts are about to go.
+    void release_editors(const std::string& why);
     // Play from a freshly opened session, held until its plug-ins have
     // loaded or failed, or until open_deadline_ms_ (the owner's decision of
     // 2026-10-18). Record is never held.

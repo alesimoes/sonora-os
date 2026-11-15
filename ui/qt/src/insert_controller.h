@@ -55,6 +55,7 @@ struct SlotView {
     bool running = false;
     std::string fault;           // why it is down, in the engine's words
     uint32_t latency_frames = 0;
+    uint32_t touches_unmapped = 0;   // touches of it the session could not map
     bool has_catalog_entry = false;   // the catalog knows the plugin
 };
 
@@ -120,12 +121,20 @@ public:
 
     // --- what a slot shows ---
     int track_count() const { return static_cast<int>(snapshot().edit->tracks.size()); }
+    // Every strip with insert slots (ADR-0244): the tracks, then each aux
+    // return in display order, then the Master; a strip index below is one
+    // of these. Beyond the tracks there is no automation lane and no key.
+    int strip_count() const;
+    // The display name of strip `index` ("Master" for the Master).
+    std::string strip_name(int index) const;
     // Where an insert is now: display track and slot. False when it is gone.
     bool locate(model::Id insert, int& track, int& slot) const;
     SlotView slot(int track, int slot) const;
     // The track's chain latency as the engine last published it, IPC block
     // included; -1 when the engine is not there to say.
     int64_t track_latency(int track) const;
+    // Touches the strip's plug-in host lost; 0 when unknown or none.
+    uint32_t track_touches_lost(int track) const;
     int64_t compensation() const { return alive_ ? compensation_ : -1; }
     int64_t compensation_shortfall() const { return alive_ ? shortfall_ : 0; }
     bool plugins_disabled() const { return alive_ && plugins_disabled_; }
@@ -203,7 +212,14 @@ public:
     void compare_reset() { compare_.clear(); }
 
 private:
+    // A strip as a TrackEdit: the track, or the return's or Master's chain
+    // (model::bus_chain_track, master_chain_track), cached per edit state.
     const model::TrackEdit* track(int index) const;
+    // The id an operation names strip `index` by (the Master: 0), and back.
+    model::Id strip_id(int index) const;
+    int strip_index(model::Id op_id) const;
+    struct TrackState;
+    const TrackState* state_of(int index) const;
     const model::Insert* insert_at(int track, int slot) const;
     const model::Insert* find(model::Id insert, int* track_index = nullptr) const;
     bool target_slot(int track, int slot, std::string& why) const;
@@ -220,12 +236,14 @@ private:
     int64_t shortfall_ = 0;
     struct TrackState {
         uint32_t latency = 0;
+        uint32_t touches_lost = 0;
         std::array<InsertSlotSnapshot, kInsertSlotCount> cells{};
         bool operator==(const TrackState& o) const {
-            if (latency != o.latency) return false;
+            if (latency != o.latency || touches_lost != o.touches_lost) return false;
             for (std::size_t i = 0; i < cells.size(); ++i) {
                 if (cells[i].flags != o.cells[i].flags ||
-                    cells[i].latency_frames != o.cells[i].latency_frames) {
+                    cells[i].latency_frames != o.cells[i].latency_frames ||
+                    cells[i].touches_unmapped != o.cells[i].touches_unmapped) {
                     return false;
                 }
             }
@@ -233,6 +251,10 @@ private:
         }
     };
     std::vector<TrackState> tracks_;
+    // The returns' chains in engine order, then the Master's.
+    std::vector<TrackState> chains_;
+    mutable std::shared_ptr<const model::EditState> strips_of_;
+    mutable std::vector<std::shared_ptr<const model::TrackEdit>> strips_;
 
     model::Id gesture_insert_ = kNoId;
     std::map<std::string, float> gesture_;   // by key, the values moved

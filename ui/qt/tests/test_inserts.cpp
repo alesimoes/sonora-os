@@ -513,6 +513,23 @@ int parameters_and_delay() {
     CHECK(r.inserts.compensationText().contains(QStringLiteral("192 samples")));
     CHECK(r.inserts.strips()[1].toMap()[QStringLiteral("latencyText")].toString() ==
           QStringLiteral("dly 192"));
+    // Layout 9 counts: shown on the slot and the strip once non-zero.
+    {
+        const auto cell = [&](int t, int s) {
+            return r.inserts.strips()[t].toMap()[QStringLiteral("slots")].toList()[s].toMap();
+        };
+        const int slot = 0;
+        CHECK(cell(1, slot)[QStringLiteral("touchesNote")].toString().isEmpty());
+        CHECK(r.inserts.strips()[1].toMap()[QStringLiteral("touchesLostText")].toString().isEmpty());
+        r.fake.script_touches_unmapped(gain, 3);
+        r.fake.script_touches_lost(1, 5);
+        r.settle();
+        CHECK(r.ctl().slot(1, slot).touches_unmapped == 3 && r.ctl().track_touches_lost(1) == 5);
+        CHECK(cell(1, slot)[QStringLiteral("touchesNote")].toString().contains(QStringLiteral("3 parameter")));
+        CHECK(r.inserts.strips()[1].toMap()[QStringLiteral("touchesLostText")].toString() ==
+              QStringLiteral("lost 5"));
+        CHECK(r.ctl().track_touches_lost(0) == 0);
+    }
     std::printf("  parameters and delay: ok\n");
     return 0;
 }

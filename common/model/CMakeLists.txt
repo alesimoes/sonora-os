@@ -24,6 +24,7 @@ set(SONORA_MODEL_SOURCES
   src/groups.cpp
   src/history.cpp
   src/insert_key.cpp
+  src/insert_strips.cpp
   src/local_edit.cpp
   src/midi_json.cpp
   src/model.cpp
@@ -43,10 +44,12 @@ set(SONORA_MODEL_SOURCES
   src/op_codec_window_write.cpp
   src/op_codec_write.cpp
   src/plan.cpp
+  src/record_arm.cpp
   src/sequence_file.cpp
   src/render_in_place.cpp
   src/replication.cpp
   src/session_file.cpp
+  src/session_file_record_safe.cpp
   src/session_template.cpp
   src/tempo_edit.cpp
 )
@@ -120,10 +123,18 @@ add_test(NAME model_routing COMMAND test_model_routing)
 add_executable(test_model_output_paths tests/test_output_paths.cpp)
 target_link_libraries(test_model_output_paths PRIVATE sonora_model_audited)
 add_test(NAME model_output_paths COMMAND test_model_output_paths)
+# Aux and Master inserts (ADR-0244).
+add_executable(test_model_strip_inserts tests/test_strip_inserts.cpp)
+target_link_libraries(test_model_strip_inserts PRIVATE sonora_model_audited)
+add_test(NAME model_strip_inserts COMMAND test_model_strip_inserts)
 # Side-chain keys (ADR-0058).
 add_executable(test_model_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_model_insert_key PRIVATE sonora_model_audited)
 add_test(NAME model_insert_key COMMAND test_model_insert_key)
+# Record Safe (ADR-0245).
+add_executable(test_model_record_safe tests/test_record_safe.cpp)
+target_link_libraries(test_model_record_safe PRIVATE sonora_model_audited)
+add_test(NAME model_record_safe COMMAND test_model_record_safe)
 # Automation lanes and modes (ADR-0027).
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)

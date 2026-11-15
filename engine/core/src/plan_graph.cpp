@@ -55,6 +55,56 @@ bool is_path(const MixLayout& mix, uint32_t i) {
 // (an index) nor the BusSum's (kNoBus).
 constexpr uint32_t kHardwareBus = 0xFFFFFFFEu;
 
+bool bus_chain_active(const MixLayout& mix, uint32_t b) {
+    return mix.bus_chains != nullptr && mix.bus_chains[b].active;
+}
+
+bool master_chain_active(const MixLayout& mix) {
+    return mix.master_chain != nullptr && mix.master_chain->active;
+}
+
+// An InsertChain node with one input edge, `from`, bound as `c` says.
+//
+// The builder decides "unbound" (PR #59, rt-engineer ruling 1): a binding
+// with no slot or no node state cannot run on a host, so the session passes
+// it through, and a pass-through has no latency. Laid out with its latency,
+// compensate() would delay every other path for a delay this one never
+// has, and it would arrive early. A silent chain is laid out with its
+// latency whatever its node state: it plays silence, delayed or not, and
+// keeping the latency is what stops a fault from realigning the mix
+// (amendment of 2026-10-14, change A). It names no store: no change reaches
+// it.
+void write_chain(PlaybackPlan& plan, uint32_t n, uint32_t& e, uint32_t from, uint32_t stable_id,
+                 uint32_t track, ChainStrip strip, uint16_t channels, const ChainBinding& c) {
+    PlanNode& ch = plan.nodes[n];
+    ch = PlanNode{};
+    ch.kind = NodeKind::InsertChain;
+    ch.stable_id = stable_id;
+    ch.first_input_edge = e;
+    ch.input_edge_count = 1;
+    ch.scratch_buffer = n;
+    ch.track = track;
+    ch.strip = strip;
+    if (c.channel_slot == kSilentChannelSlot) {
+        ch.channel_slot = kSilentChannelSlot;
+        ch.node_state = c.node_state;
+        ch.latency_frames = c.latency_frames;
+    }
+    const bool bound = c.channel_slot != kNoChannelSlot && c.channel_slot != kSilentChannelSlot &&
+                       c.node_state != kNoNodeState;
+    if (bound) {
+        ch.channel_slot = c.channel_slot;
+        ch.channel_generation = c.channel_generation;
+        ch.param_store = c.param_store;
+        ch.node_state = c.node_state;
+        ch.latency_frames = c.latency_frames;
+    }
+    ch.channels = channels;
+    ch.chain_id = c.chain_id;
+    plan.edges[e++] = PlanEdge{from, n, 0, kNoDelayLine};
+    plan.last_insert_node = n;
+}
+
 }  // namespace
 
 GraphSize mix_graph_size(uint32_t tracks, const ChainBinding* chains, const MixLayout& mix) {
@@ -75,6 +125,15 @@ GraphSize mix_graph_size(uint32_t tracks, const ChainBinding* chains, const MixL
     }
     g.nodes += 2 * mix.bus_count;
     g.edges += 2 * mix.bus_count + sends;
+    for (uint32_t b = 0; b < mix.bus_count; ++b) {
+        if (!bus_chain_active(mix, b)) continue;
+        ++g.nodes;
+        ++g.edges;
+    }
+    if (master_chain_active(mix)) {
+        ++g.nodes;
+        ++g.edges;
+    }
     for (uint32_t i = 0; i < mix.bus_count; ++i) {
         if (!is_path(mix, i)) continue;
         ++g.nodes;
@@ -142,45 +201,9 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
         pre[t] = source;
 
         if (active) {
-            const ChainBinding& c = chains[t];
-            const uint32_t chain = n;
-            PlanNode& ch = plan.nodes[n];
-            ch = PlanNode{};
-            ch.kind = NodeKind::InsertChain;
-            ch.stable_id = kInsertChainIdTag | id;
-            ch.first_input_edge = e;
-            ch.input_edge_count = 1;
-            ch.scratch_buffer = n;
-            ch.track = t;
-            // The builder decides "unbound" (PR #59, rt-engineer ruling 1): a
-            // binding with no slot or no node state cannot run on a host, so
-            // the session passes it through, and a pass-through has no latency.
-            // Laid out with its latency, compensate() would delay every other
-            // track for a delay this one never has, and it would arrive early.
-            // A silent chain is laid out with its latency whatever its node
-            // state: it plays silence, delayed or not, and keeping the latency
-            // is what stops a fault from realigning the mix (amendment of
-            // 2026-10-14, change A). It names no store: no change reaches it.
-            if (c.channel_slot == kSilentChannelSlot) {
-                ch.channel_slot = kSilentChannelSlot;
-                ch.node_state = c.node_state;
-                ch.latency_frames = c.latency_frames;
-            }
-            const bool bound = c.channel_slot != kNoChannelSlot &&
-                               c.channel_slot != kSilentChannelSlot && c.node_state != kNoNodeState;
-            if (bound) {
-                ch.channel_slot = c.channel_slot;
-                ch.channel_generation = c.channel_generation;
-                ch.param_store = c.param_store;
-                ch.node_state = c.node_state;
-                ch.latency_frames = c.latency_frames;
-            }
-            ch.channels = channels;
-            ch.chain_id = c.chain_id;
-            plan.edges[e++] = PlanEdge{source, chain, 0, kNoDelayLine};
-            plan.last_insert_node = chain;
-            ++n;
-            pre[t] = chain;
+            write_chain(plan, n, e, source, kInsertChainIdTag | id, t, ChainStrip::Track, channels,
+                        chains[t]);
+            pre[t] = n++;
         }
 
         PlanNode& f = plan.nodes[n];
@@ -231,6 +254,13 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
         }
         ++n;
         pre[tracks + b] = sum;
+        // ADR-0244: the return's chain, post-sum and pre-fader; its sends
+        // leave after it, as a track's leave after its inserts.
+        if (bus_chain_active(mix, b)) {
+            write_chain(plan, n, e, sum, kAuxChainIdTag | key, b, ChainStrip::Bus, 2,
+                        mix.bus_chains[b]);
+            pre[tracks + b] = n++;
+        }
 
         PlanNode& f = plan.nodes[n];
         f = PlanNode{};
@@ -240,11 +270,13 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
         f.input_edge_count = 1;
         f.scratch_buffer = n;
         f.track = b;
-        plan.edges[e++] = PlanEdge{sum, n, 0, kNoDelayLine};
+        plan.edges[e++] = PlanEdge{pre[tracks + b], n, 0, kNoDelayLine};
         returns[i] = n++;
     }
 
     const uint32_t bus = n++;
+    const bool mastered = master_chain_active(mix);
+    const uint32_t master = mastered ? n++ : bus;
     const uint32_t out = n++;
     PlanNode& bs = plan.nodes[bus];
     bs = PlanNode{};
@@ -263,6 +295,11 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
         plan.edges[e++] = PlanEdge{returns[i], bus, 0, kNoDelayLine};
         ++bs.input_edge_count;
     }
+    // ADR-0244: the Master's chain, between its sum and its fader.
+    if (mastered) {
+        write_chain(plan, master, e, bus, kMasterChainStableId, 0, ChainStrip::Master, 2,
+                    *mix.master_chain);
+    }
     PlanNode& hw = plan.nodes[out];
     hw = PlanNode{};
     hw.kind = NodeKind::HardwareOut;
@@ -270,7 +307,7 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
     hw.first_input_edge = e;
     hw.input_edge_count = 1;
     hw.scratch_buffer = out;
-    plan.edges[e++] = PlanEdge{bus, out, 0, kNoDelayLine};
+    plan.edges[e++] = PlanEdge{master, out, 0, kNoDelayLine};
 
     // After the HardwareOut, so compensate() knows the Master's latency when
     // it reaches them.

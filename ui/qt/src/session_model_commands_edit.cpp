@@ -63,6 +63,10 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
         return true;
     });
     simple("nudge.forward", [this](const CommandContext&, Why& why) { return ctl_.nudge(1, why); });
+    simple("nudge.value.next", [this](const CommandContext&, Why&) {
+        cycleNudge();
+        return true;
+    });
     simple("nudge.back", [this](const CommandContext&, Why& why) { return ctl_.nudge(-1, why); });
 
     simple("track.select", [this](const CommandContext& ctx, Why& why) {
@@ -110,6 +114,10 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
     // TrackMix::track_punch, saved with the session and no undo step.
     simple("track.toggle_track_punch", [this](const CommandContext& ctx, Why& why) {
         return ctl_.toggle_track_punch(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+    });
+    // TrackMix::record_safe, the same: the engine reads it when asked to arm.
+    simple("track.toggle_record_safe", [this](const CommandContext& ctx, Why& why) {
+        return ctl_.toggle_record_safe(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
     });
 
     simple("track.step_automation_mode", [this](const CommandContext& ctx, Why& why) {

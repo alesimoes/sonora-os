@@ -85,7 +85,9 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             case api::EventKind::Consolidate: o.kind = EngineEventKind::Consolidate; break;
             case api::EventKind::Bounce: o.kind = EngineEventKind::Bounce; break;
             case api::EventKind::Render: o.kind = EngineEventKind::Render; break;
+            case api::EventKind::PluginEditor: o.kind = EngineEventKind::PluginEditor; break;
         }
+        o.track = e.track;
         o.take = e.frame;
         o.insert = e.insert;
         o.text = e.text;
@@ -106,6 +108,9 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             if (e.kind != api::EventKind::SessionFolder) continue;
             folder_sink_(e.text, (e.flags & api::kFolderUntitled) != 0);
         }
+    }
+    if (settings_sink_) {
+        for (const api::EngineSettingsReport& r : inbox_.settings) settings_sink_(r);
     }
     if (model_sink_) model_sink_(inbox_.model, model_replies_);
 
@@ -199,8 +204,31 @@ void ControlAdapter::frame(EngineFrame& out) const {
                 ((f & api::kInsertFaulted) ? kSlotFaulted : 0u) |
                 ((f & api::kInsertMissing) ? kSlotMissing : 0u);
             o.inserts[slot].latency_frames = a.inserts[slot].latency_frames;
+            o.inserts[slot].touches_unmapped = a.inserts[slot].touches_unmapped;
         }
+        o.touches_lost = a.touches_lost;
     }
+    const auto chain = [](const std::array<api::InsertSnapshot, api::kInsertSlots>& from,
+                          uint32_t latency, ChainSnapshot& to) {
+        to.latency_frames = latency;
+        for (uint32_t slot = 0; slot < kInsertSlotCount; ++slot) {
+            const uint32_t f = from[slot].flags;
+            to.inserts[slot].flags = ((f & api::kInsertPresent) ? kSlotPresent : 0u) |
+                                     ((f & api::kInsertActive) ? kSlotActive : 0u) |
+                                     ((f & api::kInsertBypassed) ? kSlotBypassed : 0u) |
+                                     ((f & api::kInsertRunning) ? kSlotRunning : 0u) |
+                                     ((f & api::kInsertRestarting) ? kSlotRestarting : 0u) |
+                                     ((f & api::kInsertFaulted) ? kSlotFaulted : 0u) |
+                                     ((f & api::kInsertMissing) ? kSlotMissing : 0u);
+            to.inserts[slot].latency_frames = from[slot].latency_frames;
+            to.inserts[slot].touches_unmapped = from[slot].touches_unmapped;
+        }
+    };
+    out.buses.resize(state_.buses.size());
+    for (std::size_t b = 0; b < state_.buses.size(); ++b) {
+        chain(state_.buses[b].inserts, state_.buses[b].latency_frames, out.buses[b]);
+    }
+    chain(state_.master.inserts, state_.master.latency_frames, out.master);
 }
 
 uint64_t ControlAdapter::send_track_param(uint32_t track, api::ParamId param, float value,
@@ -267,6 +295,10 @@ float ControlAdapter::take_peak(uint32_t index) { return engine_.state().take_pe
 
 float ControlAdapter::take_post_peak(uint32_t index, uint32_t side) {
     return engine_.state().take_post_peak(index, side);
+}
+
+float ControlAdapter::take_aux_peak(uint32_t bus, uint32_t side) {
+    return engine_.state().take_aux_peak(bus, side);
 }
 
 float ControlAdapter::take_bus_peak(uint32_t side) {

@@ -7,6 +7,7 @@
 
 #include "sonora/launch/launch_grid.h"
 #include "sonora/launch/launch_quantize.h"
+#include "sonora/rt.h"
 
 #include <cstdint>
 
@@ -59,13 +60,19 @@ public:
     // one (locate, loop wrap, tempo or meter change) moves each quantised
     // pending action to the next boundary of the new grid; a fixed-length
     // capture keeps its end frame.
-    virtual void set_transport(const TransportSnapshot& t) = 0;
+    virtual void set_transport(const TransportSnapshot& t) noexcept SONORA_RT = 0;
     // Audio thread: no allocation, lock or throw. The list stays valid until
     // the next call. block_start is a launch-clock frame (LaunchClock keeps
     // it monotonic). A command is quantised from the frame it arrived at,
     // the end of the block before it was pushed, so a boundary passed while
     // it waited in the queue still lands, at offset 0.
-    virtual TransitionList advance(std::int64_t block_start, std::uint32_t frames) = 0;
+    virtual TransitionList advance(std::int64_t block_start, std::uint32_t frames) noexcept SONORA_RT = 0;
+    // advance() without applying the queued commands; they wait for the next
+    // advance(). LaunchClock runs the segments after a loop wrap this way, so
+    // a block applies the queue once however many times a short loop wraps
+    // in it, and a column yields at most four transitions per block.
+    virtual TransitionList advance_held(std::int64_t block_start,
+                                        std::uint32_t frames) noexcept SONORA_RT = 0;
     // Audio thread only: the grid as of the last advance().
     virtual const LaunchGrid& grid() const = 0;
 };

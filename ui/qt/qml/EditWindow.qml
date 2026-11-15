@@ -15,6 +15,12 @@ Item {
     required property SessionModel session
     // The solo button's modifier clicks; null where they are not wired.
     property MixModel mixer: null
+    // Ruler scale for the roll drag. SessionModel does not expose the view's
+    // frames-per-pixel yet, so this is the area's default, not the zoom.
+    property real rollPixelsPerSecond: 100
+    // The transport's loop and punch ranges, drawn on the rulers; null where
+    // the transport is not wired, which draws neither band.
+    property var transport: null
     // A track header was right-clicked: the window draws the Track menu there.
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
@@ -49,7 +55,7 @@ Item {
                     SButton {
                         required property var modelData
                         text: modelData[0]
-                        implicitWidth: 54
+                        implicitWidth: 48
                         active: edit.session.editMode === modelData[0]
                         onClicked: edit.shell.invoke(modelData[1], -1)
                     }
@@ -63,7 +69,7 @@ Item {
                     SButton {
                         required property var modelData
                         text: modelData[0]
-                        implicitWidth: 50
+                        implicitWidth: 44
                         active: edit.session.tool === modelData[0]
                         onClicked: edit.shell.invoke(modelData[1], -1)
                     }
@@ -83,6 +89,11 @@ Item {
                     bold: false
                     onClicked: edit.session.cycleGrid()
                 }
+            }
+            NudgeButton {
+                anchors.verticalCenter: parent.verticalCenter
+                label: edit.session.nudgeValue
+                onCycle: edit.session.cycleNudge()
             }
             // The shapes the no-dialog fade keys make, shown because a key
             // that makes an unseen shape would be guessing on the operator's
@@ -201,6 +212,34 @@ Item {
                     session: edit.session
                     format: index
                     MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
+                    // Loop (neutral) and punch (record colour) ranges, hidden when unset.
+                    Rectangle {
+                        objectName: "loopBand" + index
+                        visible: edit.transport !== null && edit.transport.loopSet
+                        x: visible ? edit.transport.loopStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.loopEndSeconds - edit.transport.loopStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.bottom: parent.bottom
+                        color: Theme.textSecondary
+                        opacity: 0.8
+                    }
+                    Rectangle {
+                        objectName: "punchBand" + index
+                        visible: edit.transport !== null && edit.transport.punchSet
+                        x: visible ? edit.transport.punchStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.punchEndSeconds - edit.transport.punchStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.top: parent.top
+                        color: Theme.record
+                        opacity: 0.8
+                    }
+                    // Option-drag sets pre/post-roll; plain press falls through above.
+                    RollDragArea {
+                        anchors.fill: parent
+                        session: edit.session
+                        maths: rollDrag
+                        pixelsPerSecond: edit.rollPixelsPerSecond
+                    }
                 }
             }
         }
@@ -559,11 +598,12 @@ Item {
                         x: Theme.space3
                         anchors { bottom: parent.bottom; bottomMargin: Theme.space2 }
                         spacing: Theme.space1
-                        SButton {
-                            text: "R"; implicitWidth: 24; implicitHeight: 20
+                        RecordArmButton {
+                            implicitWidth: 24; implicitHeight: 20
                             objectName: "arm" + header.index
-                            active: header.armed
-                            activeColour: Theme.record
+                            armed: header.armed
+                            safe: edit.session.recordSafes[header.index] === true
+                            padlockName: "editRecordSafe" + header.index
                             available: edit.shell.engineAlive
                             onClicked: (m) => edit.shell.armClick(header.index, m.modifiers,
                                                                   edit.session.selectedTracksFor(header.index))
@@ -793,6 +833,8 @@ Item {
         sourceComponent: TrackListWindow {
             objectName: "trackListWindow"
             views: trackListLoader.views
+            session: edit.session
+            shell: edit.shell
             mover: trackListLoader
         }
     }

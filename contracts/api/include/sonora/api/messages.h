@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "sonora/api/engine_settings.h"
 #include "sonora/command.h"
 
 namespace sonora::api {
@@ -231,7 +232,37 @@ namespace sonora::api {
 //   insert carries `key_bus` (window format 21), and PluginInfo carries
 //   `key_inputs`. A peer of 68 or lower is refused at Hello, so an older
 //   engine never meets the command.
-constexpr uint32_t kProtocolVersion = 69;
+// 71 (ADR-0204, Preferences engine settings; reserved by the daemon, 70 being
+//   another PR's): EngineSettingsSet (wire type 11) and EngineSettingsReport
+//   (wire type 12) carry the autosave interval, the backup count, the
+//   AutoMatch time, the audio device and the buffer (engine_settings.h). A
+//   peer of 70 or lower is refused at Hello, so an older engine never meets
+//   a type byte it would refuse as unknown.
+// 73 (ADR-0088 amendment of 2026-11-15, plug-in editors; the coordinator
+//   reserved it): the commands plugin.editor.open and plugin.editor.close
+//   are implemented, with the slot alone as their argument, the capability
+//   "plugin.editor", and EventKind::PluginEditor (11), which an older
+//   decoder refuses as an unknown kind (api/plugin_editor.h). A peer of 72
+//   or lower is refused at Hello.
+// 74 (ADR-0244, reserved by the coordinator):
+//   an aux bus and the Master carry insert chains. The undo window's aux bus
+//   carries `inserts`, its edit state `master_inserts` (window format 22);
+//   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
+//   state block is layout 10. A peer of 73 or lower is refused at Hello.
+// 75 (ADR-0245, Record Safe; reserved by the coordinator, 72 being another
+//   PR's): an audio track's mix carries `record_safe` in SetMix, AddTrack and
+//   the undo window (window format 23, session format 28), and the interface
+//   command track.toggle_record_safe flips it. The engine refuses
+//   track.toggle_arm on a safe track and track.arm_all passes it by. A peer
+//   of 74 or lower refuses the key, so it is refused at Hello.
+// 76 (ADR-0204 amendment of 2026-11-15, the default record folder; the
+//   coordinator reserved it, 74 being #817's and 75 #824's): EngineSettings
+//   carries `record_folder` after the buffer, SettingsRefusal has
+//   RecordFolder (7) and the report's pending flags
+//   kSettingsPendingRecordFolder, which an older decoder refuses as
+//   unknown. A peer of 75 or lower is refused at Hello, so neither side
+//   meets a settings message of the other length.
+constexpr uint32_t kProtocolVersion = 76;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -545,6 +576,12 @@ enum class EventKind : uint32_t {
     // failure stays on screen until dismissed and a client that attaches
     // later is sent it.
     Render = 10,
+    // A plug-in's own editor changed state (api/plugin_editor.h, protocol
+    // 73): `track` the track's index, `frame` the slot, `insert` the
+    // insert's model id, `flags` a PluginEditorStatus, `text` the reason of
+    // a Failed or of a Closed the engine caused. Every state but Closed
+    // stands per insert; a client that attaches later is sent those.
+    PluginEditor = 11,
 };
 
 // EngineEvent::flags of a Consolidate.
@@ -806,6 +843,7 @@ struct Inbox {
     std::vector<ModelUpdate> model;
     std::vector<PluginCatalog> catalogs;
     std::vector<PluginTelemetry> telemetry;
+    std::vector<EngineSettingsReport> settings;   // protocol 71
 
     void clear() {
         replies.clear();
@@ -813,6 +851,7 @@ struct Inbox {
         model.clear();
         catalogs.clear();
         telemetry.clear();
+        settings.clear();
     }
 };
 

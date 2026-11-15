@@ -104,6 +104,7 @@ constexpr uint32_t kInsertSlotCount = 10;
 struct InsertSlotSnapshot {
     uint32_t flags = 0;            // InsertSlotFlag
     uint32_t latency_frames = 0;   // the insert's own, as its host reports it
+    uint32_t touches_unmapped = 0; // layout 9: touches the session could not map; only rises
 };
 
 struct TransportSnapshot {
@@ -144,6 +145,7 @@ struct TrackSnapshot {
     // no insert on the track runs.
     uint32_t latency_frames = 0;
     std::array<InsertSlotSnapshot, kInsertSlotCount> inserts{};   // slot A first
+    uint32_t touches_lost = 0;   // layout 9: touches the track's host lost; only rises
 };
 
 // The master's loudness as last published (state block layout 8, protocol
@@ -160,11 +162,21 @@ struct LoudnessReading {
     uint32_t nonfinite = 0;
 };
 
-// StateView::frame: the transport and every track from one publish.
+// An aux return's or the Master's insert chain (state block layout 10,
+// ADR-0244): its slots and its latency, as a track's.
+struct ChainSnapshot {
+    uint32_t latency_frames = 0;
+    std::array<InsertSlotSnapshot, kInsertSlotCount> inserts{};   // slot A first
+};
+
+// StateView::frame: the transport, every track, every aux return and the
+// Master's chain from one publish.
 struct EngineFrame {
     LoudnessReading master_loudness;
     TransportSnapshot transport;
     std::vector<TrackSnapshot> tracks;   // info().track_count entries
+    std::vector<ChainSnapshot> buses;    // the engine's buses, the document's order
+    ChainSnapshot master;
 };
 
 // api::EventKind, spelled again for the same reason as TransportMode.
@@ -180,6 +192,11 @@ enum class EngineEventKind {
     Consolidate,   // protocol 52: take = progress in thousandths, insert = the track, flags = api::kConsolidate*
     Bounce,
     Render,
+    // Protocol 73 (ADR-0088): an insert's own editor changed state; take =
+    // the slot, insert = the insert, flags = api::PluginEditorStatus, track =
+    // the track's index, text = the reason of a Failed or of a Closed the
+    // engine caused.
+    PluginEditor,
 };
 
 // api::EngineEvent: a discrete fact, in the order the engine said it.
@@ -193,6 +210,7 @@ struct EngineEvent {
                           // SessionFolder: the folder; Latency: the probe's words
     uint32_t flags = 0;   // SessionFolder: api::kFolder* bits; Latency: api::latency_flags();
                           // Bounce: an api::BounceState
+    int32_t track = -1;   // PluginEditor: the track's index; -1 for the others
 };
 
 // api::CommandReply.
@@ -239,6 +257,13 @@ public:
     // and read 0 here, which only a post-fader meter on such a fake shows.
     virtual float take_post_peak(uint32_t index, uint32_t side) {
         (void)index;
+        (void)side;
+        return 0.0f;
+    }
+    // An aux return's post-fader peak (state layout 10, ADR-0244), by engine
+    // bus, side 0 left and 1 right, a cursor each. Not pure, as above.
+    virtual float take_aux_peak(uint32_t bus, uint32_t side) {
+        (void)bus;
         (void)side;
         return 0.0f;
     }

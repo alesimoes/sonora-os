@@ -16,6 +16,11 @@ add_compile_options(
   $<$<CXX_COMPILER_ID:GNU,Clang,AppleClang>:-Wextra>
   $<$<CXX_COMPILER_ID:MSVC>:/utf-8>)
 
+# Executables read narrow strings as UTF-8 (tools/windows-utf8.manifest).
+if(MSVC)
+  add_link_options("/MANIFEST:EMBED" "/MANIFESTINPUT:${CMAKE_CURRENT_SOURCE_DIR}/tools/windows-utf8.manifest")
+endif()
+
 # The platform selection (ADR-0008 §3). linux builds everything the appliance
 # ships; neutral builds the modules that are standard C++17 only, which the
 # `portable` CI job compiles on Windows with MSVC; windows is reserved.
@@ -172,11 +177,21 @@ if(SONORA_PORTABLE_UI AND NOT SONORA_PLATFORM STREQUAL "linux" AND NOT SONORA_PL
   add_subdirectory(contracts/api)
   add_subdirectory(ui/keymap)
   add_subdirectory(ui/client)
+  set(_ui_extra_dirs)
   add_subdirectory(ui/qt)
+  # ui/qt links the stems dialog model (ADR-0223); the full build adds it below.
+  if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt)
+    add_subdirectory(ui/stems)
+    list(APPEND _ui_extra_dirs ui/stems)
+  endif()
   _sonora_collect_targets(${CMAKE_SOURCE_DIR}/ui/qt _ui_targets)
-  # ui/keymap pulls ui/edit_tools in; its test is label ui, so it must be built too.
+  # ui/keymap and ui/qt pull ui/edit_tools in; its test is label ui, so it must be built too.
   _sonora_collect_targets(${CMAKE_SOURCE_DIR}/ui/edit_tools _edit_tools_targets)
   list(APPEND _ui_targets ${_edit_tools_targets})
+  foreach(_d ${_ui_extra_dirs})
+    _sonora_collect_targets(${CMAKE_SOURCE_DIR}/${_d} _extra_targets)
+    list(APPEND _ui_targets ${_extra_targets})
+  endforeach()
   set(_ui_deps)
   foreach(_t ${_ui_targets})
     get_target_property(_type ${_t} TYPE)
@@ -188,6 +203,9 @@ if(SONORA_PORTABLE_UI AND NOT SONORA_PLATFORM STREQUAL "linux" AND NOT SONORA_PL
   sonora_label_module_tests(ui/keymap ui)
   sonora_label_module_tests(ui/client ui)
   sonora_label_module_tests(ui/qt ui)
+  if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt)
+    sonora_label_module_tests(ui/stems ui)
+  endif()
 endif()
 
 # Everything below is POSIX or Qt: the neutral build stops here, and so does
@@ -253,6 +271,10 @@ add_subdirectory(ui/qt)
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/groove/CMakeLists.txt)
   add_subdirectory(ui/groove)
 endif()
+# The Split into stems dialog model (ADR-0223).
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt AND NOT TARGET sonora_ui_stems)
+  add_subdirectory(ui/stems)
+endif()
 # tempo.edit detect (ADR-0114).
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/beat/CMakeLists.txt)
   add_subdirectory(ui/beat)
@@ -260,6 +282,9 @@ endif()
 # The elastic audio editor and its command (ADR-0136).
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/elastic/CMakeLists.txt)
   add_subdirectory(ui/elastic)
+endif()
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/tce/CMakeLists.txt)
+  add_subdirectory(ui/tce)
 endif()
 
 # Module labels (see sonora_label_module_tests above). The neutral modules
@@ -300,6 +325,7 @@ sonora_label_module_tests(ui/tui ui)
 sonora_label_module_tests(ui/client ui)
 sonora_label_module_tests(ui/qt ui)
 sonora_label_module_tests(ui/groove ui)
+sonora_label_module_tests(ui/stems ui)
 sonora_label_module_tests(ui/beat ui)
 sonora_label_module_tests(ui/smart_controls ui)
 # One literal line per elastic module: tools/check-test-labels.sh greps for it.
@@ -314,4 +340,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/engine/elastic/CMakeLists.txt)
 endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/elastic/CMakeLists.txt)
   sonora_label_module_tests(ui/elastic ui)
+endif()
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/tce/CMakeLists.txt)
+  sonora_label_module_tests(ui/tce ui)
 endif()

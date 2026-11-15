@@ -9,6 +9,8 @@
 // the template's folder. On FakeEngine, through the replica: the Save As is
 // sent only once the engine has taken the Load, and never after a refused
 // one.
+#include <filesystem>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -638,7 +640,11 @@ int folders_compare_canonically() {
     CHECK(sessions_dir.isValid() && templates_dir.isValid() && links_dir.isValid());
     const QString real = templates_dir.path();
     const QString linked = QDir(links_dir.path()).filePath(QStringLiteral("Templates"));
-    CHECK(QFile::link(real, linked));
+    // A real directory symlink: QFile::link makes a ".lnk" shortcut on Windows,
+    // which is no folder to open.
+    std::error_code link_error;
+    std::filesystem::create_directory_symlink(real.toStdString(), linked.toStdString(), link_error);
+    CHECK(!link_error);
     CHECK(write_template(real, QStringLiteral("Band"), make_empty_session(1, 48000)));
     ModelDocument doc(make_empty_session(1, 48000));
     SyntheticPeakSource peaks(48000, 120.0);
@@ -705,13 +711,17 @@ int the_commands_ask_then_save() {
 
 // The shared list holds every catalog command that records or punches, so
 // one added to the catalog cannot start a take in a template's folder
-// unseen. transport.clear_punch only removes the range and
-// track.toggle_track_punch only flips a track's flag.
+// unseen. transport.clear_punch only removes the range, and
+// track.toggle_track_punch and track.toggle_record_safe only flip a track's
+// flag.
 int every_record_or_punch_command_is_a_take_command() {
     for (const CommandSpec& spec : command_catalog()) {
         const std::string id = spec.id;
         const bool records = id.find("record") != std::string::npos || id.find("punch") != std::string::npos;
-        if (!records || id == "transport.clear_punch" || id == "track.toggle_track_punch") continue;
+        if (!records || id == "transport.clear_punch" || id == "track.toggle_track_punch" ||
+            id == "track.toggle_record_safe") {
+            continue;
+        }
         if (!is_take_command(id)) {
             std::fprintf(stderr, "  %s records or punches and is not in take_commands()\n", id.c_str());
             return 1;

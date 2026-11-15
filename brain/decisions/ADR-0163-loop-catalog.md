@@ -22,3 +22,10 @@ Status: accepted.
   normal edit operations; it returns false on refusal.
 - Real implementations (folder scanner, preview, inserter) follow in later
   slices of `logic.loop_browser`, and depend on this module, not the reverse.
+
+## Amendment 2026-11-14: content source
+
+Loop content comes only from `plugins/content/loops.json`, restricted to CC0,
+CC-BY-4.0, CC-BY-SA-4.0 and own-original packs, each pinned by sha256 and
+fetched or hosted, never vendored. Apple Loops (and any other proprietary
+loop library) are never shipped or converted (ADR-0004).

@@ -32,6 +32,8 @@
 #include "sonora/device_policy.h"
 #include "sonora/engine_control_in_process.h"
 #include "sonora/engine_control_server.h"
+#include "sonora/engine_settings_store.h"
+#include "sonora/record_folder.h"
 #include "sonora/exit_watchdog.h"
 #include "sonora/alsa_backend.h"
 #include "sonora/fake_backend.h"
@@ -44,6 +46,7 @@
 #include "sonora/platform/process_setup.h"
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
+#include "sonora/settings_flags.h"
 
 namespace {
 
@@ -512,6 +515,13 @@ int main(int argc, char** argv) {
     bool plugin_cache_given = false;
     bool plugin_block_list_given = false;
     bool latency_file_given = false;
+    // The Preferences file (ADR-0204): a flag given for a run wins over it.
+    std::string settings_file;
+    bool settings_file_given = false;
+    bool autosave_given = false;
+    bool automatch_given = false;
+    bool alsa_period_given = false;
+    bool backups_given = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--dir") == 0 && i + 1 < argc) {
@@ -614,6 +624,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             control.autosave_period_ms = static_cast<uint64_t>(n) * 1000;
+            autosave_given = true;
         } else if (std::strcmp(argv[i], "--automatch-ms") == 0 && i + 1 < argc) {
             char* end = nullptr;
             const long long n = std::strtoll(argv[++i], &end, 10);
@@ -624,6 +635,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             cfg.touch_return_ms = static_cast<uint32_t>(n);
+            automatch_given = true;
         } else if (std::strcmp(argv[i], "--alsa-period") == 0 && i + 1 < argc) {
             char* end = nullptr;
             const long long n = std::strtoll(argv[++i], &end, 10);
@@ -632,6 +644,7 @@ int main(int argc, char** argv) {
                 return 2;
             }
             g_alsa_options.period_frames = static_cast<uint32_t>(n);
+            alsa_period_given = true;
         } else if (std::strcmp(argv[i], "--alsa-periods") == 0 && i + 1 < argc) {
             char* end = nullptr;
             const long long n = std::strtoll(argv[++i], &end, 10);
@@ -656,6 +669,10 @@ int main(int argc, char** argv) {
                 return 2;
             }
             control.backups = static_cast<std::size_t>(n);
+            backups_given = true;
+        } else if (std::strcmp(argv[i], "--settings-file") == 0 && i + 1 < argc) {
+            settings_file = argv[++i];
+            settings_file_given = true;
         } else if (std::strcmp(argv[i], "--announce-versions") == 0 && i + 2 < argc) {
             control.protocol_version = static_cast<uint32_t>(std::atoi(argv[++i]));
             control.state_layout_version = static_cast<uint32_t>(std::atoi(argv[++i]));
@@ -724,6 +741,11 @@ int main(int argc, char** argv) {
                 "                    default 250, 10 to 5000)\n"
                 "  --backups N       earlier session files each save keeps in\n"
                 "                    \"Session File Backups\" (default 20; 0: none)\n"
+                "  --settings-file PATH  the Preferences values: autosave, backups,\n"
+                "                    AutoMatch, device, buffer (alsa's period)\n"
+                "                    (default: ~/.config/sonora/engine-settings.conf;\n"
+                "                    \"\": the defaults, kept in memory). A value out\n"
+                "                    of range refuses the start; a flag wins for a run\n"
                 "  --record SECONDS  record for SECONDS, then exit (headless)\n"
                 "  --wait-for-inputs SECONDS\n"
                 "                    wait for a capture connection, or a USB\n"
@@ -761,6 +783,40 @@ int main(int argc, char** argv) {
                      " pass --arm-all or --arm N.\n");
         return 2;
     }
+
+    // Before the device is chosen and the session sized: both take from it.
+    if (!settings_file_given) {
+        settings_file = sonora::engine_settings_file(sonora::platform::user_config_dir());
+    }
+    sonora::api::EngineSettings stored;
+    {
+        std::string why;
+        if (!sonora::load_engine_settings(settings_file, stored, why)) {
+            std::fprintf(stderr,
+                         "sonora: %s. Refusing to start: correct the value or remove the"
+                         " file to start from the defaults.\n",
+                         why.c_str());
+            return 2;
+        }
+    }
+    sonora::RunSettings run{control.autosave_period_ms, control.backups, cfg.touch_return_ms,
+                            capture_device, g_alsa_options.period_frames};
+    const sonora::api::EngineSettings running = sonora::take_settings(
+        stored,
+        {autosave_given, backups_given, automatch_given, !capture_device.empty(), alsa_period_given},
+        run);
+    control.autosave_period_ms = run.autosave_period_ms;
+    control.backups = run.backups;
+    cfg.touch_return_ms = run.automatch_ms;
+    g_alsa_options.period_frames = run.alsa_period_frames;
+    if (capture_device.empty() && !run.device.empty()) {
+        capture_device = run.device;
+        std::printf("sonora: capture device \"%s\", from %s\n", capture_device.c_str(),
+                    settings_file.c_str());
+    }
+    // Outlives the control server, which answers EngineSettingsSet with it.
+    sonora::EngineSettingsFile settings_store(settings_file, stored, running);
+    control.settings = &settings_store;
 
     // The appliance's unit passes no --device, so a choice that has to
     // survive a reboot lives in a file the operator can edit instead.
@@ -875,16 +931,31 @@ int main(int argc, char** argv) {
     }
 
     // --dir and the tests keep the folder they name for every session;
-    // --sessions, or neither, gives each new session its own.
-    if (sessions_root.empty() && !dir_given) {
+    // --sessions, or neither, gives each new session its own: in the
+    // Preferences record folder when one is set and --sessions is not given
+    // (a flag wins for its run), else in the sessions folder.
+    // An unusable record folder is said as a Notice once the server runs,
+    // and reported as not in use (kSettingsPendingRecordFolder).
+    std::string record_folder_notice;
+    const bool sessions_given = !sessions_root.empty();
+    if (!dir_given && !sessions_given) {
         sessions_root = sonora::platform::default_session_root(std::getenv("HOME"));
     }
+    settings_store.use_record_folder({}, dir_given || sessions_given);
     if (!dir_given) {
+        const std::string start_root = sonora::start_session_root(
+            sessions_given ? std::string() : stored.record_folder, sessions_root,
+            record_folder_notice);
+        if (start_root != sessions_root) control.record_folder = start_root;
+        settings_store.use_record_folder(control.record_folder, sessions_given);
+        if (!record_folder_notice.empty()) {
+            std::fprintf(stderr, "sonora: %s\n", record_folder_notice.c_str());
+        }
         // An earlier engine that died left empty ones behind; they would
         // push this session's name on to "Untitled 2".
-        sonora::ActiveFolder::remove_empty_untitled(sessions_root);
+        sonora::ActiveFolder::remove_empty_untitled(start_root);
         std::string why;
-        cfg.dir = sonora::ActiveFolder::make_untitled(sessions_root, why);
+        cfg.dir = sonora::ActiveFolder::make_untitled(start_root, why, start_root == sessions_root);
         if (cfg.dir.empty()) {
             std::fprintf(stderr, "sonora: %s\n", why.c_str());
             return 1;
@@ -1126,7 +1197,8 @@ int main(int argc, char** argv) {
     const std::unique_ptr<sonora::platform::SharedRegion> state =
         sonora::platform::SharedRegion::create(
             "sonora-state",
-            sonora::api::state_block_bytes(static_cast<uint32_t>(session.tracks().size())),
+            sonora::api::state_block_bytes(static_cast<uint32_t>(session.tracks().size()),
+                                           session.max_buses()),
             region_error);
     if (!state) {
         std::fprintf(stderr, "sonora: cannot create the shared state block: %s\n",
@@ -1173,10 +1245,11 @@ int main(int argc, char** argv) {
     // Kept on screen for the whole session, by every interface that ever
     // connects: the operator must not take the laptop's microphone for the
     // interface.
-    if (!onboard_notice.empty()) {
+    for (const std::string* line : {&onboard_notice, &record_folder_notice}) {
+        if (line->empty()) continue;
         sonora::api::EngineEvent e;
         e.kind = sonora::api::EventKind::Notice;
-        e.text = onboard_notice;
+        e.text = *line;
         server.post_event(e);
     }
     for (const std::string& line : recovered) {

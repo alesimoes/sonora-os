@@ -276,13 +276,20 @@ bool read_edits(Reader& rd, const Value& root,
         const Value* gs = nullptr;
         const Value* vs = nullptr;
         const Value* fs = nullptr;
+        const Value* mins = nullptr;
         if (!rd.keys(e, "edits", {"tracks", "markers", "buses", "master_automation", "groups",
-                                  "vcas", "folders"}) ||
+                                  "vcas", "folders", "master_inserts"}) ||
+            !rd.array(e, "edits", "master_inserts", mins) ||
             !rd.array(e, "edits", "tracks", ts) || !rd.array(e, "edits", "buses", bs) ||
             !rd.array(e, "edits", "groups", gs) || !rd.array(e, "edits", "vcas", vs) ||
             !rd.array(e, "edits", "folders", fs) ||
             !read_lane_refs(rd, e, "edits", "master_automation", lanes, es->master_automation)) {
             return false;
+        }
+        for (const Value& i : mins->items()) {
+            Insert in;
+            if (!read_insert_value(rd, i, "edits.master_inserts", in)) return false;
+            es->master_inserts.push_back(std::move(in));
         }
         for (const Value& g : gs->items()) {
             Group grp;
@@ -306,9 +313,16 @@ bool read_edits(Reader& rd, const Value& root,
         }
         for (const Value& b : bs->items()) {
             Bus bus;
+            const Value* bins = nullptr;
             if (!read_aux_bus_value(rd, b, "edits.buses", bus) ||
-                !read_lane_refs(rd, b, "edits.buses", "automation", lanes, bus.automation)) {
+                !read_lane_refs(rd, b, "edits.buses", "automation", lanes, bus.automation) ||
+                !rd.array(b, "edits.buses", "inserts", bins)) {
                 return false;
+            }
+            for (const Value& i : bins->items()) {
+                Insert in;
+                if (!read_insert_value(rd, i, "edits.buses.inserts", in)) return false;
+                bus.inserts.push_back(std::move(in));
             }
             es->buses.push_back(std::move(bus));
         }

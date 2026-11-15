@@ -13,6 +13,7 @@
 #include "sonora/click.h"
 #include "sonora/disk_reader.h"
 #include "sonora/disk_thread.h"
+#include "sonora/edge_ramp.h"
 #include "sonora/dsp/meter.h"
 #include "sonora/fade_curve.h"
 #include "sonora/graph_schedule.h"
@@ -530,6 +531,9 @@ public:
     dsp::TrackMeter& track_meter(std::size_t track) { return track_meters_[track]; }
     std::size_t track_meter_count() const { return tracks_.size(); }
     dsp::TrackMeter& master_meter() { return master_meter_; }
+    // An aux return's meter (ADR-0244), by engine bus, below max_buses():
+    // what the return sends on, after its fader, peak only.
+    dsp::TrackMeter& aux_meter(uint32_t bus) { return aux_meters_[bus]; }
     // The operator's "reset all meters" (any thread). The audio thread
     // restarts at most kMeterResetsPerCallback meters per callback, the
     // master first, so 64 stereo loudness meters (66.6 us of histogram
@@ -645,6 +649,8 @@ public:
     // one line holds.
     uint32_t delay_lines() const { return delay_lines_; }
     uint32_t max_delay_frames() const { return delay_len_ ? delay_len_ - 1 : 0; }
+    // How long a rerouted strip's crossfade lasts (ADR-0202).
+    uint32_t edge_ramp_frames() const { return edge_ramps_.ramp_frames(); }
 
     // What InsertChain nodes run; with null, a bound chain plays silence
     // and an unbound one passes through (insert_chain_runner.h). Not
@@ -814,7 +820,8 @@ private:
     // in-flight list.
     void graph_settle(uint32_t ni) noexcept SONORA_RT;
     void refresh_graph_fences() noexcept SONORA_RT;
-    // The engine track whose state node `ni` writes, or ~0u.
+    // The engine track whose state node `ni` writes, or ~0u; an AuxFader's
+    // bus as tracks().size() + bus.
     uint32_t graph_state_track(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
     // An in-flight worker writes node `ni`'s scratch buffer or track state.
     bool graph_fenced_node(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
@@ -940,6 +947,15 @@ private:
     // Adds `in` to `out`, `edge.delay_frames` late through its line.
     void sum_edge(const PlaybackPlan& plan, const PlanEdge& edge, const float* const in[2],
                   float* const out[2], uint32_t n) noexcept SONORA_RT;
+    // A strip's output edge `ei`: sum_edge(), faded in at the line's input
+    // while the strip is rerouted (ADR-0202).
+    void sum_routed(const PlaybackPlan& plan, uint32_t ei, const float* const in[2],
+                    float* const out[2], uint32_t n) noexcept SONORA_RT;
+    // The rerouted strips' old edges into node `ni`, fading out.
+    void sum_ghosts(const MixPass& pass, uint32_t ni, float* const out[2], uint32_t n) noexcept SONORA_RT;
+    // `in` times strip s's fade (or one less it), through `edge`'s line.
+    void sum_faded(const PlaybackPlan& plan, const PlanEdge& edge, uint32_t s, bool out_fade,
+                   const float* const in[2], float* const out[2], uint32_t n) noexcept SONORA_RT;
     // A send edge: `in` scaled by the send's ramped coefficient, then
     // sum_edge(). `mono`: the source's side 0 feeds both sides. A send that
     // takes its track's lanes takes them per frame from `from`, `lag`
@@ -1097,11 +1113,18 @@ private:
     // Per engine track, the plan_in_bounds() pass that last saw a source
     // node for it.
     std::unique_ptr<uint64_t[]> source_seen_;
+    // The same per engine bus, for its AuxFader and its chain (ADR-0244).
+    std::unique_ptr<uint64_t[]> aux_fader_seen_;
+    std::unique_ptr<uint64_t[]> aux_chain_seen_;
     uint64_t bounds_pass_ = 0;
     uint32_t max_block_ = 0;
     uint32_t scratch_buffers_ = 0;           // the most nodes a plan has
     std::unique_ptr<float[]> scratch_;       // scratch_buffers x 2 x max_block
     std::unique_ptr<float[]> track_buf_;     // 2 x max_block
+    // Reroutes at a swap crossfade (ADR-0202); fade_buf_, 2 x max_block, is
+    // where a faded edge's input is scaled before its line.
+    EdgeRamps edge_ramps_;
+    std::unique_ptr<float[]> fade_buf_;
     // The delay-line pool: channel state outside the plan, so a swap keeps
     // it. Each line remembers the edge it serves and how many frames of it
     // it holds, so a line handed to another edge restarts from silence
@@ -1322,6 +1345,7 @@ private:
 
     std::atomic<float> bus_gain_{1.0f};
     std::unique_ptr<dsp::TrackMeter[]> track_meters_;   // one per engine track
+    std::unique_ptr<dsp::TrackMeter[]> aux_meters_;     // one per engine bus
     dsp::TrackMeter master_meter_;
     std::atomic<uint32_t> meter_reset_gen_{0};
     uint32_t meter_reset_seen_ = 0;     // audio thread only

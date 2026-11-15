@@ -27,10 +27,12 @@
 #include "keymap_profiles.h"
 #include "measure.h"
 #include "peak_source.h"
+#include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
 #include "register_types.h"
 #include "render_path.h"
+#include "roll_drag.h"
 #include "replica_document.h"
 #include "sample_window.h"
 #include "scenes/screenshot_scene.h"
@@ -498,6 +500,7 @@ int main(int argc, char** argv) {
     if (!a.opt.fake_engine && !endpoint.empty() && platform::endpoint_live(endpoint)) {
         client::SocketEngine::Options so;
         so.endpoint = endpoint;
+        if (a.opt.kiosk) so.connect_timeout_ms = client::kKioskConnectTimeoutMs;
         auto s = std::make_unique<client::SocketEngine>(so);
         socket = s.get();
         backend = std::move(s);
@@ -635,6 +638,18 @@ int main(int argc, char** argv) {
     engine.setFolderSink([&session](const std::string& folder, bool untitled) {
         session.setEngineFolder(QString::fromStdString(folder), untitled);
     });
+    // Setup > Preferences' engine rows (ADR-0204): what the engine reports,
+    // and the sets it is asked for. The fake engine has no settings path, so
+    // there the rows say so instead of waiting for an answer.
+    EngineSettingsControls engine_settings;
+    engine_settings.set_sender([&engine](const api::EngineSettingsSet& set) {
+        return engine.send_settings(set);
+    });
+    engine.setSettingsSink([&engine_settings, &session](const api::EngineSettingsReport& report) {
+        engine_settings.on_report(report);
+        // Sessions saved in the record folder are found by File > Open.
+        session.setRecordFolder(QString::fromStdString(report.settings.record_folder));
+    });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
         if (document.receive(updates, replies)) session.documentUpdated();
@@ -709,6 +724,12 @@ int main(int argc, char** argv) {
     register_types();
     ShellModel model(engine, router);
     a.model = &model;
+    router.setRecordPunchesSelection([&session, &transport, &model]() {
+        TransportSnapshot t;
+        const auto& sel = session.controller().selection();
+        return !transport.quickPunch() && sel.end > sel.start && model.readTransport(t) &&
+               t.state == TransportMode::Stopped;
+    });
     QObject::connect(&session, &SessionModel::openNotice, &model, &ShellModel::setOpenNotice);
     session.setEngineTracks(
         [&model]() {
@@ -819,7 +840,14 @@ int main(int argc, char** argv) {
     };
     plugin_sinks.frame = [&inserts](const EngineFrame& f, bool alive) { inserts.onFrame(f, alive); };
     plugin_sinks.telemetry = [&inserts](const api::PluginTelemetry& t) { inserts.onTelemetry(t); };
+    plugin_sinks.editor = [&inserts](const EngineEvent& e) { inserts.onEditorEvent(e); };
     model.setPluginSinks(std::move(plugin_sinks));
+    inserts.setEditorLink(
+        [&engine](const std::string& c, const CommandContext& ctx) { return engine.send(c, ctx); },
+        [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityPluginEditor) != caps.end();
+        });
     LoudnessModel loudness(
         // A sent command answers later, on the status line; invokeWith
         // returns true only for the interface's own, so it says nothing here.
@@ -873,6 +901,9 @@ int main(int argc, char** argv) {
     // reaches it, and it opens the manager over itself.
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
+    view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
+    sonora::ui::RollDrag roll_drag;
+    view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     if (view.status() == QQuickView::Error) {
         for (const auto& e : view.errors()) {

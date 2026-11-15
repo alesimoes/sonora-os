@@ -4,7 +4,8 @@ Two things the bare run got wrong (ui.mixer.sidechain, 2026-11-12):
 - pre-pr.sh refuses a kProtocolVersion change unless PRE_PR_ALLOW_PROTOCOL=1,
   which is meant for a coordinator-reserved bump; the daemon never set it, so
   a feature holding its reservation could never pass. The variable is set
-  only from the store's reservation, so an unreserved bump still fails.
+  only from the store's reservation, so an unreserved bump still fails, and
+  PRE_PR_PROTOCOL carries the reserved number the bump must equal.
 - the note kept the tail of the output; FAIL lines come first and size
   warnings pushed them out, so integrators saw only warnings.
 """
@@ -17,7 +18,10 @@ def allow_env(reserved):
     ({"protocol": n|None, ...}, Flow.reserved_for). pre-pr.sh has no
     kFormatVersion check, so a format reservation needs no variable."""
     if reserved and reserved.get("protocol") is not None:
-        return {"PRE_PR_ALLOW_PROTOCOL": "1"}
+        # The number too: an allowance alone let a branch keep the version
+        # it guessed (plugins.host.editors: 70, reserved for another feature).
+        return {"PRE_PR_ALLOW_PROTOCOL": "1",
+                "PRE_PR_PROTOCOL": str(reserved["protocol"])}
     return {}
 
 

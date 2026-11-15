@@ -97,9 +97,9 @@ frame instead of rounding to the block.
 - **Loop wrap inside a block.** `LaunchClock` splits the block at the wrap
   frame and advances each segment with its own anchor; transitions are
   merged with offsets from the block's first frame. The merged list is
-  sized 4 x tracks at construction (two segments); a loop shorter than a
-  block yields more segments and anything past that capacity is counted in
-  `dropped`, never allocated.
+  sized 4 x tracks at construction; anything past it is counted in
+  `dropped`, never allocated (see the 2026-11-15 amendment for why a loop
+  shorter than the block no longer reaches it).
 - **Arrival frame.** The producer stamps each command with the launch-clock
   frame the audio thread last published (an atomic, lock-free, checked by
   the tests). The command is quantised from that frame, not from the block
@@ -136,6 +136,34 @@ frame instead of rounding to the block.
   start (a block longer than the capture) fires one block late; bounce of a
   recorded performance (the transition log) rather than a scene.
 
+### Amendment 2026-11-15: one drain per block, RTSan
+
+- **The queue is applied once per block.** The 2026-11-13 merged list
+  (4 x tracks, "two segments") overflowed when a loop shorter than the block
+  wrapped several times in it and the producer pushed between segments:
+  every segment drained the queue and each could yield a stop and a start
+  per column. `Launcher::advance_held(block_start, frames)` advances without
+  applying the queue. `LaunchClock` calls `advance` for the block's first
+  segment and `advance_held` for every segment after a wrap, so a command
+  pushed mid-block lands in the next block (at offset 0 when its boundary
+  has passed, by the arrival rule above). With one drain, a column yields at
+  most a stop and a capture start, then a fixed-length capture's end and its
+  clip's start: 4 x tracks holds whatever the number of segments, and
+  `dropped` stays a guard. Regression: `launch_short_loop` (a producer that
+  pushes a scene launch before every segment; a 1-bar capture that ends in
+  the same block across a 50-frame loop).
+- **RTSan.** `Launcher::set_transport`, `advance`, `advance_held` and
+  `LaunchClock::process` are `noexcept SONORA_RT` (`common/base`'s
+  `sonora/rt.h`, the module's one edge, `common/launch -> common/base`). The
+  RTSan build (`tools/build-rtsan.sh`, and the micro build for any change
+  under `common/`) runs every `launch_*` test with those entry points as
+  `[[clang::nonblocking]]`, so an allocation or lock reached from them
+  aborts the test. The command queue stays local; the edge is for the
+  marker only.
+- **Live Loops scene.** The UI grid (`ui/qt`, `LiveLoopsModel`,
+  `LiveLoops.qml`) opens from the shell as `sonora-ui --demo --scene
+  live-loops`; `ui_live_loops_scene` runs that offscreen.
+
 ## Alternatives rejected
 
 - Launching by mutating the arrangement model live: inserting a region
@@ -156,5 +184,5 @@ frame instead of rounding to the block.
   a free-running frame clock or not at all.
 - Per-clip quantise and launch modes (gate, toggle, legato) beyond one global
   quantise; follow-ups.
-- RTSan has not been run on `advance`; the no-allocation claim rests on the
-  counting-allocator test and code review.
+- RTSan on `advance` is wired (amendment 2026-11-15); until the RTSan job
+  has run it, the no-allocation claim rests on the counting-allocator test.

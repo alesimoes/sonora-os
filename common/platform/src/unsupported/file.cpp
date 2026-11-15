@@ -7,6 +7,8 @@
 
 namespace sonora::platform {
 
+// Windows has its own bodies in src/windows/file.cpp.
+#ifndef _WIN32
 // Standard C11 exclusive create. Nothing here starts processes, so there is
 // no inheritance to prevent yet.
 std::FILE* create_exclusive(const std::string& path) { return std::fopen(path.c_str(), "wbx"); }
@@ -17,6 +19,7 @@ bool sync_data(std::FILE* f) {
     errno = ENOSYS;
     return false;
 }
+#endif
 
 bool free_bytes(const std::string& path, uint64_t& out) {
     std::error_code ec;

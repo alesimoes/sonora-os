@@ -3,8 +3,11 @@
 // Setup > Preferences: what the operator starts with on this machine
 // (counter format, edit mode, grid), kept in a file of its own, apart from
 // every session. The audio format and the folders are the engine's and the
-// interface's to report, so they are shown, not offered: a control that
-// looked like it changed the buffer and did not would be worse than none.
+// interface's to report, so they are shown, not offered; the record folder
+// new sessions go to is one of the engine's settings below. The engine's own
+// settings (ADR-0204) are offered only as the engine reports them: a value
+// shown is the one it holds, a refused one keeps the old value and shows the
+// engine's reason, and with no engine able to keep them the rows say so.
 // A refusal stays in the window until the next choice.
 import QtQuick
 import Sonora
@@ -14,6 +17,8 @@ Rectangle {
     required property ShellModel shell
     required property SessionModel session
     property Item mover: win
+    // Absent in a scene that does not provide it: the rows then do not show.
+    readonly property var engineValues: typeof engineSettings !== "undefined" ? engineSettings : null
 
     width: 440
     height: column.implicitHeight + 2 * Theme.space3
@@ -86,6 +91,48 @@ Rectangle {
         }
     }
 
+    // A value the engine keeps: click it, type, Return sends the whole set.
+    // Browsable: a Browse button beside the field emits browse().
+    component EngineValue: Row {
+        id: ev
+        property string label
+        property string what
+        property string value
+        property bool browsable: false
+        // Held but not what the engine uses: shown in the caution colour.
+        property bool caution: false
+        signal browse()
+        spacing: Theme.space2
+        width: parent.width
+        Text {
+            width: 96
+            anchors.verticalCenter: parent.verticalCenter
+            text: ev.label
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
+        ValueField {
+            id: evField
+            objectName: "pref_engine_" + ev.what
+            shell: win.shell
+            width: ev.width - 96 - Theme.space2 - (browseButton.visible ? browseButton.width + Theme.space2 : 0)
+            height: 22
+            text: ev.value
+            textColour: ev.caution ? Theme.caution : Theme.text
+            editable: win.engineValues !== null && win.engineValues.reported
+            onSubmitted: (typed) => {
+                if (win.engineValues.set(ev.what, typed)) evField.finish()
+            }
+        }
+        SButton {
+            id: browseButton
+            objectName: "pref_engine_" + ev.what + "_browse"
+            visible: ev.browsable
+            text: "Browse"; implicitWidth: 60; implicitHeight: 22
+            onClicked: ev.browse()
+        }
+    }
+
     Column {
         id: column
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space3 }
@@ -118,8 +165,9 @@ Rectangle {
             }
         }
 
-        // Facts only: the engine sets them when it starts, and a row appears
-        // only when its value exists (no device or buffer control, ADR-0075).
+        // Facts only: what the engine runs with now, a row appearing only
+        // when its value exists. The device and buffer it is asked to use
+        // next are under ENGINE SETTINGS (ADR-0204).
         Overline { text: "PLAYBACK ENGINE (SET WHEN THE ENGINE STARTS)" }
         Fact {
             objectName: "prefAudio"; label: "Format"; value: win.shell.formatText
@@ -142,6 +190,76 @@ Rectangle {
             label: "Count off"; what: "countoff"
             options: ["on", "off"]
             current: win.session.prefCountOff ? "on" : "off"
+        }
+
+        // The engine's settings (ADR-0204), as its last Report holds them.
+        Overline {
+            text: "ENGINE SETTINGS"
+            visible: win.engineValues !== null
+        }
+        Column {
+            objectName: "prefEngineSettings"
+            width: parent.width
+            spacing: Theme.space1
+            visible: win.engineValues !== null && win.engineValues.reported
+            EngineValue {
+                label: "Autosave every"; what: "autosave"
+                value: win.engineValues ? win.engineValues.autosave : ""
+            }
+            EngineValue {
+                label: "Backups kept"; what: "backups"
+                value: win.engineValues ? win.engineValues.backups : ""
+            }
+            EngineValue {
+                label: "AutoMatch time"; what: "automatch"
+                value: win.engineValues ? win.engineValues.automatch : ""
+            }
+            EngineValue {
+                label: "Audio device"; what: "device"
+                value: win.engineValues ? win.engineValues.device : ""
+            }
+            EngineValue {
+                label: "Buffer"; what: "buffer"
+                value: win.engineValues ? win.engineValues.buffer : ""
+            }
+            // Where new sessions record (protocol 76); the open one keeps
+            // its folder, and the engine checks the folder before it takes it.
+            EngineValue {
+                objectName: "prefRecordFolder"
+                label: "Record folder"; what: "recordfolder"
+                value: win.engineValues ? win.engineValues.recordFolder : ""
+                browsable: true
+                caution: win.engineValues ? !win.engineValues.recordFolderInUse : false
+                onBrowse: win.engineValues.browseRecordFolder()
+            }
+            FolderPickerPanel {
+                objectName: "prefRecordFolderPicker"
+                width: parent.width
+                picker: win.engineValues ? win.engineValues.recordFolderPicker : null
+                onChosen: (folder) => win.engineValues.set("recordfolder", folder)
+            }
+        }
+        Text {
+            objectName: "prefEnginePending"
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: win.engineValues ? win.engineValues.pendingText : ""
+            visible: text.length > 0
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
+        Text {
+            objectName: "prefEngineRefusal"
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: !win.engineValues ? ""
+                  : win.engineValues.refusal.length > 0 ? win.engineValues.refusal
+                  : win.engineValues.reported ? ""
+                  : "This engine reports no settings: they cannot be changed from here."
+            visible: text.length > 0
+            color: win.engineValues && win.engineValues.refusal.length > 0 ? Theme.alarm
+                                                                                : Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
         }
 
         Overline { text: "RECORD PATHS" }
@@ -168,6 +286,12 @@ Rectangle {
             label: "Grid"; what: "grid"
             options: ["1 bar", "1/4", "1/8", "1/16"]
             current: win.session.prefGrid
+        }
+        Choice {
+            objectName: "prefNudge"
+            label: "Nudge"; what: "nudge"
+            options: ["GRID", "BAR", "1/4", "1/8", "1/16", "100 ms", "10 ms", "1 ms"]
+            current: win.session.prefNudge
         }
 
         Text {

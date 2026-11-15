@@ -94,6 +94,7 @@ Rectangle {
             s.dragHost.showHint(s.track, s.slot,
                                 s.info.name + (!s.info.active ? " (inactive)" : s.info.bypass ? " (bypassed)" : "")
                                 + (s.info.faulted ? "\n" + s.info.fault : "")
+                                + (s.info.touchesUnmapped > 0 ? "\n" + s.info.touchesNote : "")
                                 + (s.keyMissing ? "\nKey: (missing)"
                                    : s.keyName.length > 0 ? "\nKey: " + s.keyName : ""),
                                 p.x, p.y, s.info.faulted)

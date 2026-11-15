@@ -4,8 +4,11 @@
 add_library(sonora_control STATIC
   src/automation_writer.cpp
   src/session_commands.cpp
+  src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
+  src/engine_control_strip_inserts.cpp
+  src/bus_state_table.cpp
   src/engine_control_in_process.cpp
   src/control_socket_server.cpp
   src/plan_builder.cpp
@@ -15,7 +18,9 @@ add_library(sonora_control STATIC
   src/closed_take.cpp
   src/orphan_offer.cpp
   src/plugin_hosting.cpp
+  src/plugin_editors.cpp
   src/plugin_hosting_state.cpp
+  src/plugin_insert_counts.cpp
   src/plugin_scanner.cpp
   src/plugin_catalog_cache.cpp
   src/plugin_block_list.cpp
@@ -23,9 +28,13 @@ add_library(sonora_control STATIC
   src/session_saver.cpp
   src/active_folder.cpp
   src/machine_latency.cpp
+  src/engine_settings_store.cpp
+  src/engine_settings_commands.cpp
+  src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
+  src/bounce_lossy.cpp
   src/bounce_job.cpp
   src/stems.cpp
   src/stems_job.cpp
@@ -34,6 +43,8 @@ add_library(sonora_control STATIC
   src/render_solo.cpp
   src/consolidate_job.cpp
   src/sample_edit.cpp
+  src/sample_edit_parse.cpp
+  src/sample_edit_pitch.cpp
   src/mix_planner.cpp
   src/space_measure.cpp
 )
@@ -49,6 +60,7 @@ target_include_directories(sonora_control PUBLIC include)
 # a session folder with (ADR-0015 update of 2026-10-25).
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
+  sonora_editor_service_hosted
   PRIVATE sonora_json)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
@@ -70,6 +82,21 @@ endif()
 add_executable(test_machine_latency tests/test_machine_latency.cpp)
 target_link_libraries(test_machine_latency PRIVATE sonora_control)
 add_test(NAME machine_latency COMMAND test_machine_latency)
+
+# The Preferences values (ADR-0204, protocol 71): kept between runs, refused
+# at start with a reason, stored or refused whole, answered over the wire.
+add_executable(test_engine_settings_store tests/engine_settings_store_test.cpp)
+target_link_libraries(test_engine_settings_store PRIVATE sonora_control Threads::Threads)
+add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
+# The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
+# checked on the control thread, kept, and where a new session records.
+add_executable(test_record_folder tests/record_folder_test.cpp)
+target_link_libraries(test_record_folder PRIVATE sonora_control sonora_model Threads::Threads)
+add_test(NAME record_folder COMMAND test_record_folder)
+# Held but not in use (unusable at start, --sessions): said, and followed.
+add_executable(test_record_folder_fallback tests/record_folder_fallback_test.cpp)
+target_link_libraries(test_record_folder_fallback PRIVATE sonora_control sonora_model Threads::Threads)
+add_test(NAME record_folder_fallback COMMAND test_record_folder_fallback)
 
 # The user preset store (ADR-0029 slice 4): layout, names, hashes checked at
 # load, newer and hostile sidecars, shared blobs through cleanup, a missing
@@ -122,6 +149,12 @@ if(UNIX)
   # other tests overruns it (2 of 25 runs beside the native renders).
   set_tests_properties(bounce PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
+  # Opus and Ogg bounces (ADR-0182): an Ogg stream from the render, or, in a
+  # build without the codec, a refusal that names it and writes nothing.
+  add_executable(test_bounce_lossy tests/test_bounce_lossy.cpp)
+  target_link_libraries(test_bounce_lossy PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_lossy COMMAND test_bounce_lossy)
+
   # Export Stems (ADR-0085): the plan, the file names, the refusals, and no
   # folder left by a cancel or a failure; the passes are a fake renderer.
   add_executable(test_stems tests/test_stems.cpp)
@@ -163,6 +196,11 @@ add_executable(test_key_edges tests/test_key_edges.cpp)
 target_link_libraries(test_key_edges PRIVATE sonora_control)
 add_test(NAME key_edges COMMAND test_key_edges)
 
+# Aux and Master insert chains in the plan, the bus rows (ADR-0244).
+add_executable(test_strip_chain_plan tests/test_strip_chain_plan.cpp)
+target_link_libraries(test_strip_chain_plan PRIVATE sonora_control)
+add_test(NAME strip_chain_plan COMMAND test_strip_chain_plan)
+
 # A closed take as one compound; a bad file costs one track (ADR-0009
 # update 2026-10-14, item 8).
 add_executable(test_closed_take tests/test_closed_take.cpp)
@@ -186,6 +224,10 @@ add_test(NAME loop_take_late COMMAND test_loop_take_late)
 add_executable(test_session_commands tests/test_session_commands.cpp)
 target_link_libraries(test_session_commands PRIVATE sonora_control)
 add_test(NAME session_commands COMMAND test_session_commands)
+
+add_executable(test_varispeed_control tests/test_varispeed_control.cpp)
+target_link_libraries(test_varispeed_control PRIVATE sonora_control)
+add_test(NAME varispeed_control COMMAND test_varispeed_control)
 
 # The control API end to end on the real engine: the conformance suite on
 # InProcessEngine over drivers/fake (a test-only edge, as engine/core's
@@ -278,6 +320,11 @@ add_executable(test_playback_control tests/test_playback_control.cpp)
 target_link_libraries(test_playback_control PRIVATE sonora_control)
 add_test(NAME playback_control COMMAND test_playback_control)
 
+# Record Safe on the arm commands (ADR-0245).
+add_executable(test_record_safe_arm tests/test_record_safe_arm.cpp)
+target_link_libraries(test_record_safe_arm PRIVATE sonora_control)
+add_test(NAME record_safe_arm COMMAND test_record_safe_arm)
+
 # Track structure while rolling (ADR-0023 §4): heard exactly through each
 # swap, nothing allocated in process(); the arm and input follow the track.
 add_executable(test_track_structure tests/test_track_structure.cpp)
@@ -323,6 +370,14 @@ if(TARGET sonora-plugin-host)
     add_test(NAME plugin_hosting_${scenario} COMMAND ${_ph} --scenario ${scenario})
     list(APPEND _ph_tests plugin_hosting_${scenario})
   endforeach()
+  # What a client is told about a host, through the server (checklist 5).
+  add_executable(test_plugin_hosting_server tests/test_plugin_hosting_server.cpp)
+  target_link_libraries(test_plugin_hosting_server PRIVATE sonora_control sonora_backend_fake)
+  add_dependencies(test_plugin_hosting_server sonora-plugin-host sonora_test_lv2)
+  add_test(NAME plugin_hosting_server_crash_restart
+           COMMAND $<TARGET_FILE:test_plugin_hosting_server> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario server_crash_restart)
+  list(APPEND _ph_tests plugin_hosting_server_crash_restart)
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>
@@ -391,6 +446,12 @@ add_test(NAME mix_planner COMMAND test_mix_planner)
 add_executable(test_plugin_hosting_state_wait tests/test_plugin_hosting_state_wait.cpp)
 target_link_libraries(test_plugin_hosting_state_wait PRIVATE sonora_control)
 add_test(NAME plugin_hosting_state_wait COMMAND test_plugin_hosting_state_wait)
+
+# The hosts' touch counters into the state block (ADR-0012 checklist 5,
+# state layout 9): a fake count source, the real publisher, no host.
+add_executable(test_plugin_insert_counts tests/test_plugin_insert_counts.cpp)
+target_link_libraries(test_plugin_insert_counts PRIVATE sonora_control)
+add_test(NAME plugin_insert_counts COMMAND test_plugin_insert_counts)
 
 # Reverb and delay space of a reference recording (ADR-0045 8).
 add_executable(test_space_measure tests/test_space_measure.cpp)

@@ -137,6 +137,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"transport.toggle_count_off", CommandTarget::None,
          "Turn the count-off before a take on or off"},
         {"transport.play_half_speed", CommandTarget::None, "Play at half speed"},
+        // ADR-0190 (amends ADR-0033 §4): argument the playback ratio as
+        // decimal text, 0.5 to 2.0, "1" resets; pitch follows, as tape.
+        // Parsed by api/varispeed.h. Not saved: every session opens at 1.
+        {"transport.varispeed", CommandTarget::None, "Set the varispeed ratio", true},
 
         // --- tracks ---
         {"track.arm", CommandTarget::Track, "Record-arm a track"},
@@ -178,6 +182,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // track takes part in punch takes.
         {"track.toggle_track_punch", CommandTarget::Track,
          "Toggle whether a track records in punches (TrackPunch)"},
+        // Protocol 75 (ADR-0245): TrackMix::record_safe, a document edit the
+        // interface makes; the engine refuses to arm a safe track.
+        {"track.toggle_record_safe", CommandTarget::Track,
+         "Toggle Record Safe on a track: a safe track cannot be record-armed", false,
+         CommandDomain::Interface},
         {"track.step_automation_mode", CommandTarget::Track,
          "Step a track's automation mode: Off, Read, Touch, Latch, Write"},
         {"track.select", CommandTarget::Track, "Make a track the selected track"},
@@ -336,6 +345,7 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // --- nudge ---
         {"nudge.forward", CommandTarget::None, "Nudge forward by the nudge value"},
         {"nudge.back", CommandTarget::None, "Nudge back by the nudge value"},
+        {"nudge.value.next", CommandTarget::None, "Cycle the nudge value (ADR-0149)"},
 
         // --- edit operations ---
         {"edit.undo", CommandTarget::None, "Undo"},
@@ -441,8 +451,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // amendment of 2026-11-03); the list is kept across starts.
         {"plugin.block", CommandTarget::None, "Never run this plug-in", true},
         {"plugin.unblock", CommandTarget::None, "Allow a blocked plug-in again", true},
-        // Argument: "<slot> <parent token>", the slot 0..9 (A..J) and the
-        // window to parent the editor to, opaque, empty on the appliance.
+        // Protocol 73 (ADR-0088, api/plugin_editor.h). Argument: the slot,
+        // 0..9 (A..J), alone: editors are parentless toplevels, so no parent
+        // window is named. The reply says whether a host was asked; the
+        // outcome is a PluginEditor event.
         {"plugin.editor.open", CommandTarget::Track, "Open a plugin's own editor", true},
         {"plugin.editor.close", CommandTarget::Track, "Close a plugin's own editor", true},
         {"plugin.retry", CommandTarget::Track,
