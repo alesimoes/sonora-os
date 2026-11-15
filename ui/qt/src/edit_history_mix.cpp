@@ -175,6 +175,19 @@ bool EditController::toggle_track_punch(int index, std::string& why) {
     return submit(SetMix{m}, why);
 }
 
+bool EditController::toggle_record_safe(int index, std::string& why) {
+    TrackMix m;
+    if (!mix_target(snapshot(), index, m, why)) return false;
+    const TrackEdit& t = *snapshot().edit->tracks[static_cast<std::size_t>(index)];
+    if (t.kind != TrackKind::Audio) {
+        why = t.name + (t.kind == TrackKind::Midi ? " is a MIDI track" : " is an instrument track") +
+              ": it records no audio to keep safe";
+        return false;
+    }
+    m.record_safe = !m.record_safe;
+    return submit(SetMix{m}, why);
+}
+
 bool EditController::set_bus_gain(float db, std::string& why) {
     MonitorBus bus = snapshot().mix.bus;
     if (!fader_gain(db, bus.gain_db, why)) return false;

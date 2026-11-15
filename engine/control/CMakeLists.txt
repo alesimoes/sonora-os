@@ -320,6 +320,11 @@ add_executable(test_playback_control tests/test_playback_control.cpp)
 target_link_libraries(test_playback_control PRIVATE sonora_control)
 add_test(NAME playback_control COMMAND test_playback_control)
 
+# Record Safe on the arm commands (ADR-0245).
+add_executable(test_record_safe_arm tests/test_record_safe_arm.cpp)
+target_link_libraries(test_record_safe_arm PRIVATE sonora_control)
+add_test(NAME record_safe_arm COMMAND test_record_safe_arm)
+
 # Track structure while rolling (ADR-0023 §4): heard exactly through each
 # swap, nothing allocated in process(); the arm and input follow the track.
 add_executable(test_track_structure tests/test_track_structure.cpp)

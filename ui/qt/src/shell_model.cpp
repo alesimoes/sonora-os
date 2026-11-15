@@ -324,6 +324,11 @@ void ShellModel::invoke(const QString& command, int target) {
 
 void ShellModel::armClick(int track, int modifiers, const QList<int>& selected) {
     static const QString toggle = QStringLiteral("track.toggle_arm");
+    // Pro Tools' Command-click: Record Safe, as Ctrl-click on S is solo safe.
+    if ((modifiers & Qt::ControlModifier) != 0) {
+        invoke(QStringLiteral("track.toggle_record_safe"), track);
+        return;
+    }
     const bool alt = (modifiers & Qt::AltModifier) != 0;
     const bool shift = (modifiers & Qt::ShiftModifier) != 0;
     if (!alt && !shift) {
@@ -363,10 +368,13 @@ bool ShellModel::clearsRecordRefusal(const std::string& c) {
     return c == "transport.stop" || c == "transport.play" || c == "transport.toggle_play";
 }
 
+// The arm commands too: a refused arm (a record-safe track, ADR-0245) is why
+// the next take will not record that track, so it is held with the rest.
 bool ShellModel::isRecordCommand(const std::string& c) {
     return c == "transport.record_ready" || c == "transport.record" ||
            c == "transport.toggle_input_only" || c == "transport.toggle_pre_post_roll" ||
-           c == "transport.toggle_quick_punch";
+           c == "transport.toggle_quick_punch" || c == "track.toggle_arm" ||
+           c == "track.arm_all" || c == "track.arm";
 }
 
 void ShellModel::holdRecordRefusal(const QString& why) {

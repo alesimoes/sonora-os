@@ -182,6 +182,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // track takes part in punch takes.
         {"track.toggle_track_punch", CommandTarget::Track,
          "Toggle whether a track records in punches (TrackPunch)"},
+        // Protocol 75 (ADR-0245): TrackMix::record_safe, a document edit the
+        // interface makes; the engine refuses to arm a safe track.
+        {"track.toggle_record_safe", CommandTarget::Track,
+         "Toggle Record Safe on a track: a safe track cannot be record-armed", false,
+         CommandDomain::Interface},
         {"track.step_automation_mode", CommandTarget::Track,
          "Step a track's automation mode: Off, Read, Touch, Latch, Write"},
         {"track.select", CommandTarget::Track, "Make a track the selected track"},

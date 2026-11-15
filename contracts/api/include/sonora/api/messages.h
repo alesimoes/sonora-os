@@ -249,6 +249,12 @@ namespace sonora::api {
 //   carries `inserts`, its edit state `master_inserts` (window format 22);
 //   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
 //   state block is layout 10. A peer of 73 or lower is refused at Hello.
+// 75 (ADR-0245, Record Safe; reserved by the coordinator, 72 being another
+//   PR's): an audio track's mix carries `record_safe` in SetMix, AddTrack and
+//   the undo window (window format 23, session format 28), and the interface
+//   command track.toggle_record_safe flips it. The engine refuses
+//   track.toggle_arm on a safe track and track.arm_all passes it by. A peer
+//   of 74 or lower refuses the key, so it is refused at Hello.
 // 76 (ADR-0204 amendment of 2026-11-15, the default record folder; the
 //   coordinator reserved it, 74 being #817's and 75 #824's): EngineSettings
 //   carries `record_folder` after the buffer, SettingsRefusal has

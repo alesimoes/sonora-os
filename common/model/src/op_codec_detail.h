@@ -503,6 +503,8 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    the operation codec has SetInsertKey.
 // 22 (ADR-0244, aux and Master inserts): an aux bus carries "inserts", the
 //    edit state "master_inserts".
-constexpr std::int64_t kWindowFormat = 22;
+// 23 (ADR-0245, record safe): each track mix carries
+//    record_safe.
+constexpr std::int64_t kWindowFormat = 23;
 
 }  // namespace sonora::model::codec

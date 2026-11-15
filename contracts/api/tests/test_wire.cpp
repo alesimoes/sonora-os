@@ -472,6 +472,7 @@ void version_check() {
     // 71: EngineSettingsSet and EngineSettingsReport (ADR-0204; 70 is another PR's).
     // 73: plugin.editor.open and .close, EventKind::PluginEditor (ADR-0088).
     // 74: aux and Master insert chains, state layout 10 (ADR-0244).
+    // 75: TrackMix::record_safe and track.toggle_record_safe (ADR-0245; 72 is another PR's).
     // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
     CHECK(kProtocolVersion == 76);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
@@ -616,7 +617,7 @@ void domains() {
                                id == "window.config_recall" ||
                                id == "comp.toggle_lanes" || id == "comp.toggle_quick_swipe" ||
                                id == "app.save_as_template" || id == "app.new_from_template" ||
-                               id == "session.import_audio";
+                               id == "session.import_audio" || id == "track.toggle_record_safe";
         if (interface != (spec.domain == CommandDomain::Interface)) {
             std::fprintf(stderr, "FAIL %s is in the wrong domain\n", spec.id);
             ++failures;

@@ -393,10 +393,12 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 2
             visible: !strip.isBus
-            SButton {
+            RecordArmButton {
                 objectName: strip.isBus ? "" : "stripArm" + strip.track
-                text: "R"; implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
-                active: strip.armed; activeColour: Theme.record
+                implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
+                armed: strip.armed
+                safe: !strip.isBus && strip.session.recordSafes[strip.track] === true
+                padlockName: strip.isBus ? "" : "stripRecordSafe" + strip.track
                 available: strip.shell.engineAlive
                 onClicked: (m) => strip.shell.armClick(strip.track, m.modifiers,
                                                        strip.session.selectedTracksFor(strip.track))

@@ -92,3 +92,9 @@ add_test(NAME api_conformance_fake COMMAND test_api_fake_engine)
 add_executable(test_varispeed_command tests/test_varispeed_command.cpp)
 target_link_libraries(test_varispeed_command PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_varispeed_command COMMAND test_varispeed_command)
+
+# Record Safe (ADR-0245): the fake engine refuses to arm a safe track as the
+# engine does.
+add_executable(test_api_fake_record_safe tests/test_fake_record_safe.cpp)
+target_link_libraries(test_api_fake_record_safe PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_fake_record_safe COMMAND test_api_fake_record_safe)
