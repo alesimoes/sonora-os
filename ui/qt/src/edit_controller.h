@@ -793,6 +793,9 @@ public:
     // TrackPunch (TrackMix::track_punch, ADR-0043): whether the armed track
     // records in punch takes. Refused on a MIDI or instrument track.
     bool toggle_track_punch(int track, std::string& why);
+    // Record Safe (TrackMix::record_safe, ADR-0245): the engine refuses to
+    // arm the track. Refused on a MIDI or instrument track.
+    bool toggle_record_safe(int track, std::string& why);
     // Off, Read, Touch, Latch, Write, Trim (Touch/Trim), Write/Trim and
     // round to Off: the selector's order. Pro Tools' own order is unverified
     // (brain/research/protools-logic-key-bindings.md has no automation modes).
