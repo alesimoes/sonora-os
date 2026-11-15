@@ -94,8 +94,9 @@ namespace {
 const model::Region* selected_region(const EditController& ctl) {
     const Selection& sel = ctl.selection();
     if (sel.region == kNoId || sel.track < 0) return nullptr;
-    const model::TrackEdit* t = ctl.track(sel.track);
-    const model::Playlist* p = t ? active_playlist(t) : nullptr;
+    const auto& tracks = ctl.snapshot().edit->tracks;
+    if (sel.track >= static_cast<int>(tracks.size())) return nullptr;
+    const model::Playlist* p = active_playlist(tracks[static_cast<std::size_t>(sel.track)].get());
     if (p == nullptr) return nullptr;
     for (const model::Region& r : p->regions) {
         if (r.id == sel.region) return &r;
