@@ -63,10 +63,6 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
         return true;
     });
     simple("nudge.forward", [this](const CommandContext&, Why& why) { return ctl_.nudge(1, why); });
-    simple("nudge.value.next", [this](const CommandContext&, Why&) {
-        cycleNudge();
-        return true;
-    });
     simple("nudge.back", [this](const CommandContext&, Why& why) { return ctl_.nudge(-1, why); });
 
     simple("track.select", [this](const CommandContext& ctx, Why& why) {

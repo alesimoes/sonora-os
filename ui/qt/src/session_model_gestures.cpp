@@ -164,11 +164,6 @@ void SessionModel::cycleGrid() {
     sync();
 }
 
-void SessionModel::cycleNudge() {
-    ctl_.nudge_controller().advance();
-    sync();
-}
-
 void SessionModel::peaksReady() {
     for (SceneItem* item : items_) item->markContentDirty();
 }
