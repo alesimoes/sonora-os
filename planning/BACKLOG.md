@@ -3201,3 +3201,18 @@ ADR-0011 "For the owner".
 - [ ] engine: test of the AuxFader fence path (late worker writing the aux meter across a plan swap) in test_session_parallel (#817 audit)
 - [ ] engine: bus and Master chain PDC shortfall reported per strip (compensate sets track_shortfall only for track edges) (#817 audit)
 - [ ] engine: PluginHosting::strips() returns a reference to a mutable cache; return by value or make nested calls safe (#817 audit)
+Harness follow-ups from the review of PR #725 (2026-11-13), for the coordinator's next chore PR:
+- [ ] plugins.host.oop: a server_touch_counts scenario in test_plugin_hosting (real host, Fault{EventsDropped}/Fault{ParamUnmapped}) asserting touches_lost/touches_unmapped in the client's state block (#822 follow-up)
+- [ ] plugins.host.oop: reuse one TrackPluginCounts buffer in EngineControlServer instead of a vector per turn (#822 follow-up)
+- [ ] plugins.host.oop: show touches_lost / touches_unmapped in the UI (insert slot / track strip) (#822 follow-up)
+- [ ] ADR-0149: dated amendment 2026-11-15 (architect): a new session starts at the default Nudge preference (#819), not GRID; NudgeController is the single holder of the nudge value (#816)
+- [ ] ADR-0245 Consequences: state the merge-order rule (if it lands before ADR-0244, ADR-0244 renumbers to session 29 / window 24) (#824 follow-up)
+- [ ] flake: native_fet denormals CPU-timing ratio 1.40 vs bar 1.2 on the windows-latest runner (run 43697885449), passed on rerun with no change; make the measurement load-independent (fix-flaky-test), do not raise the bar
+- [ ] docs: insert_chain_runner.h end() comment and ADR-0012 §7.2 step 3 say the tick follows the last InsertChain node; now it runs once after the whole mix (#817)
+- [ ] engine tests: second bus chain on one bus refused; aux meter reset; opening an editor on a bus/Master insert at control/UI level (#817 follow-up)
+- [ ] engine: varispeed piecing may call InsertChainRunner::run() more than once per node per callback (begin() not gated on vs_on_, session.cpp:1326); prove with a counting-runner test (max_block 256, nframes 200, ratio 1.5) and fix (pre-existing)
+- [ ] model: locate_strip_slot switch needs a default for future StripKind values (#817)
+- [ ] session_files: kept_file_key folds case on Windows (or save() re-keys from the folder scan / fs::equivalent), so a session opened as "mix.sonora" over "Mix.sonora" does not lose its new MIDI sequence to clean(); regression in test_kept_file_key (#823 follow-up, Windows data-loss)
+- [ ] ci: build and run session_kept_file_key in the Windows Portable job so its _WIN32 separator cases actually run (#823 follow-up)
+- [ ] ui: session_path_problem measures the saver's longest path (Session File Backups/<name>.<stamp>-NNNNNN.sonora.tmp, root + 2*name + 57), or embed longPathAware in tools/windows-utf8.manifest, so accepted names can autosave and keep backups on Windows (#823 follow-up)
+- [ ] ui.workflow.preferences follow-up: an engine-app test that starts with an unusable stored record_folder and asserts the session is in the sessions folder and a Notice event says so (#827)
