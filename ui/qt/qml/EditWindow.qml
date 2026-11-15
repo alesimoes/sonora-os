@@ -84,6 +84,11 @@ Item {
                     onClicked: edit.session.cycleGrid()
                 }
             }
+            NudgeButton {
+                anchors.verticalCenter: parent.verticalCenter
+                label: edit.session.nudgeValue
+                onCycle: edit.session.cycleNudge()
+            }
             // The shapes the no-dialog fade keys make, shown because a key
             // that makes an unseen shape would be guessing on the operator's
             // behalf. Laid out as the selection fields are, a caption over
