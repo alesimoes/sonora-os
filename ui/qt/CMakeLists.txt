@@ -134,6 +134,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/track_views.h src/track_views.cpp src/track_row_geometry.h
   src/track_view_model.h src/track_view_model.cpp
   src/preferences.h src/preferences.cpp
+  src/automatch_preference.h src/automatch_preference.cpp
   src/transport_prefs.h src/transport_prefs.cpp
   src/import_model.h src/import_model.cpp
   src/transport_model.h src/transport_model.cpp
@@ -453,6 +454,11 @@ target_compile_definitions(test_ui_preferences PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_preferences COMMAND test_ui_preferences)
 set_tests_properties(ui_preferences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Preferences AutoMatch field (ADR-0233): range, send on change and hello.
+add_executable(test_ui_preferences_automatch tests/test_preferences_automatch.cpp)
+target_link_libraries(test_ui_preferences_automatch PRIVATE sonora_ui_session Qt6::Test)
+add_test(NAME ui_preferences_automatch COMMAND test_ui_preferences_automatch)
+set_target_properties(test_ui_preferences_automatch PROPERTIES AUTOMOC ON)
 # Click / Count Off at start (ADR-0075): the pure plan and the version-1 file.
 add_executable(test_ui_transport_prefs tests/test_transport_prefs.cpp)
 target_link_libraries(test_ui_transport_prefs PRIVATE sonora_ui_session Qt6::Test)
