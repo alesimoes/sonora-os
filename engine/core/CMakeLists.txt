@@ -103,6 +103,11 @@ add_test(NAME routing COMMAND test_routing)
 add_executable(test_strip_chains tests/test_strip_chains.cpp)
 target_link_libraries(test_strip_chains PRIVATE sonora_core)
 add_test(NAME strip_chains COMMAND test_strip_chains)
+# The runner's end() once per begun callback, a fenced last chain included;
+# one fader and chain per bus, one Master chain (ADR-0244).
+add_executable(test_chain_end tests/test_chain_end.cpp)
+target_link_libraries(test_chain_end PRIVATE sonora_core)
+add_test(NAME chain_end COMMAND test_chain_end)
 # A strip rerouted at a swap crossfades, undelayed and through PDC lines
 # (ADR-0202).
 add_executable(test_edge_ramp tests/test_edge_ramp.cpp)
