@@ -82,7 +82,7 @@ Phase 4.
 ## Decision
 
 ### 1. Modules, directories and the dependency graph
-n> 2026-11-15 (architect, owner delegated): `ui/qt -> ui/edit_tools` allowed; `ui/edit_tools` is a Qt-free helper module for editing-tool geometry and gestures.
+> 2026-11-15 (architect, owner delegated): `ui/qt -> ui/edit_tools` allowed; `ui/edit_tools` is a Qt-free helper module for editing-tool geometry and gestures.
 
 All C++ moves under one CMake root at the repository top level. It is
 organised by owner, so a path tells you who owns the code and whether it may
