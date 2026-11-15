@@ -18,6 +18,7 @@
 #include "scene_item.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
+#include "paste_bring_in.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/render.h"
@@ -53,8 +54,11 @@ bool same(const ViewState& a, const ViewState& b) {
 }
 
 bool same(const Drag& a, const Drag& b) {
+    // A Pencil stroke grows with every move while the rest stays put: its
+    // preview is redrawn as it grows (ADR-0096).
     return a.kind == b.kind && a.moved == b.moved && a.start == b.start && a.end == b.end &&
-           a.region == b.region && a.track_end == b.track_end && a.lane == b.lane;
+           a.region == b.region && a.track_end == b.track_end && a.lane == b.lane &&
+           a.pencil.size() == b.pencil.size();
 }
 
 }  // namespace
@@ -69,6 +73,11 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       templates_dir_(default_templates_dir()),
       saved_revision_(doc.revision()),
       ctl_(doc) {
+    ctl_.set_marker_views(&marker_views_, {});
+    // Paste across sessions (ADR-0142): the clipboard remembers where its audio came from.
+    const auto folder = [this] { return engine_folder_.toStdString(); };
+    ctl_.set_session_folder_source(folder);
+    ctl_.set_bring_in(make_paste_bring_in(folder));
     updateCounters(true);
     // The list is a view over this session's work; the next one starts
     // without it.
@@ -87,6 +96,29 @@ QObject* SessionModel::importer() {
         connect(import_, &ImportModel::imported, this, [this](int) { sync(); });
     }
     return import_;
+}
+
+QObject* SessionModel::sessionImporter() {
+    if (session_import_ == nullptr) {
+        session_planner_ = std::make_unique<DiskImportPlanner>(ctl_);
+        session_copier_ = std::make_unique<DiskImportCopier>();
+        session_applier_ = std::make_unique<ControllerImportApplier>(
+            ctl_, [this] { return overlay_.recording; },
+            [this] { return engine_folder_.toStdString(); });
+        session_import_ = new SessionImportModel(*session_planner_, *session_copier_,
+                                                 *session_applier_, this);
+        connect(session_import_, &SessionImportModel::imported, this, [this](int) { sync(); });
+    }
+    return session_import_;
+}
+
+bool SessionModel::requestSessionImport() {
+    if (overlay_.recording) {
+        emit heldNotice(QStringLiteral("Stop recording before Import Session Data."));
+        return false;
+    }
+    emit importSessionRequested();
+    return true;
 }
 
 void SessionModel::attachItem(SceneItem* item) {
@@ -207,6 +239,7 @@ void SessionModel::onTransport(const TransportSnapshot& t, bool alive) {
     // shown, as TransportModel does, or the bar counter drops to the
     // insertion point while the Transport window keeps the playhead.
     if (alive && t.stale) return;
+    noteEngineToggles(t, alive);
     const bool rolling = alive && t.state != TransportMode::Stopped;
     const bool recording = rolling && t.state == TransportMode::Recording;
     const auto playhead = static_cast<Frames>(t.playhead_frames);

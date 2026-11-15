@@ -304,6 +304,32 @@ int output_paths_are_made_moved_named_and_removed() {
     return 0;
 }
 
+// The Master's pair is chosen in the Mix window: it rides SetMonitorBus, and
+// a pair the device lacks or a path plays on is refused and held, unchanged.
+int the_master_pair_is_chosen_and_refused_when_it_would_lie() {
+    Local l;
+    l.outputs = 10;
+    l.io.refresh();
+    CHECK(l.io.masterPair() == 0);
+    CHECK(l.io.setMasterPair(4));
+    CHECK(l.doc.snapshot().mix.bus.outputs == (std::array<std::uint16_t, 2>{{4, 5}}));
+    CHECK(l.io.masterPair() == 4);
+    CHECK(l.io.pairs()[2].toMap()[QStringLiteral("by")].toString() == QStringLiteral("Master"));
+    CHECK(l.io.pairs()[0].toMap()[QStringLiteral("by")].toString().isEmpty());
+
+    CHECK(l.io.addPath(QStringLiteral("Cue"), 2));
+    CHECK(!l.io.setMasterPair(2));
+    CHECK(l.io.refusal().contains(QStringLiteral("carry the path")));
+    CHECK(!l.io.setMasterPair(10));
+    CHECK(l.io.refusal().contains(QStringLiteral("there is no pair of outputs")));
+    CHECK(!l.io.setMasterPair(3));
+    CHECK(l.doc.snapshot().mix.bus.outputs == (std::array<std::uint16_t, 2>{{4, 5}}));
+    l.outputs = 0;
+    CHECK(!l.io.setMasterPair(0));
+    CHECK(l.io.refusal().contains(QStringLiteral("not answering")));
+    return 0;
+}
+
 // --- New Session, on FakeEngine ------------------------------------------------
 
 struct Rig {
@@ -430,6 +456,7 @@ int main(int argc, char** argv) {
     if (a_pick_that_would_lie_is_refused_and_held() != 0) return 1;
     if (an_input_the_interface_lacks_says_so() != 0) return 1;
     if (output_paths_are_made_moved_named_and_removed() != 0) return 1;
+    if (the_master_pair_is_chosen_and_refused_when_it_would_lie() != 0) return 1;
     if (a_new_session_is_written_once_the_engine_has_it() != 0) return 1;
     if (a_new_session_is_refused_where_open_is() != 0) return 1;
     if (the_dialog_offers_only_what_this_system_runs_at() != 0) return 1;

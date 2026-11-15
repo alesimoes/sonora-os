@@ -6,7 +6,8 @@
 # Exit 1 with every problem listed. It builds nothing and runs no tests; the
 # tests your change touches are still yours to run (CLAUDE.md "Before opening a
 # PR"). Set PRE_PR_ALLOW_PROTOCOL=1 only when the coordinator reserved the next
-# kProtocolVersion for you.
+# kProtocolVersion for you; the daemon also sets PRE_PR_PROTOCOL to that number,
+# and the bump must then be exactly it.
 set -u
 
 root=$(git rev-parse --show-toplevel) || exit 2
@@ -26,15 +27,22 @@ changed=$(git diff --name-only --diff-filter=ACMR "$base"...HEAD)
 # 1. Whitespace errors and conflict markers.
 git diff --check "$base"...HEAD >/dev/null 2>&1 || bad "git diff --check reports whitespace errors or conflict markers"
 
-# 2. Executable bits: tools/*.sh, hooks and usr/local/bin must be 100755.
+# 2. Executable bits: tools/*.sh and tools/*.py (top level, as CI's
+# "Executable bits" job checks), hooks and usr/local/bin must be 100755.
+# The .py case was missing: three agent PRs went red on it (2026-11-08).
 echo "$changed" | while IFS= read -r f; do
   case "$f" in
-    tools/*.sh | */usr/local/bin/* | iso/config/hooks/*)
+    tools/*/*) ;;
+    tools/*.sh | tools/*.py | */usr/local/bin/* | iso/config/hooks/*)
       mode=$(git ls-files -s -- "$f" | cut -c1-6)
-      [ "$mode" = 100755 ] || echo "pre-pr: FAIL: $f is mode ${mode:-missing}, want 100755 (git update-index --chmod=+x)" >&2
+      [ "$mode" = 100755 ] || echo "$f is mode ${mode:-missing}, want 100755 (git update-index --chmod=+x $f)"
       ;;
   esac
-done | grep -q . && fail=1
+done > "${TMPDIR:-/tmp}/pre-pr-modes.$$"
+# The loop runs in a pipeline subshell: its findings come back through a file,
+# not stderr (an earlier version printed FAIL and still ended "ok").
+while IFS= read -r m; do bad "$m"; done < "${TMPDIR:-/tmp}/pre-pr-modes.$$"
+rm -f "${TMPDIR:-/tmp}/pre-pr-modes.$$"
 
 # 3. shellcheck on the shell scripts you changed, as CI runs it.
 scripts=$(echo "$changed" | grep -E '^tools/.*\.sh$|/usr/local/bin/|\.hook\.chroot$|^iso/auto/config$' || true)
@@ -46,7 +54,7 @@ if [ -n "$scripts" ]; then
   b=iso/config/includes.chroot/usr/local/bin
   ci_scripts=$(ls tools/*.sh iso/auto/config iso/config/hooks/normal/*.hook.chroot \
     "$b/sonora-smoketest" "$b/sonora-display-gave-up" "$b/sonora-install" \
-    "$b/sonora-install-tty" "$b/sonora-update" "$b/sonora-policycheck" \
+    "$b/sonora-install-tty" "$b/sonora-update" "$b/sonora-session-open" "$b/sonora-policycheck" \
     "$b/sonora-acceptance" "$b/sonora-windows-plugins" \
     iso/config/includes.chroot/usr/local/lib/sonora/slots.sh 2>/dev/null)
   if command -v shellcheck >/dev/null 2>&1; then
@@ -85,6 +93,12 @@ echo "$changed" | grep -qE '^planning/(BACKLOG\.md|progress\.json)$' &&
 # 6. kProtocolVersion bumps are reserved.
 if git diff "$base"...HEAD -U0 | grep -qE '^[+-].*kProtocolVersion *='; then
   [ "${PRE_PR_ALLOW_PROTOCOL:-0}" = 1 ] || bad "kProtocolVersion changed; the coordinator reserves the next version (PRE_PR_ALLOW_PROTOCOL=1 if it did)"
+  # A branch that guessed the next number collides with the feature that
+  # holds it (plugins.host.editors assumed 70, reserved elsewhere).
+  if [ -n "${PRE_PR_PROTOCOL:-}" ]; then
+    got=$(git diff "$base"...HEAD -U0 | sed -n 's/^+.*kProtocolVersion *= *\([0-9][0-9]*\).*/\1/p' | tail -n 1)
+    [ "$got" = "$PRE_PR_PROTOCOL" ] || bad "kProtocolVersion is ${got:-unset} on this branch; the reserved version is $PRE_PR_PROTOCOL"
+  fi
 fi
 
 # 7. Unfinished markers.

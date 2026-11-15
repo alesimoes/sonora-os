@@ -36,12 +36,19 @@ def hook_path(data):
 
 def bash_guard(data):
     """PreToolUse for Bash: 2 (deny) when a git command would move the
-    daemon's own checkout (the root of the tools/ this file lives in)."""
+    daemon's own checkout (the root of the tools/ this file lives in) or
+    commit its runtime files there (commitguard.py)."""
+    import commitguard
     from gitguard import MESSAGE, violates
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cmd = (data.get("tool_input") or {}).get("command", "")
-    if violates(cmd, data.get("cwd") or os.getcwd(), root):
+    cwd = data.get("cwd") or os.getcwd()
+    if violates(cmd, cwd, root):
         print(f"harness: {MESSAGE}", file=sys.stderr)
+        return 2
+    why = commitguard.reason(cmd, cwd, root)
+    if why:
+        print(f"harness: {why}: {commitguard.MESSAGE}", file=sys.stderr)
         return 2
     return 0
 
@@ -76,19 +83,48 @@ def cmd_recv(cfg, a):
         time.sleep(0.5)
 
 
+def context_notice(data):
+    """The measured context line for this run (context_meter.py), or ""."""
+    path = data.get("transcript_path")
+    if not path:
+        return ""
+    try:
+        import context_meter
+        return context_meter.notice(path)
+    except Exception:  # noqa: BLE001 - a meter bug must never cost the mail
+        return ""
+
+
+def inbox_hook(cfg, data):
+    """PostToolUse / UserPromptSubmit: the run's new messages and, when the
+    run crossed a context band, the measured context line. Printed as
+    additionalContext under the event that called, which is what reaches
+    the model (plain stdout from PostToolUse does not)."""
+    parts = []
+    note = context_notice(data)
+    if note:
+        parts.append(note)
+    try:
+        r = oneshot(cfg["port"], cfg["name"], cfg["token"], "peek")
+        msgs = r.get("messages", []) if r.get("ok") else []
+    except (HarnessError, OSError, ValueError):
+        msgs = []
+    if msgs:  # never block the agent on a read-only notice
+        parts.append("Harness messages:\n" + "\n".join(brief(m) for m in msgs))
+    if parts:
+        event = data.get("hook_event_name") or "PostToolUse"
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": event, "additionalContext": "\n".join(parts)}}))
+    return 0
+
+
 def run_hook(a, hook_inbox):
     """Hooks run beside the agent's MCP connection (which owns the registered
     name), so they use token-authenticated one-shot requests, not register."""
     try:
         cfg = env_config()
         if hook_inbox:
-            r = oneshot(cfg["port"], cfg["name"], cfg["token"], "peek")
-            msgs = r.get("messages", []) if r.get("ok") else []
-            if msgs:  # never block the agent on a read-only notice
-                text = "Harness messages:\n" + "\n".join(brief(m) for m in msgs)
-                print(json.dumps({"hookSpecificOutput": {
-                    "hookEventName": "PostToolUse", "additionalContext": text}}))
-            return 0
+            return inbox_hook(cfg, hook_input())
         data = hook_input()
         if data.get("tool_name") == "Bash":
             return bash_guard(data)

@@ -68,6 +68,8 @@ class IoSetupModel : public QObject {
     // [{pair, text, taken, by}], one per pair of opened outputs: `by` names
     // the Master or the path that plays on it, empty when free.
     Q_PROPERTY(QVariantList pairs READ pairs NOTIFY changed)
+    // The left output of the pair the Master plays on, from 0.
+    Q_PROPERTY(int masterPair READ masterPair NOTIFY changed)
     Q_PROPERTY(QString refusal READ refusal NOTIFY refusalChanged)
 
 public:
@@ -110,12 +112,17 @@ public:
     Q_INVOKABLE bool renamePath(int row, const QString& name);
     // Strips routed to the path go back to the Master, in the same step.
     Q_INVOKABLE bool removePath(int row);
+    // The Master's output pair (SetMonitorBus): refused, as a held notice, for a
+    // pair the device lacks or one an output path plays on.
+    Q_INVOKABLE bool setMasterPair(int pair);
     Q_INVOKABLE void dismissRefusal() { setRefusal(QString()); }
     // Reads the engine's counts and the session again.
     Q_INVOKABLE void refresh();
 
     // The same as setTrackInput(), with the reason in `why`.
     bool pickInput(int row, int input, std::string& why);
+    bool moveMaster(int pair, std::string& why);
+    int masterPair() const;
     bool makePath(const std::string& name, int pair, std::string& why);
     bool movePath(int row, int pair, std::string& why);
     bool namePath(int row, const std::string& name, std::string& why);

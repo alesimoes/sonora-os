@@ -411,20 +411,17 @@ class SchedulerTests(Base):
                                               max_open_prs=11))
         self.assertEqual(p.gaps["daw"], "CI budget")
 
-    def test_local_build_limit_gates_testers(self):
-        for i in range(3):
-            self.s.add_task(f"q{i}", "daw", "rt-engineer", state="qa")
-        cfg = scheduler.Config(local_builds=1)
-        b = [run("x", "engineer", building=True)]
-        self.assertEqual(plan(self.s, b, cfg).launches, [])
-        self.assertEqual(len(plan(self.s, [], cfg).launches), 3)
-        self.assertGreaterEqual(scheduler.default_local_builds(1), 1)
-        self.assertEqual(scheduler.default_local_builds(16), 4)
-
     def test_under_floor_without_eligible_task_wakes_the_lead(self):
         p = plan(self.s)
         self.assertIn(("lead", "pool_under_floor", "daw"), p.wakes)
         self.assertEqual(p.gaps["daw"], "no eligible task")
+
+    def test_new_work_paused_means_no_lead_wake_but_started_work_goes_on(self):
+        self.s.add_task("q1", "daw", "rt-engineer", state="qa")
+        p = plan(self.s, paused={"new"})
+        self.assertNotIn(("lead", "pool_under_floor", "daw"), p.wakes)
+        self.assertEqual(p.gaps["daw"], "new work paused")
+        self.assertEqual([x.task_id for x in p.launches], ["q1"])
 
     def test_backoff_holds_a_task(self):
         self.add(1)

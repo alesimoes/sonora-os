@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "session_model.h"
+#include "implicit_solo.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -70,6 +71,8 @@ QVariantList SessionModel::trackRows() const {
         const TrackEdit& t = *s.edit->tracks[i];
         QVariantMap row;
         row[QStringLiteral("top")] = v.tops.size() > i ? v.tops[i] : static_cast<qreal>(i) * v.track_height;
+        row[QStringLiteral("height")] = v.row_h(static_cast<int>(i));
+        row[QStringLiteral("hidden")] = v.row_hidden(static_cast<int>(i));
         row[QStringLiteral("shown")] = v.autolanes_open(static_cast<int>(i));
         row[QStringLiteral("canShow")] = t.kind != TrackKind::Midi;
         // Take lanes (ADR-0031 §1): the other playlists, shown under the
@@ -139,6 +142,12 @@ QStringList SessionModel::trackPlaylists(int track) const {
     return out;
 }
 
+int SessionModel::trackChannels(int track) const {
+    const auto& tracks = ctl_.snapshot().edit->tracks;
+    if (track < 0 || static_cast<std::size_t>(track) >= tracks.size()) return 1;
+    return tracks[static_cast<std::size_t>(track)]->channels;
+}
+
 QString SessionModel::selectionStart() const {
     return q(format_time(main_fmt_, ctl_.selection().start, ctl_.snapshot().settings));
 }
@@ -204,6 +213,12 @@ QList<bool> SessionModel::implicitMutes() const {
     return per_strip<bool>(ctl_.snapshot(), [any](const model::TrackMix& m) {
         return any && !m.solo && !m.solo_safe;
     });
+}
+
+QList<bool> SessionModel::implicitSolos() const {
+    QList<bool> out;
+    for (const bool b : implicit_solo(ctl_.snapshot()).tracks) out << b;
+    return out;
 }
 
 QList<qreal> SessionModel::gains() const {

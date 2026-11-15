@@ -1,3 +1,7 @@
+if(NOT TARGET sonora_ui_edit_tools)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/ui/edit_tools ${CMAKE_BINARY_DIR}/ui/edit_tools)
+endif()
+
 add_library(sonora_keymap STATIC src/keymap.cpp)
 target_include_directories(sonora_keymap PUBLIC include)
 target_link_libraries(sonora_keymap PUBLIC sonora_api sonora_base PRIVATE sonora_json)
@@ -45,4 +49,21 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_console_keys.cpp")
   target_link_libraries(test_console_keys PRIVATE sonora_keymap_console_keys)
   add_test(NAME keymap_console_keys COMMAND test_console_keys)
   set_property(TEST keymap_console_keys APPEND PROPERTY LABELS keymap)
+endif()
+
+# ADR-0243: the portable UI job builds only sonora_portable_ui, which collects
+# ui/qt and ui/edit_tools; these tests are label ui but live here, so they
+# were "Not Run" under MSVC. The target is defined after this directory, hence
+# the deferred hook.
+function(_sonora_keymap_portable_tests)
+  if(TARGET sonora_portable_ui)
+    set(_t test_keymap test_keymap_locale test_keymap_coverage test_console_keys_contract)
+    if(TARGET test_console_keys)
+      list(APPEND _t test_console_keys)
+    endif()
+    add_dependencies(sonora_portable_ui ${_t})
+  endif()
+endfunction()
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.19)
+  cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR} CALL _sonora_keymap_portable_tests)
 endif()

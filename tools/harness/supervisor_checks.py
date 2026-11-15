@@ -76,22 +76,30 @@ def check_runs(sv, now):
 
 
 # -- the heavy lock ---------------------------------------------------------
-def _ended_worktrees(sv):
-    """Worktrees of runs that ended, minus those an active run uses."""
+def lock_owner_ended(sv, cwd):
+    """Id of the ended run that owns `cwd`, else None. Owner = the DEEPEST
+    known run worktree containing cwd; agent worktrees nest inside the
+    daemon checkout, where wake runs live, so the root never owns a
+    nested cwd. A worktree an active run uses is not ended."""
     live = {S.posix(r.get("worktree") or "") for r in _active(sv)}
-    out = {}
+    root = S.posix(getattr(sv.o, "root", "") or "")
+    best, best_run = "", None
     for r in sv.o.store._d["runs"].values():
         wt = S.posix(r.get("worktree") or "")
-        if r.get("ended") and wt and wt not in live:
-            out[wt] = r["id"]
-    return out
+        if not wt or wt == root or not S.under(cwd, wt):
+            continue
+        if len(wt) > len(best):
+            best, best_run = wt, r
+    for wt in live:
+        if wt and wt != root and S.under(cwd, wt) and len(wt) >= len(best):
+            return None
+    return best_run["id"] if best_run and best_run.get("ended") else None
 
 
 def check_lock(sv, now):
     entries = sv.sys.lock_entries()
     if not entries:
         return
-    ended = _ended_worktrees(sv)
     for e in entries:
         where = f"{e['role']} pid={e['pid']} cwd={e['cwd']} cmd={e['cmd']}"
         age = now - (e["start"] or now)
@@ -101,17 +109,16 @@ def check_lock(sv, now):
                        f"{_hms(age)}: {e['path']}",
                        lambda e=e: sv.sys.lock_remove(e))
             continue
-        alive = sv.sys.pid_alive(e["pid"], e.get("kind"))
+        alive = sv.sys.entry_alive(e)
         if alive is False and sv.th.lock_reap:
             sv.act("lock", f"reap {e['role']}", f"pid dead: {where}",
                    lambda e=e: sv.sys.lock_remove(e))
             continue
-        owner = next((rid for wt, rid in ended.items()
-                      if S.under(e["cwd"], wt)), None)
+        owner = lock_owner_ended(sv, e["cwd"])
         if owner and sv.th.lock_reap:
             sv.act("lock", f"kill {e['role']}",
                    f"left behind by ended run {owner}: {where}",
-                   lambda e=e: (sv.sys.kill(e["pid"]), sv.sys.lock_remove(e)))
+                   lambda e=e: sv.sys.kill_entry(e) and sv.sys.lock_remove(e))
             continue
         limit = sv.th.lock_hold_alert_s if e["role"] == "holds" \
             else sv.th.lock_wait_alert_s
@@ -180,6 +187,11 @@ def _why_not_launched(sv, t, now):
         return f"cap {sv.o.cfg.cap} reached"
     if t.get("not_before", 0) > now:
         return f"backoff until +{_hms(t['not_before'] - now)}"
+    # The task's own reason first: the track's gap speaks for engineer
+    # floors, not for a qa, integrating or dependency-bound task (2026-11-14).
+    why = (getattr(sv.o, "last_why", None) or {}).get(t["id"])
+    if why:
+        return f"not launched: {why}"
     gap = sv.o.last_gaps.get(t.get("track")) if hasattr(sv.o, "last_gaps") \
         else None
     return f"scheduler gap: {gap}" if gap else \
