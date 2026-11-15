@@ -41,7 +41,9 @@
 namespace sonora::ui {
 
 enum class EditMode { Shuffle, Slip, Spot, Grid };
-enum class Tool { Smart, Trim, Select, Grab, Pencil };
+// Zoomer and Scrubber are view tools (ADR-0158, ADR-0219): they move the
+// view or the playhead and never touch the session, so they leave no undo step.
+enum class Tool { Smart, Trim, Select, Grab, Pencil, Zoomer, Scrubber };
 
 const char* edit_mode_name(EditMode m);
 const char* tool_name(Tool t);
@@ -153,6 +155,7 @@ struct Selection {
 // FadeIn / FadeOut: the Smart Tool's top corners, as in Pro Tools.
 enum class HitZone {
     None, Lane, Body, Select, TrimStart, TrimEnd, FadeIn, FadeOut, Automation,
+    LoopHandle,   // a selected clip's bottom-right corner: drag past it to loop (ADR-0098 4a)
     TakeLane   // a take lane under the track: Hit::lane, and its region if one is there
 };
 
@@ -171,7 +174,7 @@ struct Drag {
     // Swipe: a range dragged across a take lane (`lane` its playlist).
     // Pencil: the Pencil on a clip's waveform at sample zoom (ADR-0096).
     enum class Kind { None, Move, TrimStart, TrimEnd, Range, FadeIn, FadeOut, Point, Stroke, Swipe,
-                      Pencil };
+                      Pencil, Loop };
     Kind kind = Kind::None;
     model::Id lane = 0;
     // An automation gesture: its lane (-1 for the others); the point it
@@ -193,6 +196,8 @@ struct Drag {
     bool moved = false;
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
+    // A Loop drag: the whole repeats the drop would lay (0 lays none).
+    int loops = 0;
     // A trim's playlist as the drop would leave it, neighbours overwritten;
     // null when there is nothing to show beyond start and end.
     std::shared_ptr<const model::Playlist> preview;
@@ -213,9 +218,18 @@ struct SampleLane {
 };
 SampleLane sample_lane(double row_top, double row_height, int count, int lane);
 
+class MarkerViewStore;
+class SelectionLink;
+
 class EditController {
 public:
     explicit EditController(TimelineDocument& doc);
+
+    // Link Timeline and Edit Selection (ADR-0167): not owned, may be null.
+    void set_link(SelectionLink* link) { link_ = link; }
+    // The timeline range was set: when linked the edit selection takes it, on
+    // the tracks it already covers.
+    void apply_timeline_range(model::Frames a, model::Frames b);
 
     TimelineDocument& document() { return doc_; }
     // After TimelineDocument::reset (a session was opened): the selection,
@@ -296,6 +310,23 @@ public:
     void move(double x, double y);
     bool release(double x, double y, std::string& why);
     const Drag& drag() const { return drag_; }
+    // Esc during a gesture: nothing is submitted, the session is untouched.
+    void cancel_drag() { drag_ = Drag{}; }
+
+    // The Zoomer and Scrubber's pointer, apart from press/move/release so the
+    // Edit tools' own gestures stay as they are. Each returns false when the
+    // current tool is not a view tool (the caller then uses press/move).
+    // `dt_us` is the time since the last move, from the event timestamps.
+    bool view_press(double x, double y);
+    bool view_move(double x, double y, int64_t dt_us);
+    bool view_release(double x, double y, bool alt);
+    bool is_view_tool() const { return tool_ == Tool::Zoomer || tool_ == Tool::Scrubber; }
+    // The Zoomer's rubber band while dragging, for the window to draw.
+    bool zoom_box(double& x0, double& y0, double& x1, double& y1) const;
+    // UI-side bounded audition: the signed speed (+-4x) the scrub asks for,
+    // 0 on release. Never reaches the audio thread but through transport.
+    using Auditioner = std::function<void(double speed)>;
+    void set_auditioner(Auditioner a) { audition_ = std::move(a); }
 
     // --- edit commands; each one operation at most ---
     bool separate(std::string& why);
@@ -498,6 +529,23 @@ public:
     // link_marker_locate(). None, recall moves the selection only.
     using Locator = std::function<void(model::Frames frame)>;
     void set_locator(Locator l) { locate_ = std::move(l); }
+    // The Edit window's view stored with a marker (ADR-0137): interface
+    // state kept by `store`, not owned. Recall applies what the marker's
+    // Zoom and Track layout toggles tick, after the locate. `hide` receives
+    // the track ids to hide (ids that no longer exist already dropped); it
+    // is what applies the track layout, since the rows belong to the track
+    // list. With neither wired, a recall moves the position only.
+    using TrackHider = std::function<void(const std::vector<std::uint64_t>& hidden)>;
+    void set_marker_views(MarkerViewStore* store, TrackHider hide) {
+        marker_views_ = store;
+        hide_tracks_ = std::move(hide);
+    }
+    bool marker_has_view(model::Id marker) const;
+    // Captures zoom, left edge, track height and hidden tracks now.
+    bool store_marker_view(model::Id marker, std::string& why);
+    bool clear_marker_view(model::Id marker, std::string& why);
+    // `zoom` true sets the Zoom toggle, false the Track layout one.
+    bool set_marker_view_part(model::Id marker, bool zoom, bool on, std::string& why);
     // The marker drawn under `x` on the marker ruler, in its pixels: a
     // marker's flag, else a selection marker's bar; kNoId over neither.
     model::Id marker_at(double x) const;
@@ -565,6 +613,9 @@ public:
     bool remove_tempo(model::Frames at, std::string& why);
     // On the bar line nearest `near`.
     bool set_meter(model::Frames near, std::uint32_t beats, std::uint32_t note, std::string& why);
+    // One SetSettings with the map replaced, on the Undo Tempo stack
+    // (also the entry for tempo.edit detect, ui/beat).
+    bool submit_tempo(std::vector<model::TempoEntry> next, std::string& why);
     bool tempo_undo(std::string& why);
     bool tempo_redo(std::string& why);
     // What the Tempo dialog and the tempo.edit command take, at the start of
@@ -872,10 +923,10 @@ private:
     Tool tool_ = Tool::Smart;
     GridValue grid_ = GridValue::Beat;
     Selection sel_;
+    SelectionLink* link_ = nullptr;
     struct TempoStep {
         std::vector<model::TempoEntry> before, after;
     };
-    bool submit_tempo(std::vector<model::TempoEntry> next, std::string& why);
     bool tempo_step(bool undo, std::string& why);
     std::vector<TempoStep> tempo_undo_, tempo_redo_;
     Drag drag_;
@@ -895,7 +946,18 @@ private:
     int event_lane_ = 0;
     int repeat_count_ = 1;
     int loop_count_ = 3;
+    void apply_marker_view(model::Id marker);
+    void prune_marker_views();
     Locator locate_;
+    MarkerViewStore* marker_views_ = nullptr;
+    TrackHider hide_tracks_;
+    Auditioner audition_;
+    // View tools (view_tool_gestures.cpp).
+    struct ViewDrag {
+        bool active = false;
+        double x0 = 0, y0 = 0, x = 0, y = 0;
+    };
+    ViewDrag view_drag_;
     uint64_t clipboard_serial_ = 0;
     model::Id spot_request_ = kNoId;
     const SampleSource* samples_ = nullptr;

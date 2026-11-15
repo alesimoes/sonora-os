@@ -17,7 +17,8 @@ WARN = "pre-pr: warning: engine/x.cpp has 900 lines (+3 here); split it"
 class AllowEnv(unittest.TestCase):
     def test_protocol_reservation_allows_the_bump(self):
         self.assertEqual(prepr.allow_env({"protocol": 69, "formats": []}),
-                         {"PRE_PR_ALLOW_PROTOCOL": "1"})
+                         {"PRE_PR_ALLOW_PROTOCOL": "1",
+                          "PRE_PR_PROTOCOL": "69"})
 
     def test_no_reservation_sets_nothing(self):
         self.assertEqual(prepr.allow_env({"protocol": None,
@@ -148,7 +149,8 @@ class DaemonGate(support.DaemonCase):
         o.store.reserve("protocol", o.flow.owner("side"), 68)
         self.assertTrue(self.pump(o, lambda: self.forge.created))
         self.assertEqual(self.forge.pre_pr_envs,
-                         [{"PRE_PR_ALLOW_PROTOCOL": "1"}])
+                         [{"PRE_PR_ALLOW_PROTOCOL": "1",
+                           "PRE_PR_PROTOCOL": "69"}])
 
     def test_unreserved_feature_runs_pre_pr_without_it(self):
         o = self.make()

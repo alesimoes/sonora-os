@@ -4,6 +4,7 @@
 add_library(sonora_control STATIC
   src/automation_writer.cpp
   src/session_commands.cpp
+  src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
   src/engine_control_in_process.cpp
@@ -26,6 +27,7 @@ add_library(sonora_control STATIC
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
+  src/bounce_lossy.cpp
   src/bounce_job.cpp
   src/stems.cpp
   src/stems_job.cpp
@@ -34,6 +36,8 @@ add_library(sonora_control STATIC
   src/render_solo.cpp
   src/consolidate_job.cpp
   src/sample_edit.cpp
+  src/sample_edit_parse.cpp
+  src/sample_edit_pitch.cpp
   src/mix_planner.cpp
   src/space_measure.cpp
 )
@@ -122,6 +126,12 @@ if(UNIX)
   # other tests overruns it (2 of 25 runs beside the native renders).
   set_tests_properties(bounce PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
+  # Opus and Ogg bounces (ADR-0182): an Ogg stream from the render, or, in a
+  # build without the codec, a refusal that names it and writes nothing.
+  add_executable(test_bounce_lossy tests/test_bounce_lossy.cpp)
+  target_link_libraries(test_bounce_lossy PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_lossy COMMAND test_bounce_lossy)
+
   # Export Stems (ADR-0085): the plan, the file names, the refusals, and no
   # folder left by a cancel or a failure; the passes are a fake renderer.
   add_executable(test_stems tests/test_stems.cpp)
@@ -187,6 +197,10 @@ add_executable(test_session_commands tests/test_session_commands.cpp)
 target_link_libraries(test_session_commands PRIVATE sonora_control)
 add_test(NAME session_commands COMMAND test_session_commands)
 
+add_executable(test_varispeed_control tests/test_varispeed_control.cpp)
+target_link_libraries(test_varispeed_control PRIVATE sonora_control)
+add_test(NAME varispeed_control COMMAND test_varispeed_control)
+
 # The control API end to end on the real engine: the conformance suite on
 # InProcessEngine over drivers/fake (a test-only edge, as engine/core's
 # test_record_fake has), the publisher's pacing, and FakeEngine's command
@@ -200,6 +214,16 @@ add_test(NAME control COMMAND test_control)
 # where it flaked beside the other tests (2026-11-07).
 set_tests_properties(control PROPERTIES RUN_SERIAL TRUE)
 set_property(TEST control APPEND PROPERTY LABELS timing)
+
+# Process Selection With through the real server (ADR-0087): Hello's
+# capability, insert= for process_selection only and into the plan; with a
+# real host (below), the print through one insert with the solo seam set.
+add_executable(test_control_process_with tests/test_control_process_with.cpp)
+target_link_libraries(test_control_process_with PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME control_process_with COMMAND test_control_process_with)
+# drivers/fake's real-time thread: alone under `ctest -j`, as control is.
+set_tests_properties(control_process_with PROPERTIES RUN_SERIAL TRUE)
+set_property(TEST control_process_with APPEND PROPERTY LABELS timing)
 
 # The server on a socket (M7), driven by raw platform channels rather than
 # ui/client, so this module's test needs nothing above it: several
@@ -248,6 +272,11 @@ if(UNIX)
   target_link_libraries(test_factory_preset_reader PRIVATE sonora_control)
   add_dependencies(test_factory_preset_reader fake_plugin_host)
   add_test(NAME factory_preset_reader COMMAND test_factory_preset_reader --host $<TARGET_FILE:fake_plugin_host>)
+  # plugin.rescan forgets the reader's Blocked presets (ADR-0144 amendment).
+  add_executable(test_plugin_rescan_presets tests/test_plugin_rescan_presets.cpp)
+  target_link_libraries(test_plugin_rescan_presets PRIVATE sonora_control sonora_backend_fake Threads::Threads)
+  add_dependencies(test_plugin_rescan_presets fake_plugin_host)
+  add_test(NAME plugin_rescan_presets COMMAND test_plugin_rescan_presets --host $<TARGET_FILE:fake_plugin_host>)
   # Wall-clock deadline (a poll with a timeout): alone under `ctest -j`, and
   # one at a time under the sanitizers (tools/local-ci.sh, label timing),
   # where it flaked beside the other tests (2026-11-07).
@@ -308,6 +337,11 @@ if(TARGET sonora-plugin-host)
     add_test(NAME plugin_hosting_${scenario} COMMAND ${_ph} --scenario ${scenario})
     list(APPEND _ph_tests plugin_hosting_${scenario})
   endforeach()
+  add_dependencies(test_control_process_with sonora-plugin-host)
+  add_test(NAME control_process_with_host
+           COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
+  list(APPEND _ph_tests control_process_with_host)
   # native.editors (ADR-0057): the real host, a Sonora EQ and its descriptor.
   get_property(_eq_mono_uri GLOBAL PROPERTY SONORA_NATIVE_eq-mono_LV2_URI)
   if(_eq_mono_uri)

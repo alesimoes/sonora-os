@@ -99,6 +99,7 @@ means a failure leaves the session exactly as it was.
   reproduces, and Import Session Data already solved the hard part.
 
 ## Unverified
+- 2026-11-14: the app wiring is done. `SessionModel` gives its `EditController` the engine folder as the clipboard origin and `make_paste_bring_in` (`ui/qt/src/paste_bring_in.cpp`: planner, then `disk_copier` into this session's folder, run on the UI thread, not a worker); test `ui_paste_wiring`. A paste with the destination folder unknown is refused, held. The two bullets below that name the wiring as pending are closed by this line.
 - The interface wiring (Clipboard's origin folder, the worker, the held
   notice) is the next slice of `ui.editing.commands`; only the planner,
   `bring_in_sources` and `disk_copier` are built and tested here.

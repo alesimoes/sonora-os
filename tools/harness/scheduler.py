@@ -8,7 +8,7 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 
-from harness import shell
+from harness import shell, siblings
 
 try:
     import tomllib
@@ -34,11 +34,6 @@ KIND_OF_STATE = {"ci_fix": "fixer", "qa": "tester", "integrating": "integrator",
 # Claims are held while a task is anywhere between first launch and the PR.
 CLAIMING_STATES = ("building", "bugfix", "qa", "integrating")
 DONE_STATES = ("integrating", "pr_open", "ci_fix", "merged")
-
-
-def default_local_builds(cpus=None):
-    cpus = cpus or os.cpu_count() or 2
-    return max(1, min(4, cpus // 4))
 
 
 def max_agents_cap(env=None):
@@ -71,7 +66,6 @@ class Config:
     max_open_prs: int = 10
     max_ready_unpr: int = 6
     max_active_features: int = 10   # features planned or built at once
-    local_builds: int = field(default_factory=default_local_builds)
     # Work runs (engineer, tester, integrator, fixer, principal) and planner
     # runs (lead, architect, janitor) have separate hourly budgets: short
     # planner wakes must never use up the builders' (2026-11-08).
@@ -106,6 +100,7 @@ class Config:
     # opens a fix task (harness/nightly.py).
     self_update_max_defer_s: float = 600.0   # harness/selfupdate bound
     nightly_workflow: str = "nightly.yml"
+    nightly_workflows: tuple = ("nightly.yml", "nightly-boot.yml")
     nightly_poll_s: float = 900.0
 
     def __post_init__(self):
@@ -184,7 +179,6 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
     running_names = {r.get("name") for r in runs}
     count = {k: sum(1 for r in runs if r["role"] == k)
              for k in POOL_OF_KIND}
-    building = sum(1 for r in runs if r.get("building"))
     working_eng = {}
     for r in runs:
         if r["role"] == "engineer" and r.get("working"):
@@ -192,9 +186,7 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
             working_eng[tr] = working_eng.get(tr, 0) + 1
 
     work = [t for t in tasks if t["kind"] == "work"]
-    by_feature = {}
-    for t in work:
-        by_feature.setdefault(t["feature_id"] or t["id"], []).append(t)
+    by_feature = siblings.by_feature(work)
     # One PR per feature, however many tasks it has.
     open_prs = len({t["feature_id"] or t["id"] for t in work
                     if t["state"] in ("pr_open", "ci_fix")})
@@ -219,17 +211,17 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
         return t["id"] not in running and t["not_before"] <= now
 
     cands = []  # (class, task priority, created, task, kind)
-    eligible_by_track = {}
+    eligible_by_track, held_by_track = {}, {}
     for t in tasks:
         kind = "planner" if t["kind"] == "wake" and t["state"] == "queued" \
             else KIND_OF_STATE.get(t["state"]) if t["kind"] == "work" else None
         if kind in ("engineer", "fixer", "integrator") and t["kind"] == "work"                 and t.get("escalated") and t["state"] != "queued":
             kind = "principal"
         if kind == "engineer" and t["not_before"] >= HOLD:
-            # Waits for another feature: not launchable, but not a gap that
-            # should wake the lead either.
-            eligible_by_track[t["track"]] = \
-                eligible_by_track.get(t["track"], 0) + 1
+            # Waits for another feature to merge: no engineer can start it,
+            # so it must not pass for eligible work and silence the lead
+            # (2026-11-13: one held task kept the DAW track at 0 of 8).
+            held_by_track[t["track"]] = held_by_track.get(t["track"], 0) + 1
             continue
         if kind is None or not ready(t):
             continue
@@ -279,8 +271,10 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
             return False
         if paused_for(pool, t["track"] if kind != "planner" else None):
             return False
-        if kind == "tester" and (count["tester"] >= cfg.max_testers
-                                 or building >= cfg.local_builds):
+        # No gate on runs in the build-slot queue: the lock serialises every
+        # build, and engineers kept that queue full so QA never started
+        # (claude.assistant, 2026-11-14).
+        if kind == "tester" and count["tester"] >= cfg.max_testers:
             return False
         if kind == "principal" and count["principal"] >= cfg.max_principals:
             return False  # waits for the slot; never blocks for it
@@ -393,12 +387,20 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
         elif seats <= 0:
             out.gaps[track] = "cap"
         elif eligible_by_track.get(track, 0) == 0:
-            out.gaps[track] = "no eligible task"
+            # leadwake.allowed bounds these wakes (cooldown, busy features).
+            out.gaps[track] = idle_reason(held_by_track.get(track, 0))
             out.wakes.append(("lead", "pool_under_floor", track))
         else:
             out.gaps[track] = "files claimed or dependencies pending"
     out.seats_free = seats
     return out
+
+
+def idle_reason(held):
+    """The gap of a track with nothing an engineer can start."""
+    if not held:
+        return "no eligible task"
+    return f"no eligible task ({held} held: waits on another feature)"
 
 
 def ready_feature_ids(tasks):
@@ -458,6 +460,11 @@ def _posix(path):
     return p.lower() if re.match(r"^[a-zA-Z]:/", p) else p
 
 
+# Task worktrees live under the daemon checkout; their builds are theirs,
+# not the wake runs' that work in the checkout itself.
+NESTED = "/.claude/worktrees/"
+
+
 def holder_in_list(listing, worktree):
     want = _posix(worktree if re.match(r"^([a-zA-Z]:)?[\\/]", worktree)
                   else os.path.abspath(worktree))
@@ -467,6 +474,7 @@ def holder_in_list(listing, worktree):
         m = re.search(r"cwd=(.*?)\s+cmd=", line)
         cwd = m.group(1) if m else ""
         cwd = _posix(cwd)
-        if cwd and (cwd == want or cwd.startswith(want + "/")):
+        if cwd and (cwd == want or (cwd.startswith(want + "/") and
+                                    not cwd.startswith(want + NESTED))):
             return True
     return False

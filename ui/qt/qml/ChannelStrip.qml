@@ -73,6 +73,11 @@ Rectangle {
     readonly property real capValue: trimMode ? shownTrim : shownGain
     property real pan: 0
     property bool hasPan: true
+    // Two channels or more: the one value is a balance between left and
+    // right (as the engine's pan_gains treats it), drawn with end marks.
+    // Set by the host that knows the track's channel count; 1 until then.
+    property int channels: 1
+    readonly property bool stereo: !isBus && channels >= 2
     property bool selected: false
     // Null where no insert slots are wired (the shell's routing test).
     property InsertModel inserts: null
@@ -107,6 +112,26 @@ Rectangle {
     readonly property color groupColour: Theme.paletteColour((groupIndex * 5 + 3) % 16)
     // Another track's solo silences this one; a console shows that, so does
     // this. SessionModel applies the engine's rule, solo safe included.
+    // The Master's output pair (IoSetupModel, SetMonitorBus): a click takes
+    // the next pair no output path plays on; a refusal is a held notice.
+    property IoSetupModel io: null
+    readonly property var masterPairs: io !== null && isBus ? io.pairs : []
+    readonly property string masterPairText: {
+        for (let i = 0; i < masterPairs.length; ++i) {
+            if (masterPairs[i].pair === io.masterPair) return masterPairs[i].text
+        }
+        return "Out " + (io !== null ? io.masterPair + 1 : "")
+    }
+    function nextMasterPair() {
+        const n = masterPairs.length
+        let at = 0
+        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === io.masterPair) at = i
+        for (let k = 1; k <= n; ++k) {
+            const p = masterPairs[(at + k) % n]
+            if (!p.taken || p.pair === io.masterPair) { io.setMasterPair(p.pair); return }
+        }
+    }
+    readonly property bool implicitlySoloed: !isBus && session.implicitSolos[track] === true
     readonly property bool implicitlyMuted: !isBus && session.implicitMutes[track] === true
     // R, I, S and M share the strip's width: eighteen tracks across a
     // laptop screen leave about 70 px a strip.
@@ -275,7 +300,8 @@ Rectangle {
             }
         }
 
-        // Pan: a bar filled from the centre toward the side it leans.
+        // Pan: a bar filled from the centre toward the side it leans. A
+        // stereo strip reads it as a balance: centre detent and L / R marks.
         Item {
             visible: strip.hasPan
             anchors.horizontalCenter: parent.horizontalCenter
@@ -297,6 +323,20 @@ Rectangle {
                 }
                 Rectangle { x: panTrack.width / 2; width: 1; height: parent.height; color: Theme.textTertiary }
             }
+            Item {
+                objectName: strip.stereo ? "balanceMarks" + strip.track : ""
+                visible: strip.stereo
+                anchors.fill: parent
+                Rectangle { x: parent.width / 2; width: 2; height: 12; color: Theme.textSecondary }
+                Text {
+                    anchors { left: parent.left; bottom: parent.bottom }
+                    text: "L"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
+                }
+                Text {
+                    anchors { right: parent.right; bottom: parent.bottom }
+                    text: "R"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
+                }
+            }
             ValueField {
                 id: panField
                 objectName: strip.isBus ? "" : "panValue" + strip.track
@@ -310,12 +350,12 @@ Rectangle {
                 editable: strip.mixer !== null
                 onSubmitted: (t) => { if (strip.mixer.setPanText(strip.track, t)) panField.finish() }
             }
-            // The bar and the space around it; the value below is a field.
             MouseArea {
                 objectName: strip.isBus ? "" : "panArea" + strip.track
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: 14
                 property real lastX: 0
+                property bool holding: false
                 onPressed: (m) => {
                     lastX = m.x
                     if (m.modifiers & Qt.AltModifier) {
@@ -325,7 +365,6 @@ Rectangle {
                         strip.mixer.beginPan(strip.track)
                     }
                 }
-                property bool holding: false
                 function finish() {
                     if (holding) strip.mixer.endPan(strip.track)
                     holding = false
@@ -370,6 +409,7 @@ Rectangle {
                 objectName: "solo" + strip.track
                 implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
                 soloed: strip.soloed
+                implicit: strip.implicitlySoloed
                 safe: strip.soloSafe
                 padlockName: strip.isBus ? "" : "soloSafe" + strip.track
                 onClicked: (m) => {
@@ -512,9 +552,9 @@ Rectangle {
         visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
         bold: false
         fontPx: Theme.textCaption
-        text: strip.isBus ? "Out" : info !== null ? info.output : ""
-        available: !strip.isBus
-        onClicked: strip.sends.openOutputChooser(strip.track)
+        text: strip.isBus ? strip.masterPairText : info !== null ? info.output : ""
+        available: !strip.isBus || strip.masterPairs.length > 1
+        onClicked: strip.isBus ? strip.nextMasterPair() : strip.sends.openOutputChooser(strip.track)
     }
 
     // --- fader and meter ---

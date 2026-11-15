@@ -11,11 +11,20 @@ import re
 import subprocess
 import tempfile
 
-from harness import branch_tip, forge_push, prepr, shell
+from harness import branch_tip, forge_push, prepr, runtime_files, shell
 
 
 class ForgeError(Exception):
     pass
+
+
+class ForgeConflict(ForgeError):
+    """The branch conflicts with its remote copy: for the integrator, not a
+    retry."""
+
+    def __init__(self, msg, paths):
+        super().__init__(msg)
+        self.paths = list(paths)
 
 
 class RateLimited(ForgeError):
@@ -101,6 +110,10 @@ class Forge:
         on a local train/ branch, so another worktree may hold the name)."""
         raise NotImplementedError
 
+    def commit_all(self, worktree, message):
+        """Stage and commit every change in `worktree`."""
+        raise NotImplementedError
+
     def close_pr(self, pr, comment):
         raise NotImplementedError
 
@@ -142,6 +155,11 @@ class Forge:
     def changed_files(self, base, branch):
         """Paths `branch` changed since `base` (harness/branch_tip.py), or
         None when that cannot be told."""
+        raise NotImplementedError
+
+    def differs_from_main(self, branch, paths):
+        """Those of `paths` whose content on `branch` differs from
+        origin/main, or None when that cannot be told."""
         raise NotImplementedError
 
 
@@ -186,12 +204,16 @@ class GhForge(Forge):
     def _ok(self, argv, cwd=None, timeout=120):
         r = self.run(argv, cwd or self.root, timeout)
         if r.returncode:
-            self._raise(argv, r.stderr)
+            # git prints CONFLICT lines on stdout: keep both streams.
+            self._raise(argv, r.stderr, r.stdout)
         return r.stdout
 
     @staticmethod
-    def _raise(argv, stderr):
-        msg = f"{' '.join(argv[:3])}: {stderr.strip()[:300]}"
+    def _raise(argv, stderr, stdout=""):
+        text = (stderr or "").strip()
+        if (stdout or "").strip():
+            text = (text + " " + stdout.strip()).strip()
+        msg = f"{' '.join(argv[:3])}: {text[:600]}"
         if any(p.lower() in stderr.lower() for p in RATE_PATTERNS):
             raise RateLimited(msg)
         raise ForgeError(msg)
@@ -246,8 +268,11 @@ class GhForge(Forge):
     def push(self, worktree, branch):
         def ok(argv, cwd, timeout):
             return self._ok(argv, cwd, timeout)
-        return forge_push.push_feature_branch(ok, worktree, branch,
-                                              self.base_ref)
+        try:
+            return forge_push.push_feature_branch(ok, worktree, branch,
+                                                  self.base_ref)
+        except forge_push.MergeConflict as e:
+            raise ForgeConflict(str(e), e.paths)
 
     def create_pr(self, branch, base, title, body):
         fd, path = tempfile.mkstemp(prefix="orch-prbody-", suffix=".md")
@@ -367,6 +392,12 @@ class GhForge(Forge):
         self._ok(["git", "push", "origin", f"HEAD:refs/heads/{branch}"],
                  worktree, timeout=300)
 
+    def commit_all(self, worktree, message):
+        runtime_files.stage_all(lambda a: self._ok(a, worktree, timeout=60))
+        trailer = "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+        self._ok(["git", "commit", "-q", "-m", message, "-m", trailer],
+                 worktree, timeout=60)
+
     def close_pr(self, pr, comment):
         self._ok(["gh", "pr", "close", str(pr), "--comment", comment],
                  timeout=60)
@@ -472,6 +503,9 @@ class GhForge(Forge):
 
     def changed_files(self, base, branch):
         return branch_tip.changed_files(self.run, self.root, base, branch)
+
+    def differs_from_main(self, branch, paths):
+        return branch_tip.differs_from_main(self.run, self.root, branch, paths)
 
     def pre_pr(self, worktree, env=None):
         script = os.path.join(worktree, "tools", "pre-pr.sh")
