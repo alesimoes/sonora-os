@@ -21,6 +21,7 @@
 #include <functional>
 
 #include "insert_controller.h"
+#include "insert_editor_controller.h"
 #include "insert_key_controller.h"
 
 namespace sonora::ui {
@@ -78,6 +79,10 @@ class InsertModel : public QObject {
     Q_PROPERTY(QString telemetryState READ telemetryState NOTIFY telemetryChanged)
     // A/B compare: "A" or "B".
     Q_PROPERTY(QString compareSlot READ compareSlot NOTIFY compareChanged)
+    // The panel's insert's own editor (ADR-0088): {available, state
+    // ("closed", "opening", "open", "failed"), banner ("none", "opening",
+    // "open", "unsupported", "closed"), text, offerGeneric}.
+    Q_PROPERTY(QVariantMap panelEditor READ panelEditor NOTIFY editorChanged)
 
 public:
     InsertModel(TimelineDocument& doc, SessionModel& session, QObject* parent = nullptr);
@@ -121,6 +126,16 @@ public:
 
     // From ShellModel's tick, one PluginTelemetry frame of the engine.
     void onTelemetry(const api::PluginTelemetry& t);
+    // Plug-in editors (insert_model_editor.cpp): where the commands go, and
+    // whether the engine announced plugin.editor; then each PluginEditor
+    // event from the tick.
+    void setEditorLink(InsertEditorController::Sender send, InsertEditorController::Capability available);
+    void onEditorEvent(const EngineEvent& e);
+    InsertEditorController& editors() { return editor_; }
+    QVariantMap panelEditor() const;
+    // The panel's Editor button, and putting its held banner away.
+    Q_INVOKABLE void toggleEditor();
+    Q_INVOKABLE void dismissEditorBanner();
     // For tests: the clock the staleness of a frame is judged by, in ns.
     void setClock(std::function<uint64_t()> now) { now_ns_ = std::move(now); }
     // The panel's A/B button: plays the other parameter set (see
@@ -179,6 +194,7 @@ signals:
     void panelValuesChanged();
     void telemetryChanged();
     void compareChanged();
+    void editorChanged();
 
 private:
     void refresh();
@@ -192,6 +208,12 @@ private:
 
     InsertController ctl_;
     InsertKeyController key_{ctl_};
+    InsertEditorController::Sender editor_send_;
+    InsertEditorController::Capability editor_available_;
+    InsertEditorController editor_{
+        ctl_,
+        [this](const std::string& c, const CommandContext& ctx) { return editor_send_ ? editor_send_(c, ctx) : 0; },
+        [this]() { return editor_available_ && editor_available_(); }};
     SessionModel& session_;
     QVariantList strips_;
     QVariantMap summary_;   // the other properties, as last published
