@@ -249,6 +249,10 @@ public:
         uint32_t latency_outputs = 2;
         // The outputs the backend was opened with (Hello::output_count).
         uint32_t output_count = 2;
+        // The Preferences values (ADR-0204), outliving the server; engine/app
+        // passes the file it read at start. Null: an EngineSettingsSet is
+        // refused NotStored and Hello is followed by no report.
+        api::EngineSettingsStore* settings = nullptr;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -408,6 +412,10 @@ private:
     void write_frames(Client& client, const std::vector<Frame>& frames);
     void refuse(ClientId id, const std::string& why);
     void handle(ClientId from, const std::string& bytes);
+    // EngineSettingsSet (engine_settings_commands.cpp): stored or refused
+    // whole, the autosave interval and the backup count applied at once.
+    void handle_settings(ClientId from, const std::string& bytes);
+    void send_settings_report(Client& client);
     void tick();
     // To every client.
     void send(const std::string& bytes);
