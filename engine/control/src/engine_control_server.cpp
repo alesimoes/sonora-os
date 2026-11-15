@@ -1973,6 +1973,7 @@ void EngineControlServer::greet(ClientId id) {
           &recovery_offer_, &bounce_, &render_event_, &consolidate_}) {
         if (!e->empty()) send_to(client, *e);
     }
+    send_settings_report(client);
 }
 
 void EngineControlServer::send_catalog(Client& client) {
@@ -3203,6 +3204,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             show_inserts(m.action == api::ModelAction::Load);
             warn_midi_budget();
         }
+        return;
+    }
+
+    if (type == api::wire::Type::EngineSettingsSet) {
+        handle_settings(from, bytes);
         return;
     }
 
