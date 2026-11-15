@@ -290,11 +290,12 @@ std::string autosave_file_of(const std::string& session_file) {
     const bool in_backups = plain(file.parent_path()).filename() == kBackupsDir;
     const char* const suffix = ".autosave.sonora";
     // An autosave opened from the backups folder autosaves onto itself.
-    if (in_backups && ends_with(name, suffix) && name.size() > std::strlen(suffix)) return plain(file).string();
+    if (in_backups && ends_with(name, suffix) && name.size() > std::strlen(suffix)) return plain(file).generic_string();
     std::string stem = file.stem().string();
     if (in_backups) rotated_backup_stem(name, stem);
     // Per session file: two files in one folder must not share an autosave.
-    return (folder / kBackupsDir / (stem + suffix)).string();
+    // Qt's separator form, as the interface's own autosave_file_of() answers.
+    return (folder / kBackupsDir / (stem + suffix)).generic_string();
 }
 
 bool rotated_backup_name(const std::string& name, const std::string& stem) {

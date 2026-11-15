@@ -1964,28 +1964,36 @@ bool full_disk(const std::string&, const std::string&, const Snapshot&, std::str
 // #164 review: the interface finds the autosave the engine writes, so its
 // regex and common/session_files' rotated_backup_stem() must not drift.
 int test_autosave_names_agree() {
+    // Rooted where the platform roots paths: "/s" alone is not absolute on Windows.
+#ifdef _WIN32
+    const std::string root = "C:/s";
+#else
+    const std::string root = "/s";
+#endif
     const char* const files[] = {
-        "/s/Mix/Mix.sonora",
-        "/s/Mix/Song alt.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000.sonora",
-        "/s/Mix/Session File Backups/Song alt.20270115-080000-2.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-123456.sonora",
-        "/s/Mix/Session File Backups/v1.2.20270115-080000-17.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-1.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-02.sonora",
-        "/s/Mix/Session File Backups/Mix.20270115-080000-1234567.sonora",
-        "/s/Mix/Session File Backups/Mix.v3.sonora",
-        "/s/Mix/Session File Backups/Mix.autosave.sonora",
-        "/s/Mix/Session File Backups/Mix.autosave.recovered-20270115-080000.sonora",
+        "/Mix/Mix.sonora",
+        "/Mix/Song alt.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000.sonora",
+        "/Mix/Session File Backups/Song alt.20270115-080000-2.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-123456.sonora",
+        "/Mix/Session File Backups/v1.2.20270115-080000-17.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-1.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-02.sonora",
+        "/Mix/Session File Backups/Mix.20270115-080000-1234567.sonora",
+        "/Mix/Session File Backups/Mix.v3.sonora",
+        "/Mix/Session File Backups/Mix.autosave.sonora",
+        "/Mix/Session File Backups/Mix.autosave.recovered-20270115-080000.sonora",
     };
-    for (const char* f : files) {
+    for (const char* name : files) {
+        const std::string f = root + name;
         const std::string engine = sonora::session_files::autosave_file_of(f);
-        const std::string ui = sonora::ui::autosave_file_of(QString::fromUtf8(f)).toStdString();
-        if (engine != ui) std::fprintf(stderr, "autosave of %s: engine %s, interface %s\n", f, engine.c_str(), ui.c_str());
+        const std::string ui = sonora::ui::autosave_file_of(QString::fromStdString(f)).toStdString();
+        if (engine != ui) std::fprintf(stderr, "autosave of %s: engine %s, interface %s\n", f.c_str(), engine.c_str(), ui.c_str());
         OK(engine == ui);
     }
-    OK(sonora::ui::autosave_file_of(QStringLiteral("/s/Mix/Session File Backups/Song alt.20270115-080000-2.sonora")) ==
-       QStringLiteral("/s/Mix/Session File Backups/Song alt.autosave.sonora"));
+    const QString qroot = QString::fromStdString(root);
+    OK(sonora::ui::autosave_file_of(qroot + QStringLiteral("/Mix/Session File Backups/Song alt.20270115-080000-2.sonora")) ==
+       qroot + QStringLiteral("/Mix/Session File Backups/Song alt.autosave.sonora"));
     return 0;
 }
 
