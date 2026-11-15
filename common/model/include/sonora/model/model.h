@@ -985,6 +985,10 @@ struct TrackMix {
     // (no file, playback heard) and records in plain takes as any other.
     // Audio tracks only; saved and not undoable, like `monitor`.
     bool track_punch = true;
+    // Pro Tools' Record Safe (ADR-0245): the track cannot be record-armed, so
+    // an Arm All or a stray arm key never records over a finished take.
+    // Audio tracks only; saved and not undoable, like `track_punch`.
+    bool record_safe = false;
     bool operator==(const TrackMix& o) const;
 };
 

@@ -202,7 +202,8 @@ bool read_midi_region_value(Reader& rd, const Value& v, const std::string& p, Mi
 bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& m) {
     if (!rd.keys(v, p,
                  {"track", "input", "monitor", "gain_db", "pan", "mute", "solo", "solo_safe",
-                  "midi_input", "midi_output", "automation", "track_punch"}) ||
+                  "midi_input", "midi_output", "automation", "track_punch",
+                  "record_safe"}) ||
         !rd.id(v, p, "track", m.track)) {
         return false;
     }
@@ -220,7 +221,8 @@ bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& 
            rd.flag(v, p, "mute", m.mute) && rd.flag(v, p, "solo", m.solo) &&
            rd.flag(v, p, "solo_safe", m.solo_safe) && read_routing(rd, v, p, m.midi) &&
            rd.choice(v, p, "automation", kAutomationModes, m.automation) &&
-           rd.flag(v, p, "track_punch", m.track_punch);
+           rd.flag(v, p, "track_punch", m.track_punch) &&
+           rd.flag(v, p, "record_safe", m.record_safe);
 }
 
 bool read_points(Reader& rd, const Value& obj, const std::string& p,
