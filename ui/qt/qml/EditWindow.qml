@@ -798,6 +798,8 @@ Item {
         sourceComponent: TrackListWindow {
             objectName: "trackListWindow"
             views: trackListLoader.views
+            session: edit.session
+            shell: edit.shell
             mover: trackListLoader
         }
     }

@@ -31,6 +31,7 @@
 #include "automation_edit.h"
 #include "sonora/model/arrangement.h"
 #include "edit_clipboard.h"
+#include "nudge_controller.h"
 #include "peak_source.h"
 #include "sample_view.h"
 #include "strip_silence.h"
@@ -271,6 +272,8 @@ public:
     void set_tool(Tool t) { tool_ = t; }
     void next_tool();
     GridValue grid() const { return grid_; }
+    NudgeController& nudge_controller() { return nudge_; }
+    const NudgeController& nudge_controller() const { return nudge_; }
     void set_grid(GridValue g) { grid_ = g; }
     bool grid_lines() const { return mode_ == EditMode::Grid; }
     // Pro Tools' Automation Follows Edit (Options menu), on by default as
@@ -907,6 +910,7 @@ private:
     std::string follow_notice_;
     Tool tool_ = Tool::Smart;
     GridValue grid_ = GridValue::Beat;
+    NudgeController nudge_;
     Selection sel_;
     SelectionLink* link_ = nullptr;
     struct TempoStep {

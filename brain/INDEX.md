@@ -102,3 +102,4 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0199](decisions/ADR-0199-offline-close-out.md) — **Accepted** (2026-11-14). plugins.offline close-out: Process Selection With is complete end to end (one insert, real time); faster-than-real-time hosts stay out of scope, measurement handed to the researcher (ADR-0087 Unverified).
 - ADR-0190: varispeed control is the catalog command transport.varispeed, no protocol bump
 - [ADR-0210](decisions/ADR-0210-nudge-value-wiring.md) — **Accepted** (2026-11-15). Nudge value wired into EditController, SessionModel and the toolbar; command nudge.value.next, unbound.
+- [ADR-0234](decisions/ADR-0234-punch-loop-trackpunch-rolls-drag.md) - Accepted. ui.record.punch_loop: the TP button on armed track headers lights from the replica's track_punch (SessionModel.trackPunches); Option-drag roll deferred to a follow-up.

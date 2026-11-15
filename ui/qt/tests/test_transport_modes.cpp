@@ -238,6 +238,30 @@ void test_refusal_during_take_is_held() {
     OK(r.model.recordRefusal().isEmpty());
 }
 
+// --- the TP header button: lit from the replica's track_punch only -----------
+
+void test_track_punch_lights_from_replica() {
+    Rig r(quiet_session());
+    if (r.root == nullptr) return;
+    // TrackPunch is on by default (ADR-0043).
+    const QList<bool> start = r.session.trackPunches();
+    OK(!start.isEmpty() && start[0]);
+    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 0);
+    OK(!r.session.trackPunches()[0]);
+    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 0);
+    OK(r.session.trackPunches()[0]);
+    // A refused toggle (no such track) moves nothing.
+    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 99);
+    OK(r.session.trackPunches() == start);
+    // An engine-side change reaches the property through the document alone.
+    std::string why;
+    model::TrackMix mix = r.session.controller().snapshot().mix.tracks.front();
+    mix.track_punch = false;
+    OK(r.document.submit(model::SetMix{mix}, why));
+    r.session.documentUpdated();
+    OK(!r.session.trackPunches()[0]);
+}
+
 // --- the Pro Tools chords resolve to the commands the buttons send ------------
 
 void test_chords_resolve_to_commands() {
@@ -268,6 +292,7 @@ int main(int argc, char** argv) {
     test_switches_send_and_reflect();
     test_bar_chips_follow_the_replica();
     test_refusal_during_take_is_held();
+    test_track_punch_lights_from_replica();
     test_chords_resolve_to_commands();
     if (failures != 0) {
         std::fprintf(stderr, "test_ui_transport_modes: %d failure(s)\n", failures);

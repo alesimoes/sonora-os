@@ -166,6 +166,7 @@ class SessionModel : public QObject {
     // Per strip, whether the track is in Input mode (Pro Tools' TrackInput,
     // the "I" button); Auto and Off are not.
     Q_PROPERTY(QList<bool> inputMonitors READ inputMonitors NOTIFY mixChanged)
+    Q_PROPERTY(QList<bool> trackPunches READ trackPunches NOTIFY mixChanged)
     Q_PROPERTY(QList<bool> implicitMutes READ implicitMutes NOTIFY mixChanged)
     // Tracks a soloed bus makes audible, ADR-0024 section 4; the aux strips' are
     // SendModel::auxes()[i].implicitSolo.
@@ -525,6 +526,7 @@ public:
     QList<bool> soloSafes() const;
     QStringList automationModes() const;
     QList<bool> inputMonitors() const;
+    QList<bool> trackPunches() const;
     // Per strip, whether another track's solo silences it: some track is
     // soloed, this one is not, and it is not solo safe. The engine's rule
     // (Session::process()), so the Mix window's outline says what is heard.
