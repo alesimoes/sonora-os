@@ -54,6 +54,14 @@ add_test(NAME engine_settings_refusal
   COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:sonora-engine>
           -DDIR=${CMAKE_CURRENT_BINARY_DIR}/settings_refusal
           -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine_settings_refusal.cmake)
+# The record folder at start (ADR-0204 amendment of 2026-11-15): an
+# unusable one is said and falls back; a usable one takes the session.
+add_test(NAME engine_record_folder_start
+  COMMAND ${CMAKE_COMMAND} -DENGINE=$<TARGET_FILE:sonora-engine>
+          -DDIR=${CMAKE_CURRENT_BINARY_DIR}/record_folder_start
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine_record_folder_start.cmake)
+set_tests_properties(engine_record_folder_start PROPERTIES
+  SKIP_REGULAR_EXPRESSION "cannot lock memory")
 
 # One session folder, one engine (the folder lock, common/platform).
 add_test(NAME engine_two_engines_one_session

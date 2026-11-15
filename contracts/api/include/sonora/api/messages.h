@@ -255,7 +255,14 @@ namespace sonora::api {
 //   command track.toggle_record_safe flips it. The engine refuses
 //   track.toggle_arm on a safe track and track.arm_all passes it by. A peer
 //   of 74 or lower refuses the key, so it is refused at Hello.
-constexpr uint32_t kProtocolVersion = 75;
+// 76 (ADR-0204 amendment of 2026-11-15, the default record folder; the
+//   coordinator reserved it, 74 being #817's and 75 #824's): EngineSettings
+//   carries `record_folder` after the buffer, SettingsRefusal has
+//   RecordFolder (7) and the report's pending flags
+//   kSettingsPendingRecordFolder, which an older decoder refuses as
+//   unknown. A peer of 75 or lower is refused at Hello, so neither side
+//   meets a settings message of the other length.
+constexpr uint32_t kProtocolVersion = 76;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

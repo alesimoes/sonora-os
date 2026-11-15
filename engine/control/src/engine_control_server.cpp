@@ -1698,7 +1698,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
         namespace fs = std::filesystem;
         const fs::path t(file);
         std::error_code ec;
-        if (opts_.sessions_root.empty()) {
+        if (new_session_root().empty()) {
             why = "this engine has no sessions folder to make a session from a template in";
             return false;
         }
@@ -1738,7 +1738,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     ActiveFolder::Kind kind = ActiveFolder::Kind::Named;
     // A new session in a fresh Untitled folder; one with nothing in it yet
     // is as good as a new one, and is kept.
-    const bool new_folder = file.empty() && !opts_.sessions_root.empty() &&
+    const bool new_folder = file.empty() && !new_session_root().empty() &&
                             (!folder_->fresh() || !template_folder.empty());
     if (!file.empty()) {
         const fs::path p(file);
@@ -1758,7 +1758,9 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
             }
             // Entered Untitled, the first Save would rename it: only a
             // session folder, never any directory such as ~/Music.
-            if (!fs::is_directory(p / "Audio Files", ec) && !folder_of_root(p, opts_.sessions_root)) {
+            if (!fs::is_directory(p / "Audio Files", ec) && !folder_of_root(p, opts_.sessions_root) &&
+                !(folder_of_root(p, opts_.record_folder) &&
+                  ActiveFolder::untitled_name(p.lexically_normal().filename().string()))) {
                 why = file + " is not a session folder: it has no \"Audio Files\" folder";
                 return false;
             }
@@ -1790,7 +1792,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     }
     if (new_folder) {
         // Made only now, so a refused document leaves no folder behind.
-        folder = ActiveFolder::make_untitled(opts_.sessions_root, why);
+        folder = make_new_session_folder(why);
         if (folder.empty()) {
             why = "the new session's folder could not be made: " + why;
             return false;

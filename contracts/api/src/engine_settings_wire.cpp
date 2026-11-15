@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The engine settings pair on the wire (protocol 71, ADR-0204). Its own file
+// The engine settings pair on the wire (protocol 71, ADR-0204; the record
+// folder from 76, after the buffer). Its own file
 // so wire.cpp does not grow: the layout is wire.cpp's (a type byte, then the
 // fields little-endian, a string as a u32 length and its bytes), and the
-// messages are fixed apart from two strings, so a small reader of its own is
+// messages are fixed apart from three strings, so a small reader of its own is
 // shorter than sharing wire.cpp's.
 #include <string>
 
@@ -29,6 +30,7 @@ void put_settings(std::string& out, const EngineSettings& s) {
     put(out, s.automatch_ms, 4);
     put_str(out, s.device_id);
     put(out, s.buffer_frames, 4);
+    put_str(out, s.record_folder);
 }
 
 class Reader {
@@ -66,7 +68,8 @@ public:
     }
     bool settings(EngineSettings& s) {
         return u32(s.autosave_interval_s) && u32(s.backup_count) && u32(s.automatch_ms) &&
-               str(s.device_id, kMaxDeviceIdBytes, "an audio device id") && u32(s.buffer_frames);
+               str(s.device_id, kMaxDeviceIdBytes, "an audio device id") && u32(s.buffer_frames) &&
+               str(s.record_folder, kMaxRecordFolderBytes, "a record folder");
     }
     bool done() {
         if (pos_ != in_.size()) return fail(std::to_string(in_.size() - pos_) + " bytes left over");

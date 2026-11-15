@@ -142,6 +142,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/track_view_model.h src/track_view_model.cpp
   src/preferences.h src/preferences.cpp
   src/automatch_preference.h src/automatch_preference.cpp
+  src/folder_picker.h src/folder_picker.cpp
   src/transport_prefs.h src/transport_prefs.cpp
   src/import_model.h src/import_model.cpp
   src/session_import_model.h src/session_import_model.cpp
@@ -210,7 +211,7 @@ set(SONORA_UI_QML_FILES
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
-  qml/EditorStatusBanner.qml
+  qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -491,6 +492,13 @@ add_executable(test_ui_preferences_automatch tests/test_preferences_automatch.cp
 target_link_libraries(test_ui_preferences_automatch PRIVATE sonora_ui_session Qt6::Test)
 add_test(NAME ui_preferences_automatch COMMAND test_ui_preferences_automatch)
 set_target_properties(test_ui_preferences_automatch PROPERTIES AUTOMOC ON)
+# The record folder row and its chooser (ADR-0204 amendment of 2026-11-15).
+add_executable(test_ui_preferences_record_folder tests/test_preferences_record_folder.cpp)
+target_link_libraries(test_ui_preferences_record_folder PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_preferences_record_folder PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_preferences_record_folder COMMAND test_ui_preferences_record_folder)
+set_tests_properties(ui_preferences_record_folder PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Click / Count Off at start (ADR-0075): the pure plan and the version-1 file.
 add_executable(test_ui_transport_prefs tests/test_transport_prefs.cpp)
 target_link_libraries(test_ui_transport_prefs PRIVATE sonora_ui_session Qt6::Test)

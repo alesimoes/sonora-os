@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The engine's preferences (ADR-0204, protocol 71): one message pair carries
-// all five, so adding the rest of the Preferences window costs one bump.
+// The engine's preferences (ADR-0204, protocol 71; the record folder came in
+// 76): one message pair carries them all, so adding the rest of the
+// Preferences window costs one bump.
 //
 // The engine validates a set whole and stores it whole: a value out of range
 // refuses the request with a reason the operator sees, and nothing is
@@ -29,6 +30,8 @@ inline constexpr uint32_t kMaxBufferFrames = 8192;
 // A PipeWire node name or an ALSA "hw:CARD=...,DEV=..." id; no real one comes
 // near it.
 inline constexpr std::size_t kMaxDeviceIdBytes = 256;
+// Linux's PATH_MAX: a longer folder could not be opened anyway.
+inline constexpr std::size_t kMaxRecordFolderBytes = 4096;
 
 struct EngineSettings {
     uint32_t autosave_interval_s = 60;
@@ -36,11 +39,16 @@ struct EngineSettings {
     uint32_t automatch_ms = 250;  // SessionConfig::touch_return_ms
     std::string device_id;        // empty: the system's default device
     uint32_t buffer_frames = 0;   // 0: the backend's default period
+    // Protocol 76 (ADR-0204 amendment of 2026-11-15): the absolute folder a
+    // new session's own folder is made in, so its takes are recorded there.
+    // An open session keeps the folder it has, and no take is ever moved.
+    // Empty: the engine's sessions folder, as before 76.
+    std::string record_folder;
 
     bool operator==(const EngineSettings& o) const {
         return autosave_interval_s == o.autosave_interval_s && backup_count == o.backup_count &&
                automatch_ms == o.automatch_ms && device_id == o.device_id &&
-               buffer_frames == o.buffer_frames;
+               buffer_frames == o.buffer_frames && record_folder == o.record_folder;
     }
     bool operator!=(const EngineSettings& o) const { return !(*this == o); }
 };
@@ -57,8 +65,35 @@ enum class SettingsRefusal : uint32_t {
     // Valid, but the engine could not keep them (its preferences file could
     // not be written); nothing changed.
     NotStored = 6,
+    // Protocol 76: not an absolute folder, or (the engine's own check, on its
+    // control thread) one it cannot make or write in.
+    RecordFolder = 7,
 };
-inline constexpr uint32_t kLastSettingsRefusal = static_cast<uint32_t>(SettingsRefusal::NotStored);
+inline constexpr uint32_t kLastSettingsRefusal =
+    static_cast<uint32_t>(SettingsRefusal::RecordFolder);
+
+// "/..." on Linux; "C:\...", "C:/..." or "\\server\..." for the
+// Windows port (ADR-0008). Checked by text so this header needs no
+// <filesystem>: everything that includes messages.h includes it.
+inline bool is_absolute_folder(const std::string& path) {
+    if (path.empty()) return false;
+    if (path[0] == '/') return true;
+    if (path.size() >= 2 && path[0] == '\\' && path[1] == '\\') return true;
+    const char d = path[0];
+    return path.size() >= 3 && ((d >= 'A' && d <= 'Z') || (d >= 'a' && d <= 'z')) &&
+           path[1] == ':' && (path[2] == '\\' || path[2] == '/');
+}
+
+// The words for a text value holding a control byte, or empty.
+inline std::string control_byte_in(const std::string& text, const char* what) {
+    for (const char c : text) {
+        const auto u = static_cast<unsigned char>(c);
+        if (u < 0x20 || u == 0x7F) {
+            return std::string(what) + " holds control byte " + std::to_string(u);
+        }
+    }
+    return {};
+}
 
 // EngineSettingsReport::pending: stored values the running engine does not
 // use yet. AutoMatch is a session's construction-time setting, so it waits
@@ -66,8 +101,15 @@ inline constexpr uint32_t kLastSettingsRefusal = static_cast<uint32_t>(SettingsR
 // engine start (ADR-0204 section 4).
 inline constexpr uint32_t kSettingsPendingSessionOpen = 1u << 0;
 inline constexpr uint32_t kSettingsPendingRestart = 1u << 1;
+// Protocol 76: the record folder held is not the one new sessions go to.
+// The engine started with it unusable (a drive not plugged in), or a
+// --sessions flag overrides it for the run: new sessions go to the sessions
+// folder, and the window must not say they go to the record folder. A set
+// that keeps the folder checks it again and takes it once it can be used
+// (unless --sessions holds); a set that changes it takes it at once.
+inline constexpr uint32_t kSettingsPendingRecordFolder = 1u << 2;
 inline constexpr uint32_t kSettingsPendingFlags =
-    kSettingsPendingSessionOpen | kSettingsPendingRestart;
+    kSettingsPendingSessionOpen | kSettingsPendingRestart | kSettingsPendingRecordFolder;
 
 // None, with `reason` cleared, when every value is in range; otherwise the
 // first value out of range and words naming it, its value and its range.
@@ -94,13 +136,8 @@ inline SettingsRefusal validate(const EngineSettings& s, std::string& reason) {
                  " bytes is over the cap of " + std::to_string(kMaxDeviceIdBytes);
         return SettingsRefusal::DeviceId;
     }
-    for (const char c : s.device_id) {
-        const auto u = static_cast<unsigned char>(c);
-        if (u < 0x20 || u == 0x7F) {
-            reason = "audio device id holds control byte " + std::to_string(u);
-            return SettingsRefusal::DeviceId;
-        }
-    }
+    reason = control_byte_in(s.device_id, "audio device id");
+    if (!reason.empty()) return SettingsRefusal::DeviceId;
     if (s.buffer_frames != 0 &&
         (s.buffer_frames < kMinBufferFrames || s.buffer_frames > kMaxBufferFrames)) {
         reason = "buffer of " + std::to_string(s.buffer_frames) +
@@ -108,12 +145,26 @@ inline SettingsRefusal validate(const EngineSettings& s, std::string& reason) {
                  " to " + std::to_string(kMaxBufferFrames);
         return SettingsRefusal::BufferFrames;
     }
+    if (!s.record_folder.empty()) {
+        if (s.record_folder.size() > kMaxRecordFolderBytes) {
+            reason = "record folder of " + std::to_string(s.record_folder.size()) +
+                     " bytes is over the cap of " + std::to_string(kMaxRecordFolderBytes);
+            return SettingsRefusal::RecordFolder;
+        }
+        reason = control_byte_in(s.record_folder, "record folder");
+        if (!reason.empty()) return SettingsRefusal::RecordFolder;
+        if (!is_absolute_folder(s.record_folder)) {
+            reason = "record folder \"" + s.record_folder +
+                     "\" is not an absolute folder; give its whole path";
+            return SettingsRefusal::RecordFolder;
+        }
+    }
     return SettingsRefusal::None;
 }
 
 // --- client -> engine (wire type 11) ----------------------------------------
 
-// All five values; the window sends what it shows, unchanged ones included,
+// Every value; the window sends what it shows, unchanged ones included,
 // so a set never depends on what the engine held before. `seq` is assigned
 // by EngineControl::send_settings(), like every request's.
 struct EngineSettingsSet {

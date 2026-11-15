@@ -118,7 +118,7 @@ int malformed() {
 
     report.refusal = SettingsRefusal::None;
     report.reason.clear();
-    report.pending = 1u << 2;
+    report.pending = 1u << 3;   // past kSettingsPendingRecordFolder (76)
     wire::encode(report, bytes);
     CHECK(!wire::decode(bytes, back, error));
     CHECK(mentions(error, "pending flags"));

@@ -80,3 +80,60 @@ it for the UI slice that builds on this contract.
 Still unverified: whether a device or buffer change needs a PipeWire graph
 restart, and how long the gap is on the UMC1820. That goes to the
 researcher; until it is measured, "next engine start" is the only promise.
+
+## Amendment 2026-11-15: the default record folder, protocol 76
+
+The last open part of `ui.workflow.preferences` is where recordings go.
+Protocol 76 was reserved by the coordinator (72 to 75 are other work's).
+
+1. **Meaning.** `EngineSettings::record_folder` is the absolute folder in
+   which a *new* session's own folder ("Untitled", "Untitled 2", ...) is
+   made, so that session's takes are recorded there. An open session keeps
+   the folder it has and no take is ever moved: a session folder stays
+   self-contained (ADR-0018). Empty means the engine's sessions folder, the
+   behaviour before 76. It applies at the next File > New, template or
+   start-up session. File > Open and the unsaved-recordings list look in
+   it as well as in the sessions folder, so a session saved there, or an
+   Untitled recording a crash left there, can be reopened.
+2. **Wire.** The folder follows the buffer in both messages, as a u32
+   length and its bytes, capped at 4096 (`kMaxRecordFolderBytes`, Linux's
+   PATH_MAX). `SettingsRefusal::RecordFolder` is 7, fixed for good, and
+   `kLastSettingsRefusal` moves to it. The report's pending flags gain
+   `kSettingsPendingRecordFolder` (bit 2): the held folder is not the one
+   new sessions go to. Hello refuses a peer of 75 or lower.
+3. **Validation, in two halves.** The contract's `validate()` refuses a
+   folder that is too long, holds a control byte, or is not absolute
+   ("/..." on Linux; a drive or UNC path for the Windows port, ADR-0008),
+   checked by text so `engine_settings.h` takes no `<filesystem>`. The
+   engine then checks a *changed* folder on its control thread
+   (`engine/control/record_folder.h`): it makes the folder if missing but
+   **only its last component**, never missing folders above it, because an
+   unplugged drive leaves its mount point as an ordinary writable folder on
+   the system disk, and takes made under it would vanish beneath the drive
+   once mounted; then it creates and removes a probe file, because
+   permission bits do not reveal a read-only mount or a full card. A folder
+   already held is not refused again, so an unplugged drive does not refuse
+   a change of autosave; File > New checks it again and refuses in words
+   while it is gone. Only an "Untitled" or "Untitled <n>" folder of the
+   record folder may be entered as an unsaved recording without an
+   "Audio Files" folder, never any other folder that is there.
+4. **Start-up.** With no `--dir` and no `--sessions`, the start-up session
+   is made in the record folder when it passes the check; otherwise in the
+   sessions folder, and the engine says why as an `EventKind::Notice` (and
+   on stderr). The engine still starts: a drive that is missing must not
+   keep it from recording. Then the folder is held but not in use: the
+   report carries `kSettingsPendingRecordFolder`, new sessions go to the
+   sessions folder, and the window shows the folder in the caution colour
+   with the words, never claiming takes go there. A set that keeps the
+   folder checks it again and takes it once it can be used; a set that
+   changes it takes the new one at once. `--sessions` (and `--dir`) win
+   over the preference for their run, like every flag: the folder is
+   reported as not in use, and only a set that changes it lifts that.
+5. **Real time.** Nothing changes on the audio thread: the disk thread
+   already writes into the session's folder, wherever it was made.
+6. **Interface.** Setup > Preferences shows a Record folder row ("sessions
+   folder" for none) with a typed field and a Browse button. The appliance
+   has no desktop dialog, so the chooser is our own (`FolderPicker`, places
+   Home and the removable-media roots, hidden folders skipped); it only
+   browses, and the engine decides whether the folder is usable. A refusal
+   is held in the window in the engine's words until the next choice.

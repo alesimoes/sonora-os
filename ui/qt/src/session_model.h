@@ -215,6 +215,10 @@ public:
     // Where File > Save puts a new session and File > Open looks
     // (session_files.h). Set before the first save.
     void setSessionsDir(const QString& dir) { sessions_dir_ = dir; }
+    // The engine's record folder (ADR-0204 amendment of 2026-11-15), held:
+    // new sessions are made and saved there, so File > Open and the unsaved
+    // recordings look there as well as in the sessions folder.
+    void setRecordFolder(const QString& dir) { record_folder_ = dir; }
     // What the engine says about its tracks, for refusing a track command
     // here before it is sent (ADR-0023 §5): which are armed, by row, and how
     // many engine tracks there are (0: no limit known, as with no engine).
@@ -646,10 +650,11 @@ public:
     // --- File ---
     // Save is the app.save command, so the button and the key are one path.
     Q_INVOKABLE QString sessionsFolder() const { return sessions_dir_; }
-    // [{name, file, current}], for the Open panel.
+    // [{name, file, current}], for the Open panel: the sessions folder's,
+    // then the record folder's.
     Q_INVOKABLE QVariantList sessionList() const;
     Q_INVOKABLE bool openSession(const QString& file, bool discard);
-    // [{name, folder}]: the folders of the sessions folder with takes and
+    // [{name, folder}]: the folders of the sessions and record folders with takes and
     // no session file (ADR-0018 §3, "After a crash"), for the Open panel.
     Q_INVOKABLE QVariantList unsavedRecordingList() const;
     // Opens one: an empty session with this session's tracks, named after
@@ -896,6 +901,7 @@ private:
     const PeakSource& peaks_;
     bool synthetic_peaks_;
     QString sessions_dir_;
+    QString record_folder_;
     QString templates_dir_;
     QString engine_folder_;
     bool engine_untitled_ = false;

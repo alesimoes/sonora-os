@@ -39,7 +39,7 @@ bool make_folder(const std::string& path, bool& made, std::string& why) {
 const char kUntitled[] = "Untitled";
 
 // "Untitled", or "Untitled <n>": the names make_untitled() gives.
-bool untitled_name(const std::string& name) {
+bool is_untitled_name(const std::string& name) {
     const std::string base = kUntitled;
     if (name == base) return true;
     if (name.size() <= base.size() + 1 || name.compare(0, base.size() + 1, base + " ") != 0) {
@@ -165,11 +165,16 @@ bool within(const fs::path& p, const fs::path& dir) {
 
 }  // namespace
 
-std::string ActiveFolder::make_untitled(const std::string& root, std::string& why) {
+bool ActiveFolder::untitled_name(const std::string& name) { return is_untitled_name(name); }
+
+std::string ActiveFolder::make_untitled(const std::string& root, std::string& why,
+                                        bool make_root) {
     std::error_code ec;
-    fs::create_directories(root, ec);
+    if (make_root) fs::create_directories(root, ec);
     if (!fs::is_directory(root, ec)) {
-        why = "cannot make the sessions folder " + root + (ec ? ": " + ec.message() : ": not a folder");
+        why = make_root ? "cannot make the sessions folder " + root +
+                              (ec ? ": " + ec.message() : ": not a folder")
+                        : "the record folder " + root + " is not there";
         return {};
     }
     // Bounded only so that a filesystem that answers nonsense cannot spin
@@ -194,7 +199,7 @@ std::string ActiveFolder::make_untitled(const std::string& root, std::string& wh
 void ActiveFolder::remove_empty_untitled(const std::string& root) {
     std::error_code ec;
     for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
-        if (!real_folder(*it) || !untitled_name(it->path().filename().string())) continue;
+        if (!real_folder(*it) || !is_untitled_name(it->path().filename().string())) continue;
         const std::string dir = it->path().string();
         if (!holds_no_data(dir)) continue;
         // Held, it is another engine's new session, empty because nothing
