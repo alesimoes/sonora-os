@@ -62,6 +62,7 @@
 #include "sonora/plan_graph.h"
 #include "sonora/platform/wait_set.h"
 #include "sonora/plugin_hosting_state.h"
+#include "sonora/plugin_insert_counts.h"
 #include "sonora/render_solo.h"
 #include "sonora/session_files/session_plugin_verify.h"
 
@@ -101,7 +102,7 @@ struct PluginHostingConfig {
     std::string plugin_scratch_root;
 };
 
-class PluginHosting final : public RenderSolo {
+class PluginHosting final : public RenderSolo, public PluginCounts {
 public:
     // Builds the client for config.block_frames and two-channel chains,
     // the supervisor (the host's --version, the sealed clock) and the
@@ -189,13 +190,13 @@ public:
     uint32_t insert_flags(model::Id insert) const;
     // LV2 worker messages refused for an insert because a ring was full
     // (host_control.h Fault{WorkRefused}), over every run; only rises.
-    uint64_t work_refused(model::Id insert) const;
+    uint64_t work_refused(model::Id insert) const override;
     // Touches of a parameter an insert's plugin offers no dense index for
     // (Fault{ParamUnmapped}), over every run; only rises.
-    uint64_t param_unmapped(model::Id insert) const;
+    uint64_t param_unmapped(model::Id insert) const override;
     // Touches lost in a track's host before they reached the engine
     // (Fault{EventsDropped}), over every run; only rises.
-    uint64_t touches_lost(model::Id track) const;
+    uint64_t touches_lost(model::Id track) const override;
     // Non-standing notices since the last call (ADR-0012 change G): the
     // first worker refusal, unmapped touch or lost touch of an insert (a
     // chain, for lost touches) in a run. The server posts each once, to the
