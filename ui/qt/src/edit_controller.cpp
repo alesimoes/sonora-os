@@ -180,6 +180,7 @@ EditController::EditController(TimelineDocument& doc) : doc_(doc) {
 
 void EditController::document_replaced() {
     drag_ = Drag{};
+    nudge_.reset();  // ADR-0149: not saved, a new session starts at GRID
     follow_notice_.clear();
     tempo_undo_.clear();
     tempo_redo_.clear();

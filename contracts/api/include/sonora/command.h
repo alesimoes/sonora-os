@@ -340,6 +340,7 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // --- nudge ---
         {"nudge.forward", CommandTarget::None, "Nudge forward by the nudge value"},
         {"nudge.back", CommandTarget::None, "Nudge back by the nudge value"},
+        {"nudge.value.next", CommandTarget::None, "Cycle the nudge value (ADR-0149)"},
 
         // --- edit operations ---
         {"edit.undo", CommandTarget::None, "Undo"},
