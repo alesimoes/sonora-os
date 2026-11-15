@@ -184,8 +184,7 @@ int main(int argc, char** argv) {
     // Bit for bit: both chains of the pair are the identity on this signal.
     const Verdict v = verdict(c, o.strict_time, 0.0, o.sanitized);
     std::printf("heap counter: %s\n", heap_counter_scope());
-    if (o.sanitized) std::printf("alignment not judged (sanitizer build): lag %lld, error %.3g
-", static_cast<long long>(c.lag), c.align_error);
+    if (o.sanitized) std::printf("alignment not judged (sanitizer build): lag %lld, error %.3g\n", static_cast<long long>(c.lag), c.align_error);
     if (v.exit_code != 0) std::printf("FAIL: %s\n", v.reasons.c_str());
     if (c.misses != 0)
         std::printf("%llu callbacks over the %.1f us budget%s\n", static_cast<unsigned long long>(c.misses),
