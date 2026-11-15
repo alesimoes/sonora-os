@@ -9,10 +9,12 @@
 #pragma once
 
 #include <QString>
+#include <functional>
 #include <string>
 
 #include "edit_controller.h"
 #include "time_format.h"
+#include "sonora/api/engine_settings.h"
 
 namespace sonora::ui {
 
@@ -35,5 +37,25 @@ QString default_preferences_file();
 // as something else is worse than one that says it was not read.
 bool load_preferences(const QString& file, Preferences& out, std::string& why);
 bool save_preferences(const QString& file, const Preferences& prefs, std::string& why);
+
+// The engine's five settings (protocol 71) as its last Report holds them.
+// A value is sent whole; the shown values change only when a Report answers,
+// so a refused value shows the engine's reason and keeps the old one.
+class EngineSettingsControls {
+public:
+    using Send = std::function<void(const api::EngineSettingsSet&)>;
+    void set_sender(Send send) { send_ = std::move(send); }
+    bool set(const QString& what, const QString& value);
+    void on_report(const api::EngineSettingsReport& report);
+    const api::EngineSettings& settings() const { return eng_; }
+    const QString& refusal() const { return refusal_; }
+    bool pending() const { return pending_ != 0; }
+
+private:
+    api::EngineSettings eng_;
+    QString refusal_;
+    uint32_t pending_ = 0;
+    Send send_;
+};
 
 }  // namespace sonora::ui

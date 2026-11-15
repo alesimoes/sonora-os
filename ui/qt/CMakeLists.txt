@@ -465,6 +465,10 @@ target_compile_definitions(test_ui_preferences PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_preferences COMMAND test_ui_preferences)
 set_tests_properties(ui_preferences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_preferences_engine_settings tests/test_preferences_engine_settings.cpp)
+target_link_libraries(test_ui_preferences_engine_settings PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_preferences_engine_settings COMMAND test_ui_preferences_engine_settings)
+set_tests_properties(ui_preferences_engine_settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Click / Count Off at start (ADR-0075): the pure plan and the version-1 file.
 add_executable(test_ui_transport_prefs tests/test_transport_prefs.cpp)
 target_link_libraries(test_ui_transport_prefs PRIVATE sonora_ui_session Qt6::Test)
