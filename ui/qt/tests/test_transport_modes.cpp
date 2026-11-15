@@ -19,6 +19,7 @@
 #include "qt_keys.h"
 #include "recording_adapter.h"
 #include "register_types.h"
+#include "roll_drag.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
@@ -284,6 +285,30 @@ void test_chords_resolve_to_commands() {
     }
 }
 
+// --- Option-drag roll: the maths, and the refusals it reaches ----------------
+
+void test_roll_drag_sets_rolls() {
+    RollDrag d;
+    OK(d.side(-5) == -1 && d.side(5) == 1 && d.side(0) == 0);
+    OK(d.text(-250, 100) == "2.5");
+    OK(d.text(120, 100) == "1.2");
+    OK(d.text(0, 100).isEmpty() && d.text(50, 0).isEmpty());
+    Rig r(quiet_session());
+    if (r.root == nullptr) return;
+    r.engine.sent.clear();
+    OK(r.session.setPreRollText(d.text(-250, 100)));
+    r.model.tick();
+    OK(r.last_command() == "transport.set_pre_roll");
+    OK(r.session.setPostRollText(d.text(300, 100)));
+    r.model.tick();
+    OK(r.last_command() == "transport.set_post_roll");
+    // Past 60 s the window refuses; nothing is sent and nothing is clamped.
+    const auto before = r.engine.sent.size();
+    OK(d.text(-6100, 100) == "61.0");
+    OK(!r.session.setPreRollText(d.text(-6100, 100)));
+    OK(r.engine.sent.size() == before);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -294,6 +319,7 @@ int main(int argc, char** argv) {
     test_refusal_during_take_is_held();
     test_track_punch_lights_from_replica();
     test_chords_resolve_to_commands();
+    test_roll_drag_sets_rolls();
     if (failures != 0) {
         std::fprintf(stderr, "test_ui_transport_modes: %d failure(s)\n", failures);
         return 1;
