@@ -1032,7 +1032,6 @@ void EngineControlServer::show_inserts(bool new_session) {
     std::set<uint64_t> in_chain;
     for (std::size_t t = 0; t < session_.tracks().size(); ++t) {
         uint32_t flags[api::kInsertSlots] = {};
-        uint32_t refused[api::kInsertSlots] = {};
         const auto& inserts = t < tracks.size() ? tracks[t]->inserts : kNoInserts;
         for (const model::Insert& in : inserts) {
             const model::InsertMix* m = doc.mix.find_insert(in.id);
@@ -1043,7 +1042,6 @@ void EngineControlServer::show_inserts(bool new_session) {
             else if (in.active) hosted = hosting_->insert_flags(in.id);
             flags[in.slot] = api::kInsertPresent | hosted | (in.active ? api::kInsertActive : 0u) |
                              (m != nullptr && m->bypass ? api::kInsertBypassed : 0u);
-            if (hosting_) refused[in.slot] = uint32_t(std::min<uint64_t>(hosting_->work_refused(in.id), UINT32_MAX));
             if (!in.active) continue;
             // One fault stands per insert, the latest replacing the last
             // (ADR-0012 §8); from the hosts when there are any.
@@ -1061,9 +1059,9 @@ void EngineControlServer::show_inserts(bool new_session) {
         }
         for (uint32_t k = 0; k < api::kInsertSlots; ++k) {
             publisher_->set_insert_flags(static_cast<uint32_t>(t), k, flags[k]);
-            publisher_->set_insert_work_refused(static_cast<uint32_t>(t), k, refused[k]);
         }
     }
+    publish_plugin_counts(gather_plugin_counts(hosting_.get(), doc, session_.tracks().size()), *publisher_);
     std::vector<uint64_t> gone;
     for (const auto& [insert, bytes] : plugin_faults_) {
         if (in_chain.count(insert) == 0) gone.push_back(insert);

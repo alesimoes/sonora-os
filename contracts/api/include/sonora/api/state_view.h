@@ -52,6 +52,7 @@ struct InsertSnapshot {
     uint32_t worst_run_us = 0;
     uint32_t nonfinite = 0;
     uint32_t work_refused = 0;
+    uint32_t touches_unmapped = 0;   // layout 9; only rises
 
     bool present() const { return (flags & kInsertPresent) != 0; }
     bool faulted() const { return (flags & kInsertFaulted) != 0; }
@@ -64,6 +65,9 @@ struct TrackSnapshot {
     uint32_t clip_count = 0;
     uint32_t latency_frames = 0;
     std::array<InsertSnapshot, kInsertSlots> inserts{};   // slot A first
+    // Layout 9: touches the track's plug-in host lost; read with the insert
+    // counters, outside the seqlock. Only rises while the session is open.
+    uint32_t touches_lost = 0;
     bool stale = false;
 
     bool armed() const { return (flags & kTrackArmed) != 0; }
