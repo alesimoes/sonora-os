@@ -127,12 +127,15 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/render_path.h src/render_path.cpp
   src/measure.h src/measure.cpp
   src/refusal_page.h src/refusal_page.cpp
+  src/engine_wait.h src/engine_wait.cpp
   src/theme_object.h
   src/capture.h
 )
 target_link_libraries(sonora_ui_shell PUBLIC sonora_ui_core)
 # Only measure.cpp uses it, for per-thread CPU time (ADR-0008 V5).
 target_link_libraries(sonora_ui_shell PRIVATE sonora_platform)
+# engine_wait.cpp: the kiosk attaches a SocketEngine once the engine answers.
+target_link_libraries(sonora_ui_shell PRIVATE sonora_client)
 
 sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_files.h src/session_files.cpp
@@ -220,7 +223,7 @@ target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
 set(SONORA_UI_QML_FILES
   qml/Main.qml qml/SButton.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
-  qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
+  qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
@@ -523,6 +526,18 @@ add_executable(test_ui_audio_devices tests/test_audio_device_controls.cpp)
 target_link_libraries(test_ui_audio_devices PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_audio_devices COMMAND test_ui_audio_devices)
 set_tests_properties(ui_audio_devices PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The kiosk waits for the real engine and never runs on the fake; --demo and
+# --fake-engine still do. Against sonora-engine itself where it is built.
+add_executable(test_ui_engine_wait tests/test_engine_wait.cpp)
+target_link_libraries(test_ui_engine_wait PRIVATE sonora_ui_qt sonora_client sonora_platform)
+if(UNIX AND TARGET sonora-engine)
+  target_compile_definitions(test_ui_engine_wait PRIVATE
+    SONORA_ENGINE_BIN="$<TARGET_FILE:sonora-engine>")
+  add_dependencies(test_ui_engine_wait sonora-engine)
+endif()
+add_test(NAME ui_engine_wait COMMAND test_ui_engine_wait)
+set_tests_properties(ui_engine_wait PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_preferences_automatch tests/test_preferences_automatch.cpp)
 target_link_libraries(test_ui_preferences_automatch PRIVATE sonora_ui_session Qt6::Test)
