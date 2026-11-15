@@ -355,6 +355,47 @@ int test_punch_selection_goes_to_the_engine() {
     return 0;
 }
 
+// Pro Tools' Record over a selection punches over it: the selection goes as
+// the punch range just before the record, only while the hook says so, and
+// never for a command that is not a record start.
+int test_record_punches_selection() {
+    api::testing::FakeEngine::Config cfg;
+    cfg.tracks = 4;
+    api::testing::FakeEngine fake(cfg);
+    ControlAdapter engine(fake);
+    std::string err;
+    CHECK(engine.connect(err));
+    std::vector<std::string> sent;
+    std::vector<std::string> args;
+    KeyRouter router(load("protools.json"), engine.info().implemented_commands,
+                     [&](const std::string& c, const CommandContext& ctx) {
+                         sent.push_back(c);
+                         args.push_back(ctx.argument);
+                         return engine.send(c, ctx);
+                     });
+    router.setPlayRange([]() { return std::string("48000-96000"); });
+    bool yes = true;
+    router.setRecordPunchesSelection([&yes]() { return yes; });
+    router.prepare(qt_device_chords(true));
+
+    router.invoke("transport.record", CommandContext{});
+    CHECK(sent.size() == 2);
+    CHECK(sent[0] == "transport.punch_selection" && args[0] == "48000-96000");
+    CHECK(sent[1] == "transport.record");
+
+    sent.clear();
+    args.clear();
+    yes = false;  // mid-take, QuickPunch on, or no selection
+    router.invoke("transport.record", CommandContext{});
+    CHECK(sent.size() == 1 && sent[0] == "transport.record");
+
+    sent.clear();
+    yes = true;
+    router.invoke("transport.stop", CommandContext{});
+    CHECK(sent.size() == 1 && sent[0] == "transport.stop");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (test_argument() != 0) return 1;
@@ -366,6 +407,7 @@ int main(int argc, char** argv) {
     if (test_logic_cycle_from_no_range() != 0) return 1;
     if (test_cycle_keeps_the_range() != 0) return 1;
     if (test_punch_selection_goes_to_the_engine() != 0) return 1;
+    if (test_record_punches_selection() != 0) return 1;
     std::printf("ui play range: ok\n");
     return 0;
 }

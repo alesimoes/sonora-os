@@ -185,6 +185,12 @@ RouteResult KeyRouter::invoke(const std::string& command, const CommandContext& 
             ctx.argument = play_range_();
             r.ctx = ctx;
         }
+        if ((command == "transport.record" || command == "transport.toggle_record") &&
+            record_punches_ && play_range_ && record_punches_()) {
+            CommandContext range;
+            range.argument = play_range_();
+            if (!range.argument.empty()) send_("transport.punch_selection", range);
+        }
         r.kind = RouteResult::Kind::Sent;
         r.seq = send_(command, ctx);
         return r;

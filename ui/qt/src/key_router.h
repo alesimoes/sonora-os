@@ -78,6 +78,13 @@ public:
     // range is set). transport.punch_selection gets it, always, as the
     // punch range.
     void setPlayRange(std::function<std::string()> range) { play_range_ = std::move(range); }
+    // Pro Tools' Record over a timeline selection punches over it: when this
+    // says yes at the press (stopped, QuickPunch off, a selection), the
+    // selection is sent as the punch range (transport.punch_selection) just
+    // before transport.record or transport.toggle_record, on the same wire,
+    // so the engine takes it in that order. Never asked mid-take: a second
+    // press must not move the range under a take.
+    void setRecordPunchesSelection(std::function<bool()> yes) { record_punches_ = std::move(yes); }
     // Why the window refuses an Engine command before it is sent, or empty.
     // A refused one is not sent: it comes back Local and Failed, with the
     // reason as its message.
@@ -145,6 +152,7 @@ private:
     std::function<int()> selected_;
     std::function<std::string()> play_range_;
     Refusal refusal_;
+    std::function<bool()> record_punches_;
     std::vector<std::string> caps_;
     bool commands_focus_ = true;
 };
