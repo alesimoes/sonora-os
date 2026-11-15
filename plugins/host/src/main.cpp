@@ -1753,8 +1753,7 @@ int main(int argc, char** argv) {
     // Before any plugin code loads, and inherited by the --list scan children.
     // A host that cannot confine itself must not run third-party code.
     if (const plugin::SandboxStatus sb = plugin::apply_sandbox(); !sb.ok) {
-        std::fprintf(stderr, "sonora-plugin-host: cannot apply the sandbox (%s); refusing to run
-",
+        std::fprintf(stderr, "sonora-plugin-host: cannot apply the sandbox (%s); refusing to run\n",
                      sb.error.c_str());
         return plugin::kHostExitUsage;
     }
