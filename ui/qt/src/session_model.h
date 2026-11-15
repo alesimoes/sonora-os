@@ -27,6 +27,7 @@
 #include "engine_adapter.h"
 #include "peak_source.h"
 #include "preferences.h"
+#include "sonora/api/engine_settings.h"
 #include "session_files.h"
 #include "sonora/model/sequence_file.h"
 #include "import_model.h"
@@ -107,6 +108,14 @@ class SessionModel : public QObject {
     Q_PROPERTY(bool prefClick READ prefClick NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefCountOff READ prefCountOff NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefRefusal READ prefRefusal NOTIFY preferencesChanged)
+    // The engine's five settings (protocol 71), as its last Report holds them.
+    Q_PROPERTY(int engAutosaveS READ engAutosaveS NOTIFY preferencesChanged)
+    Q_PROPERTY(int engBackups READ engBackups NOTIFY preferencesChanged)
+    Q_PROPERTY(int engAutomatchMs READ engAutomatchMs NOTIFY preferencesChanged)
+    Q_PROPERTY(QString engDevice READ engDevice NOTIFY preferencesChanged)
+    Q_PROPERTY(int engBufferFrames READ engBufferFrames NOTIFY preferencesChanged)
+    Q_PROPERTY(QString engSettingsRefusal READ engSettingsRefusal NOTIFY preferencesChanged)
+    Q_PROPERTY(bool engSettingsPending READ engSettingsPending NOTIFY preferencesChanged)
     Q_PROPERTY(QString preferencesFile READ preferencesFile NOTIFY preferencesChanged)
     // Window configurations: the nine slots, {slot, stored, summary}, and
     // the list that shows them (window.configurations).
@@ -432,6 +441,19 @@ public:
     bool prefClick() const { return prefs_.click_at_start; }
     bool prefCountOff() const { return prefs_.count_off_at_start; }
     QString prefRefusal() const { return prefs_refusal_; }
+    int engAutosaveS() const { return static_cast<int>(eng_.autosave_interval_s); }
+    int engBackups() const { return static_cast<int>(eng_.backup_count); }
+    int engAutomatchMs() const { return static_cast<int>(eng_.automatch_ms); }
+    QString engDevice() const { return QString::fromStdString(eng_.device_id); }
+    int engBufferFrames() const { return static_cast<int>(eng_.buffer_frames); }
+    QString engSettingsRefusal() const { return eng_refusal_; }
+    bool engSettingsPending() const { return eng_pending_ != 0; }
+    using SendSettings = std::function<void(const api::EngineSettingsSet&)>;
+    void setSettingsSender(SendSettings send) { send_settings_ = std::move(send); }
+    // A value is sent whole with the four others as the Report holds them;
+    // the shown values change only when the engine's Report answers.
+    Q_INVOKABLE bool setEngineSetting(const QString& what, const QString& value);
+    void onSettingsReport(const api::EngineSettingsReport& report);
     QString preferencesFile() const { return prefs_file_; }
     Q_INVOKABLE void setPreferencesOpen(bool on);
     // The file the preferences live in; read now and applied. A file that
@@ -910,6 +932,10 @@ private:
     bool prefs_open_ = false;
     Preferences prefs_;
     QString prefs_file_, prefs_refusal_;
+    api::EngineSettings eng_;
+    QString eng_refusal_;
+    uint32_t eng_pending_ = 0;
+    SendSettings send_settings_;
     void applyPreferences();
     // Click and Count Off are toggles: planned against the last state block.
     void applyTransportPrefs();
