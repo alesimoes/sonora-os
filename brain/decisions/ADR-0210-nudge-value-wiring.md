@@ -17,3 +17,11 @@
 ## Consequences
 
 No protocol, session or window format change.
+
+## Status note (2026-11-15)
+
+The wiring is on main (`NudgeController`, `nudge.value.next`, `NudgeButton`,
+`EditController` ownership, prefs). The test `test_ui_nudge_value`
+(`ui/qt/tests/test_nudge_value.cpp`, ctest `ui_nudge_value`) is registered in
+`ui/qt/CMakeLists.txt` beside `ui_meter_model`, so the `ui` label covers it;
+its commented stanza was removed. No behaviour change.
