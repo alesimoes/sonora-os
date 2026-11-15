@@ -98,6 +98,29 @@ QObject* SessionModel::importer() {
     return import_;
 }
 
+QObject* SessionModel::sessionImporter() {
+    if (session_import_ == nullptr) {
+        session_planner_ = std::make_unique<DiskImportPlanner>(ctl_);
+        session_copier_ = std::make_unique<DiskImportCopier>();
+        session_applier_ = std::make_unique<ControllerImportApplier>(
+            ctl_, [this] { return overlay_.recording; },
+            [this] { return engine_folder_.toStdString(); });
+        session_import_ = new SessionImportModel(*session_planner_, *session_copier_,
+                                                 *session_applier_, this);
+        connect(session_import_, &SessionImportModel::imported, this, [this](int) { sync(); });
+    }
+    return session_import_;
+}
+
+bool SessionModel::requestSessionImport() {
+    if (overlay_.recording) {
+        emit heldNotice(QStringLiteral("Stop recording before Import Session Data."));
+        return false;
+    }
+    emit importSessionRequested();
+    return true;
+}
+
 void SessionModel::attachItem(SceneItem* item) {
     if (std::find(items_.begin(), items_.end(), item) == items_.end()) items_.push_back(item);
 }

@@ -29,7 +29,9 @@
 #include "preferences.h"
 #include "session_files.h"
 #include "sonora/model/sequence_file.h"
+#include <memory>
 #include "import_model.h"
+#include "session_import_adapters.h"
 #include "time_format.h"
 #include "marker_views.h"
 #include "window_layouts.h"
@@ -198,6 +200,11 @@ class SessionModel : public QObject {
 public:
     // `synthetic_peaks`: the waveforms `peaks` draws are not the sources'
     // audio, and the window must say so whenever there is a region to draw.
+    // The import worker uses the adapters below: stop it before they go.
+    ~SessionModel() override {
+        delete session_import_;
+        session_import_ = nullptr;
+    }
     SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool synthetic_peaks,
                  QObject* parent = nullptr);
 
@@ -654,6 +661,10 @@ public:
     Q_INVOKABLE bool newFromTemplate(const QString& file, const QString& name, bool discard);
     // The Import Audio browser's model (import_model.h), made on first use.
     Q_INVOKABLE QObject* importer();
+    // Import Session Data (ADR-0123): the panel's model, made on first use.
+    Q_INVOKABLE QObject* sessionImporter();
+    // False with a held refusal while a take is being recorded.
+    Q_INVOKABLE bool requestSessionImport();
     bool openRecordingFolder(const QString& folder, bool discard, std::string& why);
     // File > New Session (session_new.cpp): an empty session called `name`
     // with this session's tracks, at this system's sample rate and bit
@@ -780,6 +791,7 @@ signals:
     void templateBrowserRequested();
     // session.import_audio: the window shows the Import Audio browser.
     void importBrowserRequested();
+    void importSessionRequested();
     void templateMarkersChanged();
     // What the operator must see and may not be looking at when it happens:
     // a Save As the engine refused after the dialog closed. Held in the
@@ -902,6 +914,10 @@ private:
     bool making_from_template_ = false;
     EditController ctl_;
     ImportModel* import_ = nullptr;
+    std::unique_ptr<DiskImportPlanner> session_planner_;
+    std::unique_ptr<DiskImportCopier> session_copier_;
+    std::unique_ptr<ControllerImportApplier> session_applier_;
+    SessionImportModel* session_import_ = nullptr;
     std::vector<SceneItem*> items_;
     QString window_ = QStringLiteral("edit");
     bool undo_history_open_ = false;

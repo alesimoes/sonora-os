@@ -13,6 +13,7 @@
 #include <QString>
 #include <QVariantList>
 #include <atomic>
+#include <QTimer>
 #include <future>
 #include <set>
 #include <vector>
@@ -40,7 +41,8 @@ public:
     virtual session_files::CopyOutcome copy(const session_files::ImportPlan& plan,
                                             const std::atomic<bool>& cancel,
                                             const session_files::CopyProgressFn& progress,
-                                            session_files::CopyReport& report) = 0;
+                                            session_files::CopyReport& report,
+                                            const std::string& destination) = 0;
 };
 
 class ImportApplier {
@@ -48,6 +50,8 @@ public:
     virtual ~ImportApplier() = default;
     virtual bool take_open() = 0;
     virtual bool apply(const model::Compound& ops) = 0;
+    // The session folder the files land in, read on the UI thread.
+    virtual std::string destination() = 0;
 };
 
 class SessionImportModel : public QObject {
@@ -98,6 +102,8 @@ public:
     // Waits for the worker and applies, as the poll would. Tests, and the
     // app's timer.
     bool finishNow();
+    // Applies the result once the worker is done; the timer calls it.
+    void poll();
 
 signals:
     void tracksChanged();
@@ -128,6 +134,7 @@ private:
     QString refusal_;
     QString notes_;
     QString folder_;
+    QTimer timer_;
 };
 
 }  // namespace sonora::ui

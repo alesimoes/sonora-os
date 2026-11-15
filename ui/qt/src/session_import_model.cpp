@@ -3,6 +3,7 @@
 
 #include <QVariantMap>
 #include <algorithm>
+#include <chrono>
 
 namespace sonora::ui {
 
@@ -10,7 +11,16 @@ using session_files::CopyOutcome;
 
 SessionImportModel::SessionImportModel(ImportPlanner& planner, ImportCopier& copier,
                                        ImportApplier& applier, QObject* parent)
-    : QObject(parent), planner_(planner), copier_(copier), applier_(applier) {}
+    : QObject(parent), planner_(planner), copier_(copier), applier_(applier) {
+    timer_.setInterval(50);
+    connect(&timer_, &QTimer::timeout, this, &SessionImportModel::poll);
+    timer_.start();
+}
+
+void SessionImportModel::poll() {
+    if (running_) emit progressChanged();
+    if (running_ && job_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) finishNow();
+}
 
 SessionImportModel::~SessionImportModel() {
     cancel_ = true;
@@ -99,10 +109,11 @@ bool SessionImportModel::startImport() {
     progress_ = 0;
     running_ = true;
     report_ = {};
-    job_ = std::async(std::launch::async, [this] {
+    const std::string destination = applier_.destination();
+    job_ = std::async(std::launch::async, [this, destination] {
         return copier_.copy(plan_, cancel_, [this](const session_files::CopyProgress& p) {
             progress_ = p.bytes_total ? static_cast<int>(p.bytes_done * 100 / p.bytes_total) : 100;
-        }, report_);
+        }, report_, destination);
     });
     emit busyChanged();
     return true;

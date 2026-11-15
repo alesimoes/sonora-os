@@ -2732,6 +2732,11 @@ Rectangle {
         session: root.session
     }
 
+    ImportSessionPanel {
+        id: importSessionPanel
+        model: root.session.sessionImporter()
+    }
+
     // A refused gesture speaks on the status line, like a refused key; so
     // does a save or an open that worked.
     Connections {
@@ -2745,6 +2750,7 @@ Rectangle {
         function onSaveAsTemplateRequested(name, where) { saveAsPanel.showTemplate(name, where) }
         function onTemplateBrowserRequested() { templatePanel.show() }
         function onImportBrowserRequested() { importPanel.show() }
+        function onImportSessionRequested() { importSessionPanel.show() }
         function onPlaylistRenameRequested(track, current) { playlistRenamePanel.show(track, current) }
         function onNameRequested(track, current) { namePanel.show(track, current) }
         function onColourRequested(track, current) { colourPalette.show(track, current) }
