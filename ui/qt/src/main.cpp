@@ -22,6 +22,7 @@
 #include <cstring>
 #include <memory>
 
+#include "audio_device_controls.h"
 #include "control_adapter.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
@@ -651,6 +652,24 @@ int main(int argc, char** argv) {
         // Sessions saved in the record folder are found by File > Open.
         session.setRecordFolder(QString::fromStdString(report.settings.record_folder));
     });
+    // Setup > Preferences > Audio device (ADR-0248): the engine's devices,
+    // and the one it is asked to move the stream to.
+    AudioDeviceControls audio_devices;
+    audio_devices.set_link(
+        [&engine](const std::string& command, const std::string& argument) {
+            CommandContext ctx;
+            ctx.argument = argument;
+            return engine.send(command, ctx);
+        },
+        [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityAudioDevice) != caps.end();
+        });
+    engine.setDeviceSink([&audio_devices](const api::EngineEvent& e) {
+        api::AudioDeviceReport report;
+        std::string why;
+        if (api::from_event(e, report, why)) audio_devices.on_report(report);
+    });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
         if (document.receive(updates, replies)) session.documentUpdated();
@@ -849,6 +868,17 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityPluginEditor) != caps.end();
         });
+    // First run, or the interface gone: with no device in use and some to
+    // pick from, Preferences opens once on its own, at the device row.
+    bool device_prompted = false;
+    QObject::connect(&audio_devices, &AudioDeviceControls::changed, &audio_devices,
+                     [&audio_devices, &session, &model, &device_prompted]() {
+                         if (device_prompted || !audio_devices.needsChoice()) return;
+                         device_prompted = true;
+                         if (!session.preferencesOpen()) {
+                             model.invoke(QStringLiteral("window.preferences"), -1);
+                         }
+                     });
     LoudnessModel loudness(
         // A sent command answers later, on the status line; invokeWith
         // returns true only for the interface's own, so it says nothing here.
@@ -903,6 +933,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
+    view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));

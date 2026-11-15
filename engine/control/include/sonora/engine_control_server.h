@@ -96,6 +96,7 @@
 namespace sonora {
 
 class ActiveFolder;
+class AudioDeviceSwitch;
 class FactoryPresetReader;
 class PlaybackController;
 struct PlanReport;
@@ -259,6 +260,14 @@ public:
         // passes the file it read at start. Null: an EngineSettingsSet is
         // refused NotStored and Hello is followed by no report.
         api::EngineSettingsStore* settings = nullptr;
+        // The audio device chosen from the interface (ADR-0248): engine/app's
+        // SwitchableBackend, outliving the server. Null: audio.device.list and
+        // .select are refused and Hello does not announce "audio.device".
+        AudioDeviceSwitch* devices = nullptr;
+        // Told, on the control thread, the device id a select moved the
+        // stream to, before it is stored as the Preferences device, so the
+        // store counts it as running rather than pending a restart.
+        std::function<void(const std::string& device)> device_switched;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -726,6 +735,17 @@ private:
     // A measured or manual L kept for the next start, if a file is given.
     void keep_latency(uint32_t frames, api::LatencySource source);
     void install_latency_commands();
+    // audio.device.list and .select (audio_device_commands.cpp, ADR-0248).
+    void install_audio_device_commands();
+    bool select_audio_device(const std::string& device, std::string& why);
+    // The AudioDevices event, standing; `audio_devices_` keeps it for a
+    // client that attaches later.
+    void announce_audio_devices();
+    // Announces again when the device in use changed underneath (the
+    // wiring layer's fallback, a device lost); every housekeeping period.
+    void follow_audio_device();
+    std::string audio_devices_;
+    std::string audio_device_announced_;
     // ModelAction::Load: refused (false, `why`) during a take, for a path
     // that is no session file, or a folder that cannot be entered; the old
     // session, document and folder then stay. `notices` are the entry's.

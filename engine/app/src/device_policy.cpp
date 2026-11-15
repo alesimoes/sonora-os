@@ -63,8 +63,8 @@ std::string late_usb_notice(const std::vector<PortInfo>& all) {
     for (const PortInfo& p : all) {
         if (!p.usb) continue;
         return "USB interface " + p.device +
-               " found; restart the engine to record from it (not switched"
-               " mid-session: the channels would change)";
+               " found; pick it in Preferences, Audio device, to record from it (not"
+               " switched by itself: the channels would change)";
     }
     return {};
 }

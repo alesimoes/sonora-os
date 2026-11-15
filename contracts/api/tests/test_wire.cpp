@@ -475,7 +475,8 @@ void version_check() {
     // 75: TrackMix::record_safe and track.toggle_record_safe (ADR-0245; 72 is another PR's).
     // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
     // 77: SessionSettings::key and session.key (ADR-0247).
-    CHECK(kProtocolVersion == 77);
+    // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
+    CHECK(kProtocolVersion == 78);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -488,7 +489,7 @@ void version_check() {
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 77 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 78 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
@@ -500,7 +501,7 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 77"));
+                   "speaks version 78"));
 }
 
 // Protocol 49: a Bounce event carries the fraction in `frame`, the frames in

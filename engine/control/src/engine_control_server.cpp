@@ -11,6 +11,7 @@
 
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
+#include "sonora/api/audio_device.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
@@ -820,6 +821,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           return true;
                       }));
     install_latency_commands();
+    install_audio_device_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
             implemented_.push_back(spec.id);
@@ -838,6 +840,8 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     folder_ = opts_.active_folder != nullptr ? opts_.active_folder : own_folder_.get();
     announce_folder();
     latency_source_ = opts_.latency_source;
+    // Standing from the start, so the first interface sees "no audio device".
+    announce_audio_devices();
     announce_latency();
 }
 
@@ -1483,6 +1487,7 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         case api::EventKind::Render: render_event_ = bytes; break;
         // Standing editors are the editor service's (attach()).
         case api::EventKind::PluginEditor: break;
+        case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
     }
 }
 
@@ -1985,6 +1990,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityRenderInsert);
     hello.capabilities.push_back(api::kCapabilityStems);
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
+    if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     std::string bytes;
     api::wire::encode(hello, bytes);
@@ -2008,7 +2014,7 @@ void EngineControlServer::greet(ClientId id) {
     }
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
-          &recovery_offer_, &bounce_, &render_event_, &consolidate_}) {
+          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);
@@ -3847,11 +3853,12 @@ void EngineControlServer::tick() {
         }
     }
 
-    if (opts_.housekeeping) {
+    if (opts_.housekeeping || opts_.devices != nullptr) {
         const uint64_t now = steady_ns();
         if (now >= next_housekeeping_ns_) {
             next_housekeeping_ns_ = now + opts_.housekeeping_period_ns;
-            opts_.housekeeping(*this);
+            if (opts_.housekeeping) opts_.housekeeping(*this);
+            follow_audio_device();
         }
     }
 }

@@ -86,6 +86,8 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             case api::EventKind::Bounce: o.kind = EngineEventKind::Bounce; break;
             case api::EventKind::Render: o.kind = EngineEventKind::Render; break;
             case api::EventKind::PluginEditor: o.kind = EngineEventKind::PluginEditor; break;
+            // The Preferences' device row's (device_sink_), not the shell's.
+            case api::EventKind::AudioDevices: continue;
         }
         o.track = e.track;
         o.take = e.frame;
@@ -111,6 +113,11 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
     }
     if (settings_sink_) {
         for (const api::EngineSettingsReport& r : inbox_.settings) settings_sink_(r);
+    }
+    if (device_sink_) {
+        for (const api::EngineEvent& e : inbox_.events) {
+            if (e.kind == api::EventKind::AudioDevices) device_sink_(e);
+        }
     }
     if (model_sink_) model_sink_(inbox_.model, model_replies_);
 

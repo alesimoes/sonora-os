@@ -46,9 +46,9 @@ Fallback fall_back_after_wait(backend::AudioBackend& audio);
 std::string onboard_notice(const std::string& device);
 
 // Non-empty when `all` has a USB interface, for an engine running on its
-// onboard fallback: the inputs are not moved to it mid-session, since that
-// would change the channel count under the tracks, so it suggests a
-// restart.
+// onboard fallback: the inputs are not moved to it by themselves, since that
+// would change the channels under the tracks, so it says to pick it in
+// Preferences (ADR-0248).
 std::string late_usb_notice(const std::vector<backend::PortInfo>& all);
 
 // Why no armed track would hear anything, in terms the operator can act on:
