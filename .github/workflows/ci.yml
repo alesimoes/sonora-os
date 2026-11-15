@@ -40,6 +40,7 @@ jobs:
       image_labwc: ${{ steps.filter.outputs.image_labwc }}
       image_labwc_input: ${{ steps.filter.outputs.image_labwc_input }}
       image_systemd: ${{ steps.filter.outputs.image_systemd }}
+      host: ${{ steps.filter.outputs.host }}
       micro_build: ${{ steps.filter.outputs.micro_build }}
       micro_label: ${{ steps.filter.outputs.micro_label }}
       rtsan_label: ${{ steps.filter.outputs.rtsan_label }}
@@ -87,6 +88,8 @@ jobs:
             printf '%s\n' "$files"
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          # plugins/host builds only where lilv is: micro-build.sh then uses the plugins image.
+          if printf '%s\n' "$files" | grep -q '^plugins/host/'; then echo "host=true" >> "$GITHUB_OUTPUT"; else echo "host=false" >> "$GITHUB_OUTPUT"; fi
 
           # The micro build jobs are named for what they do (owner,
           # 2026-11-07); "Gate" below is the one stable name to require.
@@ -497,6 +500,14 @@ jobs:
           dockerfile: tools/Dockerfile.ui
           context: .
           rebuild: ${{ needs.changes.outputs.image_ui }}
+      - name: Get the sonora-plugins image (pulled from GHCR, lilv and the stock plugins)
+        if: needs.changes.outputs.host == 'true'
+        uses: ./.github/actions/sonora-image
+        with:
+          name: sonora-plugins
+          dockerfile: tools/Dockerfile.plugins
+          context: tools
+          rebuild: ${{ needs.changes.outputs.image_plugins }}
       - name: Build the affected targets, run their tests
         env:
           SONORA_HEAVY_HELD: "1"
@@ -543,6 +554,14 @@ jobs:
           dockerfile: tools/Dockerfile.ui
           context: .
           rebuild: ${{ needs.changes.outputs.image_ui }}
+      - name: Get the sonora-plugins image (pulled from GHCR, lilv and the stock plugins)
+        if: needs.changes.outputs.host == 'true'
+        uses: ./.github/actions/sonora-image
+        with:
+          name: sonora-plugins
+          dockerfile: tools/Dockerfile.plugins
+          context: tools
+          rebuild: ${{ needs.changes.outputs.image_plugins }}
       - name: Get the sonora-rtsan image (pulled from GHCR)
         uses: ./.github/actions/sonora-image
         with:
