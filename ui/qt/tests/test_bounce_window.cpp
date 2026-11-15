@@ -94,6 +94,9 @@ int bounce_window_over_the_fake_engine() {
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     for (const auto& e : view.errors()) std::fprintf(stderr, "%s\n", qPrintable(e.toString()));
     CHECK(view.status() == QQuickView::Ready);
+    // setSource sizes the view to Main.qml's 1280x720; the Bounce window with
+    // its Stems section is taller, and a click below the view is dropped.
+    view.resize(1280, 1100);
     view.show();
     CHECK(QTest::qWaitForWindowExposed(&view));
     QQuickItem* root = view.rootObject();
