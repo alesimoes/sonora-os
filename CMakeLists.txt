@@ -173,10 +173,19 @@ if(SONORA_PORTABLE_UI AND NOT SONORA_PLATFORM STREQUAL "linux" AND NOT SONORA_PL
   add_subdirectory(ui/keymap)
   add_subdirectory(ui/client)
   add_subdirectory(ui/qt)
+  # ui/qt links the stems dialog model (ADR-0223); the full build adds it below.
+  if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt)
+    add_subdirectory(ui/stems)
+    list(APPEND _ui_extra_dirs ui/stems)
+  endif()
   _sonora_collect_targets(${CMAKE_SOURCE_DIR}/ui/qt _ui_targets)
   # ui/keymap pulls ui/edit_tools in; its test is label ui, so it must be built too.
   _sonora_collect_targets(${CMAKE_SOURCE_DIR}/ui/edit_tools _edit_tools_targets)
   list(APPEND _ui_targets ${_edit_tools_targets})
+  foreach(_d ${_ui_extra_dirs})
+    _sonora_collect_targets(${CMAKE_SOURCE_DIR}/${_d} _extra_targets)
+    list(APPEND _ui_targets ${_extra_targets})
+  endforeach()
   set(_ui_deps)
   foreach(_t ${_ui_targets})
     get_target_property(_type ${_t} TYPE)
@@ -188,6 +197,9 @@ if(SONORA_PORTABLE_UI AND NOT SONORA_PLATFORM STREQUAL "linux" AND NOT SONORA_PL
   sonora_label_module_tests(ui/keymap ui)
   sonora_label_module_tests(ui/client ui)
   sonora_label_module_tests(ui/qt ui)
+  if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt)
+    sonora_label_module_tests(ui/stems ui)
+  endif()
 endif()
 
 # Everything below is POSIX or Qt: the neutral build stops here, and so does
