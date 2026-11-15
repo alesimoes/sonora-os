@@ -79,6 +79,10 @@ TASK_COLS = {
     "priority": 0, "created": None, "updated": None, "note": "",
     "integrated": 0, "fix_kind": None, "escalated": None, "event": None, "start_from": None,
     "owner": None, "cause": None,
+    # When the task entered its current state: the place in the tester,
+    # fixer and integrator queues (scheduler.queue_key). `updated` moves on
+    # every field change, so it cannot hold a place in line.
+    "state_since": None,
 }
 RUN_COLS = {
     "id": None, "task_id": None, "role": None, "name": None, "state": None,
@@ -472,7 +476,8 @@ class Store:
                 "state": state, "branch": branch or f"feat/{id}",
                 "depends_on": list(depends_on), "files": list(files),
                 "brief": brief, "priority": priority,
-                "wants": ",".join(wants), "created": now, "updated": now})
+                "wants": ",".join(wants), "created": now, "updated": now,
+                "state_since": now})
             self._dirty = True
             self.event(id, "task_added", state)
             self._mutated()
@@ -520,7 +525,8 @@ class Store:
             fields = {"state": new_state}
             if new_state != old:
                 fields.update(attempts=0, cur_name=None, not_before=0,
-                              owner=None, cause=None)
+                              owner=None, cause=None,
+                              state_since=self.clock())
             if note is not None:
                 fields["note"] = note
             self.set_task(id, **fields)
