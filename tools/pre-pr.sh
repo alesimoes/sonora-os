@@ -6,7 +6,8 @@
 # Exit 1 with every problem listed. It builds nothing and runs no tests; the
 # tests your change touches are still yours to run (CLAUDE.md "Before opening a
 # PR"). Set PRE_PR_ALLOW_PROTOCOL=1 only when the coordinator reserved the next
-# kProtocolVersion for you.
+# kProtocolVersion for you; the daemon also sets PRE_PR_PROTOCOL to that number,
+# and the bump must then be exactly it.
 set -u
 
 root=$(git rev-parse --show-toplevel) || exit 2
@@ -92,6 +93,12 @@ echo "$changed" | grep -qE '^planning/(BACKLOG\.md|progress\.json)$' &&
 # 6. kProtocolVersion bumps are reserved.
 if git diff "$base"...HEAD -U0 | grep -qE '^[+-].*kProtocolVersion *='; then
   [ "${PRE_PR_ALLOW_PROTOCOL:-0}" = 1 ] || bad "kProtocolVersion changed; the coordinator reserves the next version (PRE_PR_ALLOW_PROTOCOL=1 if it did)"
+  # A branch that guessed the next number collides with the feature that
+  # holds it (plugins.host.editors assumed 70, reserved elsewhere).
+  if [ -n "${PRE_PR_PROTOCOL:-}" ]; then
+    got=$(git diff "$base"...HEAD -U0 | sed -n 's/^+.*kProtocolVersion *= *\([0-9][0-9]*\).*/\1/p' | tail -n 1)
+    [ "$got" = "$PRE_PR_PROTOCOL" ] || bad "kProtocolVersion is ${got:-unset} on this branch; the reserved version is $PRE_PR_PROTOCOL"
+  fi
 fi
 
 # 7. Unfinished markers.
