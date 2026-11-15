@@ -49,9 +49,11 @@ else
   fail "virtual card exposes $PER_NODE ports on its node, want $WANT"
 fi
 
-# The engine's own session would grab the only non-USB device after its wait;
-# stop it so this run is the one recording.
-systemctl stop sonora-session.service 2>/dev/null
+# The image's own engine would grab the only non-USB device; stop it, and the
+# display stack and terminal UI whose restarts would pull it back in, so this
+# run is the one recording.
+systemctl stop sonora-compositor.service sonora-ui.service sonora-tui.service \
+  sonora-engine.service sonora-session.service 2>/dev/null
 
 # The image has no jack_lsp (ADR-0003: no jackd), so ask the engine which
 # capture devices it sees. pipewire-jack names a JACK client after

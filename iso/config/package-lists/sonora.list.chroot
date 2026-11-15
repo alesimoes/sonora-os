@@ -61,9 +61,9 @@ htop
 less
 nano
 
-# Display stack (ADR-0010). Inert unless the kernel command line has
-# sonora.gui. libpam-systemd is listed explicitly: without it libseat1 is
-# satisfied by the seatd daemon instead of logind.
+# Display stack (ADR-0010), the default boot unless the kernel command line
+# has sonora.nogui (ADR-0118). libpam-systemd is listed explicitly: without
+# it libseat1 is satisfied by the seatd daemon instead of logind.
 libpam-systemd
 labwc
 xwayland
