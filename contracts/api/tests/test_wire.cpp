@@ -498,7 +498,7 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 74"));
+                   "speaks version 76"));
 }
 
 // Protocol 49: a Bounce event carries the fraction in `frame`, the frames in
