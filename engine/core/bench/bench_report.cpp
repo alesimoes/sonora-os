@@ -42,20 +42,13 @@ uint64_t over_budget(const std::vector<uint64_t>& ns, uint64_t budget_ns) {
         std::count_if(ns.begin(), ns.end(), [budget_ns](uint64_t t) { return t > budget_ns; }));
 }
 
-Verdict verdict(const BenchCounts& c, bool strict_time, double tolerance) {
+Verdict verdict(const BenchCounts& c, bool strict_time, double tolerance, bool sanitized) {
     Verdict v;
     if (c.drops != 0) add_reason(v.reasons, "drops");
     if (c.allocs != 0) add_reason(v.reasons, "allocs");
     if (!c.aligned_compared) add_reason(v.reasons, "no_alignment_window");
-    // A block a host returned late is substituted, so the aligned track then
-    // differs from the dry one by the miss, not by the compensation. Under a
-    // sanitizer's overhead or a loaded runner that is most blocks; the
-    // comparison is a verdict only when every host kept the period.
-    // --strict-time already fails the run on those misses.
-    if (c.host_misses == 0) {
-        if (c.lag != 0) add_reason(v.reasons, "lag");
-        if (c.align_error > tolerance) add_reason(v.reasons, "align_err");
-    }
+    if (!sanitized && c.lag != 0) add_reason(v.reasons, "lag");
+    if (!sanitized && c.align_error > tolerance) add_reason(v.reasons, "align_err");
     if (strict_time && c.misses != 0) add_reason(v.reasons, "misses");
     if (strict_time && c.host_misses != 0) add_reason(v.reasons, "host_miss");
     v.exit_code = v.reasons.empty() ? 0 : 1;

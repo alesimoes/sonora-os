@@ -54,20 +54,6 @@ void click(QQuickView& view, QQuickItem* item) {
                       item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
 }
 
-// The close button toggles the window, so it is only ever clicked while the
-// window is open. A click the scene had not yet routed (the footer is still
-// being laid out after Dismiss) is dropped, not queued: after each click wait
-// for the observable state and click again only while the window is open.
-bool close_bounce_window(QQuickView& view, SessionModel& session, QQuickItem* win) {
-    for (int attempt = 0; attempt < 20 && session.bounceOpen(); ++attempt) {
-        QQuickItem* close = named(win, QStringLiteral("bounceClose"));
-        if (close == nullptr || !QTest::qWaitFor([&]() { return close->isVisible(); }, 1000)) continue;
-        click(view, close);
-        QTest::qWaitFor([&]() { return !session.bounceOpen(); }, 200);
-    }
-    return QTest::qWaitFor([&]() { return !session.bounceOpen() && !win->isVisible(); }, 1000);
-}
-
 QString text_of(QQuickItem* root, const char* name) {
     QQuickItem* item = named(root, QString::fromLatin1(name));
     return item != nullptr ? item->property("text").toString() : QStringLiteral("<none>");
@@ -296,7 +282,19 @@ int bounce_window_over_the_fake_engine() {
     model.tick();
     click(view, named(win, QStringLiteral("bounceDismiss")));
 
-    CHECK(close_bounce_window(view, session, win));
+    QQuickItem* close = named(win, QStringLiteral("bounceClose"));
+    click(view, close);
+    if (session.bounceOpen() || win->isVisible()) {
+        // Flaky on CI (not reproduced locally): say what the scene looked like.
+        const QPointF centre = close->mapToScene(QPointF(close->width() / 2, close->height() / 2));
+        std::fprintf(stderr,
+                     "close click did not close: bounceOpen=%d winVisible=%d closeVisible=%d closeEnabled=%d "
+                     "closeAt=%.1f,%.1f view=%dx%d bounceResult='%s' bounceRunning=%d\n",
+                     int(session.bounceOpen()), int(win->isVisible()), int(close->isVisible()),
+                     int(close->isEnabled()), centre.x(), centre.y(), view.width(), view.height(),
+                     qPrintable(model.bounceResult()), int(model.bounceRunning()));
+    }
+    CHECK(!session.bounceOpen() && !win->isVisible());
     return 0;
 }
 
