@@ -57,7 +57,7 @@ bool EditController::view_release(double x, double y, bool alt) {
     if (view_.width <= 0) return true;
     edit_tools::Limits lim;
     lim.session_frames = static_cast<double>(session_end());
-    lim.min_fpp = kMinFpp;
+    lim.min_fpp = edit_detail::kMinFpp;
     lim.track_count = static_cast<double>(snapshot().edit->tracks.size());
     const bool click = std::hypot(x - d.x0, y - d.y0) < edit_tools::kDeadZonePx;
     const edit_tools::View next = click
