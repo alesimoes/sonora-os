@@ -166,15 +166,17 @@ bool EngineSettingsControls::set(const QString& what, const QString& value) {
     }
     // The range is the engine's to check: its refusal names the range, and
     // nothing is clamped here either (ADR-0204 amendment, 3).
+    // Cleared before sending: a Report may answer within send_() itself, and
+    // its refusal must survive.
+    if (!refusal_.isEmpty()) {
+        refusal_.clear();
+        emit changed();
+    }
     api::EngineSettingsSet request;
     request.settings = next;
     if (!send_ || send_(request) == 0) {
         refuse(QStringLiteral("this engine has no settings path: nothing was sent"));
         return false;
-    }
-    if (!refusal_.isEmpty()) {
-        refusal_.clear();
-        emit changed();
     }
     return true;
 }
