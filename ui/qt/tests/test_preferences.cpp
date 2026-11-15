@@ -327,9 +327,9 @@ int test_refused_files() {
           file + QStringLiteral(": unknown grid \"1/3\""));
     CHECK(load("{\"version\": 2, \"click_at_start\": \"yes\"}") ==
           file + QStringLiteral(": click_at_start must be true or false"));
-    const QString future = load("{\"version\": 3}");
-    CHECK(future.contains(QStringLiteral("is version 3")) &&
-          future.contains(QStringLiteral("versions 1 to 2")));
+    const QString future = load("{\"version\": 4}");
+    CHECK(future.contains(QStringLiteral("is version 4")) &&
+          future.contains(QStringLiteral("versions 1 to 3")));
     CHECK(load("not json").contains(QStringLiteral("is not a preferences file")));
     ModelDocument doc(make_empty_session(4, kRate));
     SessionModel session(doc, peaks, true);
