@@ -22,7 +22,10 @@ RELEASE_FILE=${SONORA_RELEASE_FILE:-/etc/sonora-release}
 # Exit 0 = a session is open, 1 = none; anything else (including a missing
 # probe) is "cannot tell", which refuses.
 SESSION_PROBE=${SONORA_SESSION_PROBE:-/usr/local/bin/sonora-session-open}
-HEALTH_CMD=${SONORA_HEALTH_CMD:-"systemctl is-active --quiet sonora-session.service"}
+# Either engine unit: sonora-engine.service under the display stack (the
+# default), sonora-session.service under sonora.nogui or after the fallback.
+# is-active succeeds when any of the units named is active.
+HEALTH_CMD=${SONORA_HEALTH_CMD:-"systemctl is-active --quiet sonora-engine.service sonora-session.service"}
 ESP=${SONORA_ESP:-/boot/efi}
 
 # shellcheck source=/dev/null

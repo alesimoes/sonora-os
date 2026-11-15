@@ -43,18 +43,20 @@ host_path() {
   exit 1
 }
 
-# Modes (ADR-0010 stage 1), each one boot:
-#   (none)        the shipped boot: session on tty1, display stack skipped
-#   --gui         sonora.gui: labwc and the UI run; the smoke test times the
-#                 first frame and SIGKILLs the UI, then labwc, expecting both
-#                 back within 3 s
-#   --gui-broken  sonora.gui sonora.break_ui: the UI is made to fail
-#                 repeatedly; the fallback must end on tty1 with the session
+# Modes (ADR-0010, ADR-0118), each one boot:
+#   (none), --gui the shipped boot: labwc and the UI run on the real engine;
+#                 the smoke test times the first frame and SIGKILLs the UI,
+#                 then labwc, expecting both back within 3 s. --gui is the
+#                 same boot, kept so older callers still name it.
+#   --nogui       sonora.nogui, the boot menu's text-mode entry: the session
+#                 on tty1, display stack skipped
+#   --gui-broken  sonora.break_ui: the UI is made to fail repeatedly; the
+#                 fallback must end on tty1 with the session
 case "${1:-}" in
-  "") ;;
-  --gui) QEMU_APPEND_EXTRA="sonora.gui${QEMU_APPEND_EXTRA:+ $QEMU_APPEND_EXTRA}" ;;
-  --gui-broken) QEMU_APPEND_EXTRA="sonora.gui sonora.break_ui${QEMU_APPEND_EXTRA:+ $QEMU_APPEND_EXTRA}" ;;
-  *) echo "usage: $0 [--gui | --gui-broken]" >&2; exit 2 ;;
+  "" | --gui) ;;
+  --nogui) QEMU_APPEND_EXTRA="sonora.nogui${QEMU_APPEND_EXTRA:+ $QEMU_APPEND_EXTRA}" ;;
+  --gui-broken) QEMU_APPEND_EXTRA="sonora.break_ui${QEMU_APPEND_EXTRA:+ $QEMU_APPEND_EXTRA}" ;;
+  *) echo "usage: $0 [--gui | --nogui | --gui-broken]" >&2; exit 2 ;;
 esac
 
 # The compressed size is a recorded number (ADR-0010 unverified item 7). A
