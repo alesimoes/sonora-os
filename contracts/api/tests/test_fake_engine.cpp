@@ -145,9 +145,10 @@ void deterministic() {
     // on both sides: the fake has no pan.
     CHECK(e.state().take_post_peak(2, 0) == 0.75f * e.state().track(2).gain);
     CHECK(e.state().take_post_peak(2, 1) == 0.75f * e.state().track(2).gain);
-    // After the Latency event that stands from the start (protocol 22).
-    CHECK(in.events.size() == 2 && in.events[0].kind == EventKind::Latency &&
-          in.events[1].text == ev.text);
+    // After the Latency event that stands from the start (protocol 22) and
+    // the LtcSync one (protocol 79).
+    CHECK(in.events.size() == 3 && in.events[0].kind == EventKind::Latency &&
+          in.events[1].kind == EventKind::LtcSync && in.events[2].text == ev.text);
 
     // Death at a time: no publish, no reply after it.
     e.die_at(now + 1);

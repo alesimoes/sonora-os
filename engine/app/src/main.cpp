@@ -46,6 +46,7 @@
 #include "sonora/platform/process_setup.h"
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
+#include "sonora/sync/ltc_channel_tap.h"
 #include "sonora/settings_flags.h"
 #include "sonora/switchable_backend.h"
 
@@ -1001,6 +1002,13 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "sonora: %s\n", line.c_str());
     }
 
+    // LTC sync's audio-thread tap (ADR-0124 amendment of 2026-11-15): the
+    // backend calls the session, then the tap, which copies the chased
+    // input and plays the generated output. A second of ring each way; the
+    // output waits for 50 ms queued so a control tick's gap is no dropout.
+    // Off until sync.ltc.set; declared before the backend, which it outlives.
+    sonora::sync::LtcChannelTap ltc_tap(cfg.sample_rate, cfg.sample_rate / 20);
+    sonora::sync::LtcTapCallback callback(session, ltc_tap);
     // Declared after the session, so it is destroyed first: its destructor
     // deactivates, and the callback never outlives what it calls into.
     // The one backend the engine keeps; the stream moves between real ones
@@ -1026,7 +1034,7 @@ int main(int argc, char** argv) {
     }
     if (!audio->open({"sonora", static_cast<uint32_t>(cfg.track_count),
                       std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device},
-                     session, backend_error) ||
+                     callback, backend_error) ||
         !audio->activate(backend_error)) {
         std::fprintf(stderr, "sonora: %s\n", backend_error.c_str());
         // Interactive starts with no device and says so; it opens one when
@@ -1077,6 +1085,7 @@ int main(int argc, char** argv) {
         }
     }
     control.output_count = std::max({2u, probe_output, output_ports});
+    control.ltc_tap = &ltc_tap;
     if (!choose_latency(session, *audio, input_latency, probe_output, probe_input,
                         latency_file_given, control)) {
         return 2;

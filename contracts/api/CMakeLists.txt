@@ -53,6 +53,11 @@ add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
 add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
 target_link_libraries(test_api_audio_device PRIVATE sonora_api)
 add_test(NAME api_audio_device COMMAND test_api_audio_device)
+# LTC sync on the wire (ADR-0124 amendment of 2026-11-15, protocol 79): the
+# argument, the shared checks, the event and the fake engine's rules.
+add_executable(test_api_ltc_sync tests/test_ltc_sync_wire.cpp)
+target_link_libraries(test_api_ltc_sync PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_ltc_sync COMMAND test_api_ltc_sync)
 
 # The blocked-by-operator marker on PluginInfo::refusal (ADR-0065).
 add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)

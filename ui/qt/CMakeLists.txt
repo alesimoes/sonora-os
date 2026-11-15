@@ -787,3 +787,6 @@ add_executable(test_ui_stem_split_controller tests/test_stem_split_controller.cp
 target_link_libraries(test_ui_stem_split_controller PRIVATE sonora_ui_stemsplit Qt6::Test)
 add_test(NAME ui_stem_split_controller COMMAND test_ui_stem_split_controller)
 set_tests_properties(ui_stem_split_controller PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Sync window (ADR-0124 amendment of 2026-11-15).
+include(ltc_sync.cmake)

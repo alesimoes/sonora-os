@@ -272,7 +272,11 @@ namespace sonora::api {
 //   the capability "audio.device" and EventKind::AudioDevices (12), which an
 //   older decoder refuses as an unknown kind (api/audio_device.h). A peer of
 //   77 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 78;
+// 79 (ADR-0124 amendment of 2026-11-15, LTC sync; 78 being the audio device
+//   selection PR's, #852, with EventKind 12): the command sync.ltc.set and
+//   EventKind::LtcSync (13), which an older decoder refuses as an unknown
+//   kind (api/ltc_sync.h). A peer of 78 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 79;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -596,6 +600,12 @@ enum class EventKind : uint32_t {
     // 78): `flags` an AudioDeviceState, `text` encode_audio_devices(). The
     // latest stands; a client that attaches later is sent it.
     AudioDevices = 12,
+    // LTC chase or generate (api/ltc_sync.h, protocol 79): `flags` the
+    // status, mode and rate, `insert` the input and output channels, `frame`
+    // the last timecode heard or sent, `text` a held refusal or why the sync
+    // stopped. One stands from the engine's start; a client that attaches
+    // later is sent it. 12 is protocol 78's (#852).
+    LtcSync = 13,
 };
 
 // EngineEvent::flags of a Consolidate.

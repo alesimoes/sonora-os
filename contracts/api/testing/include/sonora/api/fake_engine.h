@@ -63,6 +63,7 @@
 
 #include "sonora/api/bounce.h"
 #include "sonora/api/elastic.h"
+#include "sonora/api/ltc_sync.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
@@ -554,6 +555,11 @@ private:
     void check_consolidate();
     void check_latency();
     bool latency_command(const CommandRequest& r, std::string& why);
+    // sync.ltc.set (ADR-0124, protocol 79): the engine's checks and words;
+    // the fake hears no LTC, so a chase says no signal and a generator
+    // stopped. The event stands from connect().
+    LtcSyncReport ltc_;
+    bool ltc_command(const CommandRequest& r, std::string& why);
 };
 
 }  // namespace sonora::api::testing

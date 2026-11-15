@@ -819,6 +819,8 @@ void ShellModel::takeEvents() {
             case EngineEventKind::PluginEditor:
                 if (plugin_sinks_.editor) plugin_sinks_.editor(e);
                 break;
+            // The Sync window's, through ControlAdapter's LTC sink.
+            case EngineEventKind::LtcSync: break;
             case EngineEventKind::PluginFault:
                 if (plugin_sinks_.fault) {
                     plugin_sinks_.fault(e.insert, e.text);

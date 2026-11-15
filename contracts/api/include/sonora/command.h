@@ -449,6 +449,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the frames, decimal, as transport.locate's.
         {"latency.set", CommandTarget::None, "Set the round trip by hand", true},
 
+        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 79) ---
+        // Argument: "off", "chase <rate> in=<n>" or "generate <rate> out=<n>"
+        // (api/ltc_sync.h). The outcome stands in the LtcSync event.
+        {"sync.ltc.set", CommandTarget::None, "Chase or generate LTC timecode", true},
+
         // --- plugins (ADR-0012 §8) ---
         {"plugin.rescan", CommandTarget::None, "Scan the installed plugins again"},
         // Argument: "<lv2|vst3> <id>", the id as the catalog names it. A

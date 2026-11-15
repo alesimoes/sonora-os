@@ -88,6 +88,7 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             case api::EventKind::PluginEditor: o.kind = EngineEventKind::PluginEditor; break;
             // The Preferences' device row's (device_sink_), not the shell's.
             case api::EventKind::AudioDevices: continue;
+            case api::EventKind::LtcSync: o.kind = EngineEventKind::LtcSync; break;
         }
         o.track = e.track;
         o.take = e.frame;
@@ -109,6 +110,11 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
         for (const api::EngineEvent& e : inbox_.events) {
             if (e.kind != api::EventKind::SessionFolder) continue;
             folder_sink_(e.text, (e.flags & api::kFolderUntitled) != 0);
+        }
+    }
+    if (ltc_sink_) {
+        for (const api::EngineEvent& e : inbox_.events) {
+            if (e.kind == api::EventKind::LtcSync) ltc_sink_(e);
         }
     }
     if (settings_sink_) {

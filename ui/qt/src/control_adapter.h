@@ -79,6 +79,10 @@ public:
     // device row; they are not among take_events()'s.
     using DeviceSink = std::function<void(const api::EngineEvent& event)>;
     void setDeviceSink(DeviceSink sink) { device_sink_ = std::move(sink); }
+    // Each LtcSync event (ADR-0124, protocol 79), raw, for the Sync window:
+    // api::read_ltc_sync_event() reads it there.
+    using LtcSink = std::function<void(const api::EngineEvent& event)>;
+    void setLtcSink(LtcSink sink) { ltc_sink_ = std::move(sink); }
 
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
@@ -109,6 +113,7 @@ private:
     FolderSink folder_sink_;
     SettingsSink settings_sink_;
     DeviceSink device_sink_;
+    LtcSink ltc_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

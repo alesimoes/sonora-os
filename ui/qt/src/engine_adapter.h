@@ -197,6 +197,9 @@ enum class EngineEventKind {
     // the track's index, text = the reason of a Failed or of a Closed the
     // engine caused.
     PluginEditor,
+    // Protocol 79 (ADR-0124): LTC sync's settings and status, for the Sync
+    // window (api/ltc_sync.h); ControlAdapter's LTC sink reads the raw event.
+    LtcSync,
 };
 
 // api::EngineEvent: a discrete fact, in the order the engine said it.
