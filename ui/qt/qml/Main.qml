@@ -22,6 +22,9 @@ Rectangle {
     property MixModel mixer: null
     // The master's loudness readout and its panel; null where not wired.
     property LoudnessModel loudness: null
+    // Split into stems (ADR-0223); null where it is not wired, and then the
+    // playlist menu does not offer it.
+    property var stemSplit: null
 
     width: 1280
     height: 720
@@ -1823,8 +1826,11 @@ Rectangle {
         z: 10
         property int track: -1
         property var names: []
+        // Re-read each time the menu opens: offered only with a region selected.
+        property bool canSplit: false
         function show(t, px, py) {
             track = t
+            canSplit = root.stemSplit !== null && root.stemSplit.hasRegion()
             names = root.session.trackPlaylists(t)
             x = Math.min(px, root.width - width - Theme.space2)
             y = Math.min(py + Theme.space1, root.height - height - Theme.space2)
@@ -1851,6 +1857,10 @@ Rectangle {
                         { name: "playlistDeleteUnused", label: "Delete Unused", command: "track.playlist_delete_unused", argument: "", on: playlistMenu.names.length > 1 },
                         { name: "", label: "", command: "", argument: "", on: false }
                     ]
+                    if (playlistMenu.canSplit) {
+                        items.push({ name: "playlistSplitStems", label: "Split into stems…", command: "stems", argument: "", on: true })
+                        items.push({ name: "", label: "", command: "", argument: "", on: false })
+                    }
                     for (let i = 0; i < playlistMenu.names.length; ++i) {
                         const n = playlistMenu.names[i]
                         items.push({ name: "playlistChoose" + i, label: (n === active ? "\u2713  " : "     ") + n,
@@ -1879,11 +1889,28 @@ Rectangle {
                         text: modelData.label
                         onClicked: {
                             playlistMenu.visible = false
-                            root.shell.invokeWith(modelData.command, playlistMenu.track, modelData.argument)
+                            if (modelData.command === "stems") {
+                                if (stemSplitLoader.item) stemSplitLoader.item.show()
+                            } else {
+                                root.shell.invokeWith(modelData.command, playlistMenu.track, modelData.argument)
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    // --- Split into stems (ADR-0223) ---------------------------------------------
+    Loader {
+        id: stemSplitLoader
+        objectName: "stemSplitLoader"
+        anchors.fill: parent
+        z: 10
+        active: root.stemSplit !== null
+        sourceComponent: StemSplitDialog {
+            shell: root.shell
+            controller: root.stemSplit
         }
     }
 
