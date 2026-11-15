@@ -367,6 +367,12 @@ void PlaybackController::apply_monitoring(const model::Snapshot& snapshot) {
             }
             continue;
         }
+        // Record Safe (ADR-0245) put on an armed track takes the arm off,
+        // as for a MIDI track above: arming is fixed for a take, so not
+        // until it ends.
+        if (m->record_safe && session_.transport().state() != TransportState::Recording) {
+            t.set_rec_armed(false);
+        }
         t.set_monitor(!input_monitoring_ && t.rec_armed() ? Track::Monitor::Off
                                                           : monitor_of(m->monitor));
     }

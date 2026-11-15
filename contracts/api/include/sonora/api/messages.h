@@ -244,7 +244,13 @@ namespace sonora::api {
 //   "plugin.editor", and EventKind::PluginEditor (11), which an older
 //   decoder refuses as an unknown kind (api/plugin_editor.h). A peer of 72
 //   or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 73;
+// 75 (ADR-0245, Record Safe; reserved by the coordinator, 72 and 74 being other
+//   work's): an audio track's mix carries `record_safe` in SetMix, AddTrack and
+//   the undo window (window format 23, session format 28), and the interface
+//   command track.toggle_record_safe flips it. The engine refuses
+//   track.toggle_arm on a safe track and track.arm_all passes it by. A peer
+//   of 74 or lower refuses the key, so it is refused at Hello.
+constexpr uint32_t kProtocolVersion = 75;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

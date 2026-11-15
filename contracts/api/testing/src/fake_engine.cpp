@@ -20,6 +20,7 @@
 #include "sonora/api/wire.h"
 #include "sonora/frame_text.h"
 #include "sonora/model/op_codec.h"
+#include "sonora/model/record_arm.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/sequence_file.h"
 #include "sonora/model/session_file.h"
@@ -815,6 +816,14 @@ void FakeEngine::apply_mix() {
         ++silent;
         // As the engine: an arm left on it goes, but not during a take.
         if (mode_ != TransportState::Recording) armed_[i] = false;
+    }
+    // A track made record-safe while armed is disarmed as the engine does
+    // it (PlaybackController::apply_monitoring), once no take runs.
+    for (std::size_t i = 0; i < armed_.size() && i < tracks.size(); ++i) {
+        const model::TrackMix* m = doc.mix.find(tracks[i]->id);
+        if (m != nullptr && m->record_safe && mode_ != TransportState::Recording) {
+            armed_[i] = false;
+        }
     }
     // The real engine's notice, said when the count changes
     // (EngineControlServer::show_document).
@@ -2155,15 +2164,9 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
             return false;
         }
         if (take_running()) return false;
-        // As the engine (may_arm_track): a MIDI or instrument track records
-        // no audio in this version.
-        if (!armed_[idx] && silent_[idx]) {
-            const model::TrackEdit& t = *document_->current().edit->tracks[idx];
-            why = "\"" + t.name + "\" is a " +
-                  (t.kind == model::TrackKind::Midi ? "MIDI" : "instrument") +
-                  " track; this version records audio only";
-            return false;
-        }
+        // As the engine (may_arm_track): not a MIDI or instrument track, which
+        // records no audio in this version, nor a record-safe one.
+        if (!armed_[idx] && !model::may_record_arm(document_->current(), idx, why)) return false;
         armed_[idx] = !armed_[idx];
         return true;
     }
@@ -2191,8 +2194,10 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     }
     if (id == "track.arm_all" || id == "track.disarm_all") {
         if (take_running()) return false;
+        std::string passed_by;
         for (std::size_t i = 0; i < armed_.size(); ++i) {
-            armed_[i] = id == "track.arm_all" && !silent_[i];
+            armed_[i] = id == "track.arm_all" &&
+                        model::may_record_arm(document_->current(), i, passed_by);
         }
         return true;
     }
