@@ -2063,14 +2063,25 @@ int test_save_failures() {
     wide_session.setSessionsDir(dir.path());
     OK(!wide_session.saveSession(why) && contains(why, "bytes"));
     // The longest name the rule allows saves, temporary file and all.
-    // Windows paths stop at MAX_PATH (260), and the session folder and file both carry
-    // the name, so 241 ASCII characters cannot fit there; 80 is the longest that does.
+    // Windows adds MAX_PATH (260): the folder and the file both carry the name, so
+    // the longest name that saves there is what the sessions folder leaves room for,
+    // and 241 is refused with a message naming the limit.
+    int longest_ascii = 241;
 #ifdef _WIN32
-    constexpr int kLongAscii = 80;
-#else
-    constexpr int kLongAscii = 241;
+    longest_ascii = static_cast<int>((259 - QDir(dir.path()).absolutePath().size() - 2 -
+                                      QStringLiteral(".sonora.tmp").size()) / 2);
+    {
+        ModelDocument too_long(named_session(""));
+        too_long.set_saver(engine_saver());
+        SessionSettings s = too_long.snapshot().settings;
+        s.name = std::string(241, 'a');
+        OK(too_long.submit(SetSettings{s}, why));
+        SessionModel refused(too_long, peaks, true);
+        refused.setSessionsDir(dir.path());
+        OK(!refused.saveSession(why) && contains(why, "Windows allows at most 259"));
+    }
 #endif
-    for (const QString& longest : {QString(80, QChar(0x97F3)), QString(kLongAscii, QLatin1Char('a'))}) {
+    for (const QString& longest : {QString(80, QChar(0x97F3)), QString(longest_ascii, QLatin1Char('a'))}) {
         ModelDocument ok_doc(named_session(""));
         ok_doc.set_saver(engine_saver());
         SessionSettings s = ok_doc.snapshot().settings;
@@ -2081,6 +2092,8 @@ int test_save_failures() {
         OK(ok_session.saveSession(why));
         OK(QFileInfo(session_file_path(dir.path(), longest)).isFile());
     }
+#ifndef _WIN32
+    // (Windows never holds a 241-character name: see above.)
     // A name the rule allows that "<name> 2" would push past it is refused,
     // not written under a name the folder cannot hold.
     {
@@ -2094,6 +2107,7 @@ int test_save_failures() {
         OK(!dup_session.saveSession(why) && contains(why, "bytes"));
         OK(dup.snapshot().settings.name == std::string(241, 'a'));
     }
+#endif
     return 0;
 }
 

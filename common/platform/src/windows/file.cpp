@@ -53,7 +53,7 @@ int errno_of(DWORD win_error) {
 std::FILE* create_exclusive(const std::string& path) {
     const std::wstring wide = widen(path);
     if (wide.empty()) {
-        errno = ENOENT;
+        errno = path.empty() ? ENOENT : EINVAL;
         return nullptr;
     }
     return ::_wfopen(wide.c_str(), L"wbxN");

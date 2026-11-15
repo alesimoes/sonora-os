@@ -172,6 +172,7 @@ if(SONORA_PORTABLE_UI AND NOT SONORA_PLATFORM STREQUAL "linux" AND NOT SONORA_PL
   add_subdirectory(contracts/api)
   add_subdirectory(ui/keymap)
   add_subdirectory(ui/client)
+  set(_ui_extra_dirs)
   add_subdirectory(ui/qt)
   # ui/qt links the stems dialog model (ADR-0223); the full build adds it below.
   if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt)

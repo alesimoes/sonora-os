@@ -331,7 +331,7 @@ int an_unsaved_recording_is_listed_and_opened() {
     CHECK(r.session.openRecording(folder, false));
     r.settle();
     CHECK(r.doc.in_flight() == 0);
-    CHECK(std::filesystem::path(r.fake.folder()) == std::filesystem::path(folder.toStdString()));
+    CHECK(r.fake.folder() == folder.toStdString());
     CHECK(r.session.engineFolder() == folder);
     CHECK(r.session.sessionFile().isEmpty());
     CHECK(r.doc.snapshot().edit->tracks.size() == tracks);

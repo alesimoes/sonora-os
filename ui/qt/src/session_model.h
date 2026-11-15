@@ -244,7 +244,8 @@ public:
     // which the engine renames the folder to, so it keeps its name; one
     // without a name of its own is saved in the folder, under its name.
     void setEngineFolder(const QString& folder, bool untitled = false) {
-        engine_folder_ = folder;
+        // Qt's own form, '/', whatever separator the engine reported.
+        engine_folder_ = QDir::fromNativeSeparators(folder);
         engine_untitled_ = untitled;
     }
     const QString& engineFolder() const { return engine_folder_; }
