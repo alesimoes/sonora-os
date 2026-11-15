@@ -103,6 +103,12 @@ class SelfUpdate(unittest.TestCase):
         self.assertTrue(self.up.ready(1000))
         self.assertEqual(git(self.daemon, "rev-parse", "HEAD"), new)
 
+    def test_a_progress_only_change_moves_the_checkout(self):
+        # the lead reads the catalogue here (2026-11-15, #840)
+        new = self.push("planning/progress.json", "{}" + chr(10))
+        self.assertTrue(self.up.ready(1000))
+        self.assertEqual(git(self.daemon, "rev-parse", "HEAD"), new)
+
     def test_a_config_only_change_moves_the_checkout(self):
         new = self.push("planning/orchestrator/orchestrator.toml", "v2\n")
         self.assertTrue(self.up.ready(1000))
