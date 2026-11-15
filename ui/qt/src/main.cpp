@@ -724,6 +724,12 @@ int main(int argc, char** argv) {
     register_types();
     ShellModel model(engine, router);
     a.model = &model;
+    router.setRecordPunchesSelection([&session, &transport, &model]() {
+        TransportSnapshot t;
+        const auto& sel = session.controller().selection();
+        return !transport.quickPunch() && sel.end > sel.start && model.readTransport(t) &&
+               t.state == TransportMode::Stopped;
+    });
     QObject::connect(&session, &SessionModel::openNotice, &model, &ShellModel::setOpenNotice);
     session.setEngineTracks(
         [&model]() {
