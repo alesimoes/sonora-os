@@ -1,6 +1,6 @@
-# ADR-0244 — Portability rule in the charters and OPERATIONS (ADR-0008 P8)
+# ADR-0246 — Portability rule in the charters and OPERATIONS (ADR-0008 P8)
 
-Status: proposed. The CLAUDE.md wording below is the owner's to adopt; this
+Status: proposed. Charter edits landed with this ADR. The CLAUDE.md wording below is the owner's to adopt; this
 ADR does not edit CLAUDE.md.
 
 ## Summary

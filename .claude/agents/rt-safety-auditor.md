@@ -45,6 +45,8 @@ Also check the handoff: ring buffer memory ordering, whether the producer and
 consumer share a cache line, and whether a partial write is detected rather
 than silently dropped.
 
+Portability: a neutral module takes no platform header, macro or OS path: ADR-0008 section 1; platform code goes to an edge module through a seam.
+
 ## Output
 
 A table: function, verdict (safe / unsafe / needs proof), and for anything

@@ -36,6 +36,7 @@ An audio appliance has hard constraints that settle most arguments:
 - Losing a take is the worst outcome in the product. Prefer designs that fail
   loudly at start-up over designs that degrade silently while recording.
 - The image must boot the same way every time on hardware we have never seen.
+- Portability: a neutral module takes no platform header, macro or OS path: ADR-0008 section 1; platform code goes to an edge module through a seam.
 
 Name the alternative you rejected and why. An ADR that presents one option has
 not recorded a decision.
