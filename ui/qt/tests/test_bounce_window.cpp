@@ -282,7 +282,18 @@ int bounce_window_over_the_fake_engine() {
     model.tick();
     click(view, named(win, QStringLiteral("bounceDismiss")));
 
-    click(view, named(win, QStringLiteral("bounceClose")));
+    QQuickItem* close = named(win, QStringLiteral("bounceClose"));
+    click(view, close);
+    if (session.bounceOpen() || win->isVisible()) {
+        // Flaky on CI (not reproduced locally): say what the scene looked like.
+        const QPointF centre = close->mapToScene(QPointF(close->width() / 2, close->height() / 2));
+        std::fprintf(stderr,
+                     "close click did not close: bounceOpen=%d winVisible=%d closeVisible=%d closeEnabled=%d "
+                     "closeAt=%.1f,%.1f view=%dx%d bounceResult='%s' bounceRunning=%d\n",
+                     int(session.bounceOpen()), int(win->isVisible()), int(close->isVisible()),
+                     int(close->isEnabled()), centre.x(), centre.y(), view.width(), view.height(),
+                     qPrintable(model.bounceResult()), int(model.bounceRunning()));
+    }
     CHECK(!session.bounceOpen() && !win->isVisible());
     return 0;
 }
