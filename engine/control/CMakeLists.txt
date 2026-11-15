@@ -183,6 +183,11 @@ add_executable(test_key_edges tests/test_key_edges.cpp)
 target_link_libraries(test_key_edges PRIVATE sonora_control)
 add_test(NAME key_edges COMMAND test_key_edges)
 
+# Aux and Master insert chains in the plan, the bus rows (ADR-0244).
+add_executable(test_strip_chain_plan tests/test_strip_chain_plan.cpp)
+target_link_libraries(test_strip_chain_plan PRIVATE sonora_control)
+add_test(NAME strip_chain_plan COMMAND test_strip_chain_plan)
+
 # A closed take as one compound; a bad file costs one track (ADR-0009
 # update 2026-10-14, item 8).
 add_executable(test_closed_take tests/test_closed_take.cpp)
