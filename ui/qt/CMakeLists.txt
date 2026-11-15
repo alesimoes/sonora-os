@@ -270,6 +270,11 @@ add_executable(test_ui_meter_model tests/test_meter_model.cpp)
 target_link_libraries(test_ui_meter_model PRIVATE sonora_ui_core)
 add_test(NAME ui_meter_model COMMAND test_ui_meter_model)
 
+# ADR-0210: the nudge value's conversion, cycling and FollowGrid (ADR-0149).
+add_executable(test_ui_nudge_value tests/test_nudge_value.cpp)
+target_link_libraries(test_ui_nudge_value PRIVATE sonora_ui_core)
+add_test(NAME ui_nudge_value COMMAND test_ui_nudge_value)
+
 add_executable(test_ui_keys tests/test_qt_keys.cpp)
 target_link_libraries(test_ui_keys PRIVATE sonora_ui_shell)
 target_compile_definitions(test_ui_keys PRIVATE
