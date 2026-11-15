@@ -104,6 +104,11 @@ def _recently_tried(sv, fid, now):
 
 
 def _why(sv, tid):
+    # The scheduler's reason of the last tick is current; an event may be
+    # hours old (a claim_denied from before the task's QA, 2026-11-14).
+    now = (getattr(sv.o, "last_why", None) or {}).get(tid)
+    if now:
+        return f"scheduler: {now}"
     for e in sv.o.store.events(tid, limit=60):
         if e.get("kind") in ("claim_denied", "pre_pr_failed", "launch_failed",
                              "run_failed", "reserve_failed", "retry_later"):

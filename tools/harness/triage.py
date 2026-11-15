@@ -52,6 +52,13 @@ _INFRA = re.compile(
     # a sentence or two after the command (loop_takes.tests r1429, 2026-11-09).
     r"|(build-slot|micro-build).{0,400}(\brc\s*=\s*124\b|\bTerminated\b"
     r"|\btool (cap|limit)\b)"
+    # The build never started: it sat in the machine-wide lock's queue
+    # behind other agents' builds (ampcab.artist_tone.tests and
+    # logic.chords.tests, 2026-11-14: blocked "other", nobody retried them
+    # and both features' integrators waited hours).
+    r"|\b(waited|waiting|queued|stuck|sat)\s+(on|behind|in|for)\s+(the\s+)?"
+    r"(heavy|machine(-wide)?|build)[- ](build[- ])?(lock|slot)"
+    r"|build-slot (queue|lock)\b.{0,120}\bnever (started|ran)"
     r"|(docker|container) (engine|daemon)[^.\n]{0,40}(error|not running|"
     r"unreachable|unavailable)|cannot connect to the docker daemon"
     r"|error during connect.{0,60}docker", re.I | re.S)

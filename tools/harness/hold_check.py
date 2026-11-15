@@ -5,10 +5,28 @@ names in `depends_on_feature` merges, and releases them only then. When that
 feature is closed or was never created, the hold is forever and nothing said
 so: ui.comping.exit_test waited on ui.comping.consolidate, closed as "already
 on main". The stall check skips held tasks, so this check names them.
+
+Since 2026-11-14 Flow also releases a hold whose feature is closed
+(dep_unmet): closed is as final as merged (a closure already on main, a PR
+closed as superseded, a re-plan), and smart_tool.bind and
+grid_nudge.nudge_hookup waited on a closed ui.editing.selection until the
+coordinator released them by hand. The alert still names a hold Flow cannot
+release: an awaited feature missing from the store, or a held feature that
+is itself blocked.
 """
 from .scheduler import HOLD
 
 NEVER_MERGES = ("closed",)
+DEP_DONE = ("merged",) + NEVER_MERGES
+
+
+def dep_unmet(store, plan):
+    """True while the plan's `depends_on_feature` may still land."""
+    dep = (plan or {}).get("depends_on_feature")
+    if not dep:
+        return False
+    d = store.get_feature(dep)
+    return d is None or d["state"] not in DEP_DONE
 
 
 def _held_tasks(store, fid):
