@@ -15,6 +15,9 @@ Item {
     required property SessionModel session
     // The solo button's modifier clicks; null where they are not wired.
     property MixModel mixer: null
+    // Ruler scale for the roll drag. SessionModel does not expose the view's
+    // frames-per-pixel yet, so this is the area's default, not the zoom.
+    property real rollPixelsPerSecond: 100
     // A track header was right-clicked: the window draws the Track menu there.
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
@@ -206,6 +209,13 @@ Item {
                     session: edit.session
                     format: index
                     MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
+                    // Option-drag sets pre/post-roll; plain press falls through above.
+                    RollDragArea {
+                        anchors.fill: parent
+                        session: edit.session
+                        maths: rollDrag
+                        pixelsPerSecond: edit.rollPixelsPerSecond
+                    }
                 }
             }
         }
