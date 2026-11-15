@@ -136,6 +136,8 @@ bool EditController::press_autolane(const Hit& h, double x, double y, std::strin
             sel_.point = drag_.point;
             return true;
         }
+        case Tool::Zoomer:
+        case Tool::Scrubber:
         case Tool::Trim:
             drag_ = Drag{};
             return true;
