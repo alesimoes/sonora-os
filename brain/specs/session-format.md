@@ -1117,6 +1117,13 @@ adds its own step to the migration table.
 another path's are refused. Nothing is filled in; a file at 24 that holds the
 key is refused by the migration.
 
+**v27→v28 (Record Safe, ADR-0245; 26→27 is ADR-0244's):** an audio track may
+carry `"record_safe": true`, after `track_punch`, written only when the track
+is record-safe (`false` is refused); a MIDI or instrument track has none. The
+engine will not arm a safe track. Nothing is filled in: an older file opens
+with no track safe, and a file at 27 or lower that holds the key is refused by
+the migration. The current fixture is `v28-current.sonora`.
+
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,
 `members` (track ids, none allowed), `gain_db` and `mute`; and `"folders"`,

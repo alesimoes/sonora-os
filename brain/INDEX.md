@@ -102,3 +102,4 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0199](decisions/ADR-0199-offline-close-out.md) — **Accepted** (2026-11-14). plugins.offline close-out: Process Selection With is complete end to end (one insert, real time); faster-than-real-time hosts stay out of scope, measurement handed to the researcher (ADR-0087 Unverified).
 - ADR-0190: varispeed control is the catalog command transport.varispeed, no protocol bump
 - [ADR-0234](decisions/ADR-0234-punch-loop-trackpunch-rolls-drag.md) - Accepted. ui.record.punch_loop: the TP button on armed track headers lights from the replica's track_punch (SessionModel.trackPunches); Option-drag roll deferred to a follow-up.
+- [ADR-0245](decisions/ADR-0245-record-safe.md) - Accepted. ui.record.punch_loop: per-track Record Safe (TrackMix::record_safe; session format 28, window format 23, protocol 75); the engine refuses to arm a safe track, Ctrl-click on R toggles it, padlock on R.
