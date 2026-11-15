@@ -4,7 +4,26 @@
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHK="$ROOT/tools/check-loops.sh"
-FX="$ROOT/tools/fixtures/loops"
+FX="$(mktemp -d)"
+trap 'rm -rf "$FX"' EXIT
+SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+# mk NAME ID SPDX SHA
+mk() {
+  mkdir -p "$FX/$1"
+  cat > "$FX/$1/loops.json" <<JSON
+{
+  "schema": 1,
+  "spdx_allow": ["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "own-original"],
+  "packs": [
+    {"id": "$2", "spdx": "$3", "source": "https://example.org/packs/a.zip", "sha256": "$4", "bpm": 120, "key": "Am"}
+  ]
+}
+JSON
+}
+mk good drums-a CC0-1.0 "$SHA"
+mk badlicence drums-a CC-BY-NC-4.0 "$SHA"
+mk nosha drums-a CC0-1.0 ""
+mk brand apple-drums CC0-1.0 "$SHA"
 rc=0
 bash "$CHK" "$FX/good/loops.json" >/dev/null || { echo "FAIL: the good fixture was rejected" >&2; rc=1; }
 for bad in badlicence nosha brand; do
