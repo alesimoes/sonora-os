@@ -1,6 +1,6 @@
 # ADR-0217: Stale-profile check for the tone profiles (amends ADR-0072)
 
-Status: accepted (contract; amends ADR-0072 §3 and §9 for the tool's command line)
+Status: accepted (contract; amends ADR-0072 Decision §3, the capture-profile text, and §9 for the command line)
 
 Builds on: ADR-0072 (reference-tone matching, §3 capture profiles, §7 cards are read never written), ADR-0069 (capture cards and the capture manifest), ADR-0011 §3.3 (neural captures for the amp and cabinet family only), §4.6 (captures and cards), §6 item 6 (order of work: real captures wait for the owner naming hardware).
 
@@ -60,6 +60,3 @@ No capture is installed yet (ADR-0072 §5, no capture cards). The check therefor
 - **Fail the check when no captures are installed.** Rejected: it would block every build before the first capture exists, which is the intended shipped state (ADR-0072 §5).
 - **A separate checker script.** Rejected: it would re-implement the stamp rule and could drift from the generator. A script calling the generator is still possible for CI wiring.
 
-## INDEX line (for the coordinator; not edited here)
-
-- ADR-0217 — Stale-profile check (amends ADR-0072): `ampcab-tone-profile --check DIR` compares each installed capture card's SHA-256 with its profile stamp; missing or stale exits 1 naming the capture id; no cards exits 0. Read-only. Cabinet IR rendering stays deferred.
