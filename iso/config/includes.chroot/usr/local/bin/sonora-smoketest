@@ -330,7 +330,7 @@ gui_checks() {
   # many seconds.
   i=0
   FRAME_MS=""
-  while [ "$i" -lt $((60 * SLOW)) ] && [ -z "$FRAME_MS" ]; do
+  while [ "$i" -lt $((20 * SLOW)) ] && [ -z "$FRAME_MS" ]; do
     FRAME_MS="$(journalctl -b -u sonora-ui.service -o cat --no-pager 2>/dev/null |
       sed -n 's/.*first frame after \([0-9][0-9]*\) ms.*/\1/p' | tail -n 1)"
     [ -n "$FRAME_MS" ] || { i=$((i + 1)); sleep 1; }
@@ -351,7 +351,26 @@ gui_checks() {
 
   # Stage 2: the display stack's failures must not reach the engine. Its PID
   # is the proof a take in progress would have survived.
-  ENG_PID="$(unit_pid sonora-engine.service)"
+  # The engine can be between Restart=always cycles or in its audio wait
+  # (MainPID 0) when the UI's first frame lands; sample until one PID has held
+  # for 3 s. A real crash loop never settles and still fails, with its journal.
+  ENG_PID=""
+  i=0
+  stable=0
+  while [ "$i" -lt $((20 * SLOW)) ] && [ "$stable" -lt 3 ]; do
+    cur="$(unit_pid sonora-engine.service)"
+    if [ -n "$cur" ] && [ "$cur" != 0 ] && [ "$cur" = "$ENG_PID" ]; then
+      stable=$((stable + 1))
+    else
+      ENG_PID="$cur"
+      stable=0
+    fi
+    [ "$stable" -ge 3 ] || { i=$((i + 1)); sleep 1; }
+  done
+  if [ "$stable" -lt 3 ]; then
+    journalctl -b -u sonora-engine.service -o cat --no-pager 2>/dev/null | tail -n 25 |
+      sed 's/^/SMOKETEST info  sonora-engine> /'
+  fi
   check "sonora-engine.service has a main process" test -n "$ENG_PID" -a "$ENG_PID" != 0
   kill_and_recover sonora-ui.service "kill -9 of the UI"
   kill_and_recover sonora-compositor.service "kill -9 of labwc"
