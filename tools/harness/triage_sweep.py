@@ -44,7 +44,7 @@ def _worth_trying(o, t, why):
                 or triage.on_main(o, t, {}))
     if cls == "scope":
         return triage.count(t.get("note"), "scope") < 3
-    return True
+    return not triage.infra_spent(t)
 
 
 def _revive(o, t, why, now):
