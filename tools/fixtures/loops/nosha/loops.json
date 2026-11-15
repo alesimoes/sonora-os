@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "spdx_allow": ["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "own-original"],
+  "packs": [
+    {"id": "drums-a", "spdx": "CC0-1.0", "source": "https://example.org/packs/a.zip", "sha256": "", "bpm": 120, "key": "Am"}
+  ]
+}
