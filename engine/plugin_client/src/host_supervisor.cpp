@@ -133,10 +133,11 @@ void HostProcess::signal_kill() {
 
 bool HostProcess::refresh_latency() {
     if (!header_) return false;
-    header_->latency_generation.load(std::memory_order_acquire);
+    const uint32_t generation = header_->latency_generation.load(std::memory_order_acquire);
     const uint32_t l = plugin::checked_latency(header_->latency_frames.load(std::memory_order_relaxed));
-    if (l == plugin::kLatencyInvalid || l == latency_) return false;
+    if (l == plugin::kLatencyInvalid || (l == latency_ && generation == latency_generation_)) return false;
     latency_ = l;
+    latency_generation_ = generation;
     return true;
 }
 
@@ -190,7 +191,7 @@ HostProcess::Startup HostProcess::poll_startup(uint64_t now_ms, std::string& err
     // tables: both, before the chain is bound (host_control.h, "Ordering").
     if (state == plugin::HostState::Ready && loaded_seen_) {
         // Contracts/plugin, "Latency": generation (acquire) before the figure.
-        h.latency_generation.load(std::memory_order_acquire);
+        latency_generation_ = h.latency_generation.load(std::memory_order_acquire);
         latency_ = plugin::checked_latency(h.latency_frames.load(std::memory_order_relaxed));
         if (latency_ == plugin::kLatencyInvalid) return fail(name + ": reported an implausible latency", true);
         last_beat_ = h.heartbeat.load(std::memory_order_relaxed);
@@ -541,11 +542,26 @@ bool HostProcess::pump(uint64_t now_ms) {
     if (!protocol_fault_.empty()) return false;
     if (r == pc::Io::Error) return fault(error.empty() ? "a frame out of place" : error);
     if (r == pc::Io::Closed || f == pc::Io::Closed) ctl_closed_ = true;
+    if (reconfigure_overdue(now_ms)) {
+        return fault("no Reconfigured within " + std::to_string(pc::kReconfigureTimeoutMs) + " ms");
+    }
     // M1: a message half received that stopped growing pins engine memory.
     if (link_.stalled(now_ns, uint64_t(pc::kStalledMessageMs) * 1'000'000ull)) {
         return fault("a message half received for " + std::to_string(pc::kStalledMessageMs) + " ms (M1)");
     }
     return true;
+}
+
+bool HostProcess::reconfigure_overdue(uint64_t now_ms) {
+    // The bound runs from the first pump after the send, which is what
+    // queued it on the socket: send() is not given the time.
+    for (auto& entry : outstanding_) {
+        Outstanding& o = entry.second;
+        if (o.reply != plugin::control::Type::Reconfigured) continue;
+        if (o.deadline_ms == 0) o.deadline_ms = now_ms + uint64_t(plugin::control::kReconfigureTimeoutMs);
+        else if (now_ms > o.deadline_ms) return true;
+    }
+    return false;
 }
 
 std::vector<std::string> HostProcess::take_messages() {
@@ -1081,8 +1097,11 @@ void SupervisedChain::poll_parked(uint64_t now_ms) {
     if (starting_) let_go(std::move(starting_), now_ms, true);
     for (HostProcess* h : {current_.get(), retiring_.get()}) {
         // A broken contract is killed as poll() would; its slot plays
-        // silent in the plans that still name it.
-        if (h && !h->pump(now_ms)) h->signal_kill();
+        // silent in the plans that still name it, with no excuse left.
+        if (h && !h->pump(now_ms)) {
+            h->signal_kill();
+            sup_.client().end_excuse(h == current_.get() ? slot_ : retiring_slot_);
+        }
     }
     reap_let_go(now_ms);
     (void)take_host_messages();
@@ -1159,6 +1178,7 @@ InsertChainRef SupervisedChain::node() const {
     r.node_state = node_;
     r.channels = spec_.channels;
     r.key_channels = spec_.key_channels;
+    r.latency_generation = current_ ? current_->latency_generation() : 0;
     return r;
 }
 
@@ -1237,6 +1257,9 @@ SupervisedChain::Event SupervisedChain::replace(uint64_t now_ms, const std::stri
     // running() reaps it later, or let_go() once its slot is retired.
     removed_seen_ = false;
     current_->signal_kill();
+    // A Reconfigure's excuse ends with the kill (host_control.h): the
+    // slot's silence from here is a dead host's, counted toward removal.
+    sup_.client().end_excuse(slot_);
     while (!restart_times_.empty() && now_ms - restart_times_.front() > sup_.config().restart_window_ms)
         restart_times_.pop_front();
     if (restart_times_.size() >= sup_.config().max_restarts) {
