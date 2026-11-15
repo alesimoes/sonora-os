@@ -25,6 +25,8 @@ id and their backlog_ids.
 import json
 import re
 
+from . import feature_stamps
+
 PATH = "planning/progress.json"
 SWEEP_S = 900
 GRACE_S = 24 * 3600
@@ -64,6 +66,14 @@ def ids_of(store, fid):
     return list(dict.fromkeys(out))
 
 
+def optional(data, item):
+    """tools/progress.py's rule (an `optional` item or a post-launch phase):
+    optional work is never owed, so it never reopens a feature (2026-11-14:
+    logic.loop_browser, mixassist.* would have come back as remainders)."""
+    import progress   # tools/progress.py; tools/ is on sys.path with harness
+    return progress.is_optional(data, {"phase": "", **item})
+
+
 def open_items(data, ids):
     """[{id, status, text}] of the matching items not yet done."""
     want = set(ids)
@@ -71,7 +81,8 @@ def open_items(data, ids):
              "text": " ".join(x for x in (it.get("evidence"), it.get("note"))
                               if x) or it.get("title", "")}
             for it in _items(data)
-            if it.get("id") in want and it.get("status") != "done"]
+            if it.get("id") in want and it.get("status") != "done"
+            and not optional(data, it)]
 
 
 def describe(rows):
@@ -126,7 +137,7 @@ def judge(store, data, tip, now):
     if not rows:
         return "settled"
     if tip["state"] == "merged" and not _cites_pr(rows, tip.get("pr")) \
-            and now - (tip.get("updated") or now) < GRACE_S:
+            and now - (feature_stamps.ended_at(tip) or now) < GRACE_S:
         return "wait"
     how = (f"merged as #{tip['pr']}" if tip["state"] == "merged"
            and tip.get("pr") else f"{tip['state']} as a closure")

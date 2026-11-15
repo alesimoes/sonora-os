@@ -119,6 +119,34 @@ class Parking(Case):
         self.assertEqual(o.store.get_task(wid)["state"], "closed")
         self.assertEqual(o.store.get_feature(REST)["state"], "planning")
 
+    def test_a_hardware_only_parking_does_not_expire(self):
+        """Owner 2026-11-13: hardware validations wait for the product; no
+        re-plan every 72 h, only a later merge un-parks it."""
+        o = self.opened()
+        wid = self.park(o, note="Only the UMC1820 hardware output check is "
+                                "left; all code is on main (PR #753).")
+        for _ in range(3):
+            self.clock.offset += remainder_park.PARK_TTL_S + 1
+            o.flow.tick(o.clock())
+        self.assertEqual(o.store.get_task(wid)["state"], "blocked")
+        self.assertEqual(o.store.get_feature(REST)["state"], "blocked")
+        self.feature(o, "ui.mixer.io_inserts", pr=790, partial=False,
+                     ids=[ROOT])
+        o.flow.tick(o.clock())
+        self.assertEqual(o.store.get_task(wid)["state"], "closed")
+
+    def test_a_reopen_of_an_old_merge_is_not_a_merge(self):
+        """catalogue.reopen's set_feature(partial=1) stamps `updated`; the
+        merge time is merged_at."""
+        o = self.opened()
+        self.feature(o, "ui.mixer.io_old", pr=700, partial=False, ids=[ROOT])
+        self.clock.offset += 60
+        wid = self.park(o)
+        self.clock.offset += 60
+        o.store.set_feature("ui.mixer.io_old", partial=1)
+        o.flow.tick(o.clock())
+        self.assertEqual(o.store.get_task(wid)["state"], "blocked")
+
     def test_the_brief_asks_for_every_software_part(self):
         o = self.opened()
         text = "\n".join(remainder.plan_lines(o.flow, REST))

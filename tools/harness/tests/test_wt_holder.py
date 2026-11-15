@@ -93,6 +93,23 @@ class RealGit(unittest.TestCase):
         self.assertEqual(wt_holder.why_kept(e.path, e.branch, lambda p: True),
                          wt_holder.IN_USE)
 
+    def test_the_main_checkout_and_a_locked_worktree_are_told_apart(self):
+        """A live Claude Code agent's worktree is locked; the main checkout
+        is the owner's. Neither is ever a removal candidate."""
+        self.assertIsNone(wt_holder.kind_of(self.root, self.held))
+        self.assertEqual(wt_holder.kind_of(self.root, self.root),
+                         wt_holder.MAIN)
+        git("worktree", "lock", "--reason", "claude agent agent-1",
+            self.held, cwd=self.root)
+        self.assertEqual(wt_holder.kind_of(self.root, self.held),
+                         wt_holder.LOCKED)
+
+    def test_a_hung_git_times_out(self):
+        r = wt_holder.run_git(["-c", "alias.hang=!sleep 30", "hang"],
+                              self.root, timeout=1)
+        self.assertEqual(r.returncode, 124)
+        self.assertTrue(r.stderr.startswith(wt_holder.TIMED_OUT))
+
 
 class HeldWorktrees(support.DirWorktrees):
     def __init__(self, root, path):
@@ -161,6 +178,56 @@ class Daemon(support.DaemonCase):
         t = o.store.get_task("t1")
         self.assertEqual((t["state"], t["attempts"]), ("queued", 0))
         self.assertGreater(t["not_before"], o.clock())
+
+    def listed(self, kind):
+        """on_held with `git worktree list` naming the holder as kind."""
+        o = self.make(floors={"daw": 1})
+        path = os.path.join(self.tmp, "tv-int").replace("\\", "/")
+        main = path if kind == "main" else self.tmp.replace("\\", "/")
+        lock = "locked claude agent\n" if kind == "locked" else ""
+        listing = (f"worktree {main}\nHEAD 1\nbranch refs/heads/main\n\n" +
+                   ("" if kind == "main" else
+                    f"worktree {path}\nHEAD 2\nbranch refs/heads/feat/x\n"
+                    f"{lock}\n"))
+        calls = []
+
+        def fake_git(args, cwd):
+            calls.append(args[:2])
+            if args[:2] == ["worktree", "list"]:
+                if kind == "timeout":
+                    return subprocess.CompletedProcess(
+                        args, 124, "", wt_holder.TIMED_OUT + " after 1 s")
+                return subprocess.CompletedProcess(args, 0, listing, "")
+            return subprocess.CompletedProcess(args, 0, "  origin/feat/x\n"
+                                               if args[0] == "branch" else "",
+                                               "")
+        o.store.add_task("t1", "daw", "rt-engineer", files=["engine/x/**"])
+        e = wt_holder.BranchHeld("feat/x", path, STDERR)
+        what = wt_holder.on_held(o, o.store.get_task("t1"), e, o.clock(),
+                                 fake_git)
+        self.assertNotIn(["worktree", "remove"], calls)
+        return o, what
+
+    def test_a_locked_agent_worktree_waits_and_is_never_removed(self):
+        o, what = self.listed("locked")
+        self.assertEqual(what, "waiting")
+        t = o.store.get_task("t1")
+        self.assertEqual((t["state"], t["attempts"]), ("queued", 0))
+        self.assertGreater(t["not_before"], o.clock())
+
+    def test_a_timed_out_git_waits(self):
+        o, what = self.listed("timeout")
+        self.assertEqual(what, "waiting")
+        self.assertEqual(o.store.get_task("t1")["state"], "queued")
+
+    def test_the_main_checkout_is_blocked_without_a_removal_hint(self):
+        o, what = self.listed("main")
+        self.assertEqual(what, "blocked")
+        t = o.store.get_task("t1")
+        self.assertEqual((t["state"], t["cause"]), ("blocked", "infra"))
+        self.assertIn("main checkout (the owner's)", t["note"])
+        self.assertNotIn("worktree remove", t["note"])
+        self.assertNotRegex(t["note"], r"\s-f\b|--force")
 
     def test_launch_routes_branch_held_to_the_holder_logic(self):
         o = self.make(floors={"daw": 1})
