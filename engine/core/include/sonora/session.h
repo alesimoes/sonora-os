@@ -531,6 +531,9 @@ public:
     dsp::TrackMeter& track_meter(std::size_t track) { return track_meters_[track]; }
     std::size_t track_meter_count() const { return tracks_.size(); }
     dsp::TrackMeter& master_meter() { return master_meter_; }
+    // An aux return's meter (ADR-0244), by engine bus, below max_buses():
+    // what the return sends on, after its fader, peak only.
+    dsp::TrackMeter& aux_meter(uint32_t bus) { return aux_meters_[bus]; }
     // The operator's "reset all meters" (any thread). The audio thread
     // restarts at most kMeterResetsPerCallback meters per callback, the
     // master first, so 64 stereo loudness meters (66.6 us of histogram
@@ -1338,6 +1341,7 @@ private:
 
     std::atomic<float> bus_gain_{1.0f};
     std::unique_ptr<dsp::TrackMeter[]> track_meters_;   // one per engine track
+    std::unique_ptr<dsp::TrackMeter[]> aux_meters_;     // one per engine bus
     dsp::TrackMeter master_meter_;
     std::atomic<uint32_t> meter_reset_gen_{0};
     uint32_t meter_reset_seen_ = 0;     // audio thread only

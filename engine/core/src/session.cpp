@@ -298,12 +298,13 @@ Session::Session(SessionConfig cfg)
     // Every track with a chain, and every bus: the largest graph a plan can
     // have.
     max_buses_ = pb.max_buses;
-    // An output path adds a sink after its return.
-    scratch_buffers_ = graph_nodes(tracks, tracks) + 3 * max_buses_;
+    // An output path adds a sink after its return, and a return or the
+    // Master with an insert a chain node (ADR-0244).
+    scratch_buffers_ = graph_nodes(tracks, tracks) + 4 * max_buses_ + 1;
     // The store-to-node index (#68 RT audit N1). A plan has at most one
-    // InsertChain node per track.
+    // InsertChain node per track, per bus and for the Master.
     max_param_stores_ = pb.max_param_stores;
-    max_order_ = tracks;
+    max_order_ = tracks + max_buses_ + 1;
     store_order_.reset(new uint32_t[max_param_stores_ + 1]);
     for (uint32_t s = 0; s <= max_param_stores_; ++s) store_order_[s] = kNoNode;
     node_order_.reset(new uint32_t[scratch_buffers_ + 1]);
@@ -329,6 +330,15 @@ Session::Session(SessionConfig cfg)
         track_meters_[t].prepare(cfg_.sample_rate, max_block_, 2, track_meter);
     }
     master_meter_.prepare(cfg_.sample_rate, max_block_, 2);
+    // Each return's meter (ADR-0244): what it sends on, after its fader,
+    // peak only, as a track's.
+    dsp::TrackMeter::Options aux_meter;
+    aux_meter.loudness = false;
+    aux_meter.true_peak = false;
+    aux_meters_.reset(new dsp::TrackMeter[max_buses_ + 1]);
+    for (uint32_t b = 0; b < max_buses_; ++b) {
+        aux_meters_[b].prepare(cfg_.sample_rate, max_block_, 2, aux_meter);
+    }
     delay_len_ = pb.max_delay_frames ? pb.max_delay_frames + 1 : 0;
     // One edge per track into the bus, and with buses one per return and
     // per send.
@@ -1976,7 +1986,8 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                     std::atomic<uint64_t>& c = silent ? silent_chain_blocks_ : unrun_chain_blocks_;
                     c.store(c.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
                 }
-                if (rolling) {
+                // A return's or the Master's chain is no track's (ADR-0244).
+                if (rolling && node.strip == ChainStrip::Track) {
                     if (TrackTap* tap = track_tap_.load(std::memory_order_acquire)) {
                         if (tap->engine_track() == plan.tracks[node.track].engine_track) {
                             if (played) {
@@ -2016,8 +2027,11 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                         sum_routed(plan, node.first_input_edge + k, in, out, n);
                         continue;
                     }
-                    const bool mono = src.kind != NodeKind::AuxSum &&
-                                      plan.tracks[src.track].channels < 2;
+                    // A return sends from its sum or its chain, both stereo.
+                    const bool from_track = src.kind != NodeKind::AuxSum &&
+                                            !(src.kind == NodeKind::InsertChain &&
+                                              src.strip != ChainStrip::Track);
+                    const bool mono = from_track && plan.tracks[src.track].channels < 2;
                     // A chain's output is its latency late, as for the
                     // fader after it.
                     const uint32_t lag =
@@ -2041,6 +2055,9 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                     L[i] = in0[i] * (l0 + dl * a);
                     R[i] = in1[i] * (r0 + dr * a);
                 }
+                // plan_in_bounds() held b below max_buses_. One AuxFader per
+                // bus in a plan, so one writer per meter a callback.
+                aux_meters_[b].process(out, n);
                 return;
             }
             case NodeKind::BusSum:
@@ -2774,7 +2791,22 @@ bool Session::plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT {
                 if (node.input_edge_count != 1 && (node.input_edge_count != 2 || node.key_channels == 0)) {
                     return false;
                 }
-                if (node.track >= plan.track_count) return false;
+                // ADR-0244: a return's chain names an engine bus, the
+                // Master's none; neither is keyed nor carries a plugin lane,
+                // which gather_lanes() reads a plan track for.
+                switch (node.strip) {
+                    case ChainStrip::Track:
+                        if (node.track >= plan.track_count) return false;
+                        break;
+                    case ChainStrip::Bus:
+                        if (node.track >= max_buses_) return false;
+                        [[fallthrough]];
+                    case ChainStrip::Master:
+                        if (node.key_channels != 0 || node.plugin_lane_count != 0) return false;
+                        break;
+                    default:
+                        return false;
+                }
                 break;
             case NodeKind::AuxSum:
                 if (node.track >= max_buses_) return false;
@@ -2829,7 +2861,8 @@ void Session::feeds_solo(const PlaybackPlan& plan) noexcept SONORA_RT {
         if (feeds_node_[ni] == 0) continue;
         const PlanNode& node = plan.nodes[ni];
         const bool strip = node.kind == NodeKind::TrackOut || node.kind == NodeKind::TrackSource ||
-                           node.kind == NodeKind::InsertChain || node.kind == NodeKind::TrackFader;
+                           (node.kind == NodeKind::InsertChain && node.strip == ChainStrip::Track) ||
+                           node.kind == NodeKind::TrackFader;
         if (strip) feeds_track_[plan.tracks[node.track].engine_track] = 1;
         for (uint32_t k = 0; k < node.input_edge_count; ++k) {
             feeds_node_[plan.edges[node.first_input_edge + k].from_node] = 1;

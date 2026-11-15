@@ -99,6 +99,10 @@ add_test(NAME sends COMMAND test_sends)
 add_executable(test_routing tests/test_routing.cpp)
 target_link_libraries(test_routing PRIVATE sonora_core)
 add_test(NAME routing COMMAND test_routing)
+# Insert chains on the returns and the Master, the returns' meters (ADR-0244).
+add_executable(test_strip_chains tests/test_strip_chains.cpp)
+target_link_libraries(test_strip_chains PRIVATE sonora_core)
+add_test(NAME strip_chains COMMAND test_strip_chains)
 # A strip rerouted at a swap crossfades, undelayed and through PDC lines
 # (ADR-0202).
 add_executable(test_edge_ramp tests/test_edge_ramp.cpp)
