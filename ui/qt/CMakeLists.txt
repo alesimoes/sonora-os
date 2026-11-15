@@ -197,6 +197,18 @@ sonora_ui_library(sonora_ui_stemsplit QT SOURCES
 )
 target_link_libraries(sonora_ui_stemsplit PUBLIC sonora_ui_edit sonora_ui_stems)
 
+# Note Pitch panel entry (ADR-0143): the controller that opens the panel from
+# the Edit window. Only where ui/pitch is configured (the Linux build); the
+# panel itself is ui/pitch/qt, which is Qt-free.
+if(TARGET sonora_ui_pitch_panel)
+  sonora_ui_library(sonora_ui_pitchentry QT SOURCES
+    src/pitch_panel_view.h src/pitch_panel_view.cpp
+    src/pitch_panel_controller.h src/pitch_panel_controller.cpp
+    src/pitch_panel_hookup.h src/pitch_panel_hookup.cpp
+  )
+  target_link_libraries(sonora_ui_pitchentry PUBLIC sonora_ui_pitch_panel sonora_ui_edit sonora_ui_session)
+endif()
+
 target_link_libraries(sonora_ui_mixer PUBLIC sonora_ui_session sonora_ui_inserts sonora_stepseq)
 
 # The loop browser (ADR-0163): its model over the catalog interfaces only.
@@ -260,6 +272,9 @@ add_executable(sonora-ui src/main.cpp ${SONORA_UI_SCENES})
 # ui/client: the socket to the real engine (M7). FakeEngine stays for when
 # none is running, and for the tests.
 target_link_libraries(sonora-ui PRIVATE sonora_ui_qt sonora_client sonora_platform sonora_audiofile)
+if(TARGET sonora_ui_pitchentry)
+  target_link_libraries(sonora-ui PRIVATE sonora_ui_pitchentry)
+endif()
 install(TARGETS sonora-ui RUNTIME DESTINATION bin)
 # The profiles the Keys menu offers; keymap_profiles.h finds them beside bin/.
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/keymaps/ DESTINATION share/sonora/keymaps
@@ -787,3 +802,19 @@ add_executable(test_ui_stem_split_controller tests/test_stem_split_controller.cp
 target_link_libraries(test_ui_stem_split_controller PRIVATE sonora_ui_stemsplit Qt6::Test)
 add_test(NAME ui_stem_split_controller COMMAND test_ui_stem_split_controller)
 set_tests_properties(ui_stem_split_controller PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Note Pitch panel entry (ADR-0143): enabled, disabled and hidden by the
+# engine's Hello read and the selection; the panel opens on the model.
+if(TARGET sonora_ui_pitchentry)
+  add_executable(test_ui_pitch_panel_entry tests/test_pitch_panel_entry.cpp)
+  target_link_libraries(test_ui_pitch_panel_entry PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
+  add_test(NAME ui_pitch_panel_entry COMMAND test_ui_pitch_panel_entry)
+  set_tests_properties(ui_pitch_panel_entry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_shell_reply_hook tests/test_shell_reply_hook.cpp)
+  target_link_libraries(test_ui_shell_reply_hook PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
+  target_compile_definitions(test_ui_shell_reply_hook PRIVATE
+    SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+  add_test(NAME ui_shell_reply_hook COMMAND test_ui_shell_reply_hook)
+  set_tests_properties(ui_shell_reply_hook PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
