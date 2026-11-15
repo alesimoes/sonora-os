@@ -104,6 +104,7 @@ constexpr uint32_t kInsertSlotCount = 10;
 struct InsertSlotSnapshot {
     uint32_t flags = 0;            // InsertSlotFlag
     uint32_t latency_frames = 0;   // the insert's own, as its host reports it
+    uint32_t touches_unmapped = 0; // layout 9: touches the session could not map; only rises
 };
 
 struct TransportSnapshot {
@@ -144,6 +145,7 @@ struct TrackSnapshot {
     // no insert on the track runs.
     uint32_t latency_frames = 0;
     std::array<InsertSlotSnapshot, kInsertSlotCount> inserts{};   // slot A first
+    uint32_t touches_lost = 0;   // layout 9: touches the track's host lost; only rises
 };
 
 // The master's loudness as last published (state block layout 8, protocol

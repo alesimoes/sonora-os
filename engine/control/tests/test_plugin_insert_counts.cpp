@@ -148,9 +148,18 @@ void reaches_a_reader() {
     std::filesystem::remove_all(kDir, ec);
 }
 
+void memlock_notice_is_actionable() {
+    CHECK(memlock_failure_notice(0).empty());
+    const std::string one = memlock_failure_notice(1);
+    CHECK(one.find("RLIMIT_MEMLOCK") != std::string::npos && one.find("1 region)") != std::string::npos);
+    CHECK(one.find("limits.d") != std::string::npos);
+    CHECK(memlock_failure_notice(3).find("3 regions") != std::string::npos);
+}
+
 }  // namespace
 
 int main() {
+    memlock_notice_is_actionable();
     gathers_by_slot_and_track();
     reaches_a_reader();
     if (failures) {

@@ -51,7 +51,7 @@ if(TARGET sonora-plugin-host)
     add_dependencies(sonora-graph-bench sonora-plugin-host sonora_native_bundles)
     add_test(NAME plugin_client_bench_real
              COMMAND $<TARGET_FILE:sonora-graph-bench> --host $<TARGET_FILE:sonora-plugin-host>
-                     ${_bench_bundles} ${_bench_chain} --callbacks 20000)
+                     ${_bench_bundles} ${_bench_chain} --callbacks 20000 $<$<BOOL:${SONORA_SANITIZED}>:--sanitized>)
     # 77: a Debian plugin of the aligned chain is not installed.
     set_tests_properties(plugin_client_bench_real PROPERTIES LABELS timing RUN_SERIAL TRUE
                          SKIP_RETURN_CODE 77 TIMEOUT 300)

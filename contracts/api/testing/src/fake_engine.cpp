@@ -1228,6 +1228,8 @@ void FakeEngine::insert_fields(TrackFields* tracks, uint32_t count, TransportFie
                       (m != nullptr && m->bypass ? kInsertBypassed : 0u);
             const auto miss = misses_.find(in.id);
             f.misses = miss != misses_.end() ? miss->second : 0;
+            const auto unmapped = touches_unmapped_.find(in.id);
+            f.touches_unmapped = unmapped != touches_unmapped_.end() ? unmapped->second : 0;
             if (find_plugin(cfg_.plugins, in.plugin.format, in.plugin.id) == nullptr) {
                 f.flags |= kInsertMissing;
             } else if (faults_.count(in.id) != 0) {
@@ -1241,6 +1243,8 @@ void FakeEngine::insert_fields(TrackFields* tracks, uint32_t count, TransportFie
             }
         }
         tracks[t].latency_frames = running ? chain + cfg_.buffer_frames : 0;
+        const auto lost = touches_lost_.find(t);
+        tracks[t].touches_lost = lost != touches_lost_.end() ? lost->second : 0;
         worst = std::max(worst, tracks[t].latency_frames);
     }
     tf.compensation_frames = worst;

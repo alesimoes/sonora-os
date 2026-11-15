@@ -454,6 +454,7 @@ private:
     // since take_held_notices().
     std::map<model::Id, std::string> held_;
     std::vector<model::Id> held_new_;
+    uint64_t memlock_said_ = 0;  // region lock refusals already announced
     // "<scratch root>/<pid>-<n>": this object's makePath folders, removed
     // with it; empty when there is no root. A session opened takes the
     // next `session_serial_`, so ids reused by the next session never share

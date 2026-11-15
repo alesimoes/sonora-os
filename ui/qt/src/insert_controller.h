@@ -55,6 +55,7 @@ struct SlotView {
     bool running = false;
     std::string fault;           // why it is down, in the engine's words
     uint32_t latency_frames = 0;
+    uint32_t touches_unmapped = 0;   // touches of it the session could not map
     bool has_catalog_entry = false;   // the catalog knows the plugin
 };
 
@@ -132,6 +133,8 @@ public:
     // The track's chain latency as the engine last published it, IPC block
     // included; -1 when the engine is not there to say.
     int64_t track_latency(int track) const;
+    // Touches the strip's plug-in host lost; 0 when unknown or none.
+    uint32_t track_touches_lost(int track) const;
     int64_t compensation() const { return alive_ ? compensation_ : -1; }
     int64_t compensation_shortfall() const { return alive_ ? shortfall_ : 0; }
     bool plugins_disabled() const { return alive_ && plugins_disabled_; }
@@ -233,12 +236,14 @@ private:
     int64_t shortfall_ = 0;
     struct TrackState {
         uint32_t latency = 0;
+        uint32_t touches_lost = 0;
         std::array<InsertSlotSnapshot, kInsertSlotCount> cells{};
         bool operator==(const TrackState& o) const {
-            if (latency != o.latency) return false;
+            if (latency != o.latency || touches_lost != o.touches_lost) return false;
             for (std::size_t i = 0; i < cells.size(); ++i) {
                 if (cells[i].flags != o.cells[i].flags ||
-                    cells[i].latency_frames != o.cells[i].latency_frames) {
+                    cells[i].latency_frames != o.cells[i].latency_frames ||
+                    cells[i].touches_unmapped != o.cells[i].touches_unmapped) {
                     return false;
                 }
             }

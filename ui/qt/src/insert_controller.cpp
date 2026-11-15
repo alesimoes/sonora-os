@@ -224,6 +224,7 @@ bool InsertController::set_frame(const EngineFrame& f, bool alive) {
     std::vector<TrackState> now(f.tracks.size());
     for (std::size_t i = 0; i < f.tracks.size(); ++i) {
         now[i].latency = f.tracks[i].latency_frames;
+        now[i].touches_lost = f.tracks[i].touches_lost;
         now[i].cells = f.tracks[i].inserts;
     }
     // The returns' and the Master's chains (ADR-0244), after them.
@@ -268,6 +269,7 @@ SlotView InsertController::slot(int t, int s) const {
         if ((b.flags & kSlotPresent) != 0) {
             flags = b.flags;
             v.latency_frames = b.latency_frames;
+            v.touches_unmapped = b.touches_unmapped;
         }
     }
     v.running = (flags & kSlotRunning) != 0;
@@ -297,6 +299,11 @@ SlotView InsertController::slot(int t, int s) const {
 int64_t InsertController::track_latency(int t) const {
     const TrackState* state = alive_ ? state_of(t) : nullptr;
     return state == nullptr ? -1 : state->latency;
+}
+
+uint32_t InsertController::track_touches_lost(int t) const {
+    const TrackState* state = alive_ ? state_of(t) : nullptr;
+    return state == nullptr ? 0 : state->touches_lost;
 }
 
 // --- the chooser ---

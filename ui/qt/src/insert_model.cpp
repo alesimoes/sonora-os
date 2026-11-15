@@ -28,6 +28,12 @@ QVariantMap slot_map(const SlotView& v, int slot) {
     m.insert(QStringLiteral("restarting"), v.restarting);
     m.insert(QStringLiteral("running"), v.running);
     m.insert(QStringLiteral("fault"), q(v.fault));
+    m.insert(QStringLiteral("touchesUnmapped"), static_cast<qreal>(v.touches_unmapped));
+    m.insert(QStringLiteral("touchesNote"),
+             v.touches_unmapped == 0
+                 ? QString()
+                 : QStringLiteral("%1 parameter touches not mapped: the move was not recorded")
+                       .arg(v.touches_unmapped));
     return m;
 }
 
@@ -138,6 +144,13 @@ void InsertModel::refresh() {
         strip.insert(QStringLiteral("slots"), cells);
         strip.insert(QStringLiteral("latency"), static_cast<qreal>(latency));
         strip.insert(QStringLiteral("latencyText"), latencyText(static_cast<qreal>(latency)));
+        const uint32_t lost = ctl_.track_touches_lost(t);
+        strip.insert(QStringLiteral("touchesLost"), static_cast<qreal>(lost));
+        strip.insert(QStringLiteral("touchesLostText"),
+                     lost == 0 ? QString() : QStringLiteral("lost %1").arg(lost));
+        strip.insert(QStringLiteral("touchesLostNote"),
+                     lost == 0 ? QString()
+                               : QStringLiteral("%1 plug-in touches lost on the way from the host").arg(lost));
         strips << strip;
     }
     // Re-published only when something shown changed: the state block
