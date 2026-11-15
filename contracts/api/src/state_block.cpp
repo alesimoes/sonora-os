@@ -83,6 +83,7 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
             for (auto& s : ring.entries) s.store(0, std::memory_order_relaxed);
         }
         init_meter(ts->meter);
+        ts->touches_lost.store(0, std::memory_order_relaxed);
         for (InsertState& in : ts->inserts) {
             in.flags.store(0, std::memory_order_relaxed);
             in.latency_frames.store(0, std::memory_order_relaxed);
@@ -90,6 +91,7 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
             in.worst_run_us.store(0, std::memory_order_relaxed);
             in.nonfinite.store(0, std::memory_order_relaxed);
             in.work_refused.store(0, std::memory_order_relaxed);
+            in.touches_unmapped.store(0, std::memory_order_relaxed);
         }
     }
     // Everything above happens-before a reader that learns of the block
@@ -101,6 +103,7 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
     tick_ = 0;
     // Value-initialised: zero, as the block's slots are now.
     inserts_.reset(new InsertFields[std::size_t{capacity_tracks} * kInsertSlots]());
+    touches_lost_.reset(new uint32_t[capacity_tracks]());
     return true;
 }
 
@@ -173,10 +176,18 @@ void StateWriter::publish(const TransportFields& transport, const TrackFields* t
             }
             if (from.nonfinite != was.nonfinite) to.nonfinite.store(from.nonfinite, rel);
             if (from.work_refused != was.work_refused) to.work_refused.store(from.work_refused, rel);
+            if (from.touches_unmapped != was.touches_unmapped) {
+                to.touches_unmapped.store(from.touches_unmapped, rel);
+            }
             was.misses = from.misses;
             was.worst_run_us = from.worst_run_us;
             was.nonfinite = from.nonfinite;
             was.work_refused = from.work_refused;
+            was.touches_unmapped = from.touches_unmapped;
+        }
+        if (tracks[i].touches_lost != touches_lost_[i]) {
+            tracks_[i].touches_lost.store(tracks[i].touches_lost, rel);
+            touches_lost_[i] = tracks[i].touches_lost;
         }
     }
 

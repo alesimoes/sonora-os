@@ -793,7 +793,7 @@ void layout_7_post_fader_peaks() {
 // of each track, none-yet until published, a view per reader, nothing read
 // past the tracks or from a view with no block.
 void layout_8_meters() {
-    CHECK(kStateLayoutVersion == 8);
+    CHECK(kStateLayoutVersion == 9);
     StateBlockMemory mem(2);
     StateWriter w;
     CHECK(w.init(mem.data(), mem.bytes(), 2, 2, 10'000'000));

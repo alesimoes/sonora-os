@@ -474,8 +474,9 @@ void version_check() {
     CHECK(kProtocolVersion == 73);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
-    // Layout 8: the meters' loudness and kNonfinitePeak.
-    CHECK(kStateLayoutVersion == 8);
+    // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
+    // counts (ADR-0012 amendment of 2026-11-15).
+    CHECK(kStateLayoutVersion == 9);
     Hello engine;
     engine.protocol_version = kProtocolVersion;
     engine.state_layout_version = kStateLayoutVersion;
