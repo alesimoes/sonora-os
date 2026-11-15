@@ -35,6 +35,12 @@ add_executable(test_render_wire tests/test_render_wire.cpp)
 target_link_libraries(test_render_wire PRIVATE sonora_api)
 add_test(NAME render_wire COMMAND test_render_wire)
 
+# Plug-in editors on the wire (ADR-0088, protocol 73): the commands and the
+# event round-trip, refusals, and the fake engine's editor rules.
+add_executable(test_api_plugin_editor tests/test_plugin_editor_wire.cpp)
+target_link_libraries(test_api_plugin_editor PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
+
 # The blocked-by-operator marker on PluginInfo::refusal (ADR-0065).
 add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)
 target_link_libraries(test_plugin_refusal PRIVATE sonora_api)

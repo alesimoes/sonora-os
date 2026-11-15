@@ -238,7 +238,13 @@ namespace sonora::api {
 //   AutoMatch time, the audio device and the buffer (engine_settings.h). A
 //   peer of 70 or lower is refused at Hello, so an older engine never meets
 //   a type byte it would refuse as unknown.
-constexpr uint32_t kProtocolVersion = 71;
+// 73 (ADR-0088 amendment of 2026-11-15, plug-in editors; the coordinator
+//   reserved it): the commands plugin.editor.open and plugin.editor.close
+//   are implemented, with the slot alone as their argument, the capability
+//   "plugin.editor", and EventKind::PluginEditor (11), which an older
+//   decoder refuses as an unknown kind (api/plugin_editor.h). A peer of 72
+//   or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 73;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -552,6 +558,12 @@ enum class EventKind : uint32_t {
     // failure stays on screen until dismissed and a client that attaches
     // later is sent it.
     Render = 10,
+    // A plug-in's own editor changed state (api/plugin_editor.h, protocol
+    // 73): `track` the track's index, `frame` the slot, `insert` the
+    // insert's model id, `flags` a PluginEditorStatus, `text` the reason of
+    // a Failed or of a Closed the engine caused. Every state but Closed
+    // stands per insert; a client that attaches later is sent those.
+    PluginEditor = 11,
 };
 
 // EngineEvent::flags of a Consolidate.

@@ -57,11 +57,13 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "sonora/api/bounce.h"
 #include "sonora/api/elastic.h"
+#include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
 #include "sonora/api/engine_control.h"
@@ -116,7 +118,8 @@ public:
         // kCapabilityElastic is left out, as by an engine built without the
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
-                                                kCapabilityRender, kCapabilityStems};
+                                                kCapabilityRender, kCapabilityStems,
+                                                kCapabilityPluginEditor};
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;
@@ -316,6 +319,20 @@ public:
     // The active session folder, as SessionFolder last said it.
     const std::string& folder() const { return folder_; }
 
+    // Plug-in editors (ADR-0088, protocol 73; fake_engine_editors.cpp). An
+    // open of an insert's editor goes straight to Open. Scripted: the next
+    // open of `insert` fails with the host's `reason` (an LV2 UI, no
+    // display), or stays Opening until finish_editor_open().
+    void script_editor_open_failure(uint64_t insert, std::string reason);
+    void hold_editor_open(uint64_t insert);
+    void finish_editor_open(uint64_t insert);
+    // The host of the chain on track `track` (its index) stopped or crashed:
+    // each of its editors reports Closed with `why`.
+    void script_editor_host_stopped(uint32_t track, const std::string& why);
+    // Opens of an editor already Opening or Open: raised, never a second one.
+    uint32_t editor_raises() const { return editor_raises_; }
+    PluginEditorStatus editor_status(uint64_t insert) const;
+
 private:
     uint64_t now() const;
     bool alive() const;
@@ -488,6 +505,22 @@ private:
     uint64_t render_track_ = 0;
     std::string render_event_;
     void announce_render(uint32_t state, uint32_t permille, const std::string& text);
+    // Editors not Closed, by insert id, each with its standing event.
+    struct FakeEditor {
+        PluginEditorState state;
+        std::string event;
+    };
+    std::map<uint64_t, FakeEditor> editors_;
+    std::map<uint64_t, std::string> editor_failures_;
+    std::set<uint64_t> editor_holds_;
+    uint32_t editor_raises_ = 0;
+    bool editor_command(const CommandRequest& r, std::string& why);
+    void set_editor(uint64_t insert, const PluginEditorAddress& at, PluginEditorStatus state,
+                    std::string reason);
+    // After a model change: an editor whose insert left the document is
+    // Closed; a session opened closes all of them.
+    void follow_editors(bool opened);
+    void replay_editors();
     void check_render();
     bool consolidate_running_ = false;
     uint32_t consolidate_age_ = 0;

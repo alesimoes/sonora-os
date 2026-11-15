@@ -143,3 +143,56 @@ header-only INTERFACE library `sonora_editor_service`, std only:
   misses a window closed between two polls. State is event-driven end to end.
 - **The UI talking to the host directly.** Breaks the module graph and races
   the engine's host swaps (Context).
+
+## Amendment of 2026-11-15: the wire, the engine service and the UI
+
+Decided by the coordinator under the owner's delegation of 2026-11-14, with
+`plugins.host.editors` delivered end to end (protocol 73, reserved).
+
+1. **Wire (protocol 73).** The commands are the catalog's existing
+   `plugin.editor.open` and `plugin.editor.close` `CommandRequest`s, not new
+   wire types: target = the track's index in `EditState::tracks`, argument =
+   the slot `0`..`9` alone. The catalog's older "slot and parent token"
+   argument is withdrawn (decision 4): an argument with more than the slot is
+   refused by name, never ignored. The event is `EventKind::PluginEditor`
+   (11): `track` the index, `frame` the slot, `insert` the insert's model
+   id, `flags` a `PluginEditorStatus` (the numbers of `EditorState`),
+   `text` the reason. Typed helpers and the checks shared with the decoder
+   are `contracts/api/include/sonora/api/plugin_editor.h`; the capability
+   is `plugin.editor`. New wire types would have meant a new `send` on
+   `EngineControl` and every implementation of it, for two commands that
+   already fit `CommandRequest`.
+2. **Clients key by insert id.** The event carries the insert id, so a
+   track reorder or an insert moved does not leave a client with an editor
+   on the wrong slot. Every state but `Closed` stands per insert and is
+   replayed to a client that attaches later; `Closed` withdraws it.
+3. **A `Closed` the engine caused carries why.** `EditorStatus::reason` is
+   no longer empty outside `Failed`: a `Closed` caused by the host (it
+   crashed, stopped, restarted, or was replaced by an edit of the chain), by
+   the insert leaving the chain, or by another session opening says so, and
+   the UI shows it as a held banner. A `Closed` the operator or a close
+   command made has no reason. This is how the UI tells "host crashed" from
+   "closed".
+4. **Engine service.** `HostedEditorService` (engine/editor_service, std
+   only) holds the rules over an `EditorHost` seam: where an insert is,
+   send `OpenEditor`/`CloseEditor` to the host that runs it, and the host's
+   replies by request id. `PluginEditors` (engine/control) implements the
+   seam over `PluginHosting`, which forwards the running host's
+   `EditorOpened`/`EditorFailed`/`EditorClosed` and says when a track's host
+   is gone (crash, restart, edit, chain dropped, session opened). Editor
+   request ids are taken from the top half of the 32-bit range so they never
+   meet a `GetState` id outstanding on the same host. A close while the
+   editor is `Opening` is held until the host answers, then sent, so a
+   window the host opened after the operator gave up is closed, not left
+   behind. On a make-before-break swap the old host is sent `CloseEditor`
+   for each of its instances before it retires. Control thread only.
+5. **UI.** `InsertEditorController` (no Qt) sends the commands for an
+   insert slot and keeps only the last `PluginEditorState` per insert (the
+   Consequences' rule). The insert panel shows an "Editor" button and a
+   status banner: Opening, Open, the host's reason with the generic
+   controls kept below it (`Failed`), or the engine's reason the editor
+   closed. Both banners are held until the next state or until dismissed.
+6. **Still unverified.** A real plug-in's window under WSLg and labwc
+   (placement, focus, the raise on a second open) needs a display and a real
+   VST3; the tests drive the engine side through a fake host and the UI
+   through `FakeEngine`.
