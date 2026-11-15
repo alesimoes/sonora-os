@@ -237,7 +237,8 @@ bool TrackMix::operator==(const TrackMix& o) const {
     return track == o.track && input == o.input && monitor == o.monitor &&
            gain_db == o.gain_db && pan == o.pan && mute == o.mute &&
            solo == o.solo && solo_safe == o.solo_safe && midi == o.midi &&
-           automation == o.automation && track_punch == o.track_punch;
+           automation == o.automation && track_punch == o.track_punch &&
+           record_safe == o.record_safe;
 }
 
 const Source* SourcePool::find(Id id) const {
@@ -1254,6 +1255,12 @@ std::string mix_problem(const TrackMix& m, TrackKind kind, std::uint16_t track_c
     if (kind == TrackKind::Midi && m.automation != AutomationMode::Read) {
         where = "automation";
         return "a MIDI track has no audio automation; it must be read";
+    }
+    // Only an audio track arms to record audio, and the file writes the flag
+    // on audio tracks only (ADR-0245).
+    if (kind != TrackKind::Audio && m.record_safe) {
+        where = "record_safe";
+        return "only an audio track records, so only one can be record-safe";
     }
     return {};
 }

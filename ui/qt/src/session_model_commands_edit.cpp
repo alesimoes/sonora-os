@@ -115,6 +115,10 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
     simple("track.toggle_track_punch", [this](const CommandContext& ctx, Why& why) {
         return ctl_.toggle_track_punch(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
     });
+    // TrackMix::record_safe, the same: the engine reads it when asked to arm.
+    simple("track.toggle_record_safe", [this](const CommandContext& ctx, Why& why) {
+        return ctl_.toggle_record_safe(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+    });
 
     simple("track.step_automation_mode", [this](const CommandContext& ctx, Why& why) {
         return ctl_.step_automation_mode(ctx.has_target() ? ctx.target : ctl_.selection().track,

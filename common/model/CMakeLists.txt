@@ -44,10 +44,12 @@ set(SONORA_MODEL_SOURCES
   src/op_codec_window_write.cpp
   src/op_codec_write.cpp
   src/plan.cpp
+  src/record_arm.cpp
   src/sequence_file.cpp
   src/render_in_place.cpp
   src/replication.cpp
   src/session_file.cpp
+  src/session_file_record_safe.cpp
   src/session_template.cpp
   src/tempo_edit.cpp
 )
@@ -129,6 +131,10 @@ add_test(NAME model_strip_inserts COMMAND test_model_strip_inserts)
 add_executable(test_model_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_model_insert_key PRIVATE sonora_model_audited)
 add_test(NAME model_insert_key COMMAND test_model_insert_key)
+# Record Safe (ADR-0245).
+add_executable(test_model_record_safe tests/test_record_safe.cpp)
+target_link_libraries(test_model_record_safe PRIVATE sonora_model_audited)
+add_test(NAME model_record_safe COMMAND test_model_record_safe)
 # Automation lanes and modes (ADR-0027).
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)
