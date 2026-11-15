@@ -27,7 +27,7 @@
 | 6. DAW 6: MIDI and virtual instruments | `███▒▒▒░░░░░░░░░░░░░░` | 19% | 14 / 71 | 8 pts |
 | 7. DAW 7: tempo, time and pitch | `███████████████████░` | 97% | 38 / 39 |  |
 | 8. DAW 8: interchange, import and export | `██████▒▒▒▒▒▒▒▒░░░░░░` | 30% | 11 / 36 | 14 pts |
-| 9. DAW 9: Logic creative tools and content | `██████████▒▒░░░░░░░░` | 52% | 29 / 55 | 3 pts |
+| 9. DAW 9: Logic creative tools and content | `█████████████▒▒░░░░░` | 69% | 38 / 55 | 3 pts |
 | 10. DAW 10: control surfaces and sync | `███████████████▒▒▒░░` | 75% | 31 / 41 | 6 pts |
 | 11. After launch (optional, ADR-0025): video, surround and immersive | `░░░░░░░░░░░░░░░░░░░░` | 0% | 0 / 28 |  |
 | 12. OS 1: bootable image and target hardware | `██████████▒▒▒░░░░░░░` | 53% | 17 / 32 | 4 pts |
@@ -74,20 +74,20 @@
 
 ## Optional (not counted above)
 
-Not needed to record and mix in a studio; 88 of 238 points done, 23 in progress. Video, surround and immersive (ADR-0025) and the items marked `optional` in the catalogue.
+Not needed to record and mix in a studio; 97 of 238 points done, 23 in progress. Video, surround and immersive (ADR-0025) and the items marked `optional` in the catalogue.
 
 | Item | Status | Size |
 |---|---|---|
 | MIDI ports in contracts/backend (JACK MIDI on PipeWire), events timestamped inside the block | todo | M |
 | Pitch editing of audio (Flex Pitch class) | done | L |
-| Open PitchPanel from the EditWindow (panel is only reachable from the pitch_editor scene) | todo | S |
+| Note Pitch panel: Apply reply route to the engine (sample.edit), command id and key binding, enable only for pitched regions (panel opens from the Edit window since #858) | todo | S |
 | Varispeed | done | S |
 | Groove track and groove templates | done | M |
 | Arrangement and global tracks: arrangement markers, move/copy sections | done | M |
 | Vocal tuner: classical pitch detection and shifting, snapped to a key | doing | M |
 | Vocal Balance (AI): whole-track analysis -> resonance suppression 3-5 kHz, de-essing, low-end body, nasal-mid reduction, air; AI sets parameters, DSP processes | done | L |
 | ONNX Runtime in sonora-analyze, model cards; key detection, timbre matching | done | L |
-| Tuner follows the session key (needs a session key field and a snap-to-key path) | todo | S |
+| Tuner follows the session key (needs a session key field and a snap-to-key path) | done | S |
 | Plans as common/model operations: diff preview, one compound undo | done | M |
 | Tempo-synced reverb and delay from a reference: decay, pre-delay, wet level, excess check | done | L |
 | Apply reverb/delay processor settings as aux insert steps (unblocked by #817) and measure RT60 and pre-delay from the reference audio; listening check is a hardware run | todo | M |
@@ -119,7 +119,7 @@ Not needed to record and mix in a studio; 88 of 238 points done, 23 in progress.
 | Step Sequencer: patterns, rows, per-step parameters | done | L |
 | Step Sequencer: Shell hook and PatternExchange wiring | done | S |
 | Live Loops: cells, scenes, quantised launch, record to cells, bounce | done | L |
-| Live Loops: wire the launcher into Session transport (RT read of tempo snapshot), record to cells, bounce, launch grid UI | todo | L |
+| Live Loops: wire the launcher into Session transport (RT read of tempo snapshot), record to cells, bounce, launch grid UI | done | L |
 | Loop browser with tagged, tempo-following loops; imports user-owned loops in published formats | todo | M |
 | Sampler and Quick Sampler class instruments (SFZ, an open format) | todo | M |
 | Alchemy-class synthesizers | todo | S |
