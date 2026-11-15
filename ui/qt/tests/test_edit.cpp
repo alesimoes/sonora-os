@@ -2098,8 +2098,7 @@ int test_save_failures() {
         ok_session.setSessionsDir(dir.path());
         const bool saved = ok_session.saveSession(why);
         if (!saved) {
-            std::fprintf(stderr, "save of a %d-character name under %d characters of folder: %s
-",
+            std::fprintf(stderr, "save of a %d-character name under %d characters of folder: %s\n",
                          static_cast<int>(longest.size()), static_cast<int>(dir.path().size()), why.c_str());
         }
         OK(saved);
