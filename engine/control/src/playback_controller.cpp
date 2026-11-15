@@ -378,6 +378,12 @@ void PlaybackController::apply_monitoring(const model::Snapshot& snapshot) {
     }
 }
 
+void PlaybackController::follow_take_end(const model::Snapshot& snapshot) {
+    const bool recording = session_.transport().state() == TransportState::Recording;
+    if (was_recording_ && !recording) apply_monitoring(snapshot);
+    was_recording_ = recording;
+}
+
 bool PlaybackController::show(const model::Snapshot& snapshot, std::string& error) {
     // Before the plan, which can be refused: the next take's files name
     // their track and session by what the document says now either way.

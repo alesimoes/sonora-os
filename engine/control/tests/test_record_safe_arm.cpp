@@ -15,6 +15,7 @@
 #include "sonora/model/history.h"
 #include "sonora/model/operations.h"
 #include "sonora/playback_controller.h"
+#include "sonora/process_callback.h"
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
 
@@ -163,6 +164,43 @@ int test_made_safe_while_armed_is_disarmed() {
     return 0;
 }
 
+// Review of #824 (B1): a track made safe during a take kept its arm after
+// Stop, since nothing judged the arms again when the take ended, and
+// recorded in the next take. The arm stays while the take runs (arming is
+// fixed for it) and goes once the transport has left Recording.
+int test_made_safe_during_a_take_is_disarmed_at_stop() {
+    Rig r;
+    if (build(r) != 0) return 1;
+    Session& s = *r.session;
+    PlaybackController ctl(s);
+    ctl.apply_mix(r.h.current());
+    CHECK(r.reg.dispatch("track.arm_all") == DispatchResult::Ok);
+    std::string error;
+    s.disk().start();
+    CHECK(s.start_recording(s.next_free_take(), &error));
+    std::vector<float> l(64), rr(64);
+    float* outs[2] = {l.data(), rr.data()};
+    sonora::backend::AudioBlock b{};
+    b.outputs = outs;
+    b.output_count = 2;
+    b.nframes = 64;
+    s.process(b);
+    CHECK(s.transport().state() == sonora::TransportState::Recording);
+    ctl.follow_take_end(r.h.current());
+
+    if (set_safe(r, 102, true) != 0) return 1;
+    ctl.apply_mix(r.h.current());
+    ctl.follow_take_end(r.h.current());
+    CHECK(armed(r, 0) && armed(r, 1) && armed(r, 2));
+
+    CHECK(s.stop(&error));
+    s.process(b);
+    CHECK(s.transport().state() != sonora::TransportState::Recording);
+    ctl.follow_take_end(r.h.current());
+    CHECK(armed(r, 0) && !armed(r, 1) && armed(r, 2));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -173,6 +211,7 @@ int main() {
     failed += test_arm_all_passes_a_safe_track_by();
     failed += test_group_press_leaves_a_safe_peer();
     failed += test_made_safe_while_armed_is_disarmed();
+    failed += test_made_safe_during_a_take_is_disarmed_at_stop();
     std::filesystem::remove_all(kDir);
     if (failed != 0) {
         std::fprintf(stderr, "record_safe_arm: %d failed\n", failed);

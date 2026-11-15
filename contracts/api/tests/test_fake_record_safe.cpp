@@ -110,12 +110,43 @@ void made_safe_while_armed() {
     CHECK(rig.armed(0) && !rig.armed(1));
 }
 
+// Review of #824 (B1), as on the engine: a track made safe during a take
+// keeps its arm until the take ends, then loses it, so the next take does
+// not record it.
+void made_safe_during_a_take() {
+    FakeEngine::Config cfg;
+    cfg.tracks = 2;
+    Rig rig(cfg);
+    CHECK(rig.command("track.arm_all").result == DispatchResult::Ok);
+    CHECK(rig.command("transport.record").result == DispatchResult::Ok);
+    CHECK(rig.make_safe(1, true));
+    CHECK(rig.armed(0) && rig.armed(1));
+    CHECK(rig.command("transport.stop").result == DispatchResult::Ok);
+    CHECK(rig.armed(0) && !rig.armed(1));
+}
+
+// Review of #824 (N1): Arm All with every track refused is refused, in the
+// engine's words, rather than an Ok that armed nothing.
+void arm_all_with_nothing_to_arm() {
+    FakeEngine::Config cfg;
+    cfg.tracks = 2;
+    Rig rig(cfg);
+    CHECK(rig.make_safe(0, true) && rig.make_safe(1, true));
+    const CommandReply r = rig.command("track.arm_all");
+    CHECK(r.result == DispatchResult::Failed);
+    CHECK(r.message.find("no track can be armed: ") == 0);
+    CHECK(r.message.find("is record-safe") != std::string::npos);
+    CHECK(!rig.armed(0) && !rig.armed(1));
+}
+
 }  // namespace
 
 int main() {
     the_command_is_the_interfaces();
     arming_a_safe_track();
     made_safe_while_armed();
+    made_safe_during_a_take();
+    arm_all_with_nothing_to_arm();
     if (failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

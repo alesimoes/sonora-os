@@ -34,7 +34,11 @@ The arm commands already ask `may_arm_track` whether a track may be armed
    only when no track is left to arm; a group press leaves a safe peer alone
    (both through the existing `may_arm` hook). A track made safe while armed
    loses the arm in `PlaybackController::apply_monitoring`, as a MIDI track
-   does, but not while a take records: arming is fixed for a take.
+   does, but not while a take records: arming is fixed for a take. When the
+   transport leaves Recording, `PlaybackController::follow_take_end` (called
+   from the server's `follow_transport`) runs `apply_monitoring` again, so a
+   track made safe during a take is not armed for the next one; the fake
+   engine does the same.
 4. **Wire, protocol 75** (reserved by the coordinator; 72 to 74 are other
    work's). `record_safe` is a required key of a track mix in the operation
    codec (`SetMix`, `AddTrack`, `Compound`) and in the undo window. A peer of

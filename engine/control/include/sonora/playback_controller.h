@@ -79,6 +79,11 @@ public:
     // track under --no-input-monitoring must stop sending its input at
     // once, without the faders being written.
     void apply_monitoring(const model::Snapshot& snapshot);
+    // Called on every pump: when the transport has just left Recording, the
+    // arms a take kept are judged again (apply_monitoring), so a track made
+    // record-safe (ADR-0245) or MIDI during the take is not armed for the
+    // next one. The closed take's placement covers every track it recorded.
+    void follow_take_end(const model::Snapshot& snapshot);
     // Off: an armed track sends nothing to the monitor bus, whatever its
     // mode in the document (--no-input-monitoring). Held for every snapshot
     // shown from here on, not only the next.
@@ -254,6 +259,7 @@ private:
 
     bool record_requested_ = false;
     uint64_t record_gen_ = 0;
+    bool was_recording_ = false;   // follow_take_end()'s last look
     StartTake start_take_;
     std::string record_error_;
 };

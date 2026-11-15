@@ -1233,6 +1233,7 @@ void EngineControlServer::follow_transport() {
         }
         if (!added.updates.empty()) show_document(false);
     }
+    playback_->follow_take_end(document_->current());
 }
 
 void EngineControlServer::follow_automation() {
