@@ -542,9 +542,8 @@ bool HostProcess::pump(uint64_t now_ms) {
     if (!protocol_fault_.empty()) return false;
     if (r == pc::Io::Error) return fault(error.empty() ? "a frame out of place" : error);
     if (r == pc::Io::Closed || f == pc::Io::Closed) ctl_closed_ = true;
-    if (reconfigure_overdue(now_ms)) {
-        return fault("no Reconfigured within " + std::to_string(pc::kReconfigureTimeoutMs) + " ms");
-    }
+    std::string overdue;
+    if (reply_overdue(now_ms, overdue)) return fault(overdue);
     // M1: a message half received that stopped growing pins engine memory.
     if (link_.stalled(now_ns, uint64_t(pc::kStalledMessageMs) * 1'000'000ull)) {
         return fault("a message half received for " + std::to_string(pc::kStalledMessageMs) + " ms (M1)");
@@ -552,14 +551,31 @@ bool HostProcess::pump(uint64_t now_ms) {
     return true;
 }
 
-bool HostProcess::reconfigure_overdue(uint64_t now_ms) {
+bool HostProcess::reply_overdue(uint64_t now_ms, std::string& why) {
     // The bound runs from the first pump after the send, which is what
-    // queued it on the socket: send() is not given the time.
+    // queued it on the socket: send() is not given the time. GetState's
+    // bound is the control server's (its own deadlines, by request).
     for (auto& entry : outstanding_) {
         Outstanding& o = entry.second;
-        if (o.reply != plugin::control::Type::Reconfigured) continue;
-        if (o.deadline_ms == 0) o.deadline_ms = now_ms + uint64_t(plugin::control::kReconfigureTimeoutMs);
-        else if (now_ms > o.deadline_ms) return true;
+        int bound_ms = 0;
+        const char* reply = nullptr;
+        if (o.reply == plugin::control::Type::Reconfigured) {
+            bound_ms = plugin::control::kReconfigureTimeoutMs;
+            reply = "no Reconfigured";
+        } else if (o.reply == plugin::control::Type::EditorOpened) {
+            // A host that never answers OpenEditor would leave the editor
+            // Opening for ever (host_control.h, timeouts: kReplyTimeoutMs).
+            bound_ms = plugin::control::kReplyTimeoutMs;
+            reply = "no answer to OpenEditor";
+        } else {
+            continue;
+        }
+        if (o.deadline_ms == 0) {
+            o.deadline_ms = now_ms + uint64_t(bound_ms);
+        } else if (now_ms > o.deadline_ms) {
+            why = std::string(reply) + " within " + std::to_string(bound_ms) + " ms";
+            return true;
+        }
     }
     return false;
 }

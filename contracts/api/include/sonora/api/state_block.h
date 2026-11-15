@@ -42,7 +42,10 @@ namespace sonora::api {
 //   loudness, true-peak and non-finite count of the master (in the header)
 //   and of each track, and a non-finite bus sample published as
 //   kNonfinitePeak, a clip, instead of silence.
-constexpr uint32_t kStateLayoutVersion = 8;
+// 9 (ADR-0012 checklist 5, 2026-11-15): InsertState::touches_unmapped and
+//   TrackState::touches_lost, the plug-in touches the session could not
+//   record, which the engine counted and only said once in a Notice.
+constexpr uint32_t kStateLayoutVersion = 9;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -131,6 +134,9 @@ struct InsertState {
     std::atomic<uint32_t> worst_run_us;     // the longest block its host took; monotonic
     std::atomic<uint32_t> nonfinite;        // NaN or Inf samples replaced; monotonic
     std::atomic<uint32_t> work_refused;     // worker messages refused, its ring full; monotonic
+    // Layout 9: touches of a parameter the plug-in offers no dense index
+    // for (Fault{ParamUnmapped}), so the change is not in the document.
+    std::atomic<uint32_t> touches_unmapped; // monotonic
 };
 
 // A slot packs the publish tick's low 32 bits above the peak's float bits,
@@ -186,6 +192,11 @@ struct alignas(64) TrackState {
     PeakRing post_peaks[kPostPeakSides];
     // Layout 8. Not under the seqlock.
     MeterState meter;
+    // Layout 9. Touches the track's plug-in host lost before they reached
+    // the engine (Fault{EventsDropped}); the chain's, not one slot's, as the
+    // host cannot say which plug-in they came from. Monotonic while the
+    // session stays open; not under the seqlock.
+    std::atomic<uint32_t> touches_lost;
 };
 
 struct alignas(64) StateHeader {
@@ -313,6 +324,7 @@ struct InsertFields {
     uint32_t worst_run_us = 0;
     uint32_t nonfinite = 0;
     uint32_t work_refused = 0;
+    uint32_t touches_unmapped = 0;   // layout 9
 };
 
 struct TrackFields {
@@ -322,6 +334,7 @@ struct TrackFields {
     uint32_t clip_count = 0;
     uint32_t latency_frames = 0;
     InsertFields inserts[kInsertSlots];
+    uint32_t touches_lost = 0;       // layout 9
 };
 
 // The writer's side. Not a thread: the publisher (engine/control) and
@@ -368,6 +381,8 @@ private:
     // What the block's insert slots hold, so a publish stores only the
     // slots that changed (see publish()). Sized by init(), never by publish.
     std::unique_ptr<InsertFields[]> inserts_;
+    // The same for each track's touches_lost.
+    std::unique_ptr<uint32_t[]> touches_lost_;
 };
 
 // Where the TrackState array starts in a block.

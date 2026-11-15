@@ -107,7 +107,9 @@ void read_insert_counters(const TrackState& t, TrackSnapshot& s) {
         to.worst_run_us = from.worst_run_us.load(acq);
         to.nonfinite = from.nonfinite.load(acq);
         to.work_refused = from.work_refused.load(acq);
+        to.touches_unmapped = from.touches_unmapped.load(acq);
     }
+    s.touches_lost = t.touches_lost.load(acq);
 }
 
 // A value the writer never writes is a torn or foreign block.
