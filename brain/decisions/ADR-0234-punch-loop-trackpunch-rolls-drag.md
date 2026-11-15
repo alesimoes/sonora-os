@@ -37,6 +37,14 @@ frames-per-pixel, so `EditWindow.rollPixelsPerSecond` is the area's default 100,
 not the zoom; the amount shown and sent is wrong at other zooms until a
 read-only scale property lands. Drag feel needs a human run.
 
+## Amendment 2026-11-15: loop and punch bands on the ruler
+`EditWindow.qml` draws the loop range (neutral band, bottom edge) and the punch
+range (record colour, top edge) on each time ruler from `TransportModel`'s new
+`loopStartSeconds`/`loopEndSeconds`/`punchStartSeconds`/`punchEndSeconds`,
+scaled by `rollPixelsPerSecond`; hidden while the range is unset. The task named
+ADR-0196, which does not exist; this is the ADR that owns the ruler. Same
+open point: the scale is the default 100 px/s, not the zoom.
+
 ## Alternatives
 - A `punch` field in `TrackViewModel` rows: needs a new policy callback wired in
   `main.cpp`; duplicates replica state.
