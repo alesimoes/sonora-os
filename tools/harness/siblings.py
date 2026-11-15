@@ -24,6 +24,13 @@ def pending(tasks):
     return [t for t in live(tasks) if t["state"] != "merged"]
 
 
+def representative(tasks):
+    """The id a feature's events are filed under: its first slice still to
+    merge, else (the feature merged) its first live one, else None."""
+    ts = pending(tasks) or live(tasks)
+    return ts[0]["id"] if ts else None
+
+
 def by_feature(tasks):
     """{feature id (or the task's own id): live work tasks}, in task order."""
     out = {}

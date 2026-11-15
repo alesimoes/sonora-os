@@ -939,17 +939,13 @@ class Orchestrator:
                         now, key=lambda f: f["id"], task=self._rep_task)
 
     def _rep_task(self, f):
-        """The task a feature's events are filed under: its first slice
-        still to merge, else (the feature merged) its first live one."""
-        all_ts = self._feature_tasks(f["id"])
-        ts = siblings.pending(all_ts) or siblings.live(all_ts)
-        return ts[0]["id"] if ts else None
+        """The task a feature's events are filed under."""
+        return siblings.representative(self._feature_tasks(f["id"]))
 
     def _watch_pr(self, f, now):
         if not self.dry_run and pr_sync.sync_tasks(self.store, f):
             f = self.store.get_feature(f["id"])
-        # A closed or merged first slice is not pr_open: #709 was never
-        # polled (#706), nor a PR opened past a merged round (#801 review).
+        # A closed or merged first slice is not pr_open (#706, #801 review).
         ts = siblings.pending(self._feature_tasks(f["id"]))
         if not f["pr"] or not ts:
             return True
