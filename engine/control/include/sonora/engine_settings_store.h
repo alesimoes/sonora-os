@@ -24,7 +24,7 @@ std::string engine_settings_file(const std::string& config_dir);
 // newer engine's file still starts an older one.
 bool load_engine_settings(const std::string& path, api::EngineSettings& out, std::string& why);
 
-// Writes all five by a temporary file and a rename, so a crash leaves the old
+// Writes every value by a temporary file and a rename, so a crash leaves the old
 // file or the new one. Creates the folder. False, with `why`, when it cannot.
 bool save_engine_settings(const std::string& path, const api::EngineSettings& settings,
                           std::string& why);

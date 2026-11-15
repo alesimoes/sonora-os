@@ -223,6 +223,10 @@ public:
         // folder there. Empty: such a Load keeps the active folder, as a
         // --dir run and the tests have it.
         std::string sessions_root;
+        // The Preferences record folder (ADR-0204 amendment of 2026-11-15):
+        // when set, a new session's Untitled folder is made there instead of
+        // in sessions_root. A taken EngineSettingsSet replaces it.
+        std::string record_folder;
         // The saver's folder sync (SessionFolder::SyncDirectory), for the
         // tests; null: the platform's.
         bool (*save_sync_directory)(const std::string& path) = nullptr;
@@ -418,6 +422,8 @@ private:
     // whole, the autosave interval and the backup count applied at once.
     void handle_settings(ClientId from, const std::string& bytes);
     void send_settings_report(Client& client);
+    // Where a Load with an empty path makes the new session's folder.
+    const std::string& new_session_root() const;
     void tick();
     // To every client.
     void send(const std::string& bytes);

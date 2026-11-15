@@ -33,6 +33,7 @@
 #include "sonora/engine_control_in_process.h"
 #include "sonora/engine_control_server.h"
 #include "sonora/engine_settings_store.h"
+#include "sonora/record_folder.h"
 #include "sonora/exit_watchdog.h"
 #include "sonora/alsa_backend.h"
 #include "sonora/fake_backend.h"
@@ -930,16 +931,23 @@ int main(int argc, char** argv) {
     }
 
     // --dir and the tests keep the folder they name for every session;
-    // --sessions, or neither, gives each new session its own.
-    if (sessions_root.empty() && !dir_given) {
+    // --sessions, or neither, gives each new session its own: in the
+    // Preferences record folder when one is set and --sessions is not given
+    // (a flag wins for its run), else in the sessions folder.
+    if (!dir_given && sessions_root.empty()) {
         sessions_root = sonora::platform::default_session_root(std::getenv("HOME"));
+        control.record_folder = stored.record_folder;
     }
     if (!dir_given) {
+        std::string notice;
+        const std::string start_root =
+            sonora::start_session_root(control.record_folder, sessions_root, notice);
+        if (!notice.empty()) std::fprintf(stderr, "sonora: %s\n", notice.c_str());
         // An earlier engine that died left empty ones behind; they would
         // push this session's name on to "Untitled 2".
-        sonora::ActiveFolder::remove_empty_untitled(sessions_root);
+        sonora::ActiveFolder::remove_empty_untitled(start_root);
         std::string why;
-        cfg.dir = sonora::ActiveFolder::make_untitled(sessions_root, why);
+        cfg.dir = sonora::ActiveFolder::make_untitled(start_root, why);
         if (cfg.dir.empty()) {
             std::fprintf(stderr, "sonora: %s\n", why.c_str());
             return 1;

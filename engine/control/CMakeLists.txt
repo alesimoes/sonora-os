@@ -30,6 +30,7 @@ add_library(sonora_control STATIC
   src/machine_latency.cpp
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
+  src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
@@ -87,6 +88,11 @@ add_test(NAME machine_latency COMMAND test_machine_latency)
 add_executable(test_engine_settings_store tests/engine_settings_store_test.cpp)
 target_link_libraries(test_engine_settings_store PRIVATE sonora_control Threads::Threads)
 add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
+# The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
+# checked on the control thread, kept, and where a new session records.
+add_executable(test_record_folder tests/record_folder_test.cpp)
+target_link_libraries(test_record_folder PRIVATE sonora_control sonora_model Threads::Threads)
+add_test(NAME record_folder COMMAND test_record_folder)
 
 # The user preset store (ADR-0029 slice 4): layout, names, hashes checked at
 # load, newer and hostile sidecars, shared blobs through cleanup, a missing

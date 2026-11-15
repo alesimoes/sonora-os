@@ -10,6 +10,7 @@
 #include "sonora/api/engine_settings.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_server.h"
+#include "sonora/record_folder.h"
 #include "sonora/session_saver.h"
 
 namespace sonora {
@@ -39,6 +40,7 @@ void EngineControlServer::handle_settings(ClientId from, const std::string& byte
         r.settings.autosave_interval_s = static_cast<uint32_t>(opts_.autosave_period_ms / 1000);
         r.settings.backup_count = static_cast<uint32_t>(opts_.backups);
         r.settings.automatch_ms = session_.config().touch_return_ms;
+        r.settings.record_folder = opts_.record_folder;
     } else {
         r = opts_.settings->set(request);
     }
@@ -51,6 +53,8 @@ void EngineControlServer::handle_settings(ClientId from, const std::string& byte
         }
         opts_.backups = r.settings.backup_count;
         saver_->set_backups(opts_.backups);
+        // The next new session's folder is made there; the open one stays.
+        opts_.record_folder = r.settings.record_folder;
     }
 
     std::string answer;
@@ -65,6 +69,10 @@ void EngineControlServer::handle_settings(ClientId from, const std::string& byte
     for (auto& [id, client] : clients_) {
         if (id != from) send_to(client, told);
     }
+}
+
+const std::string& EngineControlServer::new_session_root() const {
+    return sonora::new_session_root(opts_.record_folder, opts_.sessions_root);
 }
 
 void EngineControlServer::send_settings_report(Client& client) {

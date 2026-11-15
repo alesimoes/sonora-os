@@ -14,6 +14,7 @@
 
 #include "sonora/platform/file.h"
 #include "sonora/platform/process.h"
+#include "sonora/record_folder.h"
 
 namespace sonora {
 
@@ -29,6 +30,7 @@ constexpr const char* kBackups = "backup_count";
 constexpr const char* kAutomatch = "automatch_ms";
 constexpr const char* kDevice = "device";
 constexpr const char* kBuffer = "buffer_frames";
+constexpr const char* kRecordFolder = "record_folder";
 
 // Digits only: a sign, a space or a suffix is a typo the operator should
 // hear about, not a number strtoul would half-read.
@@ -76,8 +78,9 @@ bool read_text(const std::string& path, std::string& text, bool& missing, std::s
     return true;
 }
 
-// One `key=value` line into `s`. The device takes the rest of the line as
-// it is, spaces included: a PipeWire node name may hold them.
+// One `key=value` line into `s`. The device and the record folder take the
+// rest of the line as it is, spaces included: a PipeWire node name and a
+// folder may hold them.
 bool parse_line(const std::string& line, api::EngineSettings& s, std::string& why) {
     const std::size_t eq = line.find('=');
     if (eq == std::string::npos) {
@@ -88,6 +91,10 @@ bool parse_line(const std::string& line, api::EngineSettings& s, std::string& wh
     const std::string value = line.substr(eq + 1);
     if (key == kDevice) {
         s.device_id = value;
+        return true;
+    }
+    if (key == kRecordFolder) {
+        s.record_folder = value;
         return true;
     }
     uint32_t* field = key == kAutosave    ? &s.autosave_interval_s
@@ -147,7 +154,8 @@ bool save_engine_settings(const std::string& path, const api::EngineSettings& se
          << kBackups << '=' << settings.backup_count << '\n'
          << kAutomatch << '=' << settings.automatch_ms << '\n'
          << kDevice << '=' << settings.device_id << '\n'
-         << kBuffer << '=' << settings.buffer_frames << '\n';
+         << kBuffer << '=' << settings.buffer_frames << '\n'
+         << kRecordFolder << '=' << settings.record_folder << '\n';
     const std::string bytes = text.str();
 
     const fs::path target(path);
@@ -190,6 +198,14 @@ api::EngineSettingsReport EngineSettingsFile::set(const api::EngineSettingsSet& 
     api::EngineSettingsReport r;
     r.seq = request.seq;
     r.refusal = api::validate(request.settings, r.reason);
+    // Only a new folder is checked: one already held was checked when it was
+    // set, and a drive unplugged since must not refuse a change of autosave.
+    // A session made in it while it is gone is refused at the Load instead.
+    if (r.refusal == api::SettingsRefusal::None && !request.settings.record_folder.empty() &&
+        request.settings.record_folder != held_.record_folder &&
+        !check_record_folder(request.settings.record_folder, r.reason)) {
+        r.refusal = api::SettingsRefusal::RecordFolder;
+    }
     if (r.refusal == api::SettingsRefusal::None && !path_.empty()) {
         std::string why;
         if (!save_engine_settings(path_, request.settings, why)) {
@@ -199,9 +215,11 @@ api::EngineSettingsReport EngineSettingsFile::set(const api::EngineSettingsSet& 
     }
     if (r.refusal == api::SettingsRefusal::None) {
         held_ = request.settings;
-        // The control server applies these two at once (ADR-0204 section 4).
+        // The control server applies these at once (ADR-0204 section 4; the
+        // record folder at the next new session, which is "at once" too).
         running_.autosave_interval_s = held_.autosave_interval_s;
         running_.backup_count = held_.backup_count;
+        running_.record_folder = held_.record_folder;
     }
     r.settings = held_;
     r.pending = pending();
