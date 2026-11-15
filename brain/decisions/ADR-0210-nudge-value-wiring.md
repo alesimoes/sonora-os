@@ -17,3 +17,12 @@
 ## Consequences
 
 No protocol, session or window format change.
+
+## Status note (2026-11-15)
+
+- The unit test is registered: `test_ui_nudge_value` / ctest `ui_nudge_value`,
+  in `ui/qt/CMakeLists.txt` beside `ui_meter_model`, labelled `ui` by the
+  module label. The stale commented stanza in `ui/qt/tests/CMakeLists.txt`
+  is removed; that file was referenced by nothing.
+- No behaviour change: the decision above is unchanged and the code is the
+  one on main.
