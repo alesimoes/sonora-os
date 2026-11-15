@@ -616,6 +616,7 @@ void ShellModel::tick() {
                              info.track_count != sized_tracks_;
     if (reformatted) followEngineFormat();
     for (const auto& r : replies_) {
+        if (const auto hook = reply_hooks_.find(r.command); hook != reply_hooks_.end()) hook->second(r);
         const bool recovery =
             r.command == "session.place_recovered" || r.command == "session.leave_recovered";
         const bool latency = r.command.compare(0, 8, "latency.") == 0;

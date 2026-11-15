@@ -10,6 +10,7 @@
 #include <QQuickView>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 
 #include "pitch_panel_controller.h"
 #include "pitch_panel_view.h"
@@ -132,6 +133,48 @@ int refusal_is_held(QQuickItem* root) {
     return 0;
 }
 
+struct RecordingSink final : ui_pitch::PitchCommandSink {
+    int sent = 0;
+    std::string command, argument;
+    uint64_t send(const std::string& c, const std::string& a, std::string&) override {
+        ++sent;
+        command = c;
+        argument = a;
+        return 41;
+    }
+};
+
+int apply_sends_and_the_reply_comes_back(QQuickItem* root) {
+    auto owned = std::make_unique<RecordingSink>();
+    RecordingSink* sink = owned.get();
+    PitchPanelController c(region_capture(true), capability(true));
+    c.setSink(std::move(owned));
+    c.setHasRegion([] { return true; });
+    CHECK(c.open(root));
+    QQuickItem* panel = c.panel();
+    const QVariantMap note = panel->property("notes").toList().front().toMap();
+    QMetaObject::invokeMethod(panel, "pressedAt", Q_ARG(qreal, note.value("x").toDouble() + 2),
+                              Q_ARG(qreal, note.value("y").toDouble() + 2));
+    QMetaObject::invokeMethod(panel, "draggedBy", Q_ARG(qreal, -40.0));
+    QMetaObject::invokeMethod(panel, "released");
+    QMetaObject::invokeMethod(panel, "applyClicked");
+    CHECK(sink->sent == 1 && sink->command == "sample.edit");
+    CHECK(c.model().pending() && !panel->property("canEdit").toBool());
+
+    // A refusal from the engine is held on the panel, and editing resumes.
+    c.applyReply(41, false, "No pitch shifter in this build");
+    CHECK(!c.model().pending() && panel->property("canEdit").toBool());
+    CHECK(panel->property("notice").toString().contains("No pitch shifter"));
+
+    // An accepted render makes the notes stale: the copy is what plays now.
+    QMetaObject::invokeMethod(panel, "applyClicked");
+    CHECK(sink->sent == 2);
+    c.applyReply(41, true, "");
+    CHECK(!c.model().pending() && c.model().stale());
+    CHECK(!panel->property("canEdit").toBool());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -145,5 +188,6 @@ int main(int argc, char** argv) {
     if (int r = disabled_without_region(root)) return r;
     if (int r = opens_on_the_analysed_region(root)) return r;
     if (int r = refusal_is_held(root)) return r;
+    if (int r = apply_sends_and_the_reply_comes_back(root)) return r;
     return 0;
 }

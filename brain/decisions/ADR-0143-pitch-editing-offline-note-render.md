@@ -68,7 +68,8 @@ they free (PR title says partial).
 
 Amendment 2026-11-15 (UI): the panel is reachable from the Edit window, as an "Edit pitch…" item
 in the track playlist menu (PitchPanelController, ui/qt): hidden when the engine does not
-advertise pitch edit, disabled with no region selected; Apply still has no engine reply path.
+advertise pitch edit, disabled with no region selected; Apply sends sample.edit and the reply
+returns through a ShellModel reply hook (no second poller).
 
 ## Alternatives rejected
 - Live non-destructive pitch (format bump, shifter near the audio thread, unmeasured CPU).

@@ -5,6 +5,7 @@
 #include "engine_adapter.h"
 #include "model_access.h"
 #include "session_model.h"
+#include "shell_model.h"
 #include "sonora/wav_reader.h"
 
 namespace sonora::ui {
@@ -78,10 +79,35 @@ std::unique_ptr<PitchPanelController> make_pitch_panel(EditController& edit, Eng
     return panel;
 }
 
+namespace {
+
+// Apply's render goes out as a sample.edit command on the engine link; the
+// answer comes back through the shell's reply hook, not a second poll.
+class EngineSink final : public ui_pitch::PitchCommandSink {
+public:
+    explicit EngineSink(EngineAdapter& engine) : engine_(engine) {}
+    uint64_t send(const std::string& command, const std::string& argument,
+                  std::string&) override {
+        CommandContext ctx;
+        ctx.argument = argument;
+        return engine_.send(command, ctx);
+    }
+
+private:
+    EngineAdapter& engine_;
+};
+
+}  // namespace
+
 std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, SessionModel& session,
-                                                         EngineAdapter& engine) {
-    auto panel = make_pitch_panel(session.controller(), engine,
+                                                         ShellModel& shell) {
+    auto panel = make_pitch_panel(session.controller(), shell.engineAdapter(),
                                   [&session] { return session.engineFolder().toStdString(); });
+    panel->setSink(std::make_unique<EngineSink>(shell.engineAdapter()));
+    PitchPanelController* raw = panel.get();
+    shell.setReplyHook(ui_pitch::kSampleEditCommand, [raw](const CommandOutcome& r) {
+        raw->applyReply(r.seq, r.result == DispatchResult::Ok, r.message);
+    });
     root->setProperty("pitchPanel", QVariant::fromValue(panel.get()));
     return panel;
 }

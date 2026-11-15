@@ -185,6 +185,11 @@ void PitchPanelController::onApply() {
     refresh();
 }
 
+void PitchPanelController::applyReply(uint64_t seq, bool ok, const std::string& message) {
+    model_.on_reply(seq, ok, message);
+    refresh();
+}
+
 void PitchPanelController::onReset() {
     std::string why;
     if (!model_.reset_edits(why)) held(why);

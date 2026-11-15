@@ -17,6 +17,7 @@
 #include <QPointer>
 #include <QQuickItem>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,13 @@ public:
 
     // Where Apply goes; unset, Apply is refused by the model, loudly.
     void setSink(ui_pitch::PitchCommandSink* sink) { model_.set_sink(sink); }
+    void setSink(std::unique_ptr<ui_pitch::PitchCommandSink> sink) {
+        owned_sink_ = std::move(sink);
+        model_.set_sink(owned_sink_.get());
+    }
+    // The engine's answer to the render Apply sent (seq as the sink returned
+    // it). Unknown seqs are the model's to ignore.
+    void applyReply(uint64_t seq, bool ok, const std::string& message);
 
     // Builds and shows the panel over `parent`. False when it is not offered
     // (nothing is shown); an analysis refusal still shows, with its notice.
@@ -88,6 +96,7 @@ private:
     Capture capture_;
     Capability capability_;
     std::function<bool()> has_region_;
+    std::unique_ptr<ui_pitch::PitchCommandSink> owned_sink_;
     ui_pitch::PitchEditorModel model_;
     QPointer<QQuickItem> panel_;
     ui_pitch::PitchViewport drag_view_;  // the roll as it was when the drag began
