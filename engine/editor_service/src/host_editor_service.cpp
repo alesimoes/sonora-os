@@ -17,10 +17,19 @@ void HostEditorService::set(const Key& key, EditorStatus next) {
 EditorStatus HostEditorService::open(TrackIndex track, SlotIndex slot) {
     const Key key{track, slot};
     Entry& e = editors_[key];
-    if (live(e.status.state)) return e.status;  // raise: no second request, no second window
+    // Opening: the window is not up yet, nothing to raise; its own reply will come.
+    if (e.status.state == EditorState::Opening) return e.status;
     plugin::control::OpenEditor msg;
     msg.request = next_request_++;
     msg.instance = slot;  // parent_token stays empty: parentless toplevel
+    if (e.status.state == EditorState::Open) {
+        // Raise (ADR-0088 §2): the host brings the window up and answers with
+        // EditorFailed, which on_editor_failed ignores because the state is not
+        // Opening. e.request keeps the live open's id. A host that is gone is
+        // reported by on_host_stopped, not here.
+        link_.send_open(track, msg);
+        return e.status;
+    }
     e.request = msg.request;
     if (!link_.send_open(track, msg)) {
         set(key, EditorStatus{EditorState::Failed, "no plug-in host is running for this track"});

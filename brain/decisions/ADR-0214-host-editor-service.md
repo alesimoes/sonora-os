@@ -19,7 +19,8 @@ the wire follow-up, which avoids a heavy edge now.
 | Event | EditorState |
 |---|---|
 | `open()`, none live, link sent | Opening (request id recorded) |
-| `open()`, Opening or Open | unchanged, nothing sent (raise) |
+| `open()`, Open | unchanged; OpenEditor sent with a fresh request, host raises; its EditorFailed ignored |
+| `open()`, Opening | unchanged, nothing sent (the window is not up; the first reply decides) |
 | `open()`, no host for the track | Failed, "no plug-in host is running for this track" |
 | EditorOpened (matching request) | Open |
 | EditorFailed (matching request, while Opening) | Failed, reason = host text unchanged |

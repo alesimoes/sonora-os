@@ -40,9 +40,24 @@ int main() {
         CHECK(r.link.opens[0].parent_token.empty());
         r.opened(1, 2);
         CHECK(r.svc.status(1, 2).state == EditorState::Open);
+        const auto first = r.link.opens[0].request;
         CHECK(r.svc.open(1, 2).state == EditorState::Open);  // raise
-        CHECK(r.link.opens.size() == 1);
+        CHECK(r.link.opens.size() == 2);
+        CHECK(r.link.opens[1].request != first && r.link.opens[1].instance == 2);
+        CHECK(r.link.opens[1].parent_token.empty());
         CHECK((r.seen == std::vector<EditorState>{EditorState::Opening, EditorState::Open}));
+        // The host answers a raise with EditorFailed: the editor stays Open, silently.
+        r.svc.on_editor_failed(1, pl::EditorFailed{r.link.opens[1].request, 2, "already open"});
+        CHECK(r.svc.status(1, 2).state == EditorState::Open);
+        CHECK((r.seen == std::vector<EditorState>{EditorState::Opening, EditorState::Open}));
+    }
+    {
+        Rig r;  // a second open while Opening sends nothing; the first reply still lands
+        r.svc.open(0, 0);
+        CHECK(r.svc.open(0, 0).state == EditorState::Opening);
+        CHECK(r.link.opens.size() == 1);
+        r.opened(0, 0);
+        CHECK(r.svc.status(0, 0).state == EditorState::Open);
     }
     {
         Rig r;
