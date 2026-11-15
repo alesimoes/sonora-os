@@ -15,7 +15,6 @@ public:
     const char* label() const { return nudge_value_name(value_); }
     void set(NudgeValue v) { value_ = v; }
     void advance() { value_ = next_nudge_value(value_); }
-    void set(NudgeValue v) { value_ = v; }
     void reset() { value_ = NudgeValue::FollowGrid; }
     model::Frames target(model::Frames f, int direction, GridValue grid,
                          const model::SessionSettings& s) const {
