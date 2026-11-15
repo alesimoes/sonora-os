@@ -66,6 +66,15 @@ public:
     void setFolderSink(FolderSink sink) { folder_sink_ = std::move(sink); }
     uint64_t submitModel(const api::ModelRequest& request);
 
+    // Preferences engine settings (ADR-0204): the set's seq, or 0 when the
+    // backend has no settings path. Each Report that arrives goes to the
+    // sink from poll(), the ones answering a set and the unasked ones alike.
+    uint64_t send_settings(const api::EngineSettingsSet& request) {
+        return engine_.send_settings(request);
+    }
+    using SettingsSink = std::function<void(const api::EngineSettingsReport& report)>;
+    void setSettingsSink(SettingsSink sink) { settings_sink_ = std::move(sink); }
+
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
     // no connection to lose and needs no probe.
@@ -93,6 +102,7 @@ private:
     EngineInfo info_;
     ModelSink model_sink_;
     FolderSink folder_sink_;
+    SettingsSink settings_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

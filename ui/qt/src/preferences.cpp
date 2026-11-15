@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QStandardPaths>
+#include <QStringList>
 #include <cstring>
 
 namespace sonora::ui {
@@ -108,6 +109,123 @@ bool save_preferences(const QString& file, const Preferences& prefs, std::string
         return false;
     }
     return true;
+}
+
+namespace {
+
+// A count as typed, or as shown (the field opens on "60 s", "250 ms",
+// "256 frames"); `zero_word` ("off", "none", "default"), when given, is 0.
+bool parse_count(const QString& text, const char* zero_word, uint32_t& out) {
+    QString t = text.trimmed();
+    if (zero_word != nullptr && t.compare(QLatin1String(zero_word), Qt::CaseInsensitive) == 0) {
+        out = 0;
+        return true;
+    }
+    for (const char* unit : {"frames", "ms", "s"}) {
+        if (t.endsWith(QLatin1String(unit))) {
+            t.chop(static_cast<int>(std::strlen(unit)));
+            break;
+        }
+    }
+    bool ok = false;
+    out = t.trimmed().toUInt(&ok);
+    return ok;
+}
+
+constexpr char kSystemDefault[] = "system default";
+
+}  // namespace
+
+bool EngineSettingsControls::set(const QString& what, const QString& value) {
+    if (!reported_) {
+        refuse(QStringLiteral("the engine has not reported its settings yet: nothing was sent"));
+        return false;
+    }
+    api::EngineSettings next = eng_;
+    bool ok = true;
+    if (what == QLatin1String("device")) {
+        const QString d = value.trimmed();
+        next.device_id = d.compare(QLatin1String(kSystemDefault), Qt::CaseInsensitive) == 0
+                             ? std::string()
+                             : d.toStdString();
+    } else if (what == QLatin1String("autosave")) {
+        ok = parse_count(value, "off", next.autosave_interval_s);
+    } else if (what == QLatin1String("backups")) {
+        ok = parse_count(value, "none", next.backup_count);
+    } else if (what == QLatin1String("automatch")) {
+        ok = parse_count(value, nullptr, next.automatch_ms);
+    } else if (what == QLatin1String("buffer")) {
+        ok = parse_count(value, "default", next.buffer_frames);
+    } else {
+        refuse(QStringLiteral("%1 is not an engine setting").arg(what));
+        return false;
+    }
+    if (!ok) {
+        refuse(QStringLiteral("\"%1\" is not a value for %2").arg(value, what));
+        return false;
+    }
+    // The range is the engine's to check: its refusal names the range, and
+    // nothing is clamped here either (ADR-0204 amendment, 3).
+    api::EngineSettingsSet request;
+    request.settings = next;
+    if (!send_ || send_(request) == 0) {
+        refuse(QStringLiteral("this engine has no settings path: nothing was sent"));
+        return false;
+    }
+    if (!refusal_.isEmpty()) {
+        refusal_.clear();
+        emit changed();
+    }
+    return true;
+}
+
+void EngineSettingsControls::on_report(const api::EngineSettingsReport& r) {
+    // The Report holds what the engine kept, so a refusal leaves the old value.
+    eng_ = r.settings;
+    reported_ = true;
+    pending_ = r.pending;
+    refusal_ = r.refusal == api::SettingsRefusal::None ? QString()
+                                                       : QString::fromStdString(r.reason);
+    emit changed();
+}
+
+void EngineSettingsControls::refuse(QString why) {
+    refusal_ = std::move(why);
+    emit changed();
+}
+
+QString EngineSettingsControls::autosave() const {
+    return eng_.autosave_interval_s == 0 ? QStringLiteral("off")
+                                         : QStringLiteral("%1 s").arg(eng_.autosave_interval_s);
+}
+
+QString EngineSettingsControls::backups() const {
+    return eng_.backup_count == 0 ? QStringLiteral("none") : QString::number(eng_.backup_count);
+}
+
+QString EngineSettingsControls::automatch() const {
+    return QStringLiteral("%1 ms").arg(eng_.automatch_ms);
+}
+
+QString EngineSettingsControls::device() const {
+    return eng_.device_id.empty() ? QString::fromLatin1(kSystemDefault)
+                                  : QString::fromStdString(eng_.device_id);
+}
+
+QString EngineSettingsControls::buffer() const {
+    return eng_.buffer_frames == 0 ? QStringLiteral("default")
+                                   : QStringLiteral("%1 frames").arg(eng_.buffer_frames);
+}
+
+QString EngineSettingsControls::pendingText() const {
+    QStringList parts;
+    if (pending_ & api::kSettingsPendingSessionOpen) {
+        parts << QStringLiteral("AutoMatch applies when a session is next opened");
+    }
+    if (pending_ & api::kSettingsPendingRestart) {
+        parts << QStringLiteral("the device and buffer apply when the engine next starts");
+    }
+    return parts.join(QStringLiteral("; "));
 }
 
 }  // namespace sonora::ui

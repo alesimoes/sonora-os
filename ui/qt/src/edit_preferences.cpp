@@ -110,45 +110,4 @@ bool SessionModel::setPreference(const QString& what, const QString& value) {
     return prefs_refusal_.isEmpty();
 }
 
-bool EngineSettingsControls::set(const QString& what, const QString& value) {
-    bool ok = false;
-    const uint32_t n = value.toUInt(&ok);
-    api::EngineSettings next = eng_;
-    if (what == QLatin1String("device")) {
-        next.device_id = value.toStdString();
-        ok = true;
-    } else if (what == QLatin1String("autosave")) {
-        next.autosave_interval_s = n;
-    } else if (what == QLatin1String("backups")) {
-        next.backup_count = n;
-    } else if (what == QLatin1String("automatch")) {
-        next.automatch_ms = n;
-    } else if (what == QLatin1String("buffer")) {
-        next.buffer_frames = n;
-    } else {
-        ok = false;
-    }
-    if (!ok) {
-        refusal_ = QStringLiteral("\"%1\" is not a value for %2").arg(value, what);
-            return false;
-    }
-    if (!send_) {
-        refusal_ = QStringLiteral("no engine connected: the setting was not sent");
-            return false;
-    }
-    refusal_.clear();
-    api::EngineSettingsSet set;
-    set.settings = next;
-    send_(set);
-    return true;
-}
-
-void EngineSettingsControls::on_report(const api::EngineSettingsReport& r) {
-    // The Report holds what the engine kept, so a refusal leaves the old value.
-    eng_ = r.settings;
-    pending_ = r.pending;
-    refusal_ = r.refusal == api::SettingsRefusal::None ? QString()
-                                                           : QString::fromStdString(r.reason);
-}
-
 }  // namespace sonora::ui
