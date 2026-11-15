@@ -155,7 +155,7 @@ int aux_and_master_rows() {
 }
 
 int aux_meter_feed() {
-    RecordingAdapter rec;
+    test::RecordingAdapter rec;
     MeterFeed feed;
     feed.begin_tick();
     float v = -1.0f;
