@@ -34,7 +34,7 @@ TransitionList LaunchClock::process(const BlockTransport& transport,
 }
 
 std::uint32_t LaunchClock::segment_length(const BlockTransport& t, std::int64_t position,
-                                          std::uint32_t remaining) {
+                                          std::uint32_t remaining) noexcept SONORA_RT {
     if (!t.rolling || !t.looping || t.loop_end <= t.loop_start) return remaining;
     if (position >= t.loop_end) return remaining;
     const std::int64_t to_wrap = t.loop_end - position;
@@ -44,7 +44,7 @@ std::uint32_t LaunchClock::segment_length(const BlockTransport& t, std::int64_t 
 
 void LaunchClock::run_segment(const BlockTransport& t, std::int64_t position,
                               std::uint32_t frames, std::uint32_t block_offset,
-                              bool first) {
+                              bool first) noexcept SONORA_RT {
     // Stopped: the grid keeps its anchor and free-runs with the clock.
     if (t.rolling) anchor_ = clock_ - (position - t.bar1_position);
     TransportSnapshot snapshot;

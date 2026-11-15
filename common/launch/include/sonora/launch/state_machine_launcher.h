@@ -72,19 +72,24 @@ private:
     };
 
     bool enqueue(Command c);
-    TransitionList step(std::int64_t block_start, std::uint32_t frames, bool drain);
-    void apply(const Command& c, std::int64_t now);
-    void queue_start(std::uint32_t track, std::uint32_t scene, std::int64_t at);
-    void queue_stop(std::uint32_t track, std::int64_t at);
-    void queue_record(const Command& c, std::int64_t at);
-    void set_pending(std::uint32_t track, Pending p, std::int32_t scene, std::int64_t at);
-    void fire_due(std::uint32_t track, std::int64_t block_start, std::uint32_t frames);
-    void end_capture(std::uint32_t track, std::uint32_t offset);
-    void begin_capture(std::uint32_t track, std::int64_t frame, std::uint32_t offset);
-    void push_transition(Transition::Kind kind, std::uint32_t track, std::int32_t scene, ClipId clip,
-              std::uint32_t offset);
-    void clear_marks(std::uint32_t track);
-    void mark(std::uint32_t track);
+    TransitionList step(std::int64_t block_start, std::uint32_t frames,
+                        bool drain) noexcept SONORA_RT;
+    void apply(const Command& c, std::int64_t now) noexcept SONORA_RT;
+    void queue_start(std::uint32_t track, std::uint32_t scene,
+                     std::int64_t at) noexcept SONORA_RT;
+    void queue_stop(std::uint32_t track, std::int64_t at) noexcept SONORA_RT;
+    void queue_record(const Command& c, std::int64_t at) noexcept SONORA_RT;
+    void set_pending(std::uint32_t track, Pending p, std::int32_t scene,
+                     std::int64_t at) noexcept SONORA_RT;
+    void fire_due(std::uint32_t track, std::int64_t block_start,
+                  std::uint32_t frames) noexcept SONORA_RT;
+    void end_capture(std::uint32_t track, std::uint32_t offset) noexcept SONORA_RT;
+    void begin_capture(std::uint32_t track, std::int64_t frame,
+                       std::uint32_t offset) noexcept SONORA_RT;
+    void push_transition(Transition::Kind kind, std::uint32_t track, std::int32_t scene,
+                         ClipId clip, std::uint32_t offset) noexcept SONORA_RT;
+    void clear_marks(std::uint32_t track) noexcept SONORA_RT;
+    void mark(std::uint32_t track) noexcept SONORA_RT;
 
     LaunchGrid grid_;
     std::vector<Column> columns_;

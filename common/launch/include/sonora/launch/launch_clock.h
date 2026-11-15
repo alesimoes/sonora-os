@@ -58,9 +58,9 @@ public:
 private:
     // Frames of the block left before the transport wraps, or `remaining`.
     static std::uint32_t segment_length(const BlockTransport& t, std::int64_t position,
-                                        std::uint32_t remaining);
+                                        std::uint32_t remaining) noexcept SONORA_RT;
     void run_segment(const BlockTransport& t, std::int64_t position, std::uint32_t frames,
-                     std::uint32_t block_offset, bool first);
+                     std::uint32_t block_offset, bool first) noexcept SONORA_RT;
 
     Launcher& launcher_;
     std::vector<Transition> merged_;
