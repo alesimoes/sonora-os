@@ -17,7 +17,7 @@
 #include "suite_models.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/amp.h"
-#include "sonora/native/amp_resampler.h"
+#include "sonora/dsp/resample.h"
 
 namespace sonora::native::suites {
 
@@ -31,9 +31,9 @@ namespace at = amp_test;
 std::string rate_name(double fs) { return std::to_string(static_cast<int>(fs)) + " Hz"; }
 
 std::uint32_t planned_latency(double session, double capture) {
-    amp::RatePlan plan;
+    dsp::RatePlan plan;
     std::string err;
-    return amp::plan_rates(session, capture, &plan, &err) ? plan.latency : 0;
+    return dsp::plan_rates(session, capture, &plan, &err) ? plan.latency : 0;
 }
 
 // max |y[n] - x[n - lag]| over the whole render, ignoring the first `skip`.
@@ -233,6 +233,10 @@ int amp(const measure::Args& args) {
     Suite s("amp",
             [] {
                 auto p = make_amp();
+                // These checks compare instances, so each must load the capture: a
+                // sanitizer build under load can time past the class E bars and have
+                // one prepare() refuse it (the budget is tested in suite_load).
+                p->set_budget(amp::Budget{1e12, 1e12});
                 std::string msg;
                 p->load_nam(amp_test::lstm(1, 8), msg);
                 return std::unique_ptr<Processor>(std::move(p));

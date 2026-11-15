@@ -477,7 +477,9 @@ int test_shell() {
     CHECK(!focus->isVisible());
     CHECK(model.notices().contains(QStringLiteral("engine notice")));
     CHECK(!model.notices().contains(QStringLiteral("old key map notice")));
-    CHECK(remembered.size() == 1 && remembered[0] == kDir + "/logic.json");
+    CHECK(remembered.size() == 1 &&
+          std::filesystem::path(remembered[0]).lexically_normal() ==
+              std::filesystem::path(kDir + "/logic.json").lexically_normal());
     const std::size_t before = engine.sent.size();
     key(view, Qt::Key_R, Qt::NoModifier, 27, QStringLiteral("r"));
     CHECK(engine.sent.size() == before + 1 && engine.sent.back().command == "transport.record");
@@ -766,8 +768,13 @@ int test_profile_paths() {
     } else {
         qunsetenv("XDG_CONFIG_HOME");
     }
-    CHECK(from_relative == (std::filesystem::path(home) / ".config" / "sonora" / "keymap").string());
-    CHECK(from_absolute == (std::filesystem::path(home) / "xdg" / "sonora" / "keymap").string());
+    // generic_string: Qt hands back "C:/x/xdg" and std::filesystem appends
+    // with "\\" on Windows, so the same path differs in its separators.
+    const auto same = [](const std::string& got, const std::filesystem::path& want) {
+        return std::filesystem::path(got).generic_string() == want.generic_string();
+    };
+    CHECK(same(from_relative, std::filesystem::path(home) / ".config" / "sonora" / "keymap"));
+    CHECK(same(from_absolute, std::filesystem::path(home) / "xdg" / "sonora" / "keymap"));
     return 0;
 }
 

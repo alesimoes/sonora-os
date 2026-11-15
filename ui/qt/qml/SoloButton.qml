@@ -13,6 +13,8 @@ SButton {
     id: b
     property bool soloed: false
     property bool safe: false
+    // Another strip's solo makes this one audible: outlined, not lit (ADR-0024 section 4).
+    property bool implicit: false
     // Where the padlock can be found by the tests ("" for none).
     property string padlockName: ""
 
@@ -20,6 +22,7 @@ SButton {
     active: soloed
     activeColour: Theme.solo
     recessed: safe
+    border.color: soloed ? Qt.darker(Theme.solo, 1.15) : implicit ? Theme.solo : Theme.borderSubtle
     // The S steps left so the padlock sits beside it, not over it.
     labelOffset: safe ? -Math.round(width * 0.17) : 0
 

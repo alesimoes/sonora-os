@@ -33,6 +33,11 @@ const Doc kDocumented[] = {
     {"protools.json", "numpad_3", "transport.record_ready"},
     {"protools.json", "numpad_4", "transport.toggle_loop"},
     {"protools.json", "ctrl+shift+l", "transport.toggle_loop"},
+    // ADR-0043, ADR-0129: the record-mode switches.
+    {"protools.json", "alt+k", "transport.toggle_input_only"},
+    {"protools.json", "ctrl+k", "transport.toggle_pre_post_roll"},
+    {"protools.json", "ctrl+shift+p", "transport.toggle_quick_punch"},
+    {"protools.json", "ctrl+shift+t", "track.toggle_track_punch"},
     // Pro Tools: edit modes, with the Option+digit alternates
     {"protools.json", "f1", "edit.mode.shuffle"},
     {"protools.json", "f2", "edit.mode.slip"},
@@ -174,6 +179,23 @@ int main() {
             std::fprintf(stderr, "FAIL %s: documented %s -> %s is %s\n", d.file,
                          d.chord, d.command,
                          b == nullptr ? "unbound" : b->command.c_str());
+            ++failures;
+        }
+    }
+    // ADR-0190: our own chord, so not in the vendor lists above: it must
+    // resolve to the reset, with its argument, in both profiles.
+    for (const char* file : {"protools.json", "logic.json"}) {
+        KeyMap map;
+        std::string err;
+        const std::string path = std::string(SONORA_KEYMAP_DIR) + "/" + file;
+        if (!KeyMap::load_file(path, map, err)) {
+            std::fprintf(stderr, "FAIL %s does not load: %s\n", path.c_str(), err.c_str());
+            return 1;
+        }
+        const Binding* b = map.resolve("ctrl+alt+0");
+        if (find_command("transport.varispeed") == nullptr || b == nullptr ||
+            b->command != "transport.varispeed" || b->ctx.argument != "1") {
+            std::fprintf(stderr, "FAIL %s: ctrl+alt+0 is not the varispeed reset\n", file);
             ++failures;
         }
     }
