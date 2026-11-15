@@ -439,6 +439,7 @@ class Flow:
         self.promote_queued(now)
         self._release_holds()
         self.sync_states()
+        plan_numbers.backfill(self, now, ACTIVE)
         remainder.settle(self.store)
         remainder_park.recheck(self, now)
         catalogue.sweep(self.o, now)
