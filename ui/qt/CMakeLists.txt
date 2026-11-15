@@ -224,6 +224,8 @@ install(TARGETS sonora-ui RUNTIME DESTINATION bin)
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/keymaps/ DESTINATION share/sonora/keymaps
         FILES_MATCHING PATTERN "*.json")
 
+include(chords.cmake)
+
 # --- tests ------------------------------------------------------------------
 # Headless. test_meter_model and test_qt_keys need no display at all;
 # test_shell loads the real QML on the offscreen platform and drives it with
