@@ -117,6 +117,14 @@ void the_run() {
     CHECK(shown == 1 && looks == 4);
 }
 
+QQuickItem* named(QQuickItem* item, const QString& name) {
+    if (item->objectName() == name) return item;
+    for (QQuickItem* c : item->childItems()) {
+        if (QQuickItem* f = named(c, name)) return f;
+    }
+    return nullptr;
+}
+
 void the_page() {
     EngineWaiter w(QStringLiteral("/run/sonora/engine.sock"), []() { return false; },
                    [](std::string&) { return EngineWaiter::Attach::NotYet; });
@@ -128,8 +136,8 @@ void the_page() {
     QQuickItem* root = view.rootObject();
     CHECK(root != nullptr);
     if (root == nullptr) return;
-    QObject* title = root->findChild<QObject*>(QStringLiteral("engineWaitTitle"));
-    QObject* detail = root->findChild<QObject*>(QStringLiteral("engineWaitDetail"));
+    QQuickItem* title = named(root, QStringLiteral("engineWaitTitle"));
+    QQuickItem* detail = named(root, QStringLiteral("engineWaitDetail"));
     CHECK(title != nullptr && title->property("text").toString().contains(QStringLiteral("waiting")));
     CHECK(detail != nullptr &&
           detail->property("text").toString().contains(QStringLiteral("No engine is listening")));
