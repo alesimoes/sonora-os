@@ -126,7 +126,8 @@ void InsertModel::onLinkReplaced() {
 void InsertModel::refresh() {
     ctl_.prune_inserts();
     QVariantList strips;
-    const int n = ctl_.track_count();
+    // The tracks, then each aux return, then the Master (ADR-0244).
+    const int n = ctl_.strip_count();
     for (int t = 0; t < n; ++t) {
         QVariantList cells;
         for (int s = 0; s < static_cast<int>(kInsertSlots); ++s) {
@@ -272,17 +273,14 @@ QVariantList InsertModel::browse(const QString& category, const QString& search)
 
 QString InsertModel::browserTitle() const {
     if (browser_track_ < 0) return {};
-    const auto& ts = ctl_.snapshot().edit->tracks;
-    const QString track = browser_track_ < static_cast<int>(ts.size())
-                              ? q(ts[static_cast<std::size_t>(browser_track_)]->name)
-                              : QString();
+    const QString track = q(ctl_.strip_name(browser_track_));
     return QStringLiteral("%1 · Insert %2%3")
         .arg(track, q(slot_letter(browser_slot_)),
              browser_replaces_ ? QStringLiteral(" · replace") : QString());
 }
 
 void InsertModel::openBrowser(int track, int slot) {
-    if (track < 0 || track >= ctl_.track_count() || slot < 0 ||
+    if (track < 0 || track >= ctl_.strip_count() || slot < 0 ||
         slot >= static_cast<int>(kInsertSlots)) {
         return;
     }
@@ -351,11 +349,11 @@ void InsertModel::refreshPanel() {
         return;
     }
     const SlotView v = ctl_.slot(panel_track_, panel_slot_);
-    const auto& t = *ctl_.snapshot().edit->tracks[static_cast<std::size_t>(panel_track_)];
     const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
 
     QString title = q(v.name);
-    QString subtitle = QStringLiteral("%1 · Insert %2").arg(q(t.name), q(slot_letter(panel_slot_)));
+    QString subtitle = QStringLiteral("%1 · Insert %2")
+                           .arg(q(ctl_.strip_name(panel_track_)), q(slot_letter(panel_slot_)));
     if (p != nullptr) {
         subtitle += QStringLiteral(" · %1 %2 · %3")
                         .arg(QString::fromLatin1(format_name(p->format)), q(p->version), q(p->vendor));

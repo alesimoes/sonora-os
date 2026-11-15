@@ -206,6 +206,26 @@ void ControlAdapter::frame(EngineFrame& out) const {
             o.inserts[slot].latency_frames = a.inserts[slot].latency_frames;
         }
     }
+    const auto chain = [](const std::array<api::InsertSnapshot, api::kInsertSlots>& from,
+                          uint32_t latency, ChainSnapshot& to) {
+        to.latency_frames = latency;
+        for (uint32_t slot = 0; slot < kInsertSlotCount; ++slot) {
+            const uint32_t f = from[slot].flags;
+            to.inserts[slot].flags = ((f & api::kInsertPresent) ? kSlotPresent : 0u) |
+                                     ((f & api::kInsertActive) ? kSlotActive : 0u) |
+                                     ((f & api::kInsertBypassed) ? kSlotBypassed : 0u) |
+                                     ((f & api::kInsertRunning) ? kSlotRunning : 0u) |
+                                     ((f & api::kInsertRestarting) ? kSlotRestarting : 0u) |
+                                     ((f & api::kInsertFaulted) ? kSlotFaulted : 0u) |
+                                     ((f & api::kInsertMissing) ? kSlotMissing : 0u);
+            to.inserts[slot].latency_frames = from[slot].latency_frames;
+        }
+    };
+    out.buses.resize(state_.buses.size());
+    for (std::size_t b = 0; b < state_.buses.size(); ++b) {
+        chain(state_.buses[b].inserts, state_.buses[b].latency_frames, out.buses[b]);
+    }
+    chain(state_.master.inserts, state_.master.latency_frames, out.master);
 }
 
 uint64_t ControlAdapter::send_track_param(uint32_t track, api::ParamId param, float value,
@@ -272,6 +292,10 @@ float ControlAdapter::take_peak(uint32_t index) { return engine_.state().take_pe
 
 float ControlAdapter::take_post_peak(uint32_t index, uint32_t side) {
     return engine_.state().take_post_peak(index, side);
+}
+
+float ControlAdapter::take_aux_peak(uint32_t bus, uint32_t side) {
+    return engine_.state().take_aux_peak(bus, side);
 }
 
 float ControlAdapter::take_bus_peak(uint32_t side) {

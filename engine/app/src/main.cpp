@@ -1181,7 +1181,8 @@ int main(int argc, char** argv) {
     const std::unique_ptr<sonora::platform::SharedRegion> state =
         sonora::platform::SharedRegion::create(
             "sonora-state",
-            sonora::api::state_block_bytes(static_cast<uint32_t>(session.tracks().size())),
+            sonora::api::state_block_bytes(static_cast<uint32_t>(session.tracks().size()),
+                                           session.max_buses()),
             region_error);
     if (!state) {
         std::fprintf(stderr, "sonora: cannot create the shared state block: %s\n",

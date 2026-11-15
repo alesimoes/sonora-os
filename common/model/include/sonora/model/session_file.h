@@ -80,7 +80,10 @@ namespace sonora::model {
 // 26 (ADR-0058, side-chain keys): an insert may carry "key_bus", the aux bus
 //    whose sum keys its side-chain input, only when it is keyed. A version 25
 //    file opens with every insert unkeyed.
-// 28 (ADR-0245, record safe; 27 is other work's): an audio track may carry
+// 27 (ADR-0244, aux and Master inserts): an aux bus and "monitor_bus" may
+//    carry "inserts", as a track's, only when they hold one. A version 26
+//    file opens with none.
+// 28 (ADR-0245, record safe): an audio track may carry
 //    "record_safe": true, only when it is safe. An older file opens with no
 //    track safe.
 constexpr std::int64_t kFormatVersion = 28;

@@ -244,8 +244,13 @@ namespace sonora::api {
 //   "plugin.editor", and EventKind::PluginEditor (11), which an older
 //   decoder refuses as an unknown kind (api/plugin_editor.h). A peer of 72
 //   or lower is refused at Hello.
-// 75 (ADR-0245, Record Safe; reserved by the coordinator, 72 and 74 being other
-//   work's): an audio track's mix carries `record_safe` in SetMix, AddTrack and
+// 74 (ADR-0244, reserved by the coordinator):
+//   an aux bus and the Master carry insert chains. The undo window's aux bus
+//   carries `inserts`, its edit state `master_inserts` (window format 22);
+//   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
+//   state block is layout 10. A peer of 73 or lower is refused at Hello.
+// 75 (ADR-0245, Record Safe; reserved by the coordinator, 72 being another
+//   PR's): an audio track's mix carries `record_safe` in SetMix, AddTrack and
 //   the undo window (window format 23, session format 28), and the interface
 //   command track.toggle_record_safe flips it. The engine refuses
 //   track.toggle_arm on a safe track and track.arm_all passes it by. A peer

@@ -479,7 +479,8 @@ bool read_named_set(Reader& rd, const Value& v, const std::string& p, bool with_
 bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b) {
     const Value* sends = nullptr;
     // Its "automation" is table indices, which read_edits resolves.
-    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware"}) ||
+    // Its "inserts" are the window reader's (window format 22).
+    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware", "inserts"}) ||
         !rd.id(v, p, "id", b.id) ||
         !rd.text(v, p, "name", b.name) || !rd.array(v, p, "sends", sends) ||
         !rd.id(v, p, "output", b.output)) {

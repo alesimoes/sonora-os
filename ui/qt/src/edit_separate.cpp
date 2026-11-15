@@ -348,7 +348,7 @@ bool EditController::nudge(int direction, std::string& why) {
     }
     MoveRegion op;
     const Id id = r->id;
-    const Frames to = nudge_value_target(r->position, direction, nudge_value_, grid_, snapshot().settings);
+    const Frames to = nudge_.target(r->position, direction, grid_, snapshot().settings);
     if (to == r->position || !resolve_move(snapshot(), id, to, doc_.reserve_id(), op)) {
         why = "the region is already at the session start";
         return false;

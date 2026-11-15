@@ -79,6 +79,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_controller.h src/edit_controller.cpp src/edit_controller_detail.h
   src/edit_gestures.cpp
   src/edit_loop_handle.h src/edit_loop_handle.cpp
+  src/view_tool_gestures.cpp
   src/edit_separate.cpp
   src/edit_clipboard_ops.cpp
   src/edit_session_import.cpp
@@ -106,10 +107,13 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/timeline_scene.h src/timeline_scene.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
-target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core)
+if(NOT TARGET sonora_ui_edit_tools)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/ui/edit_tools ${CMAKE_BINARY_DIR}/ui/edit_tools)
+endif()
+target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
-  src/insert_controller.h src/insert_controller.cpp
+  src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/insert_editor_controller.h src/insert_editor_controller.cpp
   src/send_controller.h src/send_controller.cpp
@@ -137,6 +141,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/track_views.h src/track_views.cpp src/track_row_geometry.h
   src/track_view_model.h src/track_view_model.cpp
   src/preferences.h src/preferences.cpp
+  src/automatch_preference.h src/automatch_preference.cpp
   src/transport_prefs.h src/transport_prefs.cpp
   src/import_model.h src/import_model.cpp
   src/session_import_model.h src/session_import_model.cpp
@@ -179,6 +184,10 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/plugin_manager_model.h src/plugin_manager_model.cpp
 )
 # Split into stems (ADR-0223): the dialog's controller and the real importer.
+if(NOT TARGET sonora_ui_stems)
+  # The portable build (ADR-0071) never reaches the root's ui/stems hook.
+  add_subdirectory(${CMAKE_SOURCE_DIR}/ui/stems ${CMAKE_BINARY_DIR}/ui/stems)
+endif()
 sonora_ui_library(sonora_ui_stemsplit QT SOURCES
   src/stem_split_controller.h src/stem_split_controller.cpp
   src/stem_track_importer.h src/stem_track_importer.cpp
@@ -194,11 +203,11 @@ target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/SButton.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml
+  qml/Main.qml qml/SButton.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
-  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
+  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml
 )
@@ -282,6 +291,11 @@ add_test(NAME ui_edit COMMAND test_ui_edit)
 add_executable(test_ui_file_peaks tests/test_file_peaks.cpp)
 target_link_libraries(test_ui_file_peaks PRIVATE sonora_ui_core sonora_audiofile)
 add_test(NAME ui_file_peaks COMMAND test_ui_file_peaks)
+
+add_executable(test_view_tools tests/test_view_tools.cpp)
+target_link_libraries(test_view_tools PRIVATE sonora_ui_edit Qt6::Gui)
+add_test(NAME test_view_tools COMMAND test_view_tools)
+set_tests_properties(test_view_tools PROPERTIES LABELS ui ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_strip_silence tests/test_strip_silence.cpp)
 target_link_libraries(test_ui_strip_silence PRIVATE sonora_ui_edit Qt6::Gui)
@@ -471,6 +485,11 @@ add_executable(test_ui_preferences_engine_settings tests/test_preferences_engine
 target_link_libraries(test_ui_preferences_engine_settings PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_preferences_engine_settings COMMAND test_ui_preferences_engine_settings)
 set_tests_properties(ui_preferences_engine_settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Preferences AutoMatch field (ADR-0233): range, send on change and hello.
+add_executable(test_ui_preferences_automatch tests/test_preferences_automatch.cpp)
+target_link_libraries(test_ui_preferences_automatch PRIVATE sonora_ui_session Qt6::Test)
+add_test(NAME ui_preferences_automatch COMMAND test_ui_preferences_automatch)
+set_target_properties(test_ui_preferences_automatch PROPERTIES AUTOMOC ON)
 # Click / Count Off at start (ADR-0075): the pure plan and the version-1 file.
 add_executable(test_ui_transport_prefs tests/test_transport_prefs.cpp)
 target_link_libraries(test_ui_transport_prefs PRIVATE sonora_ui_session Qt6::Test)
@@ -540,6 +559,11 @@ add_executable(test_ui_inserts tests/test_inserts.cpp)
 target_link_libraries(test_ui_inserts PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_inserts COMMAND test_ui_inserts)
 set_tests_properties(ui_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Inserts on the aux returns and the Master, the returns' meters (ADR-0244).
+add_executable(test_ui_aux_inserts tests/test_aux_inserts.cpp)
+target_link_libraries(test_ui_aux_inserts PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_aux_inserts COMMAND test_ui_aux_inserts)
+set_tests_properties(ui_aux_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The side-chain key chooser's logic (ADR-0058): offered only to a plugin with
 # a key input, None plus every bus, one undo step, a loop refused, a stale bus.

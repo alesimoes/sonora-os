@@ -527,17 +527,34 @@ bool sequence_references(std::string_view session_file, std::set<std::string>& o
     return true;
 }
 
+namespace {
+
+// Every strip's "inserts" list in a session file: the tracks', the aux
+// buses' and the monitor bus's (ADR-0244).
+std::vector<const json::Value*> insert_lists(const json::Value& root) {
+    std::vector<const json::Value*> out;
+    const auto take = [&](const json::Value& strip) {
+        const json::Value* ins = strip.is_object() ? strip.find("inserts") : nullptr;
+        if (ins != nullptr && ins->is_array()) out.push_back(ins);
+    };
+    for (const char* key : {"tracks", "buses"}) {
+        const json::Value* list = root.find(key);
+        if (list == nullptr || !list->is_array()) continue;
+        for (const json::Value& strip : list->items()) take(strip);
+    }
+    if (const json::Value* master = root.find("monitor_bus")) take(*master);
+    return out;
+}
+
+}  // namespace
+
 bool plugin_state_references(std::string_view session_file, std::set<std::string>& out,
                              std::string& why) {
     out.clear();
     json::Value root;
     std::int64_t version = 0;
     if (!session_root(session_file, root, version, why)) return false;
-    const json::Value* tracks = root.find("tracks");
-    if (tracks == nullptr || !tracks->is_array()) return true;
-    for (const json::Value& t : tracks->items()) {
-        const json::Value* ins = t.is_object() ? t.find("inserts") : nullptr;
-        if (ins == nullptr || !ins->is_array()) continue;
+    for (const json::Value* ins : insert_lists(root)) {
         for (const json::Value& in : ins->items()) {
             const json::Value* st = in.is_object() ? in.find("state") : nullptr;
             const json::Value* sha = st != nullptr && st->is_object() ? st->find("sha256") : nullptr;
@@ -553,11 +570,7 @@ bool plugin_file_references(std::string_view session_file, std::map<std::string,
     json::Value root;
     std::int64_t version = 0;
     if (!session_root(session_file, root, version, why)) return false;
-    const json::Value* tracks = root.find("tracks");
-    if (tracks == nullptr || !tracks->is_array()) return true;
-    for (const json::Value& t : tracks->items()) {
-        const json::Value* ins = t.is_object() ? t.find("inserts") : nullptr;
-        if (ins == nullptr || !ins->is_array()) continue;
+    for (const json::Value* ins : insert_lists(root)) {
         for (const json::Value& in : ins->items()) {
             const json::Value* st = in.is_object() ? in.find("state") : nullptr;
             const json::Value* files = st != nullptr && st->is_object() ? st->find("files") : nullptr;

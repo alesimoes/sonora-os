@@ -471,12 +471,15 @@ void version_check() {
     // 69: SetInsertKey, the window insert's key_bus, PluginInfo::key_inputs (ADR-0058).
     // 71: EngineSettingsSet and EngineSettingsReport (ADR-0204; 70 is another PR's).
     // 73: plugin.editor.open and .close, EventKind::PluginEditor (ADR-0088).
-    // 75: TrackMix::record_safe and track.toggle_record_safe (ADR-0245; 72 and 74 are other work's).
+    // 74: aux and Master insert chains, state layout 10 (ADR-0244).
+    // 75: TrackMix::record_safe and track.toggle_record_safe (ADR-0245; 72 is another PR's).
     CHECK(kProtocolVersion == 75);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
-    // Layout 8: the meters' loudness and kNonfinitePeak.
-    CHECK(kStateLayoutVersion == 8);
+    // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
+    // counts (ADR-0012 amendment of 2026-11-15).
+    // Layout 10: the aux returns and the Master's chain (ADR-0244).
+    CHECK(kStateLayoutVersion == 10);
     Hello engine;
     engine.protocol_version = kProtocolVersion;
     engine.state_layout_version = kStateLayoutVersion;

@@ -23,6 +23,7 @@
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
 #include "sonora/model/groups.h"
+#include "sonora/model/insert_strips.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
@@ -385,18 +386,19 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
         block_ = opts_.state_memory;
         block_bytes_ = opts_.state_memory_bytes;
     } else {
-        own_block_ = api::StateBlockMemory(n);
+        own_block_ = api::StateBlockMemory(n, session.max_buses());
         block_ = own_block_.data();
         block_bytes_ = own_block_.bytes();
     }
-    state_ready_ = writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns);
+    state_ready_ =
+        writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns, session.max_buses());
     if (!state_ready_) {
         // Memory the caller got wrong: the server still runs, on a block of
         // its own, rather than writing past the end of theirs.
-        own_block_ = api::StateBlockMemory(n);
+        own_block_ = api::StateBlockMemory(n, session.max_buses());
         block_ = own_block_.data();
         block_bytes_ = own_block_.bytes();
-        writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns);
+        writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns, session.max_buses());
     }
     publisher_ = std::make_unique<StatePublisher>(session_, audio_, writer_,
                                                   opts_.publish_period_ns);
@@ -1032,7 +1034,6 @@ void EngineControlServer::show_inserts(bool new_session) {
     std::set<uint64_t> in_chain;
     for (std::size_t t = 0; t < session_.tracks().size(); ++t) {
         uint32_t flags[api::kInsertSlots] = {};
-        uint32_t refused[api::kInsertSlots] = {};
         const auto& inserts = t < tracks.size() ? tracks[t]->inserts : kNoInserts;
         for (const model::Insert& in : inserts) {
             const model::InsertMix* m = doc.mix.find_insert(in.id);
@@ -1043,7 +1044,6 @@ void EngineControlServer::show_inserts(bool new_session) {
             else if (in.active) hosted = hosting_->insert_flags(in.id);
             flags[in.slot] = api::kInsertPresent | hosted | (in.active ? api::kInsertActive : 0u) |
                              (m != nullptr && m->bypass ? api::kInsertBypassed : 0u);
-            if (hosting_) refused[in.slot] = uint32_t(std::min<uint64_t>(hosting_->work_refused(in.id), UINT32_MAX));
             if (!in.active) continue;
             // One fault stands per insert, the latest replacing the last
             // (ADR-0012 §8); from the hosts when there are any.
@@ -1061,9 +1061,10 @@ void EngineControlServer::show_inserts(bool new_session) {
         }
         for (uint32_t k = 0; k < api::kInsertSlots; ++k) {
             publisher_->set_insert_flags(static_cast<uint32_t>(t), k, flags[k]);
-            publisher_->set_insert_work_refused(static_cast<uint32_t>(t), k, refused[k]);
         }
     }
+    publish_plugin_counts(gather_plugin_counts(hosting_.get(), doc, session_.tracks().size()), *publisher_);
+    publish_strip_inserts(doc, kNoHosting, in_chain, say);
     std::vector<uint64_t> gone;
     for (const auto& [insert, bytes] : plugin_faults_) {
         if (in_chain.count(insert) == 0) gone.push_back(insert);
@@ -1082,12 +1083,9 @@ bool EngineControlServer::flush_plugin_state(ClientId from, const api::ModelRequ
             }
             id = id * 10 + static_cast<uint64_t>(c - '0');
         }
-        bool found = false;
-        for (const auto& t : document_->current().edit->tracks) {
-            for (const model::Insert& in : t->inserts) found = found || in.id == id;
-        }
-        if (!found) {
-            why = "insert " + which + " is not on any track";
+        model::StripInsertAt at;
+        if (!model::find_strip_insert(*document_->current().edit, id, at)) {
+            why = "insert " + which + " is not on any track, aux bus or the Master";
             return false;
         }
     }
@@ -1436,6 +1434,7 @@ void EngineControlServer::pump_playback() {
         for (std::size_t t = 0; t < r.track_shortfall.size(); ++t) {
             publisher_->set_track_shortfall(static_cast<uint32_t>(t), r.track_shortfall[t]);
         }
+        publish_strip_latency(r);
     }
     // A take asked for behind the gate starts inside pump().
     publisher_->set_take(take_);
@@ -2181,18 +2180,36 @@ std::string EngineControlServer::catalog_refusal(const model::Snapshot& doc, mod
         return std::string(model::insert_key_refusal::kNoKeyInput) + ": " + name +
                " cannot be keyed by a bus";
     }
+    // A return's or the Master's chain is stereo, as its TrackEdit says
+    // (ADR-0244).
+    std::shared_ptr<const model::TrackEdit> strip;
+    const auto strip_of = [&](model::Id id) {
+        if (id == model::kMasterOutput) {
+            strip = model::master_chain_track(*doc.edit);
+            return;
+        }
+        for (const model::Bus& b : doc.edit->buses)
+            if (b.id == id) strip = model::bus_chain_track(b);
+    };
     if (const auto* a = member.get_if<model::AddInsert>()) {
         ref = &a->plugin;
         for (const auto& t : doc.edit->tracks)
             if (t->id == a->track) on = t.get();
+        if (on == nullptr) strip_of(a->track);
     } else if (const auto* r = member.get_if<model::ReplaceInsert>()) {
         ref = &r->plugin;
-        for (const auto& t : doc.edit->tracks)
-            for (const model::Insert& in : t->inserts)
-                if (in.id == r->insert) on = t.get();
+        model::StripInsertAt at;
+        if (model::find_strip_insert(*doc.edit, r->insert, at)) {
+            if (at.kind == model::StripKind::Track) {
+                on = doc.edit->tracks[at.strip].get();
+            } else {
+                strip_of(model::strip_op_id(*doc.edit, at));
+            }
+        }
     } else {
         return {};
     }
+    if (on == nullptr) on = strip.get();
     // apply() names a track or insert that is not there.
     if (on == nullptr) return {};
     if (!scanner_) return kNoHosting;

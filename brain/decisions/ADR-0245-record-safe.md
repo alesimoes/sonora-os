@@ -39,14 +39,14 @@ The arm commands already ask `may_arm_track` whether a track may be armed
    from the server's `follow_transport`) runs `apply_monitoring` again, so a
    track made safe during a take is not armed for the next one; the fake
    engine does the same.
-4. **Wire, protocol 75** (reserved by the coordinator; 72 to 74 are other
-   work's). `record_safe` is a required key of a track mix in the operation
+4. **Wire, protocol 75** (reserved by the coordinator; 74 is ADR-0244's, 72
+   another PR's). `record_safe` is a required key of a track mix in the operation
    codec (`SetMix`, `AddTrack`, `Compound`) and in the undo window. A peer of
    74 or lower is refused at Hello.
 5. **Undo window format 23** (22 is ADR-0244's): each track mix carries
    `record_safe`. `fixtures/operations.bytes` gains the key in its three mixes.
-6. **Session format 28** (27 is ADR-0244's; its step is `carried` here until
-   that work lands its own). An audio track carries `"record_safe": true`
+6. **Session format 28** (27 is ADR-0244's, whose v26->v27 step comes
+   before this one's). An audio track carries `"record_safe": true`
    only when safe, after `track_punch`; `false` is refused so a file says it
    one way. The v27->v28 step (`session_file_record_safe.cpp`) fills nothing
    in: an older file opens with no track safe, and one at 27 or lower that
@@ -68,8 +68,6 @@ The arm commands already ask `may_arm_track` whether a track may be armed
 - A session saved by this build with a safe track does not open in a build
   that reads only up to 27; one without a safe track differs only in its
   version number.
-- The integrator merging ADR-0244 replaces the `carried` 26->27 step with
-  its own and keeps 28 as this one.
 - Turning safe on disarms a track silently (the padlock is the feedback); the
   operator sees the R go dark with the padlock on it.
 

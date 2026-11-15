@@ -7,6 +7,8 @@ add_library(sonora_control STATIC
   src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
+  src/engine_control_strip_inserts.cpp
+  src/bus_state_table.cpp
   src/engine_control_in_process.cpp
   src/control_socket_server.cpp
   src/plan_builder.cpp
@@ -18,6 +20,7 @@ add_library(sonora_control STATIC
   src/plugin_hosting.cpp
   src/plugin_editors.cpp
   src/plugin_hosting_state.cpp
+  src/plugin_insert_counts.cpp
   src/plugin_scanner.cpp
   src/plugin_catalog_cache.cpp
   src/plugin_block_list.cpp
@@ -182,6 +185,11 @@ endif()
 add_executable(test_key_edges tests/test_key_edges.cpp)
 target_link_libraries(test_key_edges PRIVATE sonora_control)
 add_test(NAME key_edges COMMAND test_key_edges)
+
+# Aux and Master insert chains in the plan, the bus rows (ADR-0244).
+add_executable(test_strip_chain_plan tests/test_strip_chain_plan.cpp)
+target_link_libraries(test_strip_chain_plan PRIVATE sonora_control)
+add_test(NAME strip_chain_plan COMMAND test_strip_chain_plan)
 
 # A closed take as one compound; a bad file costs one track (ADR-0009
 # update 2026-10-14, item 8).
@@ -352,6 +360,14 @@ if(TARGET sonora-plugin-host)
     add_test(NAME plugin_hosting_${scenario} COMMAND ${_ph} --scenario ${scenario})
     list(APPEND _ph_tests plugin_hosting_${scenario})
   endforeach()
+  # What a client is told about a host, through the server (checklist 5).
+  add_executable(test_plugin_hosting_server tests/test_plugin_hosting_server.cpp)
+  target_link_libraries(test_plugin_hosting_server PRIVATE sonora_control sonora_backend_fake)
+  add_dependencies(test_plugin_hosting_server sonora-plugin-host sonora_test_lv2)
+  add_test(NAME plugin_hosting_server_crash_restart
+           COMMAND $<TARGET_FILE:test_plugin_hosting_server> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario server_crash_restart)
+  list(APPEND _ph_tests plugin_hosting_server_crash_restart)
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>
@@ -420,6 +436,12 @@ add_test(NAME mix_planner COMMAND test_mix_planner)
 add_executable(test_plugin_hosting_state_wait tests/test_plugin_hosting_state_wait.cpp)
 target_link_libraries(test_plugin_hosting_state_wait PRIVATE sonora_control)
 add_test(NAME plugin_hosting_state_wait COMMAND test_plugin_hosting_state_wait)
+
+# The hosts' touch counters into the state block (ADR-0012 checklist 5,
+# state layout 9): a fake count source, the real publisher, no host.
+add_executable(test_plugin_insert_counts tests/test_plugin_insert_counts.cpp)
+target_link_libraries(test_plugin_insert_counts PRIVATE sonora_control)
+add_test(NAME plugin_insert_counts COMMAND test_plugin_insert_counts)
 
 # Reverb and delay space of a reference recording (ADR-0045 8).
 add_executable(test_space_measure tests/test_space_measure.cpp)

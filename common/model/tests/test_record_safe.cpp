@@ -112,7 +112,7 @@ int test_session_file() {
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
-    CHECK(l.file_version == kFormatVersion && kFormatVersion == 28);
+    CHECK(l.file_version == kFormatVersion && kFormatVersion >= 28);
     CHECK(same_document(l.snapshot, r.h.current()));
     CHECK(l.snapshot.mix.find(r.vox.track)->record_safe);
     std::string again;

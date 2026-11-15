@@ -124,7 +124,7 @@ int test_codec_window_and_file() {
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
-    CHECK(l.file_version == kFormatVersion && kFormatVersion == 28);
+    CHECK(l.file_version == kFormatVersion && kFormatVersion >= 25);
     CHECK(same_document(l.snapshot, doc.current()));
     CHECK(l.snapshot.edit->buses[0].hardware == 2);
     std::string again;

@@ -6,6 +6,7 @@ add_library(sonora_api STATIC
   src/engine_settings_wire.cpp
   src/state_block.cpp
   src/state_view.cpp
+  src/automatch_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -35,6 +36,11 @@ add_executable(test_render_wire tests/test_render_wire.cpp)
 target_link_libraries(test_render_wire PRIVATE sonora_api)
 add_test(NAME render_wire COMMAND test_render_wire)
 
+# SetAutomatchMs, the AutoMatch time preference (ADR-0233, protocol 72).
+add_executable(test_api_wire_automatch tests/test_wire_automatch.cpp)
+target_link_libraries(test_api_wire_automatch PRIVATE sonora_api)
+add_test(NAME api_wire_automatch COMMAND test_api_wire_automatch)
+
 # Plug-in editors on the wire (ADR-0088, protocol 73): the commands and the
 # event round-trip, refusals, and the fake engine's editor rules.
 add_executable(test_api_plugin_editor tests/test_plugin_editor_wire.cpp)
@@ -62,6 +68,14 @@ add_test(NAME api_engine_settings_wire COMMAND test_api_engine_settings_wire)
 add_executable(test_api_state_view tests/test_state_view.cpp)
 target_link_libraries(test_api_state_view PRIVATE sonora_api)
 add_test(NAME api_state_view COMMAND test_api_state_view)
+add_executable(test_api_state_touches tests/test_state_touches.cpp)
+target_link_libraries(test_api_state_touches PRIVATE sonora_api)
+add_test(NAME api_state_touches COMMAND test_api_state_touches)
+
+# Layout 9 (ADR-0244): the aux returns and the Master's chain.
+add_executable(test_api_state_view_buses tests/test_state_view_buses.cpp)
+target_link_libraries(test_api_state_view_buses PRIVATE sonora_api)
+add_test(NAME api_state_view_buses COMMAND test_api_state_view_buses)
 
 add_executable(test_api_fake_engine tests/test_fake_engine.cpp)
 target_link_libraries(test_api_fake_engine PRIVATE sonora_api_fake sonora_api_conformance

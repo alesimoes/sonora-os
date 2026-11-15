@@ -56,7 +56,9 @@ inline constexpr uint32_t kLastPluginEditorStatus = static_cast<uint32_t>(Plugin
 
 // Where an insert is, as the interface shows it.
 struct PluginEditorAddress {
-    uint32_t track = 0;  // index in EditState::tracks
+    // A strip (protocol 74, ADR-0244): an index in EditState::tracks, then
+    // past them the aux buses in display order, then the Master.
+    uint32_t track = 0;
     uint32_t slot = 0;   // 0..kInsertSlots-1, A..J
 };
 

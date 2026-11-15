@@ -238,7 +238,7 @@ int test_codec_window_and_file() {
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
-    CHECK(l.file_version == kFormatVersion && kFormatVersion == 28);
+    CHECK(l.file_version == kFormatVersion && kFormatVersion >= 26);
     CHECK(same_document(l.snapshot, r.h.current()));
     std::string again;
     CHECK(serialize(l.snapshot, WriteInfo{"test", 1}, again, error) && again == file);

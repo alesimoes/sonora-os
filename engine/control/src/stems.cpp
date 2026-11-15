@@ -89,12 +89,20 @@ uint64_t range_end(const model::Snapshot& s, const api::BounceOptions& o) {
 }
 
 bool any_active_insert(const model::Snapshot& s) {
-    for (const auto& t : s.edit->tracks) {
-        for (const model::Insert& i : t->inserts) {
+    const auto any = [](const std::vector<model::Insert>& list) {
+        for (const model::Insert& i : list) {
             if (i.active) return true;
         }
+        return false;
+    };
+    for (const auto& t : s.edit->tracks) {
+        if (any(t->inserts)) return true;
     }
-    return false;
+    // A return's chain and the Master's play through a host too (ADR-0244).
+    for (const model::Bus& b : s.edit->buses) {
+        if (any(b.inserts)) return true;
+    }
+    return any(s.edit->master_inserts);
 }
 
 std::string extension_of(const std::string& path) {

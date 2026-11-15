@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "sonora/api/plugin_editor.h"
+#include "sonora/model/insert_strips.h"
 #include "sonora/plugin_hosting.h"
 
 namespace sonora {
@@ -91,25 +92,20 @@ void PluginEditors::editor_closed(model::Id insert, const std::string& why) { se
 
 void PluginEditors::editor_host_gone(model::Id track, const std::string& why) { service_.host_gone(track, why); }
 
+// The address's track is a strip as the interface numbers them: the tracks,
+// then the aux returns, then the Master (ADR-0244).
 es::InsertId PluginEditors::insert_at(es::TrackIndex track, es::SlotIndex slot) const {
-    if (!doc_.edit || track >= doc_.edit->tracks.size()) return 0;
-    for (const model::Insert& in : doc_.edit->tracks[track]->inserts)
-        if (in.slot == slot) return in.id;
-    return 0;
+    if (!doc_.edit || slot >= model::kInsertSlots) return 0;
+    return model::strip_slot_insert(*doc_.edit, track, static_cast<std::uint8_t>(slot));
 }
 
 bool PluginEditors::locate(es::InsertId insert, es::TrackIndex& track, es::SlotIndex& slot) const {
-    if (!doc_.edit) return false;
-    const auto& tracks = doc_.edit->tracks;
-    for (std::size_t t = 0; t < tracks.size(); ++t) {
-        for (const model::Insert& in : tracks[t]->inserts) {
-            if (in.id != insert) continue;
-            track = static_cast<es::TrackIndex>(t);
-            slot = in.slot;
-            return true;
-        }
-    }
-    return false;
+    std::size_t index = 0;
+    std::uint8_t s = 0;
+    if (!doc_.edit || !model::locate_strip_slot(*doc_.edit, insert, index, s)) return false;
+    track = static_cast<es::TrackIndex>(index);
+    slot = s;
+    return true;
 }
 
 PluginEditors::Sent PluginEditors::send_open(es::InsertId insert, std::string& why) {
