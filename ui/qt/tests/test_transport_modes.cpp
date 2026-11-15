@@ -309,6 +309,28 @@ void test_roll_drag_sets_rolls() {
     OK(r.engine.sent.size() == before);
 }
 
+// --- loop and punch bands on the ruler ---------------------------------------
+
+void test_ruler_range_bands() {
+    Rig r(quiet_session());
+    if (r.root == nullptr) return;
+    QQuickItem* loop = r.item("loopBand0");
+    QQuickItem* punch = r.item("punchBand0");
+    OK(loop != nullptr && punch != nullptr);
+    if (loop == nullptr || punch == nullptr) return;
+    OK(!loop->isVisible() && !punch->isVisible());   // unset: nothing drawn
+    r.engine_sets([](model::Transport& t) {
+        t.loop = {2 * kRate, 5 * kRate};
+        t.punch = {1 * kRate, 3 * kRate};
+    });
+    OK(r.transport.loopStartSeconds() == 2.0 && r.transport.punchEndSeconds() == 3.0);
+    OK(loop->isVisible() && punch->isVisible());
+    OK(loop->x() == 200.0 && loop->width() == 300.0);   // 100 px/s default
+    OK(punch->x() == 100.0 && punch->width() == 200.0);
+    r.engine_sets([](model::Transport& t) { t.punch = {0, 0}; });
+    OK(!punch->isVisible() && r.transport.punchStartSeconds() == 0.0);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -320,6 +342,7 @@ int main(int argc, char** argv) {
     test_track_punch_lights_from_replica();
     test_chords_resolve_to_commands();
     test_roll_drag_sets_rolls();
+    test_ruler_range_bands();
     if (failures != 0) {
         std::fprintf(stderr, "test_ui_transport_modes: %d failure(s)\n", failures);
         return 1;
