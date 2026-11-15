@@ -98,10 +98,30 @@ slot per plan. It takes no lock and allocates nothing.
   timeout.
 - `kHostWakeEnabled` stays `false`; the excuse does not change the wake gate
   of ADR-0012 section 1.
-- **Open part, L6 stays open.** The sandbox decision for the host process
-  (what a plug-in may touch from its own process) is the owner's call and is
-  not decided here. This ADR does not close it; the item stays open on that
-  line until the sandbox decision is recorded.
+- **L6 (sandbox) is decided in the dated section below; hardening that needs
+  no hardware run is implemented, the rest stays open (item stays open).**
+
+## Amendment 2026-11-15: sandbox of the host process
+
+- At start, before any plug-in loads (`plugins/host/src/main.cpp`), the host
+  calls `apply_sandbox()` (`sandbox.h`): `PR_SET_NO_NEW_PRIVS`,
+  `RLIMIT_CORE=0` (a core of a plug-in holds the session's audio), then a
+  seccomp-bpf **deny-list**, default allow: `ptrace`, `mount`, `umount2` and
+  `socket` with `AF_INET`/`AF_INET6` return `EPERM`; a foreign syscall ABI is
+  killed. Why a deny-list: an allow-list nobody has run against real VST3/LV2
+  plug-ins would kill paid sessions; the list grows by evidence.
+- Failure to apply aborts the host with a message on stderr and
+  `kHostExitUsage`: a host that cannot confine itself does not run third-party
+  code. Non-Linux builds use `sandbox_none.cpp`, a no-op that reports ok.
+- Network is off by default. A per-plug-in opt-in is decided but deferred.
+- Decided, deferred: pid and net namespaces, read-only filesystem binds.
+- Test `plugin_host_sandbox` forks, applies, and asserts `ptrace` and inet
+  sockets give `EPERM`, the core limit is 0, no_new_privs is set, AF_UNIX still
+  works.
+- The shared rings are sealed and mlocked by `common/platform` ipc
+  (`SharedRegion::lock`). Finding: `host_supervisor.cpp` counts a refused
+  mlock (`lock_failures_`) rather than failing engine start-up loudly; making
+  it loud is an engine follow-up, not done here (not in this slice's files).
 
 ## Alternatives rejected
 
@@ -135,3 +155,7 @@ slot per plan. It takes no lock and allocates nothing.
   its outcome.
 - That `std::atomic<uint64_t>` is lock-free on every target we build for is not
   checked here.
+- Sandbox: the deny-list against real VST3/LV2 plug-ins, and pid/net
+  namespace support on the target image, need a researcher run on the image.
+- Sandbox: `plugin_host_sandbox` has not run on this Windows host (Linux only);
+  the micro build on the PR is its first run.
