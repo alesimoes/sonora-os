@@ -3,7 +3,8 @@
 // Setup > Preferences: what the operator starts with on this machine
 // (counter format, edit mode, grid), kept in a file of its own, apart from
 // every session. The audio format and the folders are the engine's and the
-// interface's to report, so they are shown, not offered. The engine's own
+// interface's to report, so they are shown, not offered; the record folder
+// new sessions go to is one of the engine's settings below. The engine's own
 // settings (ADR-0204) are offered only as the engine reports them: a value
 // shown is the one it holds, a refused one keeps the old value and shows the
 // engine's reason, and with no engine able to keep them the rows say so.
@@ -91,11 +92,14 @@ Rectangle {
     }
 
     // A value the engine keeps: click it, type, Return sends the whole set.
+    // Browsable: a Browse button beside the field emits browse().
     component EngineValue: Row {
         id: ev
         property string label
         property string what
         property string value
+        property bool browsable: false
+        signal browse()
         spacing: Theme.space2
         width: parent.width
         Text {
@@ -109,13 +113,20 @@ Rectangle {
             id: evField
             objectName: "pref_engine_" + ev.what
             shell: win.shell
-            width: ev.width - 96 - Theme.space2
+            width: ev.width - 96 - Theme.space2 - (browseButton.visible ? browseButton.width + Theme.space2 : 0)
             height: 22
             text: ev.value
             editable: win.engineValues !== null && win.engineValues.reported
             onSubmitted: (typed) => {
                 if (win.engineValues.set(ev.what, typed)) evField.finish()
             }
+        }
+        SButton {
+            id: browseButton
+            objectName: "pref_engine_" + ev.what + "_browse"
+            visible: ev.browsable
+            text: "Browse"; implicitWidth: 60; implicitHeight: 22
+            onClicked: ev.browse()
         }
     }
 
@@ -207,6 +218,21 @@ Rectangle {
             EngineValue {
                 label: "Buffer"; what: "buffer"
                 value: win.engineValues ? win.engineValues.buffer : ""
+            }
+            // Where new sessions record (protocol 76); the open one keeps
+            // its folder, and the engine checks the folder before it takes it.
+            EngineValue {
+                objectName: "prefRecordFolder"
+                label: "Record folder"; what: "recordfolder"
+                value: win.engineValues ? win.engineValues.recordFolder : ""
+                browsable: true
+                onBrowse: win.engineValues.browseRecordFolder()
+            }
+            FolderPickerPanel {
+                objectName: "prefRecordFolderPicker"
+                width: parent.width
+                picker: win.engineValues ? win.engineValues.recordFolderPicker : null
+                onChosen: (folder) => win.engineValues.set("recordfolder", folder)
             }
         }
         Text {

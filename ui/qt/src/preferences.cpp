@@ -138,6 +138,15 @@ bool parse_count(const QString& text, const char* zero_word, uint32_t& out) {
 }
 
 constexpr char kSystemDefault[] = "system default";
+constexpr char kSessionsFolder[] = "sessions folder";
+
+// Shown text and typed text alike: "sessions folder" or nothing is the
+// engine's own sessions folder.
+std::string record_folder_of(const QString& typed) {
+    const QString f = typed.trimmed();
+    return f.compare(QLatin1String(kSessionsFolder), Qt::CaseInsensitive) == 0 ? std::string()
+                                                                               : f.toStdString();
+}
 
 }  // namespace
 
@@ -153,6 +162,9 @@ bool EngineSettingsControls::set(const QString& what, const QString& value) {
         next.device_id = d.compare(QLatin1String(kSystemDefault), Qt::CaseInsensitive) == 0
                              ? std::string()
                              : d.toStdString();
+    } else if (what == QLatin1String("recordfolder")) {
+        // Whether it is absolute, and usable, is the engine's to say.
+        next.record_folder = record_folder_of(value);
     } else if (what == QLatin1String("autosave")) {
         ok = parse_count(value, "off", next.autosave_interval_s);
     } else if (what == QLatin1String("backups")) {
@@ -222,6 +234,11 @@ QString EngineSettingsControls::device() const {
 QString EngineSettingsControls::buffer() const {
     return eng_.buffer_frames == 0 ? QStringLiteral("default")
                                    : QStringLiteral("%1 frames").arg(eng_.buffer_frames);
+}
+
+QString EngineSettingsControls::recordFolder() const {
+    return eng_.record_folder.empty() ? QString::fromLatin1(kSessionsFolder)
+                                      : QString::fromStdString(eng_.record_folder);
 }
 
 QString EngineSettingsControls::pendingText() const {
