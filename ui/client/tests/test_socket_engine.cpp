@@ -13,7 +13,10 @@
 //   with the engine's and with another client's; after the engine itself
 //   restarts, the client reattaches to the new state block;
 // - malformed frames from a client cost that client its connection, and
-//   nothing else.
+//   nothing else;
+// - the Preferences engine settings (ADR-0204) cross the socket: the Report
+//   after Hello, a set answered by its seq, a refusal in words, and the
+//   values kept across an engine restart.
 //
 // With --record-child ENDPOINT this binary is the interface that gets
 // killed: it arms, records, says so, and waits to die.
@@ -112,7 +115,9 @@ public:
              std::to_string(layout),
              // The conformance suite sets the round trip; this machine's
              // own file would keep it for every engine after.
-             "--latency-file", (dir_ / "latency.conf").string()},
+             "--latency-file", (dir_ / "latency.conf").string(),
+             // Likewise the Preferences values (ADR-0204), which a set writes.
+             "--settings-file", (dir_ / "engine_settings.json").string()},
             o, error);
         if (!process_) std::fprintf(stderr, "  engine: %s\n", error.c_str());
     }
@@ -576,6 +581,68 @@ void a_version_refusal_stops_reconnecting() {
     fs::remove_all(dir, ec);
 }
 
+// The report answering `seq`, once poll() has handed it over.
+const api::EngineSettingsReport* report_for(const api::Inbox& in, uint64_t seq) {
+    for (const api::EngineSettingsReport& r : in.settings) {
+        if (r.seq == seq) return &r;
+    }
+    return nullptr;
+}
+
+// Regression: SocketEngine had no send_settings (the contract's default
+// returned 0) and left EngineSettingsReport in its held inbox, so the
+// Preferences window could neither read nor change the engine's values.
+void engine_settings_cross_the_socket() {
+    const fs::path dir = fresh_dir("settings");
+    EngineProcess engine(dir);
+    std::string error;
+    api::Inbox in;
+    api::EngineSettings held;
+    {
+        SocketEngine e(client_options(engine.endpoint()));
+        CHECK(e.connect(error));
+        CHECK(until(e, in, [&]() { return report_for(in, 0) != nullptr; }));
+        if (report_for(in, 0) == nullptr) return;
+        held = report_for(in, 0)->settings;
+
+        api::EngineSettingsSet set;
+        set.settings = held;
+        set.settings.backup_count = held.backup_count == 7 ? 8 : 7;
+        const uint64_t kept = e.send_settings(set);
+        CHECK(kept != 0);
+        CHECK(until(e, in, [&]() { return report_for(in, kept) != nullptr; }));
+        if (const api::EngineSettingsReport* r = report_for(in, kept)) {
+            CHECK(r->refusal == api::SettingsRefusal::None);
+            CHECK(r->settings.backup_count == set.settings.backup_count);
+            held = r->settings;
+        }
+
+        set.settings = held;
+        set.settings.automatch_ms = api::kMinAutomatchMs - 1;
+        const uint64_t refused = e.send_settings(set);
+        CHECK(refused != 0 && refused != kept);
+        CHECK(until(e, in, [&]() { return report_for(in, refused) != nullptr; }));
+        if (const api::EngineSettingsReport* r = report_for(in, refused)) {
+            CHECK(r->refusal == api::SettingsRefusal::AutomatchTime);
+            CHECK(!r->reason.empty());
+            CHECK(r->settings.automatch_ms == held.automatch_ms);   // kept, not clamped
+        }
+    }
+    CHECK(engine.stop() == 0);
+
+    engine.start();
+    SocketEngine again(client_options(engine.endpoint()));
+    CHECK(again.connect(error));
+    in.clear();
+    CHECK(until(again, in, [&]() { return report_for(in, 0) != nullptr; }));
+    if (const api::EngineSettingsReport* r = report_for(in, 0)) {
+        CHECK(r->settings.backup_count == held.backup_count);
+    }
+    CHECK(engine.stop() == 0);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -591,6 +658,7 @@ int main(int argc, char** argv) {
     a_reconnect_resyncs_and_undo_stays_in_step();
     malformed_frames_cost_only_their_sender();
     a_version_refusal_stops_reconnecting();
+    engine_settings_cross_the_socket();
     if (failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;

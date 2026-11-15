@@ -27,6 +27,7 @@
 #include "keymap_profiles.h"
 #include "measure.h"
 #include "peak_source.h"
+#include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
 #include "register_types.h"
@@ -636,6 +637,16 @@ int main(int argc, char** argv) {
     engine.setFolderSink([&session](const std::string& folder, bool untitled) {
         session.setEngineFolder(QString::fromStdString(folder), untitled);
     });
+    // Setup > Preferences' engine rows (ADR-0204): what the engine reports,
+    // and the sets it is asked for. The fake engine has no settings path, so
+    // there the rows say so instead of waiting for an answer.
+    EngineSettingsControls engine_settings;
+    engine_settings.set_sender([&engine](const api::EngineSettingsSet& set) {
+        return engine.send_settings(set);
+    });
+    engine.setSettingsSink([&engine_settings](const api::EngineSettingsReport& report) {
+        engine_settings.on_report(report);
+    });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
         if (document.receive(updates, replies)) session.documentUpdated();
@@ -874,6 +885,7 @@ int main(int argc, char** argv) {
     // reaches it, and it opens the manager over itself.
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
+    view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     if (view.status() == QQuickView::Error) {
         for (const auto& e : view.errors()) {

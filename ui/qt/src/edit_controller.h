@@ -232,6 +232,8 @@ public:
     void apply_timeline_range(model::Frames a, model::Frames b);
 
     TimelineDocument& document() { return doc_; }
+    // Import Session Data: the planned Compound as one undo step.
+    bool apply_import(const model::Compound& ops, std::string& why);
     // After TimelineDocument::reset (a session was opened): the selection,
     // the drag and the scroll belonged to the old session and are dropped.
     // Zoom, mode, tool and grid are how the operator works and are kept.

@@ -82,6 +82,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/view_tool_gestures.cpp
   src/edit_separate.cpp
   src/edit_clipboard_ops.cpp
+  src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_history_mix.cpp
   src/edit_tracks.cpp
@@ -141,6 +142,8 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/preferences.h src/preferences.cpp
   src/transport_prefs.h src/transport_prefs.cpp
   src/import_model.h src/import_model.cpp
+  src/session_import_model.h src/session_import_model.cpp
+  src/session_import_adapters.h src/session_import_adapters.cpp
   src/transport_model.h src/transport_model.cpp
   src/transport_varispeed.h src/transport_varispeed.cpp
   src/scene_item.h src/scene_item.cpp
@@ -198,7 +201,7 @@ set(SONORA_UI_QML_FILES
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/SoloButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
-  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
+  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
@@ -471,6 +474,10 @@ target_compile_definitions(test_ui_preferences PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_preferences COMMAND test_ui_preferences)
 set_tests_properties(ui_preferences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_preferences_engine_settings tests/test_preferences_engine_settings.cpp)
+target_link_libraries(test_ui_preferences_engine_settings PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_preferences_engine_settings COMMAND test_ui_preferences_engine_settings)
+set_tests_properties(ui_preferences_engine_settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Click / Count Off at start (ADR-0075): the pure plan and the version-1 file.
 add_executable(test_ui_transport_prefs tests/test_transport_prefs.cpp)
 target_link_libraries(test_ui_transport_prefs PRIVATE sonora_ui_session Qt6::Test)
@@ -693,6 +700,12 @@ add_executable(test_ui_import tests/test_import.cpp)
 target_link_libraries(test_ui_import PRIVATE sonora_ui_session)
 add_test(NAME ui_import COMMAND test_ui_import)
 set_tests_properties(ui_import PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Import Session Data (ADR-0123 item 6): the panel's model with fakes.
+add_executable(test_ui_session_import tests/test_session_import_ui.cpp)
+target_link_libraries(test_ui_session_import PRIVATE sonora_ui_session sonora_session_files)
+add_test(NAME ui_session_import COMMAND test_ui_session_import)
+set_tests_properties(ui_session_import PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Knob.qml from the keyboard (native.editors.knob): one begin/moved/end per
 # press, step sizes, Home resets, Slider role and value text.

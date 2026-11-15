@@ -113,6 +113,14 @@ uint64_t InProcessEngine::submit(const api::ModelRequest& request) {
     return deliver(bytes, m.seq);
 }
 
+uint64_t InProcessEngine::send_settings(const api::EngineSettingsSet& request) {
+    api::EngineSettingsSet s = request;
+    s.seq = ++seq_;
+    std::string bytes;
+    api::wire::encode(s, bytes);
+    return deliver(bytes, s.seq);
+}
+
 void InProcessEngine::poll(api::Inbox& inbox) {
     std::string bytes;
     while (next_message(bytes)) {
