@@ -27,6 +27,7 @@
 #include "keymap_profiles.h"
 #include "measure.h"
 #include "peak_source.h"
+#include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
 #include "register_types.h"
@@ -498,6 +499,7 @@ int main(int argc, char** argv) {
     if (!a.opt.fake_engine && !endpoint.empty() && platform::endpoint_live(endpoint)) {
         client::SocketEngine::Options so;
         so.endpoint = endpoint;
+        if (a.opt.kiosk) so.connect_timeout_ms = client::kKioskConnectTimeoutMs;
         auto s = std::make_unique<client::SocketEngine>(so);
         socket = s.get();
         backend = std::move(s);
@@ -635,6 +637,16 @@ int main(int argc, char** argv) {
     engine.setFolderSink([&session](const std::string& folder, bool untitled) {
         session.setEngineFolder(QString::fromStdString(folder), untitled);
     });
+    // Setup > Preferences' engine rows (ADR-0204): what the engine reports,
+    // and the sets it is asked for. The fake engine has no settings path, so
+    // there the rows say so instead of waiting for an answer.
+    EngineSettingsControls engine_settings;
+    engine_settings.set_sender([&engine](const api::EngineSettingsSet& set) {
+        return engine.send_settings(set);
+    });
+    engine.setSettingsSink([&engine_settings](const api::EngineSettingsReport& report) {
+        engine_settings.on_report(report);
+    });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
         if (document.receive(updates, replies)) session.documentUpdated();
@@ -735,6 +747,7 @@ int main(int argc, char** argv) {
     link_transport(model, session, transport);
     link_marker_locate(model, session);
     session.setLayoutsFile(default_layouts_file());
+    session.setMarkerViewsFile(a.opt.demo ? QString() : default_marker_views_file());
     // Quick Swipe follows the key map the operator comes from (ADR-0031 §3):
     // on under Logic's, off under Pro Tools'; a toggle holds until the profile changes.
     QObject::connect(&model, &ShellModel::keymapChanged, &session,
@@ -787,6 +800,20 @@ int main(int argc, char** argv) {
     track_views.installCommands(router.local());
     session.controller().set_row_policy(&track_views);
     QObject::connect(&track_views, &TrackViewModel::changed, &session, &SessionModel::documentUpdated);
+    // A marker recall that ticks Track layout (ADR-0137): hide exactly the
+    // stored tracks, show the rest. An armed track refuses to hide and stays.
+    session.setMarkerTrackHider([&session, &track_views](const std::vector<std::uint64_t>& hidden) {
+        const auto& ts = session.controller().snapshot().edit->tracks;
+        for (std::size_t i = 0; i < ts.size(); ++i) {
+            const int index = static_cast<int>(i);
+            std::string why;
+            if (std::find(hidden.begin(), hidden.end(), ts[i]->id) != hidden.end()) {
+                track_views.hide(index, why);
+            } else {
+                track_views.show(index);
+            }
+        }
+    });
     QObject::connect(&track_views, &TrackViewModel::heldNotice, &model, &ShellModel::addNotice);
     {
         std::string why;
@@ -858,6 +885,7 @@ int main(int argc, char** argv) {
     // reaches it, and it opens the manager over itself.
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
+    view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     if (view.status() == QQuickView::Error) {
         for (const auto& e : view.errors()) {

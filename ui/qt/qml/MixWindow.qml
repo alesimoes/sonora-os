@@ -37,6 +37,7 @@ Rectangle {
     }
     property InsertModel inserts: null
     property SendModel sends: null
+    property IoSetupModel io: null
     property MixModel mixer: null
     // The master's loudness (LoudnessModel); null where it is not wired.
     property LoudnessModel loudness: null
@@ -326,6 +327,7 @@ Rectangle {
                 x: mix.column(slot) * strips.stripWidth
                 width: strips.stripWidth - 2
                 height: strips.height
+                channels: mix.session.trackChannels(index)
                 shell: mix.shell
                 session: mix.session
                 inserts: mix.inserts
@@ -412,6 +414,7 @@ Rectangle {
         session: mix.session
         inserts: mix.inserts
         sends: mix.sends
+        io: mix.io
         mixer: mix.mixer
         track: -1
         name: "Master"

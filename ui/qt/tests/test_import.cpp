@@ -331,6 +331,20 @@ int the_command_asks_the_window() {
     return 0;
 }
 
+// Import Session Data is reachable from the Import Audio browser: the request
+// reaches the window, and the panel's model exists on the fake engine.
+int session_data_is_reachable() {
+    Rig r;
+    CHECK(r.connect());
+    int asked = 0;
+    QObject::connect(&r.session, &SessionModel::importSessionRequested, [&] { ++asked; });
+    CHECK(r.session.sessionImporter() != nullptr);
+    CHECK(r.session.sessionImporter() == r.session.sessionImporter());
+    CHECK(r.session.requestSessionImport());
+    CHECK(asked == 1);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -340,6 +354,7 @@ int main(int argc, char** argv) {
     if (refusals_write_nothing() != 0) return 1;
     if (the_browser_says_what_it_cannot_import() != 0) return 1;
     if (the_command_asks_the_window() != 0) return 1;
+    if (session_data_is_reachable() != 0) return 1;
     std::printf("import: ok\n");
     return 0;
 }

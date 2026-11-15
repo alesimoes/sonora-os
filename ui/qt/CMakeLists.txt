@@ -78,8 +78,10 @@ target_link_libraries(sonora_ui_core PUBLIC sonora_base sonora_keymap sonora_mod
 sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_controller.h src/edit_controller.cpp src/edit_controller_detail.h
   src/edit_gestures.cpp
+  src/edit_loop_handle.h src/edit_loop_handle.cpp
   src/edit_separate.cpp
   src/edit_clipboard_ops.cpp
+  src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_history_mix.cpp
   src/edit_tracks.cpp
@@ -100,6 +102,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_comping.cpp
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
+  src/take_folder_view.h src/take_folder_view.cpp
   src/timeline_scene.h src/timeline_scene.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
@@ -107,6 +110,7 @@ target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp
+  src/insert_key_controller.h src/insert_key_controller.cpp
   src/send_controller.h src/send_controller.cpp
 )
 target_link_libraries(sonora_ui_inserts PUBLIC sonora_ui_core)
@@ -127,13 +131,17 @@ target_link_libraries(sonora_ui_shell PRIVATE sonora_platform)
 
 sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_files.h src/session_files.cpp
+  src/paste_bring_in.h src/paste_bring_in.cpp
   src/window_layouts.h src/window_layouts.cpp
   src/track_views.h src/track_views.cpp src/track_row_geometry.h
   src/track_view_model.h src/track_view_model.cpp
   src/preferences.h src/preferences.cpp
   src/transport_prefs.h src/transport_prefs.cpp
   src/import_model.h src/import_model.cpp
+  src/session_import_model.h src/session_import_model.cpp
+  src/session_import_adapters.h src/session_import_adapters.cpp
   src/transport_model.h src/transport_model.cpp
+  src/transport_varispeed.h src/transport_varispeed.cpp
   src/scene_item.h src/scene_item.cpp
   src/session_model.h src/session_model.cpp src/session_model_support.h
   src/session_new.cpp
@@ -148,6 +156,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_panels.cpp
   src/edit_arrangement_session.cpp
   src/session_model_state.cpp
+  src/implicit_solo.h src/implicit_solo.cpp
   src/session_model_gestures.cpp
   src/session_model_save.cpp
   src/session_model_open.cpp
@@ -155,7 +164,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_mix.cpp
   src/edit_preferences.cpp
 )
-target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell)
+target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell sonora_session_files)
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
@@ -164,10 +173,22 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/send_model.h src/send_model.cpp
   src/insert_model.h src/insert_model.cpp
   src/loudness_model.h src/loudness_model.cpp
+  src/step_sequencer_model.h src/step_sequencer_model.cpp
   src/plugin_favourites.h src/plugin_favourites.cpp
   src/plugin_manager_model.h src/plugin_manager_model.cpp
 )
-target_link_libraries(sonora_ui_mixer PUBLIC sonora_ui_session sonora_ui_inserts)
+# Split into stems (ADR-0223): the dialog's controller and the real importer.
+sonora_ui_library(sonora_ui_stemsplit QT SOURCES
+  src/stem_split_controller.h src/stem_split_controller.cpp
+  src/stem_track_importer.h src/stem_track_importer.cpp
+)
+target_link_libraries(sonora_ui_stemsplit PUBLIC sonora_ui_edit sonora_ui_stems)
+
+target_link_libraries(sonora_ui_mixer PUBLIC sonora_ui_session sonora_ui_inserts sonora_stepseq)
+
+# The loop browser (ADR-0163): its model over the catalog interfaces only.
+sonora_ui_library(sonora_ui_loops QT SOURCES src/loop_browser_model.h src/loop_browser_model.cpp)
+target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
 
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
@@ -176,13 +197,13 @@ set(SONORA_UI_QML_FILES
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/SoloButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
-  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/RecordButton.qml qml/ImportPanel.qml qml/LoudnessPanel.qml
-  qml/PluginManager.qml qml/TrackListWindow.qml
+  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
+  qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_stemsplit)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -272,6 +293,12 @@ target_link_libraries(test_ui_live_take PRIVATE sonora_ui_session)
 add_test(NAME ui_live_take COMMAND test_ui_live_take)
 set_tests_properties(ui_live_take PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Take-folder collapsed view state (ADR-0159).
+add_executable(test_ui_take_folder_view tests/test_take_folder_view.cpp)
+target_link_libraries(test_ui_take_folder_view PRIVATE sonora_ui_session)
+add_test(NAME ui_take_folder_view COMMAND test_ui_take_folder_view)
+set_tests_properties(ui_take_folder_view PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Automation lanes (ADR-0027): the operations a gesture is built into, the
 # lane rows, the mouse and Edit-command paths, and what the timeline draws.
 add_executable(test_ui_automation tests/test_automation.cpp)
@@ -285,7 +312,18 @@ target_link_libraries(test_ui_clipboard PRIVATE sonora_ui_qt Qt6::Test)
 target_compile_definitions(test_ui_clipboard PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_clipboard COMMAND test_ui_clipboard)
+
+# Paste across sessions as SessionModel wires it, over real folders.
+add_executable(test_ui_paste_wiring tests/test_paste_wiring.cpp)
+target_link_libraries(test_ui_paste_wiring PRIVATE sonora_ui_session)
+add_test(NAME ui_paste_wiring COMMAND test_ui_paste_wiring)
+set_tests_properties(ui_paste_wiring PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 set_tests_properties(ui_clipboard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The loop handle drag: 2.4 lengths lays two repeats as one undo step; Esc none.
+add_executable(test_ui_loop_handle tests/test_loop_handle.cpp)
+target_link_libraries(test_ui_loop_handle PRIVATE sonora_ui_edit)
+add_test(NAME ui_loop_handle COMMAND test_ui_loop_handle)
 
 # The Undo History window: its rows and jumps over the document's history,
 # then the window in the real QML, opened from the Edit menu.
@@ -427,6 +465,10 @@ target_compile_definitions(test_ui_preferences PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_preferences COMMAND test_ui_preferences)
 set_tests_properties(ui_preferences PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_preferences_engine_settings tests/test_preferences_engine_settings.cpp)
+target_link_libraries(test_ui_preferences_engine_settings PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_preferences_engine_settings COMMAND test_ui_preferences_engine_settings)
+set_tests_properties(ui_preferences_engine_settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Click / Count Off at start (ADR-0075): the pure plan and the version-1 file.
 add_executable(test_ui_transport_prefs tests/test_transport_prefs.cpp)
 target_link_libraries(test_ui_transport_prefs PRIVATE sonora_ui_session Qt6::Test)
@@ -451,6 +493,16 @@ target_compile_definitions(test_ui_transport PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_transport COMMAND test_ui_transport)
 set_tests_properties(ui_transport PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# ADR-0129: the three record-mode switches in the Transport bar and window on
+# a fake engine: each sends its command, lit from the replica; a refusal
+# during a take is held; the Pro Tools chords resolve to the same commands.
+add_executable(test_ui_transport_modes tests/test_transport_modes.cpp)
+target_link_libraries(test_ui_transport_modes PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_transport_modes PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_transport_modes COMMAND test_ui_transport_modes)
+set_tests_properties(ui_transport_modes PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The Edit window's document as the engine's, on FakeEngine (ADR-0007 M7).
 add_executable(test_ui_replica_document tests/test_replica_document.cpp)
@@ -477,11 +529,22 @@ target_link_libraries(test_ui_inserts PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_inserts COMMAND test_ui_inserts)
 set_tests_properties(ui_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The side-chain key chooser's logic (ADR-0058): offered only to a plugin with
+# a key input, None plus every bus, one undo step, a loop refused, a stale bus.
+add_executable(test_ui_insert_key tests/test_insert_key.cpp)
+target_link_libraries(test_ui_insert_key PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_insert_key COMMAND test_ui_insert_key)
+
 # The plug-in manager (ADR-0065) on FakeEngine: the catalog's three kinds of
 # entry, the filters, block and unblock round-tripping through the engine's
 # next catalog, rescan, favourites kept through a fake store (and refused
 # when it cannot save), then the chooser's Manage, star and Favourites
 # loaded offscreen.
+add_executable(test_ui_loop_browser tests/test_loop_browser.cpp)
+target_link_libraries(test_ui_loop_browser PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_loop_browser COMMAND test_ui_loop_browser)
+set_tests_properties(ui_loop_browser PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(test_ui_plugin_manager tests/test_plugin_manager.cpp)
 target_link_libraries(test_ui_plugin_manager PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_plugin_manager COMMAND test_ui_plugin_manager)
@@ -517,6 +580,11 @@ add_executable(test_ui_session_templates tests/test_session_templates.cpp)
 target_link_libraries(test_ui_session_templates PRIVATE sonora_ui_session sonora_session_files sonora_sha256)
 add_test(NAME ui_session_templates COMMAND test_ui_session_templates)
 set_tests_properties(ui_session_templates PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Save as Template into a category (ADR-0146 §4), on the same rig.
+add_executable(test_ui_session_template_categories tests/test_session_template_save_category.cpp)
+target_link_libraries(test_ui_session_template_categories PRIVATE sonora_ui_session sonora_session_files)
+add_test(NAME ui_session_template_categories COMMAND test_ui_session_template_categories)
+set_tests_properties(ui_session_template_categories PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Strip metering: post-fader peaks, the Pre/Post point, the over latch, one
 # read per tick, on a recording adapter.
@@ -533,12 +601,25 @@ target_link_libraries(test_ui_mix PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix COMMAND test_ui_mix)
 set_tests_properties(ui_mix PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The varispeed field: percent text, the range refusals, the ratio sent.
+add_executable(test_ui_transport_varispeed tests/test_transport_varispeed.cpp)
+target_link_libraries(test_ui_transport_varispeed PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_transport_varispeed COMMAND test_ui_transport_varispeed)
+set_tests_properties(ui_transport_varispeed PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The master's loudness: the readings as the engine publishes them, the
 # target presets, the reset and its refusals, the panel in QML.
 add_executable(test_ui_loudness tests/test_loudness.cpp)
 target_link_libraries(test_ui_loudness PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_loudness COMMAND test_ui_loudness)
 set_tests_properties(ui_loudness PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Step Sequencer window: the pattern edits, mute/solo, the clamps and
+# the QML grid and lane.
+add_executable(test_step_sequencer tests/test_step_sequencer.cpp)
+target_link_libraries(test_step_sequencer PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_step_sequencer COMMAND test_step_sequencer)
+set_tests_properties(ui_step_sequencer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Key maps on the control API: commands routed by domain, the Commands
 # Keyboard Focus toggle, the profile switch and what it remembers, on
@@ -562,6 +643,7 @@ set_tests_properties(ui_play_range PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 add_executable(test_ui_shell tests/test_shell.cpp)
 target_link_libraries(test_ui_shell PRIVATE sonora_ui_qt Qt6::Test)
 target_compile_definitions(test_ui_shell PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts"
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_shell COMMAND test_ui_shell)
 set_tests_properties(ui_shell PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
@@ -609,3 +691,24 @@ add_executable(test_ui_import tests/test_import.cpp)
 target_link_libraries(test_ui_import PRIVATE sonora_ui_session)
 add_test(NAME ui_import COMMAND test_ui_import)
 set_tests_properties(ui_import PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Import Session Data (ADR-0123 item 6): the panel's model with fakes.
+add_executable(test_ui_session_import tests/test_session_import_ui.cpp)
+target_link_libraries(test_ui_session_import PRIVATE sonora_ui_session sonora_session_files)
+add_test(NAME ui_session_import COMMAND test_ui_session_import)
+set_tests_properties(ui_session_import PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Knob.qml from the keyboard (native.editors.knob): one begin/moved/end per
+# press, step sizes, Home resets, Slider role and value text.
+add_executable(test_ui_knob_keys tests/test_knob_keys.cpp)
+target_link_libraries(test_ui_knob_keys PRIVATE sonora_ui_qt Qt6::Test)
+set_target_properties(test_ui_knob_keys PROPERTIES AUTOMOC ON)
+add_test(NAME ui_knob_keys COMMAND test_ui_knob_keys)
+set_tests_properties(ui_knob_keys PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Split into stems (ADR-0223): the controller on a fake importer, the real
+# importer on a ModelDocument. Cancel or failure adds no tracks.
+add_executable(test_ui_stem_split_controller tests/test_stem_split_controller.cpp)
+target_link_libraries(test_ui_stem_split_controller PRIVATE sonora_ui_stemsplit Qt6::Test)
+add_test(NAME ui_stem_split_controller COMMAND test_ui_stem_split_controller)
+set_tests_properties(ui_stem_split_controller PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

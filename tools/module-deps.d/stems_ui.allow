@@ -1,0 +1,5 @@
+# logic.stem_split dialog model (ADR-0223).
+ui/stems -> common/stems
+# logic.stem_split.rest: the Qt layer over the stems dialog model.
+ui/qt -> ui/stems
+ui/qt -> common/stems

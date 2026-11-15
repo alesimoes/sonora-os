@@ -5,8 +5,10 @@ below is recognised from the result text and acted on by the daemon, so no
 human has to look:
 
   infra     broker down / WinError 10061, a command limit hit waiting on
-            tools/build-slot.sh, docker engine errors -> requeue with
-            backoff, attempts kept
+            tools/build-slot.sh, a build that never left the lock's queue
+            (unless the note also reports a failure), docker engine
+            errors -> requeue with backoff, at most INFRA_MAX times, then
+            blocked with cause infra and the lead told
   nocommit  "No commits between main and <branch>" -> close as already on
             main when the task's files are there, else requeue once
   scope     the work is green (accept, tests, QA or "functionally green"),
@@ -33,6 +35,7 @@ human has to look:
 
 `classify` is pure; `handle` applies the action and returns True when it
 dealt with the result (the caller then does not block)."""
+import fnmatch
 import json
 import re
 
@@ -47,9 +50,33 @@ _INFRA = re.compile(
     r"WinError 10061|broker (is )?(unreachable|down)|connection refused"
     r"|10[- ]minute (command )?(limit|timeout)|command (time ?limit|timed out)"
     r".{0,80}build-slot|build-slot.{0,120}(time ?limit|timed? ?out|10 min)"
+    # `timeout N tools/build-slot.sh ...` killed: rc=124 / "Terminated" come
+    # a sentence or two after the command (loop_takes.tests r1429, 2026-11-09).
+    r"|(build-slot|micro-build).{0,400}(\brc\s*=\s*124\b|\bTerminated\b"
+    r"|\btool (cap|limit)\b)"
     r"|(docker|container) (engine|daemon)[^.\n]{0,40}(error|not running|"
     r"unreachable|unavailable)|cannot connect to the docker daemon"
     r"|error during connect.{0,60}docker", re.I | re.S)
+# The build never started: it sat in the machine-wide lock's queue
+# behind other agents' builds (ampcab.artist_tone.tests and
+# logic.chords.tests, 2026-11-14: blocked "other", nobody retried them and
+# both features' integrators waited hours).
+_LOCK_WAIT = re.compile(
+    r"\b(waited|waiting|queued|stuck|sat)\s+(on|behind|in|for)\s+(the\s+)?"
+    r"(heavy|machine(-wide)?|build)[- ](build[- ])?(lock|slot)"
+    r"|build-slot (queue|lock)\b.{0,120}\bnever (started|ran)", re.I | re.S)
+# A note that waited on the lock AND reports a failure is that failure: a
+# retry only fails again (review of #801: "3 tests failed ... the second
+# run waited on the build lock" was requeued as infra).
+_FAILURE = re.compile(
+    r"\b\w*tests?\w*\b[^.;\n]{0,40}\bfail(s|ed|ing|ures?)?\b"
+    r"|\b(build|compil\w*|link\w*)\s+(failed|fails|error)"
+    r"|\berror\s*:|\berror C\d{4}\b|\bLNK\d{4}\b"
+    r"|\bundefined reference\b|\bunresolved external\b|\bno member\b"
+    r"|\bdoes not (include|add|link|wire|register)\b"
+    r"|\bnot (wired|registered|included)\b"
+    r"|\bmissing (wiring|include|target|link)\b", re.I)
+INFRA_MAX = 3          # infra retries before the block stays for the lead
 _NOCOMMIT = re.compile(r"no commits between\s+\S*main\b", re.I)
 _ACCEPT_OK = re.compile(
     r"accept(ance)?[^.\n]{0,40}\b(pass(es|ed|ing)?|green|ok)\b", re.I)
@@ -58,25 +85,36 @@ _ACCEPT_OK = re.compile(
 _GREEN = re.compile(
     r"\b(functionally|code(-wise)?|tests?|tester-?\d*|qa|ctest|build)\b"
     r"[^.\n]{0,60}\b(pass(es|ed|ing)?|green|ok)\b", re.I)
+# "Work is complete at 6923c036 but ...": done in the engineer's own words
+# (daw.model.session_mgmt.ui, 2026-11-09). QA still judges it.
+_COMPLETE = re.compile(
+    r"\b(work|slice|code|feature|task)\s+(is\s+)?(complete|done|finished)\b",
+    re.I)
+# "need the plan to add those two files to this task": what is left is the
+# claim, nothing else (time.elastic.engine, 2026-11-09: 9 h blocked).
+_PLAN_ADD = (r"\b(needs?|asks?|wants?)\s+the\s+plan\s+to\s+add\b"
+             r"|\bplan\s+(must|has\s+to|needs\s+to)\s+add\b")
 # The tester failed on scope and nothing else.
 _SCOPE_ONLY = re.compile(
     r"\b(fail(ed|s)?|blocked)\s+(only\s+)?on\s+(a\s+|the\s+)?scope\b"
-    r"|\bscope(\s+(decision|finding|issue))?\s+only\b", re.I)
+    r"|\bscope(\s+(decision|finding|issue))?\s+only\b|" + _PLAN_ADD, re.I)
 _SCOPE = re.compile(r"\b(scope|outside (its|my|the|our) claim|"
                     r"not in (its|my|the) claim|outside (its|my|the) files|"
-                    r"files? outside|unclaimed files?)", re.I)
+                    r"files? outside|unclaimed files?)|" + _PLAN_ADD, re.I)
 _PATH = re.compile(r"[\w.+-]+(?:/[\w.+-]+)+")
 _MARK = re.compile(r"\[triage:(\w+) (\d+)\]")
 
 
 def classify(role, summary):
     s = summary or ""
-    if _INFRA.search(s):
+    if _INFRA.search(s) or (_LOCK_WAIT.search(s)
+                            and not _FAILURE.search(s)):
         return "infra"
     if _NOCOMMIT.search(s):
         return "nocommit"
     if role == "engineer" and _SCOPE.search(s) and (
-            _ACCEPT_OK.search(s) or _GREEN.search(s) or _SCOPE_ONLY.search(s)):
+            _ACCEPT_OK.search(s) or _GREEN.search(s) or _SCOPE_ONLY.search(s)
+            or _COMPLETE.search(s)):
         return "scope"
     return None
 
@@ -113,7 +151,29 @@ def _requeue(o, t, now, why, cls, delay, note=None):
     o.store.event(t["id"], "triage_" + cls, why[:200])
 
 
+def infra_spent(t):
+    """The task already had its INFRA_MAX infra retries."""
+    return count(t.get("note"), "infra") >= INFRA_MAX
+
+
+def _infra_give_up(o, t, why):
+    """Block for good with cause infra. The mark stays in the note: advance
+    resets attempts, so only the mark counts the retries and keeps the
+    hourly sweep from reviving it. The lead is told: the machine needs a
+    look."""
+    n = count(t.get("note"), "infra")
+    o._block(t, mark(f"infra retries spent ({n}): {why}", "infra", n),
+             cause="infra")
+    o.store.event(t["id"], "triage_infra_spent", why[:200])
+    o._tell("lead", "task_blocked",
+            {"task": t["id"], "cause": "infra", "retries": n,
+             "why": why[:400]}, feature=t.get("feature_id"), task=t["id"])
+
+
 def _infra(o, t, why, now):
+    if infra_spent(t):
+        _infra_give_up(o, t, why)
+        return
     n = count(t.get("note"), "infra")
     _requeue(o, t, now, why, "infra", min(RETRY_S * 2 ** n, RETRY_MAX_S))
 
@@ -162,13 +222,40 @@ def held_elsewhere(o, t, paths):
     return out
 
 
-def _scope(o, t, why, now):
-    paths = [p for p in paths_in(why) if p not in (t.get("files") or [])]
+def out_of_claim(o, t):
+    """Paths the task's branch changed that none of its claim globs cover;
+    None when the forge cannot tell. An agent's report abbreviates paths
+    ("scenes/save_as_template.cpp", bare file names): widened as written they
+    matched nothing and QA bounced the slice on scope again."""
+    diff_of = getattr(o.forge, "changed_files", None)
+    if diff_of is None or not t.get("branch"):
+        return None
+    try:
+        changed = diff_of(t.get("start_from"), t["branch"])
+    except Exception:  # noqa: BLE001 - unknown, fall back to the report
+        return None
+    if changed is None:
+        return None
+    globs = t.get("files") or []
+    return [p for p in changed
+            if not any(fnmatch.fnmatchcase(p, g) for g in globs)]
+
+
+def _widen(o, t, paths):
     if paths:
+        o.store.set_task(t["id"], files=list(t.get("files") or []) + paths)
+
+
+def _scope(o, t, why, now):
+    diff = out_of_claim(o, t)
+    paths = diff if diff is not None else [
+        p for p in paths_in(why) if p not in (t.get("files") or [])]
+    if paths or diff is not None:
         held = held_elsewhere(o, t, paths)
-        o.store.set_task(t["id"], files=list(t["files"]) + paths)
-        o.store.advance(t["id"], "qa",
-                        note="claim widened: " + ", ".join(paths))
+        _widen(o, t, paths)
+        o.store.advance(t["id"], "qa", note=(
+            "claim widened: " + ", ".join(paths) if paths
+            else "nothing on the branch is outside the claim"))
         o._release(t)
         o.store.event(t["id"], "triage_scope", "widened " + ", ".join(paths)
                       + ("; also held by: " + ", ".join(held) if held else ""))
@@ -270,10 +357,15 @@ def handfixed(o, t, tip):
         o.store.event(t["id"], "triage_handfixed_unsynced",
                       f"{sha} on origin/{t['branch']}: {why}"[:200])
         return False
+    # A hand fix often reaches past the slice's globs; QA must not bounce
+    # it on scope for that (daw.model.session_mgmt.ui, 2026-11-09).
+    extra = out_of_claim(o, t) or []
+    _widen(o, t, extra)
     o.store.advance(t["id"], "qa", note=f"hand-fixed after the block: "
                     f"{sha} {subject}")
     o._release(t)
-    o.store.event(t["id"], "triage_handfixed", f"{sha} {subject}")
+    o.store.event(t["id"], "triage_handfixed", f"{sha} {subject}" + (
+        "; claim widened: " + ", ".join(extra) if extra else ""))
     o._tell("lead", "task_done", {"task": t["id"]},
             feature=t["feature_id"], task=t["id"])
     return True

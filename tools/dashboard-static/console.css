@@ -195,6 +195,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .card{width:100%}.msg{max-width:94%}
   .comp{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
 }
+#hcare2 summary{cursor:pointer;color:var(--mute);font:12px var(--mono);padding:6px 2px}
+#hcare2 .hc{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
+#hcare2 .hc.bad{border-left-color:var(--bad,#d55)}
+#hcare2 .hc p{color:var(--mute);font-size:12px;margin:2px 0}
 #hcare summary{cursor:pointer;color:var(--mute);font:12px var(--mono);padding:6px 2px}
 #hcare .hc{border-left:3px solid var(--line);padding:4px 10px;margin:6px 0}
 #hcare .hc h4{font-size:13px;font-weight:500}
@@ -214,3 +218,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .act li.text b{color:var(--amber)}
 .act li span{overflow-wrap:anywhere;color:var(--text)}
 @media (max-width:900px){.act{max-height:50%;padding:8px 12px}.act li{grid-template-columns:40px 70px 1fr}}
+
+/* Long messages open on a tap (console-chat.js bodyHtml). */
+.msg details.more summary{list-style:none;cursor:pointer}
+.msg details.more summary::-webkit-details-marker{display:none}
+.msg details.more summary u{color:var(--cyan);text-decoration:underline;font-size:12px}
+.msg details.more[open] summary{display:none}

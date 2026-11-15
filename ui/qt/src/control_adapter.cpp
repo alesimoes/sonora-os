@@ -107,6 +107,9 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             folder_sink_(e.text, (e.flags & api::kFolderUntitled) != 0);
         }
     }
+    if (settings_sink_) {
+        for (const api::EngineSettingsReport& r : inbox_.settings) settings_sink_(r);
+    }
     if (model_sink_) model_sink_(inbox_.model, model_replies_);
 
     // After the sink, so the replies the old connection did bring count.

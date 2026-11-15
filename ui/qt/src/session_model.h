@@ -29,8 +29,11 @@
 #include "preferences.h"
 #include "session_files.h"
 #include "sonora/model/sequence_file.h"
+#include <memory>
 #include "import_model.h"
+#include "session_import_adapters.h"
 #include "time_format.h"
+#include "marker_views.h"
 #include "window_layouts.h"
 #include "timeline_document.h"
 #include "timeline_scene.h"
@@ -96,6 +99,7 @@ class SessionModel : public QObject {
     Q_PROPERTY(bool latencyOpen READ latencyOpen NOTIFY latencyOpenChanged)
     // File > Bounce Mix: the Bounce window (ui.mixer.bounce).
     Q_PROPERTY(bool bounceOpen READ bounceOpen NOTIFY bounceOpenChanged)
+    Q_PROPERTY(bool stepSequencerOpen READ stepSequencerOpen NOTIFY stepSequencerOpenChanged)
     // Setup > Preferences: window.preferences, what the operator starts with
     // (counter format, grid, edit mode) and why a save or a read was refused.
     Q_PROPERTY(bool preferencesOpen READ preferencesOpen NOTIFY preferencesChanged)
@@ -161,7 +165,11 @@ class SessionModel : public QObject {
     // Per strip, whether the track is in Input mode (Pro Tools' TrackInput,
     // the "I" button); Auto and Off are not.
     Q_PROPERTY(QList<bool> inputMonitors READ inputMonitors NOTIFY mixChanged)
+    Q_PROPERTY(QList<bool> trackPunches READ trackPunches NOTIFY mixChanged)
     Q_PROPERTY(QList<bool> implicitMutes READ implicitMutes NOTIFY mixChanged)
+    // Tracks a soloed bus makes audible, ADR-0024 section 4; the aux strips' are
+    // SendModel::auxes()[i].implicitSolo.
+    Q_PROPERTY(QList<bool> implicitSolos READ implicitSolos NOTIFY mixChanged)
     Q_PROPERTY(QList<qreal> gains READ gains NOTIFY mixChanged)
     Q_PROPERTY(QList<qreal> pans READ pans NOTIFY mixChanged)
     Q_PROPERTY(qreal busGain READ busGain NOTIFY mixChanged)
@@ -193,6 +201,11 @@ class SessionModel : public QObject {
 public:
     // `synthetic_peaks`: the waveforms `peaks` draws are not the sources'
     // audio, and the window must say so whenever there is a region to draw.
+    // The import worker uses the adapters below: stop it before they go.
+    ~SessionModel() override {
+        delete session_import_;
+        session_import_ = nullptr;
+    }
     SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool synthetic_peaks,
                  QObject* parent = nullptr);
 
@@ -385,6 +398,8 @@ public:
     QStringList autolaneNames() const;
     // The track's playlists in their order, for its selector's menu.
     Q_INVOKABLE QStringList trackPlaylists(int track) const;
+    // Channels of the track: two or more makes its pan a balance.
+    Q_INVOKABLE int trackChannels(int track) const;
     bool canUndo() const { return doc_.can_undo(); }
     bool canRedo() const { return doc_.can_redo(); }
     QString undoText() const;
@@ -419,6 +434,8 @@ public:
     bool tempoTrackShown() const { return tempo_track_; }
     bool bounceOpen() const { return bounce_open_; }
     Q_INVOKABLE void setBounceOpen(bool on);
+    bool stepSequencerOpen() const { return step_sequencer_open_; }
+    void setStepSequencerOpen(bool on);
     bool preferencesOpen() const { return prefs_open_; }
     QString prefCounter() const { return QString::fromLatin1(time_format_name(prefs_.counter)); }
     QString prefGrid() const { return QString::fromLatin1(grid_value_name(prefs_.grid)); }
@@ -463,6 +480,14 @@ public:
     // one undo step.
     Q_INVOKABLE bool recallMarker(int row);
     Q_INVOKABLE bool removeMarker(int row);
+    // The view a marker recalls (ADR-0137): captured from the Edit window
+    // now, cleared, or its Zoom / Track layout toggle set. Kept per machine.
+    Q_INVOKABLE bool storeMarkerView(int row);
+    Q_INVOKABLE bool clearMarkerView(int row);
+    Q_INVOKABLE bool setMarkerViewPart(int row, bool zoom, bool on);
+    void setMarkerViewsFile(const QString& path);
+    // Hides exactly these tracks on a recall that ticks Track layout.
+    void setMarkerTrackHider(EditController::TrackHider hide);
     // Section `row` of arrangementSections moved or copied to the insertion point.
     Q_INVOKABLE bool arrangementApply(int row, bool move);
     QVariantList arrangementSections() const;
@@ -499,10 +524,12 @@ public:
     QList<bool> soloSafes() const;
     QStringList automationModes() const;
     QList<bool> inputMonitors() const;
+    QList<bool> trackPunches() const;
     // Per strip, whether another track's solo silences it: some track is
     // soloed, this one is not, and it is not solo safe. The engine's rule
     // (Session::process()), so the Mix window's outline says what is heard.
     QList<bool> implicitMutes() const;
+    QList<bool> implicitSolos() const;
     QList<qreal> gains() const;
     QList<qreal> pans() const;
     qreal busGain() const { return ctl_.snapshot().mix.bus.gain_db; }
@@ -531,6 +558,14 @@ public:
     // scrolls time, Ctrl zooms about the pointer.
     Q_INVOKABLE void wheel(qreal x, qreal dx, qreal dy, bool shift, bool ctrl);
     Q_INVOKABLE void rulerClick(qreal x);
+    // Editing on the Tempo and Meter rulers (ADR-0140; ConductorRulerEdit.qml,
+    // ui/conductor/qt). Each returns "" or the refusal, which the ruler shows
+    // beside itself; each edit is one Undo Tempo step, refused during a take.
+    // `mark` is a tempo-map index (-1: a new change at the insertion point).
+    Q_INVOKABLE QString conductorDragEnd(int mark, qreal dy, bool wholeBpm);
+    Q_INVOKABLE QString conductorTypeTempo(int mark, const QString& text);
+    Q_INVOKABLE QString conductorRemove(int mark);
+    Q_INVOKABLE QString conductorSetMeter(qreal x, int beats, int note);
     Q_INVOKABLE void selectTrack(int index);
     // The tracks a Shift-click on a track's R or I button acts on (Pro
     // Tools' "apply to the selected tracks"): the selection's tracks when it
@@ -628,6 +663,10 @@ public:
     Q_INVOKABLE bool newFromTemplate(const QString& file, const QString& name, bool discard);
     // The Import Audio browser's model (import_model.h), made on first use.
     Q_INVOKABLE QObject* importer();
+    // Import Session Data (ADR-0123): the panel's model, made on first use.
+    Q_INVOKABLE QObject* sessionImporter();
+    // False with a held refusal while a take is being recorded.
+    Q_INVOKABLE bool requestSessionImport();
     bool openRecordingFolder(const QString& folder, bool discard, std::string& why);
     // File > New Session (session_new.cpp): an empty session called `name`
     // with this session's tracks, at this system's sample rate and bit
@@ -661,6 +700,8 @@ public:
     // shown now (-1 when it is not), so a gesture can hold the track rather
     // than the strip it began on.
     model::Id trackId(int track) const;
+    // trackId for QML: the id mix.stems names a track by.
+    Q_INVOKABLE qulonglong trackIdAt(int track) const { return trackId(track); }
     int trackIndex(model::Id id) const;
     // TimelineDocument::session_generation: changes when the document may
     // be another session, or the engine's copy again after a reconnection.
@@ -695,6 +736,7 @@ signals:
     void memoryLocationsOpenChanged();
     void latencyOpenChanged();
     void bounceOpenChanged();
+    void stepSequencerOpenChanged();
     void preferencesChanged();
     void windowConfigsChanged();
     void windowConfigsOpenChanged();
@@ -751,6 +793,7 @@ signals:
     void templateBrowserRequested();
     // session.import_audio: the window shows the Import Audio browser.
     void importBrowserRequested();
+    void importSessionRequested();
     void templateMarkersChanged();
     // What the operator must see and may not be looking at when it happens:
     // a Save As the engine refused after the dialog closed. Held in the
@@ -873,6 +916,10 @@ private:
     bool making_from_template_ = false;
     EditController ctl_;
     ImportModel* import_ = nullptr;
+    std::unique_ptr<DiskImportPlanner> session_planner_;
+    std::unique_ptr<DiskImportCopier> session_copier_;
+    std::unique_ptr<ControllerImportApplier> session_applier_;
+    SessionImportModel* session_import_ = nullptr;
     std::vector<SceneItem*> items_;
     QString window_ = QStringLiteral("edit");
     bool undo_history_open_ = false;
@@ -881,6 +928,7 @@ private:
     int seen_event_lane_ = 0;
     bool latency_open_ = false;
     bool bounce_open_ = false;
+    bool step_sequencer_open_ = false;
     bool prefs_open_ = false;
     Preferences prefs_;
     QString prefs_file_, prefs_refusal_;
@@ -895,6 +943,9 @@ private:
     bool window_configs_open_ = false;
     WindowLayouts layouts_;
     QString layouts_file_;
+    MarkerViews marker_views_;
+    QString marker_views_file_;
+    bool markerViewsEdit(int row, const std::function<bool(model::Id, std::string&)>& act);
     std::function<void(bool)> transport_open_hook_;
     bool tempo_track_ = false;
 

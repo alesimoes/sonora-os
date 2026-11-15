@@ -3,6 +3,7 @@
 # Depends on common/base only (ADR-0007 §1).
 add_library(sonora_api STATIC
   src/wire.cpp
+  src/engine_settings_wire.cpp
   src/state_block.cpp
   src/state_view.cpp
 )
@@ -39,6 +40,19 @@ add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)
 target_link_libraries(test_plugin_refusal PRIVATE sonora_api)
 add_test(NAME api_plugin_refusal COMMAND test_plugin_refusal)
 
+# Side-chain keys on the wire (ADR-0058): links the model, as the fake does,
+# to encode the operation the request carries.
+add_executable(test_api_wire_insert_key tests/test_wire_insert_key.cpp)
+target_link_libraries(test_api_wire_insert_key PRIVATE sonora_api sonora_model)
+add_test(NAME api_wire_insert_key COMMAND test_api_wire_insert_key)
+
+# The engine settings pair (ADR-0204, protocol 71) and its header-only fake;
+# the fake's include directory without sonora_api_fake, which needs the model.
+add_executable(test_api_engine_settings_wire tests/test_engine_settings_wire.cpp)
+target_include_directories(test_api_engine_settings_wire PRIVATE testing/include)
+target_link_libraries(test_api_engine_settings_wire PRIVATE sonora_api)
+add_test(NAME api_engine_settings_wire COMMAND test_api_engine_settings_wire)
+
 add_executable(test_api_state_view tests/test_state_view.cpp)
 target_link_libraries(test_api_state_view PRIVATE sonora_api)
 add_test(NAME api_state_view COMMAND test_api_state_view)
@@ -47,3 +61,9 @@ add_executable(test_api_fake_engine tests/test_fake_engine.cpp)
 target_link_libraries(test_api_fake_engine PRIVATE sonora_api_fake sonora_api_conformance
                                                    sonora_model)
 add_test(NAME api_conformance_fake COMMAND test_api_fake_engine)
+
+# transport.varispeed (ADR-0190, no protocol bump): the shared argument
+# parser, and the fake engine holding and refusing the ratio.
+add_executable(test_varispeed_command tests/test_varispeed_command.cpp)
+target_link_libraries(test_varispeed_command PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_varispeed_command COMMAND test_varispeed_command)
