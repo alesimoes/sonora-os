@@ -7,7 +7,7 @@ namespace sonora {
 
 namespace {
 
-api::AudioDeviceInfo* find(std::vector<api::AudioDeviceInfo>& devices, const std::string& id) {
+api::AudioDeviceInfo* find_device(std::vector<api::AudioDeviceInfo>& devices, const std::string& id) {
     for (api::AudioDeviceInfo& d : devices) {
         if (d.id == id) return &d;
     }
@@ -25,7 +25,7 @@ std::vector<api::AudioDeviceInfo> group_devices(const std::vector<backend::PortI
     std::vector<api::AudioDeviceInfo> devices;
     for (const auto* side : {&capture, &playback}) {
         for (const backend::PortInfo& p : *side) {
-            api::AudioDeviceInfo* d = find(devices, p.device);
+            api::AudioDeviceInfo* d = find_device(devices, p.device);
             if (d == nullptr) {
                 devices.push_back(api::AudioDeviceInfo{p.device, 0, 0, false});
                 d = &devices.back();
@@ -147,7 +147,7 @@ bool SwitchableBackend::switch_to(const std::string& device, std::string& why) {
     ports(capture, playback);
     std::vector<api::AudioDeviceInfo> devices = group_devices(capture, playback);
     if (!device.empty()) {
-        const api::AudioDeviceInfo* d = find(devices, device);
+        const api::AudioDeviceInfo* d = find_device(devices, device);
         if (d == nullptr) {
             why = quoted(device) + " is not connected; refresh the list";
         } else if (d->capture_channels == 0) {
@@ -194,7 +194,7 @@ bool SwitchableBackend::try_open(const std::string& device, std::string& why) {
         std::vector<backend::PortInfo> capture, playback;
         ports(capture, playback);
         std::vector<api::AudioDeviceInfo> devices = group_devices(capture, playback);
-        const api::AudioDeviceInfo* d = find(devices, device);
+        const api::AudioDeviceInfo* d = find_device(devices, device);
         if (d == nullptr || d->capture_channels == 0) {
             why = quoted(device) + " is not connected";
             reason_ = why;

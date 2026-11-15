@@ -1165,8 +1165,8 @@ int main(int argc, char** argv) {
         std::string fallback_error;
         // No stream yet (no audio server, the card named not there): tried
         // again each period, so the engine records once its audio comes up.
-        const bool open = audio->try_open(capture_device, fallback_error);
-        if (open && audio->connected_input_count() == 0) {
+        const bool stream_open = audio->try_open(capture_device, fallback_error);
+        if (stream_open && audio->connected_input_count() == 0) {
             audio->connect_inputs_in_order();
             // A device that appeared only after the wait gets the same
             // fallback; several are named on screen instead of exiting, so
