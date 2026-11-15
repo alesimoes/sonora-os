@@ -79,4 +79,13 @@ void publish_plugin_counts(const std::vector<TrackPluginCounts>& counts, StatePu
     }
 }
 
+std::string memlock_failure_notice(uint64_t failures) {
+    if (failures == 0) return std::string();
+    return "Plug-in memory could not be locked (" + std::to_string(failures) + " region" +
+           (failures == 1 ? "" : "s") +
+           "): the locked-memory limit (RLIMIT_MEMLOCK) is too low, so a plug-in's audio"
+           " buffers may page-fault and cause dropouts. Raise it to unlimited for the audio"
+           " group (memlock in /etc/security/limits.d) and restart the engine";
+}
+
 }  // namespace sonora

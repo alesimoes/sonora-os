@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "sonora/api/state_block.h"
@@ -56,5 +57,10 @@ std::vector<TrackPluginCounts> gather_strip_plugin_counts(const PluginCounts* co
                                                           const model::Snapshot& doc,
                                                           std::size_t max_buses);
 void publish_strip_plugin_counts(const std::vector<TrackPluginCounts>& counts, StatePublisher& out);
+
+// The notice for plug-in rings the kernel would not lock (RLIMIT_MEMLOCK too
+// low, ADR-0237): empty for 0, else what happens and what to change. Said
+// loudly, since a host's page fault on the audio path is an unexplained xrun.
+std::string memlock_failure_notice(uint64_t failures);
 
 }  // namespace sonora

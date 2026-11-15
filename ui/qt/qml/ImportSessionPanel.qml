@@ -99,7 +99,7 @@ Item {
                 text: panel.model.notes
                 visible: text.length > 0
                 wrapMode: Text.WordWrap
-                color: Theme.textDim
+                color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }
             Text {
