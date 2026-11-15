@@ -36,11 +36,6 @@ CLAIMING_STATES = ("building", "bugfix", "qa", "integrating")
 DONE_STATES = ("integrating", "pr_open", "ci_fix", "merged")
 
 
-def default_local_builds(cpus=None):
-    cpus = cpus or os.cpu_count() or 2
-    return max(1, min(4, cpus // 4))
-
-
 def max_agents_cap(env=None):
     env = os.environ if env is None else env
     cap = HARD_CAP
@@ -71,7 +66,6 @@ class Config:
     max_open_prs: int = 10
     max_ready_unpr: int = 6
     max_active_features: int = 10   # features planned or built at once
-    local_builds: int = field(default_factory=default_local_builds)
     # Work runs (engineer, tester, integrator, fixer, principal) and planner
     # runs (lead, architect, janitor) have separate hourly budgets: short
     # planner wakes must never use up the builders' (2026-11-08).
@@ -185,7 +179,6 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
     running_names = {r.get("name") for r in runs}
     count = {k: sum(1 for r in runs if r["role"] == k)
              for k in POOL_OF_KIND}
-    building = sum(1 for r in runs if r.get("building"))
     working_eng = {}
     for r in runs:
         if r["role"] == "engineer" and r.get("working"):
@@ -278,8 +271,10 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
             return False
         if paused_for(pool, t["track"] if kind != "planner" else None):
             return False
-        if kind == "tester" and (count["tester"] >= cfg.max_testers
-                                 or building >= cfg.local_builds):
+        # No gate on runs in the build-slot queue: the lock serialises every
+        # build, and engineers kept that queue full so QA never started
+        # (claude.assistant, 2026-11-14).
+        if kind == "tester" and count["tester"] >= cfg.max_testers:
             return False
         if kind == "principal" and count["principal"] >= cfg.max_principals:
             return False  # waits for the slot; never blocks for it
@@ -465,6 +460,11 @@ def _posix(path):
     return p.lower() if re.match(r"^[a-zA-Z]:/", p) else p
 
 
+# Task worktrees live under the daemon checkout; their builds are theirs,
+# not the wake runs' that work in the checkout itself.
+NESTED = "/.claude/worktrees/"
+
+
 def holder_in_list(listing, worktree):
     want = _posix(worktree if re.match(r"^([a-zA-Z]:)?[\\/]", worktree)
                   else os.path.abspath(worktree))
@@ -474,6 +474,7 @@ def holder_in_list(listing, worktree):
         m = re.search(r"cwd=(.*?)\s+cmd=", line)
         cwd = m.group(1) if m else ""
         cwd = _posix(cwd)
-        if cwd and (cwd == want or cwd.startswith(want + "/")):
+        if cwd and (cwd == want or (cwd.startswith(want + "/") and
+                                    not cwd.startswith(want + NESTED))):
             return True
     return False

@@ -61,6 +61,18 @@ class BuildSlot(unittest.TestCase):
         self.assertFalse(scheduler.holder_in_list(self.LISTING, "C:\\src\\wt\\on"))
         self.assertFalse(scheduler.holder_in_list(self.LISTING, "C:\\src\\wt\\three"))
 
+    def test_nested_task_worktree_is_not_the_parent_runs_build(self):
+        # 2026-11-14: a wake run's worktree is the daemon checkout, and task
+        # worktrees live under its .claude/worktrees/; every task's build
+        # counted as the wake run's, so it never looked idle.
+        listing = ("waits pid=9 kind=win cwd=/c/src/root/.claude/worktrees/"
+                   "t1 cmd=x \n")
+        self.assertFalse(scheduler.holder_in_list(listing, "C:\\src\\root"))
+        self.assertTrue(scheduler.holder_in_list(
+            listing, "C:\\src\\root\\.claude\\worktrees\\t1"))
+        sub = "waits pid=9 kind=win cwd=/c/src/root/engine/build cmd=x \n"
+        self.assertTrue(scheduler.holder_in_list(sub, "C:\\src\\root"))
+
     def test_holds_build_slot_reads_the_script_list(self):
         run = types.SimpleNamespace(stdout=self.LISTING)
         with mock.patch.object(scheduler.subprocess, "run", return_value=run) as r:
