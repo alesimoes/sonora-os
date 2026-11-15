@@ -243,21 +243,23 @@ void test_refusal_during_take_is_held() {
 void test_track_punch_lights_from_replica() {
     Rig r(quiet_session());
     if (r.root == nullptr) return;
-    OK(r.session.trackPunches() == QList<bool>({false, false, false, false}));
-    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 0);
-    OK(r.session.trackPunches()[0]);
+    // TrackPunch is on by default (ADR-0043).
+    const QList<bool> start = r.session.trackPunches();
+    OK(!start.isEmpty() && start[0]);
     r.model.invoke(QStringLiteral("track.toggle_track_punch"), 0);
     OK(!r.session.trackPunches()[0]);
-    // A refused toggle (no such track) leaves every flag unlit.
+    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 0);
+    OK(r.session.trackPunches()[0]);
+    // A refused toggle (no such track) moves nothing.
     r.model.invoke(QStringLiteral("track.toggle_track_punch"), 99);
-    OK(r.session.trackPunches() == QList<bool>({false, false, false, false}));
+    OK(r.session.trackPunches() == start);
     // An engine-side change reaches the property through the document alone.
     std::string why;
     model::TrackMix mix = r.session.controller().snapshot().mix.tracks.front();
-    mix.track_punch = true;
+    mix.track_punch = false;
     OK(r.document.submit(model::SetMix{mix}, why));
     r.session.documentUpdated();
-    OK(r.session.trackPunches()[0]);
+    OK(!r.session.trackPunches()[0]);
 }
 
 // --- the Pro Tools chords resolve to the commands the buttons send ------------
