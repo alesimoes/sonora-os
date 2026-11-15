@@ -431,8 +431,7 @@ int scenario_timeout() {
 // past kReplyTimeoutMs, as one deaf to Reconfigure is past its own bound, so
 // the editor it would leave Opening for ever is closed by the crash path.
 int scenario_editor_timeout() {
-    std::printf("editor_timeout: no answer to OpenEditor within %d ms kills the host
-", pc::kReplyTimeoutMs);
+    std::printf("editor_timeout: no answer to OpenEditor within %d ms kills the host\n", pc::kReplyTimeoutMs);
     ::setenv("SONORA_FAKE_HOST", "deaf-reconfigure", 1);  // deaf to OpenEditor too
     PluginClient client(host_client_config());
     SupervisorConfig scfg;
