@@ -213,6 +213,11 @@ QList<bool> SessionModel::trackPunches() const {
                            [](const model::TrackMix& m) { return m.track_punch; });
 }
 
+QList<bool> SessionModel::recordSafes() const {
+    return per_strip<bool>(ctl_.snapshot(),
+                           [](const model::TrackMix& m) { return m.record_safe; });
+}
+
 QList<bool> SessionModel::implicitMutes() const {
     const bool any = anySolo();
     return per_strip<bool>(ctl_.snapshot(), [any](const model::TrackMix& m) {

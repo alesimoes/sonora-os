@@ -15,7 +15,7 @@
     "latency_compensation": 64
   }
 }
-=== SetMix 402
+=== SetMix 428
 {
   "op": "SetMix",
   "mix": {
@@ -36,7 +36,8 @@
       "channel": 10
     },
     "automation": "read",
-    "track_punch": true
+    "track_punch": true,
+    "record_safe": false
   }
 }
 === SetMonitorBus 111
@@ -88,7 +89,7 @@
     "left_takes": ["Audio Files/Audio 1_02.wav", "Audio Files/Audio 3_01.wav"]
   }
 }
-=== AddTrack 524
+=== AddTrack 550
 {
   "op": "AddTrack",
   "track": 2,
@@ -114,7 +115,8 @@
       "channel": 10
     },
     "automation": "read",
-    "track_punch": true
+    "track_punch": true,
+    "record_safe": false
   },
   "kind": "instrument"
 }
@@ -825,7 +827,7 @@
   "from": 96000,
   "delta": -48000
 }
-=== Compound 1625
+=== Compound 1655
 {
   "op": "Compound",
   "ops": [
@@ -904,7 +906,8 @@
           "channel": 10
         },
         "automation": "read",
-        "track_punch": true
+        "track_punch": true,
+        "record_safe": false
       }
     }
   ],

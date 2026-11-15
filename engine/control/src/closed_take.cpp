@@ -11,6 +11,7 @@
 #include "sonora/frame_text.h"
 #include "sonora/loop_take.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/record_arm.h"
 #include "sonora/peak_file.h"
 #include "sonora/session.h"
 #include "sonora/wav_reader.h"
@@ -773,13 +774,9 @@ TakeAdded add_closed_take(model::Document& document, const Session& session,
 }
 
 bool may_arm_track(const model::Snapshot& document, std::size_t engine_track, std::string& why) {
-    const auto& tracks = document.edit->tracks;
-    if (engine_track >= tracks.size()) return true;
-    const model::TrackEdit& t = *tracks[engine_track];
-    if (t.kind == model::TrackKind::Audio) return true;
-    why = "\"" + t.name + "\" is a " + (t.kind == model::TrackKind::Midi ? "MIDI" : "instrument") +
-          " track; this version records audio only";
-    return false;
+    // Engine track i is display track i (ADR-0022 §5); the rule is the
+    // model's, so the fake engine the interface tests use refuses alike.
+    return model::may_record_arm(document, engine_track, why);
 }
 
 bool document_loop(const model::Snapshot& document, uint32_t latency, LoopRange& out,

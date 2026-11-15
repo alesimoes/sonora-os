@@ -14,7 +14,11 @@ another task holds.
 - `TrackListWindow` gets `session` and `shell`; armed rows show a `TP` button that
   is active only when `session.trackPunches[i]` is true and whose click sends
   `track.toggle_track_punch` with the track index.
-- The Option-drag roll is deferred to a follow-up.
+- The Option-drag roll: the gesture logic (`RollDrag`, `roll_drag.h/.cpp`) and the
+  component (`RollDragArea.qml`) are done and tested (amended 2026-11-15). Left of
+  the press sets pre-roll, right sets post-roll, through `setPreRollText` /
+  `setPostRollText`, so the 0-60 s refusal is the Transport window's. Instantiating
+  it in the ruler of `EditWindow.qml` is pending, after ui.editing.grid_nudge merges.
 
 ## Rationale
 A control that lies is worse than none: pressing TP does not light it; only the

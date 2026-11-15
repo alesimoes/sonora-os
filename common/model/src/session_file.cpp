@@ -12,6 +12,7 @@
 
 #include "checks.h"
 #include "midi_json.h"
+#include "session_migrations.h"
 #include "sonora/json/json.h"
 #include "sonora/model/musical_map.h"
 #include "sonora/sha256.h"
@@ -706,7 +707,7 @@ const std::array<Migration, kFormatVersion - 1> kMigrations{
     {v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
      v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
      v16_to_v17, v17_to_v18, v18_to_v19, v19_to_v20, carried, carried, v22_to_v23, v23_to_v24, v24_to_v25,
-     v25_to_v26, v26_to_v27}};
+     v25_to_v26, v26_to_v27, detail::v27_to_v28}};
 
 bool migrate(Value& root, std::int64_t from, std::vector<Repair>& repairs,
              std::string& error) {
@@ -2021,7 +2022,8 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
                               {"id", "kind", "name", "colour", "channels", "input", "monitor",
                                "gain_db", "pan", "mute", "solo", "solo_safe", "track_punch",
                                "active_playlist", "inserts", "sends", "output", "automation",
-                               "automation_mode", "playlists"});
+                               "automation_mode", "playlists"},
+                              {"record_safe"});
         } else if (midi) {
             keys_ok = rd.keys(v, p,
                               {"id", "kind", "name", "colour", "midi_input", "midi_output",
@@ -2087,6 +2089,14 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
         if (!rd.flag(v, p, "solo", m.solo)) return false;
         if (!rd.flag(v, p, "solo_safe", m.solo_safe)) return false;
         if (audio && !rd.flag(v, p, "track_punch", m.track_punch)) return false;
+        // Written only when on (ADR-0245), so a file has one way to say off.
+        if (audio && v.find("record_safe") != nullptr) {
+            if (!rd.flag(v, p, "record_safe", m.record_safe)) return false;
+            if (!m.record_safe) {
+                return rd.fail(*v.find("record_safe"), p + ".record_safe",
+                               "is written only when the track is record-safe");
+            }
+        }
         if (!midi && !rd.choice(v, p, "automation_mode", kAutomationModes, m.automation)) {
             return false;
         }
@@ -2286,6 +2296,7 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
         tv.set("solo", Value::boolean(m.solo));
         tv.set("solo_safe", Value::boolean(m.solo_safe));
         if (audio) tv.set("track_punch", Value::boolean(m.track_punch));
+        if (audio && m.record_safe) tv.set("record_safe", Value::boolean(true));
         tv.set("active_playlist", id_value(t.active_playlist));
         if (!midi) {
             Value& inserts = tv.set("inserts", Value::array());
