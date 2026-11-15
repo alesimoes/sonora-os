@@ -38,7 +38,7 @@ target_link_libraries(test_aaf_map PRIVATE sonora_interchange)
 target_include_directories(test_aaf_map PRIVATE src)
 add_test(NAME aaf_map COMMAND test_aaf_map)
 
-# libaaf (LGPL-2.1+) reads the AAF container. Optional and never fetched: with
+# libaaf (GPL-2.0-or-later) reads the AAF container. Optional and never fetched: with
 # the option off, sonora-convert says so and exits 1 instead of importing
 # nothing. The library is found, not built, so the offline build stays offline.
 option(SONORA_WITH_LIBAAF "Read AAF files through libaaf" OFF)
@@ -58,7 +58,7 @@ if(SONORA_WITH_LIBAAF)
     SONORA_AAF_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   add_test(NAME aaf_libaaf COMMAND test_aaf_libaaf)
 
-  # Fixture import path: skipped (exit 77) while minimal.aaf is not committed.
+  # Fixture import path: skipped (exit 77) while MC_Fades.aaf is not committed.
   add_executable(test_aaf_fixture tests/test_aaf_fixture.cpp)
   target_link_libraries(test_aaf_fixture PRIVATE sonora_interchange)
   target_include_directories(test_aaf_fixture PRIVATE src)

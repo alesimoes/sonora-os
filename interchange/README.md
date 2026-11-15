@@ -42,7 +42,7 @@ Tests: `ctest -R session_import`.
 ## AAF import (ADR-0154)
 
 `sonora-convert import x.aaf out.sonora` (or `aaf-import`) reads the
-composition through libaaf (LGPL-2.1-or-later), maps it with the neutral
+composition through libaaf (GPL-2.0-or-later, confirmed from its LICENSE file), maps it with the neutral
 `AafDocument` and copies the essence it references into `Audio Files/` as BWF
 at the session rate. The file is looked for at the path the mapper chose,
 beside the `.aaf`, in `Audio Files/` and in `Media/`; a missing one is an error
