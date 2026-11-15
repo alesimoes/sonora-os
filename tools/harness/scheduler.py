@@ -211,7 +211,7 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
     def ready(t):
         return t["id"] not in running and t["not_before"] <= now
 
-    cands = []  # (class, task priority, created, task, kind)
+    cands = []  # (class, *queue_key, task, kind)
     eligible_by_track, held_by_track = {}, {}
     for t in tasks:
         kind = "planner" if t["kind"] == "wake" and t["state"] == "queued" \
@@ -265,7 +265,7 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
                "engineer": P_ENGINEER, "planner": P_PLANNER}[kind]
         if t["state"] == "ci_fix":
             cls = P_FIX  # a conflict run is as urgent as a CI fix
-        cands.append((cls, t["priority"], t["created"], t["id"], kind))
+        cands.append((cls, *queue_key(t, kind), t["id"], kind))
     cands.sort()
 
     launched = 0
@@ -414,6 +414,25 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
             out.gaps[track] = "files claimed or dependencies pending"
     out.seats_free = seats
     return out
+
+
+# Kinds that serve work already built: one queue across every feature.
+FIFO_KINDS = ("tester", "fixer", "integrator", "principal")
+
+
+def queue_key(t, kind):
+    """Place in line inside a priority class. A task's priority is its slice
+    order within its own feature (flow.py), meaningless across features: as
+    the sort key it let every slice 1-3 reaching qa jump a slice 4 already
+    waiting there (2026-11-14, logic.live_loops.ui-grid in qa for 2 h).
+    Built work is served by arrival in its state; a negative priority (the
+    nightly's fix tasks) still goes first. Engineers keep slice order so a
+    feature's contract slices start before the slices that build on them."""
+    prio = t["priority"] or 0
+    if kind not in FIFO_KINDS:
+        return prio, t["created"] or 0
+    since = t.get("state_since") or t.get("updated") or t["created"] or 0
+    return min(prio, 0), since
 
 
 def idle_reason(held):
