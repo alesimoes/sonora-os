@@ -74,8 +74,9 @@ public:
               audio_->open({"sonora", kTracks, 0, 48000, ""}, session_, error) &&
               audio_->activate(error) && audio_->connect_inputs_in_order() == kTracks;
         session_.disk().start();
-        region_ = platform::SharedRegion::create("sonora-state", api::state_block_bytes(kTracks),
-                                                 error);
+        // Room for the session's aux buses too (state layout 9), as engine/app makes it.
+        region_ = platform::SharedRegion::create(
+            "sonora-state", api::state_block_bytes(kTracks, session_.max_buses()), error);
         // A directory of its own, made 0700 by the listener.
         endpoint_ = dir_.string() + "-sock/engine.sock";
         auto listener = platform::ControlListener::listen(endpoint_, error);
