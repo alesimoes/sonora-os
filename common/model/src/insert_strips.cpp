@@ -40,6 +40,34 @@ bool find_strip_insert(const EditState& e, Id insert, StripInsertAt& at) {
     return false;
 }
 
+Id strip_slot_insert(const EditState& e, std::size_t index, std::uint8_t slot) {
+    const std::vector<Insert>* list = nullptr;
+    if (index < e.tracks.size()) {
+        list = &e.tracks[index]->inserts;
+    } else if (index - e.tracks.size() < e.buses.size()) {
+        list = &e.buses[index - e.tracks.size()].inserts;
+    } else if (index == e.tracks.size() + e.buses.size()) {
+        list = &e.master_inserts;
+    }
+    if (list == nullptr) return 0;
+    for (const Insert& in : *list) {
+        if (in.slot == slot) return in.id;
+    }
+    return 0;
+}
+
+bool locate_strip_slot(const EditState& e, Id insert, std::size_t& index, std::uint8_t& slot) {
+    StripInsertAt at;
+    if (!find_strip_insert(e, insert, at)) return false;
+    switch (at.kind) {
+        case StripKind::Track: index = at.strip; break;
+        case StripKind::Bus: index = e.tracks.size() + at.strip; break;
+        case StripKind::Master: index = e.tracks.size() + e.buses.size(); break;
+    }
+    slot = strip_inserts(e, at)[at.index].slot;
+    return true;
+}
+
 const std::vector<Insert>& strip_inserts(const EditState& e, const StripInsertAt& at) {
     switch (at.kind) {
         case StripKind::Track: return e.tracks[at.strip]->inserts;

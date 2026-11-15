@@ -35,6 +35,15 @@ struct StripInsertAt {
 // False when no strip holds `insert`.
 bool find_strip_insert(const EditState& e, Id insert, StripInsertAt& at);
 
+// The strips as an interface numbers them (ADR-0244): the tracks in display
+// order, then the aux buses in display order, then the Master. The insert in
+// slot `slot` of strip `index`, 0 when that strip has none there or there is
+// no such strip.
+Id strip_slot_insert(const EditState& e, std::size_t index, std::uint8_t slot);
+// Where `insert` is in that numbering, and its slot. False when no strip
+// holds it.
+bool locate_strip_slot(const EditState& e, Id insert, std::size_t& index, std::uint8_t& slot);
+
 // The list `at` names; `at` must come from find_strip_insert on `e`.
 const std::vector<Insert>& strip_inserts(const EditState& e, const StripInsertAt& at);
 

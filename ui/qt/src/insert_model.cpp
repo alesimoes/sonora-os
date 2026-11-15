@@ -75,6 +75,8 @@ InsertModel::InsertModel(TimelineDocument& doc, SessionModel& session, QObject* 
         refresh();
         refreshPanel();
     });
+    // The editor banner is the panel's insert's.
+    connect(this, &InsertModel::panelChanged, this, &InsertModel::editorChanged);
     refresh();
 }
 
@@ -109,6 +111,9 @@ void InsertModel::onFrame(const EngineFrame& f, bool alive) {
 
 void InsertModel::onLinkReplaced() {
     ctl_.clear_faults();
+    // The new connection replays the editors that stand.
+    editor_.reset();
+    emit editorChanged();
     // The new connection's engine is another run: its frames start afresh.
     ctl_.clear_telemetry();
     ctl_.compare_reset();

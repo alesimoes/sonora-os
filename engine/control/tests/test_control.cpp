@@ -29,6 +29,7 @@
 #include "sonora/api/conformance.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/fake_engine.h"
+#include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/closed_take.h"
 #include "sonora/engine_control_in_process.h"
@@ -353,7 +354,7 @@ void same_commands_as_the_fake() {
     CHECK(real.hello().capabilities ==
           (std::vector<std::string>{api::kCapabilityPlayRange, api::kCapabilityBounce,
                                       api::kCapabilityRender, api::kCapabilityRenderInsert,
-                                      api::kCapabilityStems}));
+                                      api::kCapabilityStems, api::kCapabilityPluginEditor}));
     // The fake's default still stands for an engine before ADR-0087, the
     // one the interface's tests of the hidden entry rely on; it opts in by
     // adding track.render.insert, as --fake-engine does.
@@ -2226,6 +2227,10 @@ void no_plugin_hosting_yet() {
               in.events[i].text.find("slot A) is not running") != std::string::npos);
     }
     CHECK(faults == 1);
+    // No host, so no editor: refused with the reason (ADR-0088), never a
+    // blank window.
+    CHECK(reply_to(real.send(api::to_request(api::OpenPluginEditor{{0, 0}})), r));
+    CHECK(r.result == DispatchResult::Failed && r.message.find("not hosting plug-ins") != std::string::npos);
 
     // Opened again and again, the session's fault stands once: neither the
     // last session's nor a copy per open is replayed to a later client, and

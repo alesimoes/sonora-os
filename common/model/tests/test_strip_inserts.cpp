@@ -96,6 +96,24 @@ int test_add_on_a_bus_and_the_master() {
     return 0;
 }
 
+// The interface's numbering, which plug-in editors address strips by:
+// tracks, then buses, then the Master.
+int test_strip_numbering() {
+    Rig r;
+    if (build(r) != 0) return 1;
+    const EditState& e = *r.h.current().edit;
+    CHECK(strip_slot_insert(e, 2, 0) == r.on_verb.insert);   // two tracks, then Verb
+    CHECK(strip_slot_insert(e, 3, 9) == r.on_master.insert);
+    CHECK(strip_slot_insert(e, 3, 0) == 0 && strip_slot_insert(e, 4, 9) == 0);
+    CHECK(strip_slot_insert(e, 0, 0) == 0);
+    std::size_t index = 0;
+    std::uint8_t slot = 0;
+    CHECK(locate_strip_slot(e, r.on_master.insert, index, slot) && index == 3 && slot == 9);
+    CHECK(locate_strip_slot(e, r.on_verb.insert, index, slot) && index == 2 && slot == 0);
+    CHECK(!locate_strip_slot(e, 424242, index, slot));
+    return 0;
+}
+
 int test_remove_keeps_values_for_undo() {
     Rig r;
     if (build(r) != 0) return 1;
@@ -211,6 +229,7 @@ int main() {
         failed += f();
     };
     t(test_add_on_a_bus_and_the_master);
+    t(test_strip_numbering);
     t(test_remove_keeps_values_for_undo);
     t(test_moves);
     t(test_invariants);

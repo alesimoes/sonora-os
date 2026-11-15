@@ -470,6 +470,7 @@ void version_check() {
     // 68: Hello::input_count and output_count, SetBusPath (ADR-0060).
     // 69: SetInsertKey, the window insert's key_bus, PluginInfo::key_inputs (ADR-0058).
     // 71: EngineSettingsSet and EngineSettingsReport (ADR-0204; 70 is another PR's).
+    // 73: plugin.editor.open and .close, EventKind::PluginEditor (ADR-0088).
     // 74: aux and Master insert chains, state layout 9 (ADR-0244).
     CHECK(kProtocolVersion == 74);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks

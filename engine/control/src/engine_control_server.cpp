@@ -11,6 +11,7 @@
 
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
+#include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
 #include "sonora/audio_backend.h"
@@ -28,6 +29,7 @@
 #include "sonora/model/session_file.h"
 #include "sonora/playback_controller.h"
 #include "sonora/plugin_block_list.h"
+#include "sonora/plugin_editors.h"
 #include "sonora/plugin_hosting.h"
 #include "sonora/plugin_scanner.h"
 #include "sonora/sample_edit.h"
@@ -702,6 +704,21 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           return start_render(model::RenderKind::Process, ctx.argument, why);
                       }));
+    // A plug-in's own editor (ADR-0088): the slot's host is asked; the
+    // outcome is a PluginEditor event.
+    for (const char* id : {api::kCommandOpenPluginEditor, api::kCommandClosePluginEditor}) {
+        const bool open = std::string(id) == api::kCommandOpenPluginEditor;
+        registry_.install(id, ExplainingHandler([this, open](const CommandContext& ctx, std::string& why) {
+                              if (!editors_) {
+                                  why = "this engine is not hosting plug-ins, so no plug-in editor can open";
+                                  return false;
+                              }
+                              const bool ok = open ? editors_->open(ctx.target, ctx.argument, why)
+                                                   : editors_->close(ctx.target, ctx.argument, why);
+                              post_editor_events();
+                              return ok;
+                          }));
+    }
     registry_.install("track.render_cancel",
                       ExplainingHandler([this](const CommandContext&, std::string& why) {
                           if (elastic_ && elastic_->cancel()) return true;
@@ -830,6 +847,8 @@ EngineControlServer::~EngineControlServer() {
     render_.reset();
     // Its worker only reads files; the copy of one unplaced is removed.
     elastic_.reset();
+    // The editor service is the hosting's link: it goes before it.
+    editors_.reset();
     // Hosts before the plans that name their slots are freed.
     hosting_.reset();
     // Every probe child killed and reaped before its thread is joined.
@@ -849,6 +868,7 @@ void EngineControlServer::after_deactivate() {
     drop_reading_flushes();
     // Its worker reads the hosts that go next.
     render_.reset();
+    release_editors("the plug-in hosts were stopped with the audio device");
     hosting_.reset();
     // The next activation builds hosting again, for its own period.
     hosting_tried_ = false;
@@ -868,6 +888,7 @@ void EngineControlServer::start_hosting() {
     hc.max_block_frames = session_.config().playback.max_block_frames;
     hc.max_stores = session_.config().playback.max_param_stores;
     hosting_ = std::make_unique<PluginHosting>(session_, hc, *scanner_);
+    editors_ = std::make_unique<PluginEditors>(*hosting_);
     if (!hosting_->ok()) {
         api::EngineEvent e;
         e.kind = api::EventKind::Notice;
@@ -907,6 +928,18 @@ void EngineControlServer::release_plays(bool cancelled) {
         played = played || d == DispatchResult::Ok;
         reply(p.to, p.seq, d, why);
     }
+}
+
+void EngineControlServer::post_editor_events() {
+    if (!editors_) return;
+    for (const api::EngineEvent& e : editors_->take_events()) post_transient(e);
+}
+
+void EngineControlServer::release_editors(const std::string& why) {
+    if (!editors_) return;
+    editors_->close_all(why);
+    post_editor_events();
+    editors_.reset();
 }
 
 void EngineControlServer::apply_hosting_ops(std::vector<model::Operation>& ops) {
@@ -1449,6 +1482,8 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         case api::EventKind::Bounce: bounce_ = bytes; break;
         case api::EventKind::Consolidate: consolidate_ = bytes; break;
         case api::EventKind::Render: render_event_ = bytes; break;
+        // Standing editors are the editor service's (attach()).
+        case api::EventKind::PluginEditor: break;
     }
 }
 
@@ -1948,6 +1983,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityRender);
     hello.capabilities.push_back(api::kCapabilityRenderInsert);
     hello.capabilities.push_back(api::kCapabilityStems);
+    hello.capabilities.push_back(api::kCapabilityPluginEditor);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     std::string bytes;
     api::wire::encode(hello, bytes);
@@ -1975,6 +2011,13 @@ void EngineControlServer::greet(ClientId id) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);
+    if (editors_) {
+        for (const api::EngineEvent& e : editors_->standing()) {
+            std::string encoded;
+            api::wire::encode(e, encoded);
+            send_to(client, encoded);
+        }
+    }
 }
 
 void EngineControlServer::send_catalog(Client& client) {
@@ -3761,6 +3804,7 @@ void EngineControlServer::tick() {
         }
         show_inserts(false);
         forward_telemetry();
+        post_editor_events();
     }
     follow_flushes();
     // Every plug-in of the session just opened has loaded or failed, or the
