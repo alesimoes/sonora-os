@@ -249,7 +249,13 @@ namespace sonora::api {
 //   carries `inserts`, its edit state `master_inserts` (window format 22);
 //   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
 //   state block is layout 10. A peer of 73 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 74;
+// 75 (ADR-0245, Record Safe; reserved by the coordinator, 72 being another
+//   PR's): an audio track's mix carries `record_safe` in SetMix, AddTrack and
+//   the undo window (window format 23, session format 28), and the interface
+//   command track.toggle_record_safe flips it. The engine refuses
+//   track.toggle_arm on a safe track and track.arm_all passes it by. A peer
+//   of 74 or lower refuses the key, so it is refused at Hello.
+constexpr uint32_t kProtocolVersion = 75;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

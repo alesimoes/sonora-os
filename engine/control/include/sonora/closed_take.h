@@ -122,8 +122,9 @@ bool document_loop(const model::Snapshot& document, uint32_t latency, LoopRange&
                    std::string& refusal);
 
 // Whether engine track `engine_track` may be armed: not while a MIDI or
-// instrument track sits on it, which records no audio (ADR-0014 M-1). An
-// engine track past the document's tracks may: it records as it always has.
+// instrument track sits on it, which records no audio (ADR-0014 M-1), nor a
+// record-safe track (ADR-0245). An engine track past the document's tracks
+// may: it records as it always has.
 bool may_arm_track(const model::Snapshot& document, std::size_t engine_track, std::string& why);
 
 // At open, before anything records: every take in `session_dir`'s audio

@@ -371,6 +371,11 @@ private:
     // As engine/control's PlaybackController::apply_mix: the document's
     // faders onto the published tracks, track i being the document's i-th.
     void apply_mix();
+    // As the engine: no arm left on a track that may not be armed (MIDI,
+    // record-safe), and when a take has just ended, the arms it kept are
+    // judged again (PlaybackController::follow_take_end).
+    void disarm_unarmable();
+    void follow_take_end();
     // As engine/control (ADR-0023 §5): a member adding a track past the
     // engine's count, or deleting or moving an armed track during a take;
     // and an undo or redo that would do the second. Empty otherwise.
@@ -406,6 +411,7 @@ private:
     uint64_t death_ns_ = UINT64_MAX;
 
     TransportState mode_ = TransportState::Stopped;
+    bool was_recording_ = false;
     // Where the playhead was when the transport last started or stopped,
     // and when that was.
     uint64_t position_ = 0;

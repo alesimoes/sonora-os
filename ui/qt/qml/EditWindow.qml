@@ -564,11 +564,12 @@ Item {
                         x: Theme.space3
                         anchors { bottom: parent.bottom; bottomMargin: Theme.space2 }
                         spacing: Theme.space1
-                        SButton {
-                            text: "R"; implicitWidth: 24; implicitHeight: 20
+                        RecordArmButton {
+                            implicitWidth: 24; implicitHeight: 20
                             objectName: "arm" + header.index
-                            active: header.armed
-                            activeColour: Theme.record
+                            armed: header.armed
+                            safe: edit.session.recordSafes[header.index] === true
+                            padlockName: "editRecordSafe" + header.index
                             available: edit.shell.engineAlive
                             onClicked: (m) => edit.shell.armClick(header.index, m.modifiers,
                                                                   edit.session.selectedTracksFor(header.index))

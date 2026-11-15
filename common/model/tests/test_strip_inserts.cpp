@@ -199,7 +199,7 @@ int test_window_and_file() {
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
-    CHECK(l.file_version == kFormatVersion && kFormatVersion == 27);
+    CHECK(l.file_version == kFormatVersion && kFormatVersion >= 27);
     CHECK(same_document(l.snapshot, r.h.current()));
     CHECK(l.snapshot.mix.find_insert(r.on_verb.insert)->bypass);
     std::string again;
@@ -207,7 +207,7 @@ int test_window_and_file() {
 
     // Version 26 knew no such chain.
     std::string old = file;
-    old.replace(old.find("\"sonora_session\": 27"), 20, "\"sonora_session\": 26");
+    old.replace(old.find("\"sonora_session\": 28"), 20, "\"sonora_session\": 26");
     Loaded nope;
     CHECK(!deserialize(old, nope, le));
     CHECK(mentions(le.text(), "version 26 does not define"));
