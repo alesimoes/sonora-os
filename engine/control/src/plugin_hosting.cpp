@@ -987,9 +987,13 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                 close_gestures(c, doc, result.ops);
                 // What it answered is in hand; the rest never will be.
                 fail_state_requests(c.track, "its plug-in host stopped before it answered");
-                editors_gone(c, c.running->restarting() ? "its plug-in host stopped and is restarting"
-                                                        : "its plug-in host stopped",
-                             false);
+                // A host killed for a broken contract (an OpenEditor it never
+                // answered, kReplyTimeoutMs) says why.
+                std::string why = c.running->restarting() ? "its plug-in host stopped and is restarting"
+                                                          : "its plug-in host stopped";
+                if (c.running->host() && !c.running->host()->protocol_fault().empty())
+                    why += " (" + c.running->host()->protocol_fault() + ")";
+                editors_gone(c, why, false);
             }
             if (c.need_post) post_values(c, doc);
             flush_retry(c);

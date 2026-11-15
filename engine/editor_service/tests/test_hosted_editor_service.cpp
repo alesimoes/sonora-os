@@ -194,6 +194,17 @@ void host_gone_closes() {
           "Closed says why, once per editor");
     r.service.opened(late);
     check(r.state(0, 3) == EditorState::Closed, "a late reply from the dead host changes nothing");
+
+    // A host that never answers OpenEditor is killed past kReplyTimeoutMs
+    // (the supervisor's bound, test_plugin_client_excused editor_timeout),
+    // and the engine reports that host gone: the editor leaves Opening.
+    r.service.open(0, 0);
+    check(r.state(0, 0) == EditorState::Opening, "waiting on a host that will not answer");
+    r.changes.clear();
+    r.service.host_gone(0, "its plug-in host stopped and is restarting (no answer to OpenEditor within 5000 ms)");
+    check(r.state(0, 0) == EditorState::Closed && r.changes.size() == 1 &&
+              r.changes[0].status.reason.find("OpenEditor") != std::string::npos,
+          "an unanswered open is Closed with the reason, not left Opening");
 }
 
 void document_follows() {

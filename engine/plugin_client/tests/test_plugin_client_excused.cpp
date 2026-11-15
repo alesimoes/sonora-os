@@ -427,6 +427,39 @@ int scenario_timeout() {
     return 0;
 }
 
+// ADR-0088 (review B2 on #813): a host that never answers OpenEditor is hung
+// past kReplyTimeoutMs, as one deaf to Reconfigure is past its own bound, so
+// the editor it would leave Opening for ever is closed by the crash path.
+int scenario_editor_timeout() {
+    std::printf("editor_timeout: no answer to OpenEditor within %d ms kills the host
+", pc::kReplyTimeoutMs);
+    ::setenv("SONORA_FAKE_HOST", "deaf-reconfigure", 1);  // deaf to OpenEditor too
+    PluginClient client(host_client_config());
+    SupervisorConfig scfg;
+    scfg.host_path = self_path();
+    scfg.sample_rate = 48000;
+    scfg.block_frames = 128;
+    HostSupervisor sup(scfg, client);
+    if (!sup.ok()) return 1;
+    SupervisedChain chain(sup, fake_spec(), 0, 0);
+    std::string error;
+    CHECK(chain.begin(error));
+    CHECK(until_swapped(chain));
+    HostProcess* h = chain.host();
+    if (!h) return 1;
+    std::string bytes;
+    pc::encode(pc::OpenEditor{0x80000000u, 0, {}}, bytes);
+    CHECK(h->send(bytes, error));
+    const uint64_t t0 = now_ms();
+    CHECK(chain.poll(t0) == SupervisedChain::Event::None);
+    CHECK(h->pump(t0 + uint64_t(pc::kReplyTimeoutMs) / 2));
+    const SupervisedChain::Event e = chain.poll(t0 + uint64_t(pc::kReplyTimeoutMs) + 1);
+    CHECK(e == SupervisedChain::Event::Restarting);
+    CHECK(h->protocol_fault().find("OpenEditor") != std::string::npos);
+    stop(chain);
+    return 0;
+}
+
 int scenario_answered() {
     std::printf("answered: a Reconfigured in time cancels the bound and moves latency_generation\n");
     ::setenv("SONORA_FAKE_HOST", "reconfigure", 1);
@@ -501,6 +534,8 @@ int main(int argc, char** argv) {
         r = scenario_timeout();
     } else if (scenario == "answered") {
         r = scenario_answered();
+    } else if (scenario == "editor_timeout") {
+        r = scenario_editor_timeout();
 #endif
     } else {
         std::fprintf(stderr, "unknown scenario %s\n", scenario.c_str());

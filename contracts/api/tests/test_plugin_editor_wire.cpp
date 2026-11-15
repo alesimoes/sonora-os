@@ -36,7 +36,8 @@ int failures = 0;
 bool mentions(const std::string& text, const char* what) { return text.find(what) != std::string::npos; }
 
 void commands_round_trip() {
-    CHECK(kProtocolVersion == 73);
+    // Editors arrived in 73; test_wire.cpp pins the current number.
+    CHECK(kProtocolVersion >= 73);
     for (const char* id : {kCommandOpenPluginEditor, kCommandClosePluginEditor}) {
         const sonora::CommandSpec* spec = sonora::find_command(id);
         CHECK(spec != nullptr && spec->takes_argument && sonora::is_engine_command(id));
