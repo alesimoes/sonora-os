@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "stem_split_controller.h"
 
+#include <algorithm>
+
+#include "edit_controller.h"
+#include "model_access.h"
+#include "sonora/wav_reader.h"
+#include "stem_track_importer.h"
+
 namespace sonora::ui {
 using ui_stems::Method;
 using ui_stems::Phase;
@@ -80,6 +87,70 @@ Phase StemSplitController::finishNow() {
     emit changed();
     if (p == Phase::Done) emit split(model_.tracks_added());
     return p;
+}
+
+namespace {
+
+const model::Region* selected_region(const EditController& ctl) {
+    const Selection& sel = ctl.selection();
+    if (sel.region == kNoId || sel.track < 0) return nullptr;
+    const auto& tracks = ctl.snapshot().edit->tracks;
+    if (sel.track >= static_cast<int>(tracks.size())) return nullptr;
+    const model::Playlist* p = active_playlist(tracks[static_cast<std::size_t>(sel.track)].get());
+    if (p == nullptr) return nullptr;
+    for (const model::Region& r : p->regions) {
+        if (r.id == sel.region) return &r;
+    }
+    return nullptr;
+}
+
+bool read_region(const model::Region& r, const std::string& wav, ui_stems::SourceAudio& out,
+                 std::string& why) {
+    WavReader reader;
+    if (!reader.open(wav, why)) return false;
+    const int ch = reader.channels();
+    if (ch == 0 || r.length <= 0 || r.source_offset + r.length > reader.frames()) {
+        why = "The region's audio file is shorter than the region";
+        return false;
+    }
+    std::vector<float> inter(static_cast<std::size_t>(r.length) * ch);
+    if (reader.read(r.source_offset, r.length, inter.data()) < 0) {
+        why = "Could not read the region's audio file";
+        return false;
+    }
+    out.sample_rate = static_cast<int>(reader.sample_rate());
+    out.channels.assign(static_cast<std::size_t>(ch), std::vector<float>(inter.size() / ch));
+    for (std::size_t f = 0; f < out.channels[0].size(); ++f) {
+        for (int c = 0; c < ch; ++c) out.channels[c][f] = inter[f * ch + c];
+    }
+    return true;
+}
+
+}  // namespace
+
+bool session_has_region(const EditController& ctl) { return selected_region(ctl) != nullptr; }
+
+StemSplitController::Capture session_stem_capture(EditController& ctl,
+                                                  std::function<std::string()> folder) {
+    return [&ctl, folder = std::move(folder)](StemCapture& cap, std::string& why) {
+        const model::Region* r = selected_region(ctl);
+        if (r == nullptr || r->channels.empty()) {
+            why = "Select a region to split into stems";
+            return false;
+        }
+        const std::string dir = folder ? folder() : std::string();
+        const model::Source* src = ctl.snapshot().sources->find(r->channels[0].source);
+        if (dir.empty() || src == nullptr) {
+            why = "Open a session with recorded audio to split";
+            return false;
+        }
+        if (!read_region(*r, dir + "/" + src->path, cap.audio, why)) return false;
+        cap.audio.name = r->name;
+        cap.dest_dir = dir + "/Audio Files";
+        cap.importer = std::make_unique<StemTrackImporter>(
+            ctl, StemPlacement{r->position, r->length, static_cast<std::uint16_t>(cap.audio.channels.size())});
+        return true;
+    };
 }
 
 }  // namespace sonora::ui
