@@ -57,6 +57,11 @@ add_executable(test_api_state_view tests/test_state_view.cpp)
 target_link_libraries(test_api_state_view PRIVATE sonora_api)
 add_test(NAME api_state_view COMMAND test_api_state_view)
 
+# Layout 9 (ADR-0244): the aux returns and the Master's chain.
+add_executable(test_api_state_view_buses tests/test_state_view_buses.cpp)
+target_link_libraries(test_api_state_view_buses PRIVATE sonora_api)
+add_test(NAME api_state_view_buses COMMAND test_api_state_view_buses)
+
 add_executable(test_api_fake_engine tests/test_fake_engine.cpp)
 target_link_libraries(test_api_fake_engine PRIVATE sonora_api_fake sonora_api_conformance
                                                    sonora_model)

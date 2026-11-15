@@ -238,7 +238,12 @@ namespace sonora::api {
 //   AutoMatch time, the audio device and the buffer (engine_settings.h). A
 //   peer of 70 or lower is refused at Hello, so an older engine never meets
 //   a type byte it would refuse as unknown.
-constexpr uint32_t kProtocolVersion = 71;
+// 74 (ADR-0244, reserved by the coordinator; 70 to 73 are other open work):
+//   an aux bus and the Master carry insert chains. The undo window's aux bus
+//   carries `inserts`, its edit state `master_inserts` (window format 22);
+//   AddInsert and MoveInsert may name an aux bus, or the Master as 0. The
+//   state block is layout 9. A peer of 73 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 74;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

@@ -24,6 +24,7 @@ set(SONORA_MODEL_SOURCES
   src/groups.cpp
   src/history.cpp
   src/insert_key.cpp
+  src/insert_strips.cpp
   src/local_edit.cpp
   src/midi_json.cpp
   src/model.cpp
@@ -120,6 +121,10 @@ add_test(NAME model_routing COMMAND test_model_routing)
 add_executable(test_model_output_paths tests/test_output_paths.cpp)
 target_link_libraries(test_model_output_paths PRIVATE sonora_model_audited)
 add_test(NAME model_output_paths COMMAND test_model_output_paths)
+# Aux and Master inserts (ADR-0244).
+add_executable(test_model_strip_inserts tests/test_strip_inserts.cpp)
+target_link_libraries(test_model_strip_inserts PRIVATE sonora_model_audited)
+add_test(NAME model_strip_inserts COMMAND test_model_strip_inserts)
 # Side-chain keys (ADR-0058).
 add_executable(test_model_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_model_insert_key PRIVATE sonora_model_audited)
