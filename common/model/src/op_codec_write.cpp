@@ -229,6 +229,8 @@ Value settings_value(const SessionSettings& s) {
     v.set("session_id", Value::string(s.session_id));
     Value& left = v.set("left_takes", Value::array());
     for (const std::string& path : s.left_takes) left.push(Value::string(path));
+    // Only a set key is written (ADR-0247), as in the file: one spelling of none.
+    if (s.key.set) v.set("key", Value::string(session_key_text(s.key)));
     return v;
 }
 

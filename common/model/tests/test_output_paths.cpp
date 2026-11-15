@@ -140,7 +140,7 @@ int test_codec_window_and_file() {
 
     // A file that says version 24 and holds the key is not a version 24 file.
     std::string old = file;
-    old.replace(old.find("\"sonora_session\": 28"), 20, "\"sonora_session\": 24");
+    old.replace(old.find("\"sonora_session\": 29"), 20, "\"sonora_session\": 24");
     CHECK(!deserialize(old, nope, le));
     CHECK(mentions(le.text(), "version 24 does not define"));
     return 0;

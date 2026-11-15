@@ -1495,6 +1495,7 @@ Rectangle {
                     { name: "editTempoUndo", label: "Undo Tempo", command: "tempo.undo", on: true },
                     { name: "editTempoRedo", label: "Redo Tempo", command: "tempo.redo", on: true },
                     { name: "editTempoTrack", label: "Tempo Track", command: "tempo.track", on: true },
+                    { name: "editSessionKey", label: "Session Key…", command: "session.key", on: true },
                     { name: "", label: "", command: "", on: false },
                     { name: "editGroupClips", label: "Group Clips", command: "clip.group", on: true },
                     { name: "editUngroupClips", label: "Ungroup Clips", command: "clip.ungroup", on: true },
@@ -1979,6 +1980,7 @@ Rectangle {
 
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
     TempoPanel { id: tempoPanel; shell: root.shell }
+    SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
     // --- Rename Track, Rename Region -----------------------------------------------
     // Asked for by track.rename or region.rename with no name (a double-click
@@ -2757,6 +2759,7 @@ Rectangle {
         function onColourRequested(track, current) { colourPalette.show(track, current) }
         function onClipGainRequested(current) { clipGainPanel.show(current) }
         function onTempoRequested(current) { tempoPanel.show(current) }
+        function onSessionKeyRequested(current) { sessionKeyPanel.show(current) }
         function onMarkerRequested(name, what, range) { markerPanel.show(name, what, range) }
     }
 }

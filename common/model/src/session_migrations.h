@@ -14,5 +14,7 @@ namespace sonora::model::detail {
 
 // v27 -> v28 (ADR-0245): an audio track may carry "record_safe".
 bool v27_to_v28(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+// v28 -> v29 (ADR-0247): the session may carry "key".
+bool v28_to_v29(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 
 }  // namespace sonora::model::detail

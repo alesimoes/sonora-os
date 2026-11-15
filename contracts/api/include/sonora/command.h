@@ -247,6 +247,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
          CommandDomain::Interface},
         {"tempo.track", CommandTarget::None, "Show or hide the tempo track", false,
          CommandDomain::Interface},
+        // The session key (ADR-0247), in the interface: a SetSettings with
+        // every Sonora Tuner's Key and Scale moved to it. Takes "A minor",
+        // "Bb major" or "none" and asks without one.
+        {"session.key", CommandTarget::None, "Set the session key the tuners follow", true,
+         CommandDomain::Interface},
         {"clip.gain_render", CommandTarget::None,
          "Render the selected clip's gain into a new file"},
         // Clip groups and loops (ADR-0052). Group joins the clips the range

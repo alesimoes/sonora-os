@@ -86,7 +86,9 @@ namespace sonora::model {
 // 28 (ADR-0245, record safe): an audio track may carry
 //    "record_safe": true, only when it is safe. An older file opens with no
 //    track safe.
-constexpr std::int64_t kFormatVersion = 28;
+// 29 (ADR-0247, session key): the session may carry "key", "A minor", only
+//    when it has one. An older file opens with no key.
+constexpr std::int64_t kFormatVersion = 29;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

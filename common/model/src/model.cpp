@@ -1526,6 +1526,11 @@ std::string settings_problem(const SessionSettings& s, std::string& where) {
             return "must be sorted, with no file twice";
         }
     }
+    const std::string key_why = session_key_problem(s.key);
+    if (!key_why.empty()) {
+        where = "key";
+        return key_why;
+    }
     where.clear();
     return {};
 }

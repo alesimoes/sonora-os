@@ -707,7 +707,7 @@ const std::array<Migration, kFormatVersion - 1> kMigrations{
     {v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9,
      v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
      v16_to_v17, v17_to_v18, v18_to_v19, v19_to_v20, carried, carried, v22_to_v23, v23_to_v24, v24_to_v25,
-     v25_to_v26, v26_to_v27, detail::v27_to_v28}};
+     v25_to_v26, v26_to_v27, detail::v27_to_v28, detail::v28_to_v29}};
 
 bool migrate(Value& root, std::int64_t from, std::vector<Repair>& repairs,
              std::string& error) {
@@ -1193,6 +1193,11 @@ bool read_settings(Reader& rd, const Value& root, SessionSettings& s) {
         const Value& e = left->items()[i];
         if (!e.is_string()) return rd.fail(e, index_path("left_takes", i), "must be a string");
         s.left_takes.push_back(e.text());
+    }
+    if (const Value* key = root.find("key")) {
+        if (!key->is_string() || !read_canonical_key(key->text(), s.key)) {
+            return rd.fail(*key, "key", "must be a tonic and a mode, as \"A minor\" or \"C# major\"");
+        }
     }
     std::string where;
     return rd.checked(detail::settings_problem(s, where), root, "", where);
@@ -2414,6 +2419,8 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
     root.set("session_id", Value::string(s.settings.session_id));
     Value& left = root.set("left_takes", Value::array());
     for (const std::string& path : s.settings.left_takes) left.push(Value::string(path));
+    // Only when set (ADR-0247), so a file has one way to say no key.
+    if (s.settings.key.set) root.set("key", Value::string(session_key_text(s.settings.key)));
     return json::write(root, out, error);
 }
 
@@ -2474,7 +2481,7 @@ bool deserialize(std::string_view bytes, Loaded& out, LoadError& error,
                   "sample_rate", "audio_format", "timecode", "tempo", "transport",
                   "monitor_bus", "sources", "midi_sources", "tracks", "buses", "markers",
                   "session_id", "left_takes"},
-                 {"groups", "vcas", "folders"})) {
+                 {"groups", "vcas", "folders", "key"})) {
         return false;
     }
     Loaded loaded;
