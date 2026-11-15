@@ -108,7 +108,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/audio_importer.h src/audio_importer.cpp
 )
 if(NOT TARGET sonora_ui_edit_tools)
-  add_subdirectory(${CMAKE_SOURCE_DIR}/ui/qt/edit_tools ${CMAKE_BINARY_DIR}/ui/qt/edit_tools)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/ui/edit_tools ${CMAKE_BINARY_DIR}/ui/edit_tools)
 endif()
 target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
 
