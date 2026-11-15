@@ -38,7 +38,7 @@ Item {
         Row {
             id: toolRow
             anchors { left: parent.left; leftMargin: Theme.space4; verticalCenter: parent.verticalCenter }
-            spacing: Theme.space4
+            spacing: Theme.space2
 
             // Edit modes, in the order an engineer's F1-F4 reach them.
             Row {
@@ -79,15 +79,15 @@ Item {
                 }
                 SButton {
                     text: edit.session.gridValue
-                    implicitWidth: 52
+                    implicitWidth: 46
                     bold: false
                     onClicked: edit.session.cycleGrid()
                 }
-            }
-            NudgeButton {
-                anchors.verticalCenter: parent.verticalCenter
-                label: edit.session.nudgeValue
-                onCycle: edit.session.cycleNudge()
+                NudgeButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    label: edit.session.nudgeValue
+                    onCycle: edit.session.cycleNudge()
+                }
             }
             // The shapes the no-dialog fade keys make, shown because a key
             // that makes an unseen shape would be guessing on the operator's
