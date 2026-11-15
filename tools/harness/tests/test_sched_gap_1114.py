@@ -141,6 +141,12 @@ class HoldOnClosedFeatureIsReleased(ts.Case):
     def held_on(self, dep_state):
         s = self.o.store
         s.add_feature("sel", "daw")
+        if dep_state == "closed":
+            # Its closure was batched: the work is on main.
+            s.add_task("sel.ui", "daw", "ui-engineer", feature_id="sel",
+                       files=["ui/sel/**"])
+            s.advance("sel.ui", "closed", note="closure recorded; no PR "
+                      "(batched in the closures PR)")
         s.set_feature("sel", state=dep_state)
         s.add_feature("st", "daw", branch="feat/st", plan_path="p.md")
         s.add_task("st.bind", "daw", "ui-engineer", feature_id="st",
