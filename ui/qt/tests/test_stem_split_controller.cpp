@@ -191,9 +191,31 @@ int test_real_importer_adds_tracks_beside_source() {
     return 0;
 }
 
+int test_session_capture_open_for_region_and_refusal() {
+    ModelDocument doc(one_clip_session());
+    EditController ctl(doc);
+    stems::FakeStemWriter w;
+    StemSplitController c(w, fake_factory(), session_stem_capture(ctl, [] { return std::string(); }));
+    c.setHasRegion([&ctl] { return session_has_region(ctl); });
+    CHECK(!c.hasRegion());
+    // No region selected: refused, held, and cleared when the dialog reopens.
+    CHECK(!c.start());
+    CHECK(c.notice() == "Select a region to split into stems");
+    c.open();
+    CHECK(c.notice().isEmpty());
+    // A region is selected but the session has no folder to read it from.
+    ctl.select_track(0);
+    CHECK(ctl.select_region(10));
+    CHECK(c.hasRegion());
+    CHECK(!c.start());
+    CHECK(c.notice() == "Open a session with recorded audio to split");
+    return 0;
+}
+
 }  // namespace
 
 int main() {
+    if (int r = test_session_capture_open_for_region_and_refusal()) return r;
     if (int r = test_success_adds_stems()) return r;
     if (int r = test_cancel_adds_nothing()) return r;
     if (int r = test_failure_adds_nothing_and_is_held()) return r;
