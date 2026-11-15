@@ -187,6 +187,11 @@ def _why_not_launched(sv, t, now):
         return f"cap {sv.o.cfg.cap} reached"
     if t.get("not_before", 0) > now:
         return f"backoff until +{_hms(t['not_before'] - now)}"
+    # The task's own reason first: the track's gap speaks for engineer
+    # floors, not for a qa, integrating or dependency-bound task (2026-11-14).
+    why = (getattr(sv.o, "last_why", None) or {}).get(t["id"])
+    if why:
+        return f"not launched: {why}"
     gap = sv.o.last_gaps.get(t.get("track")) if hasattr(sv.o, "last_gaps") \
         else None
     return f"scheduler gap: {gap}" if gap else \

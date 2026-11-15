@@ -15,6 +15,15 @@ def live(tasks):
     return [t for t in tasks if t["state"] not in RETIRED]
 
 
+def pending(tasks):
+    """The live tasks whose work has not merged yet. A slice merged in an
+    earlier round is done for good: it never runs, integrates or opens a PR
+    again, so it must not stand for its feature or keep the feature from
+    being ready. 2026-11-14: system.hardening.ro_root.closure (added after
+    .docs merged in #730) sat integrating 9 h behind the merged .docs."""
+    return [t for t in live(tasks) if t["state"] != "merged"]
+
+
 def by_feature(tasks):
     """{feature id (or the task's own id): live work tasks}, in task order."""
     out = {}

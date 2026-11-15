@@ -86,6 +86,7 @@ class Orchestrator:
         self.dry_logged = set()
         self.last_gaps = {}
         self.last_holds = {}
+        self.last_why = {}   # task id -> why the scheduler did not launch it
         self.flow = Flow(self)
         self.train = Train(self)
         # The watchdog over runs, lock, queues, PRs and disk; the tests hand
@@ -247,6 +248,7 @@ class Orchestrator:
         ) or scheduler.Plan()
         self.last_gaps = plan.gaps
         self.last_holds = plan.holds
+        self.last_why = plan.why
         if self.shadow:
             self.shadow.record(self.store.tasks(), plan.launches,
                                self.cfg.floors)
@@ -817,7 +819,7 @@ class Orchestrator:
 
     def _ready_features(self):
         for f in self.store.features():
-            ts = siblings.live(self._feature_tasks(f["id"]))
+            ts = siblings.pending(self._feature_tasks(f["id"]))
             if ts and not f["pr"] and all(
                     x["state"] == "integrating" and x["integrated"]
                     for x in ts):
