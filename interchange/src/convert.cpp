@@ -9,6 +9,7 @@
 #include "sonora/interchange/interchange.h"
 #include "sonora/interchange/omf_import.h"
 #include "convert_ptx.h"
+#include "essence_lookup.h"
 
 namespace sonora::interchange {
 
@@ -50,42 +51,6 @@ bool has_ext(const std::string& p, const char* ext) {
            });
 }
 
-// An AAF that points at "../res/x.wav" loses that directory when the mapper
-// rewrites a path outside the session; the file is then looked for by name in
-// the AAF's folder, its parent and their direct subfolders. Bounded, because
-// the folder is the user's own but the count is not ours to trust.
-bool find_by_name(const fs::path& root, const std::string& base, fs::path& found) {
-    std::error_code ec;
-    int seen = 0;
-    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
-         !ec && it != end; it.increment(ec)) {
-        if (++seen > 2000) return false;
-        if (it.depth() >= 2) it.disable_recursion_pending();
-        if (it->path().filename() == base && it->is_regular_file(ec)) {
-            found = it->path();
-            return true;
-        }
-    }
-    return false;
-}
-
-// The mapper names a source "Audio Files/<name>"; the file itself sits beside
-// the .aaf, in its own Audio Files/ or Media/, at the path the AAF gave, or
-// (last resort) under a neighbouring folder such as res/.
-bool find_essence(const fs::path& aaf_dir, const std::string& rel, fs::path& found) {
-    const std::string base = fs::path(rel).filename().string();
-    for (const fs::path& c : {aaf_dir / rel, aaf_dir / base, aaf_dir / "Audio Files" / base,
-                              aaf_dir / "Media" / base}) {
-        std::error_code ec;
-        if (fs::is_regular_file(c, ec)) {
-            found = c;
-            return true;
-        }
-    }
-    return find_by_name(aaf_dir, base, found) ||
-           (aaf_dir.has_parent_path() && find_by_name(aaf_dir.parent_path(), base, found));
-}
-
 // A missing file is an error naming it, never a silent gap.
 bool copy_essence(const std::string& aaf, const std::string& dest, const model::Snapshot& snap,
                   std::string& error, const fs::path& extra_dir = {}) {
@@ -95,9 +60,15 @@ bool copy_essence(const std::string& aaf, const std::string& dest, const model::
     for (const model::Source& s : snap.sources->sources) {
         if (s.kind != model::SourceKind::Imported) continue;
         fs::path from;
-        if (!find_essence(aaf_dir, s.path, from) &&
-            (extra_dir.empty() || !find_essence(extra_dir, s.path, from))) {
-            error = "essence file not found: " + s.path;
+        std::string detail;
+        // Media the importer itself extracted (extra_dir) is authoritative: it
+        // comes from this file, whatever else sits near the input.
+        EssenceFind fr = extra_dir.empty() ? EssenceFind::Missing
+                                           : find_essence(extra_dir, s.path, from, detail);
+        if (fr == EssenceFind::Missing) fr = find_essence(aaf_dir, s.path, from, detail);
+        if (fr != EssenceFind::Found) {
+            error = fr == EssenceFind::Ambiguous ? "essence file ambiguous: " + detail
+                                                : "essence file not found: " + s.path;
             return false;
         }
         const fs::path to = folder / fs::path(s.path);

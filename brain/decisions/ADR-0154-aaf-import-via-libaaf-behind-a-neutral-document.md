@@ -109,9 +109,10 @@ file shows a construct it cannot hold.
   on the second clip). Volume envelopes, clip mute, fader automation, markers and
   video tracks are reported in `unmapped`, not carried.
 - **Essence lookup.** A path outside the session ("../res/x.wav") is rewritten by the
-  mapper to `Audio Files/x.wav`; `sonora-convert` now also finds the file by name
-  in the AAF's folder, its parent and their direct subfolders (bounded to 2000
-  entries). A same-named file in a neighbouring folder could be picked by mistake.
+  mapper to `Audio Files/x.wav`. `sonora-convert` tries the exact and same-folder
+  candidates first, then searches the AAF's own folder tree (two levels) by name.
+  It never searches the parent folder (another session's media shares Pro Tools
+  names), and two matches are an error naming both, not a pick (`essence_lookup`).
 - **Still open.** Media Composer essence is Avid MXF, which the importer cannot
   read: those AAFs import as a document, not as audio. Fade shape (linear/power) and
   the gain round trip back out (export) are not checked. The tests that need libaaf

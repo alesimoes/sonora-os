@@ -8,6 +8,7 @@ add_library(sonora_interchange STATIC
   src/aaf_map_util.cpp
   src/aaf_rational.cpp
   src/convert.cpp
+  src/essence_lookup.cpp
   src/session_io.cpp
   src/smf_export.cpp
   src/smf_import.cpp
@@ -30,6 +31,11 @@ add_executable(test_aaf_contract tests/test_aaf_contract.cpp)
 target_link_libraries(test_aaf_contract PRIVATE sonora_interchange)
 target_include_directories(test_aaf_contract PRIVATE tests)
 add_test(NAME aaf_contract COMMAND test_aaf_contract)
+
+add_executable(test_essence_lookup tests/test_essence_lookup.cpp)
+target_link_libraries(test_essence_lookup PRIVATE sonora_interchange)
+target_include_directories(test_essence_lookup PRIVATE src)
+add_test(NAME essence_lookup COMMAND test_essence_lookup)
 
 # AAF mapper on hand-built documents: 25 fps, transition, filler, missing UMID,
 # overlap refused.
