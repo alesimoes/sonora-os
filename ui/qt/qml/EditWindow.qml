@@ -49,7 +49,7 @@ Item {
                     SButton {
                         required property var modelData
                         text: modelData[0]
-                        implicitWidth: 54
+                        implicitWidth: 48
                         active: edit.session.editMode === modelData[0]
                         onClicked: edit.shell.invoke(modelData[1], -1)
                     }
@@ -63,7 +63,7 @@ Item {
                     SButton {
                         required property var modelData
                         text: modelData[0]
-                        implicitWidth: 50
+                        implicitWidth: 44
                         active: edit.session.tool === modelData[0]
                         onClicked: edit.shell.invoke(modelData[1], -1)
                     }

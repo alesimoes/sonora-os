@@ -10,7 +10,7 @@ Rectangle {
     id: root
     property string label: "GRID"
     signal cycle()
-    implicitWidth: 50
+    implicitWidth: 44
     implicitHeight: 24
     width: implicitWidth
     height: implicitHeight
