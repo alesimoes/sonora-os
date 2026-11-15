@@ -888,6 +888,13 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
     // A Save that renamed or moved the folder: a restart from now on names
     // the new one.
     follow_session_dir();
+    // Loud once per rise: the rings were refused a lock (ADR-0237).
+    if (supervisor_ && supervisor_->region_lock_failures() > memlock_said_) {
+        memlock_said_ = supervisor_->region_lock_failures();
+        const std::string text = memlock_failure_notice(memlock_said_);
+        std::fprintf(stderr, "sonora: %s\n", text.c_str());
+        hold(0, text);
+    }
     // A probe that finished lets the chains waiting on it start.
     const bool probes_moved = poll_probes();
     start_probes();
