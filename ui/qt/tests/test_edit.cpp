@@ -2063,7 +2063,14 @@ int test_save_failures() {
     wide_session.setSessionsDir(dir.path());
     OK(!wide_session.saveSession(why) && contains(why, "bytes"));
     // The longest name the rule allows saves, temporary file and all.
-    for (const QString& longest : {QString(80, QChar(0x97F3)), QString(241, QLatin1Char('a'))}) {
+    // Windows paths stop at MAX_PATH (260), and the session folder and file both carry
+    // the name, so 241 ASCII characters cannot fit there; 80 is the longest that does.
+#ifdef _WIN32
+    constexpr int kLongAscii = 80;
+#else
+    constexpr int kLongAscii = 241;
+#endif
+    for (const QString& longest : {QString(80, QChar(0x97F3)), QString(kLongAscii, QLatin1Char('a'))}) {
         ModelDocument ok_doc(named_session(""));
         ok_doc.set_saver(engine_saver());
         SessionSettings s = ok_doc.snapshot().settings;

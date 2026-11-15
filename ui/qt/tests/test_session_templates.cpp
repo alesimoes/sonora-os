@@ -9,6 +9,8 @@
 // the template's folder. On FakeEngine, through the replica: the Save As is
 // sent only once the engine has taken the Load, and never after a refused
 // one.
+#include <filesystem>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -223,7 +225,8 @@ int the_save_as_waits_for_the_load() {
     const QString gig = QDir(r.sessions.path()).filePath(QStringLiteral("Gig/Gig.sonora"));
     CHECK(r.fake.saves() == saves + 1);
     CHECK(QFileInfo(gig).isFile());
-    CHECK(r.fake.folder() == QFileInfo(gig).absolutePath().toStdString());
+    CHECK(std::filesystem::path(r.fake.folder()) ==
+          std::filesystem::path(QFileInfo(gig).absolutePath().toStdString()));
     CHECK(r.session.sessionFile() == gig);
     CHECK(r.session.engineFolder() == QFileInfo(gig).absolutePath());
     CHECK(r.doc.snapshot().settings.name == "Gig");

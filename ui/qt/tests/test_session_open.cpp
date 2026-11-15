@@ -6,6 +6,8 @@
 // runs in the refused session's folder. Both Open refusals (the engine's,
 // and the interface's own over the size a Load can carry) are held notices,
 // not a status line that clears before the operator has looked.
+#include <filesystem>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -329,7 +331,7 @@ int an_unsaved_recording_is_listed_and_opened() {
     CHECK(r.session.openRecording(folder, false));
     r.settle();
     CHECK(r.doc.in_flight() == 0);
-    CHECK(r.fake.folder() == folder.toStdString());
+    CHECK(std::filesystem::path(r.fake.folder()) == std::filesystem::path(folder.toStdString()));
     CHECK(r.session.engineFolder() == folder);
     CHECK(r.session.sessionFile().isEmpty());
     CHECK(r.doc.snapshot().edit->tracks.size() == tracks);
