@@ -34,6 +34,8 @@ const char* tool_name(Tool t) {
         case Tool::Select: return "Select";
         case Tool::Grab: return "Grab";
         case Tool::Pencil: return "Pencil";
+        case Tool::Zoomer: return "Zoomer";
+        case Tool::Scrubber: return "Scrubber";
     }
     return "";
 }

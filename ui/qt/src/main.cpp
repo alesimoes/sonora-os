@@ -831,7 +831,14 @@ int main(int argc, char** argv) {
     };
     plugin_sinks.frame = [&inserts](const EngineFrame& f, bool alive) { inserts.onFrame(f, alive); };
     plugin_sinks.telemetry = [&inserts](const api::PluginTelemetry& t) { inserts.onTelemetry(t); };
+    plugin_sinks.editor = [&inserts](const EngineEvent& e) { inserts.onEditorEvent(e); };
     model.setPluginSinks(std::move(plugin_sinks));
+    inserts.setEditorLink(
+        [&engine](const std::string& c, const CommandContext& ctx) { return engine.send(c, ctx); },
+        [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityPluginEditor) != caps.end();
+        });
     LoudnessModel loudness(
         // A sent command answers later, on the status line; invokeWith
         // returns true only for the interface's own, so it says nothing here.

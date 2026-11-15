@@ -94,6 +94,8 @@ bool EditController::press(double x, double y, std::string& why) {
             }
             break;
         case Tool::Select:
+        case Tool::Zoomer:
+        case Tool::Scrubber:  // handled by view_press
         case Tool::Pencil: break;  // off a clip and off a lane the Pencil selects time
     }
 

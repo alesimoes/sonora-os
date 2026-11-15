@@ -446,8 +446,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // amendment of 2026-11-03); the list is kept across starts.
         {"plugin.block", CommandTarget::None, "Never run this plug-in", true},
         {"plugin.unblock", CommandTarget::None, "Allow a blocked plug-in again", true},
-        // Argument: "<slot> <parent token>", the slot 0..9 (A..J) and the
-        // window to parent the editor to, opaque, empty on the appliance.
+        // Protocol 73 (ADR-0088, api/plugin_editor.h). Argument: the slot,
+        // 0..9 (A..J), alone: editors are parentless toplevels, so no parent
+        // window is named. The reply says whether a host was asked; the
+        // outcome is a PluginEditor event.
         {"plugin.editor.open", CommandTarget::Track, "Open a plugin's own editor", true},
         {"plugin.editor.close", CommandTarget::Track, "Close a plugin's own editor", true},
         {"plugin.retry", CommandTarget::Track,

@@ -79,6 +79,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_controller.h src/edit_controller.cpp src/edit_controller_detail.h
   src/edit_gestures.cpp
   src/edit_loop_handle.h src/edit_loop_handle.cpp
+  src/view_tool_gestures.cpp
   src/edit_separate.cpp
   src/edit_clipboard_ops.cpp
   src/edit_session_import.cpp
@@ -106,11 +107,15 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/timeline_scene.h src/timeline_scene.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
-target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core)
+if(NOT TARGET sonora_ui_edit_tools)
+  add_subdirectory(${CMAKE_SOURCE_DIR}/ui/edit_tools ${CMAKE_BINARY_DIR}/ui/edit_tools)
+endif()
+target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
+  src/insert_editor_controller.h src/insert_editor_controller.cpp
   src/send_controller.h src/send_controller.cpp
 )
 target_link_libraries(sonora_ui_inserts PUBLIC sonora_ui_core)
@@ -136,6 +141,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/track_views.h src/track_views.cpp src/track_row_geometry.h
   src/track_view_model.h src/track_view_model.cpp
   src/preferences.h src/preferences.cpp
+  src/automatch_preference.h src/automatch_preference.cpp
   src/transport_prefs.h src/transport_prefs.cpp
   src/import_model.h src/import_model.cpp
   src/session_import_model.h src/session_import_model.cpp
@@ -171,7 +177,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_vcas.cpp
   src/mix_groups.cpp
   src/send_model.h src/send_model.cpp
-  src/insert_model.h src/insert_model.cpp
+  src/insert_model.h src/insert_model.cpp src/insert_model_editor.cpp
   src/loudness_model.h src/loudness_model.cpp
   src/step_sequencer_model.h src/step_sequencer_model.cpp
   src/plugin_favourites.h src/plugin_favourites.cpp
@@ -197,8 +203,9 @@ set(SONORA_UI_QML_FILES
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/SoloButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
-  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
+  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
+  qml/EditorStatusBanner.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -280,6 +287,11 @@ add_test(NAME ui_edit COMMAND test_ui_edit)
 add_executable(test_ui_file_peaks tests/test_file_peaks.cpp)
 target_link_libraries(test_ui_file_peaks PRIVATE sonora_ui_core sonora_audiofile)
 add_test(NAME ui_file_peaks COMMAND test_ui_file_peaks)
+
+add_executable(test_view_tools tests/test_view_tools.cpp)
+target_link_libraries(test_view_tools PRIVATE sonora_ui_edit Qt6::Gui)
+add_test(NAME test_view_tools COMMAND test_view_tools)
+set_tests_properties(test_view_tools PROPERTIES LABELS ui ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_strip_silence tests/test_strip_silence.cpp)
 target_link_libraries(test_ui_strip_silence PRIVATE sonora_ui_edit Qt6::Gui)
@@ -469,6 +481,11 @@ add_executable(test_ui_preferences_engine_settings tests/test_preferences_engine
 target_link_libraries(test_ui_preferences_engine_settings PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_preferences_engine_settings COMMAND test_ui_preferences_engine_settings)
 set_tests_properties(ui_preferences_engine_settings PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Preferences AutoMatch field (ADR-0233): range, send on change and hello.
+add_executable(test_ui_preferences_automatch tests/test_preferences_automatch.cpp)
+target_link_libraries(test_ui_preferences_automatch PRIVATE sonora_ui_session Qt6::Test)
+add_test(NAME ui_preferences_automatch COMMAND test_ui_preferences_automatch)
+set_target_properties(test_ui_preferences_automatch PROPERTIES AUTOMOC ON)
 # Click / Count Off at start (ADR-0075): the pure plan and the version-1 file.
 add_executable(test_ui_transport_prefs tests/test_transport_prefs.cpp)
 target_link_libraries(test_ui_transport_prefs PRIVATE sonora_ui_session Qt6::Test)
@@ -534,6 +551,15 @@ set_tests_properties(ui_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscree
 add_executable(test_ui_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_ui_insert_key PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_key COMMAND test_ui_insert_key)
+
+# A plug-in's own editor from the insert panel (ADR-0088) on FakeEngine: open,
+# raise, a failure's held banner with the generic controls offered, a host
+# that stopped, a closed editor, a new connection's replay; then the panel's
+# Editor button and banner loaded offscreen.
+add_executable(test_ui_insert_editor tests/test_insert_editor.cpp)
+target_link_libraries(test_ui_insert_editor PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_insert_editor COMMAND test_ui_insert_editor)
+set_tests_properties(ui_insert_editor PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The plug-in manager (ADR-0065) on FakeEngine: the catalog's three kinds of
 # entry, the filters, block and unblock round-tripping through the engine's

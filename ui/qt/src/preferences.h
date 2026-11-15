@@ -14,6 +14,7 @@
 #include <string>
 
 #include "edit_controller.h"
+#include "nudge_value.h"
 #include "time_format.h"
 #include "sonora/api/engine_settings.h"
 
@@ -23,6 +24,8 @@ struct Preferences {
     TimeFormat counter = TimeFormat::BarsBeats;
     GridValue grid = GridValue::Beat;
     EditMode mode = EditMode::Slip;
+    // Version 3: how far Nudge moves by default (ADR-0149).
+    NudgeValue nudge = NudgeValue::FollowGrid;
     // Version 2. Toggles on the wire, so they are applied by comparing with
     // the state block (transport_prefs.h), never by blind toggling.
     bool click_at_start = false;

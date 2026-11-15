@@ -180,6 +180,11 @@ enum class EngineEventKind {
     Consolidate,   // protocol 52: take = progress in thousandths, insert = the track, flags = api::kConsolidate*
     Bounce,
     Render,
+    // Protocol 73 (ADR-0088): an insert's own editor changed state; take =
+    // the slot, insert = the insert, flags = api::PluginEditorStatus, track =
+    // the track's index, text = the reason of a Failed or of a Closed the
+    // engine caused.
+    PluginEditor,
 };
 
 // api::EngineEvent: a discrete fact, in the order the engine said it.
@@ -193,6 +198,7 @@ struct EngineEvent {
                           // SessionFolder: the folder; Latency: the probe's words
     uint32_t flags = 0;   // SessionFolder: api::kFolder* bits; Latency: api::latency_flags();
                           // Bounce: an api::BounceState
+    int32_t track = -1;   // PluginEditor: the track's index; -1 for the others
 };
 
 // api::CommandReply.

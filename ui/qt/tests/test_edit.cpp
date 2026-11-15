@@ -452,6 +452,13 @@ int test_controller() {
     OK(c.nudge(1, why));
     OK(region(doc.snapshot(), 10)->position == kBar + kBeat);
     OK(c.nudge(-1, why));
+    // The nudge value, not the grid, sets the step once it is chosen.
+    c.set_nudge_value(NudgeValue::Ms10);
+    OK(c.nudge(1, why));
+    OK(region(doc.snapshot(), 10)->position ==
+       kBar + nudge_ms_frames(10, doc.snapshot().settings.sample_rate));
+    OK(c.undo(why));
+    c.set_nudge_value(NudgeValue::FollowGrid);
     OK(c.clear(why));
     OK(region(doc.snapshot(), 10) == nullptr);
     OK(c.selection().region == kNoId);

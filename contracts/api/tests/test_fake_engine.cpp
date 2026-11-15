@@ -570,9 +570,10 @@ void bounce_events() {
     FakeEngine e(cfg);
     std::string error;
     CHECK(e.connect(error));
-    CHECK(e.hello().capabilities.size() == 4 && e.hello().capabilities[1] == kCapabilityBounce &&
+    CHECK(e.hello().capabilities.size() == 5 && e.hello().capabilities[1] == kCapabilityBounce &&
           e.hello().capabilities[2] == kCapabilityRender &&
-          e.hello().capabilities[3] == kCapabilityStems);
+          e.hello().capabilities[3] == kCapabilityStems &&
+          e.hello().capabilities[4] == kCapabilityPluginEditor);
     Inbox in;
     const auto run = [&](const char* id, const char* arg) {
         CommandRequest r;

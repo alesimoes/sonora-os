@@ -222,6 +222,8 @@ public:
         std::function<void(const EngineFrame&, bool alive)> frame;
         // One frame of a plugin's telemetry (ADR-0057), as the engine sent it.
         std::function<void(const api::PluginTelemetry&)> telemetry;
+        // A PluginEditor event (ADR-0088), for the insert panel's banner.
+        std::function<void(const EngineEvent&)> editor;
     };
     void setPluginSinks(PluginSinks s) { plugin_sinks_ = std::move(s); }
     // The master's loudness (LoudnessModel), at the state rate, alive or
