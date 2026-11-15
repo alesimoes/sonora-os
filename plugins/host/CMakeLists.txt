@@ -64,11 +64,20 @@ target_link_libraries(sonora_plugin_loader PUBLIC sonora_plugin_ipc ${CMAKE_DL_L
 add_library(sonora_vstpreset STATIC src/vstpreset.h src/vstpreset.cpp src/vstpreset_info.cpp)
 target_include_directories(sonora_vstpreset PUBLIC src)
 
+# The host's own confinement (ADR-0237); a no-op stub off Linux.
+add_library(sonora_plugin_sandbox STATIC src/sandbox.h)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(sonora_plugin_sandbox PRIVATE src/linux/sandbox_linux.cpp)
+else()
+  target_sources(sonora_plugin_sandbox PRIVATE src/sandbox_none.cpp)
+endif()
+target_include_directories(sonora_plugin_sandbox PUBLIC src)
+
 add_executable(sonora-plugin-host src/main.cpp src/processor.h src/chain.cpp src/chain.h
                src/lv2_host.cpp src/lv2_host.h src/lv2_worker.cpp src/lv2_worker.h
                src/state_paths.cpp src/state_paths.h src/control.cpp src/control.h
                src/lv2_presets.cpp src/lv2_presets.h)
-target_link_libraries(sonora-plugin-host PRIVATE sonora_vstpreset sonora_plugin_ipc sonora_plugin_loader
+target_link_libraries(sonora-plugin-host PRIVATE sonora_plugin_sandbox sonora_vstpreset sonora_plugin_ipc sonora_plugin_loader
                       sonora_urid_map sonora_plugin_host_control sonora_plugin_probe_record PkgConfig::LILV)
 # sonora_host_telemetry_take (loader.h) must be visible to the plugin libraries.
 set_target_properties(sonora-plugin-host PROPERTIES ENABLE_EXPORTS ON)
@@ -117,6 +126,11 @@ target_include_directories(test_state_paths PRIVATE src)
 target_link_libraries(test_state_paths PRIVATE sonora_plugin_host_control PkgConfig::LILV)
 add_test(NAME plugins_host_state_copy_caps COMMAND test_state_paths)
 set_tests_properties(plugins_host_state_copy_caps PROPERTIES LABELS plugins)
+
+add_executable(test_sandbox tests/test_sandbox.cpp)
+target_link_libraries(test_sandbox PRIVATE sonora_plugin_sandbox)
+add_test(NAME plugin_host_sandbox COMMAND test_sandbox)
+set_tests_properties(plugin_host_sandbox PROPERTIES LABELS plugins)
 
 add_executable(test_urid_map tests/test_urid_map.cpp)
 target_link_libraries(test_urid_map PRIVATE sonora_urid_map Threads::Threads)

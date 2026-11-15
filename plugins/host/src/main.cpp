@@ -101,6 +101,7 @@
 #include "loader.h"
 #include "lv2_host.h"
 #include "lv2_presets.h"
+#include "sandbox.h"
 #include "state_paths.h"
 #include "vstpreset.h"
 #include "sonora/plugin/host_control.h"
@@ -1750,6 +1751,13 @@ int main(int argc, char** argv) {
         return plugin::kHostExitClean;
     }
     // Before any plugin code loads, and inherited by the --list scan children.
+    // A host that cannot confine itself must not run third-party code.
+    if (const plugin::SandboxStatus sb = plugin::apply_sandbox(); !sb.ok) {
+        std::fprintf(stderr, "sonora-plugin-host: cannot apply the sandbox (%s); refusing to run
+",
+                     sb.error.c_str());
+        return plugin::kHostExitUsage;
+    }
     no_core_dumps();
     if (o.list) {
         if (!die_with_parent(o.engine_pid)) {
