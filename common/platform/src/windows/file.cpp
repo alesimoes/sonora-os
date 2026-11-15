@@ -6,6 +6,8 @@
 #include "sonora/platform/file.h"
 
 #include <cerrno>
+#include <cstdio>
+#include <io.h>
 #include <string>
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -45,6 +47,28 @@ int errno_of(DWORD win_error) {
 }
 
 }  // namespace
+
+// "x" refuses an existing name; "N" keeps the handle from a child process
+// (the CRT's counterpart of O_CLOEXEC, set in the open itself).
+std::FILE* create_exclusive(const std::string& path) {
+    const std::wstring wide = widen(path);
+    if (wide.empty()) {
+        errno = ENOENT;
+        return nullptr;
+    }
+    return ::_wfopen(wide.c_str(), L"wbxN");
+}
+
+bool sync_data(std::FILE* f) {
+    if (std::fflush(f) != 0) return false;
+    const intptr_t h = ::_get_osfhandle(::_fileno(f));
+    if (h == -1) return false;
+    if (::FlushFileBuffers(reinterpret_cast<HANDLE>(h)) != 0) return true;
+    // A handle that cannot be flushed (a pipe, a device) has nothing more to give.
+    if (::GetLastError() == ERROR_INVALID_FUNCTION) return true;
+    errno = errno_of(::GetLastError());
+    return false;
+}
 
 bool sync_directory(const std::string& path) {
     const std::wstring wide = widen(path);
