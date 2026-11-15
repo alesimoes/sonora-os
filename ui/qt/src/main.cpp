@@ -50,6 +50,11 @@
 #include "track_view_model.h"
 #include "track_views.h"
 #include "transport_model.h"
+// Only where ui/pitch is configured (the Linux build), as the pitch scenes.
+#if __has_include("sonora/ui_pitch/pitch_panel.h")
+#include "pitch_panel_hookup.h"
+#define SONORA_UI_PITCH_ENTRY 1
+#endif
 
 using namespace sonora;
 using namespace sonora::ui;
@@ -925,6 +930,9 @@ int main(int argc, char** argv) {
     stem_split.setHasRegion(
         [&session] { return sonora::ui::session_has_region(session.controller()); });
     view.rootObject()->setProperty("stemSplit", QVariant::fromValue(&stem_split));
+#ifdef SONORA_UI_PITCH_ENTRY
+    const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model.engineAdapter());
+#endif
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     // One line, for the boot-time check (ADR-0010 migration, stage 1).

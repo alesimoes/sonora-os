@@ -66,6 +66,10 @@ window hook and menu entry (EditWindow.qml, scene files) are claimed by other fe
 first PR ships the module, the panel and screenshots, and the one-line hook follows once
 they free (PR title says partial).
 
+Amendment 2026-11-15 (UI): the panel is reachable from the Edit window, as an "Edit pitch…" item
+in the track playlist menu (PitchPanelController, ui/qt): hidden when the engine does not
+advertise pitch edit, disabled with no region selected; Apply still has no engine reply path.
+
 ## Alternatives rejected
 - Live non-destructive pitch (format bump, shifter near the audio thread, unmeasured CPU).
 - A new `audio.pitch` command: forces edits to `command.h` and the fake engine, both
