@@ -12,10 +12,16 @@ printf '#!/bin/sh\necho "Python was not found" >&2\nexit 9\n' >"$TMP/stub/python
 chmod +x "$TMP/stub/python3"
 echo '{"scope":"some","targets":["a","b"],"ctest_regex":"^x$"}' >"$TMP/plan.json"
 
+# A real interpreter shim behind the stub, whatever the host calls its Python.
+# shellcheck source=tools/lib/python.sh
+. "$ROOT/tools/lib/python.sh"
+REAL="$(find_python)" || fail "no working python on this host"
+mkdir "$TMP/real"
+printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v "$REAL")" >"$TMP/real/python"
+chmod +x "$TMP/real/python"
+
 (
-  PATH="$TMP/stub:$PATH"
-  # shellcheck source=tools/lib/python.sh
-  . "$ROOT/tools/lib/python.sh"
+  PATH="$TMP/stub:$TMP/real:$PATH"
   [[ "$(find_python)" != python3 ]] || fail "picked the failing python3 stub"
   [[ "$(plan_field "$TMP/plan.json" 'd["scope"]')" == some ]] || fail "scope not read"
   [[ "$(plan_field "$TMP/plan.json" '" ".join(d["targets"])')" == "a b" ]] || fail "targets not read"

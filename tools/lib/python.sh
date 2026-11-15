@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Source me. find_python prints a Python 3 that really runs. On Windows
 # `python3` can be the Microsoft Store stub: on PATH, but it fails, so each
@@ -15,6 +16,7 @@ find_python() {
 }
 
 # plan_field FILE EXPR: evaluate EXPR on the parsed JSON `d`; fails loudly.
+# EXPR is eval-ed: pass a constant written in the script, never external text.
 plan_field() {
   local py
   py="$(find_python)" || return 1

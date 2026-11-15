@@ -161,8 +161,10 @@ fi
 SUMMARY_TITLE="Build + test"
 if [[ "$RTSAN" == 1 && "$PLAN_ONLY" == 1 ]]; then SUMMARY_TITLE="RTSan"; fi
 summary() {
-  [[ -z "${GITHUB_STEP_SUMMARY:-}" ]] ||
-    "$(find_python)" "$ROOT/tools/micro_summary.py" "$OUT" "$SUMMARY_TITLE" >>"$GITHUB_STEP_SUMMARY" || true
+  [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] || return 0
+  local py
+  py="$(find_python)" || return 0
+  "$py" "$ROOT/tools/micro_summary.py" "$OUT" "$SUMMARY_TITLE" >>"$GITHUB_STEP_SUMMARY" || true
 }
 trap summary EXIT
 phase volumes
