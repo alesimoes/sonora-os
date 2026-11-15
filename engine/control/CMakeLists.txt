@@ -16,6 +16,7 @@ add_library(sonora_control STATIC
   src/closed_take.cpp
   src/orphan_offer.cpp
   src/plugin_hosting.cpp
+  src/plugin_editors.cpp
   src/plugin_hosting_state.cpp
   src/plugin_scanner.cpp
   src/plugin_catalog_cache.cpp
@@ -55,6 +56,7 @@ target_include_directories(sonora_control PUBLIC include)
 # a session folder with (ADR-0015 update of 2026-10-25).
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
+  sonora_editor_service_hosted
   PRIVATE sonora_json)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a

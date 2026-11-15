@@ -82,16 +82,17 @@ bool FakeEngine::editor_command(const CommandRequest& r, std::string& why) {
             set_editor(in->id, at, PluginEditorStatus::Closed, {});
         return true;
     }
-    if (!in->active) {
-        why = "the insert is inactive, so no plug-in runs to show an editor";
-        return false;
-    }
     if (now == PluginEditorStatus::Opening || now == PluginEditorStatus::Open) {
         ++editor_raises_;
         return true;
     }
+    // No host is asked for an inactive insert: Failed with why, so the
+    // interface offers the generic editor, as the engine does.
     const auto failure = editor_failures_.find(in->id);
-    if (failure != editor_failures_.end()) {
+    if (!in->active) {
+        set_editor(in->id, at, PluginEditorStatus::Failed,
+                   "the plug-in is not running: the insert is inactive");
+    } else if (failure != editor_failures_.end()) {
         std::string reason = std::move(failure->second);
         editor_failures_.erase(failure);
         set_editor(in->id, at, PluginEditorStatus::Failed, std::move(reason));

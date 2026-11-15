@@ -27,9 +27,11 @@
 //   Capability "plugin.editor" in Hello::capabilities.
 //
 // One editor per insert: an open of an editor that is Opening or Open raises
-// the window and changes nothing. The reply to an open says only whether it
-// was sent to a host; the outcome is the event. A refusal before any host is
-// asked (no such insert, the insert is not running) is the reply's text.
+// the window and changes nothing. The reply refuses only an address the
+// contract does not take or an empty slot; the outcome is the event, and an
+// insert whose editor cannot open (inactive, not running, its host
+// restarting, an LV2 UI, no display) is Failed with the reason, so the
+// interface shows it and offers the generic editor.
 //
 // No parent window token: editors are parentless toplevels on the appliance
 // and under WSLg (ADR-0088 decision 4), so an argument with more than the

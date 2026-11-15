@@ -20,6 +20,7 @@
 #include "sonora/api/state_block.h"
 #include "sonora/json/json.h"
 #include "sonora/plan_builder.h"
+#include "sonora/plugin_editor_link.h"
 #include "sonora/platform/process.h"
 #include "sonora/plugin/host_control.h"
 #include "sonora/plugin/probe_record.h"
@@ -428,6 +429,7 @@ void PluginHosting::abandon_pending(Chain& c) {
 
 void PluginHosting::drop_chain(Chain& c) {
     fail_state_requests(c.track, "its chain was removed or rebuilt before it answered");
+    editors_gone(c, "its plug-in chain was removed", true);
     abandon_pending(c);
     retire(std::move(c.running), c.store, c.node);
     c.store = c.node = kNone;
@@ -667,6 +669,7 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
 
 void PluginHosting::show(const model::Snapshot& doc, bool opened) {
     shown_ = doc;
+    if (editor_link_) editor_link_->editor_document(doc, opened);
     if (opened) {
         // A session opened, even the one already open (B3 on #80): ids are
         // per session, so no host of the document it replaces is kept, and
@@ -903,6 +906,7 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                     if (take_messages(c, doc, result.ops)) result.replan = true;
                     close_gestures(c, doc, result.ops);
                     fail_state_requests(c.track, "its chain was rebuilt (an edit) before it answered");
+                    editors_gone(c, "its plug-in chain was rebuilt by an edit", true);
                     retire(std::move(c.running), c.store, c.node);
                     c.running = std::move(c.pending);
                     c.store = c.pstore;
@@ -983,6 +987,9 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                 close_gestures(c, doc, result.ops);
                 // What it answered is in hand; the rest never will be.
                 fail_state_requests(c.track, "its plug-in host stopped before it answered");
+                editors_gone(c, c.running->restarting() ? "its plug-in host stopped and is restarting"
+                                                        : "its plug-in host stopped",
+                             false);
             }
             if (c.need_post) post_values(c, doc);
             flush_retry(c);
@@ -1213,6 +1220,22 @@ void PluginHosting::handle_host_message(model::Id track, const std::string& byte
             for (const pc::TouchedValue& v : m.moved) record(m.instance, v.param, v.value);
             for (auto o = c.open_touches.begin(); o != c.open_touches.end();)
                 o = o->first.first == m.instance ? c.open_touches.erase(o) : std::next(o);
+            if (editor_link_ && m.instance < c.running_spec.size())
+                editor_link_->editor_closed(c.running_spec[m.instance].insert,
+                                            m.reason == pc::EditorCloseReason::HostStopping
+                                                ? "its plug-in host stopped"
+                                                : "");
+            break;
+        }
+        case pc::Type::EditorOpened: {
+            pc::EditorOpened m;
+            if (editor_link_ && pc::decode(bytes, m, e)) editor_link_->editor_opened(m.request);
+            break;
+        }
+        case pc::Type::EditorFailed: {
+            // Shown, not trusted (host_supervisor.h): the text is the host's.
+            pc::EditorFailed m;
+            if (editor_link_ && pc::decode(bytes, m, e)) editor_link_->editor_failed(m.request, m.text);
             break;
         }
         case pc::Type::State: take_state_reply(track, bytes); break;
@@ -1475,6 +1498,71 @@ bool PluginHosting::kill_host_for_test(model::Id track) {
     if (it == chains_.end() || !it->second->running || !it->second->running->host()) return false;
     it->second->running->host()->signal_kill();
     return true;
+}
+
+// ---- plug-in editors (ADR-0088)
+
+uint32_t PluginHosting::open_editor(model::Id insert, model::Id& track, std::string& why) {
+    for (auto& [id, cp] : chains_) {
+        Chain& c = *cp;
+        for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
+            if (c.running_spec[i].insert != insert) continue;
+            if (!c.running || !c.running->host() || c.running->down()) break;
+            if (c.running->restarting()) {
+                why = "its plug-in host is restarting; open the editor once it runs again";
+                return 0;
+            }
+            pc::OpenEditor m;
+            m.request = next_editor_request_;
+            next_editor_request_ = next_editor_request_ == std::numeric_limits<uint32_t>::max()
+                                       ? kEditorRequestBase
+                                       : next_editor_request_ + 1;
+            m.instance = i;
+            std::string frame, e;
+            pc::encode(m, frame);
+            if (!c.running->host()->send(frame, e)) {
+                why = "its plug-in host would not take the request: " + e;
+                return 0;
+            }
+            track = id;
+            return m.request;
+        }
+    }
+    why = "the plug-in is not running: the insert is inactive, its plug-in is missing or down, or its chain "
+          "is still starting";
+    return 0;
+}
+
+namespace {
+
+// A host that cannot take it is going, and its windows go with it.
+void send_close_editor(plugin_client::HostProcess& host, uint32_t instance) {
+    pc::CloseEditor m;
+    m.instance = instance;
+    std::string frame, e;
+    pc::encode(m, frame);
+    host.send(frame, e);
+}
+
+}  // namespace
+
+void PluginHosting::close_editor(model::Id insert) {
+    for (auto& [id, cp] : chains_) {
+        Chain& c = *cp;
+        if (!c.running || !c.running->host()) continue;
+        for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
+            if (c.running_spec[i].insert != insert) continue;
+            send_close_editor(*c.running->host(), i);
+            return;
+        }
+    }
+}
+
+void PluginHosting::editors_gone(Chain& c, const std::string& why, bool close_windows) {
+    if (!editor_link_) return;
+    if (close_windows && c.running && c.running->host())
+        for (uint32_t i = 0; i < c.running_spec.size(); ++i) send_close_editor(*c.running->host(), i);
+    editor_link_->editor_host_gone(c.track, why);
 }
 
 // ---- what the operator is told (item 5)
