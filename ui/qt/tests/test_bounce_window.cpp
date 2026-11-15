@@ -375,8 +375,7 @@ int main(int argc, char** argv) {
     if (bounce_window_over_the_fake_engine()) return 1;
     if (stems_hidden_without_the_capability()) return 1;
     if (g_qml_errors != 0) {
-        std::fprintf(stderr, "QML raised %d ReferenceError/TypeError
-", g_qml_errors);
+        std::fprintf(stderr, "QML raised %d ReferenceError/TypeError\n", g_qml_errors);
         return 1;
     }
     std::printf("ui bounce window: ok\n");
