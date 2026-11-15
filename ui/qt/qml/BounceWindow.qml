@@ -19,8 +19,28 @@ Rectangle {
     property int bits: 24
     property int rate: 0
     property string dither: "auto"
+    property int kbps: 128
+    // Opus and Ogg Vorbis (ADR-0182) are encoded from the float render: they
+    // have a bitrate, and no depth, rate or dither to choose.
+    readonly property bool lossy: file === "opus" || file === "ogg"
     property bool normalise: false
     property int targetLufs: -16
+
+    property string stemsBy: "track"
+    property var stemsOff: []   // indices of the tracks left out
+
+    function toggleStemTrack(i) {
+        const k = stemsOff.indexOf(i)
+        stemsOff = k < 0 ? stemsOff.concat([i]) : stemsOff.filter(x => x !== i)
+    }
+    // The ids mix.stems names the checked tracks by.
+    function stemsChecked() {
+        const ids = []
+        for (let i = 0; i < session.trackCount; ++i) {
+            if (stemsOff.indexOf(i) < 0) ids.push(session.trackIdAt(i))
+        }
+        return ids
+    }
 
     // FLAC and AIFF hold no 32-bit float.
     function setFile(f) {
@@ -34,6 +54,8 @@ Rectangle {
     color: Theme.panel
     border.color: Theme.borderStrong
     visible: session.bounceOpen
+    // A track left out last time is not left out of the next session's export.
+    onVisibleChanged: if (visible) stemsOff = []
 
     MouseArea { anchors.fill: parent }
 
@@ -133,6 +155,36 @@ Rectangle {
         }
         Row {
             spacing: Theme.space2
+            Repeater {
+                model: [["opus", "Opus"], ["ogg", "Ogg Vorbis"]]
+                SButton {
+                    required property var modelData
+                    objectName: "bounceFile_" + modelData[0]
+                    text: modelData[1]; implicitWidth: 90
+                    active: win.file === modelData[0]
+                    onClicked: win.setFile(modelData[0])
+                }
+            }
+        }
+        Row {
+            objectName: "bounceBitrate"
+            visible: win.lossy
+            spacing: Theme.space2
+            Repeater {
+                model: [64, 96, 128, 192, 256]
+                SButton {
+                    required property int modelData
+                    objectName: "bounceKbps_" + modelData
+                    text: modelData + "k"; implicitWidth: 72
+                    active: win.kbps === modelData
+                    onClicked: win.kbps = modelData
+                }
+            }
+        }
+        Row {
+            objectName: "bounceDepth"
+            visible: !win.lossy
+            spacing: Theme.space2
             SButton {
                 objectName: "bounceInt16"
                 text: "16-bit"; implicitWidth: 90
@@ -161,13 +213,16 @@ Rectangle {
                   ? "Broadcast Wave: a WAV that also says where on the timeline it starts."
                   : win.file === "wav" ? "Plain WAV, no timeline origin."
                   : win.file === "aiff" ? "AIFF, 16 or 24 bits."
-                  : "FLAC, lossless and about half the size; 16 or 24 bits."
+                  : win.file === "flac" ? "FLAC, lossless and about half the size; 16 or 24 bits."
+                  : win.file === "opus" ? "Opus, compressed for delivery, always 48 kHz. Not for further mixing."
+                  : "Ogg Vorbis, compressed for delivery, at the session's rate. Not for further mixing."
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }
 
-        Overline { text: "SAMPLE RATE" }
+        Overline { text: "SAMPLE RATE"; visible: !win.lossy }
         Row {
+            visible: !win.lossy
             spacing: Theme.space2
             Repeater {
                 model: [[0, "Session"], [44100, "44.1k"], [48000, "48k"], [88200, "88.2k"], [96000, "96k"]]
@@ -181,8 +236,9 @@ Rectangle {
             }
         }
 
-        Overline { text: "DITHER" }
+        Overline { text: "DITHER"; visible: !win.lossy }
         Row {
+            visible: !win.lossy
             spacing: Theme.space2
             Repeater {
                 model: [["auto", "Auto"], ["none", "Off"], ["tpdf", "TPDF"], ["shaped", "Shaped"]]
@@ -197,6 +253,7 @@ Rectangle {
             }
         }
         Text {
+            visible: !win.lossy
             width: parent.width
             wrapMode: Text.Wrap
             text: "Auto adds TPDF dither when the file is 16-bit. Shaped moves the noise up, out of the middle of the spectrum. 32-bit float is never dithered."
@@ -278,6 +335,78 @@ Rectangle {
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }
 
+        // --- Export Stems (ADR-0085): hidden unless the engine has it ---
+        Overline { text: "STEMS"; visible: win.shell.stemsAvailable }
+        Row {
+            visible: win.shell.stemsAvailable
+            spacing: Theme.space2
+            SButton {
+                objectName: "stemsByTrack"
+                text: "By track"; implicitWidth: 120
+                active: win.stemsBy === "track"
+                onClicked: win.stemsBy = "track"
+            }
+            SButton {
+                objectName: "stemsByOutput"
+                text: "By output"; implicitWidth: 120
+                active: win.stemsBy === "output"
+                onClicked: win.stemsBy = "output"
+            }
+        }
+        Flow {
+            objectName: "stemsTracks"
+            visible: win.shell.stemsAvailable && win.stemsBy === "track"
+            width: parent.width
+            spacing: Theme.space2
+            Repeater {
+                model: win.session.trackNames
+                SButton {
+                    required property int index
+                    required property string modelData
+                    objectName: "stemsTrack_" + index
+                    text: modelData; implicitWidth: 96
+                    active: win.stemsOff.indexOf(index) < 0
+                    onClicked: win.toggleStemTrack(index)
+                }
+            }
+        }
+        Text {
+            objectName: "stemsHelp"
+            visible: win.shell.stemsAvailable
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: (win.stemsBy === "track"
+                   ? "One file per checked track. "
+                   : "One file per output the tracks feed (each bus and the master). ")
+                  + "Offline only, with the file, depth, rate, dither and name above; the files go in a folder named after the name. "
+                  + "Stems are not the mix: bus processing that depends on level (a compressor, say) acts on each stem alone, so their sum differs from the bounced mix."
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+        }
+        SButton {
+            objectName: "stemsStart"
+            visible: win.shell.stemsAvailable
+            text: "Export Stems"; implicitWidth: 120
+            available: !win.realTime && !win.shell.bounceRunning
+                       && (win.stemsBy === "output" || win.stemsChecked().length > 0)
+            onClicked: {
+                win.shell.startStems(win.realTime, win.stemsBy,
+                                     win.stemsBy === "track" ? win.stemsChecked() : [],
+                                     win.file, win.bits, win.rate, win.dither, nameInput.text,
+                                     win.kbps)
+                nameInput.focus = false
+            }
+        }
+        Text {
+            objectName: "stemsRealTimeNote"
+            visible: win.shell.stemsAvailable && win.realTime
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: "Stems render offline only: choose Offline above."
+            color: Theme.caution
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
+
         // --- progress ---
         Rectangle {
             objectName: "bounceProgress"
@@ -305,7 +434,7 @@ Rectangle {
                 onClicked: {
                     win.shell.startBounce(win.realTime, win.file, win.bits, win.rate,
                                           win.dither, win.normalise, win.targetLufs,
-                                          nameInput.text)
+                                          nameInput.text, win.kbps)
                     nameInput.focus = false
                 }
             }

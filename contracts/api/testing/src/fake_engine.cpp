@@ -15,6 +15,8 @@
 #include <variant>
 
 #include "sonora/api/consolidate_argument.h"
+#include "sonora/api/elastic.h"
+#include "sonora/api/varispeed.h"
 #include "sonora/api/wire.h"
 #include "sonora/frame_text.h"
 #include "sonora/model/op_codec.h"
@@ -265,6 +267,7 @@ std::vector<PluginInfo> fake_catalog() {
     c[2].categories = {"Fx", "Dynamics"};
     c[2].inputs = c[2].outputs = 1;
     c[2].has_editor = true;
+    c[2].key_inputs = 1;   // ADR-0058: the compressor takes a side-chain key
     // A Windows build through yabridge (ADR-0017 Y2), so an interface's
     // "Windows (Wine)" tag has something to show against the fake.
     c[2].bridge = PluginBridge::Yabridge;
@@ -418,7 +421,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.cycle_selection", "transport.punch_selection", "transport.clear_punch",
         "transport.set_pre_roll", "transport.set_post_roll", "transport.record_ready", "meters.reset",
         "transport.toggle_input_only", "transport.toggle_pre_post_roll",
-        "transport.toggle_quick_punch",
+        "transport.toggle_quick_punch", "transport.varispeed",
         "mix.bounce", "mix.bounce_cancel", "mix.stems", "track.freeze", "track.commit", "track.process_selection",
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
@@ -465,6 +468,11 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
         planned_.push_back(id);
         hello_.implemented_commands.push_back(id);
     }
+    // As engine/control: the command is installed only beside the
+    // capability, so a peer reads one from the other.
+    elastic_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                         std::string(kCapabilityElastic)) != cfg_.capabilities.end();
+    if (elastic_) hello_.implemented_commands.push_back("audio.elastic");
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -702,8 +710,10 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
     if (!document_->load(bytes, cfg_.sample_rate, why, load_parts_.get(), wire::kMaxModelBytes)) {
         return false;
     }
-    // Per-session, as the engine's: the next session opens not ready.
+    // Per-session, as the engine's: the next session opens not ready and
+    // at normal speed (ADR-0190: the ratio is not saved).
     record_ready_ = false;
+    varispeed_ = 1.0;
     if (!folder.empty()) {
         folder_ = folder;
         folder_untitled_ = untitled;
@@ -1547,6 +1557,12 @@ void FakeEngine::handle(const std::string& bytes) {
             reply(r.seq, DispatchResult::Ok, "");
             return;
         }
+        if (elastic_ && r.command == "audio.elastic") {
+            std::string why;
+            const bool ok = elastic(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
         const auto& ids = engine_commands();
         if (std::find(ids.begin(), ids.end(), r.command) == ids.end()) {
             reply(r.seq, DispatchResult::NotImplemented, "");
@@ -1745,6 +1761,28 @@ void FakeEngine::handle(const std::string& bytes) {
 
 // The same handlers, refusals and words as engine/control's
 // install_session_commands(); the conformance suite holds both to them.
+// The refusals the contract defines (api/elastic.h), against the region in
+// the fake's document; then recorded, with nothing rendered.
+bool FakeEngine::elastic(const CommandRequest& r, std::string& why) {
+    ElasticRequest req;
+    if (!parse_elastic_request(r.argument, req, why)) return false;
+    const model::Region* region = nullptr;
+    for (const auto& t : document_->current().edit->tracks) {
+        for (const auto& p : t->playlists) {
+            for (const model::Region& g : p->regions) {
+                if (g.id == req.region) region = &g;
+            }
+        }
+    }
+    if (region == nullptr) {
+        why = "region " + std::to_string(req.region) + " is not an audio region of this session";
+        return false;
+    }
+    if (!validate_elastic_request(req, region->length, why)) return false;
+    elastic_log_.push_back(std::move(req));
+    return true;
+}
+
 bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     const bool recording = mode_ == TransportState::Recording;
     // The transport moves from where the playhead stands now.
@@ -1896,10 +1934,16 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     }
     // Render in place (ADR-0051): like the bounce above, Running then Done.
     // The real engine renders the track's chain; the fake has no document to
-    // put the file in.
+    // put the file in, so insert=<id> (ADR-0087) is read and not checked. It
+    // is read as the engine does: only by one announcing track.render.insert.
     if (id == "track.freeze" || id == "track.commit" || id == "track.process_selection") {
         RenderOptions o;
-        if (!parse_render_argument(r.argument, o, why)) return false;
+        const bool one_insert =
+            std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                      std::string(kCapabilityRenderInsert)) != cfg_.capabilities.end();
+        const bool read = one_insert ? parse_render_argument(id, r.argument, o, why)
+                                     : parse_render_argument(r.argument, o, why);
+        if (!read) return false;
         if (id == "track.process_selection" && o.end == 0) {
             why = "select a range to process";
             return false;
@@ -1997,6 +2041,9 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         transport_flags_ ^= kTransportCountOff;
         return true;
     }
+    // ADR-0190: allowed mid-take, as Session::set_varispeed is; a refusal
+    // keeps the ratio that was.
+    if (id == kVarispeedCommand) return parse_varispeed(r.argument, varispeed_, why);
     // As the engine's: the selection becomes the range when loop playback
     // or loop record turns on, and turning either off keeps the range;
     // Cycle sets both from loop playback's and takes the selection only

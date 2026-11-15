@@ -303,6 +303,18 @@ class Promotion(FlowCase):
                                           "body": bad})
         self.assertIsNone(o.store.get_feature("midi.import"))
         self.assertEqual(len(o.store.events(kind="proposal_rejected")), 1)
+        o.on_broker_event("message", msg={"from": "lead", "type": "plan_request",
+                                          "body": body})    # already there
+        self.assertIn("lead: ui.mixer.io (exists: queued)",
+                      [e["detail"] for e in o.store.events(kind="proposal_rejected")])
+
+    def test_pool_under_floor_wake_lists_the_features_already_known(self):
+        o = self.make()
+        o.flow.open_feature("time.groove", "daw", ["time.groove"], state="merged")
+        o.flow.open_feature("ui.mixer.io", "daw", ["ui.mixer.io"])
+        text = o.flow.wake_context({"feature_id": None, "event": "pool_under_floor"})
+        self.assertIn("merged: time.groove", text)
+        self.assertIn("queued: ui.mixer.io", text)
 
 
 class Adoption(FlowCase):
@@ -320,8 +332,7 @@ class Adoption(FlowCase):
     def make_again(self):
         import orchestrator
         from harness import scheduler
-        c = scheduler.Config(cap=20, floors={"daw": 0}, backoff_s=(0, 0, 0),
-                             local_builds=3)
+        c = scheduler.Config(cap=20, floors={"daw": 0}, backoff_s=(0, 0, 0))
         o2 = orchestrator.Orchestrator(
             self.tmp, cfg=c, broker=support.StubBroker(), dry_run=False,
             fake_claude=support.FAKE, clock=self.clock, forge=self.forge,

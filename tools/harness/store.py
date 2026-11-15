@@ -29,7 +29,7 @@ import tempfile
 import threading
 import time
 
-from . import store_guard
+from . import feature_stamps, store_guard
 
 # state -> states it may move to. "blocked" and "closed" (PR closed without
 # merge) are reachable from everywhere; merged and closed are terminal.
@@ -68,6 +68,7 @@ FEATURE_COLS = {
     "state": "planning", "pr": None, "adr_no": None, "protocol_no": None,
     "partial": 0, "created": None, "updated": None, "fixes": 0,
     "job_reds": "{}", "red_since": None, "principal_runs": 0,
+    "merged_at": None, "closed_at": None,
 }
 TASK_COLS = {
     "id": None, "kind": "work", "backlog_id": None, "feature_id": None,
@@ -444,7 +445,8 @@ class Store:
                     for f in self._d["features"].values()):
                 raise StateError(f"PR {pr} already belongs to another "
                                  f"feature")
-            self._update("features", id, fields)
+            self._update("features", id, feature_stamps.with_end_stamp(
+                self._d["features"].get(id), fields, self.clock()))
 
     # -- tasks --------------------------------------------------------
     def add_task(self, id, track, agent, state="queued", kind="work",
