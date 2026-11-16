@@ -557,7 +557,8 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         for (const Region& r : p->regions) {
             // The Pencil leaves its clip where it is; its stroke is drawn over it.
             const bool dragged =
-                drag.moved && drag.region == r.id && drag.kind != Drag::Kind::Pencil;
+                drag.moved && drag.region == r.id && drag.kind != Drag::Kind::Pencil &&
+                drag.kind != Drag::Kind::Crossfade;
             const bool selected = sel.region == r.id;
             RegionFades fades = region_fades(*p, r);
             if (!dragged) {
@@ -632,7 +633,8 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
     // A time range on the selected tracks, or the one being dragged out.
     Frames ra = sel.start, rb = sel.end;
     int rt = sel.track, rn = sel.tracks;
-    if (drag.kind == Drag::Kind::Range && drag.moved) {
+    // A crossfade drag shows the range it will make, as a range drag does.
+    if ((drag.kind == Drag::Kind::Range || drag.kind == Drag::Kind::Crossfade) && drag.moved) {
         ra = drag.start;
         rb = drag.end;
         rt = std::min(drag.track, drag.track_end);
