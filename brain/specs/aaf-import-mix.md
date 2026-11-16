@@ -37,3 +37,19 @@ interleaved file versus two mono files; both are handled), marker positions
 track volume automation into the AAF at all. LibAAF cannot write AAF, so no
 synthetic file can stand in: these paths are tested on hand-built documents
 (`test_aaf_mix_map`).
+
+## Pro Tools stereo tracks (seen in a real export)
+
+A Pro Tools export writes a stereo track as two adjacent mono slots, not one
+two-channel slot: the same name (`guia`, `Mix`, `OVERS`) or `X.L` / `X.R`, the
+same clips at the same positions, one WAV per side, each slot's `channels` 1.
+`aaf_stereo.cpp` folds such a pair into one 2-channel track whose regions carry
+the left and right files. The two slots must have the same components, lengths
+and source offsets (a region has one offset for both channels) and at least one
+clip must read a different file; otherwise they stay two mono tracks and a line
+says so (the `Teclado2.dup1.L/.R` pair in the file we saw has clip boundaries 6
+samples apart, so it is not folded). Fader, pan, mute, solo, markers, clip gain,
+fades and crossfades come from the left slot; what the right slot had
+different is listed in the report. A left pan of 0 with a right pan of 1 is the
+pair itself and becomes a centred stereo track. Tracks named `Guit L` / `Guit R`
+are different names and stay mono.
