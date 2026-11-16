@@ -231,6 +231,7 @@ Session::Session(SessionConfig cfg)
     }
 
     const auto tracks_n = static_cast<uint32_t>(cfg_.track_count);
+    live_tracks_.store(tracks_n, std::memory_order_relaxed);
     // timeline-model.md: at least four records per track; a take started
     // over another pushes two at once, and the disk thread wakes every 10 ms.
     // A loop take adds a Wrap per track per pass, and start_loop() holds a
@@ -279,9 +280,17 @@ Session::Session(SessionConfig cfg)
     // A track's demand is channels x (ceil(overlap / C) + 1) per window
     // (ADR-0009 §4.3); two plans may need disjoint chunks, and during a
     // loop take each needs a second window at A.
+    // Every track gets both plans' windows; the loop take's second window
+    // is counted for kLoopWindowTracks of them only, which keeps a 128-track
+    // capacity near 230 MiB instead of 440 (ADR-0271). Past it a loop take
+    // over that many playing tracks can leave an edit pending ("playback
+    // cache full", §4.3), never evict what plays.
+    constexpr uint32_t kLoopWindowTracks = 16;
+    const uint32_t per_track = cfg_.channels_per_track * (window_chunks + 1);
     rc.pool_chunks = pb.pool_chunks
                          ? pb.pool_chunks
-                         : 4 * tracks * cfg_.channels_per_track * (window_chunks + 1) + 16;
+                         : 2 * tracks * per_track +
+                               2 * std::min(tracks, kLoopWindowTracks) * per_track + 16;
     plans_ = std::make_unique<PlanExchange>();
     reader_ = std::make_unique<DiskReader>(rc, *plans_, *transport_);
     commands_ = std::make_unique<RingBuffer<RtCommand>>(pb.command_capacity);
@@ -1348,7 +1357,8 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
 
     // Meter every input, armed or not, so the UI shows signal before anyone
     // hits record.
-    for (std::size_t i = 0; i < tracks_.size(); ++i) {
+    const std::size_t metered = std::min<std::size_t>(tracks_.size(), live_tracks());
+    for (std::size_t i = 0; i < metered; ++i) {
         const uint32_t c = mix_view(*plan, i).input;
         const float* in = c < block.input_count ? block.inputs[c] : nullptr;
         if (!in) continue;

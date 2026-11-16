@@ -127,6 +127,11 @@ add_executable(test_takes tests/test_takes.cpp)
 target_link_libraries(test_takes PRIVATE sonora_control)
 add_test(NAME takes COMMAND test_takes)
 
+# ADR-0271: a new document has one track per input, not one per engine track.
+add_executable(test_track_capacity_document tests/test_track_capacity_document.cpp)
+target_link_libraries(test_track_capacity_document PRIVATE sonora_control)
+add_test(NAME track_capacity_document COMMAND test_track_capacity_document)
+
 # The active session folder (ADR-0018 §1): entering one refused during a
 # take or a close and on a busy lock, recovery on entry, the next take in
 # the folder entered. Uses the folder lock, so POSIX's.

@@ -60,6 +60,11 @@ add_executable(test_session_process tests/test_session_process.cpp)
 target_link_libraries(test_session_process PRIVATE sonora_core)
 add_test(NAME session_process COMMAND test_session_process)
 
+# ADR-0271: 128 tracks, any input on any track, no allocation in process().
+add_executable(test_track_capacity tests/test_track_capacity.cpp)
+target_link_libraries(test_track_capacity PRIVATE sonora_core)
+add_test(NAME track_capacity COMMAND test_track_capacity)
+
 # ADR-0007 §7: the core tests against drivers/fake, the backend's own fake,
 # never a private mock of it. A test-only edge; sonora_core itself links no
 # driver.

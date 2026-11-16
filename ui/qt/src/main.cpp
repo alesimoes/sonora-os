@@ -595,16 +595,21 @@ int main(int argc, char** argv) {
     // to the engine as the session to open, and the Edit window says the
     // audio is synthetic.
     const uint32_t rate = engine.info().sample_rate;
+    // One per input, not one per engine track: track_count is the engine's
+    // capacity (ADR-0271).
+    const uint32_t start_tracks = engine.info().input_count != 0
+                                      ? std::min(engine.info().input_count, engine.info().track_count)
+                                      : engine.info().track_count;
     ReplicaDocument document(
         [&engine](const api::ModelRequest& r) { return engine.submitModel(r); },
-        make_empty_session(engine.info().track_count, rate));
+        make_empty_session(start_tracks, rate));
     document.set_max_snapshot_bytes(a.opt.max_snapshot_mib << 20);
     // On the fake engine the demo has inserts too, from its scripted catalog;
     // a real engine's catalog is its own, so there the demo has none.
     sonora::model::Id demo_crash = 0;
     if (a.opt.demo) {
         std::string why;
-        sonora::model::Snapshot demo = make_demo_session(engine.info().track_count, rate);
+        sonora::model::Snapshot demo = make_demo_session(start_tracks, rate);
         if (a.opt.scene != nullptr && a.opt.scene->tempo_map) add_demo_tempo_map(demo);
         add_demo_sends(demo);
         if (fake != nullptr) {

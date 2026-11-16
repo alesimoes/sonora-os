@@ -185,6 +185,8 @@ void PlaybackController::apply_mix(const model::Snapshot& snapshot) {
     for (std::size_t i = tracks.size(); i < session_.tracks().size(); ++i) {
         session_.tracks()[i]->set_soloed(false);
     }
+    session_.set_live_tracks(
+        static_cast<uint32_t>(std::min(tracks.size(), session_.tracks().size())));
     apply_monitoring(snapshot);
     apply_sends(snapshot);
 }

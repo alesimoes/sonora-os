@@ -519,6 +519,12 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     double record_seconds = 0.0;  // 0 means interactive
     double wait_for_inputs_seconds = 0.0;
     bool arm_all = false;
+    // ADR-0271: the engine is sized for max_tracks; --tracks is what a new
+    // document starts with.
+    bool tracks_auto = false;
+    int max_tracks = 128;
+    constexpr int kDefaultTracks = 8;
+    constexpr int kTrackCeiling = 1024;
     // Tracks armed one by one, 0-based; and what --place puts on track 1, 2...
     std::vector<int> arm_tracks;
     std::vector<std::string> place_files;
@@ -560,10 +566,13 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         } else if (std::strcmp(argv[i], "--tracks") == 0 && i + 1 < argc) {
             ++i;
             if (std::strcmp(argv[i], "auto") == 0) {
-                cfg.track_count = 0;  // resolved below, once we can ask
+                tracks_auto = true;  // resolved below, once we can ask
             } else {
-                cfg.track_count = std::atoi(argv[i]);
+                tracks_auto = false;
+                cfg.initial_tracks = std::atoi(argv[i]);
             }
+        } else if (std::strcmp(argv[i], "--max-tracks") == 0 && i + 1 < argc) {
+            max_tracks = std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--rate") == 0 && i + 1 < argc) {
             cfg.sample_rate = static_cast<uint32_t>(std::atoi(argv[++i]));
         } else if (std::strcmp(argv[i], "--float") == 0) {
@@ -713,7 +722,10 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                 "  --sessions ROOT   where new sessions get their own Untitled\n"
                 "                    folder (default ~/Sessions); without --dir\n"
                 "                    the engine starts in a fresh one\n"
-                "  --tracks N|auto   track count, or one per capture channel\n"
+                "  --tracks N|auto   tracks a new session starts with, or one per\n"
+                "                    capture channel (default 8)\n"
+                "  --max-tracks N    tracks the engine can play and record, sized\n"
+                "                    at start (default 128)\n"
                 "  --device NAME     capture device to record from. Without it,\n"
                 "                    the first line of ~/.config/sonora/device or\n"
                 "                    /etc/sonora/device; without those, the one USB\n"
@@ -910,8 +922,14 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     }
 
+    if (max_tracks < 1 || max_tracks > kTrackCeiling || cfg.initial_tracks < 0 ||
+        cfg.initial_tracks > kTrackCeiling) {
+        std::fprintf(stderr, "sonora: --tracks and --max-tracks take 1 to %d\n", kTrackCeiling);
+        return 2;
+    }
+    if (!tracks_auto && cfg.initial_tracks == 0) cfg.initial_tracks = kDefaultTracks;
     double wait_left = wait_for_inputs_seconds;
-    if (cfg.track_count == 0) {
+    if (tracks_auto) {
         // One track per capture channel of the device recorded from. Guessing
         // a number means either silent tracks or inputs nobody is recording.
         // The session is sized before it exists, so the startup wait for a
@@ -952,9 +970,9 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
             // Interactive starts anyway, at the default track count, and the
             // operator picks a device (ADR-0248).
             if (record_seconds > 0.0) return 1;
-            cfg.track_count = sonora::SessionConfig{}.track_count;
+            cfg.initial_tracks = kDefaultTracks;
         } else {
-            cfg.track_count = channels;
+            cfg.initial_tracks = channels;
             // Pinned by name, so a second card appearing before open() cannot
             // change the device the session was sized to.
             capture_device = ports.front().device;
@@ -966,6 +984,10 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                         capture_device.c_str());
         }
     }
+    // Every capture channel is an input any track can record, up to the
+    // capacity: the backend registers that many, past the device's are
+    // silence (ADR-0271).
+    cfg.track_count = std::max(max_tracks, cfg.initial_tracks);
 
     // --dir and the tests keep the folder they name for every session;
     // --sessions, or neither, gives each new session its own: in the
@@ -1164,7 +1186,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         for (std::size_t i = 0; i < session.tracks().size(); ++i) {
             if (!session.tracks()[i]->rec_armed()) continue;
             armed = true;
-            if (audio->input_connected(static_cast<uint32_t>(i))) return true;
+            if (audio->input_connected(session.tracks()[i]->input())) return true;
         }
         // start_recording() says "no track is armed" better than this would.
         if (!armed) return true;
@@ -1189,7 +1211,10 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // Before the server exists, so the mix it applies at start already
     // sees them armed (--no-input-monitoring).
     if (arm_all) {
-        for (const auto& tr : session.tracks()) tr->set_rec_armed(true);
+        const auto armed = static_cast<std::size_t>(session.config().document_tracks());
+        for (std::size_t i = 0; i < armed && i < session.tracks().size(); ++i) {
+            session.tracks()[i]->set_rec_armed(true);
+        }
     }
     for (const int t : arm_tracks) {
         session.tracks()[static_cast<std::size_t>(t)]->set_rec_armed(true);
@@ -1243,7 +1268,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         server.set_inputs_connected(static_cast<uint32_t>(connected_now), true);
         for (std::size_t i = 0; i < session.tracks().size(); ++i) {
             server.set_input_connected(static_cast<uint32_t>(i),
-                                       audio->input_connected(static_cast<uint32_t>(i)));
+                                       audio->input_connected(session.tracks()[i]->input()));
         }
         // On onboard, an interface plugged in later is not switched to.
         if (!onboard_notice.empty() && !late_usb_said) {
