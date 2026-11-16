@@ -441,7 +441,7 @@ target_compile_definitions(test_ui_tracks PRIVATE
 add_test(NAME ui_tracks COMMAND test_ui_tracks)
 set_tests_properties(ui_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# The New Tracks dialog and the confirmed multi-delete (ADR-0272): the row
+# The New Tracks dialog and the confirmed multi-delete (ADR-0274): the row
 # spec, the input rule, rows as one undo step, the per-input action, a range
 # delete and the dialog in the real QML.
 add_executable(test_ui_new_tracks tests/test_new_tracks.cpp)

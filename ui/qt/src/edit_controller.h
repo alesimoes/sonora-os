@@ -606,7 +606,7 @@ public:
     // numbers, each on the lowest capture input no audio track uses, below
     // the selected track (at the end with none). The first is selected.
     bool new_tracks(int count, std::string& why);
-    // The New Tracks dialog's rows (edit_tracks_new.cpp, ADR-0272): audio
+    // The New Tracks dialog's rows (edit_tracks_new.cpp, ADR-0274): audio
     // tracks, mono or stereo, below the selection in row order, aux inputs
     // as buses at the end of the aux order, all one undo step. `capture` is
     // the device's capture channels, 0 when unknown; `note`, when given, says
@@ -634,7 +634,7 @@ public:
     bool delete_tracks(int first, int count, std::string& why);
     // What a delete of those tracks would take with it: they, and the clips
     // on any of their playlists. The Track > Delete confirm asks when
-    // clips > 0 (ADR-0272).
+    // clips > 0 (ADR-0274).
     TracksAtRisk delete_risk(int first, int count) const;
     // One row up (delta -1) or down (+1); the selection goes with it.
     bool move_track(int track, int delta, std::string& why);

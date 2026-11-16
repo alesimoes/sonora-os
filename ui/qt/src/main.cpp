@@ -938,7 +938,7 @@ int main(int argc, char** argv) {
                              model.invoke(QStringLiteral("window.preferences"), -1);
                          }
                      });
-    // New Tracks (ADR-0272) sizes its input rule by the device in use; a pick
+    // New Tracks (ADR-0274) sizes its input rule by the device in use; a pick
     // in Preferences offers one mono track per input it adds, never makes them.
     session.setCaptureChannels([&audio_devices]() { return audio_devices.captureChannels(); });
     QObject::connect(&audio_devices, &AudioDeviceControls::deviceSwitched, &session,

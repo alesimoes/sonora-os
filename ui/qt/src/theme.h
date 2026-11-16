@@ -145,7 +145,7 @@ constexpr int kTextDisplay = 40;   // NO DATA over dead meters, and nothing else
 constexpr int kTransportHeight = 64;
 constexpr int kToolbarHeight = 40;
 constexpr int kRulerHeight = 20;
-constexpr int kTrackHeaderWidth = 264;
+constexpr int kTrackHeaderWidth = 216;
 constexpr int kTrackHeight = 64;
 constexpr int kRegionNameBand = 14;
 // The marker ruler's flag, from the marker's frame rightwards, and how far

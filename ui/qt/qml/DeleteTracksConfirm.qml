@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Track > Delete on tracks that hold clips (ADR-0272): "Delete 3 tracks and
+// Track > Delete on tracks that hold clips (ADR-0274): "Delete 3 tracks and
 // their 12 clips? Undo restores them." Return deletes, Esc cancels. Delete
 // sends track.delete again with the argument "confirmed", so the keyboard
 // shortcut and the menu take the same path. A held panel, not the status line.
