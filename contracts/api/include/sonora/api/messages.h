@@ -861,7 +861,7 @@ struct PluginTelemetry {
     std::vector<std::vector<float>> curves;  // by PluginCurveInfo::slot, at most 2
     // Protocol 95 (ADR-0272), each empty when not sent. The spectrum of the
     // insert's input and output, kSpectrumBins values in dB full scale on
-    // log-spaced centres from kSpectrumMinHz to kSpectrumMaxHz; sent only
+    // log-spaced centres (api/plugin_graphs.h); sent only
     // while a client watches the insert (plugin.graph.watch) and the
     // plugin feeds its spectrum tap.
     std::vector<float> spectrum_pre;
@@ -871,11 +871,6 @@ struct PluginTelemetry {
     std::vector<float> gr_history;
 };
 
-// ADR-0272: the spectrum's bins and the history's length.
-constexpr uint32_t kSpectrumBins = 96;
-constexpr float kSpectrumMinHz = 20.0f;
-constexpr float kSpectrumMaxHz = 20000.0f;
-constexpr uint32_t kGrHistoryPoints = 120;
 
 // Every plugin the engine can host, as its last scan found them. Sent after
 // the Snapshot when a client connects, and again after a rescan; each one

@@ -9,6 +9,7 @@
 #include <cstring>
 #include <string>
 
+#include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 
 namespace sonora::api::wire {
