@@ -1021,7 +1021,7 @@ int main(int argc, char** argv) {
         [&session] { return sonora::ui::session_has_region(session.controller()); });
     view.rootObject()->setProperty("stemSplit", QVariant::fromValue(&stem_split));
 #ifdef SONORA_UI_PITCH_ENTRY
-    const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model);
+    const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());
 #endif
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
