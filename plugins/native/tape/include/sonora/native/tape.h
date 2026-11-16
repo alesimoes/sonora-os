@@ -25,7 +25,9 @@
 //   changes the latency (a fixed delay that holds the swing), so it
 //   reconfigures; off, there is no delay at all.
 // - Quality: the oversampling of the nonlinearity (2x, 4x, 8x), with its
-//   latency. Reconfigures.
+//   latency; "off" (the default, index 3 so that saved sessions keep their
+//   index) runs at the session rate with no latency, and aliases more than
+//   eco. Reconfigures.
 //
 // Not yet (planning/BACKLOG.md): tape hiss and the level of the machine's
 // own noise, print-through, bias and its own level as parameters, the
@@ -55,7 +57,7 @@ enum : std::uint32_t {
     kQuality,
     kParamCount,
 };
-constexpr std::uint32_t kFactors[] = {2, 4, 8};
+constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
 // Frequencies of the two motion sines (Hz).
 constexpr double kWowHz = 0.6;
 constexpr double kFlutterHz = 9.0;
