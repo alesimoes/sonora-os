@@ -62,7 +62,7 @@ void SessionModel::runRateOpen() {
     rate_open_ = RateOpen{};
     std::string why;
     if (!open.retry(why)) {
-        emit heldNotice(open.what + QStringLiteral(" was not opened at %1 Hz: ").arg(open.rate) +
+        emit openNotice(open.what + QStringLiteral(" was not opened at %1 Hz: ").arg(open.rate) +
                         q(why));
     }
 }
@@ -72,7 +72,7 @@ void SessionModel::rateSwitchRefused(const QString& why) {
     const QString what = rate_open_.what;
     const uint32_t rate = rate_open_.rate;
     rate_open_ = RateOpen{};
-    emit heldNotice(QStringLiteral("The engine stayed at its rate, so %1 (%2 Hz) was not opened: ")
+    emit openNotice(QStringLiteral("The engine stayed at its rate, so %1 (%2 Hz) was not opened: ")
                         .arg(what)
                         .arg(rate) +
                     why);
