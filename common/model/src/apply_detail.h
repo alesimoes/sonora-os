@@ -209,7 +209,7 @@ public:
 
     bool operator()(const SetBusPath& op);
 
-    // --- direct hardware outputs (ADR-0265): undoable ---
+    // --- direct hardware outputs (ADR-0273): undoable ---
 
     bool operator()(const RouteToHardware& op);
 
@@ -386,7 +386,7 @@ private:
 
     // Removes every implicit path nothing uses: no strip routed to it, no
     // send or key from it, default fader, no automation or insert
-    // (ADR-0265). Its mix values stay, as a removed bus's do, for undo.
+    // (ADR-0273). Its mix values stay, as a removed bus's do, for undo.
     static void prune_implicit_paths(EditState& edit, const MixState& mix);
 
     static bool has_send(const std::vector<Send>& sends, Id send);

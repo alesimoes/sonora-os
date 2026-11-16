@@ -166,7 +166,7 @@ void starts_with_no_device() {
     r = audio.report();
     CHECK(r.state == api::AudioDeviceState::Running && r.current == "UMC1820 Pro");
     CHECK(r.reason.empty() && r.refused.empty() && r.sample_rate == 48000);
-    // ADR-0265: one name per opened output, the device's own.
+    // ADR-0273: one name per opened output, the device's own.
     CHECK(r.output_names.size() == 2 && !r.output_names[0].empty() && !r.output_names[1].empty());
 }
 

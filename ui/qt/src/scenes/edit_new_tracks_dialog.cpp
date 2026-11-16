@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The New Tracks dialog with the drum session's rows (ADR-0262): five mono
+// The New Tracks dialog with the drum session's rows (ADR-0272): five mono
 // and two stereo audio tracks, a prefix, and one aux input; then the confirm
 // Track > Delete asks when the track holds clips.
 #include <QQuickItem>

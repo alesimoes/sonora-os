@@ -128,7 +128,7 @@ add_test(NAME model_routing COMMAND test_model_routing)
 add_executable(test_model_output_paths tests/test_output_paths.cpp)
 target_link_libraries(test_model_output_paths PRIVATE sonora_model_audited)
 add_test(NAME model_output_paths COMMAND test_model_output_paths)
-# Direct hardware outputs (ADR-0265).
+# Direct hardware outputs (ADR-0273).
 add_executable(test_model_direct_hw_outputs tests/test_direct_hw_outputs.cpp)
 target_link_libraries(test_model_direct_hw_outputs PRIVATE sonora_model_audited)
 add_test(NAME model_direct_hw_outputs COMMAND test_model_direct_hw_outputs)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Direct hardware outputs through Session::process() (ADR-0265): an output
+// Direct hardware outputs through Session::process() (ADR-0273): an output
 // path on any channel, mono or stereo, odd or even; paths and the Master
 // adding on a shared channel; channels past the device written nowhere; and
 // a route changed by plan swap while processing, with no heap touched on the

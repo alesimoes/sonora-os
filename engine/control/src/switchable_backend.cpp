@@ -223,7 +223,7 @@ api::AudioDeviceReport SwitchableBackend::report() {
         r.state = api::AudioDeviceState::Running;
         r.current = device;
         r.buffer_frames = b->buffer_frames();
-        // ADR-0265: the chooser follows a device change.
+        // ADR-0273: the chooser follows a device change.
         r.output_names = output_names_of(playback, device, config_.outputs);
         return r;
     }

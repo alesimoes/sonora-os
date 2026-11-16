@@ -171,7 +171,7 @@ struct PlanNode {
     uint16_t key_channels = 0;
     // PathOut only: the device output the left side plays on; the right
     // side plays on the next. A mono path (hardware_width 1) plays the fold
-    // of both sides on hardware_out alone (ADR-0265).
+    // of both sides on hardware_out alone (ADR-0273).
     uint16_t hardware_out = 0;
     uint8_t hardware_width = 2;
     // AuxFader only: a mono path on one side of Main (MixLayout::main_out)
@@ -293,6 +293,10 @@ struct PlaybackPlan {
     std::atomic<uint32_t>* chunk_slots = nullptr;
     uint32_t chunk_slot_count = 0;
     uint32_t chunk_frames = 0;           // the chunk size the slots assume
+    // The engine tracks the document plays (ADR-0271). A plain TrackOut past
+    // it is idle capacity: silence, unmetered, at no per-frame cost. Every
+    // track unless a builder says otherwise.
+    uint32_t live_tracks = UINT32_MAX;
     uint64_t peak_chunk_demand = 0;      // max over window positions
     uint32_t monitor_out[2] = {0, 1};    // indices into AudioBlock::outputs
     // The tempo map's beats, sorted by frame, and the outputs the click is

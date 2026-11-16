@@ -259,7 +259,7 @@ public:
         uint32_t latency_outputs = 2;
         // The outputs the backend was opened with (Hello::output_count).
         uint32_t output_count = 2;
-        // The device's name for each of them (Hello::output_names, ADR-0265);
+        // The device's name for each of them (Hello::output_names, ADR-0273);
         // short or empty: the rest are sent empty, shown as "Out N".
         std::vector<std::string> output_names;
         // The Preferences values (ADR-0204), outliving the server; engine/app
@@ -274,6 +274,12 @@ public:
         // stream to, before it is stored as the Preferences device, so the
         // store counts it as running rather than pending a restart.
         std::function<void(const std::string& device)> device_switched;
+        // engine.rate.switch (ADR-0270): engine/app's, on the control thread.
+        // Moves the audio server to `rate` and has the engine leave to start
+        // again at it, or refuses with `why` and changes nothing. The take
+        // check is the server's, made before. Empty: the command is not
+        // installed and Hello does not announce "engine.rate".
+        std::function<bool(uint32_t rate, std::string& why)> switch_rate;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -743,6 +749,9 @@ private:
     void install_latency_commands();
     // audio.device.list and .select (audio_device_commands.cpp, ADR-0248).
     void install_audio_device_commands();
+    // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
+    // Options::switch_rate is given.
+    void install_rate_commands();
     bool select_audio_device(const std::string& device, std::string& why);
     // The AudioDevices event, standing; `audio_devices_` keeps it for a
     // client that attaches later.

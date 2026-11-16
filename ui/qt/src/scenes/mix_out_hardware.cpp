@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Out chooser on a Mix strip (ADR-0265), in Pro Tools' sections: Output
+// The Out chooser on a Mix strip (ADR-0273), in Pro Tools' sections: Output
 // (the device's outputs by number, mono then stereo, scrolling), Bus and
 // Main (the Master). Two
 // tracks are routed already: one to Out 8, one to Out 1-2.

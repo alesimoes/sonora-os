@@ -42,7 +42,7 @@ class SendModel : public QObject {
     // `outputLabel` is what the Out button says ("Out 8", "Out 16 (missing)");
     // `outputCompact` the header's ("8", "1-2", "Drums"); `outputNotice` is
     // set, and `outputMissing` true, for a route on an output the connected
-    // device lacks (ADR-0265): never an entry of the chooser.
+    // device lacks (ADR-0273): never an entry of the chooser.
     Q_PROPERTY(QVariantList strips READ strips NOTIFY changed)
     // [{name, gainDb, gainText, pan, panText, mute, solo, output, implicit}],
     // one per aux bus; `implicit` buses (made by an Out pick) have no strip.
@@ -74,7 +74,7 @@ public:
     SendController& controller() { return ctl_; }
 
     // The connected device's outputs, asked each time the lists are built so
-    // the chooser follows a device change (ADR-0265).
+    // the chooser follows a device change (ADR-0273).
     void setDevice(std::function<DeviceOutputs()> dev) { device_ = std::move(dev); refresh(); }
     // The device or the engine connection changed.
     Q_INVOKABLE void deviceChanged() { refresh(); }

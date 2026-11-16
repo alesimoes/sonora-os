@@ -232,6 +232,7 @@ Session::Session(SessionConfig cfg)
     }
 
     const auto tracks_n = static_cast<uint32_t>(cfg_.track_count);
+    live_tracks_.store(tracks_n, std::memory_order_relaxed);
     // timeline-model.md: at least four records per track; a take started
     // over another pushes two at once, and the disk thread wakes every 10 ms.
     // A loop take adds a Wrap per track per pass, and start_loop() holds a
@@ -282,7 +283,7 @@ Session::Session(SessionConfig cfg)
     // loop take each needs a second window at A.
     rc.pool_chunks = pb.pool_chunks
                          ? pb.pool_chunks
-                         : 4 * tracks * cfg_.channels_per_track * (window_chunks + 1) + 16;
+                         : reader_pool_chunks(tracks, cfg_.channels_per_track, window_chunks);
     plans_ = std::make_unique<PlanExchange>();
     reader_ = std::make_unique<DiskReader>(rc, *plans_, *transport_);
     commands_ = std::make_unique<RingBuffer<RtCommand>>(pb.command_capacity);
@@ -439,6 +440,8 @@ Session::Session(SessionConfig cfg)
     PlaybackPlan* empty = create_plan(sizes);
     empty->epoch = plans_->next_epoch();
     empty->chunk_frames = pb.chunk_frames;
+    // What engine_document() will have, until its first plan says.
+    empty->live_tracks = static_cast<uint32_t>(cfg_.document_tracks());
     // 0.5 ^ e = 10 ^ (law / 20)
     empty->pan_exponent = static_cast<float>(pb.pan_law_db / (20.0 * std::log10(0.5)));
     for (uint32_t t = 0; t < tracks; ++t) {
@@ -577,7 +580,9 @@ void Session::hold_playback_loop() {
 }
 
 void Session::pump_loop() {
-    if (!loop_pending() || recording_take_ != 0 || reader_->resident() < loop_gen_) return;
+    // The playing plan's windows are what the wrap plays; a pending edit
+    // that does not fit beside them must not hold the loop (ADR-0271).
+    if (!loop_pending() || recording_take_ != 0 || reader_->playing_resident() < loop_gen_) return;
     RtCommand c{};
     c.kind = RtCommand::Kind::Loop;
     c.frame = static_cast<uint64_t>(loop_wanted_.from);
@@ -1349,7 +1354,8 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
 
     // Meter every input, armed or not, so the UI shows signal before anyone
     // hits record.
-    for (std::size_t i = 0; i < tracks_.size(); ++i) {
+    const std::size_t metered = std::min<std::size_t>(tracks_.size(), live_tracks());
+    for (std::size_t i = 0; i < metered; ++i) {
         const uint32_t c = mix_view(*plan, i).input;
         const float* in = c < block.input_count ? block.inputs[c] : nullptr;
         if (!in) continue;
@@ -1916,6 +1922,11 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
 
         switch (node.kind) {
             case NodeKind::TrackOut: {
+                if (plan.tracks[node.track].engine_track >= plan.live_tracks) {
+                    std::memset(L, 0, n * sizeof(float));
+                    std::memset(R, 0, n * sizeof(float));
+                    return;
+                }
                 const bool stereo =
                     render_source(plan, node, block, offset, n, rolling, recording, from, tb);
                 const float* const in[2] = {tb[0], tb[1]};
@@ -2082,6 +2093,13 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
         std::memset(R, 0, n * sizeof(float));
         for (uint32_t k = 0; k < node.input_edge_count; ++k) {
             const PlanEdge& edge = plan.edges[node.first_input_edge + k];
+            // An idle track's silence adds nothing (ADR-0271). Only through
+            // no delay line: a line's contents still have to play out.
+            const PlanNode& src = plan.nodes[edge.from_node];
+            if (edge.delay_line == kNoDelayLine && src.kind == NodeKind::TrackOut &&
+                plan.tracks[src.track].engine_track >= plan.live_tracks) {
+                continue;
+            }
             const float* const in[2] = {node_out(pass, edge.from_node, 0),
                                         node_out(pass, edge.from_node, 1)};
             sum_routed(plan, node.first_input_edge + k, in, out, n);

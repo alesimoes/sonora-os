@@ -93,7 +93,7 @@ Item {
                 }
                 SButton {
                     text: edit.session.gridValue
-                    implicitWidth: 52
+                    implicitWidth: 44
                     bold: false
                     onClicked: edit.session.cycleGrid()
                 }
@@ -115,7 +115,7 @@ Item {
                     Column {
                         id: shapeField
                         required property var modelData
-                        width: 66   // the longest shape's name, so a click moves nothing beside it
+                        width: 60   // the longest shape's name, so a click moves nothing beside it
                         objectName: modelData[1]
                         Text {
                             text: shapeField.modelData[0]
@@ -138,11 +138,31 @@ Item {
                         }
                     }
                 }
+                // Crossing curves: the Fades dialog (Ctrl+F). An icon, not a
+                // word, to keep the toolbar to one width at 1280 px.
+                SButton {
+                    objectName: "fadesButton"
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: 22
+                    onClicked: edit.shell.invoke("edit.fades", -1)
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: 14; height: 12
+                        onPaint: {
+                            const c = getContext("2d")
+                            c.reset()
+                            c.lineWidth = 1.5
+                            c.strokeStyle = Theme.text
+                            c.beginPath(); c.moveTo(0, 11); c.quadraticCurveTo(7, 11, 14, 1); c.stroke()
+                            c.beginPath(); c.moveTo(0, 1); c.quadraticCurveTo(7, 1, 14, 11); c.stroke()
+                        }
+                    }
+                }
             }
             Row {
                 spacing: 2
-                SButton { text: "−"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
-                SButton { text: "+"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
+                SButton { text: "−"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
+                SButton { text: "+"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: Theme.space2
@@ -669,6 +689,13 @@ Item {
                             active: edit.session.inputMonitors[header.index] === true
                             activeColour: Theme.input
                             onClicked: (m) => edit.session.inputClick(header.index, m.modifiers)
+                        }
+                        TrackInputButton {
+                            objectName: "editTrackInput" + header.index
+                            implicitWidth: 58; implicitHeight: 20
+                            io: edit.io
+                            row: header.index
+                            onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
                         }
                         SoloButton {
                             implicitWidth: 24; implicitHeight: 20
