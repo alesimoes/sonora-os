@@ -39,6 +39,11 @@ struct GraphBand {
     const api::PluginParam* q = nullptr;
     const api::PluginParam* on = nullptr;      // off bypasses the band
     const api::PluginParam* bypass = nullptr;  // on bypasses the band
+    // From the plugin's own nodes (PluginTelemetry::nodes): `active` is the
+    // plugin's word on whether the band is in, and `on` is only the switch a
+    // double-click flips, whatever its sense.
+    bool from_wire = false;
+    bool active = true;
 };
 
 // The bands whose parameters name `curve_id` as their curve_source and have
@@ -48,12 +53,22 @@ std::vector<GraphBand> graph_bands(const api::PluginInfo& plugin, const std::str
 // True when the band's switch parameters say "bypassed".
 bool band_bypassed(const GraphBand& band, float on_value, float bypass_value);
 
+// The bands the plugin's response model publishes (ADR-0272 amendment),
+// band nodes with a horizontal parameter, numbered in wire order. Empty when
+// the frame carries none; the caller then falls back to graph_bands().
+std::vector<GraphBand> graph_bands_from_nodes(const api::PluginInfo& plugin,
+                                              const std::vector<api::PluginGraphNode>& nodes);
+
 struct GraphThreshold {
     const api::PluginParam* threshold = nullptr;
     const api::PluginParam* knee = nullptr;
 };
 // A dB parameter keyed or named "threshold"; its "knee", when there is one.
 GraphThreshold graph_threshold(const api::PluginInfo& plugin);
+// From a threshold or ceiling node and a knee node; `threshold` stays null
+// when the frame carries neither, and the caller falls back.
+GraphThreshold graph_threshold_from_nodes(const api::PluginInfo& plugin,
+                                          const std::vector<api::PluginGraphNode>& nodes);
 
 // A threshold dragged to `db`, snapped to 0.5 dB (0.1 with `fine`) and
 // clamped to the parameter's range.

@@ -39,6 +39,21 @@ PluginTelemetry sample() {
     t.spectrum_post.assign(kSpectrumBins, -54.0f);
     t.spectrum_post[95] = -120.0f;
     for (uint32_t i = 0; i < kGrHistoryPoints; ++i) t.gr_history.push_back(float(i) * 0.1f);
+    PluginGraphNode band;
+    band.kind = uint32_t(PluginNodeKind::Band);
+    band.band = 2;
+    band.x = 2500.0f;
+    band.y = -3.5f;
+    band.x_param = 7;
+    band.y_param = 8;
+    band.q_param = 9;
+    band.on_param = 6;
+    band.active = false;
+    PluginGraphNode ceiling;
+    ceiling.kind = uint32_t(PluginNodeKind::Ceiling);
+    ceiling.y = -0.3f;
+    ceiling.y_param = 4;
+    t.nodes = {band, ceiling};
     return t;
 }
 
@@ -52,6 +67,12 @@ void round_trip() {
     CHECK(back.insert == 77 && back.meters == t.meters && back.curves == t.curves);
     CHECK(back.spectrum_pre == t.spectrum_pre && back.spectrum_post == t.spectrum_post);
     CHECK(back.gr_history == t.gr_history);
+    CHECK(back.nodes.size() == 2 && back.nodes[0].kind == uint32_t(PluginNodeKind::Band) && back.nodes[0].band == 2 &&
+          back.nodes[0].x == 2500.0f && back.nodes[0].y == -3.5f && back.nodes[0].x_param == 7 &&
+          back.nodes[0].y_param == 8 && back.nodes[0].q_param == 9 && back.nodes[0].on_param == 6 &&
+          !back.nodes[0].active);
+    CHECK(back.nodes[1].kind == kLastNodeKind && back.nodes[1].x_param == -1 && back.nodes[1].y_param == 4 &&
+          back.nodes[1].active);
     Inbox inbox;
     CHECK(wire::decode_into(bytes, inbox, error));
     CHECK(inbox.telemetry.size() == 1 && inbox.telemetry[0].gr_history.size() == kGrHistoryPoints);
@@ -60,7 +81,8 @@ void round_trip() {
     PluginTelemetry bare;
     bare.insert = 1;
     CHECK(wire::encode(bare, bytes, error) && wire::decode(bytes, back, error));
-    CHECK(back.spectrum_pre.empty() && back.spectrum_post.empty() && back.gr_history.empty());
+    CHECK(back.spectrum_pre.empty() && back.spectrum_post.empty() && back.gr_history.empty() &&
+          back.nodes.empty());
 }
 
 void refusals() {
@@ -80,6 +102,29 @@ void refusals() {
     m = sample();
     m.spectrum_post[3] = std::numeric_limits<float>::quiet_NaN();
     CHECK(refuses(m, "not finite"));
+    m = sample();
+    m.nodes.resize(kMaxGraphNodes + 1);
+    CHECK(refuses(m, "nodes"));
+    m = sample();
+    m.nodes[0].kind = kLastNodeKind + 1;
+    CHECK(refuses(m, "node"));
+    m = sample();
+    m.nodes[1].x = std::numeric_limits<float>::infinity();
+    CHECK(refuses(m, "node"));
+    m = sample();
+    m.nodes[0].q_param = -2;
+    CHECK(refuses(m, "node"));
+    // What the encoder checks, the decoder checks on its own: a node kind
+    // patched into valid bytes is refused.
+    {
+        std::string enc, err;
+        PluginTelemetry one;
+        one.nodes.resize(1);
+        CHECK(wire::encode(one, enc, err));
+        enc[enc.size() - 36] = char(kLastNodeKind + 1);
+        PluginTelemetry out;
+        CHECK(!wire::decode(enc, out, err) && mentions(err, "node kind"));
+    }
     // A version 92 message (no sections) is cut short for this decoder, and
     // this one's bytes are left over for a 92 decoder: Hello refuses the
     // pair anyway, and neither reads the other's half.

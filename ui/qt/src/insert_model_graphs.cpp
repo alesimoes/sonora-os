@@ -47,6 +47,38 @@ void InsertModel::syncGraphWatch() {
     graph_watch_.want(wanted ? panel_insert_ : 0);
 }
 
+namespace {
+
+// Same handles: positions follow the parameter values, so only which
+// parameters the nodes drive makes the layout change.
+bool same_handles(const std::vector<api::PluginGraphNode>& a, const std::vector<api::PluginGraphNode>& b) {
+    if (a.size() != b.size()) return false;
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        if (a[i].kind != b[i].kind || a[i].x_param != b[i].x_param || a[i].y_param != b[i].y_param ||
+            a[i].q_param != b[i].q_param || a[i].on_param != b[i].on_param || a[i].active != b[i].active)
+            return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+std::vector<GraphBand> InsertModel::panel_bands(const api::PluginInfo& plugin, const std::string& curve_id) const {
+    if (graph_wire_insert_ == panel_insert_ && !graph_wire_nodes_.empty()) {
+        std::vector<GraphBand> wire = graph_bands_from_nodes(plugin, graph_wire_nodes_);
+        if (!wire.empty()) return wire;
+    }
+    return graph_bands(plugin, curve_id);
+}
+
+GraphThreshold InsertModel::panel_threshold(const api::PluginInfo& plugin) const {
+    if (graph_wire_insert_ == panel_insert_ && !graph_wire_nodes_.empty()) {
+        const GraphThreshold wire = graph_threshold_from_nodes(plugin, graph_wire_nodes_);
+        if (wire.threshold != nullptr) return wire;
+    }
+    return graph_threshold(plugin);
+}
+
 void InsertModel::refreshGraphs() {
     QString kind = QStringLiteral("none"), curve;
     QVariantList nodes;
@@ -59,7 +91,7 @@ void InsertModel::refreshGraphs() {
         kind = k == GraphKind::Frequency ? QStringLiteral("frequency") : QStringLiteral("transfer");
     }
     if (k == GraphKind::Frequency) {
-        for (const GraphBand& b : graph_bands(*p, c->id)) {
+        for (const GraphBand& b : panel_bands(*p, c->id)) {
             const float on = b.on != nullptr ? ctl_.value(panel_insert_, *b.on) : 1.0f;
             const float byp = b.bypass != nullptr ? ctl_.value(panel_insert_, *b.bypass) : 0.0f;
             QVariantMap n;
@@ -79,7 +111,7 @@ void InsertModel::refreshGraphs() {
             nodes << n;
         }
     } else if (k == GraphKind::Transfer) {
-        const GraphThreshold t = graph_threshold(*p);
+        const GraphThreshold t = panel_threshold(*p);
         threshold.insert(QStringLiteral("available"), t.threshold != nullptr);
         if (t.threshold != nullptr) {
             threshold.insert(QStringLiteral("value"), static_cast<qreal>(ctl_.value(panel_insert_, *t.threshold)));
@@ -103,6 +135,12 @@ void InsertModel::refreshGraphs() {
 // and gain-reduction history, and the meters by what they mean. Nothing for
 // a frame that is not there: a view says "no data", it never draws zeros.
 bool InsertModel::refreshGraphData(const api::PluginTelemetry* f, const api::PluginInfo* p) {
+    if (f != nullptr && panel_insert_ != kNoId &&
+        (graph_wire_insert_ != panel_insert_ || !same_handles(f->nodes, graph_wire_nodes_))) {
+        graph_wire_insert_ = panel_insert_;
+        graph_wire_nodes_ = f->nodes;
+        refreshGraphs();
+    }
     QVariantMap d;
     d.insert(QStringLiteral("live"), f != nullptr);
     if (f != nullptr && p != nullptr) {
@@ -139,7 +177,7 @@ bool InsertModel::find_band(int number, GraphBand& out) const {
     GraphKind k = GraphKind::None;
     const api::PluginCurveInfo* c = p != nullptr ? graph_curve(*p, k) : nullptr;
     if (c == nullptr || k != GraphKind::Frequency) return false;
-    for (const GraphBand& b : graph_bands(*p, c->id)) {
+    for (const GraphBand& b : panel_bands(*p, c->id)) {
         if (b.number != number) continue;
         out = b;
         return true;
@@ -200,7 +238,7 @@ void InsertModel::graphNodeReset(int number) {
 void InsertModel::graphThresholdMove(qreal db, bool fine) {
     const api::PluginInfo* p = panel_insert_ == kNoId ? nullptr : ctl_.plugin_of(panel_insert_);
     if (p == nullptr || !std::isfinite(db)) return;
-    const GraphThreshold t = graph_threshold(*p);
+    const GraphThreshold t = panel_threshold(*p);
     if (t.threshold == nullptr) return;
     set_graph_param(*t.threshold, snap_threshold(*t.threshold, static_cast<float>(db), fine));
     refreshPanel();

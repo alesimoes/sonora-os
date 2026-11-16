@@ -18,3 +18,21 @@ target_link_libraries(native_response_match PRIVATE sonora_dsp_measure
   sonora_native_compressor sonora_native_fet sonora_native_opto sonora_native_limiter sonora_native_eq
   sonora_native_passiveeq sonora_native_gate sonora_native_deesser sonora_native_mixbus sonora_native_varimu)
 add_test(NAME native_response_match COMMAND native_response_match)
+
+# Every processor's default reports 0 samples of latency, its higher-quality
+# modes report theirs, and a saved session keeps its settings (owner,
+# 2026-11-16). Links every processor, so it lives here with the other tests
+# that span them.
+add_executable(test_native_default_latency tests/test_default_latency.cpp)
+target_link_libraries(test_native_default_latency PRIVATE
+  sonora_dsp_measure
+  sonora_native_amp sonora_native_cab sonora_native_chorus sonora_native_compressor
+  sonora_native_deesser sonora_native_delay sonora_native_eq sonora_native_fet
+  sonora_native_gate sonora_native_imager sonora_native_limiter sonora_native_mastering
+  sonora_native_mixbus sonora_native_multiband sonora_native_opto sonora_native_passiveeq
+  sonora_native_phaser sonora_native_reverb sonora_native_saturator sonora_native_tape
+  sonora_native_transformer sonora_native_transient sonora_native_tremolo sonora_native_tube
+  sonora_native_tuner sonora_native_utility sonora_native_varimu sonora_native_vocal_balance)
+target_compile_definitions(test_native_default_latency PRIVATE
+  SONORA_ANY_QUALITY_JSON="${CMAKE_CURRENT_SOURCE_DIR}/../measure/tests/time_bars_quality.json")
+add_test(NAME native_default_latency COMMAND test_native_default_latency)

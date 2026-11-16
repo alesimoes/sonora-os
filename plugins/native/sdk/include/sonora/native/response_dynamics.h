@@ -32,6 +32,7 @@ inline std::uint32_t threshold_node(GraphNode* out, std::uint32_t max, std::int3
                                     std::int32_t wheel_param, float threshold_db) noexcept {
     if (max == 0) return 0;
     out[0] = GraphNode{};
+    out[0].kind = NodeKind::Threshold;
     out[0].x_param = threshold_param;
     out[0].wheel_param = wheel_param;
     out[0].x = threshold_db;

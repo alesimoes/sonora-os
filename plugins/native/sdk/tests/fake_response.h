@@ -77,6 +77,7 @@ public:
         if (max == 0 || out == nullptr) return 0;
         GraphNode g;
         if (kind_ == ResponseKind::Frequency) {
+            g.kind = NodeKind::Band;
             g.band = 0;
             g.x_param = kFreq;
             g.y_param = kGain;
@@ -86,6 +87,7 @@ public:
             g.y = p.get(kGain, 0.0f);
             g.active = p.get(kBandOn, 1.0f) >= 0.5f;
         } else {
+            g.kind = NodeKind::Threshold;
             g.x_param = kThreshold;
             g.wheel_param = kRatio;
             g.x = g.y = p.get(kThreshold, -20.0f);

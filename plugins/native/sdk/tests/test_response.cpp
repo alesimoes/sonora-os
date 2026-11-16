@@ -117,10 +117,17 @@ void published_curves() {
     float peak = -100.0f;
     for (uint32_t i = 0; i < kResponsePoints; ++i) peak = std::fmax(peak, s.curves[0][i]);
     CHECK(peak > 5.5f && peak <= 6.01f);
+    // The node went out with the curves: kind, place and the params it drives.
+    CHECK(s.node_count == 1 && s.nodes[0].kind == uint32_t(NodeKind::Band) && s.nodes[0].x == 1000.0f &&
+          s.nodes[0].y == 6.0f && s.nodes[0].x_param == int32_t(fake::kFreq) &&
+          s.nodes[0].y_param == int32_t(fake::kGain) && s.nodes[0].q_param == int32_t(fake::kQ) &&
+          s.nodes[0].on_param == int32_t(fake::kBandOn) && s.nodes[0].active == 1);
     Telemetry d{Telemetry::Deferred{}};
     CHECK(publish_response(comp, v.snap(), 48000.0, -1, d));
     CHECK(d.read(s) && s.curve_points[0] == kResponsePoints && s.curve_points[1] == 0);
     CHECK(s.curves[0][0] == kTransferMinDb && s.curves[0][kResponsePoints - 1] == -15.0f);
+    CHECK(s.node_count == 1 && s.nodes[0].kind == uint32_t(NodeKind::Threshold) && s.nodes[0].x == -20.0f &&
+          s.nodes[0].y_param == -1);
     // Deselecting the band clears curve 1: no stale band curve is shown.
     Telemetry b{Telemetry::Deferred{}};
     CHECK(publish_response(eq, v.snap(), 48000.0, 0, b));

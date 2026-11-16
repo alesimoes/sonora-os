@@ -10,6 +10,8 @@
 //              again after a new connection; never for a dynamics plugin
 //   data       the history is the engine's 120 points; a frame that went
 //              stale draws no data
+//   wire       the plugin's own nodes (PluginTelemetry::nodes) replace the
+//              key-suffix guess, which stays the fallback; a ceiling is a handle
 //   qml        the views load, draw an empty and a stale panel, and a mouse
 //              drag of a node in the real panel moves the parameter
 #include <QGuiApplication>
@@ -335,6 +337,68 @@ QQuickItem* node_item(QQuickItem* item, int number) {
     return nullptr;
 }
 
+int32_t index_of(const api::PluginInfo& p, const char* key) {
+    for (const api::PluginParam& q : p.params) {
+        if (q.key == key) return static_cast<int32_t>(q.index);
+    }
+    return -1;
+}
+
+int wire_nodes() {
+    Rig r;
+    CHECK(r.connect_with_eq_and_comp());
+    const api::PluginInfo& eq = r.inserts.controller().plugins()[kEq];
+    r.inserts.openPanel(0, 0);
+    CHECK(r.inserts.panelNodes().size() == 4);   // the guess, before any frame
+
+    // One band node, driving b1's parameters, reported inactive.
+    api::PluginGraphNode band;
+    band.kind = static_cast<uint32_t>(api::PluginNodeKind::Band);
+    band.x_param = index_of(eq, "b1_freq");
+    band.y_param = index_of(eq, "b1_gain");
+    band.q_param = index_of(eq, "b1_q");
+    band.on_param = index_of(eq, "b1_on");
+    band.active = false;
+    CHECK(band.x_param >= 0 && band.y_param >= 0);
+    api::PluginTelemetry t = frame_for(r.eq, 1);
+    t.nodes = {band};
+    r.inserts.onTelemetry(t);
+    CHECK(r.inserts.panelNodes().size() == 1);
+    CHECK(r.node(1)[k("bypassed")].toBool() && r.node(1)[k("hasQ")].toBool() && r.node(1)[k("hasGain")].toBool());
+    r.inserts.graphNodeMove(1, 1000, 6);
+    r.inserts.graphNodeEnd();
+    CHECK(near(r.value("b1_freq"), 1000) && near(r.value("b1_gain"), 6));
+
+    // A frame without nodes after one with: the handles stay the plugin's.
+    r.inserts.onTelemetry(frame_for(r.eq, 2));
+    CHECK(r.inserts.panelNodes().size() == 1);
+
+    // A ceiling node is the transfer graph's handle even when no parameter
+    // is keyed "threshold"; without nodes such a plugin has none.
+    const api::PluginInfo& comp = r.inserts.controller().plugins()[kComp];
+    api::PluginInfo renamed = comp;
+    for (api::PluginParam& p : renamed.params) {
+        if (p.key == "threshold") p.key = p.name = "ceiling";
+    }
+    CHECK(graph_threshold(renamed).threshold == nullptr);
+    api::PluginGraphNode ceiling;
+    ceiling.kind = static_cast<uint32_t>(api::PluginNodeKind::Ceiling);
+    ceiling.y_param = index_of(renamed, "ceiling");
+    const GraphThreshold wt = graph_threshold_from_nodes(renamed, {ceiling});
+    CHECK(wt.threshold != nullptr && wt.threshold->key == "ceiling");
+    CHECK(graph_bands_from_nodes(renamed, {ceiling}).empty());
+
+    r.inserts.openPanel(0, 1);
+    api::PluginGraphNode thr;
+    thr.kind = static_cast<uint32_t>(api::PluginNodeKind::Threshold);
+    thr.x_param = index_of(comp, "threshold");
+    api::PluginTelemetry c = frame_for(r.comp, 1);
+    c.nodes = {thr};
+    r.inserts.onTelemetry(c);
+    CHECK(r.inserts.panelThreshold()[k("available")].toBool());
+    return 0;
+}
+
 int qml() {
     Rig r;
     CHECK(r.connect_with_eq_and_comp());
@@ -420,6 +484,7 @@ int main(int argc, char** argv) {
     if (threshold_handle() != 0) return 1;
     if (watch_lifecycle() != 0) return 1;
     if (graph_data() != 0) return 1;
+    if (wire_nodes() != 0) return 1;
     if (qml() != 0) return 1;
     std::printf("ui response graphs: all checks passed\n");
     return 0;

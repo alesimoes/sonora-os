@@ -172,6 +172,33 @@ void curve_without_meters() {
     CHECK(b->read(s) && s.sequence == 2 && s.meters[0] == 3.0f && s.curves[0][3] == 4.0f);
 }
 
+// The nodes ride the curves' seqlock: a round trip, the cap, a scribbled
+// count refused, a non-finite place read as 0.
+void nodes() {
+    Region r;
+    TelemetryBlock* b = telemetry_block(r.base, 1);
+    TelemetryNode in[kMaxTelemetryNodes + 4];
+    for (uint32_t i = 0; i < kMaxTelemetryNodes + 4; ++i) {
+        in[i].kind = static_cast<uint32_t>(TelemetryNodeKind::Ceiling);
+        in[i].band = int32_t(i);
+        in[i].x_param = 5;
+        in[i].on_param = -1;
+        in[i].x = float(i);
+        in[i].y = -1.0f;
+    }
+    in[1].y = std::numeric_limits<float>::infinity();
+    b->set_nodes(in, kMaxTelemetryNodes + 4);
+    TelemetrySnapshot s;
+    CHECK(b->read(s) && s.sequence == 1 && s.node_count == kMaxTelemetryNodes);
+    CHECK(s.nodes[3].band == 3 && s.nodes[3].x_param == 5 && s.nodes[3].on_param == -1 && s.nodes[3].x == 3.0f &&
+          s.nodes[3].kind == kLastTelemetryNodeKind);
+    CHECK(s.nodes[1].y == 0.0f && b->rejected.load() == 1);
+    b->set_nodes(nullptr, 3);
+    CHECK(b->read(s) && s.node_count == 0);
+    b->node_count.store(kMaxTelemetryNodes + 1);
+    CHECK(!b->read(s));
+}
+
 // One audio thread writing blocks of a ramp, one control thread reading:
 // every sample read is the successor of the one before it, or the reader
 // counted the gap as lost. Run under TSan on main (ADR-0272 §7).
@@ -237,6 +264,7 @@ int main() {
     non_finite_and_mono_sum();
     wanted_gates_the_writer();
     curve_without_meters();
+    nodes();
     two_threads();
     no_allocation();
     if (failures == 0) std::printf("telemetry spectrum: ok\n");

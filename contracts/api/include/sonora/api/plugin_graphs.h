@@ -34,6 +34,7 @@ inline constexpr uint32_t kSpectrumBins = 96;
 inline constexpr float kSpectrumMinHz = 20.0f;
 inline constexpr float kSpectrumMaxHz = 20000.0f;
 inline constexpr uint32_t kGrHistoryPoints = 120;
+inline constexpr uint32_t kMaxGraphNodes = 16;
 inline constexpr const char* kCommandWatchPluginGraph = "plugin.graph.watch";
 inline constexpr const char* kCommandUnwatchPluginGraph = "plugin.graph.unwatch";
 

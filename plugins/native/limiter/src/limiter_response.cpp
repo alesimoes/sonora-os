@@ -28,6 +28,7 @@ public:
         // input gain, vertically the ceiling.
         if (max == 0) return 0;
         out[0] = GraphNode{};
+        out[0].kind = NodeKind::Ceiling;
         out[0].y_param = kCeiling;
         out[0].x_param = kInput;
         out[0].x = p.get(kCeiling, -1.0f) - p.get(kInput, 0.0f);

@@ -34,8 +34,8 @@
 //   (transformer.h: a driver into a Jiles-Atherton core, with the supply's
 //   sag), run oversampled after the compressor and mixed in by its amount
 //   at the oversampled rate. 0 % is the compressor's output delayed by the
-//   latency, to the bit. Quality is the oversampling factor (2, 4, 8) and
-//   the latency follows from it; it is a non-automatable choice, applied at
+//   latency, to the bit. Quality is the oversampling factor (2, 4, 8, or off:
+//   the default, no latency, session rate) and the latency follows from it; it is a non-automatable choice, applied at
 //   the next prepare (ADR-0011 §1.5). The compressor's detector sees the
 //   undelayed input, so the stage adds delay and no other change.
 //
@@ -78,7 +78,7 @@ constexpr double kRatios[] = {1.5, 2.0, 4.0, 10.0};
 constexpr std::uint32_t kRatioCount = 4;
 
 // Oversampling factor of each quality choice.
-constexpr std::uint32_t kFactors[] = {2, 4, 8};
+constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
 
 // Auto release: the fast path's release, and the slow path's charge and
 // release, in seconds.

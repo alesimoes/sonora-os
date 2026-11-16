@@ -21,6 +21,11 @@ not replace it.
   they may have a writer other than the audio thread; each block gains a
   `spectrum_wanted` word and two SPSC rings (pre and post, mono sum, 2048
   floats). A version 1 reader refuses the region.
+- **Nodes on the wire:** the model's drag handles (at most 16; kind band,
+  threshold, knee or ceiling; x, y; the parameter indices driven for x, y,
+  q and on) are published with the curves into the block and reach the
+  client in `PluginTelemetry::nodes`, so an editor never guesses them from
+  parameter keys.
 - **Meter slots fixed:** 0 gain reduction, 1 input, 2 output, 3-7 per-band GR.
 - **Spectrum on the engine's control thread:** Hann 2048, one real FFT, 96
   log bins 1/3 octave wide, rise at once, fall at 30 dB/s. Only for inserts
@@ -90,6 +95,20 @@ no editor is open.
    is not finite. The codec moved to `plugin_telemetry_wire.cpp` so
    `wire.cpp` shrinks. `plugin.graph.watch` / `.unwatch` take the insert's
    model id in decimal; a session opened forgets every watch.
+
+8. **Nodes (amendment of 2026-11-16, before merge).** Guessing a node's
+   parameters from key suffixes failed for the passive EQ (`_boost` /
+   `_atten`), the de-esser (`frequency` / `q`) and the limiter
+   (`ceiling`). So `publish_response()` also writes `ResponseModel::nodes()`
+   into the block (`set_nodes`, under `curve_seq`, at most
+   `kMaxTelemetryNodes` = 16, a scribbled count refuses the read), and
+   `PluginTelemetry` carries them after the history: kind (`PluginNodeKind`
+   Band 0, Threshold 1, Knee 2, Ceiling 3, append-only, the same numbers in
+   the SDK's `NodeKind` and the region's `TelemetryNodeKind`), band, x, y,
+   `x_param`, `y_param`, `q_param`, `on_param` (`PluginParam::index`, -1
+   none) and `active`. The engine drops a kind it does not know and makes an
+   index past the catalog's parameters -1; the codec refuses more than 16, an
+   unknown kind, a non-finite place and an index below -1. Still protocol 95.
 
 ## Not decided here
 - The host's control-loop wiring of `publish_response()` and the per-processor

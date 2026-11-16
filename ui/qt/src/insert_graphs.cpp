@@ -91,6 +91,7 @@ std::vector<GraphBand> graph_bands(const api::PluginInfo& plugin, const std::str
 }
 
 bool band_bypassed(const GraphBand& band, float on_value, float bypass_value) {
+    if (band.from_wire) return !band.active;
     if (band.on != nullptr && on_value <= midpoint(*band.on)) return true;
     return band.bypass != nullptr && bypass_value > midpoint(*band.bypass);
 }
@@ -101,6 +102,55 @@ GraphThreshold graph_threshold(const api::PluginInfo& plugin) {
         const std::string key = lower(p.key), name = lower(p.name);
         if (t.threshold == nullptr && p.unit == "dB" && (key == "threshold" || name == "threshold")) t.threshold = &p;
         if (t.knee == nullptr && (key == "knee" || name == "knee")) t.knee = &p;
+    }
+    return t;
+}
+
+namespace {
+
+const api::PluginParam* param_at(const api::PluginInfo& plugin, int32_t index) {
+    if (index < 0) return nullptr;
+    for (const api::PluginParam& p : plugin.params) {
+        if (p.index == static_cast<uint32_t>(index)) return &p;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+std::vector<GraphBand> graph_bands_from_nodes(const api::PluginInfo& plugin,
+                                              const std::vector<api::PluginGraphNode>& nodes) {
+    std::vector<GraphBand> bands;
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        const api::PluginGraphNode& n = nodes[i];
+        if (n.kind != static_cast<uint32_t>(api::PluginNodeKind::Band)) continue;
+        GraphBand b;
+        b.freq = param_at(plugin, n.x_param);
+        if (b.freq == nullptr) continue;
+        b.gain = param_at(plugin, n.y_param);
+        b.q = param_at(plugin, n.q_param);
+        b.on = param_at(plugin, n.on_param);
+        b.from_wire = true;
+        b.active = n.active;
+        b.id = "node" + std::to_string(i);
+        b.number = static_cast<int>(bands.size()) + 1;
+        b.name = !b.freq->section.empty() ? b.freq->section : b.freq->name;
+        bands.push_back(b);
+    }
+    return bands;
+}
+
+GraphThreshold graph_threshold_from_nodes(const api::PluginInfo& plugin,
+                                          const std::vector<api::PluginGraphNode>& nodes) {
+    GraphThreshold t;
+    for (const api::PluginGraphNode& n : nodes) {
+        const auto kind = static_cast<api::PluginNodeKind>(n.kind);
+        if (t.threshold == nullptr && kind == api::PluginNodeKind::Threshold)
+            t.threshold = param_at(plugin, n.x_param >= 0 ? n.x_param : n.y_param);
+        if (t.threshold == nullptr && kind == api::PluginNodeKind::Ceiling)
+            t.threshold = param_at(plugin, n.y_param >= 0 ? n.y_param : n.x_param);
+        if (t.knee == nullptr && kind == api::PluginNodeKind::Knee)
+            t.knee = param_at(plugin, n.x_param >= 0 ? n.x_param : n.y_param);
     }
     return t;
 }

@@ -247,6 +247,10 @@ private:
     bool refreshGraphData(const api::PluginTelemetry* frame, const api::PluginInfo* plugin);
     void syncGraphWatch();
     bool find_band(int number, GraphBand& out) const;
+    // The plugin's own nodes when its frames carry them, the key-suffix
+    // guess otherwise (a plugin without a response model).
+    std::vector<GraphBand> panel_bands(const api::PluginInfo& plugin, const std::string& curve_id) const;
+    GraphThreshold panel_threshold(const api::PluginInfo& plugin) const;
     bool set_graph_param(const api::PluginParam& p, float value);
     bool report(bool ok, const std::string& why);
     // Finds the panel's insert again after the document changed; closes the
@@ -281,6 +285,9 @@ private:
     bool graphs_visible_ = false;
     QString graph_kind_ = QStringLiteral("none"), graph_curve_;
     QVariantList graph_nodes_;
+    // The last frame's nodes, for graph_wire_insert_ only.
+    std::vector<api::PluginGraphNode> graph_wire_nodes_;
+    model::Id graph_wire_insert_ = kNoId;
     QVariantMap graph_threshold_, graph_data_;
     std::function<uint64_t()> now_ns_;
 };
