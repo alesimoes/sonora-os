@@ -227,6 +227,17 @@ int test_paths_on_one_channel_add() {
         }));
     }
     {
+        // Two stereo paths on one pair, Out 5-6.
+        Rig rig(2, 12);
+        rig.session->tracks()[1]->set_gain(0.5f);
+        DelayLinePool pool(rig.session->delay_lines());
+        CHECK(rig.publish(rig.plan({0, 1}, {{4, 2}, {4, 2}}, pool)));
+        const int64_t at = rig.settle();
+        CHECK(outputs_are(rig, at, [](uint32_t c, float x) {
+            return c == 4 || c == 5 ? x + 0.5f * x : 0.0f;
+        }));
+    }
+    {
         // Track 0 on the Master (1-2), track 1 through a path on 1-2 too.
         Rig rig(2, 12);
         rig.session->tracks()[1]->set_gain(0.25f);

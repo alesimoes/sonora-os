@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Until ADR-0265's engine slice, the real engine's PathOut copies a stereo
-// pair over the outputs. So the control server refuses by name a path or
-// route that is mono, starts on an odd output or shares an output with the
-// Master or another path, and still takes the even-pair exclusive path of
-// ADR-0060. Checked through the server as an interface sends it, and case by
-// case against the guard.
+// ADR-0265 through the real control server: mono paths, paths on an odd
+// start and paths sharing outputs with the Master or another path are taken
+// (the engine's PathOut adds and folds mono; engine/core's
+// test_direct_hw_outputs checks what they play), as an interface sends them.
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -17,7 +15,6 @@
 #include "sonora/model/history.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
-#include "sonora/path_guard.h"
 #include "sonora/session.h"
 
 #define CHECK(cond)                                                      \
@@ -51,50 +48,6 @@ model::ReplicationUpdate from_wire(const sonora::api::ModelUpdate& m) {
     return u;
 }
 
-bool refused(const model::Snapshot& at, const model::Operation& op) {
-    return sonora::path_guard_refusal(at, model::MemberRef(op)) == sonora::kPathGuardRefusal;
-}
-
-bool taken(const model::Snapshot& at, const model::Operation& op) {
-    return sonora::path_guard_refusal(at, model::MemberRef(op)).empty();
-}
-
-int test_each_case() {
-    model::History h(model::new_session(model::SessionSettings{}));
-    model::AddBus a;
-    a.bus = h.current().next_id;
-    a.name = "A";
-    std::string error;
-    CHECK(h.apply(a, error));
-    model::AddBus b;
-    b.bus = h.current().next_id;
-    b.name = "B";
-    CHECK(h.apply(b, error));
-    const model::Snapshot& s = h.current();
-    // The Master plays on outputs 1-2 (0 and 1).
-    CHECK(refused(s, model::SetBusPath{a.bus, "A", 4, 1}));
-    CHECK(refused(s, model::SetBusPath{a.bus, "A", 3, 2}));
-    CHECK(refused(s, model::SetBusPath{a.bus, "A", 0, 2}));
-    CHECK(taken(s, model::SetBusPath{a.bus, "A", 4, 2}));
-    CHECK(taken(s, model::SetBusPath{a.bus, "A", model::kNoHardwareOut, 2}));
-    CHECK(h.apply(model::SetBusPath{a.bus, "A", 4, 2}, error));
-    const model::Snapshot& with = h.current();
-    CHECK(refused(with, model::SetBusPath{b.bus, "B", 4, 2}));
-    CHECK(taken(with, model::SetBusPath{a.bus, "Renamed", 4, 2}));
-    CHECK(taken(with, model::SetBusPath{b.bus, "B", 6, 2}));
-    CHECK(refused(with, model::RouteToHardware{b.bus, 7, 1}));
-    CHECK(refused(with, model::RouteToHardware{b.bus, 5, 2}));
-    CHECK(refused(with, model::RouteToHardware{b.bus, 0, 2}));
-    CHECK(taken(with, model::RouteToHardware{b.bus, 4, 2}));   // reuses A
-    CHECK(taken(with, model::RouteToHardware{b.bus, 8, 2}));
-    CHECK(taken(with, model::RouteToHardware{b.bus, model::kNoHardwareOut, 2}));
-    model::SetMonitorBus onto;
-    onto.bus = with.mix.bus;
-    onto.bus.outputs = {{4, 5}};
-    CHECK(refused(with, onto));
-    return 0;
-}
-
 sonora::SessionConfig config(const fs::path& dir) {
     sonora::SessionConfig cfg;
     cfg.dir = dir.string();
@@ -108,7 +61,7 @@ sonora::SessionConfig config(const fs::path& dir) {
 }
 
 int test_through_the_server() {
-    const fs::path dir = fs::temp_directory_path() / "sonora_test_path_guard";
+    const fs::path dir = fs::temp_directory_path() / "sonora_test_direct_hw_server";
     fs::remove_all(dir);
     int failed = 0;
     {
@@ -171,8 +124,7 @@ int test_through_the_server() {
               model::Operation(model::RouteToHardware{track, 7, 1}),
               model::Operation(model::RouteToHardware{track, 5, 2})}) {
             CHECK(submit(op, r));
-            CHECK(r.result != DispatchResult::Ok);
-            CHECK(r.message.find(sonora::kPathGuardRefusal) != std::string::npos);
+            CHECK(r.result == DispatchResult::Ok);
         }
         CHECK(submit(model::SetBusPath{bus.bus, "Cue", 2, 2}, r));
         CHECK(r.result == DispatchResult::Ok);
@@ -194,12 +146,11 @@ int test_through_the_server() {
 }  // namespace
 
 int main() {
-    int failed = test_each_case();
-    failed += test_through_the_server();
+    int failed = test_through_the_server();
     if (failed != 0) {
-        std::fprintf(stderr, "path_guard: failed\n");
+        std::fprintf(stderr, "direct_hw_server: failed\n");
         return 1;
     }
-    std::printf("path_guard: passed\n");
+    std::printf("direct_hw_server: passed\n");
     return 0;
 }
