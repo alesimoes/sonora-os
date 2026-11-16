@@ -40,7 +40,8 @@ add_library(sonora_analyze STATIC
   src/mastering_plan.cpp
   src/mastering_rules.cpp
   src/mastering_rules_data.cpp
-  src/mix_analysis.cpp)
+  src/mix_analysis.cpp
+  src/reverb_measure.cpp)
 target_include_directories(sonora_analyze PUBLIC include)
 target_link_libraries(sonora_analyze PUBLIC sonora_model sonora_native_mastering sonora_json PRIVATE sonora_dsp)
 
@@ -85,6 +86,10 @@ target_compile_definitions(test_analyze_mastering_rules_data PRIVATE
   GOLDEN_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/mastering_suggestions.txt")
 target_link_libraries(test_analyze_mastering_rules_data PRIVATE sonora_analyze sonora_dsp)
 add_test(NAME analyze_mastering_rules_data COMMAND test_analyze_mastering_rules_data)
+
+add_executable(test_analyze_reverb_measure tests/test_reverb_measure.cpp)
+target_link_libraries(test_analyze_reverb_measure PRIVATE sonora_analyze)
+add_test(NAME analyze_reverb_measure COMMAND test_analyze_reverb_measure)
 
 add_executable(test_analyze_contract tests/test_analyze_contract.cpp)
 target_link_libraries(test_analyze_contract PRIVATE sonora_analyze)
