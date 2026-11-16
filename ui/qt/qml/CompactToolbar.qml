@@ -31,7 +31,7 @@ Rectangle {
     signal setupMenuRequested(real x, real y)
     property bool setupMenuOpen: false
     // Room kept at the right end for what the window puts there (the
-    // condition chip and the notification bell).
+    // condition chip and the notification bell, with their own margin).
     property real trailingReserve: 0
 
     // Below this width Zoomer and Scrubber move to the overflow menu, and
@@ -41,12 +41,14 @@ Rectangle {
     readonly property bool wide: width > 1600
     // Compact, with the two record-mode chips on or the window controls shown: the counter's format label
     // and Open (which File also has) give their room to them.
-    readonly property bool tight: compact && (frameless || (transport !== null
-                                  && (transport.quickPunch || transport.inputOnly)))
+    // The notification bell's room (trailingReserve) counts as one more such
+    // pressure.
+    readonly property bool chipsOn: transport !== null && (transport.quickPunch || transport.inputOnly)
+    readonly property int pressures: (frameless ? 1 : 0) + (chipsOn ? 1 : 0) + (trailingReserve > 0 ? 1 : 0)
+    readonly property bool tight: compact && pressures >= 1
     // Both at once: the dropdowns narrow and the Transport window button (also
     // on Window > Transport) goes, so nothing overlaps at 1280 px.
-    readonly property bool tighter: tight && frameless && transport !== null
-                                    && (transport.quickPunch || transport.inputOnly)
+    readonly property bool tighter: tight && pressures >= 2
     // A desktop window without a frame (ADR-0250): the bar then carries the
     // window controls and drags the window. The kiosk never sets the flag.
     readonly property var win: Window.window
@@ -112,8 +114,10 @@ Rectangle {
         else win.showMaximized()
     }
 
+    // All three pressures at once (frameless, chips, the bell): the
+    // separators narrow so the groups still fit 1280 px.
     component Sep: Item {
-        width: 9; height: Theme.barHeight
+        width: bar.pressures >= 3 ? 6 : 9; height: Theme.barHeight
         Rectangle { anchors.centerIn: parent; width: 1; height: 20; color: Theme.borderSubtle }
     }
     component MenuButton: SButton {
@@ -390,7 +394,7 @@ Rectangle {
         id: right
         objectName: "barRight"
         visible: !bar.collapsed
-        anchors { right: parent.right; rightMargin: Theme.space4 + bar.trailingReserve; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Math.max(Theme.space4, bar.trailingReserve); verticalCenter: parent.verticalCenter }
         spacing: Theme.space2
         Text {
             objectName: "engineDead"
