@@ -339,6 +339,32 @@ Rectangle {
         Overline { text: "RECORD PATHS" }
         Fact { objectName: "prefSessions"; label: "Sessions"; value: win.session.sessionsFolder() }
         Fact { objectName: "prefTemplates"; label: "Templates"; value: win.session.templatesFolder() }
+        // The Loops panel reads this folder beside the session's own "loops"
+        // folder and ~/Loops; empty names none. Return keeps it.
+        Row {
+            objectName: "prefLoopFolderRow"
+            spacing: Theme.space2
+            width: parent.width
+            Text {
+                width: 96
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Loop folder"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+            ValueField {
+                id: loopFolderField
+                objectName: "prefLoopFolder"
+                shell: win.shell
+                width: parent.width - 96 - Theme.space2
+                height: 22
+                text: win.session.prefLoopFolder
+                editable: true
+                onSubmitted: (typed) => {
+                    if (win.session.setPreference("loopfolder", typed)) loopFolderField.finish()
+                }
+            }
+        }
 
         Overline { text: "DISPLAY" }
         Choice {

@@ -235,6 +235,8 @@ void TerminalView::tick(uint64_t /*now_ns*/) {
             // The device is picked in the Qt interface's Preferences; here
             // InputsMissing already says when nothing is connected.
             case api::EventKind::AudioDevices: break;
+            // The loop preview is the Qt interface's Loops panel's.
+            case api::EventKind::LoopPreviewEnded: break;
         }
     }
     // Model updates are for an editor's replica; this interface draws none.

@@ -49,6 +49,7 @@
 #include "theme.h"
 #include "capture.h"
 #include "timeline_document.h"
+#include "loop_browser_host.h"
 #include "track_view_model.h"
 #include "track_views.h"
 #include "transport_model.h"
@@ -992,6 +993,7 @@ int main(int argc, char** argv) {
 #ifdef SONORA_UI_PITCH_ENTRY
     const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model);
 #endif
+    const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     // One line, for the boot-time check (ADR-0010 migration, stage 1).
