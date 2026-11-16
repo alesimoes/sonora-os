@@ -137,6 +137,13 @@ Item {
                     }
                 }
             }
+            SButton {
+                objectName: "fadesButton"
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Fades…"
+                implicitWidth: 56
+                onClicked: edit.shell.invoke("edit.fades", -1)
+            }
             Row {
                 spacing: 2
                 SButton { text: "−"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
