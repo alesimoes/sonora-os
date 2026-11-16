@@ -44,6 +44,8 @@ bool ProcessorBase::prepare(double sample_rate, std::uint32_t max_frames, std::u
         channels > desc_.max_channels) {
         return false;
     }
+    // One writer per curve (ADR-0272 §2): a model means the host writes them.
+    telemetry_.set_host_owns_curves(response() != nullptr);
     rate_ = sample_rate;
     max_frames_ = max_frames;
     channels_ = channels;

@@ -73,8 +73,11 @@ inline bool publish_response(const ResponseModel& model, const ParamSnapshot& p,
     float sum[kResponsePoints];
     float one[kResponsePoints];
     if (!evaluate_response(model, p, sample_rate, band, sum, one)) return false;
-    telemetry.curve(kCurveSum, sum, kResponsePoints);
-    if (band >= 0 && model.kind() == ResponseKind::Frequency) telemetry.curve(kCurveBand, one, kResponsePoints);
+    telemetry.host_curve(kCurveSum, sum, kResponsePoints);
+    if (model.kind() == ResponseKind::Frequency) {
+        // No selected band: clear slot 1 so a stale band curve is not shown.
+        telemetry.host_curve(kCurveBand, one, band >= 0 ? kResponsePoints : 0);
+    }
     return true;
 }
 

@@ -121,6 +121,17 @@ void published_curves() {
     CHECK(publish_response(comp, v.snap(), 48000.0, -1, d));
     CHECK(d.read(s) && s.curve_points[0] == kResponsePoints && s.curve_points[1] == 0);
     CHECK(s.curves[0][0] == kTransferMinDb && s.curves[0][kResponsePoints - 1] == -15.0f);
+    // Deselecting the band clears curve 1: no stale band curve is shown.
+    Telemetry b{Telemetry::Deferred{}};
+    CHECK(publish_response(eq, v.snap(), 48000.0, 0, b));
+    CHECK(publish_response(eq, v.snap(), 48000.0, -1, b));
+    CHECK(b.read(s) && s.curve_points[0] == kResponsePoints && s.curve_points[1] == 0);
+    // With the host as the one writer, a curve() from process() is dropped
+    // and counted, so a processor that still writes one fails its test.
+    Telemetry w{Telemetry::Deferred{}};
+    w.set_host_owns_curves(true);
+    w.curve(0, s.curves[0], 8);
+    CHECK(w.curve_violations() == 1 && !w.read(s));
     const fake::FakeResponseModel none(ResponseKind::None);
     CHECK(!publish_response(none, v.snap(), 48000.0, -1, d));
 }
