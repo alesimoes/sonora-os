@@ -491,6 +491,22 @@ int test_exit() {
     CHECK(takes->property("text").toString().endsWith(QStringLiteral("2")));
     CHECK(named(root, QStringLiteral("takes0")) == nullptr ||
           !named(root, QStringLiteral("takes0"))->isVisible());   // a track without takes has no button
+    // The header's top row at 216 px with takes: no two items overlap, and
+    // the name stops where In begins.
+    {
+        const char* names[] = {"trackName1", "editTrackInput1", "editTrackOutput1",
+                               "playlistSelector1", "takes1", "autolanes1"};
+        QQuickItem* header = takes->parentItem();
+        double right = 0;
+        for (const char* n : names) {
+            QQuickItem* it = named(root, QString::fromLatin1(n));
+            CHECK(it != nullptr);
+            const double left = it->mapToItem(header, QPointF(0, 0)).x();
+            CHECK(left >= right);
+            right = left + it->width();
+        }
+        CHECK(right <= 216);
+    }
     click(view, takes);
     CHECK(c.comp_lanes_shown(kVox));
     QQuickItem* header0 = nullptr;

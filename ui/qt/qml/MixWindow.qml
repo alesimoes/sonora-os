@@ -332,6 +332,8 @@ Rectangle {
                 session: mix.session
                 inserts: mix.inserts
                 sends: mix.sends
+                io: mix.io
+                onInputPickRequested: (at, r) => inputPickerHost.item.open(at, r)
                 mixer: mix.mixer
                 dragHost: dragLayer
                 track: index
@@ -747,5 +749,14 @@ Rectangle {
         visible: mix.inserts !== null && mix.inserts.panelOpen
         shell: mix.shell
         inserts: mix.inserts
+    }
+    // The inputs an audio track records from, under a strip's input button.
+    Loader {
+        id: inputPickerHost
+        objectName: "mixInputPickerHost"
+        anchors.fill: parent
+        z: 45
+        active: mix.io !== null
+        sourceComponent: InputPicker { io: mix.io; notice: true }
     }
 }
