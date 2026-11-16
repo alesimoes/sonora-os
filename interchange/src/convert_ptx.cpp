@@ -42,6 +42,29 @@ bool ptx_import_with(PtxReader* reader, const std::string& in, const std::string
            write_session(dest, snap, report, error);
 }
 
+bool ptx_missing_media_with(PtxReader* reader, const std::string& in,
+                            std::vector<std::string>& missing, std::string& error) {
+    missing.clear();
+    if (!reader) {
+        error = "no .ptx reader in this build (CMake option SONORA_WITH_LIBPTFORMAT is off)";
+        return false;
+    }
+    PtxDocument doc;
+    if (!reader->read(in, doc, error)) return false;
+    missing = missing_ptx_media(doc, fs::absolute(fs::path(in)).parent_path().string());
+    return true;
+}
+
+bool ptx_missing_media(const std::string& in, std::vector<std::string>& missing,
+                       std::string& error) {
+#ifdef SONORA_WITH_LIBPTFORMAT
+    LibPtformatReader reader;
+    return ptx_missing_media_with(&reader, in, missing, error);
+#else
+    return ptx_missing_media_with(nullptr, in, missing, error);
+#endif
+}
+
 bool ptx_import(const std::string& in, const std::string& dest, model::Snapshot& snap,
                 ConversionReport& report, std::string& error) {
 #ifdef SONORA_WITH_LIBPTFORMAT

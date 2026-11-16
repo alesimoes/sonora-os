@@ -111,6 +111,19 @@ int main() {
         CHECK(has(rep.dropped, "Missing audio: gone.wav (2 clips skipped)"));
         CHECK(fs::is_regular_file(root / "partial" / "Audio Files" / "kick.wav"));
     }
+    {  // the scan names what is missing; a file filed in a subfolder is found by name
+        fs::create_directories(root / "in" / "deep" / "er");
+        fs::copy_file(root / "in" / "kick.wav", root / "in" / "deep" / "er" / "tom.wav");
+        FakePtxReader fr;
+        fr.doc = doc_with("gone.wav");
+        fr.doc.sources.push_back({"tom", "C:/Old/tom.wav", 4800});
+        fr.doc.sources.push_back({"kick", "kick.wav", 4800});
+        std::vector<std::string> missing;
+        std::string err;
+        CHECK(ptx_missing_media_with(&fr, (root / "in" / "a.ptx").string(), missing, err));
+        CHECK(missing.size() == 1 && missing[0] == "gone.wav");
+        CHECK(!ptx_missing_media_with(nullptr, "a.ptx", missing, err));
+    }
     {  // glue: fake reader to a session with a copied Audio Files/ entry
         FakePtxReader r;
         r.doc = doc_with("kick.wav");

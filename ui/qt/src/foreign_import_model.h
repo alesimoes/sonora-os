@@ -40,6 +40,12 @@ public:
     virtual bool convert(const std::string& in, const std::string& dest,
                          interchange::ForeignImportResult& out,
                          const interchange::ForeignProgress& progress) = 0;
+    // Audio files the source names that are not on disk; blocking. Formats
+    // without such a list give none.
+    virtual bool scan_missing(const std::string&, std::vector<std::string>& missing, std::string&) {
+        missing.clear();
+        return true;
+    }
 };
 
 // The library call, not a subprocess.
@@ -49,6 +55,8 @@ public:
     bool convert(const std::string& in, const std::string& dest,
                  interchange::ForeignImportResult& out,
                  const interchange::ForeignProgress& progress) override;
+    bool scan_missing(const std::string& in, std::vector<std::string>& missing,
+                      std::string& error) override;
 };
 
 class ForeignImportModel : public QObject {
@@ -78,6 +86,10 @@ class ForeignImportModel : public QObject {
     Q_PROPERTY(QString summary READ summary NOTIFY resultChanged)
     Q_PROPERTY(QStringList report READ report NOTIFY resultChanged)
     Q_PROPERTY(bool opened READ opened NOTIFY resultChanged)
+    // The import is paused: these audio files are not on disk. Skip imports
+    // the rest and reports them; Stop cancels.
+    Q_PROPERTY(bool awaitingDecision READ awaitingDecision NOTIFY decisionChanged)
+    Q_PROPERTY(QStringList missingMedia READ missingMedia NOTIFY decisionChanged)
 
 public:
     struct Hooks {
@@ -127,6 +139,8 @@ public:
     QString summary() const { return summary_; }
     QStringList report() const { return report_; }
     bool opened() const { return opened_; }
+    bool awaitingDecision() const { return awaiting_; }
+    QStringList missingMedia() const { return missing_; }
 
     // The panel opens: browsing from the sessions folder, nothing chosen, the
     // last import's report gone (it belonged to the session before).
@@ -142,6 +156,8 @@ public:
     Q_INVOKABLE bool startImport();
     // After a refused open (unsaved edits...), try again with `discard` set.
     Q_INVOKABLE bool openImported();
+    Q_INVOKABLE bool skipMissing();
+    Q_INVOKABLE void stopImport();
     Q_INVOKABLE void dismissRefusal() { setRefusal(QString()); }
 
     // Waits for the worker and concludes, as the poll would. Tests.
@@ -155,6 +171,7 @@ signals:
     void progressChanged();
     void refusalChanged();
     void resultChanged();
+    void decisionChanged();
     // The new session is open in the engine.
     void imported(const QString& file);
 
@@ -162,6 +179,7 @@ private:
     void list();
     void setRefusal(const QString& why);
     void conclude();
+    bool begin(bool skip_missing);
     bool open_result();
 
     ForeignConverter& converter_;
@@ -178,6 +196,9 @@ private:
     QString refusal_, summary_;
     QStringList report_;
     QString converted_file_;
+    bool awaiting_ = false;
+    QStringList missing_;
+    std::vector<std::string> scanned_missing_;  // the worker's, read after it ends
 
     std::future<bool> job_;
     interchange::ForeignImportResult result_;

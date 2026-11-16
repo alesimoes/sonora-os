@@ -35,6 +35,11 @@ bool InterchangeConverter::convert(const std::string& in, const std::string& des
     return interchange::import_foreign(in, dest, out, progress);
 }
 
+bool InterchangeConverter::scan_missing(const std::string& in, std::vector<std::string>& missing,
+                                        std::string& error) {
+    return interchange::scan_foreign_missing_media(in, missing, error);
+}
+
 ForeignImportModel::ForeignImportModel(ForeignConverter& converter, Hooks hooks, QObject* parent)
     : QObject(parent), converter_(converter), hooks_(std::move(hooks)) {
     support_ = converter_.support();
@@ -156,6 +161,8 @@ void ForeignImportModel::show() {
     name_.clear();
     name_edited_ = false;
     discard_ = false;
+    awaiting_ = false;
+    missing_.clear();
     done_ = opened_ = false;
     summary_.clear();
     report_.clear();
@@ -218,6 +225,10 @@ void ForeignImportModel::choose(const QString& file) {
     if (running_ || !QFileInfo(file).isFile()) return;
     source_ = QFileInfo(file).absoluteFilePath();
     if (hooks_.remember_folder) hooks_.remember_folder(QFileInfo(file).absolutePath());
+    awaiting_ = false;
+    missing_.clear();
+    scanned_missing_.clear();
+    emit decisionChanged();
     done_ = opened_ = false;
     report_.clear();
     summary_.clear();
@@ -258,7 +269,18 @@ void ForeignImportModel::list() {
     }
 }
 
-bool ForeignImportModel::startImport() {
+bool ForeignImportModel::startImport() { return begin(false); }
+
+bool ForeignImportModel::skipMissing() { return awaiting_ && begin(true); }
+
+void ForeignImportModel::stopImport() {
+    if (running_ || !awaiting_) return;
+    awaiting_ = false;
+    missing_.clear();
+    emit decisionChanged();
+}
+
+bool ForeignImportModel::begin(bool skip_missing) {
     if (running_) return false;
     setRefusal(QString());
     if (hooks_.recording && hooks_.recording()) {
@@ -275,6 +297,10 @@ bool ForeignImportModel::startImport() {
             return false;
         }
     }
+    awaiting_ = false;
+    missing_.clear();
+    scanned_missing_.clear();
+    emit decisionChanged();
     done_ = opened_ = false;
     report_.clear();
     summary_.clear();
@@ -287,10 +313,18 @@ bool ForeignImportModel::startImport() {
     const std::string dest = destination().toStdString();
     running_ = true;
     result_ = {};
-    job_ = std::async(std::launch::async, [this, in, dest] {
+    job_ = std::async(std::launch::async, [this, in, dest, skip_missing] {
         // A throw would surface in job_.get() on the UI thread and end the
         // application: it becomes the held reason instead.
         try {
+            if (!skip_missing) {
+                std::string why;
+                if (!converter_.scan_missing(in, scanned_missing_, why)) {
+                    result_.error = why;
+                    return false;
+                }
+                if (!scanned_missing_.empty()) return true;  // the operator decides first
+            }
             return converter_.convert(in, dest, result_, [this](const std::string& stage, int done, int total) {
                 std::lock_guard<std::mutex> lock(mutex_);
                 stage_ = stage;
@@ -333,6 +367,14 @@ void ForeignImportModel::conclude() {
         setRefusal(QStringLiteral("Import failed: ") + source_ + QStringLiteral(": ") +
                    (result_.error.empty() ? QStringLiteral("the converter gave no reason")
                                           : q(result_.error)));
+        emit sourceChanged();
+        return;
+    }
+    if (!scanned_missing_.empty()) {
+        for (const std::string& n : scanned_missing_) missing_ << q(n);
+        scanned_missing_.clear();
+        awaiting_ = true;
+        emit decisionChanged();
         emit sourceChanged();
         return;
     }
