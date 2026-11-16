@@ -7,6 +7,8 @@ add_library(sonora_api STATIC
   src/state_block.cpp
   src/state_view.cpp
   src/automatch_wire.cpp
+  src/audio_device.cpp
+  src/loop_preview.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -46,6 +48,25 @@ add_test(NAME api_wire_automatch COMMAND test_api_wire_automatch)
 add_executable(test_api_plugin_editor tests/test_plugin_editor_wire.cpp)
 target_link_libraries(test_api_plugin_editor PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
+
+# The audio device list and select (ADR-0248, protocol 78): the event text
+# round-trip, the wire's refusals, the commands.
+add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
+target_link_libraries(test_api_audio_device PRIVATE sonora_api)
+add_test(NAME api_audio_device COMMAND test_api_audio_device)
+
+# The loop preview (ADR-0260, protocol 88): the argument and event
+# round-trip, the wire's refusals, the fake engine's refusals while recording
+# and of a file past the preallocated preview.
+add_executable(test_api_loop_preview tests/test_loop_preview_wire.cpp)
+target_link_libraries(test_api_loop_preview PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_loop_preview COMMAND test_api_loop_preview)
+
+# The engine switched to a session's rate (ADR-0270, protocol 92): the
+# argument's refusals, the fake engine's switch and its refusal over a take.
+add_executable(test_api_engine_rate tests/test_engine_rate_wire.cpp)
+target_link_libraries(test_api_engine_rate PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_engine_rate COMMAND test_api_engine_rate)
 
 # The blocked-by-operator marker on PluginInfo::refusal (ADR-0065).
 add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)

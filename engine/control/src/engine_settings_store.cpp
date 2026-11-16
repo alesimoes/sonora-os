@@ -261,4 +261,6 @@ void EngineSettingsFile::use_record_folder(std::string in_use, bool overridden) 
     folder_overridden_ = overridden;
 }
 
+void EngineSettingsFile::use_device(std::string device) { running_.device_id = std::move(device); }
+
 }  // namespace sonora

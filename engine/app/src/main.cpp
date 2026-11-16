@@ -44,9 +44,11 @@
 #include "sonora/platform/process.h"
 #include "sonora/plugin_paths.h"
 #include "sonora/platform/process_setup.h"
+#include "sonora/rate_switch.h"
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
 #include "sonora/settings_flags.h"
+#include "sonora/switchable_backend.h"
 
 namespace {
 
@@ -473,9 +475,35 @@ int run_headless(sonora::Session& session, AudioBackend& audio, sonora::InProces
     return 0;
 }
 
+// The open's refusal of a server at another rate (JackBackend::open()).
+bool rate_refusal(const std::string& error) {
+    return error.find("server runs at") != std::string::npos;
+}
+
+struct SilentCallback final : sonora::backend::ProcessCallback {
+    void process(const sonora::backend::AudioBlock&) noexcept override {}
+};
+
+// Whether the server's graph runs at `rate`, as a new client of it sees it:
+// a client that opens and is closed again, never activated. A refusal other
+// than the rate's (no device chosen, the server gone) does not say no.
+bool graph_runs_at(const std::string& backend_name, uint32_t rate) {
+    const std::unique_ptr<AudioBackend> probe = make_backend(backend_name);
+    if (!probe) return true;
+    SilentCallback silent;
+    std::string error;
+    if (probe->open({"sonora-rate-probe", 0, 0, rate, std::string()}, silent, error)) {
+        probe->deactivate();
+        return true;
+    }
+    return !rate_refusal(error);
+}
+
 }  // namespace
 
-int main(int argc, char** argv) {
+// main() at the end: a rate switch returns from here with every object made
+// here gone (the folder lock, the socket, the backend) before it execs.
+static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& restart_forced) {
     sonora::SessionConfig cfg;
     cfg.track_loudness = true;   // the strips' loudness readouts (N1 meters)
     // ADR-0018 §3: without --dir the engine starts a new session, in a
@@ -491,6 +519,12 @@ int main(int argc, char** argv) {
     double record_seconds = 0.0;  // 0 means interactive
     double wait_for_inputs_seconds = 0.0;
     bool arm_all = false;
+    // ADR-0271: the engine is sized for max_tracks; --tracks is what a new
+    // document starts with.
+    bool tracks_auto = false;
+    int max_tracks = 128;
+    constexpr int kDefaultTracks = 8;
+    constexpr int kTrackCeiling = 1024;
     // Tracks armed one by one, 0-based; and what --place puts on track 1, 2...
     std::vector<int> arm_tracks;
     std::vector<std::string> place_files;
@@ -532,10 +566,13 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--tracks") == 0 && i + 1 < argc) {
             ++i;
             if (std::strcmp(argv[i], "auto") == 0) {
-                cfg.track_count = 0;  // resolved below, once we can ask
+                tracks_auto = true;  // resolved below, once we can ask
             } else {
-                cfg.track_count = std::atoi(argv[i]);
+                tracks_auto = false;
+                cfg.initial_tracks = std::atoi(argv[i]);
             }
+        } else if (std::strcmp(argv[i], "--max-tracks") == 0 && i + 1 < argc) {
+            max_tracks = std::atoi(argv[++i]);
         } else if (std::strcmp(argv[i], "--rate") == 0 && i + 1 < argc) {
             cfg.sample_rate = static_cast<uint32_t>(std::atoi(argv[++i]));
         } else if (std::strcmp(argv[i], "--float") == 0) {
@@ -685,7 +722,10 @@ int main(int argc, char** argv) {
                 "  --sessions ROOT   where new sessions get their own Untitled\n"
                 "                    folder (default ~/Sessions); without --dir\n"
                 "                    the engine starts in a fresh one\n"
-                "  --tracks N|auto   track count, or one per capture channel\n"
+                "  --tracks N|auto   tracks a new session starts with, or one per\n"
+                "                    capture channel (default 8)\n"
+                "  --max-tracks N    tracks the engine can play and record, sized\n"
+                "                    at start (default 128)\n"
                 "  --device NAME     capture device to record from. Without it,\n"
                 "                    the first line of ~/.config/sonora/device or\n"
                 "                    /etc/sonora/device; without those, the one USB\n"
@@ -749,7 +789,10 @@ int main(int argc, char** argv) {
                 "  --record SECONDS  record for SECONDS, then exit (headless)\n"
                 "  --wait-for-inputs SECONDS\n"
                 "                    wait for a capture connection, or a USB\n"
-                "                    interface, before recording\n"
+                "                    interface, before recording (default 0: start at\n"
+                "                    once; with no device ready the engine starts\n"
+                "                    without one, says so, and opens it once it comes\n"
+                "                    or is picked in Preferences)\n"
                 "  --control-socket PATH\n"
                 "                    where interfaces connect (default\n"
                 "                    $XDG_RUNTIME_DIR/sonora/engine.sock)\n"
@@ -879,8 +922,14 @@ int main(int argc, char** argv) {
         }
     }
 
+    if (max_tracks < 1 || max_tracks > kTrackCeiling || cfg.initial_tracks < 0 ||
+        cfg.initial_tracks > kTrackCeiling) {
+        std::fprintf(stderr, "sonora: --tracks and --max-tracks take 1 to %d\n", kTrackCeiling);
+        return 2;
+    }
+    if (!tracks_auto && cfg.initial_tracks == 0) cfg.initial_tracks = kDefaultTracks;
     double wait_left = wait_for_inputs_seconds;
-    if (cfg.track_count == 0) {
+    if (tracks_auto) {
         // One track per capture channel of the device recorded from. Guessing
         // a number means either silent tracks or inputs nobody is recording.
         // The session is sized before it exists, so the startup wait for a
@@ -897,7 +946,9 @@ int main(int argc, char** argv) {
             all = probe->physical_capture_ports();
             if (!sonora::backend::select_device(all, capture_device, ports, why, over)) {
                 std::fprintf(stderr, "sonora: --tracks auto: %s\n", why.c_str());
-                return 1;
+                if (record_seconds > 0.0) return 1;
+                ports.clear();
+                break;
             }
             if (!ports.empty() || over) {
                 wait_left = std::max(0.0, wait_for_inputs_seconds - waited);
@@ -916,19 +967,27 @@ int main(int argc, char** argv) {
         if (channels == 0) {
             std::fprintf(stderr, "sonora: --tracks auto found no capture channels: %s.\n",
                          sonora::backend::describe_absent(all, capture_device).c_str());
-            return 1;
+            // Interactive starts anyway, at the default track count, and the
+            // operator picks a device (ADR-0248).
+            if (record_seconds > 0.0) return 1;
+            cfg.initial_tracks = kDefaultTracks;
+        } else {
+            cfg.initial_tracks = channels;
+            // Pinned by name, so a second card appearing before open() cannot
+            // change the device the session was sized to.
+            capture_device = ports.front().device;
+            if (!device_named && !ports.front().usb) {
+                onboard_notice = sonora::onboard_notice(capture_device);
+                std::fprintf(stderr, "sonora: %s\n", onboard_notice.c_str());
+            }
+            std::printf("sonora: %d capture channels detected on %s\n", channels,
+                        capture_device.c_str());
         }
-        cfg.track_count = channels;
-        // Pinned by name, so a second card appearing before open() cannot
-        // change the device the session was sized to.
-        capture_device = ports.front().device;
-        if (!device_named && !ports.front().usb) {
-            onboard_notice = sonora::onboard_notice(capture_device);
-            std::fprintf(stderr, "sonora: %s\n", onboard_notice.c_str());
-        }
-        std::printf("sonora: %d capture channels detected on %s\n", channels,
-                    capture_device.c_str());
     }
+    // Every capture channel is an input any track can record, up to the
+    // capacity: the backend registers that many, past the device's are
+    // silence (ADR-0271).
+    cfg.track_count = std::max(max_tracks, cfg.initial_tracks);
 
     // --dir and the tests keep the folder they name for every session;
     // --sessions, or neither, gives each new session its own: in the
@@ -993,7 +1052,10 @@ int main(int argc, char** argv) {
 
     // Declared after the session, so it is destroyed first: its destructor
     // deactivates, and the callback never outlives what it calls into.
-    const std::unique_ptr<AudioBackend> audio = make_backend(backend_name);
+    // The one backend the engine keeps; the stream moves between real ones
+    // under it when the operator picks another device (ADR-0248).
+    const auto audio = std::make_unique<sonora::SwitchableBackend>(
+        [backend_name]() { return make_backend(backend_name); });
     std::string backend_error;
     // Destroyed before `audio`, so every way out from here bounds the
     // backend's teardown; the explicit deactivate() calls below arm it first
@@ -1011,23 +1073,45 @@ int main(int argc, char** argv) {
                      probe_input, cfg.track_count);
         return 2;
     }
-    if (!audio->open({"sonora", static_cast<uint32_t>(cfg.track_count),
-                      std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device},
-                     session, backend_error) ||
-        !audio->activate(backend_error)) {
+    // engine.rate.switch (ADR-0270). Only a JACK client runs on a server
+    // whose rate the engine moves; ALSA opens the card at the rate it is
+    // started with, and the restart is all a switch needs there.
+    const uint32_t forced_at_start = sonora::forced_rate_from(std::getenv("SONORA_FORCED_RATE"));
+    std::unique_ptr<sonora::ServerRate> server_rate;
+    if (backend_name == "jack") {
+        server_rate = std::make_unique<sonora::PipeWireServerRate>(std::getenv("PATH"));
+    }
+    const sonora::backend::BackendConfig backend_config{
+        "sonora", static_cast<uint32_t>(cfg.track_count),
+        std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device};
+    bool opened = audio->open(backend_config, session, backend_error);
+    // A force an engine left when it was killed (ADR-0270) holds the server
+    // at its session's rate; this engine was not started to keep it.
+    if (!opened && server_rate && forced_at_start == 0 && rate_refusal(backend_error)) {
+        std::fprintf(stderr, "sonora: %s; letting go of a sample rate a previous engine forced\n",
+                     backend_error.c_str());
+        sonora::release_server_rate(*server_rate);
+        for (int i = 0; i < 150 && !graph_runs_at(backend_name, cfg.sample_rate); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        opened = audio->open(backend_config, session, backend_error);
+    }
+    if (!opened || !audio->activate(backend_error)) {
         std::fprintf(stderr, "sonora: %s\n", backend_error.c_str());
-        return 1;
+        // Interactive starts with no device and says so; it opens one when
+        // the operator picks it or the audio comes up (ADR-0248).
+        if (record_seconds > 0.0) return 1;
     }
     audio->connect_inputs_in_order();
     int connected = wait_for_inputs(*audio, wait_left);
     // The wait is over with nothing connected, by the interface or by hand:
     // the laptop's own audio, if it is the only device, rather than an
     // engine that records nothing until the interface it may never get.
-    if (connected == 0 && !audio->fatal() && capture_device.empty()) {
+    if (connected == 0 && !audio->fatal() && capture_device.empty() && audio->has_backend()) {
         const sonora::Fallback fallback = sonora::fall_back_after_wait(*audio);
         if (!fallback.ok) {
             std::fprintf(stderr, "sonora: %s.\n", fallback.error.c_str());
-            return 1;
+            if (record_seconds > 0.0) return 1;
         }
         if (!fallback.device.empty()) {
             capture_device = fallback.device;
@@ -1048,14 +1132,15 @@ int main(int argc, char** argv) {
         // choice between interfaces that nobody made.
         std::vector<sonora::backend::PortInfo> chosen;
         std::string several;
+        // Interactive carries on and shows it, for the operator to pick a
+        // device (ADR-0248).
         if (device_named ||
             !sonora::backend::select_device(audio->physical_capture_ports(), "",
                                             chosen, several)) {
             std::fprintf(stderr, "sonora: %s.\n", why.c_str());
-            return 1;
-        }
-        // Headless says it once, as its refusal; interactive draws it.
-        if (record_seconds <= 0.0) {
+            if (record_seconds > 0.0) return 1;
+        } else if (record_seconds <= 0.0) {
+            // Headless says it once, as its refusal; interactive draws it.
             std::fprintf(stderr, "sonora: no capture ports are connected: %s.\n",
                          why.c_str());
         }
@@ -1069,10 +1154,12 @@ int main(int argc, char** argv) {
     // Separate from the capture writer: a slow read never delays a drain.
     session.reader().start();
 
+    // The document's tracks, not the engine's capacity: an idle engine
+    // track would record a file no track shows (ADR-0271).
+    const auto armable = static_cast<std::size_t>(session.config().document_tracks());
     for (const int t : arm_tracks) {
-        if (static_cast<std::size_t>(t) >= session.tracks().size()) {
-            std::fprintf(stderr, "sonora: --arm %d: there are %zu tracks\n", t + 1,
-                         session.tracks().size());
+        if (static_cast<std::size_t>(t) >= armable) {
+            std::fprintf(stderr, "sonora: --arm %d: there are %zu tracks\n", t + 1, armable);
             return 2;
         }
     }
@@ -1101,7 +1188,7 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < session.tracks().size(); ++i) {
             if (!session.tracks()[i]->rec_armed()) continue;
             armed = true;
-            if (audio->input_connected(static_cast<uint32_t>(i))) return true;
+            if (audio->input_connected(session.tracks()[i]->input())) return true;
         }
         // start_recording() says "no track is armed" better than this would.
         if (!armed) return true;
@@ -1126,7 +1213,10 @@ int main(int argc, char** argv) {
     // Before the server exists, so the mix it applies at start already
     // sees them armed (--no-input-monitoring).
     if (arm_all) {
-        for (const auto& tr : session.tracks()) tr->set_rec_armed(true);
+        const auto armed = static_cast<std::size_t>(session.config().document_tracks());
+        for (std::size_t i = 0; i < armed && i < session.tracks().size(); ++i) {
+            session.tracks()[i]->set_rec_armed(true);
+        }
     }
     for (const int t : arm_tracks) {
         session.tracks()[static_cast<std::size_t>(t)]->set_rec_armed(true);
@@ -1147,7 +1237,10 @@ int main(int argc, char** argv) {
             server.post_event(e);
         };
         std::string fallback_error;
-        if (audio->connected_input_count() == 0) {
+        // No stream yet (no audio server, the card named not there): tried
+        // again each period, so the engine records once its audio comes up.
+        const bool stream_open = audio->try_open(capture_device, fallback_error);
+        if (stream_open && audio->connected_input_count() == 0) {
             audio->connect_inputs_in_order();
             // A device that appeared only after the wait gets the same
             // fallback; several are named on screen instead of exiting, so
@@ -1177,7 +1270,7 @@ int main(int argc, char** argv) {
         server.set_inputs_connected(static_cast<uint32_t>(connected_now), true);
         for (std::size_t i = 0; i < session.tracks().size(); ++i) {
             server.set_input_connected(static_cast<uint32_t>(i),
-                                       audio->input_connected(static_cast<uint32_t>(i)));
+                                       audio->input_connected(session.tracks()[i]->input()));
         }
         // On onboard, an interface plugged in later is not switched to.
         if (!onboard_notice.empty() && !late_usb_said) {
@@ -1189,6 +1282,33 @@ int main(int argc, char** argv) {
                 late_usb_said = true;
             }
         }
+    };
+    control.devices = audio.get();
+    // engine.rate.switch (ADR-0270). Only a JACK client runs on a server
+    // whose rate the engine moves; ALSA opens the card at the rate it is
+    // started with, and the restart is all a switch needs there.
+    sonora::RateSwitch::Hooks rate_hooks;
+    rate_hooks.server = server_rate.get();
+    rate_hooks.streaming = [&audio]() { return audio->buffer_frames() != 0 && !audio->fatal(); };
+    rate_hooks.stopped = [&audio]() { return audio->fatal(); };
+    if (server_rate) {
+        rate_hooks.runs_at = [backend_name](uint32_t rate) {
+            return graph_runs_at(backend_name, rate);
+        };
+    }
+    rate_hooks.pause = []() { std::this_thread::sleep_for(std::chrono::milliseconds(20)); };
+    rate_hooks.forced_at_start = forced_at_start;
+    rate_hooks.running_rate = cfg.sample_rate;
+    sonora::RateSwitch rate_switch(std::move(rate_hooks));
+    control.switch_rate = [&rate_switch](uint32_t rate, std::string& why) {
+        return rate_switch.request(rate, why);
+    };
+    control.device_switched = [&](const std::string& device) {
+        capture_device = audio->in_use();
+        // The operator chose: the onboard fallback no longer stands.
+        onboard_notice.clear();
+        late_usb_said = false;
+        settings_store.use_device(device);
     };
 
     // The state block in shared memory that every interface maps read-only.
@@ -1295,9 +1415,11 @@ int main(int argc, char** argv) {
 
     int tui_starts = tui ? 1 : 0;
     while (!sonora::platform::quit_requested()) {
+        if (rate_switch.restart_rate() != 0) break;
         // The backend stopped calling the session. The interface shows why
         // and leaves; the take is closed below and the unit restarts us.
-        if (audio->fatal()) {
+        // Not while a rate switch moves the server: that stop is the switch's.
+        if (audio->fatal() && !rate_switch.switching()) {
             if (tui) tui->wait(3000);
             break;
         }
@@ -1351,6 +1473,16 @@ int main(int argc, char** argv) {
         std::printf("sonora: session written to %s\n", session.folder()->c_str());
     }
 
+    if (rate_switch.restart_rate() != 0) {
+        restart_rate = rate_switch.restart_rate();
+        restart_forced = rate_switch.forced();
+        return 0;
+    }
+    // A process a switch started lets the server go back to its own rate as
+    // it leaves, so the next start, the unit's at its default rate, finds
+    // the server there.
+    if (forced_at_start != 0 && server_rate) sonora::release_server_rate(*server_rate);
+
     // The server dying, or changing rate or buffer size, stops the callback
     // without stopping us. The take is closed, so what was captured is a
     // valid file; the service unit restarts us against a fresh server.
@@ -1362,3 +1494,22 @@ int main(int argc, char** argv) {
     return take_ok ? 0 : 1;
 }
 
+int main(int argc, char** argv) {
+    uint32_t restart_rate = 0;
+    bool restart_forced = false;
+    const int rc = run_engine(argc, argv, restart_rate, restart_forced);
+    if (restart_rate == 0) return rc;
+    std::printf("sonora: starting again at %u Hz\n", restart_rate);
+    std::fflush(stdout);
+    std::fflush(stderr);
+    const std::vector<std::string> args(argv, argv + argc);
+    std::string why;
+    sonora::restart_engine(args, restart_rate, restart_forced, why);
+    std::fprintf(stderr, "sonora: could not start again at %u Hz: %s\n", restart_rate, why.c_str());
+    // Nothing will hold the forced rate now: the server goes back as it was.
+    if (restart_forced) {
+        sonora::PipeWireServerRate server(std::getenv("PATH"));
+        sonora::release_server_rate(server);
+    }
+    return 1;
+}

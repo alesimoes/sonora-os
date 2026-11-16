@@ -30,6 +30,9 @@ add_library(sonora_control STATIC
   src/machine_latency.cpp
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
+  src/audio_device_commands.cpp
+  src/rate_switch_commands.cpp
+  src/switchable_backend.cpp
   src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp
@@ -89,6 +92,17 @@ add_test(NAME machine_latency COMMAND test_machine_latency)
 add_executable(test_engine_settings_store tests/engine_settings_store_test.cpp)
 target_link_libraries(test_engine_settings_store PRIVATE sonora_control Threads::Threads)
 add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
+# The audio device chosen while the engine runs (ADR-0248, protocol 78): a
+# switch on drivers/fake, no device at start, refusals keeping the device,
+# and list and select through the control server.
+add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
+target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
+add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+
+# engine.rate.switch on the control server (ADR-0270, protocol 92).
+add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
+target_link_libraries(test_rate_switch_commands PRIVATE sonora_control Threads::Threads)
+add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
 # The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
 # checked on the control thread, kept, and where a new session records.
 add_executable(test_record_folder tests/record_folder_test.cpp)
@@ -113,6 +127,11 @@ endif()
 add_executable(test_takes tests/test_takes.cpp)
 target_link_libraries(test_takes PRIVATE sonora_control)
 add_test(NAME takes COMMAND test_takes)
+
+# ADR-0271: a new document has one track per input, not one per engine track.
+add_executable(test_track_capacity_document tests/test_track_capacity_document.cpp)
+target_link_libraries(test_track_capacity_document PRIVATE sonora_control)
+add_test(NAME track_capacity_document COMMAND test_track_capacity_document)
 
 # The active session folder (ADR-0018 §1): entering one refused during a
 # take or a close and on a busy lock, recovery on entry, the next take in

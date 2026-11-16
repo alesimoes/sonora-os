@@ -15,12 +15,18 @@ Item {
     required property SessionModel session
     // The solo button's modifier clicks; null where they are not wired.
     property MixModel mixer: null
+    // The inputs the audio tracks record from (IoSetupModel); null where it
+    // is not wired, which draws no input buttons.
+    property IoSetupModel io: null
     // Ruler scale for the roll drag. SessionModel does not expose the view's
     // frames-per-pixel yet, so this is the area's default, not the zoom.
     property real rollPixelsPerSecond: 100
     // The transport's loop and punch ranges, drawn on the rulers; null where
     // the transport is not wired, which draws neither band.
     property var transport: null
+    // The shell sets `rollDrag` as a context property; a host without it (a
+    // test view) gets null, and the ruler's Option-drag is then inert.
+    readonly property var rollMaths: typeof rollDrag !== "undefined" ? rollDrag : null
     // A track header was right-clicked: the window draws the Track menu there.
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
@@ -85,7 +91,7 @@ Item {
                 }
                 SButton {
                     text: edit.session.gridValue
-                    implicitWidth: 52
+                    implicitWidth: 44
                     bold: false
                     onClicked: edit.session.cycleGrid()
                 }
@@ -107,7 +113,7 @@ Item {
                     Column {
                         id: shapeField
                         required property var modelData
-                        width: 66   // the longest shape's name, so a click moves nothing beside it
+                        width: 60   // the longest shape's name, so a click moves nothing beside it
                         objectName: modelData[1]
                         Text {
                             text: shapeField.modelData[0]
@@ -130,11 +136,31 @@ Item {
                         }
                     }
                 }
+                // Crossing curves: the Fades dialog (Ctrl+F). An icon, not a
+                // word, to keep the toolbar to one width at 1280 px.
+                SButton {
+                    objectName: "fadesButton"
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: 22
+                    onClicked: edit.shell.invoke("edit.fades", -1)
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: 14; height: 12
+                        onPaint: {
+                            const c = getContext("2d")
+                            c.reset()
+                            c.lineWidth = 1.5
+                            c.strokeStyle = Theme.text
+                            c.beginPath(); c.moveTo(0, 11); c.quadraticCurveTo(7, 11, 14, 1); c.stroke()
+                            c.beginPath(); c.moveTo(0, 1); c.quadraticCurveTo(7, 1, 14, 11); c.stroke()
+                        }
+                    }
+                }
             }
             Row {
                 spacing: 2
-                SButton { text: "−"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
-                SButton { text: "+"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
+                SButton { text: "−"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
+                SButton { text: "+"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: Theme.space2
@@ -237,7 +263,7 @@ Item {
                     RollDragArea {
                         anchors.fill: parent
                         session: edit.session
-                        maths: rollDrag
+                        maths: edit.rollMaths
                         pixelsPerSecond: edit.rollPixelsPerSecond
                     }
                 }
@@ -615,6 +641,13 @@ Item {
                             activeColour: Theme.input
                             onClicked: (m) => edit.session.inputClick(header.index, m.modifiers)
                         }
+                        TrackInputButton {
+                            objectName: "editTrackInput" + header.index
+                            implicitWidth: 58; implicitHeight: 20
+                            io: edit.io
+                            row: header.index
+                            onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
+                        }
                         SoloButton {
                             implicitWidth: 24; implicitHeight: 20
                             soloed: edit.session.solos[header.index] === true
@@ -837,5 +870,15 @@ Item {
             shell: edit.shell
             mover: trackListLoader
         }
+    }
+
+    // The inputs an audio track records from, under the header's button.
+    Loader {
+        id: inputPickerHost
+        objectName: "editInputPickerHost"
+        anchors.fill: parent
+        z: 50
+        active: edit.io !== null
+        sourceComponent: InputPicker { io: edit.io; notice: true }
     }
 }

@@ -75,6 +75,10 @@ public:
     }
     using SettingsSink = std::function<void(const api::EngineSettingsReport& report)>;
     void setSettingsSink(SettingsSink sink) { settings_sink_ = std::move(sink); }
+    // Each AudioDevices event (ADR-0248), from poll(), for the Preferences'
+    // device row; they are not among take_events()'s.
+    using DeviceSink = std::function<void(const api::EngineEvent& event)>;
+    void setDeviceSink(DeviceSink sink) { device_sink_ = std::move(sink); }
 
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
@@ -104,6 +108,7 @@ private:
     ModelSink model_sink_;
     FolderSink folder_sink_;
     SettingsSink settings_sink_;
+    DeviceSink device_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

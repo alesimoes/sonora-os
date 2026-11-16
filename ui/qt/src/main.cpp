@@ -22,7 +22,9 @@
 #include <cstring>
 #include <memory>
 
+#include "audio_device_controls.h"
 #include "control_adapter.h"
+#include "engine_wait.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
 #include "measure.h"
@@ -49,7 +51,13 @@
 #include "timeline_document.h"
 #include "track_view_model.h"
 #include "track_views.h"
+#include "session_rate_switch.h"
 #include "transport_model.h"
+// Only where ui/pitch is configured (the Linux build), as the pitch scenes.
+#if __has_include("sonora/ui_pitch/pitch_panel.h")
+#include "pitch_panel_hookup.h"
+#define SONORA_UI_PITCH_ENTRY 1
+#endif
 
 using namespace sonora;
 using namespace sonora::ui;
@@ -490,7 +498,8 @@ int main(int argc, char** argv) {
     }
 
     // The real engine when one listens; the fake otherwise, said on screen,
-    // so nobody mistakes the fake's synthetic tones for their inputs.
+    // so nobody mistakes the fake's synthetic tones for their inputs. The
+    // kiosk never falls back: it waits for the real one (engine_wait.h).
     const std::string endpoint = a.opt.engine_socket.isEmpty()
                                      ? platform::default_control_endpoint()
                                      : a.opt.engine_socket.toStdString();
@@ -498,7 +507,33 @@ int main(int argc, char** argv) {
     api::testing::FakeEngine* fake = nullptr;
     client::SocketEngine* socket = nullptr;
     std::string engine_notice;
-    if (!a.opt.fake_engine && !endpoint.empty() && platform::endpoint_live(endpoint)) {
+    const EngineChoice choice = choose_engine(
+        {a.opt.fake_engine, a.opt.demo, a.opt.kiosk,
+         !endpoint.empty() && platform::endpoint_live(endpoint)});
+    if (choice == EngineChoice::WaitForSocket) {
+        std::unique_ptr<client::SocketEngine> s;
+        EngineWaiter waiter(QString::fromStdString(endpoint),
+                            [&endpoint]() { return platform::endpoint_live(endpoint); },
+                            socket_attacher(endpoint, 5000, s));
+        QQuickView wait_view;
+        const EngineWaiter::Step got = waiter.run(500, [&]() {
+            std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
+            register_types();   // the page's Theme
+            QString why;
+            if (!load_engine_wait_page(wait_view, waiter, why)) {
+                std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(why));
+            }
+            if (!a.opt.kiosk) wait_view.resize(1280, 720);
+            wait_view.show();
+        });
+        if (got == EngineWaiter::Step::Refused) {
+            std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(waiter.refusal()));
+            return show_refusal(app, a.opt, waiter.refusal());
+        }
+        socket = s.get();
+        backend = std::move(s);
+        std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());
+    } else if (choice == EngineChoice::Socket) {
         client::SocketEngine::Options so;
         so.endpoint = endpoint;
         if (a.opt.kiosk) so.connect_timeout_ms = client::kKioskConnectTimeoutMs;
@@ -560,16 +595,21 @@ int main(int argc, char** argv) {
     // to the engine as the session to open, and the Edit window says the
     // audio is synthetic.
     const uint32_t rate = engine.info().sample_rate;
+    // One per input, not one per engine track: track_count is the engine's
+    // capacity (ADR-0271).
+    const uint32_t start_tracks = engine.info().input_count != 0
+                                      ? std::min(engine.info().input_count, engine.info().track_count)
+                                      : engine.info().track_count;
     ReplicaDocument document(
         [&engine](const api::ModelRequest& r) { return engine.submitModel(r); },
-        make_empty_session(engine.info().track_count, rate));
+        make_empty_session(start_tracks, rate));
     document.set_max_snapshot_bytes(a.opt.max_snapshot_mib << 20);
     // On the fake engine the demo has inserts too, from its scripted catalog;
     // a real engine's catalog is its own, so there the demo has none.
     sonora::model::Id demo_crash = 0;
     if (a.opt.demo) {
         std::string why;
-        sonora::model::Snapshot demo = make_demo_session(engine.info().track_count, rate);
+        sonora::model::Snapshot demo = make_demo_session(start_tracks, rate);
         if (a.opt.scene != nullptr && a.opt.scene->tempo_map) add_demo_tempo_map(demo);
         add_demo_sends(demo);
         if (fake != nullptr) {
@@ -633,6 +673,7 @@ int main(int argc, char** argv) {
         synthetic_audio ? static_cast<const SampleSource*>(&synthetic_samples) : &file_samples);
     if (!a.opt.sessions_dir.isEmpty()) session.setSessionsDir(a.opt.sessions_dir);
     session.setPreferencesFile(default_preferences_file());
+    session.setNativeFileDialogAllowed(!a.opt.kiosk);
     document.on_refused = [&session](const std::string& why) {
         emit session.notice(QString::fromStdString(why));
     };
@@ -650,6 +691,24 @@ int main(int argc, char** argv) {
         engine_settings.on_report(report);
         // Sessions saved in the record folder are found by File > Open.
         session.setRecordFolder(QString::fromStdString(report.settings.record_folder));
+    });
+    // Setup > Preferences > Audio device (ADR-0248): the engine's devices,
+    // and the one it is asked to move the stream to.
+    AudioDeviceControls audio_devices;
+    audio_devices.set_link(
+        [&engine](const std::string& command, const std::string& argument) {
+            CommandContext ctx;
+            ctx.argument = argument;
+            return engine.send(command, ctx);
+        },
+        [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityAudioDevice) != caps.end();
+        });
+    engine.setDeviceSink([&audio_devices](const api::EngineEvent& e) {
+        api::AudioDeviceReport report;
+        std::string why;
+        if (api::from_event(e, report, why)) audio_devices.on_report(report);
     });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
@@ -731,6 +790,14 @@ int main(int argc, char** argv) {
         return !transport.quickPunch() && sel.end > sel.start && model.readTransport(t) &&
                t.state == TransportMode::Stopped;
     });
+    // Play starts at the insertion point the counter shows; Return moves it.
+    router.setPlayFrom([&session, &model]() -> int64_t {
+        TransportSnapshot t;
+        if (!model.readTransport(t) || t.state != TransportMode::Stopped) return -1;
+        const int64_t at = session.controller().selection().insertion;
+        return static_cast<int64_t>(t.playhead_frames) == at ? -1 : at;
+    });
+    router.setLocated([&session](int64_t frame) { session.controller().set_insertion(frame); });
     QObject::connect(&session, &SessionModel::openNotice, &model, &ShellModel::setOpenNotice);
     session.setEngineTracks(
         [&model]() {
@@ -756,6 +823,7 @@ int main(int argc, char** argv) {
     io.setNamesFile(io_names_path());
     link_transport(model, session, transport);
     link_marker_locate(model, session);
+    link_rate_switch(model, session);
     session.setLayoutsFile(default_layouts_file());
     session.setMarkerViewsFile(a.opt.demo ? QString() : default_marker_views_file());
     // Quick Swipe follows the key map the operator comes from (ADR-0031 §3):
@@ -849,6 +917,17 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityPluginEditor) != caps.end();
         });
+    // First run, or the interface gone: with no device in use and some to
+    // pick from, Preferences opens once on its own, at the device row.
+    bool device_prompted = false;
+    QObject::connect(&audio_devices, &AudioDeviceControls::changed, &audio_devices,
+                     [&audio_devices, &session, &model, &device_prompted]() {
+                         if (device_prompted || !audio_devices.needsChoice()) return;
+                         device_prompted = true;
+                         if (!session.preferencesOpen()) {
+                             model.invoke(QStringLiteral("window.preferences"), -1);
+                         }
+                     });
     LoudnessModel loudness(
         // A sent command answers later, on the status line; invokeWith
         // returns true only for the interface's own, so it says nothing here.
@@ -903,6 +982,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
+    view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
@@ -925,6 +1005,9 @@ int main(int argc, char** argv) {
     stem_split.setHasRegion(
         [&session] { return sonora::ui::session_has_region(session.controller()); });
     view.rootObject()->setProperty("stemSplit", QVariant::fromValue(&stem_split));
+#ifdef SONORA_UI_PITCH_ENTRY
+    const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model);
+#endif
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     // One line, for the boot-time check (ADR-0010 migration, stage 1).

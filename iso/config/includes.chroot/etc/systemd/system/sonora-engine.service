@@ -4,7 +4,7 @@ Description=Sonora recording engine (headless, ADR-0010 stage 2)
 # client of it. It has no relation to the compositor or the UI in the stopping
 # direction, so a labwc or UI crash never touches a running take.
 # sonora-ui.service Wants= and is ordered After= this unit.
-ConditionKernelCommandLine=sonora.gui
+ConditionKernelCommandLine=!sonora.nogui
 # The display stack gave up and sonora-session.service owns the engine and tty1.
 ConditionPathExists=!/run/sonora-display-failed
 # The PipeWire socket and the control socket live in /run/user/1000, which the

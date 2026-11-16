@@ -117,6 +117,15 @@ void ShellModel::addNotice(const QString& n) {
     emit noticesChanged();
 }
 
+void ShellModel::dismissNotice(int index) {
+    if (index < 0 || index >= notices_.size()) return;
+    const QString gone = notices_.takeAt(index);
+    // A dismissed notice must not come back when the same state is set again.
+    if (gone == open_notice_) open_notice_.clear();
+    if (gone == bounce_notice_) bounce_notice_.clear();
+    emit noticesChanged();
+}
+
 void ShellModel::setOpenNotice(const QString& n) {
     if (n == open_notice_) return;
     if (!open_notice_.isEmpty()) notices_.removeOne(open_notice_);
@@ -578,6 +587,7 @@ void ShellModel::report(const RouteResult& r) {
 
 void ShellModel::say(const QString& message) {
     status_until_ns_ = clock_.nsecsElapsed() + kStatusNs;
+    if (!message.isEmpty()) emit said(message);
     if (status_ == message) return;
     status_ = message;
     emit statusChanged();
@@ -616,6 +626,7 @@ void ShellModel::tick() {
                              info.track_count != sized_tracks_;
     if (reformatted) followEngineFormat();
     for (const auto& r : replies_) {
+        if (const auto hook = reply_hooks_.find(r.command); hook != reply_hooks_.end()) hook->second(r);
         const bool recovery =
             r.command == "session.place_recovered" || r.command == "session.leave_recovered";
         const bool latency = r.command.compare(0, 8, "latency.") == 0;

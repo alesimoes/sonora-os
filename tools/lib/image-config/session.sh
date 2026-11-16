@@ -51,7 +51,7 @@ if [ -f "$FALLBACK" ]; then
   grep -qx "ExecStart=/usr/bin/touch $flag" "$FALLBACK" || bad "fallback does not create $flag"
   grep -Eq '^ExecStart=-?/usr/bin/systemctl (--no-block )?start sonora-session\.service$' "$FALLBACK" || bad "fallback does not start sonora-session"
   grep -qx "ConditionPathExists=|$flag" "$UNIT" || bad "session condition does not accept $flag"
-  grep -qx 'ConditionKernelCommandLine=|!sonora.gui' "$UNIT" || bad "session condition is not '|!sonora.gui'"
+  grep -qx 'ConditionKernelCommandLine=|sonora.nogui' "$UNIT" || bad "session condition is not '|sonora.nogui' (the fallback and the text-mode boot only)"
   # systemd 257 runs OnFailure= on every failure, restarted or not; without
   # this guard a single kill -9 of the UI ends the display for the boot.
   grep -qx 'ExecCondition=/usr/local/bin/sonora-display-gave-up' "$FALLBACK" || bad "fallback runs on a failure that systemd is about to restart (no ExecCondition=sonora-display-gave-up)"
@@ -70,7 +70,7 @@ else
   grep -qx 'Conflicts=getty@tty2.service' "$TUIU" || bad "tui unit does not displace the tty2 getty"
   grep -qx 'Restart=always' "$TUIU" || bad "tui unit does not restart"
   grep -qx 'StandardInput=tty' "$TUIU" || bad "tui unit has no tty input"
-  grep -qx 'ConditionKernelCommandLine=sonora.gui' "$TUIU" || bad "tui unit runs without the display stack"
+  grep -qx 'ConditionKernelCommandLine=!sonora.nogui' "$TUIU" || bad "tui unit runs without the display stack"
   grep -qx 'ConditionKernelCommandLine=!sonora.install' "$TUIU" || bad "tui unit fights the installer for tty2"
   grep -qx 'Wants=sonora-engine.service' "$TUIU" || bad "tui unit does not pull in the engine"
   grep -qx 'systemctl enable sonora-tui.service' "$HOOK" || bad "hook does not enable the tui unit"

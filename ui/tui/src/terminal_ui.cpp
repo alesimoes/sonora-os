@@ -232,6 +232,9 @@ void TerminalView::tick(uint64_t /*now_ns*/) {
                 // worth a line here too, as the operator may be looking here.
                 if (e.flags == static_cast<uint32_t>(api::PluginEditorStatus::Failed) && !e.text.empty()) notices_.push_back("plug-in editor: " + e.text);
                 break;
+            // The device is picked in the Qt interface's Preferences; here
+            // InputsMissing already says when nothing is connected.
+            case api::EventKind::AudioDevices: break;
         }
     }
     // Model updates are for an editor's replica; this interface draws none.
@@ -288,7 +291,11 @@ std::string TerminalView::render(uint64_t now_ns) {
         append(out, " %5.1f dB\n",
                peak > 0.0f ? 20.0 * std::log10(static_cast<double>(peak)) : -99.9);
     };
-    for (uint32_t i = 0; i < h.track_count; ++i) {
+    // One row per input, the fresh document's tracks: track_count is the
+    // engine's capacity (ADR-0271), 128 rows no console holds.
+    const uint32_t rows =
+        h.input_count != 0 && h.input_count < h.track_count ? h.input_count : h.track_count;
+    for (uint32_t i = 0; i < rows; ++i) {
         api::TrackSnapshot s;
         if (i < frame_.tracks.size()) s = frame_.tracks[i];
         const float peak = v.take_peak(i);
