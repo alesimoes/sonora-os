@@ -90,9 +90,11 @@ struct Rig {
         th = c.view().track_height;
     }
     double x(Frames f) const { return c.view().x_of(f); }
+    Id right = 0;  // the right half of A after split()
     bool split() {
+        right = doc.reserve_id();
         return doc.submit(SplitRegion{doc.snapshot().edit->tracks[0]->active_playlist, 10,
-                                      2 * kBar, 30},
+                                      2 * kBar, right},
                           why);
     }
     bool range(Frames a, Frames b, int row) {
@@ -186,7 +188,7 @@ int test_smart_drag() {
     CHECK(playlist(r.doc, 0).crossfades.size() == 1);
     {
         const Crossfade& x = playlist(r.doc, 0).crossfades[0];
-        CHECK(x.align == Align::Post && x.length == kBeat && x.left == 10 && x.right == 30);
+        CHECK(x.align == Align::Post && x.length == kBeat && x.left == 10 && x.right == r.right);
     }
     // Left of it, a pre crossfade, replacing the one there.
     CHECK(r.c.press(r.x(2 * kBar), lower, r.why));

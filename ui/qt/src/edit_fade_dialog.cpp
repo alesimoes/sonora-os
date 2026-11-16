@@ -113,6 +113,7 @@ bool EditController::apply_fades(const FadeSettings& s, std::string& why) {
             }
             break;
         }
+        case FadeTarget::Kind::None: break;
     }
     select_span(before.track, before.tracks, a, b);
     if (!fade_selection(why) || !reshape_fade(target, s.shape, why)) {
