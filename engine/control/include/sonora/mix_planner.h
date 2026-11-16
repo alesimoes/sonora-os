@@ -159,8 +159,8 @@ struct ReverbDelayReference {
 };
 
 // Two aux buses for the vocals (a reverb, an echo) and a short room for the
-// drums, with sends and the processor settings, as ParallelPlanner does
-// (aux buses hold no inserts yet, ADR-0045 5). Decay, pre-delay and echo
+// drums, with sends, and the processor on each aux as an AddInsert (ADR-0244),
+// after its bus in the same plan (one undo). Decay, pre-delay and echo
 // time follow the session's first tempo: the tail is a whole number of half
 // beats, the pre-delay a 1/64..1/16 note, the echo a 1/8, dotted 1/8, 1/4 or
 // dotted 1/4 note, nearest the reference's.
