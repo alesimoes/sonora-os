@@ -36,10 +36,14 @@ names, ADR-0004); every drawing is original (`ui/qt/icons/README.md`).
    count above), health text, "NO ENGINE", the record refusal popup and the
    banner are in the bar, and the badge and record dot are in the folded strip.
 5. **Icons**: SVG, 24x24, `currentColor`. Qt draws `currentColor` black, so
-   `MultiEffect` colourises the rasterised image from Theme tokens (idle,
-   hover, active, record). `sourceSize` is size times the device pixel ratio.
-   The image needs `qml6-module-qtquick-effects` and the SVG image plugin
-   (`libqt6svg6`): both added to the image's package list and `Dockerfile.ui`.
+   the `Icon` item (`icon_item.cpp`) writes the Theme colour (idle, hover,
+   active, record) into the SVG text and rasterises it with the Qt SVG plugin
+   at the device pixel ratio, cached by name, colour and size. A shader tint
+   (`MultiEffect`) was tried first and dropped: colorization keeps lightness,
+   so black stays black on a real GPU. `Icon` paints with QPainter, so it
+   draws the same on OpenGL and the software scene graph. The image needs
+   the SVG image plugin (`libqt6svg6`), added to the package list and
+   `Dockerfile.ui`.
 6. **Tooltips** read "Name (key)" with the key of the ACTIVE profile
    (`ShellModel.keyFor`); Stop shows none (it shares Space with Play).
 7. **Collapse** is UI-local and not persisted; keys keep working.

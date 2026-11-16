@@ -4,7 +4,6 @@
 // in a take is the thing an engineer must not find out about afterwards, so
 // the badge sits in the bar and in the folded strip, never in a menu.
 import QtQuick
-import QtQuick.Effects
 import Sonora
 
 Item {
@@ -31,17 +30,7 @@ Item {
         Item {
             width: badge.small ? 12 : 16; height: width
             anchors.verticalCenter: parent.verticalCenter
-            Image {
-                id: glyph
-                visible: false
-                anchors.fill: parent
-                sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
-                source: "../icons/xrun.svg"
-            }
-            MultiEffect {
-                anchors.fill: glyph; source: glyph
-                colorization: 1.0; colorizationColor: Theme.record
-            }
+            Icon { anchors.fill: parent; name: "xrun"; color: Theme.record }
         }
         Text {
             objectName: "xrunCount"

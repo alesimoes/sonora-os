@@ -33,7 +33,6 @@ RUN ok=; A="-o Acquire::Retries=5 -o Acquire::http::Timeout=30"; \
       libqt6opengl6-dev \
       qml6-module-qtquick \
       qml6-module-qtquick-window \
-      qml6-module-qtquick-effects \
       libqt6svg6 \
       qml6-module-qtquick-layouts \
       qml6-module-qtquick-controls \

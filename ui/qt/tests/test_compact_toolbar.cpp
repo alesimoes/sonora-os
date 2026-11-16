@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <string>
 
+#include "icon_item.h"
 #include "key_router.h"
 #include "peak_source.h"
 #include "qt_keys.h"
@@ -290,6 +291,51 @@ void test_window_controls() {
     OK(bare.item("windowMaximize")->property("name").toString() == QStringLiteral("Maximize"));
 }
 
+// The icons are not black: the colour is written into the SVG, so a real GPU
+// draws the Theme colour (a shader tint cannot lift black).
+void test_icons_are_coloured() {
+    const QColor red(0xff, 0x40, 0x40);
+    const QImage img = render_icon(QStringLiteral("play"), red, 48);
+    OK(!img.isNull());
+    int hits = 0;
+    for (int y = 0; y < img.height(); ++y) {
+        for (int x = 0; x < img.width(); ++x) {
+            const QColor c = img.pixelColor(x, y);
+            if (c.alpha() > 240 && qAbs(c.red() - red.red()) < 4 && qAbs(c.green() - red.green()) < 4) ++hits;
+        }
+    }
+    OK(hits > 100);
+    OK(render_icon(QStringLiteral("no-such-icon"), red, 48).isNull());
+
+    // On screen: the idle Trim tool icon is Theme.textSecondary, not black.
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    QQuickItem* b = r.item("btn:tool.trim");
+    QQuickItem* icon = b != nullptr ? named(b, QStringLiteral("icon")) : nullptr;
+    OK(icon != nullptr);
+    const QImage shot = r.view.grabWindow();
+    OK(icon != nullptr && icon->property("loaded").toBool());
+    if (icon == nullptr) return;
+    const QColor want = QColor::fromRgba(theme::kTextSecondary);
+    const QRect box = icon->mapRectToScene(QRectF(0, 0, icon->width(), icon->height())).toAlignedRect();
+    // Strokes are 1.5 px, so few pixels are full coverage: the strongest
+    // pixel must reach the theme colour, and none may be black.
+    QColor best(0, 0, 0);
+    int dark = 0;
+    for (int y = box.top(); y <= box.bottom(); ++y) {
+        for (int x = box.left(); x <= box.right(); ++x) {
+            const QColor c = shot.pixelColor(x, y);
+            if (c.red() + c.green() + c.blue() > best.red() + best.green() + best.blue()) best = c;
+            if (c.red() < 20 && c.green() < 20 && c.blue() < 20) ++dark;
+        }
+    }
+    std::fprintf(stderr, "icon strongest pixel %s, want %s\n", qPrintable(best.name()), qPrintable(want.name()));
+    OK(qAbs(best.red() - want.red()) < 24 && qAbs(best.green() - want.green()) < 24 &&
+       qAbs(best.blue() - want.blue()) < 24);
+    // The panel is dark but never pure black; black pixels would be the icon's.
+    OK(dark == 0);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -304,6 +350,7 @@ int main(int argc, char** argv) {
     test_fits_1280(false);
     test_fits_1280(true);
     test_window_controls();
+    test_icons_are_coloured();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -4,7 +4,6 @@
 // value; picking one sets it, and the list closes when the pointer leaves
 // both the field and the list (this window has no click-away catcher).
 import QtQuick
-import QtQuick.Effects
 import Sonora
 
 Item {
@@ -43,17 +42,11 @@ Item {
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
             }
         }
-        Image {
-            id: chev
-            visible: false
+        Icon {
             anchors { right: parent.right; rightMargin: 2; verticalCenter: parent.verticalCenter }
             width: 16; height: 16
-            sourceSize: Qt.size(16 * Screen.devicePixelRatio, 16 * Screen.devicePixelRatio)
-            source: "../icons/chevron-down.svg"
-        }
-        MultiEffect {
-            anchors.fill: chev; source: chev
-            colorization: 1.0; colorizationColor: Theme.textSecondary
+            name: "chevron-down"
+            color: Theme.textSecondary
         }
     }
     MouseArea {

@@ -6,6 +6,7 @@
 #include "insert_model.h"
 #include "loudness_model.h"
 #include "io_setup_model.h"
+#include "icon_item.h"
 #include "meter_item.h"
 #include "mix_model.h"
 #include "plugin_manager_model.h"
@@ -29,6 +30,7 @@ inline void register_types() {
     if (registered) return;
     registered = true;
     qmlRegisterType<MeterItem>("Sonora", 1, 0, "Meter");
+    qmlRegisterType<IconItem>("Sonora", 1, 0, "Icon");
     qmlRegisterType<TimelineItem>("Sonora", 1, 0, "Timeline");
     qmlRegisterType<RulerItem>("Sonora", 1, 0, "Ruler");
     qmlRegisterType<MarkerRulerItem>("Sonora", 1, 0, "MarkerRuler");

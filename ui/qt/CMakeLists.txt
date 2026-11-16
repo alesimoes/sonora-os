@@ -124,6 +124,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/shell_model.h src/shell_model.cpp
   src/qt_keys.h src/qt_keys.cpp
   src/meter_item.h src/meter_item.cpp
+  src/icon_item.h src/icon_item.cpp
   src/render_path.h src/render_path.cpp
   src/measure.h src/measure.cpp
   src/refusal_page.h src/refusal_page.cpp

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // One 28x28 toolbar button drawn from an SVG in ui/qt/icons. The SVGs use
-// currentColor, which Qt's SVG loader draws black, so MultiEffect colours the
-// rasterised image from Theme tokens (idle, hover, active). The tooltip reads
+// currentColor, which Qt's SVG loader draws black, so the Icon item writes the
+// Theme colour into the SVG before rasterising it (idle, hover, active) (idle, hover, active). The tooltip reads
 // "Name (key)" with the key of the ACTIVE profile for `command`, so a Logic
 // profile shows Logic's keys. An unavailable command is dimmed but still
 // clickable, so the status line can say why (as SButton does).
 import QtQuick
-import QtQuick.Effects
 import Sonora
 
 Item {
@@ -53,19 +52,13 @@ Item {
         radius: 4
         color: b.active ? Qt.alpha(b.activeColour, 0.22) : (b.hot && b.available ? Theme.hover : "transparent")
     }
-    Image {
-        id: img
-        visible: false
+    Icon {
+        id: glyph
+        objectName: "icon"
         anchors.centerIn: parent
         width: b.iconSize; height: b.iconSize
-        sourceSize: Qt.size(b.iconSize * Screen.devicePixelRatio, b.iconSize * Screen.devicePixelRatio)
-        source: b.icon.length > 0 ? "../icons/" + b.icon + ".svg" : ""
-    }
-    MultiEffect {
-        anchors.fill: img
-        source: img
-        colorization: 1.0
-        colorizationColor: b.active ? b.activeColour : (b.hot ? Theme.text : Theme.textSecondary)
+        name: b.icon
+        color: b.active ? b.activeColour : (b.hot ? Theme.text : Theme.textSecondary)
     }
     MouseArea {
         id: area

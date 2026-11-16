@@ -7,7 +7,6 @@
 // be missed (xruns, overruns, record, a dead engine) is in the bar and in the
 // folded strip, never only in the overflow menu.
 import QtQuick
-import QtQuick.Effects
 import Sonora
 
 Rectangle {
@@ -481,17 +480,11 @@ Rectangle {
         spacing: Theme.space3
         Item {
             width: 16; height: Theme.barCollapsedHeight
-            Image {
-                id: expandIcon
-                visible: false
+            Icon {
                 anchors.centerIn: parent
                 width: 12; height: 12
-                sourceSize: Qt.size(12 * Screen.devicePixelRatio, 12 * Screen.devicePixelRatio)
-                source: "../icons/chevron-down.svg"
-            }
-            MultiEffect {
-                anchors.fill: expandIcon; source: expandIcon
-                colorization: 1.0; colorizationColor: Theme.textSecondary
+                name: "chevron-down"
+                color: Theme.textSecondary
             }
             MouseArea {
                 objectName: "expandButton"

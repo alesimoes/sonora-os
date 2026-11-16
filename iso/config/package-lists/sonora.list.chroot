@@ -77,10 +77,9 @@ qt6-wayland
 libqt6quick6
 qml6-module-qtquick
 qml6-module-qtquick-window
-# The compact toolbar (ADR-0250): SVG icons (the Qt SVG image plugin) tinted
-# with MultiEffect (QtQuick.Effects).
+# The compact toolbar (ADR-0250): its SVG icons are read through the Qt SVG
+# image plugin.
 libqt6svg6
-qml6-module-qtquick-effects
 libgl1-mesa-dri
 libglx-mesa0
 libegl-mesa0

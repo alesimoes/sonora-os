@@ -46,8 +46,7 @@ Do not add the SVGs to a resource list here; slice 2 registers them.
 | record, punch, loop-record when on; xrun above 0 | `Theme.record` |
 | active background | `Theme.accent` at the theme's soft-fill alpha, radius 4 |
 
-If the Qt build lacks `MultiEffect` colorization, slice 2 produces tinted
-copies at build time from these same files; do not fork the drawings.
+The UI's `Icon` item writes the colour into the SVG text; do not fork the drawings.
 
 ## Bar anatomy
 
@@ -118,7 +117,7 @@ Notes for the engineer:
 - Rendering through Qt's SVG image plugin (stroke joins, `currentColor`):
   checked here only with librsvg, which resolves `currentColor` from the
   parent `color` attribute. Qt's `QtSvg` resolves `currentColor` to black unless
-  tinted, so slice 2 must tint with `MultiEffect` or pre-coloured copies.
+  tinted, so the `Icon` item replaces it with the Theme colour before rendering.
 - Legibility at 16 px and at 200 % scale on a real display.
 - Logic profile keys: tooltips read them from the keymap at run time; this
   table lists only the Pro Tools defaults and was read from
