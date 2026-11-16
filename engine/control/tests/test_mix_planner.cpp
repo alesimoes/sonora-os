@@ -517,6 +517,9 @@ int test_reverb_delay() {
                   ai->plugin.id == "urn:sonora:native:delay");
         }
         CHECK(inserts == 3);
+        // The apply and undo above moved the revision; a plan is only valid for
+        // the session it was proposed on, so propose again.
+        CHECK(rp.propose(r.h.current(), plan, error) == true);
         PlanReceipt rc;
         CHECK(accept_plan(r.h, plan, Selection::all(plan), rc, error));
         std::size_t on_buses = 0;
@@ -542,6 +545,13 @@ int test_reverb_delay() {
 
     // Parallel drums and the drum room both send from the same tracks: the
     // joined plan must give each send its own slot (it previews and undoes).
+    // An undoable edit first: it drops the redo branch of the undone plan
+    // above, and with it that plan's insert values, as the real next edit
+    // would; a preview cannot see the history, so it only matches an apply
+    // that has no stale values to prune.
+    CHECK_APPLY(r.h, (SetTrackColour{vocal, static_cast<std::uint8_t>(
+                                                (r.h.current().edit->tracks[0]->colour + 1) % 8)}));
+    CHECK(analyse_session(r.h.current(), r.dir.string(), AnalysisHooks{}, a, error));
     Plan all;
     CHECK(propose_mix_plan(MixPlanKind::All, r.h.current(), a, all, error));
     int room_sends = 0;
