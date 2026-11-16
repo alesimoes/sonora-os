@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFileInfo>
 #include <chrono>
+#include <cstdio>
+#include <exception>
 
 #include "session_files.h"
 
@@ -141,6 +143,9 @@ QString ForeignImportModel::stage() const {
 void ForeignImportModel::setRefusal(const QString& why) {
     if (refusal_ == why) return;
     refusal_ = why;
+    // The panel is gone when someone reads the logs: the full reason goes
+    // there too, never only on screen.
+    if (!why.isEmpty()) std::fprintf(stderr, "sonora-ui: import: %s\n", why.toLocal8Bit().constData());
     emit refusalChanged();
 }
 
@@ -155,10 +160,43 @@ void ForeignImportModel::show() {
     summary_.clear();
     report_.clear();
     converted_file_.clear();
-    const QString start = hooks_.sessions_dir ? hooks_.sessions_dir() : QString();
-    folder_ = QDir::cleanPath(QFileInfo(start).isDir() ? start : QDir::homePath());
+    native_ = hooks_.native_dialog && hooks_.native_dialog();
+    folder_ = startFolder();
     list();
     emit browseChanged();
+    emit sourceChanged();
+    emit resultChanged();
+}
+
+QString ForeignImportModel::startFolder() const {
+    const QString kept = hooks_.remembered_folder ? hooks_.remembered_folder() : QString();
+    if (!kept.isEmpty() && QFileInfo(kept).isDir()) return QDir::cleanPath(kept);
+    const QString sessions = QDir::home().filePath(QStringLiteral("Sessions"));
+    return QDir::cleanPath(QFileInfo(sessions).isDir() ? sessions : QDir::homePath());
+}
+
+QStringList ForeignImportModel::nameFilters() const {
+    QStringList all, each;
+    for (const interchange::FormatSupport& f : support_) {
+        all << QLatin1Char('*') + q(f.extension);
+        each << q(f.label) + QStringLiteral("s (*") + q(f.extension) + QLatin1Char(')');
+    }
+    return QStringList{QStringLiteral("Sessions (") + all.join(QLatin1Char(' ')) + QLatin1Char(')')} + each;
+}
+
+QString ForeignImportModel::sourceFormat() const {
+    const interchange::FormatSupport* f =
+        source_.isEmpty() ? nullptr : interchange::foreign_format_for(support_, source_.toStdString());
+    return f ? q(f->label) : QString();
+}
+
+void ForeignImportModel::clearSource() {
+    if (running_) return;
+    source_.clear();
+    done_ = opened_ = false;
+    report_.clear();
+    summary_.clear();
+    setRefusal(QString());
     emit sourceChanged();
     emit resultChanged();
 }
@@ -179,6 +217,7 @@ void ForeignImportModel::up() {
 void ForeignImportModel::choose(const QString& file) {
     if (running_ || !QFileInfo(file).isFile()) return;
     source_ = QFileInfo(file).absoluteFilePath();
+    if (hooks_.remember_folder) hooks_.remember_folder(QFileInfo(file).absolutePath());
     done_ = opened_ = false;
     report_.clear();
     summary_.clear();
@@ -247,13 +286,23 @@ bool ForeignImportModel::startImport() {
     const std::string in = source_.toStdString();
     const std::string dest = destination().toStdString();
     running_ = true;
+    result_ = {};
     job_ = std::async(std::launch::async, [this, in, dest] {
-        return converter_.convert(in, dest, result_, [this](const std::string& stage, int done, int total) {
-            std::lock_guard<std::mutex> lock(mutex_);
-            stage_ = stage;
-            done_count_ = done;
-            total_count_ = total;
-        });
+        // A throw would surface in job_.get() on the UI thread and end the
+        // application: it becomes the held reason instead.
+        try {
+            return converter_.convert(in, dest, result_, [this](const std::string& stage, int done, int total) {
+                std::lock_guard<std::mutex> lock(mutex_);
+                stage_ = stage;
+                done_count_ = done;
+                total_count_ = total;
+            });
+        } catch (const std::exception& e) {
+            result_.error = std::string("unexpected error: ") + e.what();
+        } catch (...) {
+            result_.error = "unexpected error";
+        }
+        return false;
     });
     emit busyChanged();
     emit sourceChanged();
@@ -281,7 +330,9 @@ void ForeignImportModel::conclude() {
     running_ = false;
     emit busyChanged();
     if (!ok) {
-        setRefusal(QStringLiteral("Import failed: ") + q(result_.error));
+        setRefusal(QStringLiteral("Import failed: ") + source_ + QStringLiteral(": ") +
+                   (result_.error.empty() ? QStringLiteral("the converter gave no reason")
+                                          : q(result_.error)));
         emit sourceChanged();
         return;
     }

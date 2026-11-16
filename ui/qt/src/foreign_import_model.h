@@ -19,6 +19,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 #include <future>
@@ -56,6 +57,12 @@ class ForeignImportModel : public QObject {
     Q_PROPERTY(QVariantList entries READ entries NOTIFY browseChanged)
     Q_PROPERTY(QVariantList places READ places NOTIFY browseChanged)
     Q_PROPERTY(QVariantList formats READ formats NOTIFY browseChanged)
+    // Whether the system's file dialog is used (a portal answers) or the
+    // browser drawn here (the kiosk, or no portal); decided when the panel opens.
+    Q_PROPERTY(bool nativeDialog READ nativeDialog NOTIFY browseChanged)
+    Q_PROPERTY(QUrl startFolder READ startFolderUrl NOTIFY browseChanged)
+    Q_PROPERTY(QStringList nameFilters READ nameFilters NOTIFY browseChanged)
+    Q_PROPERTY(QString sourceFormat READ sourceFormat NOTIFY sourceChanged)
     Q_PROPERTY(QString source READ source NOTIFY sourceChanged)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY sourceChanged)
     Q_PROPERTY(QString destination READ destination NOTIFY sourceChanged)
@@ -76,6 +83,11 @@ public:
     struct Hooks {
         std::function<QString()> sessions_dir;
         std::function<bool()> recording;
+        // The folder the last file came from, kept across runs; empty when none.
+        std::function<QString()> remembered_folder;
+        std::function<void(const QString&)> remember_folder;
+        // True when the system's file dialog can open (see file_portal.h).
+        std::function<bool()> native_dialog;
         // Opens the new session in the engine; false with `why` when refused.
         std::function<bool(const QString& file, bool discard, std::string& why)> open_session;
     };
@@ -89,6 +101,14 @@ public:
     // [{extension, label, available, note}]: every format, and for one that is
     // not built, the library it needs and how to enable it.
     QVariantList formats() const;
+    bool nativeDialog() const { return native_; }
+    // The remembered folder, else ~/Sessions, else home.
+    QString startFolder() const;
+    QUrl startFolderUrl() const { return QUrl::fromLocalFile(startFolder()); }
+    // "Sessions (*.ptx *.aaf *.omf *.mid)", then one per format.
+    QStringList nameFilters() const;
+    // The chosen file's format label ("Pro Tools session"), or empty.
+    QString sourceFormat() const;
     QString source() const { return source_; }
     QString name() const { return name_; }
     QString destination() const;
@@ -114,6 +134,10 @@ public:
     Q_INVOKABLE void open(const QString& folder);
     Q_INVOKABLE void up();
     Q_INVOKABLE void choose(const QString& file);
+    // The system dialog's answer, a file:// URL.
+    Q_INVOKABLE void chooseUrl(const QUrl& url) { choose(url.toLocalFile()); }
+    // Back to picking: the sheet's "Change..." (fallback browser).
+    Q_INVOKABLE void clearSource();
     // Converts on a worker, then opens the result. False when refused.
     Q_INVOKABLE bool startImport();
     // After a refused open (unsaved edits...), try again with `discard` set.
@@ -146,6 +170,7 @@ private:
     QString folder_, source_, name_;
     QVariantList entries_;
     bool name_edited_ = false;
+    bool native_ = false;
     bool discard_ = false;
     bool running_ = false;
     bool done_ = false;

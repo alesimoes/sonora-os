@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // File > Import > Session...: a Pro Tools, AAF, OMF or MIDI file opened as a
-// new Sonora session. The appliance draws its own file browser (there is no
-// desktop to borrow one from): places on the left, the folder's importable
-// files on the right. A format this build cannot read stays listed with the
-// library it needs and how to enable it. The new session's name defaults to
-// the file's, under the sessions folder. When the conversion is done the
-// panel stays up with what came across and what was dropped, because the
-// operator has to read it before trusting the session.
+// new Sonora session. The file is chosen in the system's own dialog (through
+// the desktop portal) the way every other application does it, remembering
+// the last folder. Under the kiosk, or with no portal, the panel draws a
+// simple browser instead: places on the left, the folder's importable files
+// on the right, a reader this build lacks listed with the library it needs.
+// Either way a compact sheet follows: source, format, the new session's name
+// (editable) and location, Import / Cancel, then progress and what came
+// across and what was dropped, which the operator reads before trusting the
+// session.
 //
 // A refusal is held in the alarm colour until dismissed.
 import QtQuick
+import QtQuick.Dialogs
 import Sonora
 
 Item {
@@ -22,24 +25,51 @@ Item {
     anchors.fill: parent
     z: 10
 
+    // The browser we draw: only without the system dialog, and until a file is chosen.
+    readonly property bool browsing: !model.nativeDialog && model.source.length === 0 && !model.done
+    readonly property bool sheet: !browsing
+
     function show() {
         model.show()
         visible = true
+        pick()
+    }
+    function pick() {
+        if (!model.nativeDialog) return
+        nativeDialog.currentFolder = model.startFolder
+        nativeDialog.open()
+    }
+    function change() {
+        model.clearSource()
+        pick()
     }
     function close() {
         if (model.busy) return
         visible = false
     }
 
+    FileDialog {
+        id: nativeDialog
+        objectName: "foreignNativeDialog"
+        title: "Import Session"
+        fileMode: FileDialog.OpenFile
+        nameFilters: panel.model.nameFilters
+        onAccepted: panel.model.chooseUrl(selectedFile)
+        // Nothing chosen and nothing to show: the panel has no reason to stay.
+        onRejected: if (panel.model.source.length === 0) panel.close()
+    }
+
     MouseArea {
         anchors.fill: parent
-        onClicked: panel.close()
+        onClicked: if (!panel.sheet) panel.close()
     }
 
     Rectangle {
         anchors.centerIn: parent
+        visible: panel.browsing
+        objectName: "foreignBrowser"
         width: 780
-        height: 580
+        height: 400
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
@@ -183,15 +213,71 @@ Item {
 
             Row {
                 width: parent.width
+                SButton {
+                    objectName: "foreignBrowserClose"
+                    text: "Cancel"
+                    onClicked: panel.close()
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        visible: panel.sheet
+        objectName: "foreignSheet"
+        anchors.centerIn: parent
+        width: 620
+        height: sheetColumn.implicitHeight + 2 * Theme.space4
+        radius: Theme.radius
+        color: Theme.panel
+        border.color: Theme.borderStrong
+        MouseArea { anchors.fill: parent }
+
+        Column {
+            id: sheetColumn
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
+            spacing: Theme.space2
+
+            Text {
+                text: "Import Session"
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
+            }
+            Repeater {
+                model: [["Source", panel.model.source, "foreignSource"],
+                        ["Format", panel.model.sourceFormat, "foreignFormat"]]
+                Row {
+                    required property var modelData
+                    width: sheetColumn.width
+                    spacing: Theme.space2
+                    Text {
+                        width: 90
+                        text: modelData[0]
+                        color: Theme.textSecondary
+                        font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                    }
+                    Text {
+                        objectName: modelData[2]
+                        width: parent.width - 90 - Theme.space2
+                        elide: Text.ElideMiddle
+                        text: modelData[1]
+                        color: Theme.text
+                        font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                    }
+                }
+            }
+            Row {
+                width: parent.width
                 spacing: Theme.space2
                 Text {
+                    width: 90
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "New session"
+                    text: "Name"
                     color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody }
                 }
                 Rectangle {
-                    width: parent.width - 120
+                    width: parent.width - 90 - Theme.space2
                     height: 26
                     radius: Theme.radiusSmall
                     color: Theme.sunken
@@ -212,6 +298,7 @@ Item {
             }
             Text {
                 objectName: "foreignDestination"
+                leftPadding: 90 + Theme.space2
                 width: parent.width
                 elide: Text.ElideMiddle
                 text: panel.model.nameProblem.length > 0 && panel.model.source.length > 0
@@ -306,7 +393,13 @@ Item {
                     available: !panel.model.busy
                     onClicked: panel.model.discard = !panel.model.discard
                 }
-                Item { width: parent.width - 520; height: 1 }
+                Item { width: parent.width - 470; height: 1 }
+                SButton {
+                    objectName: "foreignChange"
+                    text: "Change..."
+                    available: !panel.model.busy
+                    onClicked: panel.change()
+                }
                 SButton {
                     objectName: "foreignOpen"
                     visible: panel.model.done && !panel.model.opened
@@ -315,7 +408,7 @@ Item {
                 }
                 SButton {
                     objectName: "foreignClose"
-                    text: "Close"
+                    text: panel.model.done ? "Close" : "Cancel"
                     available: !panel.model.busy
                     onClicked: panel.close()
                 }

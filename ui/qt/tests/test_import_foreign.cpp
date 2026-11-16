@@ -10,9 +10,11 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <cstdio>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 
 #include "control_adapter.h"
@@ -62,17 +64,20 @@ struct FakeConverter : ForeignConverter {
             "configure with -DSONORA_WITH_LIBPTFORMAT=ON"),
         fmt(".aaf", "AAF composition"), fmt(".omf", "OMF composition"), fmt(".mid", "Standard MIDI File")};
     bool ok = true;
+    bool throws = false;
+    bool silent = false;
     int calls = 0;
     std::string seen_in, seen_dest;
     std::vector<interchange::FormatSupport> support() override { return formats; }
     bool convert(const std::string& in, const std::string& dest, interchange::ForeignImportResult& out,
                  const interchange::ForeignProgress& progress) override {
         ++calls;
+        if (throws) throw std::runtime_error("disk vanished");
         seen_in = in;
         seen_dest = dest;
         progress("Copying audio", 1, 2);
         if (!ok) {
-            out.error = "essence file not found: Audio Files/Kick.wav";
+            if (!silent) out.error = "essence file not found: Audio Files/Kick.wav";
             return false;
         }
         out.session_file = dest;
@@ -88,6 +93,8 @@ struct Rig {
     FakeConverter converter;
     bool recording = false;
     bool open_ok = true;
+    bool native = false;
+    QString remembered;
     bool last_discard = false;
     QString opened;
     ForeignImportModel model;
@@ -97,6 +104,9 @@ struct Rig {
               ForeignImportModel::Hooks h;
               h.sessions_dir = [this] { return dir.path(); };
               h.recording = [this] { return recording; };
+              h.remembered_folder = [this] { return remembered; };
+              h.remember_folder = [this](const QString& d) { remembered = d; };
+              h.native_dialog = [this] { return native; };
               h.open_session = [this](const QString& file, bool discard, std::string& why) {
                   last_discard = discard;
                   if (!open_ok && !discard) {
@@ -275,6 +285,60 @@ struct EngineRig {
     }
 };
 
+int the_system_dialog_starts_where_the_last_file_came_from_and_filters_by_format() {
+    Rig r;
+    // Nothing remembered and no ~/Sessions to speak of: a folder that exists.
+    CHECK(QFileInfo(r.model.startFolder()).isDir());
+    CHECK(touch(r.dir.filePath(QStringLiteral("usb/Mix.aaf"))));
+    r.native = true;
+    r.model.show();
+    CHECK(r.model.nativeDialog());
+    const QStringList f = r.model.nameFilters();
+    CHECK(f.size() == 5);
+    CHECK(f[0] == QStringLiteral("Sessions (*.ptx *.aaf *.omf *.mid)"));
+    CHECK(f[1] == QStringLiteral("Pro Tools sessions (*.ptx)"));
+    CHECK(f[4] == QStringLiteral("Standard MIDI Files (*.mid)"));
+    // The dialog answers with a URL; the folder is kept and starts the next one.
+    r.model.chooseUrl(QUrl::fromLocalFile(r.dir.filePath(QStringLiteral("usb/Mix.aaf"))));
+    CHECK(r.model.source() == r.dir.filePath(QStringLiteral("usb/Mix.aaf")));
+    CHECK(r.model.sourceFormat() == QStringLiteral("AAF composition"));
+    CHECK(r.remembered == r.dir.filePath(QStringLiteral("usb")));
+    r.model.show();
+    CHECK(r.model.startFolder() == r.dir.filePath(QStringLiteral("usb")));
+    // A remembered folder that is gone is not offered.
+    r.remembered = r.dir.filePath(QStringLiteral("gone"));
+    CHECK(r.model.startFolder() != r.remembered);
+    // Without a portal (the kiosk) the panel keeps its own browser.
+    r.native = false;
+    r.model.show();
+    CHECK(!r.model.nativeDialog());
+    // Change... returns to picking.
+    r.model.choose(r.dir.filePath(QStringLiteral("usb/Mix.aaf")));
+    r.model.clearSource();
+    CHECK(r.model.source().isEmpty() && r.model.sourceFormat().isEmpty() && !r.model.canImport());
+    return 0;
+}
+
+int a_converter_that_throws_is_a_held_readable_refusal() {
+    Rig r;
+    r.converter.throws = true;
+    CHECK(touch(r.dir.filePath(QStringLiteral("in/Take.aaf"))));
+    r.model.show();
+    r.model.choose(r.dir.filePath(QStringLiteral("in/Take.aaf")));
+    CHECK(r.model.startImport() && r.model.finishNow());
+    CHECK(!r.model.done() && !r.model.opened());
+    CHECK(r.model.refusal().contains(QStringLiteral("disk vanished")));
+    CHECK(r.model.refusal().contains(QStringLiteral("Take.aaf")));
+    // A converter that fails with no reason still says so.
+    r.converter.throws = false;
+    r.converter.ok = false;
+    r.converter.silent = true;
+    r.model.dismissRefusal();
+    CHECK(r.model.startImport() && r.model.finishNow());
+    CHECK(r.model.refusal().contains(QStringLiteral("no reason")));
+    return 0;
+}
+
 int the_aaf_fixture_becomes_the_open_session() {
     namespace fs = std::filesystem;
     const fs::path fixture = fs::path(SONORA_AAF_FIXTURE_DIR) / "PT_WAV_External.aaf";
@@ -316,6 +380,7 @@ int the_aaf_fixture_becomes_the_open_session() {
 }  // namespace
 
 int main(int argc, char** argv) {
+    QStandardPaths::setTestModeEnabled(true);  // the remembered folder stays out of ~/.config
     QGuiApplication app(argc, argv);
     if (the_name_defaults_to_the_source_under_the_sessions_folder() != 0) return 1;
     if (a_reader_that_is_not_built_is_named_with_how_to_enable_it() != 0) return 1;
@@ -323,6 +388,8 @@ int main(int argc, char** argv) {
     if (a_failed_conversion_is_held_and_opens_nothing() != 0) return 1;
     if (an_open_the_engine_refuses_keeps_the_report_and_can_be_retried() != 0) return 1;
     if (recording_and_a_missing_choice_are_refused() != 0) return 1;
+    if (the_system_dialog_starts_where_the_last_file_came_from_and_filters_by_format() != 0) return 1;
+    if (a_converter_that_throws_is_a_held_readable_refusal() != 0) return 1;
     const int wired = the_aaf_fixture_becomes_the_open_session();
     if (wired == 1) return 1;
     std::printf("import foreign: ok%s\n", wired == 77 ? " (AAF fixture missing)" : "");
