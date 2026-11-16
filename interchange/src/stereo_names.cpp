@@ -109,7 +109,11 @@ bool stereo_names_pair(const std::string& left, const std::string& right, std::s
     const Marked l = mark(left), r = mark(right);
     if (l.side != Side::Left || r.side != Side::Right) return false;
     const std::string lk = key_of(l.stem), rk = key_of(r.stem);
-    if (lk.empty() || !within_one(lk, rk)) return false;
+    // One character of slack only on stems long enough that it is a typo and
+    // not a different name ("X" and "Y").
+    if (lk.empty() || (lk != rk && (std::min(lk.size(), rk.size()) < 6 || !within_one(lk, rk)))) {
+        return false;
+    }
     stem = l.stem.size() >= r.stem.size() ? l.stem : r.stem;
     return true;
 }
