@@ -482,6 +482,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the rate in Hz. Ok: the engine restarts at it.
         {"engine.rate.switch", CommandTarget::None, "Restart the engine at another sample rate",
          true},
+        // --- a plugin editor's live graphs (ADR-0272, protocol 95,
+        // api/plugin_graphs.h). Argument: the insert's model id. ---
+        {"plugin.graph.watch", CommandTarget::None, "Compute an insert's spectrum for its editor", true},
+        {"plugin.graph.unwatch", CommandTarget::None, "Stop computing an insert's spectrum", true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 
