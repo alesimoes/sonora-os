@@ -118,6 +118,10 @@ add_test(NAME direct_hw_outputs COMMAND test_direct_hw_outputs)
 add_executable(test_strip_chains tests/test_strip_chains.cpp)
 target_link_libraries(test_strip_chains PRIVATE sonora_core)
 add_test(NAME strip_chains COMMAND test_strip_chains)
+# Automatic delay compensation as a null test over every routing (ADR-0012 §7.3).
+add_executable(test_pdc_null tests/test_pdc_null.cpp)
+target_link_libraries(test_pdc_null PRIVATE sonora_core)
+add_test(NAME pdc_null COMMAND test_pdc_null)
 # The runner's end() once per begun callback, a fenced last chain included;
 # one fader and chain per bus, one Master chain (ADR-0244).
 add_executable(test_chain_end tests/test_chain_end.cpp)
