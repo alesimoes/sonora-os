@@ -710,8 +710,18 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
                                           num(send_db) + " dB",
                                   "post-fader send; " + why, {bus_step}});
         }
-        plan.notes.push_back({bus_name, "put " + describe(proc) +
-                                            " on the bus; aux buses cannot hold inserts yet"});
+        // The processor goes on the return itself (ADR-0244: an aux bus holds
+        // inserts), so one undo takes the bus, the sends and the effect back.
+        AddInsert ai;
+        ai.track = ab.bus;
+        ai.insert = next++;
+        ai.slot = 0;
+        ai.plugin.format = model::PluginFormat::Lv2;
+        ai.plugin.id = proc.uri;
+        ai.plugin.name = proc.name;
+        ai.params = proc.params;
+        plan.steps.push_back({ai, "Put " + proc.name + " on " + bus_name, describe(proc),
+                              {bus_step}});
         suggestions_.push_back({bus_name, std::move(proc)});
     };
 
