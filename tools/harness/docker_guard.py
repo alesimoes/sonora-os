@@ -17,6 +17,8 @@ guard's.
 """
 import subprocess
 
+from . import build_mode as build_mode_mod
+
 PROBE_EVERY_S = 60.0
 PROBE_TIMEOUT_S = 15.0
 # Pools whose runs build or test in containers (scheduler.POOL_OF_KIND).
@@ -33,9 +35,19 @@ def docker_up(timeout=PROBE_TIMEOUT_S):
         return False
 
 
+def for_host(store, mode=None):
+    """The live daemon's guard. On a native host (harness/build_mode.py)
+    builds never touch Docker, so nothing is held and Docker is not probed:
+    a host without Docker held every build pool for good (2026-11-16)."""
+    mode = mode or build_mode_mod.build_mode()
+    if mode == "native":
+        return Guard(store, lambda: True, mode="native")
+    return Guard(store, docker_up, mode="docker")
+
+
 class Guard:
-    def __init__(self, store, probe=docker_up):
-        self.store, self.probe = store, probe
+    def __init__(self, store, probe=docker_up, mode="docker"):
+        self.store, self.probe, self.mode = store, probe, mode
         self.up, self.checked = True, None
         self.down_since = None   # first failed probe of the current outage
 
@@ -61,4 +73,5 @@ class Guard:
         held = sorted(DOCKER_POOLS) if not self.up else []
         for name, row in (pools or {}).items():
             row["docker_down"] = name.split(":")[0] in held
-        return {"docker_down_since": self.down_since, "docker_held": held}
+        return {"docker_down_since": self.down_since, "docker_held": held,
+                "build_mode": self.mode}

@@ -50,8 +50,19 @@ public:
     // A region is selected (cheap: no audio is read).
     void setHasRegion(std::function<bool()> f) { has_region_ = std::move(f); }
     Q_INVOKABLE bool hasRegion() const { return has_region_ && has_region_(); }
-    // The menu item's enabled state: available and a region selected.
-    Q_INVOKABLE bool canOpen() const { return available() && hasRegion(); }
+    // Identity of the selected region's audio (id, position, length, source),
+    // so the pitched verdict is analysed once per region and again after an
+    // edit changes it. Unset, every question analyses afresh.
+    void setRegionKey(std::function<uint64_t()> f) { region_key_ = std::move(f); }
+    // False only when the region's audio was read and analysed and is
+    // unpitched or polyphonic: `pitchReason()` says which. A region whose
+    // audio cannot be read stays offered, and the panel holds that refusal.
+    Q_INVOKABLE bool pitchedRegion() const;
+    Q_INVOKABLE QString pitchReason() const;
+    // The menu item's enabled state: available, a region selected, pitched.
+    Q_INVOKABLE bool canOpen() const { return available() && hasRegion() && pitchedRegion(); }
+    // The tooltip of the disabled item: the first thing that is wrong.
+    Q_INVOKABLE QString disabledReason() const;
 
     // Where Apply goes; unset, Apply is refused by the model, loudly.
     void setSink(ui_pitch::PitchCommandSink* sink) { model_.set_sink(sink); }
@@ -96,6 +107,15 @@ private:
     Capture capture_;
     Capability capability_;
     std::function<bool()> has_region_;
+    std::function<uint64_t()> region_key_;
+    struct Verdict {
+        bool known = false;
+        uint64_t key = 0;
+        bool pitched = true;
+        std::string reason;
+    };
+    const Verdict& verdict() const;
+    mutable Verdict verdict_;
     std::unique_ptr<ui_pitch::PitchCommandSink> owned_sink_;
     ui_pitch::PitchEditorModel model_;
     QPointer<QQuickItem> panel_;
