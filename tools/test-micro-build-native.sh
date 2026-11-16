@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Stub run of tools/micro-build.sh's native mode (no container, no real
+# build): the entrypoint is replaced by a stub that records its environment,
+# the heavy lock lives in a temporary directory. Checks that the native run
+# goes through the lock, gets the per-checkout build tree and the plan paths,
+# and that a failing entrypoint fails the micro build. Also checks
+# tools/lib/build-mode.sh's choice.
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+check() { if (($1 == 0)); then echo "ok   $2"; else echo "FAIL $2"; fail=1; fi; }  # RC NAME
+
+# --- build_mode ------------------------------------------------------------------
+# shellcheck source=tools/lib/build-mode.sh
+. "$ROOT/tools/lib/build-mode.sh"
+mkdir -p "$tmp/withdocker" "$tmp/nodocker"
+printf '#!/bin/sh\nexit 0\n' >"$tmp/withdocker/docker"; chmod +x "$tmp/withdocker/docker"
+base_path="/usr/bin:/bin"
+r=0; { [[ "$(SONORA_BUILD_MODE=native build_mode)" == native ]]; } || r=1; check $r "forced native"
+r=0; { [[ "$(SONORA_BUILD_MODE=docker build_mode)" == docker ]]; } || r=1; check $r "forced docker"
+r=0; { [[ -x /usr/bin/docker || -x /bin/docker ]] || [[ "$(unset GITHUB_ACTIONS SONORA_BUILD_MODE; PATH="$tmp/nodocker:$base_path"; build_mode)" == native ]]; } || r=1; check $r "linux, no docker CLI -> native"
+r=0; { [[ "$(unset GITHUB_ACTIONS SONORA_BUILD_MODE; PATH="$tmp/withdocker:$base_path"; build_mode)" == docker ]]; } || r=1; check $r "docker CLI on PATH -> docker"
+r=0; { [[ "$(unset SONORA_BUILD_MODE; GITHUB_ACTIONS=true PATH="$tmp/nodocker:$base_path" build_mode)" == docker ]]; } || r=1; check $r "GitHub runner -> docker"
+
+# --- native micro build, stub entrypoint ----------------------------------------------
+cat >"$tmp/entry.sh" <<'EOF'
+#!/usr/bin/env bash
+env | grep -E '^(SONORA_|CCACHE_)' | sort >"$STUB_OUT"
+pwd >>"$STUB_OUT"
+exit "${STUB_RC:-0}"
+EOF
+chmod +x "$tmp/entry.sh"
+printf 'engine/src/session.cpp\n' >"$tmp/files"
+run() {
+  SONORA_BUILD_MODE=native SONORA_HEAVY_DIR="$tmp/lock" SONORA_MICRO_ENTRYPOINT="$tmp/entry.sh" \
+    SONORA_CCACHE_DIR="$tmp/ccache" STUB_OUT="$tmp/env" GITHUB_STEP_SUMMARY="" \
+    "$ROOT/tools/micro-build.sh" --files-from "$tmp/files" --no-rtsan >"$tmp/log" 2>&1
+}
+run; rc=$?
+r=0; { ((rc == 0)); } || r=1; check $r "native run passes"
+r=0; { grep -q "this host (native" "$tmp/log"; } || r=1; check $r "says it runs on the host"
+r=0; { grep -q "^SONORA_HEAVY_HELD=" "$tmp/env"; } || r=1; check $r "ran inside the heavy lock"
+r=0; { grep -qx "SONORA_BUILD_DIR=build-micro-native" "$tmp/env"; } || r=1; check $r "per-checkout build tree"
+r=0; { grep -qx "SONORA_MICRO_FILES=$ROOT/.micro-build/files" "$tmp/env"; } || r=1; check $r "changed paths file"
+r=0; { grep -qx "SONORA_MICRO_PLAN=$ROOT/.micro-build/plan.json" "$tmp/env"; } || r=1; check $r "plan path"
+r=0; { grep -qx "SONORA_DSP_QUICK=1" "$tmp/env"; } || r=1; check $r "DSP quick as in CI"
+r=0; { grep -qx "CCACHE_DIR=$tmp/ccache" "$tmp/env"; } || r=1; check $r "host ccache"
+r=0; { tail -1 "$tmp/env" | grep -qx "$ROOT"; } || r=1; check $r "runs from the checkout"
+STUB_RC=3 run; rc=$?
+r=0; { ((rc == 1)) && grep -q "FAIL build" "$tmp/log"; } || r=1; check $r "a failing entrypoint fails the micro build"
+r=0; { held=0; for d in "$tmp/lock"/*; do [[ ! -e "$d" || "${d##*/}" == wait ]] || held=1; done; ((held == 0)); } || r=1; check $r "lock released (no holder left)"
+((fail)) && { cat "$tmp/log" >&2; exit 1; }
+echo "test-micro-build-native: all passed"
