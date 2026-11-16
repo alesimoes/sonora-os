@@ -6,6 +6,8 @@ add_library(sonora_interchange STATIC
   src/aaf_import.cpp
   src/aaf_map.cpp
   src/aaf_map_util.cpp
+  src/aaf_place.cpp
+  src/aaf_stereo.cpp
   src/aaf_mix.cpp
   src/aaf_rational.cpp
   src/convert.cpp
@@ -61,6 +63,12 @@ add_executable(test_aaf_mix_map tests/test_aaf_mix_map.cpp)
 target_link_libraries(test_aaf_mix_map PRIVATE sonora_interchange)
 target_include_directories(test_aaf_mix_map PRIVATE src)
 add_test(NAME aaf_mix_map COMMAND test_aaf_mix_map)
+
+# Pro Tools stereo tracks (two mono slots) fold into one 2-channel track.
+add_executable(test_aaf_stereo_pairs tests/test_aaf_stereo_pairs.cpp)
+target_link_libraries(test_aaf_stereo_pairs PRIVATE sonora_interchange)
+target_include_directories(test_aaf_stereo_pairs PRIVATE src)
+add_test(NAME aaf_stereo_pairs COMMAND test_aaf_stereo_pairs)
 
 # libaaf (GPL-2.0-or-later) reads the AAF container. Optional and never fetched: with
 # the option off, sonora-convert says so and exits 1 instead of importing
