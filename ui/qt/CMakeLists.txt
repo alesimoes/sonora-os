@@ -85,7 +85,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_history_mix.cpp
-  src/edit_tracks.cpp src/edit_tracks_new.cpp src/new_tracks_spec.h src/new_tracks_spec.cpp src/session_model_new_tracks.cpp
+  src/edit_tracks.cpp src/edit_tracks_new.cpp src/new_tracks_spec.h src/new_tracks_spec.cpp
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
   src/edit_markers.cpp
@@ -160,7 +160,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/io_names.h src/io_names.cpp
   src/io_setup_model.h src/io_setup_model.cpp src/io_setup_paths.cpp
   src/session_model_commands.cpp
-  src/session_model_commands_track.cpp
+  src/session_model_commands_track.cpp src/session_model_new_tracks.cpp
   src/session_model_commands_clip.cpp
   src/session_model_commands_comping.cpp
   src/session_model_commands_edit.cpp

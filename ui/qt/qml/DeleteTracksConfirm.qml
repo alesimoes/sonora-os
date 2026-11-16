@@ -26,9 +26,14 @@ Rectangle {
         track = row
         prompt = text
         visible = true
+        // Keys reach the panel only while the shell's key profile stands aside.
+        shell.setTextEntry(true)
         forceActiveFocus()
     }
-    function close() { visible = false }
+    function close() {
+        visible = false
+        shell.setTextEntry(false)
+    }
     function accept() {
         close()
         shell.invokeWith("track.delete", track, "confirmed")

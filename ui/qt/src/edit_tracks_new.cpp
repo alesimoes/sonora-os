@@ -3,6 +3,7 @@
 // The New Tracks dialog's controller side (ADR-0262): rows of audio tracks
 // and aux inputs made as one Compound.
 #include <algorithm>
+#include <memory>
 #include <set>
 
 #include "edit_controller.h"
@@ -19,8 +20,10 @@ namespace {
 // prefix. A name another strip of the same kind holds is skipped.
 class Namer {
 public:
-    Namer(std::set<std::string> taken, std::string prefix, std::string fallback, bool lone)
-        : taken_(std::move(taken)), prefix_(std::move(prefix)), fallback_(std::move(fallback)), lone_(lone) {}
+    // `taken` is shared by every namer of one kind in a request, so a row
+    // never takes a name another row just made.
+    Namer(std::set<std::string>& taken, std::string prefix, std::string fallback, bool lone)
+        : taken_(taken), prefix_(std::move(prefix)), fallback_(std::move(fallback)), lone_(lone) {}
 
     std::string next() {
         if (!prefix_.empty() && lone_ && taken_.insert(prefix_).second) return prefix_;
@@ -31,7 +34,7 @@ public:
     }
 
 private:
-    std::set<std::string> taken_;
+    std::set<std::string>& taken_;
     std::string prefix_;
     std::string fallback_;
     bool lone_;
@@ -64,6 +67,32 @@ int EditController::free_input_count(int capture) const {
     return free;
 }
 
+std::vector<std::string> EditController::new_tracks_inputs(const NewTracksSpec& spec, int capture) const {
+    InputPool pool(used_inputs(snapshot()), capture);
+    std::vector<std::string> out;
+    for (const NewTracksRow& r : spec.rows) {
+        if (r.aux) {
+            out.push_back("none");
+            continue;
+        }
+        const int width = r.stereo ? 2 : 1;
+        std::string first;
+        for (int i = 0; i < r.count; ++i) {
+            const std::vector<std::uint16_t> in = spec.assign ? pool.take(width) : std::vector<std::uint16_t>{0};
+            if (i > 0) continue;
+            first = "In " + std::to_string(in.front() + 1) + (width == 2 ? "-" + std::to_string(in.front() + 2) : "");
+        }
+        out.push_back(first);
+    }
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> EditController::new_tracks_outputs() const {
+    std::vector<std::pair<std::string, std::string>> out{{"Master", "master"}};
+    for (const Bus& b : snapshot().edit->buses) out.emplace_back(b.name, "b" + std::to_string(b.id));
+    return out;
+}
+
 bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::string& why,
                                 std::string* note) {
     const int total = spec.total();
@@ -88,21 +117,47 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
     Namer bus_namer(bus_names, spec.prefix, "Aux", lone);
     InputPool pool(used_inputs(s), capture);
 
+    // Outputs: each "new" row makes one bus, ahead of its tracks.
+    int fresh = 0;
+    for (const NewTracksRow& r : spec.rows) fresh += !r.aux && r.output == "new" ? 1 : 0;
+    if (s.edit->buses.size() + static_cast<std::size_t>(aux + fresh) > kMaxBuses) {
+        why = "a session holds at most " + std::to_string(kMaxBuses) + " aux inputs";
+        return false;
+    }
     std::vector<Member> members;
     std::vector<Id> added;
     for (const NewTracksRow& row : spec.rows) {
+        Id out = kMasterOutput;
+        if (!row.aux && row.output == "new") {
+            AddBus b;
+            b.bus = doc_.reserve_id();
+            b.name = bus_namer.next();
+            out = b.bus;
+            members.push_back(std::move(b));
+        } else if (!row.aux && row.output != "master") {
+            out = static_cast<Id>(std::stoull(row.output.substr(1)));
+            const auto& bs = s.edit->buses;
+            if (std::none_of(bs.begin(), bs.end(), [out](const Bus& b) { return b.id == out; })) {
+                why = "that aux input is gone; pick the output again. No track was made.";
+                return false;
+            }
+        }
+        // A row's own name numbers on its own; the spec's prefix is shared.
+        Namer own_track(track_names, row.name, "Audio", row.count == 1);
+        Namer own_bus(bus_names, row.name, "Aux", row.count == 1);
+        const bool own = !row.name.empty();
         for (int i = 0; i < row.count; ++i) {
             if (row.aux) {
                 AddBus b;
                 b.bus = doc_.reserve_id();
-                b.name = bus_namer.next();
+                b.name = own ? own_bus.next() : bus_namer.next();
                 members.push_back(std::move(b));
                 continue;
             }
             AddTrack a;
             a.track = doc_.reserve_id();
             a.playlist = doc_.reserve_id();
-            a.name = track_namer.next();
+            a.name = own ? own_track.next() : track_namer.next();
             a.playlist_name = a.name + ".01";
             a.channels = row.stereo ? 2 : 1;
             if (spec.assign) {
@@ -111,8 +166,15 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
                 for (int c = 0; c < a.channels; ++c) a.mix.input.push_back(static_cast<std::uint16_t>(c));
             }
             added.push_back(a.track);
+            const Id track_id = a.track;
             members.push_back(std::move(a));
+            if (out != kMasterOutput) members.push_back(SetOutput{track_id, out});
         }
+    }
+    if (members.size() + 1 > kMaxCompoundMembers) {
+        why = "that needs " + std::to_string(members.size() + 1) + " changes; at most " +
+              std::to_string(kMaxCompoundMembers) + " in one edit. No track was made.";
+        return false;
     }
     const int n = static_cast<int>(tracks.size());
     const int at = sel_.track >= 0 && sel_.track < n ? sel_.track + 1 : n;

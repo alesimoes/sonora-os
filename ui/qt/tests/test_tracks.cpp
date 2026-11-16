@@ -248,7 +248,7 @@ int test_window() {
     QQuickItem* input = named(root, QStringLiteral("newTracksCount0"));
     CHECK(input != nullptr && input->property("text").toString() == QStringLiteral("1"));
     // The count is focused and selected: a typed 2 replaces the 1.
-    key(view, Qt::Key_2, Qt::NoModifier);
+    QTest::keyClick(&view, Qt::Key_2);
     CHECK(input->property("text").toString() == QStringLiteral("2"));
     click(view, named(root, QStringLiteral("newTracksCreate")));
     CHECK(!panel->isVisible());

@@ -47,7 +47,7 @@ bool parse_row(const std::string& text, NewTracksRow& row, std::string& why) {
               "\" is not a number of tracks; type a whole number, 1 or more. No track was made.";
         return false;
     }
-    if (f.size() > 3 || !parse_count(trim(f[0]), row.count)) {
+    if (f.size() > 5 || !parse_count(trim(f[0]), row.count)) {
         why = "\"" + trim(text) +
               "\" is not a row; write count:mono|stereo:audio|aux, e.g. 5:mono:audio";
         return false;
@@ -76,6 +76,17 @@ bool parse_row(const std::string& text, NewTracksRow& row, std::string& why) {
         }
         row.aux = t == "aux";
     }
+    if (f.size() > 3) {
+        const std::string o = trim(f[3]);
+        const bool bus = o.size() > 1 && o[0] == 'b' &&
+                         std::all_of(o.begin() + 1, o.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
+        if (!o.empty() && o != "master" && o != "new" && !bus) {
+            why = "\"" + o + "\" is not an output; use master, new or b<number>";
+            return false;
+        }
+        if (!o.empty()) row.output = o;
+    }
+    if (f.size() > 4) row.name = trim(f[4]);
     return true;
 }
 

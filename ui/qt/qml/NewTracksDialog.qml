@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Track > New... (ADR-0262): one row per kind of track, "count, mono or
-// stereo, audio track or aux input", below the selected track in row order.
-// Return creates, Esc cancels, Tab walks the fields; Space or the arrows
-// change a choice. What the rows cannot do is said beside them, held, before
-// anything is sent (SessionModel::newTracksProblem); a refusal on send keeps
-// the dialog open. The rows stay for the session and reset when one opens.
+// Track > New... (ADR-0262): one grid row per kind of track,
+//   count | Mono/Stereo | type | input (auto) | output | name | -
+// below the selected track in row order. Return creates, Esc cancels, Tab
+// walks the fields; Space or the arrows change a choice. What the rows cannot
+// do is said under them, held, before anything is sent
+// (SessionModel::newTracksProblem); a refusal on send keeps the dialog open.
+// The rows stay for the session and reset when one opens. The output column
+// feeds the track to the Master, an aux input the session has, or a new one.
 import QtQuick
 import Sonora
 
@@ -13,18 +15,32 @@ Rectangle {
     id: dlg
     required property ShellModel shell
     required property SessionModel session
-    property var rows: [{ count: "1", stereo: false, aux: false }]
-    property string prefix
+    property var rows: [{ count: "1", stereo: false, aux: false, output: "master", name: "" }]
     property bool assign: true
-    // Read when the dialog opens, since the device may have changed.
+    // Read when the dialog opens, since the device and the buses may change.
     property int capture: 0
     property int freeInputs: 0
+    property var outputs: []
+
+    readonly property int cCount: 48
+    readonly property int cWidth: 104
+    readonly property int cType: 112
+    readonly property int cInput: 64
+    readonly property int cOutput: 132
+    readonly property int cName: 116
+    readonly property int cRemove: 22
+    readonly property int gap: Theme.space2
+    readonly property int gridWidth: cCount + cWidth + cType + cInput + cOutput + cName + cRemove + 6 * gap
+
     readonly property string spec: {
+        const clean = t => t.replace(/[:;,]/g, " ").trim()
         const r = rows.map(x => x.count.trim() + ":" + (x.aux || x.stereo ? "stereo" : "mono")
-                                + ":" + (x.aux ? "aux" : "audio"))
-        return r.join(",") + ";" + prefix.replace(/[;,]/g, " ") + ";" + (assign ? "1" : "0")
+                                + ":" + (x.aux ? "aux" : "audio") + ":"
+                                + (x.aux ? "master" : x.output) + ":" + clean(x.name))
+        return r.join(",") + ";;" + (assign ? "1" : "0")
     }
     readonly property string problem: session.newTracksProblem(spec)
+    readonly property var inputTexts: problem.length === 0 ? session.newTracksInputs(spec) : []
     readonly property bool hasAux: rows.some(x => x.aux)
     // Channels the audio rows need against the free inputs of the device.
     readonly property int needed: {
@@ -34,7 +50,7 @@ Rectangle {
     }
 
     visible: false
-    width: 460
+    width: gridWidth + 2 * Theme.space4
     height: column.implicitHeight + 2 * Theme.space4
     radius: Theme.radius
     color: Theme.panel
@@ -44,8 +60,15 @@ Rectangle {
     function show() {
         capture = session.captureChannels()
         freeInputs = session.freeInputCount()
+        outputs = session.newTracksOutputs().concat([{ label: "New Aux…", token: "new" }])
+        // An output that went away since is back on the Master.
+        rows = rows.map(x => outputs.some(o => o.token === x.output)
+                            ? x : Object.assign({}, x, { output: "master" }))
         visible = true
         rowRepeater.itemAt(0).focusCount()
+        // The field may already hold focus from the last time, so no change
+        // of focus says the keys are the dialog's again.
+        shell.setTextEntry(true)
     }
     function close() {
         visible = false
@@ -57,7 +80,7 @@ Rectangle {
     }
     function addRow() {
         const last = rows[rows.length - 1]
-        rows = rows.concat([{ count: last.count, stereo: last.stereo, aux: last.aux }])
+        rows = rows.concat([Object.assign({}, last, { name: "" })])
     }
     function removeRow(i) {
         if (rows.length < 2) return
@@ -72,21 +95,30 @@ Rectangle {
         rows = r
     }
     function perInput() {
-        rows = [{ count: String(freeInputs), stereo: false, aux: false }]
+        rows = [{ count: String(freeInputs), stereo: false, aux: false, output: "master", name: "" }]
         assign = true
+    }
+    function outputIndex(token) {
+        for (let i = 0; i < outputs.length; ++i) if (outputs[i].token === token) return i
+        return 0
     }
     Connections {
         target: dlg.session
         function onSessionOpened() {
-            dlg.rows = [{ count: "1", stereo: false, aux: false }]
-            dlg.prefix = ""
+            dlg.rows = [{ count: "1", stereo: false, aux: false, output: "master", name: "" }]
             dlg.assign = true
         }
     }
 
     component Label: Text {
+        elide: Text.ElideRight
         color: Theme.textSecondary
         font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+    }
+    component Header: Label {
+        height: 16
+        color: Theme.textTertiary
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
     }
     // A field that cycles through `items` on a click, Space or the arrows.
     component Choice: Rectangle {
@@ -101,10 +133,12 @@ Rectangle {
         color: Theme.window
         opacity: enabledField ? 1.0 : 0.45
         border.color: activeFocus ? Theme.accent : Theme.borderStrong
-        function step(d) { if (enabledField) picked((current + d + items.length) % items.length) }
+        function step(d) { if (enabledField && items.length > 0) picked((current + d + items.length) % items.length) }
         Text {
-            anchors.centerIn: parent
-            text: ch.items[ch.current]
+            anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            text: ch.items[ch.current] ?? ""
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textBody }
         }
@@ -114,6 +148,52 @@ Rectangle {
         Keys.onDownPressed: step(1)
         Keys.onLeftPressed: step(-1)
         Keys.onUpPressed: step(-1)
+        Keys.onReturnPressed: dlg.accept()
+        Keys.onEnterPressed: dlg.accept()
+        Keys.onEscapePressed: dlg.close()
+    }
+    // Two sides, one lit: Mono | Stereo.
+    component Segmented: Rectangle {
+        id: seg
+        property var items: []
+        property int current: 0
+        property bool enabledField: true
+        signal picked(int index)
+        activeFocusOnTab: enabledField
+        height: 24
+        radius: Theme.radiusSmall
+        color: Theme.window
+        opacity: enabledField ? 1.0 : 0.45
+        border.color: activeFocus ? Theme.accent : Theme.borderStrong
+        Row {
+            anchors.fill: parent
+            Repeater {
+                model: seg.items.length
+                Rectangle {
+                    required property int index
+                    width: seg.width / seg.items.length
+                    height: seg.height
+                    radius: Theme.radiusSmall
+                    color: seg.current === index ? Theme.accent : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: seg.items[index]
+                        color: seg.current === index ? Theme.textOnAccent : Theme.text
+                        font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: { seg.forceActiveFocus(); if (seg.enabledField) seg.picked(index) }
+                    }
+                }
+            }
+        }
+        function step(d) {
+            if (enabledField) picked(Math.max(0, Math.min(items.length - 1, current + d)))
+        }
+        Keys.onSpacePressed: step(current === 0 ? 1 : -1)
+        Keys.onRightPressed: step(1)
+        Keys.onLeftPressed: step(-1)
         Keys.onReturnPressed: dlg.accept()
         Keys.onEnterPressed: dlg.accept()
         Keys.onEscapePressed: dlg.close()
@@ -178,79 +258,96 @@ Rectangle {
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
         }
+        Row {
+            spacing: dlg.gap
+            Header { width: dlg.cCount; text: "Count" }
+            Header { width: dlg.cWidth; text: "Width" }
+            Header { width: dlg.cType; text: "Type" }
+            Header { width: dlg.cInput; text: "Input" }
+            Header { width: dlg.cOutput; text: "Output" }
+            Header { width: dlg.cName; text: "Name" }
+        }
         Repeater {
             id: rowRepeater
             model: dlg.rows.length
             Row {
                 id: line
                 required property int index
-                readonly property var spec: dlg.rows[index]
+                readonly property var rowSpec: dlg.rows[index]
                 function focusCount() { countField.input.forceActiveFocus() }
-                spacing: Theme.space2
+                spacing: dlg.gap
                 Field {
                     id: countField
                     objectName: "newTracksCount" + line.index
-                    width: 52
-                    text: line.spec.count
+                    width: dlg.cCount
+                    text: line.rowSpec.count
                     onEdited: t => dlg.setRow(line.index, "count", t)
                     input.horizontalAlignment: TextInput.AlignRight
-                    KeyNavigation.tab: widthChoice
                 }
-                Choice {
-                    id: widthChoice
+                Segmented {
                     objectName: "newTracksWidth" + line.index
-                    width: 80
+                    width: dlg.cWidth
                     items: ["Mono", "Stereo"]
-                    current: line.spec.aux || line.spec.stereo ? 1 : 0
-                    enabledField: !line.spec.aux
+                    current: line.rowSpec.aux || line.rowSpec.stereo ? 1 : 0
+                    enabledField: !line.rowSpec.aux
                     onPicked: i => dlg.setRow(line.index, "stereo", i === 1)
                 }
                 Choice {
                     objectName: "newTracksType" + line.index
-                    width: 140
+                    width: dlg.cType
                     items: ["Audio Track", "Aux Input"]
-                    current: line.spec.aux ? 1 : 0
+                    current: line.rowSpec.aux ? 1 : 0
                     onPicked: i => dlg.setRow(line.index, "aux", i === 1)
                 }
+                Text {
+                    objectName: "newTracksInput" + line.index
+                    width: dlg.cInput
+                    height: 24
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    text: dlg.inputTexts[line.index] ?? "-"
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textBody; features: { "tnum": 1 } }
+                }
+                Choice {
+                    objectName: "newTracksOutput" + line.index
+                    width: dlg.cOutput
+                    items: dlg.outputs.map(o => o.label)
+                    current: dlg.outputIndex(line.rowSpec.output)
+                    enabledField: !line.rowSpec.aux
+                    onPicked: i => dlg.setRow(line.index, "output", dlg.outputs[i].token)
+                }
+                Field {
+                    objectName: "newTracksName" + line.index
+                    width: dlg.cName
+                    text: line.rowSpec.name
+                    onEdited: t => dlg.setRow(line.index, "name", t)
+                }
                 RoundButton {
-                    anchors.verticalCenter: parent.verticalCenter
                     objectName: "newTracksRemove" + line.index
                     glyph: "−"
                     available: dlg.rows.length > 1
                     onClicked: dlg.removeRow(line.index)
                 }
-                RoundButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    objectName: "newTracksAdd" + line.index
-                    glyph: "+"
-                    visible: line.index === dlg.rows.length - 1
-                    onClicked: dlg.addRow()
-                }
             }
         }
-        Label {
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "Master Fader: the session has one Master."
-        }
-        Label {
-            visible: dlg.hasAux
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "Aux Inputs are buses: they go at the end of the aux order, not between tracks."
-        }
-        Row {
-            spacing: Theme.space2
-            Label { anchors.verticalCenter: parent.verticalCenter; text: "Name prefix"; width: 76 }
-            Field {
-                objectName: "newTracksPrefix"
-                width: parent.width - 76 - Theme.space2
-                text: dlg.prefix
-                onEdited: t => { dlg.prefix = t }
+        Item {
+            width: dlg.gridWidth
+            height: 22
+            RoundButton {
+                objectName: "newTracksAdd"
+                anchors.right: parent.right
+                glyph: "+"
+                onClicked: dlg.addRow()
+            }
+            Label {
+                anchors { left: parent.left; right: parent.right; rightMargin: 30; verticalCenter: parent.verticalCenter }
+                text: dlg.hasAux ? "Aux Inputs go at the end of the aux order. The session has one Master."
+                                 : "The session has one Master."
             }
         }
         Row {
-            spacing: Theme.space2
+            spacing: dlg.gap
             Choice {
                 objectName: "newTracksAssign"
                 width: 56
@@ -260,28 +357,27 @@ Rectangle {
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Assign inputs: next free capture channels, a stereo track takes a pair"
+                width: dlg.gridWidth - 56 - dlg.gap
+                text: "Assign inputs: the next free capture channels; a stereo track takes a pair"
             }
         }
         Label {
             objectName: "newTracksProblem"
             visible: dlg.problem.length > 0
-            width: parent.width
-            wrapMode: Text.Wrap
+            width: dlg.gridWidth
             text: "! " + dlg.problem
             color: Theme.caution
         }
         Label {
             objectName: "newTracksShort"
             visible: dlg.problem.length === 0 && dlg.assign && dlg.capture > 0 && dlg.needed > dlg.freeInputs
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "! The device has " + dlg.freeInputs + " free input" + (dlg.freeInputs === 1 ? "" : "s")
-                  + " and these need " + dlg.needed + ": the rest are made on inputs it does not have."
+            width: dlg.gridWidth
+            text: "! " + dlg.freeInputs + " free input" + (dlg.freeInputs === 1 ? "" : "s") + ", these need "
+                  + dlg.needed + ": the rest sit on inputs the device lacks."
             color: Theme.caution
         }
         Row {
-            spacing: Theme.space2
+            spacing: dlg.gap
             anchors.right: parent.right
             SButton {
                 objectName: "newTracksPerInput"

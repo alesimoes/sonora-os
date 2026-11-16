@@ -65,3 +65,17 @@ without asking.
 - A unit test per rule: `ui/qt/tests/test_new_tracks.cpp`.
 - A UMC1820 reports 10 capture channels, 18 only with an ADAT unit present at
   power-up; the dialog uses what the engine reports.
+
+## Amendment (owner, 2026-11-15)
+The owner tried the first dialog: it offered only the Master as output, and
+was cluttered. Each row now has an Output (Master by default, any aux input
+the session has, or "New Aux...", one new aux input per row named "Aux N"),
+set with the existing `SetOutput` in the same Compound (no contract change),
+and its own Name (numbered when the count is above 1; the spec's shared
+prefix remains for old callers). Row syntax: `count:width:type:output:name`,
+output `master`, `new` or `b<id>`. The layout is a grid with fixed columns
+under headers, `count | Mono/Stereo | type | input (auto) | output | name | -`,
+the + under the last row, Create and Cancel bottom right; the Input column is
+read-only and shows where the row's first track lands (`In 4`, `In 7-8`).
+Rendered offscreen at 100% and 200% scale, nothing wraps or overlaps. The
+Output field cycles with a click, Space or the arrows.

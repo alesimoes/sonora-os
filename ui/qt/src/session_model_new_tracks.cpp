@@ -2,6 +2,8 @@
 //
 // track.new with the New Tracks dialog's rows, and the offer after a device
 // is picked (ADR-0262).
+#include <QVariantList>
+#include <QVariantMap>
 #include <algorithm>
 
 #include "new_tracks_spec.h"
@@ -38,6 +40,23 @@ QString SessionModel::newTracksProblem(const QString& spec) const {
     NewTracksSpec parsed;
     std::string why;
     return parse_new_tracks_spec(spec.toStdString(), parsed, why) ? QString() : q(why);
+}
+
+QStringList SessionModel::newTracksInputs(const QString& spec) const {
+    NewTracksSpec parsed;
+    std::string why;
+    QStringList out;
+    if (!parse_new_tracks_spec(spec.toStdString(), parsed, why)) return out;
+    for (const std::string& s : ctl_.new_tracks_inputs(parsed, captureChannels())) out << q(s);
+    return out;
+}
+
+QVariantList SessionModel::newTracksOutputs() const {
+    QVariantList out;
+    for (const auto& o : ctl_.new_tracks_outputs()) {
+        out << QVariantMap{{QStringLiteral("label"), q(o.first)}, {QStringLiteral("token"), q(o.second)}};
+    }
+    return out;
 }
 
 void SessionModel::offerInputs() {

@@ -3,7 +3,8 @@
 // What the New Tracks dialog asks for (ADR-0262): rows of "count, mono or
 // stereo, audio track or aux input", an optional name prefix and whether the
 // audio tracks take capture inputs. It travels as the text argument of
-// `track.new`: `5:mono:audio,2:stereo:audio;Drums;1`. A bare "3" stays valid
+// `track.new`: `5:mono:audio,2:stereo:audio;Drums;1`. A row may go on with
+// `:output:name` (`8:mono:audio:b12:Tom`). A bare "3" stays valid
 // (three mono audio tracks), so the old count box, keymaps and scenes work.
 //
 // Pure: no Qt, no model, so the parser and the input rule are tested alone.
@@ -24,6 +25,12 @@ struct NewTracksRow {
     int count = 1;
     bool stereo = false;
     bool aux = false;
+    // Where an audio track's fader feeds: "master", "new" (one new aux input
+    // for the row, named "Aux N") or "b<id>", an aux input the session has.
+    std::string output = "master";
+    // This row's own name, numbered when the count is above 1; empty falls
+    // back to the spec's prefix.
+    std::string name;
 };
 
 struct NewTracksSpec {

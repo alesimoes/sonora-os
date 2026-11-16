@@ -235,6 +235,10 @@ public:
     // Why track.new would refuse these rows, empty when they are fine: the
     // dialog shows it held, beside the rows, before anything is sent.
     Q_INVOKABLE QString newTracksProblem(const QString& spec) const;
+    // The dialog's input column: per row, the capture input its first track
+    // would take; and the outputs a track can feed, as {label, token}.
+    Q_INVOKABLE QStringList newTracksInputs(const QString& spec) const;
+    Q_INVOKABLE QVariantList newTracksOutputs() const;
     Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
     // After a device is picked (ADR-0262): the number of mono tracks the new
     // device could carry beyond the session's, held until dismissed, a

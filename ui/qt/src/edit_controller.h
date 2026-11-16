@@ -585,6 +585,12 @@ public:
     // what the operator must know (tracks whose input the device lacks).
     bool new_tracks(const NewTracksSpec& spec, int capture, std::string& why,
                     std::string* note = nullptr);
+    // Per row, the capture input its first track would take, as the dialog
+    // shows it: "In 4", "In 8-9", "none" for an aux row, "In 1" with assign off.
+    std::vector<std::string> new_tracks_inputs(const NewTracksSpec& spec, int capture) const;
+    // The outputs a new track can feed, as {label, token}: the Master, then
+    // each aux input the session has ("b<id>"). The dialog adds "New Aux...".
+    std::vector<std::pair<std::string, std::string>> new_tracks_outputs() const;
     // How many capture inputs no audio track uses, of `capture`.
     int free_input_count(int capture) const;
     // The track's active playlist, plug-ins and mix copied onto a new track
