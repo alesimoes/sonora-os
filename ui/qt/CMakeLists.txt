@@ -220,7 +220,7 @@ sonora_ui_library(sonora_ui_loops QT SOURCES
   src/loop_sources.h src/loop_sources.cpp
   src/loop_audition.h src/loop_audition.cpp
 )
-target_link_libraries(sonora_ui_loops PUBLIC sonora_loops sonora_api)
+target_link_libraries(sonora_ui_loops PUBLIC sonora_loops_scan sonora_api)
 # Its wiring onto the session: the importer-backed Insert and the host that
 # main() attaches (the audition and the scan are above, with no session).
 sonora_ui_library(sonora_ui_loophost QT SOURCES
