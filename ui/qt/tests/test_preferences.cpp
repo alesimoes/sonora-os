@@ -136,9 +136,11 @@ int test_window() {
 
     // A choice is in use at once and kept.
     click(view, named(win, QStringLiteral("prefTab_display")));
+    view.grabWindow();   // polish: the page's items take their places
     CHECK(named(win, QStringLiteral("prefTab_display_page"))->isVisible());
     click(view, named(win, QStringLiteral("pref_counter_Samples")));
     click(view, named(win, QStringLiteral("prefTab_editing")));
+    view.grabWindow();
     click(view, named(win, QStringLiteral("pref_mode_Grid")));
     click(view, named(win, QStringLiteral("pref_grid_1/8")));
     CHECK(session.mainCounterFormat() == QStringLiteral("Samples"));
