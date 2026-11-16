@@ -386,6 +386,19 @@ Rectangle {
                     if (holding) strip.mixer.endPan(strip.track)
                     holding = false
                 }
+                // The wheel over the pan moves the pan and never the window.
+                onWheel: (w) => {
+                    const dx = w.angleDelta.y / 120 * 4
+                    if (dx === 0) return
+                    const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                    if (strip.mixer !== null) {
+                        strip.mixer.beginPan(strip.track)
+                        strip.mixer.panDrag(strip.track, dx, width, fine)
+                        strip.mixer.endPan(strip.track)
+                    } else {
+                        strip.session.panDrag(strip.track, dx, width)
+                    }
+                }
                 onReleased: finish()
                 onCanceled: finish()
                 // A window closed mid-press delivers no onCanceled.
@@ -670,6 +683,19 @@ Rectangle {
                 if (riding) strip.mixer.ride(strip.track, m.y - lastY, faderArea.travel, fine)
                 else strip.session.faderDrag(strip.track, m.y - lastY, faderArea.travel, fine)
                 lastY = m.y
+            }
+            // The wheel over the fader moves the fader and never the window.
+            onWheel: (w) => {
+                const dy = -w.angleDelta.y / 120 * 4
+                if (dy === 0) return
+                const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                if (strip.mixer !== null) {
+                    strip.mixer.beginRide(strip.track)
+                    strip.mixer.ride(strip.track, dy, faderArea.travel, fine)
+                    strip.mixer.endRide(strip.track)
+                } else {
+                    strip.session.faderDrag(strip.track, dy, faderArea.travel, fine)
+                }
             }
             function finish() {
                 if (riding) strip.mixer.endRide(strip.track)

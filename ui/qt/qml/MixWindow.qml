@@ -281,39 +281,79 @@ Rectangle {
     // (ui-design.md, "Mixer strip anatomy"). Regular until the Mix window's
     // View menu (ui.mixer.views) chooses another.
     property int stripWidth: Theme.stripRegular
+    // The least height a strip is laid out in; a shorter window scrolls.
+    readonly property real stripMinHeight: 520
 
     Flickable {
         id: strips
         objectName: "mixStrips"
         anchors {
-            left: parent.left; right: loudnessPanel.visible ? loudnessPanel.left : bus.left; top: note.bottom; bottom: parent.bottom
-            leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space2; bottomMargin: Theme.space3
+            left: parent.left; right: vBar.visible ? vBar.left : (loudnessPanel.visible ? loudnessPanel.left : bus.left)
+            top: note.bottom; bottom: hBar.top
+            leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space2
+            bottomMargin: Theme.space1
         }
         clip: true
         contentWidth: (mix.slotCount + mix.auxCount + mix.vcaCount - mix.hiddenSlots.length) * mix.stripWidth
-        contentHeight: height
-        flickableDirection: Flickable.HorizontalFlick
+        // A window shorter than a strip needs scrolls up and down; the
+        // strips are never squeezed below what their sections can use.
+        contentHeight: Math.max(height, mix.stripMinHeight)
+        // Not dragged with the left button: a drag on a fader, a pan or an
+        // insert slot is that control's, and a flick would take it from it.
+        interactive: false
+        flickableDirection: Flickable.HorizontalAndVerticalFlick
         boundsBehavior: Flickable.StopAtBounds
         readonly property real stripWidth: mix.stripWidth
 
-        // A vertical wheel moves the strips sideways, as a mixer's does.
+        function scrollBy(dx, dy) {
+            strips.contentX = Math.max(0, Math.min(Math.max(0, strips.contentWidth - strips.width), strips.contentX + dx))
+            strips.contentY = Math.max(0, Math.min(Math.max(0, strips.contentHeight - strips.height), strips.contentY + dy))
+        }
+        // True where the pointer is over something that takes the wheel
+        // itself (a fader, a pan, a button, a field): the wheel then changes
+        // that control and never moves the strips.
+        function overControl(p) {
+            let it = strips.contentItem
+            let x = p.x, y = p.y
+            for (let n = 0; n < 32; ++n) {
+                const c = it.childAt(x, y)
+                if (c === null) return false
+                if (c.acceptedButtons !== undefined || c.cursorPosition !== undefined) return true
+                const q = it.mapToItem(c, x, y)
+                it = c; x = q.x; y = q.y
+            }
+            return false
+        }
+
+        // The wheel moves the strips sideways as a mixer's does, Shift too;
+        // Ctrl (or a plain wheel when only the height overflows) moves them
+        // up and down. A touchpad's pixel deltas are used as they come.
         WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: (e) => {
-                const d = e.angleDelta.x !== 0 ? e.angleDelta.x : e.angleDelta.y
-                strips.contentX = Math.max(0, Math.min(strips.contentWidth - strips.width, strips.contentX - d))
+                if (strips.overControl(Qt.point(e.x, e.y))) return
+                const px = e.pixelDelta
+                const hasPx = px.x !== 0 || px.y !== 0
+                let dx = hasPx ? -px.x : -e.angleDelta.x
+                let dy = hasPx ? -px.y : -e.angleDelta.y
+                const wide = strips.contentWidth > strips.width + 0.5
+                const tall = strips.contentHeight > strips.height + 0.5
+                if (dx === 0 && dy !== 0) {
+                    const vertical = (e.modifiers & Qt.ControlModifier) !== 0 || (tall && !wide)
+                    if (!vertical) { dx = dy; dy = 0 }
+                }
+                strips.scrollBy(dx, dy)
             }
         }
-        Rectangle {
-            objectName: "stripsScrollBar"
-            parent: strips
-            z: 5
-            visible: strips.contentWidth > strips.width
-            y: strips.height - height
-            height: 4
-            radius: 2
-            color: Theme.textTertiary
-            x: strips.contentWidth > 0 ? strips.contentX / strips.contentWidth * strips.width : 0
-            width: strips.contentWidth > 0 ? strips.width * strips.width / strips.contentWidth : 0
+        // Middle button: press and drag to pan the view.
+        DragHandler {
+            acceptedButtons: Qt.MiddleButton
+            target: null
+            property real startX: 0
+            property real startY: 0
+            onActiveChanged: { startX = strips.contentX; startY = strips.contentY }
+            onTranslationChanged: if (active) strips.scrollBy(startX - translation.x - strips.contentX,
+                                                              startY - translation.y - strips.contentY)
         }
 
         Repeater {
@@ -326,7 +366,7 @@ Rectangle {
                 visible: slot >= 0 && !mix.isHidden("t" + index)
                 x: mix.column(slot) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
                 channels: mix.session.trackChannels(index)
                 shell: mix.shell
                 session: mix.session
@@ -352,7 +392,7 @@ Rectangle {
                 visible: !mix.isHidden("a" + index)
                 x: mix.column(mix.slotCount + index) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
                 shell: mix.shell
                 session: mix.session
                 sends: mix.sends
@@ -369,7 +409,7 @@ Rectangle {
                 required property var modelData
                 x: mix.column(modelData.slot) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
                 mixer: mix.mixer
                 info: modelData
             }
@@ -384,13 +424,33 @@ Rectangle {
                 visible: !mix.isHidden("v" + index)
                 x: mix.column(mix.slotCount + mix.auxCount + index) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
                 shell: mix.shell
                 session: mix.session
                 mixer: mix.mixer
                 info: modelData
             }
         }
+    }
+
+    // The bars sit outside the strips, so a strip's controls never lie under
+    // them. Dragging a thumb, or a click on its track, moves the strips. The
+    // sideways bar's row is always reserved, so the strips' height does not
+    // change when it appears.
+    StripScrollBar {
+        id: hBar
+        flick: strips
+        anchors { left: parent.left; right: strips.right; bottom: parent.bottom
+                  leftMargin: Theme.space3; bottomMargin: Theme.space1 }
+        height: 12
+    }
+    StripScrollBar {
+        id: vBar
+        flick: strips
+        vertical: true
+        anchors { right: loudnessPanel.visible ? loudnessPanel.left : bus.left; top: strips.top; bottom: strips.bottom
+                  rightMargin: Theme.space1 }
+        width: 12
     }
 
     // Beside the master: its loudness against a target.
