@@ -1241,6 +1241,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // for, so one plugged in after the start-up wait is still picked up,
     // and the interface is told what is missing for as long as it is.
     std::string inputs_missing_said = "(unset)";
+    std::string outputs_missing_said;
     bool late_usb_said = false;
     control.may_record = may_record;
     control.housekeeping = [&](sonora::EngineControlServer& server) {
@@ -1271,6 +1272,13 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                 if (!f.device.empty()) audio->connect_inputs_in_order();
             }
         }
+        // After the inputs, so the outputs follow the capture card.
+        const std::string no_outputs = stream_open ? sonora::connect_outputs(*audio) : "";
+        if (no_outputs != outputs_missing_said && !no_outputs.empty()) {
+            notice(sonora::api::EventKind::Notice, no_outputs);
+            std::fprintf(stderr, "sonora: %s\n", no_outputs.c_str());
+        }
+        outputs_missing_said = no_outputs;
         const int connected_now = audio->connected_input_count();
         const std::string missing =
             connected_now != 0 ? std::string()
