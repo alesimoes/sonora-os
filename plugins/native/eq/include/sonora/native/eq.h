@@ -26,6 +26,8 @@ namespace sonora::native {
 
 std::unique_ptr<Processor> make_eq();
 const Descriptor& eq_descriptor();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* eq_response() noexcept;
 
 // Parameter indices, fixed by the table (append-only).
 namespace eq {

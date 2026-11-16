@@ -49,6 +49,30 @@ const Descriptor kDesc = {"org.sonora.passiveeq", "Sonora Passive EQ", "EQ", 1, 
 constexpr std::uint32_t kControl = 16;  // samples between retunes
 constexpr int kBands = 4;
 
+// What an editor draws (ui_hints.h): level meters and the response, which
+// the host's control thread computes from the ResponseModel
+// (passiveeq_response.cpp), never process(). Curve slot 1 is the selected
+// section.
+constexpr std::uint32_t kMeterIn = 0, kMeterOut = 1;
+const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {
+    {"response", "Frequency response", "Hz", "dB", 128, true, 20.0f, 20000.0f, -24.0f, 24.0f},
+    {"band", "Selected section", "Hz", "dB", 128, true, 20.0f, 20000.0f, -24.0f, 24.0f}};
+const ParamHint kHints[] = {
+    {"lf_boost", "Low", Widget::Knob, "response"},
+    {"lf_atten", "Low", Widget::Knob, "response"},
+    {"lf_freq", "Low", Widget::Choice, "response"},
+    {"hf_boost", "High", Widget::Knob, "response"},
+    {"hf_q", "High", Widget::Knob, "response"},
+    {"hf_freq", "High", Widget::Choice, "response"},
+    {"hf_atten", "High cut", Widget::Knob, "response"},
+    {"hf_atten_freq", "High cut", Widget::Choice, "response"},
+    {"iron", "Output", Widget::Choice, nullptr},
+    {"drive", "Output", Widget::Knob, nullptr},
+    {"output", "Output", Widget::Knob, "response"},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
+
 // The transformer processor's large core, with the same Jiles-Atherton
 // shape ratios (see transformer.cpp for the derivation).
 dsp::CoreParams large_core(double r_parallel) {
@@ -66,7 +90,9 @@ dsp::CoreParams large_core(double r_parallel) {
 
 class PassiveEq final : public ProcessorBase {
 public:
-    PassiveEq() : ProcessorBase(kDesc) {}
+    PassiveEq() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return passiveeq_response(); }
 
 protected:
     bool on_prepare() override {
