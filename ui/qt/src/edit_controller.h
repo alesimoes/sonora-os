@@ -221,6 +221,7 @@ SampleLane sample_lane(double row_top, double row_height, int count, int lane);
 
 class MarkerViewStore;
 class SelectionLink;
+struct NewTracksSpec;
 
 class EditController {
 public:
@@ -573,6 +574,15 @@ public:
     // numbers, each on the lowest capture input no audio track uses, below
     // the selected track (at the end with none). The first is selected.
     bool new_tracks(int count, std::string& why);
+    // The New Tracks dialog's rows (edit_tracks_new.cpp, ADR-0262): audio
+    // tracks, mono or stereo, below the selection in row order, aux inputs
+    // as buses at the end of the aux order, all one undo step. `capture` is
+    // the device's capture channels, 0 when unknown; `note`, when given, says
+    // what the operator must know (tracks whose input the device lacks).
+    bool new_tracks(const NewTracksSpec& spec, int capture, std::string& why,
+                    std::string* note = nullptr);
+    // How many capture inputs no audio track uses, of `capture`.
+    int free_input_count(int capture) const;
     // The track's active playlist, plug-ins and mix copied onto a new track
     // below it, named "<name>.dup<n>" (Pro Tools' Duplicate Tracks with its
     // default choices). The copy is selected.

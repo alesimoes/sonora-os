@@ -39,24 +39,14 @@ void SessionModel::installTrackMenuCommands(CommandRegistry& /*local*/, const In
     // A track command acts on the track given, or the selected one (the
     // router fills the target from the selection).
     const auto order = [this]() { return model::track_order(*ctl_.snapshot().edit); };
-    simple("track.new", [this, order](const CommandContext& ctx, Why& why) {
-        // Pro Tools' New Tracks asks how many first.
+    simple("track.new", [this](const CommandContext& ctx, Why& why) {
+        // Pro Tools' New Tracks asks what to make first; the argument is
+        // a count or the dialog's rows (new_tracks_spec.h).
         if (ctx.argument.empty()) {
             emit newTracksRequested();
             return true;
         }
-        int count = 0;
-        if (!parse_repeat_count(ctx.argument, count)) {
-            why = "\"" + ctx.argument +
-                  "\" is not a number of tracks; type a whole number, 1 or more. No track was made.";
-            return false;
-        }
-        std::vector<model::Id> after = order();
-        const int n = static_cast<int>(after.size());
-        const int sel = ctl_.selection().track;
-        const int at = sel >= 0 && sel < n ? sel + 1 : n;
-        after.insert(after.begin() + at, static_cast<std::size_t>(std::max(count, 0)), model::Id{0});
-        return trackCommand([&](Why& w) { return ctl_.new_tracks(count, w); }, after, why);
+        return makeTracks(ctx.argument, why);
     });
     simple("track.duplicate", [this, order, row](const CommandContext& ctx, Why& why) {
         const int i = row(ctx);

@@ -226,6 +226,20 @@ public:
         engine_armed_ = std::move(armed);
         engine_track_count_ = std::move(count);
     }
+    // The capture channels of the audio device in use, 0 when the engine has
+    // not said (ADR-0248): the New Tracks dialog's input rule and its
+    // "One mono track per input" action need it, and hide that action without it.
+    void setCaptureChannels(std::function<int()> capture) { capture_channels_ = std::move(capture); }
+    Q_INVOKABLE int captureChannels() const { return capture_channels_ ? capture_channels_() : 0; }
+    // Capture inputs of that device no audio track uses.
+    Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
+    // After a device is picked (ADR-0262): the number of mono tracks the new
+    // device could carry beyond the session's, held until dismissed, a
+    // session opens or the tracks are made. 0: nothing is offered.
+    Q_PROPERTY(int inputOffer READ inputOffer NOTIFY inputOfferChanged)
+    int inputOffer() const { return input_offer_; }
+    Q_INVOKABLE void offerInputs();
+    Q_INVOKABLE void dismissInputOffer();
     // Why the last output change was refused (ADR-0024): a loop through the
     // buses, held until dismissed or until a routing change goes through,
     // as the track refusal is, since the status line clears in seconds.
@@ -784,6 +798,7 @@ signals:
     void spotRequested(const QString& name, const QString& start);
     // track.new without a count: the window asks how many, offering 1.
     void newTracksRequested();
+    void inputOfferChanged();
     // track.playlist_rename without a name: the window asks, offering the
     // active playlist's.
     void playlistRenameRequested(int track, const QString& current);
@@ -826,6 +841,8 @@ private:
     bool trackCommand(const std::function<bool(std::string&)>& run_op,
                       const std::vector<model::Id>& after, std::string& why);
     void setTrackRefusal(const QString& why);
+    // track.new with a row spec (session_model_new_tracks.cpp).
+    bool makeTracks(const std::string& argument, std::string& why);
     void setRoutingRefusal(const QString& why);
     // A playlist command on row `track` through the controller. One that
     // would choose another playlist for a track a take records is refused
@@ -990,6 +1007,8 @@ private:
     std::vector<bool> live_armed_, live_audio_;   // kept, so a tick allocates nothing
     std::function<std::vector<bool>()> engine_armed_;
     std::function<int()> engine_track_count_;
+    std::function<int()> capture_channels_;
+    int input_offer_ = 0;
     QString track_refusal_;
     QString routing_refusal_;
     QString arrangement_notice_;
