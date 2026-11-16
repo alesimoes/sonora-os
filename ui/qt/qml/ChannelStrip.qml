@@ -585,6 +585,14 @@ Rectangle {
     }
 
     // --- output (ADR-0024): where the fader feeds; the Master's is its device ---
+    // Only for its label: the same words as the Edit header's Out button.
+    TrackOutputButton {
+        id: outputLabel
+        visible: false
+        sends: strip.sends
+        io: strip.io
+        row: strip.isBus ? -1 : strip.track
+    }
     SButton {
         id: outputButton
         objectName: strip.isBus ? "masterOutput" : "output" + strip.track
@@ -596,7 +604,7 @@ Rectangle {
         visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
         bold: false
         fontPx: Theme.textCaption
-        text: strip.isBus ? strip.masterPairText : info !== null ? info.output : ""
+        text: strip.isBus ? strip.masterPairText : outputLabel.label
         available: !strip.isBus || strip.masterPairs.length > 1
         onClicked: strip.isBus ? strip.nextMasterPair() : strip.sends.openOutputChooser(strip.track)
     }

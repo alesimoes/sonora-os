@@ -21,7 +21,7 @@ namespace {
 using namespace tube;
 
 const char* const kOffOn[] = {"off", "on"};
-const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)"};
+const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"};
 const char* const kMainsChoices[] = {"50 Hz", "60 Hz"};
 constexpr double kMainsHz[] = {50.0, 60.0};
 
@@ -32,7 +32,7 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     // Switching it changes the level by the drive: declicked by the base.
     {"auto_level", "Auto level", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, true, false, true, "%.0f", kOffOn, 2},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
     // Slice 5. 100 % is the level the circuit makes, 0 % digitally silent
     // (ADR-0011 §3.3); off by default until the owner rules on item 7.
     {"noise", "Noise", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
@@ -63,7 +63,7 @@ public:
 protected:
     bool on_prepare() override {
         long q = std::lround(value(kQuality));
-        q = q < 0 ? 0 : (q > 2 ? 2 : q);
+        q = q < 0 ? 0 : (q > 3 ? 3 : q);
         factor_ = kFactors[q];
         const std::uint32_t chs = channels();
         // The protected band is 20 kHz at every rate (0.4535 of 44.1 kHz),
@@ -102,7 +102,7 @@ protected:
         // aliasing stays well under their -90 dBc bar (at the base rate it
         // read -92). transformer.h; brain/research/native-tube-n2.md,
         // "Output stage at class B".
-        xf_sub_ = factor_ == 2 ? 2 : factor_ / 2;
+        xf_sub_ = factor_ <= 2 ? factor_ : factor_ / 2;
         if (!out_stage_.prepare(os_rate, chs, {}, {}, xf_sub_)) return false;
         for (std::uint32_t c = 0; c < 2; ++c) {
             xf_in_[c].assign(static_cast<std::size_t>(max_frames()) * factor_, 0.0);

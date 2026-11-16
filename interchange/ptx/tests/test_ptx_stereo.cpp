@@ -114,5 +114,29 @@ int main() {
         CHECK(reg.name == "take A");
         CHECK(!rep.approximated.empty());
     }
+    {  // any L/R marker folds when the clips line up, edges a few samples apart
+        PtxDocument d = doc_with_sources({"g1.wav", "g2.wav", "k1.wav", "k2.wav", "x1.wav", "x2.wav"});
+        PtxRegion r2 = region(1, 5, "g2");
+        r2.length_samples = 1006;  // 6 samples longer, source offset moved with it
+        r2.offset_samples = 5;
+        d.tracks.push_back(track("Guit L", {region(0, 0, "g1")}));
+        d.tracks.push_back(track("Guit R", {r2}));
+        d.tracks.push_back(track("Teclado distL.L", {region(2, 0, "k1")}));
+        d.tracks.push_back(track("Teclado Disto R.R", {region(3, 0, "k2")}));
+        d.tracks.push_back(track("XL", {region(4, 0, "x1")}));
+        d.tracks.push_back(track("XR", {region(5, 0, "x2")}));
+        pair_stereo_tracks(d);
+        CHECK(d.tracks.size() == 3);
+        CHECK(d.tracks[0].name == "Guit" && d.tracks[0].regions[0].right_source_index == 1);
+        CHECK(d.tracks[1].channels == 2 && d.tracks[2].name == "X");
+    }
+    {  // edges further apart than the tolerance do not fold
+        PtxDocument d = doc_with_sources({"g1.wav", "g2.wav"});
+        PtxRegion far = region(1, 100, "g2");
+        d.tracks.push_back(track("Guit L", {region(0, 0, "g1")}));
+        d.tracks.push_back(track("Guit R", {far}));
+        pair_stereo_tracks(d);
+        CHECK(d.tracks.size() == 2);
+    }
     return fails == 0 ? 0 : 1;
 }

@@ -85,4 +85,15 @@ std::string why_no_inputs(backend::AudioBackend& audio, const std::string& devic
            " is present";
 }
 
+std::string connect_outputs(backend::AudioBackend& audio) {
+    // Retried only while nothing is patched, so a patch made by hand stands.
+    if (audio.connected_output_count() != 0) return {};
+    if (audio.connect_outputs_in_order() != 0) return {};
+    return audio.physical_playback_ports().empty()
+               ? "Outputs not connected: the audio server offers no playback device, so"
+                 " nothing the engine plays is heard"
+               : "Outputs not connected: the server refused every link to the playback"
+                 " device, so nothing the engine plays is heard; patch them by hand";
+}
+
 }  // namespace sonora

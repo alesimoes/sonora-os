@@ -342,6 +342,43 @@ int test_state_carries_files() {
     return 0;
 }
 
+// A parameter added after sessions were saved: a state that does not name
+// it holds absent_value (what the old session ran with), a fresh instance
+// holds def, and a state that names it holds what it says.
+const ParamInfo kGrownParams[] = {
+    kBypassParam,
+    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false,
+     "%.0f", kOffOn, 2, 1.0f},
+};
+const Descriptor kGrownDesc = {"org.sonora.grown", "Grown", "Test", 1, kGrownParams, 2, 1, 2, false};
+
+class Grown : public ProcessorBase {
+public:
+    Grown() : ProcessorBase(kGrownDesc) {}
+
+protected:
+    bool on_prepare() override { return true; }
+    void on_reset() noexcept override {}
+    void render(const float* const* in, float* const* out, const float* const*, std::uint32_t, std::uint32_t frames) noexcept override {
+        for (std::uint32_t c = 0; c < channels(); ++c) {
+            for (std::uint32_t i = 0; i < frames; ++i) out[c][i] = in[c][i];
+        }
+    }
+};
+
+int test_absent_value_for_old_states() {
+    Grown fresh;
+    CHECK(fresh.param(1) == 0.0f);
+    std::string err;
+    Grown old;
+    CHECK(load_state(old, "{\"processor\": \"org.sonora.grown\", \"state_version\": 1, \"params\": {}}", err));
+    CHECK(old.param(1) == 1.0f);
+    Grown named;
+    CHECK(load_state(named, "{\"processor\": \"org.sonora.grown\", \"state_version\": 1, \"params\": {\"mode\": 0}}", err));
+    CHECK(named.param(1) == 0.0f);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -354,6 +391,7 @@ int main() {
     failed += test_in_place_and_oversized_blocks();
     failed += test_state_round_trip();
     failed += test_state_carries_files();
+    failed += test_absent_value_for_old_states();
     if (failed != 0) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;
