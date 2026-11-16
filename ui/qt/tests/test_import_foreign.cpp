@@ -69,6 +69,11 @@ struct FakeConverter : ForeignConverter {
     int calls = 0;
     std::string seen_in, seen_dest;
     std::vector<interchange::FormatSupport> support() override { return formats; }
+    std::vector<std::string> missing;
+    bool scan_missing(const std::string&, std::vector<std::string>& out, std::string&) override {
+        out = missing;
+        return true;
+    }
     bool convert(const std::string& in, const std::string& dest, interchange::ForeignImportResult& out,
                  const interchange::ForeignProgress& progress) override {
         ++calls;
@@ -198,6 +203,32 @@ int a_conversion_reports_what_came_across_and_opens_the_session() {
     r.model.show();
     CHECK(!r.model.done() && r.model.report().isEmpty() && r.model.source().isEmpty() &&
           r.model.name().isEmpty());
+    return 0;
+}
+
+int missing_audio_pauses_the_import_until_skip_or_stop() {
+    Rig r;
+    r.converter.missing = {"guia.wav"};
+    CHECK(touch(r.dir.filePath(QStringLiteral("in/Take.aaf"))));
+    r.model.show();
+    r.model.choose(r.dir.filePath(QStringLiteral("in/Take.aaf")));
+    CHECK(r.model.startImport() && r.model.finishNow());
+    // Paused: nothing converted, the files are listed, no refusal.
+    CHECK(r.model.awaitingDecision() && r.converter.calls == 0 && !r.model.done());
+    CHECK(r.model.missingMedia() == QStringList{QStringLiteral("guia.wav")});
+    CHECK(r.model.refusal().isEmpty() && !r.model.busy());
+    // Stop cancels: nothing converted, the panel is ready again.
+    r.model.stopImport();
+    CHECK(!r.model.awaitingDecision() && r.converter.calls == 0 && r.model.missingMedia().isEmpty());
+    // Skip imports the rest without asking again.
+    CHECK(r.model.startImport() && r.model.finishNow());
+    CHECK(r.model.awaitingDecision());
+    CHECK(r.model.skipMissing() && r.model.finishNow());
+    CHECK(!r.model.awaitingDecision());
+    CHECK(r.converter.calls == 1);
+    CHECK(r.model.done());
+    CHECK(r.model.opened());
+    CHECK(!r.model.skipMissing());  // nothing is waiting
     return 0;
 }
 
@@ -386,6 +417,7 @@ int main(int argc, char** argv) {
     if (a_reader_that_is_not_built_is_named_with_how_to_enable_it() != 0) return 1;
     if (a_conversion_reports_what_came_across_and_opens_the_session() != 0) return 1;
     if (a_failed_conversion_is_held_and_opens_nothing() != 0) return 1;
+    if (missing_audio_pauses_the_import_until_skip_or_stop() != 0) return 1;
     if (an_open_the_engine_refuses_keeps_the_report_and_can_be_retried() != 0) return 1;
     if (recording_and_a_missing_choice_are_refused() != 0) return 1;
     if (the_system_dialog_starts_where_the_last_file_came_from_and_filters_by_format() != 0) return 1;

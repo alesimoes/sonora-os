@@ -82,6 +82,20 @@ const FormatSupport* foreign_format_for(const std::vector<FormatSupport>& all,
     return nullptr;
 }
 
+bool scan_foreign_missing_media(const std::string& in, std::vector<std::string>& missing,
+                                std::string& error) {
+    missing.clear();
+    if (lower_ext(in) != ".ptx") return true;
+    try {
+        return ptx_missing_media(in, missing, error);
+    } catch (const std::exception& e) {
+        error = in + ": " + e.what();
+    } catch (...) {
+        error = in + ": unreadable";
+    }
+    return false;
+}
+
 bool import_foreign(const std::string& in, const std::string& dest, ForeignImportResult& out,
                     const ForeignProgress& progress) {
     out = ForeignImportResult{};

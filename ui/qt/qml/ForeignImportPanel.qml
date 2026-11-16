@@ -334,6 +334,55 @@ Item {
                 }
             }
 
+            // Audio files the session names that are not on disk: the import
+            // waits for Skip (the rest comes across, these are reported) or Stop.
+            Rectangle {
+                visible: panel.model.awaitingDecision
+                objectName: "foreignMissing"
+                width: parent.width
+                height: missingCol.implicitHeight + 2 * Theme.space2
+                radius: Theme.radiusSmall
+                color: Theme.sunken
+                border.color: Theme.caution
+                Column {
+                    id: missingCol
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2 }
+                    spacing: Theme.space1
+                    Text {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: "These audio files were not found, beside the session, in its Audio Files folder or anywhere below it:"
+                        color: Theme.caution
+                        font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
+                    }
+                    Repeater {
+                        model: panel.model.missingMedia
+                        delegate: Text {
+                            required property string modelData
+                            width: missingCol.width
+                            elide: Text.ElideMiddle
+                            text: modelData
+                            color: Theme.text
+                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                        }
+                    }
+                    Row {
+                        spacing: Theme.space2
+                        SButton {
+                            objectName: "foreignSkip"
+                            text: "Skip"
+                            active: true
+                            onClicked: panel.model.skipMissing()
+                        }
+                        SButton {
+                            objectName: "foreignStop"
+                            text: "Stop"
+                            onClicked: panel.model.stopImport()
+                        }
+                    }
+                }
+            }
+
             Rectangle {
                 visible: panel.model.busy
                 objectName: "foreignProgress"
@@ -415,8 +464,8 @@ Item {
                 SButton {
                     objectName: "foreignGo"
                     text: "Import"
-                    active: panel.model.canImport
-                    available: panel.model.canImport
+                    active: panel.model.canImport && !panel.model.awaitingDecision
+                    available: panel.model.canImport && !panel.model.awaitingDecision
                     onClicked: panel.model.startImport()
                 }
             }
