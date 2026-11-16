@@ -52,6 +52,7 @@
 #include "loop_browser_host.h"
 #include "track_view_model.h"
 #include "track_views.h"
+#include "session_rate_switch.h"
 #include "transport_model.h"
 // Only where ui/pitch is configured (the Linux build), as the pitch scenes.
 #if __has_include("sonora/ui_pitch/pitch_panel.h")
@@ -595,16 +596,21 @@ int main(int argc, char** argv) {
     // to the engine as the session to open, and the Edit window says the
     // audio is synthetic.
     const uint32_t rate = engine.info().sample_rate;
+    // One per input, not one per engine track: track_count is the engine's
+    // capacity (ADR-0271).
+    const uint32_t start_tracks = engine.info().input_count != 0
+                                      ? std::min(engine.info().input_count, engine.info().track_count)
+                                      : engine.info().track_count;
     ReplicaDocument document(
         [&engine](const api::ModelRequest& r) { return engine.submitModel(r); },
-        make_empty_session(engine.info().track_count, rate));
+        make_empty_session(start_tracks, rate));
     document.set_max_snapshot_bytes(a.opt.max_snapshot_mib << 20);
     // On the fake engine the demo has inserts too, from its scripted catalog;
     // a real engine's catalog is its own, so there the demo has none.
     sonora::model::Id demo_crash = 0;
     if (a.opt.demo) {
         std::string why;
-        sonora::model::Snapshot demo = make_demo_session(engine.info().track_count, rate);
+        sonora::model::Snapshot demo = make_demo_session(start_tracks, rate);
         if (a.opt.scene != nullptr && a.opt.scene->tempo_map) add_demo_tempo_map(demo);
         add_demo_sends(demo);
         if (fake != nullptr) {
@@ -668,6 +674,7 @@ int main(int argc, char** argv) {
         synthetic_audio ? static_cast<const SampleSource*>(&synthetic_samples) : &file_samples);
     if (!a.opt.sessions_dir.isEmpty()) session.setSessionsDir(a.opt.sessions_dir);
     session.setPreferencesFile(default_preferences_file());
+    session.setNativeFileDialogAllowed(!a.opt.kiosk);
     document.on_refused = [&session](const std::string& why) {
         emit session.notice(QString::fromStdString(why));
     };
@@ -784,6 +791,14 @@ int main(int argc, char** argv) {
         return !transport.quickPunch() && sel.end > sel.start && model.readTransport(t) &&
                t.state == TransportMode::Stopped;
     });
+    // Play starts at the insertion point the counter shows; Return moves it.
+    router.setPlayFrom([&session, &model]() -> int64_t {
+        TransportSnapshot t;
+        if (!model.readTransport(t) || t.state != TransportMode::Stopped) return -1;
+        const int64_t at = session.controller().selection().insertion;
+        return static_cast<int64_t>(t.playhead_frames) == at ? -1 : at;
+    });
+    router.setLocated([&session](int64_t frame) { session.controller().set_insertion(frame); });
     QObject::connect(&session, &SessionModel::openNotice, &model, &ShellModel::setOpenNotice);
     session.setEngineTracks(
         [&model]() {
@@ -809,6 +824,7 @@ int main(int argc, char** argv) {
     io.setNamesFile(io_names_path());
     link_transport(model, session, transport);
     link_marker_locate(model, session);
+    link_rate_switch(model, session);
     session.setLayoutsFile(default_layouts_file());
     session.setMarkerViewsFile(a.opt.demo ? QString() : default_marker_views_file());
     // Quick Swipe follows the key map the operator comes from (ADR-0031 §3):

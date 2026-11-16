@@ -33,6 +33,7 @@ add_library(sonora_control STATIC
   src/audio_device_commands.cpp
   src/loop_preview_commands.cpp
   src/loop_preview_service.cpp
+  src/rate_switch_commands.cpp
   src/switchable_backend.cpp
   src/record_folder.cpp
   src/preset_store.cpp
@@ -103,6 +104,11 @@ add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
 add_executable(test_loop_preview tests/test_loop_preview.cpp)
 target_link_libraries(test_loop_preview PRIVATE sonora_control Threads::Threads)
 add_test(NAME loop_preview COMMAND test_loop_preview)
+
+# engine.rate.switch on the control server (ADR-0270, protocol 92).
+add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
+target_link_libraries(test_rate_switch_commands PRIVATE sonora_control Threads::Threads)
+add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
 # The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
 # checked on the control thread, kept, and where a new session records.
 add_executable(test_record_folder tests/record_folder_test.cpp)
@@ -127,6 +133,11 @@ endif()
 add_executable(test_takes tests/test_takes.cpp)
 target_link_libraries(test_takes PRIVATE sonora_control)
 add_test(NAME takes COMMAND test_takes)
+
+# ADR-0271: a new document has one track per input, not one per engine track.
+add_executable(test_track_capacity_document tests/test_track_capacity_document.cpp)
+target_link_libraries(test_track_capacity_document PRIVATE sonora_control)
+add_test(NAME track_capacity_document COMMAND test_track_capacity_document)
 
 # The active session folder (ADR-0018 §1): entering one refused during a
 # take or a close and on a busy lock, recovery on entry, the next take in

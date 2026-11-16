@@ -135,6 +135,7 @@ ui/qt -> common/loops
 ui/qt -> common/model
 ui/qt -> common/platform
 ui/qt -> common/session_files
+ui/qt -> interchange
 ui/qt -> common/stepseq
 ui/qt -> contracts/api
 ui/qt -> ui/beat

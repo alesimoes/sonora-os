@@ -19,7 +19,6 @@ Rectangle {
     required property IoSetupModel io
     property Item mover: win
     // The track row whose input list is open; -1: none.
-    property int picking: -1
     // The output path whose pair list is open; -1: none.
     property int pathPicking: -1
     readonly property int rowHeight: 24
@@ -31,9 +30,9 @@ Rectangle {
     color: Theme.panel
     border.color: Theme.borderStrong
     visible: io.open
-    onVisibleChanged: if (!visible) { picking = -1; pathPicking = -1 }
+    onVisibleChanged: if (!visible) { picker.close(); pathPicking = -1 }
 
-    MouseArea { anchors.fill: parent; onClicked: { win.picking = -1; win.pathPicking = -1 } }
+    MouseArea { anchors.fill: parent; onClicked: { picker.close(); win.pathPicking = -1 } }
 
     Rectangle {
         anchors { fill: parent; topMargin: 4; leftMargin: 4; rightMargin: -4; bottomMargin: -4 }
@@ -378,6 +377,7 @@ Rectangle {
                                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                                 }
                                 SButton {
+                                    id: inputButton
                                     objectName: "ioTrackInput" + modelData.row
                                     x: 128
                                     width: 150
@@ -387,14 +387,14 @@ Rectangle {
                                     bold: false
                                     text: modelData.inputText + (modelData.audio ? "  ▾" : "")
                                     available: modelData.audio && win.io.known
-                                    active: win.picking === modelData.row
+                                    active: picker.row === modelData.row
                                     onClicked: {
-                                        win.io.dismissRefusal()
                                         if (!modelData.audio) {
+                                            win.io.dismissRefusal()
                                             win.io.setTrackInput(modelData.row, 0)
                                             return
                                         }
-                                        win.picking = win.picking === modelData.row ? -1 : modelData.row
+                                        picker.open(inputButton, modelData.row)
                                     }
                                 }
                                 Text {
@@ -426,57 +426,9 @@ Rectangle {
     }
 
     // --- the input list of one track, under its button ---
-    Rectangle {
+    InputPicker {
         id: picker
-        objectName: "ioInputPicker"
-        visible: win.picking >= 0
-        z: 5
-        readonly property var row: win.picking >= 0 && win.picking < win.io.tracks.length
-                                   ? win.io.tracks[win.picking] : null
-        width: 3 * 120 + 2 * Theme.space1 + 2 * Theme.space2
-        height: pickerColumn.implicitHeight + 2 * Theme.space2
-        radius: Theme.radius
-        color: Theme.raised
-        border.color: Theme.borderStrong
-        x: Math.min(win.width - width - Theme.space2, trackList.mapToItem(win, 128, 0).x)
-        y: {
-            const top = trackList.mapToItem(win, 0, (win.picking + 1) * win.rowHeight - trackList.contentY).y
-            return Math.min(win.height - height - Theme.space2, top)
-        }
-        MouseArea { anchors.fill: parent }
-        Column {
-            id: pickerColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2 }
-            spacing: Theme.space1
-            Caption {
-                text: picker.row ? (picker.row.channels > 1
-                                    ? picker.row.name.toUpperCase() + " RECORDS " + picker.row.channels
-                                      + " INPUTS FROM"
-                                    : picker.row.name.toUpperCase() + " RECORDS FROM")
-                                 : ""
-            }
-            Grid {
-                columns: 3
-                spacing: Theme.space1
-                Repeater {
-                    model: win.io.inputs
-                    SButton {
-                        required property var modelData
-                        objectName: "ioPick" + (modelData.number - 1)
-                        width: 120
-                        implicitHeight: 22
-                        alignLeft: true
-                        bold: false
-                        text: modelData.number + "  " + modelData.name
-                        active: picker.row !== null && picker.row.input === modelData.number - 1
-                        onClicked: {
-                            const row = win.picking
-                            win.picking = -1
-                            win.io.setTrackInput(row, modelData.number - 1)
-                        }
-                    }
-                }
-            }
-        }
+        anchors.fill: parent
+        io: win.io
     }
 }

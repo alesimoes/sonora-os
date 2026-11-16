@@ -276,6 +276,12 @@ public:
         // app passes api::kLoopPreviewMaxSeconds). 0: no voice, and
         // loop.preview.* and the "loop.preview" capability are absent.
         uint32_t loop_preview_seconds = 0;
+        // engine.rate.switch (ADR-0270): engine/app's, on the control thread.
+        // Moves the audio server to `rate` and has the engine leave to start
+        // again at it, or refuses with `why` and changes nothing. The take
+        // check is the server's, made before. Empty: the command is not
+        // installed and Hello does not announce "engine.rate".
+        std::function<bool(uint32_t rate, std::string& why)> switch_rate;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -749,6 +755,9 @@ private:
     // installed only with the voice, beside the capability.
     void install_loop_preview_commands();
     std::unique_ptr<LoopPreviewService> loop_preview_;
+    // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
+    // Options::switch_rate is given.
+    void install_rate_commands();
     bool select_audio_device(const std::string& device, std::string& why);
     // The AudioDevices event, standing; `audio_devices_` keeps it for a
     // client that attaches later.

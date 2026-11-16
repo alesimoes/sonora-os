@@ -27,6 +27,9 @@ Rectangle {
     // The Setup menu, the same way.
     signal setupMenuRequested(real x, real y)
     property bool setupMenuOpen: false
+    // Room kept at the right end for what the window puts there (the
+    // condition chip and the notification bell).
+    property real trailingReserve: 0
 
     height: Theme.transportHeight
     color: Theme.panel
@@ -366,8 +369,8 @@ Rectangle {
 
     Column {
         id: rightInfo
-        anchors { right: parent.right; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter }
-        width: Math.max(0, parent.width - left.width - left.x - 2 * Theme.space6)
+        anchors { right: parent.right; rightMargin: Theme.space4 + bar.trailingReserve; verticalCenter: parent.verticalCenter }
+        width: Math.max(0, parent.width - left.width - left.x - 2 * Theme.space6 - bar.trailingReserve)
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignRight
