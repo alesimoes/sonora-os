@@ -18,11 +18,12 @@ check() { if (($1 == 0)); then echo "ok   $2"; else echo "FAIL $2"; fail=1; fi; 
 mkdir -p "$tmp/withdocker" "$tmp/nodocker"
 printf '#!/bin/sh\nexit 0\n' >"$tmp/withdocker/docker"; chmod +x "$tmp/withdocker/docker"
 base_path="/usr/bin:/bin"
+mode_on_path() { PATH="$1" build_mode; }  # PATH-dependent choice, PATH restored after
 r=0; { [[ "$(SONORA_BUILD_MODE=native build_mode)" == native ]]; } || r=1; check $r "forced native"
 r=0; { [[ "$(SONORA_BUILD_MODE=docker build_mode)" == docker ]]; } || r=1; check $r "forced docker"
-r=0; { [[ -x /usr/bin/docker || -x /bin/docker ]] || [[ "$(unset GITHUB_ACTIONS SONORA_BUILD_MODE; PATH="$tmp/nodocker:$base_path"; build_mode)" == native ]]; } || r=1; check $r "linux, no docker CLI -> native"
-r=0; { [[ "$(unset GITHUB_ACTIONS SONORA_BUILD_MODE; PATH="$tmp/withdocker:$base_path"; build_mode)" == docker ]]; } || r=1; check $r "docker CLI on PATH -> docker"
-r=0; { [[ "$(unset SONORA_BUILD_MODE; GITHUB_ACTIONS=true PATH="$tmp/nodocker:$base_path" build_mode)" == docker ]]; } || r=1; check $r "GitHub runner -> docker"
+r=0; { [[ -x /usr/bin/docker || -x /bin/docker ]] || [[ "$(unset GITHUB_ACTIONS SONORA_BUILD_MODE; mode_on_path "$tmp/nodocker:$base_path")" == native ]]; } || r=1; check $r "linux, no docker CLI -> native"
+r=0; { [[ "$(unset GITHUB_ACTIONS SONORA_BUILD_MODE; mode_on_path "$tmp/withdocker:$base_path")" == docker ]]; } || r=1; check $r "docker CLI on PATH -> docker"
+r=0; { [[ "$(unset SONORA_BUILD_MODE; export GITHUB_ACTIONS=true; mode_on_path "$tmp/nodocker:$base_path")" == docker ]]; } || r=1; check $r "GitHub runner -> docker"
 
 # --- native micro build, stub entrypoint ----------------------------------------------
 cat >"$tmp/entry.sh" <<'EOF'
@@ -51,5 +52,21 @@ r=0; { tail -1 "$tmp/env" | grep -qx "$ROOT"; } || r=1; check $r "runs from the 
 STUB_RC=3 run; rc=$?
 r=0; { ((rc == 1)) && grep -q "FAIL build" "$tmp/log"; } || r=1; check $r "a failing entrypoint fails the micro build"
 r=0; { held=0; for d in "$tmp/lock"/*; do [[ ! -e "$d" || "${d##*/}" == wait ]] || held=1; done; ((held == 0)); } || r=1; check $r "lock released (no holder left)"
+
+# --- docker mode keeps its container run (Windows and GitHub) -------------------------
+mkdir -p "$tmp/fakedocker"
+cat >"$tmp/fakedocker/docker" <<EOF
+#!/bin/sh
+echo "\$*" >>"$tmp/docker.log"
+case "\$1" in inspect) echo false ;; esac
+exit 0
+EOF
+chmod +x "$tmp/fakedocker/docker"
+SONORA_BUILD_MODE=docker SONORA_HEAVY_DIR="$tmp/lock" SONORA_CCACHE_DIR="$tmp/ccache" \
+  PATH="$tmp/fakedocker:$PATH" GITHUB_STEP_SUMMARY="" \
+  "$ROOT/tools/micro-build.sh" --files-from "$tmp/files" --no-rtsan >"$tmp/log" 2>&1; rc=$?
+r=0; { ((rc == 0)); } || r=1; check $r "docker mode passes against a fake docker"
+r=0; { grep -q "^run .*sonora-build:trixie tools/micro-build-entrypoint.sh$" "$tmp/docker.log"; } || r=1
+check $r "docker mode runs the entrypoint in the image"
 ((fail)) && { cat "$tmp/log" >&2; exit 1; }
 echo "test-micro-build-native: all passed"
