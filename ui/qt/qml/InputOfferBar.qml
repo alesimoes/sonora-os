@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// After a device is picked in Preferences (ADR-0272): "10 inputs, 2 tracks:
+// After a device is picked in Preferences (ADR-0274): "10 inputs, 2 tracks:
 // make 8 more?". Held until answered or dismissed, never made on its own, as
 // a pick must not add tracks silently. The tracks are the New Tracks rows
 // "N mono audio tracks", one undo step, on the inputs no track uses.

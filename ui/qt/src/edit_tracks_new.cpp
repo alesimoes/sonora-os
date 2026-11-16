@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The New Tracks dialog's controller side (ADR-0272): rows of audio tracks
+// The New Tracks dialog's controller side (ADR-0274): rows of audio tracks
 // and aux inputs made as one Compound.
 #include <algorithm>
 #include <memory>

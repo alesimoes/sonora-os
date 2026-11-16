@@ -247,7 +247,7 @@ public:
     Q_INVOKABLE QStringList newTracksInputs(const QString& spec) const;
     Q_INVOKABLE QVariantList newTracksOutputs();
     Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
-    // After a device is picked (ADR-0272): the number of mono tracks the new
+    // After a device is picked (ADR-0274): the number of mono tracks the new
     // device could carry beyond the session's, held until dismissed, a
     // session opens or the tracks are made. 0: nothing is offered.
     Q_PROPERTY(int inputOffer READ inputOffer NOTIFY inputOfferChanged)
