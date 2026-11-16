@@ -161,10 +161,12 @@ bool SessionModel::newSessionFromTemplate(const QString& file, const QString& na
     }
     const uint32_t rate = ctl_.snapshot().settings.sample_rate;
     if (loaded.snapshot.settings.sample_rate != rate) {
-        why = "the template is at " + std::to_string(loaded.snapshot.settings.sample_rate) +
-              " Hz and this system runs at " + std::to_string(rate) +
-              " Hz; it cannot play here until sample-rate conversion exists";
-        return false;
+        return switchRateThen(
+            loaded.snapshot.settings.sample_rate, QFileInfo(file).completeBaseName(),
+            [this, file, name](std::string& w) { return newSessionFromTemplate(file, name, true, w); },
+            "the template is at " + std::to_string(loaded.snapshot.settings.sample_rate) +
+                " Hz and this system runs at " + std::to_string(rate) + " Hz",
+            why);
     }
     Snapshot made =
         model::session_from_template(loaded.snapshot, wanted.toStdString(), model::new_session_id());
@@ -290,7 +292,7 @@ QVariantList SessionModel::templateList() const {
             model::Loaded loaded;
             if (!read_session_file(file, bytes, loaded, why)) {
                 problem = QStringLiteral("cannot be read: ") + q(why);
-            } else if (loaded.snapshot.settings.sample_rate != rate) {
+            } else if (loaded.snapshot.settings.sample_rate != rate && !rateSwitchAvailable()) {
                 problem = QStringLiteral("made at %1 Hz; this system runs at %2 Hz")
                               .arg(loaded.snapshot.settings.sample_rate)
                               .arg(rate);

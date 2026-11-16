@@ -54,10 +54,14 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
     if (!read_session_file(file, bytes, loaded, why)) return false;
     const uint32_t rate = ctl_.snapshot().settings.sample_rate;
     if (loaded.snapshot.settings.sample_rate != rate) {
-        why = "the session is at " + std::to_string(loaded.snapshot.settings.sample_rate) +
-              " Hz and this system runs at " + std::to_string(rate) +
-              " Hz; it cannot play here until sample-rate conversion exists";
-        return false;
+        // The operator's discard is given: the engine's restart drops what
+        // the old session held, and the retry must not ask again.
+        return switchRateThen(
+            loaded.snapshot.settings.sample_rate, QFileInfo(file).fileName(),
+            [this, file](std::string& w) { return openSessionFile(file, true, w); },
+            "the session is at " + std::to_string(loaded.snapshot.settings.sample_rate) +
+                " Hz and this system runs at " + std::to_string(rate) + " Hz",
+            why);
     }
     const std::shared_ptr<const model::SourcePool> pool = loaded.snapshot.sources;
     const std::string path = QFileInfo(file).absoluteFilePath().toStdString();

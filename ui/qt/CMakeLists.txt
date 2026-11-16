@@ -84,6 +84,8 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_clipboard_ops.cpp
   src/edit_session_import.cpp
   src/edit_fades.cpp
+  src/edit_fade_dialog.cpp
+  src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
   src/edit_tracks.cpp
   src/edit_playlists.cpp
@@ -152,17 +154,21 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/import_model.h src/import_model.cpp
   src/session_import_model.h src/session_import_model.cpp
   src/session_import_adapters.h src/session_import_adapters.cpp
+  src/foreign_import_model.h src/foreign_import_model.cpp
+  src/file_portal.h src/file_portal.cpp
   src/transport_model.h src/transport_model.cpp
   src/transport_varispeed.h src/transport_varispeed.cpp
   src/roll_drag.h src/roll_drag.cpp
   src/scene_item.h src/scene_item.cpp
   src/session_model.h src/session_model.cpp src/session_model_support.h
   src/session_new.cpp
+  src/session_rate_switch.h src/session_rate_switch.cpp
   src/io_names.h src/io_names.cpp
   src/io_setup_model.h src/io_setup_model.cpp src/io_setup_paths.cpp
   src/session_model_commands.cpp
   src/session_model_commands_track.cpp
   src/session_model_commands_clip.cpp
+  src/session_model_commands_fades.cpp
   src/session_model_commands_comping.cpp
   src/session_model_commands_edit.cpp
   src/session_model_commands_app.cpp
@@ -177,7 +183,15 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_mix.cpp
   src/edit_preferences.cpp
 )
-target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell sonora_session_files)
+target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell sonora_session_files
+  sonora_interchange)
+# The desktop portal probe (file_portal.cpp); without QtDBus it answers no and
+# the panel keeps its own browser.
+find_package(Qt6 QUIET COMPONENTS DBus)
+if(TARGET Qt6::DBus)
+  target_link_libraries(sonora_ui_session PRIVATE Qt6::DBus)
+  target_compile_definitions(sonora_ui_session PRIVATE SONORA_UI_HAS_DBUS)
+endif()
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
@@ -215,6 +229,10 @@ endif()
 
 target_link_libraries(sonora_ui_mixer PUBLIC sonora_ui_session sonora_ui_inserts sonora_stepseq)
 
+# The notification toasts, the bell and its popover: one feed over the held
+# notices and the status line.
+sonora_ui_library(sonora_ui_notify QT SOURCES src/notification_feed.h src/notification_feed.cpp)
+
 # The loop browser (ADR-0163): its model over the catalog interfaces only.
 sonora_ui_library(sonora_ui_loops QT SOURCES src/loop_browser_model.h src/loop_browser_model.cpp)
 target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
@@ -223,17 +241,18 @@ target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
   qml/Main.qml qml/SButton.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml qml/RollDragArea.qml
-  qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
+  qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
-  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/NewSessionDialog.qml
+  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml
+  qml/NotificationToast.qml qml/NotificationCenter.qml qml/StatusChip.qml qml/NotificationIndicators.qml qml/NotificationLayer.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_stemsplit)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -291,6 +310,11 @@ install(DIRECTORY ${PROJECT_SOURCE_DIR}/keymaps/ DESTINATION share/sonora/keymap
 add_executable(test_ui_meter_model tests/test_meter_model.cpp)
 target_link_libraries(test_ui_meter_model PRIVATE sonora_ui_core)
 add_test(NAME ui_meter_model COMMAND test_ui_meter_model)
+
+# The notification feed: coalescing, info expiry, held errors, dismiss.
+add_executable(test_ui_notification_feed tests/test_notification_feed.cpp)
+target_link_libraries(test_ui_notification_feed PRIVATE sonora_ui_notify)
+add_test(NAME ui_notification_feed COMMAND test_ui_notification_feed)
 
 # ADR-0210: the nudge value's conversion, cycling and FollowGrid (ADR-0149).
 add_executable(test_ui_nudge_value tests/test_nudge_value.cpp)
@@ -429,6 +453,13 @@ set_tests_properties(ui_playlists PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 # Names and colours (ADR-0023, update of 2026-11-02): rename a track or a
 # region, a palette colour per track and per region, kept through a move;
 # then the real QML: the double-clicks, the Name dialog, the palette.
+add_executable(test_ui_fade_tool tests/test_fade_tool.cpp)
+target_link_libraries(test_ui_fade_tool PRIVATE sonora_ui_session Qt6::Test)
+target_compile_definitions(test_ui_fade_tool PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_fade_tool COMMAND test_ui_fade_tool)
+set_tests_properties(ui_fade_tool PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(test_ui_clip_gain tests/test_clip_gain.cpp)
 target_link_libraries(test_ui_clip_gain PRIVATE sonora_ui_session Qt6::Test)
 target_compile_definitions(test_ui_clip_gain PRIVATE
@@ -687,12 +718,25 @@ target_link_libraries(test_ui_io_setup PRIVATE sonora_ui_qt)
 add_test(NAME ui_io_setup COMMAND test_ui_io_setup)
 set_tests_properties(ui_io_setup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The input picked on the Edit header and the Mix strip (TrackInputButton,
+# InputPicker) over one IoSetupModel, loaded offscreen.
+add_executable(test_ui_track_input_selector tests/test_track_input_selector.cpp)
+target_link_libraries(test_ui_track_input_selector PRIVATE sonora_ui_qt)
+add_test(NAME ui_track_input_selector COMMAND test_ui_track_input_selector)
+set_tests_properties(ui_track_input_selector PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Session templates (ADR-0030): Save as Template and New from Template in
 # the window, behind common/session_files and on FakeEngine.
 add_executable(test_ui_session_templates tests/test_session_templates.cpp)
 target_link_libraries(test_ui_session_templates PRIVATE sonora_ui_session sonora_session_files sonora_sha256)
 add_test(NAME ui_session_templates COMMAND test_ui_session_templates)
 set_tests_properties(ui_session_templates PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# A session at another sample rate (ADR-0270): the engine is switched, then
+# the Open or New runs; a refusal is held; no switch refuses as before.
+add_executable(test_ui_session_rate_switch tests/test_session_rate_switch.cpp)
+target_link_libraries(test_ui_session_rate_switch PRIVATE sonora_ui_session)
+add_test(NAME ui_session_rate_switch COMMAND test_ui_session_rate_switch)
+set_tests_properties(ui_session_rate_switch PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Save as Template into a category (ADR-0146 §4), on the same rig.
 add_executable(test_ui_session_template_categories tests/test_session_template_save_category.cpp)
 target_link_libraries(test_ui_session_template_categories PRIVATE sonora_ui_session sonora_session_files)
@@ -787,6 +831,14 @@ add_test(NAME ui_mix_layout COMMAND test_ui_mix_layout)
 set_tests_properties(ui_mix_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
 
+# Scrolling the Mix window: wheel, Shift+wheel, touchpad, the draggable bar,
+# the Master pinned, and up and down in a short window.
+add_executable(test_ui_mix_scroll tests/test_mix_scroll.cpp)
+target_link_libraries(test_ui_mix_scroll PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_scroll COMMAND test_ui_mix_scroll)
+set_tests_properties(ui_mix_scroll PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
 # Comping (ADR-0031, ADR-0049): take lanes under a track, a range dragged
 # across a lane and copied to the main playlist, Quick Swipe, a new comp,
 # Consolidate's request and its held notices; then the exit test, a Pro Tools
@@ -806,6 +858,15 @@ add_test(NAME ui_import COMMAND test_ui_import)
 set_tests_properties(ui_import PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Import Session Data (ADR-0123 item 6): the panel's model with fakes.
+add_executable(test_ui_import_foreign tests/test_import_foreign.cpp)
+target_link_libraries(test_ui_import_foreign PRIVATE sonora_ui_session)
+target_compile_definitions(test_ui_import_foreign PRIVATE
+  SONORA_AAF_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/interchange/tests/fixtures/aaf"
+  SONORA_PTX_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/interchange/ptx/tests/fixtures")
+add_test(NAME ui_import_foreign COMMAND test_ui_import_foreign)
+set_tests_properties(ui_import_foreign PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+  SKIP_RETURN_CODE 77)
+
 add_executable(test_ui_session_import tests/test_session_import_ui.cpp)
 target_link_libraries(test_ui_session_import PRIVATE sonora_ui_session sonora_session_files)
 add_test(NAME ui_session_import COMMAND test_ui_session_import)

@@ -7,7 +7,8 @@
 // and its fader; a return's meter reads what the return sends on; a plan
 // whose return chain names a bus past the session's, or carries a plugin
 // lane, is refused; a session of the largest graph (every track, bus and
-// the Master with a chain) plays; no heap is touched on the audio thread.
+// the Master with a chain) plays; a soloed track is heard through its own
+// chain and its return's; no heap is touched on the audio thread.
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -386,6 +387,37 @@ int test_largest_graph_is_sized() {
     return 0;
 }
 
+// Owner, 2026-11-16: "when I solo a track, the inserts stop working". Track
+// 0's chain doubles it and its send feeds bus 0, whose chain doubles again;
+// track 1 is dry. Soloed, track 0 is still heard through its own chain and
+// through the return's (Pro Tools: a solo never mutes a return); track 1 is
+// muted until it is solo safe.
+int test_solo_keeps_chains() {
+    Rig rig(2);
+    Session& s = *rig.session;
+    GainRunner runner(4, 4096);
+    s.set_insert_chains(&runner);
+    s.tracks()[1]->set_gain(0.5f);
+    s.set_aux(0, 0.25f, 0.0f, false);
+    s.set_send(0, 0, 1.0f, 0.0f, false, false, false);
+    DelayLinePool pool(s.delay_lines());
+    Layout l;
+    l.buses = 1;
+    l.order = {0};
+    l.tracks = {chain(0, 0), ChainBinding{}};
+    l.sends = {SendBinding{0, 0, 0}};
+    l.bus_chains = {chain(1, 0)};
+    CHECK(rig.publish(rig.plan(l, pool)));
+    CHECK(heard(rig, 0, [](float x) { return x * 2.0f + x * 2.0f * 2.0f * 0.25f + x * 0.5f; }));
+    s.tracks()[0]->set_soloed(true);
+    reset_heap_counts();
+    CHECK(heard(rig, 0, [](float x) { return x * 2.0f + x * 2.0f * 2.0f * 0.25f; }));
+    CHECK(heap_untouched());
+    s.tracks()[1]->set_solo_safe(true);
+    CHECK(heard(rig, 0, [](float x) { return x * 2.0f + x * 2.0f * 2.0f * 0.25f + x * 0.5f; }));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -401,6 +433,7 @@ int main() {
     t(test_return_meter);
     t(test_bad_return_chains_are_refused);
     t(test_largest_graph_is_sized);
+    t(test_solo_keeps_chains);
     if (failed != 0) {
         std::fprintf(stderr, "test_strip_chains: %d of %d failed\n", failed, run);
         return 1;

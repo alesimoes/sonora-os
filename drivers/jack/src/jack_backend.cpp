@@ -509,14 +509,10 @@ int JackBackend::connect_inputs_in_order() {
     }
     if (connected > 0 && d.capture_device.empty()) d.capture_device = hw.front().device;
 
-    // A count mismatch either way is worth saying out loud. More tracks than
-    // channels means the extra tracks record silence; more channels than
-    // tracks means inputs the operator plugged in are not being captured.
-    if (hw.size() < d.in_ports.size()) {
-        complain(std::to_string(hw.size()) + " capture channels for " +
-                 std::to_string(d.in_ports.size()) + " tracks; tracks " +
-                 std::to_string(hw.size() + 1) + " and above will be silent.");
-    } else if (hw.size() > d.in_ports.size()) {
+    // More channels than ports means inputs the operator plugged in are not
+    // being captured. Fewer is the normal case: the engine registers its
+    // track capacity (ADR-0271).
+    if (hw.size() > d.in_ports.size()) {
         complain(std::to_string(hw.size()) + " capture channels but only " +
                  std::to_string(d.in_ports.size()) + " tracks; channels " +
                  std::to_string(d.in_ports.size() + 1) +
