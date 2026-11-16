@@ -22,6 +22,8 @@ if(RUBBERBAND_FOUND)
   message(STATUS "audio.elastic: Rubber Band ${RUBBERBAND_VERSION}")
   target_sources(sonora_control PRIVATE ${_elastic}/src/rubberband_stretcher.cpp)
   target_link_libraries(sonora_control PRIVATE PkgConfig::RUBBERBAND)
+  # engine/control's test_control expects the capability only in this build.
+  target_compile_definitions(test_control PRIVATE SONORA_ELASTIC_BUILT=1)
 else()
   message(STATUS "audio.elastic: rubberband not found; the command is not built in")
   target_sources(sonora_control PRIVATE ${_elastic}/src/no_library_stretcher.cpp)
