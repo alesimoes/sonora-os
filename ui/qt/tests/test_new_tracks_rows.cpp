@@ -44,12 +44,14 @@ constexpr uint32_t kRate = 48000;
 constexpr int kInputs = 16;
 using Inputs = std::vector<std::uint16_t>;
 
+// The last match: a Repeater that changed its model keeps the old delegates
+// in the tree until they are deleted, ahead of the new ones.
 QQuickItem* named(QQuickItem* item, const QString& name) {
-    if (item->objectName() == name) return item;
-    for (QQuickItem* c : item->childItems()) {
-        if (QQuickItem* f = named(c, name)) return f;
+    const QList<QQuickItem*> kids = item->childItems();
+    for (auto it = kids.rbegin(); it != kids.rend(); ++it) {
+        if (QQuickItem* f = named(*it, name)) return f;
     }
-    return nullptr;
+    return item->objectName() == name ? item : nullptr;
 }
 
 QVariantMap row(const char* count, bool stereo, bool aux, const char* output, const char* name = "",
@@ -108,15 +110,25 @@ struct Rig {
     QQuickItem* item(const char* name) { return named(root, QString::fromLatin1(name)); }
     // The dialog's own picker: the Edit window has one with the same names.
     QQuickItem* pick(const char* name) {
+        // A Repeater that changed its model leaves the old buttons until deleted.
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
         QQuickItem* p = named(root, QStringLiteral("newTracksInputPicker"));
         return p == nullptr ? nullptr : named(p, QString::fromLatin1(name));
     }
     void click(QQuickItem* it) {
+        // A Grid places new buttons on the next polish: lay out first, so the
+        // point clicked is where the button is drawn.
+        view.grabWindow();
         QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
                           it->mapToScene(QPointF(it->width() / 2, it->height() / 2)).toPoint());
     }
     void key(int k) { QTest::keyClick(&view, static_cast<Qt::Key>(k)); }
-    void rows(QVariantList r) { panel->setProperty("rows", r); }
+    // The Repeater rebuilds its rows; the old ones go before anything is found.
+    void rows(QVariantList r) {
+        panel->setProperty("rows", r);
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        QCoreApplication::processEvents();
+    }
     QString spec() const { return panel->property("spec").toString(); }
     QString problem() { return item("newTracksProblem")->property("text").toString(); }
     bool create() {
@@ -242,10 +254,11 @@ int test_output_sections() {
     r.click(r.item("newTracksOutput0"));
     CHECK(r.item("newTracksOutputList")->isVisible());
     CHECK(r.item("newTracksOutputSectionoutput") != nullptr);
-    CHECK(r.item("newTracksOutputSectionmain") != nullptr);
+    // The list scrolls; the Main is its last entry, under its own heading.
     const QVariantList outs = r.panel->property("outputs").toList();
     CHECK(outs.first().toMap().value("label").toString() == QStringLiteral("Out 1"));
     CHECK(outs.last().toMap().value("label").toString() == QStringLiteral("Main"));
+    CHECK(outs.last().toMap().value("section").toString() == QStringLiteral("main"));
     r.click(r.item("newTracksOutputChoice8"));   // 8 mono outputs, then Out 1-2
     CHECK(r.spec().contains(QStringLiteral(":h0w2:")));
     return 0;
