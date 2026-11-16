@@ -287,6 +287,10 @@ struct PlaybackPlan {
     std::atomic<uint32_t>* chunk_slots = nullptr;
     uint32_t chunk_slot_count = 0;
     uint32_t chunk_frames = 0;           // the chunk size the slots assume
+    // The engine tracks the document plays (ADR-0271). A plain TrackOut past
+    // it is idle capacity: silence, unmetered, at no per-frame cost. Every
+    // track unless a builder says otherwise.
+    uint32_t live_tracks = UINT32_MAX;
     uint64_t peak_chunk_demand = 0;      // max over window positions
     uint32_t monitor_out[2] = {0, 1};    // indices into AudioBlock::outputs
     // The tempo map's beats, sorted by frame, and the outputs the click is
