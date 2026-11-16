@@ -48,9 +48,33 @@ bool has_send_slot(const TrackEdit& t, const Plan& plan, std::uint8_t& slot) {
 
 }  // namespace
 
+bool add_bus_insert(Plan& plan, std::size_t needs_step, Id target, const ProcessorSetting& proc,
+                    Id& next, const PluginCatalog& catalog, const std::string& subject) {
+    if (!catalog.resolves(proc.uri)) {
+        plan.notes.push_back({subject, "put " + describe(proc) + " on it: the host cannot load " +
+                                           proc.uri + ", so no insert is planned"});
+        return false;
+    }
+    // The processor goes on the strip itself (ADR-0244: an aux bus and the
+    // Master hold inserts), so one undo takes the bus, the sends and the
+    // effect back.
+    AddInsert ai;
+    ai.track = target;
+    ai.insert = next++;
+    ai.slot = 0;
+    ai.plugin.format = model::PluginFormat::Lv2;
+    ai.plugin.id = proc.uri;
+    ai.plugin.name = proc.name;
+    ai.params = proc.params;
+    std::vector<std::size_t> needs;
+    if (needs_step != kNoStep) needs.push_back(needs_step);
+    plan.steps.push_back({ai, "Put " + proc.name + " on " + subject, describe(proc),
+                          std::move(needs)});
+    return true;
+}
+
 void AuxBuilder::add(const std::string& bus_name, const std::vector<const TrackEdit*>& members,
-                     float send_db, const std::string& why, ProcessorSetting proc,
-                     InsertMode mode) {
+                     float send_db, const std::string& why, ProcessorSetting proc) {
     if (find_bus_named(*at.edit, bus_name) != nullptr) {
         plan.notes.push_back({bus_name, "a bus of that name exists: not added again"});
         return;
@@ -76,24 +100,19 @@ void AuxBuilder::add(const std::string& bus_name, const std::vector<const TrackE
                                       num(send_db) + " dB",
                               "post-fader send; " + why, {bus_step}});
     }
-    if (mode == InsertMode::Note) {
-        plan.notes.push_back({bus_name, "put " + describe(proc) +
-                                            " on the bus; aux buses cannot hold inserts yet"});
-    } else {
-        // The processor goes on the return itself (ADR-0244: an aux bus holds
-        // inserts), so one undo takes the bus, the sends and the effect back.
-        AddInsert ai;
-        ai.track = ab.bus;
-        ai.insert = next++;
-        ai.slot = 0;
-        ai.plugin.format = model::PluginFormat::Lv2;
-        ai.plugin.id = proc.uri;
-        ai.plugin.name = proc.name;
-        ai.params = proc.params;
-        plan.steps.push_back({ai, "Put " + proc.name + " on " + bus_name, describe(proc),
-                              {bus_step}});
-    }
+    const NativeSuiteCatalog native;
+    add_bus_insert(plan, bus_step, ab.bus, proc, next, catalog != nullptr ? *catalog : native,
+                   bus_name);
     suggestions.push_back({bus_name, std::move(proc)});
 }
 
 }  // namespace sonora::planner_detail
+
+namespace sonora {
+
+bool NativeSuiteCatalog::resolves(const std::string& uri) const {
+    static const char kPrefix[] = "urn:sonora:native:";
+    return uri.size() > sizeof kPrefix - 1 && uri.compare(0, sizeof kPrefix - 1, kPrefix) == 0;
+}
+
+}  // namespace sonora

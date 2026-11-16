@@ -18,7 +18,6 @@ namespace {
 using namespace model;
 using planner_detail::AuxBuilder;
 using planner_detail::find_bus_named;
-using planner_detail::InsertMode;
 using planner_detail::num;
 
 constexpr std::uint32_t kBlock = 4096;
@@ -495,12 +494,12 @@ bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error)
         }
         return v;
     };
-    AuxBuilder aux{at, plan, next, suggestions_};
+    AuxBuilder aux{at, plan, next, suggestions_, catalog_};
     const auto add_aux = [&](const std::string& bus_name, const std::vector<Strip>& members,
                              float send_db, const std::string& why, ProcessorSetting proc) {
         std::vector<const TrackEdit*> tracks;
         for (const Strip& m : members) tracks.push_back(m.track);
-        aux.add(bus_name, tracks, send_db, why, std::move(proc), InsertMode::Note);
+        aux.add(bus_name, tracks, send_db, why, std::move(proc));
     };
 
     const std::vector<Strip> drums = gather(Role::Drums);
@@ -626,12 +625,12 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
         }
         return v;
     };
-    AuxBuilder aux{at, plan, next, suggestions_};
+    AuxBuilder aux{at, plan, next, suggestions_, catalog_};
     const auto add_aux = [&](const std::string& bus_name, const std::vector<Strip>& members,
                              float send_db, const std::string& why, ProcessorSetting proc) {
         std::vector<const TrackEdit*> tracks;
         for (const Strip& m : members) tracks.push_back(m.track);
-        aux.add(bus_name, tracks, send_db, why, std::move(proc), InsertMode::Step);
+        aux.add(bus_name, tracks, send_db, why, std::move(proc));
     };
 
     const std::vector<Strip> vocals = gather(Role::Vocals);
@@ -712,11 +711,13 @@ bool parse_plan_kind(const std::string& word, MixPlanKind& out) {
 }
 
 bool propose_mix_plan(MixPlanKind kind, const Snapshot& at, const MixAnalysis& analysis, Plan& out,
-                      std::string& error, const ReverbDelayReference* reference) {
+                      std::string& error, const ReverbDelayReference* reference,
+                      const PluginCatalog* catalog) {
     GainStagingPlanner gain(analysis);
     BusStructurePlanner buses;
-    ParallelPlanner parallel(analysis);
-    ReverbDelayPlanner space(analysis, reference != nullptr ? *reference : ReverbDelayReference{});
+    ParallelPlanner parallel(analysis, catalog);
+    ReverbDelayPlanner space(analysis, reference != nullptr ? *reference : ReverbDelayReference{},
+                             catalog);
     std::vector<std::pair<const char*, PlanSource*>> run;
     if (kind == MixPlanKind::Gain || kind == MixPlanKind::All) run.emplace_back("Gain", &gain);
     if (kind == MixPlanKind::Buses || kind == MixPlanKind::All) run.emplace_back("Buses", &buses);

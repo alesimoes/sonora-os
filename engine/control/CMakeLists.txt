@@ -441,6 +441,10 @@ add_executable(test_mix_planner tests/test_mix_planner.cpp)
 target_include_directories(test_mix_planner PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_mix_planner PRIVATE sonora_control)
 add_test(NAME mix_planner COMMAND test_mix_planner)
+add_executable(test_mix_planner_inserts tests/test_mix_planner_inserts.cpp)
+target_include_directories(test_mix_planner_inserts PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_mix_planner_inserts PRIVATE sonora_control)
+add_test(NAME mix_planner_inserts COMMAND test_mix_planner_inserts)
 
 # GetState deadlines and the one-copying-save-at-a-time queue (ADR-0151
 # sections 1 and 4) on a fake clock: no host, no sleep.
