@@ -252,6 +252,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // "Bb major" or "none" and asks without one.
         {"session.key", CommandTarget::None, "Set the session key the tuners follow", true,
          CommandDomain::Interface},
+        // The Edit window's Edit pitch entry (ADR-0251, ADR-0143): opens the
+        // Note Pitch panel on the selected region, refused with a reason unless
+        // it holds pitched, single-voice audio. No key in either profile.
+        {"pitch.edit", CommandTarget::None, "Edit the pitch of the selected region", false,
+         CommandDomain::Interface},
         {"clip.gain_render", CommandTarget::None,
          "Render the selected clip's gain into a new file"},
         // Clip groups and loops (ADR-0052). Group joins the clips the range
