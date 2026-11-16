@@ -512,6 +512,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // every new session after it.
     std::string sessions_root;
     bool dir_given = false;
+    bool tracks_given = false;
 
     // Headless operation exists so the engine can be tested without a human
     // at a keyboard. Booting a machine to find out whether a change records
@@ -565,6 +566,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
             sessions_root = argv[++i];
         } else if (std::strcmp(argv[i], "--tracks") == 0 && i + 1 < argc) {
             ++i;
+            tracks_given = true;
             if (std::strcmp(argv[i], "auto") == 0) {
                 tracks_auto = true;  // resolved below, once we can ask
             } else {
@@ -722,8 +724,9 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                 "  --sessions ROOT   where new sessions get their own Untitled\n"
                 "                    folder (default ~/Sessions); without --dir\n"
                 "                    the engine starts in a fresh one\n"
-                "  --tracks N|auto   tracks a new session starts with, or one per\n"
-                "                    capture channel (default 8)\n"
+                "  --tracks N|auto   start with N tracks, or one per capture channel.\n"
+                "                    Without it a new session has no tracks (Master\n"
+                "                    only); record slots are still one per channel\n"
                 "  --max-tracks N    tracks the engine can play and record, sized\n"
                 "                    at start (default 128)\n"
                 "  --device NAME     capture device to record from. Without it,\n"
@@ -1177,6 +1180,16 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
             }
         }
         control.initial_document = std::make_shared<sonora::model::Snapshot>(document.current());
+    }
+    // A new session is Master only until the operator makes tracks (owner,
+    // 2026-11-15). The engine's tracks stay sized above: they are the record
+    // slots the audio thread was built for, and a track made later records
+    // into its input's slot without allocating there. Asked-for tracks, a
+    // headless take and --place still get one model track per slot.
+    if (!control.initial_document && !tracks_given && record_seconds <= 0.0 && !arm_all &&
+        arm_tracks.empty()) {
+        control.initial_document =
+            std::make_shared<sonora::model::Snapshot>(sonora::engine_document(session, 0));
     }
     control.input_monitoring = !no_input_monitoring;
 

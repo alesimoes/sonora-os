@@ -230,7 +230,7 @@ int test_window() {
         return selector != nullptr;
     });
     CHECK(selector != nullptr);
-    CHECK(selector->property("text").toString().startsWith(QStringLiteral("Audio 2.01")));
+    CHECK(selector->property("hint").toString() == QStringLiteral("Playlist: Audio 2.01"));
     QQuickItem* menu = named(root, QStringLiteral("playlistMenu"));
     CHECK(menu != nullptr && !menu->isVisible());
     click(view, selector);
@@ -240,7 +240,7 @@ int test_window() {
     CHECK(!menu->isVisible());
     CHECK(session.playlistNames().at(1) == QStringLiteral("Audio 2.02"));
     CHECK(QTest::qWaitFor([&]() {
-        return selector->property("text").toString().startsWith(QStringLiteral("Audio 2.02"));
+        return selector->property("hint").toString() == QStringLiteral("Playlist: Audio 2.02");
     }));
 
     // The menu lists both; choosing the first makes it active again.
