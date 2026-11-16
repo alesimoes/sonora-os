@@ -1026,8 +1026,11 @@ private:
     // why the engine cannot move) when it cannot.
     bool switchRateThen(uint32_t rate, const QString& what, std::function<bool(std::string&)> retry,
                         const std::string& refusal, std::string& why);
-    // From documentUpdated(): the waiting open, once the document is at its rate.
+    // From documentUpdated(): the waiting open, once the document is at its
+    // rate, queued to run after the engine poll (runRateOpen).
     void followRateSwitch();
+    void runRateOpen();
+    bool rate_retry_queued_ = false;
     SendCommand send_command_;
     ReadTransport read_transport_;
 

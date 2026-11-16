@@ -52,8 +52,8 @@ struct ForeignImportResult {
 };
 
 // The audio files `in` refers to that are not on disk (searched beside it,
-// in Audio Files/ and by name below its folder). Only .ptx lists any; the
-// other formats give an empty list. The import skips these and reports them
+// in Audio Files/ and by name below its folder). Only .ptx and .aaf list any;
+// the other formats give an empty list. The import skips these and reports them
 // as dropped, so a caller asks the operator first. False with `error` when
 // the file cannot be read. Blocking, like import_foreign.
 bool scan_foreign_missing_media(const std::string& in, std::vector<std::string>& missing,

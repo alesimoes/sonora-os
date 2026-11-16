@@ -20,14 +20,21 @@
 namespace sonora {
 
 // The audio server's rate, as the engine can ask for it. PipeWire: the
-// settings metadata's clock.force-rate.
+// settings metadata's clock.force-rate and clock.allowed-rates.
 class ServerRate {
 public:
     virtual ~ServerRate() = default;
     // Asks the server to run at `rate`; 0 lets it go back to its own. False,
     // with `why`, when it could not be asked.
     virtual bool force(uint32_t rate, std::string& why) = 0;
+    // Widens the rates the server accepts to the session rates (a stock
+    // PipeWire allows only 48000, and may check a force against that), or
+    // with `on` false gives the server its configured list back.
+    virtual bool allow_session_rates(bool on, std::string& why) = 0;
 };
+
+// Gives the server back as it was: no force, its own allowed rates.
+void release_server_rate(ServerRate& server);
 
 class RateSwitch {
 public:
@@ -38,8 +45,12 @@ public:
         // Whether a stream runs now, which a server's rate change stops.
         std::function<bool()> streaming;
         // Whether that stream has stopped (the backend's fatal()): the
-        // server took the new rate.
+        // server changed its rate, to what is not yet known.
         std::function<bool()> stopped;
+        // Whether the server's graph runs at `rate` now, asked of the server
+        // as a new client sees it (not of the settings, which hold what was
+        // asked). Empty: not asked.
+        std::function<bool(uint32_t rate)> runs_at;
         // One wait step between looks; `steps` of them bound the wait.
         std::function<void()> pause;
         int steps = 150;
@@ -70,6 +81,8 @@ private:
     Hooks hooks_;
     std::atomic<uint32_t> restart_rate_{0};
     std::atomic<bool> switching_{false};
+    // A refused switch: the server as this process found it.
+    void put_back();
 };
 
 // The command line to start again with: `args` with every "--rate HZ"
@@ -86,8 +99,10 @@ class PipeWireServerRate final : public ServerRate {
 public:
     explicit PipeWireServerRate(const char* path);
     bool force(uint32_t rate, std::string& why) override;
+    bool allow_session_rates(bool on, std::string& why) override;
 
 private:
+    bool set(const char* key, const std::string& value, std::string& why);
     std::string program_;
 };
 

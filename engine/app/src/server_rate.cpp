@@ -42,13 +42,21 @@ PipeWireServerRate::PipeWireServerRate(const char* path)
     : program_(find_on_path(path, "pw-metadata")) {}
 
 bool PipeWireServerRate::force(uint32_t rate, std::string& why) {
+    return set("clock.force-rate", std::to_string(rate), why);
+}
+
+bool PipeWireServerRate::allow_session_rates(bool on, std::string& why) {
+    // Empty gives the server its configured list back.
+    return set("clock.allowed-rates", on ? "[ 44100 48000 88200 96000 ]" : "", why);
+}
+
+bool PipeWireServerRate::set(const char* key, const std::string& value, std::string& why) {
     if (program_.empty()) {
         why = "pw-metadata is not installed, so this is not a PipeWire server Sonora can move; "
               "start the audio server at the session's rate";
         return false;
     }
-    const std::vector<std::string> argv = {program_, "-n", "settings", "0", "clock.force-rate",
-                                           std::to_string(rate)};
+    const std::vector<std::string> argv = {program_, "-n", "settings", "0", key, value};
     platform::ChildProcess::Options options;
     options.stdout_path = "/dev/null";
     std::unique_ptr<platform::ChildProcess> child = platform::ChildProcess::spawn(argv, options, why);

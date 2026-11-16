@@ -785,6 +785,14 @@ int main(int argc, char** argv) {
         return !transport.quickPunch() && sel.end > sel.start && model.readTransport(t) &&
                t.state == TransportMode::Stopped;
     });
+    // Play starts at the insertion point the counter shows; Return moves it.
+    router.setPlayFrom([&session, &model]() -> int64_t {
+        TransportSnapshot t;
+        if (!model.readTransport(t) || t.state != TransportMode::Stopped) return -1;
+        const int64_t at = session.controller().selection().insertion;
+        return static_cast<int64_t>(t.playhead_frames) == at ? -1 : at;
+    });
+    router.setLocated([&session](int64_t frame) { session.controller().set_insertion(frame); });
     QObject::connect(&session, &SessionModel::openNotice, &model, &ShellModel::setOpenNotice);
     session.setEngineTracks(
         [&model]() {

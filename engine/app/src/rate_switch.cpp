@@ -6,6 +6,22 @@
 
 namespace sonora {
 
+void release_server_rate(ServerRate& server) {
+    std::string ignored;
+    server.force(0, ignored);
+    server.allow_session_rates(false, ignored);
+}
+
+void RateSwitch::put_back() {
+    std::string ignored;
+    if (hooks_.forced_at_start != 0) {
+        hooks_.server->force(hooks_.forced_at_start, ignored);
+    } else {
+        release_server_rate(*hooks_.server);
+    }
+    switching_.store(false, std::memory_order_release);
+}
+
 bool RateSwitch::request(uint32_t rate, std::string& why) {
     if (hooks_.server == nullptr) {
         restart_rate_.store(rate, std::memory_order_release);
@@ -15,30 +31,27 @@ bool RateSwitch::request(uint32_t rate, std::string& why) {
     switching_.store(true, std::memory_order_release);
     const bool watching = hooks_.streaming && hooks_.streaming();
     std::string err;
-    if (!hooks_.server->force(rate, err)) {
-        switching_.store(false, std::memory_order_release);
+    if (!hooks_.server->allow_session_rates(true, err) || !hooks_.server->force(rate, err)) {
+        put_back();
         why = "the audio server could not be asked to run at " + std::to_string(rate) +
               " Hz: " + err;
         return false;
     }
-    if (watching) {
-        bool moved = false;
-        for (int i = 0; i < hooks_.steps && !moved; ++i) {
-            moved = hooks_.stopped && hooks_.stopped();
-            if (!moved && hooks_.pause) hooks_.pause();
-        }
-        if (!moved) {
-            std::string ignored;
-            hooks_.server->force(hooks_.forced_at_start, ignored);
-            switching_.store(false, std::memory_order_release);
-            why = "the audio server stayed at " + std::to_string(hooks_.running_rate) +
-                  " Hz and did not move to " + std::to_string(rate) +
-                  " Hz; its allowed rates (clock.allowed-rates) must include it";
-            return false;
-        }
+    // The stream stopping says the graph changed, not to what: the graph is
+    // asked as a new client sees it until it answers the rate or the wait
+    // ends. The settings metadata holds what was asked, not what runs.
+    bool there = !watching && !hooks_.runs_at;
+    for (int i = 0; i < hooks_.steps && !there; ++i) {
+        const bool stopped = !watching || (hooks_.stopped && hooks_.stopped());
+        there = stopped && (!hooks_.runs_at || hooks_.runs_at(rate));
+        if (!there && hooks_.pause) hooks_.pause();
     }
-    // With no stream to watch the server takes the rate when the engine
-    // that comes back opens it; that engine says so if it did not.
+    if (!there) {
+        put_back();
+        why = "the audio server stayed at " + std::to_string(hooks_.running_rate) +
+              " Hz and did not move to " + std::to_string(rate) + " Hz";
+        return false;
+    }
     restart_rate_.store(rate, std::memory_order_release);
     return true;
 }

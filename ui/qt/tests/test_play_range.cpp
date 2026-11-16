@@ -319,6 +319,56 @@ int test_follows_reconnect() {
     return 0;
 }
 
+// Pro Tools plays from the insertion point the counter shows: a locate to it
+// goes just before Play, none while rolling, and Return moves the insertion
+// point to 0 so the next Play does not jump back.
+int test_play_from_insertion() {
+    api::testing::FakeEngine::Config cfg;
+    cfg.tracks = 4;
+    api::testing::FakeEngine fake(cfg);
+    ControlAdapter engine(fake);
+    std::string err;
+    CHECK(engine.connect(err));
+    std::vector<std::string> sent;
+    std::vector<std::string> args;
+    KeyRouter router(load("protools.json"), engine.info().implemented_commands,
+                     [&](const std::string& c, const CommandContext& ctx) {
+                         sent.push_back(c);
+                         args.push_back(ctx.argument);
+                         return engine.send(c, ctx);
+                     });
+    router.setEngineCapabilities(engine.info().capabilities);
+    int64_t insertion = 48000;
+    bool stopped = true;
+    router.setPlayRange([]() { return std::string(); });
+    router.setPlayFrom([&]() -> int64_t { return stopped ? insertion : -1; });
+    router.setLocated([&](int64_t f) { insertion = f; });
+    router.prepare(qt_device_chords(true));
+
+    // Stopped with the counter at 48000: locate there, then play.
+    CHECK(router.route(chord("space")).kind == RouteResult::Kind::Sent);
+    CHECK(sent.size() == 2 && sent[0] == "transport.locate" && args[0] == "48000");
+    CHECK(sent[1] == "transport.toggle_play");
+    // Rolling: the second Space only stops.
+    stopped = false;
+    CHECK(router.route(chord("space")).kind == RouteResult::Kind::Sent);
+    CHECK(sent.size() == 3 && sent[2] == "transport.toggle_play");
+    // A selection plays as a range, which starts at its own start.
+    stopped = true;
+    router.setPlayRange([]() { return std::string("100-200"); });
+    CHECK(router.route(chord("space")).ctx.argument == "100-200");
+    CHECK(sent.size() == 4 && sent[3] == "transport.toggle_play");
+    // Return goes to the start, and the insertion point goes with it.
+    CHECK(router.route(chord("return")).command == "transport.return_to_zero");
+    CHECK(insertion == 0);
+    // Nothing to locate to: the playhead already is the insertion point.
+    router.setPlayRange([]() { return std::string(); });
+    router.setPlayFrom([]() -> int64_t { return -1; });
+    router.route(chord("space"));
+    CHECK(sent.size() == 6 && sent[5] == "transport.toggle_play");
+    return 0;
+}
+
 }  // namespace
 
 // #156 review N1: the punch range was set in this window and sent as a copy
@@ -401,6 +451,7 @@ int main(int argc, char** argv) {
     if (test_argument() != 0) return 1;
     if (test_fake() != 0) return 1;
     if (test_follows_reconnect() != 0) return 1;
+    if (test_play_from_insertion() != 0) return 1;
     if (test_toggle_loop("protools.json", "ctrl+shift+l") != 0) return 1;
     if (test_toggle_loop("protools.json", "numpad_4") != 0) return 1;
     if (test_toggle_loop_record() != 0) return 1;

@@ -30,6 +30,7 @@ bool mentions(const std::string& text, const char* what) { return text.find(what
 // A server whose stream stops `after` looks after a force that moves it.
 struct FakeServer final : ServerRate {
     std::vector<uint32_t> forced;
+    std::vector<bool> allowed;  // each allow_session_rates() call
     bool askable = true;
     bool moves = true;
     int after = 3;
@@ -43,6 +44,14 @@ struct FakeServer final : ServerRate {
         }
         forced.push_back(rate);
         looks = 0;
+        return true;
+    }
+    bool allow_session_rates(bool on, std::string& why) override {
+        if (!askable) {
+            why = "pw-metadata is not installed";
+            return false;
+        }
+        allowed.push_back(on);
         return true;
     }
     bool stopped() {
@@ -76,6 +85,7 @@ void a_server_that_moves() {
     std::string why;
     CHECK(s.request(96000, why));
     CHECK(server.forced.size() == 1 && server.forced[0] == 96000);
+    CHECK(server.allowed.size() == 1 && server.allowed[0]);
     // The stopped stream is the switch's, not a failure to leave on.
     CHECK(s.switching() && s.restart_rate() == 96000 && s.forced());
 }
@@ -90,9 +100,38 @@ void a_server_that_stays() {
     CHECK(!s.request(44100, why));
     // Put back as this process found it: the force it started with.
     CHECK(server.forced.size() == 2 && server.forced[0] == 44100 && server.forced[1] == 88200);
+    // A force this process started with is kept, so are its allowed rates.
+    CHECK(server.allowed.size() == 1);
     CHECK(!s.switching() && s.restart_rate() == 0);
-    CHECK(mentions(why, "stayed at 48000 Hz") && mentions(why, "44100 Hz") &&
-          mentions(why, "clock.allowed-rates"));
+    CHECK(mentions(why, "stayed at 48000 Hz") && mentions(why, "44100 Hz"));
+}
+
+// The owner's host (2026-11-16): the stream stopped, but the graph a new
+// client sees is not at the rate. Refused, and the server given back: no
+// force, its own allowed rates.
+void a_stream_that_stops_on_a_graph_that_stayed() {
+    FakeServer server;
+    RateSwitch::Hooks h = hooks(&server, true);
+    int asked = 0;
+    h.runs_at = [&asked](uint32_t) {
+        ++asked;
+        return false;
+    };
+    RateSwitch s(std::move(h));
+    std::string why;
+    CHECK(!s.request(44100, why));
+    CHECK(asked > 0 && server.stream_stopped);
+    CHECK(server.forced.size() == 2 && server.forced[0] == 44100 && server.forced[1] == 0);
+    CHECK(server.allowed.size() == 2 && server.allowed[0] && !server.allowed[1]);
+    CHECK(!s.switching() && s.restart_rate() == 0 && mentions(why, "stayed at 48000 Hz"));
+
+    // The graph reaching the rate a few looks later is a switch.
+    FakeServer later;
+    RateSwitch::Hooks l = hooks(&later, true);
+    int looks = 0;
+    l.runs_at = [&looks](uint32_t rate) { return rate == 44100 && ++looks >= 2; };
+    RateSwitch t(std::move(l));
+    CHECK(t.request(44100, why) && t.restart_rate() == 44100 && looks == 2);
 }
 
 void a_server_that_cannot_be_asked() {
@@ -140,6 +179,7 @@ int main() {
     no_server_restarts();
     a_server_that_moves();
     a_server_that_stays();
+    a_stream_that_stops_on_a_graph_that_stayed();
     a_server_that_cannot_be_asked();
     no_stream_to_watch();
     restart_line();
