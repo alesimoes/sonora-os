@@ -288,6 +288,10 @@ struct Vst3 {
             v3_param_info pi{};
             if (v3_cpp_obj(ctrl)->get_parameter_info(ctrl, static_cast<int32_t>(index) + 1, &pi) != V3_OK)
                 return false;
+            // Said, so the index mapping is read off the log (title is UTF-16).
+            std::string title;
+            for (int q = 0; q < 128 && pi.title[q] != 0; ++q) title += static_cast<char>(pi.title[q]);
+            std::printf("state-param %u -> VST3 parameter %u \"%s\"\n", index, pi.param_id, title.c_str());
             queues.push_back({&kQueueVt, pi.param_id, 0, v3_cpp_obj(ctrl)->plain_parameter_to_normalised(ctrl, pi.param_id, plain)});
         }
         return true;
