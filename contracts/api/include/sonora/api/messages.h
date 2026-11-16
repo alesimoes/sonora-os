@@ -283,9 +283,10 @@ namespace sonora::api {
 //   (api/engine_rate.h). A peer of another version is refused at Hello.
 // 95 (ADR-0272, plugin response graphs; the coordinator reserved it, 93 and
 //   94 being other PRs'): PluginTelemetry carries, after its curves, the
-//   pre and post spectrum (0 or kSpectrumBins dB values each) and the
-//   gain-reduction history (at most kGrHistoryPoints), which an older
-//   decoder refuses as bytes left over; the commands plugin.graph.watch and
+//   pre and post spectrum (0 or kSpectrumBins dB values each), the
+//   gain-reduction history (at most kGrHistoryPoints) and the graph's
+//   nodes (at most kMaxGraphNodes), which an older decoder refuses as
+//   bytes left over; the commands plugin.graph.watch and
 //   plugin.graph.unwatch and the capability "plugin.graphs"
 //   (api/plugin_graphs.h). A peer of another version is refused at Hello.
 constexpr uint32_t kProtocolVersion = 95;
@@ -850,6 +851,23 @@ struct PluginInfo {
 // 128 floats at 30 Hz is about 15 KB/s.
 constexpr uint32_t kTelemetryMaxHz = 30;
 
+// A drag handle of an editor's graph (ADR-0272, protocol 95), as the
+// plugin's response model declares it: which parameters a gesture on it
+// edits, by PluginParam::index, -1 for none. Append-only kinds.
+enum class PluginNodeKind : uint32_t { Band = 0, Threshold = 1, Knee = 2, Ceiling = 3 };
+constexpr uint32_t kLastNodeKind = static_cast<uint32_t>(PluginNodeKind::Ceiling);
+struct PluginGraphNode {
+    uint32_t kind = 0;      // PluginNodeKind
+    int32_t band = -1;
+    float x = 0.0f;         // in the curve's x unit (Hz; input dB)
+    float y = 0.0f;         // and y unit (dB)
+    int32_t x_param = -1;   // horizontal drag
+    int32_t y_param = -1;   // vertical drag
+    int32_t q_param = -1;   // the wheel
+    int32_t on_param = -1;  // a double-click toggles it
+    bool active = true;     // false: drawn hollow
+};
+
 // An insert's live meters and curves, engine to client, read from the
 // telemetry region on the control thread. The descriptors are in the
 // catalog; this carries values only. Protocol 65.
@@ -869,6 +887,9 @@ struct PluginTelemetry {
     // Meter slot 0 (gain reduction, dB) sampled by the engine at
     // kTelemetryMaxHz, oldest first, at most kGrHistoryPoints (4 s).
     std::vector<float> gr_history;
+    // The graph's drag handles, at most kMaxGraphNodes (api/plugin_graphs.h);
+    // published with the curves, so they follow a parameter change.
+    std::vector<PluginGraphNode> nodes;
 };
 
 

@@ -24,7 +24,9 @@
 //   processors not yet moved) or the control thread, never both;
 // - `spectrum_wanted`, set by the reader while an editor shows the
 //   spectrum, read by the writer once per block;
-// - the pre and post spectrum rings (telemetry_spectrum.h).
+// - the pre and post spectrum rings (telemetry_spectrum.h);
+// - the graph's drag handles (`nodes`, at most kMaxTelemetryNodes), written
+//   with the curves and under their seqlock.
 // A version 1 reader compares the version word and refuses the region. Reader: the engine's CONTROL thread, never the audio thread. It
 // retries a torn read a bounded number of times and otherwise keeps the last
 // frame it had; it never waits for the plugin.
@@ -57,6 +59,25 @@ inline constexpr uint32_t kTelemetryMagic = 0x4D454C53;  // "SLEM"
 inline constexpr uint32_t kMaxTelemetryMeters = 8;
 inline constexpr uint32_t kMaxTelemetryCurves = 2;
 inline constexpr uint32_t kMaxCurvePoints = 128;
+inline constexpr uint32_t kMaxTelemetryNodes = 16;
+// What a node stands for (ADR-0272). Append-only; api::PluginNodeKind has
+// the same numbers.
+enum class TelemetryNodeKind : uint32_t { Band = 0, Threshold = 1, Knee = 2, Ceiling = 3 };
+inline constexpr uint32_t kLastTelemetryNodeKind = static_cast<uint32_t>(TelemetryNodeKind::Ceiling);
+
+// One drag handle of an editor's graph: where it sits, and the parameter
+// table indices a gesture edits (-1: none). Plain data.
+struct TelemetryNode {
+    uint32_t kind = 0;      // TelemetryNodeKind
+    int32_t band = -1;
+    int32_t x_param = -1;   // horizontal drag
+    int32_t y_param = -1;   // vertical drag
+    int32_t q_param = -1;   // the wheel
+    int32_t on_param = -1;  // a double-click toggles it
+    uint32_t active = 1;    // 0: drawn hollow (band off)
+    float x = 0.0f;
+    float y = 0.0f;
+};
 // Fixed meter slots (ADR-0272 decision 3), so the engine knows which meter
 // feeds the gain-reduction history without a descriptor lookup.
 inline constexpr uint32_t kMeterSlotGainReduction = 0;
@@ -76,6 +97,8 @@ struct TelemetrySnapshot {
     float meters[kMaxTelemetryMeters] = {};
     uint32_t curve_points[kMaxTelemetryCurves] = {};  // 0: no curve
     float curves[kMaxTelemetryCurves][kMaxCurvePoints] = {};
+    uint32_t node_count = 0;
+    TelemetryNode nodes[kMaxTelemetryNodes] = {};
 };
 
 // One insert's block. Every field is an atomic so that a read that overlaps
@@ -96,6 +119,11 @@ struct TelemetryBlock {
     // the reader's side (the engine through its writable mapping, or an
     // in-process owner), read by the writer once per block.
     std::atomic<uint32_t> spectrum_wanted;
+    // The graph's nodes, under curve_seq: 7 words and 2 floats each, in
+    // TelemetryNode's order.
+    std::atomic<uint32_t> node_count;
+    std::atomic<uint32_t> node_words[kMaxTelemetryNodes][7];
+    std::atomic<float> node_xy[kMaxTelemetryNodes][2];
     SpectrumRing spectrum_pre;   // the processor's input, mono sum
     SpectrumRing spectrum_post;  // its output, mono sum
 
@@ -135,6 +163,28 @@ struct TelemetryBlock {
             curves[index][i].store(ok ? v : 0.0f, std::memory_order_relaxed);
         }
         curve_points[index].store(count, std::memory_order_relaxed);
+        curve_seq.store(cs + 2, std::memory_order_release);
+    }
+
+    // The graph's nodes, replacing the last set; more than
+    // kMaxTelemetryNodes are cut. Under curve_seq, by the curves' writer.
+    void set_nodes(const TelemetryNode* in, uint32_t count) noexcept SONORA_RT {
+        if (in == nullptr) count = 0;
+        if (count > kMaxTelemetryNodes) count = kMaxTelemetryNodes;
+        const uint32_t cs = curve_seq.load(std::memory_order_relaxed);
+        curve_seq.store(cs + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_release);
+        for (uint32_t i = 0; i < count; ++i) {
+            const TelemetryNode& n = in[i];
+            const uint32_t w[7] = {n.kind, uint32_t(n.band), uint32_t(n.x_param), uint32_t(n.y_param),
+                                   uint32_t(n.q_param), uint32_t(n.on_param), n.active};
+            for (int k = 0; k < 7; ++k) node_words[i][k].store(w[k], std::memory_order_relaxed);
+            const bool ok = std::isfinite(n.x) && std::isfinite(n.y);
+            if (!ok) rejected.fetch_add(1, std::memory_order_relaxed);
+            node_xy[i][0].store(ok ? n.x : 0.0f, std::memory_order_relaxed);
+            node_xy[i][1].store(ok ? n.y : 0.0f, std::memory_order_relaxed);
+        }
+        node_count.store(count, std::memory_order_relaxed);
         curve_seq.store(cs + 2, std::memory_order_release);
     }
 
@@ -219,6 +269,23 @@ private:
                     t.curves[c][i] = curves[c][i].load(std::memory_order_relaxed);
                 }
             }
+            const uint32_t nodes_n = node_count.load(std::memory_order_relaxed);
+            if (nodes_n > kMaxTelemetryNodes) bad = true;
+            t.node_count = bad ? 0 : nodes_n;
+            for (uint32_t i = 0; i < t.node_count; ++i) {
+                uint32_t w[7];
+                for (int k = 0; k < 7; ++k) w[k] = node_words[i][k].load(std::memory_order_relaxed);
+                TelemetryNode& o = t.nodes[i];
+                o.kind = w[0];
+                o.band = int32_t(w[1]);
+                o.x_param = int32_t(w[2]);
+                o.y_param = int32_t(w[3]);
+                o.q_param = int32_t(w[4]);
+                o.on_param = int32_t(w[5]);
+                o.active = w[6] != 0 ? 1u : 0u;
+                o.x = node_xy[i][0].load(std::memory_order_relaxed);
+                o.y = node_xy[i][1].load(std::memory_order_relaxed);
+            }
             std::atomic_thread_fence(std::memory_order_acquire);
             if (curve_seq.load(std::memory_order_relaxed) != s1) continue;
             if (bad) return -1;
@@ -226,6 +293,10 @@ private:
                 for (uint32_t i = 0; i < t.curve_points[c]; ++i) {
                     if (!std::isfinite(t.curves[c][i])) t.curves[c][i] = 0.0f;
                 }
+            }
+            for (uint32_t i = 0; i < t.node_count; ++i) {
+                if (!std::isfinite(t.nodes[i].x)) t.nodes[i].x = 0.0f;
+                if (!std::isfinite(t.nodes[i].y)) t.nodes[i].y = 0.0f;
             }
             frames = s1 / 2;
             return 1;
@@ -280,6 +351,13 @@ inline void telemetry_init(void* base, uint32_t instances) {
         t->spectrum_wanted.store(0, std::memory_order_relaxed);
         t->spectrum_pre.init();
         t->spectrum_post.init();
+        t->node_count.store(0, std::memory_order_relaxed);
+        for (auto& n : t->node_words) {
+            for (auto& w : n) w.store(0, std::memory_order_relaxed);
+        }
+        for (auto& n : t->node_xy) {
+            for (auto& v : n) v.store(0.0f, std::memory_order_relaxed);
+        }
         for (auto& c : t->curve_points) c.store(0, std::memory_order_relaxed);
         for (auto& m : t->meters) m.store(0.0f, std::memory_order_relaxed);
         for (auto& c : t->curves) {

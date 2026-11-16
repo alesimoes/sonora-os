@@ -27,6 +27,8 @@ inline constexpr float kTransferMinDb = -60.0f;
 inline constexpr float kTransferMaxDb = 0.0f;
 inline constexpr std::uint32_t kCurveSum = 0;
 inline constexpr std::uint32_t kCurveBand = 1;
+static_assert(static_cast<std::uint32_t>(NodeKind::Ceiling) == plugin::kLastTelemetryNodeKind,
+              "NodeKind and TelemetryNodeKind share their numbers");
 
 // n >= 2 points from lo to hi, evenly spaced in log (log_axis) or linearly.
 inline void response_axis(float* x, std::uint32_t n, float lo, float hi, bool log_axis) noexcept {
@@ -65,8 +67,29 @@ inline bool evaluate_response(const ResponseModel& model, const ParamSnapshot& p
     }
 }
 
+// The model's drag handles into the telemetry block, so an editor learns
+// which parameters a node drives from the plugin, never from key names.
+inline void publish_nodes(const ResponseModel& model, const ParamSnapshot& p, Telemetry& telemetry) noexcept {
+    GraphNode g[plugin::kMaxTelemetryNodes];
+    plugin::TelemetryNode t[plugin::kMaxTelemetryNodes];
+    std::uint32_t n = model.nodes(p, g, plugin::kMaxTelemetryNodes);
+    if (n > plugin::kMaxTelemetryNodes) n = plugin::kMaxTelemetryNodes;
+    for (std::uint32_t i = 0; i < n; ++i) {
+        t[i].kind = static_cast<std::uint32_t>(g[i].kind);
+        t[i].band = g[i].band;
+        t[i].x_param = g[i].x_param;
+        t[i].y_param = g[i].y_param;
+        t[i].q_param = g[i].wheel_param;
+        t[i].on_param = g[i].bypass_param;
+        t[i].active = g[i].active ? 1u : 0u;
+        t[i].x = g[i].x;
+        t[i].y = g[i].y;
+    }
+    telemetry.nodes(t, n);
+}
+
 // Evaluates and publishes: curve 0 the sum, curve 1 the selected band (or
-// nothing when `band` < 0). The caller is the curves' one writer (the
+// nothing when `band` < 0), and the nodes. The caller is the curves' one writer (the
 // processor's process() must then publish no curve).
 inline bool publish_response(const ResponseModel& model, const ParamSnapshot& p, double sample_rate,
                              int band, Telemetry& telemetry) noexcept {
@@ -75,6 +98,7 @@ inline bool publish_response(const ResponseModel& model, const ParamSnapshot& p,
     if (!evaluate_response(model, p, sample_rate, band, sum, one)) return false;
     telemetry.curve(kCurveSum, sum, kResponsePoints);
     if (band >= 0 && model.kind() == ResponseKind::Frequency) telemetry.curve(kCurveBand, one, kResponsePoints);
+    publish_nodes(model, p, telemetry);
     return true;
 }
 

@@ -88,6 +88,12 @@ public:
         block_->set_curve(index, points, count);
     }
 
+    // The graph's drag handles (ADR-0272), published with the curves by
+    // their one writer; at most plugin::kMaxTelemetryNodes.
+    void nodes(const plugin::TelemetryNode* in, std::uint32_t count) noexcept SONORA_RT {
+        block_->set_nodes(in, count);
+    }
+
     // The spectrum tap (ADR-0272 decision 4). A processor whose
     // ResponseModel declares a spectrum calls these once per block, the
     // input before it is processed and the output after; they copy only

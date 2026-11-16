@@ -28,13 +28,25 @@ public:
     void u64(uint64_t v) {
         for (int i = 0; i < 8; ++i) out_.push_back(static_cast<char>((v >> (8 * i)) & 0xFF));
     }
+    void f32(float f) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &f, sizeof bits);
+        u32(bits);
+    }
     void floats(const std::vector<float>& v) {
         u32(static_cast<uint32_t>(v.size()));
-        for (float f : v) {
-            uint32_t bits = 0;
-            std::memcpy(&bits, &f, sizeof bits);
-            u32(bits);
-        }
+        for (float f : v) f32(f);
+    }
+    void node(const PluginGraphNode& n) {
+        u32(n.kind);
+        u32(static_cast<uint32_t>(n.band));
+        f32(n.x);
+        f32(n.y);
+        u32(static_cast<uint32_t>(n.x_param));
+        u32(static_cast<uint32_t>(n.y_param));
+        u32(static_cast<uint32_t>(n.q_param));
+        u32(static_cast<uint32_t>(n.on_param));
+        u32(n.active ? 1u : 0u);
     }
 
 private:
@@ -85,6 +97,30 @@ public:
         }
         return true;
     }
+    bool i32(int32_t& v) {
+        uint32_t u = 0;
+        if (!u32(u)) return false;
+        v = static_cast<int32_t>(u);
+        return v >= -1 ? true : fail("a node parameter index below -1");
+    }
+    bool f32(float& v) {
+        uint32_t bits = 0;
+        if (!u32(bits)) return false;
+        std::memcpy(&v, &bits, sizeof v);
+        return std::isfinite(v) ? true : fail("a node place that is not finite");
+    }
+    bool node(PluginGraphNode& n) {
+        uint32_t active = 0;
+        if (!u32(n.kind)) return false;
+        if (n.kind > kLastNodeKind) return fail("a node kind of " + std::to_string(n.kind));
+        if (!i32(n.band) || !f32(n.x) || !f32(n.y) || !i32(n.x_param) || !i32(n.y_param) ||
+            !i32(n.q_param) || !i32(n.on_param) || !u32(active)) {
+            return false;
+        }
+        if (active > 1) return fail("a node flag of " + std::to_string(active));
+        n.active = active == 1;
+        return true;
+    }
     bool done() {
         if (pos_ != in_.size()) return fail(std::to_string(in_.size() - pos_) + " bytes left over");
         return true;
@@ -101,6 +137,12 @@ private:
 };
 
 bool spectrum_shape(const std::vector<float>& v) { return v.empty() || v.size() == kSpectrumBins; }
+
+// What the decoder refuses, refused before sending too.
+bool node_problem(const PluginGraphNode& n) {
+    return n.kind > kLastNodeKind || !std::isfinite(n.x) || !std::isfinite(n.y) || n.band < -1 ||
+           n.x_param < -1 || n.y_param < -1 || n.q_param < -1 || n.on_param < -1;
+}
 
 }  // namespace
 
@@ -127,6 +169,17 @@ bool encode(const PluginTelemetry& m, std::string& out, std::string& error) {
                 " points, over the cap of " + std::to_string(kGrHistoryPoints);
         return false;
     }
+    if (m.nodes.size() > kMaxGraphNodes) {
+        error = "a graph of " + std::to_string(m.nodes.size()) + " nodes, over the cap of " +
+                std::to_string(kMaxGraphNodes);
+        return false;
+    }
+    for (const PluginGraphNode& n : m.nodes) {
+        if (node_problem(n)) {
+            error = "a graph node of an unknown kind, a non-finite place or an index below -1";
+            return false;
+        }
+    }
     Writer w(out);
     w.u64(m.insert);
     w.u32(m.sequence);
@@ -137,6 +190,8 @@ bool encode(const PluginTelemetry& m, std::string& out, std::string& error) {
     w.floats(m.spectrum_pre);
     w.floats(m.spectrum_post);
     w.floats(m.gr_history);
+    w.u32(static_cast<uint32_t>(m.nodes.size()));
+    for (const PluginGraphNode& n : m.nodes) w.node(n);
     return true;
 }
 
@@ -168,6 +223,16 @@ bool decode(std::string_view bytes, PluginTelemetry& out, std::string& error) {
     }
     if (!spectrum_shape(m.spectrum_pre) || !spectrum_shape(m.spectrum_post)) {
         return r.fail("a spectrum of other than 0 or " + std::to_string(kSpectrumBins) + " bins");
+    }
+    uint32_t nodes = 0;
+    if (!r.u32(nodes)) return false;
+    if (nodes > kMaxGraphNodes) {
+        return r.fail("a graph of " + std::to_string(nodes) + " nodes, over the cap of " +
+                      std::to_string(kMaxGraphNodes));
+    }
+    m.nodes.resize(nodes);
+    for (PluginGraphNode& n : m.nodes) {
+        if (!r.node(n)) return false;
     }
     if (!r.done()) return false;
     out = std::move(m);

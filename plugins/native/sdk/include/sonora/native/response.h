@@ -47,10 +47,15 @@ struct ParamSnapshot {
     }
 };
 
+// What a node stands for; the numbers are plugin::TelemetryNodeKind's and
+// api::PluginNodeKind's (ADR-0272). Append-only.
+enum class NodeKind : std::uint32_t { Band = 0, Threshold = 1, Knee = 2, Ceiling = 3 };
+
 // A drag handle on the graph. Indices are parameter-table indices, -1 for
 // none; an editor turns a gesture into ordinary, undoable parameter edits
 // of these (ADR-0011 §4.4: the graph is a view on the parameters).
 struct GraphNode {
+    NodeKind kind = NodeKind::Band;
     std::int32_t band = -1;          // the band index frequency() takes
     std::int32_t x_param = -1;       // horizontal drag: frequency, threshold
     std::int32_t y_param = -1;       // vertical drag: gain
@@ -93,7 +98,8 @@ public:
         (void)p;
         for (std::uint32_t i = 0; i < n; ++i) out_db[i] = in_db[i];
     }
-    // The drag handles, at most `max`, written to `out`; returns how many.
+    // The drag handles, at most `max` (the host asks for at most
+    // plugin::kMaxTelemetryNodes), written to `out`; returns how many.
     virtual std::uint32_t nodes(const ParamSnapshot& p, GraphNode* out, std::uint32_t max) const noexcept {
         (void)p;
         (void)out;
