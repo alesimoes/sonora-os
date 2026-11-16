@@ -27,6 +27,13 @@
 namespace sonora::api {
 
 inline constexpr const char* kCapabilityPluginGraphs = "plugin.graphs";
+// PluginTelemetry's sections: the spectrum's bins, centred log-spaced from
+// kSpectrumMinHz to kSpectrumMaxHz, and the history's length (4 s at
+// kTelemetryMaxHz).
+inline constexpr uint32_t kSpectrumBins = 96;
+inline constexpr float kSpectrumMinHz = 20.0f;
+inline constexpr float kSpectrumMaxHz = 20000.0f;
+inline constexpr uint32_t kGrHistoryPoints = 120;
 inline constexpr const char* kCommandWatchPluginGraph = "plugin.graph.watch";
 inline constexpr const char* kCommandUnwatchPluginGraph = "plugin.graph.unwatch";
 

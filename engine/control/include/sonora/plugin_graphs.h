@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "sonora/api/messages.h"
+#include "sonora/api/plugin_graphs.h"
 #include "sonora/dsp/fft.h"
 #include "sonora/plugin/telemetry.h"
 
