@@ -9,7 +9,8 @@ target_include_directories(test_ptx_contract PRIVATE tests)
 target_link_libraries(test_ptx_contract PRIVATE sonora_ptx_map)
 add_test(NAME interchange_ptx_contract COMMAND test_ptx_contract)
 
-add_library(sonora_ptx_map STATIC src/ptx_map.cpp src/ptx_import.cpp src/ptx_stereo.cpp)
+add_library(sonora_ptx_map STATIC src/ptx_map.cpp src/ptx_import.cpp src/ptx_stereo.cpp
+    src/ptx_overlap.cpp)
 target_include_directories(sonora_ptx_map PUBLIC src)
 target_link_libraries(sonora_ptx_map PUBLIC sonora_ptx)
 
@@ -63,3 +64,7 @@ add_test(NAME interchange_ptx_convert COMMAND test_ptx_convert)
 add_executable(test_ptx_stereo tests/test_ptx_stereo.cpp)
 target_link_libraries(test_ptx_stereo PRIVATE sonora_ptx_map)
 add_test(NAME interchange_ptx_stereo COMMAND test_ptx_stereo)
+
+add_executable(test_ptx_overlap tests/test_ptx_overlap.cpp)
+target_link_libraries(test_ptx_overlap PRIVATE sonora_ptx_map)
+add_test(NAME interchange_ptx_overlap COMMAND test_ptx_overlap)

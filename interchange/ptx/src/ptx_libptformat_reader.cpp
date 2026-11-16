@@ -6,6 +6,7 @@
 
 #include <ptformat/ptformat.h>
 
+#include "ptx_overlap.h"
 #include "ptx_stereo.h"
 
 
@@ -85,6 +86,7 @@ bool LibPtformatReader::read(const std::string& path, PtxDocument& out, std::str
         out.tracks[slot->second].regions.push_back(r);
     }
     pair_stereo_tracks(out);
+    flag_same_start_clips(out);
     if (!ptf.miditracks().empty() || !ptf.midiregions().empty())
         out.unsupported.push_back("MIDI tracks and regions");
     out.unsupported.push_back("volume, pan, mute, solo, plugins, automation, fades and playlist choice (libptformat does not expose them; use AAF export)");
