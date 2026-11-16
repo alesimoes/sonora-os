@@ -481,6 +481,9 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
         hello_.implemented_commands.push_back(kCommandStartLoopPreview);
         hello_.implemented_commands.push_back(kCommandStopLoopPreview);
     }
+    rate_switch_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                     std::string(kCapabilityEngineRate)) != cfg_.capabilities.end();
+    if (rate_switch_enabled_) hello_.implemented_commands.push_back(kCommandSwitchRate);
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -2023,6 +2026,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     }
     if (id == kCommandOpenPluginEditor || id == kCommandClosePluginEditor) return editor_command(r, why);
     if (id == "audio.device.list" || id == "audio.device.select") return audio_device_command(r, why);
+    if (id == kCommandSwitchRate) return rate_switch_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {
         if (offered_.empty()) {

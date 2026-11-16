@@ -691,18 +691,38 @@ public:
     Q_INVOKABLE bool requestSessionImport();
     bool openRecordingFolder(const QString& folder, bool discard, std::string& why);
     // File > New Session (session_new.cpp): an empty session called `name`
-    // with this session's tracks, at this system's sample rate and bit
-    // depth, written to <sessions folder>/<name>/<name>.sonora once the
-    // engine has taken it. Refused, as Open is, while a take is open, while
-    // a save is in hand and over unsaved edits unless `discard`; and for a
+    // with this session's tracks, at `rate` (0: this system's) and this
+    // system's bit depth, written to <sessions folder>/<name>/<name>.sonora
+    // once the engine has taken it. Another rate restarts the engine at it
+    // first (ADR-0270). Refused, as Open is, while a take is open, while a
+    // save is in hand and over unsaved edits unless `discard`; and for a
     // name that cannot name a folder or is taken. Returns the refusal,
-    // empty when the session was made.
-    Q_INVOKABLE QString newSession(const QString& name, bool discard);
-    bool makeNewSession(const QString& name, bool discard, std::string& why);
-    // What the New Session dialog offers: {name, where, rates: [{text, on,
-    // why}], depths: [{text, on, why}]}. Only the rate and the depth this
-    // system runs at are `on`; the others say why not.
+    // empty when the session was made or waits for the engine's rate.
+    Q_INVOKABLE QString newSession(const QString& name, bool discard, int rate = 0);
+    bool makeNewSession(const QString& name, bool discard, uint32_t rate, std::string& why);
+    // What the New Session dialog offers: {name, where, rate, rates: [{text,
+    // hz, on, why}], depths: [{text, on, why}]}. `rate` is this system's;
+    // the other rates are `on` when the engine can switch to them, and the
+    // depth this system runs at is the only one `on`; the others say why not.
     Q_INVOKABLE QVariantMap newSessionChoices() const;
+
+    // --- A session at another sample rate (session_rate_switch.cpp, ADR-0270) ---
+    // Pro Tools moves the interface to the rate of the session it opens. An
+    // Open, a New or a New from Template at another rate asks the engine to
+    // start again at it and runs once the engine's document is at that
+    // rate. `available`: the engine attached runs engine.rate.switch;
+    // `request`: sends it, false with `why` when it could not be sent.
+    struct RateSwitcher {
+        std::function<bool()> available;
+        std::function<bool(uint32_t rate, std::string& why)> request;
+    };
+    void setRateSwitcher(RateSwitcher switcher) { rate_switcher_ = std::move(switcher); }
+    bool rateSwitchAvailable() const { return rate_switcher_.available && rate_switcher_.available(); }
+    // The engine refused the switch: the open waiting on it is dropped and
+    // the reason held.
+    void rateSwitchRefused(const QString& why);
+    // The rate an open is waiting for the engine to run at; 0 for none.
+    uint32_t rateSwitchPending() const { return rate_open_.rate; }
 
     // --- Mix window ---
     Q_INVOKABLE qreal faderPosition(qreal db) const;
@@ -992,6 +1012,22 @@ private:
         QVariantList repairs;
     };
     BeforeOpen before_open_;
+    // The open waiting for the engine at its rate (ADR-0270): `retry` runs
+    // it, with the operator's discard already given.
+    struct RateOpen {
+        uint32_t rate = 0;
+        QString what;
+        std::function<bool(std::string&)> retry;
+    };
+    RateSwitcher rate_switcher_;
+    RateOpen rate_open_;
+    // Asks the engine for `rate` and keeps `retry` until it runs at it, or
+    // refuses with `why` (the session's rate against this system's, and
+    // why the engine cannot move) when it cannot.
+    bool switchRateThen(uint32_t rate, const QString& what, std::function<bool(std::string&)> retry,
+                        const std::string& refusal, std::string& why);
+    // From documentUpdated(): the waiting open, once the document is at its rate.
+    void followRateSwitch();
     SendCommand send_command_;
     ReadTransport read_transport_;
 

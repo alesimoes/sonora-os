@@ -20,6 +20,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <map>
@@ -185,6 +186,11 @@ public:
     }
     // The owner of a hook's target removes it before the target goes.
     void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
+    // Whether the engine attached now runs `id` (its Hello's commands).
+    bool engineRuns(const std::string& id) const {
+        const std::vector<std::string>& have = router_.engineCommands();
+        return std::find(have.begin(), have.end(), id) != have.end();
+    }
     // From the render-path probe, on the GUI thread.
     void setRenderPath(const QString& text, bool software, bool meters_available);
 

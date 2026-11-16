@@ -63,6 +63,7 @@
 
 #include "sonora/api/bounce.h"
 #include "sonora/api/elastic.h"
+#include "sonora/api/engine_rate.h"
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
@@ -549,6 +550,19 @@ private:
     void end_loop_preview(LoopPreviewEnd why);
     std::map<std::string, uint32_t> loop_files_;
     std::string loop_preview_;
+    // engine.rate.switch (fake_engine_rate.cpp, ADR-0270), with
+    // Config::capabilities holding kCapabilityEngineRate. The real engine
+    // restarts at the rate; the fake stands for the engine that comes back:
+    // Hello's rate and an empty Untitled document at it.
+    bool rate_switch_enabled_ = false;
+    uint32_t rate_switches_ = 0;
+    bool rate_switch_command(const CommandRequest& r, std::string& why);
+
+public:
+    // Rate switches that moved the rate.
+    uint32_t rate_switches() const { return rate_switches_; }
+
+private:
     void set_editor(uint64_t insert, const PluginEditorAddress& at, PluginEditorStatus state,
                     std::string reason);
     // After a model change: an editor whose insert left the document is

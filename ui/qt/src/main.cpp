@@ -51,6 +51,7 @@
 #include "timeline_document.h"
 #include "track_view_model.h"
 #include "track_views.h"
+#include "session_rate_switch.h"
 #include "transport_model.h"
 // Only where ui/pitch is configured (the Linux build), as the pitch scenes.
 #if __has_include("sonora/ui_pitch/pitch_panel.h")
@@ -809,6 +810,7 @@ int main(int argc, char** argv) {
     io.setNamesFile(io_names_path());
     link_transport(model, session, transport);
     link_marker_locate(model, session);
+    link_rate_switch(model, session);
     session.setLayoutsFile(default_layouts_file());
     session.setMarkerViewsFile(a.opt.demo ? QString() : default_marker_views_file());
     // Quick Swipe follows the key map the operator comes from (ADR-0031 §3):

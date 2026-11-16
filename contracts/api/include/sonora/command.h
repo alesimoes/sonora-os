@@ -472,6 +472,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: encode_loop_preview_argument().
         {"loop.preview.start", CommandTarget::None, "Audition a loop", true},
         {"loop.preview.stop", CommandTarget::None, "Stop auditioning a loop"},
+        // --- the engine's sample rate (ADR-0270, protocol 92, api/engine_rate.h) ---
+        // Argument: the rate in Hz. Ok: the engine restarts at it.
+        {"engine.rate.switch", CommandTarget::None, "Restart the engine at another sample rate",
+         true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 
