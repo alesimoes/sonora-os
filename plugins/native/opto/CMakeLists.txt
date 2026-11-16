@@ -36,4 +36,9 @@ endif()
 
 # The LV2 and VST3 bundles, stereo and mono, with the key input.
 sonora_native_plugin(opto FACTORY make_opto DISPLAY "Sonora Opto" UID SNop MONO_UID SMop
-  LV2_CATEGORY "lv2:CompressorPlugin" VST3_CATEGORIES "Fx|Dynamics" SIDECHAIN TELEMETRY)
+  LV2_CATEGORY "lv2:CompressorPlugin" VST3_CATEGORIES "Fx|Dynamics" SIDECHAIN TELEMETRY
+  # Default eco has no delay line, and the cell is back at rest by the time
+  # the driver reads after the burst (the burst measured 0 of 8192 differing);
+  # the old default kept the burst in its oversampler. reset() is tested in
+  # the suite.
+  MEMORYLESS)
