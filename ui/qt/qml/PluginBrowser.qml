@@ -304,7 +304,7 @@ Item {
                   : browser.favouritesOnly && search.text.length === 0 && browser.category.length === 0
                     ? "No favourites yet: star a plugin to keep it here."
                   : search.text.length > 0 ? "No plugin matches \"" + search.text + "\"."
-                  : !browser.inserts.showAllFormats ? "No plugin fits this track. Show all formats lists the rest."
+                  : browser.inserts !== null && !browser.inserts.showAllFormats ? "No plugin fits this track. Show all formats lists the rest."
                   : "The engine found no plugins."
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textBody }
