@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// What a Bounce Mix renders (ADR-0263, protocol 90): the words source= and
+// What a Bounce Mix renders (ADR-0263, protocol 93): the words source= and
 // each= of the mix.bounce argument (bounce.h).
 //
 //   source=main                      the master mix, as before (the default)

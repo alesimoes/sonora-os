@@ -42,9 +42,21 @@ public:
     std::vector<PortInfo> ports;
     std::vector<bool> connected = std::vector<bool>(8, false);
     std::string chosen;
+    // -1: a backend that patches no outputs. Otherwise what the server
+    // links when asked, and how many links stand.
+    int outputs_linked_on_connect = -1;
+    int outputs_connected = -1;
+    int output_connects = 0;
+    std::vector<PortInfo> playback;
 
     std::vector<PortInfo> physical_capture_ports() override { return ports; }
-    std::vector<PortInfo> physical_playback_ports() override { return {}; }
+    std::vector<PortInfo> physical_playback_ports() override { return playback; }
+    int connect_outputs_in_order() override {
+        ++output_connects;
+        if (outputs_linked_on_connect > 0) outputs_connected = outputs_linked_on_connect;
+        return outputs_linked_on_connect;
+    }
+    int connected_output_count() const override { return outputs_connected; }
     bool open(const sonora::backend::BackendConfig&,
               sonora::backend::ProcessCallback&, std::string&) override {
         return true;
@@ -224,6 +236,31 @@ int test_device_setting_file() {
     return 0;
 }
 
+// The outputs are connected when none is, the refusal is said when nothing
+// could be, and a patch that stands is left alone.
+int test_outputs_are_connected_or_refused() {
+    StubBackend alsa;  // patches nothing: nothing to say
+    CHECK(sonora::connect_outputs(alsa).empty());
+
+    StubBackend none;
+    none.outputs_connected = 0;
+    none.outputs_linked_on_connect = 0;
+    CHECK(contains(sonora::connect_outputs(none), "no playback device"));
+
+    StubBackend refused = none;
+    refused.playback = {port("UMC1820", 0, true)};
+    CHECK(contains(sonora::connect_outputs(refused), "refused"));
+
+    StubBackend umc;
+    umc.outputs_connected = 0;
+    umc.outputs_linked_on_connect = 10;
+    CHECK(sonora::connect_outputs(umc).empty());
+    CHECK(umc.output_connects == 1);
+    CHECK(sonora::connect_outputs(umc).empty());
+    CHECK(umc.output_connects == 1);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -236,6 +273,7 @@ int main() {
     if (test_why_no_inputs_with_some_connected() != 0) return 1;
     if (test_why_no_inputs_with_none_connected() != 0) return 1;
     if (test_device_setting_file() != 0) return 1;
+    if (test_outputs_are_connected_or_refused() != 0) return 1;
     std::printf("test_device_policy: ok\n");
     return 0;
 }

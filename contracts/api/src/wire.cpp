@@ -408,7 +408,7 @@ bool decode(std::string_view bytes, Hello& out, std::string& error) {
         return false;
     }
     // A peer of another version is refused by its version, not by the
-    // first field whose shape changed since (output_names, protocol 91).
+    // first field whose shape changed since (output_names, protocol 94).
     if (std::string v = version_mismatch(m.protocol_version, m.state_layout_version); !v.empty()) {
         return r.fail(v);
     }

@@ -17,7 +17,7 @@ using namespace saturator;
 
 const char* const kShapes[] = {"soft", "warm", "hard"};
 const char* const kModes[] = {"saturate", "exciter"};
-const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)"};
+const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -28,7 +28,7 @@ const ParamInfo kParams[kParamCount] = {
     {"tone", "Tone", Unit::Decibel, Taper::Linear, -12.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
 };
 
 const Descriptor kDesc = {"org.sonora.saturator", "Sonora Saturator", "Distortion", 1, kParams, kParamCount, 1, 2, false};
@@ -89,7 +89,7 @@ public:
 protected:
     bool on_prepare() override {
         long q = std::lround(value(kQuality));
-        q = q < 0 ? 0 : (q > 2 ? 2 : q);
+        q = q < 0 ? 0 : (q > 3 ? 3 : q);
         factor_ = kFactors[q];
         const double passband = std::fmin(0.4535, 20000.0 / sample_rate());
         if (!os_.prepare(factor_, channels(), max_frames(), passband)) return false;

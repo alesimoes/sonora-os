@@ -20,6 +20,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <map>
@@ -163,6 +164,8 @@ public:
     void setScanCodesAreXkb(bool xkb) { xkb_scan_codes_ = xkb; }
     bool scanCodesAreXkb() const { return xkb_scan_codes_; }
     void addNotice(const QString& n);
+    // The close button on a held notice in the footer.
+    Q_INVOKABLE void dismissNotice(int index);
     // Why the last File > Open did not happen. Held, since the operator
     // asked for a session and may look away before a status line clears;
     // replaced by the next refusal and taken away by the next Open (empty).
@@ -186,6 +189,11 @@ public:
     }
     // The owner of a hook's target removes it before the target goes.
     void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
+    // Whether the engine attached now runs `id` (its Hello's commands).
+    bool engineRuns(const std::string& id) const {
+        const std::vector<std::string>& have = router_.engineCommands();
+        return std::find(have.begin(), have.end(), id) != have.end();
+    }
     // From the render-path probe, on the GUI thread.
     void setRenderPath(const QString& text, bool software, bool meters_available);
 
@@ -247,7 +255,14 @@ public:
     // Measurement hooks; null when not measuring.
     void setTickStats(TickStats* s) { stats_ = s; }
 
-    int trackCount() const { return static_cast<int>(engine_.info().track_count); }
+    // The inputs, read as "N tracks" by Preferences and the latency window;
+    // the engine's track_count is its capacity (ADR-0271). An engine older
+    // than that sent no input_count apart from its tracks.
+    int trackCount() const {
+        const EngineInfo& i = engine_.info();
+        return static_cast<int>(i.input_count != 0 ? std::min(i.input_count, i.track_count)
+                                                   : i.track_count);
+    }
     QString formatText() const;
     QString profileName() const;
     QString transportText() const { return transport_text_; }
@@ -416,6 +431,8 @@ signals:
     void tracksChanged();
     void engineAliveChanged();
     void statusChanged();
+    // Every say(), the same message again included: the toasts count repeats.
+    void said(const QString& message);
     void noticesChanged();
     void alertChanged();
     void recoveryChanged();

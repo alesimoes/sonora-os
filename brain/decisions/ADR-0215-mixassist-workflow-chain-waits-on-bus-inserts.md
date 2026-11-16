@@ -1,6 +1,6 @@
 # ADR-0215: Mix assistant workflow — the mix-bus chain waits on bus inserts
 
-Status: Proposed (2026-11-14)
+Status: Superseded by ADR-0252 (2026-11-15)
 
 ## Context
 The mix planners (gain staging, bus structure, parallel compression, saturation,

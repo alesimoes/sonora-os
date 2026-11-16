@@ -67,6 +67,12 @@ add_executable(test_api_loop_preview tests/test_loop_preview_wire.cpp)
 target_link_libraries(test_api_loop_preview PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_loop_preview COMMAND test_api_loop_preview)
 
+# The engine switched to a session's rate (ADR-0270, protocol 92): the
+# argument's refusals, the fake engine's switch and its refusal over a take.
+add_executable(test_api_engine_rate tests/test_engine_rate_wire.cpp)
+target_link_libraries(test_api_engine_rate PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_engine_rate COMMAND test_api_engine_rate)
+
 # The blocked-by-operator marker on PluginInfo::refusal (ADR-0065).
 add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)
 target_link_libraries(test_plugin_refusal PRIVATE sonora_api)

@@ -6,9 +6,14 @@ add_library(sonora_interchange STATIC
   src/aaf_import.cpp
   src/aaf_map.cpp
   src/aaf_map_util.cpp
+  src/aaf_place.cpp
+  src/aaf_stereo.cpp
+  src/stereo_names.cpp
+  src/aaf_mix.cpp
   src/aaf_rational.cpp
   src/convert.cpp
   src/essence_lookup.cpp
+  src/foreign_import.cpp
   src/session_io.cpp
   src/smf_export.cpp
   src/smf_import.cpp
@@ -32,6 +37,15 @@ target_link_libraries(test_aaf_contract PRIVATE sonora_interchange)
 target_include_directories(test_aaf_contract PRIVATE tests)
 add_test(NAME aaf_contract COMMAND test_aaf_contract)
 
+# File > Import > Session's library call: support list, refusals, fixtures.
+add_executable(test_foreign_import tests/test_foreign_import.cpp)
+target_link_libraries(test_foreign_import PRIVATE sonora_interchange)
+target_compile_definitions(test_foreign_import PRIVATE
+  SONORA_AAF_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/aaf"
+  SONORA_PTX_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ptx/tests/fixtures")
+add_test(NAME interchange_foreign_import COMMAND test_foreign_import)
+set_tests_properties(interchange_foreign_import PROPERTIES SKIP_RETURN_CODE 77)
+
 add_executable(test_essence_lookup tests/test_essence_lookup.cpp)
 target_link_libraries(test_essence_lookup PRIVATE sonora_interchange)
 target_include_directories(test_essence_lookup PRIVATE src)
@@ -43,6 +57,19 @@ add_executable(test_aaf_map tests/test_aaf_map.cpp)
 target_link_libraries(test_aaf_map PRIVATE sonora_interchange)
 target_include_directories(test_aaf_map PRIVATE src)
 add_test(NAME aaf_map COMMAND test_aaf_map)
+
+# The mix half: fader, pan, mute, solo, automation, clip gain lines, curves,
+# stereo and missing media, on hand-built documents.
+add_executable(test_aaf_mix_map tests/test_aaf_mix_map.cpp)
+target_link_libraries(test_aaf_mix_map PRIVATE sonora_interchange)
+target_include_directories(test_aaf_mix_map PRIVATE src)
+add_test(NAME aaf_mix_map COMMAND test_aaf_mix_map)
+
+# Pro Tools stereo tracks (two mono slots) fold into one 2-channel track.
+add_executable(test_aaf_stereo_pairs tests/test_aaf_stereo_pairs.cpp)
+target_link_libraries(test_aaf_stereo_pairs PRIVATE sonora_interchange)
+target_include_directories(test_aaf_stereo_pairs PRIVATE src)
+add_test(NAME aaf_stereo_pairs COMMAND test_aaf_stereo_pairs)
 
 # libaaf (GPL-2.0-or-later) reads the AAF container. Optional and never fetched: with
 # the option off, sonora-convert says so and exits 1 instead of importing

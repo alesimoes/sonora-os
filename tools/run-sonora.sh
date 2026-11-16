@@ -7,6 +7,7 @@
 #   tools/run-sonora.sh --backend fake      # no audio server needed
 #   tools/run-sonora.sh --ui tui            # the terminal interface instead
 #   tools/run-sonora.sh -- --demo           # anything after -- goes to the UI
+#   tools/run-sonora.sh --max-tracks 256    # engine track capacity (default 128)
 #
 # Backends: jack, which on PipeWire runs through pw-jack; fake, an 18-input
 # UMC1820 stand-in with a distinct tone per input and no audio server at
@@ -29,7 +30,10 @@ ui=qt
 # Empty: a new session in its own Untitled folder under ~/Sessions
 # (ADR-0018 §3); --dir starts in that folder instead.
 dir=""
-tracks=auto
+# Empty: a new session starts with no tracks, Master only; --tracks N|auto
+# makes them at start, as the acceptance scripts do.
+tracks=""
+max_tracks=""
 ui_args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -37,8 +41,9 @@ while [[ $# -gt 0 ]]; do
     --ui) ui="$2"; shift 2 ;;
     --dir) dir="$2"; shift 2 ;;
     --tracks) tracks="$2"; shift 2 ;;
+    --max-tracks) max_tracks="$2"; shift 2 ;;
     --) shift; ui_args=("$@"); break ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "run-sonora: unknown option $1 (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -76,7 +81,9 @@ if [[ -d "$BUILD/native/lv2" ]]; then
 fi
 export SONORA_KEYMAP_DIR="${SONORA_KEYMAP_DIR:-$ROOT/keymaps}"
 
-engine_cmd=("$ENGINE" --backend "$backend" --tracks "$tracks" --headless)
+engine_cmd=("$ENGINE" --backend "$backend" --headless)
+if [[ -n "$tracks" ]]; then engine_cmd+=(--tracks "$tracks"); fi
+if [[ -n "$max_tracks" ]]; then engine_cmd+=(--max-tracks "$max_tracks"); fi
 if [[ -n "$dir" ]]; then engine_cmd+=(--dir "$dir"); else engine_cmd+=(--sessions "$HOME/Sessions"); fi
 if [[ "$backend" == jack ]] && command -v pw-jack >/dev/null; then
   # PipeWire's libjack, whichever libjack the binary was linked against.

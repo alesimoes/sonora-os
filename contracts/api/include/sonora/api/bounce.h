@@ -32,7 +32,7 @@
 // A lossy file is encoded from the float render, so format and dither do not
 // apply to it; Opus is always 48 kHz and Ogg Vorbis keeps the session's rate,
 // so a rate is refused with them, as is a bitrate with a lossless file.
-// Protocol 90 (ADR-0263): file=mp3, its bitrate (320, 256 or 192 kb/s CBR;
+// Protocol 93 (ADR-0263): file=mp3, its bitrate (320, 256 or 192 kb/s CBR;
 // absent: 320) or vbr=0|2 (LAME V0/V2) instead, and source= / each=
 // (bounce_source.h). An MP3 keeps the session's rate, so rate= is refused
 // with it too; an engine built without LAME refuses mp3 by name.

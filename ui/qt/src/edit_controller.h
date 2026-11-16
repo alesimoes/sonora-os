@@ -158,7 +158,28 @@ struct Selection {
 enum class HitZone {
     None, Lane, Body, Select, TrimStart, TrimEnd, FadeIn, FadeOut, Automation,
     LoopHandle,   // a selected clip's bottom-right corner: drag past it to loop (ADR-0098 4a)
+    Crossfade,    // the lower half of a cut between butted clips, Smart Tool: drag to crossfade
     TakeLane   // a take lane under the track: Hit::lane, and its region if one is there
+};
+
+// What the selection would fade: across one cut a crossfade, over a region's
+// start or end a fade. `edge` is the cut or the region's end that is faded;
+// `length` and `align` read off the selection; `existing` says one is already
+// there (its shape in `shape`), which the dialog may change or remove.
+struct FadeTarget {
+    enum class Kind { None, FadeIn, FadeOut, Crossfade };
+    Kind kind = Kind::None;
+    model::Id left = 0, right = 0;  // a fade's region is `left`
+    model::Frames edge = 0, length = 0;
+    model::Align align = model::Align::Centre;
+    model::FadeShape shape = model::FadeShape::Linear;
+    bool existing = false;
+};
+// The Fades dialog's choice: a zero length keeps the selection's own.
+struct FadeSettings {
+    model::FadeShape shape = model::FadeShape::Linear;
+    model::Frames length = 0;
+    model::Align align = model::Align::Centre;
 };
 
 struct Hit {
@@ -176,7 +197,7 @@ struct Drag {
     // Swipe: a range dragged across a take lane (`lane` its playlist).
     // Pencil: the Pencil on a clip's waveform at sample zoom (ADR-0096).
     enum class Kind { None, Move, TrimStart, TrimEnd, Range, FadeIn, FadeOut, Point, Stroke, Swipe,
-                      Pencil, Loop };
+                      Pencil, Loop, Crossfade };
     Kind kind = Kind::None;
     model::Id lane = 0;
     // An automation gesture: its lane (-1 for the others); the point it
@@ -467,6 +488,12 @@ public:
     // A crossfade longer than the handles at the cut is shortened to them
     // (ADR-0021): true, with `why` saying what was made instead.
     bool fade_selection(std::string& why);
+    // The Fades dialog (edit_fade_dialog.cpp): what the selection would fade,
+    // the same done with the dialog's shape, length and alignment, and the
+    // fade or crossfade there taken away. Refusals are fade_selection's.
+    bool fade_target(FadeTarget& out, std::string& why) const;
+    bool apply_fades(const FadeSettings& s, std::string& why);
+    bool remove_fades(std::string& why);
     model::FadeShape fade_shape() const { return fade_shape_; }
     model::FadeShape crossfade_shape() const { return crossfade_shape_; }
     void set_fade_shape(model::FadeShape s) { fade_shape_ = s; }
@@ -879,6 +906,13 @@ private:
                          std::string& why);
     // Clear on a range that is exactly one fade or crossfade removes it.
     bool clear_fade_at_selection(bool& done, std::string& why);
+    // The Smart Tool's crossfade drag (edit_crossfade_drag.cpp), from a cut
+    // between butted clips: the press, the move and the release that makes it.
+    bool cut_zone(int row, const model::Region& r, double x, double x0, double x1) const;
+    bool press_crossfade(const Hit& h, double x);
+    void move_crossfade(double x);
+    bool release_crossfade(const Drag& d, std::string& why);
+    bool reshape_fade(const FadeTarget& t, model::FadeShape shape, std::string& why);
     // The tracks and range a clipboard edit acts on.
     struct Span {
         int first = -1, count = 0;

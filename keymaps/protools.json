@@ -157,6 +157,7 @@
       "comment": "Not listed in Avid's Shortcuts Guide; macOS convention."
     },
     "ctrl+b": "edit.clear",
+    "ctrl+f": "edit.fades",
     "ctrl+alt+w": {
       "command": "automation.write_selection",
       "origin": "sonora",

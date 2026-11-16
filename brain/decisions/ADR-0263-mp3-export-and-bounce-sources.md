@@ -17,7 +17,7 @@
 - §2: LAME (libmp3lame, LGPL-2.0-or-later) is linked dynamically only.
 - §3: `SONORA_MP3=AUTO|ON|OFF`; static and MSVC builds default to OFF and
   refuse `file=mp3` by name.
-- §4: protocol 90: `file=mp3`, `bitrate=` 320/256/192 for MP3, `vbr=0|2`,
+- §4: protocol 93: `file=mp3`, `bitrate=` 320/256/192 for MP3, `vbr=0|2`,
   `source=main|output:<ids>|tracks:<ids>`, `each=1`, capability
   `mix.bounce.source`.
 - §5: the interface gates on the capability, never on the version number.
@@ -59,7 +59,7 @@ written. ON on MSVC requires a dynamic LAME DLL shipped beside the executable
 with its LGPL notice. Windows releases exclude MP3 until the owner picks a
 DLL package.
 
-## §4 Wire (protocol 90)
+## §4 Wire (protocol 93)
 
 Additive words on `mix.bounce` (`contracts/api/include/sonora/api/bounce.h`,
 `bounce_source.h`):

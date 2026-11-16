@@ -28,7 +28,13 @@
 //
 // Latency is the sum of the stages' (the limiter's look-ahead and
 // true-peak guard, the saturator's oversampler), reported exactly and fixed
-// at prepare().
+// at prepare(). The "Latency" choice (reconfigures) sets them together:
+// "zero latency" (the default) runs the saturator at the session rate and
+// the limiter without look-ahead, so the ceiling is a sample-peak one;
+// "true-peak look-ahead" runs the saturator at eco (2x) and the limiter
+// with its look-ahead and true-peak guard, the ceiling in dBTP, at the
+// latency of those stages. A session saved before the choice existed
+// loads as "true-peak look-ahead" (ParamInfo::absent_value), as it ran.
 #pragma once
 
 #include <memory>
@@ -62,6 +68,7 @@ enum : std::uint32_t {
     kLimitRelease,
     kTargetLufs,
     kAutoLevel,
+    kLatency,  // appended: 0 zero latency (default), 1 true-peak look-ahead
     kParamCount,
 };
 constexpr double kLowShelfHz = 100.0;

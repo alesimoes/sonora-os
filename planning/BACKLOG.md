@@ -3240,3 +3240,50 @@ Harness follow-ups from the review of PR #725 (2026-11-13), for the coordinator'
 - [ ] logic.stem_split: split Main.qml and main.cpp by domain; a region-level context menu for "Split into stems" (#847)
 - [ ] time.pitch: key binding and command id for the Note Pitch panel (touches contracts/api); read_mono chunking (#858 review)
 - [ ] interchange: essence_lookup test for extra_dir ordering; copy_essence when from == to (#857 review)
+
+## Follow-ups (chore 2026-11-16)
+
+Done on 2026-11-15/16 (from the PR bodies):
+
+- [x] ui.track_input_selector: pick a track's input on the Edit header and the Mix strip (#865)
+- [x] ui.import_foreign_session: File > Import > Session (.ptx, .aaf, .omf, .mid), native file dialog, compact import sheet, readable failures (#895, #896)
+- [x] ptx import: missing audio pauses for Skip/Stop, searched by name and reported (#897); overlapping clips get a crossfade (#898)
+- [x] ptx import: stereo tracks fold into one 2-channel track, Pro Tools clip names (#904)
+- [x] ptx import: drop libptformat crossfade-misread clips by family ownership, listed in the report (#908, #909)
+- [x] aaf import: full mix (fader, pan, mute, solo, automation, clip gain lines, curves, stereo) and missing-media scan (#905)
+- [x] aaf import: source length from the copied file so clips draw waveforms (#910); Pro Tools stereo tracks fold into one 2-channel track (#911)
+- [x] engine.rate.switch: open a session at its own sample rate (ADR-0270, protocol 92), on a stock PipeWire (#899, #900)
+- [x] engine.track_capacity follow-ups (RT audit #903): loop change and locate never wait on 128 tracks, idle tracks cost ~nothing (#907)
+- [x] ui: notifications as toasts, bell + popover, condition chip; no full-width bars (#917)
+- [x] test(core): automatic delay compensation as a null test over every routing, ADR-0012 section 7.3 (#918)
+- [x] ui: Mix window scrolling, Fades dialog (Ctrl+F), Smart Tool crossfade drag (#913, #906)
+
+Open, from today's reviews:
+
+- [ ] session Hello carries the document track count explicitly (#903/#907 review)
+- [ ] a stale idle meter after a track goes idle (#903/#907 review)
+- [ ] gain ramp when a track returns from idle (#903/#907 review)
+- [ ] conformance test: exact input count (#903/#907 review)
+- [ ] test rig for the add-track-past-capacity refusal (#903/#907 review)
+- [ ] audio.device: a manual all-disconnected is overridden by housekeeping (#912 review)
+- [ ] audio.device: playback_device is never set; wire the #887 chooser (#912 review)
+- [ ] audio.device: a notice for the HDMI fallback (#912 review)
+- [ ] ui: per-track applied compensation shown in the UI (needs a state_block amendment to its owner) (#918)
+- [ ] engine: low-latency input monitoring, ADR-0012 section 1.5 (#918)
+- [ ] native saturator/tape/tube: "off" aliasing (#919 review)
+- [ ] native limiter: instant sample-peak only (#919 review)
+- [ ] ui: create a VCA or folder from Ctrl-picked tracks (#914 review)
+- [ ] ui: Move Up/Down moves the whole selection (#914 review)
+- [ ] ui: the Groups list open state is saved (#914 review)
+- [ ] ptx import: post the libptformat upstream issue (draft in #909); waits on the owner; then update the libptformat pin and the same-start flag stops firing
+- [ ] plugins.response-graphs slice A: engine/analysis data for the response graphs (planning/plans/plugins.response-graphs.md, #921, ADR-0272)
+- [ ] plugins.response-graphs slice B: wire and state for the graph data (same plan)
+- [ ] plugins.response-graphs slice C: the views, from the spec and mockups of #922 (same plan)
+- [ ] plugins.response-graphs slice D: native editors show the live graphs, with screenshots (same plan)
+- [ ] ui: StemSplitDialog prints null property errors at startup
+- [ ] ui_comping: test_comping.cpp:577 is red; find the cause (not "fix" the check)
+- [ ] ui_tracks: test_tracks.cpp:293 is red; find the cause (not "fix" the check)
+- [ ] ui: a manual "Combine to stereo" command for two mono tracks (the owner may want it)
+- [ ] engine.rate.switch: clear a stale clock.force-rate when the engine starts; split engine/app/src/main.cpp and ui/qt/src/session_model.h in their own refactor PR (#899)
+- [ ] ui.import_foreign_session: per-file progress for .ptx media copy and a cancel for the worker (the library has no cancel hook) (#895)
+- [ ] ptx import: pair `X L` / `X R` names; playlist, volume and pan need AAF (#904)
