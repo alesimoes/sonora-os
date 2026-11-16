@@ -91,6 +91,17 @@ bool copy_essence(const std::string& aaf, const std::string& dest, const model::
     return true;
 }
 
+// Pro Tools opens a session with the audio it cannot find left out; so does
+// this: a file that is nowhere under the AAF's folder is a gap, not an error.
+AafMediaProbe media_probe_for(const std::string& aaf) {
+    const fs::path dir = fs::absolute(fs::path(aaf)).parent_path();
+    return [dir](const std::string& path) {
+        fs::path from;
+        std::string detail;
+        return find_essence(dir, path, from, detail) != EssenceFind::Missing;
+    };
+}
+
 bool aaf_import(const std::string& in, const std::string& dest, model::Snapshot& snap,
                 ConversionReport& report, std::string& error, const ForeignProgress& progress) {
     std::unique_ptr<AafReader> reader(make_libaaf_reader());
@@ -103,6 +114,7 @@ bool aaf_import(const std::string& in, const std::string& dest, model::Snapshot&
         error = in + ": not an AAF file";
         return false;
     }
+    importer.set_media_probe(media_probe_for(in));
     return importer.read(in, snap, report, error) && copy_essence(in, dest, snap, error, progress) &&
            write_session(dest, snap, report, error);
 }
@@ -125,6 +137,21 @@ bool omf_import(const std::string& in, const std::string& dest, model::Snapshot&
 }
 
 }  // namespace
+
+bool aaf_missing_media(const std::string& in, std::vector<std::string>& missing,
+                       std::string& error) {
+    missing.clear();
+    std::unique_ptr<AafReader> reader(make_libaaf_reader());
+    if (!reader) {
+        error = "built without AAF support (CMake option SONORA_WITH_LIBAAF is off)";
+        return false;
+    }
+    AafImporter importer(reader.get());
+    importer.set_media_probe(media_probe_for(in), &missing);
+    model::Snapshot snap;
+    ConversionReport report;
+    return importer.read(in, snap, report, error);
+}
 
 bool import_by_extension(const std::string& in, const std::string& dest, model::Snapshot& snap,
                          ConversionReport& report, std::string& error,

@@ -6,12 +6,16 @@
 #include <unordered_map>
 
 #include "aaf_map_util.h"
+#include "aaf_mix.h"
 #include "aaf_rational.h"
 
 namespace sonora::interchange {
 namespace {
 
 using model::Frames;
+using aaf_detail::apply_strip;
+using aaf_detail::clip_gain_line;
+using aaf_detail::fade_shape;
 using aaf_detail::generated_umid;
 using aaf_detail::length_of;
 using aaf_detail::path_ok;
@@ -31,8 +35,9 @@ struct SlotState {
 
 class Mapper {
 public:
-    Mapper(const AafDocument& d, std::uint32_t rate, ConversionReport& r, std::string& e)
-        : doc_(d), rate_(rate), report_(r), error_(e) {}
+    Mapper(const AafDocument& d, std::uint32_t rate, ConversionReport& r, std::string& e,
+           const AafMapOptions& o)
+        : doc_(d), rate_(rate), report_(r), error_(e), options_(o) {}
 
     bool run(model::Snapshot& out) {
         for (const std::string& u : doc_.unmapped) report_.dropped.push_back(u);
@@ -52,6 +57,7 @@ public:
             error_ = "AAF file holds no composition track: nothing to import";
             return false;
         }
+        report_missing();
         return assemble(out, first_name, std::move(tracks), std::move(mix), std::move(markers));
     }
 
@@ -60,9 +66,38 @@ private:
     std::uint32_t rate_;
     ConversionReport& report_;
     std::string& error_;
+    const AafMapOptions& options_;
     model::Id next_id_ = 1;
     std::vector<model::Source> sources_;
     std::unordered_map<std::string, std::size_t> by_mob_;
+    // Source mobs whose file is not on disk, by MobID: the clips that used
+    // them are left out and counted.
+    struct MissingMedia {
+        std::string name;
+        int clips = 0;
+    };
+    std::unordered_map<std::string, MissingMedia> missing_;
+    std::vector<std::string> missing_order_;  // MobIDs, in file order
+
+    void note_missing_source(const AafMob& mob, const std::string& path) {
+        std::string name = path.substr(path.find_last_of('/') + 1);
+        if (name.empty()) name = mob.name;
+        missing_[mob.mob_id] = {name, 0};
+        missing_order_.push_back(mob.mob_id);
+        if (options_.missing &&
+            std::find(options_.missing->begin(), options_.missing->end(), name) ==
+                options_.missing->end()) {
+            options_.missing->push_back(name);
+        }
+    }
+
+    void report_missing() {
+        for (const std::string& id : missing_order_) {
+            const MissingMedia& m = missing_[id];
+            report_.dropped.push_back("Missing audio: " + m.name + " (" + std::to_string(m.clips) +
+                                      (m.clips == 1 ? " clip" : " clips") + " skipped)");
+        }
+    }
 
     model::Id take_id() { return next_id_++; }
 
@@ -123,7 +158,9 @@ private:
             ++n;
             model::Source s;
             s.id = take_id();
-            s.channels = static_cast<std::uint16_t>(std::max<std::size_t>(1, mob.slots.size()));
+            s.channels = static_cast<std::uint16_t>(
+                std::max<std::size_t>(1, mob.channels > 0 ? static_cast<std::size_t>(mob.channels)
+                                                          : mob.slots.size()));
             s.kind = model::SourceKind::Imported;
             s.umid = umid_from(mob.mob_id);
             const std::string label = "source " + (mob.name.empty() ? std::to_string(n) : mob.name);
@@ -133,6 +170,10 @@ private:
                 report_.approximated.push_back(label + ": no usable UMID, one was generated");
             }
             s.path = source_path(mob, n, label);
+            if (options_.media_present && !options_.media_present(s.path)) {
+                note_missing_source(mob, s.path);
+                continue;
+            }
             for (const AafSlot& slot : mob.slots) {
                 std::int64_t total = 0;
                 for (const AafComponent& c : slot.clips) total += length_of(c);
@@ -191,12 +232,7 @@ private:
                   std::vector<std::shared_ptr<const model::TrackEdit>>& tracks,
                   model::MixState& mix, model::MarkerList& markers) {
         const std::string label = "slot " + (slot.name.empty() ? mob.name : slot.name);
-        std::uint16_t channels = 1;
-        for (const AafComponent& c : slot.clips) {
-            const auto* clip = std::get_if<AafSourceClip>(&c);
-            const auto it = clip ? by_mob_.find(clip->mob_id) : by_mob_.end();
-            if (it != by_mob_.end()) channels = std::max(channels, sources_[it->second].channels);
-        }
+        const std::uint16_t channels = slot_channels(slot);
         model::Playlist pl;
         pl.id = take_id();
         pl.name = "Main";
@@ -220,9 +256,63 @@ private:
         model::TrackMix tm;
         tm.track = track->id;
         for (std::uint16_t c = 0; c < channels; ++c) tm.input.push_back(c);
+        bool ok = true;
+        const Frames track_frames = conv(slot_length(slot), slot.edit_rate, label + " length", ok);
+        if (!ok) return false;
+        apply_strip(slot, track_frames, label, tm, *track, report_);
         mix.tracks.push_back(std::move(tm));
         tracks.push_back(std::move(track));
         return map_markers(slot, label, markers);
+    }
+
+    static std::int64_t slot_length(const AafSlot& slot) {
+        std::int64_t total = 0;
+        for (const AafComponent& c : slot.clips) total += length_of(c);
+        return total;
+    }
+
+    // What the track plays: its declared format (a stereo track stays
+    // stereo), or the widest clip on it.
+    std::uint16_t slot_channels(const AafSlot& slot) const {
+        std::size_t n = std::max(1, slot.channels);
+        for (const AafComponent& c : slot.clips) {
+            const auto* clip = std::get_if<AafSourceClip>(&c);
+            if (!clip) continue;
+            if (!clip->channel_sources.empty()) {
+                n = std::max(n, clip->channel_sources.size());
+                continue;
+            }
+            const auto it = by_mob_.find(clip->mob_id);
+            if (it != by_mob_.end()) n = std::max<std::size_t>(n, sources_[it->second].channels);
+        }
+        return static_cast<std::uint16_t>(n);
+    }
+
+    enum class Resolve { Ok, Missing, Unknown };
+
+    // The channels `clip` plays, as (mob, channel) pairs. Missing when a
+    // source file is not on disk (counted once for the clip); Unknown when a
+    // mob is not in the file at all.
+    Resolve resolve_clip(const AafSourceClip& clip, std::vector<AafChannelSource>& list) {
+        list = clip.channel_sources;
+        if (list.empty()) {
+            const auto it = by_mob_.find(clip.mob_id);
+            if (it != by_mob_.end()) {
+                for (std::uint16_t c = 0; c < sources_[it->second].channels; ++c)
+                    list.push_back({clip.mob_id, c});
+            } else {
+                list.push_back({clip.mob_id, 0});
+            }
+        }
+        for (const AafChannelSource& cs : list) {
+            const auto m = missing_.find(cs.mob_id);
+            if (m != missing_.end()) {
+                ++m->second.clips;
+                return Resolve::Missing;
+            }
+            if (by_mob_.find(cs.mob_id) == by_mob_.end()) return Resolve::Unknown;
+        }
+        return Resolve::Ok;
     }
 
     bool map_markers(const AafSlot& slot, const std::string& label, model::MarkerList& markers) {
@@ -256,8 +346,10 @@ private:
             const auto* clip = std::get_if<AafSourceClip>(&slot.clips[i]);
             if (!clip || len == 0) continue;
             const std::string what = label + " clip " + std::to_string(i);
-            const auto it = by_mob_.find(clip->mob_id);
-            if (it == by_mob_.end()) {
+            std::vector<AafChannelSource> list;
+            const Resolve found = resolve_clip(*clip, list);
+            if (found == Resolve::Missing) continue;  // counted, one line at the end
+            if (found == Resolve::Unknown) {
                 report_.dropped.push_back(
                     what + ": " +
                     (clip->mob_id.empty() ? std::string("it names no source mob")
@@ -274,28 +366,40 @@ private:
                 report_.dropped.push_back(what + ": it rounds to an empty or negative span");
                 continue;
             }
-            model::Source& src = sources_[it->second];
             model::Region r;
             r.id = take_id();
-            r.name = src.path.substr(src.path.find_last_of('/') + 1);
             r.position = a;
             r.length = b - a;
             r.source_offset = off;
-            for (std::uint16_t c = 0; c < channels; ++c) {
-                r.channels.push_back({src.id, std::min<std::uint16_t>(c, src.channels - 1)});
-            }
-            if (src.channels != channels) {
-                report_.approximated.push_back(
-                    what + ": the source has " + std::to_string(src.channels) +
-                    " channel(s) and the track " + std::to_string(channels) +
-                    "; the last source channel is repeated");
-            }
-            src.length = std::max(src.length, off + r.length);
+            bind_channels(r, list, channels, what);
             if (clip->gain_db) apply_gain(r, *clip->gain_db, what);
+            if (clip->gain_envelope)
+                r.gain_line = clip_gain_line(*clip->gain_envelope, off, r.length, what, report_);
+            r.mute = clip->mute;
             st.placed[i] = {true, pl.regions.size()};
             pl.regions.push_back(std::move(r));
         }
         return true;
+    }
+
+    // One source channel per track channel; a clip with fewer channels than
+    // the track repeats its last, and says so.
+    void bind_channels(model::Region& r, const std::vector<AafChannelSource>& list,
+                       std::uint16_t channels, const std::string& what) {
+        for (std::uint16_t c = 0; c < channels; ++c) {
+            const AafChannelSource& cs = list[std::min<std::size_t>(c, list.size() - 1)];
+            model::Source& src = sources_[by_mob_.at(cs.mob_id)];
+            r.channels.push_back({src.id, std::min<std::uint16_t>(cs.channel, src.channels - 1)});
+            src.length = std::max(src.length, r.source_offset + r.length);
+        }
+        if (list.size() != channels) {
+            report_.approximated.push_back(what + ": the clip has " + std::to_string(list.size()) +
+                                           " channel(s) and the track " +
+                                           std::to_string(channels) +
+                                           "; the last source channel is repeated");
+        }
+        const model::Source& first = sources_[by_mob_.at(list.front().mob_id)];
+        r.name = first.path.substr(first.path.find_last_of('/') + 1);
     }
 
     void apply_gain(model::Region& r, double db, const std::string& what) {
@@ -335,7 +439,7 @@ private:
             }
             if (t->length == 0) continue;
             if (!add_crossfade(slot, what, pl, st, st.placed[i - 1].region,
-                               st.placed[i + 1].region, before_u, after_u, pool)) {
+                               st.placed[i + 1].region, before_u, after_u, pool, t->curve)) {
                 return false;
             }
         }
@@ -345,7 +449,7 @@ private:
     // False only for an error; a crossfade that cannot be placed is a report line.
     bool add_crossfade(const AafSlot& slot, const std::string& what, model::Playlist& pl,
                        SlotState& st, std::size_t li, std::size_t ri, std::int64_t before_u,
-                       std::int64_t after_u, const model::SourcePool& pool) {
+                       std::int64_t after_u, const model::SourcePool& pool, AafCurve curve) {
         bool ok = true;
         const Frames before = conv(before_u, slot.edit_rate, what + " before the cut", ok);
         const Frames after = conv(after_u, slot.edit_rate, what + " after the cut", ok);
@@ -360,6 +464,7 @@ private:
         x.left = l.id;
         x.right = r.id;
         x.length = before + after;
+        x.shape = fade_shape(curve, true, what, report_);
         if (x.length <= 0) return true;
         if (before == 0) {
             x.align = model::Align::Post;
@@ -411,6 +516,7 @@ private:
                     report_.approximated.push_back(what + ": fade-in replaced by the crossfade");
                 } else {
                     r.fade_in.length = conv(clip->fade_in->length, slot.edit_rate, what + " in", ok);
+                    r.fade_in.shape = fade_shape(clip->fade_in->curve, false, what + " in", report_);
                 }
             }
             if (clip->fade_out) {
@@ -419,6 +525,7 @@ private:
                 } else {
                     r.fade_out.length =
                         conv(clip->fade_out->length, slot.edit_rate, what + " out", ok);
+                    r.fade_out.shape = fade_shape(clip->fade_out->curve, false, what + " out", report_);
                 }
             }
             if (!ok) return false;
@@ -443,13 +550,13 @@ private:
 }  // namespace
 
 bool map_aaf(const AafDocument& doc, std::uint32_t sample_rate, model::Snapshot& out,
-             ConversionReport& report, std::string& error) {
+             ConversionReport& report, std::string& error, const AafMapOptions& options) {
     if (sample_rate == 0) {
         error = "the session sample rate is 0";
         return false;
     }
     ConversionReport local;
-    Mapper m(doc, sample_rate, local, error);
+    Mapper m(doc, sample_rate, local, error, options);
     if (!m.run(out)) return false;
     report.dropped.insert(report.dropped.end(), local.dropped.begin(), local.dropped.end());
     report.approximated.insert(report.approximated.end(), local.approximated.begin(),

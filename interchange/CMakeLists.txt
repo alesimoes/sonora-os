@@ -6,6 +6,7 @@ add_library(sonora_interchange STATIC
   src/aaf_import.cpp
   src/aaf_map.cpp
   src/aaf_map_util.cpp
+  src/aaf_mix.cpp
   src/aaf_rational.cpp
   src/convert.cpp
   src/essence_lookup.cpp
@@ -53,6 +54,13 @@ add_executable(test_aaf_map tests/test_aaf_map.cpp)
 target_link_libraries(test_aaf_map PRIVATE sonora_interchange)
 target_include_directories(test_aaf_map PRIVATE src)
 add_test(NAME aaf_map COMMAND test_aaf_map)
+
+# The mix half: fader, pan, mute, solo, automation, clip gain lines, curves,
+# stereo and missing media, on hand-built documents.
+add_executable(test_aaf_mix_map tests/test_aaf_mix_map.cpp)
+target_link_libraries(test_aaf_mix_map PRIVATE sonora_interchange)
+target_include_directories(test_aaf_mix_map PRIVATE src)
+add_test(NAME aaf_mix_map COMMAND test_aaf_mix_map)
 
 # libaaf (GPL-2.0-or-later) reads the AAF container. Optional and never fetched: with
 # the option off, sonora-convert says so and exits 1 instead of importing
