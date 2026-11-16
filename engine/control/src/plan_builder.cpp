@@ -408,10 +408,13 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     // Output paths (ADR-0060): the pair a bus plays on, past the device's
     // outputs or not (the session writes a missing output nowhere).
     std::vector<uint16_t> bus_hardware(bus_count, kNoHardware);
+    std::vector<uint8_t> bus_hardware_width(bus_count, 2);
     for (uint32_t b = 0; b < bus_count; ++b) {
         if (buses[b].hardware != model::kNoHardwareOut) bus_hardware[b] = buses[b].hardware;
+        bus_hardware_width[b] = buses[b].hardware_width;
     }
     mix.bus_hardware = bus_hardware.data();
+    mix.bus_hardware_width = bus_hardware_width.data();
     // ADR-0244: a return's chain and the Master's, bound as a track's.
     const auto has_active = [](const std::vector<model::Insert>& list) {
         return std::any_of(list.begin(), list.end(),

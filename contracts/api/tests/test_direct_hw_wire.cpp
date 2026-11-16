@@ -32,6 +32,7 @@ void hello_names() {
     CHECK(kProtocolVersion >= 91);
     Hello h;
     h.protocol_version = kProtocolVersion;
+    h.state_layout_version = kStateLayoutVersion;
     h.output_count = 3;
     h.output_names = {"Main L", "", "Line \xC3\xA9 3"};
     std::string bytes, error;
@@ -39,6 +40,16 @@ void hello_names() {
     Hello back;
     CHECK(wire::decode(bytes, back, error));
     CHECK(back.output_count == 3 && back.output_names == h.output_names);
+
+    // A protocol 90 engine sends no names: refused by its version, by name.
+    Hello old = h;
+    old.protocol_version = 90;
+    old.output_count = 0;
+    old.output_names.clear();
+    wire::encode(old, bytes);
+    bytes.resize(bytes.size() - 4);   // its Hello ends at output_count
+    CHECK(!wire::decode(bytes, back, error));
+    CHECK(error.find("protocol version 90") != std::string::npos);
 
     h.output_names.pop_back();
     wire::encode(h, bytes);
