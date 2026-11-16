@@ -200,6 +200,35 @@ int main() {
             ++failures;
         }
     }
+    // ADR-0251: pitch.edit is in the catalogue, so a profile may bind it and
+    // load, and neither shipped profile binds it (no published key to cite).
+    {
+        KeyMap own;
+        std::string err;
+        if (find_command("pitch.edit") == nullptr ||
+            !KeyMap::load_string(R"({"name":"t","bindings":{"ctrl+alt+shift+p":"pitch.edit"}})",
+                                 "pitch.edit test", own, err)) {
+            std::fprintf(stderr, "FAIL pitch.edit does not resolve: %s\n", err.c_str());
+            ++failures;
+        }
+        KeyMap bad;
+        if (KeyMap::load_string(R"({"name":"t","bindings":{"ctrl+alt+shift+p":"pitch.edit.nope"}})",
+                                "typo", bad, err)) {
+            std::fprintf(stderr, "FAIL a misspelled pitch command loaded\n");
+            ++failures;
+        }
+        for (const char* file : {"protools.json", "logic.json"}) {
+            KeyMap map;
+            const std::string path = std::string(SONORA_KEYMAP_DIR) + "/" + file;
+            if (!KeyMap::load_file(path, map, err)) return 1;
+            for (const Binding& b : map.bindings()) {
+                if (b.command == "pitch.edit") {
+                    std::fprintf(stderr, "FAIL %s binds pitch.edit\n", file);
+                    ++failures;
+                }
+            }
+        }
+    }
     std::printf("documented shortcuts checked: %d, pending a command: %d\n",
                 checked, pending);
     return failures == 0 ? 0 : 1;
