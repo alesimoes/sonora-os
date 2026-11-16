@@ -15,4 +15,4 @@ set_tests_properties(native_varimu PROPERTIES LABELS slow)
 
 # The LV2 and VST3 bundles, stereo and mono, with the key input.
 sonora_native_plugin(varimu FACTORY make_varimu DISPLAY "Sonora Vari-Mu" UID SNvm MONO_UID SMvm
-  LV2_CATEGORY "lv2:CompressorPlugin" VST3_CATEGORIES "Fx|Dynamics" SIDECHAIN)
+  LV2_CATEGORY "lv2:CompressorPlugin" VST3_CATEGORIES "Fx|Dynamics" SIDECHAIN TELEMETRY)

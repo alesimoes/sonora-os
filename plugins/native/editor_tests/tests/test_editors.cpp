@@ -9,7 +9,9 @@
 //     and the gain reduction, which is zero on silence and not on a signal
 //     over the threshold;
 //   - the EQ's response and the compressor's transfer curve are the curves
-//     the settings make;
+//     the settings make, written by the host through the model and never by
+//     process() (one writer per curve, ADR-0272);
+//   - the EQs feed the spectrum rings only while an editor asks;
 //   - none of that allocates once the processor is prepared.
 #include <atomic>
 #include <cmath>
@@ -23,11 +25,17 @@
 #include <vector>
 
 #include "sonora/native/compressor.h"
+#include "sonora/native/deesser.h"
+#include "sonora/native/gate.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/fet.h"
 #include "sonora/native/limiter.h"
+#include "sonora/native/mixbus.h"
 #include "sonora/native/opto.h"
+#include "sonora/native/passiveeq.h"
 #include "sonora/native/processor_base.h"
+#include "sonora/native/response_curves.h"
+#include "sonora/native/varimu.h"
 
 namespace {
 int failures = 0;
@@ -151,6 +159,22 @@ void publishes_meters(Rig& rig, const char* who, std::uint32_t gr, std::uint32_t
     }
 }
 
+// What the host's control thread does: copy the parameter values and
+// publish the model's curves through the one writer (ADR-0272 §2).
+bool host_curves(Processor& p, int band, plugin::TelemetrySnapshot& s) {
+    const Descriptor& d = p.descriptor();
+    std::vector<float> values(d.param_count);
+    for (std::uint32_t i = 0; i < d.param_count; ++i) values[i] = p.param(i);
+    Telemetry t{Telemetry::Deferred{}};
+    t.begin();
+    t.meter(0, 0.0f);  // a frame: the snapshot needs one meter write to read
+    t.end();
+    CHECK(p.response() != nullptr);
+    if (p.response() == nullptr) return false;
+    if (!publish_response(*p.response(), ParamSnapshot{values.data(), d.param_count}, kRate, band, t)) return false;
+    return t.read(s);
+}
+
 void dynamics() {
     {
         Rig r(make_compressor());
@@ -158,14 +182,16 @@ void dynamics() {
         r.set(compressor::kThreshold, -30.0f);
         r.set(compressor::kRatio, 8.0f);
         publishes_meters(r, "compressor", 0, 1, 2, -6.0);
-        // The transfer curve is the gain computer at these settings.
+        // The transfer curve is the gain computer at these settings, and
+        // process() did not write it.
         plugin::TelemetrySnapshot s;
-        CHECK(r.read(s) && s.curve_points[0] == plugin::kMaxCurvePoints);
+        CHECK(host_curves(*r.p, -1, s) && s.curve_points[0] == plugin::kMaxCurvePoints);
         CHECK(std::fabs(s.curves[0][0] - (-60.0f)) < 0.01f);            // below the knee: unity
         CHECK(std::fabs(s.curves[0][127] - (-30.0f + 30.0f / 8.0f)) < 0.2f);  // 0 dB in
         r.set(compressor::kRatio, 2.0f);
-        r.run(2, -20.0);
-        CHECK(r.read(s) && std::fabs(s.curves[0][127] - (-30.0f + 30.0f / 2.0f)) < 0.2f);
+        CHECK(host_curves(*r.p, -1, s) && std::fabs(s.curves[0][127] - (-30.0f + 30.0f / 2.0f)) < 0.2f);
+        CHECK(s.curve_points[1] == 0);
+        CHECK(r.base->telemetry().curve_violations() == 0);
     }
     {
         Rig r(make_fet());
@@ -187,6 +213,37 @@ void dynamics() {
     }
 }
 
+// The dynamics that gained meters in ADR-0272: slot 1 and 2 are the levels
+// and slot 0 is a finite gain reduction.
+void levels_and_gain_reduction(std::unique_ptr<Processor> proc, const char* who) {
+    Rig r(std::move(proc));
+    hints_are_coherent(*r.p, who);
+    plugin::TelemetrySnapshot s;
+    r.run(200, -6.0);
+    CHECK(r.read(s));
+    CHECK((s.meter_mask & 7u) == 7u);
+    if (std::fabs(s.meters[1] - (-6.0f)) > 1.0f || !std::isfinite(s.meters[0]) || s.meters[0] < 0.0f) {
+        std::fprintf(stderr, "%s: in %.2f gr %.2f\n", who, double(s.meters[1]), double(s.meters[0]));
+        ++failures;
+    }
+    CHECK(r.base->telemetry().curve_violations() == 0);
+    CHECK(host_curves(*r.p, -1, s) && s.curve_points[0] == plugin::kMaxCurvePoints);
+}
+
+void more_dynamics() {
+    levels_and_gain_reduction(make_gate(), "gate");
+    levels_and_gain_reduction(make_deesser(), "deesser");
+    levels_and_gain_reduction(make_mixbus(), "mixbus");
+    levels_and_gain_reduction(make_varimu(), "varimu");
+    // A gate shut by a threshold at 0 dB reports the reduction it applies.
+    Rig r(make_gate());
+    r.set(gate::kThreshold, 0.0f);
+    r.set(gate::kRange, -30.0f);
+    r.run(400, -6.0);
+    plugin::TelemetrySnapshot s;
+    CHECK(r.read(s) && s.meters[0] > 20.0f);
+}
+
 void eq_curve() {
     Rig r(make_eq());
     hints_are_coherent(*r.p, "eq");
@@ -194,13 +251,12 @@ void eq_curve() {
     r.run(4, -20.0);
     CHECK(r.read(s));
     CHECK((s.meter_mask & 3u) == 3u);                       // in and out
-    CHECK(s.curve_points[0] == plugin::kMaxCurvePoints);
+    CHECK(host_curves(*r.p, -1, s) && s.curve_points[0] == plugin::kMaxCurvePoints);
     // Defaults: every band at 0 dB, the filters off: a flat response.
     for (std::uint32_t i = 0; i < plugin::kMaxCurvePoints; ++i) CHECK(std::fabs(s.curves[0][i]) < 0.1f);
     // A +12 dB bell at 1 kHz: the curve peaks there and is flat far away.
     r.set(eq::bell(1, 2), 12.0f);
-    r.run(2, -20.0);
-    CHECK(r.read(s));
+    CHECK(host_curves(*r.p, -1, s));
     std::uint32_t peak = 0;
     for (std::uint32_t i = 0; i < plugin::kMaxCurvePoints; ++i)
         if (s.curves[0][i] > s.curves[0][peak]) peak = i;
@@ -208,41 +264,100 @@ void eq_curve() {
     CHECK(std::fabs(double(peak) - want) <= 2.0);
     CHECK(std::fabs(s.curves[0][peak] - 12.0f) < 0.5f);
     CHECK(std::fabs(s.curves[0][0]) < 0.5f);
+    // The selected band alone: bell 2 is band 5, and the sum is not its curve
+    // while another band moves.
+    CHECK(host_curves(*r.p, 5, s) && s.curve_points[1] == plugin::kMaxCurvePoints);
+    CHECK(std::fabs(s.curves[1][peak] - 12.0f) < 0.5f);
     // A high-pass at 200 Hz takes the bottom of the range off.
     r.set(eq::kHpfOn, 1.0f);
     r.set(eq::kHpfFreq, 200.0f);
-    r.run(2, -20.0);
-    CHECK(r.read(s));
+    CHECK(host_curves(*r.p, -1, s));
     CHECK(s.curves[0][0] < -15.0f);
     // The output gain moves the whole curve.
     r.set(eq::kHpfOn, 0.0f);
     r.set(eq::bell(1, 2), 0.0f);
     r.set(eq::kOutput, -6.0f);
-    r.run(2, -20.0);
-    CHECK(r.read(s));
+    CHECK(host_curves(*r.p, -1, s));
     CHECK(std::fabs(s.curves[0][64] - (-6.0f)) < 0.1f);
+    CHECK(r.base->telemetry().curve_violations() == 0);
+    // The drag handles name real parameters.
+    GraphNode nodes[16];
+    const std::uint32_t n = r.p->response()->nodes(ParamSnapshot{nullptr, 0}, nodes, 16);
+    CHECK(n == 8);
+    for (std::uint32_t i = 0; i < n; ++i) {
+        CHECK(nodes[i].x_param >= 0 && static_cast<std::uint32_t>(nodes[i].x_param) < eq::kParamCount);
+        CHECK(std::isfinite(nodes[i].x) && std::isfinite(nodes[i].y));
+    }
 }
 
-// The publish path allocates nothing once prepared.
+// The EQs feed the spectrum rings only while an editor asks, and a ring
+// holds what went in and what came out.
+void spectrum_tap(std::unique_ptr<Processor> proc, const char* who) {
+    Rig r(std::move(proc));
+    CHECK(r.p->response() != nullptr && r.p->response()->spectrum());
+    Telemetry& t = r.base->telemetry();
+    r.run(8, -6.0);
+    CHECK(t.block().spectrum_pre.written.load() == 0);   // nobody asked: nothing copied
+    t.set_spectrum_wanted(true);
+    r.run(8, -6.0);
+    const std::uint32_t pre = t.block().spectrum_pre.written.load();
+    const std::uint32_t post = t.block().spectrum_post.written.load();
+    if (pre != 8 * kBlock || post != 8 * kBlock) {
+        std::fprintf(stderr, "%s: spectrum pre %u post %u, want %u\n", who, pre, post, 8 * kBlock);
+        ++failures;
+    }
+    float tmp[kBlock];
+    std::uint32_t cursor = 0, lost = 0;
+    const std::uint32_t got = t.block().spectrum_pre.read(cursor, tmp, kBlock, lost);
+    CHECK(got > 0);
+    float top = 0.0f;
+    for (std::uint32_t i = 0; i < got; ++i) top = std::fmax(top, std::fabs(tmp[i]));
+    CHECK(top > 0.5f && top < 2.1f);  // the mono sum of two -6 dB channels
+}
+
+// A processor with a model that still writes a curve from process() is
+// caught: the write is dropped and counted.
+void single_writer() {
+    Rig r(make_eq());
+    r.base->telemetry().curve(0, nullptr, 0);
+    CHECK(r.base->telemetry().curve_violations() == 1);
+}
+
+// The publish path allocates nothing once prepared, with the spectrum
+// tap on.
 void no_allocation() {
     Rig comp(make_compressor());
     Rig eq(make_eq());
+    eq.base->telemetry().set_spectrum_wanted(true);
     comp.run(2, -20.0);
     eq.run(2, -20.0);
     const long before = g_allocations.load();
     for (int i = 0; i < 50; ++i) {
         comp.run(1, -10.0);
         eq.run(1, -10.0);
-        eq.set(eq::bell(1, 2), static_cast<float>(i % 12));   // a new curve each time
+        eq.set(eq::bell(1, 2), static_cast<float>(i % 12));
     }
     CHECK(g_allocations.load() == before);
+    // And evaluating a model touches the heap not at all.
+    const Descriptor& d = eq.p->descriptor();
+    std::vector<float> values(d.param_count);
+    for (std::uint32_t i = 0; i < d.param_count; ++i) values[i] = eq.p->param(i);
+    Telemetry t{Telemetry::Deferred{}};
+    const long mid = g_allocations.load();
+    for (int i = 0; i < 20; ++i) publish_response(*eq.p->response(), ParamSnapshot{values.data(), d.param_count}, kRate, 5, t);
+    publish_response(*comp.p->response(), ParamSnapshot{nullptr, 0}, kRate, -1, t);
+    CHECK(g_allocations.load() == mid);
 }
 
 }  // namespace
 
 int main() {
     dynamics();
+    more_dynamics();
     eq_curve();
+    spectrum_tap(make_eq(), "eq");
+    spectrum_tap(make_passiveeq(), "passiveeq");
+    single_writer();
     no_allocation();
     if (failures != 0) return EXIT_FAILURE;
     std::printf("native editors: ok\n");

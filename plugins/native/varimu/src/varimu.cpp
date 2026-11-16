@@ -41,6 +41,27 @@ const Descriptor kDesc = {"org.sonora.varimu", "Sonora Vari-Mu", "Dynamics", 1, 
 constexpr std::uint32_t kMaxCh = 2;
 constexpr std::uint32_t kControl = 16;
 
+// What an editor draws (ui_hints.h): sections, the gain-reduction and level
+// meters (ADR-0272 slots 0, 1, 2) and the static transfer curve, which the
+// host's control thread writes from the ResponseModel, never process().
+constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
+const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
+const ParamHint kHints[] = {
+    {"input", "Level", Widget::Knob, "transfer"},
+    {"threshold", "Level", Widget::Knob, "transfer"},
+    {"time_constant", "Timing", Widget::Choice, nullptr},
+    {"sc_hpf_on", "Side-chain", Widget::Switch, nullptr},
+    {"sc_hpf_freq", "Side-chain", Widget::Knob, nullptr},
+    {"link", "Side-chain", Widget::Knob, nullptr},
+    {"external_sc", "Side-chain", Widget::Switch, nullptr},
+    {"output", "Output", Widget::Knob, "transfer"},
+    {"iron", "Output", Widget::Knob, nullptr},
+    {"mix", "Output", Widget::Knob, "transfer"},
+    {"quality", "Output", Widget::Choice, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
+
 // Fixed attack/release pairs and the program-dependent ones: attack,
 // fast release, slow release (0: single network), all seconds.
 struct Times {
@@ -78,9 +99,15 @@ struct Channel {
 
 class VariMu final : public ProcessorBase {
 public:
-    VariMu() : ProcessorBase(kDesc) {}
+    VariMu() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return varimu_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override {
+        t.meter(kMeterGr, static_cast<float>(last_gain_ > 1e-6 ? -20.0 * std::log10(last_gain_) : 120.0));
+    }
+
     bool on_prepare() override {
         long q = std::lround(value(kQuality));
         q = q < 0 ? 0 : (q > 2 ? 2 : q);
@@ -207,6 +234,7 @@ protected:
                     const double u = kUCeiling * z / (1.0 + z);
                     const double v = 1.0 - u;
                     gain_[c][n] = v * std::sqrt(v);
+                    if (c == 0) last_gain_ = gain_[c][n];
                 }
             }
         }
@@ -288,6 +316,7 @@ private:
     double a_att_ = 0.0, a_rel1_ = 0.0, a_rel2_ = 0.0, a_charge_ = 0.0;
     double a_rip_ = 0.0, a_hpf_ = 0.0, a_flux_ = 0.0, a_prim_ = 0.0, a_dc_ = 0.0;
     bool slow_ = false;
+    double last_gain_ = 1.0;
     double gin_db_ = 1e9, thr_db_ = 1e9, out_db_ = 1e9;
     double gin_ = 1.0, thr_ = 1.0, outg_ = 1.0;
 };

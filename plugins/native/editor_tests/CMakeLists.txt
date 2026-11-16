@@ -5,5 +5,6 @@
 # directory when it collects them.
 add_executable(test_native_editors tests/test_editors.cpp)
 target_link_libraries(test_native_editors PRIVATE
-  sonora_native_compressor sonora_native_fet sonora_native_opto sonora_native_limiter sonora_native_eq)
+  sonora_native_compressor sonora_native_fet sonora_native_opto sonora_native_limiter sonora_native_eq
+  sonora_native_passiveeq sonora_native_gate sonora_native_deesser sonora_native_mixbus sonora_native_varimu)
 add_test(NAME native_editors COMMAND test_native_editors)

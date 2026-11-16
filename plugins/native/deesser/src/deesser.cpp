@@ -44,6 +44,28 @@ constexpr std::uint32_t kMaxCh = 2;
 // while the lag it adds stays small against a 5 ms attack.
 constexpr double kWindowPeriods = 3.0;
 
+// What an editor draws (ui_hints.h): sections, the gain-reduction and level
+// meters (ADR-0272 slots 0, 1, 2) and the static transfer curve, which the
+// host's control thread writes from the ResponseModel, never process().
+constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
+const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
+const ParamHint kHints[] = {
+    {"mode", "Detector", Widget::Choice, nullptr},
+    {"frequency", "Detector", Widget::Knob, "transfer"},
+    {"q", "Detector", Widget::Knob, nullptr},
+    {"threshold", "Compressor", Widget::Knob, "transfer"},
+    {"ratio", "Compressor", Widget::Knob, "transfer"},
+    {"knee", "Compressor", Widget::Knob, "transfer"},
+    {"range", "Compressor", Widget::Knob, "transfer"},
+    {"attack", "Timing", Widget::Knob, nullptr},
+    {"release", "Timing", Widget::Knob, nullptr},
+    {"link", "Stereo", Widget::Knob, nullptr},
+    {"output", "Output", Widget::Knob, "transfer"},
+    {"listen", "Output", Widget::Switch, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
+
 // 10 log10(x) for x > 0 by the atanh series on the mantissa folded to
 // [sqrt(1/2), sqrt(2)): ln m = 2 (z + z^3/3 + z^5/5 + z^7/7) with
 // z = (m - 1) / (m + 1), |z| < 0.172, so the series' error is under 3e-8 of
@@ -70,9 +92,15 @@ inline double ten_log10(double x) noexcept {
 
 class Deesser final : public ProcessorBase {
 public:
-    Deesser() : ProcessorBase(kDesc) {}
+    Deesser() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return deesser_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override {
+        t.meter(kMeterGr, static_cast<float>(red_[0] > 0.0 ? red_[0] : 0.0));
+    }
+
     bool on_prepare() override {
         update_detector(0, true);
         update_times();
