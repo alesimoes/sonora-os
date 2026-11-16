@@ -39,3 +39,22 @@ A hardware output is already a bus with a destination; making one on demand keep
 (b) Separate OutputPath objects with their own ids: new ids, operations and chooser entries for what a bus with a destination already is.
 (c) A channel encoded in `output` as a reserved id range: it hides width and validity in an id and breaks the "an id names a bus" invariant that undo, loops and the Mix window rely on.
 (d) AddBus + SetBusPath + SetOutput from the interface: three undo steps and a visible half-state.
+
+## Amendment (2026-11-16): a path on Main's outputs goes through Main
+
+Owner bug: a track on Out 1 or Out 2 while Main plays Out 1-2 bypassed Main's
+inserts, sends and fader. Pro Tools treats a mono sub-path of the Master's
+output path as part of it, so the engine now does too. The plan builder hands
+Main's outputs to the layout (`MixLayout::main_out`); a path whose channels
+lie inside them is laid out as an ordinary bus into the BusSum, not a PathOut:
+
+- a stereo path on exactly Main's pair (Out 1-2 with Main on 1-2) is Main;
+- a mono path on Main's left or right folds its return after its fader,
+  (L + R) x 0.7071 as a mono PathOut does, onto that side alone, the other
+  side silent (`PlanNode::main_side`). A centred mono track at the -3 dB law
+  arrives at unity on that side: no pan-law surprise, same level as before;
+- any other path (Out 3, Out 2-3 straddling Main, a pair swapped against
+  Main's) stays a direct PathOut, aligned with the Master as before.
+
+No session format or wire change: the routing is derived from the existing
+path and Main outputs at plan build, and follows a change of Main's outputs.

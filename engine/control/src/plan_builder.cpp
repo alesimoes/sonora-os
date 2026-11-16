@@ -415,6 +415,10 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     }
     mix.bus_hardware = bus_hardware.data();
     mix.bus_hardware_width = bus_hardware_width.data();
+    // A path on Main's outputs goes through Main (Pro Tools' sub-path of the
+    // Master's output path), as plan->monitor_out below plays them.
+    mix.main_out[0] = snapshot.mix.bus.outputs[0];
+    mix.main_out[1] = snapshot.mix.bus.outputs[1];
     // ADR-0244: a return's chain and the Master's, bound as a track's.
     const auto has_active = [](const std::vector<model::Insert>& list) {
         return std::any_of(list.begin(), list.end(),

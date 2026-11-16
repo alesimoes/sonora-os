@@ -32,6 +32,8 @@ using sonora::Session;
 constexpr uint32_t kBlock = 64;
 constexpr uint32_t kNoBus = sonora::kNoBus;
 constexpr uint16_t kNoHw = sonora::kNoHardware;
+constexpr uint32_t kNoMain[2] = {sonora::kNoMainOut, sonora::kNoMainOut};
+constexpr uint32_t kMain12[2] = {0, 1};
 
 // Exact in float, distinct per frame.
 float signal(int64_t t) { return 1.0f + static_cast<float>(t % 4096) / 4096.0f; }
@@ -77,7 +79,8 @@ struct Rig {
     // Tracks routed by `track_out` (engine bus or kNoBus), one bus per path
     // in `paths`, each at unity; laid out and compensated as the builder does.
     PlaybackPlan* plan(std::vector<uint32_t> track_out, const std::vector<Path>& paths,
-                       DelayLinePool& pool, float pan_exponent = 0.0f) {
+                       DelayLinePool& pool, float pan_exponent = 0.0f,
+                       const uint32_t (&main)[2] = kNoMain) {
         const auto tracks = static_cast<uint32_t>(session->tracks().size());
         const auto buses = static_cast<uint32_t>(paths.size());
         track_out.resize(tracks, kNoBus);
@@ -98,6 +101,8 @@ struct Rig {
         mix.bus_hardware_width = width.data();
         mix.bus_count = buses;
         mix.bus_order = order.data();
+        mix.main_out[0] = main[0];
+        mix.main_out[1] = main[1];
         const sonora::GraphSize g = sonora::mix_graph_size(tracks, chains.data(), mix);
         sonora::PlanSizes sizes;
         sizes.tracks = tracks;
@@ -107,6 +112,10 @@ struct Rig {
         p->epoch = session->plans().next_epoch();
         p->chunk_frames = 256;
         p->pan_exponent = pan_exponent;
+        if (main[0] != sonora::kNoMainOut) {
+            p->monitor_out[0] = main[0];
+            p->monitor_out[1] = main[1];
+        }
         for (uint32_t t = 0; t < tracks; ++t) {
             p->tracks[t].engine_track = t;
             p->tracks[t].channels = 1;
@@ -288,6 +297,60 @@ int test_route_changes_by_swap_allocate_nothing() {
     return 0;
 }
 
+bool has_path_out(const PlaybackPlan& p) {
+    for (uint32_t i = 0; i < p.node_count; ++i) {
+        if (p.nodes[i].kind == NodeKind::PathOut) return true;
+    }
+    return false;
+}
+
+// Pro Tools: a track on Out 1 or Out 2 while Main plays Out 1-2 goes through
+// Main (its inserts, fader, meter) and lands on that side only. The Master
+// at half gain proves it: bypassing Main, Out 1 would play at unity.
+int test_mono_sub_path_of_main_goes_through_main() {
+    for (const uint16_t side : {uint16_t{0}, uint16_t{1}}) {
+        Rig rig(1, 4);
+        rig.session->set_bus_gain(0.5f);
+        DelayLinePool pool(rig.session->delay_lines());
+        PlaybackPlan* p = rig.plan({0}, {{side, 1}}, pool, 0.5f, kMain12);
+        CHECK(!has_path_out(*p));
+        CHECK(rig.publish(p));
+        reset_heap_counts();
+        const int64_t at = rig.settle();
+        CHECK(outputs_are(rig, at, [side](uint32_t c, float x) { return c == side ? 0.5f * x : 0.0f; }));
+        CHECK(heap_untouched());
+    }
+    return 0;
+}
+
+// A stereo path on Main's own pair is Main: the Master's gain applies.
+int test_main_pair_path_goes_through_main() {
+    Rig rig(1, 4);
+    rig.session->set_bus_gain(0.25f);
+    DelayLinePool pool(rig.session->delay_lines());
+    PlaybackPlan* p = rig.plan({0}, {{0, 2}}, pool, 0.0f, kMain12);
+    CHECK(!has_path_out(*p));
+    CHECK(rig.publish(p));
+    const int64_t at = rig.settle();
+    CHECK(outputs_are(rig, at, [](uint32_t c, float x) { return c < 2 ? 0.25f * x : 0.0f; }));
+    return 0;
+}
+
+// Outputs Main does not cover stay direct: Out 3, and Out 2-3 straddling
+// Main's pair, play past the Master's gain.
+int test_paths_outside_main_stay_direct() {
+    Rig rig(2, 4);
+    rig.session->set_bus_gain(0.5f);
+    rig.session->tracks()[1]->set_pan(1.0f);
+    DelayLinePool pool(rig.session->delay_lines());
+    PlaybackPlan* p = rig.plan({0, 1}, {{2, 1}, {1, 2}}, pool, 0.5f, kMain12);
+    CHECK(has_path_out(*p));
+    CHECK(rig.publish(p));
+    const int64_t at = rig.settle();
+    CHECK(outputs_are(rig, at, [](uint32_t c, float x) { return c == 2 ? 2.0f * x : 0.0f; }));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -302,6 +365,9 @@ int main() {
     t(test_paths_on_one_channel_add);
     t(test_channels_past_the_device_are_skipped);
     t(test_route_changes_by_swap_allocate_nothing);
+    t(test_mono_sub_path_of_main_goes_through_main);
+    t(test_main_pair_path_goes_through_main);
+    t(test_paths_outside_main_stay_direct);
     if (failed != 0) {
         std::fprintf(stderr, "direct_hw_outputs: %d of %d failed\n", failed, run);
         return 1;

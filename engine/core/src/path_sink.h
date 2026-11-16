@@ -18,4 +18,9 @@ namespace sonora {
 void add_path_out(float* const* outputs, uint32_t output_count, uint32_t offset, uint16_t first,
                   uint8_t width, const float* L, const float* R, uint32_t n) noexcept SONORA_RT;
 
+// A mono path on one side of Main (ADR-0265 amendment): the same fold as a
+// mono PathOut, (L + R) x 0.7071, onto the left (`side` 1) or the right (2),
+// the other side silent, so it reaches the Master on that side only.
+void fold_to_side(uint8_t side, float* L, float* R, uint32_t n) noexcept SONORA_RT;
+
 }  // namespace sonora
