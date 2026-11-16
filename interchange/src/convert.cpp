@@ -52,8 +52,12 @@ bool has_ext(const std::string& p, const char* ext) {
            });
 }
 
-// A missing file is an error naming it, never a silent gap.
-bool copy_essence(const std::string& aaf, const std::string& dest, const model::Snapshot& snap,
+// A missing file is an error naming it, never a silent gap. The copy's own
+// frame count replaces the length the document claimed: an AAF or OMF media
+// descriptor can be shorter than its file (Pro Tools' AAF export is, by the
+// handles), and the interface draws no waveform for a source whose length is
+// not its file's, since it only trusts peaks of the session's length.
+bool copy_essence(const std::string& aaf, const std::string& dest, model::Snapshot& snap,
                   std::string& error, const ForeignProgress& progress,
                   const fs::path& extra_dir = {}) {
     if (!snap.sources) return true;
@@ -62,7 +66,8 @@ bool copy_essence(const std::string& aaf, const std::string& dest, const model::
         if (s.kind == model::SourceKind::Imported) ++total;
     const fs::path aaf_dir = fs::absolute(fs::path(aaf)).parent_path();
     const fs::path folder = fs::absolute(fs::path(dest)).parent_path();
-    for (const model::Source& s : snap.sources->sources) {
+    auto pool = std::make_shared<model::SourcePool>(*snap.sources);
+    for (model::Source& s : pool->sources) {
         if (s.kind != model::SourceKind::Imported) continue;
         if (progress) progress("Copying audio", done++, total);
         fs::path from;
@@ -87,7 +92,10 @@ bool copy_essence(const std::string& aaf, const std::string& dest, const model::
             error = from.string() + ": " + why;
             return false;
         }
+        s.length = r.frames;
+        s.format = r.floating ? model::AudioFormat::Float32 : model::AudioFormat::Int24;
     }
+    snap.sources = std::move(pool);
     return true;
 }
 
