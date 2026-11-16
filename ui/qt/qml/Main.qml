@@ -630,9 +630,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: fileColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1346,9 +1359,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: editColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1434,9 +1460,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: trackColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1652,11 +1691,13 @@ Rectangle {
         property bool canSplit: false
         property bool offerPitch: false
         property bool canPitch: false
+        property string pitchWhy: ""
         function show(t, px, py) {
             track = t
             canSplit = root.stemSplit !== null && root.stemSplit.hasRegion()
             offerPitch = root.pitchPanel !== null && root.pitchPanel.available()
-            canPitch = offerPitch && root.pitchPanel.hasRegion()
+            canPitch = offerPitch && root.pitchPanel.canOpen()
+            pitchWhy = offerPitch ? root.pitchPanel.disabledReason() : ""
             names = root.session.trackPlaylists(t)
             x = Math.min(px, root.width - width - Theme.space2)
             y = Math.min(py + Theme.space1, root.height - height - Theme.space2)
@@ -1688,7 +1729,10 @@ Rectangle {
                         items.push({ name: "", label: "", command: "", argument: "", on: false })
                     }
                     if (playlistMenu.offerPitch) {
-                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch", argument: "", on: playlistMenu.canPitch })
+                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch.edit", argument: "", on: playlistMenu.canPitch })
+                        // A greyed entry says why, where the operator reads it.
+                        if (!playlistMenu.canPitch && playlistMenu.pitchWhy.length > 0)
+                            items.push({ name: "playlistPitchWhy", label: playlistMenu.pitchWhy, command: "", note: true, argument: "", on: false })
                         items.push({ name: "", label: "", command: "", argument: "", on: false })
                     }
                     for (let i = 0; i < playlistMenu.names.length; ++i) {
@@ -1701,9 +1745,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: playlistColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1719,8 +1776,8 @@ Rectangle {
                         text: modelData.label
                         onClicked: {
                             playlistMenu.visible = false
-                            if (modelData.command === "pitch") {
-                                root.pitchPanel.open(root)
+                            if (modelData.command === "pitch.edit") {
+                                root.shell.invoke("pitch.edit", -1)
                             } else if (modelData.command === "stems") {
                                 if (stemSplitLoader.item) stemSplitLoader.item.show()
                             } else {
