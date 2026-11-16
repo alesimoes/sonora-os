@@ -477,7 +477,9 @@ void version_check() {
     // 77: SessionSettings::key and session.key (ADR-0247).
     // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
     // 88: loop.preview.start and .stop, EventKind::LoopPreviewEnded (ADR-0260).
-    CHECK(kProtocolVersion == 92);
+    // 92: engine.rate.switch (ADR-0270).
+    // 95: PluginTelemetry spectrum and history, plugin.graph.watch (ADR-0272).
+    CHECK(kProtocolVersion == 95);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

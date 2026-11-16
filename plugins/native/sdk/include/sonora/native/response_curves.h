@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Evaluating a ResponseModel onto the telemetry curves (ADR-0272 decision
+// 2). The host's control thread (or, for an in-process native, the engine's)
+// calls publish_response() whenever the parameter generation changes: curve
+// slot 0 gets the whole response, slot 1 the selected band. process() never
+// computes a curve.
+//
+// The axes are fixed so that a curve needs no descriptor to be drawn:
+// - Frequency: kResponsePoints log-spaced points, 20 Hz to 20 kHz, in dB;
+// - Transfer: kResponsePoints input levels evenly spaced, -60 to 0 dB.
+// Stack arrays only; nothing allocates.
+#pragma once
+
+#include <cmath>
+#include <cstdint>
+
+#include "sonora/native/response.h"
+#include "sonora/native/telemetry.h"
+
+namespace sonora::native {
+
+inline constexpr std::uint32_t kResponsePoints = plugin::kMaxCurvePoints;
+inline constexpr float kResponseMinHz = 20.0f;
+inline constexpr float kResponseMaxHz = 20000.0f;
+inline constexpr float kTransferMinDb = -60.0f;
+inline constexpr float kTransferMaxDb = 0.0f;
+inline constexpr std::uint32_t kCurveSum = 0;
+inline constexpr std::uint32_t kCurveBand = 1;
+
+// n >= 2 points from lo to hi, evenly spaced in log (log_axis) or linearly.
+inline void response_axis(float* x, std::uint32_t n, float lo, float hi, bool log_axis) noexcept {
+    if (n == 0) return;
+    if (n == 1) {
+        x[0] = lo;
+        return;
+    }
+    const double a = log_axis ? std::log(double(lo)) : double(lo);
+    const double b = log_axis ? std::log(double(hi)) : double(hi);
+    for (std::uint32_t i = 0; i < n; ++i) {
+        const double t = a + (b - a) * double(i) / double(n - 1);
+        x[i] = static_cast<float>(log_axis ? std::exp(t) : t);
+    }
+}
+
+// Fills `sum` and, when `band` >= 0, `band_curve` (kResponsePoints each)
+// for the model's kind. Returns false for a kind with no curve of its own
+// here (None, and the slice D kinds until they gain theirs).
+inline bool evaluate_response(const ResponseModel& model, const ParamSnapshot& p, double sample_rate,
+                              int band, float* sum, float* band_curve) noexcept {
+    float x[kResponsePoints];
+    switch (model.kind()) {
+        case ResponseKind::Frequency:
+            response_axis(x, kResponsePoints, kResponseMinHz, kResponseMaxHz, true);
+            model.frequency(p, sample_rate, x, sum, kResponsePoints, -1);
+            if (band >= 0 && band_curve != nullptr)
+                model.frequency(p, sample_rate, x, band_curve, kResponsePoints, band);
+            return true;
+        case ResponseKind::Transfer:
+            response_axis(x, kResponsePoints, kTransferMinDb, kTransferMaxDb, false);
+            model.transfer(p, x, sum, kResponsePoints);
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Evaluates and publishes: curve 0 the sum, curve 1 the selected band (or
+// nothing when `band` < 0). The caller is the curves' one writer (the
+// processor's process() must then publish no curve).
+inline bool publish_response(const ResponseModel& model, const ParamSnapshot& p, double sample_rate,
+                             int band, Telemetry& telemetry) noexcept {
+    float sum[kResponsePoints];
+    float one[kResponsePoints];
+    if (!evaluate_response(model, p, sample_rate, band, sum, one)) return false;
+    telemetry.curve(kCurveSum, sum, kResponsePoints);
+    if (band >= 0 && model.kind() == ResponseKind::Frequency) telemetry.curve(kCurveBand, one, kResponsePoints);
+    return true;
+}
+
+}  // namespace sonora::native

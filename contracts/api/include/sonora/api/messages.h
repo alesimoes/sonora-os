@@ -281,7 +281,14 @@ namespace sonora::api {
 //   coordinator reserved it, 89..91 are other PRs'): the command
 //   engine.rate.switch and the capability "engine.rate"
 //   (api/engine_rate.h). A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 92;
+// 95 (ADR-0272, plugin response graphs; the coordinator reserved it, 93 and
+//   94 being other PRs'): PluginTelemetry carries, after its curves, the
+//   pre and post spectrum (0 or kSpectrumBins dB values each) and the
+//   gain-reduction history (at most kGrHistoryPoints), which an older
+//   decoder refuses as bytes left over; the commands plugin.graph.watch and
+//   plugin.graph.unwatch and the capability "plugin.graphs"
+//   (api/plugin_graphs.h). A peer of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 95;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -852,7 +859,23 @@ struct PluginTelemetry {
     uint32_t meter_mask = 0; // bit n: meters[n] is a published value
     std::vector<float> meters;               // by PluginMeterInfo::slot, at most 8
     std::vector<std::vector<float>> curves;  // by PluginCurveInfo::slot, at most 2
+    // Protocol 95 (ADR-0272), each empty when not sent. The spectrum of the
+    // insert's input and output, kSpectrumBins values in dB full scale on
+    // log-spaced centres from kSpectrumMinHz to kSpectrumMaxHz; sent only
+    // while a client watches the insert (plugin.graph.watch) and the
+    // plugin feeds its spectrum tap.
+    std::vector<float> spectrum_pre;
+    std::vector<float> spectrum_post;
+    // Meter slot 0 (gain reduction, dB) sampled by the engine at
+    // kTelemetryMaxHz, oldest first, at most kGrHistoryPoints (4 s).
+    std::vector<float> gr_history;
 };
+
+// ADR-0272: the spectrum's bins and the history's length.
+constexpr uint32_t kSpectrumBins = 96;
+constexpr float kSpectrumMinHz = 20.0f;
+constexpr float kSpectrumMaxHz = 20000.0f;
+constexpr uint32_t kGrHistoryPoints = 120;
 
 // Every plugin the engine can host, as its last scan found them. Sent after
 // the Snapshot when a client connects, and again after a rescan; each one
