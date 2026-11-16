@@ -154,6 +154,20 @@ int test_mp3_registers_when_built_in() {
     return 0;
 }
 
+// A VBR request to an encoder without VBR is refused at start, never encoded
+// as CBR instead.
+int test_vbr_refused_by_an_encoder_without_it() {
+    LossyRegistry registry;
+    FakeLog log;
+    std::string error;
+    CHECK(registry.add(LossyCodec::Opus, fake_factory(log), error));
+    BufferSink sink;
+    CHECK(registry.start(LossyCodec::Opus, sink, 48000, 2, 160000, error, 0) == nullptr);
+    CHECK(contains(error, "Opus") && contains(error, "VBR"));
+    CHECK(sink.bytes.empty());
+    return 0;
+}
+
 int test_registered_codec_runs_through_the_seam() {
     LossyRegistry registry;
     FakeLog log;
@@ -211,6 +225,7 @@ int main() {
     if (test_unavailable_codec_refused_at_start() != 0) return 1;
     if (test_rejected_licence_cannot_register() != 0) return 1;
     if (test_mp3_registers_when_built_in() != 0) return 1;
+    if (test_vbr_refused_by_an_encoder_without_it() != 0) return 1;
     if (test_registered_codec_runs_through_the_seam() != 0) return 1;
     if (test_bad_requests_refused_before_the_encoder() != 0) return 1;
     std::printf("lossy_registry: ok\n");
