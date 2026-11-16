@@ -85,9 +85,11 @@ const FormatSupport* foreign_format_for(const std::vector<FormatSupport>& all,
 bool scan_foreign_missing_media(const std::string& in, std::vector<std::string>& missing,
                                 std::string& error) {
     missing.clear();
-    if (lower_ext(in) != ".ptx") return true;
+    const std::string ext = lower_ext(in);
+    if (ext != ".ptx" && ext != ".aaf") return true;
     try {
-        return ptx_missing_media(in, missing, error);
+        return ext == ".ptx" ? ptx_missing_media(in, missing, error)
+                             : aaf_missing_media(in, missing, error);
     } catch (const std::exception& e) {
         error = in + ": " + e.what();
     } catch (...) {
