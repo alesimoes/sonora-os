@@ -53,6 +53,7 @@ for bin in "$ENGINE" "$UI"; do
   [[ -x "$bin" ]] || {
     echo "run-sonora: $bin is missing. Build natively first:" >&2
     echo "  cmake -S \"$ROOT\" -B \"$BUILD\" && cmake --build \"$BUILD\" -j" >&2
+    echo "  (the whole tree, so sonora-plugin-host and the native bundles are there)" >&2
     echo "  (sonora-ui needs Qt 6.7 or later: qt6-declarative-dev and friends)" >&2
     exit 1
   }
@@ -66,6 +67,14 @@ if [[ "$backend" == auto ]]; then
     echo "run-sonora: no PipeWire server answers; using the fake backend"
   fi
 fi
+
+# The image installs the bundles and key maps under /usr; a build tree keeps
+# them here, and without these the inserts show as unavailable and only the
+# built-in key map is offered.
+if [[ -d "$BUILD/native/lv2" ]]; then
+  export LV2_PATH="$BUILD/native/lv2${LV2_PATH:+:$LV2_PATH}"
+fi
+export SONORA_KEYMAP_DIR="${SONORA_KEYMAP_DIR:-$ROOT/keymaps}"
 
 engine_cmd=("$ENGINE" --backend "$backend" --tracks "$tracks" --headless)
 if [[ -n "$dir" ]]; then engine_cmd+=(--dir "$dir"); else engine_cmd+=(--sessions "$HOME/Sessions"); fi
