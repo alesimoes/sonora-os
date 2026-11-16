@@ -117,6 +117,8 @@ Rectangle {
     // The Master's output pair (IoSetupModel, SetMonitorBus): a click takes
     // the next pair no output path plays on; a refusal is a held notice.
     property IoSetupModel io: null
+    // The input button was clicked: the window draws the input list under it.
+    signal inputPickRequested(Item at, int row)
     readonly property var masterPairs: io !== null && isBus ? io.pairs : []
     readonly property string masterPairText: {
         for (let i = 0; i < masterPairs.length; ++i) {
@@ -266,7 +268,20 @@ Rectangle {
             }
         }
 
+        // Where a console reads "input": the track's real input, a click
+        // picks another. Without the I/O model the old slot number stays.
+        TrackInputButton {
+            objectName: strip.isBus ? "" : "stripInput" + strip.track
+            visible: !strip.isBus && strip.io !== null && info !== null && info.audio === true
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 2 * Theme.space2
+            implicitHeight: 18
+            io: strip.io
+            row: strip.track
+            onPickRequested: (at, r) => strip.inputPickRequested(at, r)
+        }
         Text {
+            visible: strip.isBus || strip.io === null
             anchors.horizontalCenter: parent.horizontalCenter
             text: strip.isBus ? "Out 1-2" : "In " + (strip.track + 1)
             color: strip.selected ? Theme.textSecondary : Theme.textTertiary
@@ -370,6 +385,19 @@ Rectangle {
                 function finish() {
                     if (holding) strip.mixer.endPan(strip.track)
                     holding = false
+                }
+                // The wheel over the pan moves the pan and never the window.
+                onWheel: (w) => {
+                    const dx = w.angleDelta.y / 120 * 4
+                    if (dx === 0) return
+                    const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                    if (strip.mixer !== null) {
+                        strip.mixer.beginPan(strip.track)
+                        strip.mixer.panDrag(strip.track, dx, width, fine)
+                        strip.mixer.endPan(strip.track)
+                    } else {
+                        strip.session.panDrag(strip.track, dx, width)
+                    }
                 }
                 onReleased: finish()
                 onCanceled: finish()
@@ -655,6 +683,19 @@ Rectangle {
                 if (riding) strip.mixer.ride(strip.track, m.y - lastY, faderArea.travel, fine)
                 else strip.session.faderDrag(strip.track, m.y - lastY, faderArea.travel, fine)
                 lastY = m.y
+            }
+            // The wheel over the fader moves the fader and never the window.
+            onWheel: (w) => {
+                const dy = -w.angleDelta.y / 120 * 4
+                if (dy === 0) return
+                const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                if (strip.mixer !== null) {
+                    strip.mixer.beginRide(strip.track)
+                    strip.mixer.ride(strip.track, dy, faderArea.travel, fine)
+                    strip.mixer.endRide(strip.track)
+                } else {
+                    strip.session.faderDrag(strip.track, dy, faderArea.travel, fine)
+                }
             }
             function finish() {
                 if (riding) strip.mixer.endRide(strip.track)

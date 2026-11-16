@@ -539,10 +539,9 @@ int FakeBackend::connect_inputs_in_order() {
         ++connected;
     }
     if (connected > 0 && d.capture_device.empty()) d.capture_device = hw.front().device;
-    if (hw.size() < d.inputs) {
-        d.last_warning = std::to_string(hw.size()) + " capture channels for " +
-                         std::to_string(d.inputs) + " tracks";
-    } else if (hw.size() > d.inputs) {
+    // As the real backends: fewer channels than inputs is the engine's
+    // capacity, not a fault (ADR-0271).
+    if (hw.size() > d.inputs) {
         d.last_warning = std::to_string(hw.size()) + " capture channels but only " +
                          std::to_string(d.inputs) + " tracks";
     }

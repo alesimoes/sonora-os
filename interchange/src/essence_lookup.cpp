@@ -29,7 +29,11 @@ std::vector<fs::path> matches_by_name(const fs::path& root, const std::string& b
 EssenceFind find_essence(const fs::path& dir, const std::string& rel, fs::path& found,
                          std::string& detail) {
     const std::string base = fs::path(rel).filename().string();
-    for (const fs::path& c : {dir / rel, dir / base, dir / "Audio Files" / base, dir / "Media" / base}) {
+    // "../res" is where Pro Tools exports put external WAVs relative to the
+    // AAF; the tree search below only looks downward, so it never finds it.
+    for (const fs::path& c : {dir / rel, dir / base, dir / "Audio Files" / base,
+                              dir / "Media" / base, dir / ".." / "res" / base,
+                              dir / ".." / "Audio Files" / base}) {
         std::error_code ec;
         if (fs::is_regular_file(c, ec)) {
             found = c;

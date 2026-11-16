@@ -147,7 +147,7 @@ constexpr int kToolbarHeight = 40;
 constexpr int kBarHeight = 36;          // the one compact toolbar (ADR-0250)
 constexpr int kBarCollapsedHeight = 14; // its folded strip
 constexpr int kRulerHeight = 20;
-constexpr int kTrackHeaderWidth = 216;
+constexpr int kTrackHeaderWidth = 264;
 constexpr int kTrackHeight = 64;
 constexpr int kRegionNameBand = 14;
 // The marker ruler's flag, from the marker's frame rightwards, and how far

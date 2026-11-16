@@ -124,13 +124,12 @@ void test_height_and_names() {
         OK(r.item(n) != nullptr);
         if (r.item(n) == nullptr) std::fprintf(stderr, "missing objectName %s\n", n);
     }
-    // Both windows start below the one bar (plus the banner, when shown).
+    // Both windows start right below the one bar: the condition chip sits in
+    // the bar's right end, not in a row of its own.
     QQuickItem* edit = r.item("editWindow");
-    QQuickItem* banner = r.item("banner");
-    OK(edit != nullptr && banner != nullptr);
-    if (edit != nullptr && banner != nullptr) {
-        OK(qFuzzyCompare(edit->mapToScene(QPointF(0, 0)).y() + 1.0,
-                         bar->height() + banner->height() + 1.0));
+    OK(edit != nullptr);
+    if (edit != nullptr) {
+        OK(qFuzzyCompare(edit->mapToScene(QPointF(0, 0)).y() + 1.0, bar->height() + 1.0));
     }
 }
 

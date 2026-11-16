@@ -83,6 +83,13 @@ Rectangle {
                 }
             }
         }
+        // The Fades dialog (Ctrl+F): every shape and length, not only the
+        // two the keys make.
+        SButton {
+            objectName: "fadesButton"
+            text: "Fades…"
+            onClicked: menu.shell.invoke("edit.fades", -1)
+        }
         Row {
             spacing: 2
             ToolIconButton {

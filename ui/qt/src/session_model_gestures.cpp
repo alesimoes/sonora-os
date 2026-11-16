@@ -63,7 +63,9 @@ void SessionModel::drag(qreal x, qreal y) {
 void SessionModel::release(qreal x, qreal y) {
     std::string why;
     const bool swipe = ctl_.drag().kind == Drag::Kind::Swipe;
+    const bool crossfade = ctl_.drag().kind == Drag::Kind::Crossfade;
     const bool ok = ctl_.release(x, y, why);
+    if (crossfade && !ok && !why.empty()) emit heldNotice(q(why));
     // A swipe's refusal, and the note that a join stayed a cut, are held with
     // the other track refusals; the gesture is over, so the status line would
     // be gone before it could be read.

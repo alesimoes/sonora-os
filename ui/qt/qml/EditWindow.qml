@@ -15,6 +15,9 @@ Item {
     required property SessionModel session
     // The solo button's modifier clicks; null where they are not wired.
     property MixModel mixer: null
+    // The inputs the audio tracks record from (IoSetupModel); null where it
+    // is not wired, which draws no input buttons.
+    property IoSetupModel io: null
     // Ruler scale for the roll drag. SessionModel does not expose the view's
     // frames-per-pixel yet, so this is the area's default, not the zoom.
     property real rollPixelsPerSecond: 100
@@ -470,6 +473,13 @@ Item {
                             activeColour: Theme.input
                             onClicked: (m) => edit.session.inputClick(header.index, m.modifiers)
                         }
+                        TrackInputButton {
+                            objectName: "editTrackInput" + header.index
+                            implicitWidth: 58; implicitHeight: 20
+                            io: edit.io
+                            row: header.index
+                            onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
+                        }
                         SoloButton {
                             implicitWidth: 24; implicitHeight: 20
                             soloed: edit.session.solos[header.index] === true
@@ -692,5 +702,15 @@ Item {
             shell: edit.shell
             mover: trackListLoader
         }
+    }
+
+    // The inputs an audio track records from, under the header's button.
+    Loader {
+        id: inputPickerHost
+        objectName: "editInputPickerHost"
+        anchors.fill: parent
+        z: 50
+        active: edit.io !== null
+        sourceComponent: InputPicker { io: edit.io; notice: true }
     }
 }

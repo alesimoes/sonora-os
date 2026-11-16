@@ -13,6 +13,7 @@
 
 #include "aaf_map.h"
 #include "sonora/interchange/aaf_import.h"
+#include "sonora/interchange/foreign_import.h"
 #include "sonora/interchange/interchange.h"
 
 using namespace sonora::interchange;
@@ -77,8 +78,62 @@ void gain_survives(AafReader& r, const fs::path& dir) {
     if (!c || c->slots.empty()) return;
     const AafSourceClip* second = nth_clip(c->slots[0], 1);
     CHECK(second && second->gain_db && std::fabs(*second->gain_db - 3.0) < 0.1);
-    // Volume envelopes are not expressible as a region gain: said, not dropped silently.
-    CHECK(has_unmapped(d, "automation"));
+    // Real envelopes: clip 0 of the first track has a 3-point gain line, clip 1 a
+    // constant +3 dB and a 4-point one; the third track is soloed.
+    const AafSourceClip* first = nth_clip(c->slots[0], 0);
+    CHECK(first && first->gain_envelope && first->gain_envelope->points.size() == 3);
+    CHECK(second && second->gain_envelope && second->gain_envelope->points.size() == 4);
+    CHECK(c->slots.size() >= 3 && c->slots[2].solo && !c->slots[0].solo);
+    CHECK(!has_unmapped(d, "automation"));
+}
+
+void mix_maps_to_the_model(const fs::path& dir, AafReader& r) {
+    AafImporter importer(&r);
+    sonora::model::Snapshot snap;
+    ConversionReport report;
+    std::string error;
+    CHECK(importer.read((dir / "MC_Audio_Levels.aaf").string(), snap, report, error));
+    CHECK(snap.edit && snap.edit->tracks.size() >= 3);
+    if (!snap.edit || snap.edit->tracks.size() < 3) return;
+    const auto& reg = snap.edit->tracks[0]->playlists[0]->regions;
+    CHECK(reg.size() == 2 && reg[0].gain_line.size() == 3 && reg[1].gain_line.size() == 4);
+    CHECK(reg.size() == 2 && std::fabs(reg[1].gain_db - 3.0f) < 0.1f);
+    CHECK(snap.mix.tracks[2].solo && !snap.mix.tracks[0].solo);
+}
+
+void stereo_maps_to_two_channels(const fs::path& dir, AafReader& r) {
+    AafImporter importer(&r);
+    sonora::model::Snapshot snap;
+    ConversionReport report;
+    std::string error;
+    CHECK(importer.read((dir / "MC_Fades.aaf").string(), snap, report, error));
+    CHECK(snap.edit && snap.edit->tracks.size() >= 3);
+    if (!snap.edit || snap.edit->tracks.size() < 3) return;
+    const auto& t = *snap.edit->tracks[2];
+    CHECK(t.channels == 2 && snap.mix.tracks[2].input.size() == 2);
+    const auto& regs = t.playlists[0]->regions;
+    CHECK(!regs.empty() && regs[0].channels.size() == 2 &&
+          regs[0].channels[0].source != regs[0].channels[1].source);
+}
+
+void missing_media_is_skipped(const fs::path& dir) {
+    const fs::path out = fs::temp_directory_path() / "sonora_aaf_missing_out";
+    std::error_code ec;
+    fs::remove_all(out, ec);
+    fs::create_directories(out / "in", ec);
+    // The AAF alone: its WAV (../res) is not beside it.
+    fs::copy_file(dir / "PT_WAV_External.aaf", out / "in" / "pt.aaf", ec);
+    std::vector<std::string> missing;
+    std::string error;
+    CHECK(scan_foreign_missing_media((out / "in" / "pt.aaf").string(), missing, error));
+    CHECK(missing.size() == 1 && missing[0] == "1000hz-18dbs16b44.1k.wav");
+    ForeignImportResult result;
+    CHECK(import_foreign((out / "in" / "pt.aaf").string(), (out / "s" / "pt.sonora").string(),
+                         result));
+    bool said = false;
+    for (const std::string& d : result.report.dropped) said |= d.find("Missing audio") == 0;
+    CHECK(said);
+    fs::remove_all(out, ec);
 }
 
 void protools_import_copies_media(const fs::path& dir) {
@@ -112,6 +167,9 @@ int main() {
     if (!reader) return 1;
     fades_survive(*reader, dir);
     gain_survives(*reader, dir);
+    mix_maps_to_the_model(dir, *reader);
+    stereo_maps_to_two_channels(dir, *reader);
+    missing_media_is_skipped(dir);
     protools_import_copies_media(dir);
     return failures ? 1 : 0;
 }

@@ -125,6 +125,15 @@ void ShellModel::addNotice(const QString& n) {
     emit noticesChanged();
 }
 
+void ShellModel::dismissNotice(int index) {
+    if (index < 0 || index >= notices_.size()) return;
+    const QString gone = notices_.takeAt(index);
+    // A dismissed notice must not come back when the same state is set again.
+    if (gone == open_notice_) open_notice_.clear();
+    if (gone == bounce_notice_) bounce_notice_.clear();
+    emit noticesChanged();
+}
+
 void ShellModel::setOpenNotice(const QString& n) {
     if (n == open_notice_) return;
     if (!open_notice_.isEmpty()) notices_.removeOne(open_notice_);
@@ -586,6 +595,7 @@ void ShellModel::report(const RouteResult& r) {
 
 void ShellModel::say(const QString& message) {
     status_until_ns_ = clock_.nsecsElapsed() + kStatusNs;
+    if (!message.isEmpty()) emit said(message);
     if (status_ == message) return;
     status_ = message;
     emit statusChanged();

@@ -81,6 +81,9 @@ qml6-module-qtquick-window
 # image plugin.
 libqt6svg6
 qt6-svg-plugins
+# FileDialog for File > Import > Session (native through the portal on a
+# desktop; the kiosk has none and keeps its own browser).
+qml6-module-qtquick-dialogs
 libgl1-mesa-dri
 libglx-mesa0
 libegl-mesa0
