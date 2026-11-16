@@ -475,6 +475,30 @@ int run_headless(sonora::Session& session, AudioBackend& audio, sonora::InProces
     return 0;
 }
 
+// The open's refusal of a server at another rate (JackBackend::open()).
+bool rate_refusal(const std::string& error) {
+    return error.find("server runs at") != std::string::npos;
+}
+
+struct SilentCallback final : sonora::backend::ProcessCallback {
+    void process(const sonora::backend::AudioBlock&) noexcept override {}
+};
+
+// Whether the server's graph runs at `rate`, as a new client of it sees it:
+// a client that opens and is closed again, never activated. A refusal other
+// than the rate's (no device chosen, the server gone) does not say no.
+bool graph_runs_at(const std::string& backend_name, uint32_t rate) {
+    const std::unique_ptr<AudioBackend> probe = make_backend(backend_name);
+    if (!probe) return true;
+    SilentCallback silent;
+    std::string error;
+    if (probe->open({"sonora-rate-probe", 0, 0, rate, std::string()}, silent, error)) {
+        probe->deactivate();
+        return true;
+    }
+    return !rate_refusal(error);
+}
+
 }  // namespace
 
 // main() at the end: a rate switch returns from here with every object made
@@ -1027,10 +1051,30 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                      probe_input, cfg.track_count);
         return 2;
     }
-    if (!audio->open({"sonora", static_cast<uint32_t>(cfg.track_count),
-                      std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device},
-                     session, backend_error) ||
-        !audio->activate(backend_error)) {
+    // engine.rate.switch (ADR-0270). Only a JACK client runs on a server
+    // whose rate the engine moves; ALSA opens the card at the rate it is
+    // started with, and the restart is all a switch needs there.
+    const uint32_t forced_at_start = sonora::forced_rate_from(std::getenv("SONORA_FORCED_RATE"));
+    std::unique_ptr<sonora::ServerRate> server_rate;
+    if (backend_name == "jack") {
+        server_rate = std::make_unique<sonora::PipeWireServerRate>(std::getenv("PATH"));
+    }
+    const sonora::backend::BackendConfig backend_config{
+        "sonora", static_cast<uint32_t>(cfg.track_count),
+        std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device};
+    bool opened = audio->open(backend_config, session, backend_error);
+    // A force an engine left when it was killed (ADR-0270) holds the server
+    // at its session's rate; this engine was not started to keep it.
+    if (!opened && server_rate && forced_at_start == 0 && rate_refusal(backend_error)) {
+        std::fprintf(stderr, "sonora: %s; letting go of a sample rate a previous engine forced\n",
+                     backend_error.c_str());
+        sonora::release_server_rate(*server_rate);
+        for (int i = 0; i < 150 && !graph_runs_at(backend_name, cfg.sample_rate); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        opened = audio->open(backend_config, session, backend_error);
+    }
+    if (!opened || !audio->activate(backend_error)) {
         std::fprintf(stderr, "sonora: %s\n", backend_error.c_str());
         // Interactive starts with no device and says so; it opens one when
         // the operator picks it or the audio comes up (ADR-0248).
@@ -1216,15 +1260,15 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // engine.rate.switch (ADR-0270). Only a JACK client runs on a server
     // whose rate the engine moves; ALSA opens the card at the rate it is
     // started with, and the restart is all a switch needs there.
-    const uint32_t forced_at_start = sonora::forced_rate_from(std::getenv("SONORA_FORCED_RATE"));
-    std::unique_ptr<sonora::ServerRate> server_rate;
-    if (backend_name == "jack") {
-        server_rate = std::make_unique<sonora::PipeWireServerRate>(std::getenv("PATH"));
-    }
     sonora::RateSwitch::Hooks rate_hooks;
     rate_hooks.server = server_rate.get();
     rate_hooks.streaming = [&audio]() { return audio->buffer_frames() != 0 && !audio->fatal(); };
     rate_hooks.stopped = [&audio]() { return audio->fatal(); };
+    if (server_rate) {
+        rate_hooks.runs_at = [backend_name](uint32_t rate) {
+            return graph_runs_at(backend_name, rate);
+        };
+    }
     rate_hooks.pause = []() { std::this_thread::sleep_for(std::chrono::milliseconds(20)); };
     rate_hooks.forced_at_start = forced_at_start;
     rate_hooks.running_rate = cfg.sample_rate;
@@ -1410,13 +1454,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // A process a switch started lets the server go back to its own rate as
     // it leaves, so the next start, the unit's at its default rate, finds
     // the server there.
-    if (forced_at_start != 0 && server_rate) {
-        std::string why;
-        if (!server_rate->force(0, why)) {
-            std::fprintf(stderr, "sonora: the audio server keeps %u Hz: %s\n", forced_at_start,
-                         why.c_str());
-        }
-    }
+    if (forced_at_start != 0 && server_rate) sonora::release_server_rate(*server_rate);
 
     // The server dying, or changing rate or buffer size, stops the callback
     // without stopping us. The take is closed, so what was captured is a
@@ -1441,5 +1479,10 @@ int main(int argc, char** argv) {
     std::string why;
     sonora::restart_engine(args, restart_rate, restart_forced, why);
     std::fprintf(stderr, "sonora: could not start again at %u Hz: %s\n", restart_rate, why.c_str());
+    // Nothing will hold the forced rate now: the server goes back as it was.
+    if (restart_forced) {
+        sonora::PipeWireServerRate server(std::getenv("PATH"));
+        sonora::release_server_rate(server);
+    }
     return 1;
 }

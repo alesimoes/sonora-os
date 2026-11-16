@@ -8,6 +8,7 @@
 // switch refuses the Open with both rates named, as before.
 #include <QDir>
 #include <QFile>
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QTemporaryDir>
 #include <cstdio>
@@ -57,6 +58,9 @@ struct Rig {
                      }};
     ShellModel shell{engine, router};
     std::vector<QString> held;
+    // The socket's greeting count, as main() probes it: a new value is a new
+    // connection, seen by the adapter after the poll's model updates.
+    uint64_t greetings = 1;
 
     static api::testing::FakeEngine::Config config(const QTemporaryDir& root, bool can_switch) {
         api::testing::FakeEngine::Config c;
@@ -82,6 +86,10 @@ struct Rig {
                 session.openWasRefused(QString::fromStdString(refused), later_load);
             }
         };
+        // As main() wires a socket engine.
+        engine.watchConnection([this]() { return greetings; }, [this](bool up) {
+            if (doc.set_link(up)) session.documentUpdated();
+        });
         QObject::connect(&session, &SessionModel::heldNotice,
                          [this](const QString& text) { held.push_back(text); });
         session.installCommands(router.local());
@@ -93,7 +101,10 @@ struct Rig {
         CHECK(doc.synced());
     }
     void settle() {
-        for (int i = 0; i < 8; ++i) shell.tick();
+        for (int i = 0; i < 8; ++i) {
+            shell.tick();
+            QCoreApplication::processEvents();
+        }
     }
     // A saved session at `rate` in the sessions folder, as another machine made it.
     QString saved_at(const char* name, uint32_t rate) {
@@ -125,6 +136,23 @@ void open_switches_then_opens() {
     CHECK(r.fake.document().settings.sample_rate == 44100);
     CHECK(r.fake.document().settings.name == "Slow");
     CHECK(r.doc.snapshot().settings.name == "Slow");
+    CHECK(r.held.empty());
+}
+
+// The owner's host (2026-11-16): the restarted engine's Snapshot at the new
+// rate and its new connection are seen in one poll, the Snapshot first. The
+// Open must survive the link change that drops unanswered model requests.
+void open_survives_the_reconnect() {
+    Rig r(true);
+    const QString file = r.saved_at("Slow", 44100);
+    std::string why;
+    CHECK(r.session.openSessionFile(file, false, why));
+    ++r.greetings;  // the restart: a new Hello, after the fresh document
+    r.settle();
+    CHECK(r.fake.rate_switches() == 1 && r.session.rateSwitchPending() == 0);
+    CHECK(r.fake.document().settings.name == "Slow");
+    CHECK(r.doc.snapshot().settings.name == "Slow");
+    CHECK(r.doc.snapshot().settings.sample_rate == 44100);
     CHECK(r.held.empty());
 }
 
@@ -177,6 +205,7 @@ void no_switch_refuses_as_before() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     open_switches_then_opens();
+    open_survives_the_reconnect();
     new_at_a_chosen_rate();
     a_refused_switch_is_held();
     no_switch_refuses_as_before();

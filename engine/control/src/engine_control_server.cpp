@@ -824,7 +824,6 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_latency_commands();
     install_audio_device_commands();
     install_rate_commands();
-    install_rate_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
             implemented_.push_back(spec.id);
