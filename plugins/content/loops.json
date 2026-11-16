@@ -1,5 +1,8 @@
 {
   "schema": 1,
   "spdx_allow": ["CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "own-original"],
-  "packs": []
+  "packs": [
+    {"id": "opengameart-music-loop-variations", "name": "Music loop variations", "page": "https://opengameart.org/content/music-loop-variations", "spdx": "CC0-1.0", "source": "https://opengameart.org/sites/default/files/loops.zip", "sha256": "b155871e15cacdf8469b6030ab3b4b0b4d023bc8a115d77b099518047752c85c", "retrieved": "2026-11-16", "bpm": 100},
+    {"id": "opengameart-bass-loop", "name": "Bass Loop", "page": "https://opengameart.org/content/bass-loop", "spdx": "CC0-1.0", "source": "https://opengameart.org/sites/default/files/bass_loop.ogg", "sha256": "f3f4eb475f7571d17843ce250b3d26d64f97c852057540dbe5e3f9022d7126e4", "retrieved": "2026-11-16"}
+  ]
 }
