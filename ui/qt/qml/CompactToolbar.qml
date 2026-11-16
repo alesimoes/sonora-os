@@ -41,11 +41,14 @@ Rectangle {
     readonly property bool wide: width > 1600
     // Compact, with the two record-mode chips on or the window controls shown: the counter's format label
     // and Open (which File also has) give their room to them.
-    // The notification bell's room (trailingReserve) counts as one more such
-    // pressure.
+    // The notification bell's room (trailingReserve) counts as one more
+    // pressure for openHidden and tighter.
     readonly property bool chipsOn: transport !== null && (transport.quickPunch || transport.inputOnly)
     readonly property int pressures: (frameless ? 1 : 0) + (chipsOn ? 1 : 0) + (trailingReserve > 0 ? 1 : 0)
-    readonly property bool tight: compact && pressures >= 1
+    readonly property bool tight: compact && (frameless || chipsOn)
+    // Any pressure, the bell's alone included: Open gives its room. The
+    // counter's label stays unless tight.
+    readonly property bool openHidden: compact && pressures >= 1
     // Both at once: the dropdowns narrow and the Transport window button (also
     // on Window > Transport) goes, so nothing overlaps at 1280 px.
     readonly property bool tighter: tight && pressures >= 2
@@ -174,7 +177,7 @@ Rectangle {
             }
             MenuButton {
                 objectName: "openButton"
-                text: "Open"; implicitWidth: 42; visible: !bar.tight
+                text: "Open"; implicitWidth: 42; visible: !bar.openHidden
                 onClicked: bar.openRequested()
             }
             MenuButton {
