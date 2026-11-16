@@ -42,12 +42,12 @@ bool parse_count(const std::string& text, int& out) {
 
 bool parse_row(const std::string& text, NewTracksRow& row, std::string& why) {
     const std::vector<std::string> f = split(trim(text), ':');
-    if (f.size() == 1 && !parse_count(trim(f[0]), row.count)) {
-        why = "\"" + trim(text) +
+    if (f.size() <= 6 && !parse_count(trim(f[0]), row.count)) {
+        why = "\"" + trim(f[0]) +
               "\" is not a number of tracks; type a whole number, 1 or more. No track was made.";
         return false;
     }
-    if (f.size() > 5 || !parse_count(trim(f[0]), row.count)) {
+    if (f.size() > 6 || !parse_count(trim(f[0]), row.count)) {
         why = "\"" + trim(text) +
               "\" is not a row; write count:mono|stereo:audio|aux, e.g. 5:mono:audio";
         return false;
@@ -93,6 +93,16 @@ bool parse_row(const std::string& text, NewTracksRow& row, std::string& why) {
         if (!o.empty()) row.output = o;
     }
     if (f.size() > 4) row.name = trim(f[4]);
+    if (f.size() > 5) {
+        const std::string in = trim(f[5]);
+        int first = 0;
+        if (in.size() > 1 && in[0] == 'i' && parse_count(in.substr(1), first)) {
+            row.input = first;
+        } else if (!in.empty() && in != "auto") {
+            why = "\"" + in + "\" is not an input; use auto or i<first channel>";
+            return false;
+        }
+    }
     return true;
 }
 
@@ -137,6 +147,34 @@ bool parse_new_tracks_spec(const std::string& text, NewTracksSpec& out, std::str
     }
     out = std::move(spec);
     return true;
+}
+
+bool check_new_tracks_inputs(const NewTracksSpec& spec, int capture, std::string& why) {
+    for (const NewTracksRow& r : spec.rows) {
+        if (r.input < 0) continue;
+        const int width = r.stereo ? 2 : 1;
+        if (r.aux) {
+            why = "An Aux Input takes its signal from its own bus, not from " + input_label(r.input, width) +
+                  "; set the input to auto";
+            return false;
+        }
+        const int last = r.input + r.count * width;
+        if (capture > 0 && last > capture) {
+            why = std::to_string(r.count) + (r.stereo ? " stereo" : " mono") + (r.count == 1 ? " track" : " tracks") +
+                  " from " + input_label(r.input, width) + " need inputs up to In " + std::to_string(last) +
+                  "; the device has " + std::to_string(capture) + ". Pick a lower input or fewer tracks.";
+            return false;
+        }
+    }
+    return true;
+}
+
+std::string input_label(int first, int width) {
+    return "In " + std::to_string(first + 1) + (width == 2 ? "-" + std::to_string(first + 2) : "");
+}
+
+void InputPool::reserve(int first, int channels) {
+    for (int c = 0; c < channels; ++c) used_.insert(static_cast<std::uint16_t>(first + c));
 }
 
 std::vector<std::uint16_t> InputPool::take(int channels) {

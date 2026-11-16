@@ -40,7 +40,8 @@ bool SessionModel::makeTracks(const std::string& argument, std::string& why) {
 QString SessionModel::newTracksProblem(const QString& spec) const {
     NewTracksSpec parsed;
     std::string why;
-    return parse_new_tracks_spec(spec.toStdString(), parsed, why) ? QString() : q(why);
+    if (!parse_new_tracks_spec(spec.toStdString(), parsed, why)) return q(why);
+    return check_new_tracks_inputs(parsed, captureChannels(), why) ? QString() : q(why);
 }
 
 QStringList SessionModel::newTracksInputs(const QString& spec) const {
