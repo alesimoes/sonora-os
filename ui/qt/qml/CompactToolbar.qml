@@ -30,6 +30,9 @@ Rectangle {
     property bool trackMenuOpen: false
     signal setupMenuRequested(real x, real y)
     property bool setupMenuOpen: false
+    // Room kept at the right end for what the window puts there (the
+    // condition chip and the notification bell).
+    property real trailingReserve: 0
 
     // Below this width Zoomer and Scrubber move to the overflow menu, and
     // Take is dropped from the bar (it is on the Transport window).
@@ -427,7 +430,7 @@ Rectangle {
         id: right
         objectName: "barRight"
         visible: !bar.collapsed
-        anchors { right: parent.right; rightMargin: Theme.space4; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Theme.space4 + bar.trailingReserve; verticalCenter: parent.verticalCenter }
         spacing: Theme.space2
         Text {
             objectName: "engineDead"

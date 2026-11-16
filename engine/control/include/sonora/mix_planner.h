@@ -121,8 +121,25 @@ struct ProcessorSetting {
     std::vector<model::ParamValue> params;
 };
 
-// One parallel aux the planner proposes: the sends are steps of the plan, the
-// processor is data, because aux buses cannot hold inserts yet (ADR-0045 5).
+// Which processors the host can load. The planners put a processor on a bus
+// as an AddInsert only when the catalog resolves its URI; otherwise they leave
+// a note and no step, so a plan never carries an insert Apply would refuse.
+class PluginCatalog {
+public:
+    virtual ~PluginCatalog() = default;
+    virtual bool resolves(const std::string& uri) const = 0;
+};
+
+// The default: every URI of our native suite, "urn:sonora:native:<bundle>"
+// (plugins/native/format names the LV2 URI after the bundle).
+class NativeSuiteCatalog : public PluginCatalog {
+public:
+    bool resolves(const std::string& uri) const override;
+};
+
+// One aux the planner proposes. The processor is also a step of the plan
+// (AddInsert on the bus, ADR-0252); this copy is for the preview and the
+// mixplan tool.
 struct ParallelSuggestion {
     std::string bus_name;
     ProcessorSetting processor;
@@ -130,16 +147,18 @@ struct ParallelSuggestion {
 
 // A parallel-compression aux for the drums and a saturation aux for the
 // bass: the bus (AddBus), a send per track (AddSend) at a level taken from
-// the measurements, and the processor to put on the aux, as a PlanNote and
-// in suggestions().
+// the measurements, and the processor on the aux as an AddInsert after its
+// bus (ADR-0252; a PlanNote instead when `catalog` cannot resolve it).
 class ParallelPlanner : public model::PlanSource {
 public:
-    explicit ParallelPlanner(const MixAnalysis& analysis) : analysis_(analysis) {}
+    explicit ParallelPlanner(const MixAnalysis& analysis, const PluginCatalog* catalog = nullptr)
+        : analysis_(analysis), catalog_(catalog) {}
     bool propose(const model::Snapshot& at, model::Plan& out, std::string& error) override;
     const std::vector<ParallelSuggestion>& suggestions() const { return suggestions_; }
 
 private:
     MixAnalysis analysis_;
+    const PluginCatalog* catalog_;   // null: NativeSuiteCatalog
     std::vector<ParallelSuggestion> suggestions_;
 };
 
@@ -159,21 +178,23 @@ struct ReverbDelayReference {
 };
 
 // Two aux buses for the vocals (a reverb, an echo) and a short room for the
-// drums, with sends and the processor settings, as ParallelPlanner does
-// (aux buses hold no inserts yet, ADR-0045 5). Decay, pre-delay and echo
+// drums, with sends, and the processor on each aux as an AddInsert (ADR-0244),
+// after its bus in the same plan (one undo). Decay, pre-delay and echo
 // time follow the session's first tempo: the tail is a whole number of half
 // beats, the pre-delay a 1/64..1/16 note, the echo a 1/8, dotted 1/8, 1/4 or
 // dotted 1/4 note, nearest the reference's.
 class ReverbDelayPlanner : public model::PlanSource {
 public:
-    explicit ReverbDelayPlanner(const MixAnalysis& analysis, ReverbDelayReference reference = {})
-        : analysis_(analysis), reference_(reference) {}
+    explicit ReverbDelayPlanner(const MixAnalysis& analysis, ReverbDelayReference reference = {},
+                                const PluginCatalog* catalog = nullptr)
+        : analysis_(analysis), reference_(reference), catalog_(catalog) {}
     bool propose(const model::Snapshot& at, model::Plan& out, std::string& error) override;
     const std::vector<ParallelSuggestion>& suggestions() const { return suggestions_; }
 
 private:
     MixAnalysis analysis_;
     ReverbDelayReference reference_;
+    const PluginCatalog* catalog_;   // null: NativeSuiteCatalog
     std::vector<ParallelSuggestion> suggestions_;
 };
 
@@ -185,7 +206,8 @@ bool parse_plan_kind(const std::string& word, MixPlanKind& out);
 // buses, parallel, then space (reverb and delay). Fails with `error` when no planner has a step.
 bool propose_mix_plan(MixPlanKind kind, const model::Snapshot& at, const MixAnalysis& analysis,
                       model::Plan& out, std::string& error,
-                      const ReverbDelayReference* reference = nullptr);
+                      const ReverbDelayReference* reference = nullptr,
+                      const PluginCatalog* catalog = nullptr);
 
 // The text preview: each step with its reason and dependencies, the notes,
 // then the diff accepting it all would make. False, with `error`, when the

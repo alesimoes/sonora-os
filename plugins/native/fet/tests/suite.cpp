@@ -30,6 +30,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -985,14 +986,23 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
+// The previous default (standard quality), which the bars were set at; the
+// default itself is the zero-latency one and native_default_latency holds it.
+static std::unique_ptr<Processor> pinned_fet() {
+    auto p = make_fet();
+    p->set_param(native::fet::kQuality, 1.0f);
+    return p;
+}
+
 // The golden configuration, shared with the host tests (sonora-dsp-measure
 // --host-fixture).
 measure::Config fet_golden_config() {
-    return {{"input", 12.0f}, {"output", -3.0f}, {"attack", 0.3f}, {"release", 150.0f}, {"ratio", 1.0f}, {"mix", 90.0f}};
+    return {{"input", 12.0f}, {"output", -3.0f}, {"attack", 0.3f}, {"release", 150.0f}, {"ratio", 1.0f}, {"mix", 90.0f},
+            {"quality", 1.0f}};
 }
 
 int fet(const measure::Args& args) {
-    Suite s("fet", [] { return make_fet(); }, args);
+    Suite s("fet", pinned_fet, args);
     spice(s);
     static_curve(s);
     attack(s);

@@ -84,7 +84,7 @@ int run() {
     comp.setData("import QtQuick 2.15\nItem {}", QUrl());
     std::unique_ptr<QQuickItem> root(qobject_cast<QQuickItem*>(comp.create()));
     CHECK(root != nullptr);
-    auto panel = attach_pitch_panel(root.get(), session, model);
+    auto panel = attach_pitch_panel(root.get(), session, model, router.local());
     CHECK(panel != nullptr);
     engine.send("sample.edit", ctx);
     panel.reset();

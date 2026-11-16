@@ -273,6 +273,10 @@ std::string stem(const std::string& path) {
 }  // namespace
 
 model::Snapshot engine_document(const Session& session) {
+    return engine_document(session, session.tracks().size());
+}
+
+model::Snapshot engine_document(const Session& session, std::size_t tracks) {
     model::SessionSettings settings;
     settings.name = session.config().name;
     // A new document is a new session (session-format.md, "Top level").
@@ -282,7 +286,13 @@ model::Snapshot engine_document(const Session& session) {
                                 ? model::AudioFormat::Float32
                                 : model::AudioFormat::Int24;
     model::Snapshot s = model::new_session(settings);
-    for (std::size_t i = 0; i < session.tracks().size(); ++i) {
+    // One per capture channel, not one per engine track: the rest of the
+    // capacity is for New Tracks and larger sessions (ADR-0271); fewer when
+    // the caller asks for an empty session (session.empty_default).
+    const std::size_t n = std::min<std::size_t>(
+        tracks, static_cast<std::size_t>(session.config().document_tracks()));
+    const std::size_t count = std::min(n, session.tracks().size());
+    for (std::size_t i = 0; i < count; ++i) {
         const Track& t = *session.tracks()[i];
         model::AddTrack op;
         op.track = s.next_id;
@@ -776,6 +786,12 @@ TakeAdded add_closed_take(model::Document& document, const Session& session,
 bool may_arm_track(const model::Snapshot& document, std::size_t engine_track, std::string& why) {
     // Engine track i is display track i (ADR-0022 §5); the rule is the
     // model's, so the fake engine the interface tests use refuses alike.
+    // An engine track past the document's is idle capacity (ADR-0271):
+    // armed, it would record a file no track shows.
+    if (engine_track >= document.edit->tracks.size()) {
+        why = "there is no track " + std::to_string(engine_track + 1);
+        return false;
+    }
     return model::may_record_arm(document, engine_track, why);
 }
 

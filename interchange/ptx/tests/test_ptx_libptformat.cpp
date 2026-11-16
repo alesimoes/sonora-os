@@ -39,8 +39,10 @@ int main() {
     PtxDocument m;
     m.sources.push_back({"kick", "no-such-kick.wav", 10});
     err.clear();
-    CHECK(!copy_ptx_media(m, ".", (fs::temp_directory_path() / "sonora_ptx_media").string(), err));
-    CHECK(err.find("no-such-kick.wav") != std::string::npos);
+    ConversionReport mrep;
+    CHECK(copy_ptx_media(m, ".", (fs::temp_directory_path() / "sonora_ptx_media").string(), mrep, err));
+    CHECK(m.sources.empty());
+    CHECK(mrep.dropped.size() == 1 && mrep.dropped[0].find("no-such-kick.wav") != std::string::npos);
 
     CHECK(make_ptx_importer()->can_read("a.ptx"));
 

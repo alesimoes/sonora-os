@@ -31,6 +31,7 @@
 #include "sonora/model/sequence_file.h"
 #include <memory>
 #include "import_model.h"
+#include "foreign_import_model.h"
 #include "session_import_adapters.h"
 #include "time_format.h"
 #include "marker_views.h"
@@ -208,6 +209,8 @@ public:
     ~SessionModel() override {
         delete session_import_;
         session_import_ = nullptr;
+        delete foreign_import_;
+        foreign_import_ = nullptr;
     }
     SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool synthetic_peaks,
                  QObject* parent = nullptr);
@@ -215,6 +218,8 @@ public:
     // Where File > Save puts a new session and File > Open looks
     // (session_files.h). Set before the first save.
     void setSessionsDir(const QString& dir) { sessions_dir_ = dir; }
+    // False under --kiosk: no portal there, so file choosers are our own.
+    void setNativeFileDialogAllowed(bool on) { native_file_dialog_allowed_ = on; }
     // The engine's record folder (ADR-0204 amendment of 2026-11-15), held:
     // new sessions are made and saved there, so File > Open and the unsaved
     // recordings look there as well as in the sessions folder.
@@ -605,6 +610,9 @@ public:
     // fades use the last shape chosen, as Pro Tools' do.
     Q_INVOKABLE void cycleFadeShape();
     Q_INVOKABLE void cycleCrossfadeShape();
+    // The gain a fade shape ("linear", "equal_power", "s_curve") has x of the
+    // way through a fade-in: the engine's own curve, for the Fades dialog's preview.
+    Q_INVOKABLE double fadeGain(const QString& shape, double x) const;
     Q_INVOKABLE void cycleMainCounter();
     // Counter entry (Pro Tools: click the main counter, type, Enter): `text`
     // in the main counter's format. The insertion point moves there and the
@@ -684,22 +692,46 @@ public:
     Q_INVOKABLE QObject* importer();
     // Import Session Data (ADR-0123): the panel's model, made on first use.
     Q_INVOKABLE QObject* sessionImporter();
+    // File > Import > Session: a foreign session (.ptx, .aaf, .omf, .mid)
+    // converted into a new session and opened. The panel's model, made on
+    // first use (foreign_import_model.h).
+    Q_INVOKABLE QObject* foreignImporter();
     // False with a held refusal while a take is being recorded.
     Q_INVOKABLE bool requestSessionImport();
     bool openRecordingFolder(const QString& folder, bool discard, std::string& why);
     // File > New Session (session_new.cpp): an empty session called `name`
-    // with this session's tracks, at this system's sample rate and bit
-    // depth, written to <sessions folder>/<name>/<name>.sonora once the
-    // engine has taken it. Refused, as Open is, while a take is open, while
-    // a save is in hand and over unsaved edits unless `discard`; and for a
+    // with this session's tracks, at `rate` (0: this system's) and this
+    // system's bit depth, written to <sessions folder>/<name>/<name>.sonora
+    // once the engine has taken it. Another rate restarts the engine at it
+    // first (ADR-0270). Refused, as Open is, while a take is open, while a
+    // save is in hand and over unsaved edits unless `discard`; and for a
     // name that cannot name a folder or is taken. Returns the refusal,
-    // empty when the session was made.
-    Q_INVOKABLE QString newSession(const QString& name, bool discard);
-    bool makeNewSession(const QString& name, bool discard, std::string& why);
-    // What the New Session dialog offers: {name, where, rates: [{text, on,
-    // why}], depths: [{text, on, why}]}. Only the rate and the depth this
-    // system runs at are `on`; the others say why not.
+    // empty when the session was made or waits for the engine's rate.
+    Q_INVOKABLE QString newSession(const QString& name, bool discard, int rate = 0);
+    bool makeNewSession(const QString& name, bool discard, uint32_t rate, std::string& why);
+    // What the New Session dialog offers: {name, where, rate, rates: [{text,
+    // hz, on, why}], depths: [{text, on, why}]}. `rate` is this system's;
+    // the other rates are `on` when the engine can switch to them, and the
+    // depth this system runs at is the only one `on`; the others say why not.
     Q_INVOKABLE QVariantMap newSessionChoices() const;
+
+    // --- A session at another sample rate (session_rate_switch.cpp, ADR-0270) ---
+    // Pro Tools moves the interface to the rate of the session it opens. An
+    // Open, a New or a New from Template at another rate asks the engine to
+    // start again at it and runs once the engine's document is at that
+    // rate. `available`: the engine attached runs engine.rate.switch;
+    // `request`: sends it, false with `why` when it could not be sent.
+    struct RateSwitcher {
+        std::function<bool()> available;
+        std::function<bool(uint32_t rate, std::string& why)> request;
+    };
+    void setRateSwitcher(RateSwitcher switcher) { rate_switcher_ = std::move(switcher); }
+    bool rateSwitchAvailable() const { return rate_switcher_.available && rate_switcher_.available(); }
+    // The engine refused the switch: the open waiting on it is dropped and
+    // the reason held.
+    void rateSwitchRefused(const QString& why);
+    // The rate an open is waiting for the engine to run at; 0 for none.
+    uint32_t rateSwitchPending() const { return rate_open_.rate; }
 
     // --- Mix window ---
     Q_INVOKABLE qreal faderPosition(qreal db) const;
@@ -803,6 +835,11 @@ signals:
     // clip.gain without a level: the dialog opens on the selected clip's
     // current gain in dB.
     void clipGainRequested(double current);
+    // edit.fades without an argument: what the selection would fade
+    // ("fade_in", "fade_out" or "crossfade"), the shape and alignment it
+    // opens on, its length in ms, and whether one is already there.
+    void fadesRequested(const QString& kind, const QString& shape, double ms,
+                        const QString& align, bool existing);
     void trackRefusalChanged();
     // app.save_as or app.save_copy_in without a name: the window asks for
     // one, offering `name` (the first free one), and says where it goes.
@@ -846,6 +883,7 @@ private:
     void installTrackMenuCommands(CommandRegistry& local, const InstallSimple& simple);
     void installNameCommands(CommandRegistry& local, const InstallSimple& simple);
     void installClipCommands(CommandRegistry& local, const InstallSimple& simple);
+    void installFadeCommands(CommandRegistry& local, const InstallSimple& simple);
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
     void installWindowCommands(CommandRegistry& local, const InstallSimple& simple);
     void installEditCommands(CommandRegistry& local, const InstallSimple& simple);
@@ -909,6 +947,7 @@ private:
     const PeakSource& peaks_;
     bool synthetic_peaks_;
     QString sessions_dir_;
+    bool native_file_dialog_allowed_ = true;
     QString record_folder_;
     QString templates_dir_;
     QString engine_folder_;
@@ -942,6 +981,8 @@ private:
     std::unique_ptr<DiskImportCopier> session_copier_;
     std::unique_ptr<ControllerImportApplier> session_applier_;
     SessionImportModel* session_import_ = nullptr;
+    std::unique_ptr<InterchangeConverter> foreign_converter_;
+    ForeignImportModel* foreign_import_ = nullptr;
     std::vector<SceneItem*> items_;
     QString window_ = QStringLiteral("edit");
     bool undo_history_open_ = false;
@@ -986,6 +1027,25 @@ private:
         QVariantList repairs;
     };
     BeforeOpen before_open_;
+    // The open waiting for the engine at its rate (ADR-0270): `retry` runs
+    // it, with the operator's discard already given.
+    struct RateOpen {
+        uint32_t rate = 0;
+        QString what;
+        std::function<bool(std::string&)> retry;
+    };
+    RateSwitcher rate_switcher_;
+    RateOpen rate_open_;
+    // Asks the engine for `rate` and keeps `retry` until it runs at it, or
+    // refuses with `why` (the session's rate against this system's, and
+    // why the engine cannot move) when it cannot.
+    bool switchRateThen(uint32_t rate, const QString& what, std::function<bool(std::string&)> retry,
+                        const std::string& refusal, std::string& why);
+    // From documentUpdated(): the waiting open, once the document is at its
+    // rate, queued to run after the engine poll (runRateOpen).
+    void followRateSwitch();
+    void runRateOpen();
+    bool rate_retry_queued_ = false;
     SendCommand send_command_;
     ReadTransport read_transport_;
 

@@ -31,6 +31,7 @@ add_library(sonora_control STATIC
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
   src/audio_device_commands.cpp
+  src/rate_switch_commands.cpp
   src/switchable_backend.cpp
   src/record_folder.cpp
   src/preset_store.cpp
@@ -48,6 +49,7 @@ add_library(sonora_control STATIC
   src/sample_edit_parse.cpp
   src/sample_edit_pitch.cpp
   src/mix_planner.cpp
+  src/mix_planner_inserts.cpp
   src/space_measure.cpp
 )
 target_include_directories(sonora_control PUBLIC include)
@@ -96,6 +98,11 @@ add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
 target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
 add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+
+# engine.rate.switch on the control server (ADR-0270, protocol 92).
+add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
+target_link_libraries(test_rate_switch_commands PRIVATE sonora_control Threads::Threads)
+add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
 # The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
 # checked on the control thread, kept, and where a new session records.
 add_executable(test_record_folder tests/record_folder_test.cpp)
@@ -121,6 +128,11 @@ add_executable(test_takes tests/test_takes.cpp)
 target_link_libraries(test_takes PRIVATE sonora_control)
 add_test(NAME takes COMMAND test_takes)
 
+# ADR-0271: a new document has one track per input, not one per engine track.
+add_executable(test_track_capacity_document tests/test_track_capacity_document.cpp)
+target_link_libraries(test_track_capacity_document PRIVATE sonora_control)
+add_test(NAME track_capacity_document COMMAND test_track_capacity_document)
+
 # The active session folder (ADR-0018 §1): entering one refused during a
 # take or a close and on a busy lock, recovery on entry, the next take in
 # the folder entered. Uses the folder lock, so POSIX's.
@@ -128,6 +140,10 @@ if(UNIX)
   add_executable(test_active_folder tests/test_active_folder.cpp)
   target_link_libraries(test_active_folder PRIVATE sonora_control)
   add_test(NAME active_folder COMMAND test_active_folder)
+  # A new session is Master only; a track made later records into its slot.
+  add_executable(test_empty_session tests/test_empty_session.cpp)
+  target_link_libraries(test_empty_session PRIVATE sonora_control)
+  add_test(NAME empty_session COMMAND test_empty_session)
 endif()
 
 # Consolidate's engine half (ADR-0031 §6): the rendered range, its file
@@ -448,6 +464,10 @@ add_executable(test_mix_planner tests/test_mix_planner.cpp)
 target_include_directories(test_mix_planner PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_mix_planner PRIVATE sonora_control)
 add_test(NAME mix_planner COMMAND test_mix_planner)
+add_executable(test_mix_planner_inserts tests/test_mix_planner_inserts.cpp)
+target_include_directories(test_mix_planner_inserts PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_mix_planner_inserts PRIVATE sonora_control)
+add_test(NAME mix_planner_inserts COMMAND test_mix_planner_inserts)
 
 # GetState deadlines and the one-copying-save-at-a-time queue (ADR-0151
 # sections 1 and 4) on a fake clock: no host, no sleep.

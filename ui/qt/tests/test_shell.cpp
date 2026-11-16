@@ -575,8 +575,9 @@ int main(int argc, char** argv) {
     CHECK(banner_text->property("text").toString().startsWith(model.linkErrorText()));
     CHECK(banner_text->property("text").toString().contains(QStringLiteral("Meters show no data")));
     CHECK(!banner_text->property("text").toString().contains(QStringLiteral("audio server")));
-    // Two lines at 1280 px, and the banner grows to hold them.
-    CHECK(banner->height() > 26);
+    // The chip is short; its detail holds the whole reason, wrapped, not cut.
+    CHECK(banner_text->property("lineCount").toInt() > 1);
+    CHECK(!banner_text->property("truncated").toBool());
 
     engine.alive = true;
     engine.peaks[0] = 0.25f;

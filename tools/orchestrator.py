@@ -94,9 +94,9 @@ class Orchestrator:
         self.supervisor = supervisor.Supervisor(
             self, sys_ or supervisor_sys.RealSys(clock=clock))
         # Live only: a dry run or a test (fake system) never probes Docker.
-        self.docker = docker_guard.Guard(
-            self.store, docker_guard.docker_up if (sys_ is None and not dry_run)
-            else (lambda: True))
+        self.docker = (docker_guard.for_host(self.store)
+                       if (sys_ is None and not dry_run)
+                       else docker_guard.Guard(self.store, lambda: True))
         self.attribution = ATTRIBUTION
         self.shadow = None
         self.updater = None   # enable_self_update(): a live daemon only

@@ -75,6 +75,8 @@ public:
     int connect_inputs_in_order() override { return fake_.connect_inputs_in_order(); }
     int connected_input_count() const override { return fake_.connected_input_count(); }
     bool input_connected(uint32_t i) const override { return fake_.input_connected(i); }
+    int connect_outputs_in_order() override { return fake_.connect_outputs_in_order(); }
+    int connected_output_count() const override { return fake_.connected_output_count(); }
     bool choose_capture_device(const std::string& d) override { return fake_.choose_capture_device(d); }
     void deactivate() noexcept override { fake_.deactivate(); }
     uint32_t sample_rate() const override { return fake_.sample_rate(); }
@@ -476,6 +478,30 @@ void a_late_list_is_announced() {
 
 }  // namespace
 
+// Every open connects the outputs to the device's playback channels in
+// order: the start, a device change, and the restart in place after a rate
+// switch, which opens a fresh backend the same way. Found on the owner's
+// UMC1820: the inputs were patched and the outputs never were.
+void outputs_follow_the_device() {
+    Machine m;
+    SwitchableBackend audio(m.factory());
+    Counter session;
+    std::string error, why;
+    CHECK(audio.open(config(""), session, error) && audio.activate(error));
+    // At start the engine's housekeeping asks (engine/app connect_outputs()).
+    CHECK(audio.connected_output_count() == 0);
+    CHECK(audio.connect_outputs_in_order() == 2);
+    CHECK(audio.connected_output_count() == 2);
+    CHECK(m.made.back()->fake_.output_link(0) == "UMC1820 Pro:playback_AUX0");
+    CHECK(m.made.back()->fake_.output_link(1) == "UMC1820 Pro:playback_AUX1");
+    CHECK(audio.switch_to("Built-in Audio Pro", why));
+    CHECK(audio.connected_output_count() == 2);
+    CHECK(m.made.back()->fake_.output_link(0).rfind("Built-in Audio Pro:", 0) == 0);
+    CHECK(audio.switch_to("UMC1820 Pro", why));
+    CHECK(audio.connected_output_count() == 2);
+    CHECK(m.made.back()->fake_.output_link(1) == "UMC1820 Pro:playback_AUX1");
+}
+
 int main() {
     devices_are_grouped();
     starts_with_no_device();
@@ -484,6 +510,7 @@ int main() {
     refused_switch_keeps_the_device();
     the_server_lists_and_selects();
     a_late_list_is_announced();
+    outputs_follow_the_device();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
