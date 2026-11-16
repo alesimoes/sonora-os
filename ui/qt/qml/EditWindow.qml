@@ -545,9 +545,10 @@ Item {
                     }
                     Text {
                         id: headerName
+                        objectName: "trackName" + header.index
                         x: Theme.space3; y: Theme.space2
                         // Gives way first: the buttons after it keep their labels.
-                        width: Math.max(28, inButton.x - Theme.space1 - x)
+                        width: Math.max(0, inButton.x - Theme.space1 - x)
                         elide: Text.ElideRight
                         text: header.modelData
                         color: header.selected ? Theme.text : Theme.textSecondary
@@ -562,7 +563,7 @@ Item {
                         visible: (header.row.takes || 0) > 0
                         x: autoLanes.x - width - (visible ? Theme.space1 : 0)
                         y: Theme.space2 - 2
-                        implicitWidth: visible ? 26 : 0; implicitHeight: 20
+                        implicitWidth: visible ? 22 : 0; implicitHeight: 20
                         fontPx: Theme.textCaption
                         active: header.row.lanesShown === true
                         text: "\u2261" + (header.row.takes || 0)
@@ -576,9 +577,9 @@ Item {
                         objectName: "autolanes" + header.index
                         visible: header.row.canShow === true
                         // Hidden, it gives its room to the playlist menu.
-                        x: parent.width - Theme.space3 - 14 - (visible ? 20 : 0)
+                        x: parent.width - Theme.space3 - 14 - (visible ? 18 : 0)
                         y: Theme.space2 - 2
-                        implicitWidth: 20; implicitHeight: 20
+                        implicitWidth: 18; implicitHeight: 20
                         fontPx: Theme.textCaption
                         active: header.row.shown === true
                         text: header.row.shown === true ? "▾" : "▸"
@@ -593,7 +594,7 @@ Item {
                         compact: true
                         x: outButton.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        implicitWidth: 42; implicitHeight: 20
+                        implicitWidth: 38; implicitHeight: 20
                         io: edit.io
                         row: header.index
                         onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
@@ -603,7 +604,7 @@ Item {
                         objectName: "editTrackOutput" + header.index
                         x: playlistSelector.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        implicitWidth: 42; implicitHeight: 20
+                        implicitWidth: 38; implicitHeight: 20
                         sends: edit.sends
                         io: edit.io
                         row: header.index
@@ -903,11 +904,13 @@ Item {
     }
 
     // The bus an Out button picks, as in the Mix window.
-    SendChooser {
-        objectName: "editSendChooser"
+    // Loaded only while open, so the Mix window's chooser (same item names)
+    // is the only one there is the rest of the time.
+    Loader {
+        objectName: "editSendChooserHost"
         anchors.fill: parent
         z: 51
-        visible: edit.sends !== null && edit.sends.chooserOpen
-        sends: edit.sends
+        active: edit.visible && edit.sends !== null && edit.sends.chooserOpen
+        sourceComponent: SendChooser { sends: edit.sends }
     }
 }
