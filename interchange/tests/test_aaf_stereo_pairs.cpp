@@ -109,8 +109,8 @@ void test_dot_l_dot_r_pair_takes_the_stem() {
 void test_not_a_pair_stays_two_tracks() {
     model::Snapshot s;
     ConversionReport rep;
-    // Different names.
-    CHECK(run(doc_of({slot("Guit L", kL), slot("Guit R", kR)}), s, rep));
+    // Both left.
+    CHECK(run(doc_of({slot("Guit L", kL), slot("Guit L 2", kR)}), s, rep));
     CHECK(s.edit->tracks.size() == 2 && s.edit->tracks[0]->channels == 1);
     // Same name, different layout (a clip shorter on the right).
     AafSlot r = slot("OVERS", kR);
@@ -137,9 +137,35 @@ void test_pairs_and_mono_tracks_mix_in_order() {
     CHECK(s.edit->tracks[2]->name == "Vox" && s.edit->tracks[2]->channels == 1);
 }
 
+void test_marker_forms_and_edge_tolerance() {
+    const char* lefts[] = {"Guit L", "X.L", "X L", "XL", "Teclado distL.L"};
+    const char* rights[] = {"Guit R", "X.R", "X R", "XR", "Teclado Disto R.R"};
+    for (int i = 0; i < 5; ++i) {
+        AafSlot l = slot(lefts[i], kL), r = slot(rights[i], kR);
+        // The right side's first clip is 6 units longer and its source starts
+        // 6 earlier: edges 6 apart, audio not misplaced.
+        std::get<AafSourceClip>(r.clips[0]).length += 6;
+        std::get<AafFiller>(r.clips[1]).length -= 6;
+        model::Snapshot s;
+        ConversionReport rep;
+        CHECK(run(doc_of({l, r}), s, rep));
+        CHECK(s.edit->tracks.size() == 1 && s.edit->tracks[0]->channels == 2);
+        CHECK(mentions(rep.approximated, "up to 6 edit units"));
+    }
+    // 100 units apart is not a pair.
+    AafSlot l = slot("Guit L", kL), r = slot("Guit R", kR);
+    std::get<AafSourceClip>(r.clips[0]).length += 100;
+    std::get<AafFiller>(r.clips[1]).length -= 100;
+    model::Snapshot s;
+    ConversionReport rep;
+    CHECK(run(doc_of({l, r}), s, rep));
+    CHECK(s.edit->tracks.size() == 2 && mentions(rep.approximated, "look like a stereo pair"));
+}
+
 }  // namespace
 
 int main() {
+    test_marker_forms_and_edge_tolerance();
     test_same_name_pair_becomes_one_stereo_track();
     test_dot_l_dot_r_pair_takes_the_stem();
     test_not_a_pair_stays_two_tracks();

@@ -30,7 +30,9 @@ ui=qt
 # Empty: a new session in its own Untitled folder under ~/Sessions
 # (ADR-0018 §3); --dir starts in that folder instead.
 dir=""
-tracks=auto
+# Empty: a new session starts with no tracks, Master only; --tracks N|auto
+# makes them at start, as the acceptance scripts do.
+tracks=""
 max_tracks=""
 ui_args=()
 while [[ $# -gt 0 ]]; do
@@ -79,7 +81,8 @@ if [[ -d "$BUILD/native/lv2" ]]; then
 fi
 export SONORA_KEYMAP_DIR="${SONORA_KEYMAP_DIR:-$ROOT/keymaps}"
 
-engine_cmd=("$ENGINE" --backend "$backend" --tracks "$tracks" --headless)
+engine_cmd=("$ENGINE" --backend "$backend" --headless)
+if [[ -n "$tracks" ]]; then engine_cmd+=(--tracks "$tracks"); fi
 if [[ -n "$max_tracks" ]]; then engine_cmd+=(--max-tracks "$max_tracks"); fi
 if [[ -n "$dir" ]]; then engine_cmd+=(--dir "$dir"); else engine_cmd+=(--sessions "$HOME/Sessions"); fi
 if [[ "$backend" == jack ]] && command -v pw-jack >/dev/null; then

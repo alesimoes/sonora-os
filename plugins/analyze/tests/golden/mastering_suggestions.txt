@@ -24,6 +24,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == balance_all_groups
@@ -62,6 +63,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == sub_bass_and_missing_band
@@ -91,6 +93,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == anchor_incomplete
@@ -119,6 +122,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == dense
@@ -147,6 +151,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == glue_15
@@ -178,6 +183,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == glue_saturation_17
@@ -212,6 +218,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == glue_ratio2_quiet
@@ -247,6 +254,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -18
 == phase
@@ -276,6 +284,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == wide
@@ -305,6 +314,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == near_mono
@@ -333,6 +343,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == mono
@@ -361,6 +372,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == quiet_gain
@@ -390,6 +402,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == gain_capped_at_12
@@ -420,6 +433,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -18
 == no_room
@@ -450,6 +464,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -17
 == loud_dense
@@ -479,6 +494,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == fader_trim_r128
@@ -509,6 +525,7 @@ value 16 -2
 value 17 100
 value 18 -23
 value 19 0
+value 20 1
 fader -7 | The mix is 19.0 dB above the -23.0 LUFS target; the console's gain stops at -12 dB, so the strip's fader takes the remaining 7.0 dB after the limiter.
 aimed -23
 == over_ceiling
@@ -538,6 +555,7 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14
 == custom_config
@@ -571,5 +589,6 @@ value 16 -1
 value 17 100
 value 18 -14
 value 19 0
+value 20 1
 fader 0 | 
 aimed -14

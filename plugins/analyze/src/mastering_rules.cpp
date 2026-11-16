@@ -29,6 +29,11 @@ public:
         const native::Descriptor& d = native::mastering_descriptor();
         out_.values.assign(d.param_count, 0.0f);
         for (std::uint32_t i = 0; i < d.param_count; ++i) out_.values[i] = d.params[i].def;
+        // The rules speak of the ceiling in dBTP and of the limiter taking the
+        // true peak, which is the look-ahead chain; the console's default is
+        // the zero-latency one (sample-peak ceiling), so the plan says so
+        // explicitly, and the operator sees the Latency value in it.
+        out_.values[native::mastering::kLatency] = 1.0f;
     }
 
     void set(Finding& f, std::uint32_t index, double value) {

@@ -11,6 +11,7 @@
 #include <string>
 
 #include "pitch_panel_controller.h"
+#include "sonora/command.h"
 
 namespace sonora::ui {
 
@@ -24,6 +25,7 @@ std::unique_ptr<PitchPanelController> make_pitch_panel(
 
 // Sets the window's `pitchPanel` property; the caller keeps the result alive.
 std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, SessionModel& session,
-                                                         ShellModel& shell);
+                                                         ShellModel& shell,
+                                                         CommandRegistry& local);
 
 }  // namespace sonora::ui
