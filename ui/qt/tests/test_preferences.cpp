@@ -128,8 +128,17 @@ int test_window() {
     CHECK(named(win, QStringLiteral("pref_counter_Bars|Beats")) != nullptr);
     CHECK(active(win, "pref_counter_Bars|Beats") && active(win, "pref_mode_Slip"));
 
+    // Four tabs, Audio first and in view; the other pages are not.
+    CHECK(win->property("tab").toString() == QStringLiteral("audio"));
+    CHECK(named(win, QStringLiteral("prefTab_audio_page"))->isVisible());
+    CHECK(!named(win, QStringLiteral("prefTab_editing_page"))->isVisible());
+    CHECK(named(win, QStringLiteral("prefAudioDeviceState")) != nullptr);
+
     // A choice is in use at once and kept.
+    click(view, named(win, QStringLiteral("prefTab_display")));
+    CHECK(named(win, QStringLiteral("prefTab_display_page"))->isVisible());
     click(view, named(win, QStringLiteral("pref_counter_Samples")));
+    click(view, named(win, QStringLiteral("prefTab_editing")));
     click(view, named(win, QStringLiteral("pref_mode_Grid")));
     click(view, named(win, QStringLiteral("pref_grid_1/8")));
     CHECK(session.mainCounterFormat() == QStringLiteral("Samples"));

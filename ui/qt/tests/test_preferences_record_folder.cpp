@@ -239,6 +239,8 @@ int the_window_row() {
         return win != nullptr && win->isVisible();
     }));
 
+    // The record folder is a Session page row.
+    win->setProperty("tab", QStringLiteral("session"));
     QQuickItem* row = named(win, QStringLiteral("prefRecordFolder"));
     QQuickItem* field = named(win, QStringLiteral("pref_engine_recordfolder"));
     QQuickItem* browse = named(win, QStringLiteral("pref_engine_recordfolder_browse"));
