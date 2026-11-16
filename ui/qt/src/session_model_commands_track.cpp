@@ -32,6 +32,15 @@ namespace sonora::ui {
 
 using namespace model;
 
+std::string SessionModel::delete_tracks_prompt(const TracksAtRisk& risk) {
+    const auto many = [](int n, const char* one, const char* more) {
+        return std::to_string(n) + " " + (n == 1 ? one : more);
+    };
+    return "Delete " + many(risk.tracks, "track", "tracks") + " and " +
+           (risk.clips == 1 ? "its " : "their ") + many(risk.clips, "clip", "clips") +
+           "? Undo restores " + (risk.tracks == 1 && risk.clips == 1 ? "it." : "them.");
+}
+
 void SessionModel::installTrackMenuCommands(CommandRegistry& /*local*/, const InstallSimple& simple) {
     using Why = std::string;
     const auto row = [this](const CommandContext& ctx) { return commandRow(ctx); };
@@ -58,9 +67,19 @@ void SessionModel::installTrackMenuCommands(CommandRegistry& /*local*/, const In
     });
     simple("track.delete", [this, order, row](const CommandContext& ctx, Why& why) {
         const int i = row(ctx);
+        // A selection of several tracks, asked on one of them, goes whole.
+        const Selection& sel = ctl_.selection();
+        const int count = i == sel.track ? std::max(sel.tracks, 1) : 1;
+        const TracksAtRisk risk = ctl_.delete_risk(i, count);
+        // Clips go with the track: ask once, in the window, before any goes.
+        if (risk.clips > 0 && ctx.argument != "confirmed") {
+            emit deleteTracksRequested(i, q(delete_tracks_prompt(risk)));
+            return true;
+        }
         std::vector<model::Id> after = order();
-        if (i >= 0 && i < static_cast<int>(after.size())) after.erase(after.begin() + i);
-        return trackCommand([&](Why& w) { return ctl_.delete_track(i, w); }, after, why);
+        const int n = static_cast<int>(after.size());
+        if (i >= 0 && i < n) after.erase(after.begin() + i, after.begin() + std::min(i + count, n));
+        return trackCommand([&](Why& w) { return ctl_.delete_tracks(i, count, w); }, after, why);
     });
     for (const int delta : {-1, 1}) {
         simple(delta < 0 ? "track.move_up" : "track.move_down",

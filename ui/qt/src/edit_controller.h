@@ -222,6 +222,10 @@ SampleLane sample_lane(double row_top, double row_height, int count, int lane);
 class MarkerViewStore;
 class SelectionLink;
 struct NewTracksSpec;
+struct TracksAtRisk {
+    int tracks = 0;
+    int clips = 0;
+};
 
 class EditController {
 public:
@@ -588,6 +592,13 @@ public:
     // default choices). The copy is selected.
     bool duplicate_track(int track, std::string& why);
     bool delete_track(int track, std::string& why);
+    // `count` tracks from `first` down, one compound, one undo step; the
+    // count is cut at the last track.
+    bool delete_tracks(int first, int count, std::string& why);
+    // What a delete of those tracks would take with it: they, and the clips
+    // on any of their playlists. The Track > Delete confirm asks when
+    // clips > 0 (ADR-0262).
+    TracksAtRisk delete_risk(int first, int count) const;
     // One row up (delta -1) or down (+1); the selection goes with it.
     bool move_track(int track, int delta, std::string& why);
 

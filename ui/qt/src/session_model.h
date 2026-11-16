@@ -798,6 +798,9 @@ signals:
     void spotRequested(const QString& name, const QString& start);
     // track.new without a count: the window asks how many, offering 1.
     void newTracksRequested();
+    // track.delete on tracks that hold clips: the window asks `prompt` and
+    // sends track.delete again, with the argument "confirmed", on Delete.
+    void deleteTracksRequested(int track, const QString& prompt);
     void inputOfferChanged();
     // track.playlist_rename without a name: the window asks, offering the
     // active playlist's.
@@ -843,6 +846,7 @@ private:
     void setTrackRefusal(const QString& why);
     // track.new with a row spec (session_model_new_tracks.cpp).
     bool makeTracks(const std::string& argument, std::string& why);
+    static std::string delete_tracks_prompt(const TracksAtRisk& risk);
     void setRoutingRefusal(const QString& why);
     // A playlist command on row `track` through the controller. One that
     // would choose another playlist for a track a take records is refused
