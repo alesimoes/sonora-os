@@ -15,6 +15,7 @@
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
+#include "sonora/path_guard.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
 #include "sonora/consolidate.h"
@@ -3116,6 +3117,9 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                         return refusal;
                     }
                     if (std::string refusal = transport_refusal(at, member); !refusal.empty()) {
+                        return refusal;
+                    }
+                    if (std::string refusal = path_guard_refusal(at, member); !refusal.empty()) {
                         return refusal;
                     }
                     // Accepted, it would leave the plan unbuildable: the
