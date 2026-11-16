@@ -272,6 +272,11 @@ namespace sonora::api {
 //   the capability "audio.device" and EventKind::AudioDevices (12), which an
 //   older decoder refuses as an unknown kind (api/audio_device.h). A peer of
 //   77 or lower is refused at Hello.
+// 88 (ADR-0260, the loop preview; the coordinator reserved it, 79..87 are
+//   other PRs'): the commands loop.preview.start and loop.preview.stop, the
+//   capability "loop.preview" and EventKind::LoopPreviewEnded (13), which an
+//   older decoder refuses as an unknown kind (api/loop_preview.h). A peer of
+//   another version is refused at Hello.
 // 90 (ADR-0263, the bounce source and MP3; the coordinator reserved it, 79
 //   to 89 are other PRs'): mix.bounce takes source=main|output:<ids>|
 //   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
@@ -613,6 +618,9 @@ enum class EventKind : uint32_t {
     // 78): `flags` an AudioDeviceState, `text` encode_audio_devices(). The
     // latest stands; a client that attaches later is sent it.
     AudioDevices = 12,
+    // A loop preview stopped sounding (api/loop_preview.h, protocol 88):
+    // `flags` a LoopPreviewEnd, `text` the file. Not standing.
+    LoopPreviewEnded = 13,
 };
 
 // EngineEvent::flags of a Consolidate.

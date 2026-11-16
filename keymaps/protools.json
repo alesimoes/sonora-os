@@ -141,6 +141,11 @@
       "verified": false,
       "comment": "New Memory Location, Enter on the numeric keypad. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
     },
+    "ctrl+alt+o": {
+      "command": "window.loops",
+      "origin": "sonora",
+      "comment": "Ours. Pro Tools has no loop browser; this shows or hides the Loops window."
+    },
     "ctrl+numpad_5": {
       "command": "window.memory_locations",
       "verified": false,

@@ -1593,6 +1593,13 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
     if (plan_valid_ && !vs_on_) {
         click_->render(*plan, block, rolling, playhead, play_until_, loop_from_, loop_to_);
     }
+    // After the mix, on the monitor outputs only; a count-off is a take
+    // starting, so it ends the preview too (ADR-0260 §5).
+    if (LoopPreviewVoice* preview = loop_preview_.load(std::memory_order_acquire)) {
+        const uint32_t out_l = plan_valid_ ? plan->monitor_out[0] : 0;
+        const uint32_t out_r = plan_valid_ ? plan->monitor_out[1] : 1;
+        preview->render(block, out_l, out_r, word.state == TransportState::Recording);
+    }
 
     params_count_ = 0;
     // After the mix, which it overwrites on its own output while it runs.

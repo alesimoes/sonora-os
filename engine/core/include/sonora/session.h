@@ -19,6 +19,7 @@
 #include "sonora/graph_schedule.h"
 #include "sonora/insert_chain_runner.h"
 #include "sonora/latency_probe.h"
+#include "sonora/loop_preview_voice.h"
 #include "sonora/master_tap.h"
 #include "sonora/track_tap.h"
 #include "sonora/plan_exchange.h"
@@ -669,6 +670,13 @@ public:
     // the tap's track plays is also pushed to it, and every frame that chain
     // did not play is counted. Same rules as set_master_tap().
     void set_track_tap(TrackTap* tap) { track_tap_.store(tap, std::memory_order_release); }
+    // The loop preview (ADR-0260): while set, its voice is added to the
+    // monitor outputs after the mix, every callback. Same rules as
+    // set_master_tap(): not owned, cleared and a callback passed before the
+    // voice is freed.
+    void set_loop_preview(LoopPreviewVoice* voice) {
+        loop_preview_.store(voice, std::memory_order_release);
+    }
     // Callbacks whose chains did not run because the callback was longer
     // than max_block_frames, or not the runner's block_frames
     // (insert_chain_runner.h).
@@ -1145,6 +1153,7 @@ private:
     uint32_t last_nframes_ = 0;
     std::atomic<InsertChainRunner*> chains_{nullptr};
     std::atomic<MasterTap*> master_tap_{nullptr};
+    std::atomic<LoopPreviewVoice*> loop_preview_{nullptr};
     std::atomic<TrackTap*> track_tap_{nullptr};
     // This callback's runner, when its chains run: loaded once per callback.
     InsertChainRunner* runner_ = nullptr;

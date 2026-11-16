@@ -217,8 +217,19 @@ endif()
 target_link_libraries(sonora_ui_mixer PUBLIC sonora_ui_session sonora_ui_inserts sonora_stepseq)
 
 # The loop browser (ADR-0163): its model over the catalog interfaces only.
-sonora_ui_library(sonora_ui_loops QT SOURCES src/loop_browser_model.h src/loop_browser_model.cpp)
-target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
+sonora_ui_library(sonora_ui_loops QT SOURCES
+  src/loop_browser_model.h src/loop_browser_model.cpp
+  src/loop_sources.h src/loop_sources.cpp
+  src/loop_audition.h src/loop_audition.cpp
+)
+target_link_libraries(sonora_ui_loops PUBLIC sonora_loops_scan sonora_api)
+# Its wiring onto the session: the importer-backed Insert and the host that
+# main() attaches (the audition and the scan are above, with no session).
+sonora_ui_library(sonora_ui_loophost QT SOURCES
+  src/loop_inserter.h src/loop_inserter.cpp
+  src/loop_browser_host.h src/loop_browser_host.cpp
+)
+target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_session)
 
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
@@ -235,7 +246,7 @@ set(SONORA_UI_QML_FILES
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_stemsplit)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -668,6 +679,11 @@ add_executable(test_ui_loop_browser tests/test_loop_browser.cpp)
 target_link_libraries(test_ui_loop_browser PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_loop_browser COMMAND test_ui_loop_browser)
 set_tests_properties(ui_loop_browser PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The real adapters behind the browser: folder scan, engine audition, import.
+add_executable(test_ui_loop_adapters tests/test_loop_adapters.cpp)
+target_link_libraries(test_ui_loop_adapters PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_loop_adapters COMMAND test_ui_loop_adapters)
+set_tests_properties(ui_loop_adapters PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_plugin_manager tests/test_plugin_manager.cpp)
 target_link_libraries(test_ui_plugin_manager PRIVATE sonora_ui_qt Qt6::Test)

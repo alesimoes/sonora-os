@@ -8,6 +8,7 @@ add_library(sonora_api STATIC
   src/state_view.cpp
   src/automatch_wire.cpp
   src/audio_device.cpp
+  src/loop_preview.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -58,6 +59,13 @@ add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
 add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
 target_link_libraries(test_api_audio_device PRIVATE sonora_api)
 add_test(NAME api_audio_device COMMAND test_api_audio_device)
+
+# The loop preview (ADR-0260, protocol 88): the argument and event
+# round-trip, the wire's refusals, the fake engine's refusals while recording
+# and of a file past the preallocated preview.
+add_executable(test_api_loop_preview tests/test_loop_preview_wire.cpp)
+target_link_libraries(test_api_loop_preview PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_loop_preview COMMAND test_api_loop_preview)
 
 # The blocked-by-operator marker on PluginInfo::refusal (ADR-0065).
 add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)
