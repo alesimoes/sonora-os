@@ -172,6 +172,15 @@ RouteResult KeyRouter::invoke(const std::string& command, const CommandContext& 
             ctx.argument = play_range_();
             r.ctx = ctx;
         }
+        if ((command == "transport.play" || command == "transport.toggle_play") &&
+            ctx.argument.empty() && play_from_ &&
+            std::find(engine_.begin(), engine_.end(), "transport.locate") != engine_.end()) {
+            if (const int64_t from = play_from_(); from >= 0) {
+                CommandContext at;
+                at.argument = std::to_string(from);
+                send_("transport.locate", at);
+            }
+        }
         // Pro Tools' Loop Playback and Loop Record loop the selection; an
         // engine that runs them takes it, so no capability is asked. Logic's
         // Cycle keeps a cycle area already set, and the engine decides that:
@@ -193,6 +202,7 @@ RouteResult KeyRouter::invoke(const std::string& command, const CommandContext& 
         }
         r.kind = RouteResult::Kind::Sent;
         r.seq = send_(command, ctx);
+        if (command == "transport.return_to_zero" && located_) located_(0);
         return r;
     }
     if (local_.implemented(command)) return run_local();

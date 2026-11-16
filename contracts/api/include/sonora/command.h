@@ -404,6 +404,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"edit.fade_to_end", CommandTarget::None,
          "Fade from the insertion point to the region end"},
         {"edit.fade_selection", CommandTarget::None, "Fade or crossfade the selection"},
+        // The Fades dialog. Without an argument it asks, opened on what the
+        // selection would fade; "<shape> <ms> <align>" (equal_power 120 post)
+        // makes it. Remove takes away the fade or crossfade the selection spans.
+        {"edit.fades", CommandTarget::None, "Fades: shape, length and alignment of a fade or crossfade",
+         true},
+        {"edit.fades_remove", CommandTarget::None, "Remove the fade or crossfade the selection spans"},
 
         // --- markers (Pro Tools' Memory Locations) ---
         // A marker is session state, an undoable AddMarker. Stopped, the
@@ -471,6 +477,15 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"audio.device.list", CommandTarget::None, "List the audio devices again"},
         // Argument: the device id as the list names it; "" for the default.
         {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
+         true},
+        // --- the loop preview (ADR-0260, protocol 88, api/loop_preview.h) ---
+        // Only an engine announcing the loop.preview capability runs them.
+        // Argument: encode_loop_preview_argument().
+        {"loop.preview.start", CommandTarget::None, "Audition a loop", true},
+        {"loop.preview.stop", CommandTarget::None, "Stop auditioning a loop"},
+        // --- the engine's sample rate (ADR-0270, protocol 92, api/engine_rate.h) ---
+        // Argument: the rate in Hz. Ok: the engine restarts at it.
+        {"engine.rate.switch", CommandTarget::None, "Restart the engine at another sample rate",
          true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
