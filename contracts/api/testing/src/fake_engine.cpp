@@ -492,6 +492,15 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     elastic_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                          std::string(kCapabilityElastic)) != cfg_.capabilities.end();
     if (elastic_) hello_.implemented_commands.push_back("audio.elastic");
+    loop_preview_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                      std::string(kCapabilityLoopPreview)) != cfg_.capabilities.end();
+    if (loop_preview_enabled_) {
+        hello_.implemented_commands.push_back(kCommandStartLoopPreview);
+        hello_.implemented_commands.push_back(kCommandStopLoopPreview);
+    }
+    rate_switch_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                     std::string(kCapabilityEngineRate)) != cfg_.capabilities.end();
+    if (rate_switch_enabled_) hello_.implemented_commands.push_back(kCommandSwitchRate);
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -780,6 +789,7 @@ void FakeEngine::hold_record_start(bool hold) {
     moved_ns_ = now();
     mode_ = TransportState::Recording;
     take_folders_[take_] = folder_;
+    loop_preview_meets_take();
 }
 
 std::string FakeEngine::step_refusal(bool undo) const {
@@ -1604,6 +1614,19 @@ void FakeEngine::handle(const std::string& bytes) {
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
             return;
         }
+        if (loop_preview_enabled_ &&
+            (r.command == kCommandStartLoopPreview || r.command == kCommandStopLoopPreview)) {
+            std::string why;
+            const bool ok = loop_preview_command(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
+        if (rate_switch_enabled_ && r.command == kCommandSwitchRate) {
+            std::string why;
+            const bool ok = rate_switch_command(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
         const auto& ids = engine_commands();
         if (std::find(ids.begin(), ids.end(), r.command) == ids.end()) {
             reply(r.seq, DispatchResult::NotImplemented, "");
@@ -1612,6 +1635,7 @@ void FakeEngine::handle(const std::string& bytes) {
         std::string why;
         const bool ok = command(r, why);
         follow_take_end();
+        loop_preview_meets_take();
         reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
     } else if (type == wire::Type::ParameterChange) {
         ParameterChange c;

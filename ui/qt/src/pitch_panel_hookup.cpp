@@ -78,6 +78,19 @@ std::unique_ptr<PitchPanelController> make_pitch_panel(EditController& edit, Eng
     };
     auto panel = std::make_unique<PitchPanelController>(std::move(capture), std::move(capability));
     panel->setHasRegion([&edit] { return selected_region(edit) != nullptr; });
+    panel->setRegionKey([&edit] {
+        const model::Region* r = selected_region(edit);
+        if (r == nullptr) return uint64_t{0};
+        uint64_t k = static_cast<uint64_t>(r->id);
+        for (const int64_t v : {static_cast<int64_t>(r->position), static_cast<int64_t>(r->length),
+                                static_cast<int64_t>(r->source_offset)}) {
+            k = k * 1099511628211ULL + static_cast<uint64_t>(v);
+        }
+        if (!r->channels.empty()) {
+            k = k * 1099511628211ULL + static_cast<uint64_t>(r->channels[0].source);
+        }
+        return k;
+    });
     return panel;
 }
 
@@ -102,7 +115,8 @@ private:
 }  // namespace
 
 std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, SessionModel& session,
-                                                         ShellModel& shell) {
+                                                         ShellModel& shell,
+                                                         CommandRegistry& local) {
     auto panel = make_pitch_panel(session.controller(), shell.engineAdapter(),
                                   [&session] { return session.engineFolder().toStdString(); });
     panel->setSink(std::make_unique<EngineSink>(shell.engineAdapter()));
@@ -116,6 +130,17 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
     QObject::connect(panel.get(), &QObject::destroyed, [&shell] {
         shell.clearReplyHook(ui_pitch::kSampleEditCommand);
     });
+    // pitch.edit is the menu's entry: refused, with the reason the menu's
+    // tooltip shows, unless a pitched region is selected.
+    local.install("pitch.edit", ExplainingHandler([guarded, root](const CommandContext&,
+                                                                  std::string& why) {
+                      if (!guarded) return false;
+                      if (!guarded->canOpen()) {
+                          why = guarded->disabledReason().toStdString();
+                          return false;
+                      }
+                      return guarded->open(root);
+                  }));
     root->setProperty("pitchPanel", QVariant::fromValue(panel.get()));
     return panel;
 }

@@ -520,6 +520,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     }
     plan->epoch = epoch;
     plan->model_revision = snapshot.revision;
+    plan->live_tracks = static_cast<uint32_t>(tracks.size());
     plan->chunk_frames = chunk;
     const model::MonitorBus& bus = snapshot.mix.bus;
     plan->monitor_out[0] = bus.outputs[0];

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The window: transport bar, loud conditions, the Edit or the Mix window,
-// and the footer. Layout only -- values come from ShellModel (the engine)
+// The window: transport bar (with the condition chip and the notification
+// bell), the Edit or the Mix window, the toasts, and the footer. Layout only -- values come from ShellModel (the engine)
 // and SessionModel (the session), audio-critical drawing from the
 // scene-graph items, and every colour and size from Theme
 // (brain/specs/ui-design.md).
@@ -53,53 +53,14 @@ Rectangle {
         editMenuOpen: editMenu.visible
         onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
         trackMenuOpen: trackMenu.visible
+        trailingReserve: notifications.indicatorsWidth + Theme.space4
         onSetupMenuRequested: (x, y) => setupMenu.show(x, y)
         setupMenuOpen: setupMenu.visible
     }
 
-    // --- loud conditions ------------------------------------------------------
-    Rectangle {
-        id: banner
-        objectName: "banner"
-        anchors { left: parent.left; right: parent.right; top: transport.bottom }
-        // A link error can be two lines (a version refusal names both
-        // versions and what to install), and it is the whole message.
-        height: visible ? Math.max(26, bannerText.implicitHeight + 2 * Theme.space2) : 0
-        visible: root.shell.alertText.length > 0 || root.shell.softwareRendering
-                 || !root.shell.engineAlive
-        color: Theme.alarmSurface
-        z: 1
-        Text {
-            id: bannerText
-            objectName: "bannerText"
-            anchors {
-                left: parent.left; leftMargin: Theme.space4
-                right: parent.right; rightMargin: Theme.space4
-                verticalCenter: parent.verticalCenter
-            }
-            wrapMode: Text.WordWrap
-            maximumLineCount: 3
-            elide: Text.ElideRight
-            color: Theme.alarm
-            font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.Bold }
-            // Why the link is down comes first when it is known: a gone
-            // engine's last alert is not current. Then the engine's own
-            // reason: it says what to do.
-            text: !root.shell.engineAlive && root.shell.linkErrorText.length > 0
-                  ? root.shell.linkErrorText + ". Meters show no data; nothing on this screen is current."
-                  : root.shell.alertText.length > 0
-                  ? root.shell.alertText
-                  : !root.shell.engineAlive
-                  ? "The engine is not responding. Meters show no data; nothing on this screen is current."
-                  : !root.shell.metersAvailable
-                  ? "No GPU scene graph: meters and the timeline cannot be drawn on this rendering path. This machine is not fit for the job (ADR-0006)."
-                  : "Software rendering: no usable GPU driver. Not a supported configuration (ADR-0006); the interface costs CPU the audio needs."
-        }
-    }
-
     Item {
         id: body
-        anchors { left: parent.left; right: parent.right; top: banner.bottom; bottom: footer.top }
+        anchors { left: parent.left; right: parent.right; top: transport.bottom; bottom: footer.top }
 
         EditWindow {
             objectName: "editWindow"
@@ -107,6 +68,8 @@ Rectangle {
             visible: root.session.window === "edit"
             shell: root.shell
             session: root.session
+            io: root.io
+            sends: root.sends
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
@@ -334,165 +297,6 @@ Rectangle {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
             spacing: 2
 
-            Text {
-                width: footerColumn.width
-                text: root.shell.statusText.length > 0 ? root.shell.statusText : " "
-                color: Theme.caution
-                elide: Text.ElideRight
-                font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
-            }
-            // One per value the loader changed to open this session, kept
-            // until dismissed: the old and the new value under its key path.
-            Repeater {
-                model: root.session.repairs
-                Row {
-                    id: repairRow
-                    objectName: "repairNotice"
-                    required property var modelData
-                    required property int index
-                    width: footerColumn.width
-                    spacing: Theme.space2
-                    SButton {
-                        objectName: "dismissRepair"
-                        text: "Dismiss"
-                        implicitHeight: 18
-                        fontPx: Theme.textCaption
-                        onClicked: root.session.dismissRepair(repairRow.index)
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - parent.spacing - parent.children[0].width
-                        wrapMode: Text.Wrap
-                        text: "Repaired to open: " + repairRow.modelData.path + "  " +
-                              repairRow.modelData.was + " → " + repairRow.modelData.now +
-                              "  (" + repairRow.modelData.why + ")"
-                        color: Theme.caution
-                        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                    }
-                }
-            }
-            // A track command refused during a take (ADR-0023 §5), kept
-            // until dismissed or until a track command goes through.
-            Row {
-                objectName: "trackRefusal"
-                visible: root.session.trackRefusal.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: dismissTrackRefusal
-                    objectName: "dismissTrackRefusal"
-                    text: "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.session.dismissTrackRefusal()
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - dismissTrackRefusal.width
-                    wrapMode: Text.Wrap
-                    text: "! " + root.session.trackRefusal
-                    color: Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            // Consolidate (ADR-0031 §6.1): the render's progress while it runs,
-            // and a failure or refusal kept until dismissed, not the status
-            // line that clears in 2.5 s.
-            Row {
-                objectName: "consolidateNotice"
-                visible: root.shell.consolidateText.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: dismissConsolidate
-                    objectName: "dismissConsolidate"
-                    visible: !root.shell.consolidateRunning
-                    text: "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.shell.dismissConsolidate()
-                }
-                SButton {
-                    objectName: "cancelConsolidate"
-                    visible: root.shell.consolidateRunning
-                    text: "Cancel"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.shell.invoke("session.consolidate_cancel", -1)
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - dismissConsolidate.width
-                    wrapMode: Text.Wrap
-                    text: (root.shell.consolidateFailed ? "! " : "") + root.shell.consolidateText
-                    color: root.shell.consolidateFailed ? Theme.caution : Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            // Render in place (ADR-0051): progress with a Cancel while it
-            // runs, then how it ended, kept until dismissed or the next one.
-            Row {
-                objectName: "renderStatus"
-                visible: root.shell.renderRunning || root.shell.renderNotice.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: renderAction
-                    objectName: root.shell.renderRunning ? "cancelRender" : "dismissRender"
-                    text: root.shell.renderRunning ? "Cancel" : "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.shell.renderRunning ? root.shell.cancelRender()
-                                                        : root.shell.dismissRender()
-                }
-                Text {
-                    objectName: "renderText"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - renderAction.width
-                    wrapMode: Text.Wrap
-                    text: root.shell.renderRunning
-                          ? (root.session.renderWhat.length > 0 ? root.session.renderWhat : "Rendering")
-                            + "… " + Math.round(root.shell.renderProgress * 100) + "%"
-                          : root.shell.renderNotice
-                    color: root.shell.renderRunning ? Theme.text : Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            // An output change refused (ADR-0024), kept until dismissed or
-            // until a routing change goes through.
-            Row {
-                objectName: "routingRefusal"
-                visible: root.session.routingRefusal.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: dismissRoutingRefusal
-                    objectName: "dismissRoutingRefusal"
-                    text: "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.session.dismissRoutingRefusal()
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - dismissRoutingRefusal.width
-                    wrapMode: Text.Wrap
-                    text: "! " + root.session.routingRefusal
-                    color: Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            Repeater {
-                model: root.shell.notices
-                Text {
-                    required property string modelData
-                    width: footerColumn.width
-                    wrapMode: Text.Wrap
-                    text: "! " + modelData
-                    color: Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
             // The profile (it opens the Keys menu), Pro Tools' a-z, lit
             // while Commands Keyboard Focus is on, and the keys this build
             // answers on one line; the profile has more.
@@ -528,6 +332,18 @@ Rectangle {
                 }
             }
         }
+    }
+
+    // --- notifications: toasts, the bell and its popover, the condition chip ---
+    NotificationLayer {
+        id: notifications
+        objectName: "notificationLayer"
+        anchors.fill: parent
+        z: 9
+        shell: root.shell
+        session: root.session
+        toolbar: transport
+        bottomEdge: footer.y
     }
 
     // --- Open: the sessions folder, and nothing else ----------------------------
@@ -808,14 +624,28 @@ Rectangle {
                     { name: "", label: "", command: "" },
                     { name: "fileOpen", label: "Open…", command: "open" },
                     { name: "fileImportAudio", label: "Import Audio…", command: "session.import_audio" },
+                    { name: "fileImportSession", label: "Import Session…", command: "import_session" },
                     { name: "fileNewFromTemplate", label: "New from Template…", command: "app.new_from_template" }
                 ]
                 Item {
                     required property var modelData
                     width: fileColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -831,6 +661,7 @@ Rectangle {
                             fileMenu.visible = false
                             if (modelData.command === "open") openPanel.show()
                             else if (modelData.command === "new") newSessionPanel.show()
+                            else if (modelData.command === "import_session") foreignImportPanel.show()
                             else root.shell.invoke(modelData.command, -1)
                         }
                     }
@@ -1496,6 +1327,7 @@ Rectangle {
                     { name: "", label: "", command: "", on: false },
                     { name: "editRenameRegion", label: "Rename Region…", command: "region.rename", on: true },
                     { name: "editRegionColour", label: "Region Colour…", command: "region.colour", on: true },
+                    { name: "editFades", label: "Fades…", command: "edit.fades", on: true },
                     { name: "editClipGain", label: "Clip Gain…", command: "clip.gain", on: true },
                     { name: "editTempo", label: "Tempo…", command: "tempo.edit", on: true },
                     { name: "editTempoUndo", label: "Undo Tempo", command: "tempo.undo", on: true },
@@ -1527,9 +1359,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: editColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1615,9 +1460,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: trackColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1833,11 +1691,13 @@ Rectangle {
         property bool canSplit: false
         property bool offerPitch: false
         property bool canPitch: false
+        property string pitchWhy: ""
         function show(t, px, py) {
             track = t
             canSplit = root.stemSplit !== null && root.stemSplit.hasRegion()
             offerPitch = root.pitchPanel !== null && root.pitchPanel.available()
-            canPitch = offerPitch && root.pitchPanel.hasRegion()
+            canPitch = offerPitch && root.pitchPanel.canOpen()
+            pitchWhy = offerPitch ? root.pitchPanel.disabledReason() : ""
             names = root.session.trackPlaylists(t)
             x = Math.min(px, root.width - width - Theme.space2)
             y = Math.min(py + Theme.space1, root.height - height - Theme.space2)
@@ -1869,7 +1729,10 @@ Rectangle {
                         items.push({ name: "", label: "", command: "", argument: "", on: false })
                     }
                     if (playlistMenu.offerPitch) {
-                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch", argument: "", on: playlistMenu.canPitch })
+                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch.edit", argument: "", on: playlistMenu.canPitch })
+                        // A greyed entry says why, where the operator reads it.
+                        if (!playlistMenu.canPitch && playlistMenu.pitchWhy.length > 0)
+                            items.push({ name: "playlistPitchWhy", label: playlistMenu.pitchWhy, command: "", note: true, argument: "", on: false })
                         items.push({ name: "", label: "", command: "", argument: "", on: false })
                     }
                     for (let i = 0; i < playlistMenu.names.length; ++i) {
@@ -1882,9 +1745,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: playlistColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1900,8 +1776,8 @@ Rectangle {
                         text: modelData.label
                         onClicked: {
                             playlistMenu.visible = false
-                            if (modelData.command === "pitch") {
-                                root.pitchPanel.open(root)
+                            if (modelData.command === "pitch.edit") {
+                                root.shell.invoke("pitch.edit", -1)
                             } else if (modelData.command === "stems") {
                                 if (stemSplitLoader.item) stemSplitLoader.item.show()
                             } else {
@@ -2019,6 +1895,7 @@ Rectangle {
     }
 
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
+    FadesDialog { id: fadesDialog; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
     SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
@@ -2775,6 +2652,12 @@ Rectangle {
         session: root.session
     }
 
+    // File > Import > Session: a .ptx, .aaf, .omf or .mid as a new session.
+    ForeignImportPanel {
+        id: foreignImportPanel
+        session: root.session
+    }
+
     ImportSessionPanel {
         id: importSessionPanel
         model: root.session.sessionImporter()
@@ -2798,6 +2681,9 @@ Rectangle {
         function onNameRequested(track, current) { namePanel.show(track, current) }
         function onColourRequested(track, current) { colourPalette.show(track, current) }
         function onClipGainRequested(current) { clipGainPanel.show(current) }
+        function onFadesRequested(kind, shape, ms, align, existing) {
+            fadesDialog.show(kind, shape, ms, align, existing)
+        }
         function onTempoRequested(current) { tempoPanel.show(current) }
         function onSessionKeyRequested(current) { sessionKeyPanel.show(current) }
         function onMarkerRequested(name, what, range) { markerPanel.show(name, what, range) }

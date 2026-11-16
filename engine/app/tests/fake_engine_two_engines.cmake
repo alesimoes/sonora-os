@@ -30,6 +30,8 @@ endif()
 if(NOT "${a}${b}" MATCHES "another engine is using [^\n]*; one session takes one engine")
   message(FATAL_ERROR "the refused engine did not say why")
 endif()
-if(NOT "${a}${b}" MATCHES "RESULT files=2 connected=2 ")
+# Two tracks recorded; the inputs are the engine's capacity (ADR-0271), so
+# all 18 of the fake interface's channels are connected.
+if(NOT "${a}${b}" MATCHES "RESULT files=2 connected=18 ")
   message(FATAL_ERROR "the engine that held the folder did not record")
 endif()

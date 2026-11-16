@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 
+from . import claude_bin
 from .agent_perms import writable_rules
 from .tiers import ALLOWED_MODELS, DEFAULT_MODEL
 from .wt_holder import BranchHeld, holder_of
@@ -172,10 +173,10 @@ def build_command(claude, agent, prompt, mcp_path, settings_path,
     return argv
 
 
-def claude_argv(fake_claude=None, which="claude"):
+def claude_argv(fake_claude=None, which=None):
     if fake_claude:
         return [sys.executable, "-S", str(fake_claude)]  # -S: fast start
-    return [which]
+    return [which or claude_bin.resolve()]
 
 
 def hook_settings(harness_py):

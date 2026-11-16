@@ -8,11 +8,11 @@
 // automation never zippers or blows up.
 //
 // Two modes, a reconfiguring parameter:
-// - "analog matched" (default): the bands run at twice the session rate
+// - "analog matched": the bands run at twice the session rate
 //   inside a linear-phase half-band oversampler. Every band is within
 //   0.1 dB of its analog prototype from 20 Hz to 20 kHz at 44.1 and 48 kHz
 //   (ADR-0011 §3.2). Latency: the oversampler's, reported exactly.
-// - "zero latency": the same designs at the session rate. No latency, but
+// - "zero latency" (default): the same designs at the session rate. No latency, but
 //   no single second-order section can hold 0.1 dB for a wide bell above a
 //   few kHz at 44.1 or 48 kHz (common/dsp/tests/test_filters.cpp); the
 //   deviation is reported, not hidden.
