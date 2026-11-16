@@ -368,18 +368,33 @@ void test_modes_counter_and_right_cluster() {
             OK(label != nullptr && label->width() <= m->width());
         }
         QQuickItem* counter = r.item("mainCounter");
-        OK(counter != nullptr && qFuzzyCompare(counter->parentItem()->width() + 1.0, 151.0));
-        // The caption has its own line: it never meets the value, and both
-        // sit inside the box, in Bars|Beats and in Min:Secs.
-        for (int pass = 0; pass < 2 && counter != nullptr; ++pass) {
-            if (pass == 1) { r.session.cycleMainCounter(); r.tick4(); r.view.grabWindow(); }
+        OK(counter != nullptr);
+        // Every format, with the widest position it can show: the caption
+        // has its own line, the value fits the box unshrunk, and nothing
+        // leaves the box or the 32 px (the box is sized from the font).
+        const char* widest[] = {"999|16|999", "9:59:59.999", "00:00:00:00", "999999999999"};
+        for (int pass = 0; pass < 4 && counter != nullptr; ++pass) {
+            if (pass > 0) { r.session.cycleMainCounter(); r.tick4(); }
+            counter->setProperty("text", QString::fromLatin1(widest[pass]));
+            r.view.grabWindow();
             QQuickItem* cap = r.item("mainCounterCaption");
             QQuickItem* box = counter->parentItem();
-            const QRectF c = cap->mapRectToItem(box, QRectF(0, 0, cap->width(), cap->implicitHeight()));
+            const QRectF c = cap->mapRectToItem(box, QRectF(0, 0, cap->width(), cap->height()));
             const QRectF v = counter->mapRectToItem(box, QRectF(0, 0, counter->width(), counter->height()));
             OK(c.bottom() <= v.top());
             OK(c.top() >= 0 && v.bottom() <= box->height());
             OK(box->height() <= theme::kBarHeight);
+            OK(counter->property("naturalWidth").toReal() <= counter->width());
+            OK(cap->property("contentWidth").toReal() <= cap->width());
+            OK(cap->property("contentHeight").toReal() <= cap->height());
+            QQuickItem* shown = r.item("counterValueText");
+            OK(shown != nullptr && shown->property("contentWidth").toReal() <= shown->width());
+            OK(shown != nullptr && shown->property("contentHeight").toReal() <= shown->height());
+            if (pass == 3) {
+                OK(box->width() >= counter->property("naturalWidth").toReal() + 12);
+                const qreal box_end = box->mapToItem(bar, QPointF(box->width(), 0)).x();
+                std::fprintf(stderr, "%d: counter box %.0f wide, ends %.0f\n", w, box->width(), box_end);
+            }
         }
         const qreal nudge_end = nudge->mapToItem(bar, QPointF(nudge->width(), 0)).x();
         const qreal right_start = right->mapToItem(bar, QPointF(0, 0)).x();
@@ -408,6 +423,12 @@ void test_one_status_line() {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    // A larger system font, for the variant that must not spill either.
+    if (qEnvironmentVariableIsSet("SONORA_TEST_BIG_FONT")) {
+        QFont f = app.font();
+        f.setPointSize(f.pointSize() + 6);
+        app.setFont(f);
+    }
     if (!sonora_test::registerTestFont()) return 1;
     register_types();
     test_height_and_names();
@@ -418,7 +439,8 @@ int main(int argc, char** argv) {
     test_fits_1280(false);
     test_fits_1280(true);
     test_window_controls();
-    test_icons_are_coloured();
+    // Samples pixels at a fixed size: meaningful at scale 1 only.
+    if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR") && !qEnvironmentVariableIsSet("SONORA_TEST_BIG_FONT")) test_icons_are_coloured();
     test_modes_counter_and_right_cluster();
     test_one_status_line();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
