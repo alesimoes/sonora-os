@@ -61,6 +61,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/engine_adapter.h
   src/model_access.h
   src/theme.h
+  src/hw_outputs.h src/hw_outputs.cpp
   src/control_adapter.h src/control_adapter.cpp
   src/meter_model.h src/meter_model.cpp
   src/key_router.h src/key_router.cpp
@@ -229,6 +230,7 @@ set(SONORA_UI_QML_FILES
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
+  qml/Hint.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -681,6 +683,14 @@ target_link_libraries(test_ui_sends PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_sends COMMAND test_ui_sends)
 set_tests_properties(ui_sends PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The Out chooser lists the device's own outputs by its names, routes a track
+# or an aux bus to one (RouteToHardware), shows a route the device lacks as
+# missing, and carries the same list into the New Tracks dialog (ADR-0265).
+add_executable(test_ui_hw_outputs tests/test_hw_outputs.cpp)
+target_link_libraries(test_ui_hw_outputs PRIVATE sonora_ui_qt)
+add_test(NAME ui_hw_outputs COMMAND test_ui_hw_outputs)
+set_tests_properties(ui_hw_outputs PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # File > Open on FakeEngine (#109 review): a refused Open gives the window
 # back to the session it had, and both Open refusals are held notices.
 add_executable(test_ui_session_open tests/test_session_open.cpp)
@@ -695,6 +705,13 @@ add_executable(test_ui_io_setup tests/test_io_setup.cpp)
 target_link_libraries(test_ui_io_setup PRIVATE sonora_ui_qt)
 add_test(NAME ui_io_setup COMMAND test_ui_io_setup)
 set_tests_properties(ui_io_setup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The input picked on the Edit header and the Mix strip (TrackInputButton,
+# InputPicker) over one IoSetupModel, loaded offscreen.
+add_executable(test_ui_track_input_selector tests/test_track_input_selector.cpp)
+target_link_libraries(test_ui_track_input_selector PRIVATE sonora_ui_qt)
+add_test(NAME ui_track_input_selector COMMAND test_ui_track_input_selector)
+set_tests_properties(ui_track_input_selector PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Session templates (ADR-0030): Save as Template and New from Template in
 # the window, behind common/session_files and on FakeEngine.

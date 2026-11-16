@@ -17,6 +17,7 @@
 #include <QQuickView>
 #include <QTimer>
 #include <algorithm>
+#include <functional>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -698,10 +699,13 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityAudioDevice) != caps.end();
         });
-    engine.setDeviceSink([&audio_devices](const api::EngineEvent& e) {
+    // Set once the Mix models exist: the device's outputs and names changed.
+    std::function<void()> device_changed;
+    engine.setDeviceSink([&audio_devices, &device_changed](const api::EngineEvent& e) {
         api::AudioDeviceReport report;
         std::string why;
         if (api::from_event(e, report, why)) audio_devices.on_report(report);
+        if (device_changed) device_changed();
     });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
@@ -725,6 +729,7 @@ int main(int argc, char** argv) {
         [&engine]() { return engine.info().track_count; }, fake == nullptr);
     InsertModel inserts(document, session);
     SendModel sends(document, session);
+    device_changed = [&sends]() { sends.deviceChanged(); };
     sends.setLiveSender([&engine](bool aux, model::Id id, float linear) {
         if (aux) engine.send_aux_gain(id, linear);
         else engine.send_send_level(id, linear);
@@ -791,6 +796,11 @@ int main(int argc, char** argv) {
         },
         [&model]() { return model.engineAlive() ? model.trackCount() : 0; });
     QObject::connect(&session, &SessionModel::heldNotice, &model, &ShellModel::addNotice);
+    // The Out chooser lists the device's own outputs, by its own names (ADR-0265).
+    sends.setDevice([&model]() { return model.deviceOutputInfo(); });
+    session.setDevice([&model]() { return model.deviceOutputInfo(); });
+    QObject::connect(&model, &ShellModel::engineFormatChanged, &sends, &SendModel::deviceChanged);
+    QObject::connect(&model, &ShellModel::engineAliveChanged, &sends, &SendModel::deviceChanged);
     QObject::connect(&model, &ShellModel::sessionFolder, &session, &SessionModel::setEngineFolder);
     // Setup > I/O Setup: the inputs the engine says are connected, the
     // outputs it opened, and this machine's names for them.

@@ -1130,7 +1130,15 @@ the migration.
 (sharps, the mode `major` or `minor`), written only when the session has a
 key. Any other spelling is refused. Nothing is filled in: an older file opens
 with no key, and a file at 28 or lower that holds it is refused by the
-migration. The current fixture is `v29-current.sonora`.
+migration.
+
+**v29→v30 (direct hardware outputs, ADR-0265):** a path's `"hardware"` may be
+any output from 0, and the bus may carry `"hardware_width": 1` (a mono path;
+left out when 2, and `2` written is refused) and `"implicit": true` (made by
+RouteToHardware; `false` is refused), after `hardware`, only on a path. Paths
+may share outputs with each other and with the Master. Nothing is filled in:
+a file at 29 or lower that holds either key, or an odd `"hardware"`, is
+refused by the migration. The current fixture is `v30-current.sonora`.
 
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,

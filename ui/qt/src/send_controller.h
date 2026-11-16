@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "hw_outputs.h"
 #include "timeline_document.h"
 
 namespace sonora::ui {
@@ -54,6 +55,24 @@ struct SendDestination {
     int bus = 0;
     std::string name;
     std::string refusal;
+    // An output chooser entry that is a device output (ADR-0265): `hw_first`
+    // from 0, `hw_width` 1 or 2; hw_width 0 for the Master and the buses.
+    int hw_first = -1;
+    int hw_width = 0;
+    // The strip routes here now.
+    bool current = false;
+    // Where the Out chooser groups it: "output" (device outputs, named
+    // paths), "bus" (aux buses) or "main" (the Master), listed in that order.
+    // Empty in a send's bus chooser, which is one list.
+    std::string section;
+};
+
+// Where a strip's output goes, as the Out button and the strip say it.
+struct OutputRoute {
+    std::string label;    // "Master", "Bus 1", "Out 8", "Out 16 (missing)"
+    std::string compact;  // the header's: "8", "1-2", "Drums", "16 (missing)"
+    bool missing = false;
+    std::string notice;   // set when missing
 };
 
 class SendController {
@@ -81,6 +100,15 @@ public:
     static constexpr int kMaster = -1;
     int output(int strip) const;
     std::string output_name(int strip) const;
+    // The device the Out chooser lists outputs of; set before output_choices.
+    void set_device(DeviceOutputs dev) { dev_ = std::move(dev); }
+    const DeviceOutputs& device() const { return dev_; }
+    OutputRoute output_route(int strip) const;
+    // The strip's path bus (a hardware path), or null when it feeds the
+    // Master or a plain bus.
+    const model::Bus* output_path(int strip) const;
+    // One undo step (RouteToHardware); a route already there is no step.
+    bool route_hardware(int strip, int first, int width, std::string& why);
     // The Master first, then every bus in display order, with the reason when
     // `strip` cannot output to it: itself, a loop (named as the model names
     // it), a MIDI track, which has no audio.
@@ -126,6 +154,7 @@ private:
     bool edit_bus(int bus, std::string& why, F&& f);
 
     TimelineDocument& doc_;
+    DeviceOutputs dev_;
 };
 
 }  // namespace sonora::ui

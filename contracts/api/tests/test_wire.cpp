@@ -51,6 +51,7 @@ void round_trips() {
         h.capabilities = {kCapabilityPlayRange};
         h.input_count = 18;
         h.output_count = 10;
+        h.output_names.assign(10, "");
         wire::encode(h, bytes);
         Hello back;
         CHECK(wire::decode(bytes, back, error));
@@ -476,8 +477,9 @@ void version_check() {
     // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
     // 77: SessionSettings::key and session.key (ADR-0247).
     // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
-    // 90: mix.bounce source=, each=, file=mp3, vbr= (ADR-0263; 79..89 are other PRs').
-    CHECK(kProtocolVersion == 90);
+    // 91: RouteToHardware, SetBusPath width, Hello::output_names (ADR-0265; 79 to 90
+    // are other PRs').
+    CHECK(kProtocolVersion == 91);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -490,7 +492,7 @@ void version_check() {
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 90 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 91 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
@@ -502,7 +504,7 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 90"));
+                   "speaks version 91"));
 }
 
 // Protocol 49: a Bounce event carries the fraction in `frame`, the frames in

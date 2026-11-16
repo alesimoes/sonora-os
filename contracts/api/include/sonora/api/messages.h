@@ -277,7 +277,15 @@ namespace sonora::api {
 //   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
 //   "mix.bounce.source" says the engine renders a source (api/bounce_source.h).
 //   A peer of 89 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 90;
+// 91 (ADR-0265, direct hardware outputs; reserved by the coordinator, 79 to
+//   90 being other PRs'): the operation codec's SetBusPath carries `width`
+//   and the codec has RouteToHardware; the undo window's aux bus carries
+//   `hardware_width` and `implicit` (window format 25, session format 30).
+//   Hello carries `output_names`, one per output, and the AudioDevices
+//   event's state line carries the running device's output names after its
+//   six fields, so a device change re-announces them. A peer of 90 or lower
+//   is refused at Hello.
+constexpr uint32_t kProtocolVersion = 91;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -504,6 +512,10 @@ struct Hello {
     // Setup lists and an output path may name. 0: the engine did not say.
     uint32_t input_count = 0;
     uint32_t output_count = 0;
+    // The device's name for each output, `output_count` entries (ADR-0265):
+    // the backend's port name, or empty where it gives none, which an
+    // interface shows as "Out N" counted from 1.
+    std::vector<std::string> output_names;
 };
 
 // The answer to one CommandRequest, ParameterChange or ModelRequest.

@@ -324,6 +324,7 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
         p.scratch_buffer = n;
         p.track = b;
         p.hardware_out = mix.bus_hardware[b];
+        if (mix.bus_hardware_width != nullptr) p.hardware_width = mix.bus_hardware_width[b];
         plan.edges[e++] = PlanEdge{returns[i], n, 0, kNoDelayLine};
         ++n;
     }

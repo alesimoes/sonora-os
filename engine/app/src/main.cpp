@@ -39,6 +39,7 @@
 #include "sonora/fake_backend.h"
 #include "sonora/jack_backend.h"
 #include "sonora/machine_latency.h"
+#include "sonora/output_names.h"
 #include "sonora/platform/file.h"
 #include "sonora/platform/ipc.h"
 #include "sonora/platform/process.h"
@@ -1077,6 +1078,9 @@ int main(int argc, char** argv) {
         }
     }
     control.output_count = std::max({2u, probe_output, output_ports});
+    // ADR-0265: Hello names each output as the device does.
+    control.output_names = sonora::output_names_of(audio->physical_playback_ports(),
+                                                   audio->capture_device(), control.output_count);
     if (!choose_latency(session, *audio, input_latency, probe_output, probe_input,
                         latency_file_given, control)) {
         return 2;

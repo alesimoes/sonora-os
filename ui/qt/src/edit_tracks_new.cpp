@@ -9,6 +9,7 @@
 #include "edit_controller.h"
 #include "edit_controller_detail.h"
 #include "new_tracks_spec.h"
+#include "sonora/model/routing_ops.h"
 
 namespace sonora::ui {
 
@@ -40,6 +41,12 @@ private:
     bool lone_;
     int number_ = 1;
 };
+
+// "h7w1": output 8, mono.
+std::pair<int, int> parse_hw_token(const std::string& t) {
+    const std::size_t w = t.find('w');
+    return {std::stoi(t.substr(1, w - 1)), std::stoi(t.substr(w + 1))};
+}
 
 std::set<std::uint16_t> used_inputs(const Snapshot& s) {
     std::set<std::uint16_t> used;
@@ -89,7 +96,12 @@ std::vector<std::string> EditController::new_tracks_inputs(const NewTracksSpec& 
 
 std::vector<std::pair<std::string, std::string>> EditController::new_tracks_outputs() const {
     std::vector<std::pair<std::string, std::string>> out{{"Master", "master"}};
-    for (const Bus& b : snapshot().edit->buses) out.emplace_back(b.name, "b" + std::to_string(b.id));
+    for (const Bus& b : snapshot().edit->buses) {
+        if (!b.implicit) out.emplace_back(b.name, "b" + std::to_string(b.id));
+    }
+    for (const HardwareEntry& h : hardware_entries(dev_)) {
+        out.emplace_back(h.label, "h" + std::to_string(h.first) + "w" + std::to_string(h.width));
+    }
     return out;
 }
 
@@ -126,14 +138,20 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
     }
     std::vector<Member> members;
     std::vector<Id> added;
+    // A device output is a path bus RouteToHardware finds or makes, so it is
+    // applied right after the tracks exist (a second undo step, ADR-0265).
+    std::vector<std::pair<Id, std::pair<int, int>>> to_hardware;
     for (const NewTracksRow& row : spec.rows) {
         Id out = kMasterOutput;
+        std::pair<int, int> hw{-1, 0};
         if (!row.aux && row.output == "new") {
             AddBus b;
             b.bus = doc_.reserve_id();
             b.name = bus_namer.next();
             out = b.bus;
             members.push_back(std::move(b));
+        } else if (!row.aux && row.output[0] == 'h') {
+            hw = parse_hw_token(row.output);
         } else if (!row.aux && row.output != "master") {
             out = static_cast<Id>(std::stoull(row.output.substr(1)));
             const auto& bs = s.edit->buses;
@@ -169,6 +187,7 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
             const Id track_id = a.track;
             members.push_back(std::move(a));
             if (out != kMasterOutput) members.push_back(SetOutput{track_id, out});
+            if (hw.first >= 0) to_hardware.push_back({track_id, hw});
         }
     }
     if (members.size() + 1 > kMaxCompoundMembers) {
@@ -185,6 +204,16 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
     }
     if (!submit(Compound{std::move(members), total == 1 ? "New Track" : "New Tracks"}, why)) return false;
     if (!added.empty()) select_track(at);
+    for (const auto& r : to_hardware) {
+        std::string refused;
+        if (doc_.submit(RouteToHardware{r.first, static_cast<std::uint16_t>(r.second.first),
+                                        static_cast<std::uint8_t>(r.second.second)}, refused)) {
+            continue;
+        }
+        // The tracks stand, on the Master; the operator must see why.
+        if (note != nullptr) *note = refused + ". The new tracks are on the Master.";
+        return true;
+    }
     if (note != nullptr && pool.overflow() > 0 && spec.assign) {
         *note = std::to_string(pool.overflow()) + (pool.overflow() == 1 ? " new track is" : " new tracks are") +
                 " on inputs the audio device does not have (it has " + std::to_string(capture) +

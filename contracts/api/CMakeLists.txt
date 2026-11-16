@@ -110,3 +110,9 @@ add_test(NAME api_varispeed_command COMMAND test_varispeed_command)
 add_executable(test_api_fake_record_safe tests/test_fake_record_safe.cpp)
 target_link_libraries(test_api_fake_record_safe PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_fake_record_safe COMMAND test_api_fake_record_safe)
+
+# Direct hardware outputs (ADR-0265, protocol 91): Hello's output names, the
+# device report's, the fake's at 10, 12 and 20 outputs, RouteToHardware.
+add_executable(test_api_direct_hw_wire tests/test_direct_hw_wire.cpp)
+target_link_libraries(test_api_direct_hw_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_direct_hw_wire COMMAND test_api_direct_hw_wire)

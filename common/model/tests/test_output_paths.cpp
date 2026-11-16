@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Hardware output paths (ADR-0060): SetBusPath as an undo step, the pairs it
-// refuses, a path that cannot be routed on, the Master kept off a path's
-// pair, and the path surviving the codec, the undo window and the session
-// file (format 25).
+// Hardware output paths (ADR-0060, amended by ADR-0265): SetBusPath as an
+// undo step, the channels it refuses and the overlaps it no longer refuses, a
+// path that cannot be routed on, the Master kept off an explicit path's
+// channels, and the path surviving the codec, the undo window and the
+// session file (format 25, odd starts from 30).
 #include "model_test.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
@@ -72,19 +73,27 @@ int test_refusals() {
     CHECK_APPLY(h, a);
     CHECK_APPLY(h, b);
     CHECK_APPLY(h, c);
-    // The Master plays on outputs 1 and 2 until it is told otherwise.
-    CHECK(refused(h, SetBusPath{a.bus, "A", 0}, "the Master plays on outputs 1 and 2"));
-    CHECK(refused(h, SetBusPath{a.bus, "A", 3}, "from an odd number"));
-    CHECK(refused(h, SetBusPath{a.bus, "A", kMaxOutputChannels}, "from an odd number"));
+    // The Master's pair and an odd start were refused before ADR-0265; the
+    // engine now adds whatever plays on a channel.
+    CHECK_APPLY(h, (SetBusPath{a.bus, "A", 0}));
+    CHECK_APPLY(h, (SetBusPath{a.bus, "A", 3}));
+    CHECK(refused(h, SetBusPath{a.bus, "A", kMaxOutputChannels}, "outputs 1 to 64"));
+    CHECK(refused(h, SetBusPath{a.bus, "A", kMaxOutputChannels - 1}, "outputs 1 to 64"));
+    CHECK_APPLY(h, (SetBusPath{a.bus, "A", kMaxOutputChannels - 1, 1}));
+    CHECK(refused(h, SetBusPath{a.bus, "A", 2, 3}, "1 or 2 outputs wide"));
+    CHECK(refused(h, SetBusPath{a.bus, "A", 2, 0}, "1 or 2 outputs wide"));
     CHECK(refused(h, SetBusPath{a.bus, "", 2}, "1 to 64 characters"));
     CHECK(refused(h, SetBusPath{9999, "A", 2}, "is not an aux bus"));
     CHECK_APPLY(h, (SetBusPath{a.bus, "Out 3-4", 2}));
-    CHECK(refused(h, SetBusPath{b.bus, "Again", 2}, "already carry the path \"Out 3-4\""));
-    // The Master cannot be moved onto a path's pair.
+    CHECK_APPLY(h, (SetBusPath{b.bus, "Again", 2}));
+    CHECK_APPLY(h, (SetBusPath{b.bus, "Out 3", 2, 1}));
+    CHECK(h.current().edit->buses[1].hardware_width == 1);
+    CHECK(invariants_hold(h.current()));
+    // The Master is still kept off an explicit path's channels.
     SetMonitorBus onto;
     onto.bus = h.current().mix.bus;
     onto.bus.outputs = {{3, 4}};
-    CHECK(refused(h, onto, "carry the path \"Out 3-4\""));
+    CHECK(refused(h, onto, "carries the path \"Out 3-4\""));
     // A path ends at the interface.
     CHECK(refused(h, SetOutput{a.bus, b.bus}, "is an output path"));
     // A bus that feeds another leaves it when it becomes a path.
@@ -104,6 +113,10 @@ int test_codec_window_and_file() {
     CHECK(back.get_if<SetBusPath>()->first == 8);
     CHECK(back.get_if<SetBusPath>()->name == "Wedge L/R");
     CHECK(back.get_if<SetBusPath>()->bus == 7);
+    CHECK(back.get_if<SetBusPath>()->width == 2);
+    CHECK(encode_operation(SetBusPath{7, "Wedge", 9, 1}, bytes, error));
+    CHECK(decode_operation(bytes, back, error) && back.get_if<SetBusPath>()->width == 1 &&
+          back.get_if<SetBusPath>()->first == 9);
 
     Document doc(new_session(settings()), 4096);
     Replica replica;
@@ -131,16 +144,21 @@ int test_codec_window_and_file() {
     CHECK(serialize(l.snapshot, WriteInfo{"test", 1}, again, error));
     CHECK(again == file);
 
-    // An odd pair start is refused by key path.
+    const std::string version = "\"sonora_session\": " + std::to_string(kFormatVersion);
+    // An odd start opens from format 30 and is refused by key path before.
     std::string odd = file;
     odd.replace(odd.find("\"hardware\": 2"), 13, "\"hardware\": 3");
     Loaded nope;
-    CHECK(!deserialize(odd, nope, le));
+    CHECK(deserialize(odd, nope, le));
+    CHECK(nope.snapshot.edit->buses[0].hardware == 3);
+    std::string odd29 = odd;
+    odd29.replace(odd29.find(version), version.size(), "\"sonora_session\": 29");
+    CHECK(!deserialize(odd29, nope, le));
     CHECK(mentions(le.text(), "buses[0].hardware"));
 
     // A file that says version 24 and holds the key is not a version 24 file.
     std::string old = file;
-    old.replace(old.find("\"sonora_session\": 29"), 20, "\"sonora_session\": 24");
+    old.replace(old.find(version), version.size(), "\"sonora_session\": 24");
     CHECK(!deserialize(old, nope, le));
     CHECK(mentions(le.text(), "version 24 does not define"));
     return 0;

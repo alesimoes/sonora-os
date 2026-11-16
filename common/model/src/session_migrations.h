@@ -16,5 +16,14 @@ namespace sonora::model::detail {
 bool v27_to_v28(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 // v28 -> v29 (ADR-0247): the session may carry "key".
 bool v28_to_v29(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+// v29 -> v30 (ADR-0265): an output path may be mono, start on any output and
+// be implicit.
+bool v29_to_v30(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+
+// A bus's "hardware", "hardware_width" and "implicit" read into `b`: the
+// refusal, or empty, with `where` the key it names (session_file_paths.cpp).
+std::string read_bus_path(const json::Value& v, Bus& b, std::string& where);
+// The same keys written, each only when it says something.
+void write_bus_path(const Bus& b, json::Value& v);
 
 }  // namespace sonora::model::detail

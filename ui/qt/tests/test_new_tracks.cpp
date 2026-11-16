@@ -374,9 +374,15 @@ int test_window() {
     // The output column offers the Master, then each aux input, then a new one.
     QQuickItem* out = named(root, QStringLiteral("newTracksOutput0"));
     CHECK(out != nullptr);
+    // A click opens the list (a device lists 30 outputs and more); a choice picks.
     click(view, out);
+    QQuickItem* list = named(root, QStringLiteral("newTracksOutputList"));
+    CHECK(list != nullptr && list->isVisible());
+    click(view, named(root, QStringLiteral("newTracksOutputChoice1")));
     CHECK(panel->property("spec").toString().contains(QStringLiteral(":new:")));
+    CHECK(!list->isVisible());
     click(view, out);
+    click(view, named(root, QStringLiteral("newTracksOutputChoice0")));
     CHECK(panel->property("spec").toString().contains(QStringLiteral(":master:")));
     // A name per row.
     QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,

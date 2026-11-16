@@ -117,19 +117,22 @@ Rectangle {
     // The Master's output pair (IoSetupModel, SetMonitorBus): a click takes
     // the next pair no output path plays on; a refusal is a held notice.
     property IoSetupModel io: null
+    // The input button was clicked: the window draws the input list under it.
+    signal inputPickRequested(Item at, int row)
     readonly property var masterPairs: io !== null && isBus ? io.pairs : []
     readonly property string masterPairText: {
         for (let i = 0; i < masterPairs.length; ++i) {
-            if (masterPairs[i].pair === io.masterPair) return masterPairs[i].text
+            if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) return masterPairs[i].text
         }
-        return "Out " + (io !== null ? io.masterPair + 1 : "")
+        return io !== null ? "Out " + (io.masterPair + 1) + "-" + (io.masterPair + 2) : "Out 1-2"
     }
     function nextMasterPair() {
         const n = masterPairs.length
         let at = 0
-        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === io.masterPair) at = i
+        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) at = i
         for (let k = 1; k <= n; ++k) {
             const p = masterPairs[(at + k) % n]
+            if (p.width !== 2) continue
             if (!p.taken || p.pair === io.masterPair) { io.setMasterPair(p.pair); return }
         }
     }
@@ -266,9 +269,23 @@ Rectangle {
             }
         }
 
-        Text {
+        // Where a console reads "input": the track's real input, a click
+        // picks another. Without the I/O model the old slot number stays.
+        TrackInputButton {
+            objectName: strip.isBus ? "" : "stripInput" + strip.track
+            visible: !strip.isBus && strip.io !== null && info !== null && info.audio === true
             anchors.horizontalCenter: parent.horizontalCenter
-            text: strip.isBus ? "Out 1-2" : "In " + (strip.track + 1)
+            width: parent.width - 2 * Theme.space2
+            implicitHeight: 18
+            io: strip.io
+            row: strip.track
+            onPickRequested: (at, r) => strip.inputPickRequested(at, r)
+        }
+        Text {
+            // The Master has no input; its Out pair is shown once, at the bottom.
+            visible: !strip.isBus && strip.io === null
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "In " + (strip.track + 1)
             color: strip.selected ? Theme.textSecondary : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
@@ -553,6 +570,14 @@ Rectangle {
     }
 
     // --- output (ADR-0024): where the fader feeds; the Master's is its device ---
+    // Only for its label: the same words as the Edit header's Out button.
+    TrackOutputButton {
+        id: outputLabel
+        visible: false
+        sends: strip.sends
+        io: strip.io
+        row: strip.isBus ? -1 : strip.track
+    }
     SButton {
         id: outputButton
         objectName: strip.isBus ? "masterOutput" : "output" + strip.track
@@ -564,7 +589,7 @@ Rectangle {
         visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
         bold: false
         fontPx: Theme.textCaption
-        text: strip.isBus ? strip.masterPairText : info !== null ? info.output : ""
+        text: strip.isBus ? strip.masterPairText : outputLabel.label
         available: !strip.isBus || strip.masterPairs.length > 1
         onClicked: strip.isBus ? strip.nextMasterPair() : strip.sends.openOutputChooser(strip.track)
     }

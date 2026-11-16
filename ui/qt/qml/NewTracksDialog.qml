@@ -60,7 +60,9 @@ Rectangle {
     function show() {
         capture = session.captureChannels()
         freeInputs = session.freeInputCount()
-        outputs = session.newTracksOutputs().concat([{ label: "New Aux…", token: "new" }])
+        // The Master is the Main in the operator's words (Output, Bus, Aux and Main stay distinct).
+        outputs = session.newTracksOutputs().map(o => o.token === "master" ? { label: "Main", token: o.token } : o)
+                      .concat([{ label: "New Aux…", token: "new" }])
         // An output that went away since is back on the Master.
         rows = rows.map(x => outputs.some(o => o.token === x.output)
                             ? x : Object.assign({}, x, { output: "master" }))
@@ -98,6 +100,17 @@ Rectangle {
         rows = [{ count: String(freeInputs), stereo: false, aux: false, output: "master", name: "" }]
         assign = true
     }
+    // The Out list, the same entries as the strips' chooser (SendModel): it
+    // scrolls, since a device with 20 outputs lists 30 and more.
+    property int listRow: -1
+    property real listX: 0
+    property real listY: 0
+    function openOutputList(row, field) {
+        const p = dlg.mapFromItem(field, 0, field.height)
+        listX = p.x
+        listY = p.y
+        listRow = row
+    }
     function outputIndex(token) {
         for (let i = 0; i < outputs.length; ++i) if (outputs[i].token === token) return i
         return 0
@@ -126,7 +139,10 @@ Rectangle {
         property var items: []
         property int current: 0
         property bool enabledField: true
+        // A long list opens as a scrolling list instead of cycling.
+        property bool dropdown: false
         signal picked(int index)
+        signal openList()
         activeFocusOnTab: enabledField
         height: 28
         radius: Theme.radiusSmall
@@ -142,7 +158,13 @@ Rectangle {
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textBody }
         }
-        MouseArea { anchors.fill: parent; onClicked: { ch.forceActiveFocus(); ch.step(1) } }
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                ch.forceActiveFocus()
+                if (ch.dropdown && ch.enabledField) ch.openList(); else ch.step(1)
+            }
+        }
         Keys.onSpacePressed: step(1)
         Keys.onRightPressed: step(1)
         Keys.onDownPressed: step(1)
@@ -314,6 +336,8 @@ Rectangle {
                     width: dlg.cOutput
                     items: dlg.outputs.map(o => o.label)
                     current: line.rowSpec.aux ? dlg.outputIndex("master") : dlg.outputIndex(line.rowSpec.output)
+                    dropdown: true
+                    onOpenList: dlg.openOutputList(line.index, this)
                     enabledField: !line.rowSpec.aux
                     onPicked: i => dlg.setRow(line.index, "output", dlg.outputs[i].token)
                 }
@@ -351,7 +375,7 @@ Rectangle {
             Label {
                 anchors { left: parent.left; right: parent.right; rightMargin: 34; verticalCenter: parent.verticalCenter }
                 objectName: "newTracksWhy"
-                text: dlg.hasAux ? "Aux Inputs are always stereo, take no input and feed the Master. They go at the end of the aux order."
+                text: dlg.hasAux ? "Aux Inputs are always stereo, take no input and feed Main. They go at the end of the aux order."
                                  : "The session has one Master."
             }
         }
@@ -410,6 +434,54 @@ Rectangle {
                 available: dlg.problem.length === 0
                 active: true
                 onClicked: dlg.accept()
+            }
+        }
+    }
+
+    Rectangle {
+        id: outputList
+        objectName: "newTracksOutputList"
+        visible: dlg.listRow >= 0
+        z: 10
+        x: Math.min(dlg.listX, dlg.width - width)
+        y: dlg.listY
+        width: dlg.cOutput + 40
+        height: Math.min(260, outputView.contentHeight + 2)
+        radius: Theme.radiusSmall
+        color: Theme.panel
+        border.color: Theme.borderStrong
+        focus: visible
+        Keys.onEscapePressed: dlg.listRow = -1
+        ListView {
+            id: outputView
+            anchors { fill: parent; margins: 1 }
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: dlg.outputs
+            delegate: Rectangle {
+                required property var modelData
+                required property int index
+                objectName: "newTracksOutputChoice" + index
+                width: outputView.width
+                height: 22
+                color: area.containsMouse ? Theme.hover : "transparent"
+                Text {
+                    anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    text: modelData.label
+                    color: Theme.text
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                MouseArea {
+                    id: area
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        dlg.setRow(dlg.listRow, "output", modelData.token)
+                        dlg.listRow = -1
+                    }
+                }
             }
         }
     }

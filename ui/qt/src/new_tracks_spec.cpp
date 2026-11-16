@@ -80,8 +80,14 @@ bool parse_row(const std::string& text, NewTracksRow& row, std::string& why) {
         const std::string o = trim(f[3]);
         const bool bus = o.size() > 1 && o[0] == 'b' &&
                          std::all_of(o.begin() + 1, o.end(), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); });
-        if (!o.empty() && o != "master" && o != "new" && !bus) {
-            why = "\"" + o + "\" is not an output; use master, new or b<number>";
+        const std::size_t w = o.find('w');
+        const bool hw = o.size() >= 4 && o[0] == 'h' && w != std::string::npos && w > 1 &&
+                        w + 1 < o.size() && w == o.rfind('w') &&
+                        std::all_of(o.begin() + 1, o.end(), [](char c) {
+                            return std::isdigit(static_cast<unsigned char>(c)) || c == 'w';
+                        });
+        if (!o.empty() && o != "master" && o != "new" && !bus && !hw) {
+            why = "\"" + o + "\" is not an output; use master, new, b<number> or h<first>w<width>";
             return false;
         }
         if (!o.empty()) row.output = o;

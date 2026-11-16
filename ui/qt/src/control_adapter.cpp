@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "control_adapter.h"
 
+#include "sonora/api/audio_device.h"
+
 namespace sonora::ui {
 
 static_assert(kInsertSlotCount == api::kInsertSlots,
@@ -14,6 +16,7 @@ bool ControlAdapter::connect(std::string& error) {
     info_.track_count = h.track_count;
     info_.input_count = h.input_count;
     info_.output_count = h.output_count;
+    info_.output_names = h.output_names;
     info_.implemented_commands = h.implemented_commands;
     info_.capabilities = h.capabilities;
     if (probe_) connection_ = probe_();
@@ -119,6 +122,15 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             if (e.kind == api::EventKind::AudioDevices) device_sink_(e);
         }
     }
+    // A device change re-announces the outputs, so the Out chooser follows.
+    for (const api::EngineEvent& e : inbox_.events) {
+        if (e.kind != api::EventKind::AudioDevices) continue;
+        api::AudioDeviceReport report;
+        std::string why;
+        if (!api::from_event(e, report, why) || report.state != api::AudioDeviceState::Running) continue;
+        info_.output_names = report.output_names;
+        info_.output_count = static_cast<uint32_t>(report.output_names.size());
+    }
     if (model_sink_) model_sink_(inbox_.model, model_replies_);
 
     // After the sink, so the replies the old connection did bring count.
@@ -145,6 +157,7 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
         info_.track_count = h.track_count;
         info_.input_count = h.input_count;
         info_.output_count = h.output_count;
+        info_.output_names = h.output_names;
         info_.implemented_commands = h.implemented_commands;
         info_.capabilities = h.capabilities;
     }

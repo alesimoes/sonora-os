@@ -31,6 +31,7 @@
 #include "automation_edit.h"
 #include "sonora/model/arrangement.h"
 #include "edit_clipboard.h"
+#include "hw_outputs.h"
 #include "nudge_controller.h"
 #include "peak_source.h"
 #include "sample_view.h"
@@ -588,8 +589,11 @@ public:
     // Per row, the capture input its first track would take, as the dialog
     // shows it: "In 4", "In 8-9", "none" for an aux row, "In 1" with assign off.
     std::vector<std::string> new_tracks_inputs(const NewTracksSpec& spec, int capture) const;
+    // The device the Out lists are built from (hw_outputs.h).
+    void set_device(DeviceOutputs dev) { dev_ = std::move(dev); }
     // The outputs a new track can feed, as {label, token}: the Master, then
-    // each aux input the session has ("b<id>"). The dialog adds "New Aux...".
+    // each aux input the session has ("b<id>"), then the device's outputs
+    // ("h<first>w<width>", ADR-0265). The dialog adds "New Aux...".
     std::vector<std::pair<std::string, std::string>> new_tracks_outputs() const;
     // How many capture inputs no audio track uses, of `capture`.
     int free_input_count(int capture) const;
@@ -922,6 +926,7 @@ private:
     bool group_move_ops(const model::MoveRegion& op, std::vector<model::Member>& out) const;
 
     TimelineDocument& doc_;
+    DeviceOutputs dev_;
     void refresh_rows() const;
     const RowPolicy* rows_ = nullptr;
     bool autolane_selected() const { return sel_.autolane >= 0; }
