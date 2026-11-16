@@ -369,6 +369,18 @@ void test_modes_counter_and_right_cluster() {
         }
         QQuickItem* counter = r.item("mainCounter");
         OK(counter != nullptr && qFuzzyCompare(counter->parentItem()->width() + 1.0, 151.0));
+        // The caption has its own line: it never meets the value, and both
+        // sit inside the box, in Bars|Beats and in Min:Secs.
+        for (int pass = 0; pass < 2 && counter != nullptr; ++pass) {
+            if (pass == 1) { r.session.cycleMainCounter(); r.tick4(); r.view.grabWindow(); }
+            QQuickItem* cap = r.item("mainCounterCaption");
+            QQuickItem* box = counter->parentItem();
+            const QRectF c = cap->mapRectToItem(box, QRectF(0, 0, cap->width(), cap->implicitHeight()));
+            const QRectF v = counter->mapRectToItem(box, QRectF(0, 0, counter->width(), counter->height()));
+            OK(c.bottom() <= v.top());
+            OK(c.top() >= 0 && v.bottom() <= box->height());
+            OK(box->height() <= theme::kBarHeight);
+        }
         const qreal nudge_end = nudge->mapToItem(bar, QPointF(nudge->width(), 0)).x();
         const qreal right_start = right->mapToItem(bar, QPointF(0, 0)).x();
         std::fprintf(stderr, "%d: nudge ends %.0f, right starts %.0f\n", w, nudge_end, right_start);

@@ -223,7 +223,7 @@ Rectangle {
         Rectangle {
             id: counterBox
             anchors.verticalCenter: parent.verticalCenter
-            width: 150; height: 28
+            width: 150; height: 32
             radius: Theme.radius
             color: Theme.sunken
             border.color: Theme.borderSubtle
@@ -236,7 +236,7 @@ Rectangle {
                 // needs room the field has not.
                 readonly property bool held: mainCounter.refused || mainCounter.editing
                 x: held ? 0 : 6
-                y: held ? counterBox.height + Theme.space2 : 1
+                y: held ? counterBox.height + Theme.space2 : 0
                 width: held ? Math.max(180, implicitWidth + 12) : counterBox.width - 12
                 leftPadding: held ? 6 : 0
                 height: held ? implicitHeight + Theme.space2 : implicitHeight
@@ -266,9 +266,10 @@ Rectangle {
                 objectName: "mainCounter"
                 // Under the format caption, the whole width: a position is
                 // never cut ("1|2|448", "00:00:00:00").
-                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter; verticalCenterOffset: 5 }
+                anchors { right: parent.right; rightMargin: 6; top: parent.top; topMargin: 15 }
+                height: 17
                 width: counterBox.width - 12
-                fontPx: Theme.textTitle + 1
+                fontPx: Theme.textTitle
                 shell: bar.shell
                 session: bar.session
                 // A dead engine's playhead is not current; the counter then
