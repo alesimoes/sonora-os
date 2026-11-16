@@ -88,7 +88,7 @@ Rectangle {
     readonly property int insertStrip: inserts === null ? -1 : isBus ? inserts.strips.length - 1 : track
     readonly property var insertInfo: insertStrip >= 0 && insertStrip < inserts.strips.length
                                       ? inserts.strips[insertStrip] : null
-    readonly property alias insertColumn: insertColumn
+    readonly property alias insertColumn: sections.insertColumn
 
     readonly property bool isBus: track < 0
     readonly property bool armed: !isBus && shell.engineAlive && shell.armed[track] === true
@@ -177,7 +177,7 @@ Rectangle {
     readonly property real insertsHeight: inserts === null ? 0
         : insertCount === 0 ? (hiddenInserts > 0 ? 12 : 0)
         : Math.min(insertsFull, Math.max(minSection, room - sendsHeight))
-    readonly property alias insertFrame: insertFrame
+    readonly property alias insertFrame: sections.insertFrame
     // Plugins in a collapsed insert bank, said on the strip ("+N").
     readonly property int hiddenInserts: {
         if (insertInfo === null) return 0
@@ -485,130 +485,11 @@ Rectangle {
         }
     }
 
-    // --- inserts A to J, and the chain's delay ---
-    Item {
-        id: insertArea
-        objectName: strip.isBus ? "masterInserts" : "inserts" + strip.track
-        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space2
-                  leftMargin: Theme.space1; rightMargin: Theme.space1 }
-        height: strip.insertsHeight
-        visible: strip.inserts !== null && (strip.insertCount > 0 || strip.hiddenInserts > 0)
-
-        ScrollFrame {
-            id: insertFrame
-            contentHeight: insertColumn.height
-            objectName: strip.isBus ? "masterInsertFrame" : "insertFrame" + strip.track
-            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: delay.top }
-            Column {
-                id: insertColumn
-                width: parent.width
-                spacing: 1
-                Repeater {
-                    model: strip.inserts === null || strip.insertStrip < 0 ? 0 : strip.insertCount
-                    InsertSlot {
-                        required property int index
-                        width: insertColumn.width
-                        inserts: strip.inserts
-                        dragHost: strip.dragHost
-                        track: strip.insertStrip
-                        slot: strip.firstInsert + index
-                        info: strip.insertInfo !== null ? strip.insertInfo.slots[slot]
-                                                        : ({ present: false, letter: String.fromCharCode(65 + slot) })
-                    }
-                }
-            }
-        }
-        Text {
-            id: delay
-            objectName: strip.isBus ? "masterDelay" : "delay" + strip.track
-            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            height: 12
-            text: strip.insertInfo !== null ? strip.insertInfo.latencyText : ""
-            color: strip.insertInfo !== null && strip.insertInfo.latency > 0 ? Theme.textSecondary : Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
-        }
-        // Touches the strip's plug-in host lost; absent while none were.
-        Text {
-            objectName: strip.isBus ? "" : "touchesLost" + strip.track
-            anchors { left: parent.left; bottom: parent.bottom }
-            height: 12
-            visible: strip.insertInfo !== null && strip.insertInfo.touchesLost > 0
-            text: strip.insertInfo !== null ? strip.insertInfo.touchesLostText : ""
-            color: Theme.alarm
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
-            Accessible.description: strip.insertInfo !== null ? strip.insertInfo.touchesLostNote : ""
-        }
-        // A collapsed bank with a plugin in it says so.
-        Text {
-            objectName: strip.isBus ? "masterInsertsMore" : "insertsMore" + strip.track
-            anchors { right: parent.right; bottom: parent.bottom }
-            height: 12
-            visible: strip.hiddenInserts > 0
-            text: "+" + strip.hiddenInserts
-            color: Theme.accent
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold
-                   features: { "tnum": 1 } }
-        }
-    }
-
-    // --- sends: five of A to J ---
-    Item {
-        id: sendArea
-        objectName: strip.isBus ? "" : "sends" + strip.track
-        anchors { left: parent.left; right: parent.right; top: insertArea.bottom; topMargin: strip.sends === null ? 0 : Theme.space2
-                  leftMargin: Theme.space1; rightMargin: Theme.space1 }
-        height: strip.sendsHeight
-        visible: strip.sends !== null && strip.viewSends
-        readonly property var info: strip.sends !== null && !strip.isBus && strip.track < strip.sends.strips.length
-                                    ? strip.sends.strips[strip.track] : null
-
-        ScrollFrame {
-            anchors.fill: parent
-            objectName: strip.isBus ? "" : "sendFrame" + strip.track
-            contentHeight: 5 * Theme.insertSlotHeight + 4
-            Column {
-                width: parent.width
-                spacing: 1
-                visible: !strip.isBus && sendArea.info !== null && sendArea.info.sends
-                Repeater {
-                    model: strip.isBus || strip.sends === null ? 0 : 5
-                    SendSlot {
-                        required property int index
-                        width: sendArea.width
-                        sends: strip.sends
-                        stripIndex: strip.track
-                        slot: strip.sends.bank + index
-                        info: sendArea.info !== null ? sendArea.info.slots[strip.sends.bank + index]
-                                                     : ({ present: false, letter: String.fromCharCode(65 + strip.sends.bank + index) })
-                    }
-                }
-            }
-        }
-    }
-
-    // --- output (ADR-0024): where the fader feeds; the Master's is its device ---
-    // Only for its label: the same words as the Edit header's Out button.
-    TrackOutputButton {
-        id: outputLabel
-        visible: false
-        sends: strip.sends
-        io: strip.io
-        row: strip.isBus ? -1 : strip.track
-    }
-    SButton {
-        id: outputButton
-        objectName: strip.isBus ? "masterOutput" : "output" + strip.track
-        readonly property var info: strip.sends !== null && !strip.isBus && strip.track < strip.sends.strips.length
-                                    ? strip.sends.strips[strip.track] : null
-        anchors { left: parent.left; right: parent.right; top: sendArea.bottom
-                  topMargin: strip.viewIO ? Theme.space2 : 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
-        implicitHeight: strip.viewIO ? 16 : 0
-        visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
-        bold: false
-        fontPx: Theme.textCaption
-        text: strip.isBus ? strip.masterPairText : outputLabel.label
-        available: !strip.isBus || strip.masterPairs.length > 1
-        onClicked: strip.isBus ? strip.nextMasterPair() : strip.sends.openOutputChooser(strip.track)
+    StripSections {
+        id: sections
+        strip: strip
+        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space2 }
+        height: implicitHeight
     }
 
     // --- fader and meter ---
@@ -617,7 +498,7 @@ Rectangle {
         objectName: strip.isBus ? "busFaderZone" : "faderZone" + strip.track
         anchors {
             left: parent.left; right: parent.right
-            top: outputButton.bottom; bottom: readout.top
+            top: sections.bottom; bottom: readout.top
             topMargin: Theme.space3; bottomMargin: Theme.space2
         }
         readonly property real capH: 26
