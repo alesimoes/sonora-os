@@ -70,6 +70,7 @@ Amendment 2026-11-15 (UI): the panel is reachable from the Edit window, as an "E
 in the track playlist menu (PitchPanelController, ui/qt): hidden when the engine does not
 advertise pitch edit, disabled with no region selected; Apply sends sample.edit and the reply
 returns through a ShellModel reply hook (no second poller).
+Refined by ADR-0251: the item is the registry command `pitch.edit`, enabled only for pitched regions.
 
 ## Alternatives rejected
 - Live non-destructive pitch (format bump, shifter near the audio thread, unmeasured CPU).

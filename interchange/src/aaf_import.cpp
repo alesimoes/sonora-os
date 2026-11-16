@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/interchange/aaf_import.h"
 
+#include <utility>
+
 #include "aaf_map.h"
 
 namespace sonora::interchange {
@@ -22,7 +24,10 @@ bool AafImporter::read(const std::string& path, model::Snapshot& out, Conversion
         error = "AAF file holds no mobs: nothing to import";
         return false;
     }
-    return map_aaf(doc, 48000, out, report, error);
+    AafMapOptions options;
+    options.media_present = probe_;
+    options.missing = missing_;
+    return map_aaf(doc, 48000, out, report, error, options);
 }
 
 }  // namespace sonora::interchange

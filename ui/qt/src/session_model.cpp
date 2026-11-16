@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "session_model.h"
 
+#include "file_portal.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QSettings>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QTimer>
@@ -111,6 +114,25 @@ QObject* SessionModel::sessionImporter() {
         connect(session_import_, &SessionImportModel::imported, this, [this](int) { sync(); });
     }
     return session_import_;
+}
+
+QObject* SessionModel::foreignImporter() {
+    if (foreign_import_ == nullptr) {
+        foreign_converter_ = std::make_unique<InterchangeConverter>();
+        ForeignImportModel::Hooks h;
+        h.sessions_dir = [this] { return sessions_dir_; };
+        h.recording = [this] { return overlay_.recording; };
+        h.remembered_folder = [] { return QSettings(QStringLiteral("Sonora"), QStringLiteral("sonora-ui")).value(QStringLiteral("import/lastFolder")).toString(); };
+        h.remember_folder = [](const QString& dir) { QSettings(QStringLiteral("Sonora"), QStringLiteral("sonora-ui")).setValue(QStringLiteral("import/lastFolder"), dir); };
+        h.native_dialog = [this] { return system_file_dialog_available(!native_file_dialog_allowed_); };
+        h.open_session = [this](const QString& file, bool discard, std::string& why) {
+            return openSessionFile(file, discard, why);
+        };
+        foreign_import_ = new ForeignImportModel(*foreign_converter_, std::move(h), this);
+        // The window shows the new session: the same refresh an Open gets.
+        connect(foreign_import_, &ForeignImportModel::imported, this, [this](const QString&) { sync(); });
+    }
+    return foreign_import_;
 }
 
 bool SessionModel::requestSessionImport() {
@@ -233,6 +255,7 @@ void SessionModel::documentUpdated() {
     }
     sync();
     saveAfterOpen();
+    followRateSwitch();
 }
 
 void SessionModel::onTransport(const TransportSnapshot& t, bool alive) {

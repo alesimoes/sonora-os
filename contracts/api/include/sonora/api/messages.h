@@ -272,15 +272,24 @@ namespace sonora::api {
 //   the capability "audio.device" and EventKind::AudioDevices (12), which an
 //   older decoder refuses as an unknown kind (api/audio_device.h). A peer of
 //   77 or lower is refused at Hello.
-// 91 (ADR-0265, direct hardware outputs; reserved by the coordinator, 79 to
-//   90 being other PRs'): the operation codec's SetBusPath carries `width`
+// 88 (ADR-0260, the loop preview; the coordinator reserved it, 79..87 are
+//   other PRs'): the commands loop.preview.start and loop.preview.stop, the
+//   capability "loop.preview" and EventKind::LoopPreviewEnded (13), which an
+//   older decoder refuses as an unknown kind (api/loop_preview.h). A peer of
+//   another version is refused at Hello.
+// 92 (ADR-0270, the engine switched to a session's sample rate; the
+//   coordinator reserved it, 89..91 are other PRs'): the command
+//   engine.rate.switch and the capability "engine.rate"
+//   (api/engine_rate.h). A peer of another version is refused at Hello.
+// 93 (ADR-0265, direct hardware outputs; renumbered from 91 when main took
+//   92 for ADR-0270): the operation codec's SetBusPath carries `width`
 //   and the codec has RouteToHardware; the undo window's aux bus carries
 //   `hardware_width` and `implicit` (window format 25, session format 30).
 //   Hello carries `output_names`, one per output, and the AudioDevices
 //   event's state line carries the running device's output names after its
-//   six fields, so a device change re-announces them. A peer of 90 or lower
+//   six fields, so a device change re-announces them. A peer of 92 or lower
 //   is refused at Hello.
-constexpr uint32_t kProtocolVersion = 91;
+constexpr uint32_t kProtocolVersion = 93;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -608,6 +617,9 @@ enum class EventKind : uint32_t {
     // 78): `flags` an AudioDeviceState, `text` encode_audio_devices(). The
     // latest stands; a client that attaches later is sent it.
     AudioDevices = 12,
+    // A loop preview stopped sounding (api/loop_preview.h, protocol 88):
+    // `flags` a LoopPreviewEnd, `text` the file. Not standing.
+    LoopPreviewEnded = 13,
 };
 
 // EngineEvent::flags of a Consolidate.

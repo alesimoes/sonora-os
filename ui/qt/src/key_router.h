@@ -85,6 +85,17 @@ public:
     // so the engine takes it in that order. Never asked mid-take: a second
     // press must not move the range under a take.
     void setRecordPunchesSelection(std::function<bool()> yes) { record_punches_ = std::move(yes); }
+    // Pro Tools plays from the insertion point the counter shows, not from
+    // wherever the last roll stopped. When transport.play or
+    // transport.toggle_play goes out with no range, this says the frame to
+    // locate to first (the insertion point), or -1 for none (rolling, or the
+    // playhead is already there). The locate is sent on the same wire just
+    // before the play, so the engine takes them in that order.
+    void setPlayFrom(std::function<int64_t()> from) { play_from_ = std::move(from); }
+    // Told the frame an engine locate moved the position to (Return: 0), so
+    // the insertion point and the counter follow it and the next Play
+    // starts there rather than jumping back to a stale insertion point.
+    void setLocated(std::function<void(int64_t)> moved) { located_ = std::move(moved); }
     // Why the window refuses an Engine command before it is sent, or empty.
     // A refused one is not sent: it comes back Local and Failed, with the
     // reason as its message.
@@ -153,6 +164,8 @@ private:
     std::function<std::string()> play_range_;
     Refusal refusal_;
     std::function<bool()> record_punches_;
+    std::function<int64_t()> play_from_;
+    std::function<void(int64_t)> located_;
     std::vector<std::string> caps_;
     bool commands_focus_ = true;
 };

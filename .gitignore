@@ -99,6 +99,8 @@ iso/chroot.files
 # Except the native processors' golden renders (ADR-0011 §3.4): generated,
 # small, and regenerated only by a deliberate commit.
 !plugins/native/*/tests/golden/*.wav
+# The AAF fixture's external essence (interchange/tests/fixtures/aaf/README.txt).
+!interchange/tests/fixtures/aaf/res/*.wav
 *.aiff
 *.flac
 Sessions/
@@ -144,6 +146,8 @@ planning/orchestrator/plans/
 # The micro build's changed-path list and plan (tools/micro-build.sh).
 /.micro-build/
 build-micro*/
+# Its configure log sits beside the tree (tools/micro-build-entrypoint.sh).
+build-micro*.configure.log
 /.harness-lci/
 build-plugins-only/
 # The packages tools/package-plugins.* and local-ci --release keep.

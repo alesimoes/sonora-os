@@ -121,6 +121,9 @@ bool SwitchableBackend::open_on(const std::string& device, std::string& error) {
     // reader can hold it.
     if (!b->open(c, *callback_, error) || !b->activate(error)) return false;
     b->connect_inputs_in_order();
+    // A device change and a restart in place open here: without this the
+    // engine plays into ports nothing listens to.
+    b->connect_outputs_in_order();
     install(std::move(b));
     reason_.clear();
     return true;
@@ -245,6 +248,15 @@ api::AudioDeviceReport SwitchableBackend::report() {
 
 int SwitchableBackend::connect_inputs_in_order() {
     return owned_ ? owned_->connect_inputs_in_order() : 0;
+}
+
+int SwitchableBackend::connect_outputs_in_order() {
+    return owned_ ? owned_->connect_outputs_in_order() : 0;
+}
+
+int SwitchableBackend::connected_output_count() const {
+    const backend::AudioBackend* b = current();
+    return b != nullptr ? b->connected_output_count() : 0;
 }
 
 int SwitchableBackend::connected_input_count() const {
