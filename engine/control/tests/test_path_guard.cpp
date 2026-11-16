@@ -16,7 +16,9 @@
 #include "sonora/fake_backend.h"
 #include "sonora/model/history.h"
 #include "sonora/model/op_codec.h"
+#include "sonora/api/wire.h"
 #include "sonora/model/replication.h"
+#include "sonora/model/session_file.h"
 #include "sonora/path_guard.h"
 #include "sonora/session.h"
 
@@ -182,6 +184,65 @@ int test_through_the_server() {
             const auto& t = replica.current().edit->tracks[0];
             return t->output == bus.bus;
         }));
+
+        // A format 30 file the model opens but this sink cannot play is
+        // refused whole, naming the bus, and the session stays as it was.
+        struct Path {
+            std::uint16_t first;
+            std::uint8_t width;
+        };
+        const auto file_with = [&](std::initializer_list<Path> paths, std::string& text) {
+            model::History h(replica.current());
+            std::string why;
+            int n = 0;
+            for (const Path& p : paths) {
+                model::AddBus add;
+                add.bus = h.current().next_id;
+                add.name = "Wedge " + std::to_string(++n);
+                if (!h.apply(add, why) ||
+                    !h.apply(model::SetBusPath{add.bus, add.name, p.first, p.width}, why)) {
+                    std::fprintf(stderr, "  model refused: %s\n", why.c_str());
+                    return false;
+                }
+            }
+            if (!model::serialize(h.current(), model::WriteInfo{"test", 1}, text, why)) return false;
+            text = sonora::api::wire::encode_load("", text);
+            return true;
+        };
+        const auto load = [&](const std::string& text, sonora::api::CommandReply& out) {
+            sonora::api::ModelRequest m;
+            m.action = sonora::api::ModelAction::Load;
+            m.op = text;
+            const uint64_t seq = engine.submit(m);
+            return feed_until([&]() {
+                for (const auto& rp : inbox.replies) {
+                    if (rp.seq == seq) {
+                        out = rp;
+                        return true;
+                    }
+                }
+                return false;
+            });
+        };
+        const std::size_t buses_before = replica.current().edit->buses.size();
+        for (const auto& bad : {std::initializer_list<Path>{{4, 1}, {5, 1}},
+                                std::initializer_list<Path>{{1, 1}},
+                                std::initializer_list<Path>{{3, 2}},
+                                std::initializer_list<Path>{{4, 2}, {4, 2}}}) {
+            std::string text;
+            CHECK(file_with(bad, text));
+            CHECK(load(text, r));
+            CHECK(r.result != DispatchResult::Ok);
+            CHECK(r.message.find(sonora::kPathGuardRefusal) != std::string::npos);
+            CHECK(r.message.find("\"Wedge ") != std::string::npos);
+            CHECK(replica.current().edit->buses.size() == buses_before);
+        }
+        std::string legal;
+        CHECK(file_with({{4, 2}, {6, 2}}, legal));
+        CHECK(load(legal, r));
+        if (r.result != DispatchResult::Ok) std::fprintf(stderr, "  %s\n", r.message.c_str());
+        CHECK(r.result == DispatchResult::Ok);
+        CHECK(feed_until([&]() { return replica.current().edit->buses.size() == buses_before + 2; }));
         engine.shutdown();
         audio.deactivate();
         engine.server().after_deactivate();

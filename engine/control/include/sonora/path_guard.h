@@ -23,4 +23,8 @@ inline constexpr const char* kPathGuardRefusal =
 // that share no output with each other or the Master; the refusal otherwise.
 std::string path_guard_refusal(const model::Snapshot& at, model::MemberRef member);
 
+// The same test on every path of a whole document, as a Load opens it: the
+// refusal naming the first bus that fails it, or empty.
+std::string path_guard_document_refusal(const model::Snapshot& doc);
+
 }  // namespace sonora

@@ -32,6 +32,22 @@ bool playable(const model::Snapshot& at, std::uint16_t first, std::uint8_t width
 
 }  // namespace
 
+std::string path_guard_document_refusal(const model::Snapshot& doc) {
+    const auto& buses = doc.edit->buses;
+    for (std::size_t i = 0; i < buses.size(); ++i) {
+        const model::Bus& p = buses[i];
+        if (p.hardware == model::kNoHardwareOut) continue;
+        bool ok = p.hardware_width == 2 && p.hardware % 2 == 0 && !on_master(doc, p.hardware);
+        for (std::size_t j = 0; ok && j < i; ++j) {
+            const model::Bus& o = buses[j];
+            ok = o.hardware == model::kNoHardwareOut ||
+                 !shares(p.hardware, p.hardware_width, o.hardware, o.hardware_width);
+        }
+        if (!ok) return "output path \"" + p.name + "\": " + kPathGuardRefusal;
+    }
+    return {};
+}
+
 std::string path_guard_refusal(const model::Snapshot& at, model::MemberRef member) {
     if (const auto* p = member.get_if<model::SetBusPath>()) {
         if (p->first == model::kNoHardwareOut) return {};
