@@ -1706,110 +1706,33 @@ Rectangle {
         }
     }
 
-    // --- New Tracks: how many ------------------------------------------------------
-    // Pro Tools' New Tracks dialog, asked for by track.new with no count:
-    // mono audio tracks, below the selected one. Create and Return send
-    // track.new with the number; a refusal keeps the dialog open.
+    // --- New Tracks (ADR-0262) and what Track > Delete asks -------------------------
     MouseArea {
         anchors.fill: parent
         visible: newTracksPanel.visible
         z: 9
         onClicked: newTracksPanel.close()
     }
-    Rectangle {
+    NewTracksDialog {
         id: newTracksPanel
         objectName: "newTracksPanel"
-        visible: false
         z: 10
         anchors.centerIn: parent
-        width: 340
-        height: newTracksColumn.implicitHeight + 2 * Theme.space4
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        function show() {
-            newTracksInput.text = "1"
-            visible = true
-            newTracksInput.forceActiveFocus()
-            newTracksInput.selectAll()
-        }
-        function close() {
-            visible = false
-            newTracksInput.focus = false
-            root.shell.setTextEntry(false)
-        }
-        function accept() {
-            if (root.shell.invokeWith("track.new", -1, newTracksInput.text)) close()
-        }
-
-        Column {
-            id: newTracksColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
-            spacing: Theme.space2
-
-            Text {
-                text: "New Tracks"
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
-            }
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: "Mono audio tracks, below the selected track, each on the next free input."
-                color: Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-            Row {
-                spacing: Theme.space2
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Number of tracks"
-                    color: Theme.text
-                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                }
-                Rectangle {
-                    width: 72
-                    height: 26
-                    radius: Theme.radiusSmall
-                    color: Theme.window
-                    border.color: newTracksInput.activeFocus ? Theme.accent : Theme.borderStrong
-                    TextInput {
-                        id: newTracksInput
-                        objectName: "newTracksInput"
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        horizontalAlignment: TextInput.AlignRight
-                        verticalAlignment: TextInput.AlignVCenter
-                        clip: true
-                        color: Theme.text
-                        selectionColor: Theme.selectionFill
-                        selectedTextColor: Theme.text
-                        font { family: Theme.fontFamily; pixelSize: Theme.textBody; features: { "tnum": 1 } }
-                        onActiveFocusChanged: root.shell.setTextEntry(activeFocus)
-                        Keys.onEscapePressed: newTracksPanel.close()
-                        Keys.onReturnPressed: newTracksPanel.accept()
-                        Keys.onEnterPressed: newTracksPanel.accept()
-                    }
-                }
-            }
-            Row {
-                anchors.right: parent.right
-                spacing: Theme.space2
-                SButton {
-                    objectName: "newTracksCancel"
-                    text: "Cancel"
-                    implicitHeight: 24
-                    onClicked: newTracksPanel.close()
-                }
-                SButton {
-                    objectName: "newTracksCreate"
-                    text: "Create"
-                    implicitHeight: 24
-                    onClicked: newTracksPanel.accept()
-                }
-            }
-        }
+        shell: root.shell
+        session: root.session
+    }
+    DeleteTracksConfirm {
+        id: deleteTracksPanel
+        objectName: "deleteTracksPanel"
+        z: 10
+        anchors.centerIn: parent
+        shell: root.shell
+    }
+    InputOfferBar {
+        z: 8
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 48 }
+        shell: root.shell
+        session: root.session
     }
 
     // --- the playlist menu --------------------------------------------------------
@@ -2789,6 +2712,7 @@ Rectangle {
         function onRepeatRequested(count, what) { repeatPanel.show(count, what) }
         function onSpotRequested(name, start) { spotPanel.show(name, start) }
         function onNewTracksRequested() { newTracksPanel.show() }
+        function onDeleteTracksRequested(track, prompt) { deleteTracksPanel.show(track, prompt) }
         function onSaveAsRequested(copy, name, where) { saveAsPanel.show(copy, name, where) }
         function onSaveAsTemplateRequested(name, where) { saveAsPanel.showTemplate(name, where) }
         function onTemplateBrowserRequested() { templatePanel.show() }
