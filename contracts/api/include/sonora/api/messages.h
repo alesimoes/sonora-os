@@ -277,7 +277,11 @@ namespace sonora::api {
 //   capability "loop.preview" and EventKind::LoopPreviewEnded (13), which an
 //   older decoder refuses as an unknown kind (api/loop_preview.h). A peer of
 //   another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 88;
+// 92 (ADR-0270, the engine switched to a session's sample rate; the
+//   coordinator reserved it, 89..91 are other PRs'): the command
+//   engine.rate.switch and the capability "engine.rate"
+//   (api/engine_rate.h). A peer of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 92;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

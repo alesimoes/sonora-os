@@ -44,6 +44,7 @@
 #include "sonora/platform/process.h"
 #include "sonora/plugin_paths.h"
 #include "sonora/platform/process_setup.h"
+#include "sonora/rate_switch.h"
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
 #include "sonora/settings_flags.h"
@@ -476,7 +477,9 @@ int run_headless(sonora::Session& session, AudioBackend& audio, sonora::InProces
 
 }  // namespace
 
-int main(int argc, char** argv) {
+// main() at the end: a rate switch returns from here with every object made
+// here gone (the folder lock, the socket, the backend) before it execs.
+static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& restart_forced) {
     sonora::SessionConfig cfg;
     cfg.track_loudness = true;   // the strips' loudness readouts (N1 meters)
     // ADR-0018 §3: without --dir the engine starts a new session, in a
@@ -1210,6 +1213,25 @@ int main(int argc, char** argv) {
         }
     };
     control.devices = audio.get();
+    // engine.rate.switch (ADR-0270). Only a JACK client runs on a server
+    // whose rate the engine moves; ALSA opens the card at the rate it is
+    // started with, and the restart is all a switch needs there.
+    const uint32_t forced_at_start = sonora::forced_rate_from(std::getenv("SONORA_FORCED_RATE"));
+    std::unique_ptr<sonora::ServerRate> server_rate;
+    if (backend_name == "jack") {
+        server_rate = std::make_unique<sonora::PipeWireServerRate>(std::getenv("PATH"));
+    }
+    sonora::RateSwitch::Hooks rate_hooks;
+    rate_hooks.server = server_rate.get();
+    rate_hooks.streaming = [&audio]() { return audio->buffer_frames() != 0 && !audio->fatal(); };
+    rate_hooks.stopped = [&audio]() { return audio->fatal(); };
+    rate_hooks.pause = []() { std::this_thread::sleep_for(std::chrono::milliseconds(20)); };
+    rate_hooks.forced_at_start = forced_at_start;
+    rate_hooks.running_rate = cfg.sample_rate;
+    sonora::RateSwitch rate_switch(std::move(rate_hooks));
+    control.switch_rate = [&rate_switch](uint32_t rate, std::string& why) {
+        return rate_switch.request(rate, why);
+    };
     control.device_switched = [&](const std::string& device) {
         capture_device = audio->in_use();
         // The operator chose: the onboard fallback no longer stands.
@@ -1322,9 +1344,11 @@ int main(int argc, char** argv) {
 
     int tui_starts = tui ? 1 : 0;
     while (!sonora::platform::quit_requested()) {
+        if (rate_switch.restart_rate() != 0) break;
         // The backend stopped calling the session. The interface shows why
         // and leaves; the take is closed below and the unit restarts us.
-        if (audio->fatal()) {
+        // Not while a rate switch moves the server: that stop is the switch's.
+        if (audio->fatal() && !rate_switch.switching()) {
             if (tui) tui->wait(3000);
             break;
         }
@@ -1378,6 +1402,22 @@ int main(int argc, char** argv) {
         std::printf("sonora: session written to %s\n", session.folder()->c_str());
     }
 
+    if (rate_switch.restart_rate() != 0) {
+        restart_rate = rate_switch.restart_rate();
+        restart_forced = rate_switch.forced();
+        return 0;
+    }
+    // A process a switch started lets the server go back to its own rate as
+    // it leaves, so the next start, the unit's at its default rate, finds
+    // the server there.
+    if (forced_at_start != 0 && server_rate) {
+        std::string why;
+        if (!server_rate->force(0, why)) {
+            std::fprintf(stderr, "sonora: the audio server keeps %u Hz: %s\n", forced_at_start,
+                         why.c_str());
+        }
+    }
+
     // The server dying, or changing rate or buffer size, stops the callback
     // without stopping us. The take is closed, so what was captured is a
     // valid file; the service unit restarts us against a fresh server.
@@ -1389,3 +1429,17 @@ int main(int argc, char** argv) {
     return take_ok ? 0 : 1;
 }
 
+int main(int argc, char** argv) {
+    uint32_t restart_rate = 0;
+    bool restart_forced = false;
+    const int rc = run_engine(argc, argv, restart_rate, restart_forced);
+    if (restart_rate == 0) return rc;
+    std::printf("sonora: starting again at %u Hz\n", restart_rate);
+    std::fflush(stdout);
+    std::fflush(stderr);
+    const std::vector<std::string> args(argv, argv + argc);
+    std::string why;
+    sonora::restart_engine(args, restart_rate, restart_forced, why);
+    std::fprintf(stderr, "sonora: could not start again at %u Hz: %s\n", restart_rate, why.c_str());
+    return 1;
+}

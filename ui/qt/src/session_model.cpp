@@ -254,6 +254,7 @@ void SessionModel::documentUpdated() {
     }
     sync();
     saveAfterOpen();
+    followRateSwitch();
 }
 
 void SessionModel::onTransport(const TransportSnapshot& t, bool alive) {
