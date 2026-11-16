@@ -231,6 +231,10 @@ endif()
 
 target_link_libraries(sonora_ui_mixer PUBLIC sonora_ui_session sonora_ui_inserts sonora_stepseq)
 
+# The notification toasts, the bell and its popover: one feed over the held
+# notices and the status line.
+sonora_ui_library(sonora_ui_notify QT SOURCES src/notification_feed.h src/notification_feed.cpp)
+
 # The loop browser (ADR-0163): its model over the catalog interfaces only.
 sonora_ui_library(sonora_ui_loops QT SOURCES src/loop_browser_model.h src/loop_browser_model.cpp)
 target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
@@ -245,11 +249,12 @@ set(SONORA_UI_QML_FILES
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml
+  qml/NotificationToast.qml qml/NotificationCenter.qml qml/StatusChip.qml qml/NotificationIndicators.qml qml/NotificationLayer.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_stemsplit)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -307,6 +312,11 @@ install(DIRECTORY ${PROJECT_SOURCE_DIR}/keymaps/ DESTINATION share/sonora/keymap
 add_executable(test_ui_meter_model tests/test_meter_model.cpp)
 target_link_libraries(test_ui_meter_model PRIVATE sonora_ui_core)
 add_test(NAME ui_meter_model COMMAND test_ui_meter_model)
+
+# The notification feed: coalescing, info expiry, held errors, dismiss.
+add_executable(test_ui_notification_feed tests/test_notification_feed.cpp)
+target_link_libraries(test_ui_notification_feed PRIVATE sonora_ui_notify)
+add_test(NAME ui_notification_feed COMMAND test_ui_notification_feed)
 
 # ADR-0210: the nudge value's conversion, cycling and FollowGrid (ADR-0149).
 add_executable(test_ui_nudge_value tests/test_nudge_value.cpp)

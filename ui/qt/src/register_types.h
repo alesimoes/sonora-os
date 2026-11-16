@@ -8,6 +8,7 @@
 #include "io_setup_model.h"
 #include "meter_item.h"
 #include "mix_model.h"
+#include "notification_feed.h"
 #include "plugin_manager_model.h"
 #include "scene_item.h"
 #include "send_model.h"
@@ -52,6 +53,7 @@ inline void register_types() {
     qmlRegisterUncreatableType<SendModel>("Sonora", 1, 0, "SendModel",
                                           QStringLiteral("made once, in main()"));
     qmlRegisterType<TransportVarispeed>("Sonora", 1, 0, "TransportVarispeed");
+    qmlRegisterType<NotificationFeed>("Sonora", 1, 0, "NotificationFeed");
     qmlRegisterType<StepSequencerModel>("Sonora", 1, 0, "StepSequencerModel");
     qmlRegisterSingletonType<ThemeObject>("Sonora", 1, 0, "Theme",
                                           [](QQmlEngine*, QJSEngine*) -> QObject* {

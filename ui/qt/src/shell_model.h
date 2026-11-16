@@ -414,6 +414,8 @@ signals:
     void tracksChanged();
     void engineAliveChanged();
     void statusChanged();
+    // Every say(), the same message again included: the toasts count repeats.
+    void said(const QString& message);
     void noticesChanged();
     void alertChanged();
     void recoveryChanged();

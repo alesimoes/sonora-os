@@ -587,6 +587,7 @@ void ShellModel::report(const RouteResult& r) {
 
 void ShellModel::say(const QString& message) {
     status_until_ns_ = clock_.nsecsElapsed() + kStatusNs;
+    if (!message.isEmpty()) emit said(message);
     if (status_ == message) return;
     status_ = message;
     emit statusChanged();
