@@ -119,6 +119,10 @@ Rectangle {
     property IoSetupModel io: null
     // The input button was clicked: the window draws the input list under it.
     signal inputPickRequested(Item at, int row)
+    // A drag of the name strip, at `x` in the strip's parent: the Mix window
+    // draws the drop line and moves the tracks on release.
+    signal nameDragged(real x)
+    signal nameDropped()
     readonly property var masterPairs: io !== null && isBus ? io.pairs : []
     readonly property string masterPairText: {
         for (let i = 0; i < masterPairs.length; ++i) {
@@ -792,7 +796,17 @@ Rectangle {
             objectName: strip.isBus ? "" : "stripName" + strip.track
             anchors.fill: parent
             enabled: !strip.isBus
-            onClicked: strip.session.selectTrack(strip.track)
+            property real pressX: 0
+            property bool dragged: false
+            onPressed: (mouse) => { pressX = mouse.x; dragged = false }
+            onPositionChanged: (mouse) => {
+                if (!dragged && Math.abs(mouse.x - pressX) < 6) return
+                dragged = true
+                strip.nameDragged(mapToItem(strip.parent, mouse.x, 0).x)
+            }
+            onReleased: if (dragged) strip.nameDropped()
+            // Pro Tools' name click: Shift extends, Ctrl toggles.
+            onClicked: (mouse) => { if (!dragged) strip.session.clickTrack(strip.track, mouse.modifiers) }
             // As on the Edit window's track name: a double-click renames.
             onDoubleClicked: strip.shell.invoke("track.rename", strip.track)
         }

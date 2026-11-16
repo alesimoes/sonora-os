@@ -38,6 +38,24 @@ Item {
         const r = session.trackRows[index]
         return r !== undefined ? r.top : index * session.trackHeight
     }
+    // The row a name dragged to content height `y` lands before: the first
+    // shown row whose middle is below it, or the track count (the bottom).
+    function dropRow(y) {
+        const n = session.trackCount
+        for (let i = 0; i < n; ++i) {
+            const r = session.trackRows[i] || ({})
+            if (r.hidden === true) continue
+            const h = r.height !== undefined ? r.height : session.trackHeight
+            if (y < rowTop(i) + h / 2) return i
+        }
+        return n
+    }
+    function rowBottom(index) {
+        const r = session.trackRows[index] || ({})
+        return rowTop(index) + (r.height !== undefined ? r.height : session.trackHeight)
+    }
+    // Where a name drag would drop, -1 when none is under way.
+    property int dropBefore: -1
 
     // --- toolbar --------------------------------------------------------------
     Rectangle {
@@ -501,6 +519,17 @@ Item {
             width: Theme.trackHeaderWidth
             height: parent.height
             clip: true
+            // The drop line of a name drag, over the rows.
+            Rectangle {
+                objectName: "trackDropLine"
+                z: 200
+                visible: edit.dropBefore >= 0
+                width: parent.width; height: 2
+                color: Theme.accent
+                y: (edit.dropBefore >= edit.session.trackCount
+                    ? (edit.session.trackCount > 0 ? edit.rowBottom(edit.session.trackCount - 1) : 0)
+                    : edit.rowTop(Math.max(edit.dropBefore, 0))) - edit.session.scrollY - 1
+            }
             Repeater {
                 model: edit.session.trackNames
                 Rectangle {
@@ -521,11 +550,34 @@ Item {
 
                     // Right-click, as Pro Tools' track name menu: the track
                     // is selected and the Track menu acts on it.
+                    // A left click is Pro Tools' name click (Shift extends,
+                    // Ctrl toggles); a drag moves the selected tracks, or
+                    // this one, to the row the line shows.
                     MouseArea {
+                        objectName: "trackName" + header.index
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        property real pressY: 0
+                        property bool dragged: false
+                        onPressed: (mouse) => { pressY = mouse.y; dragged = false }
+                        onPositionChanged: (mouse) => {
+                            if (!(mouse.buttons & Qt.LeftButton)) return
+                            if (!dragged && Math.abs(mouse.y - pressY) < 6) return
+                            dragged = true
+                            edit.dropBefore = edit.dropRow(header.y + mouse.y + edit.session.scrollY)
+                        }
+                        onReleased: {
+                            if (dragged && edit.dropBefore >= 0)
+                                edit.session.dropTracks(header.index, edit.dropBefore)
+                            edit.dropBefore = -1
+                        }
+                        onCanceled: { dragged = false; edit.dropBefore = -1 }
                         onClicked: (mouse) => {
-                            edit.session.selectTrack(header.index)
+                            if (dragged) return
+                            if (mouse.button === Qt.LeftButton)
+                                edit.session.clickTrack(header.index, mouse.modifiers)
+                            else if (!header.selected)
+                                edit.session.selectTrack(header.index)
                             if (mouse.button === Qt.RightButton) {
                                 const p = mapToItem(null, mouse.x, mouse.y)
                                 edit.trackMenuRequested(p.x, p.y)
@@ -561,6 +613,16 @@ Item {
                         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                         width: 1; color: Theme.borderSubtle
                     }
+                    // Pro Tools marks a selected track by its name plate.
+                    Rectangle {
+                        objectName: "trackNamePlate" + header.index
+                        visible: header.selected
+                        x: headerName.x - 3; y: headerName.y - 1
+                        width: Math.min(headerName.contentWidth, headerName.width) + 6
+                        height: headerName.height + 2
+                        radius: Theme.radiusSmall
+                        color: Theme.accent
+                    }
                     Text {
                         id: headerName
                         x: Theme.space3; y: Theme.space2
@@ -568,7 +630,7 @@ Item {
                         width: (parent.width - 2 * Theme.space3 - 14) * ((header.row.takes || 0) > 0 ? 0.34 : 0.45)
                         elide: Text.ElideRight
                         text: header.modelData
-                        color: header.selected ? Theme.text : Theme.textSecondary
+                        color: header.selected ? Theme.textOnAccent : Theme.textSecondary
                         font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
                     }
                     // The disclosure triangle: this track's automation lanes

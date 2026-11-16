@@ -357,6 +357,16 @@
       "verified": false,
       "comment": "Track > New, Command+Shift+N: opens New Tracks, which asks how many. Not yet checked against Avid's guides in brain/research/protools-logic-key-bindings.md."
     },
+    "ctrl+alt+shift+up": {
+      "command": "track.move_up",
+      "origin": "sonora",
+      "comment": "Track > Move Up: the selected track one row up. Pro Tools moves tracks by dragging their names and has no key for it."
+    },
+    "ctrl+alt+shift+down": {
+      "command": "track.move_down",
+      "origin": "sonora",
+      "comment": "Track > Move Down: the selected track one row down."
+    },
     "ctrl+alt+up": {
       "command": "clip.gain_up",
       "origin": "sonora",
