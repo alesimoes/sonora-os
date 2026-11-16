@@ -323,21 +323,77 @@ Rectangle {
     Rectangle {
         id: footer
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: footerColumn.implicitHeight + 2 * Theme.space2
+        height: footerColumn.implicitHeight + 4
         color: Theme.panel
         Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.borderSubtle }
 
         Column {
             id: footerColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
+            property bool noticesOpen: false
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
             spacing: 2
 
-            Text {
+            // The one status line, 22 px with its margins: the last status,
+            // else the first key-map notice, then the counted badge, a-z and
+            // the Keys menu. Key hints are a tooltip on Keys, not a strip.
+            Row {
+                id: statusLine
+                objectName: "statusLine"
                 width: footerColumn.width
-                text: root.shell.statusText.length > 0 ? root.shell.statusText : " "
-                color: Theme.caution
-                elide: Text.ElideRight
-                font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
+                height: 18
+                spacing: Theme.space2
+                Text {
+                    objectName: "statusText"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - parent.spacing * 3 - noticeBadge.width - focusButton.width
+                           - keysButton.width
+                    elide: Text.ElideRight
+                    text: root.shell.statusText.length > 0 ? root.shell.statusText
+                          : (root.shell.notices.length > 0 ? "! " + root.shell.notices[0] : " ")
+                    color: Theme.caution
+                    font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
+                }
+                SButton {
+                    id: noticeBadge
+                    objectName: "noticeBadge"
+                    visible: root.shell.notices.length > 0
+                    width: visible ? implicitWidth : 0
+                    text: "! " + root.shell.notices.length
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    active: footerColumn.noticesOpen
+                    onClicked: footerColumn.noticesOpen = !footerColumn.noticesOpen
+                }
+                SButton {
+                    id: focusButton
+                    objectName: "focusButton"
+                    visible: root.shell.focusKeys
+                    width: visible ? implicitWidth : 0
+                    text: "a-z"
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    active: root.shell.commandsFocus
+                    onClicked: root.shell.invoke("focus.commands", -1)
+                }
+                SButton {
+                    id: keysButton
+                    objectName: "keysButton"
+                    text: "Keys: " + root.shell.profileName
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    active: profilePanel.visible
+                    onClicked: profilePanel.visible = !profilePanel.visible
+                    HoverHandler { id: keysHover }
+                    Tip {
+                        objectName: "keysHint"
+                        // The footer is the window's last line: above, and
+                        // flush with the right edge.
+                        x: parent.width - width
+                        y: -height - Theme.space1
+                        shown: keysHover.hovered && !profilePanel.visible && text.length > 0
+                        text: root.shell.helpEntries.join("   ")
+                    }
+                }
             }
             // One per value the loader changed to open this session, kept
             // until dismissed: the old and the new value under its key path.
@@ -481,7 +537,7 @@ Rectangle {
                 }
             }
             Repeater {
-                model: root.shell.notices
+                model: footerColumn.noticesOpen ? root.shell.notices : []
                 Text {
                     required property string modelData
                     width: footerColumn.width
@@ -489,40 +545,6 @@ Rectangle {
                     text: "! " + modelData
                     color: Theme.caution
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            // The profile (it opens the Keys menu), Pro Tools' a-z, lit
-            // while Commands Keyboard Focus is on, and the keys this build
-            // answers on one line; the profile has more.
-            Row {
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: keysButton
-                    objectName: "keysButton"
-                    text: "Keys: " + root.shell.profileName
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    active: profilePanel.visible
-                    onClicked: profilePanel.visible = !profilePanel.visible
-                }
-                SButton {
-                    id: focusButton
-                    objectName: "focusButton"
-                    visible: root.shell.focusKeys
-                    text: "a-z"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    active: root.shell.commandsFocus
-                    onClicked: root.shell.invoke("focus.commands", -1)
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - keysButton.width - (focusButton.visible ? focusButton.width + parent.spacing : 0) - parent.spacing
-                    elide: Text.ElideRight
-                    text: root.shell.helpEntries.join("   ")
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
                 }
             }
         }

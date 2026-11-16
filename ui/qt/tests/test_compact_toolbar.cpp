@@ -338,6 +338,62 @@ void test_icons_are_coloured() {
 
 }  // namespace
 
+// The edit modes are words, the counter is one width at every window width,
+// and the right cluster never reaches the left one (Nudge against Take 1).
+void test_modes_counter_and_right_cluster() {
+    for (int w : {1280, 1400, 1440, 1500, 1600, 1920}) for (bool frameless : {false, true}) {
+        Rig r(w, "protools.json", frameless);
+        if (r.root == nullptr) return;
+        // The rarely seen chips on: the worst case for the room.
+        model::SessionSettings st = r.session.controller().snapshot().settings;
+        st.transport.quick_punch = true;
+        st.transport.input_only = true;
+        std::string why;
+        OK(r.document.submit(model::SetSettings{st}, why));
+        r.session.documentUpdated();
+        r.tick4();
+        r.view.grabWindow();
+        QQuickItem* bar = r.item("toolbar");
+        QQuickItem* left = r.item("barLeft");
+        QQuickItem* right = r.item("barRight");
+        QQuickItem* nudge = r.item("nudgeDropdown");
+        OK(bar != nullptr && left != nullptr && right != nullptr && nudge != nullptr);
+        if (bar == nullptr || left == nullptr || right == nullptr || nudge == nullptr) return;
+        for (const char* cmd : {"shuffle", "slip", "spot", "grid"}) {
+            QQuickItem* m = r.item((std::string("btn:edit.mode.") + cmd).c_str());
+            OK(m != nullptr);
+            if (m == nullptr) continue;
+            QQuickItem* label = named(m, QStringLiteral("label"));
+            OK(label != nullptr && label->isVisible() && !label->property("text").toString().isEmpty());
+            OK(label != nullptr && label->width() <= m->width());
+        }
+        QQuickItem* counter = r.item("mainCounter");
+        OK(counter != nullptr && qFuzzyCompare(counter->parentItem()->width() + 1.0, 151.0));
+        const qreal nudge_end = nudge->mapToItem(bar, QPointF(nudge->width(), 0)).x();
+        const qreal right_start = right->mapToItem(bar, QPointF(0, 0)).x();
+        std::fprintf(stderr, "%d: nudge ends %.0f, right starts %.0f\n", w, nudge_end, right_start);
+        OK(nudge_end <= right_start);
+        if (QQuickItem* take = r.item("takeText"); take != nullptr && take->isVisible()) {
+            OK(take->width() >= 56);
+        }
+    }
+}
+
+// One 22 px status line; the key hints are on demand, not a strip.
+void test_one_status_line() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    r.view.grabWindow();
+    QQuickItem* footer = r.item("statusLine");
+    OK(footer != nullptr);
+    if (footer == nullptr) return;
+    QQuickItem* column = footer->parentItem();
+    OK(column->parentItem()->height() == 22);
+    QQuickItem* hint = r.item("keysHint");
+    OK(hint != nullptr && !hint->isVisible());
+    OK(r.item("keysButton")->isVisible());
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (!sonora_test::registerTestFont()) return 1;
@@ -351,6 +407,8 @@ int main(int argc, char** argv) {
     test_fits_1280(true);
     test_window_controls();
     test_icons_are_coloured();
+    test_modes_counter_and_right_cluster();
+    test_one_status_line();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

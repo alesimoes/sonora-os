@@ -36,9 +36,10 @@ Rectangle {
     readonly property bool compact: width < 1400
     // Wide enough for Start/End/Length inline (one 11 px line).
     readonly property bool wide: width > 1600
-    // Compact, with the two record-mode chips on or the window controls shown: the counter's format label
-    // and Open (which File also has) give their room to them.
-    readonly property bool tight: compact && (frameless || (transport !== null
+    // Under 1560 px, with a record-mode chip on or the window controls shown:
+    // Open (which File also has) gives its room to them. The counter is
+    // never narrowed: it shows the whole position at every width.
+    readonly property bool tight: width < 1560 && (frameless || (transport !== null
                                   && (transport.quickPunch || transport.inputOnly)))
     // Both at once: the dropdowns narrow and the Transport window button (also
     // on Window > Transport) goes, so nothing overlaps at 1280 px.
@@ -110,7 +111,7 @@ Rectangle {
     }
 
     component Sep: Item {
-        width: 9; height: Theme.barHeight
+        width: bar.compact ? 5 : 9; height: Theme.barHeight
         Rectangle { anchors.centerIn: parent; width: 1; height: 20; color: Theme.borderSubtle }
     }
     component MenuButton: SButton {
@@ -222,7 +223,7 @@ Rectangle {
         Rectangle {
             id: counterBox
             anchors.verticalCenter: parent.verticalCenter
-            width: bar.tight ? 112 : 166; height: 28
+            width: 150; height: 28
             radius: Theme.radius
             color: Theme.sunken
             border.color: Theme.borderSubtle
@@ -235,14 +236,13 @@ Rectangle {
                 // needs room the field has not.
                 readonly property bool held: mainCounter.refused || mainCounter.editing
                 x: held ? 0 : 6
-                y: held ? counterBox.height + Theme.space2 : (counterBox.height - height) / 2
-                width: held ? Math.max(180, implicitWidth + 12) : 54
+                y: held ? counterBox.height + Theme.space2 : 1
+                width: held ? Math.max(180, implicitWidth + 12) : counterBox.width - 12
                 leftPadding: held ? 6 : 0
                 height: held ? implicitHeight + Theme.space2 : implicitHeight
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 z: 30
-                visible: !bar.tight || held
                 text: mainCounter.refused ? mainCounter.reason
                     : mainCounter.editing ? bar.session.counterEntryHint
                     : bar.session.mainCounterFormat + " ▾"
@@ -264,8 +264,10 @@ Rectangle {
             CounterField {
                 id: mainCounter
                 objectName: "mainCounter"
-                anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                width: 100
+                // Under the format caption, the whole width: a position is
+                // never cut ("1|2|448", "00:00:00:00").
+                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter; verticalCenterOffset: 5 }
+                width: counterBox.width - 12
                 fontPx: Theme.textTitle + 1
                 shell: bar.shell
                 session: bar.session
@@ -329,7 +331,7 @@ Rectangle {
                         ["Spot", "mode-spot", "edit.mode.spot"], ["Grid", "mode-grid", "edit.mode.grid"]]
                 ToolIconButton {
                     required property var modelData
-                    shell: bar.shell; name: modelData[0]; icon: modelData[1]; command: modelData[2]
+                    shell: bar.shell; name: modelData[0]; label: modelData[0]; icon: modelData[1]; command: modelData[2]
                     active: bar.session.editMode === modelData[0]
                 }
             }
@@ -417,7 +419,11 @@ Rectangle {
         Text {
             objectName: "takeText"
             anchors.verticalCenter: parent.verticalCenter
-            visible: !bar.compact
+            visible: !bar.compact && !(bar.frameless && bar.width < 1600)
+            // Reserved: "Take 9" and "Take 10" take the same room, so the
+            // cluster never grows into the left one.
+            width: 56
+            elide: Text.ElideRight
             text: "Take " + (bar.shell.engineAlive ? bar.shell.take : "--")
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
@@ -432,6 +438,9 @@ Rectangle {
         }
         ToolIconButton {
             objectName: "collapseButton"
+            // Folding is also the chevron on the strip's own return; where a
+            // frameless 1280 px bar has no room, the window controls win.
+            visible: !(bar.compact && bar.frameless)
             shell: bar.shell; icon: "chevron-up"; name: "Collapse toolbar"
             onClicked: bar.toggleCollapsed()
         }
