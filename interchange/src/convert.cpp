@@ -6,6 +6,7 @@
 
 #include "sonora/audio_import.h"
 #include "sonora/interchange/aaf_import.h"
+#include "sonora/interchange/foreign_import.h"
 #include "sonora/interchange/interchange.h"
 #include "sonora/interchange/omf_import.h"
 #include "convert_ptx.h"
@@ -53,12 +54,17 @@ bool has_ext(const std::string& p, const char* ext) {
 
 // A missing file is an error naming it, never a silent gap.
 bool copy_essence(const std::string& aaf, const std::string& dest, const model::Snapshot& snap,
-                  std::string& error, const fs::path& extra_dir = {}) {
+                  std::string& error, const ForeignProgress& progress,
+                  const fs::path& extra_dir = {}) {
     if (!snap.sources) return true;
+    int total = 0, done = 0;
+    for (const model::Source& s : snap.sources->sources)
+        if (s.kind == model::SourceKind::Imported) ++total;
     const fs::path aaf_dir = fs::absolute(fs::path(aaf)).parent_path();
     const fs::path folder = fs::absolute(fs::path(dest)).parent_path();
     for (const model::Source& s : snap.sources->sources) {
         if (s.kind != model::SourceKind::Imported) continue;
+        if (progress) progress("Copying audio", done++, total);
         fs::path from;
         std::string detail;
         // Media the importer itself extracted (extra_dir) is authoritative: it
@@ -86,7 +92,7 @@ bool copy_essence(const std::string& aaf, const std::string& dest, const model::
 }
 
 bool aaf_import(const std::string& in, const std::string& dest, model::Snapshot& snap,
-                ConversionReport& report, std::string& error) {
+                ConversionReport& report, std::string& error, const ForeignProgress& progress) {
     std::unique_ptr<AafReader> reader(make_libaaf_reader());
     if (!reader) {
         error = "built without AAF support (CMake option SONORA_WITH_LIBAAF is off)";
@@ -97,12 +103,12 @@ bool aaf_import(const std::string& in, const std::string& dest, model::Snapshot&
         error = in + ": not an AAF file";
         return false;
     }
-    return importer.read(in, snap, report, error) && copy_essence(in, dest, snap, error) &&
+    return importer.read(in, snap, report, error) && copy_essence(in, dest, snap, error, progress) &&
            write_session(dest, snap, report, error);
 }
 
 bool omf_import(const std::string& in, const std::string& dest, model::Snapshot& snap,
-                ConversionReport& report, std::string& error) {
+                ConversionReport& report, std::string& error, const ForeignProgress& progress) {
     // Embedded media is extracted beside the session, then copied into
     // Audio Files/ by the same path the AAF import uses.
     const fs::path folder = fs::absolute(fs::path(dest)).parent_path();
@@ -114,11 +120,26 @@ bool omf_import(const std::string& in, const std::string& dest, model::Snapshot&
         return false;
     }
     return importer->read(in, snap, report, error) &&
-           copy_essence(in, dest, snap, error, folder) &&
+           copy_essence(in, dest, snap, error, progress, folder) &&
            write_session(dest, snap, report, error);
 }
 
 }  // namespace
+
+bool import_by_extension(const std::string& in, const std::string& dest, model::Snapshot& snap,
+                         ConversionReport& report, std::string& error,
+                         const ForeignProgress& progress) {
+    if (progress) progress("Reading " + fs::path(in).filename().string(), 0, 0);
+    if (has_ext(in, ".aaf")) return aaf_import(in, dest, snap, report, error, progress);
+    if (has_ext(in, ".omf")) return omf_import(in, dest, snap, report, error, progress);
+    if (has_ext(in, ".ptx")) return ptx_import(in, dest, snap, report, error);
+    SmfImporter importer;
+    if (!importer.can_read(in)) {
+        error = in + ": not a Standard MIDI File";
+        return false;
+    }
+    return importer.read(in, snap, report, error) && write_session(dest, snap, report, error);
+}
 
 int run_convert(const std::vector<std::string>& args, std::string& out, std::string& err) {
     if (args.size() == 1 && (args[0] == "-h" || args[0] == "--help")) {
@@ -147,9 +168,9 @@ int run_convert(const std::vector<std::string>& args, std::string& out, std::str
                                          write_session(dest, snapshot, report, error)
                                    : (error = in + ": not a Standard MIDI File", false);
     } else if (command == "aaf-import") {
-        ok = aaf_import(in, dest, snapshot, report, error);
+        ok = aaf_import(in, dest, snapshot, report, error, {});
     } else if (command == "omf-import") {
-        ok = omf_import(in, dest, snapshot, report, error);
+        ok = omf_import(in, dest, snapshot, report, error, {});
     } else if (command == "ptx-import") {
         ok = ptx_import(in, dest, snapshot, report, error);
     } else if (command == "smf-export") {

@@ -14,6 +14,14 @@ namespace sonora::interchange {
 
 namespace fs = std::filesystem;
 
+bool ptx_reader_built() {
+#ifdef SONORA_WITH_LIBPTFORMAT
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool ptx_import_with(PtxReader* reader, const std::string& in, const std::string& dest,
                      model::Snapshot& snap, ConversionReport& report, std::string& error) {
     if (!reader) {

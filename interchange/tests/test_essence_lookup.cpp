@@ -43,6 +43,15 @@ int main() {
     CHECK(find_essence(a, "Audio Files/Audio 1_01.wav", found, detail) == EssenceFind::Found);
     CHECK(found == a / "Audio Files" / "Audio 1_01.wav");
 
+    // Pro Tools exports the AAF in one folder and the WAVs in ../res.
+    const fs::path c = root / "export" / "aaf";
+    touch(c / "mix.aaf");
+    touch(root / "export" / "res" / "Kick.wav");
+    CHECK(find_essence(c, "Audio Files/Kick.wav", found, detail) == EssenceFind::Found);
+    CHECK(fs::equivalent(found, root / "export" / "res" / "Kick.wav"));
+    touch(root / "export" / "Audio Files" / "Snare.wav");
+    CHECK(find_essence(c, "Audio Files/Snare.wav", found, detail) == EssenceFind::Found);
+
     fs::remove_all(root);
     return fails ? 1 : 0;
 }

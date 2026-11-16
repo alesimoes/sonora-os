@@ -151,6 +151,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/import_model.h src/import_model.cpp
   src/session_import_model.h src/session_import_model.cpp
   src/session_import_adapters.h src/session_import_adapters.cpp
+  src/foreign_import_model.h src/foreign_import_model.cpp
   src/transport_model.h src/transport_model.cpp
   src/transport_varispeed.h src/transport_varispeed.cpp
   src/roll_drag.h src/roll_drag.cpp
@@ -176,7 +177,8 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_mix.cpp
   src/edit_preferences.cpp
 )
-target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell sonora_session_files)
+target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell sonora_session_files
+  sonora_interchange)
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
@@ -225,7 +227,7 @@ set(SONORA_UI_QML_FILES
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/NewSessionDialog.qml
-  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
+  qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml
 )
@@ -805,6 +807,15 @@ add_test(NAME ui_import COMMAND test_ui_import)
 set_tests_properties(ui_import PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Import Session Data (ADR-0123 item 6): the panel's model with fakes.
+add_executable(test_ui_import_foreign tests/test_import_foreign.cpp)
+target_link_libraries(test_ui_import_foreign PRIVATE sonora_ui_session)
+target_compile_definitions(test_ui_import_foreign PRIVATE
+  SONORA_AAF_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/interchange/tests/fixtures/aaf"
+  SONORA_PTX_FIXTURE_DIR="${CMAKE_SOURCE_DIR}/interchange/ptx/tests/fixtures")
+add_test(NAME ui_import_foreign COMMAND test_ui_import_foreign)
+set_tests_properties(ui_import_foreign PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+  SKIP_RETURN_CODE 77)
+
 add_executable(test_ui_session_import tests/test_session_import_ui.cpp)
 target_link_libraries(test_ui_session_import PRIVATE sonora_ui_session sonora_session_files)
 add_test(NAME ui_session_import COMMAND test_ui_session_import)

@@ -9,6 +9,7 @@ add_library(sonora_interchange STATIC
   src/aaf_rational.cpp
   src/convert.cpp
   src/essence_lookup.cpp
+  src/foreign_import.cpp
   src/session_io.cpp
   src/smf_export.cpp
   src/smf_import.cpp
@@ -31,6 +32,15 @@ add_executable(test_aaf_contract tests/test_aaf_contract.cpp)
 target_link_libraries(test_aaf_contract PRIVATE sonora_interchange)
 target_include_directories(test_aaf_contract PRIVATE tests)
 add_test(NAME aaf_contract COMMAND test_aaf_contract)
+
+# File > Import > Session's library call: support list, refusals, fixtures.
+add_executable(test_foreign_import tests/test_foreign_import.cpp)
+target_link_libraries(test_foreign_import PRIVATE sonora_interchange)
+target_compile_definitions(test_foreign_import PRIVATE
+  SONORA_AAF_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/aaf"
+  SONORA_PTX_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ptx/tests/fixtures")
+add_test(NAME interchange_foreign_import COMMAND test_foreign_import)
+set_tests_properties(interchange_foreign_import PROPERTIES SKIP_RETURN_CODE 77)
 
 add_executable(test_essence_lookup tests/test_essence_lookup.cpp)
 target_link_libraries(test_essence_lookup PRIVATE sonora_interchange)

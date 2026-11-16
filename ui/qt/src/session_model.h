@@ -31,6 +31,7 @@
 #include "sonora/model/sequence_file.h"
 #include <memory>
 #include "import_model.h"
+#include "foreign_import_model.h"
 #include "session_import_adapters.h"
 #include "time_format.h"
 #include "marker_views.h"
@@ -208,6 +209,8 @@ public:
     ~SessionModel() override {
         delete session_import_;
         session_import_ = nullptr;
+        delete foreign_import_;
+        foreign_import_ = nullptr;
     }
     SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool synthetic_peaks,
                  QObject* parent = nullptr);
@@ -678,6 +681,10 @@ public:
     Q_INVOKABLE QObject* importer();
     // Import Session Data (ADR-0123): the panel's model, made on first use.
     Q_INVOKABLE QObject* sessionImporter();
+    // File > Import > Session: a foreign session (.ptx, .aaf, .omf, .mid)
+    // converted into a new session and opened. The panel's model, made on
+    // first use (foreign_import_model.h).
+    Q_INVOKABLE QObject* foreignImporter();
     // False with a held refusal while a take is being recorded.
     Q_INVOKABLE bool requestSessionImport();
     bool openRecordingFolder(const QString& folder, bool discard, std::string& why);
@@ -936,6 +943,8 @@ private:
     std::unique_ptr<DiskImportCopier> session_copier_;
     std::unique_ptr<ControllerImportApplier> session_applier_;
     SessionImportModel* session_import_ = nullptr;
+    std::unique_ptr<InterchangeConverter> foreign_converter_;
+    ForeignImportModel* foreign_import_ = nullptr;
     std::vector<SceneItem*> items_;
     QString window_ = QStringLiteral("edit");
     bool undo_history_open_ = false;

@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <string>
+
+#include "sonora/interchange/foreign_import.h"
+
+namespace sonora::interchange {
+
+// sonora-convert's `import`, chosen by extension; defined beside it in
+// convert.cpp, used by import_foreign.
+bool import_by_extension(const std::string& in, const std::string& dest, model::Snapshot& snap,
+                         ConversionReport& report, std::string& error,
+                         const ForeignProgress& progress);
+
+}  // namespace sonora::interchange
