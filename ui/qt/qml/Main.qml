@@ -1594,6 +1594,7 @@ Rectangle {
         anchors.centerIn: parent
         shell: root.shell
         session: root.session
+        io: root.io
     }
     DeleteTracksConfirm {
         id: deleteTracksPanel

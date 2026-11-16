@@ -6,7 +6,9 @@
 // One list for I/O Setup, the Edit window's headers and the Mix strips; the
 // host calls open() with the button it hangs under. Where `notice` is set a
 // refusal stays on screen until dismissed, since the I/O Setup window is not
-// there to hold it.
+// there to hold it. The New Tracks dialog opens it with openFor() for a row
+// whose tracks do not exist yet: a stereo row lists the pairs, "Auto" goes
+// back to the next free inputs, and a pick is the inputPicked signal.
 import QtQuick
 import Sonora
 
@@ -19,11 +21,31 @@ Item {
     property Item target: null
     // Read through `multiple` so a report that arrives later regroups the list.
     readonly property var groups: {
-        if (typeof interfaces === "undefined") return [{ name: "", first: 0, count: io.inputs.length }]
+        // A row's pairs are one list: the interfaces' headings number single inputs.
+        if (forRow || typeof interfaces === "undefined") return [{ name: "", first: 0, count: entries.length }]
         const known = interfaces.multiple
         return interfaces.inputGroups(io.inputs.length)
     }
     readonly property var info: row >= 0 && row < io.tracks.length ? io.tracks[row] : null
+    // openFor(): the channels of the row being picked for (0: a track's row),
+    // and its picked first input (-1: auto).
+    property int pickChannels: 0
+    property int pickInput: -1
+    property string pickTitle: ""
+    readonly property bool forRow: pickChannels > 0
+    readonly property int channels: forRow ? pickChannels : info !== null ? Math.max(1, info.channels) : 1
+    readonly property int current: forRow ? pickInput : info !== null ? info.input : -1
+    // A stereo row picks a pair: In 1-2, In 3-4.
+    readonly property var entries: {
+        const all = io.inputs
+        if (!forRow || pickChannels < 2) return all
+        const pairs = []
+        for (let i = 0; i + 1 < all.length; i += 2) {
+            pairs.push({ number: all[i].number, name: "In " + all[i].number + "-" + all[i + 1].number, renamed: false })
+        }
+        return pairs
+    }
+    signal inputPicked(int input)
 
     function open(item, trackRow) {
         io.dismissRefusal()
@@ -31,20 +53,41 @@ Item {
         target = item
         row = trackRow
     }
-    function close() { row = -1 }
+    function close() {
+        // A row's pick hands the keys back to the field it opened from.
+        if (forRow && target !== null) target.forceActiveFocus()
+        row = -1
+        pickChannels = 0
+    }
+    function openFor(item, channels, input, title) {
+        io.dismissRefusal()
+        target = item
+        pickTitle = title
+        pickInput = input
+        pickChannels = channels
+        panel.forceActiveFocus()
+    }
+    function pick(input) {
+        const r = row
+        const rowPick = forRow
+        close()
+        if (rowPick) inputPicked(input); else io.setTrackInput(r, input)
+    }
 
-    visible: row >= 0 || (notice && io.refusal.length > 0)
+    visible: row >= 0 || forRow || (notice && io.refusal.length > 0)
     z: 50
 
     MouseArea {
         anchors.fill: parent
-        enabled: picker.row >= 0
+        enabled: picker.row >= 0 || picker.forRow
         onClicked: picker.close()
     }
 
     Rectangle {
+        id: panel
         objectName: "ioInputPicker"
-        visible: picker.row >= 0
+        visible: picker.row >= 0 || picker.forRow
+        Keys.onEscapePressed: picker.close()
         width: 3 * 120 + 2 * Theme.space1 + 2 * Theme.space2
         height: pickerColumn.implicitHeight + 2 * Theme.space2
         radius: Theme.radius
@@ -63,7 +106,8 @@ Item {
             Text {
                 color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
-                text: picker.info ? (picker.info.channels > 1
+                text: picker.forRow ? picker.pickTitle.toUpperCase()
+                    : picker.info ? (picker.info.channels > 1
                                      ? picker.info.name.toUpperCase() + " RECORDS " + picker.info.channels
                                        + " INPUTS FROM"
                                      : picker.info.name.toUpperCase() + " RECORDS FROM")
@@ -77,6 +121,17 @@ Item {
                 color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
                 text: "INPUT"
+            }
+            SButton {
+                objectName: "ioPickAuto"
+                visible: picker.forRow
+                width: 120
+                implicitHeight: 22
+                alignLeft: true
+                bold: false
+                text: "Auto"
+                active: picker.current < 0
+                onClicked: picker.pick(-1)
             }
             // With two or more interfaces the inputs are listed under "Interface N"
             // headings, numbered across them as the engine numbers them.
@@ -101,7 +156,7 @@ Item {
                             model: group.modelData.count
                             SButton {
                                 required property int index
-                                readonly property var input: picker.io.inputs[group.modelData.first + index]
+                                readonly property var input: picker.entries[group.modelData.first + index]
                                 objectName: "ioPick" + (input.number - 1)
                                 width: 120
                                 implicitHeight: 22
@@ -109,15 +164,11 @@ Item {
                                 bold: false
                                 // A number alone until I/O Setup gives the input a name.
                                 text: input.renamed ? input.number + "  " + input.name : input.name
-                                active: picker.info !== null && picker.info.input === input.number - 1
+                                active: picker.current === input.number - 1
                                 // A stereo track cannot start where its pair would pass the last input.
-                                available: picker.info === null
-                                           || input.number - 1 + Math.max(1, picker.info.channels) <= picker.io.inputs.length
-                                onClicked: {
-                                    const r = picker.row
-                                    picker.row = -1
-                                    picker.io.setTrackInput(r, input.number - 1)
-                                }
+                                available: (picker.info === null && !picker.forRow)
+                                           || input.number - 1 + picker.channels <= picker.io.inputs.length
+                                onClicked: picker.pick(input.number - 1)
                             }
                         }
                     }

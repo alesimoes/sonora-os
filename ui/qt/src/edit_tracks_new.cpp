@@ -57,6 +57,23 @@ std::set<std::uint16_t> used_inputs(const Snapshot& s) {
     return used;
 }
 
+void reserve_picked(InputPool& pool, const NewTracksSpec& spec) {
+    for (const NewTracksRow& r : spec.rows) {
+        if (!r.aux && r.input >= 0) pool.reserve(r.input, r.count * (r.stereo ? 2 : 1));
+    }
+}
+
+// Track `i` of the row: its picked run, the pool's next free channels, or
+// the first channels when inputs are not assigned.
+std::vector<std::uint16_t> row_inputs(const NewTracksRow& r, int i, bool assign, InputPool& pool) {
+    const int width = r.stereo ? 2 : 1;
+    std::vector<std::uint16_t> in;
+    if (r.input < 0 && assign) return pool.take(width);
+    const int first = r.input < 0 ? 0 : r.input + i * width;
+    for (int c = 0; c < width; ++c) in.push_back(static_cast<std::uint16_t>(first + c));
+    return in;
+}
+
 }  // namespace
 
 bool EditController::new_tracks(int count, std::string& why) {
@@ -76,20 +93,26 @@ int EditController::free_input_count(int capture) const {
 
 std::vector<std::string> EditController::new_tracks_inputs(const NewTracksSpec& spec, int capture) const {
     InputPool pool(used_inputs(snapshot()), capture);
+    reserve_picked(pool, spec);
+    // An aux input's input is its own bus, numbered as the Out chooser
+    // would list it after the buses made before it in this request.
+    int buses = 0;
+    for (const Bus& b : snapshot().edit->buses) buses += b.implicit ? 0 : 1;
     std::vector<std::string> out;
     for (const NewTracksRow& r : spec.rows) {
+        if (r.output == "new") ++buses;
         if (r.aux) {
-            out.push_back("none");
+            out.push_back("Bus " + std::to_string(buses + 1));
+            buses += r.count;
             continue;
         }
         const int width = r.stereo ? 2 : 1;
-        std::string first;
+        int first = 0;
         for (int i = 0; i < r.count; ++i) {
-            const std::vector<std::uint16_t> in = spec.assign ? pool.take(width) : std::vector<std::uint16_t>{0};
-            if (i > 0) continue;
-            first = "In " + std::to_string(in.front() + 1) + (width == 2 ? "-" + std::to_string(in.front() + 2) : "");
+            const std::vector<std::uint16_t> in = row_inputs(r, i, spec.assign, pool);
+            if (i == 0) first = in.front();
         }
-        out.push_back(first);
+        out.push_back(input_label(first, width) + (r.count > 1 ? "…" : ""));
     }
     return out;
 }
@@ -127,11 +150,16 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
     const bool lone = total == 1;
     Namer track_namer(track_names, spec.prefix, "Audio", lone);
     Namer bus_namer(bus_names, spec.prefix, "Aux", lone);
+    if (!check_new_tracks_inputs(spec, capture, why)) {
+        why += ". No track was made.";
+        return false;
+    }
     InputPool pool(used_inputs(s), capture);
+    reserve_picked(pool, spec);
 
     // Outputs: each "new" row makes one bus, ahead of its tracks.
     int fresh = 0;
-    for (const NewTracksRow& r : spec.rows) fresh += !r.aux && r.output == "new" ? 1 : 0;
+    for (const NewTracksRow& r : spec.rows) fresh += r.output == "new" ? 1 : 0;
     if (s.edit->buses.size() + static_cast<std::size_t>(aux + fresh) > kMaxBuses) {
         why = "a session holds at most " + std::to_string(kMaxBuses) + " aux inputs";
         return false;
@@ -144,15 +172,15 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
     for (const NewTracksRow& row : spec.rows) {
         Id out = kMasterOutput;
         std::pair<int, int> hw{-1, 0};
-        if (!row.aux && row.output == "new") {
+        if (row.output == "new") {
             AddBus b;
             b.bus = doc_.reserve_id();
             b.name = bus_namer.next();
             out = b.bus;
             members.push_back(std::move(b));
-        } else if (!row.aux && row.output[0] == 'h') {
+        } else if (row.output[0] == 'h') {
             hw = parse_hw_token(row.output);
-        } else if (!row.aux && row.output != "master") {
+        } else if (row.output != "master") {
             out = static_cast<Id>(std::stoull(row.output.substr(1)));
             const auto& bs = s.edit->buses;
             if (std::none_of(bs.begin(), bs.end(), [out](const Bus& b) { return b.id == out; })) {
@@ -169,7 +197,10 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
                 AddBus b;
                 b.bus = doc_.reserve_id();
                 b.name = own ? own_bus.next() : bus_namer.next();
+                const Id bus_id = b.bus;
                 members.push_back(std::move(b));
+                if (out != kMasterOutput) members.push_back(SetOutput{bus_id, out});
+                if (hw.first >= 0) to_hardware.push_back({bus_id, hw});
                 continue;
             }
             AddTrack a;
@@ -178,11 +209,7 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
             a.name = own ? own_track.next() : track_namer.next();
             a.playlist_name = a.name + ".01";
             a.channels = row.stereo ? 2 : 1;
-            if (spec.assign) {
-                a.mix.input = pool.take(a.channels);
-            } else {
-                for (int c = 0; c < a.channels; ++c) a.mix.input.push_back(static_cast<std::uint16_t>(c));
-            }
+            a.mix.input = row_inputs(row, i, spec.assign, pool);
             added.push_back(a.track);
             const Id track_id = a.track;
             members.push_back(std::move(a));

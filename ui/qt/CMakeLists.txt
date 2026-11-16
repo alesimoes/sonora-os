@@ -499,6 +499,15 @@ target_compile_definitions(test_ui_new_tracks PRIVATE
 add_test(NAME ui_new_tracks COMMAND test_ui_new_tracks)
 set_tests_properties(ui_new_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The New Tracks rows combination by combination, with the shared input
+# picker, the Out chooser's sections, the inline refusals and the keys.
+add_executable(test_ui_new_tracks_rows tests/test_new_tracks_rows.cpp)
+target_link_libraries(test_ui_new_tracks_rows PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_new_tracks_rows PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_new_tracks_rows COMMAND test_ui_new_tracks_rows)
+set_tests_properties(ui_new_tracks_rows PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The playlist selector (ADR-0026): new, duplicate, choose, rename, delete
 # unused, a take's armed track refused a switch, then the real QML.
 add_executable(test_ui_playlists tests/test_playlists.cpp)

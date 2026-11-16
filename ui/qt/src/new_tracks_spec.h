@@ -4,7 +4,9 @@
 // stereo, audio track or aux input", an optional name prefix and whether the
 // audio tracks take capture inputs. It travels as the text argument of
 // `track.new`: `5:mono:audio,2:stereo:audio;Drums;1`. A row may go on with
-// `:output:name` (`8:mono:audio:b12:Tom`). A bare "3" stays valid
+// `:output:name:input` (`8:mono:audio:b12:Tom:i4`). The input is `auto` (or
+// empty: the next free channels) or `i<first>`, the first capture channel from
+// 0; a row of N tracks takes N consecutive channels (pairs when stereo). A bare "3" stays valid
 // (three mono audio tracks), so the old count box, keymaps and scenes work.
 //
 // Pure: no Qt, no model, so the parser and the input rule are tested alone.
@@ -25,12 +27,16 @@ struct NewTracksRow {
     int count = 1;
     bool stereo = false;
     bool aux = false;
-    // Where an audio track's fader feeds: "master", "new" (one new aux input
-    // for the row, named "Aux N") or "b<id>", an aux input the session has.
+    // Where the row's faders feed: "master", "new" (one new aux input for the
+    // row, named "Aux N"), "b<id>", an aux input the session has, or
+    // "h<first>w<width>", a device output. Aux inputs take it too.
     std::string output = "master";
     // This row's own name, numbered when the count is above 1; empty falls
     // back to the spec's prefix.
     std::string name;
+    // The first capture channel the row's tracks take, from 0; -1 is auto.
+    // An aux input takes its signal from its own bus and has none.
+    int input = -1;
 };
 
 struct NewTracksSpec {
@@ -46,6 +52,14 @@ struct NewTracksSpec {
 // read, a count outside 1..255, a total past 255 or a Master row.
 bool parse_new_tracks_spec(const std::string& text, NewTracksSpec& out, std::string& why);
 
+// What the device cannot give a row with a picked input: a range past its
+// last input (`capture` > 0 only; 0 is a device that has not said) or an aux
+// input given a device input. False with the reason the dialog shows.
+bool check_new_tracks_inputs(const NewTracksSpec& spec, int capture, std::string& why);
+
+// "In 3", "In 3-4": the numbers of a track's first input, 1-based.
+std::string input_label(int first, int width);
+
 // The capture channels audio tracks take: the lowest free one for a mono
 // track, the next free pair for a stereo one (odd-aligned, 1-2, 3-4, when the
 // device has room for it, else the first free pair). With `capture` known
@@ -56,6 +70,8 @@ class InputPool {
 public:
     InputPool(const std::set<std::uint16_t>& used, int capture) : used_(used), capture_(capture) {}
     std::vector<std::uint16_t> take(int channels);
+    // A picked row's channels, kept from the automatic rows.
+    void reserve(int first, int channels);
     int overflow() const { return overflow_; }
 
 private:

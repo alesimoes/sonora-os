@@ -82,6 +82,12 @@ int test_spec() {
     CHECK(parse_new_tracks_spec("2:mono:audio:new:", s, why) && s.rows[0].output == "new" && s.rows[0].name.empty());
     CHECK(!parse_new_tracks_spec("2:mono:audio:bus3", s, why) && why.find("not an output") != std::string::npos);
     CHECK(!parse_new_tracks_spec("1:mono:audio:master:a:b", s, why));
+    CHECK(parse_new_tracks_spec("2:stereo:audio:master:Keys:i6", s, why) && s.rows[0].input == 6);
+    CHECK(parse_new_tracks_spec("2:stereo:audio:master:Keys:auto", s, why) && s.rows[0].input == -1);
+    CHECK(parse_new_tracks_spec("2:stereo:audio:master::i14", s, why) && !check_new_tracks_inputs(s, 16, why));
+    CHECK(why.find("the device has 16") != std::string::npos && check_new_tracks_inputs(s, 0, why));
+    CHECK(!parse_new_tracks_spec("1:mono:audio:master::x3", s, why) && why.find("not an input") != std::string::npos);
+    CHECK(!parse_new_tracks_spec("x:mono:audio", s, why) && why.find("not a number of tracks") != std::string::npos);
     CHECK(!parse_new_tracks_spec("two", s, why) && why.find("not a number of tracks") != std::string::npos);
     CHECK(!parse_new_tracks_spec("0", s, why) && why.find("1 to 255") != std::string::npos);
     CHECK(!parse_new_tracks_spec("256", s, why));
@@ -199,7 +205,7 @@ int test_rows() {
     // The dialog's input column: the first input of each row.
     CHECK(parse_new_tracks_spec("2:mono:audio,1:stereo:audio,1:mono:aux", spec, why));
     const std::vector<std::string> shown = c.new_tracks_inputs(spec, 0);
-    CHECK((shown == std::vector<std::string>{"In 4", "In 7-8", "none"}));
+    CHECK(shown.size() == 3 && shown[0] == "In 4…" && shown[1] == "In 7-8" && shown[2].rfind("Bus ", 0) == 0);
 
     // The old count still works, and refuses 0 and 256.
     CHECK(c.new_tracks(2, why));
@@ -315,6 +321,15 @@ void click(QQuickView& view, QQuickItem* item) {
                       item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
 }
 
+// The Out list is sectioned (Output, Bus, Main), so an entry is found by token.
+int choice_of(QQuickItem* panel, const char* token) {
+    const QVariantList outs = panel->property("outputs").toList();
+    for (int i = 0; i < outs.size(); ++i) {
+        if (outs[i].toMap().value("token").toString() == QLatin1String(token)) return i;
+    }
+    return -1;
+}
+
 void key(QQuickView& view, int k) { QTest::keyClick(&view, static_cast<Qt::Key>(k)); }
 
 int test_window() {
@@ -361,13 +376,13 @@ int test_window() {
     click(view, named(root, QStringLiteral("newTracksAdd")));
     CHECK(named(root, QStringLiteral("newTracksCount1")) != nullptr);
     click(view, named(root, QStringLiteral("newTracksWidth1")));
-    CHECK(panel->property("spec").toString() == QStringLiteral("2:mono:audio:master:,2:stereo:audio:master:;;1"));
+    CHECK(panel->property("spec").toString() == QStringLiteral("2:mono:audio:master::auto,2:stereo:audio:master::auto;;1"));
     // Remove is disabled at one row, and the aux row says why it is not a track.
     click(view, named(root, QStringLiteral("newTracksType1")));
-    CHECK(panel->property("spec").toString() == QStringLiteral("2:mono:audio:master:,2:stereo:aux:master:;;1"));
+    CHECK(panel->property("spec").toString() == QStringLiteral("2:mono:audio:master::auto,2:stereo:aux:master::auto;;1"));
     // The greyed Aux Output still reads the Master, and says why it is greyed.
     CHECK(named(root, QStringLiteral("newTracksWhy")) != nullptr);
-    CHECK(named(root, QStringLiteral("newTracksOutput1"))->property("current").toInt() == 0);
+    CHECK(named(root, QStringLiteral("newTracksOutput1"))->property("current").toInt() == choice_of(panel, "master"));
     CHECK(named(root, QStringLiteral("newTracksCreate"))->height() >= 28);
     click(view, named(root, QStringLiteral("newTracksType1")));
 
@@ -378,17 +393,17 @@ int test_window() {
     click(view, out);
     QQuickItem* list = named(root, QStringLiteral("newTracksOutputList"));
     CHECK(list != nullptr && list->isVisible());
-    click(view, named(root, QStringLiteral("newTracksOutputChoice1")));
+    click(view, named(root, QStringLiteral("newTracksOutputChoice") + QString::number(choice_of(panel, "new"))));
     CHECK(panel->property("spec").toString().contains(QStringLiteral(":new:")));
     CHECK(!list->isVisible());
     click(view, out);
-    click(view, named(root, QStringLiteral("newTracksOutputChoice0")));
+    click(view, named(root, QStringLiteral("newTracksOutputChoice") + QString::number(choice_of(panel, "master"))));
     CHECK(panel->property("spec").toString().contains(QStringLiteral(":master:")));
     // A name per row.
     QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
                       named(root, QStringLiteral("newTracksName0"))->mapToScene(QPointF(10, 10)).toPoint());
     for (const char ch : {'K','i','c','k'}) QTest::keyClick(&view, ch);
-    CHECK(panel->property("spec").toString().startsWith(QStringLiteral("2:mono:audio:master:Kick,")));
+    CHECK(panel->property("spec").toString().startsWith(QStringLiteral("2:mono:audio:master:Kick:auto,")));
     // The input column reads where each row would land.
     CHECK(named(root, QStringLiteral("newTracksInput0"))->property("text").toString() == QStringLiteral("In 4"));
     // At 100% and 200% the picture shows no overlap; SONORA_NTD_PNG saves it.
@@ -402,7 +417,7 @@ int test_window() {
 
     // The per-input button replaces the rows; Create makes them all.
     click(view, named(root, QStringLiteral("newTracksPerInput")));
-    CHECK(panel->property("spec").toString() == QStringLiteral("7:mono:audio:master:;;1"));
+    CHECK(panel->property("spec").toString() == QStringLiteral("7:mono:audio:master::auto;;1"));
     click(view, named(root, QStringLiteral("newTracksCreate")));
     CHECK(!panel->isVisible());
     CHECK(doc.snapshot().edit->tracks.size() == 10);
