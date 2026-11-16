@@ -23,9 +23,102 @@ Rectangle {
     property alias nameInput: nameInput
     // Opus and Ogg Vorbis (ADR-0182) are encoded from the float render: they
     // have a bitrate, and no depth, rate or dither to choose.
-    readonly property bool lossy: file === "opus" || file === "ogg"
+    readonly property bool lossy: file === "opus" || file === "ogg" || file === "mp3"
+    // MP3 (ADR-0263): CBR at mp3Kbps (320, 256 or 192), or LAME VBR quality
+    // mp3Vbr (0 or 2) when it is not -1. 320 CBR is the default.
+    property int mp3Kbps: 320
+    property int mp3Vbr: -1
     property bool normalise: false
     property int targetLufs: -16
+
+    // Bounce Source (ADR-0263): main, output (bus ids, decimal strings) or
+    // tracks (indices, the selected ones pre-ticked); `each` is one file per
+    // id. Only Main renders in real time: the engine records the live main
+    // mix, so any other source is a solo copy that renders offline.
+    property string sourceKind: "main"
+    property var outputs: []
+    property var outputsOn: []
+    property var tracksOn: []
+    property bool each: false
+    property var activeInserts: []
+    readonly property bool sourced: shell.bounceSourceAvailable
+    readonly property bool eachOn: sourceKind !== "main" && each
+    readonly property bool realTimeAllowed: sourceKind === "main"
+    readonly property bool legacyStems: shell.stemsAvailable && !shell.bounceSourceAvailable
+
+    function sourceIds() {
+        if (sourceKind === "output") return outputsOn
+        const ids = []
+        if (sourceKind === "tracks") {
+            for (const i of tracksOn) ids.push(session.trackIdAt(i))
+        }
+        return ids
+    }
+    function sourceReady() {
+        return sourceKind === "main" || sourceIds().length > 0
+    }
+    function refreshSource() {
+        outputs = session.bounceOutputs()
+        // A bus that went away is not bounced from.
+        outputsOn = outputsOn.filter(id => outputs.some(o => o.id === id))
+        activeInserts = session.bounceActiveInserts(sourceKind, sourceIds())
+    }
+    function setSource(kind) {
+        sourceKind = kind
+        if (kind === "main") each = false
+        else if (kind === "tracks" && tracksOn.length === 0) tracksOn = session.selectedTracks
+        // Real time records the live main mix; it cannot render another source.
+        if (!realTimeAllowed) realTime = false
+        refreshSource()
+    }
+    function pickOutput(id) {
+        if (sourceKind !== "output") outputsOn = []
+        sourceKind = "output"
+        if (!each) outputsOn = [id]
+        else if (outputsOn.indexOf(id) >= 0) outputsOn = outputsOn.filter(x => x !== id)
+        else outputsOn = outputsOn.concat([id])
+        realTime = false
+        refreshSource()
+    }
+    function toggleSourceTrack(i) {
+        tracksOn = tracksOn.indexOf(i) < 0 ? tracksOn.concat([i]) : tracksOn.filter(x => x !== i)
+        refreshSource()
+    }
+    function setEach(on) {
+        each = on
+        // Without one file each, a bus bounce is one bus.
+        if (!on && outputsOn.length > 1) outputsOn = [outputsOn[0]]
+        refreshSource()
+    }
+    function sourceSummary() {
+        const where = "in the Bounced Files folder"
+        if (sourceKind === "main") return "One file: the main mix, " + where + "."
+        if (sourceKind === "output") {
+            const names = outputs.filter(o => outputsOn.indexOf(o.id) >= 0).map(o => o.name)
+            if (names.length === 0) return "Choose a bus."
+            return each
+                ? names.length + " files, one per output (" + names.join(", ") + "), in a folder named after the file name, "
+                  + where + "."
+                : "One file: everything going out on " + names[0] + ", " + where + "."
+        }
+        const n = tracksOn.length
+        if (n === 0) return "Tick at least one track."
+        return each
+            ? n + " files, one per track, in a folder named after the file name, " + where + "."
+            : "One file: the " + n + (n === 1 ? " track" : " tracks summed") + ", " + where + "."
+    }
+    function insertWarning() {
+        if (realTime || activeInserts.length === 0) return ""
+        const shown = activeInserts.slice(0, 3).join(", ")
+        const more = activeInserts.length > 3 ? " and " + (activeInserts.length - 3) + " more" : ""
+        return "Offline skips the active insert" + (activeInserts.length === 1 ? "" : "s") + " " + shown + more
+               + ". Choose Real time to have them in the file."
+    }
+
+    Connections {
+        target: win.session
+        function onContentChanged() { if (win.visible) win.refreshSource() }
+    }
 
     property string stemsBy: "track"
     property var stemsOff: []   // indices of the tracks left out
@@ -56,7 +149,16 @@ Rectangle {
     border.color: Theme.borderStrong
     visible: session.bounceOpen
     // A track left out last time is not left out of the next session's export.
-    onVisibleChanged: if (visible) stemsOff = []
+    // Per-session state resets when the window opens: the last source, the
+    // ticked buses and the "one file each" choice are not carried over.
+    onVisibleChanged: if (visible) {
+        stemsOff = []
+        sourceKind = "main"
+        outputsOn = []
+        tracksOn = session.selectedTracks
+        each = false
+        refreshSource()
+    }
 
     MouseArea { anchors.fill: parent }
 
@@ -104,6 +206,8 @@ Rectangle {
             }
         }
 
+        BounceSourceBlock { owner: win }
+
         Overline { text: "RANGE" }
         Text {
             width: parent.width
@@ -125,6 +229,7 @@ Rectangle {
             SButton {
                 objectName: "bounceRealTime"
                 text: "Real time"; implicitWidth: 120
+                available: win.realTimeAllowed
                 active: win.realTime
                 onClicked: win.realTime = true
             }
@@ -133,11 +238,27 @@ Rectangle {
             objectName: "bounceModeHelp"
             width: parent.width
             wrapMode: Text.Wrap
-            text: win.realTime
-                  ? "Plays the session and records the master, plug-in inserts included. Takes as long as the session and needs the transport stopped."
-                  : "As fast as the disk allows. Plug-in inserts are not run offline: bounce those in real time."
+            text: "Offline is faster than real time but does not run plug-in inserts. Real time plays the session and records what you hear, inserts included."
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+        }
+        Text {
+            objectName: "bounceRealTimeWhy"
+            visible: !win.realTimeAllowed
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: "Real time records the live main mix, so a bus or tracks bounce renders offline only."
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
+        Text {
+            objectName: "bounceInsertWarning"
+            visible: text.length > 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: win.insertWarning()
+            color: Theme.caution
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
 
         BounceFileBlock { owner: win }
@@ -178,7 +299,8 @@ Rectangle {
             SButton {
                 objectName: "bounceNormalise"
                 text: "Normalise"; implicitWidth: 96
-                active: win.normalise
+                available: !win.eachOn
+                active: win.normalise && !win.eachOn
                 onClicked: win.normalise = !win.normalise
             }
             SButton {
@@ -240,12 +362,22 @@ Rectangle {
             SButton {
                 id: startButton
                 objectName: "bounceStart"
-                text: "Bounce"; implicitWidth: 96
-                available: win.shell.bounceAvailable && !win.shell.bounceRunning
+                text: win.realTime ? "Bounce in real time" : "Bounce"
+                implicitWidth: win.realTime ? 160 : 96
+                available: win.shell.bounceAvailable && !win.shell.bounceRunning && win.sourceReady()
                 onClicked: {
-                    win.shell.startBounce(win.realTime, win.file, win.bits, win.rate,
-                                          win.dither, win.normalise, win.targetLufs,
-                                          nameInput.text, win.kbps)
+                    if (win.sourced) {
+                        win.shell.startBounceFrom(win.realTime, win.file, win.bits, win.rate,
+                                                  win.dither, win.normalise && !win.eachOn,
+                                                  win.targetLufs, nameInput.text,
+                                                  win.file === "mp3" ? win.mp3Kbps : win.kbps,
+                                                  win.file === "mp3" ? win.mp3Vbr : -1,
+                                                  win.sourceKind, win.sourceIds(), win.each)
+                    } else {
+                        win.shell.startBounce(win.realTime, win.file, win.bits, win.rate,
+                                              win.dither, win.normalise, win.targetLufs,
+                                              nameInput.text, win.kbps)
+                    }
                     nameInput.focus = false
                 }
             }

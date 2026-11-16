@@ -32,3 +32,4 @@ Local CI context: `sonora-ui`. Agent: ui-engineer (look: visual-designer).
   (`sonora-ui --fake-engine --scene NAME --screenshot ...`); never commit it.
 - Do not own model/session logic; it lives in `common/model`.
 - Keep QML/C++ files under ~500 lines (`.claude/rules/code-structure.md`).
+- Bounce Source vs Stems (ADR-0263): with "mix.bounce.source" the window sends mix.bounce source=/each=; the old Export Stems block (mix.stems) shows only for an engine without it. A non-Main source renders offline only.

@@ -34,7 +34,7 @@ Column {
     Row {
         spacing: Theme.space2
         Repeater {
-            model: [["opus", "Opus"], ["ogg", "Ogg Vorbis"]]
+            model: [["opus", "Opus"], ["ogg", "Ogg Vorbis"], ["mp3", "MP3"]]
             SButton {
                 required property var modelData
                 objectName: "bounceFile_" + modelData[0]
@@ -46,7 +46,7 @@ Column {
     }
     Row {
         objectName: "bounceBitrate"
-        visible: owner.lossy
+        visible: owner.lossy && owner.file !== "mp3"
         spacing: Theme.space2
         Repeater {
             model: [64, 96, 128, 192, 256]
@@ -56,6 +56,33 @@ Column {
                 text: modelData + "k"; implicitWidth: 72
                 active: owner.kbps === modelData
                 onClicked: owner.kbps = modelData
+            }
+        }
+    }
+    // MP3 (ADR-0263): constant bitrate or LAME's variable quality; 320k is
+    // the default.
+    Row {
+        objectName: "bounceMp3Rates"
+        visible: owner.file === "mp3"
+        spacing: Theme.space2
+        Repeater {
+            model: [320, 256, 192]
+            SButton {
+                required property int modelData
+                objectName: "bounceMp3Kbps_" + modelData
+                text: modelData + "k CBR"; implicitWidth: 72
+                active: owner.mp3Vbr < 0 && owner.mp3Kbps === modelData
+                onClicked: { owner.mp3Kbps = modelData; owner.mp3Vbr = -1 }
+            }
+        }
+        Repeater {
+            model: [0, 2]
+            SButton {
+                required property int modelData
+                objectName: "bounceMp3Vbr_" + modelData
+                text: "VBR V" + modelData; implicitWidth: 66
+                active: owner.mp3Vbr === modelData
+                onClicked: owner.mp3Vbr = modelData
             }
         }
     }
@@ -93,6 +120,7 @@ Column {
               : owner.file === "aiff" ? "AIFF, 16 or 24 bits."
               : owner.file === "flac" ? "FLAC, lossless and about half the size; 16 or 24 bits."
               : owner.file === "opus" ? "Opus, compressed for delivery, always 48 kHz. Not for further mixing."
+              : owner.file === "mp3" ? "MP3, compressed for delivery, at the session's rate up to 48 kHz; above that the engine refuses it. Not for further mixing."
               : "Ogg Vorbis, compressed for delivery, at the session's rate. Not for further mixing."
         color: Theme.textTertiary
         font { family: Theme.fontFamily; pixelSize: Theme.textCaption }

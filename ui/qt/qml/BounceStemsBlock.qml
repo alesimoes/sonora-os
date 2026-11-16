@@ -18,9 +18,9 @@ Column {
     }
 
     // --- Export Stems (ADR-0085): hidden unless the engine has it ---
-    Overline { text: "STEMS"; visible: owner.shell.stemsAvailable }
+    Overline { text: "STEMS"; visible: owner.legacyStems }
     Row {
-        visible: owner.shell.stemsAvailable
+        visible: owner.legacyStems
         spacing: Theme.space2
         SButton {
             objectName: "stemsByTrack"
@@ -37,7 +37,7 @@ Column {
     }
     Flow {
         objectName: "stemsTracks"
-        visible: owner.shell.stemsAvailable && owner.stemsBy === "track"
+        visible: owner.legacyStems && owner.stemsBy === "track"
         width: parent.width
         spacing: Theme.space2
         Repeater {
@@ -54,7 +54,7 @@ Column {
     }
     Text {
         objectName: "stemsHelp"
-        visible: owner.shell.stemsAvailable
+        visible: owner.legacyStems
         width: parent.width
         wrapMode: Text.Wrap
         text: (owner.stemsBy === "track"
@@ -67,7 +67,7 @@ Column {
     }
     SButton {
         objectName: "stemsStart"
-        visible: owner.shell.stemsAvailable
+        visible: owner.legacyStems
         text: "Export Stems"; implicitWidth: 120
         available: !owner.realTime && !owner.shell.bounceRunning
                    && (owner.stemsBy === "output" || owner.stemsChecked().length > 0)
@@ -81,7 +81,7 @@ Column {
     }
     Text {
         objectName: "stemsRealTimeNote"
-        visible: owner.shell.stemsAvailable && owner.realTime
+        visible: owner.legacyStems && owner.realTime
         width: parent.width
         wrapMode: Text.Wrap
         text: "Stems render offline only: choose Offline above."

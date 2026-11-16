@@ -623,6 +623,13 @@ public:
     // run through alone: active and not bypassed, in slot order. The id is a
     // decimal string, since a JS number cannot hold every 64-bit id.
     Q_INVOKABLE QVariantList selectedTrackInserts() const;
+    // Bounce Source (ADR-0263), session_model_bounce.cpp. [{id, name, tracks}]
+    // of the buses an unmuted audio track goes out on, directly or through
+    // other buses; the id is a decimal string. The master is the "Main" row.
+    Q_INVOKABLE QVariantList bounceOutputs() const;
+    // Names, "<plug-in> on <strip>", of the active inserts on what a source
+    // reaches: `kind` main, output or tracks, `ids` the ids it names.
+    Q_INVOKABLE QStringList bounceActiveInserts(const QString& kind, const QVariantList& ids) const;
     Q_INVOKABLE bool setPreRollText(const QString& text);
     Q_INVOKABLE bool setPostRollText(const QString& text);
     // How an engine command with an argument leaves this model: the shell's
