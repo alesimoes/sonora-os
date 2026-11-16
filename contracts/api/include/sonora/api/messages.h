@@ -272,7 +272,12 @@ namespace sonora::api {
 //   the capability "audio.device" and EventKind::AudioDevices (12), which an
 //   older decoder refuses as an unknown kind (api/audio_device.h). A peer of
 //   77 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 78;
+// 90 (ADR-0263, the bounce source and MP3; the coordinator reserved it, 79
+//   to 89 are other PRs'): mix.bounce takes source=main|output:<ids>|
+//   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
+//   "mix.bounce.source" says the engine renders a source (api/bounce_source.h).
+//   A peer of 89 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 90;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

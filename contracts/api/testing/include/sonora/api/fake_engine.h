@@ -511,6 +511,7 @@ private:
     // Set while the export running is mix.stems: its Done names the folder.
     std::string stems_folder_;
     uint64_t stems_files_ = 0;
+    BounceFile bounce_file_ = BounceFile::Bwf;
     void announce_bounce(uint32_t state, uint32_t permille, const std::string& text);
     void check_bounce();
     bool render_running_ = false;

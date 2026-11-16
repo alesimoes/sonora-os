@@ -27,6 +27,11 @@ add_executable(test_bounce_wire tests/test_bounce_wire.cpp)
 target_link_libraries(test_bounce_wire PRIVATE sonora_api)
 add_test(NAME bounce_wire COMMAND test_bounce_wire)
 
+# The bounce source and MP3 words, and the fake's gate on them (ADR-0263).
+add_executable(test_bounce_source_wire tests/test_bounce_source_wire.cpp)
+target_link_libraries(test_bounce_source_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME bounce_source_wire COMMAND test_bounce_source_wire)
+
 # Export Stems' wire argument over the bounce one (ADR-0085, no protocol bump).
 add_executable(test_stems_wire tests/test_stems_wire.cpp)
 target_link_libraries(test_stems_wire PRIVATE sonora_api)

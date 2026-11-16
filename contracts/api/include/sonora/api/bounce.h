@@ -32,11 +32,17 @@
 // A lossy file is encoded from the float render, so format and dither do not
 // apply to it; Opus is always 48 kHz and Ogg Vorbis keeps the session's rate,
 // so a rate is refused with them, as is a bitrate with a lossless file.
+// Protocol 90 (ADR-0263): file=mp3, its bitrate (320, 256 or 192 kb/s CBR;
+// absent: 320) or vbr=0|2 (LAME V0/V2) instead, and source= / each=
+// (bounce_source.h). An MP3 keeps the session's rate, so rate= is refused
+// with it too; an engine built without LAME refuses mp3 by name.
 #pragma once
 
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+
+#include "sonora/api/bounce_source.h"
 
 namespace sonora::api {
 
@@ -44,8 +50,9 @@ enum class BounceMode : uint32_t { Offline = 0, RealTime = 1 };
 enum class BounceFormat : uint32_t { Int24 = 0, Float32 = 1, Int16 = 2 };
 // What the file is: a BWF (a WAV with a bext chunk, the default: it opens as
 // a WAV everywhere and carries the start on the timeline), a plain WAV, AIFF
-// or FLAC; or a compressed delivery file, Ogg Opus or Ogg Vorbis (ADR-0182).
-enum class BounceFile : uint32_t { Bwf = 0, Wav = 1, Aiff = 2, Flac = 3, Opus = 4, Ogg = 5 };
+// or FLAC; or a compressed delivery file, Ogg Opus or Ogg Vorbis (ADR-0182)
+// or MP3 (ADR-0263).
+enum class BounceFile : uint32_t { Bwf = 0, Wav = 1, Aiff = 2, Flac = 3, Opus = 4, Ogg = 5, Mp3 = 6 };
 // Auto is TPDF when the file is 16-bit and none otherwise. The others apply
 // to any integer depth; 32-bit float is never dithered.
 enum class BounceDither : uint32_t { Auto = 0, None = 1, Tpdf = 2, Shaped = 3 };
@@ -56,20 +63,28 @@ inline constexpr const char* kCapabilityBounce = "mix.bounce";
 inline constexpr uint32_t kBounceDefaultKbps = 128;
 inline constexpr uint32_t kBounceMinKbps = 6;
 inline constexpr uint32_t kBounceMaxKbps = 512;
+// MP3 is CBR at one of three rates (the owner's choice, ADR-0263), or VBR.
+inline constexpr uint32_t kBounceMp3DefaultKbps = 320;
+// No vbr= word: the bitrate decides.
+inline constexpr int kBounceNoVbr = -1;
 
-inline bool bounce_file_is_lossy(BounceFile f) {
-    return f == BounceFile::Opus || f == BounceFile::Ogg;
+inline bool bounce_mp3_kbps_allowed(uint32_t kbps) {
+    return kbps == 0 || kbps == 320 || kbps == 256 || kbps == 192;
 }
 
-// The `file=` word; opus and ogg are spelt as lossy_codec_info() spells them.
+inline bool bounce_file_is_lossy(BounceFile f) {
+    return f == BounceFile::Opus || f == BounceFile::Ogg || f == BounceFile::Mp3;
+}
+
+// The `file=` word; the lossy ones are spelt as lossy_codec_info() spells them.
 inline const char* bounce_file_word(BounceFile f) {
-    static const char* const words[] = {"bwf", "wav", "aiff", "flac", "opus", "ogg"};
+    static const char* const words[] = {"bwf", "wav", "aiff", "flac", "opus", "ogg", "mp3"};
     const uint32_t i = static_cast<uint32_t>(f);
-    return i < 6 ? words[i] : words[0];
+    return i < 7 ? words[i] : words[0];
 }
 
 inline bool parse_bounce_file(const std::string& word, BounceFile& out) {
-    for (uint32_t i = 0; i < 6; ++i) {
+    for (uint32_t i = 0; i < 7; ++i) {
         if (word == bounce_file_word(static_cast<BounceFile>(i))) {
             out = static_cast<BounceFile>(i);
             return true;
@@ -92,8 +107,14 @@ struct BounceOptions {
     // `target_lufs` by one gain, never past a -1 dBFS sample peak.
     bool normalise = false;
     double target_lufs = -16.0;
-    // Opus and Ogg only, kb/s for the stereo stream; 0: kBounceDefaultKbps.
+    // Lossy only, kb/s for the stereo stream; 0: kBounceDefaultKbps, or
+    // kBounceMp3DefaultKbps for an MP3.
     uint32_t bitrate_kbps = 0;
+    // MP3 only: LAME's VBR quality, 0 or 2; kBounceNoVbr: CBR at the bitrate.
+    int vbr = kBounceNoVbr;
+    // ADR-0263: what is rendered, and one file per output or track.
+    BounceSource source;
+    bool each = false;
     std::string name;   // empty: "<session> Bounce"
 };
 
@@ -107,6 +128,10 @@ inline std::string format_bounce_argument(const BounceOptions& o) {
     if (o.sample_rate != 0) s += " rate=" + std::to_string(o.sample_rate);
     s += std::string(" dither=") + dithers[static_cast<uint32_t>(o.dither) & 3];
     if (o.bitrate_kbps != 0) s += " bitrate=" + std::to_string(o.bitrate_kbps);
+    if (o.vbr != kBounceNoVbr) s += " vbr=" + std::to_string(o.vbr);
+    // Main is left out, so an engine of 89 or lower still reads the argument.
+    if (o.source.kind != BounceSourceKind::Main) s += " source=" + format_bounce_source(o.source);
+    if (o.each) s += " each=1";
     if (o.normalise) s += " normalise=" + std::to_string(o.target_lufs);
     if (!o.name.empty()) s += " name=" + o.name;
     return s;
@@ -155,7 +180,7 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
             else { why = "bounce format is int16, int24 or float32, not \"" + v + "\""; return false; }
         } else if (key == "file") {
             if (!parse_bounce_file(v, o.file)) {
-                why = "bounce file is bwf, wav, aiff, flac, opus or ogg, not \"" + v + "\"";
+                why = "bounce file is bwf, wav, aiff, flac, opus, ogg or mp3, not \"" + v + "\"";
                 return false;
             }
         } else if (key == "rate") {
@@ -173,6 +198,15 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
                 return false;
             }
             o.bitrate_kbps = static_cast<uint32_t>(n);
+        } else if (key == "vbr") {
+            if (v == "0") o.vbr = 0;
+            else if (v == "2") o.vbr = 2;
+            else { why = "bounce vbr is 0 or 2 (LAME V0 or V2), not \"" + v + "\""; return false; }
+        } else if (key == "source") {
+            if (!parse_bounce_source(v, o.source, why)) return false;
+        } else if (key == "each") {
+            if (v != "1") { why = "bounce each is 1, not \"" + v + "\""; return false; }
+            o.each = true;
         } else if (key == "dither") {
             if (v == "auto") o.dither = BounceDither::Auto;
             else if (v == "none") o.dither = BounceDither::None;
@@ -204,12 +238,41 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
         return false;
     }
     if (bounce_file_is_lossy(o.file) && o.sample_rate != 0) {
-        why = "an Opus file is always 48 kHz and an Ogg Vorbis file keeps the session's rate; "
-              "leave the rate out";
+        why = "an Opus file is always 48 kHz and an Ogg Vorbis or MP3 file keeps the session's "
+              "rate; leave the rate out";
         return false;
     }
     if (!bounce_file_is_lossy(o.file) && o.bitrate_kbps != 0) {
-        why = "a bitrate is for opus and ogg files, not " + std::string(bounce_file_word(o.file));
+        why = "a bitrate is for opus, ogg and mp3 files, not " +
+              std::string(bounce_file_word(o.file));
+        return false;
+    }
+    if (o.vbr != kBounceNoVbr && o.file != BounceFile::Mp3) {
+        why = "vbr is for mp3 files, not " + std::string(bounce_file_word(o.file));
+        return false;
+    }
+    if (o.file == BounceFile::Mp3 && o.vbr != kBounceNoVbr && o.bitrate_kbps != 0) {
+        why = "an mp3 is either vbr or a bitrate, not both";
+        return false;
+    }
+    if (o.file == BounceFile::Mp3 && !bounce_mp3_kbps_allowed(o.bitrate_kbps)) {
+        why = "an mp3 bitrate is 320, 256 or 192 kb/s, not " + std::to_string(o.bitrate_kbps);
+        return false;
+    }
+    if (o.each && o.source.kind == BounceSourceKind::Main) {
+        why = "each=1 needs source=output: or source=tracks:; the main mix is one file";
+        return false;
+    }
+    if (!o.each && o.source.kind == BounceSourceKind::Output && o.source.ids.size() > 1) {
+        why = "several outputs make several files; add each=1 or name one output";
+        return false;
+    }
+    if (o.each && o.mode == BounceMode::RealTime) {
+        why = "one file per output or track renders offline only, like stems";
+        return false;
+    }
+    if (o.each && o.normalise) {
+        why = "one file per output or track is not normalised, like stems; leave normalise out";
         return false;
     }
     out = o;

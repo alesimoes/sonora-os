@@ -581,6 +581,12 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::BounceOptions o;
                           if (!api::parse_bounce_argument(ctx.argument, o, why)) return false;
+                          // ADR-0263's sources render once the engine side lands; until
+                          // then a source is refused, never bounced as the main mix.
+                          if (o.source.kind != api::BounceSourceKind::Main || o.each) {
+                              why = "this engine bounces the main mix only";
+                              return false;
+                          }
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;

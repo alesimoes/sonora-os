@@ -476,7 +476,8 @@ void version_check() {
     // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
     // 77: SessionSettings::key and session.key (ADR-0247).
     // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
-    CHECK(kProtocolVersion == 78);
+    // 90: mix.bounce source=, each=, file=mp3, vbr= (ADR-0263; 79..89 are other PRs').
+    CHECK(kProtocolVersion == 90);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
