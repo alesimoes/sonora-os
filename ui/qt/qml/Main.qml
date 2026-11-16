@@ -809,6 +809,7 @@ Rectangle {
                     { name: "", label: "", command: "" },
                     { name: "fileOpen", label: "Open…", command: "open" },
                     { name: "fileImportAudio", label: "Import Audio…", command: "session.import_audio" },
+                    { name: "fileImportSession", label: "Import Session…", command: "import_session" },
                     { name: "fileNewFromTemplate", label: "New from Template…", command: "app.new_from_template" }
                 ]
                 Item {
@@ -832,6 +833,7 @@ Rectangle {
                             fileMenu.visible = false
                             if (modelData.command === "open") openPanel.show()
                             else if (modelData.command === "new") newSessionPanel.show()
+                            else if (modelData.command === "import_session") foreignImportPanel.show()
                             else root.shell.invoke(modelData.command, -1)
                         }
                     }
@@ -2773,6 +2775,12 @@ Rectangle {
     ImportPanel {
         id: importPanel
         shell: root.shell
+        session: root.session
+    }
+
+    // File > Import > Session: a .ptx, .aaf, .omf or .mid as a new session.
+    ForeignImportPanel {
+        id: foreignImportPanel
         session: root.session
     }
 

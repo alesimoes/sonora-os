@@ -112,6 +112,22 @@ QObject* SessionModel::sessionImporter() {
     return session_import_;
 }
 
+QObject* SessionModel::foreignImporter() {
+    if (foreign_import_ == nullptr) {
+        foreign_converter_ = std::make_unique<InterchangeConverter>();
+        ForeignImportModel::Hooks h;
+        h.sessions_dir = [this] { return sessions_dir_; };
+        h.recording = [this] { return overlay_.recording; };
+        h.open_session = [this](const QString& file, bool discard, std::string& why) {
+            return openSessionFile(file, discard, why);
+        };
+        foreign_import_ = new ForeignImportModel(*foreign_converter_, std::move(h), this);
+        // The window shows the new session: the same refresh an Open gets.
+        connect(foreign_import_, &ForeignImportModel::imported, this, [this](const QString&) { sync(); });
+    }
+    return foreign_import_;
+}
+
 bool SessionModel::requestSessionImport() {
     if (overlay_.recording) {
         emit heldNotice(QStringLiteral("Stop recording before Import Session Data."));
