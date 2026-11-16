@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The window: transport bar, loud conditions, the Edit or the Mix window,
-// and the footer. Layout only -- values come from ShellModel (the engine)
+// The window: transport bar (with the condition chip and the notification
+// bell), the Edit or the Mix window, the toasts, and the footer. Layout only -- values come from ShellModel (the engine)
 // and SessionModel (the session), audio-critical drawing from the
 // scene-graph items, and every colour and size from Theme
 // (brain/specs/ui-design.md).
@@ -53,53 +53,14 @@ Rectangle {
         editMenuOpen: editMenu.visible
         onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
         trackMenuOpen: trackMenu.visible
+        trailingReserve: indicators.width + Theme.space4
         onSetupMenuRequested: (x, y) => setupMenu.show(x, y)
         setupMenuOpen: setupMenu.visible
     }
 
-    // --- loud conditions ------------------------------------------------------
-    Rectangle {
-        id: banner
-        objectName: "banner"
-        anchors { left: parent.left; right: parent.right; top: transport.bottom }
-        // A link error can be two lines (a version refusal names both
-        // versions and what to install), and it is the whole message.
-        height: visible ? Math.max(26, bannerText.implicitHeight + 2 * Theme.space2) : 0
-        visible: root.shell.alertText.length > 0 || root.shell.softwareRendering
-                 || !root.shell.engineAlive
-        color: Theme.alarmSurface
-        z: 1
-        Text {
-            id: bannerText
-            objectName: "bannerText"
-            anchors {
-                left: parent.left; leftMargin: Theme.space4
-                right: parent.right; rightMargin: Theme.space4
-                verticalCenter: parent.verticalCenter
-            }
-            wrapMode: Text.WordWrap
-            maximumLineCount: 3
-            elide: Text.ElideRight
-            color: Theme.alarm
-            font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.Bold }
-            // Why the link is down comes first when it is known: a gone
-            // engine's last alert is not current. Then the engine's own
-            // reason: it says what to do.
-            text: !root.shell.engineAlive && root.shell.linkErrorText.length > 0
-                  ? root.shell.linkErrorText + ". Meters show no data; nothing on this screen is current."
-                  : root.shell.alertText.length > 0
-                  ? root.shell.alertText
-                  : !root.shell.engineAlive
-                  ? "The engine is not responding. Meters show no data; nothing on this screen is current."
-                  : !root.shell.metersAvailable
-                  ? "No GPU scene graph: meters and the timeline cannot be drawn on this rendering path. This machine is not fit for the job (ADR-0006)."
-                  : "Software rendering: no usable GPU driver. Not a supported configuration (ADR-0006); the interface costs CPU the audio needs."
-        }
-    }
-
     Item {
         id: body
-        anchors { left: parent.left; right: parent.right; top: banner.bottom; bottom: footer.top }
+        anchors { left: parent.left; right: parent.right; top: transport.bottom; bottom: footer.top }
 
         EditWindow {
             objectName: "editWindow"
@@ -335,178 +296,6 @@ Rectangle {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
             spacing: 2
 
-            Text {
-                width: footerColumn.width
-                text: root.shell.statusText.length > 0 ? root.shell.statusText : " "
-                color: Theme.caution
-                elide: Text.ElideRight
-                font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
-            }
-            // One per value the loader changed to open this session, kept
-            // until dismissed: the old and the new value under its key path.
-            Repeater {
-                model: root.session.repairs
-                Row {
-                    id: repairRow
-                    objectName: "repairNotice"
-                    required property var modelData
-                    required property int index
-                    width: footerColumn.width
-                    spacing: Theme.space2
-                    SButton {
-                        objectName: "dismissRepair"
-                        text: "Dismiss"
-                        implicitHeight: 18
-                        fontPx: Theme.textCaption
-                        onClicked: root.session.dismissRepair(repairRow.index)
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - parent.spacing - parent.children[0].width
-                        wrapMode: Text.Wrap
-                        text: "Repaired to open: " + repairRow.modelData.path + "  " +
-                              repairRow.modelData.was + " → " + repairRow.modelData.now +
-                              "  (" + repairRow.modelData.why + ")"
-                        color: Theme.caution
-                        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                    }
-                }
-            }
-            // A track command refused during a take (ADR-0023 §5), kept
-            // until dismissed or until a track command goes through.
-            Row {
-                objectName: "trackRefusal"
-                visible: root.session.trackRefusal.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: dismissTrackRefusal
-                    objectName: "dismissTrackRefusal"
-                    text: "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.session.dismissTrackRefusal()
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - dismissTrackRefusal.width
-                    wrapMode: Text.Wrap
-                    text: "! " + root.session.trackRefusal
-                    color: Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            // Consolidate (ADR-0031 §6.1): the render's progress while it runs,
-            // and a failure or refusal kept until dismissed, not the status
-            // line that clears in 2.5 s.
-            Row {
-                objectName: "consolidateNotice"
-                visible: root.shell.consolidateText.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: dismissConsolidate
-                    objectName: "dismissConsolidate"
-                    visible: !root.shell.consolidateRunning
-                    text: "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.shell.dismissConsolidate()
-                }
-                SButton {
-                    objectName: "cancelConsolidate"
-                    visible: root.shell.consolidateRunning
-                    text: "Cancel"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.shell.invoke("session.consolidate_cancel", -1)
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - dismissConsolidate.width
-                    wrapMode: Text.Wrap
-                    text: (root.shell.consolidateFailed ? "! " : "") + root.shell.consolidateText
-                    color: root.shell.consolidateFailed ? Theme.caution : Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            // Render in place (ADR-0051): progress with a Cancel while it
-            // runs, then how it ended, kept until dismissed or the next one.
-            Row {
-                objectName: "renderStatus"
-                visible: root.shell.renderRunning || root.shell.renderNotice.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: renderAction
-                    objectName: root.shell.renderRunning ? "cancelRender" : "dismissRender"
-                    text: root.shell.renderRunning ? "Cancel" : "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.shell.renderRunning ? root.shell.cancelRender()
-                                                        : root.shell.dismissRender()
-                }
-                Text {
-                    objectName: "renderText"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - renderAction.width
-                    wrapMode: Text.Wrap
-                    text: root.shell.renderRunning
-                          ? (root.session.renderWhat.length > 0 ? root.session.renderWhat : "Rendering")
-                            + "… " + Math.round(root.shell.renderProgress * 100) + "%"
-                          : root.shell.renderNotice
-                    color: root.shell.renderRunning ? Theme.text : Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            // An output change refused (ADR-0024), kept until dismissed or
-            // until a routing change goes through.
-            Row {
-                objectName: "routingRefusal"
-                visible: root.session.routingRefusal.length > 0
-                width: footerColumn.width
-                spacing: Theme.space2
-                SButton {
-                    id: dismissRoutingRefusal
-                    objectName: "dismissRoutingRefusal"
-                    text: "Dismiss"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    onClicked: root.session.dismissRoutingRefusal()
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing - dismissRoutingRefusal.width
-                    wrapMode: Text.Wrap
-                    text: "! " + root.session.routingRefusal
-                    color: Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            Repeater {
-                model: root.shell.notices
-                Row {
-                    required property string modelData
-                    required property int index
-                    width: footerColumn.width
-                    spacing: Theme.space2
-                    SButton {
-                        id: dismissNoticeButton
-                        objectName: "dismissNotice"
-                        text: "Dismiss"
-                        implicitHeight: 18
-                        fontPx: Theme.textCaption
-                        onClicked: root.shell.dismissNotice(parent.index)
-                    }
-                    Text {
-                        width: parent.width - parent.spacing - dismissNoticeButton.width
-                        wrapMode: Text.Wrap
-                        text: "! " + parent.modelData
-                        color: Theme.caution
-                        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                    }
-                }
-            }
             // The profile (it opens the Keys menu), Pro Tools' a-z, lit
             // while Commands Keyboard Focus is on, and the keys this build
             // answers on one line; the profile has more.
@@ -540,6 +329,200 @@ Rectangle {
                     color: Theme.textTertiary
                     font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
                 }
+            }
+        }
+    }
+
+    // --- notifications: toasts, the bell and its popover ----------------------
+    // No full-width bar: info is a toast that leaves after 4 s, a warning or
+    // an error is a toast that stays until its x, and the bell counts what is
+    // held. The held notices still belong to their models; the feed only
+    // presents them (NotificationFeed), and a Dismiss here asks the owner.
+    NotificationFeed {
+        id: feed
+        // The corner holds three toasts; the ones drawn with their own
+        // controls (render, consolidate, refusals) take their places first.
+        toastLimit: Math.max(0, 3 - ownToasts.visibleCount)
+        onDismissRequested: (key, index) => root.dismissHeld(key, index)
+    }
+    Timer {
+        interval: 250
+        running: true
+        repeat: true
+        onTriggered: feed.tick()
+    }
+    function dismissHeld(key, index) {
+        if (key === "notices") root.shell.dismissNotice(index)
+        else if (key === "repairs") root.session.dismissRepair(index)
+        else if (key === "trackRefusal") root.session.dismissTrackRefusal()
+        else if (key === "routingRefusal") root.session.dismissRoutingRefusal()
+        else if (key === "consolidate" && !root.shell.consolidateRunning) root.shell.dismissConsolidate()
+        else if (key === "render" && !root.shell.renderRunning) root.shell.dismissRender()
+    }
+    function repairText(r) {
+        return "Repaired to open: " + r.path + "  " + r.was + " → " + r.now + "  (" + r.why + ")"
+    }
+    // Each held source, mirrored so the popover lists it and the bell counts it.
+    function syncNotices() { feed.setSource("notices", root.shell.notices, NotificationFeed.Warning) }
+    function syncRepairs() {
+        feed.setSource("repairs", root.session.repairs.map(root.repairText), NotificationFeed.Warning, true)
+    }
+    function syncTrackRefusal() {
+        const t = root.session.trackRefusal
+        feed.setSource("trackRefusal", t.length > 0 ? [t] : [], NotificationFeed.Warning, true)
+    }
+    function syncRoutingRefusal() {
+        const t = root.session.routingRefusal
+        feed.setSource("routingRefusal", t.length > 0 ? [t] : [], NotificationFeed.Warning, true)
+    }
+    function syncConsolidate() {
+        const t = root.shell.consolidateRunning ? "" : root.shell.consolidateText
+        feed.setSource("consolidate", t.length > 0 ? [t] : [],
+                       root.shell.consolidateFailed ? NotificationFeed.Warning : NotificationFeed.Info, true)
+    }
+    function syncRender() {
+        const t = root.shell.renderRunning ? "" : root.shell.renderNotice
+        feed.setSource("render", t.length > 0 ? [t] : [], NotificationFeed.Warning, true)
+    }
+    Component.onCompleted: {
+        syncNotices(); syncRepairs(); syncTrackRefusal(); syncRoutingRefusal()
+        syncConsolidate(); syncRender()
+    }
+    Connections {
+        target: root.shell
+        function onNoticesChanged() { root.syncNotices() }
+        function onConsolidateChanged() { root.syncConsolidate() }
+        function onRenderChanged() { root.syncRender() }
+        // The status line was a 2.5 s strip at the bottom; now an info toast.
+        function onSaid(message) { feed.post(message, NotificationFeed.Info) }
+    }
+    Connections {
+        target: root.session
+        function onRepairsChanged() { root.syncRepairs() }
+        function onTrackRefusalChanged() { root.syncTrackRefusal() }
+        function onRoutingRefusalChanged() { root.syncRoutingRefusal() }
+        // Per-session state: what the last session said is not this one's.
+        function onSessionOpened() { feed.reset() }
+    }
+
+    NotificationIndicators {
+        id: indicators
+        objectName: "notificationIndicators"
+        anchors { right: transport.right; rightMargin: Theme.space4; verticalCenter: transport.verticalCenter }
+        z: 3
+        shell: root.shell
+        feed: feed
+        centerOpen: notificationCenter.visible
+        onBellClicked: notificationCenter.visible = !notificationCenter.visible
+    }
+    MouseArea {
+        anchors.fill: parent
+        visible: notificationCenter.visible
+        z: 9
+        onClicked: notificationCenter.visible = false
+    }
+    NotificationCenter {
+        id: notificationCenter
+        objectName: "notificationCenter"
+        visible: false
+        z: 10
+        anchors { right: parent.right; rightMargin: Theme.space4; top: transport.bottom; topMargin: Theme.space1 }
+        feed: feed
+    }
+
+    // The toast stack: bottom right, over the windows, newest at the bottom.
+    Column {
+        id: toastStack
+        objectName: "toastStack"
+        anchors { right: parent.right; rightMargin: Theme.space4; bottom: footer.top; bottomMargin: Theme.space4 }
+        spacing: Theme.space2
+        z: 8
+
+        Repeater {
+            model: feed.toasts.slice().reverse()
+            NotificationToast {
+                required property var modelData
+                objectName: "toast"
+                actionName: "dismissToast"
+                text: modelData.text
+                severity: modelData.severity
+                count: modelData.count
+                onDismissed: feed.dismiss(modelData.id)
+            }
+        }
+        Column {
+            id: ownToasts
+            spacing: Theme.space2
+            readonly property int visibleCount: repairsRepeater.count
+                + (trackRefusalToast.visible ? 1 : 0) + (routingRefusalToast.visible ? 1 : 0)
+                + (consolidateToast.visible ? 1 : 0) + (renderToast.visible ? 1 : 0)
+
+            // One per value the loader changed to open this session, kept
+            // until dismissed: the old and the new value under its key path.
+            Repeater {
+                id: repairsRepeater
+                model: root.session.repairs
+                NotificationToast {
+                    required property var modelData
+                    required property int index
+                    objectName: "repairNotice"
+                    actionName: "dismissRepair"
+                    severity: NotificationFeed.Warning
+                    text: root.repairText(modelData)
+                    onDismissed: root.session.dismissRepair(index)
+                }
+            }
+            // A track command refused during a take (ADR-0023 §5), kept
+            // until dismissed or until a track command goes through.
+            NotificationToast {
+                id: trackRefusalToast
+                objectName: "trackRefusal"
+                actionName: "dismissTrackRefusal"
+                visible: root.session.trackRefusal.length > 0
+                severity: NotificationFeed.Warning
+                text: root.session.trackRefusal
+                onDismissed: root.session.dismissTrackRefusal()
+            }
+            // Consolidate (ADR-0031 §6.1): the render's progress while it
+            // runs, and a failure or refusal kept until dismissed.
+            NotificationToast {
+                id: consolidateToast
+                objectName: "consolidateNotice"
+                visible: root.shell.consolidateText.length > 0
+                actionName: root.shell.consolidateRunning ? "cancelConsolidate" : "dismissConsolidate"
+                actionText: root.shell.consolidateRunning ? "Cancel" : ""
+                severity: root.shell.consolidateFailed ? NotificationFeed.Warning : NotificationFeed.Info
+                text: root.shell.consolidateText
+                onDismissed: root.shell.dismissConsolidate()
+                onAction: root.shell.invoke("session.consolidate_cancel", -1)
+            }
+            // Render in place (ADR-0051): progress with a Cancel while it
+            // runs, then how it ended, kept until dismissed or the next one.
+            NotificationToast {
+                id: renderToast
+                objectName: "renderStatus"
+                textName: "renderText"
+                visible: root.shell.renderRunning || root.shell.renderNotice.length > 0
+                actionName: root.shell.renderRunning ? "cancelRender" : "dismissRender"
+                actionText: root.shell.renderRunning ? "Cancel" : ""
+                severity: root.shell.renderRunning ? NotificationFeed.Info : NotificationFeed.Warning
+                text: root.shell.renderRunning
+                      ? (root.session.renderWhat.length > 0 ? root.session.renderWhat : "Rendering")
+                        + "… " + Math.round(root.shell.renderProgress * 100) + "%"
+                      : root.shell.renderNotice
+                onDismissed: root.shell.dismissRender()
+                onAction: root.shell.cancelRender()
+            }
+            // An output change refused (ADR-0024), kept until dismissed or
+            // until a routing change goes through.
+            NotificationToast {
+                id: routingRefusalToast
+                objectName: "routingRefusal"
+                actionName: "dismissRoutingRefusal"
+                visible: root.session.routingRefusal.length > 0
+                severity: NotificationFeed.Warning
+                text: root.session.routingRefusal
+                onDismissed: root.session.dismissRoutingRefusal()
             }
         }
     }
