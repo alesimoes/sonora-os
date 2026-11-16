@@ -53,3 +53,25 @@ fades and crossfades come from the left slot; what the right slot had
 different is listed in the report. A left pan of 0 with a right pan of 1 is the
 pair itself and becomes a centred stereo track. Tracks named `Guit L` / `Guit R`
 are different names and stay mono.
+
+### Names, tolerance, and what libaaf offers (second round)
+
+`stereo_names.h` is the one name rule for AAF and .ptx: equal names, or the
+same stem once an L/R marker is taken off each ("X.L"/"X.R", "X L"/"X R",
+"XL"/"XR", "Guit L"/"Guit R"; stems may differ by one character, as in
+"Teclado distL.L"/"Teclado Disto R.R"). A name alone never folds: the clips
+must line up. Edges up to 32 samples apart fold; the left side's edges are
+used and the right side's audio shifts by its source-offset-minus-position
+difference (the region has one offset, so it cannot be compensated), reported
+as the maximum. libaaf exposes nothing beyond the track format (mono/stereo,
+already honoured) and a clip's essence group (two pointers = two channels,
+also honoured); Pro Tools writes no link between the two mono slots, so names
+are all there is.
+
+In the owner's export the remaining L/R-named pairs do not line up: the edit
+rate is 29.97 fps, so an AAF position is a video frame, and `Guit RIF L` and
+`Guit Rif R` start 2 frames apart, `Teclado2.dup1.L/.R` 6 frames apart (the
+.ptx agrees: `Guit RIF L`/`Rif R` start 4177 samples apart, `Teclado distL.L`
+has 6 clips against 2). A Pro Tools stereo track cannot have different clips
+on its two sides, so these are two mono tracks that happen to be named L and
+R; they stay mono and a report line says why.
