@@ -39,6 +39,8 @@ constexpr ParamInfo ms(const char* id, const char* name, float lo, float hi, flo
 // nothing (ratio 1, saturation mix 0, width 100 %), except the limiter at
 // -1 dBTP, which only acts on a peak. Attack and release are the slow end
 // of a mastering compressor.
+const char* const kLatencyModes[] = {"zero latency", "true-peak look-ahead"};
+
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
     db("low_gain", "Low shelf", -9.0f, 9.0f, 0.0f, "%+.1f dB"),
@@ -60,6 +62,8 @@ const ParamInfo kParams[kParamCount] = {
     ms("limit_release", "Limiter release", 10.0f, 1000.0f, 100.0f),
     db("target_lufs", "Target", -24.0f, -6.0f, -14.0f, "%.1f LUFS"),
     {"auto_level", "Auto-level", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 20.0f, true, false, false, "%.0f", kOffOn, 2},
+    // Sessions saved before this existed ran the true-peak chain.
+    {"latency", "Latency", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kLatencyModes, 2, 1.0f},
 };
 
 const Descriptor kDesc = {"org.sonora.mastering", "Sonora Mastering Console", "Dynamics", 1,
@@ -93,6 +97,9 @@ const Route kRoutes[] = {
     {kCeiling, kLim, limiter::kCeiling},
     {kLimitRelease, kLim, limiter::kRelease},
 };
+// The limiter's look-ahead in the true-peak mode: what its default was when
+// the console was made, so that mode is the console as it was.
+constexpr float kLookaheadMs = 1.5f;
 constexpr std::size_t kRouteCount = sizeof kRoutes / sizeof kRoutes[0];
 
 // The auto-level loop runs on the meter's 10 ms steps, every 100 ms, and
@@ -128,7 +135,6 @@ public:
         stage_[kEq]->set_param(eq::kHighShelfOn, 1.0f);
         stage_[kEq]->set_param(eq::kHighShelfFreq, static_cast<float>(kHighShelfHz));
         stage_[kComp]->set_param(compressor::kKnee, 12.0f);
-        stage_[kSat]->set_param(saturator::kQuality, 0.0f);
         stage_[kSat]->set_param(saturator::kShape, 0.0f);
         stage_[kSat]->set_param(saturator::kMode, 0.0f);
         stage_[kLim]->set_param(limiter::kInput, 0.0f);
@@ -139,6 +145,12 @@ protected:
         // Current values first, so a stage prepares with what the console
         // holds, then the stages.
         for (const Route& r : kRoutes) stage_[r.stage]->set_param(r.sub, value(r.console));
+        // The two latency modes (mastering.h): the stages' reconfiguring
+        // parameters move together.
+        const bool true_peak = value(kLatency) >= 0.5f;
+        stage_[kSat]->set_param(saturator::kQuality, true_peak ? 0.0f : 3.0f);
+        stage_[kLim]->set_param(limiter::kLookahead, true_peak ? kLookaheadMs : 0.0f);
+        stage_[kLim]->set_param(limiter::kTruePeak, true_peak ? 1.0f : 0.0f);
         std::uint32_t lat = 0;
         for (auto& s : stage_) {
             if (!s->prepare(sample_rate(), max_frames(), channels())) return false;
