@@ -57,6 +57,7 @@ struct Rig {
                      }};
     ShellModel shell{engine, router};
     std::vector<QString> held;
+    int base_notices = 0;  // the key map's own, standing in the footer already
 
     static api::testing::FakeEngine::Config config(const QTemporaryDir& root, bool can_switch) {
         api::testing::FakeEngine::Config c;
@@ -82,8 +83,11 @@ struct Rig {
                 session.openWasRefused(QString::fromStdString(refused), later_load);
             }
         };
-        QObject::connect(&session, &SessionModel::heldNotice,
-                         [this](const QString& text) { held.push_back(text); });
+        QObject::connect(&session, &SessionModel::openNotice,
+                         [this](const QString& text) {
+                             if (!text.isEmpty()) held.push_back(text);
+                             shell.setOpenNotice(text);
+                         });
         session.installCommands(router.local());
         router.prepare({});
         link_rate_switch(shell, session);
@@ -91,6 +95,7 @@ struct Rig {
         CHECK(engine.connect(error));
         settle();
         CHECK(doc.synced());
+        base_notices = static_cast<int>(shell.notices().size());
     }
     void settle() {
         for (int i = 0; i < 8; ++i) shell.tick();
@@ -125,7 +130,7 @@ void open_switches_then_opens() {
     CHECK(r.fake.document().settings.sample_rate == 44100);
     CHECK(r.fake.document().settings.name == "Slow");
     CHECK(r.doc.snapshot().settings.name == "Slow");
-    CHECK(r.held.empty());
+    CHECK(r.held.empty() && r.shell.notices().size() == r.base_notices);
 }
 
 void new_at_a_chosen_rate() {
@@ -159,6 +164,13 @@ void a_refused_switch_is_held() {
     CHECK(r.held.size() == 1 && r.held[0].contains(QStringLiteral("take is recording")) &&
           r.held[0].contains(QStringLiteral("Slow.sonora")));
     CHECK(r.doc.snapshot().settings.sample_rate == 48000);
+    // Held in the footer until put away: and the next open that works drops it.
+    CHECK(r.shell.notices().size() == r.base_notices + 1);
+    r.shell.dismissNotice(r.base_notices);
+    CHECK(r.shell.notices().size() == r.base_notices);
+    r.shell.setOpenNotice(QStringLiteral("stale"));
+    r.session.openNotice(QString());
+    CHECK(r.shell.notices().size() == r.base_notices);
 }
 
 void no_switch_refuses_as_before() {

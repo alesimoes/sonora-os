@@ -163,6 +163,8 @@ public:
     void setScanCodesAreXkb(bool xkb) { xkb_scan_codes_ = xkb; }
     bool scanCodesAreXkb() const { return xkb_scan_codes_; }
     void addNotice(const QString& n);
+    // The close button on a held notice in the footer.
+    Q_INVOKABLE void dismissNotice(int index);
     // Why the last File > Open did not happen. Held, since the operator
     // asked for a session and may look away before a status line clears;
     // replaced by the next refusal and taken away by the next Open (empty).

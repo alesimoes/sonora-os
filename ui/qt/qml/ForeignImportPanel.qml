@@ -48,6 +48,20 @@ Item {
         visible = false
     }
 
+    // A clean success is information, not a state to leave standing: the
+    // sheet puts itself away once the session is open. A report that names
+    // dropped or approximated things stays until Close, and a refusal stays
+    // until dismissed.
+    readonly property bool cleanSuccess: model.opened && model.refusal.length === 0
+                                         && model.report.length === 1
+                                         && model.report[0].indexOf("Nothing") === 0
+    Timer {
+        objectName: "foreignAutoClose"
+        interval: 4000
+        running: panel.visible && panel.cleanSuccess
+        onTriggered: panel.close()
+    }
+
     FileDialog {
         id: nativeDialog
         objectName: "foreignNativeDialog"

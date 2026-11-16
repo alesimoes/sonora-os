@@ -81,8 +81,7 @@ QVariantMap SessionModel::newSessionChoices() const {
             r == now.sample_rate || can_switch
                 ? QString()
                 : QStringLiteral("this system runs at %1: the engine opens the interface at one rate "
-                                 "for its whole run, and a session at another rate cannot play here "
-                                 "until sample-rate conversion exists")
+                                 "for its whole run, and this engine cannot restart at another rate")
                       .arg(rate_text(now.sample_rate));
         rate_list << m;
     }

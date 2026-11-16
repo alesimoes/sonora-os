@@ -485,13 +485,26 @@ Rectangle {
             }
             Repeater {
                 model: root.shell.notices
-                Text {
+                Row {
                     required property string modelData
+                    required property int index
                     width: footerColumn.width
-                    wrapMode: Text.Wrap
-                    text: "! " + modelData
-                    color: Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                    spacing: Theme.space2
+                    SButton {
+                        id: dismissNoticeButton
+                        objectName: "dismissNotice"
+                        text: "Dismiss"
+                        implicitHeight: 18
+                        fontPx: Theme.textCaption
+                        onClicked: root.shell.dismissNotice(parent.index)
+                    }
+                    Text {
+                        width: parent.width - parent.spacing - dismissNoticeButton.width
+                        wrapMode: Text.Wrap
+                        text: "! " + parent.modelData
+                        color: Theme.caution
+                        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                    }
                 }
             }
             // The profile (it opens the Keys menu), Pro Tools' a-z, lit
