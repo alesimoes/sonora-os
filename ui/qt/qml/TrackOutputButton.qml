@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// A track's output, as a button: the Edit window header and the Mix strip
+// both wear it, beside the input button. It shows where the fader feeds
+// (ADR-0024: the Master, whose pair is "Out 1-2", or an aux bus) and a click
+// opens the same chooser the Mix strip always had. MIDI tracks have no audio
+// output, so they have no button. The label is the same text in both windows.
+import QtQuick
+import Sonora
+
+SButton {
+    id: btn
+    property SendModel sends: null
+    property IoSetupModel io: null
+    property int row: -1
+    // The header is narrow: an arrow and the value, the words in the hint.
+    property bool compact: false
+    readonly property var info: sends !== null && row >= 0 && row < sends.strips.length
+                                ? sends.strips[row] : null
+    // "Out 1-2" for the Master on its pair, else "Out " and the bus name.
+    readonly property string label: {
+        if (info === null) return ""
+        if (info.output === "Master" && io !== null && io.known)
+            return "Out " + (io.masterPair + 1) + "-" + (io.masterPair + 2)
+        return "Out " + info.output
+    }
+
+    readonly property string value: label.replace(/^Out /, "")
+    readonly property string hint: "Output: " + (info !== null && info.output === "Master" ? "Master " : "") + value
+
+    visible: info !== null && info.sends === true
+    alignLeft: true
+    bold: false
+    fontPx: Theme.textCaption
+    elideMode: Text.ElideMiddle
+    text: compact ? "\u21E5 " + value : label
+    Accessible.name: hint
+    Hint { text: btn.compact ? btn.hint : "" }
+    onClicked: sends.openOutputChooser(row)
+}

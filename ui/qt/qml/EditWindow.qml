@@ -18,6 +18,8 @@ Item {
     // The inputs the audio tracks record from (IoSetupModel); null where it
     // is not wired, which draws no input buttons.
     property IoSetupModel io: null
+    // Where each track's fader feeds (SendModel); null draws no Out buttons.
+    property SendModel sends: null
     // Ruler scale for the roll drag. SessionModel does not expose the view's
     // frames-per-pixel yet, so this is the area's default, not the zoom.
     property real rollPixelsPerSecond: 100
@@ -495,6 +497,18 @@ Item {
         anchors { left: parent.left; right: parent.right; top: rulers.bottom; bottom: samplePanel.top }
         clip: true
 
+        // A new session starts with no tracks (session.empty_default); say
+        // how to make one instead of showing a blank pane.
+        Text {
+            objectName: "editEmptyState"
+            anchors.centerIn: parent
+            z: 2
+            visible: edit.session.trackNames.length === 0
+            text: "No tracks — Track > New… (Ctrl+Shift+N)"
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+        }
+
         // Headers scroll with the lanes, by the same offset.
         Item {
             id: headers
@@ -563,62 +577,109 @@ Item {
                     }
                     Text {
                         id: headerName
+                        objectName: "trackName" + header.index
                         x: Theme.space3; y: Theme.space2
-                        // Narrower where the takes button needs the room.
-                        width: (parent.width - 2 * Theme.space3 - 14) * ((header.row.takes || 0) > 0 ? 0.34 : 0.45)
+                        // Gives way first: the buttons after it keep their labels.
+                        width: Math.max(0, inButton.x - Theme.space1 - x)
                         elide: Text.ElideRight
                         text: header.modelData
                         color: header.selected ? Theme.text : Theme.textSecondary
                         font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
                     }
+                    // The track's other playlists, the takes of a comp: a click
+                    // shows them as lanes under the track (ADR-0031, ADR-0049).
+                    // Only where there are takes; without them it has no width.
+                    SButton {
+                        id: takesButton
+                        objectName: "takes" + header.index
+                        visible: (header.row.takes || 0) > 0
+                        x: autoLanes.x - width - (visible ? Theme.space1 : 0)
+                        y: Theme.space2 - 2
+                        implicitWidth: visible ? 22 : 0; implicitHeight: 20
+                        fontPx: Theme.textCaption
+                        active: header.row.lanesShown === true
+                        text: "\u2261" + (header.row.takes || 0)
+                        onClicked: edit.shell.invoke("comp.toggle_lanes", header.index)
+                    }
                     // The disclosure triangle: this track's automation lanes
                     // (ADR-0027), a lane for each parameter the model
                     // automates, shown under the row.
                     SButton {
+                        id: autoLanes
                         objectName: "autolanes" + header.index
                         visible: header.row.canShow === true
-                        x: parent.width - Theme.space3 - 14 - 20
+                        // Hidden, it gives its room to the playlist menu.
+                        x: parent.width - Theme.space3 - 14 - (visible ? 18 : 0)
                         y: Theme.space2 - 2
-                        implicitWidth: 20; implicitHeight: 20
+                        implicitWidth: 18; implicitHeight: 20
                         fontPx: Theme.textCaption
                         active: header.row.shown === true
                         text: header.row.shown === true ? "▾" : "▸"
                         onClicked: edit.session.toggleAutolanes(header.index)
                     }
-                    // Pro Tools' playlist selector: the active playlist's
-                    // name; a click opens the playlist menu on this track.
+                    // Top row, right to left: the disclosure triangle, the
+                    // playlist menu (with the take count), Out, In, and the
+                    // track name taking what is left. Only the name elides.
+                    TrackInputButton {
+                        id: inButton
+                        objectName: "editTrackInput" + header.index
+                        compact: true
+                        x: outButton.x - Theme.space1 - width
+                        y: Theme.space2 - 2
+                        width: Math.min(implicitWidth, 54); implicitHeight: 20
+                        io: edit.io
+                        row: header.index
+                        onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
+                    }
+                    TrackOutputButton {
+                        id: outButton
+                        objectName: "editTrackOutput" + header.index
+                        compact: true
+                        x: playlistSelector.x - Theme.space1 - width
+                        y: Theme.space2 - 2
+                        width: Math.min(implicitWidth, 62); implicitHeight: 20
+                        sends: edit.sends
+                        io: edit.io
+                        row: header.index
+                    }
+                    // The playlist menu: the name above is the track's; the
+                    // playlist it plays is named in the hint. A click opens
+                    // the playlist menu.
                     SButton {
                         id: playlistSelector
                         objectName: "playlistSelector" + header.index
-                        x: headerName.x + headerName.width + Theme.space1
+                        readonly property string hint: "Playlist: " + (edit.session.playlistNames[header.index] || "")
+                        x: takesButton.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        width: parent.width - x - Theme.space3 - 14 - 24 -
-                               ((header.row.takes || 0) > 0 ? 32 : 0)
+                        implicitWidth: 16
                         implicitHeight: 20
                         bold: false
                         fontPx: Theme.textCaption
-                        alignLeft: true
-                        text: (edit.session.playlistNames[header.index] || "") + "  \u25BE"
+                        text: "\u25BE"
+                        Accessible.name: hint
                         onClicked: {
                             edit.session.selectTrack(header.index)
                             const p = mapToItem(null, 0, height)
                             edit.playlistMenuRequested(header.index, p.x, p.y)
                         }
-                    }
-                    // The track's other playlists, the takes of a comp: a click
-                    // shows them as lanes under the track (ADR-0031, ADR-0049).
-                    // Only where there are takes, so a track without any keeps
-                    // its header as it was.
-                    SButton {
-                        objectName: "takes" + header.index
-                        visible: (header.row.takes || 0) > 0
-                        x: playlistSelector.x + playlistSelector.width + Theme.space1
-                        y: Theme.space2 - 2
-                        implicitWidth: 28; implicitHeight: 20
-                        fontPx: Theme.textCaption
-                        active: header.row.lanesShown === true
-                        text: "\u2261 " + (header.row.takes || 0)
-                        onClicked: edit.shell.invoke("comp.toggle_lanes", header.index)
+                        HoverHandler { id: playlistHover }
+                        Rectangle {
+                            objectName: "playlistHint" + header.index
+                            visible: playlistHover.hovered
+                            z: 10
+                            y: parent.height + 2
+                            x: Math.min(0, header.width - 14 - width - parent.x)
+                            width: hintText.implicitWidth + 2 * Theme.space2
+                            height: hintText.implicitHeight + Theme.space1
+                            color: Theme.raised; border.color: Theme.borderSubtle; radius: Theme.radius
+                            Text {
+                                id: hintText
+                                anchors.centerIn: parent
+                                text: playlistSelector.hint
+                                color: Theme.text
+                                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                            }
+                        }
                     }
                     Row {
                         x: Theme.space3
@@ -640,13 +701,6 @@ Item {
                             active: edit.session.inputMonitors[header.index] === true
                             activeColour: Theme.input
                             onClicked: (m) => edit.session.inputClick(header.index, m.modifiers)
-                        }
-                        TrackInputButton {
-                            objectName: "editTrackInput" + header.index
-                            implicitWidth: 58; implicitHeight: 20
-                            io: edit.io
-                            row: header.index
-                            onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
                         }
                         SoloButton {
                             implicitWidth: 24; implicitHeight: 20
@@ -880,5 +934,16 @@ Item {
         z: 50
         active: edit.io !== null
         sourceComponent: InputPicker { io: edit.io; notice: true }
+    }
+
+    // The bus an Out button picks, as in the Mix window.
+    // Loaded only while open, so the Mix window's chooser (same item names)
+    // is the only one there is the rest of the time.
+    Loader {
+        objectName: "editSendChooserHost"
+        anchors.fill: parent
+        z: 51
+        active: edit.visible && edit.sends !== null && edit.sends.chooserOpen
+        sourceComponent: SendChooser { sends: edit.sends }
     }
 }
