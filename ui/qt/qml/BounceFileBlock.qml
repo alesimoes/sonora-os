@@ -111,6 +111,15 @@ Column {
         }
     }
     Text {
+        objectName: "bounceFloat32Why"
+        visible: !owner.lossy && !(owner.file === "bwf" || owner.file === "wav")
+        width: parent.width
+        wrapMode: Text.Wrap
+        text: "32-bit float is greyed: only Broadcast Wave and WAV hold it. Pick one of those to use it."
+        color: Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+    }
+    Text {
         objectName: "bounceFileHelp"
         width: parent.width
         wrapMode: Text.Wrap

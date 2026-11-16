@@ -21,6 +21,9 @@ Rectangle {
     property string dither: "auto"
     property int kbps: 128
     property alias nameInput: nameInput
+    // The bounce renders the whole session (the RANGE section says so); the
+    // title repeats it so the range is visible without reading down.
+    readonly property string rangeLabel: "whole session"
     // Opus and Ogg Vorbis (ADR-0182) are encoded from the float render: they
     // have a bitrate, and no depth, rate or dither to choose.
     readonly property bool lossy: file === "opus" || file === "ogg" || file === "mp3"
@@ -194,7 +197,8 @@ Rectangle {
             }
             Text {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: "Bounce Mix"
+                objectName: "bounceTitle"
+                text: "Bounce Mix – " + win.rangeLabel
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
             }
@@ -262,6 +266,15 @@ Rectangle {
         }
 
         BounceFileBlock { owner: win }
+        Overline { text: "SAVE TO" }
+        Text {
+            objectName: "bounceDestination"
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: "This session's Bounced Files folder. The file is not added to the session's tracks."
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
         Rectangle {
             width: parent.width
             height: 24

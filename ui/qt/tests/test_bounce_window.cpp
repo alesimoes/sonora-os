@@ -151,6 +151,10 @@ int bounce_window_over_the_fake_engine() {
     click(view, named(win, QStringLiteral("bounceFile_aiff")));
     // AIFF holds no float: the depth falls back to 24 and the button is off.
     CHECK(win->property("bits").toInt() == 24);
+    // The greyed 32-bit float says why; the destination and the range are shown.
+    CHECK(named(win, QStringLiteral("bounceFloat32Why"))->isVisible());
+    CHECK(text_of(win, "bounceDestination").contains(QStringLiteral("Bounced Files")));
+    CHECK(text_of(win, "bounceTitle").contains(QStringLiteral("whole session")));
     click(view, named(win, QStringLiteral("bounceInt16")));
     click(view, named(win, QStringLiteral("bounceRate_44100")));
     click(view, named(win, QStringLiteral("bounceDither_shaped")));
