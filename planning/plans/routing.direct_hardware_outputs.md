@@ -6,17 +6,17 @@ Owner request (2026-11-15, UMC1820: 12 outputs, 20 with ADAT): "Track 1 might ne
 Amends ADR-0060 (hardware output paths) and ADR-0024 section 5. Reserved: ADR-0265, protocol 91, session format 30.
 
 ## 1. Goal and user experience  (architect)
-1. On any track's Out chooser (the header Out button from PR #876, the Mix strip, the New Tracks dialog) the user sees, after the Master and the aux buses, a "Hardware" group: every device output as a mono entry ("Out 8") and every even pair as a stereo entry ("Out 15-16"). Picking one routes the track there in one undo step.
+1. On any track's Out chooser (the header Out button from PR #876, the Mix strip, the New Tracks dialog) the user sees, after the Master and the aux buses, a "Hardware" group: every output the connected device actually has, by the name and number the device gives it (a mono entry per output; a stereo entry per even pair, named from its two outputs), and nothing beyond them. Channels 8, 16 and 20 were only the owner's example; a UMC1820 shows its 12 outputs, or 20 with ADAT, as the device reports them. Picking one routes the track there in one undo step.
 2. Behind the scenes the pick creates, or reuses, an implicit output path (a hidden aux bus, section 3). The user never makes a bus first. Named paths made in Setup > I/O Setup also appear in the group, by name.
 3. Several tracks may pick the same output; they sum. Paths may overlap (mono Out 1 and stereo Out 1-2, a path on the Master's pair): the engine adds them. No pair is exclusive any more.
 4. A stereo path may start on any channel (Out 2-3 is allowed). The chooser lists the even pairs; an odd pair is made in I/O Setup (New Path, "first" field) and then listed by name.
-5. The channel count comes from the device (Hello `output_count`). Entries past it are greyed "unavailable" in the chooser; a track already routed past it keeps the route, shows its name with a warning mark, and plays nowhere (a stereo path straddling the end plays its left side only). Opening the session on a bigger device makes it play again. Never refused at load.
+5. The channel count and names come from the device (Hello `output_count` and `output_names`). The chooser never lists a channel the device lacks, greyed or otherwise. A track saved with a route the current device lacks (a path past `output_count`, or a stereo path with one side past it) keeps the route in the session, shows it on the strip and in the header Out button as "Out 16 (missing)" with a clear notice ("this output is not on the connected device; the track plays nowhere"), and is not offered as a choice; the user picks a listed output or the Master to fix it. It plays nowhere (a stereo path straddling the end plays its left side only). Opening the session on a bigger device clears the mark and plays again. Never refused at load.
 6. A mono path takes the bus return (stereo) as (L+R) x 0.7071, which is unity for a centred mono track (pan law -3 dB per side). A stereo track to a mono path therefore sums; a mono track to a stereo path pans as always.
 7. Out of scope: Master pair chooser (own BACKLOG line), per-path trim and meters ("Aux and Master meters" line), input routing, ADAT/S-MUX channel switching.
-Acceptance: Track 1 routed to Out 8, then Out 16, then Out 20 (device with 20 outputs) puts the signal on exactly that channel; undo returns it; a session saved and reopened on a 10-output device plays Out 16 nowhere and shows it unavailable.
+Acceptance: on a device with 20 outputs Track 1 routed to any listed output puts the signal on exactly that channel (8, 16 and 20 as examples); undo returns it; the list has exactly the device's outputs with the device's names; a session saved on 20 outputs and reopened on a 12-output device lists 12, shows Out 16 on the track as "missing" with the notice, and plays it nowhere.
 
 ## 2. Design  (visual-designer)
-N/A - no new screen. The Out chooser gains a "Hardware" group and an "unavailable" style in the existing menu; the ui-engineer follows `.claude/context/ui.md` and the existing aux-chooser look.
+N/A - no new screen. The Out chooser gains a "Hardware" group in the existing menu (no unavailable entries; a "missing" label on the strip); the ui-engineer follows `.claude/context/ui.md` and the existing aux-chooser look.
 
 ## 3. Contracts and integrations  (architect + owner engineer)
 Design choice (least contract churn): keep the bus-as-path model of ADR-0060 and leave the track's `Id output` unchanged. A hardware output is a path bus; "pick Out 8" creates an implicit one on demand.
@@ -27,7 +27,7 @@ Design choice (least contract churn): keep the bus-as-path model of ADR-0060 and
 - Why not AddBus + SetBusPath + SetOutput from the UI: three undo steps and a visible half-state. If the model already has a grouped-undo transaction, RouteToHardware may be built on it (implementation detail, not a contract change).
 - Session format 30 (`session_file.h`, `kFormatVersion` 29 -> 30): a bus may carry `"hardware_width": 1` (omitted when 2) and `"implicit": true`, only when it is a path. A file of version 29 or lower opens as today; one that holds either key is refused. Odd `hardware` is accepted from 30 only.
 - Protocol 91 (`messages.h` comment block and constant; the `kProtocolVersion` assertion in the wire tests moves): the operation codec carries `width` on SetBusPath and the new RouteToHardware; the undo window's aux bus carries `hardware_width` and `implicit` (window format: next free number at merge). A peer of 90 or lower is refused at Hello.
-- Hello already carries `output_count` (ADR-0060 section 5): no wire change there. FakeEngine keeps reporting 10 and gains a way for a test to set 20.
+- Device names (owner, 2026-11-15): Hello carries `output_names`, `std::vector<std::string>` of size `output_count`, taken from the opened backend's port names (empty string where the backend gives none; the UI then shows "Out N", 1-based). It is a contract addition in the same protocol 91 (also on the engine-settings/audio-device report when the device changes, ADR-0248: the engine re-announces `output_count` and `output_names` on a device change so the chooser follows). `output_count` is unchanged. FakeEngine reports 10 names by default, and a test can set 12 or 20.
 - ADR-0265 "Direct hardware outputs (session format 30, protocol 91)": Context, Decision, Rationale, Consequences, Alternatives rejected; one line in `brain/INDEX.md`; "Amended by ADR-0265" in ADR-0060's header. Alternatives rejected:
   (a) a `hardware` field on Track and on Bus beside `output`: every strip kind, the plan (a strip-to-device edge), PDC, solo, loops and the chooser would each get a second case; ADR-0060 rejected it for the same reason.
   (b) separate OutputPath objects with their own ids: new ids, operations and chooser entries for what a bus with a destination already is.
@@ -51,13 +51,13 @@ N/A - no processor changes.
 
 ## 6. UI  (ui-engineer)
 Bound to RouteToHardware, SetBusPath (width) and Hello `output_count`.
-- Out chooser model (shared by the header Out button, `ChannelStrip.qml` and the New Tracks dialog): Master, aux buses (implicit paths excluded), a Hardware group of mono and stereo entries from `output_count`, unavailable entries greyed and not selectable.
-- A strip routed to an implicit path shows its name ("Out 8"), with a warning mark past the device's channels. The Mix window's aux strips skip `implicit` buses.
+- Out chooser model (shared by the header Out button, `ChannelStrip.qml` and the New Tracks dialog): Master, aux buses (implicit paths excluded), a Hardware group of mono and stereo entries built only from `output_count` and `output_names`; no entry past the device, no greyed entries, rebuilt when the device changes.
+- A strip routed to a path the device lacks shows "Out 16 (missing)" with the notice of section 1 item 5 (strip, header Out button, tooltip); the missing route is never an entry of the list. The notice has its own model role so a test can read it. The Mix window's aux strips skip `implicit` buses.
 - I/O Setup: New Path gains width (Mono/Stereo) and any first channel; overlap no longer shows a refusal; implicit paths are hidden.
 - New Tracks dialog: its Out choice is applied right after the tracks are created (two undo steps are acceptable if the add-tracks step has no hook for a route).
 - Screenshots of every scene touched regenerated under `docs/images` and opened by the author.
 Deliverables / paths: `ui/qt/qml/{ChannelStrip.qml,AuxStrip.qml}`, the header Out button QML, the New Tracks dialog QML, the I/O Setup QML, the output chooser model in `ui/qt/src/`, `ui/qt/tests/`, `docs/images/`.
-Acceptance: UI tests drive the chooser with FakeEngine at 10 and 20 outputs; entries past 10 are unavailable at 10; picking Out 8 sends one RouteToHardware.
+Acceptance: UI tests drive the chooser with FakeEngine at 10 and 20 outputs; at 12 the list has exactly 12 mono entries with the device's names and no more; a route to Out 16 on a 12-output device reads "missing" with the notice and is not in the list; picking a listed output sends one RouteToHardware.
 
 ## 7. Tests  (tester)
 Labels: model tests `model`, wire `api`, engine `engine`, UI `ui` (ADR-0007 section 7); no wall-clock waits.
@@ -67,11 +67,11 @@ Labels: model tests `model`, wire `api`, engine `engine`, UI `ui` (ADR-0007 sect
 - Run `tools/micro-build.sh` and paste `tools/local-ci.sh --dry-run` in the PR (contexts model, api, engine, ui).
 
 ## 8. QA  (tester)
-Track 1 to Out 8, 16, 20 with FakeEngine at 20 outputs, then at 10 (unavailable, warning, silence); undo each; one output shared by two tracks; save and reopen; a v29 session opens; naming an implicit path in I/O Setup promotes it. A pass on a real UMC1820 is unverified until someone has the device (title the PR partial if it is not run). Screenshots are not committed by QA.
+Track 1 to a few listed outputs (8, 16, 20 as examples) with FakeEngine at 20 outputs with device names, then at 12 (list shrinks to 12, the route shows "missing" with the notice, silence, never in the list); a device change re-announces names; undo each; one output shared by two tracks; save and reopen; a v29 session opens; naming an implicit path in I/O Setup promotes it. A pass on a real UMC1820 is unverified until someone has the device (title the PR partial if it is not run). Screenshots are not committed by QA.
 
 ## 9. Quality checks
 RTSan and ASan on the engine tests; `rt-safety-auditor` on the sink and plan change; `code-reviewer` focus: the removed overlap refusals (grep `SetBusPath` callers; the monitor bus rule in `SetMonitorBus` stays for its own pair), format 29 compatibility, variant growth limited to one entry. Files under about 500 lines. Docs: one-line pointers in `.claude/context/engine-rt.md` and `ui.md`.
-Unverified, handed to the researcher: (1) how many output channels the UMC1820 exposes through PipeWire/ALSA at 44.1/48 kHz and at 88.2/96 kHz with ADAT (ADAT channel count halves at double rate on this class of device); the `output_count` the engine opens must match the device mode: measure with `pw-cli` and `aplay -l` plus the engine's Hello on the real unit; (2) whether output buffers are zero at each block start in every driver (read the drivers' block setup); (3) the -3 dB mono fold-down is a convention, not a measurement.
+Unverified, handed to the researcher: (1) how many output channels the UMC1820 exposes through PipeWire/ALSA at 44.1/48 kHz and at 88.2/96 kHz with ADAT (ADAT channel count halves at double rate on this class of device); the `output_count` the engine opens must match the device mode: measure with `pw-cli` and `aplay -l` plus the engine's Hello on the real unit; (1b) what port names the backend gives the UMC1820's outputs; (2) whether output buffers are zero at each block start in every driver (read the drivers' block setup); (3) the -3 dB mono fold-down is a convention, not a measurement.
 
 ## 10. Code standards
 `.claude/rules/code-structure.md`, `testing-and-flakes.md`, `gates-and-checks.md`; RT rules in CLAUDE.md. Area files: `.claude/context/model-contracts.md`, `engine-rt.md`, `ui.md`.
@@ -82,7 +82,7 @@ Contract PR (S1, merged first, carries ADR-0265) -> S2 and S3 in parallel from i
 |---|---|---|---|---|---|---|---|
 | S1 contract: model fields, ops, session format 30, wire, FakeEngine, ADR-0265 | model/contract owner | M | high | opus | feat/direct-hw-contract (its own PR) | origin/main | common/model, contracts/api, FakeEngine, brain/ |
 | S2 engine: plan width, accumulating PathOut sink, mono fold, zeroing, RT test | rt-engineer | L | high | opus | feat/direct-hw-engine | S1 branch | engine/core |
-| S3 UI: Out chooser group, unavailable state, I/O Setup width, New Tracks, screenshots | ui-engineer | L | med | sonnet | feat/direct-hw-ui | S1 branch | ui/qt, docs/images |
+| S3 UI: Out chooser group from device names, missing-route notice, I/O Setup width, New Tracks, screenshots | ui-engineer | L | med | sonnet | feat/direct-hw-ui | S1 branch | ui/qt, docs/images |
 | S4 integration tests and QA | tester | M | low | sonnet | feat/direct-hw-tests | feature branch | engine/core/tests, ui/qt/tests |
 Integrator: named by the lead (opus, conflicts only).
 Contract PR title: "contracts: direct hardware outputs (RouteToHardware, mono and odd paths; ADR-0265, protocol 91, format 30)"
@@ -95,7 +95,8 @@ Single PR title (feature, after the contract PR): "routing.direct_hardware_outpu
 | Pair exclusive to one path? | No; paths and the Master sum into the channel |
 | Mono fold-down gain | (L+R) x 0.7071, unity for a centred mono track |
 | Implicit path visible? | Hidden from aux strips and I/O Setup; promoted when named |
-| Channels past the device | Kept, shown unavailable, play nowhere, never refused |
+| Channels past the device (owner, 2026-11-15) | Never listed; a saved route shows "missing" with a notice, plays nowhere, never refused at load |
+| Device gives no port names | "Out N", 1-based; assumption: the backend's port names are usable labels (researcher: print them for the UMC1820) |
 | Protocol 91 lands while main is 78 | The contract PR sets 91; the coordinator renumbers if another PR takes it first |
 | A path's extra fader stage on a direct route | Unity by default; accepted (same as an aux path today) |
 | 256-bus cap reached by implicit paths | RouteToHardware refused with a message |
