@@ -312,7 +312,7 @@ void spectrum_tap(std::unique_ptr<Processor> proc, const char* who) {
     CHECK(got > 0);
     float top = 0.0f;
     for (std::uint32_t i = 0; i < got; ++i) top = std::fmax(top, std::fabs(tmp[i]));
-    CHECK(top > 0.5f && top < 2.1f);  // the mono sum of two -6 dB channels
+    CHECK(top > 0.4f && top < 2.1f);  // the mono sum (or mean) of two -6 dB channels
 }
 
 // A processor with a model that still writes a curve from process() is

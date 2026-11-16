@@ -5,7 +5,10 @@
 // a signal whose rectified level is constant, which is what "static, after
 // the detector has settled" means. A sine's rectified level ripples, and a
 // peak detector with a slower release reads it a little low, which is the
-// detector's behaviour and not the static law.
+// detector's behaviour and not the static law. The circuit models (fet,
+// opto) and the de-esser, whose side chains are filters, are stated for a
+// 1 kHz tone (the de-esser's centre frequency) at that peak level; each
+// model's header says so.
 #pragma once
 
 #include <cmath>
