@@ -245,9 +245,11 @@ int test_window() {
     click(view, item);
     QQuickItem* panel = named(root, QStringLiteral("newTracksPanel"));
     CHECK(panel != nullptr && panel->isVisible());
-    QQuickItem* input = named(root, QStringLiteral("newTracksInput"));
+    QQuickItem* input = named(root, QStringLiteral("newTracksCount0"));
     CHECK(input != nullptr && input->property("text").toString() == QStringLiteral("1"));
-    input->setProperty("text", QStringLiteral("2"));
+    // The count is focused and selected: a typed 2 replaces the 1.
+    key(view, Qt::Key_2, Qt::NoModifier);
+    CHECK(input->property("text").toString() == QStringLiteral("2"));
     click(view, named(root, QStringLiteral("newTracksCreate")));
     CHECK(!panel->isVisible());
     CHECK((names(doc) == std::vector<std::string>{"Audio 1", "Audio 3", "Audio 4", "Audio 2"}));

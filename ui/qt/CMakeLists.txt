@@ -227,7 +227,7 @@ set(SONORA_UI_QML_FILES
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
-  qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml
+  qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -415,6 +415,16 @@ target_compile_definitions(test_ui_tracks PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_tracks COMMAND test_ui_tracks)
 set_tests_properties(ui_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The New Tracks dialog and the confirmed multi-delete (ADR-0262): the row
+# spec, the input rule, rows as one undo step, the per-input action, a range
+# delete and the dialog in the real QML.
+add_executable(test_ui_new_tracks tests/test_new_tracks.cpp)
+target_link_libraries(test_ui_new_tracks PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_new_tracks PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_new_tracks COMMAND test_ui_new_tracks)
+set_tests_properties(ui_new_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The playlist selector (ADR-0026): new, duplicate, choose, rename, delete
 # unused, a take's armed track refused a switch, then the real QML.

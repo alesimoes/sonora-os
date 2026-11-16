@@ -232,6 +232,9 @@ public:
     void setCaptureChannels(std::function<int()> capture) { capture_channels_ = std::move(capture); }
     Q_INVOKABLE int captureChannels() const { return capture_channels_ ? capture_channels_() : 0; }
     // Capture inputs of that device no audio track uses.
+    // Why track.new would refuse these rows, empty when they are fine: the
+    // dialog shows it held, beside the rows, before anything is sent.
+    Q_INVOKABLE QString newTracksProblem(const QString& spec) const;
     Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
     // After a device is picked (ADR-0262): the number of mono tracks the new
     // device could carry beyond the session's, held until dismissed, a

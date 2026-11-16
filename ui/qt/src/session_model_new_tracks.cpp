@@ -34,6 +34,12 @@ bool SessionModel::makeTracks(const std::string& argument, std::string& why) {
     return true;
 }
 
+QString SessionModel::newTracksProblem(const QString& spec) const {
+    NewTracksSpec parsed;
+    std::string why;
+    return parse_new_tracks_spec(spec.toStdString(), parsed, why) ? QString() : q(why);
+}
+
 void SessionModel::offerInputs() {
     const int free_inputs = freeInputCount();
     if (free_inputs == input_offer_) return;
