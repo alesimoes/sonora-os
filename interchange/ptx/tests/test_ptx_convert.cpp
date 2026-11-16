@@ -89,6 +89,22 @@ int main() {
         CHECK(m.sources.empty() && m.tracks.size() == 1 && m.tracks[0].regions.empty());
         CHECK(crep.dropped.size() == 1 && crep.dropped[0] == "Missing audio: nope.wav (1 clip skipped)");
     }
+    {  // a stereo clip keeps both sources through the renumbering; one missing side drops the clip
+        PtxDocument d = doc_with("gone.wav");  // source 0 missing
+        d.sources.push_back({"kick", "kick.wav", 4800});
+        d.sources.push_back({"kick2", "kick.wav", 4800});
+        d.tracks[0].channels = 2;
+        d.tracks[0].regions[0].source_index = 1;
+        d.tracks[0].regions[0].right_source_index = 2;
+        PtxRegion half = d.tracks[0].regions[0];
+        half.right_source_index = 0;
+        d.tracks[0].regions.push_back(half);
+        std::string err;
+        ConversionReport crep;
+        CHECK(copy_ptx_media(d, (root / "in").string(), (root / "out3").string(), crep, err));
+        CHECK(d.tracks[0].regions.size() == 1);
+        CHECK(d.tracks[0].regions[0].source_index == 0 && d.tracks[0].regions[0].right_source_index == 1);
+    }
     {  // one present and one missing source: the present clip imports, the report names the other
         PtxDocument d = doc_with("gone.wav");
         d.sources.push_back({"snare", "kick.wav", 4800});

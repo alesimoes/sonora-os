@@ -6,6 +6,8 @@
 
 #include <ptformat/ptformat.h>
 
+#include "ptx_stereo.h"
+
 
 namespace sonora::interchange {
 namespace {
@@ -66,7 +68,8 @@ bool LibPtformatReader::read(const std::string& path, PtxDocument& out, std::str
         auto slot = track_slot.find(t.index);
         if (slot == track_slot.end()) {
             slot = track_slot.emplace(t.index, out.tracks.size()).first;
-            out.tracks.push_back({t.name, {}});
+            out.tracks.emplace_back();
+            out.tracks.back().name = t.name;
         }
         const auto reg = region_of.find(t.reg.index);
         if (reg == region_of.end() || !source_of.count(reg->second->wave.index)) {
@@ -74,15 +77,17 @@ bool LibPtformatReader::read(const std::string& path, PtxDocument& out, std::str
             return false;
         }
         PtxRegion r;
+        r.name = reg->second->name;
         r.source_index = source_of[reg->second->wave.index];
         r.start_samples = pos(t.reg.startpos);
         r.offset_samples = pos(reg->second->sampleoffset);
         r.length_samples = pos(reg->second->length);
         out.tracks[slot->second].regions.push_back(r);
     }
+    pair_stereo_tracks(out);
     if (!ptf.miditracks().empty() || !ptf.midiregions().empty())
         out.unsupported.push_back("MIDI tracks and regions");
-    out.unsupported.push_back("plugins, automation, fades and inactive playlists");
+    out.unsupported.push_back("volume, pan, mute, solo, plugins, automation, fades and playlist choice (libptformat does not expose them; use AAF export)");
     return true;
 }
 

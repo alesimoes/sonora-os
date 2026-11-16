@@ -85,10 +85,18 @@ bool copy_ptx_media(PtxDocument& doc, const std::string& session_dir, const std:
         for (PtxRegion r : t.regions) {
             if (r.source_index >= remap.size()) {  // left for the mapper to reject
                 live.push_back(r);
-            } else if (remap[r.source_index] < 0) {
+                continue;
+            }
+            const bool stereo = r.right_source_index >= 0 &&
+                                static_cast<std::size_t>(r.right_source_index) < remap.size();
+            const std::int64_t right = stereo ? remap[static_cast<std::size_t>(r.right_source_index)] : 0;
+            if (remap[r.source_index] < 0) {
                 ++clips[r.source_index];
+            } else if (stereo && right < 0) {
+                ++clips[static_cast<std::size_t>(r.right_source_index)];
             } else {
                 r.source_index = static_cast<std::uint32_t>(remap[r.source_index]);
+                if (stereo) r.right_source_index = right;
                 live.push_back(r);
             }
         }

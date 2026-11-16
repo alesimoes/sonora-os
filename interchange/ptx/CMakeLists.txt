@@ -9,7 +9,7 @@ target_include_directories(test_ptx_contract PRIVATE tests)
 target_link_libraries(test_ptx_contract PRIVATE sonora_ptx_map)
 add_test(NAME interchange_ptx_contract COMMAND test_ptx_contract)
 
-add_library(sonora_ptx_map STATIC src/ptx_map.cpp src/ptx_import.cpp)
+add_library(sonora_ptx_map STATIC src/ptx_map.cpp src/ptx_import.cpp src/ptx_stereo.cpp)
 target_include_directories(sonora_ptx_map PUBLIC src)
 target_link_libraries(sonora_ptx_map PUBLIC sonora_ptx)
 
@@ -59,3 +59,7 @@ add_executable(test_ptx_convert tests/test_ptx_convert.cpp)
 target_include_directories(test_ptx_convert PRIVATE tests ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(test_ptx_convert PRIVATE sonora_interchange)
 add_test(NAME interchange_ptx_convert COMMAND test_ptx_convert)
+
+add_executable(test_ptx_stereo tests/test_ptx_stereo.cpp)
+target_link_libraries(test_ptx_stereo PRIVATE sonora_ptx_map)
+add_test(NAME interchange_ptx_stereo COMMAND test_ptx_stereo)
