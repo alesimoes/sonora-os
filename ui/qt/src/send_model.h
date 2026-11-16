@@ -55,8 +55,10 @@ class SendModel : public QObject {
     Q_PROPERTY(bool chooserOpen READ chooserOpen NOTIFY chooserChanged)
     Q_PROPERTY(QString chooserTitle READ chooserTitle NOTIFY chooserChanged)
     Q_PROPERTY(bool chooserIsOutput READ chooserIsOutput NOTIFY chooserChanged)
-    // [{bus, name, refusal, hw, width, current}]: `hw` is the first device
-    // output from 0 (-1 for the Master and the buses), `width` 1 or 2.
+    // [{bus, name, refusal, hw, width, current, section}]: `hw` is the first
+    // device output from 0 (-1 for the Master and the buses), `width` 1 or 2.
+    // `section` is "output", "bus" or "main" for the Out chooser, in that
+    // order, and "" for a send's bus list.
     Q_PROPERTY(QVariantList chooserItems READ chooserItems NOTIFY chooserChanged)
 
     // The send window.

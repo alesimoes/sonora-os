@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The device's real outputs as the Out chooser lists them (ADR-0265): one
-// mono entry per output and one stereo entry per even pair, by the names the
-// device gives them (Hello::output_names, "Out N" from 1 where a name is
-// empty). Nothing past the device's count is listed, greyed or otherwise: a
+// mono entry per output and one stereo entry per even pair, by number only
+// ("Out 1", "Out 1-2"). The device's own port names (Hello::output_names) stay
+// in `names` and are never shown. Nothing past the device's count is listed, greyed or otherwise: a
 // control that offers a channel the device lacks lies. Pure, no Qt, so the
 // Out button, the Mix strip and the New Tracks dialog share one list.
 #pragma once
@@ -26,7 +26,7 @@ struct HardwareEntry {
     std::string label;
 };
 
-// "Analog 1" or "Out 1" for output `channel` (from 0).
+// "Out 1" for output `channel` (from 0).
 std::string output_label(const DeviceOutputs& dev, int channel);
 // Every mono output, then every even stereo pair that fits.
 std::vector<HardwareEntry> hardware_entries(const DeviceOutputs& dev);

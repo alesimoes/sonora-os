@@ -61,6 +61,10 @@ struct SendDestination {
     int hw_width = 0;
     // The strip routes here now.
     bool current = false;
+    // Where the Out chooser groups it: "output" (device outputs, named
+    // paths), "bus" (aux buses) or "main" (the Master), listed in that order.
+    // Empty in a send's bus chooser, which is one list.
+    std::string section;
 };
 
 // Where a strip's output goes, as the Out button and the strip say it.

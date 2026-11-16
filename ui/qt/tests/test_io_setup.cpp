@@ -258,7 +258,8 @@ int output_paths_are_made_moved_named_and_removed() {
     CHECK(p[QStringLiteral("name")].toString() == QStringLiteral("Vocal Cue"));
     CHECK(p[QStringLiteral("pair")].toInt() == 2);
     CHECK(p[QStringLiteral("connected")].toBool());
-    CHECK(p[QStringLiteral("pairText")].toString() == QStringLiteral("Out 3 + Out 4"));
+    CHECK(p[QStringLiteral("pairText")].toString() == QStringLiteral("Out 3-4"));
+    CHECK(l.io.buses().isEmpty());   // a path is not an aux bus
     CHECK(path_by(l.io, 2, 2) == QStringLiteral("Vocal Cue"));
     CHECK(p[QStringLiteral("width")].toInt() == 2 && p[QStringLiteral("widthText")].toString() == QStringLiteral("Stereo"));
     // Made in one step, so one undo takes the bus and its pair back.

@@ -117,16 +117,20 @@ int the_list_is_the_devices_outputs_and_no_more() {
     CHECK(r.connect());
     r.sends.openOutputChooser(0);
     const QVariantList items = r.sends.chooserItems();
-    CHECK(items[0].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
+    // Output (physical) first, the Main last.
+    CHECK(items[0].toMap()[QStringLiteral("section")].toString() == QStringLiteral("output"));
+    CHECK(items.last().toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
+    CHECK(items.last().toMap()[QStringLiteral("section")].toString() == QStringLiteral("main"));
     CHECK(hardware_count(items, 1) == 12);
     CHECK(hardware_count(items, 2) == 6);
-    // The device's names, "Out N" where it gives none; nothing past 12.
-    CHECK(items[index_of_hw(items, 0, 1)].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Analog 1"));
+    // Numbers only, whatever names the device gives; nothing past 12.
+    CHECK(items[index_of_hw(items, 0, 1)].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Out 1"));
     CHECK(items[index_of_hw(items, 3, 1)].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Out 4"));
     CHECK(index_of_hw(items, 12, 1) < 0 && index_of_hw(items, 11, 1) >= 0);
     CHECK(index_of_hw(items, 10, 2) >= 0 && index_of_hw(items, 11, 2) < 0);
     CHECK(items[index_of_hw(items, 0, 2)].toMap()[QStringLiteral("name")].toString() ==
-          QStringLiteral("Analog 1 + Analog 2"));
+          QStringLiteral("Out 1-2"));
+    for (const QVariant& v : items) CHECK(!v.toMap()[QStringLiteral("name")].toString().contains(QStringLiteral("Analog")));
     // Nothing is greyed: every device entry is a choice.
     for (const QVariant& v : items) CHECK(v.toMap()[QStringLiteral("refusal")].toString().isEmpty());
 

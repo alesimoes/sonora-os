@@ -594,7 +594,7 @@ Item {
                         compact: true
                         x: outButton.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        width: Math.min(implicitWidth, 54); implicitHeight: 20
+                        width: Math.min(implicitWidth, 48); implicitHeight: 20
                         io: edit.io
                         row: header.index
                         onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
@@ -605,7 +605,7 @@ Item {
                         compact: true
                         x: playlistSelector.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        width: Math.min(implicitWidth, 62); implicitHeight: 20
+                        width: Math.min(implicitWidth, 58); implicitHeight: 20
                         sends: edit.sends
                         io: edit.io
                         row: header.index

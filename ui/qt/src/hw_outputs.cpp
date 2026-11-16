@@ -3,17 +3,9 @@
 
 namespace sonora::ui {
 
-namespace {
-
-bool has_name(const DeviceOutputs& dev, int channel) {
-    return channel >= 0 && static_cast<std::size_t>(channel) < dev.names.size() &&
-           !dev.names[static_cast<std::size_t>(channel)].empty();
-}
-
-}  // namespace
-
-std::string output_label(const DeviceOutputs& dev, int channel) {
-    if (has_name(dev, channel)) return dev.names[static_cast<std::size_t>(channel)];
+std::string output_label(const DeviceOutputs&, int channel) {
+    // Numbers only: a device's port names ("playback_AUX0") mean nothing to
+    // the engineer, and nothing auto-fills from the device.
     return "Out " + std::to_string(channel + 1);
 }
 
@@ -25,11 +17,7 @@ std::string path_numbers(int first, int width) {
 std::vector<HardwareEntry> hardware_entries(const DeviceOutputs& dev) {
     std::vector<HardwareEntry> out;
     for (int c = 0; c < dev.count; ++c) out.push_back({c, 1, output_label(dev, c)});
-    for (int c = 0; c + 2 <= dev.count; c += 2) {
-        const bool named = has_name(dev, c) || has_name(dev, c + 1);
-        out.push_back({c, 2, named ? output_label(dev, c) + " + " + output_label(dev, c + 1)
-                                   : "Out " + path_numbers(c, 2)});
-    }
+    for (int c = 0; c + 2 <= dev.count; c += 2) out.push_back({c, 2, "Out " + path_numbers(c, 2)});
     return out;
 }
 

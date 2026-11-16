@@ -3,6 +3,7 @@
 // The Edit track headers' Out button on device outputs (ADR-0265): compact
 // labels "8" and "1-2" beside the arrow, and a track saved on Out 16, which
 // the demo's 10-output device lacks, reading "16 (missing)" with its notice.
+// The Out chooser is open on a fourth track: Output, Bus and Main sections.
 #include "screenshot_scene.h"
 
 namespace sonora::ui {
@@ -18,7 +19,10 @@ const ShotRegistrar registrar{[] {
             c.sends.controller().route_hardware(0, 7, 1, why);
             c.sends.controller().route_hardware(1, 0, 2, why);
             c.sends.controller().route_hardware(2, 15, 1, why);
+            c.sends.controller().new_bus(why);
+            c.sends.controller().new_bus(why);
             c.sends.deviceChanged();
+            c.sends.openOutputChooser(3);
         });
     };
     return s;

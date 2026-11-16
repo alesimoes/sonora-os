@@ -26,6 +26,10 @@ SButton {
         const l = info.outputLabel
         return l.indexOf("Out ") === 0 ? l : "Out " + l
     }
+    // What the chip is coloured by: the Main (Master), an internal bus, or
+    // the device's outputs.
+    readonly property string kind: info === null ? "" : info.output === "Master" ? "main"
+                                   : info.outputLabel.indexOf("Out ") === 0 ? "output" : "bus"
     readonly property bool missing: info !== null && info.outputMissing === true
 
     readonly property string value: label.replace(/^Out /, "")
@@ -37,7 +41,8 @@ SButton {
     bold: false
     fontPx: Theme.textCaption
     elideMode: Text.ElideMiddle
-    text: compact ? "\u21E5 " + value : label
+    kindColour: kind === "main" ? Theme.solo : kind === "bus" ? Theme.automationPan : Theme.accent
+    text: compact ? (kind === "bus" ? value : label) : label
     Accessible.name: hint
     Hint { text: btn.compact || btn.missing ? btn.hint : "" }
     onClicked: sends.openOutputChooser(row)

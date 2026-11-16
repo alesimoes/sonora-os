@@ -31,7 +31,30 @@ std::string trimmed(const std::string& name) {
 QString IoSetupModel::pairText(int first, int width) const {
     const QString left = q(names_.name(IoSide::Output, static_cast<std::size_t>(first)));
     if (width == 1) return left;
+    const auto f = static_cast<std::size_t>(first);
+    // Unrenamed outputs read as the number pair, "Out 3-4", as the Out chooser does.
+    if (!names_.renamed(IoSide::Output, f) && !names_.renamed(IoSide::Output, f + 1)) {
+        return QStringLiteral("Out %1-%2").arg(first + 1).arg(first + 2);
+    }
     return left + QStringLiteral(" + ") + q(names_.name(IoSide::Output, static_cast<std::size_t>(first + 1)));
+}
+
+QVariantList IoSetupModel::buildBuses() const {
+    const Snapshot& s = doc_.snapshot();
+    QVariantList out;
+    int number = 1;
+    for (const Bus& b : s.edit->buses) {
+        if (b.hardware != kNoHardwareOut || b.implicit) continue;
+        int strips = 0;
+        for (const auto& t : s.edit->tracks) strips += t->output == b.id ? 1 : 0;
+        for (const Bus& other : s.edit->buses) strips += other.output == b.id ? 1 : 0;
+        QVariantMap m;
+        m[QStringLiteral("number")] = number++;
+        m[QStringLiteral("name")] = q(b.name);
+        m[QStringLiteral("strips")] = strips;
+        out << m;
+    }
+    return out;
 }
 
 void IoSetupModel::buildPaths(QVariantList& paths, QVariantList& pairs) const {

@@ -197,12 +197,19 @@ std::vector<SendDestination> SendController::output_choices(int strip) const {
     const std::string midi = "\"" + strip_name(strip) + "\" is a MIDI track; it has no audio output";
     const int now = output(strip);
     const Bus* path = output_path(strip);
-    out.push_back({kMaster, "Master", audio ? std::string() : midi});
-    out.back().current = now == kMaster;
+    // The Out chooser's order: the device's outputs (then named paths), the
+    // internal buses, the Main. An Aux Input track is reached through its bus.
+    std::vector<SendDestination> buses;
+    std::vector<SendDestination> named_paths;
+    // A path is itself the device's output; the model refuses to route one on.
+    const bool is_path = from_bus &&
+        e.buses[static_cast<std::size_t>(strip - track_count())].hardware != kNoHardwareOut;
     for (int b = 0; b < bus_count(); ++b) {
         const Bus& bus = e.buses[static_cast<std::size_t>(b)];
         if (bus.implicit) continue;
         SendDestination d{b, bus.name, {}};
+        // A named path is the device's output under its own name.
+        d.section = bus.hardware == kNoHardwareOut ? "bus" : "output";
         if (!audio) {
             d.refusal = midi;
         } else if (from_bus && bus.id == from) {
@@ -212,15 +219,13 @@ std::vector<SendDestination> SendController::output_choices(int strip) const {
                         "\": a feedback loop";
         }
         d.current = b == now;
-        out.push_back(std::move(d));
+        (d.section == "bus" ? buses : named_paths).push_back(std::move(d));
     }
-    // A path is itself the device's output; the model refuses to route one on.
-    const bool is_path = from_bus &&
-        e.buses[static_cast<std::size_t>(strip - track_count())].hardware != kNoHardwareOut;
     for (const HardwareEntry& h : hardware_entries(dev_)) {
         SendDestination d{-1, h.label, {}};
         d.hw_first = h.first;
         d.hw_width = h.width;
+        d.section = "output";
         if (!audio) {
             d.refusal = midi;
         } else if (is_path) {
@@ -229,6 +234,12 @@ std::vector<SendDestination> SendController::output_choices(int strip) const {
         d.current = path != nullptr && path->hardware == h.first && path->hardware_width == h.width;
         out.push_back(std::move(d));
     }
+    for (SendDestination& d : named_paths) out.push_back(std::move(d));
+    for (SendDestination& d : buses) out.push_back(std::move(d));
+    SendDestination master{kMaster, "Master", audio ? std::string() : midi};
+    master.section = "main";
+    master.current = now == kMaster;
+    out.push_back(std::move(master));
     return out;
 }
 

@@ -66,6 +66,9 @@ class IoSetupModel : public QObject {
     // the output paths in display order (implicit ones, made by an Out pick,
     // are not listed); `pair` is the first output from 0, `width` 1 or 2.
     Q_PROPERTY(QVariantList paths READ paths NOTIFY changed)
+    // [{number, name, strips}]: the aux buses (not output paths), numbered
+    // from 1, with how many strips feed each; the I/O Setup Bus tab.
+    Q_PROPERTY(QVariantList buses READ buses NOTIFY changed)
     // [{pair, width, text, taken, by}], one per start a path of `width` may
     // take on the opened outputs: `by` names the Master and the paths already
     // on those outputs (they add, so none is refused; `taken` stays false).
@@ -97,6 +100,7 @@ public:
     QVariantList outputs() const { return outputs_; }
     QVariantList tracks() const { return tracks_; }
     QVariantList paths() const { return paths_; }
+    QVariantList buses() const { return buses_; }
     QVariantList pairs() const { return pairs_; }
     QString refusal() const { return refusal_; }
 
@@ -145,6 +149,7 @@ private:
     QString inputText(int first, int channels) const;
     QString pairText(int first, int width) const;
     void buildPaths(QVariantList& paths, QVariantList& pairs) const;
+    QVariantList buildBuses() const;
     // The path at display row `row`, or null with `why` set.
     const model::Bus* pathAt(int row, std::string& why) const;
     bool pairProblem(int first, int width, std::string& why) const;
@@ -165,6 +170,7 @@ private:
     QVariantList outputs_;
     QVariantList tracks_;
     QVariantList paths_;
+    QVariantList buses_;
     QVariantList pairs_;
     QString refusal_;
     // While the window is open: an input unpatched, or the engine gone,

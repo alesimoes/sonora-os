@@ -63,6 +63,15 @@ Item {
                                      : picker.info.name.toUpperCase() + " RECORDS FROM")
                                   : ""
             }
+            // Pro Tools' input selector has an Input section and a Bus one;
+            // a track cannot take its input from a bus in the model, so only
+            // the Input section is offered.
+            Text {
+                objectName: "ioPickSectionInput"
+                color: Theme.textTertiary
+                font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
+                text: "INPUT"
+            }
             Grid {
                 columns: 3
                 spacing: Theme.space1
@@ -75,7 +84,8 @@ Item {
                         implicitHeight: 22
                         alignLeft: true
                         bold: false
-                        text: modelData.number + "  " + modelData.name
+                        // A number alone until I/O Setup gives the input a name.
+                        text: modelData.renamed ? modelData.number + "  " + modelData.name : modelData.name
                         active: picker.info !== null && picker.info.input === modelData.number - 1
                         // A stereo track cannot start where its pair would pass the last input.
                         available: picker.info === null

@@ -201,6 +201,7 @@ QVariantList SendModel::chooserItems() const {
         m.insert(QStringLiteral("hw"), d.hw_first);
         m.insert(QStringLiteral("width"), d.hw_width);
         m.insert(QStringLiteral("current"), d.current);
+        m.insert(QStringLiteral("section"), q(d.section));
         out.append(m);
     }
     return out;
