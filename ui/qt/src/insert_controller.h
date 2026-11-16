@@ -140,12 +140,15 @@ public:
     bool plugins_disabled() const { return alive_ && plugins_disabled_; }
 
     // --- the plugin chooser ---
-    // Every category a plugin declares, sorted; VST3's catch-all "Fx" is
-    // left out, as it groups nothing.
-    std::vector<std::string> categories() const;
-    // Indices into plugins(): in `category` (empty: all), whose name or
-    // vendor contains `search` (any case), by name.
-    std::vector<int> browse(const std::string& category, const std::string& search) const;
+    // The group headings (plugin_groups.h) that have a plugin to list on
+    // display track `track`, in display order. `show_all` also counts the
+    // plugins that do not fit it.
+    std::vector<std::string> categories(int track, bool show_all) const;
+    // Indices into plugins(), in group order and by name inside a group: the
+    // ones that fit `track` (or all of them with `show_all`), in `group`
+    // (empty: all) and whose name or vendor contains `search` (any case).
+    std::vector<int> browse(const std::string& group, const std::string& search, int track,
+                            bool show_all) const;
     // Why plugin `index` cannot go on display track `track`; empty when it can.
     std::string refusal(int index, int track) const;
 
@@ -215,6 +218,8 @@ private:
     // A strip as a TrackEdit: the track, or the return's or Master's chain
     // (model::bus_chain_track, master_chain_track), cached per edit state.
     const model::TrackEdit* track(int index) const;
+    // The chooser's one listing rule: fits the strip, or everything if show_all.
+    bool listed(const api::PluginInfo& p, int track, bool show_all) const;
     // The id an operation names strip `index` by (the Master: 0), and back.
     model::Id strip_id(int index) const;
     int strip_index(model::Id op_id) const;
