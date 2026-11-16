@@ -145,6 +145,8 @@ Rectangle {
         inputPickerLoader.item.openFor(field, x.stereo ? 2 : 1, x.input ?? -1,
                                        "Row " + (row + 1) + (x.stereo ? " records pairs from" : " records from"))
     }
+    // The Input chooser of row `row`, as a click on its field opens it.
+    function openInputsAt(row) { rowRepeater.itemAt(row)?.openInput() }
     function outputIndex(token) {
         for (let i = 0; i < outputs.length; ++i) if (outputs[i].token === token) return i
         return 0
@@ -272,7 +274,9 @@ Rectangle {
             selectionColor: Theme.selectionFill
             selectedTextColor: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textBody; features: { "tnum": 1 } }
-            onActiveFocusChanged: { dlg.shell.setTextEntry(activeFocus); if (activeFocus) selectAll() }
+            // The keys stay the dialog's while it is open, on the choices too:
+            // only close() hands them back to the key map.
+            onActiveFocusChanged: { dlg.shell.setTextEntry(activeFocus || dlg.visible); if (activeFocus) selectAll() }
             onTextEdited: fld.edited(text)
             Keys.onEscapePressed: dlg.close()
             Keys.onReturnPressed: dlg.accept()
@@ -332,6 +336,7 @@ Rectangle {
                 readonly property var rowSpec: dlg.rows[index]
                 function focusCount() { countField.input.forceActiveFocus() }
                 function focusInput() { inputField.forceActiveFocus() }
+                function openInput() { dlg.openInputs(index, inputField) }
                 spacing: dlg.gap
                 Field {
                     id: countField

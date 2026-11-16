@@ -27,14 +27,10 @@ const ShotRegistrar input{[] {
     s.apply = [](ShotContext& c) {
         c.model.invoke(QStringLiteral("track.select"), c.track);
         c.model.invoke(QStringLiteral("track.new"), -1);
-        QQuickItem* root = c.view.rootObject();
-        auto* panel = root->findChild<QQuickItem*>(QStringLiteral("newTracksPanel"));
+        auto* panel = c.view.rootObject()->findChild<QQuickItem*>(QStringLiteral("newTracksPanel"));
         if (panel == nullptr) return;
         panel->setProperty("rows", QVariantList{row("5", false, "Tom", -1), row("2", true, "Overhead", 6)});
-        auto* field = root->findChild<QQuickItem*>(QStringLiteral("newTracksInput1"));
-        if (field == nullptr) return;
-        QMetaObject::invokeMethod(panel, "openInputs", Q_ARG(QVariant, 1),
-                                  Q_ARG(QVariant, QVariant::fromValue(static_cast<QObject*>(field))));
+        QMetaObject::invokeMethod(panel, "openInputsAt", Q_ARG(QVariant, 1));
     };
     return s;
 }()};

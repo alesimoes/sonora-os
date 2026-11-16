@@ -405,7 +405,7 @@ int test_window() {
     for (const char ch : {'K','i','c','k'}) QTest::keyClick(&view, ch);
     CHECK(panel->property("spec").toString().startsWith(QStringLiteral("2:mono:audio:master:Kick:auto,")));
     // The input column reads where each row would land.
-    CHECK(named(root, QStringLiteral("newTracksInput0"))->property("text").toString() == QStringLiteral("In 4"));
+    CHECK(named(root, QStringLiteral("newTracksInput0"))->property("text").toString() == QStringLiteral("In 4…"));
     // At 100% and 200% the picture shows no overlap; SONORA_NTD_PNG saves it.
     if (const QByteArray png = qgetenv("SONORA_NTD_PNG"); !png.isEmpty()) view.grabWindow().save(QString::fromLocal8Bit(png));
 
