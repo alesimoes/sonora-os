@@ -6,7 +6,7 @@ machine that records and a machine that drops samples.
 | File | Installed to | Purpose |
 |---|---|---|
 | `limits-audio.conf` | `/etc/security/limits.d/95-audio.conf` | RT priority and locked memory for the `audio` group |
-| `pipewire-sonora.conf` | `/etc/pipewire/pipewire.conf.d/99-sonora.conf` | Pins the rate and the quantum |
+| `pipewire-sonora.conf` | `/etc/pipewire/pipewire.conf.d/99-sonora.conf` | Pins the quantum; 48000 by default, the session rates allowed |
 | `wireplumber-sonora.conf` | `/etc/wireplumber/wireplumber.conf.d/99-sonora.conf` | Pro Audio profile, no remembered state, and the UMC1820 rule (no suspend-on-idle, period 128); `brain/research/umc1820-profile.md`, `tools/test-umc-profile.sh` |
 | `sysctl-sonora.conf` | `/etc/sysctl.d/99-sonora.conf` | Kernel knobs that affect latency |
 
@@ -29,8 +29,13 @@ busy USB or network interrupt runs ahead of the audio thread.
 **Pinned quantum and rate** — the quantum is our block size. If PipeWire
 renegotiates it mid-session, latency compensation shifts under a take in
 progress, and since ADR-0007 M2 the engine ends the take. min, max and default
-are all 128 and the only allowed rate is 48000; `node.rules` and
-`settings.check-*` stop clients from forcing anything else. Every route tried,
+are all 128 and the graph runs at 48000; `node.rules` and
+`settings.check-*` stop clients from forcing anything else. The allowed rates
+are the session rates (44100, 48000, 88200, 96000) since ADR-0270: opening a
+session at another rate has the engine write `clock.force-rate` to the
+settings metadata, between takes, and start again at it, as Pro Tools moves
+the interface to the session's rate. The engine lets the force go when it
+quits. Every route tried,
 and the two that still get through, are in `brain/research/quantum-pin.md`;
 `tools/test-quantum-pin.sh` re-runs them. After editing any file here, run
 `tools/sync-audio-stack.sh` so the image gets the same copy.
@@ -40,6 +45,29 @@ exists. In the default profile a card is a stereo pair, so a Behringer UMC1820
 offers two channels and the other sixteen are not visible to the engine at all:
 not silent, not an error, absent. Pro Audio exposes every channel as its own
 port with nothing in the signal path.
+
+## A development machine's PipeWire (not the image)
+
+On a desktop the engine runs against the distribution's PipeWire, and the
+session-rate switch (ADR-0270) moves that graph too. A stock PipeWire keeps
+`settings.check-rate` off, so `clock.force-rate` takes any rate the card
+offers. One that allows a single rate and checks it (`clock.allowed-rates =
+[ 48000 ]` with `settings.check-rate = true`) refuses the switch, and the
+interface holds the reason ("the audio server stayed at 48000 Hz"). To allow
+the session rates for your user, without touching the system files:
+
+    mkdir -p ~/.config/pipewire/pipewire.conf.d
+    cat > ~/.config/pipewire/pipewire.conf.d/90-sonora-rates.conf <<'EOF'
+    context.properties = {
+        default.clock.allowed-rates = [ 44100 48000 88200 96000 ]
+    }
+    EOF
+    systemctl --user restart pipewire pipewire-pulse wireplumber
+
+Remove the file and restart the same units to go back. Check what the server
+runs with `pw-metadata -n settings 0`; `pw-metadata -n settings 0
+clock.force-rate 0` lets a force go by hand if an engine was killed while it
+held one.
 
 ## Runtime tuning (installed system)
 

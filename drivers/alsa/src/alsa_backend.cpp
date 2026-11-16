@@ -377,11 +377,10 @@ int AlsaBackend::connect_inputs_in_order() {
         if (!d.streaming) return 0;
     }
     const uint32_t channels = d.info.in_channels;
-    if (channels < d.config.inputs) {
-        d.complain(std::to_string(channels) + " capture channels for " +
-                   std::to_string(d.config.inputs) + " tracks; tracks " +
-                   std::to_string(channels + 1) + " and above will be silent.");
-    } else if (channels > d.config.inputs) {
+    // Fewer channels than inputs is the normal case: the engine registers
+    // its track capacity (ADR-0271), and the inputs past the card's are
+    // silence nobody is asked to record.
+    if (channels > d.config.inputs) {
         d.complain(std::to_string(channels) + " capture channels but only " +
                    std::to_string(d.config.inputs) + " tracks; channels " +
                    std::to_string(d.config.inputs + 1) + " and above are not being recorded.");

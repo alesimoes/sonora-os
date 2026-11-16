@@ -25,6 +25,13 @@ namespace sonora::api::conformance {
 
 namespace {
 
+// The tracks a fresh engine's document has: one per input. track_count is
+// the engine's capacity (ADR-0271); an engine before that sent no
+// input_count apart from its tracks.
+uint32_t document_tracks(const Hello& h) {
+    return h.input_count != 0 && h.input_count < h.track_count ? h.input_count : h.track_count;
+}
+
 constexpr uint64_t kStepNs = 2'000'000;
 // Long enough for a real engine's control thread and publisher under a
 // sanitizer; a fake answers on the first poll.
@@ -293,7 +300,8 @@ int check_arming(Rig& rig) {
         int go() {
             Session s;
             EXPECT(s.open(rig_), "connect failed: " + s.error);
-            const uint32_t n = s.engine->hello().track_count;
+            // An engine track past the document's is not armable (ADR-0271).
+            const uint32_t n = document_tracks(s.engine->hello());
             StateView& v = s.engine->state();
             CommandReply r;
             EXPECT(s.await(rig_, s.command("track.toggle_arm"), r), "no reply");
@@ -1442,7 +1450,7 @@ int check_mix(Rig& rig) {
             // A session without the last track: that engine track keeps its
             // fader and mute, since until the plan swap the old plan still
             // plays it there, and a muted track must not come up at unity.
-            const uint32_t last = s.engine->hello().track_count - 1;
+            const uint32_t last = document_tracks(s.engine->hello()) - 1;
             const model::Id last_id = s.replica.current().edit->tracks[last]->id;
             model::SetMix quiet{*s.replica.current().mix.find(last_id)};
             quiet.mix.gain_db = -6.0f;
@@ -2168,9 +2176,9 @@ int check_track_structure(Rig& rig) {
             EXPECT(s.until(rig_, [&]() { return s.replica.synced(); }),
                    "no snapshot after connect: " + s.replica_error);
             StateView& v = s.engine->state();
-            const uint32_t n = s.engine->hello().track_count;
+            const uint32_t n = document_tracks(s.engine->hello());
             EXPECT(n >= 3, "the suite needs three tracks");
-            EXPECT(s.replica.current().edit->tracks.size() == n, "not one track per engine track");
+            EXPECT(s.replica.current().edit->tracks.size() == n, "not one track per input");
             CommandReply r;
 
             model::AddTrack add;
@@ -2180,9 +2188,21 @@ int check_track_structure(Rig& rig) {
             add.playlist_name = "One more.01";
             add.mix.input = {0};
             EXPECT(s.await(rig_, apply(s, add), r), "no reply");
-            EXPECT(r.result == DispatchResult::Failed &&
-                       mentions(r.message, "delete a track before adding another"),
-                   "a track past the engine's count was accepted");
+            if (n < s.engine->hello().track_count) {
+                // Room in the engine's capacity (ADR-0271): accepted, and
+                // undone, so the rest starts from the inputs' tracks.
+                EXPECT(r.result == DispatchResult::Ok, "a track within the capacity was refused: " +
+                                                           r.message);
+                EXPECT(s.await(rig_, step(s, ModelAction::Undo), r) &&
+                           r.result == DispatchResult::Ok,
+                       "undoing the added track failed: " + r.message);
+                EXPECT(s.until(rig_, [&]() { return order(s).size() == n; }),
+                       "the added track was not undone");
+            } else {
+                EXPECT(r.result == DispatchResult::Failed &&
+                           mentions(r.message, "delete a track before adding another"),
+                       "a track past the engine's count was accepted");
+            }
 
             const std::vector<model::Id> start = order(s);
             const model::Id t0 = start[0], t1 = start[1];
@@ -2525,8 +2545,8 @@ int check_model(Rig& rig) {
             // The replica starts from the whole document, unasked.
             EXPECT(s.until(rig_, [&]() { return s.replica.synced(); }),
                    "no snapshot after connect: " + s.replica_error);
-            EXPECT(s.replica.current().edit->tracks.size() == s.engine->hello().track_count,
-                   "the document's tracks are not the engine's");
+            EXPECT(s.replica.current().edit->tracks.size() == document_tracks(s.engine->hello()),
+                   "the document's tracks are not one per input");
             const uint64_t rev0 = s.replica.current().revision;
 
             model::AddMarker add;
@@ -3647,10 +3667,12 @@ int check_inputs_missing(Rig& rig) {
             Session s;
             EXPECT(s.open(rig_), "connect failed: " + s.error);
             StateView& v = s.engine->state();
-            const uint32_t n = s.engine->hello().track_count;
+            // The interface's channels: at least the document's tracks, and
+            // the engine registers its capacity (ADR-0271).
+            const uint32_t n = document_tracks(s.engine->hello());
             EXPECT(s.until(rig_, [&]() {
                        const TransportSnapshot t = v.transport();
-                       return t.inputs_connected == n && (t.health_flags & kHealthNoInputs) == 0;
+                       return t.inputs_connected >= n && (t.health_flags & kHealthNoInputs) == 0;
                    }),
                    "the inputs are not connected at the start");
             if (!rig_.set_inputs_present(*s.engine, false)) {
@@ -3673,7 +3695,7 @@ int check_inputs_missing(Rig& rig) {
             EXPECT(s.until(rig_, [&]() {
                        const EngineEvent* e = s.last_event(EventKind::InputsMissing);
                        const TransportSnapshot t = v.transport();
-                       return e != nullptr && e->text.empty() && t.inputs_connected == n &&
+                       return e != nullptr && e->text.empty() && t.inputs_connected >= n &&
                               (t.health_flags & kHealthNoInputs) == 0;
                    }),
                    "the inputs came back and the interface was not told");

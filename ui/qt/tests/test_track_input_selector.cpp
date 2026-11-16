@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The track's input picked where the track is: TrackInputButton (the Edit
+// header and the Mix strip wear it) and InputPicker (the one list, I/O Setup
+// uses it too) loaded offscreen against one IoSetupModel shared by two
+// "windows". The rules stay in IoSetupModel::setTrackInput; these tests pin
+// that both paths reach it, that audio tracks alone have a button, and that a
+// change in one window reads in the other.
+#include <QGuiApplication>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QTemporaryDir>
+#include <QVariantMap>
+#include <cstdio>
+#include <vector>
+
+#include "io_names.h"
+#include "io_setup_model.h"
+#include "peak_source.h"
+#include "register_types.h"
+#include "session_model.h"
+#include "timeline_document.h"
+#include "sonora/model/operations.h"
+
+using namespace sonora;
+using namespace sonora::ui;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            return 1;                                                            \
+        }                                                                        \
+    } while (0)
+
+namespace {
+
+constexpr int kInputs = 18;
+constexpr int kStereo = 4;
+constexpr int kMidi = 5;
+
+struct Rig {
+    ModelDocument doc{make_empty_session(4, 48000)};
+    SyntheticPeakSource peaks{48000, 120.0};
+    SessionModel session{doc, peaks, true};
+    IoSetupModel io{doc, session};
+    bool recording = false;
+    std::vector<bool> armed = std::vector<bool>(8, false);
+    QTemporaryDir dir;
+
+    Rig() {
+        io.setEngine([]() { return kInputs; }, []() { return 2; }, [this]() { return recording; },
+                     [this](int i) { return i >= 0 && i < 8 && armed[static_cast<std::size_t>(i)]; });
+        io.setNamesFile(io_names_path(dir.path().toStdString()));
+        add(model::TrackKind::Audio, 2, {0, 1});
+        add(model::TrackKind::Midi, 0, {});
+    }
+    void add(model::TrackKind kind, std::uint16_t channels, std::vector<std::uint16_t> input) {
+        model::AddTrack t;
+        t.track = doc.reserve_id();
+        t.playlist = doc.reserve_id();
+        t.name = kind == model::TrackKind::Midi ? "Synth" : "Keys";
+        t.playlist_name = t.name + ".01";
+        t.kind = kind;
+        t.channels = channels;
+        t.mix.input = std::move(input);
+        std::string why;
+        doc.submit(t, why);
+        session.documentUpdated();
+    }
+    std::vector<std::uint16_t> input_of(int row) const {
+        const model::Snapshot& s = doc.snapshot();
+        return s.mix.find(s.edit->tracks[static_cast<std::size_t>(row)]->id)->input;
+    }
+};
+
+QQuickItem* named(QQuickItem* item, const QString& name) {
+    if (item->objectName() == name) return item;
+    for (QQuickItem* ch : item->childItems()) {
+        if (QQuickItem* f = named(ch, name)) return f;
+    }
+    return nullptr;
+}
+
+QQuickItem* make(QQmlEngine& engine, const char* file, QVariantMap props) {
+    QQmlComponent comp(&engine, QUrl(QStringLiteral("qrc:/sonora/qml/") + QString::fromLatin1(file)));
+    QObject* o = comp.createWithInitialProperties(props);
+    if (o == nullptr) std::fprintf(stderr, "%s\n", qPrintable(comp.errorString()));
+    return qobject_cast<QQuickItem*>(o);
+}
+
+QQuickItem* button(QQmlEngine& engine, Rig& r, int row) {
+    return make(engine, "TrackInputButton.qml",
+                {{"io", QVariant::fromValue(static_cast<QObject*>(&r.io))}, {"row", row}});
+}
+
+void click(QQuickItem* item) {
+    QMetaObject::invokeMethod(item, "clicked", Q_ARG(QVariant, QVariant()));
+}
+
+int audio_tracks_alone_have_a_button() {
+    Rig r;
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    for (int row = 0; row <= kStereo; ++row) {
+        QQuickItem* b = button(engine, r, row);
+        CHECK(b != nullptr);
+        CHECK(b->isVisible());
+        CHECK(b->property("available").toBool());
+        delete b;
+    }
+    QQuickItem* midi = button(engine, r, kMidi);
+    CHECK(midi != nullptr && !midi->isVisible());
+    delete midi;
+    // A row that does not exist (a bus, the Master) has none either.
+    QQuickItem* bus = button(engine, r, -1);
+    CHECK(bus != nullptr && !bus->isVisible());
+    delete bus;
+    // No engine: the button is there and disabled, not missing.
+    r.io.setEngine([]() { return -1; }, []() { return 0; }, []() { return false; }, [](int) { return false; });
+    r.io.refresh();
+    QQuickItem* b = button(engine, r, 0);
+    CHECK(b->isVisible() && !b->property("available").toBool());
+    delete b;
+    return 0;
+}
+
+int both_windows_read_one_model() {
+    Rig r;
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    QQuickItem* header = button(engine, r, 0);
+    QQuickItem* strip = button(engine, r, 0);
+    QQuickItem* pair_header = button(engine, r, kStereo);
+    QQuickItem* pair_strip = button(engine, r, kStereo);
+    CHECK(header && strip && pair_header && pair_strip);
+    CHECK(header->property("text").toString().startsWith(QStringLiteral("In 1")));
+
+    // Mono: one input; picked from the header's list.
+    QQuickItem* picker = make(engine, "InputPicker.qml",
+                              {{"io", QVariant::fromValue(static_cast<QObject*>(&r.io))}, {"notice", true},
+                               {"width", 800}, {"height", 600}});
+    CHECK(picker != nullptr);
+    QMetaObject::invokeMethod(picker, "open", Q_ARG(QVariant, QVariant::fromValue(header)), Q_ARG(QVariant, 0));
+    CHECK(picker->property("row").toInt() == 0);
+    QQuickItem* pick = named(picker, QStringLiteral("ioPick4"));
+    CHECK(pick != nullptr);
+    click(pick);
+    CHECK(picker->property("row").toInt() == -1);
+    CHECK(r.input_of(0) == std::vector<std::uint16_t>{4});
+    // The strip's button reads the change made from the header's.
+    CHECK(header->property("text").toString().startsWith(QStringLiteral("In 5")));
+    CHECK(strip->property("text").toString() == header->property("text").toString());
+
+    // Stereo: the first of the pair is picked, the next goes with it.
+    QMetaObject::invokeMethod(picker, "open", Q_ARG(QVariant, QVariant::fromValue(pair_strip)),
+                              Q_ARG(QVariant, kStereo));
+    click(named(picker, QStringLiteral("ioPick2")));
+    CHECK((r.input_of(kStereo) == std::vector<std::uint16_t>{2, 3}));
+    CHECK(pair_header->property("text").toString().startsWith(QStringLiteral("In 3-4")));
+    CHECK(pair_strip->property("text").toString() == pair_header->property("text").toString());
+
+    // The pair's list greys the last input, which has no neighbour; the
+    // model refuses it with I/O Setup's words either way.
+    QMetaObject::invokeMethod(picker, "open", Q_ARG(QVariant, QVariant::fromValue(pair_header)),
+                              Q_ARG(QVariant, kStereo));
+    CHECK(!named(picker, QStringLiteral("ioPick17"))->property("available").toBool());
+    CHECK(named(picker, QStringLiteral("ioPick16"))->property("available").toBool());
+    click(named(picker, QStringLiteral("ioPick16")));
+    CHECK((r.input_of(kStereo) == std::vector<std::uint16_t>{16, 17}));
+    CHECK(!r.io.setTrackInput(kStereo, 17));
+    CHECK(r.io.refusal().contains(QStringLiteral("has only 0 after it")));
+    CHECK((r.input_of(kStereo) == std::vector<std::uint16_t>{16, 17}));
+    delete picker;
+    delete header;
+    delete strip;
+    delete pair_header;
+    delete pair_strip;
+    return 0;
+}
+
+int a_take_in_progress_refuses_and_the_notice_holds() {
+    Rig r;
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    QQuickItem* b = button(engine, r, 1);
+    QQuickItem* picker = make(engine, "InputPicker.qml",
+                              {{"io", QVariant::fromValue(static_cast<QObject*>(&r.io))}, {"notice", true},
+                               {"width", 800}, {"height", 600}});
+    CHECK(b && picker);
+    // As a window hosts it: a parentless item has no effective visibility.
+    QQuickWindow window;
+    window.resize(800, 600);
+    picker->setParentItem(window.contentItem());
+    window.show();
+    r.recording = true;
+    r.armed[1] = true;
+    const std::vector<std::uint16_t> before = r.input_of(1);
+    QMetaObject::invokeMethod(picker, "open", Q_ARG(QVariant, QVariant::fromValue(b)), Q_ARG(QVariant, 1));
+    click(named(picker, QStringLiteral("ioPick9")));
+    CHECK(r.input_of(1) == before);
+    CHECK(r.io.refusal().contains(QStringLiteral("change its input after the take")));
+    // Held on screen, not a 2.5 s line: the notice is shown by the picker
+    // until it is dismissed.
+    QQuickItem* notice = named(picker, QStringLiteral("inputRefusal"));
+    CHECK(notice != nullptr && notice->isVisible());
+    click(named(picker, QStringLiteral("inputRefusalClose")));
+    CHECK(r.io.refusal().isEmpty());
+    delete picker;
+    delete b;
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    register_types();
+    if (audio_tracks_alone_have_a_button() != 0) return 1;
+    if (both_windows_read_one_model() != 0) return 1;
+    if (a_take_in_progress_refuses_and_the_notice_holds() != 0) return 1;
+    std::printf("test_track_input_selector: all passed\n");
+    return 0;
+}
