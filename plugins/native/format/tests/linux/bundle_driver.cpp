@@ -78,6 +78,7 @@
 #include <new>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "lv2/atom-forge.h"
@@ -134,6 +135,12 @@ constexpr int kBlocks = 64;
 // output port beside the event input (DISTRHO_LV2_USE_EVENTS_OUT).
 bool g_state_ports = false;
 bool g_memoryless = false;  // --memoryless 1, see carries_state()
+// --state-param INDEX=VALUE (repeatable): a plain value for the processor's
+// parameter INDEX (its Descriptor index, bypass = 0), applied to every
+// instance the driver makes, so a processor whose defaults leave no signal
+// memory (a flat EQ, a compressor below its threshold) still gives the
+// "the burst left state that reset() cleared" check something to see.
+std::vector<std::pair<uint32_t, double>> g_state_params;
 // --telemetry 1: the processor publishes through native::Telemetry, so the
 // host's hand-over (sonora_host_telemetry_take) must land in its block.
 bool g_telemetry = false;
@@ -266,6 +273,24 @@ struct Vst3 {
             }
         }
         return got_bypass && got_cont;
+    }
+
+    // g_state_params as one-point queues for a process() call: DPF's VST3
+    // processor takes values from the host's input parameter changes, not
+    // from the controller. `queues` is what Changes points at.
+    std::vector<Queue> queues;
+    bool state_param_queues() {
+        queues.clear();
+        queues.reserve(g_state_params.size());
+        for (const auto& [index, plain] : g_state_params) {
+            // DPF's VST3 controller lists the latency output first, so the
+            // Descriptor's parameter k is controller parameter k + 1.
+            v3_param_info pi{};
+            if (v3_cpp_obj(ctrl)->get_parameter_info(ctrl, static_cast<int32_t>(index) + 1, &pi) != V3_OK)
+                return false;
+            queues.push_back({&kQueueVt, pi.param_id, 0, v3_cpp_obj(ctrl)->plain_parameter_to_normalised(ctrl, pi.param_id, plain)});
+        }
+        return true;
     }
 
     void close() {
@@ -817,13 +842,22 @@ Vst3Render vst3_render_changed(const char* path, double rate0, int32_t max0, int
         if (v3_cpp_obj(p.comp)->set_active(p.comp, on) != V3_OK) return false;
         return !on || v3_cpp_obj(p.proc)->set_processing(p.proc, true) == V3_OK;
     };
-    if (!p.open(path) || !p.setup(rate0, max0) || !active(true)) {
+    if (!p.open(path) || !p.setup(rate0, max0) || !p.state_param_queues() || !active(true)) {
         p.close();
         return r;
     }
     Block b(max0 > max1 ? max0 : max1, p);
-    drive(b, kLoud);
     bool ok = true;
+    if (!p.queues.empty()) {
+        // g_state_params, handed over in the first block of silence, then
+        // silence enough (20 ms smoothing) that every instance, fresh or
+        // after a burst, has them settled before the signal starts; silence
+        // leaves the processor's state at zero.
+        Changes state{&kChangesVt, p.queues.data(), static_cast<int32_t>(p.queues.size())};
+        drive(b, 0.0f);
+        for (int k = 0; k < 16; ++k) ok = ok && b.run(p, max0, k == 0 ? &state : nullptr) == V3_OK;
+    }
+    drive(b, kLoud);
     for (int k = 0; k < burst; ++k) ok = ok && b.run(p, max0, nullptr) == V3_OK;
     switch (how) {
     case Change::None: break;
@@ -1048,6 +1082,7 @@ struct Lv2Instance {
     alignas(8) std::uint8_t events_out[1024] = {};
     float latency_out = 0.0f;
     StateHost own_host;
+    std::vector<float> state_values;  // g_state_params' values, behind their ports
 
     Lv2Instance(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, double rate,
                 int32_t max, int32_t nom, StateHost* host = nullptr)
@@ -1098,6 +1133,15 @@ struct Lv2Instance {
         if (g_state_ports) {
             desc->connect_port(h, port + 1, events_out);
             desc->connect_port(h, port + 2, &latency_out);
+        }
+        // The parameter ports follow the latency output, in Descriptor order
+        // (bypass is port 0 of them): events in, events out and latency with
+        // state, the latency output alone without.
+        const uint32_t first_param = port + (g_state_ports ? 3u : 1u);
+        state_values.reserve(g_state_params.size());
+        for (const auto& [index, plain] : g_state_params) {
+            state_values.push_back(static_cast<float>(plain));
+            desc->connect_port(h, first_param + index, &state_values.back());
         }
         if (desc->activate != nullptr) desc->activate(h);
     }
@@ -1452,6 +1496,15 @@ int main(int argc, char** argv) {
     for (int i = 1; i + 1 < argc; i += 2) {
         if (std::strcmp(argv[i], "--state") == 0) g_state_ports = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--memoryless") == 0) g_memoryless = std::atoi(argv[i + 1]) != 0;
+        else if (std::strcmp(argv[i], "--state-param") == 0) {
+            char* eq = nullptr;
+            const unsigned long index = std::strtoul(argv[i + 1], &eq, 10);
+            if (eq == nullptr || *eq != '=') {
+                std::fprintf(stderr, "--state-param wants INDEX=VALUE, got %s\n", argv[i + 1]);
+                return 2;
+            }
+            g_state_params.emplace_back(static_cast<uint32_t>(index), std::strtod(eq + 1, nullptr));
+        }
         else if (std::strcmp(argv[i], "--telemetry") == 0) g_telemetry = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--uri") == 0) uri = argv[i + 1];
         else if (std::strcmp(argv[i], "--vst3") == 0) vst3 = argv[i + 1];
