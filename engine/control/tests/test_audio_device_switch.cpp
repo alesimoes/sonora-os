@@ -9,10 +9,12 @@
 // AudioDevices event, list and select over the wire, and a select kept as
 // the Preferences device without a pending restart.
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -272,10 +274,16 @@ public:
     api::AudioDeviceReport report() override {
         api::AudioDeviceReport r;
         r.sample_rate = 48000;
-        r.devices = {{"UMC1820 Pro", 18, 20, true}, {"Built-in Audio Pro", 2, 2, false}};
+        ++reports;
+        {
+            // The test thread fills it while the control thread asks.
+            std::lock_guard<std::mutex> lock(listed_mutex);
+            r.devices = listed;
+        }
         r.refused = refused;
         if (current.empty()) {
-            r.reason = "no audio device is connected";
+            r.reason = r.devices.empty() ? "no audio device is connected"
+                                         : "no audio device is chosen; pick one to record from";
         } else {
             r.state = api::AudioDeviceState::Running;
             r.current = current;
@@ -295,6 +303,14 @@ public:
         refused.clear();
         return true;
     }
+    void list(std::vector<api::AudioDeviceInfo> devices) {
+        std::lock_guard<std::mutex> lock(listed_mutex);
+        listed = std::move(devices);
+    }
+    std::atomic<int> reports{0};
+    std::mutex listed_mutex;
+    std::vector<api::AudioDeviceInfo> listed{{"UMC1820 Pro", 18, 20, true},
+                                             {"Built-in Audio Pro", 2, 2, false}};
     std::string current;
     std::string refused;
     int switches = 0;
@@ -415,6 +431,49 @@ void the_server_lists_and_selects() {
     fs::remove_all(dir, ec);
 }
 
+// A sound server that comes up after the engine: no device in use, and the
+// list empty at the start, then filled. The server says so on its own, with
+// no Refresh, so the interface's Preferences can fill and open; and says
+// nothing again while nothing changed.
+void a_late_list_is_announced() {
+    const fs::path dir = fresh("late_list");
+    SessionConfig cfg;
+    cfg.dir = (dir / "session").string();
+    cfg.track_count = 2;
+    Session session(cfg);
+    session.create_dirs();
+    FakeSwitch devices;
+    devices.list({});
+
+    EngineControlServer::Options opts;
+    opts.devices = &devices;
+    opts.housekeeping_period_ns = 1'000'000;
+    InProcessEngine engine(session, nullptr, opts);
+    std::string error;
+    CHECK(engine.connect(error));
+
+    api::Inbox in;
+    api::AudioDeviceReport r;
+    CHECK(until(engine, in, [&]() { return latest_devices(in, r); }));
+    CHECK(r.state == api::AudioDeviceState::None && r.devices.empty());
+
+    // The server looked again a few times, found the same: nothing said.
+    in.clear();
+    const int looked = devices.reports.load();
+    CHECK(until(engine, in, [&]() { return devices.reports.load() >= looked + 5; }));
+    engine.poll(in);
+    CHECK(!latest_devices(in, r));
+
+    devices.list({{"UMC1820 Pro", 18, 20, true}});
+    in.clear();
+    CHECK(until(engine, in, [&]() { return latest_devices(in, r); }));
+    CHECK(r.state == api::AudioDeviceState::None && r.devices.size() == 1);
+    CHECK(mentions(r.reason, "pick one"));
+    engine.shutdown();
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}
+
 }  // namespace
 
 int main() {
@@ -424,6 +483,7 @@ int main() {
     switch_while_running();
     refused_switch_keeps_the_device();
     the_server_lists_and_selects();
+    a_late_list_is_announced();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

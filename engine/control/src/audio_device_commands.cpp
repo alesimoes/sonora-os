@@ -44,8 +44,7 @@ bool EngineControlServer::select_audio_device(const std::string& device, std::st
         why = "a take is recording; stop it before changing the audio device";
         api::AudioDeviceReport r = opts_.devices->report();
         r.refused = why;
-        post_event(api::to_event(r));
-        audio_device_announced_ = r.current;
+        announce_audio_devices(r);
         return false;
     }
     const bool moved = opts_.devices->switch_to(device, why);
@@ -76,14 +75,31 @@ bool EngineControlServer::select_audio_device(const std::string& device, std::st
 
 void EngineControlServer::announce_audio_devices() {
     if (opts_.devices == nullptr) return;
-    const api::AudioDeviceReport r = opts_.devices->report();
+    announce_audio_devices(opts_.devices->report());
+}
+
+void EngineControlServer::announce_audio_devices(const api::AudioDeviceReport& r) {
     audio_device_announced_ = r.current;
-    post_event(api::to_event(r));
+    const api::EngineEvent e = api::to_event(r);
+    audio_device_text_ = e.text;
+    post_event(e);
 }
 
 void EngineControlServer::follow_audio_device() {
     if (opts_.devices == nullptr) return;
-    if (opts_.devices->in_use() != audio_device_announced_) announce_audio_devices();
+    const std::string in_use = opts_.devices->in_use();
+    if (in_use != audio_device_announced_) {
+        announce_audio_devices();
+        return;
+    }
+    if (!in_use.empty()) return;
+    // With no device in use, the list is what the operator is waiting on: a
+    // sound server that came up after the engine (a slow boot with a webcam
+    // and an interface), a card plugged in. Announced only when it or the
+    // reason changes, so the interface's Preferences fills and opens on its
+    // own instead of showing an empty list until Refresh.
+    const api::AudioDeviceReport r = opts_.devices->report();
+    if (api::encode_audio_devices(r) != audio_device_text_) announce_audio_devices(r);
 }
 
 }  // namespace sonora

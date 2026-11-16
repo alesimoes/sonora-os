@@ -106,6 +106,9 @@ class PluginHosting;
 class PluginScanner;
 class SessionSaver;
 class Session;
+namespace api {
+struct AudioDeviceReport;
+}
 namespace backend {
 class AudioBackend;
 }
@@ -749,11 +752,15 @@ private:
     // The AudioDevices event, standing; `audio_devices_` keeps it for a
     // client that attaches later.
     void announce_audio_devices();
+    void announce_audio_devices(const api::AudioDeviceReport& report);
     // Announces again when the device in use changed underneath (the
-    // wiring layer's fallback, a device lost); every housekeeping period.
+    // wiring layer's fallback, a device lost), and, while none is in use,
+    // when the list or the reason changed; every housekeeping period.
     void follow_audio_device();
     std::string audio_devices_;
     std::string audio_device_announced_;
+    // The last announcement's report, encoded, to tell a changed list.
+    std::string audio_device_text_;
     // ModelAction::Load: refused (false, `why`) during a take, for a path
     // that is no session file, or a folder that cannot be entered; the old
     // session, document and folder then stay. `notices` are the entry's.
