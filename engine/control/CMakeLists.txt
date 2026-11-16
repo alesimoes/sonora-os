@@ -46,6 +46,7 @@ add_library(sonora_control STATIC
   src/sample_edit_parse.cpp
   src/sample_edit_pitch.cpp
   src/mix_planner.cpp
+  src/mix_planner_inserts.cpp
   src/space_measure.cpp
 )
 target_include_directories(sonora_control PUBLIC include)
