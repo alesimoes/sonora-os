@@ -85,7 +85,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_history_mix.cpp
-  src/edit_tracks.cpp
+  src/edit_tracks.cpp src/edit_tracks_new.cpp src/new_tracks_spec.h src/new_tracks_spec.cpp
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
   src/edit_markers.cpp
@@ -160,7 +160,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/io_names.h src/io_names.cpp
   src/io_setup_model.h src/io_setup_model.cpp src/io_setup_paths.cpp
   src/session_model_commands.cpp
-  src/session_model_commands_track.cpp
+  src/session_model_commands_track.cpp src/session_model_new_tracks.cpp
   src/session_model_commands_clip.cpp
   src/session_model_commands_comping.cpp
   src/session_model_commands_edit.cpp
@@ -227,7 +227,7 @@ set(SONORA_UI_QML_FILES
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
-  qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml
+  qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -415,6 +415,16 @@ target_compile_definitions(test_ui_tracks PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_tracks COMMAND test_ui_tracks)
 set_tests_properties(ui_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The New Tracks dialog and the confirmed multi-delete (ADR-0262): the row
+# spec, the input rule, rows as one undo step, the per-input action, a range
+# delete and the dialog in the real QML.
+add_executable(test_ui_new_tracks tests/test_new_tracks.cpp)
+target_link_libraries(test_ui_new_tracks PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_new_tracks PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_new_tracks COMMAND test_ui_new_tracks)
+set_tests_properties(ui_new_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The playlist selector (ADR-0026): new, duplicate, choose, rename, delete
 # unused, a take's armed track refused a switch, then the real QML.
