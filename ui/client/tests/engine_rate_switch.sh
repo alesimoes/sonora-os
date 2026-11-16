@@ -13,9 +13,11 @@ DIR="$3"
 [[ -e /proc/self/exe ]] || { echo "no /proc/self/exe: the restart needs Linux"; exit 77; }
 
 rm -rf "$DIR"
-mkdir -p "$DIR/home" "$DIR/run" "$DIR/sessions"
-SOCK="$DIR/run/engine.sock"
-export HOME="$DIR/home" XDG_RUNTIME_DIR="$DIR/run"
+mkdir -p "$DIR/home" "$DIR/sessions"
+# A socket path holds 107 bytes; a build tree's is often longer.
+RUN="$(mktemp -d "${TMPDIR:-/tmp}/sonora-rate.XXXXXX")"
+SOCK="$RUN/engine.sock"
+export HOME="$DIR/home" XDG_RUNTIME_DIR="$RUN"
 # Not inherited from the caller: this engine has forced nothing.
 unset SONORA_FORCED_RATE
 
@@ -27,6 +29,7 @@ cleanup() {
   for _ in $(seq 1 100); do kill -0 "$PID" 2>/dev/null || break; sleep 0.1; done
   kill -KILL "$PID" 2>/dev/null
   wait "$PID" 2>/dev/null
+  rm -rf "$RUN"
 }
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; echo "--- engine log"; cat "$DIR/engine.log"; exit 1; }

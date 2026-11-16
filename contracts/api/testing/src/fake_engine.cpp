@@ -1604,6 +1604,12 @@ void FakeEngine::handle(const std::string& bytes) {
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
             return;
         }
+        if (rate_switch_enabled_ && r.command == kCommandSwitchRate) {
+            std::string why;
+            const bool ok = rate_switch_command(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
         const auto& ids = engine_commands();
         if (std::find(ids.begin(), ids.end(), r.command) == ids.end()) {
             reply(r.seq, DispatchResult::NotImplemented, "");
@@ -2026,7 +2032,6 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     }
     if (id == kCommandOpenPluginEditor || id == kCommandClosePluginEditor) return editor_command(r, why);
     if (id == "audio.device.list" || id == "audio.device.select") return audio_device_command(r, why);
-    if (id == kCommandSwitchRate) return rate_switch_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {
         if (offered_.empty()) {
