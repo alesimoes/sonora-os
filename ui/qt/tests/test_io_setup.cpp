@@ -398,7 +398,8 @@ int a_new_session_is_written_once_the_engine_has_it() {
     CHECK(QFileInfo::exists(file));
     CHECK(r.session.sessionFile() == file);
     CHECK(!r.session.dirty());
-    CHECK(r.doc.snapshot().edit->tracks.size() == 4);
+    // Master only: the operator makes the tracks (session.empty_default).
+    CHECK(r.doc.snapshot().edit->tracks.empty());
     // The name is taken now.
     const QString again = r.session.newSession(QStringLiteral("Song"), false);
     CHECK(again.contains(QStringLiteral("already in")));

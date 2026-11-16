@@ -69,6 +69,7 @@ Rectangle {
             shell: root.shell
             session: root.session
             io: root.io
+            sends: root.sends
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)

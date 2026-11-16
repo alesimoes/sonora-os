@@ -140,6 +140,10 @@ if(UNIX)
   add_executable(test_active_folder tests/test_active_folder.cpp)
   target_link_libraries(test_active_folder PRIVATE sonora_control)
   add_test(NAME active_folder COMMAND test_active_folder)
+  # A new session is Master only; a track made later records into its slot.
+  add_executable(test_empty_session tests/test_empty_session.cpp)
+  target_link_libraries(test_empty_session PRIVATE sonora_control)
+  add_test(NAME empty_session COMMAND test_empty_session)
 endif()
 
 # Consolidate's engine half (ADR-0031 §6): the rendered range, its file
