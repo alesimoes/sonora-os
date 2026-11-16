@@ -19,9 +19,12 @@ Rectangle {
     // Hide in the Mix window too: the shell forwards it to the Mix window.
     signal membersHidden(var members, bool hidden)
     readonly property var groups: session !== null ? session.groupList : []
-    width: open ? 168 : 16
+    // Closed it takes no width, so the Edit toolbar still fits 1280 px; its
+    // opener then sits over the empty corner left of the rulers.
+    width: open ? 168 : 0
+    z: 2
     color: Theme.panel
-    clip: true
+    clip: open
 
     function membersHiddenNow(members) {
         if (views === null || members.length === 0) return false
@@ -44,8 +47,8 @@ Rectangle {
     }
     SButton {
         objectName: "groupsListToggle"
-        x: list.open ? parent.width - width - Theme.space1 : 0
-        y: Theme.space1
+        x: list.open ? parent.width - width - Theme.space1 : Theme.space1
+        y: list.open ? Theme.space1 : 112
         implicitWidth: 14; implicitHeight: 18
         fontPx: Theme.textCaption
         text: list.open ? "◂" : "▸"

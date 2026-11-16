@@ -66,6 +66,8 @@ Rectangle {
         GroupsList {
             id: groupsList
             objectName: "groupsList"
+            // Open where the Edit window keeps room for it (Pro Tools' left column).
+            open: body.width >= 1600
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
             visible: root.session.window === "edit"
             session: root.session
