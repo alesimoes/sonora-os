@@ -83,7 +83,7 @@ public:
 signals:
     void changed();
     // The engine moved to another device than the one it reported before:
-    // an operator's pick, not the first report (ADR-0262 offers tracks then).
+    // an operator's pick, not the first report (ADR-0272 offers tracks then).
     void deviceSwitched();
 
 private:

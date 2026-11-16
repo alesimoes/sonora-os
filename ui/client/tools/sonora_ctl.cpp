@@ -5,7 +5,7 @@
 // control socket like any other (ADR-0007 §3).
 //
 //   sonora-ctl [--control-socket PATH] state
-//   sonora-ctl [--control-socket PATH] send COMMAND [TRACK]
+//   sonora-ctl [--control-socket PATH] send COMMAND [TRACK [ARGUMENT]]
 //   sonora-ctl [--control-socket PATH] take SECONDS
 //
 // `take` arms every track, records for SECONDS, stops, plays the take back
@@ -62,10 +62,11 @@ bool await_reply(sonora::client::SocketEngine& e, uint64_t seq, sonora::api::Com
 }
 
 sonora::api::CommandReply run(sonora::client::SocketEngine& e, const std::string& command,
-                              int32_t target = -1) {
+                              int32_t target = -1, const std::string& argument = std::string()) {
     sonora::api::CommandRequest r;
     r.command = command;
     r.target = target;
+    r.argument = argument;
     sonora::api::CommandReply reply;
     if (!await_reply(e, e.send(r), reply)) {
         reply.result = sonora::DispatchResult::Failed;
@@ -86,6 +87,8 @@ void print_state(sonora::client::SocketEngine& e) {
                 f.tracks.size(), armed, t.xruns, t.overruns, t.health_flags,
                 t.inputs_connected, static_cast<unsigned long long>(t.heartbeat),
                 e.state().engine_alive(now_ns()) ? 1 : 0);
+    // Its own line: scripts that read STATE keep its fields as they were.
+    std::printf("HELLO rate=%u buffer=%u\n", e.hello().sample_rate, e.hello().buffer_frames);
 }
 
 template <typename Pred>
@@ -194,7 +197,7 @@ int main(int argc, char** argv) {
     }
     if (i >= argc) {
         std::fprintf(stderr,
-                     "usage: sonora-ctl [--control-socket PATH] state | send COMMAND [TRACK]"
+                     "usage: sonora-ctl [--control-socket PATH] state | send COMMAND [TRACK [ARGUMENT]]"
                      " | take SECONDS\n");
         return 2;
     }
@@ -214,8 +217,10 @@ int main(int argc, char** argv) {
     }
     if (verb == "send" && i < argc) {
         const std::string command = argv[i++];
-        const int32_t target = i < argc ? std::atoi(argv[i]) - 1 : -1;
-        const auto r = run(engine, command, target);
+        // TRACK 0 is none, for a command that takes only an argument.
+        const int32_t target = i < argc ? std::atoi(argv[i++]) - 1 : -1;
+        const std::string argument = i < argc ? argv[i] : "";
+        const auto r = run(engine, command, target < 0 ? -1 : target, argument);
         std::printf("REPLY %s %s\n", sonora::dispatch_result_text(r.result), r.message.c_str());
         return r.result == sonora::DispatchResult::Ok ? 0 : 1;
     }

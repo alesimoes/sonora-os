@@ -1,4 +1,4 @@
-# ADR-0262: The New Tracks dialog and confirmed multi-delete
+# ADR-0272: The New Tracks dialog and confirmed multi-delete
 
 Status: Accepted (2026-11-15; plan ui.new_tracks_dialog)
 

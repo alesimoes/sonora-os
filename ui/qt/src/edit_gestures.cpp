@@ -52,6 +52,8 @@ Hit EditController::hit(double x, double y) const {
     const bool top = y - view_.y_of_track(i) < view_.row_h(i) / 4;
     if (top && x - x0 <= corner) h.zone = HitZone::FadeIn;
     else if (top && x1 - x <= corner) h.zone = HitZone::FadeOut;
+    else if (tool_ == Tool::Smart && !top && y - view_.y_of_track(i) >= view_.row_h(i) / 2 &&
+             cut_zone(i, *r, x, x0, x1)) h.zone = HitZone::Crossfade;
     else if (x - x0 <= edge) h.zone = HitZone::TrimStart;
     else if (sel_.region == r->id && tool_ == Tool::Smart && x1 - x <= edge &&
              y - view_.y_of_track(i) > view_.row_h(i) * 3 / 4) h.zone = HitZone::LoopHandle;
@@ -76,6 +78,7 @@ bool EditController::press(double x, double y, std::string& why) {
     const bool in_region = h.region != kNoId;
     switch (tool_) {
         case Tool::Smart:
+            if (h.zone == HitZone::Crossfade) return press_crossfade(h, x);
             if (h.zone == HitZone::TrimStart) kind = Drag::Kind::TrimStart;
             else if (h.zone == HitZone::LoopHandle) kind = Drag::Kind::Loop;
             else if (h.zone == HitZone::TrimEnd) kind = Drag::Kind::TrimEnd;
@@ -248,6 +251,7 @@ void EditController::move(double x, double y) {
             }
             break;
         }
+        case Drag::Kind::Crossfade: move_crossfade(x); break;
         case Drag::Kind::Swipe: {
             const Frames f = snapped(view_.frame_at(x));
             drag_.start = std::min(drag_.press_frame, f);
@@ -267,6 +271,7 @@ bool EditController::release(double x, double y, std::string& why) {
     drag_ = Drag{};
     if (d.kind == Drag::Kind::Point || d.kind == Drag::Kind::Stroke) return release_autolane(d, why);
     if (d.kind == Drag::Kind::Swipe) return release_swipe(d, why);
+    if (d.kind == Drag::Kind::Crossfade) return release_crossfade(d, why);
     // A click without a move still draws: one sample, where it was put.
     if (d.kind == Drag::Kind::Pencil) return release_pencil(d, why);
     if (d.kind == Drag::Kind::None || !d.moved) return true;
@@ -307,6 +312,7 @@ bool EditController::release(double x, double y, std::string& why) {
                 return false;
             }
             break;
+        case Drag::Kind::Crossfade:
         case Drag::Kind::Swipe:
         case Drag::Kind::Point:
         case Drag::Kind::Stroke:

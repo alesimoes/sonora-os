@@ -81,7 +81,7 @@ struct MixLayout {
     // output of its pair or kNoHardware. A path's return feeds a PathOut
     // sink, aligned with the Master, and not the BusSum. Null: none.
     const uint16_t* bus_hardware = nullptr;
-    // Per engine bus, the path's width: 1 mono, 2 stereo (ADR-0265). Null:
+    // Per engine bus, the path's width: 1 mono, 2 stereo (ADR-0273). Null:
     // every path is stereo.
     const uint8_t* bus_hardware_width = nullptr;
     // Insert chains on the returns and the Master (ADR-0244): one binding

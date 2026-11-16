@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The New Tracks dialog and the confirmed multi-delete (ADR-0262): the row
+// The New Tracks dialog and the confirmed multi-delete (ADR-0272): the row
 // spec and its refusals, the input rule (free channels, stereo pairs, a
 // device that runs out), rows as one undo step, aux inputs as buses, name
 // prefixes, the per-input action, a range delete that keeps its clips on

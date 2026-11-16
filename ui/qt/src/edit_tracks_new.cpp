@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The New Tracks dialog's controller side (ADR-0262): rows of audio tracks
+// The New Tracks dialog's controller side (ADR-0272): rows of audio tracks
 // and aux inputs made as one Compound.
 #include <algorithm>
 #include <memory>
@@ -139,7 +139,7 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
     std::vector<Member> members;
     std::vector<Id> added;
     // A device output is a path bus RouteToHardware finds or makes, so it is
-    // applied right after the tracks exist (a second undo step, ADR-0265).
+    // applied right after the tracks exist (a second undo step, ADR-0273).
     std::vector<std::pair<Id, std::pair<int, int>>> to_hardware;
     for (const NewTracksRow& row : spec.rows) {
         Id out = kMasterOutput;

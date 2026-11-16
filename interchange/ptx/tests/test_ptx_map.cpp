@@ -81,8 +81,13 @@ int main() {
         PtxDocument d = base_doc();
         d.tracks[0].regions[1].length_samples = 1500;  // overlaps the one at 1000
         Run r = run(d);
-        CHECK(!r.ok);
-        CHECK(r.err.find("overlap") != std::string::npos);
+        CHECK(r.ok);  // Pro Tools allows it: the later clip covers the earlier
+        std::string why;
+        CHECK(sonora::model::check_invariants(r.s, why));
+        const auto& pl = *r.s.edit->tracks[0]->playlists[0];
+        for (std::size_t i = 1; i < pl.regions.size(); ++i)
+            CHECK(pl.regions[i].position >= pl.regions[i - 1].end());
+        CHECK(pl.crossfades.size() <= 1);  // one when the earlier clip has handle
     }
     {
         PtxDocument d = base_doc();

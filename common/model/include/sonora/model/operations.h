@@ -578,7 +578,7 @@ struct SetOutput {
 // device's outputs from `first` (from 0, any channel) over `width`, 1 or 2,
 // or an ordinary aux bus again when `first` is kNoHardwareOut. A path's
 // output is the interface, so it leaves any bus it fed. It makes an implicit
-// path explicit. Paths may overlap one another and the Master (ADR-0265).
+// path explicit. Paths may overlap one another and the Master (ADR-0273).
 struct SetBusPath {
     Id bus = 0;
     std::string name;

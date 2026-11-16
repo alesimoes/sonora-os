@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Direct hardware outputs (ADR-0265): RouteToHardware as one undo step, the
+// Direct hardware outputs (ADR-0273): RouteToHardware as one undo step, the
 // implicit path it makes, shares and removes, the explicit path it prefers,
 // its refusals, and an implicit or mono path through the codec, the undo
 // window and the session file (format 30).
