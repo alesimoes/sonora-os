@@ -16,6 +16,7 @@
 #include "sonora/command.h"
 
 using namespace sonora::api;
+using sonora::DispatchResult;
 using sonora::api::testing::FakeEngine;
 
 namespace {
