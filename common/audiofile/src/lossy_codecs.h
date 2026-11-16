@@ -15,5 +15,8 @@ std::unique_ptr<LossyEncoder> make_opus_encoder(LossyByteSink& sink);
 #ifdef SONORA_HAVE_VORBIS
 std::unique_ptr<LossyEncoder> make_vorbis_encoder(LossyByteSink& sink);
 #endif
+#ifdef SONORA_HAVE_MP3
+std::unique_ptr<LossyEncoder> make_mp3_encoder(LossyByteSink& sink);
+#endif
 
 }  // namespace sonora

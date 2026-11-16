@@ -72,7 +72,8 @@ bool LossyRegistry::available(LossyCodec codec) const {
 
 std::unique_ptr<LossyEncoder> LossyRegistry::start(LossyCodec codec, LossyByteSink& sink,
                                                    uint32_t sample_rate, int channels,
-                                                   uint32_t bitrate, std::string& error) const {
+                                                   uint32_t bitrate, std::string& error,
+                                                   int vbr) const {
     if (!known(codec)) {
         error = "unknown lossy codec";
         return nullptr;
@@ -103,6 +104,10 @@ std::unique_ptr<LossyEncoder> LossyRegistry::start(LossyCodec codec, LossyByteSi
         return nullptr;
     }
     std::string why;
+    if (vbr != kLossyCbr && !encoder->set_vbr_quality(vbr, why)) {
+        error = std::string(info.name) + " " + why;
+        return nullptr;
+    }
     if (!encoder->open(sample_rate, channels, bitrate, why)) {
         error = std::string(info.name) + ": " + why;
         return nullptr;
