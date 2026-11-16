@@ -221,7 +221,8 @@ int test_unconnected_inputs_are_null_by_default() {
     Capture cap(20);
     CHECK(start(f, cap, 20, 0));
     CHECK(f.connect_inputs_in_order() == 18);
-    CHECK(f.last_warning().find("18 capture channels for 20 tracks") == 0);
+    // The engine registers its capacity; spare inputs are not a warning.
+    CHECK(f.last_warning().empty());
     f.run_blocks(1);
     CHECK(!cap.was_null[17]);
     CHECK(cap.was_null[18]);

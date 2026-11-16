@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // File > New Session (Pro Tools Reference Guide, Sessions): name, where it
-// goes, file type, sample rate and bit depth. Rate and depth are this
-// system's: the others are listed dimmed, and a click on one says why it
-// cannot be had here instead of making a session that would not use it
-// (SessionModel::newSessionChoices). A refused name keeps the dialog open
+// goes, file type, sample rate and bit depth. A rate other than this
+// system's starts the engine again at it (ADR-0270); one the engine cannot
+// switch to, and a depth other than this system's, are listed dimmed, and a
+// click on one says why it cannot be had here instead of making a session
+// that would not use it (SessionModel::newSessionChoices). A refused name keeps the dialog open
 // with the reason in it, held until the next try.
 import QtQuick
 import Sonora
@@ -13,7 +14,8 @@ Rectangle {
     id: dlg
     required property ShellModel shell
     required property SessionModel session
-    property var choices: ({ name: "", where: "", rates: [], depths: [] })
+    property var choices: ({ name: "", where: "", rate: 0, rates: [], depths: [] })
+    property int rate: 0
     property string problem
     property bool discard: false
 
@@ -27,6 +29,7 @@ Rectangle {
 
     function show() {
         choices = session.newSessionChoices()
+        rate = choices.rate
         problem = ""
         discard = false
         nameInput.text = choices.name
@@ -40,7 +43,7 @@ Rectangle {
         shell.setTextEntry(false)
     }
     function accept() {
-        const why = session.newSession(nameInput.text, discard)
+        const why = session.newSession(nameInput.text, discard, rate)
         if (why.length === 0) close()
         else problem = why
     }
@@ -141,7 +144,32 @@ Rectangle {
         Row {
             spacing: Theme.space2
             Label { anchors.verticalCenter: parent.verticalCenter; text: "Sample rate" }
-            Choices { objectName: "newSessionRates"; name: "newSessionRate"; items: dlg.choices.rates }
+            // One chosen of those lit; the session is made at it.
+            Row {
+                objectName: "newSessionRates"
+                spacing: Theme.space1
+                Repeater {
+                    model: dlg.choices.rates
+                    SButton {
+                        required property var modelData
+                        required property int index
+                        objectName: "newSessionRate" + index
+                        text: modelData.text
+                        implicitHeight: 24
+                        bold: false
+                        active: modelData.hz === dlg.rate
+                        available: modelData.on
+                        onClicked: {
+                            if (modelData.on) {
+                                dlg.rate = modelData.hz
+                                dlg.problem = ""
+                            } else {
+                                dlg.problem = modelData.text + ": " + modelData.why
+                            }
+                        }
+                    }
+                }
+            }
         }
         Row {
             spacing: Theme.space2

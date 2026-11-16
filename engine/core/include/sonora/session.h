@@ -206,7 +206,19 @@ struct SessionConfig {
     // The folder the session starts in; Session::folder() is the one in use.
     std::string dir;
     uint32_t sample_rate = 48000;
+    // The engine's track capacity, fixed for the session's life (ADR-0271):
+    // a document track plays and records on the engine track at its
+    // position, so a session or New Tracks past this many cannot play.
+    // Idle engine tracks cost the callback a few scalar stores each. The
+    // engine starts at 128 (--max-tracks); 8 here keeps tests and offline
+    // sessions small.
     int track_count = 8;
+    // The tracks an engine_document() starts with: one per capture channel
+    // found at start, or --tracks N. 0 or more than track_count: all of them.
+    int initial_tracks = 0;
+    int document_tracks() const {
+        return initial_tracks > 0 && initial_tracks < track_count ? initial_tracks : track_count;
+    }
     // Loudness (BS.1770) and true-peak on every track's meter, not only the
     // master's. Built with the session either way; off, a track meter is
     // peak only and costs almost nothing in the callback.
@@ -517,6 +529,20 @@ public:
     // thread; any thread sets it.
     bool input_only() const { return input_only_.load(std::memory_order_relaxed); }
     void set_input_only(bool on) { input_only_.store(on, std::memory_order_relaxed); }
+
+    // The engine tracks the document has (ADR-0271); the rest are idle
+    // capacity, and the callback meters no input for them. All of them
+    // until the control thread says otherwise.
+    uint32_t live_tracks() const { return live_tracks_.load(std::memory_order_relaxed); }
+    // A track that falls idle (a delete) would otherwise show its last
+    // peak for ever: nothing meters it again.
+    void set_live_tracks(uint32_t n) {
+        const uint32_t was = live_tracks_.exchange(n, std::memory_order_relaxed);
+        for (uint32_t i = n; i < was && i < tracks_.size(); ++i) {
+            tracks_[i]->take_peak();
+            reset_meter(static_cast<int>(i));
+        }
+    }
 
     // Monitor bus gain, linear. Mix state, ramped per block.
     void set_bus_gain(float g) { bus_gain_.store(g, std::memory_order_relaxed); }
@@ -1371,6 +1397,7 @@ private:
     // the take it starts can be seen.
     std::atomic<uint32_t> punch_passed_{0};
     std::atomic<bool> input_only_{false};
+    std::atomic<uint32_t> live_tracks_{0};
     // Whether the take the audio thread is in is a punch take: TrackPunch
     // applies to it. Set with the block's punch record, audio thread alone.
     bool take_punched_ = false;

@@ -45,6 +45,7 @@ void SessionModel::installCommands(CommandRegistry& local) {
     installTrackMenuCommands(local, simple);
     installNameCommands(local, simple);
     installClipCommands(local, simple);
+    installFadeCommands(local, simple);
     installCompingCommands(local, simple);
     installWindowCommands(local, simple);
     installEditCommands(local, simple);
