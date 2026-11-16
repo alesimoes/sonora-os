@@ -718,7 +718,10 @@ void PlaybackController::pump() {
         adopt_track_mix(*adopting_);
     }
 
-    if (!locate_sent_ && reader.resident() >= locate_gen_) {
+    // The playing plan at the target is what the locate lands on; a pending
+    // edit too large to sit beside it publishes after, at its own gate
+    // (ADR-0271).
+    if (!locate_sent_ && reader.playing_resident() >= locate_gen_) {
         if (session_.post_locate(locate_target_)) {
             locate_sent_ = true;
             sent_serial_ = locate_serial_;

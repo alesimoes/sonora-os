@@ -1154,10 +1154,12 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // Separate from the capture writer: a slow read never delays a drain.
     session.reader().start();
 
+    // The document's tracks, not the engine's capacity: an idle engine
+    // track would record a file no track shows (ADR-0271).
+    const auto armable = static_cast<std::size_t>(session.config().document_tracks());
     for (const int t : arm_tracks) {
-        if (static_cast<std::size_t>(t) >= session.tracks().size()) {
-            std::fprintf(stderr, "sonora: --arm %d: there are %zu tracks\n", t + 1,
-                         session.tracks().size());
+        if (static_cast<std::size_t>(t) >= armable) {
+            std::fprintf(stderr, "sonora: --arm %d: there are %zu tracks\n", t + 1, armable);
             return 2;
         }
     }

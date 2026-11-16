@@ -87,6 +87,12 @@ add_executable(test_disk_reader tests/test_disk_reader.cpp)
 target_link_libraries(test_disk_reader PRIVATE sonora_core)
 add_test(NAME disk_reader COMMAND test_disk_reader)
 
+# ADR-0271: the pool sized for 128 tracks lets a loop change and a locate
+# with an edit pending land.
+add_executable(test_reader_capacity tests/test_reader_capacity.cpp)
+target_link_libraries(test_reader_capacity PRIVATE sonora_core)
+add_test(NAME reader_capacity COMMAND test_reader_capacity)
+
 add_executable(test_playback_mix tests/test_playback_mix.cpp)
 target_link_libraries(test_playback_mix PRIVATE sonora_core)
 add_test(NAME playback_mix COMMAND test_playback_mix)

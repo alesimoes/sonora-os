@@ -534,7 +534,15 @@ public:
     // capacity, and the callback meters no input for them. All of them
     // until the control thread says otherwise.
     uint32_t live_tracks() const { return live_tracks_.load(std::memory_order_relaxed); }
-    void set_live_tracks(uint32_t n) { live_tracks_.store(n, std::memory_order_relaxed); }
+    // A track that falls idle (a delete) would otherwise show its last
+    // peak for ever: nothing meters it again.
+    void set_live_tracks(uint32_t n) {
+        const uint32_t was = live_tracks_.exchange(n, std::memory_order_relaxed);
+        for (uint32_t i = n; i < was && i < tracks_.size(); ++i) {
+            tracks_[i]->take_peak();
+            reset_meter(static_cast<int>(i));
+        }
+    }
 
     // Monitor bus gain, linear. Mix state, ramped per block.
     void set_bus_gain(float g) { bus_gain_.store(g, std::memory_order_relaxed); }

@@ -125,8 +125,48 @@ int test_idle_tracks_meter_nothing() {
     return 0;
 }
 
-// Both plans' windows for every track, the loop take's second window for
-// sixteen: at eight tracks that is the old 4 x tracks, at 128 about half.
+// Monitored input on every track: 128 engine tracks of which 4 are the
+// document's sound exactly as a 4-track engine does. The other 124 render
+// nothing, so they cost no per-frame work either.
+float monitored_output(int tracks, int live) {
+    sonora::SessionConfig cfg = config(tracks);
+    cfg.initial_tracks = live;
+    Session s(cfg);
+    for (const auto& t : s.tracks()) t->set_monitor(sonora::Track::Monitor::Input);
+    const Inputs in(static_cast<uint32_t>(tracks));
+    std::vector<float> l(kFrames), r(kFrames);
+    float* outs[2] = {l.data(), r.data()};
+    sonora::backend::AudioBlock block{};
+    block.inputs = in.ptrs.data();
+    block.input_count = static_cast<uint32_t>(in.ptrs.size());
+    block.outputs = outs;
+    block.output_count = 2;
+    block.nframes = kFrames;
+    sonora::backend::ProcessCallback& cb = s;
+    for (int b = 0; b < 64; ++b) cb.process(block);
+    return l[kFrames - 1] + r[kFrames - 1];
+}
+
+int test_idle_tracks_render_nothing() {
+    const float four = monitored_output(4, 4);
+    CHECK(four > 0.0f);
+    CHECK(monitored_output(128, 4) == four);
+    return 0;
+}
+
+// A track that falls idle (a delete) loses the peak it last showed.
+int test_idle_track_meter_clears() {
+    Session s(config(128));
+    const Inputs in(kInputs);
+    feed(s, in);
+    s.set_live_tracks(4);
+    CHECK(s.tracks()[3]->take_peak() == in.bufs[3][0]);
+    CHECK(s.tracks()[5]->take_peak() == 0.0f);
+    return 0;
+}
+
+// Three windows for every track, a fourth for sixteen: at eight tracks that
+// is ADR-0009's 4 x tracks.
 int test_pool_scales_with_two_windows_per_track() {
     const auto window_frames = static_cast<uint32_t>(kWindow * kRate) + kMaxBlock;
     const uint32_t per_track = (window_frames + kChunk - 1) / kChunk + 1;
@@ -135,7 +175,7 @@ int test_pool_scales_with_two_windows_per_track() {
         CHECK(s.reader().pool_chunks() == 4 * 8 * per_track + 16);
     }
     Session s(config(128));
-    CHECK(s.reader().pool_chunks() == (2 * 128 + 2 * 16) * per_track + 16);
+    CHECK(s.reader().pool_chunks() == (3 * 128 + 16) * per_track + 16);
     return 0;
 }
 
@@ -144,6 +184,8 @@ int test_pool_scales_with_two_windows_per_track() {
 int main() {
     if (test_last_track_records_any_input_without_allocating() != 0) return 1;
     if (test_idle_tracks_meter_nothing() != 0) return 1;
+    if (test_idle_track_meter_clears() != 0) return 1;
+    if (test_idle_tracks_render_nothing() != 0) return 1;
     if (test_pool_scales_with_two_windows_per_track() != 0) return 1;
     std::printf("track_capacity: ok\n");
     return 0;
