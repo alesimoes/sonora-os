@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // File > Import > Session... over the Edit window: the sessions folder with
-// a Pro Tools session, an AAF, an OMF and a MIDI file, the .ptx chosen, and
-// the formats line saying which readers this build has. The second picture
+// a Pro Tools session, an AAF, an OMF and a MIDI file, the .ptx chosen: the
+// compact sheet with source, format, name and location. The second picture
 // is a MIDI file converted and opened, with what came across and what
 // was dropped.
 #include <QDir>
@@ -45,6 +45,8 @@ ForeignImportModel* prepare(ShotContext& c, const QString& from) {
     dir.removeRecursively();
     const QString root = dir.path();
     c.session.setSessionsDir(root + QStringLiteral("/Sessions"));
+    // The picture is of our sheet, never of whatever dialog this machine's portal draws.
+    c.session.setNativeFileDialogAllowed(false);
     const QString usb = root + QStringLiteral("/Sessions/From the studio");
     for (const char* f : {"Strings overdub.ptx", "Album 1 mix.aaf", "Film reel 3.omf"})
         touch(usb + QLatin1Char('/') + QLatin1String(f));

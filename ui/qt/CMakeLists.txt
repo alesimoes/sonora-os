@@ -152,6 +152,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_import_model.h src/session_import_model.cpp
   src/session_import_adapters.h src/session_import_adapters.cpp
   src/foreign_import_model.h src/foreign_import_model.cpp
+  src/file_portal.h src/file_portal.cpp
   src/transport_model.h src/transport_model.cpp
   src/transport_varispeed.h src/transport_varispeed.cpp
   src/roll_drag.h src/roll_drag.cpp
@@ -179,6 +180,13 @@ sonora_ui_library(sonora_ui_session QT SOURCES
 )
 target_link_libraries(sonora_ui_session PUBLIC sonora_ui_edit sonora_ui_shell sonora_session_files
   sonora_interchange)
+# The desktop portal probe (file_portal.cpp); without QtDBus it answers no and
+# the panel keeps its own browser.
+find_package(Qt6 QUIET COMPONENTS DBus)
+if(TARGET Qt6::DBus)
+  target_link_libraries(sonora_ui_session PRIVATE Qt6::DBus)
+  target_compile_definitions(sonora_ui_session PRIVATE SONORA_UI_HAS_DBUS)
+endif()
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp

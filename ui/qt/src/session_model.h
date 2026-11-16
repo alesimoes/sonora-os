@@ -218,6 +218,8 @@ public:
     // Where File > Save puts a new session and File > Open looks
     // (session_files.h). Set before the first save.
     void setSessionsDir(const QString& dir) { sessions_dir_ = dir; }
+    // False under --kiosk: no portal there, so file choosers are our own.
+    void setNativeFileDialogAllowed(bool on) { native_file_dialog_allowed_ = on; }
     // The engine's record folder (ADR-0204 amendment of 2026-11-15), held:
     // new sessions are made and saved there, so File > Open and the unsaved
     // recordings look there as well as in the sessions folder.
@@ -910,6 +912,7 @@ private:
     const PeakSource& peaks_;
     bool synthetic_peaks_;
     QString sessions_dir_;
+    bool native_file_dialog_allowed_ = true;
     QString record_folder_;
     QString templates_dir_;
     QString engine_folder_;

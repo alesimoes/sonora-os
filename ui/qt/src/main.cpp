@@ -667,6 +667,7 @@ int main(int argc, char** argv) {
         synthetic_audio ? static_cast<const SampleSource*>(&synthetic_samples) : &file_samples);
     if (!a.opt.sessions_dir.isEmpty()) session.setSessionsDir(a.opt.sessions_dir);
     session.setPreferencesFile(default_preferences_file());
+    session.setNativeFileDialogAllowed(!a.opt.kiosk);
     document.on_refused = [&session](const std::string& why) {
         emit session.notice(QString::fromStdString(why));
     };
