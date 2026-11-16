@@ -76,6 +76,7 @@ Rectangle {
         property string what
         property var options: []
         property string current
+        width: parent.width
         spacing: Theme.space1
         Text {
             width: 96
@@ -84,16 +85,21 @@ Rectangle {
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
-        Repeater {
-            model: choice.options
-            SButton {
-                required property string modelData
-                objectName: "pref_" + choice.what + "_" + modelData
-                // on/off read like the other buttons; the stored value stays lowercase.
-                text: (modelData === "on" || modelData === "off") ? modelData.charAt(0).toUpperCase() + modelData.slice(1) : modelData
-                implicitWidth: 72; implicitHeight: 24
-                active: choice.current === modelData
-                onClicked: win.session.setPreference(choice.what, modelData)
+        // Wraps: Nudge's eight values are wider than the 440 px window.
+        Flow {
+            width: choice.width - 96 - choice.spacing
+            spacing: Theme.space1
+            Repeater {
+                model: choice.options
+                SButton {
+                    required property string modelData
+                    objectName: "pref_" + choice.what + "_" + modelData
+                    // on/off read like the other buttons; the stored value stays lowercase.
+                    text: (modelData === "on" || modelData === "off") ? modelData.charAt(0).toUpperCase() + modelData.slice(1) : modelData
+                    implicitWidth: 72; implicitHeight: 24
+                    active: choice.current === modelData
+                    onClicked: win.session.setPreference(choice.what, modelData)
+                }
             }
         }
     }
