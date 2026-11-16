@@ -15,12 +15,26 @@ Item {
     readonly property alias insertColumn: insertColumn
     readonly property alias outputButton: outputButton
     implicitHeight: outputButton.y + outputButton.height
+    // What the captions and the pre-fader marker take, so the strip can
+    // take it from the inserts' room and not from the fader.
+    readonly property real chrome: insertsHeader.height + sendsHeader.height + sendsHeader.anchors.topMargin
+                                   + outputHeader.height + outputHeader.anchors.topMargin
+
+    SectionHeader {
+        id: insertsHeader
+        objectName: strip.isBus ? "masterInsertsHeader" : "insertsHeader" + strip.track
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        label: "Inserts"
+        // Inserts sit before the fader: the marker the review asked for.
+        note: "pre-fader"
+        shown: insertArea.visible
+    }
 
     // --- inserts A to J, and the chain's delay ---
     Item {
         id: insertArea
         objectName: strip.isBus ? "masterInserts" : "inserts" + strip.track
-        anchors { left: parent.left; right: parent.right; top: parent.top
+        anchors { left: parent.left; right: parent.right; top: insertsHeader.bottom
                   leftMargin: Theme.space1; rightMargin: Theme.space1 }
         height: strip.insertsHeight
         visible: strip.inserts !== null && (strip.insertCount > 0 || strip.hiddenInserts > 0)
@@ -82,11 +96,21 @@ Item {
         }
     }
 
+    SectionHeader {
+        id: sendsHeader
+        objectName: strip.isBus ? "" : "sendsHeader" + strip.track
+        anchors { left: parent.left; right: parent.right; top: insertArea.bottom
+                  topMargin: 0 }
+        label: "Sends"
+        shown: sendArea.visible
+        note: strip.sends !== null && strip.sends.bank === 5 ? "F-J" : "A-E"
+    }
+
     // --- sends: five of A to J ---
     Item {
         id: sendArea
         objectName: strip.isBus ? "" : "sends" + strip.track
-        anchors { left: parent.left; right: parent.right; top: insertArea.bottom; topMargin: strip.sends === null ? 0 : Theme.space2
+        anchors { left: parent.left; right: parent.right; top: sendsHeader.bottom; topMargin: 0
                   leftMargin: Theme.space1; rightMargin: Theme.space1 }
         height: strip.sendsHeight
         visible: strip.sends !== null && strip.viewSends
@@ -126,13 +150,21 @@ Item {
         io: strip.io
         row: strip.isBus ? -1 : strip.track
     }
+    SectionHeader {
+        id: outputHeader
+        objectName: strip.isBus ? "masterOutputHeader" : "outputHeader" + strip.track
+        anchors { left: parent.left; right: parent.right; top: sendArea.bottom
+                  topMargin: 0 }
+        label: "Output"
+        shown: outputButton.visible
+    }
     SButton {
         id: outputButton
         objectName: strip.isBus ? "masterOutput" : "output" + strip.track
         readonly property var info: strip.sends !== null && !strip.isBus && strip.track < strip.sends.strips.length
                                     ? strip.sends.strips[strip.track] : null
-        anchors { left: parent.left; right: parent.right; top: sendArea.bottom
-                  topMargin: strip.viewIO ? Theme.space2 : 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
+        anchors { left: parent.left; right: parent.right; top: outputHeader.bottom
+                  topMargin: 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
         implicitHeight: strip.viewIO ? 16 : 0
         visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
         bold: false
