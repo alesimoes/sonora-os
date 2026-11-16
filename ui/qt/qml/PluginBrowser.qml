@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The plugin chooser, opened from an empty insert slot (or "Replace plugin"
-// on a full one). Categories on the left, as each plugin declares them;
-// search over name and vendor at the top; the list in the middle. A plugin
-// that cannot go on this track (wrong channel count, refused by the scan)
-// is listed dimmed with the reason, never hidden: the operator learns why
-// it is not there instead of wondering whether it was installed.
+// on a full one). Groups on the left (Dynamics, EQ, Reverb...; ADR-0249);
+// search over name and vendor at the top; the list in the middle, under a
+// heading per group. Only plugins that fit this track are listed: a mono
+// track shows mono plugins. "Show all formats" at the foot lists the rest
+// dimmed with the reason (wrong channel count, refused by the scan), so the
+// operator learns why one is not there instead of wondering whether it was
+// installed.
 //
 // Typing goes to the search field while it has focus (ShellModel's text
 // entry); Escape closes, Return takes the first plugin that fits.
@@ -154,7 +156,7 @@ Item {
             width: 136
             spacing: 2
             Text {
-                text: "CATEGORY"
+                text: "GROUP"
                 color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
             }
@@ -190,10 +192,21 @@ Item {
             id: list
             objectName: "pluginList"
             anchors { left: searchBox.left; right: searchBox.right; top: searchBox.bottom
-                      bottom: parent.bottom; topMargin: Theme.space2; bottomMargin: Theme.space4 }
+                      bottom: footer.top; topMargin: Theme.space2; bottomMargin: Theme.space2 }
             clip: true
             spacing: 2
             model: browser.entries
+            section.property: "group"
+            section.criteria: ViewSection.FullString
+            section.delegate: Text {
+                required property string section
+                width: list.width
+                height: 22
+                verticalAlignment: Text.AlignBottom
+                text: section.toUpperCase()
+                color: Theme.textTertiary
+                font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
+            }
             delegate: Rectangle {
                 id: row
                 required property var modelData
@@ -258,6 +271,28 @@ Item {
                 }
             }
         }
+        Row {
+            id: footer
+            anchors { left: searchBox.left; bottom: parent.bottom; bottomMargin: Theme.space3 }
+            spacing: Theme.space3
+            SButton {
+                objectName: "pluginShowAll"
+                implicitHeight: 24
+                bold: false
+                fontPx: Theme.textSmall
+                text: "Show all formats"
+                active: browser.inserts !== null && browser.inserts.showAllFormats
+                onClicked: browser.inserts.showAllFormats = !browser.inserts.showAllFormats
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: browser.inserts !== null && browser.inserts.showAllFormats
+                      ? "Dimmed plugins do not fit this track."
+                      : "Only plugins that fit this track are listed."
+                color: Theme.textTertiary
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            }
+        }
         Text {
             anchors.centerIn: list
             visible: browser.entries.length === 0
@@ -269,6 +304,7 @@ Item {
                   : browser.favouritesOnly && search.text.length === 0 && browser.category.length === 0
                     ? "No favourites yet: star a plugin to keep it here."
                   : search.text.length > 0 ? "No plugin matches \"" + search.text + "\"."
+                  : !browser.inserts.showAllFormats ? "No plugin fits this track. Show all formats lists the rest."
                   : "The engine found no plugins."
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textBody }

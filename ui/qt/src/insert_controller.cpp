@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_controller.h"
+#include "plugin_groups.h"
 
 #include <iterator>
 
@@ -53,9 +54,7 @@ std::string number(float v) {
     return buf;
 }
 
-std::string channels_text(uint32_t n) {
-    return n == 1 ? "mono" : n == 2 ? "stereo" : std::to_string(n) + "-channel";
-}
+std::string channels_text(uint32_t n) { return channels_word(n); }
 
 }  // namespace
 

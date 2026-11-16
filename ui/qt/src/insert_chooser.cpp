@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// InsertController's plugin chooser: what the catalog offers a track, and
-// why a plugin cannot go on it. Split from insert_controller.cpp to keep
-// that file's size down; no state of its own.
-#include "insert_controller.h"
-
+// InsertController's plugin chooser (ADR-0249): what the catalog offers a
+// track, grouped by kind, and why a plugin cannot go on it. Split from
+// insert_controller.cpp to keep that file's size down; no state of its own.
 #include <algorithm>
 #include <cctype>
-#include <set>
+#include <utility>
+
+#include "insert_controller.h"
+#include "plugin_groups.h"
 
 namespace sonora::ui {
 
@@ -18,44 +19,56 @@ std::string lower(std::string s) {
     return s;
 }
 
-std::string channels_text(uint32_t n) {
-    return n == 1 ? "mono" : n == 2 ? "stereo" : std::to_string(n) + "-channel";
-}
-
 }  // namespace
 
-// --- the chooser ---
-
-std::vector<std::string> InsertController::categories() const {
-    std::set<std::string> all;
-    for (const api::PluginInfo& p : catalog_.plugins) {
-        for (const std::string& c : p.categories) {
-            if (!c.empty() && c != "Fx") all.insert(c);
-        }
-    }
-    return {all.begin(), all.end()};
+// A plugin the chooser lists for `track`: one that fits it, or any plugin
+// when the operator asked for every format (or no track is known).
+bool InsertController::listed(const api::PluginInfo& p, int t, bool show_all) const {
+    if (show_all) return true;
+    const model::TrackEdit* tr = track(t);
+    return tr != nullptr && fits(p, tr->channels);
 }
 
-std::vector<int> InsertController::browse(const std::string& category,
-                                          const std::string& search) const {
+std::vector<std::string> InsertController::categories(int t, bool show_all) const {
+    std::vector<bool> present(plugin_group_names().size(), false);
+    for (const api::PluginInfo& p : catalog_.plugins) {
+        if (!listed(p, t, show_all)) continue;
+        const auto& names = plugin_group_names();
+        const auto at = std::find(names.begin(), names.end(), group_of(p));
+        present[static_cast<std::size_t>(at - names.begin())] = true;
+    }
+    std::vector<std::string> out;
+    for (std::size_t i = 0; i < present.size(); ++i) {
+        if (present[i]) out.push_back(plugin_group_names()[i]);
+    }
+    return out;
+}
+
+std::vector<int> InsertController::browse(const std::string& group, const std::string& search,
+                                          int t, bool show_all) const {
     const std::string needle = lower(search);
-    std::vector<int> out;
+    const auto& names = plugin_group_names();
+    std::vector<std::pair<std::size_t, int>> keyed;   // group rank, catalog index
     for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
         const api::PluginInfo& p = catalog_.plugins[i];
-        if (!category.empty() &&
-            std::find(p.categories.begin(), p.categories.end(), category) == p.categories.end()) {
-            continue;
-        }
+        if (!listed(p, t, show_all)) continue;
+        const std::string g = group_of(p);
+        if (!group.empty() && g != group) continue;
         if (!needle.empty() && lower(p.name).find(needle) == std::string::npos &&
             lower(p.vendor).find(needle) == std::string::npos) {
             continue;
         }
-        out.push_back(static_cast<int>(i));
+        keyed.emplace_back(static_cast<std::size_t>(std::find(names.begin(), names.end(), g) -
+                                                    names.begin()),
+                           static_cast<int>(i));
     }
-    std::sort(out.begin(), out.end(), [this](int a, int b) {
-        return lower(catalog_.plugins[static_cast<std::size_t>(a)].name) <
-               lower(catalog_.plugins[static_cast<std::size_t>(b)].name);
+    std::sort(keyed.begin(), keyed.end(), [this](const auto& a, const auto& b) {
+        if (a.first != b.first) return a.first < b.first;
+        return lower(catalog_.plugins[static_cast<std::size_t>(a.second)].name) <
+               lower(catalog_.plugins[static_cast<std::size_t>(b.second)].name);
     });
+    std::vector<int> out;
+    for (const auto& k : keyed) out.push_back(k.second);
     return out;
 }
 
@@ -64,15 +77,13 @@ std::string InsertController::refusal(int index, int t) const {
         return "no such plugin in the engine's catalog";
     }
     const api::PluginInfo& p = catalog_.plugins[static_cast<std::size_t>(index)];
-    if (!p.usable) return p.name + " cannot be used: " + p.refusal;
-    const TrackEdit* tr = track(t);
+    const model::TrackEdit* tr = track(t);
     if (tr == nullptr) return "there is no track " + std::to_string(t + 1);
-    if (p.inputs != tr->channels || p.outputs != tr->channels) {
-        return p.name + " is " + channels_text(p.inputs) +
-               (p.outputs != p.inputs ? " in, " + channels_text(p.outputs) + " out" : "") +
-               "; " + tr->name + " is " + channels_text(tr->channels);
-    }
-    return {};
+    if (fits(p, tr->channels)) return {};
+    if (!p.usable) return p.name + " cannot be used: " + p.refusal;
+    return p.name + " is " + channels_word(p.inputs) +
+           (p.outputs != p.inputs ? " in, " + channels_word(p.outputs) + " out" : "") + "; " +
+           tr->name + " is " + channels_word(tr->channels);
 }
 
 }  // namespace sonora::ui
