@@ -633,7 +633,8 @@ Rectangle {
                     height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
                     Text {
                         visible: modelData.note === true
-                        objectName: modelData.name
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
                         anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
                         text: modelData.label
                         wrapMode: Text.WordWrap
@@ -1361,7 +1362,8 @@ Rectangle {
                     height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
                     Text {
                         visible: modelData.note === true
-                        objectName: modelData.name
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
                         anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
                         text: modelData.label
                         wrapMode: Text.WordWrap
@@ -1461,7 +1463,8 @@ Rectangle {
                     height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
                     Text {
                         visible: modelData.note === true
-                        objectName: modelData.name
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
                         anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
                         text: modelData.label
                         wrapMode: Text.WordWrap
@@ -1745,7 +1748,8 @@ Rectangle {
                     height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
                     Text {
                         visible: modelData.note === true
-                        objectName: modelData.name
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
                         anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
                         text: modelData.label
                         wrapMode: Text.WordWrap
