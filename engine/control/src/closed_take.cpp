@@ -273,6 +273,10 @@ std::string stem(const std::string& path) {
 }  // namespace
 
 model::Snapshot engine_document(const Session& session) {
+    return engine_document(session, session.tracks().size());
+}
+
+model::Snapshot engine_document(const Session& session, std::size_t tracks) {
     model::SessionSettings settings;
     settings.name = session.config().name;
     // A new document is a new session (session-format.md, "Top level").
@@ -282,7 +286,8 @@ model::Snapshot engine_document(const Session& session) {
                                 ? model::AudioFormat::Float32
                                 : model::AudioFormat::Int24;
     model::Snapshot s = model::new_session(settings);
-    for (std::size_t i = 0; i < session.tracks().size(); ++i) {
+    const std::size_t n = std::min(tracks, session.tracks().size());
+    for (std::size_t i = 0; i < n; ++i) {
         const Track& t = *session.tracks()[i];
         model::AddTrack op;
         op.track = s.next_id;

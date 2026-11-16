@@ -485,6 +485,7 @@ int main(int argc, char** argv) {
     // every new session after it.
     std::string sessions_root;
     bool dir_given = false;
+    bool tracks_given = false;
 
     // Headless operation exists so the engine can be tested without a human
     // at a keyboard. Booting a machine to find out whether a change records
@@ -532,6 +533,7 @@ int main(int argc, char** argv) {
             sessions_root = argv[++i];
         } else if (std::strcmp(argv[i], "--tracks") == 0 && i + 1 < argc) {
             ++i;
+            tracks_given = true;
             if (std::strcmp(argv[i], "auto") == 0) {
                 cfg.track_count = 0;  // resolved below, once we can ask
             } else {
@@ -686,7 +688,9 @@ int main(int argc, char** argv) {
                 "  --sessions ROOT   where new sessions get their own Untitled\n"
                 "                    folder (default ~/Sessions); without --dir\n"
                 "                    the engine starts in a fresh one\n"
-                "  --tracks N|auto   track count, or one per capture channel\n"
+                "  --tracks N|auto   start with N tracks, or one per capture channel.\n"
+                "                    Without it a new session has no tracks (Master\n"
+                "                    only); record slots are still one per channel\n"
                 "  --device NAME     capture device to record from. Without it,\n"
                 "                    the first line of ~/.config/sonora/device or\n"
                 "                    /etc/sonora/device; without those, the one USB\n"
@@ -1106,6 +1110,16 @@ int main(int argc, char** argv) {
             }
         }
         control.initial_document = std::make_shared<sonora::model::Snapshot>(document.current());
+    }
+    // A new session is Master only until the operator makes tracks (owner,
+    // 2026-11-15). The engine's tracks stay sized above: they are the record
+    // slots the audio thread was built for, and a track made later records
+    // into its input's slot without allocating there. Asked-for tracks, a
+    // headless take and --place still get one model track per slot.
+    if (!control.initial_document && !tracks_given && record_seconds <= 0.0 && !arm_all &&
+        arm_tracks.empty()) {
+        control.initial_document =
+            std::make_shared<sonora::model::Snapshot>(sonora::engine_document(session, 0));
     }
     control.input_monitoring = !no_input_monitoring;
 

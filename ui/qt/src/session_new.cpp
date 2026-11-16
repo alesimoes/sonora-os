@@ -137,11 +137,10 @@ bool SessionModel::makeNewSession(const QString& raw, bool discard, std::string&
     }
 
     const Snapshot& now = ctl_.snapshot();
-    // The engine records into this session's tracks by position, so the new
-    // one has as many, as an unsaved recording opened from the Open panel
-    // does.
-    Snapshot fresh = make_empty_session(static_cast<uint32_t>(now.edit->tracks.size()),
-                                        now.settings.sample_rate);
+    // A new session starts empty, Master only: the operator makes the tracks
+    // they need (owner, 2026-11-15, session.empty_default). Templates keep
+    // theirs; they do not come through here.
+    Snapshot fresh = make_empty_session(0, now.settings.sample_rate);
     fresh.settings.name = name.toStdString();
     fresh.settings.session_id = model::new_session_id();
     fresh.settings.audio_format = now.settings.audio_format;

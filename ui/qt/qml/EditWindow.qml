@@ -472,6 +472,18 @@ Item {
         anchors { left: parent.left; right: parent.right; top: rulers.bottom; bottom: samplePanel.top }
         clip: true
 
+        // A new session starts with no tracks (session.empty_default); say
+        // how to make one instead of showing a blank pane.
+        Text {
+            objectName: "editEmptyState"
+            anchors.centerIn: parent
+            z: 2
+            visible: edit.session.trackNames.length === 0
+            text: "No tracks — Track > New… (Ctrl+Shift+N)"
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+        }
+
         // Headers scroll with the lanes, by the same offset.
         Item {
             id: headers
