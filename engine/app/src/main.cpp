@@ -513,6 +513,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // every new session after it.
     std::string sessions_root;
     bool dir_given = false;
+    bool tracks_given = false;
 
     // Headless operation exists so the engine can be tested without a human
     // at a keyboard. Booting a machine to find out whether a change records
@@ -566,6 +567,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
             sessions_root = argv[++i];
         } else if (std::strcmp(argv[i], "--tracks") == 0 && i + 1 < argc) {
             ++i;
+            tracks_given = true;
             if (std::strcmp(argv[i], "auto") == 0) {
                 tracks_auto = true;  // resolved below, once we can ask
             } else {
@@ -723,8 +725,9 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                 "  --sessions ROOT   where new sessions get their own Untitled\n"
                 "                    folder (default ~/Sessions); without --dir\n"
                 "                    the engine starts in a fresh one\n"
-                "  --tracks N|auto   tracks a new session starts with, or one per\n"
-                "                    capture channel (default 8)\n"
+                "  --tracks N|auto   start with N tracks, or one per capture channel.\n"
+                "                    Without it a new session has no tracks (Master\n"
+                "                    only); record slots are still one per channel\n"
                 "  --max-tracks N    tracks the engine can play and record, sized\n"
                 "                    at start (default 128)\n"
                 "  --device NAME     capture device to record from. Without it,\n"
@@ -1182,6 +1185,16 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
         control.initial_document = std::make_shared<sonora::model::Snapshot>(document.current());
     }
+    // A new session is Master only until the operator makes tracks (owner,
+    // 2026-11-15). The engine's tracks stay sized above: they are the record
+    // slots the audio thread was built for, and a track made later records
+    // into its input's slot without allocating there. Asked-for tracks, a
+    // headless take and --place still get one model track per slot.
+    if (!control.initial_document && !tracks_given && record_seconds <= 0.0 && !arm_all &&
+        arm_tracks.empty()) {
+        control.initial_document =
+            std::make_shared<sonora::model::Snapshot>(sonora::engine_document(session, 0));
+    }
     control.input_monitoring = !no_input_monitoring;
 
     // Before every take, headless or from a key: when no armed track has
@@ -1231,6 +1244,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // for, so one plugged in after the start-up wait is still picked up,
     // and the interface is told what is missing for as long as it is.
     std::string inputs_missing_said = "(unset)";
+    std::string outputs_missing_said;
     bool late_usb_said = false;
     control.may_record = may_record;
     control.housekeeping = [&](sonora::EngineControlServer& server) {
@@ -1261,6 +1275,13 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                 if (!f.device.empty()) audio->connect_inputs_in_order();
             }
         }
+        // After the inputs, so the outputs follow the capture card.
+        const std::string no_outputs = stream_open ? sonora::connect_outputs(*audio) : "";
+        if (no_outputs != outputs_missing_said && !no_outputs.empty()) {
+            notice(sonora::api::EventKind::Notice, no_outputs);
+            std::fprintf(stderr, "sonora: %s\n", no_outputs.c_str());
+        }
+        outputs_missing_said = no_outputs;
         const int connected_now = audio->connected_input_count();
         const std::string missing =
             connected_now != 0 ? std::string()

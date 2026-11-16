@@ -91,3 +91,7 @@ names.
 - Behaviour on real session audio: the test uses synthetic tones and bursts.
 - The planners' CPU cost: not measured (planning runs off the audio thread).
 - Clang and MSVC: the run used GCC in the Linux container only.
+
+## Remaining work
+
+Done in ADR-0252 (`mixassist.workflow.rest`): bus processors are AddInsert steps; the "aux buses cannot hold inserts" notes are gone. Open: a planner that emits a Master chain (the helper accepts `kMasterOutput`).

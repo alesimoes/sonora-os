@@ -50,6 +50,7 @@ add_library(sonora_control STATIC
   src/sample_edit_parse.cpp
   src/sample_edit_pitch.cpp
   src/mix_planner.cpp
+  src/mix_planner_inserts.cpp
   src/space_measure.cpp
 )
 target_include_directories(sonora_control PUBLIC include)
@@ -140,6 +141,10 @@ if(UNIX)
   add_executable(test_active_folder tests/test_active_folder.cpp)
   target_link_libraries(test_active_folder PRIVATE sonora_control)
   add_test(NAME active_folder COMMAND test_active_folder)
+  # A new session is Master only; a track made later records into its slot.
+  add_executable(test_empty_session tests/test_empty_session.cpp)
+  target_link_libraries(test_empty_session PRIVATE sonora_control)
+  add_test(NAME empty_session COMMAND test_empty_session)
 endif()
 
 # Consolidate's engine half (ADR-0031 §6): the rendered range, its file
@@ -460,6 +465,10 @@ add_executable(test_mix_planner tests/test_mix_planner.cpp)
 target_include_directories(test_mix_planner PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_mix_planner PRIVATE sonora_control)
 add_test(NAME mix_planner COMMAND test_mix_planner)
+add_executable(test_mix_planner_inserts tests/test_mix_planner_inserts.cpp)
+target_include_directories(test_mix_planner_inserts PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_mix_planner_inserts PRIVATE sonora_control)
+add_test(NAME mix_planner_inserts COMMAND test_mix_planner_inserts)
 
 # GetState deadlines and the one-copying-save-at-a-time queue (ADR-0151
 # sections 1 and 4) on a fake clock: no host, no sleep.

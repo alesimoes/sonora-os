@@ -497,6 +497,18 @@ Item {
         anchors { left: parent.left; right: parent.right; top: rulers.bottom; bottom: samplePanel.top }
         clip: true
 
+        // A new session starts with no tracks (session.empty_default); say
+        // how to make one instead of showing a blank pane.
+        Text {
+            objectName: "editEmptyState"
+            anchors.centerIn: parent
+            z: 2
+            visible: edit.session.trackNames.length === 0
+            text: "No tracks — Track > New… (Ctrl+Shift+N)"
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+        }
+
         // Headers scroll with the lanes, by the same offset.
         Item {
             id: headers
@@ -614,7 +626,7 @@ Item {
                         compact: true
                         x: outButton.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        width: Math.min(implicitWidth, 48); implicitHeight: 20
+                        width: Math.min(implicitWidth, 54); implicitHeight: 20
                         io: edit.io
                         row: header.index
                         onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
@@ -625,7 +637,7 @@ Item {
                         compact: true
                         x: playlistSelector.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        width: Math.min(implicitWidth, 58); implicitHeight: 20
+                        width: Math.min(implicitWidth, 62); implicitHeight: 20
                         sends: edit.sends
                         io: edit.io
                         row: header.index
@@ -689,13 +701,6 @@ Item {
                             active: edit.session.inputMonitors[header.index] === true
                             activeColour: Theme.input
                             onClicked: (m) => edit.session.inputClick(header.index, m.modifiers)
-                        }
-                        TrackInputButton {
-                            objectName: "editTrackInput" + header.index
-                            implicitWidth: 58; implicitHeight: 20
-                            io: edit.io
-                            row: header.index
-                            onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
                         }
                         SoloButton {
                             implicitWidth: 24; implicitHeight: 20

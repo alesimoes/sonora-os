@@ -8,6 +8,7 @@ add_library(sonora_interchange STATIC
   src/aaf_map_util.cpp
   src/aaf_place.cpp
   src/aaf_stereo.cpp
+  src/stereo_names.cpp
   src/aaf_mix.cpp
   src/aaf_rational.cpp
   src/convert.cpp
