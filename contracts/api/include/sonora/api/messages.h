@@ -290,7 +290,13 @@ namespace sonora::api {
 //   event's state line carries the running device's output names after its
 //   six fields, so a device change re-announces them. A peer of 90 or lower
 //   is refused at Hello.
-constexpr uint32_t kProtocolVersion = 91;
+// 92 (ADR-0270, the engine switched to a session's sample rate; the
+//   coordinator reserved it, 89..91 are other PRs'): the command
+//   engine.rate.switch and the capability "engine.rate"
+//   (api/engine_rate.h). A peer of another version is refused at Hello.
+// 93 (merge of this branch's 90/91 with main's 92, which met on main): no
+//   new wire change; a peer of 92 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 93;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

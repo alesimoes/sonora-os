@@ -52,7 +52,8 @@ class Guard(unittest.TestCase):
         self.assertFalse(pools["plan"]["docker_down"])
         g.held(220)
         self.assertEqual(g.status(), {"docker_down_since": None,
-                                      "docker_held": []})
+                                      "docker_held": [],
+                                      "build_mode": "docker"})
 
     def test_the_planner_pool_is_never_held(self):
         self.assertNotIn("plan", D.DOCKER_POOLS)

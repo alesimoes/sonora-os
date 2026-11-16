@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 
 #include "sonora/rt.h"
 
@@ -55,6 +56,11 @@ struct ParamInfo {
     const char* format;  // printf-style display format, e.g. "%.1f dB"
     const char* const* choices;
     std::uint32_t choice_count;
+    // For a parameter added after sessions were saved: what a state that
+    // does not mention it holds (what that session was doing before the
+    // parameter existed), where a fresh instance takes `def`. NaN: none,
+    // an absent id takes `def`.
+    float absent_value = std::numeric_limits<float>::quiet_NaN();
 };
 
 // Clamps to the range and rounds stepped values; rejects non-finite input

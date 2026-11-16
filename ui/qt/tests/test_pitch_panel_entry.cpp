@@ -175,6 +175,89 @@ int apply_sends_and_the_reply_comes_back(QQuickItem* root) {
     return 0;
 }
 
+std::vector<float> noise_burst() {
+    std::vector<float> out(kRate);
+    uint32_t x = 12345;
+    for (float& v : out) {
+        x = x * 1664525u + 1013904223u;
+        v = 0.5f * (float(x >> 8) / float(1u << 24) - 0.5f);
+    }
+    return out;
+}
+
+std::vector<float> chord() {
+    std::vector<float> out(kRate);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const double t = double(i) / kRate;
+        out[i] = float(0.2 * std::sin(6.283185307179586 * 261.63 * t) +
+                       0.2 * std::sin(6.283185307179586 * 329.63 * t) +
+                       0.2 * std::sin(6.283185307179586 * 392.0 * t));
+    }
+    return out;
+}
+
+PitchPanelController::Capture audio_capture(std::vector<float> mono, int* reads = nullptr) {
+    return [mono = std::move(mono), reads](PitchCapture& cap, std::string&) {
+        if (reads != nullptr) ++*reads;
+        cap.region.id = 9;
+        cap.region.length = kRate;
+        cap.region.rate = kRate;
+        cap.region.name = "Take";
+        cap.mono = mono;
+        return true;
+    };
+}
+
+// The enable table: pitched on; drums, polyphonic, no region and an engine
+// without pitch edit off, each with its own reason.
+int enable_table(QQuickItem* root) {
+    {
+        PitchPanelController c(audio_capture(steady_a()), capability(true));
+        c.setHasRegion([] { return true; });
+        CHECK(c.pitchedRegion() && c.canOpen() && c.disabledReason().isEmpty());
+    }
+    {
+        PitchPanelController c(audio_capture(noise_burst()), capability(true));
+        c.setHasRegion([] { return true; });
+        CHECK(!c.pitchedRegion() && !c.canOpen());
+        CHECK(!c.pitchReason().isEmpty() && c.disabledReason() == c.pitchReason());
+        CHECK(!c.open(root));
+    }
+    {
+        PitchPanelController c(audio_capture(chord()), capability(true));
+        c.setHasRegion([] { return true; });
+        CHECK(!c.canOpen() && !c.disabledReason().isEmpty());
+    }
+    {
+        PitchPanelController c(audio_capture(steady_a()), capability(true));
+        c.setHasRegion([] { return false; });
+        CHECK(!c.canOpen());
+        CHECK(c.disabledReason() == "Select a region to edit its pitch");
+    }
+    {
+        PitchPanelController c(audio_capture(steady_a()), capability(false));
+        c.setHasRegion([] { return true; });
+        CHECK(!c.canOpen() && c.disabledReason() == c.reason());
+    }
+    return 0;
+}
+
+// The verdict is analysed once per region identity, so opening the menu never
+// re-reads audio on the interface thread; an edit that changes the key does.
+int verdict_is_cached_per_region() {
+    int reads = 0;
+    uint64_t key = 1;
+    PitchPanelController c(audio_capture(steady_a(), &reads), capability(true));
+    c.setHasRegion([] { return true; });
+    c.setRegionKey([&key] { return key; });
+    CHECK(c.canOpen() && c.canOpen() && c.disabledReason().isEmpty());
+    CHECK(reads == 1);
+    key = 2;
+    CHECK(c.canOpen());
+    CHECK(reads == 2);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -188,6 +271,8 @@ int main(int argc, char** argv) {
     if (int r = disabled_without_region(root)) return r;
     if (int r = opens_on_the_analysed_region(root)) return r;
     if (int r = refusal_is_held(root)) return r;
+    if (int r = enable_table(root)) return r;
+    if (int r = verdict_is_cached_per_region()) return r;
     if (int r = apply_sends_and_the_reply_comes_back(root)) return r;
     return 0;
 }

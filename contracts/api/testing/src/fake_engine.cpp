@@ -498,6 +498,9 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
         hello_.implemented_commands.push_back(kCommandStartLoopPreview);
         hello_.implemented_commands.push_back(kCommandStopLoopPreview);
     }
+    rate_switch_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                     std::string(kCapabilityEngineRate)) != cfg_.capabilities.end();
+    if (rate_switch_enabled_) hello_.implemented_commands.push_back(kCommandSwitchRate);
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -1615,6 +1618,12 @@ void FakeEngine::handle(const std::string& bytes) {
             (r.command == kCommandStartLoopPreview || r.command == kCommandStopLoopPreview)) {
             std::string why;
             const bool ok = loop_preview_command(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
+        if (rate_switch_enabled_ && r.command == kCommandSwitchRate) {
+            std::string why;
+            const bool ok = rate_switch_command(r, why);
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
             return;
         }

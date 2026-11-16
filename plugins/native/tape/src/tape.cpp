@@ -20,7 +20,7 @@ using namespace tape;
 const char* const kSpeeds[] = {"7.5 in/s", "15 in/s", "30 in/s"};
 const char* const kEqs[] = {"NAB", "IEC"};
 const char* const kOffOn[] = {"off", "on"};
-const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)"};
+const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -32,7 +32,7 @@ const ParamInfo kParams[kParamCount] = {
     {"motion", "Motion", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
     {"wow", "Wow", Unit::Percent, Taper::Linear, 0.0f, static_cast<float>(kWowMaxPercent), 0.05f, 20.0f, true, false, false, "%.3f %%", nullptr, 0},
     {"flutter", "Flutter", Unit::Percent, Taper::Linear, 0.0f, static_cast<float>(kFlutterMaxPercent), 0.03f, 20.0f, true, false, false, "%.3f %%", nullptr, 0},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
 };
 
 const Descriptor kDesc = {"org.sonora.tape", "Sonora Tape", "Distortion", 1, kParams, kParamCount, 1, 2, false};
@@ -53,7 +53,7 @@ constexpr std::uint32_t kMotionMargin = 3;
 // and high take up to four, which keeps their integrator error under the
 // reference bar at every tone the suite plays (brain/research/
 // native-tape-n2.md, "CPU class B").
-constexpr std::uint32_t kSubsteps[] = {1, 4, 4};
+constexpr std::uint32_t kSubsteps[] = {1, 4, 4, 4};
 
 class Tape final : public ProcessorBase {
 public:
@@ -62,7 +62,7 @@ public:
 protected:
     bool on_prepare() override {
         long q = std::lround(value(kQuality));
-        q = q < 0 ? 0 : (q > 2 ? 2 : q);
+        q = q < 0 ? 0 : (q > 3 ? 3 : q);
         factor_ = kFactors[q];
         const std::uint32_t chs = channels();
         const double passband = std::fmin(0.4535, 20000.0 / sample_rate());

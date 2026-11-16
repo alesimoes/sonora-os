@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_model.h"
+#include "plugin_groups.h"
 
 #include <QLocale>
 
@@ -158,8 +159,7 @@ void InsertModel::refresh() {
     const QVariantMap summary{{QStringLiteral("compensation"), compensationText()},
                               {QStringLiteral("short"), compensationShort()},
                               {QStringLiteral("disabled"), pluginsDisabled()},
-                              {QStringLiteral("catalog"), hasCatalog()},
-                              {QStringLiteral("categories"), categories()}};
+                              {QStringLiteral("catalog"), hasCatalog()}};
     const bool same = strips == strips_ && summary == summary_;
     strips_ = std::move(strips);
     summary_ = summary;
@@ -168,8 +168,14 @@ void InsertModel::refresh() {
 
 QStringList InsertModel::categories() const {
     QStringList out;
-    for (const std::string& c : ctl_.categories()) out << q(c);
+    for (const std::string& c : ctl_.categories(browser_track_, show_all_formats_)) out << q(c);
     return out;
+}
+
+void InsertModel::setShowAllFormats(bool on) {
+    if (on == show_all_formats_) return;
+    show_all_formats_ = on;
+    emit browserChanged();
 }
 
 QString InsertModel::latencyText(qreal frames) const {
@@ -264,7 +270,8 @@ QVariantList InsertModel::keyChoices(int track, int slot) const {
 
 QVariantList InsertModel::browse(const QString& category, const QString& search) const {
     QVariantList out;
-    for (const int i : ctl_.browse(category.toStdString(), search.toStdString())) {
+    for (const int i : ctl_.browse(category.toStdString(), search.toStdString(), browser_track_,
+                              show_all_formats_)) {
         const api::PluginInfo& p = ctl_.plugins()[static_cast<std::size_t>(i)];
         QVariantMap m;
         m.insert(QStringLiteral("index"), i);
@@ -278,6 +285,7 @@ QVariantList InsertModel::browse(const QString& category, const QString& search)
             if (c != "Fx") cats << q(c);
         }
         m.insert(QStringLiteral("category"), cats.join(QStringLiteral(" / ")));
+        m.insert(QStringLiteral("group"), q(group_of(p)));
         m.insert(QStringLiteral("refusal"), q(ctl_.refusal(i, browser_track_)));
         out << m;
     }
@@ -300,6 +308,7 @@ void InsertModel::openBrowser(int track, int slot) {
     browser_track_ = track;
     browser_slot_ = slot;
     browser_replaces_ = ctl_.slot(track, slot).present;
+    show_all_formats_ = false;
     emit browserChanged();
 }
 
@@ -307,6 +316,7 @@ void InsertModel::closeBrowser() {
     if (browser_track_ < 0) return;
     browser_track_ = browser_slot_ = -1;
     browser_replaces_ = false;
+    show_all_formats_ = false;
     emit browserChanged();
 }
 

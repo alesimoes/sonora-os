@@ -390,7 +390,7 @@ int qml() {
     QCoreApplication::processEvents();
     QQuickItem* browser = named(root, QStringLiteral("pluginBrowser"));
     CHECK(browser != nullptr && browser->isVisible());
-    CHECK(browser->property("entries").toList().size() == 7);
+    CHECK(browser->property("entries").toList().size() == 5);
     // Favourites only: none yet, then the one starred.
     QQuickItem* fav = named(root, QStringLiteral("pluginFavourites"));
     CHECK(fav != nullptr && fav->isVisible());
