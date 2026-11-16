@@ -107,8 +107,5 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0245](decisions/ADR-0245-record-safe.md) - Accepted. ui.record.punch_loop: per-track Record Safe (TrackMix::record_safe; session format 28, window format 23, protocol 75); the engine refuses to arm a safe track, Ctrl-click on R toggles it, padlock on R.
 - [ADR-0246](decisions/ADR-0246-portability-charters-p8.md) - Proposed. architecture.portability.charters: portability line in the architect, principal-engineer, rt-safety-auditor and tester charters; CLAUDE.md text proposed, owner adopts.
 - [ADR-0247](decisions/ADR-0247-session-key.md) - Accepted. native.ai_analysis: the session key (SessionSettings::key; session format 29, window format 24, protocol 77); session.key sets it and every Sonora Tuner's Key and Scale as ordinary parameter values.
-<<<<<<< HEAD
 - [ADR-0265](decisions/ADR-0265-direct-hardware-outputs.md) - Accepted. routing.direct_hardware_outputs: any strip (track or aux bus) routes to any device output, mono or stereo, through RouteToHardware and implicit path buses; Bus::hardware_width, Bus::implicit, overlaps allowed, Hello::output_names (session format 30, window format 25, protocol 91). Amends ADR-0060.
-=======
 - [ADR-0262](decisions/ADR-0262-new-tracks-dialog.md) - Accepted. ui.new_tracks_dialog: New Tracks dialog rows (mono/stereo, audio/aux) as the track.new argument, consecutive free input assignment, per-input action, confirmed range delete; no contract change.
->>>>>>> origin/feat/ui-new-tracks-dialog
