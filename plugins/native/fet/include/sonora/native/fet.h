@@ -52,7 +52,7 @@
 // - Quality: the rate the divider and side chain run at. The gain moves
 //   with the rectifier's ripple, faster the faster the attack, and the
 //   product with the signal has components above Nyquist. Eco runs at the
-//   base rate with no latency; standard (the default) at 4x through the
+//   base rate with no latency (the default); standard at 4x through the
 //   half-band oversampler, with its latency; high at 8x. Reconfigures
 //   (ADR-0011 §1.5), so not automatable. Eco is the economy mode, with
 //   two limits the suite holds and the research note records: its

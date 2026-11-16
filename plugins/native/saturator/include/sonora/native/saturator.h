@@ -30,7 +30,9 @@
 // - Mix: dry to wet in saturate mode; the amount of the exciter's added
 //   part in exciter mode.
 // - Quality: the oversampling of the curve (2x, 4x, 8x), with its
-//   latency. Reconfigures.
+//   latency; "off" (the default, index 3 so saved sessions keep their
+//   index) runs at the session rate with no latency and aliases more than
+//   eco. Reconfigures.
 #pragma once
 
 #include <memory>
@@ -54,7 +56,7 @@ enum : std::uint32_t {
     kQuality,
     kParamCount,
 };
-constexpr std::uint32_t kFactors[] = {2, 4, 8};
+constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
 // The tone shelf's corner, and the warm curve's bias: shared with the suite,
 // which computes the expected response and harmonics from them.
 constexpr double kToneHz = 1200.0;

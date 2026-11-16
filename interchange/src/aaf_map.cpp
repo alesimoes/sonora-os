@@ -42,7 +42,7 @@ public:
         for (const AafMob& mob : doc_.mobs) {
             if (mob.is_source) continue;
             if (first_name.empty()) first_name = mob.name;
-            for (const AafSlot& slot : fold_stereo_pairs(doc_, mob, report_)) {
+            for (const AafSlot& slot : fold_stereo_pairs(doc_, mob, rate_, report_)) {
                 if (!map_slot(mob, slot, tracks, mix, markers)) return false;
             }
         }
