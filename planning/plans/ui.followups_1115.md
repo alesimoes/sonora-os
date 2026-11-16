@@ -101,3 +101,27 @@ Single PR title: ui.followups_1115: header input button on the top row, picker a
 - [ ] QA scenarios of section 8 done
 - [ ] quality checks of section 9 reported
 - [ ] `tools/pre-pr.sh` clean; no file past ~500 lines
+
+## Amendment (owner, 2026-11-15)
+
+Made while using the app; slice 1 (track header) is built on #865 as follows.
+The header stays at `kTrackHeaderWidth = 216` (#865 had widened it to 264).
+
+(a) The Edit track header shows BOTH In and Out, Pro Tools I/O style: the
+input button of #865 and a new Out button (`TrackOutputButton.qml`) that
+shows where the track's fader feeds and opens the Mix strip's output
+chooser (`SendModel::openOutputChooser`, ADR-0024, `IoSetupModel` for the
+Master's pair). Compact labels: "In 1", "In 3-4", "Out 1-2" (the Master on
+its pair), "Out <bus>". The Mix strip keeps In at the top and Out at the
+bottom, and its Out button wears the same label. This replaces section 1
+item 1's "input button beside the playlist selector".
+
+(b) The header no longer shows the playlist name bare ("Audio 1.01"); it
+shows the track name only. The playlist is a small ▾ button whose hover
+hint and accessible name read "Playlist: Audio 1.01"; it opens the existing
+playlist menu.
+
+Header top row at 216 px, left to right: track name (elides first, at least
+28 px), In (42), Out (42), playlist ▾ (16), takes (26, only with takes),
+disclosure triangle (20, only where lanes exist), 14 px meter. Bottom row
+unchanged.
