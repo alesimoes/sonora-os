@@ -23,6 +23,8 @@ Rectangle {
     property bool bold: true
     // A menu row or a selector: the label from the left edge, elided.
     property bool alignLeft: false
+    // Where a label too long for the button loses its middle or its end.
+    property int elideMode: Text.ElideRight
     signal clicked(var mouse)
 
     implicitWidth: Math.max(implicitHeight, label.implicitWidth + 2 * Theme.space2)
@@ -51,7 +53,7 @@ Rectangle {
         anchors.horizontalCenterOffset: b.labelOffset
         x: b.alignLeft ? Theme.space2 : 0
         width: b.alignLeft ? Math.min(implicitWidth, b.width - 2 * Theme.space2) : implicitWidth
-        elide: b.alignLeft ? Text.ElideRight : Text.ElideNone
+        elide: b.alignLeft ? b.elideMode : Text.ElideNone
         text: b.text
         color: b.active ? Theme.textOnAccent : b.recessed ? Theme.textTertiary : Theme.text
         font { family: Theme.fontFamily; pixelSize: b.fontPx; weight: b.bold ? Font.DemiBold : Font.Normal }
