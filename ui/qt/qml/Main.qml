@@ -107,6 +107,7 @@ Rectangle {
             visible: root.session.window === "edit"
             shell: root.shell
             session: root.session
+            io: root.io
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
