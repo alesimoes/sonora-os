@@ -169,6 +169,11 @@ inline bool parse_stems_argument(const std::string& arg, StemsOptions& out, std:
               "length once for every file and records nothing a faster pass does not";
         return false;
     }
+    // ADR-0263: the source words belong to mix.bounce; mix.stems has by=.
+    if (o.base.source.kind != BounceSourceKind::Main || o.base.each) {
+        why = "mix.stems takes by= and tracks=, not source= or each=";
+        return false;
+    }
     if (o.by == StemsBy::Output && !o.tracks.empty()) {
         why = "stems by output take every track; tracks= is for stems by track";
         return false;

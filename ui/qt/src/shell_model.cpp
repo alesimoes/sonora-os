@@ -817,6 +817,9 @@ void ShellModel::takeEvents() {
                 emit renderChanged();
                 break;
             }
+            case EngineEventKind::LoopPreviewEnded:
+                emit loopPreviewEnded(e.flags, text);
+                break;
             case EngineEventKind::PluginEditor:
                 if (plugin_sinks_.editor) plugin_sinks_.editor(e);
                 break;

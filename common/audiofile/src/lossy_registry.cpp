@@ -8,12 +8,12 @@ namespace sonora {
 
 namespace {
 
-// ADR-0182 §2. The order follows LossyCodec's values.
+// ADR-0182 §2, MP3 accepted by ADR-0263. The order follows LossyCodec's values.
 const LossyCodecInfo kCodecTable[] = {
     {LossyCodec::Opus, "opus", "Opus", ".opus", "libopus + libogg", "BSD-3-Clause", true},
     {LossyCodec::Vorbis, "ogg", "Ogg Vorbis", ".ogg", "libvorbis + libogg", "BSD-3-Clause",
      true},
-    {LossyCodec::Mp3, "mp3", "MP3", ".mp3", "LAME", "LGPL-2.0-or-later", false},
+    {LossyCodec::Mp3, "mp3", "MP3", ".mp3", "LAME", "LGPL-2.0-or-later", true},
     {LossyCodec::Aac, "aac", "AAC", ".m4a", "FDK AAC", "FDK AAC licence, patent pool", false},
 };
 
@@ -72,7 +72,8 @@ bool LossyRegistry::available(LossyCodec codec) const {
 
 std::unique_ptr<LossyEncoder> LossyRegistry::start(LossyCodec codec, LossyByteSink& sink,
                                                    uint32_t sample_rate, int channels,
-                                                   uint32_t bitrate, std::string& error) const {
+                                                   uint32_t bitrate, std::string& error,
+                                                   int vbr) const {
     if (!known(codec)) {
         error = "unknown lossy codec";
         return nullptr;
@@ -103,6 +104,10 @@ std::unique_ptr<LossyEncoder> LossyRegistry::start(LossyCodec codec, LossyByteSi
         return nullptr;
     }
     std::string why;
+    if (vbr != kLossyCbr && !encoder->set_vbr_quality(vbr, why)) {
+        error = std::string(info.name) + " " + why;
+        return nullptr;
+    }
     if (!encoder->open(sample_rate, channels, bitrate, why)) {
         error = std::string(info.name) + ": " + why;
         return nullptr;

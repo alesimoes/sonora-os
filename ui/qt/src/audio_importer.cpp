@@ -48,7 +48,7 @@ std::string AudioImporter::current() const {
 }
 
 bool AudioImporter::start(const std::vector<std::string>& files, const std::string& folder,
-                          bool at_insertion, std::string& why) {
+                          bool at_insertion, std::string& why, int target_track) {
     if (state() == State::Running) {
         why = "an import is already running";
         return false;
@@ -73,6 +73,28 @@ bool AudioImporter::start(const std::vector<std::string>& files, const std::stri
     if (ec) {
         why = "cannot use " + folder + "/" + kAudioDir + ": " + ec.message();
         return false;
+    }
+
+    model::Id target_playlist = 0;
+    if (target_track >= 0) {
+        const auto& tracks = snap.edit->tracks;
+        const TrackEdit* t = target_track < static_cast<int>(tracks.size())
+                                 ? tracks[static_cast<std::size_t>(target_track)].get()
+                                 : nullptr;
+        if (files.size() != 1 || t == nullptr || t->kind != TrackKind::Audio ||
+            active_playlist(t) == nullptr) {
+            why = "the selected track cannot take this file; select an audio track";
+            return false;
+        }
+        AudioInfo want;
+        std::string problem;
+        if (probe_audio(files[0], want, problem) && want.channels != t->channels) {
+            why = "\"" + t->name + "\" has " + std::to_string(t->channels) + " channel(s) and " +
+                  fs::path(files[0]).filename().string() + " has " + std::to_string(want.channels) +
+                  "; pick a track that matches or none for a new track";
+            return false;
+        }
+        target_playlist = t->active_playlist;
     }
 
     std::vector<Item> items;
@@ -115,6 +137,7 @@ bool AudioImporter::start(const std::vector<std::string>& files, const std::stri
     }
 
     items_ = std::move(items);
+    target_playlist_ = target_playlist;
     folder_ = folder;
     at_insertion_ = at_insertion;
     insertion_ = ctl_.selection().insertion;
@@ -220,6 +243,7 @@ bool AudioImporter::commit(const std::string& folder, std::string& why) {
     TimelineDocument& doc = ctl_.document();
     std::vector<Member> members;
     const Frames at = at_insertion_ ? insertion_ : 0;
+    if (target_playlist_ != 0) return commit_onto_track(why);
     std::uint16_t next_input = 0;
     for (const Item& it : items_) {
         std::string name = it.stem;
@@ -270,6 +294,42 @@ bool AudioImporter::commit(const std::string& folder, std::string& why) {
     items_.clear();
     state_.store(State::Idle, std::memory_order_release);
     ctl_.select_track(first_new);
+    return true;
+}
+
+bool AudioImporter::commit_onto_track(std::string& why) {
+    const Item& it = items_.front();
+    TimelineDocument& doc = ctl_.document();
+    AddSource src;
+    src.source.id = doc.reserve_id();
+    src.source.path = it.rel;
+    src.source.channels = it.channels;
+    src.source.length = it.frames;
+    src.source.format = it.floating ? AudioFormat::Float32 : AudioFormat::Int24;
+    src.source.time_reference = it.time_reference;
+    src.source.kind = SourceKind::Imported;
+
+    PlaceRegion p;
+    p.playlist = target_playlist_;
+    p.region.id = doc.reserve_id();
+    p.region.name = it.stem;
+    p.region.position = at_insertion_ ? insertion_ : 0;
+    p.region.length = it.frames;
+    for (std::uint16_t c = 0; c < it.channels; ++c) p.region.channels.push_back({src.source.id, c});
+
+    std::vector<Member> members;
+    members.push_back(std::move(src));
+    members.push_back(std::move(p));
+    std::string problem;
+    if (!doc.submit(Compound{std::move(members), "Insert Loop"}, problem)) {
+        discard_files();
+        state_.store(State::Idle, std::memory_order_release);
+        why = "the session refused the loop: " + problem + ". The copy was deleted.";
+        return false;
+    }
+    items_.clear();
+    target_playlist_ = 0;
+    state_.store(State::Idle, std::memory_order_release);
     return true;
 }
 

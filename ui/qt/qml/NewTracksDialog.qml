@@ -28,7 +28,7 @@ Rectangle {
     readonly property int cInput: 64
     readonly property int cOutput: 132
     readonly property int cName: 116
-    readonly property int cRemove: 22
+    readonly property int cRemove: 28
     readonly property int gap: Theme.space2
     readonly property int gridWidth: cCount + cWidth + cType + cInput + cOutput + cName + cRemove + 6 * gap
 
@@ -60,7 +60,9 @@ Rectangle {
     function show() {
         capture = session.captureChannels()
         freeInputs = session.freeInputCount()
-        outputs = session.newTracksOutputs().concat([{ label: "New Aux…", token: "new" }])
+        // The Master is the Main in the operator's words (Output, Bus, Aux and Main stay distinct).
+        outputs = session.newTracksOutputs().map(o => o.token === "master" ? { label: "Main", token: o.token } : o)
+                      .concat([{ label: "New Aux…", token: "new" }])
         // An output that went away since is back on the Master.
         rows = rows.map(x => outputs.some(o => o.token === x.output)
                             ? x : Object.assign({}, x, { output: "master" }))
@@ -128,8 +130,8 @@ Rectangle {
     }
     component Header: Label {
         height: 16
-        color: Theme.textTertiary
-        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
+        color: Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
     }
     // A field that cycles through `items` on a click, Space or the arrows.
     component Choice: Rectangle {
@@ -142,7 +144,7 @@ Rectangle {
         signal picked(int index)
         signal openList()
         activeFocusOnTab: enabledField
-        height: 24
+        height: 28
         radius: Theme.radiusSmall
         color: Theme.window
         opacity: enabledField ? 1.0 : 0.45
@@ -180,7 +182,7 @@ Rectangle {
         property bool enabledField: true
         signal picked(int index)
         activeFocusOnTab: enabledField
-        height: 24
+        height: 28
         radius: Theme.radiusSmall
         color: Theme.window
         opacity: enabledField ? 1.0 : 0.45
@@ -223,7 +225,7 @@ Rectangle {
         property alias text: input.text
         property alias input: input
         signal edited(string text)
-        height: 24
+        height: 28
         radius: Theme.radiusSmall
         color: Theme.window
         border.color: input.activeFocus ? Theme.accent : Theme.borderStrong
@@ -248,9 +250,9 @@ Rectangle {
         property string glyph
         property bool available: true
         signal clicked()
-        width: 22
-        height: 22
-        radius: 11
+        width: 28
+        height: 28
+        radius: 14
         color: area.containsMouse && available ? Theme.hover : Theme.raised
         border.color: Theme.borderSubtle
         opacity: available ? 1.0 : 0.35
@@ -322,7 +324,7 @@ Rectangle {
                 Text {
                     objectName: "newTracksInput" + line.index
                     width: dlg.cInput
-                    height: 24
+                    height: 28
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
                     text: dlg.inputTexts[line.index] ?? "-"
@@ -333,7 +335,7 @@ Rectangle {
                     objectName: "newTracksOutput" + line.index
                     width: dlg.cOutput
                     items: dlg.outputs.map(o => o.label)
-                    current: dlg.outputIndex(line.rowSpec.output)
+                    current: line.rowSpec.aux ? dlg.outputIndex("master") : dlg.outputIndex(line.rowSpec.output)
                     dropdown: true
                     onOpenList: dlg.openOutputList(line.index, this)
                     enabledField: !line.rowSpec.aux
@@ -344,6 +346,14 @@ Rectangle {
                     width: dlg.cName
                     text: line.rowSpec.name
                     onEdited: t => dlg.setRow(line.index, "name", t)
+                    Text {
+                        anchors { fill: parent; leftMargin: Theme.space2 }
+                        verticalAlignment: Text.AlignVCenter
+                        visible: parent.text.length === 0
+                        text: "Track name"
+                        color: Theme.textTertiary
+                        font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                    }
                 }
                 RoundButton {
                     objectName: "newTracksRemove" + line.index
@@ -355,7 +365,7 @@ Rectangle {
         }
         Item {
             width: dlg.gridWidth
-            height: 22
+            height: 28
             RoundButton {
                 objectName: "newTracksAdd"
                 anchors.right: parent.right
@@ -363,8 +373,9 @@ Rectangle {
                 onClicked: dlg.addRow()
             }
             Label {
-                anchors { left: parent.left; right: parent.right; rightMargin: 30; verticalCenter: parent.verticalCenter }
-                text: dlg.hasAux ? "Aux Inputs go at the end of the aux order. The session has one Master."
+                anchors { left: parent.left; right: parent.right; rightMargin: 34; verticalCenter: parent.verticalCenter }
+                objectName: "newTracksWhy"
+                text: dlg.hasAux ? "Aux Inputs are always stereo, take no input and feed Main. They go at the end of the aux order."
                                  : "The session has one Master."
             }
         }
@@ -380,7 +391,8 @@ Rectangle {
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 width: dlg.gridWidth - 56 - dlg.gap
-                text: "Assign inputs: the next free capture channels; a stereo track takes a pair"
+                objectName: "newTracksAssignLabel"
+                text: "Assign inputs automatically: the next free capture channels; a stereo track takes a pair"
             }
         }
         Label {
@@ -406,19 +418,19 @@ Rectangle {
                 // Hidden when the engine has not said how many inputs the device has.
                 visible: dlg.capture > 0 && dlg.freeInputs > 0
                 text: "One mono track per input"
-                implicitHeight: 24
+                implicitHeight: 28
                 onClicked: dlg.perInput()
             }
             SButton {
                 objectName: "newTracksCancel"
                 text: "Cancel"
-                implicitHeight: 24
+                implicitHeight: 28
                 onClicked: dlg.close()
             }
             SButton {
                 objectName: "newTracksCreate"
                 text: "Create"
-                implicitHeight: 24
+                implicitHeight: 28
                 available: dlg.problem.length === 0
                 active: true
                 onClicked: dlg.accept()

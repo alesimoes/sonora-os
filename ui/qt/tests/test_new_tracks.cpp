@@ -365,6 +365,10 @@ int test_window() {
     // Remove is disabled at one row, and the aux row says why it is not a track.
     click(view, named(root, QStringLiteral("newTracksType1")));
     CHECK(panel->property("spec").toString() == QStringLiteral("2:mono:audio:master:,2:stereo:aux:master:;;1"));
+    // The greyed Aux Output still reads the Master, and says why it is greyed.
+    CHECK(named(root, QStringLiteral("newTracksWhy")) != nullptr);
+    CHECK(named(root, QStringLiteral("newTracksOutput1"))->property("current").toInt() == 0);
+    CHECK(named(root, QStringLiteral("newTracksCreate"))->height() >= 28);
     click(view, named(root, QStringLiteral("newTracksType1")));
 
     // The output column offers the Master, then each aux input, then a new one.

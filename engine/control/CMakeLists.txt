@@ -31,6 +31,8 @@ add_library(sonora_control STATIC
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
   src/audio_device_commands.cpp
+  src/loop_preview_commands.cpp
+  src/loop_preview_service.cpp
   src/switchable_backend.cpp
   src/output_names.cpp
   src/record_folder.cpp
@@ -39,6 +41,7 @@ add_library(sonora_control STATIC
   src/bounce.cpp
   src/bounce_lossy.cpp
   src/bounce_job.cpp
+  src/bounce_source.cpp
   src/stems.cpp
   src/stems_job.cpp
   src/stems_commands.cpp
@@ -97,6 +100,11 @@ add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
 target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
 add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+# The loop preview (ADR-0260): decode, Varispeed, refusals in the
+# contract's words, and the commands beside the capability on the server.
+add_executable(test_loop_preview tests/test_loop_preview.cpp)
+target_link_libraries(test_loop_preview PRIVATE sonora_control Threads::Threads)
+add_test(NAME loop_preview COMMAND test_loop_preview)
 # The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
 # checked on the control thread, kept, and where a new session records.
 add_executable(test_record_folder tests/record_folder_test.cpp)
@@ -176,6 +184,20 @@ if(UNIX)
   target_link_libraries(test_stems_sum PRIVATE sonora_control Threads::Threads)
   add_test(NAME stems_sum COMMAND test_stems_sum)
   set_tests_properties(stems_sum PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Bounce sources (ADR-0263): the plan on a snapshot, the renders on a real
+  # session. Alone under `ctest -j`, as stems_sum: several offline passes.
+  add_executable(test_bounce_source tests/test_bounce_source.cpp)
+  target_link_libraries(test_bounce_source PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source COMMAND test_bounce_source)
+  set_tests_properties(bounce_source PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Real time ignores a snapshot's solo flags (ADR-0263): why a source is
+  # offline only. Drives a live session, so serial and `timing`, as bounce.
+  add_executable(test_bounce_source_rt tests/test_bounce_source_rt.cpp)
+  target_link_libraries(test_bounce_source_rt PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source_rt COMMAND test_bounce_source_rt)
+  set_tests_properties(bounce_source_rt PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
   # Track Freeze, Commit and Process Selection (ADR-0051): the print through
   # a chain with a declared latency, to the sample.

@@ -200,6 +200,9 @@ enum class EngineEventKind {
     // the track's index, text = the reason of a Failed or of a Closed the
     // engine caused.
     PluginEditor,
+    // Protocol 88 (ADR-0260): a loop preview stopped sounding; flags = the
+    // api::LoopPreviewEnd, text = the file.
+    LoopPreviewEnded,
 };
 
 // api::EngineEvent: a discrete fact, in the order the engine said it.

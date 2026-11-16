@@ -100,6 +100,8 @@ class SessionModel : public QObject {
     // File > Bounce Mix: the Bounce window (ui.mixer.bounce).
     Q_PROPERTY(bool bounceOpen READ bounceOpen NOTIFY bounceOpenChanged)
     Q_PROPERTY(bool stepSequencerOpen READ stepSequencerOpen NOTIFY stepSequencerOpenChanged)
+    // Edit > Loops (window.loops, ADR-0163): the loop browser.
+    Q_PROPERTY(bool loopsOpen READ loopsOpen NOTIFY loopsOpenChanged)
     // Setup > Preferences: window.preferences, what the operator starts with
     // (counter format, grid, edit mode) and why a save or a read was refused.
     Q_PROPERTY(bool preferencesOpen READ preferencesOpen NOTIFY preferencesChanged)
@@ -108,6 +110,7 @@ class SessionModel : public QObject {
     Q_PROPERTY(QString prefMode READ prefMode NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefNudge READ prefNudge NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefClick READ prefClick NOTIFY preferencesChanged)
+    Q_PROPERTY(QString prefLoopFolder READ prefLoopFolder NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefCountOff READ prefCountOff NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefRefusal READ prefRefusal NOTIFY preferencesChanged)
     Q_PROPERTY(QString preferencesFile READ preferencesFile NOTIFY preferencesChanged)
@@ -407,6 +410,9 @@ public:
     void detachItem(SceneItem* item);
 
     EditController& controller() { return ctl_; }
+    // After a change to the document made outside a command (a loop placed by
+    // the Loops panel's import): publish what changed.
+    void resync() { sync(); }
     const PeakSource& peaks() const { return peaks_; }
     const TransportOverlay& transportOverlay() const { return overlay_; }
 
@@ -467,6 +473,8 @@ public:
     Q_INVOKABLE void setBounceOpen(bool on);
     bool stepSequencerOpen() const { return step_sequencer_open_; }
     void setStepSequencerOpen(bool on);
+    bool loopsOpen() const { return loops_open_; }
+    void setLoopsOpen(bool on);
     bool preferencesOpen() const { return prefs_open_; }
     QString prefCounter() const { return QString::fromLatin1(time_format_name(prefs_.counter)); }
     QString prefGrid() const { return QString::fromLatin1(grid_value_name(prefs_.grid)); }
@@ -474,6 +482,7 @@ public:
     QString prefNudge() const { return QString::fromLatin1(nudge_value_name(prefs_.nudge)); }
     bool prefClick() const { return prefs_.click_at_start; }
     bool prefCountOff() const { return prefs_.count_off_at_start; }
+    QString prefLoopFolder() const { return QString::fromStdString(prefs_.loop_folder); }
     QString prefRefusal() const { return prefs_refusal_; }
     QString preferencesFile() const { return prefs_file_; }
     Q_INVOKABLE void setPreferencesOpen(bool on);
@@ -646,6 +655,13 @@ public:
     // run through alone: active and not bypassed, in slot order. The id is a
     // decimal string, since a JS number cannot hold every 64-bit id.
     Q_INVOKABLE QVariantList selectedTrackInserts() const;
+    // Bounce Source (ADR-0263), session_model_bounce.cpp. [{id, name, tracks}]
+    // of the buses an unmuted audio track goes out on, directly or through
+    // other buses; the id is a decimal string. The master is the "Main" row.
+    Q_INVOKABLE QVariantList bounceOutputs() const;
+    // Names, "<plug-in> on <strip>", of the active inserts on what a source
+    // reaches: `kind` main, output or tracks, `ids` the ids it names.
+    Q_INVOKABLE QStringList bounceActiveInserts(const QString& kind, const QVariantList& ids) const;
     Q_INVOKABLE bool setPreRollText(const QString& text);
     Q_INVOKABLE bool setPostRollText(const QString& text);
     // How an engine command with an argument leaves this model: the shell's
@@ -773,6 +789,7 @@ signals:
     void latencyOpenChanged();
     void bounceOpenChanged();
     void stepSequencerOpenChanged();
+    void loopsOpenChanged();
     void preferencesChanged();
     void windowConfigsChanged();
     void windowConfigsOpenChanged();
@@ -975,6 +992,7 @@ private:
     bool latency_open_ = false;
     bool bounce_open_ = false;
     bool step_sequencer_open_ = false;
+    bool loops_open_ = false;
     bool prefs_open_ = false;
     Preferences prefs_;
     QString prefs_file_, prefs_refusal_;

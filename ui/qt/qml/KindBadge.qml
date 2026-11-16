@@ -1,44 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A 16 px badge that says what kind of strip or track this is: audio, aux,
-// bus, master or midi. MINIMAL VERSION for the Mix strip (usability pass 1,
-// slice M2): slice K (feat/ui-usability-dialogs) owns the shared component
-// and the `kind.*` colour tokens in theme.h; when it lands, its file
-// replaces this one and the colours move to Theme. Same API: `kind` and
-// `channels` (1 mono, 2 stereo; stereo is the wider badge).
+// A 16 px badge that names a track's kind (and its width) in one glance, for
+// the Edit track header and the Mix strip. The letter is the kind, the colour
+// is the kind token, so a Bus never reads as an Aux. Stereo adds a second
+// letter-width ("2") only through `stereo`; mono stays a single glyph.
 import QtQuick
 import Sonora
 
 Rectangle {
-    id: b
+    id: badge
+    // "audio", "aux", "bus", "master" or "midi"; anything else shows "?".
     property string kind: "audio"
-    property int channels: 1
-    readonly property color tint: kind === "aux" ? "#d98c4a"
-                                  : kind === "bus" ? "#7a8cf0"
-                                  : kind === "master" ? "#d4d8de"
-                                  : kind === "midi" ? "#b07cf0"
-                                  : "#4fb3d9"
-    readonly property string glyph: kind === "aux" ? "AUX"
-                                    : kind === "bus" ? "BUS"
-                                    : kind === "master" ? "M"
-                                    : kind === "midi" ? "MIDI"
-                                    : "A"
+    property bool stereo: false
 
-    implicitHeight: 16
-    implicitWidth: Math.max(channels === 2 ? 24 : 16, label.implicitWidth + 2 * Theme.space1)
-    width: implicitWidth
-    height: implicitHeight
+    readonly property color kindColour: kind === "aux" ? Theme.kindAux
+        : kind === "bus" ? Theme.kindBus
+        : kind === "master" ? Theme.kindMaster
+        : kind === "midi" ? Theme.kindMidi : Theme.kindAudio
+    readonly property string letter: kind === "aux" ? "A" : kind === "bus" ? "B"
+        : kind === "master" ? "M" : kind === "midi" ? "♪" : kind === "audio" ? (stereo ? "S" : "M") : "?"
+
+    implicitWidth: Theme.kindBadgeSize
+    implicitHeight: Theme.kindBadgeSize
     radius: Theme.radiusSmall
-    color: Qt.rgba(tint.r, tint.g, tint.b, 0.25)
+    color: "transparent"
     border.width: 1
-    border.color: tint
-    Accessible.name: kind
+    border.color: kindColour
 
     Text {
-        id: label
         anchors.centerIn: parent
-        text: b.glyph
-        color: b.tint
-        font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold }
+        text: badge.letter
+        color: badge.kindColour
+        font.pixelSize: Theme.textCaption
+        font.bold: true
+        font.family: Theme.fontFamily
     }
 }

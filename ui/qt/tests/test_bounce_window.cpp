@@ -91,6 +91,9 @@ QString text_of(QQuickItem* root, const char* name) {
 int bounce_window_over_the_fake_engine() {
     api::testing::FakeEngine::Config cfg;
     cfg.tracks = 4;
+    // An engine with stems but without "mix.bounce.source": the window keeps
+    // its Export Stems section (test_bounce_source.cpp covers the source one).
+    cfg.capabilities = {api::kCapabilityBounce, api::kCapabilityStems};
     api::testing::FakeEngine fake(cfg);
     ControlAdapter engine(fake);
     std::string err;
@@ -117,7 +120,7 @@ int bounce_window_over_the_fake_engine() {
     const int base = model.notices().size();   // what the shell holds already
 
     QQuickView view;
-    view.resize(1280, 1100);
+    view.resize(1280, 1400);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
@@ -125,7 +128,7 @@ int bounce_window_over_the_fake_engine() {
     CHECK(view.status() == QQuickView::Ready);
     // setSource sizes the view to Main.qml's 1280x720; the Bounce window with
     // its Stems section is taller, and a click below the view is dropped.
-    view.resize(1280, 1100);
+    view.resize(1280, 1400);
     view.show();
     CHECK(QTest::qWaitForWindowExposed(&view));
     QQuickItem* root = view.rootObject();
@@ -148,6 +151,10 @@ int bounce_window_over_the_fake_engine() {
     click(view, named(win, QStringLiteral("bounceFile_aiff")));
     // AIFF holds no float: the depth falls back to 24 and the button is off.
     CHECK(win->property("bits").toInt() == 24);
+    // The greyed 32-bit float says why; the destination and the range are shown.
+    CHECK(named(win, QStringLiteral("bounceFloat32Why"))->isVisible());
+    CHECK(text_of(win, "bounceDestination").contains(QStringLiteral("Bounced Files")));
+    CHECK(text_of(win, "bounceTitle").contains(QStringLiteral("whole session")));
     click(view, named(win, QStringLiteral("bounceInt16")));
     click(view, named(win, QStringLiteral("bounceRate_44100")));
     click(view, named(win, QStringLiteral("bounceDither_shaped")));
@@ -180,7 +187,7 @@ int bounce_window_over_the_fake_engine() {
     CHECK(model.notices().size() == base + 1 && model.notices().last().startsWith(QStringLiteral("Bounced to ")));
     CHECK(!model.statusText().contains(QStringLiteral("Bounced")));
     QQuickItem* result = named(win, QStringLiteral("bounceResult"));
-    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.wav")));
+    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.aiff")));
     QTest::qWait(2700);
     model.tick();
     CHECK(model.notices().size() == base + 1);

@@ -492,6 +492,12 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     elastic_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                          std::string(kCapabilityElastic)) != cfg_.capabilities.end();
     if (elastic_) hello_.implemented_commands.push_back("audio.elastic");
+    loop_preview_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                      std::string(kCapabilityLoopPreview)) != cfg_.capabilities.end();
+    if (loop_preview_enabled_) {
+        hello_.implemented_commands.push_back(kCommandStartLoopPreview);
+        hello_.implemented_commands.push_back(kCommandStopLoopPreview);
+    }
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -780,6 +786,7 @@ void FakeEngine::hold_record_start(bool hold) {
     moved_ns_ = now();
     mode_ = TransportState::Recording;
     take_folders_[take_] = folder_;
+    loop_preview_meets_take();
 }
 
 std::string FakeEngine::step_refusal(bool undo) const {
@@ -1604,6 +1611,13 @@ void FakeEngine::handle(const std::string& bytes) {
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
             return;
         }
+        if (loop_preview_enabled_ &&
+            (r.command == kCommandStartLoopPreview || r.command == kCommandStopLoopPreview)) {
+            std::string why;
+            const bool ok = loop_preview_command(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
         const auto& ids = engine_commands();
         if (std::find(ids.begin(), ids.end(), r.command) == ids.end()) {
             reply(r.seq, DispatchResult::NotImplemented, "");
@@ -1612,6 +1626,7 @@ void FakeEngine::handle(const std::string& bytes) {
         std::string why;
         const bool ok = command(r, why);
         follow_take_end();
+        loop_preview_meets_take();
         reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
     } else if (type == wire::Type::ParameterChange) {
         ParameterChange c;
@@ -1896,6 +1911,13 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     if (id == "mix.bounce") {
         BounceOptions o;
         if (!parse_bounce_argument(r.argument, o, why)) return false;
+        const bool sourced = o.source.kind != BounceSourceKind::Main || o.each;
+        if (sourced && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                 std::string(kCapabilityBounceSource)) == cfg_.capabilities.end()) {
+            why = std::string("mix.bounce: unknown word \"") +
+                  (o.source.kind != BounceSourceKind::Main ? "source" : "each") + "\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;
@@ -1911,6 +1933,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         bounce_running_ = true;
         bounce_age_ = 0;
         stems_folder_.clear();
+        bounce_file_ = o.file;
+        // each=1 runs the stems plan (ADR-0263): a folder, one file per id.
+        if (o.each) {
+            stems_folder_ = stems_folder(o.name.empty() ? std::string("Untitled") : o.name);
+            stems_files_ = o.source.ids.size();
+        }
         announce_bounce(static_cast<uint32_t>(BounceState::Running), 500, "");
         return true;
     }
@@ -2274,8 +2302,9 @@ void FakeEngine::check_bounce() {
     if (!bounce_running_) return;
     if (bounce_age_++ < 1) return;
     bounce_running_ = false;
+    const std::string ext = bounce_file_ == BounceFile::Bwf ? "wav" : bounce_file_word(bounce_file_);
     announce_bounce(static_cast<uint32_t>(BounceState::Done), 1000,
-                    stems_folder_.empty() ? "Bounced Files/Bounce_01.wav" : stems_folder_);
+                    stems_folder_.empty() ? "Bounced Files/Bounce_01." + ext : stems_folder_);
 }
 
 // The server holds the last Consolidate event for a client that attaches

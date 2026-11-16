@@ -324,6 +324,16 @@ public:
     Q_INVOKABLE void startStems(bool real_time, const QString& by, const QVariantList& track_ids,
                                 const QString& file, int bits, int rate, const QString& dither,
                                 const QString& name, int kbps = 0);
+    // Bounce Source (ADR-0263), shell_model_bounce_source.h: startBounce plus
+    // `vbr` (-1: CBR; 0 or 2: MP3 VBR quality), `source` main, output or
+    // tracks, its `ids`, and `each` for one file per id. The capability gates
+    // the window's source rows.
+    Q_PROPERTY(bool bounceSourceAvailable READ bounceSourceAvailable NOTIFY bounceChanged)
+    bool bounceSourceAvailable() const;
+    Q_INVOKABLE void startBounceFrom(bool real_time, const QString& file, int bits, int rate,
+                                     const QString& dither, bool normalise, qreal target_lufs,
+                                     const QString& name, int kbps, int vbr, const QString& source,
+                                     const QVariantList& ids, bool each);
     Q_INVOKABLE void cancelBounce();
     Q_INVOKABLE void dismissBounce();
     bool renderAvailable() const;
@@ -396,6 +406,8 @@ signals:
     // The engine's SessionFolder (ADR-0018 §4): where the open session's
     // takes are written, an absolute path; `untitled`: kFolderUntitled.
     void sessionFolder(const QString& path, bool untitled);
+    // A loop preview stopped (api::LoopPreviewEnd as `why`), for the Loops panel.
+    void loopPreviewEnded(quint32 why, const QString& path);
     // A new engine's Hello with another sample rate, buffer size or track
     // count: trackCount and formatText changed, and what was sized from them
     // here (the meters' peaks, the arm buttons, the clock) already follows.
@@ -528,4 +540,5 @@ private:
 
 }  // namespace sonora::ui
 
+#include "shell_model_bounce_source.h"
 #include "shell_model_stems.h"

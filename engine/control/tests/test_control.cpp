@@ -354,7 +354,8 @@ void same_commands_as_the_fake() {
     CHECK(real.hello().capabilities ==
           (std::vector<std::string>{api::kCapabilityPlayRange, api::kCapabilityBounce,
                                       api::kCapabilityRender, api::kCapabilityRenderInsert,
-                                      api::kCapabilityStems, api::kCapabilityPluginEditor}));
+                                      api::kCapabilityStems, api::kCapabilityPluginEditor,
+                                      api::kCapabilityBounceSource}));
     // The fake's default still stands for an engine before ADR-0087, the
     // one the interface's tests of the hidden entry rely on; it opts in by
     // adding track.render.insert, as --fake-engine does.
@@ -3709,6 +3710,39 @@ void a_bounce_reaches_the_interface() {
     const std::vector<api::EngineEvent> late = late_greeting(real, in);
     const auto held = bounce_events(late);
     CHECK(held.size() == 1 && held[0].flags == static_cast<uint32_t>(api::BounceState::Done));
+    // ADR-0263: a source is refused by name, real time takes the main mix
+    // only, and a track source renders one file, or a folder with each=1.
+    const std::string source_track = std::to_string(doc.current().edit->tracks[0]->id);
+    const api::CommandReply no_track = run("mix.bounce", "source=tracks:424242");
+    CHECK(no_track.result == DispatchResult::Failed &&
+          no_track.message.find("track 424242") != std::string::npos);
+    const api::CommandReply no_output = run("mix.bounce", "source=output:424242");
+    CHECK(no_output.result == DispatchResult::Failed &&
+          no_output.message.find("output 424242") != std::string::npos);
+    const api::CommandReply live =
+        run("mix.bounce", ("mode=realtime source=tracks:" + source_track).c_str());
+    CHECK(live.result == DispatchResult::Failed &&
+          live.message.find("real time records the live main mix only") != std::string::npos);
+    const size_t events_before = bounce_events(in.events).size();
+    CHECK(run("mix.bounce", ("format=float32 source=tracks:" + source_track + " name=Solo").c_str())
+              .result == DispatchResult::Ok);
+    CHECK(until(real, in, [&]() {
+        const auto e2 = bounce_events(in.events);
+        return e2.size() > events_before &&
+               e2.back().flags == static_cast<uint32_t>(api::BounceState::Done);
+    }));
+    CHECK(bounce_events(in.events).back().text == "Bounced Files/Solo_01.wav");
+    const size_t events_mid = bounce_events(in.events).size();
+    CHECK(run("mix.bounce",
+              ("format=float32 each=1 source=tracks:" + source_track + " name=Each").c_str())
+              .result == DispatchResult::Ok);
+    CHECK(until(real, in, [&]() {
+        const auto e3 = bounce_events(in.events);
+        return e3.size() > events_mid &&
+               e3.back().flags == static_cast<uint32_t>(api::BounceState::Done);
+    }));
+    CHECK(bounce_events(in.events).back().text == "Bounced Files/Each Stems");
+    CHECK(bounce_events(in.events).back().insert == 1);
     // Render in place (ADR-0051): each refusal says why, no render starts and
     // no Render event is sent. The rolling render is test_render_in_place's.
     const std::string track = "track=" + std::to_string(doc.current().edit->tracks[0]->id);

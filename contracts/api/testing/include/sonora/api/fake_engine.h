@@ -63,6 +63,7 @@
 
 #include "sonora/api/bounce.h"
 #include "sonora/api/elastic.h"
+#include "sonora/api/loop_preview.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
@@ -127,7 +128,8 @@ public:
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
-                                                kCapabilityPluginEditor};
+                                                kCapabilityPluginEditor,
+                                                kCapabilityBounceSource};
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;
@@ -317,6 +319,14 @@ public:
     // stretches nothing: it checks the request against its document's region
     // with the engine's words, answers Ok and records it here.
     const std::vector<ElasticRequest>& elastic_log() const { return elastic_log_; }
+    // The loop preview (ADR-0260), with Config::capabilities holding
+    // kCapabilityLoopPreview. The fake reads no file: a path it was given
+    // here decodes to `seconds` at the loop's own tempo; any other does not
+    // decode. finish_loop_preview() plays the one sounding to its end.
+    void add_loop_file(const std::string& path, uint32_t seconds) { loop_files_[path] = seconds; }
+    void finish_loop_preview();
+    // The preview sounding now; empty when none.
+    const std::string& loop_preview_playing() const { return loop_preview_; }
     // The engine's own document, read-only: what a test checks a mix field
     // the state block does not carry (solo, solo safe) against, rather than
     // the interface's replica of it.
@@ -519,6 +529,7 @@ private:
     // Set while the export running is mix.stems: its Done names the folder.
     std::string stems_folder_;
     uint64_t stems_files_ = 0;
+    BounceFile bounce_file_ = BounceFile::Bwf;
     void announce_bounce(uint32_t state, uint32_t permille, const std::string& text);
     void check_bounce();
     bool render_running_ = false;
@@ -540,6 +551,14 @@ private:
     bool audio_device_command(const CommandRequest& r, std::string& why);
     std::string audio_device_;
     std::string audio_device_refused_;
+    // loop.preview.start and .stop (fake_engine_loop_preview.cpp, ADR-0260).
+    bool loop_preview_enabled_ = false;
+    bool loop_preview_command(const CommandRequest& r, std::string& why);
+    // A take started: the preview ends Recording.
+    void loop_preview_meets_take();
+    void end_loop_preview(LoopPreviewEnd why);
+    std::map<std::string, uint32_t> loop_files_;
+    std::string loop_preview_;
     void set_editor(uint64_t insert, const PluginEditorAddress& at, PluginEditorStatus state,
                     std::string reason);
     // After a model change: an editor whose insert left the document is

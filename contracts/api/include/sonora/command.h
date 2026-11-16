@@ -467,6 +467,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the device id as the list names it; "" for the default.
         {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
          true},
+        // --- the loop preview (ADR-0260, protocol 88, api/loop_preview.h) ---
+        // Only an engine announcing the loop.preview capability runs them.
+        // Argument: encode_loop_preview_argument().
+        {"loop.preview.start", CommandTarget::None, "Audition a loop", true},
+        {"loop.preview.stop", CommandTarget::None, "Stop auditioning a loop"},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 
@@ -511,6 +516,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Setup > Latency: measures and sets the round trip through the
         // latency.* commands.
         {"window.latency", CommandTarget::None, "Show or hide the Latency window",
+         false, CommandDomain::Interface},
+        // The Loops panel (ADR-0163): tagged loops from the loop folders, with
+        // audition and Insert. What Insert changes goes through an Import.
+        {"window.loops", CommandTarget::None, "Show or hide the Loops window",
          false, CommandDomain::Interface},
         // Step Sequencer (ADR-0169): the drum-machine grid, opened from Edit.
         {"window.step_sequencer", CommandTarget::None,

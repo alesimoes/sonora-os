@@ -298,7 +298,10 @@ SlotView InsertController::slot(int t, int s) const {
 
 int64_t InsertController::track_latency(int t) const {
     const TrackState* state = alive_ ? state_of(t) : nullptr;
-    return state == nullptr ? -1 : state->latency;
+    // An unsigned "unknown" (all ones) from a return that has not published
+    // is not 4294967295 samples of delay.
+    if (state == nullptr || state->latency == 0xFFFFFFFFu) return -1;
+    return state->latency;
 }
 
 uint32_t InsertController::track_touches_lost(int t) const {

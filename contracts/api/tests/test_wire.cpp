@@ -477,6 +477,7 @@ void version_check() {
     // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
     // 77: SessionSettings::key and session.key (ADR-0247).
     // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
+    // 88: loop.preview.start and .stop, EventKind::LoopPreviewEnded (ADR-0260).
     // 91: RouteToHardware, SetBusPath width, Hello::output_names (ADR-0265; 79 to 90
     // are other PRs').
     CHECK(kProtocolVersion == 91);
@@ -617,7 +618,7 @@ void domains() {
                                id == "window.transport" ||
                                id == "window.undo_history" ||
                                id == "window.memory_locations" || id == "window.latency" || id == "window.preferences" ||
-                               id == "window.bounce" || id == "window.step_sequencer" ||
+                               id == "window.bounce" || id == "window.step_sequencer" || id == "window.loops" ||
                                id == "window.configurations" || id == "window.config_store" ||
                                id == "window.config_recall" ||
                                id == "comp.toggle_lanes" || id == "comp.toggle_quick_swipe" ||

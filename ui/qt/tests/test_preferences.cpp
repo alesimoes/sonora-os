@@ -128,8 +128,19 @@ int test_window() {
     CHECK(named(win, QStringLiteral("pref_counter_Bars|Beats")) != nullptr);
     CHECK(active(win, "pref_counter_Bars|Beats") && active(win, "pref_mode_Slip"));
 
+    // Four tabs, Audio first and in view; the other pages are not.
+    CHECK(win->property("tab").toString() == QStringLiteral("audio"));
+    CHECK(named(win, QStringLiteral("prefTab_audio_page"))->isVisible());
+    CHECK(!named(win, QStringLiteral("prefTab_editing_page"))->isVisible());
+    CHECK(named(win, QStringLiteral("prefAudioDeviceState")) != nullptr);
+
     // A choice is in use at once and kept.
+    click(view, named(win, QStringLiteral("prefTab_display")));
+    view.grabWindow();   // polish: the page's items take their places
+    CHECK(named(win, QStringLiteral("prefTab_display_page"))->isVisible());
     click(view, named(win, QStringLiteral("pref_counter_Samples")));
+    click(view, named(win, QStringLiteral("prefTab_editing")));
+    view.grabWindow();
     click(view, named(win, QStringLiteral("pref_mode_Grid")));
     click(view, named(win, QStringLiteral("pref_grid_1/8")));
     CHECK(session.mainCounterFormat() == QStringLiteral("Samples"));
@@ -242,14 +253,17 @@ int test_v2_round_trip() {
         CHECK(session.setPreference(QStringLiteral("countoff"), QStringLiteral("on")));
         CHECK(session.setPreference(QStringLiteral("nudge"), QStringLiteral("10 ms")));
         CHECK(session.controller().nudge_value() == NudgeValue::Ms10);   // in force at once
+        CHECK(session.setPreference(QStringLiteral("loopfolder"), QStringLiteral(" /srv/loops ")));
+        CHECK(session.prefLoopFolder() == QStringLiteral("/srv/loops"));
         CHECK(!session.setPreference(QStringLiteral("nudge"), QStringLiteral("2 ms")));
         CHECK(session.prefNudge() == QStringLiteral("10 ms"));
     }
     QFile f(file);
     CHECK(f.open(QIODevice::ReadOnly));
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    CHECK(o.value(QStringLiteral("version")).toInt() == 3);
+    CHECK(o.value(QStringLiteral("version")).toInt() == 4);
     CHECK(o.value(QStringLiteral("nudge")).toString() == QStringLiteral("10 ms"));
+    CHECK(o.value(QStringLiteral("loop_folder")).toString() == QStringLiteral("/srv/loops"));
     CHECK(o.value(QStringLiteral("counter")).toString() == QStringLiteral("Samples"));
     CHECK(o.value(QStringLiteral("grid")).toString() == QStringLiteral("1/8"));
     CHECK(o.value(QStringLiteral("mode")).toString() == QStringLiteral("Grid"));
@@ -327,9 +341,9 @@ int test_refused_files() {
           file + QStringLiteral(": unknown grid \"1/3\""));
     CHECK(load("{\"version\": 2, \"click_at_start\": \"yes\"}") ==
           file + QStringLiteral(": click_at_start must be true or false"));
-    const QString future = load("{\"version\": 4}");
-    CHECK(future.contains(QStringLiteral("is version 4")) &&
-          future.contains(QStringLiteral("versions 1 to 3")));
+    const QString future = load("{\"version\": 5}");
+    CHECK(future.contains(QStringLiteral("is version 5")) &&
+          future.contains(QStringLiteral("versions 1 to 4")));
     CHECK(load("not json").contains(QStringLiteral("is not a preferences file")));
     ModelDocument doc(make_empty_session(4, kRate));
     SessionModel session(doc, peaks, true);
