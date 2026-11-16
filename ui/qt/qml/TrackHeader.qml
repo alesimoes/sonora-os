@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// One track's header in the Edit window: name, colour, I/O chips, the
+// playlist menu, record/input/solo/mute, automation mode and meter. `owner` is
+// the EditWindow that owns the models, so the header stays a view of them.
+import QtQuick
+import Sonora
+
+Rectangle {
+    id: header
+    objectName: "trackHeader" + index
+    required property var owner
+    required property int index
+    required property string modelData
+    signal inputPickRequested(Item at, int row)
+    readonly property bool selected: owner.session.selectedTracks.indexOf(index) >= 0
+    readonly property var row: owner.session.trackRows[index] || ({})
+    readonly property bool armed: owner.shell.engineAlive && owner.shell.armed[index] === true
+    y: owner.rowTop(index) - owner.session.scrollY
+    width: Theme.trackHeaderWidth
+    // Its own height, and none when hidden (ADR-0106).
+    height: row.height !== undefined ? row.height : owner.session.trackHeight
+    visible: row.hidden !== true && y + height >= 0 && y <= parent.height
+    color: selected ? Theme.raised : Theme.panel
+    z: headerAutoMode.open ? 100 : 0
+
+    // Right-click, as Pro Tools' track name menu: the track
+    // is selected and the Track menu acts on it.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: (mouse) => {
+            owner.session.selectTrack(header.index)
+            if (mouse.button === Qt.RightButton) {
+                const p = mapToItem(null, mouse.x, mouse.y)
+                owner.trackMenuRequested(p.x, p.y)
+            }
+        }
+        // Pro Tools: a double-click on the name renames the track.
+        onDoubleClicked: (mouse) => {
+            if (mouse.button === Qt.LeftButton &&
+                mouse.y <= headerName.y + headerName.height + Theme.space1 &&
+                mouse.x <= headerName.x + headerName.width)
+                owner.shell.invoke("track.rename", header.index)
+        }
+    }
+    // The track's colour, as its regions wear it; a click
+    // opens the palette on it.
+    Rectangle {
+        objectName: "trackColour" + header.index
+        width: 3; height: parent.height - 2
+        color: Theme.paletteColour(owner.session.trackColours[header.index] || 0)
+        MouseArea {
+            width: 10; height: parent.height
+            onClicked: {
+                owner.session.selectTrack(header.index)
+                owner.shell.invoke("track.colour", header.index)
+            }
+        }
+    }
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: 1; color: Theme.borderSubtle
+    }
+    Rectangle {
+        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+        width: 1; color: Theme.borderSubtle
+    }
+    Text {
+        id: headerName
+        objectName: "trackName" + header.index
+        x: Theme.space3; y: Theme.space2
+        // Gives way first: the buttons after it keep their labels.
+        width: Math.max(0, inButton.x - Theme.space1 - x)
+        elide: Text.ElideRight
+        text: header.modelData
+        color: header.selected ? Theme.text : Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
+    }
+    // The track's other playlists, the takes of a comp: a click
+    // shows them as lanes under the track (ADR-0031, ADR-0049).
+    // Only where there are takes; without them it has no width.
+    SButton {
+        id: takesButton
+        objectName: "takes" + header.index
+        visible: (header.row.takes || 0) > 0
+        x: autoLanes.x - width - (visible ? Theme.space1 : 0)
+        y: Theme.space2 - 2
+        implicitWidth: visible ? 22 : 0; implicitHeight: 20
+        fontPx: Theme.textCaption
+        active: header.row.lanesShown === true
+        text: "\u2261" + (header.row.takes || 0)
+        onClicked: owner.shell.invoke("comp.toggle_lanes", header.index)
+    }
+    // The disclosure triangle: this track's automation lanes
+    // (ADR-0027), a lane for each parameter the model
+    // automates, shown under the row.
+    SButton {
+        id: autoLanes
+        objectName: "autolanes" + header.index
+        visible: header.row.canShow === true
+        // Hidden, it gives its room to the playlist menu.
+        x: parent.width - Theme.space3 - 14 - (visible ? 18 : 0)
+        y: Theme.space2 - 2
+        implicitWidth: 18; implicitHeight: 20
+        fontPx: Theme.textCaption
+        active: header.row.shown === true
+        text: header.row.shown === true ? "▾" : "▸"
+        onClicked: owner.session.toggleAutolanes(header.index)
+    }
+    // Top row, right to left: the disclosure triangle, the
+    // playlist menu (with the take count), Out, In, and the
+    // track name taking what is left. Only the name elides.
+    TrackInputButton {
+        id: inButton
+        objectName: "editTrackInput" + header.index
+        compact: true
+        x: outButton.x - Theme.space1 - width
+        y: Theme.space2 - 2
+        width: Math.min(implicitWidth, 48); implicitHeight: 20
+        io: owner.io
+        row: header.index
+        onPickRequested: (at, r) => header.inputPickRequested(at, r)
+    }
+    TrackOutputButton {
+        id: outButton
+        objectName: "editTrackOutput" + header.index
+        compact: true
+        x: playlistSelector.x - Theme.space1 - width
+        y: Theme.space2 - 2
+        width: Math.min(implicitWidth, 58); implicitHeight: 20
+        sends: owner.sends
+        io: owner.io
+        row: header.index
+    }
+    // The playlist menu: the name above is the track's; the
+    // playlist it plays is named in the hint. A click opens
+    // the playlist menu.
+    SButton {
+        id: playlistSelector
+        objectName: "playlistSelector" + header.index
+        readonly property string hint: "Playlist: " + (owner.session.playlistNames[header.index] || "")
+        x: takesButton.x - Theme.space1 - width
+        y: Theme.space2 - 2
+        implicitWidth: 16
+        implicitHeight: 20
+        bold: false
+        fontPx: Theme.textCaption
+        text: "\u25BE"
+        Accessible.name: hint
+        onClicked: {
+            owner.session.selectTrack(header.index)
+            const p = mapToItem(null, 0, height)
+            owner.playlistMenuRequested(header.index, p.x, p.y)
+        }
+        HoverHandler { id: playlistHover }
+        Rectangle {
+            objectName: "playlistHint" + header.index
+            visible: playlistHover.hovered
+            z: 10
+            y: parent.height + 2
+            x: Math.min(0, header.width - 14 - width - parent.x)
+            width: hintText.implicitWidth + 2 * Theme.space2
+            height: hintText.implicitHeight + Theme.space1
+            color: Theme.raised; border.color: Theme.borderSubtle; radius: Theme.radius
+            Text {
+                id: hintText
+                anchors.centerIn: parent
+                text: playlistSelector.hint
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            }
+        }
+    }
+    Row {
+        x: Theme.space3
+        anchors { bottom: parent.bottom; bottomMargin: Theme.space2 }
+        spacing: Theme.space1
+        RecordArmButton {
+            implicitWidth: 24; implicitHeight: 20
+            objectName: "arm" + header.index
+            armed: header.armed
+            safe: owner.session.recordSafes[header.index] === true
+            padlockName: "editRecordSafe" + header.index
+            available: owner.shell.engineAlive
+            onClicked: (m) => owner.shell.armClick(header.index, m.modifiers,
+                                                  owner.session.selectedTracksFor(header.index))
+        }
+        SButton {
+            text: "I"; implicitWidth: 24; implicitHeight: 20
+            objectName: "editInput" + header.index
+            active: owner.session.inputMonitors[header.index] === true
+            activeColour: Theme.input
+            onClicked: (m) => owner.session.inputClick(header.index, m.modifiers)
+        }
+        SoloButton {
+            implicitWidth: 24; implicitHeight: 20
+            soloed: owner.session.solos[header.index] === true
+            safe: owner.session.soloSafes[header.index] === true
+            padlockName: "editSoloSafe" + header.index
+            objectName: "editSolo" + header.index
+            onClicked: (m) => {
+                if (owner.mixer === null || !owner.mixer.soloClick(header.index, m.modifiers))
+                    owner.shell.invoke("track.toggle_solo", header.index)
+            }
+        }
+        SButton {
+            text: "M"; implicitWidth: 24; implicitHeight: 20
+            active: owner.session.mutes[header.index] === true
+            activeColour: Theme.mute
+            onClicked: owner.shell.invoke("track.toggle_mute", header.index)
+        }
+        // The automation mode, as on the Mix strip, so a lane
+        // can be armed to write without leaving the Edit window.
+        AutomationModeButton {
+            id: headerAutoMode
+            objectName: "editAutoMode" + header.index
+            visible: owner.mixer !== null
+            width: 38; height: 20
+            shell: owner.shell
+            mixer: owner.mixer
+            track: header.index
+            mode: header.index < owner.session.automationModes.length
+                  ? owner.session.automationModes[header.index] : "Read"
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            leftPadding: Theme.space1
+            // No unit: the automation selector took its room.
+            text: owner.session.gainText(owner.session.gains[header.index] || 0)
+            color: header.selected ? Theme.textSecondary : Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
+        }
+    }
+    Meter {
+        objectName: "editMeter" + header.index
+        source: owner.shell
+        channel: header.index
+        anchors { right: parent.right; rightMargin: Theme.space2; top: parent.top; bottom: parent.bottom; margins: Theme.space1 }
+        width: 6
+    }
+}
