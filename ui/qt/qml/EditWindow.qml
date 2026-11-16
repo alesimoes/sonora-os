@@ -20,6 +20,11 @@ Item {
     property IoSetupModel io: null
     // Where each track's fader feeds (SendModel); null draws no Out buttons.
     property SendModel sends: null
+    property InsertModel inserts: null
+    // The Header chips of the track list (TrackViewModel): bits 1 I/O, 2 Inserts,
+    // 4 Sends, 8 Fader; I/O alone where the model is not wired.
+    readonly property int headerViews: typeof trackViews !== "undefined" && trackViews !== null
+                                       ? trackViews.headerViews : 1
     // Ruler scale for the roll drag. SessionModel does not expose the view's
     // frames-per-pixel yet, so this is the area's default, not the zoom.
     property real rollPixelsPerSecond: 100

@@ -13,6 +13,25 @@ Rectangle {
     required property int index
     required property string modelData
     signal inputPickRequested(Item at, int row)
+    // Medium and taller: the name has a row of its own and the chips another.
+    // Small keeps the single top row, the name giving way to the buttons.
+    readonly property bool roomy: height >= 60
+    // Large and taller: the bands the track list's Header chips switch on.
+    readonly property bool large: height >= 96
+    readonly property int views: owner.headerViews
+    readonly property bool showChips: !roomy || !large || (views & 1) !== 0
+    readonly property bool showInserts: large && (views & 2) !== 0
+    readonly property bool showSends: large && (views & 4) !== 0
+    readonly property bool showFader: large && (views & 8) !== 0
+    readonly property int chipsY: 21
+    readonly property int controlsY: !roomy ? height - 22
+        : large ? chipsY + (showChips ? 22 : 0) : height - 22
+    readonly property int faderY: controlsY + 22
+    readonly property int insertsY: faderY + (showFader ? 16 : 0)
+    readonly property int sendsY: insertsY + (showInserts ? 18 : 0)
+    readonly property string kind: row.kind !== undefined ? row.kind : "audio"
+    readonly property bool stereo: (row.channels || 1) >= 2
+    readonly property real bandWidth: width - 2 * Theme.space3 - 8
     readonly property bool selected: owner.session.selectedTracks.indexOf(index) >= 0
     readonly property var row: owner.session.trackRows[index] || ({})
     readonly property bool armed: owner.shell.engineAlive && owner.shell.armed[index] === true
@@ -66,12 +85,22 @@ Rectangle {
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
         width: 1; color: Theme.borderSubtle
     }
+    // The kind, and mono or stereo, left of the name.
+    KindBadge {
+        objectName: "kindBadge" + header.index
+        visible: header.roomy
+        x: Theme.space3; y: Theme.space2 - 1
+        kind: header.kind
+        stereo: header.stereo
+    }
     Text {
         id: headerName
         objectName: "trackName" + header.index
-        x: Theme.space3; y: Theme.space2
-        // Gives way first: the buttons after it keep their labels.
-        width: Math.max(0, inButton.x - Theme.space1 - x)
+        x: Theme.space3 + (header.roomy ? Theme.kindBadgeSize + Theme.space1 : 0)
+        y: Theme.space2
+        // Gives way first: the buttons after it keep their labels. From
+        // Medium height it has the row to itself, up to the playlist menu.
+        width: Math.max(0, (header.roomy ? playlistSelector.x : inButton.x) - Theme.space1 - x)
         elide: Text.ElideRight
         text: header.modelData
         color: header.selected ? Theme.text : Theme.textSecondary
@@ -115,9 +144,10 @@ Rectangle {
         id: inButton
         objectName: "editTrackInput" + header.index
         compact: true
-        x: outButton.x - Theme.space1 - width
-        y: Theme.space2 - 2
-        width: Math.min(implicitWidth, 48); implicitHeight: 20
+        visible: header.showChips && info !== null && info.audio === true
+        x: header.roomy ? Theme.space3 : outButton.x - Theme.space1 - width
+        y: header.roomy ? header.chipsY : Theme.space2 - 2
+        width: Math.min(implicitWidth, header.roomy ? 84 : 48); implicitHeight: 20
         io: owner.io
         row: header.index
         onPickRequested: (at, r) => header.inputPickRequested(at, r)
@@ -126,9 +156,11 @@ Rectangle {
         id: outButton
         objectName: "editTrackOutput" + header.index
         compact: true
-        x: playlistSelector.x - Theme.space1 - width
-        y: Theme.space2 - 2
-        width: Math.min(implicitWidth, 58); implicitHeight: 20
+        visible: header.showChips && info !== null && info.sends === true
+        x: header.roomy ? inButton.x + (inButton.visible ? inButton.width + Theme.space1 : 0)
+                        : playlistSelector.x - Theme.space1 - width
+        y: header.roomy ? header.chipsY : Theme.space2 - 2
+        width: Math.min(implicitWidth, header.roomy ? 96 : 58); implicitHeight: 20
         sends: owner.sends
         io: owner.io
         row: header.index
@@ -174,7 +206,7 @@ Rectangle {
     }
     Row {
         x: Theme.space3
-        anchors { bottom: parent.bottom; bottomMargin: Theme.space2 }
+        y: header.controlsY
         spacing: Theme.space1
         RecordArmButton {
             implicitWidth: 24; implicitHeight: 20
@@ -230,6 +262,96 @@ Rectangle {
             text: owner.session.gainText(owner.session.gains[header.index] || 0)
             color: header.selected ? Theme.textSecondary : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
+        }
+    }
+    // Large and taller, what the track list's Header chips switched on: a
+    // mini fader, the inserts A-E and the sends A-E. The inserts and sends
+    // are read here and edited in Mix, which owns the browsers they open.
+    Item {
+        id: miniFader
+        objectName: "headerFader" + header.index
+        visible: header.showFader
+        x: Theme.space3; y: header.faderY
+        width: header.bandWidth; height: 14
+        readonly property real db: owner.session.gains[header.index] || 0
+        readonly property real pos: Math.max(0, Math.min(1, owner.session.faderPosition(db)))
+        Rectangle {
+            x: 0; y: 5; width: parent.width; height: 4; radius: 2
+            color: Theme.sunken; border.color: Theme.borderSubtle
+        }
+        Rectangle {
+            x: 0; y: 5; width: miniFader.pos * parent.width; height: 4; radius: 2
+            color: Theme.accent
+        }
+        Rectangle {
+            x: miniFader.pos * (parent.width - width); y: 1; width: 8; height: 12; radius: 2
+            color: faderArea.pressed ? Theme.hover : Theme.raised
+            border.color: Theme.borderStrong
+        }
+        MouseArea {
+            id: faderArea
+            anchors.fill: parent
+            property real lastX: 0
+            property bool riding: false
+            onPressed: (m) => {
+                lastX = m.x
+                if (m.modifiers & Qt.AltModifier) owner.session.resetGain(header.index)
+                else if (owner.mixer !== null) {
+                    riding = true
+                    owner.mixer.beginRide(header.index)
+                }
+            }
+            onPositionChanged: (m) => {
+                if (!pressed || (m.modifiers & Qt.AltModifier)) return
+                const fine = (m.modifiers & Qt.ControlModifier) !== 0
+                // Right is louder: the Mix fader's drag, turned on its side.
+                if (riding) owner.mixer.ride(header.index, lastX - m.x, width, fine)
+                else owner.session.faderDrag(header.index, lastX - m.x, width, fine)
+                lastX = m.x
+            }
+            function finish() {
+                if (riding) owner.mixer.endRide(header.index)
+                riding = false
+            }
+            onReleased: finish()
+            onCanceled: finish()
+            Component.onDestruction: finish()
+        }
+    }
+    Row {
+        objectName: "headerInserts" + header.index
+        visible: header.showInserts && owner.inserts !== null
+        x: Theme.space3; y: header.insertsY
+        spacing: 2
+        Repeater {
+            model: owner.inserts === null ? 0 : 5
+            HeaderCell {
+                required property int index
+                width: (header.bandWidth - 8) / 5
+                info: owner.inserts.strips[header.index] !== undefined
+                      ? owner.inserts.strips[header.index].slots[index]
+                      : ({ present: false, letter: String.fromCharCode(65 + index) })
+                label: info.present ? info.name : info.letter
+                onClicked: owner.session.setWindow("mix")
+            }
+        }
+    }
+    Row {
+        objectName: "headerSends" + header.index
+        visible: header.showSends && owner.sends !== null
+        x: Theme.space3; y: header.sendsY
+        spacing: 2
+        Repeater {
+            model: owner.sends === null ? 0 : 5
+            HeaderCell {
+                required property int index
+                width: (header.bandWidth - 8) / 5
+                info: owner.sends.strips[header.index] !== undefined
+                      ? owner.sends.strips[header.index].slots[index]
+                      : ({ present: false, letter: String.fromCharCode(65 + index) })
+                label: info.present ? (info.pre ? "P " : "") + info.bus : info.letter
+                onClicked: owner.session.setWindow("mix")
+            }
         }
     }
     Meter {

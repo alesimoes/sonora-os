@@ -222,7 +222,7 @@ target_link_libraries(sonora_ui_loops PUBLIC sonora_loops)
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml qml/RollDragArea.qml
+  qml/Main.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml
@@ -501,6 +501,13 @@ add_executable(test_ui_track_views tests/test_track_views.cpp)
 target_include_directories(test_ui_track_views PRIVATE src)
 target_link_libraries(test_ui_track_views PRIVATE sonora_ui_qt)
 add_test(NAME ui_track_views COMMAND test_ui_track_views)
+
+# The Edit track header (usability pass 1, group E): a stereo region in two
+# lanes from Medium height, and the track list's per-session Header chips.
+add_executable(test_ui_edit_header tests/test_edit_header.cpp)
+target_include_directories(test_ui_edit_header PRIVATE src)
+target_link_libraries(test_ui_edit_header PRIVATE sonora_ui_qt)
+add_test(NAME ui_edit_header COMMAND test_ui_edit_header)
 
 # Setup > Latency (ADR-0019): the window over FakeEngine's wire, its
 # measurement, its figure by hand, and refusals held in the window.
