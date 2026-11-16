@@ -60,6 +60,11 @@ add_executable(test_session_process tests/test_session_process.cpp)
 target_link_libraries(test_session_process PRIVATE sonora_core)
 add_test(NAME session_process COMMAND test_session_process)
 
+# ADR-0271: 128 tracks, any input on any track, no allocation in process().
+add_executable(test_track_capacity tests/test_track_capacity.cpp)
+target_link_libraries(test_track_capacity PRIVATE sonora_core)
+add_test(NAME track_capacity COMMAND test_track_capacity)
+
 # ADR-0007 §7: the core tests against drivers/fake, the backend's own fake,
 # never a private mock of it. A test-only edge; sonora_core itself links no
 # driver.
@@ -81,6 +86,12 @@ add_test(NAME plan_exchange COMMAND test_plan_exchange)
 add_executable(test_disk_reader tests/test_disk_reader.cpp)
 target_link_libraries(test_disk_reader PRIVATE sonora_core)
 add_test(NAME disk_reader COMMAND test_disk_reader)
+
+# ADR-0271: the pool sized for 128 tracks lets a loop change and a locate
+# with an edit pending land.
+add_executable(test_reader_capacity tests/test_reader_capacity.cpp)
+target_link_libraries(test_reader_capacity PRIVATE sonora_core)
+add_test(NAME reader_capacity COMMAND test_reader_capacity)
 
 add_executable(test_playback_mix tests/test_playback_mix.cpp)
 target_link_libraries(test_playback_mix PRIVATE sonora_core)

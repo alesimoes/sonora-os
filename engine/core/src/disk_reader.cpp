@@ -275,17 +275,36 @@ bool DiskReader::protected_chunk(const PlanSegment& seg, uint64_t chunk) const {
 // locate target in flight or at a held loop start; those are exactly the
 // protected ranges. A buffer is evicted only if no slot that names it, in
 // either live plan, is protected or ahead of the playhead.
+// The pending plan's chunks are candidates too, and when nothing behind
+// can go, what lies ahead past the window: after a locate back, both
+// plans' chunks at the old playhead are ahead, and kept they would hold the
+// pool from the windows at the new one (ADR-0271). Ahead is read again
+// before the playhead reaches it.
 void DiskReader::evict_behind(int64_t playhead) {
-    if (!playing_) return;
     uint32_t evicted = 0;
-    for (uint32_t si = 0; si < playing_->segment_count && evicted < max_coalesce_; ++si) {
-        const PlanSegment& seg = playing_->segments[si];
-        if (!looping_ && seg.start >= playhead) break;
+    PlaybackPlan* const candidates[2] = {playing_, pending_};
+    for (const bool ahead_too : {false, true}) {
+        for (PlaybackPlan* cand : candidates) {
+            if (cand != nullptr) evict_behind_in(*cand, playhead, ahead_too, evicted);
+            if (evicted >= max_coalesce_) return;
+        }
+        if (evicted != 0) return;
+    }
+}
+
+void DiskReader::evict_behind_in(PlaybackPlan& plan, int64_t playhead, bool ahead_too,
+                                 uint32_t& evicted) {
+    const bool keep_ahead = !looping_ && !ahead_too;
+    for (uint32_t si = 0; si < plan.segment_count && evicted < max_coalesce_; ++si) {
+        const PlanSegment& seg = plan.segments[si];
+        if (keep_ahead && seg.start >= playhead) break;
         for (uint32_t c = 0; c < seg.channels; ++c) {
             for (uint32_t k = 0; k < seg.chunk_count[c]; ++k) {
                 const uint32_t slot = seg.first_chunk_slot[c] + k;
-                const uint32_t b = playing_->chunk_slots[slot].load(std::memory_order_relaxed);
+                const uint32_t b = plan.chunk_slots[slot].load(std::memory_order_relaxed);
                 if (b == kNoChunk) continue;
+                // Its own range protected: no need to look at the others.
+                if (ahead_too && protected_chunk(seg, seg.first_chunk_index[c] + k)) continue;
                 bool keep = false;
                 PlaybackPlan* const live[2] = {playing_, pending_};
                 for (PlaybackPlan* p : live) {
@@ -303,7 +322,7 @@ void DiskReader::evict_behind(int64_t playhead) {
                                     s2.end, s2.start + (static_cast<int64_t>(chunk + 1) *
                                                             chunk_frames_ -
                                                         s2.source_offset));
-                                if ((!looping_ && end > playhead) ||
+                                if ((keep_ahead && end > playhead) ||
                                     protected_chunk(s2, chunk)) {
                                     keep = true;
                                     break;
@@ -511,15 +530,18 @@ void DiskReader::pass(const Request& req) {
         if (locating) fill(p, target, target + window_frames_);
     }
 
-    bool ok = true;
-    for (const PlaybackPlan* p : plans) {
-        ok = ok && window_resident(p, playhead, ahead);
+    const auto resident_for = [&](const PlaybackPlan* p) {
+        bool ok = window_resident(p, playhead, ahead);
         for (int i = 0; i < loop_count; ++i) {
             ok = ok && window_resident(p, loop_window[i].from, loop_window[i].to);
         }
-        if (locating) ok = ok && window_resident(p, target, target + window_frames_);
+        return ok && (!locating || window_resident(p, target, target + window_frames_));
+    };
+    const bool playing_ok = resident_for(playing_);
+    if (playing_ok) playing_resident_.store(req.generation, std::memory_order_release);
+    if (playing_ok && resident_for(pending_)) {
+        resident_.store(req.generation, std::memory_order_release);
     }
-    if (ok) resident_.store(req.generation, std::memory_order_release);
     // Release: what this pass linked is visible to whoever sees the count.
     passes_.fetch_add(1, std::memory_order_release);
 }

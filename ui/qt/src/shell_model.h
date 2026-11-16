@@ -254,7 +254,14 @@ public:
     // Measurement hooks; null when not measuring.
     void setTickStats(TickStats* s) { stats_ = s; }
 
-    int trackCount() const { return static_cast<int>(engine_.info().track_count); }
+    // The inputs, read as "N tracks" by Preferences and the latency window;
+    // the engine's track_count is its capacity (ADR-0271). An engine older
+    // than that sent no input_count apart from its tracks.
+    int trackCount() const {
+        const EngineInfo& i = engine_.info();
+        return static_cast<int>(i.input_count != 0 ? std::min(i.input_count, i.track_count)
+                                                   : i.track_count);
+    }
     QString formatText() const;
     QString profileName() const;
     QString transportText() const { return transport_text_; }
