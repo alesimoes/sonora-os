@@ -951,6 +951,10 @@ int main(int argc, char** argv) {
 
     QQuickView view;
     view.setTitle(QStringLiteral("Sonora"));
+    // On the desktop the bar draws the window controls (ADR-0250). The kiosk
+    // compositor maximizes the window itself and gets no flag, so no close
+    // button; a capture's frame is not part of the picture either way.
+    if (!a.opt.kiosk) view.setFlags(view.flags() | Qt::FramelessWindowHint);
     view.setColor(QColor::fromRgba(theme::kWindow));
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},

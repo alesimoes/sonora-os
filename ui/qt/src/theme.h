@@ -144,6 +144,8 @@ constexpr int kTextDisplay = 40;   // NO DATA over dead meters, and nothing else
 // --- fixed layout dimensions ---
 constexpr int kTransportHeight = 64;
 constexpr int kToolbarHeight = 40;
+constexpr int kBarHeight = 36;          // the one compact toolbar (ADR-0250)
+constexpr int kBarCollapsedHeight = 14; // its folded strip
 constexpr int kRulerHeight = 20;
 constexpr int kTrackHeaderWidth = 216;
 constexpr int kTrackHeight = 64;

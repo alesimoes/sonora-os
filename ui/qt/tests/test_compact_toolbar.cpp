@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The compact toolbar (ADR-0250) in the real QML on the offscreen platform and
+// a fake engine: one 36 px bar over both windows, every kept objectName, each
+// icon sending its command, the active mode and tool lit, the tooltip showing
+// the active profile's key, the Grid dropdown, the fold to a 14 px strip that
+// keeps the alarms, and the 1280 px fit. Nothing waits on a wall clock: the
+// tooltip is read through the forced `hot` property.
+#include <QGuiApplication>
+#include <QQuickItem>
+#include <QQuickView>
+#include <QTest>
+#include <cstdio>
+#include <string>
+
+#include "key_router.h"
+#include "peak_source.h"
+#include "qt_keys.h"
+#include "recording_adapter.h"
+#include "register_types.h"
+#include "session_model.h"
+#include "shell_model.h"
+#include "sonora/api/fake_engine.h"
+#include "sonora/keymap.h"
+#include "test_font_helper.h"
+#include "theme.h"
+#include "timeline_document.h"
+#include "transport_model.h"
+
+using namespace sonora;
+using namespace sonora::ui;
+
+namespace {
+
+int failures = 0;
+
+#define OK(cond)                                                                    \
+    do {                                                                            \
+        if (!(cond)) {                                                              \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);   \
+            ++failures;                                                             \
+        }                                                                           \
+    } while (0)
+
+QQuickItem* named(QQuickItem* item, const QString& name) {
+    if (item->objectName() == name) return item;
+    for (QQuickItem* c : item->childItems()) {
+        if (QQuickItem* f = named(c, name)) return f;
+    }
+    return nullptr;
+}
+
+void click(QQuickView& view, QQuickItem* item) {
+    view.grabWindow();
+    const QPointF c = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, c.toPoint());
+}
+
+struct Rig {
+    test::RecordingAdapter engine{4, api::testing::FakeEngine::engine_commands()};
+    KeyMap map;
+    model::Snapshot demo = make_demo_session(4, 48000);
+    ModelDocument document{std::move(demo)};
+    SyntheticPeakSource peaks{48000, 120.0};
+    SessionModel session{document, peaks, true};
+    KeyRouter router;
+    TransportModel transport{
+        [this]() -> const model::SessionSettings& { return session.controller().snapshot().settings; },
+        [this]() { return session.controller().selection().insertion; }};
+    ShellModel model;
+    QQuickView view;
+    QQuickItem* root = nullptr;
+
+    static KeyMap load(const char* file) {
+        KeyMap m;
+        std::string err;
+        OK(KeyMap::load_file(std::string(SONORA_KEYMAP_DIR) + "/" + file, m, err));
+        return m;
+    }
+
+    explicit Rig(int width, const char* profile = "protools.json", bool frameless = false)
+        : map(load(profile)),
+          router(map, engine.info().implemented_commands,
+                 [this](const std::string& c, const CommandContext& ctx) {
+                     return engine.send(c, ctx);
+                 }),
+          model(engine, router) {
+        session.installCommands(router.local());
+        transport.installCommands(router.local());
+        router.prepare(qt_device_chords(true));
+        link_transport(model, session, transport);
+        if (frameless) view.setFlags(view.flags() | Qt::FramelessWindowHint);
+        view.resize(width, 720);
+        view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
+                                   {QStringLiteral("session"), QVariant::fromValue(&session)}});
+        view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
+        for (const auto& e : view.errors()) std::fprintf(stderr, "%s\n", qPrintable(e.toString()));
+        OK(view.status() == QQuickView::Ready);
+        if (view.status() != QQuickView::Ready) return;
+        root = view.rootObject();
+        root->setProperty("transport", QVariant::fromValue(&transport));
+        view.show();
+        model.tick();
+    }
+    QQuickItem* item(const char* name) const {
+        return root ? named(root, QString::fromLatin1(name)) : nullptr;
+    }
+    void tick4() {
+        for (int i = 0; i < 4; ++i) model.tick();
+    }
+};
+
+void test_height_and_names() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    QQuickItem* bar = r.item("toolbar");
+    OK(bar != nullptr && bar->height() == theme::kBarHeight && theme::kBarHeight == 36);
+    for (const char* n : {"transportButton", "fileMenuButton", "openButton", "editMenuButton",
+                          "trackMenuButton", "setupMenuButton", "barRecord", "barLoop",
+                          "barLoopRecord", "barPunch", "mainCounter", "mainCounterCaption",
+                          "recordRefusal", "recordRefusalText", "fadeShape", "crossfadeShape",
+                          "banner", "bannerText", "sessionName"}) {
+        OK(r.item(n) != nullptr);
+        if (r.item(n) == nullptr) std::fprintf(stderr, "missing objectName %s\n", n);
+    }
+    // Both windows start below the one bar (plus the banner, when shown).
+    QQuickItem* edit = r.item("editWindow");
+    QQuickItem* banner = r.item("banner");
+    OK(edit != nullptr && banner != nullptr);
+    if (edit != nullptr && banner != nullptr) {
+        OK(qFuzzyCompare(edit->mapToScene(QPointF(0, 0)).y() + 1.0,
+                         bar->height() + banner->height() + 1.0));
+    }
+}
+
+void test_icons_send_commands_and_light() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    // The transport buttons go to the engine; modes and tools are the
+    // session's own commands, checked below by what they light.
+    for (const char* cmd : {"transport.return_to_zero", "transport.stop", "transport.toggle_play"}) {
+        QQuickItem* b = r.item((std::string("btn:") + cmd).c_str());
+        OK(b != nullptr);
+        if (b == nullptr) continue;
+        r.engine.sent.clear();
+        click(r.view, b);
+        OK(!r.engine.sent.empty() && r.engine.sent.back().command == cmd);
+    }
+    // The mode and tool that were pressed are the lit ones.
+    click(r.view, r.item("btn:edit.mode.shuffle"));
+    OK(r.session.editMode() == QStringLiteral("Shuffle"));
+    OK(r.item("btn:edit.mode.shuffle")->property("active").toBool());
+    OK(!r.item("btn:edit.mode.spot")->property("active").toBool());
+    click(r.view, r.item("btn:tool.trim"));
+    OK(r.session.tool() == QStringLiteral("Trim"));
+    OK(r.item("btn:tool.trim")->property("active").toBool());
+    OK(!r.item("btn:tool.smart")->property("active").toBool());
+}
+
+void test_tooltip_keys_follow_the_profile() {
+    for (const char* profile : {"protools.json", "logic.json"}) {
+        Rig r(1280, profile);
+        if (r.root == nullptr) return;
+        QQuickItem* smart = r.item("btn:tool.smart");
+        QQuickItem* stop = r.item("btn:transport.stop");
+        OK(smart != nullptr && stop != nullptr);
+        if (smart == nullptr || stop == nullptr) return;
+        const QString key = r.model.keyFor(QStringLiteral("tool.smart"));
+        smart->setProperty("hot", true);
+        const QString tip = smart->property("tipText").toString();
+        if (key.isEmpty()) {
+            OK(tip == QStringLiteral("Smart tool"));
+        } else {
+            OK(tip.startsWith(QStringLiteral("Smart tool (")) && tip.endsWith(QLatin1Char(')')));
+            OK(tip.contains(key.section(QLatin1Char('+'), -1), Qt::CaseInsensitive));
+        }
+        // Stop shares its key with Play, so it shows none.
+        OK(stop->property("tipText").toString() == QStringLiteral("Stop"));
+        // The tooltip bubble follows `hot`, with no wall-clock wait.
+        QQuickItem* bubble = nullptr;
+        for (QQuickItem* c : smart->childItems()) {
+            if (c->property("shown").isValid()) bubble = c;
+        }
+        OK(bubble != nullptr && bubble->isVisible());
+    }
+    Rig pt(1280, "protools.json");
+    if (pt.root != nullptr) {
+        OK(pt.item("btn:tool.smart")->property("tipText").toString() ==
+           QStringLiteral("Smart tool (Ctrl+7)"));
+    }
+}
+
+void test_grid_dropdown_picks() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    QQuickItem* dd = r.item("gridDropdown");
+    OK(dd != nullptr);
+    if (dd == nullptr) return;
+    QQuickItem* field = named(dd, QStringLiteral("dropdownField"));
+    click(r.view, field);
+    OK(dd->property("open").toBool());
+    QQuickItem* row = nullptr;
+    QList<QQuickItem*> stack{named(dd, QStringLiteral("dropdownList"))};
+    while (!stack.isEmpty()) {
+        QQuickItem* i = stack.takeLast();
+        for (QQuickItem* c : i->childItems()) {
+            stack << c;
+            if (c->objectName() == QStringLiteral("dropdownRow") &&
+                c->childItems().size() > 0 &&
+                c->childItems().first()->property("text").toString() == QStringLiteral("1/8")) {
+                row = c;
+            }
+        }
+    }
+    OK(row != nullptr);
+    if (row == nullptr) return;
+    click(r.view, row);
+    OK(r.session.gridValue() == QStringLiteral("1/8"));
+    OK(!dd->property("open").toBool());
+}
+
+void test_collapse_keeps_the_alarms() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    QQuickItem* bar = r.item("toolbar");
+    OK(r.item("xrunBadge") != nullptr && !r.item("xrunBadge")->isVisible());   // hidden at zero
+    r.engine.snapshot.xruns = 3;
+    r.tick4();
+    // The count shows in the bar itself, not only inside the overflow menu.
+    QQuickItem* badge = r.item("xrunBadge");
+    OK(badge != nullptr && badge->isVisible());
+    OK(named(badge, QStringLiteral("xrunCount"))->property("text").toInt() == 3);
+    OK(!r.item("overflowMenu")->isVisible());
+    click(r.view, r.item("collapseButton"));
+    OK(bar->height() == theme::kBarCollapsedHeight && theme::kBarCollapsedHeight == 14);
+    QQuickItem* strip = r.item("collapsedStrip");
+    OK(strip != nullptr && strip->isVisible());
+    OK(r.item("recordDot")->isVisible() && r.item("collapsedCounter")->isVisible());
+    OK(r.item("xrunBadgeStrip")->isVisible());
+    OK(!r.item("barLeft")->isVisible());
+    click(r.view, r.item("expandButton"));
+    OK(bar->height() == theme::kBarHeight);
+}
+
+void test_fits_1280(bool frameless) {
+    Rig r(1280, "protools.json", frameless);
+    if (r.root == nullptr) return;
+    // Every group is shown in turn: the rarely seen chips too.
+    QQuickItem* left = r.item("barLeft");
+    QQuickItem* right = r.item("barRight");
+    QQuickItem* bar = r.item("toolbar");
+    OK(left != nullptr && right != nullptr && bar != nullptr);
+    if (left == nullptr || right == nullptr) return;
+    r.engine.snapshot.xruns = 12;
+    r.tick4();
+    r.view.grabWindow();   // polish: the rows lay out lazily
+    OK(bar->width() == 1280);
+    const qreal left_end = left->mapToItem(bar, QPointF(left->width(), 0)).x();
+    const qreal right_start = right->mapToItem(bar, QPointF(0, 0)).x();
+    std::fprintf(stderr, "1280 frameless=%d: left ends %.0f, right starts %.0f\n", frameless, left_end, right_start);
+    OK(left_end <= right_start);
+    OK(right_start + right->width() <= bar->width());
+    // The two record-mode chips on as well: still no overlap.
+    model::SessionSettings st = r.session.controller().snapshot().settings;
+    st.transport.quick_punch = true;
+    st.transport.input_only = true;
+    std::string why;
+    OK(r.document.submit(model::SetSettings{st}, why));
+    r.session.documentUpdated();
+    r.tick4();
+    OK(r.item("barQuickPunch")->isVisible() && r.item("barInputOnly")->isVisible());
+    r.view.grabWindow();
+    const qreal right_start2 = right->mapToItem(bar, QPointF(0, 0)).x();
+    const qreal left_end2 = left->mapToItem(bar, QPointF(left->width(), 0)).x();
+    std::fprintf(stderr, "1280 frameless=%d with chips: left ends %.0f, right starts %.0f\n", frameless, left_end2, right_start2);
+    OK(left_end2 <= right_start2);
+}
+
+// The window controls show only on a frameless window: never on the kiosk's.
+void test_window_controls() {
+    Rig framed(1280);
+    if (framed.root == nullptr) return;
+    OK(framed.item("windowClose") != nullptr && !framed.item("windowClose")->isVisible());
+    Rig bare(1280, "protools.json", true);
+    if (bare.root == nullptr) return;
+    for (const char* n : {"windowMinimize", "windowMaximize", "windowClose"}) {
+        OK(bare.item(n) != nullptr && bare.item(n)->isVisible());
+    }
+    // Maximize is a toggle: its name follows the window's state.
+    OK(bare.item("windowMaximize")->property("name").toString() == QStringLiteral("Maximize"));
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    if (!sonora_test::registerTestFont()) return 1;
+    register_types();
+    test_height_and_names();
+    test_icons_send_commands_and_light();
+    test_tooltip_keys_follow_the_profile();
+    test_grid_dropdown_picks();
+    test_collapse_keeps_the_alarms();
+    test_fits_1280(false);
+    test_fits_1280(true);
+    test_window_controls();
+    if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
+    return failures == 0 ? 0 : 1;
+}

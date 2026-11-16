@@ -91,6 +91,14 @@ bool ShellModel::cycleMode() const {
                        [](const Binding& x) { return x.command == "transport.toggle_cycle"; });
 }
 
+QString ShellModel::keyFor(const QString& command) const {
+    const std::string name = command.toStdString();
+    for (const auto& b : router_.map().bindings()) {
+        if (b.command == name) return QString::fromStdString(b.spec);
+    }
+    return QString();
+}
+
 QString ShellModel::recordCommand() const {
     const auto& b = router_.map().bindings();
     const bool ready = std::any_of(b.begin(), b.end(), [](const Binding& x) {

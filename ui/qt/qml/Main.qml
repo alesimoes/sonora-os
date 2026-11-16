@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The window: transport bar, loud conditions, the Edit or the Mix window,
-// and the footer. Layout only -- values come from ShellModel (the engine)
-// and SessionModel (the session), audio-critical drawing from the
-// scene-graph items, and every colour and size from Theme
-// (brain/specs/ui-design.md).
+// The window: toolbar, loud conditions, the Edit or the Mix window, and the
+// footer. Layout only -- values come from ShellModel (the engine) and
+// SessionModel (the session), audio-critical drawing from the scene-graph
+// items, every colour and size from Theme (brain/specs/ui-design.md).
 //
 // The workflow is Pro Tools' and the look is ours (ADR-0004, ADR-0006).
 import QtQuick
@@ -32,14 +31,13 @@ Rectangle {
     width: 1280
     height: 720
     color: Theme.window
-    // The Transport window's model; null where it is not wired, and then
-    // there is no Transport window.
+    // The Transport window's model; null where it is not wired (no window).
     property TransportModel transport: null
     // Setup > I/O Setup's model; null where it is not wired, and then the
     // menu item says so.
     property IoSetupModel io: null
 
-    TransportBar {
+    CompactToolbar {
         id: transport
         anchors { left: parent.left; right: parent.right; top: parent.top }
         shell: root.shell

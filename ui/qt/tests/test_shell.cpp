@@ -552,10 +552,15 @@ int main(int argc, char** argv) {
     CHECK(model.transportText() == QStringLiteral("NO ENGINE"));
     CHECK(!model.recording());
     CHECK(model.clockText().startsWith(QStringLiteral("--")));
-    // ...and the over that happened before is still latched.
+    // ...and the over that happened before is still latched. Read in the Mix
+    // window, whose meters were fed it: the Edit window's lanes on screen
+    // depend on the height the bar leaves them, and its channel-9 lane (when
+    // it fits) was never fed.
+    session.setWindow(QStringLiteral("mix"));
     for (MeterItem* m : visible_meters(view)) {
         if (m->channel() == 9) CHECK(m->ballistics().over);
     }
+    session.setWindow(QStringLiteral("edit"));
 
     // --- why the link is down leads the banner, over a gone engine's last
     // alert (ui BACKLOG Track 3 item 6) ---

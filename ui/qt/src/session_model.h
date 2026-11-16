@@ -593,6 +593,12 @@ public:
     Q_INVOKABLE void toggleAutolanes(int track);
     Q_INVOKABLE void cycleGrid();
     Q_INVOKABLE void cycleNudge();
+    // The toolbar's dropdowns: every value in the order the cycle visits
+    // them, and a pick by name (an unknown name changes nothing).
+    Q_INVOKABLE QStringList gridValues() const;
+    Q_INVOKABLE QStringList nudgeValues() const;
+    Q_INVOKABLE void setGridValue(const QString& name);
+    Q_INVOKABLE void setNudgeValue(const QString& name);
     // A file peak source finished a source: redraw the lanes (GUI thread).
     void peaksReady();
     // The shape the next fade, or crossfade, is made with: the no-dialog

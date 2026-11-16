@@ -69,6 +69,8 @@ class ThemeObject : public QObject {
     Q_PROPERTY(int textDisplay READ textDisplay CONSTANT)
     Q_PROPERTY(int transportHeight READ transportHeight CONSTANT)
     Q_PROPERTY(int toolbarHeight READ toolbarHeight CONSTANT)
+    Q_PROPERTY(int barHeight READ barHeight CONSTANT)
+    Q_PROPERTY(int barCollapsedHeight READ barCollapsedHeight CONSTANT)
     Q_PROPERTY(int rulerHeight READ rulerHeight CONSTANT)
     Q_PROPERTY(int trackHeaderWidth READ trackHeaderWidth CONSTANT)
     Q_PROPERTY(int trackHeight READ trackHeight CONSTANT)
@@ -130,6 +132,8 @@ public:
     int textDisplay() const { return theme::kTextDisplay; }
     int transportHeight() const { return theme::kTransportHeight; }
     int toolbarHeight() const { return theme::kToolbarHeight; }
+    int barHeight() const { return theme::kBarHeight; }
+    int barCollapsedHeight() const { return theme::kBarCollapsedHeight; }
     int rulerHeight() const { return theme::kRulerHeight; }
     int trackHeaderWidth() const { return theme::kTrackHeaderWidth; }
     int trackHeight() const { return theme::kTrackHeight; }

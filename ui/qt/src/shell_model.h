@@ -253,6 +253,9 @@ public:
     bool recording() const { return recording_; }
     bool recordReady() const { return record_ready_; }
     QString recordCommand() const;
+    // The active profile's chord for `command` as written in the file, or ""
+    // when it has none; for tooltips. Bind it together with `profileName`.
+    Q_INVOKABLE QString keyFor(const QString& command) const;
     QString recordRefusal() const { return record_refusal_; }
     QString clockText() const { return clock_text_; }
     int take() const { return take_; }

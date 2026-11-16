@@ -1,7 +1,7 @@
 # Toolbar icons
 
 Icon set for the compact single toolbar (`planning/plans/ui.compact_toolbar.md`,
-ADR-0250). 29 SVGs, one file per control.
+ADR-0250). 32 SVGs, one file per control.
 
 ## Licence
 
@@ -92,6 +92,9 @@ copies at build time from these same files; do not fork the drawings.
 | 8 Right edge | `overflow.svg` | More | none (opens the overflow menu) | none |
 | 8 Right edge | `chevron-up.svg` | Collapse toolbar | UI-local `toolbarCollapsed` | none |
 | 8 Right edge / 7 dropdowns | `chevron-down.svg` | Expand toolbar (collapsed strip) / open Grid, Nudge list | UI-local | none |
+| 8 Right edge (frameless desktop window only) | `window-minimize.svg` | Minimize | none | none |
+| 8 Right edge (frameless desktop window only) | `window-maximize.svg` | Maximize / Restore | none | none |
+| 8 Right edge (frameless desktop window only) | `window-close.svg` | Close | none | none |
 | Overflow menu | `zoom-in.svg` | Zoom in | `zoom.in` | Ctrl+] |
 | Overflow menu | `zoom-out.svg` | Zoom out | `zoom.out` | Ctrl+[ |
 
@@ -99,7 +102,7 @@ Notes for the engineer:
 
 - Edit and Mix are one toggle command: the button for the window that is not
   showing invokes it; the showing one is active (accent). Match the current
-  `TransportBar.qml` behaviour.
+  the old TransportBar behaviour.
 - Stop and Play share the Space key in Pro Tools; the tooltip shows the key on
   Play only, and Stop shows no key if the profile has none for `transport.stop`.
 - `xrun.svg` is hidden at zero and drawn in `Theme.record` with the count

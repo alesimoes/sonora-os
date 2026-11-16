@@ -32,3 +32,6 @@ Local CI context: `sonora-ui`. Agent: ui-engineer (look: visual-designer).
   (`sonora-ui --fake-engine --scene NAME --screenshot ...`); never commit it.
 - Do not own model/session logic; it lives in `common/model`.
 - Keep QML/C++ files under ~500 lines (`.claude/rules/code-structure.md`).
+- The one top bar is `CompactToolbar.qml` (ADR-0250, 36 px / 14 px folded): new buttons are `ToolIconButton`
+  over an SVG in `ui/qt/icons` (the CMake glob picks it up). Alarms stay in the bar, never only in
+  `ToolbarOverflow`. Test: `ui_compact_toolbar`.
