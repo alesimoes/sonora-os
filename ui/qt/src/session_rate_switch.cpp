@@ -7,6 +7,7 @@
 // reconnect to the restarted engine, or at once from the fake engine.
 #include "session_rate_switch.h"
 
+#include <QMetaObject>
 #include <utility>
 
 #include "session_model.h"
@@ -40,6 +41,21 @@ bool SessionModel::switchRateThen(uint32_t rate, const QString& what,
 }
 
 void SessionModel::followRateSwitch() {
+    if (rate_open_.rate == 0 || rate_retry_queued_ ||
+        ctl_.snapshot().settings.sample_rate != rate_open_.rate) {
+        return;
+    }
+    // Not from inside the engine poll that brought the document: the
+    // restarted engine's Snapshot arrives in the same poll that then sees
+    // the new connection, and the link change drops every model request not
+    // yet answered, so a Load sent from here would be lost and the empty
+    // document shown (owner, 2026-11-16). Queued, it runs after the poll.
+    rate_retry_queued_ = true;
+    QMetaObject::invokeMethod(this, [this]() { runRateOpen(); }, Qt::QueuedConnection);
+}
+
+void SessionModel::runRateOpen() {
+    rate_retry_queued_ = false;
     if (rate_open_.rate == 0 || ctl_.snapshot().settings.sample_rate != rate_open_.rate) return;
     // Taken before it runs: the retry may itself ask for nothing more.
     RateOpen open = std::move(rate_open_);
