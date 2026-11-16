@@ -363,10 +363,11 @@ int the_master_pair_is_chosen_and_refused_when_it_would_lie() {
     CHECK(path_by(l.io, 4, 2) == QStringLiteral("Master"));
     CHECK(path_by(l.io, 0, 2).isEmpty());
 
-    // A path on the pair is no refusal: the engine adds them.
+    // The Master's own pair stays refused while an explicit path plays on it
+    // (SetMonitorBus); a path may still be put on the Master's pair.
     CHECK(l.io.addPath(QStringLiteral("Cue"), 2));
-    CHECK(l.io.setMasterPair(2));
-    CHECK(l.io.setMasterPair(4));
+    CHECK(!l.io.setMasterPair(2));
+    CHECK(l.io.refusal().contains(QStringLiteral("carries the path")));
     CHECK(!l.io.setMasterPair(10));
     CHECK(l.io.refusal().contains(QStringLiteral("there is no pair of outputs")));
     CHECK(!l.io.setMasterPair(3));
