@@ -1,0 +1,37 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- SONORA_PLATFORM=linux SONORA_BACKENDS=jack;fake
+-- Sanitizer build (time bars reported, not held): OFF
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Lossy export: opus=TRUE vorbis=TRUE
+-- common/dsp: architecture code from src/arch/x86_64, flush-to-zero from src/arch/x86_64
+-- Native processors: amp;ampcab;cab;chorus;compressor;deesser;delay;eq;fet;gate;imager;limiter;mastering;mixbus;multiband;opto;passiveeq;phaser;reverb;saturator;tape;transformer;transient;tremolo;tube;tuner;utility;varimu;vocal_balance
+-- plugins/native/fet: ngspice not found; the spice_fet_* reference checks are skipped
+-- plugins/native/opto: ngspice not found; the spice_opto_* reference checks are skipped
+-- plugins/native/tube: ngspice not found; the spice_* reference checks are skipped
+-- sonora_portable: ampcab-budget;ampcab-card-check;native_tuner_eval;native_tuner_eval_test;sonora-dsp-measure;sonora_audiofile;sonora_dsp;sonora_dsp_measure;sonora_json;sonora_native_amp;sonora_native_amp_suite;sonora_native_ampcab_cards;sonora_native_ampcab_nam;sonora_native_bundle_driver;sonora_native_cab;sonora_native_cab_file;sonora_native_cab_suite;sonora_native_chorus;sonora_native_chorus_suite;sonora_native_compressor;sonora_native_compressor_suite;sonora_native_deesser;sonora_native_deesser_suite;sonora_native_delay;sonora_native_delay_suite;sonora_native_eq;sonora_native_eq_suite;sonora_native_fet;sonora_native_fet_suite;sonora_native_format;sonora_native_gate;sonora_native_gate_suite;sonora_native_imager;sonora_native_imager_suite;sonora_native_limiter;sonora_native_limiter_suite;sonora_native_mastering;sonora_native_mastering_suite;sonora_native_mixbus;sonora_native_mixbus_suite;sonora_native_multiband;sonora_native_multiband_suite;sonora_native_opto;sonora_native_opto_suite;sonora_native_passiveeq;sonora_native_passiveeq_suite;sonora_native_phaser;sonora_native_phaser_suite;sonora_native_reverb;sonora_native_reverb_suite;sonora_native_saturator;sonora_native_saturator_suite;sonora_native_sdk;sonora_native_tape;sonora_native_tape_suite;sonora_native_transformer;sonora_native_transformer_suite;sonora_native_transient;sonora_native_transient_suite;sonora_native_tremolo;sonora_native_tremolo_suite;sonora_native_tube;sonora_native_tube_suite;sonora_native_tuner;sonora_native_tuner_eval_lib;sonora_native_tuner_suite;sonora_native_utility;sonora_native_utility_suite;sonora_native_varimu;sonora_native_varimu_suite;sonora_native_vocal_balance;sonora_native_vocal_balance_analysis;sonora_native_vocal_balance_suite;sonora_platform;test_audio_export;test_audio_export_rf64;test_audio_import;test_dsp_convolver;test_dsp_convolver_generic;test_dsp_convolver_refusals;test_dsp_dynamics;test_dsp_fdn;test_dsp_fet;test_dsp_filters;test_dsp_limiter;test_dsp_loudness;test_dsp_lstm;test_dsp_lstm_contract;test_dsp_meter;test_dsp_neural;test_dsp_noise;test_dsp_opto;test_dsp_oversampling;test_dsp_resample;test_dsp_tape;test_dsp_tape_generic;test_dsp_transformer;test_dsp_transformer_generic;test_dsp_triode;test_dsp_triode_generic;test_json;test_lossy_export;test_lossy_registry;test_measure_time_bars;test_memory_lock;test_native_ampcab;test_native_ampcab_card_check;test_native_ampcab_card_checker;test_native_ampcab_card_contract;test_native_ampcab_lstm_equiv;test_native_cab_file;test_native_editors;test_native_format;test_native_sdk;test_native_telemetry;test_native_tuner_eval;test_peak_file;test_platform_background;test_platform_child_exit;test_platform_file_sync;test_platform_folder_lock;test_platform_ipc;test_platform_medium;test_platform_sync_directory;test_platform_wait_set;test_process_setup;test_quit_signals;test_thread_cpu;test_vocal_balance_analysis;test_wav_reader;test_wav_recovery;test_wav_writer;test_wav_writer_cloexec;test_wav_writer_full_disk;test_wrap_sidecar
+-- plugins/host: building sonora-plugin-host against lilv 0.26.2
+-- plugins/host: VST3 SDK headers not found; the host is built LV2-only
+-- plugins/host: plugin editors on X11
+-- Found PkgConfig: /usr/bin/pkg-config (found version "2.5.1")
+-- Checking for module 'jack'
+--   Found jack, version 1.9.22
+-- Checking for module 'alsa'
+--   Found alsa, version 1.2.15.3
+-- engine/plugin_client: not a SONORA_RTSAN build; the RTSan check of wake_all (ADR-0012 Unverified 10) runs in tools/build-rtsan.sh
+-- audio.elastic: Rubber Band 4.0.0
+-- Performing Test HAVE_STDATOMIC
+-- Performing Test HAVE_STDATOMIC - Success
+-- Found OpenGL: /usr/lib/x86_64-linux-gnu/libOpenGL.so
+-- ui/qt: building sonora-ui against Qt 6.10.2
+-- ui/qt: Xvfb not found; ui_render (a rendered frame) is not run
+-- engine/pitch: Rubber Band 4.0.0; pitch editing on
+-- Configuring done (1.6s)
+-- Generating done (1.1s)
+-- Build files have been written to: /mnt/dados/source/sound/.claude/worktrees/int-864/build-micro
