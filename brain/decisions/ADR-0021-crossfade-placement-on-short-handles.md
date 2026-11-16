@@ -126,7 +126,11 @@ would work.
 ## Open questions
 
 - A Fades dialog (Pro Tools Cmd+F) with an explicit Adjust Bounds choice
-  would let the operator see the limit before committing; not built.
+  would let the operator see the limit before committing. Update: the dialog
+  is built (Ctrl+F, `edit.fades`: shape, length, Pre/Centre/Post, a curve
+  preview, Remove) and applies through `fade_selection`, so it shortens to the
+  handles by this rule; the explicit Adjust Bounds choice is still not built.
 - The status line clears after 2.5 s. The shortened crossfade stays visible
-  as the selection, so a held notice was not added; revisit if operators
-  miss it.
+  as the selection, so a held notice was not added. Update: a refusal (no
+  handle fits, a fade that would overlap another) is now also a held notice,
+  from the key, the dialog's command and the Smart Tool's crossfade drag.

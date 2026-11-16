@@ -1,6 +1,7 @@
 add_executable(sonora-engine
   src/main.cpp src/exit_watchdog.cpp
-  src/device_policy.cpp src/plugin_paths.cpp src/settings_flags.cpp)
+  src/device_policy.cpp src/plugin_paths.cpp src/settings_flags.cpp
+  src/rate_switch.cpp src/server_rate.cpp)
 target_include_directories(sonora-engine PRIVATE include)
 # Headless since M7: interfaces connect on the control socket. Nothing of
 # ui/ is linked. On a terminal the engine starts sonora-tui, a separate
@@ -40,6 +41,11 @@ add_executable(test_settings_flags tests/test_settings_flags.cpp src/settings_fl
 target_include_directories(test_settings_flags PRIVATE include)
 target_link_libraries(test_settings_flags PRIVATE sonora_api)
 add_test(NAME settings_flags COMMAND test_settings_flags)
+
+# The rate switch's decision and restart line (ADR-0270), on a fake server.
+add_executable(test_rate_switch tests/test_rate_switch.cpp src/rate_switch.cpp)
+target_include_directories(test_rate_switch PRIVATE include)
+add_test(NAME rate_switch COMMAND test_rate_switch)
 
 # The engine end to end on drivers/fake (ADR-0007 M3): no audio server.
 add_test(NAME engine_fake_record
