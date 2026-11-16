@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -117,7 +118,7 @@ void wiring(Suite& s) {
             {{"drive", 12.0f}, {"mix", 50.0f}, {"shape", 0.0f}, {"mode", 0.0f}, {"quality", 0.0f}},
             {{"sat_drive", 12.0f}, {"sat_mix", 50.0f}}, x);
     compare("limiter (ceiling -3 dBTP, 100 ms) on a hot input", make_limiter(),
-            {{"ceiling", -3.0f}, {"release", 100.0f}}, {{"ceiling", -3.0f}, {"limit_release", 100.0f}}, hot);
+            {{"ceiling", -3.0f}, {"release", 100.0f}, {"lookahead", 1.5f}, {"true_peak", 1.0f}}, {{"ceiling", -3.0f}, {"limit_release", 100.0f}}, hot);
 }
 
 void width_stage(Suite& s) {
@@ -223,14 +224,24 @@ Config worst_case_config() {
 }  // namespace
 
 // The golden configuration, shared with the host tests.
+// The true-peak chain, which the bars were set at (the previous behaviour);
+// the default is the zero-latency console, held by native_default_latency
+// and the "zero latency" configuration of the latency check below.
+static std::unique_ptr<Processor> pinned_mastering() {
+    auto p = make_mastering();
+    p->set_param(native::mastering::kLatency, 1.0f);
+    return p;
+}
+
 measure::Config mastering_golden_config() {
     return {{"low_gain", 2.0f}, {"lowmid_freq", 250.0f}, {"lowmid_gain", -2.0f}, {"highmid_gain", 1.5f},
             {"high_gain", 1.5f}, {"comp_threshold", -20.0f}, {"comp_ratio", 2.0f}, {"sat_drive", 9.0f},
-            {"sat_mix", 25.0f}, {"width", 110.0f}, {"gain", 2.0f}, {"ceiling", -1.0f}};
+            {"sat_mix", 25.0f}, {"width", 110.0f}, {"gain", 2.0f}, {"ceiling", -1.0f},
+            {"latency", 1.0f}};
 }
 
 int mastering(const measure::Args& args) {
-    Suite s("mastering", [] { return make_mastering(); }, args);
+    Suite s("mastering", pinned_mastering, args);
     neutral(s);
     wiring(s);
     width_stage(s);
@@ -238,7 +249,8 @@ int mastering(const measure::Args& args) {
     saturation(s);
     auto_level(s);
     const Config golden = mastering_golden_config();
-    measure::check_latency(s, {{"default", {}},
+    measure::check_latency(s, {{"zero latency (default)", {{"latency", 0.0f}}},
+                               {"true-peak look-ahead", {{"latency", 1.0f}}},
                                {"auto-level", {{"auto_level", 1.0f}}},
                                {"saturation, compressor", {{"sat_mix", 50.0f}, {"comp_ratio", 3.0f}}},
                                {"golden", golden}});

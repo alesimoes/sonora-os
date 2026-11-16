@@ -25,6 +25,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -962,14 +963,22 @@ void golden_output_stage(Suite& s, const Config& golden) {
 
 }  // namespace
 
+// The previous default (standard quality), which the bars were set at; the
+// default itself is the zero-latency one and native_default_latency holds it.
+static std::unique_ptr<Processor> pinned_tube() {
+    auto p = make_tube();
+    p->set_param(native::tube::kQuality, 1.0f);
+    return p;
+}
+
 // The golden configuration, shared with the host tests (sonora-dsp-measure
 // --host-fixture).
 measure::Config tube_golden_config() {
-    return {{"drive", 14.0f}, {"output", -2.0f}, {"mix", 85.0f}, {"auto_level", 1.0f}};
+    return {{"drive", 14.0f}, {"output", -2.0f}, {"mix", 85.0f}, {"auto_level", 1.0f}, {"quality", 1.0f}};
 }
 
 int tube(const measure::Args& args) {
-    Suite s("tube", [] { return make_tube(); }, args);
+    Suite s("tube", pinned_tube, args);
     spice(s);
     noise_hum(s);
     aliasing(s);
@@ -983,6 +992,8 @@ int tube(const measure::Args& args) {
     measure::check_latency(s, {{"eco (2x)", {{"quality", 0.0f}}},
                                {"standard (4x)", {{"quality", 1.0f}}},
                                {"high (8x)", {{"quality", 2.0f}}},
+                               {"off (default)", {{"quality", 3.0f}}},
+                               {"off (default), transformer", {{"quality", 3.0f}, {"transformer", 100.0f}}},
                                {"eco (2x), transformer", {{"quality", 0.0f}, {"transformer", 100.0f}}},
                                {"high (8x), transformer", {{"quality", 2.0f}, {"transformer", 100.0f}}}});
     measure::check_nonfinite(s, golden);
