@@ -11,6 +11,8 @@ SButton {
     id: btn
     property IoSetupModel io: null
     property int row: -1
+    // The header has no room for the arrow: the text is the whole label.
+    property bool compact: false
     readonly property var info: io !== null && row >= 0 && row < io.tracks.length ? io.tracks[row] : null
     // "In 3-4" for an unrenamed pair, else the names the I/O Setup gave.
     readonly property string label: {
@@ -28,6 +30,6 @@ SButton {
     alignLeft: true
     bold: false
     fontPx: Theme.textCaption
-    text: label + "  ▾"
+    text: compact ? label : label + "  ▾"
     onClicked: pickRequested(btn, row)
 }

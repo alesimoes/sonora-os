@@ -14,11 +14,13 @@
 #include <QTemporaryDir>
 #include <QVariantMap>
 #include <cstdio>
+#include <memory>
 #include <vector>
 
 #include "io_names.h"
 #include "io_setup_model.h"
 #include "peak_source.h"
+#include "send_model.h"
 #include "register_types.h"
 #include "session_model.h"
 #include "timeline_document.h"
@@ -49,6 +51,8 @@ struct Rig {
     bool recording = false;
     std::vector<bool> armed = std::vector<bool>(8, false);
     QTemporaryDir dir;
+    // Built once the tracks are there: it lists the strips as it opens.
+    std::unique_ptr<SendModel> sends;
 
     Rig() {
         io.setEngine([]() { return kInputs; }, []() { return 2; }, [this]() { return recording; },
@@ -56,6 +60,7 @@ struct Rig {
         io.setNamesFile(io_names_path(dir.path().toStdString()));
         add(model::TrackKind::Audio, 2, {0, 1});
         add(model::TrackKind::Midi, 0, {});
+        sends = std::make_unique<SendModel>(doc, session);
     }
     void add(model::TrackKind kind, std::uint16_t channels, std::vector<std::uint16_t> input) {
         model::AddTrack t;
@@ -213,6 +218,36 @@ int a_take_in_progress_refuses_and_the_notice_holds() {
     return 0;
 }
 
+QQuickItem* out_button(QQmlEngine& engine, Rig& r, int row) {
+    return make(engine, "TrackOutputButton.qml",
+                {{"io", QVariant::fromValue(static_cast<QObject*>(&r.io))},
+                 {"sends", QVariant::fromValue(static_cast<QObject*>(r.sends.get()))},
+                 {"row", row}});
+}
+
+// The Edit header and the Mix strip wear one Out button beside the In one:
+// audio tracks alone have it, it reads where the fader feeds, a click opens
+// the Mix strip's own chooser.
+int the_output_button_reads_the_route_and_opens_the_chooser() {
+    Rig r;
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    QQuickItem* out = out_button(engine, r, 0);
+    CHECK(out != nullptr && out->isVisible());
+    CHECK(out->property("text").toString() == QStringLiteral("Out 1-2"));
+    QQuickItem* midi = out_button(engine, r, kMidi);
+    CHECK(midi != nullptr && !midi->isVisible());
+    QQuickItem* none = make(engine, "TrackOutputButton.qml", {{"row", 0}});
+    CHECK(none != nullptr && !none->isVisible());
+    CHECK(!r.sends->chooserOpen());
+    click(out);
+    CHECK(r.sends->chooserOpen());
+    delete out;
+    delete midi;
+    delete none;
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -221,6 +256,7 @@ int main(int argc, char** argv) {
     if (audio_tracks_alone_have_a_button() != 0) return 1;
     if (both_windows_read_one_model() != 0) return 1;
     if (a_take_in_progress_refuses_and_the_notice_holds() != 0) return 1;
+    if (the_output_button_reads_the_route_and_opens_the_chooser() != 0) return 1;
     std::printf("test_track_input_selector: all passed\n");
     return 0;
 }
