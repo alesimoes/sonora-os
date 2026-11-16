@@ -426,6 +426,15 @@ Rectangle {
             color: Theme.accent
             x: mix.dropX(mix.dropBefore) - 2
         }
+        // Buses and returns sit to the right of the tracks behind a divider.
+        Rectangle {
+            objectName: "auxDivider"
+            visible: mix.slotCount > 0 && mix.column(mix.slotCount + mix.auxCount) > mix.column(mix.slotCount)
+            x: mix.column(mix.slotCount) * strips.stripWidth - 2
+            width: 2
+            height: strips.height
+            color: Theme.borderStrong
+        }
         Repeater {
             id: auxRepeater
             model: mix.sends !== null ? mix.sends.auxes : []
@@ -830,7 +839,11 @@ Rectangle {
     }
     SendWindow {
         objectName: "sendWindow"
-        anchors { right: parent.right; top: parent.top; rightMargin: 104; topMargin: Theme.space6 }
+        // Beside the master and the loudness panel, never under them, and
+        // inside the window whatever its size.
+        x: Math.max(Theme.space2, Math.min(parent.width - width - Theme.space2,
+               (loudnessPanel.visible ? loudnessPanel.x : bus.x) - width - Theme.space2))
+        y: Math.max(Theme.space2, Math.min(parent.height - height - Theme.space2, Theme.space6))
         z: 36
         visible: mix.sends !== null && mix.sends.windowOpen
         shell: mix.shell

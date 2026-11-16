@@ -168,10 +168,10 @@ Rectangle {
     readonly property real sendsFull: sends === null || !viewSends ? 0 : 5 * Theme.insertSlotHeight + 4
     readonly property real minSection: insertCount === 0 ? 0
         : Math.min(insertCount, Theme.stripMinSlots) * Theme.insertSlotHeight + 2 + 12
-    readonly property real outputRow: viewIO ? 16 + Theme.space2 : 0
+    readonly property real outputRow: viewIO ? 16 : 0
     readonly property real room: height - (Theme.space2 + top.height) - 2 * Theme.space2
                                  - faderFloor - (Theme.space3 + Theme.space2)
-                                 - outputRow - (18 + Theme.space2 + 22 + Theme.space1)
+                                 - outputRow - sections.chrome - (18 + Theme.space2 + 22 + Theme.space1)
     readonly property real sendsHeight: sendsFull
     // Both banks collapsed with a plugin in one: the area is only the "+N" chip's row.
     readonly property real insertsHeight: inserts === null ? 0
@@ -488,7 +488,7 @@ Rectangle {
     StripSections {
         id: sections
         strip: strip
-        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space2 }
+        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space1 }
         height: implicitHeight
     }
 
