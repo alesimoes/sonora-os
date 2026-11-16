@@ -467,6 +467,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the device id as the list names it; "" for the default.
         {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
          true},
+        // --- the loop preview (ADR-0260, protocol 88, api/loop_preview.h) ---
+        // Only an engine announcing the loop.preview capability runs them.
+        // Argument: encode_loop_preview_argument().
+        {"loop.preview.start", CommandTarget::None, "Audition a loop", true},
+        {"loop.preview.stop", CommandTarget::None, "Stop auditioning a loop"},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 
