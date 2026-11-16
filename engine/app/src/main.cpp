@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "sonora/active_folder.h"
+#include "sonora/api/loop_preview.h"
 #include "sonora/api/state_block.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
@@ -1210,6 +1211,8 @@ int main(int argc, char** argv) {
         }
     };
     control.devices = audio.get();
+    // Two 60 s stereo slots at the session rate (ADR-0260 §4).
+    control.loop_preview_seconds = sonora::api::kLoopPreviewMaxSeconds;
     control.device_switched = [&](const std::string& device) {
         capture_device = audio->in_use();
         // The operator chose: the onboard fallback no longer stands.
