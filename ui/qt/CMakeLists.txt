@@ -84,6 +84,8 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_clipboard_ops.cpp
   src/edit_session_import.cpp
   src/edit_fades.cpp
+  src/edit_fade_dialog.cpp
+  src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
   src/edit_tracks.cpp
   src/edit_playlists.cpp
@@ -165,6 +167,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands.cpp
   src/session_model_commands_track.cpp
   src/session_model_commands_clip.cpp
+  src/session_model_commands_fades.cpp
   src/session_model_commands_comping.cpp
   src/session_model_commands_edit.cpp
   src/session_model_commands_app.cpp
@@ -235,7 +238,7 @@ set(SONORA_UI_QML_FILES
   qml/Main.qml qml/SButton.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/NewSessionDialog.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml
@@ -439,6 +442,13 @@ set_tests_properties(ui_playlists PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscr
 # Names and colours (ADR-0023, update of 2026-11-02): rename a track or a
 # region, a palette colour per track and per region, kept through a move;
 # then the real QML: the double-clicks, the Name dialog, the palette.
+add_executable(test_ui_fade_tool tests/test_fade_tool.cpp)
+target_link_libraries(test_ui_fade_tool PRIVATE sonora_ui_session Qt6::Test)
+target_compile_definitions(test_ui_fade_tool PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_fade_tool COMMAND test_ui_fade_tool)
+set_tests_properties(ui_fade_tool PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(test_ui_clip_gain tests/test_clip_gain.cpp)
 target_link_libraries(test_ui_clip_gain PRIVATE sonora_ui_session Qt6::Test)
 target_compile_definitions(test_ui_clip_gain PRIVATE

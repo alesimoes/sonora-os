@@ -604,6 +604,9 @@ public:
     // fades use the last shape chosen, as Pro Tools' do.
     Q_INVOKABLE void cycleFadeShape();
     Q_INVOKABLE void cycleCrossfadeShape();
+    // The gain a fade shape ("linear", "equal_power", "s_curve") has x of the
+    // way through a fade-in: the engine's own curve, for the Fades dialog's preview.
+    Q_INVOKABLE double fadeGain(const QString& shape, double x) const;
     Q_INVOKABLE void cycleMainCounter();
     // Counter entry (Pro Tools: click the main counter, type, Enter): `text`
     // in the main counter's format. The insertion point moves there and the
@@ -826,6 +829,11 @@ signals:
     // clip.gain without a level: the dialog opens on the selected clip's
     // current gain in dB.
     void clipGainRequested(double current);
+    // edit.fades without an argument: what the selection would fade
+    // ("fade_in", "fade_out" or "crossfade"), the shape and alignment it
+    // opens on, its length in ms, and whether one is already there.
+    void fadesRequested(const QString& kind, const QString& shape, double ms,
+                        const QString& align, bool existing);
     void trackRefusalChanged();
     // app.save_as or app.save_copy_in without a name: the window asks for
     // one, offering `name` (the first free one), and says where it goes.
@@ -869,6 +877,7 @@ private:
     void installTrackMenuCommands(CommandRegistry& local, const InstallSimple& simple);
     void installNameCommands(CommandRegistry& local, const InstallSimple& simple);
     void installClipCommands(CommandRegistry& local, const InstallSimple& simple);
+    void installFadeCommands(CommandRegistry& local, const InstallSimple& simple);
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
     void installWindowCommands(CommandRegistry& local, const InstallSimple& simple);
     void installEditCommands(CommandRegistry& local, const InstallSimple& simple);

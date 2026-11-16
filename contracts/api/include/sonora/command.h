@@ -399,6 +399,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"edit.fade_to_end", CommandTarget::None,
          "Fade from the insertion point to the region end"},
         {"edit.fade_selection", CommandTarget::None, "Fade or crossfade the selection"},
+        // The Fades dialog. Without an argument it asks, opened on what the
+        // selection would fade; "<shape> <ms> <align>" (equal_power 120 post)
+        // makes it. Remove takes away the fade or crossfade the selection spans.
+        {"edit.fades", CommandTarget::None, "Fades: shape, length and alignment of a fade or crossfade",
+         true},
+        {"edit.fades_remove", CommandTarget::None, "Remove the fade or crossfade the selection spans"},
 
         // --- markers (Pro Tools' Memory Locations) ---
         // A marker is session state, an undoable AddMarker. Stopped, the

@@ -1512,6 +1512,7 @@ Rectangle {
                     { name: "", label: "", command: "", on: false },
                     { name: "editRenameRegion", label: "Rename Region…", command: "region.rename", on: true },
                     { name: "editRegionColour", label: "Region Colour…", command: "region.colour", on: true },
+                    { name: "editFades", label: "Fades…", command: "edit.fades", on: true },
                     { name: "editClipGain", label: "Clip Gain…", command: "clip.gain", on: true },
                     { name: "editTempo", label: "Tempo…", command: "tempo.edit", on: true },
                     { name: "editTempoUndo", label: "Undo Tempo", command: "tempo.undo", on: true },
@@ -2035,6 +2036,7 @@ Rectangle {
     }
 
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
+    FadesDialog { id: fadesDialog; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
     SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
@@ -2820,6 +2822,9 @@ Rectangle {
         function onNameRequested(track, current) { namePanel.show(track, current) }
         function onColourRequested(track, current) { colourPalette.show(track, current) }
         function onClipGainRequested(current) { clipGainPanel.show(current) }
+        function onFadesRequested(kind, shape, ms, align, existing) {
+            fadesDialog.show(kind, shape, ms, align, existing)
+        }
         function onTempoRequested(current) { tempoPanel.show(current) }
         function onSessionKeyRequested(current) { sessionKeyPanel.show(current) }
         function onMarkerRequested(name, what, range) { markerPanel.show(name, what, range) }
