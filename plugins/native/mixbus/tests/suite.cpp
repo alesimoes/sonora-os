@@ -10,6 +10,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -470,16 +471,24 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
+// The previous default (standard quality), which the bars were set at; the
+// default itself is the zero-latency one and native_default_latency holds it.
+static std::unique_ptr<Processor> pinned_mixbus() {
+    auto p = make_mixbus();
+    p->set_param(native::mixbus::kQuality, 1.0f);
+    return p;
+}
+
 // The golden configuration, shared with the host tests (sonora-dsp-measure
 // --host-fixture): the bundles are rendered through Sonora's hosts with it.
 measure::Config mixbus_golden_config() {
     return {{"threshold", -20.0f}, {"ratio", 1.0f}, {"knee", 3.0f}, {"attack", 3.0f}, {"release", 200.0f},
             {"auto_release", 1.0f}, {"sc_hpf_on", 1.0f}, {"makeup", 3.0f}, {"mix", 80.0f}, {"width", 120.0f},
-            {"colour", 60.0f}};
+            {"colour", 60.0f}, {"quality", 1.0f}};
 }
 
 int mixbus(const measure::Args& args) {
-    Suite s("mixbus", [] { return make_mixbus(); }, args);
+    Suite s("mixbus", pinned_mixbus, args);
     static_curve(s);
     attack_release(s);
     auto_release(s);
@@ -495,6 +504,8 @@ int mixbus(const measure::Args& args) {
     measure::check_latency(s, {{"eco (2x)", {{"quality", 0.0f}}},
                                {"standard (4x)", {{"quality", 1.0f}}},
                                {"high (8x)", {{"quality", 2.0f}}},
+                               {"off (default)", {{"quality", 3.0f}}},
+                               {"off (default), colour", {{"quality", 3.0f}, {"colour", 100.0f}}},
                                {"eco (2x), colour", {{"quality", 0.0f}, {"colour", 100.0f}}},
                                {"high (8x), auto release, high-pass", {{"quality", 2.0f}, {"auto_release", 1.0f}, {"sc_hpf_on", 1.0f}}}});
     measure::check_nonfinite(s, golden);

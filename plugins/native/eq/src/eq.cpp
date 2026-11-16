@@ -42,7 +42,7 @@ constexpr ParamInfo slope(const char* id, const char* name) {
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
-    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kModes, 2},
+    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kModes, 2},
     {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 24.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
     toggle("hpf_on", "High-pass", 0.0f),
     freq("hpf_freq", "High-pass frequency", 10.0f, 2000.0f, 80.0f),

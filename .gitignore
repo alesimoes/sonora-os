@@ -146,6 +146,8 @@ planning/orchestrator/plans/
 # The micro build's changed-path list and plan (tools/micro-build.sh).
 /.micro-build/
 build-micro*/
+# Its configure log sits beside the tree (tools/micro-build-entrypoint.sh).
+build-micro*.configure.log
 /.harness-lci/
 build-plugins-only/
 # The packages tools/package-plugins.* and local-ci --release keep.
