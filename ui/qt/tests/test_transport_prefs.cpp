@@ -66,9 +66,9 @@ private slots:
         const QString f = dir.filePath("p.json");
         Preferences p;
         std::string why;
-        QVERIFY(write(f, "{\"version\": 4}"));
+        QVERIFY(write(f, "{\"version\": 99}"));
         QVERIFY(!load_preferences(f, p, why));
-        QVERIFY(why.find("version 4") != std::string::npos);
+        QVERIFY(why.find("version 99") != std::string::npos);
         why.clear();
         QVERIFY(write(f, "{\"version\": 2, \"click_at_start\": \"yes\"}"));
         QVERIFY(!load_preferences(f, p, why));

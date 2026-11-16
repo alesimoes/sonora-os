@@ -81,6 +81,11 @@
       "origin": "sonora",
       "comment": "Ours. One breakpoint at the insertion point holding the fader or pan as it stands, on the Event List's lane."
     },
+    "o": {
+      "command": "window.loops",
+      "verified": false,
+      "comment": "Logic's Show Loop Browser key is O; not yet checked against Apple's guide in brain/research/protools-logic-key-bindings.md. The Sonora window lists loops from our own folders, never Apple Loops."
+    },
     "e": {
       "command": "window.event_list",
       "verified": false,

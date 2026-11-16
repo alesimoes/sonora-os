@@ -14,7 +14,7 @@
 namespace sonora::ui {
 namespace {
 
-constexpr int kVersion = 3;   // 1 is still read: its missing keys keep the defaults
+constexpr int kVersion = 4;   // 1 is still read: its missing keys keep the defaults
 
 template <typename E, std::size_t N>
 bool pick(const QJsonObject& o, const char* key, const E (&all)[N], const char* (*name)(E), E& out,
@@ -87,6 +87,12 @@ bool load_preferences(const QString& file, Preferences& out, std::string& why) {
             return false;
         }
     }
+    const QJsonValue folder = o.value(QStringLiteral("loop_folder"));
+    if (!folder.isUndefined() && !folder.isString()) {
+        why = file.toStdString() + ": loop_folder must be a path in quotes";
+        return false;
+    }
+    if (folder.isString()) p.loop_folder = folder.toString().toStdString();
     p.click_at_start = o.value(QStringLiteral("click_at_start")).toBool(p.click_at_start);
     p.count_off_at_start =
         o.value(QStringLiteral("count_off_at_start")).toBool(p.count_off_at_start);
@@ -107,6 +113,7 @@ bool save_preferences(const QString& file, const Preferences& prefs, std::string
     o[QStringLiteral("nudge")] = QString::fromLatin1(nudge_value_name(prefs.nudge));
     o[QStringLiteral("click_at_start")] = prefs.click_at_start;
     o[QStringLiteral("count_off_at_start")] = prefs.count_off_at_start;
+    o[QStringLiteral("loop_folder")] = QString::fromStdString(prefs.loop_folder);
     QSaveFile f(file);
     if (!f.open(QIODevice::WriteOnly) ||
         f.write(QJsonDocument(o).toJson(QJsonDocument::Indented)) < 0 || !f.commit()) {
