@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ptx_stereo.h"
 
+#include "sonora/interchange/stereo_names.h"
+
 #include <algorithm>
 #include <cctype>
 #include <string>
@@ -47,9 +49,25 @@ std::string channel_key(const std::string& file, int& side) {
     return lower(base + ext);
 }
 
+// Edges this many samples apart still line up (a clip boundary the decoder or
+// the engineer placed a few samples off); the folded region uses the left's.
+constexpr std::int64_t kTolerance = 32;
+
+std::int64_t diff(std::uint64_t a, std::uint64_t b) {
+    return static_cast<std::int64_t>(a) - static_cast<std::int64_t>(b);
+}
+std::int64_t abs64(std::int64_t v) { return v < 0 ? -v : v; }
+
+// The right side's audio is misplaced by its source offset minus its position
+// against the left's, because the folded region has one of each.
+std::int64_t misplacement(const PtxRegion& l, const PtxRegion& r) {
+    return diff(r.offset_samples, r.start_samples) - diff(l.offset_samples, l.start_samples);
+}
+
 bool same_span(const PtxRegion& a, const PtxRegion& b) {
-    return a.start_samples == b.start_samples && a.offset_samples == b.offset_samples &&
-           a.length_samples == b.length_samples;
+    return abs64(diff(a.start_samples, b.start_samples)) <= kTolerance &&
+           abs64(diff(a.length_samples, b.length_samples)) <= kTolerance &&
+           abs64(misplacement(a, b)) <= kTolerance;
 }
 
 bool sources_pair(const PtxDocument& d, const PtxRegion& l, const PtxRegion& r) {
@@ -61,16 +79,13 @@ bool sources_pair(const PtxDocument& d, const PtxRegion& l, const PtxRegion& r) 
     return ls == 0 && rs == 1 && lk == rk;
 }
 
-// The common name, or the name with its ".L" cut; empty when the two do not
-// describe a pair.
-std::string pair_name(const PtxTrack& a, const PtxTrack& b, bool& by_suffix) {
-    by_suffix = false;
-    if (a.name == b.name) return a.name;
-    if (ends_with(a.name, ".L") && ends_with(b.name, ".R")) {
-        by_suffix = true;
-        return a.name.substr(0, a.name.size() - 2);
-    }
-    return {};
+// The common name, or the name with its side marker cut; empty when the two
+// do not describe a pair.
+std::string pair_name(const PtxTrack& a, const PtxTrack& b, bool& by_marker) {
+    std::string stem;
+    if (!stereo_names_pair(a.name, b.name, stem)) return {};
+    by_marker = a.name != b.name;
+    return stem;
 }
 
 std::string region_label(const std::string& name) {
@@ -79,10 +94,12 @@ std::string region_label(const std::string& name) {
     return side < 0 ? name : name.substr(0, name.size() - 2);
 }
 
-bool any_match(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b) {
+// With a side marker in the names, the track names already say left and right, so the clips need
+// only line up in time; their files may carry any names.
+bool any_match(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b, bool by_marker) {
     for (const PtxRegion& l : a.regions)
         for (const PtxRegion& r : b.regions)
-            if (same_span(l, r) && sources_pair(d, l, r)) return true;
+            if (same_span(l, r) && (by_marker || sources_pair(d, l, r))) return true;
     return false;
 }
 
@@ -94,7 +111,7 @@ PtxRegion stereo_region(const PtxRegion& r, std::int64_t right) {
 }
 
 PtxTrack merge(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b,
-               const std::string& name, std::size_t& lone) {
+               const std::string& name, bool by_marker, std::size_t& lone, std::int64_t& shift) {
     PtxTrack out;
     out.name = name;
     out.channels = 2;
@@ -104,9 +121,10 @@ PtxTrack merge(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b,
         bool muted = l.muted;
         bool found = false;
         for (std::size_t i = 0; i < b.regions.size() && !found; ++i) {
-            if (used[i] || !same_span(l, b.regions[i]) || !sources_pair(d, l, b.regions[i])) continue;
+            if (used[i] || !same_span(l, b.regions[i]) || !(by_marker || sources_pair(d, l, b.regions[i]))) continue;
             used[i] = found = true;
             right = b.regions[i].source_index;
+            shift = std::max(shift, abs64(misplacement(l, b.regions[i])));
             muted = l.muted && b.regions[i].muted;
         }
         if (!found) ++lone;
@@ -126,16 +144,17 @@ PtxTrack merge(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b,
 void pair_stereo_tracks(PtxDocument& doc) {
     std::vector<PtxTrack> out;
     std::size_t pairs = 0, lone = 0;
+    std::int64_t shift = 0;
     for (std::size_t i = 0; i < doc.tracks.size(); ++i) {
         const PtxTrack& a = doc.tracks[i];
         if (a.channels < 2 && i + 1 < doc.tracks.size() && doc.tracks[i + 1].channels < 2) {
             const PtxTrack& b = doc.tracks[i + 1];
-            bool by_suffix = false;
-            const std::string name = pair_name(a, b, by_suffix);
-            // A .L/.R pair of separate tracks must also share a clip, or two
+            bool by_marker = false;
+            const std::string name = pair_name(a, b, by_marker);
+            // A pair told only by a side marker must also share a clip, or two
             // unrelated mono tracks would be folded together.
-            if (!name.empty() && (!by_suffix || any_match(doc, a, b))) {
-                out.push_back(merge(doc, a, b, name, lone));
+            if (!name.empty() && (!by_marker || any_match(doc, a, b, by_marker))) {
+                out.push_back(merge(doc, a, b, name, by_marker, lone, shift));
                 ++pairs;
                 ++i;
                 continue;
@@ -146,7 +165,11 @@ void pair_stereo_tracks(PtxDocument& doc) {
     doc.tracks = std::move(out);
     if (pairs > 0)
         doc.approximated.push_back(std::to_string(pairs) +
-                                   " stereo track(s) inferred from track names (same name, or .L/.R)");
+                                   " stereo track(s) inferred from track names (same name, or a left/right marker)");
+    if (shift > 0)
+        doc.approximated.push_back("stereo clips whose edges differ between sides use the left side's; "
+                                   "the right side's audio shifts by up to " +
+                                   std::to_string(shift) + " samples");
     if (lone > 0)
         doc.approximated.push_back(std::to_string(lone) +
                                    " clip(s) with no partner on the other channel play on both sides");
