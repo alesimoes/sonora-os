@@ -116,6 +116,7 @@ target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp
+  src/insert_chooser.cpp src/plugin_groups.h src/plugin_groups.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/insert_editor_controller.h src/insert_editor_controller.cpp
   src/send_controller.h src/send_controller.cpp
@@ -657,6 +658,13 @@ add_executable(test_ui_inserts tests/test_inserts.cpp)
 target_link_libraries(test_ui_inserts PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_inserts COMMAND test_ui_inserts)
 set_tests_properties(ui_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The chooser's group table and width rule, and that every native bundle's
+# declared class lands in a named group, not Other (ADR-0249).
+add_executable(test_ui_plugin_groups tests/test_plugin_groups.cpp)
+target_link_libraries(test_ui_plugin_groups PRIVATE sonora_ui_inserts)
+target_compile_definitions(test_ui_plugin_groups PRIVATE
+  SONORA_NATIVE_PLUGINS_DIR="${PROJECT_SOURCE_DIR}/plugins/native")
+add_test(NAME ui_plugin_groups COMMAND test_ui_plugin_groups)
 # Inserts on the aux returns and the Master, the returns' meters (ADR-0244).
 add_executable(test_ui_aux_inserts tests/test_aux_inserts.cpp)
 target_link_libraries(test_ui_aux_inserts PRIVATE sonora_ui_qt Qt6::Test)
