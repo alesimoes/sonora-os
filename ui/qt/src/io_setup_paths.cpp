@@ -8,6 +8,7 @@
 #include "io_setup_model.h"
 #include "session_model.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/routing_ops.h"
 #include "timeline_document.h"
 
 namespace sonora::ui {
@@ -27,9 +28,10 @@ std::string trimmed(const std::string& name) {
 
 }  // namespace
 
-QString IoSetupModel::pairText(int first) const {
-    return q(names_.name(IoSide::Output, static_cast<std::size_t>(first))) + QStringLiteral(" + ") +
-           q(names_.name(IoSide::Output, static_cast<std::size_t>(first + 1)));
+QString IoSetupModel::pairText(int first, int width) const {
+    const QString left = q(names_.name(IoSide::Output, static_cast<std::size_t>(first)));
+    if (width == 1) return left;
+    return left + QStringLiteral(" + ") + q(names_.name(IoSide::Output, static_cast<std::size_t>(first + 1)));
 }
 
 void IoSetupModel::buildPaths(QVariantList& paths, QVariantList& pairs) const {
@@ -38,7 +40,7 @@ void IoSetupModel::buildPaths(QVariantList& paths, QVariantList& pairs) const {
 
     int row = 0;
     for (const Bus& b : s.edit->buses) {
-        if (b.hardware == kNoHardwareOut) continue;
+        if (b.hardware == kNoHardwareOut || b.implicit) continue;
         int strips = 0;
         for (const auto& t : s.edit->tracks) strips += t->output == b.id ? 1 : 0;
         for (const Bus& other : s.edit->buses) strips += other.output == b.id ? 1 : 0;
@@ -46,12 +48,17 @@ void IoSetupModel::buildPaths(QVariantList& paths, QVariantList& pairs) const {
         QVariantMap m;
         m[QStringLiteral("row")] = row++;
         m[QStringLiteral("name")] = q(b.name);
+        const int width = b.hardware_width;
         m[QStringLiteral("pair")] = first;
+        m[QStringLiteral("width")] = width;
+        m[QStringLiteral("widthText")] = width == 1 ? QStringLiteral("Mono") : QStringLiteral("Stereo");
         m[QStringLiteral("strips")] = strips;
-        const bool there = output_count_ > 0 && first + 2 <= output_count_;
+        const bool there = output_count_ > 0 && first + width <= output_count_;
         m[QStringLiteral("connected")] = there;
-        m[QStringLiteral("pairText")] = there ? pairText(first)
-                                              : QStringLiteral("outputs %1-%2").arg(first + 1).arg(first + 2);
+        m[QStringLiteral("pairText")] =
+            there ? pairText(first, width)
+                  : width == 1 ? QStringLiteral("output %1").arg(first + 1)
+                               : QStringLiteral("outputs %1-%2").arg(first + 1).arg(first + 2);
         m[QStringLiteral("note")] =
             there ? QString()
                   : output_count_ <= 0
@@ -62,58 +69,72 @@ void IoSetupModel::buildPaths(QVariantList& paths, QVariantList& pairs) const {
         paths << m;
     }
 
-    for (int first = 0; first + 2 <= output_count_; first += 2) {
-        QString by;
-        if (master[0] / 2 == first / 2 || master[1] / 2 == first / 2) {
-            by = QStringLiteral("Master");
+    // Every start a path of either width may take. Paths and the Master may
+    // share outputs (the engine adds them, ADR-0265), so `by` only informs.
+    for (int width = 1; width <= 2; ++width) {
+        for (int first = 0; first + width <= output_count_; ++first) {
+            QStringList by;
+            for (int c = first; c < first + width; ++c) {
+                if (c == master[0] || c == master[1]) {
+                    by << QStringLiteral("Master");
+                    break;
+                }
+            }
+            for (const Bus& b : s.edit->buses) {
+                if (b.hardware == kNoHardwareOut || b.implicit) continue;
+                if (b.hardware < first + width && first < b.hardware + b.hardware_width) by << q(b.name);
+            }
+            QVariantMap m;
+            m[QStringLiteral("pair")] = first;
+            m[QStringLiteral("width")] = width;
+            m[QStringLiteral("text")] = pairText(first, width);
+            m[QStringLiteral("taken")] = false;
+            m[QStringLiteral("by")] = by.join(QStringLiteral(", "));
+            pairs << m;
         }
-        for (const Bus& b : s.edit->buses) {
-            if (b.hardware == first) by = q(b.name);
-        }
-        QVariantMap m;
-        m[QStringLiteral("pair")] = first;
-        m[QStringLiteral("text")] = pairText(first);
-        m[QStringLiteral("taken")] = !by.isEmpty();
-        m[QStringLiteral("by")] = by;
-        pairs << m;
     }
 }
 
 const Bus* IoSetupModel::pathAt(int row, std::string& why) const {
     int at = 0;
     for (const Bus& b : doc_.snapshot().edit->buses) {
-        if (b.hardware == kNoHardwareOut) continue;
+        if (b.hardware == kNoHardwareOut || b.implicit) continue;
         if (at++ == row) return &b;
     }
     why = "that output path is gone";
     return nullptr;
 }
 
-bool IoSetupModel::pairProblem(int pair, std::string& why) const {
+bool IoSetupModel::pairProblem(int first, int width, std::string& why) const {
     if (output_count_ <= 0) {
         why = "the engine is not answering, so which outputs this interface has is not known";
         return true;
     }
-    if (pair < 0 || pair % 2 != 0 || pair + 2 > output_count_) {
-        why = "there is no pair of outputs starting at output " + std::to_string(pair + 1) +
-              "; the interface has " + std::to_string(output_count_);
+    if (width < 1 || width > 2) {
+        why = "an output path is 1 or 2 outputs wide";
+        return true;
+    }
+    if (first < 0 || first + width > output_count_) {
+        why = "there is no " + std::string(width == 1 ? "output " : "pair of outputs starting at output ") +
+              std::to_string(first + 1) + "; the interface has " + std::to_string(output_count_);
         return true;
     }
     return false;
 }
 
-bool IoSetupModel::makePath(const std::string& raw, int pair, std::string& why) {
+bool IoSetupModel::makePath(const std::string& raw, int pair, int width, std::string& why) {
     refresh();
-    if (pairProblem(pair, why)) return false;
+    if (pairProblem(pair, width, why)) return false;
     std::string name = trimmed(raw);
-    if (name.empty()) name = "Out " + std::to_string(pair + 1) + "-" + std::to_string(pair + 2);
+    if (name.empty()) name = implicit_path_name(static_cast<std::uint16_t>(pair), static_cast<std::uint8_t>(width));
     Compound c;
     c.label = "New Output Path";
     AddBus bus;
     bus.bus = doc_.reserve_id();
     bus.name = name;
     c.ops.push_back(bus);
-    c.ops.push_back(SetBusPath{bus.bus, name, static_cast<std::uint16_t>(pair)});
+    c.ops.push_back(SetBusPath{bus.bus, name, static_cast<std::uint16_t>(pair),
+                               static_cast<std::uint8_t>(width)});
     const bool ok = doc_.submit(c, why);
     session_.reportEdit(ok, why);
     refresh();
@@ -123,9 +144,10 @@ bool IoSetupModel::makePath(const std::string& raw, int pair, std::string& why) 
 bool IoSetupModel::movePath(int row, int pair, std::string& why) {
     refresh();
     const Bus* b = pathAt(row, why);
-    if (b == nullptr || pairProblem(pair, why)) return false;
+    if (b == nullptr || pairProblem(pair, b->hardware_width, why)) return false;
     if (b->hardware == pair) return true;
-    const bool ok = doc_.submit(SetBusPath{b->id, b->name, static_cast<std::uint16_t>(pair)}, why);
+    const bool ok = doc_.submit(SetBusPath{b->id, b->name, static_cast<std::uint16_t>(pair),
+                                           b->hardware_width}, why);
     session_.reportEdit(ok, why);
     refresh();
     return ok;
@@ -147,7 +169,7 @@ bool IoSetupModel::namePath(int row, const std::string& raw, std::string& why) {
         }
     }
     if (name == b->name) return true;
-    const bool ok = doc_.submit(SetBusPath{b->id, name, b->hardware}, why);
+    const bool ok = doc_.submit(SetBusPath{b->id, name, b->hardware, b->hardware_width}, why);
     session_.reportEdit(ok, why);
     refresh();
     return ok;
@@ -187,11 +209,26 @@ int IoSetupModel::masterPair() const { return doc_.snapshot().mix.bus.outputs[0]
 
 bool IoSetupModel::moveMaster(int pair, std::string& why) {
     refresh();
-    if (pairProblem(pair, why)) return false;
+    if (pairProblem(pair, 2, why)) return false;
+    if (pair % 2 != 0) {
+        why = "the Master plays on a pair that starts on an odd-numbered output (1, 3, 5...)";
+        return false;
+    }
     MonitorBus bus = doc_.snapshot().mix.bus;
     if (bus.outputs[0] == pair && bus.outputs[1] == pair + 1) return true;
     bus.outputs = {{static_cast<std::uint16_t>(pair), static_cast<std::uint16_t>(pair + 1)}};
     const bool ok = doc_.submit(SetMonitorBus{bus}, why);
+    refresh();
+    return ok;
+}
+
+bool IoSetupModel::widenPath(int row, int width, std::string& why) {
+    refresh();
+    const Bus* b = pathAt(row, why);
+    if (b == nullptr || pairProblem(b->hardware, width, why)) return false;
+    if (b->hardware_width == width) return true;
+    const bool ok = doc_.submit(SetBusPath{b->id, b->name, b->hardware, static_cast<std::uint8_t>(width)}, why);
+    session_.reportEdit(ok, why);
     refresh();
     return ok;
 }
@@ -204,8 +241,17 @@ bool IoSetupModel::setMasterPair(int pair) {
 }
 
 bool IoSetupModel::addPath(const QString& name, int pair) {
+    return addPathWidth(name, pair, 2);
+}
+
+bool IoSetupModel::addPathWidth(const QString& name, int first, int width) {
     std::string why;
-    return done(makePath(name.toStdString(), pair, why), why);
+    return done(makePath(name.toStdString(), first, width, why), why);
+}
+
+bool IoSetupModel::setPathWidth(int row, int width) {
+    std::string why;
+    return done(widenPath(row, width, why), why);
 }
 
 bool IoSetupModel::setPathPair(int row, int pair) {

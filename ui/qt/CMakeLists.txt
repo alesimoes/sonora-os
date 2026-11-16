@@ -61,6 +61,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/engine_adapter.h
   src/model_access.h
   src/theme.h
+  src/hw_outputs.h src/hw_outputs.cpp
   src/control_adapter.h src/control_adapter.cpp
   src/meter_model.h src/meter_model.cpp
   src/key_router.h src/key_router.cpp
@@ -673,6 +674,14 @@ add_executable(test_ui_sends tests/test_sends.cpp)
 target_link_libraries(test_ui_sends PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_sends COMMAND test_ui_sends)
 set_tests_properties(ui_sends PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Out chooser lists the device's own outputs by its names, routes a track
+# or an aux bus to one (RouteToHardware), shows a route the device lacks as
+# missing, and carries the same list into the New Tracks dialog (ADR-0265).
+add_executable(test_ui_hw_outputs tests/test_hw_outputs.cpp)
+target_link_libraries(test_ui_hw_outputs PRIVATE sonora_ui_qt)
+add_test(NAME ui_hw_outputs COMMAND test_ui_hw_outputs)
+set_tests_properties(ui_hw_outputs PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # File > Open on FakeEngine (#109 review): a refused Open gives the window
 # back to the session it had, and both Open refusals are held notices.

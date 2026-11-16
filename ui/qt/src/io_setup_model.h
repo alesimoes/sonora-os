@@ -62,11 +62,13 @@ class IoSetupModel : public QObject {
     // from 0, -1 for a MIDI or instrument track; `note` says why a row
     // cannot record what its input shows, empty when it can.
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY changed)
-    // [{row, name, pair, pairText, strips, connected, note}], the output
-    // paths in display order; `pair` is the left output from 0.
+    // [{row, name, pair, width, widthText, pairText, strips, connected, note}],
+    // the output paths in display order (implicit ones, made by an Out pick,
+    // are not listed); `pair` is the first output from 0, `width` 1 or 2.
     Q_PROPERTY(QVariantList paths READ paths NOTIFY changed)
-    // [{pair, text, taken, by}], one per pair of opened outputs: `by` names
-    // the Master or the path that plays on it, empty when free.
+    // [{pair, width, text, taken, by}], one per start a path of `width` may
+    // take on the opened outputs: `by` names the Master and the paths already
+    // on those outputs (they add, so none is refused; `taken` stays false).
     Q_PROPERTY(QVariantList pairs READ pairs NOTIFY changed)
     // The left output of the pair the Master plays on, from 0.
     Q_PROPERTY(int masterPair READ masterPair NOTIFY changed)
@@ -108,6 +110,9 @@ public:
     // A new output path called `name` (empty: named for its pair) on the
     // pair whose left output is `pair`, from 0.
     Q_INVOKABLE bool addPath(const QString& name, int pair);
+    // `width` 1 (mono) or 2 (stereo) from any output `first` (ADR-0265).
+    Q_INVOKABLE bool addPathWidth(const QString& name, int first, int width);
+    Q_INVOKABLE bool setPathWidth(int row, int width);
     Q_INVOKABLE bool setPathPair(int row, int pair);
     Q_INVOKABLE bool renamePath(int row, const QString& name);
     // Strips routed to the path go back to the Master, in the same step.
@@ -123,7 +128,7 @@ public:
     bool pickInput(int row, int input, std::string& why);
     bool moveMaster(int pair, std::string& why);
     int masterPair() const;
-    bool makePath(const std::string& name, int pair, std::string& why);
+    bool makePath(const std::string& name, int pair, int width, std::string& why);
     bool movePath(int row, int pair, std::string& why);
     bool namePath(int row, const std::string& name, std::string& why);
     bool dropPath(int row, std::string& why);
@@ -138,11 +143,12 @@ private:
     bool done(bool ok, const std::string& why);
     void setRefusal(const QString& r);
     QString inputText(int first, int channels) const;
-    QString pairText(int first) const;
+    QString pairText(int first, int width) const;
     void buildPaths(QVariantList& paths, QVariantList& pairs) const;
     // The path at display row `row`, or null with `why` set.
     const model::Bus* pathAt(int row, std::string& why) const;
-    bool pairProblem(int pair, std::string& why) const;
+    bool pairProblem(int first, int width, std::string& why) const;
+    bool widenPath(int row, int width, std::string& why);
 
     TimelineDocument& doc_;
     SessionModel& session_;

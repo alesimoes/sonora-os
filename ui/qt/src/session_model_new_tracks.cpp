@@ -26,6 +26,7 @@ bool SessionModel::makeTracks(const std::string& argument, std::string& why) {
     after.insert(after.begin() + at, static_cast<std::size_t>(tracks), model::Id{0});
     std::string note;
     const int capture = captureChannels();
+    if (device_) ctl_.set_device(device_());
     const bool ok = trackCommand(
         [&](std::string& w) { return ctl_.new_tracks(spec, capture, w, &note); }, after, why);
     if (!ok) return false;
@@ -51,8 +52,9 @@ QStringList SessionModel::newTracksInputs(const QString& spec) const {
     return out;
 }
 
-QVariantList SessionModel::newTracksOutputs() const {
+QVariantList SessionModel::newTracksOutputs() {
     QVariantList out;
+    if (device_) ctl_.set_device(device_());
     for (const auto& o : ctl_.new_tracks_outputs()) {
         out << QVariantMap{{QStringLiteral("label"), q(o.first)}, {QStringLiteral("token"), q(o.second)}};
     }

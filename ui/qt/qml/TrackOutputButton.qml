@@ -17,16 +17,20 @@ SButton {
     property bool compact: false
     readonly property var info: sends !== null && row >= 0 && row < sends.strips.length
                                 ? sends.strips[row] : null
-    // "Out 1-2" for the Master on its pair, else "Out " and the bus name.
+    // "Out 1-2" for the Master on its pair, "Out 8" for a device output,
+    // "Out 16 (missing)" for one the device lacks, else "Out " and the bus name.
     readonly property string label: {
         if (info === null) return ""
         if (info.output === "Master" && io !== null && io.known)
             return "Out " + (io.masterPair + 1) + "-" + (io.masterPair + 2)
-        return "Out " + info.output
+        const l = info.outputLabel
+        return l.indexOf("Out ") === 0 ? l : "Out " + l
     }
+    readonly property bool missing: info !== null && info.outputMissing === true
 
     readonly property string value: label.replace(/^Out /, "")
     readonly property string hint: "Output: " + (info !== null && info.output === "Master" ? "Master " : "") + value
+                                   + (missing ? ". " + info.outputNotice : "")
 
     visible: info !== null && info.sends === true
     alignLeft: true
@@ -35,6 +39,6 @@ SButton {
     elideMode: Text.ElideMiddle
     text: compact ? "\u21E5 " + value : label
     Accessible.name: hint
-    Hint { text: btn.compact ? btn.hint : "" }
+    Hint { text: btn.compact || btn.missing ? btn.hint : "" }
     onClicked: sends.openOutputChooser(row)
 }

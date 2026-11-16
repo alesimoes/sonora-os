@@ -230,6 +230,8 @@ public:
     // not said (ADR-0248): the New Tracks dialog's input rule and its
     // "One mono track per input" action need it, and hide that action without it.
     void setCaptureChannels(std::function<int()> capture) { capture_channels_ = std::move(capture); }
+    // The connected device's outputs, for the New Tracks Out column (ADR-0265).
+    void setDevice(std::function<DeviceOutputs()> dev) { device_ = std::move(dev); }
     Q_INVOKABLE int captureChannels() const { return capture_channels_ ? capture_channels_() : 0; }
     // Capture inputs of that device no audio track uses.
     // Why track.new would refuse these rows, empty when they are fine: the
@@ -238,7 +240,7 @@ public:
     // The dialog's input column: per row, the capture input its first track
     // would take; and the outputs a track can feed, as {label, token}.
     Q_INVOKABLE QStringList newTracksInputs(const QString& spec) const;
-    Q_INVOKABLE QVariantList newTracksOutputs() const;
+    Q_INVOKABLE QVariantList newTracksOutputs();
     Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
     // After a device is picked (ADR-0262): the number of mono tracks the new
     // device could carry beyond the session's, held until dismissed, a
@@ -1019,6 +1021,7 @@ private:
     std::function<std::vector<bool>()> engine_armed_;
     std::function<int()> engine_track_count_;
     std::function<int()> capture_channels_;
+    std::function<DeviceOutputs()> device_;
     int input_offer_ = 0;
     QString track_refusal_;
     QString routing_refusal_;

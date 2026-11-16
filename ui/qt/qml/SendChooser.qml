@@ -30,7 +30,7 @@ Item {
         objectName: "sendChooserPanel"
         anchors.centerIn: parent
         width: 300
-        height: Math.min(parent.height - 2 * Theme.space4, list.implicitHeight + title.height + 3 * Theme.space3)
+        height: Math.min(parent.height - 2 * Theme.space4, list.contentHeight + newBus.height + title.height + 3 * Theme.space3)
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
@@ -46,56 +46,60 @@ Item {
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
         }
 
-        Column {
+        // A device with 20 outputs lists 30 entries and more: it scrolls.
+        ListView {
             id: list
-            anchors { left: parent.left; right: parent.right; top: title.bottom; margins: Theme.space3 }
+            objectName: "sendChoiceList"
+            anchors { left: parent.left; right: parent.right; top: title.bottom
+                      bottom: newBus.top; margins: Theme.space3 }
+            clip: true
             spacing: 2
-            Repeater {
-                model: chooser.sends !== null ? chooser.sends.chooserItems : []
-                Rectangle {
-                    required property var modelData
-                    required property int index
-                    readonly property bool allowed: modelData.refusal.length === 0
-                    objectName: "sendChoice" + index
-                    width: list.width
-                    height: modelData.refusal.length === 0 ? 24 : 36
-                    radius: Theme.radiusSmall
-                    color: allowed && area.containsMouse ? Theme.hover : Theme.raised
-                    opacity: allowed ? 1.0 : 0.55
-                    Text {
-                        x: Theme.space2; y: 4
-                        text: modelData.name
-                        color: Theme.text
-                        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                    }
-                    Text {
-                        visible: !parent.allowed
-                        x: Theme.space2; y: 20
-                        width: parent.width - 2 * Theme.space2
-                        elide: Text.ElideRight
-                        text: modelData.refusal
-                        color: Theme.textSecondary
-                        font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-                    }
-                    MouseArea {
-                        id: area
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: chooser.sends.choose(modelData.bus)
-                    }
+            boundsBehavior: Flickable.StopAtBounds
+            model: chooser.sends !== null ? chooser.sends.chooserItems : []
+            delegate: Rectangle {
+                required property var modelData
+                required property int index
+                readonly property bool allowed: modelData.refusal.length === 0
+                objectName: "sendChoice" + index
+                width: list.width
+                height: modelData.refusal.length === 0 ? 24 : 36
+                radius: Theme.radiusSmall
+                color: allowed && area.containsMouse ? Theme.hover : modelData.current ? Theme.selectionFill : Theme.raised
+                opacity: allowed ? 1.0 : 0.55
+                Text {
+                    x: Theme.space2; y: 4
+                    text: (modelData.hw >= 0 ? (modelData.width === 2 ? "Hardware stereo  " : "Hardware  ") : "") + modelData.name
+                    color: Theme.text
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                Text {
+                    visible: !parent.allowed
+                    x: Theme.space2; y: 20
+                    width: parent.width - 2 * Theme.space2
+                    elide: Text.ElideRight
+                    text: modelData.refusal
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                }
+                MouseArea {
+                    id: area
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: chooser.sends.chooseItem(index)
                 }
             }
-            SButton {
-                objectName: "sendChoiceNew"
-                visible: chooser.sends !== null && !chooser.sends.chooserIsOutput
-                width: list.width
-                height: visible ? implicitHeight : 0
-                implicitHeight: 24
-                bold: false
-                fontPx: Theme.textSmall
-                text: "New bus"
-                onClicked: chooser.sends.choose(-1)
-            }
+        }
+        SButton {
+            id: newBus
+            objectName: "sendChoiceNew"
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space3 }
+            visible: chooser.sends !== null && !chooser.sends.chooserIsOutput
+            height: visible ? implicitHeight : 0
+            implicitHeight: 24
+            bold: false
+            fontPx: Theme.textSmall
+            text: "New bus"
+            onClicked: chooser.sends.choose(-1)
         }
     }
 }

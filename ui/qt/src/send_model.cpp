@@ -75,12 +75,18 @@ bool SendModel::report(bool ok, const std::string& why) {
 }
 
 void SendModel::refresh() {
+    if (device_) ctl_.set_device(device_());
     strips_.clear();
     for (int s = 0; s < ctl_.strip_count(); ++s) {
         QVariantMap strip;
         strip.insert(QStringLiteral("name"), q(ctl_.strip_name(s)));
         strip.insert(QStringLiteral("sends"), ctl_.strip_sends(s));
         strip.insert(QStringLiteral("output"), q(ctl_.output_name(s)));
+        const OutputRoute route = ctl_.output_route(s);
+        strip.insert(QStringLiteral("outputLabel"), q(route.label));
+        strip.insert(QStringLiteral("outputCompact"), q(route.compact));
+        strip.insert(QStringLiteral("outputMissing"), route.missing);
+        strip.insert(QStringLiteral("outputNotice"), q(route.notice));
         QVariantList cells;
         for (int k = 0; k < kSendSlots; ++k) {
             const SendSlotView v = ctl_.slot(s, k);
@@ -109,9 +115,14 @@ void SendModel::refresh() {
         m.insert(QStringLiteral("mute"), v.mute);
         m.insert(QStringLiteral("solo"), v.solo);
         m.insert(QStringLiteral("implicitSolo"), implicit.buses[static_cast<std::size_t>(b)]);
-        m.insert(QStringLiteral("output"), q(ctl_.output_name(ctl_.track_count() + b)));
+        const OutputRoute route = ctl_.output_route(ctl_.track_count() + b);
+        m.insert(QStringLiteral("output"), q(route.label));
+        m.insert(QStringLiteral("outputMissing"), route.missing);
+        m.insert(QStringLiteral("outputNotice"), q(route.notice));
+        m.insert(QStringLiteral("implicit"), ctl_.snapshot().edit->buses[static_cast<std::size_t>(b)].implicit);
         auxes_.append(m);
     }
+    noteMissingRoutes();
     // The bus under an aux ride went (undo, another client): nothing to save or revert.
     if (ride_ == Ride::Aux && strip_of(ctl_.snapshot(), ride_id_) < 0) dropRide();
     overlayRide();
@@ -187,6 +198,9 @@ QVariantList SendModel::chooserItems() const {
         m.insert(QStringLiteral("bus"), d.bus);
         m.insert(QStringLiteral("name"), q(d.name));
         m.insert(QStringLiteral("refusal"), q(d.refusal));
+        m.insert(QStringLiteral("hw"), d.hw_first);
+        m.insert(QStringLiteral("width"), d.hw_width);
+        m.insert(QStringLiteral("current"), d.current);
         out.append(m);
     }
     return out;
@@ -200,8 +214,23 @@ void SendModel::openChooser(int strip, int slot) {
     emit chooserChanged();
 }
 
+void SendModel::noteMissingRoutes() {
+    std::string names;
+    for (int s = 0; s < ctl_.strip_count(); ++s) {
+        const OutputRoute r = ctl_.output_route(s);
+        if (!r.missing) continue;
+        names += (names.empty() ? "" : ", ") + std::string("\"") + ctl_.strip_name(s) + "\" (" + r.label + ")";
+    }
+    // Held once per change of the set, not on every refresh.
+    if (names == missing_noted_) return;
+    missing_noted_ = names;
+    if (names.empty()) return;
+    session_.reportRouting(false, names + ": " + kMissingOutputNotice);
+}
+
 void SendModel::openOutputChooser(int strip) {
     if (strip < 0 || strip >= ctl_.strip_count()) return;
+    if (device_) ctl_.set_device(device_());
     if (!ctl_.strip_sends(strip)) {
         reportRouting(false, "\"" + ctl_.strip_name(strip) + "\" is a MIDI track; it has no audio output");
         return;
@@ -217,6 +246,21 @@ void SendModel::closeChooser() {
     chooser_strip_ = chooser_slot_ = -1;
     chooser_output_ = false;
     emit chooserChanged();
+}
+
+bool SendModel::chooseItem(int index) {
+    if (chooser_strip_ < 0) return false;
+    const std::vector<SendDestination> items = chooser_output_
+        ? ctl_.output_choices(chooser_strip_)
+        : ctl_.destinations(chooser_strip_, chooser_slot_);
+    if (index < 0 || static_cast<std::size_t>(index) >= items.size()) return false;
+    const SendDestination& d = items[static_cast<std::size_t>(index)];
+    if (d.hw_width == 0) return choose(d.bus);
+    const int strip = chooser_strip_;
+    std::string why;
+    const bool ok = ctl_.route_hardware(strip, d.hw_first, d.hw_width, why);
+    if (ok) closeChooser();
+    return reportRouting(ok, why);
 }
 
 bool SendModel::choose(int bus) {

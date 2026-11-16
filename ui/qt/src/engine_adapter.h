@@ -58,6 +58,9 @@ struct EngineInfo {
     // what I/O Setup lists and an output path may name. 0: not said.
     uint32_t input_count = 0;
     uint32_t output_count = 0;
+    // The device's name for each output (Hello::output_names, protocol 91),
+    // re-read when the device changes; "" where it gives none.
+    std::vector<std::string> output_names;
     // What the engine has handlers for. Feeds KeyMap::ensure_essentials()
     // together with the interface's own registry, as §5 says.
     //

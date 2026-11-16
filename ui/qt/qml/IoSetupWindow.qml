@@ -21,6 +21,16 @@ Rectangle {
     // The track row whose input list is open; -1: none.
     // The output path whose pair list is open; -1: none.
     property int pathPicking: -1
+    // The first start of `width` no other path or the Master plays on, else the first.
+    function newPath(width) {
+        for (let i = 0; i < io.pairs.length; ++i) {
+            if (io.pairs[i].width === width && io.pairs[i].by.length === 0) {
+                io.addPathWidth("", io.pairs[i].pair, width)
+                return
+            }
+        }
+        io.addPathWidth("", 0, width)
+    }
     readonly property int rowHeight: 24
     readonly property int listRows: 18
 
@@ -221,17 +231,16 @@ Rectangle {
                         fontPx: Theme.textCaption
                         text: "New Path"
                         available: win.io.outputs.length >= 2
-                        onClicked: {
-                            win.pathPicking = -1
-                            // The first pair nobody plays on.
-                            for (let i = 0; i < win.io.pairs.length; ++i) {
-                                if (!win.io.pairs[i].taken) {
-                                    win.io.addPath("", win.io.pairs[i].pair)
-                                    return
-                                }
-                            }
-                            win.io.addPath("", -1)
-                        }
+                        onClicked: { win.pathPicking = -1; win.newPath(2) }
+                    }
+                    SButton {
+                        objectName: "ioPathNewMono"
+                        implicitHeight: 20
+                        bold: false
+                        fontPx: Theme.textCaption
+                        text: "New Mono Path"
+                        available: win.io.outputs.length >= 1
+                        onClicked: { win.pathPicking = -1; win.newPath(1) }
                     }
                 }
                 Repeater {
@@ -280,6 +289,15 @@ Rectangle {
                                 }
                             }
                             SButton {
+                                objectName: "ioPathWidth" + pathItem.modelData.row
+                                implicitWidth: 52
+                                implicitHeight: win.rowHeight - 4
+                                bold: false
+                                fontPx: Theme.textCaption
+                                text: pathItem.modelData.widthText
+                                onClicked: win.io.setPathWidth(pathItem.modelData.row, pathItem.modelData.width === 1 ? 2 : 1)
+                            }
+                            SButton {
                                 objectName: "ioPathPair" + pathItem.modelData.row
                                 width: 140
                                 implicitHeight: win.rowHeight - 4
@@ -321,7 +339,8 @@ Rectangle {
                                 model: win.io.pairs
                                 SButton {
                                     required property var modelData
-                                    objectName: "ioPathPick" + modelData.pair
+                                    visible: modelData.width === pathItem.modelData.width
+                                    objectName: "ioPathPick" + modelData.width + "_" + modelData.pair
                                     implicitHeight: 20
                                     bold: false
                                     fontPx: Theme.textCaption
