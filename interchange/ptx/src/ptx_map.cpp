@@ -115,7 +115,16 @@ struct Mapper {
         out.position = scale(r.start_samples, rounded);
         out.source_offset = scale(r.offset_samples, rounded);
         out.length = std::max<Frames>(1, scale(r.length_samples, rounded));
-        const Frames room = source_lengths[r.source_index] - out.source_offset;
+        Frames room = source_lengths[r.source_index] - out.source_offset;
+        if (t.channels == 2) {
+            if (r.right_source_index < 0 ||
+                static_cast<std::size_t>(r.right_source_index) >= doc.sources.size()) {
+                error = "track \"" + t.name + "\": a stereo region has no right source";
+                return false;
+            }
+            room = std::min(room, source_lengths[static_cast<std::size_t>(r.right_source_index)] -
+                                      out.source_offset);
+        }
         if (room <= 0) {
             error = "track \"" + t.name + "\": a region starts past the end of its source";
             return false;
@@ -125,6 +134,9 @@ struct Mapper {
             trimmed = true;
         }
         out.channels.push_back({source_ids[r.source_index], 0});
+        if (t.channels == 2)
+            out.channels.push_back({source_ids[static_cast<std::size_t>(r.right_source_index)], 0});
+        if (plain_name(r.name)) out.name = r.name;
         out.gain_db = gain_to_db(r.gain, clamped_gain);
         out.mute = r.muted;
         keep = true;
@@ -195,8 +207,9 @@ struct Mapper {
         add.playlist = next++;
         add.name = name;
         add.playlist_name = name + ".01";
-        add.channels = 1;
-        add.mix.input = {0};
+        add.channels = t.channels == 2 ? 2 : 1;
+        add.mix.input = t.channels == 2 ? std::vector<std::uint16_t>{0, 1}
+                                        : std::vector<std::uint16_t>{0};
         std::string why;
         if (!history.apply(add, why)) {
             error = "track \"" + name + "\": " + why;
@@ -206,7 +219,7 @@ struct Mapper {
             model::PlaceRegion place;
             place.playlist = add.playlist;
             r.id = history.current().next_id;
-            r.name = name;
+            if (r.name.empty()) r.name = name;
             place.region = std::move(r);
             if (!history.apply(place, why)) {
                 error = "track \"" + name + "\": " + why;
@@ -300,6 +313,7 @@ bool map_ptx_document(const PtxDocument& doc, std::uint32_t session_rate, model:
         if (!m.add_track(doc.tracks[i], i, error)) return false;
     }
     for (const auto& u : doc.unsupported) report.dropped.push_back(u);
+    for (const auto& a : doc.approximated) report.approximated.push_back(a);
     m.report_totals();
     out = m.history.current();
     std::string why;
