@@ -34,3 +34,15 @@ turns an unchecked claim into evidence at the cost of one test target.
 ## Alternatives rejected
 - Re-implement or extend the planner under this item: duplicates #437.
 - Tick the item with no run: a check not run is unverified, not passing.
+
+## Status note (2026-11-15, mixassist.reverb_delay.rest)
+- Applying: `ReverbDelayPlanner` now adds the reverb or delay as an
+  `AddInsert` (slot 0) on each aux it creates, needing the bus step, since aux
+  buses hold inserts (ADR-0244). One accept is one undo; `suggestions()` still
+  carries the settings as data. `ParallelPlanner` is not changed here.
+- Measuring: `plugins/analyze/reverb_measure.h` reads RT60 (Schroeder
+  backward integral, T20 fit) and pre-delay (first sample within 20 dB of the
+  peak) from a reference impulse response. Tested on synthetic responses to 5 %
+  RT60 and 1 ms pre-delay. It does not extract an impulse from music. The
+  numbers feed `ReverbDelayReference` by the caller; the listening check on
+  real material stays a hardware run.
