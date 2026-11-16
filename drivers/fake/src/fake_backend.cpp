@@ -16,6 +16,7 @@
 #include "sonora/fatal_reason.h"
 #include "sonora/frame_clock.h"
 #include "sonora/period_guard.h"
+#include "sonora/playback_device.h"
 #include "sonora/port_devices.h"
 #include "sonora/ringbuffer.h"
 #include "sonora/source_watch.h"
@@ -63,6 +64,9 @@ struct FakeBackend::Impl {
     mutable std::mutex control;
     std::vector<bool> unplugged;  // per device
     std::string capture_device;
+    std::string playback_device;
+    // Per output, the playback port it is linked to; empty if none.
+    std::vector<std::string> output_links;
     std::string last_warning;
     drivers::SourceWatch sources;
     std::string gone_port;
@@ -232,6 +236,17 @@ struct FakeBackend::Impl {
     bool present(uint32_t device) const {
         return !server_gone.load(std::memory_order_acquire) && !unplugged[device] &&
                now_ns() >= cfg.devices[device].appears_after_ns;
+    }
+
+    // Under `control`. A link to a port whose device went away is gone, as
+    // on a server.
+    int connected_outputs() const {
+        int n = 0;
+        for (const std::string& link : output_links) {
+            const int32_t port = link.empty() ? -1 : find(link);
+            if (port >= 0 && present(ports[static_cast<std::size_t>(port)].device)) ++n;
+        }
+        return n;
     }
 
     // Under `control`. As the server lists them, then as every backend
@@ -465,6 +480,8 @@ bool FakeBackend::open(const backend::BackendConfig& config,
     d.capture_device = config.capture_device.empty() && !chosen.empty()
                            ? chosen.front().device
                            : config.capture_device;
+    d.playback_device = config.playback_device;
+    d.output_links.assign(config.outputs, std::string());
 
     d.rate = rate;
     d.capacity = std::max(kMinBufferFrames, d.server_quantum.load());
@@ -546,6 +563,30 @@ int FakeBackend::connect_inputs_in_order() {
                          std::to_string(d.inputs) + " tracks";
     }
     return connected;
+}
+
+int FakeBackend::connect_outputs_in_order() {
+    Impl& d = *impl_;
+    std::lock_guard<std::mutex> lock(d.control);
+    if (!d.open) return 0;
+    const std::vector<PortInfo> hw =
+        backend::select_playback(d.physical(false), d.playback_device, d.capture_device);
+    const std::size_t n = std::min(hw.size(), d.output_links.size());
+    for (std::size_t i = 0; i < n; ++i) d.output_links[i] = hw[i].name;
+    if (n == 0 && !d.output_links.empty()) {
+        d.last_warning = "outputs not connected: the audio server offers no playback device";
+    }
+    return d.connected_outputs();
+}
+
+int FakeBackend::connected_output_count() const {
+    std::lock_guard<std::mutex> lock(impl_->control);
+    return impl_->connected_outputs();
+}
+
+std::string FakeBackend::output_link(uint32_t index) const {
+    std::lock_guard<std::mutex> lock(impl_->control);
+    return index < impl_->output_links.size() ? impl_->output_links[index] : std::string();
 }
 
 int FakeBackend::connected_input_count() const {

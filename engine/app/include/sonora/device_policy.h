@@ -58,4 +58,10 @@ std::string late_usb_notice(const std::vector<backend::PortInfo>& all);
 std::string why_no_inputs(backend::AudioBackend& audio, const std::string& device,
                           std::size_t inputs);
 
+// Connects the outputs to the playback device in channel order when none is
+// connected (at start, after a device change, after a restart in place).
+// Empty when something is connected or the backend patches nothing; else
+// the refusal the operator must see, held on screen.
+std::string connect_outputs(backend::AudioBackend& audio);
+
 }  // namespace sonora
