@@ -6,6 +6,7 @@
 
 #include <ptformat/ptformat.h>
 
+#include "ptx_artefacts.h"
 #include "ptx_overlap.h"
 #include "ptx_stereo.h"
 
@@ -85,6 +86,7 @@ bool LibPtformatReader::read(const std::string& path, PtxDocument& out, std::str
         r.length_samples = pos(reg->second->length);
         out.tracks[slot->second].regions.push_back(r);
     }
+    drop_decoder_artefacts(out);
     pair_stereo_tracks(out);
     flag_same_start_clips(out);
     if (!ptf.miditracks().empty() || !ptf.midiregions().empty())

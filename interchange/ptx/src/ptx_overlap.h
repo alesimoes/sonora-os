@@ -5,8 +5,8 @@
 // placing one over another trims the one underneath. libptformat can still
 // list two there, when it reads a crossfade entry as a clip and resolves its
 // number to an unrelated region (kick clips on a bass track). Which of the
-// two is real is not knowable from what libptformat exposes, so nothing is
-// removed; the operator is told which tracks to check.
+// two is real is not always knowable (ptx_artefacts.h drops the clear cases),
+// so what is left stays and the operator is told which tracks to check.
 
 #include "sonora/interchange/ptx_document.h"
 

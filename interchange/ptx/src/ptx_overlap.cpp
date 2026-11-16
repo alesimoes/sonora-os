@@ -43,7 +43,7 @@ void flag_same_start_clips(PtxDocument& doc) {
         std::to_string(total) +
         " clips start on the same sample as another clip on their track, which Pro Tools "
         "does not allow; the decoder may have read crossfades as clips from other tracks. "
-        "Nothing was removed; check " +
+        "These were kept, as no track owns one over another; check " +
         tracks + ". An AAF export from Pro Tools avoids this.");
 }
 
