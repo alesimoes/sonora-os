@@ -60,23 +60,26 @@ constexpr double kLinkSiemens = 1.0;
 // not an estimate from the signal.
 constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
 const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+// Written by the host's control thread from the ResponseModel, not process().
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
 const ParamHint kHints[] = {
-    {"input", "Level", Widget::Knob, nullptr},
-    {"output", "Level", Widget::Knob, nullptr},
+    {"input", "Level", Widget::Knob, "transfer"},
+    {"output", "Level", Widget::Knob, "transfer"},
     {"attack", "Timing", Widget::Knob, nullptr},
     {"release", "Timing", Widget::Knob, nullptr},
-    {"ratio", "Ratio", Widget::Choice, nullptr},
+    {"ratio", "Ratio", Widget::Choice, "transfer"},
     {"link", "Stereo", Widget::Switch, nullptr},
-    {"mix", "Stereo", Widget::Knob, nullptr},
+    {"mix", "Stereo", Widget::Knob, "transfer"},
     {"external_sc", "Side-chain", Widget::Switch, nullptr},
     {"quality", "Quality", Widget::Choice, nullptr},
 };
-const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, nullptr, 0};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
 
 class Fet final : public ProcessorBase {
 public:
     Fet() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
     const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return fet_response(); }
 
 protected:
     void on_publish(Telemetry& t) noexcept override {

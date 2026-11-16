@@ -1,6 +1,6 @@
 # Mix bus (ADR-0011 N2 slice 7, part 1): the bus compressor and the width
 # stage. The console colour is part 2.
-add_library(sonora_native_mixbus STATIC src/mixbus.cpp)
+add_library(sonora_native_mixbus STATIC src/mixbus.cpp src/mixbus_response.cpp)
 target_include_directories(sonora_native_mixbus PUBLIC include)
 target_link_libraries(sonora_native_mixbus PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

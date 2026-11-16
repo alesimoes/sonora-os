@@ -8,6 +8,7 @@
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/oversampling.h"
 #include "sonora/native/processor_base.h"
+#include "varimu_law.h"
 
 namespace sonora::native {
 
@@ -40,17 +41,6 @@ const Descriptor kDesc = {"org.sonora.varimu", "Sonora Vari-Mu", "Dynamics", 1, 
 constexpr std::uint32_t kMaxCh = 2;
 constexpr std::uint32_t kControl = 16;
 
-// The cell: gain = (1 - u)^1.5, the three-halves law of the remote-cutoff
-// tube's transconductance. The bias u rises with the rectified level as
-// u = kUCeiling z / (1 + z), z = rho level / threshold: the bias network
-// saturates (the grid draws current as it nears cutoff), which keeps the
-// output rising with the input, and the cell's reduction approaches 40 dB
-// (the ceiling, (1 - u)^1.5 = 0.01) without a corner. rho puts 2 dB of
-// reduction at the threshold: u = 1 - 10^(-2/30).
-constexpr double kUThreshold = 0.14228643;
-constexpr double kUCeiling = 0.95360;
-constexpr double kRho = kUThreshold / (kUCeiling - kUThreshold);
-
 // Fixed attack/release pairs and the program-dependent ones: attack,
 // fast release, slow release (0: single network), all seconds.
 struct Times {
@@ -62,16 +52,6 @@ constexpr Times kTimeTable[6] = {
 };
 // The slow network charges from the fast one through a resistor.
 constexpr double kSlowCharge = 0.5;
-
-// Cell curvature: a gentle cubic and an even term that grows with the
-// reduction (the stage works nearer cutoff, where its curve bends more).
-// Generic values of ours; degree 3, so at 2x nothing it makes folds back.
-constexpr double kK3 = 0.01;
-constexpr double kK2Rest = 0.004;
-constexpr double kK2Reduction = 0.03;
-// Where the grid's swing is bounded, full scale = 1 (+14 dBFS): the cubic
-// above is monotonic up to sqrt(1 / (3 kK3)) = 5.8.
-constexpr double kCellRail = 5.0;
 
 // Iron: the flux is the lowpassed voltage; the core saturates when it
 // reaches kFluxSat; the primary inductance rolls off below kPrimaryHz.

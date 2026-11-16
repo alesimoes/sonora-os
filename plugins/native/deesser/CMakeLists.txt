@@ -1,5 +1,5 @@
 # De-esser, a split-band sibilance compressor (ADR-0011 N0).
-add_library(sonora_native_deesser STATIC src/deesser.cpp)
+add_library(sonora_native_deesser STATIC src/deesser.cpp src/deesser_response.cpp)
 target_include_directories(sonora_native_deesser PUBLIC include)
 target_link_libraries(sonora_native_deesser PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

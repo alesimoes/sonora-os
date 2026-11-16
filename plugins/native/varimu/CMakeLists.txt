@@ -1,7 +1,7 @@
 # Vari-Mu (ADR-0011 N2, native.analog): a variable-mu tube compressor,
 # held to the three-halves law of its remote-cutoff gain cell and to its
 # switched time constants (tests/suite.cpp).
-add_library(sonora_native_varimu STATIC src/varimu.cpp)
+add_library(sonora_native_varimu STATIC src/varimu.cpp src/varimu_response.cpp)
 target_include_directories(sonora_native_varimu PUBLIC include)
 target_link_libraries(sonora_native_varimu PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

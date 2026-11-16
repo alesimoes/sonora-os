@@ -30,6 +30,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_deesser();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* deesser_response() noexcept;
 
 namespace deesser {
 enum : std::uint32_t {
