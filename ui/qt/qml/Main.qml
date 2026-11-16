@@ -53,7 +53,7 @@ Rectangle {
         editMenuOpen: editMenu.visible
         onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
         trackMenuOpen: trackMenu.visible
-        trailingReserve: indicators.width + Theme.space4
+        trailingReserve: notifications.indicatorsWidth + Theme.space4
         onSetupMenuRequested: (x, y) => setupMenu.show(x, y)
         setupMenuOpen: setupMenu.visible
     }
@@ -333,198 +333,16 @@ Rectangle {
         }
     }
 
-    // --- notifications: toasts, the bell and its popover ----------------------
-    // No full-width bar: info is a toast that leaves after 4 s, a warning or
-    // an error is a toast that stays until its x, and the bell counts what is
-    // held. The held notices still belong to their models; the feed only
-    // presents them (NotificationFeed), and a Dismiss here asks the owner.
-    NotificationFeed {
-        id: feed
-        // The corner holds three toasts; the ones drawn with their own
-        // controls (render, consolidate, refusals) take their places first.
-        toastLimit: Math.max(0, 3 - ownToasts.visibleCount)
-        onDismissRequested: (key, index) => root.dismissHeld(key, index)
-    }
-    Timer {
-        interval: 250
-        running: true
-        repeat: true
-        onTriggered: feed.tick()
-    }
-    function dismissHeld(key, index) {
-        if (key === "notices") root.shell.dismissNotice(index)
-        else if (key === "repairs") root.session.dismissRepair(index)
-        else if (key === "trackRefusal") root.session.dismissTrackRefusal()
-        else if (key === "routingRefusal") root.session.dismissRoutingRefusal()
-        else if (key === "consolidate" && !root.shell.consolidateRunning) root.shell.dismissConsolidate()
-        else if (key === "render" && !root.shell.renderRunning) root.shell.dismissRender()
-    }
-    function repairText(r) {
-        return "Repaired to open: " + r.path + "  " + r.was + " → " + r.now + "  (" + r.why + ")"
-    }
-    // Each held source, mirrored so the popover lists it and the bell counts it.
-    function syncNotices() { feed.setSource("notices", root.shell.notices, NotificationFeed.Warning) }
-    function syncRepairs() {
-        feed.setSource("repairs", root.session.repairs.map(root.repairText), NotificationFeed.Warning, true)
-    }
-    function syncTrackRefusal() {
-        const t = root.session.trackRefusal
-        feed.setSource("trackRefusal", t.length > 0 ? [t] : [], NotificationFeed.Warning, true)
-    }
-    function syncRoutingRefusal() {
-        const t = root.session.routingRefusal
-        feed.setSource("routingRefusal", t.length > 0 ? [t] : [], NotificationFeed.Warning, true)
-    }
-    function syncConsolidate() {
-        const t = root.shell.consolidateRunning ? "" : root.shell.consolidateText
-        feed.setSource("consolidate", t.length > 0 ? [t] : [],
-                       root.shell.consolidateFailed ? NotificationFeed.Warning : NotificationFeed.Info, true)
-    }
-    function syncRender() {
-        const t = root.shell.renderRunning ? "" : root.shell.renderNotice
-        feed.setSource("render", t.length > 0 ? [t] : [], NotificationFeed.Warning, true)
-    }
-    Component.onCompleted: {
-        syncNotices(); syncRepairs(); syncTrackRefusal(); syncRoutingRefusal()
-        syncConsolidate(); syncRender()
-    }
-    Connections {
-        target: root.shell
-        function onNoticesChanged() { root.syncNotices() }
-        function onConsolidateChanged() { root.syncConsolidate() }
-        function onRenderChanged() { root.syncRender() }
-        // The status line was a 2.5 s strip at the bottom; now an info toast.
-        function onSaid(message) { feed.post(message, NotificationFeed.Info) }
-    }
-    Connections {
-        target: root.session
-        function onRepairsChanged() { root.syncRepairs() }
-        function onTrackRefusalChanged() { root.syncTrackRefusal() }
-        function onRoutingRefusalChanged() { root.syncRoutingRefusal() }
-        // Per-session state: what the last session said is not this one's.
-        function onSessionOpened() { feed.reset() }
-    }
-
-    NotificationIndicators {
-        id: indicators
-        objectName: "notificationIndicators"
-        anchors { right: transport.right; rightMargin: Theme.space4; verticalCenter: transport.verticalCenter }
-        z: 3
-        shell: root.shell
-        feed: feed
-        centerOpen: notificationCenter.visible
-        onBellClicked: notificationCenter.visible = !notificationCenter.visible
-    }
-    MouseArea {
+    // --- notifications: toasts, the bell and its popover, the condition chip ---
+    NotificationLayer {
+        id: notifications
+        objectName: "notificationLayer"
         anchors.fill: parent
-        visible: notificationCenter.visible
         z: 9
-        onClicked: notificationCenter.visible = false
-    }
-    NotificationCenter {
-        id: notificationCenter
-        objectName: "notificationCenter"
-        visible: false
-        z: 10
-        anchors { right: parent.right; rightMargin: Theme.space4; top: transport.bottom; topMargin: Theme.space1 }
-        feed: feed
-    }
-
-    // The toast stack: bottom right, over the windows, newest at the bottom.
-    Column {
-        id: toastStack
-        objectName: "toastStack"
-        anchors { right: parent.right; rightMargin: Theme.space4; bottom: footer.top; bottomMargin: Theme.space4 }
-        spacing: Theme.space2
-        z: 8
-
-        Repeater {
-            model: feed.toasts.slice().reverse()
-            NotificationToast {
-                required property var modelData
-                objectName: "toast"
-                actionName: "dismissToast"
-                text: modelData.text
-                severity: modelData.severity
-                count: modelData.count
-                onDismissed: feed.dismiss(modelData.id)
-            }
-        }
-        Column {
-            id: ownToasts
-            spacing: Theme.space2
-            readonly property int visibleCount: repairsRepeater.count
-                + (trackRefusalToast.visible ? 1 : 0) + (routingRefusalToast.visible ? 1 : 0)
-                + (consolidateToast.visible ? 1 : 0) + (renderToast.visible ? 1 : 0)
-
-            // One per value the loader changed to open this session, kept
-            // until dismissed: the old and the new value under its key path.
-            Repeater {
-                id: repairsRepeater
-                model: root.session.repairs
-                NotificationToast {
-                    required property var modelData
-                    required property int index
-                    objectName: "repairNotice"
-                    actionName: "dismissRepair"
-                    severity: NotificationFeed.Warning
-                    text: root.repairText(modelData)
-                    onDismissed: root.session.dismissRepair(index)
-                }
-            }
-            // A track command refused during a take (ADR-0023 §5), kept
-            // until dismissed or until a track command goes through.
-            NotificationToast {
-                id: trackRefusalToast
-                objectName: "trackRefusal"
-                actionName: "dismissTrackRefusal"
-                visible: root.session.trackRefusal.length > 0
-                severity: NotificationFeed.Warning
-                text: root.session.trackRefusal
-                onDismissed: root.session.dismissTrackRefusal()
-            }
-            // Consolidate (ADR-0031 §6.1): the render's progress while it
-            // runs, and a failure or refusal kept until dismissed.
-            NotificationToast {
-                id: consolidateToast
-                objectName: "consolidateNotice"
-                visible: root.shell.consolidateText.length > 0
-                actionName: root.shell.consolidateRunning ? "cancelConsolidate" : "dismissConsolidate"
-                actionText: root.shell.consolidateRunning ? "Cancel" : ""
-                severity: root.shell.consolidateFailed ? NotificationFeed.Warning : NotificationFeed.Info
-                text: root.shell.consolidateText
-                onDismissed: root.shell.dismissConsolidate()
-                onAction: root.shell.invoke("session.consolidate_cancel", -1)
-            }
-            // Render in place (ADR-0051): progress with a Cancel while it
-            // runs, then how it ended, kept until dismissed or the next one.
-            NotificationToast {
-                id: renderToast
-                objectName: "renderStatus"
-                textName: "renderText"
-                visible: root.shell.renderRunning || root.shell.renderNotice.length > 0
-                actionName: root.shell.renderRunning ? "cancelRender" : "dismissRender"
-                actionText: root.shell.renderRunning ? "Cancel" : ""
-                severity: root.shell.renderRunning ? NotificationFeed.Info : NotificationFeed.Warning
-                text: root.shell.renderRunning
-                      ? (root.session.renderWhat.length > 0 ? root.session.renderWhat : "Rendering")
-                        + "… " + Math.round(root.shell.renderProgress * 100) + "%"
-                      : root.shell.renderNotice
-                onDismissed: root.shell.dismissRender()
-                onAction: root.shell.cancelRender()
-            }
-            // An output change refused (ADR-0024), kept until dismissed or
-            // until a routing change goes through.
-            NotificationToast {
-                id: routingRefusalToast
-                objectName: "routingRefusal"
-                actionName: "dismissRoutingRefusal"
-                visible: root.session.routingRefusal.length > 0
-                severity: NotificationFeed.Warning
-                text: root.session.routingRefusal
-                onDismissed: root.session.dismissRoutingRefusal()
-            }
-        }
+        shell: root.shell
+        session: root.session
+        toolbar: transport
+        bottomEdge: footer.y
     }
 
     // --- Open: the sessions folder, and nothing else ----------------------------
