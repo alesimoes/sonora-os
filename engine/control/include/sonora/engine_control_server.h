@@ -80,6 +80,7 @@
 #include "sonora/automation_write.h"
 #include "sonora/automation_writer.h"
 #include "sonora/bounce_job.h"
+#include "sonora/bounce_source.h"
 #include "sonora/command.h"
 #include "sonora/render_in_place.h"
 #include "sonora/consolidate_job.h"
@@ -687,6 +688,9 @@ private:
     void announce_bounce(api::BounceState state, uint32_t permille, uint64_t frames,
                          const std::string& text);
     void follow_bounce();
+    // mix.bounce each=1: the stems job on a plan from bounce_source.h.
+    bool start_each_bounce(const model::Snapshot& now, const api::BounceOptions& o,
+                           const StemsPlan& plan, std::string& why);
     // Export Stems (ADR-0085): a worker renders, install_stems_commands()
     // starts it, follow_stems() says how it ended on the same Bounce event.
     // One export at a time: each side asks the other's gate.
