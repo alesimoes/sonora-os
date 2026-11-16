@@ -5,6 +5,7 @@
 // reach the engine as mix.bounce's argument; progress shows while it runs;
 // how it ended is a held notice in the footer, not the status line, until the
 // window's Dismiss puts it away; a refusal is held in the window.
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -49,9 +50,37 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
     return nullptr;
 }
 
+int g_qml_errors = 0;
+
+void count_qml_errors(QtMsgType type, const QMessageLogContext& ctx, const QString& msg) {
+    if (msg.contains(QStringLiteral("ReferenceError")) || msg.contains(QStringLiteral("TypeError"))) {
+        ++g_qml_errors;
+    }
+    // Keep the default output so a failure shows what the QML said.
+    qt_message_output(type, ctx, msg);
+}
+
+// Positioners and bindings re-lay out from queued events, so after a change
+// the item can still be where it was a moment ago. A click goes to the
+// centre once it is visible, enabled and has stayed put over two passes of
+// the event loop: progress on the scene, not a delay.
+QPoint settled_centre(QQuickItem* item) {
+    QPoint last(-1, -1);
+    int stable = 0;
+    QPoint now;
+    QTest::qWaitFor([&]() {
+        QCoreApplication::sendPostedEvents(nullptr, 0);
+        QCoreApplication::processEvents();
+        now = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        stable = (now == last && item->isVisible() && item->isEnabled()) ? stable + 1 : 0;
+        last = now;
+        return stable >= 2;
+    });
+    return now;
+}
+
 void click(QQuickView& view, QQuickItem* item) {
-    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
-                      item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(item));
 }
 
 QString text_of(QQuickItem* root, const char* name) {
@@ -88,12 +117,15 @@ int bounce_window_over_the_fake_engine() {
     const int base = model.notices().size();   // what the shell holds already
 
     QQuickView view;
-    view.resize(1280, 720);
+    view.resize(1280, 1100);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     for (const auto& e : view.errors()) std::fprintf(stderr, "%s\n", qPrintable(e.toString()));
     CHECK(view.status() == QQuickView::Ready);
+    // setSource sizes the view to Main.qml's 1280x720; the Bounce window with
+    // its Stems section is taller, and a click below the view is dropped.
+    view.resize(1280, 1100);
     view.show();
     CHECK(QTest::qWaitForWindowExposed(&view));
     QQuickItem* root = view.rootObject();
@@ -239,7 +271,58 @@ int bounce_window_over_the_fake_engine() {
     CHECK(model.notices().last().startsWith(QStringLiteral("Stems stopped")));
     click(view, named(win, QStringLiteral("bounceDismiss")));
 
-    click(view, named(win, QStringLiteral("bounceClose")));
+    // Opus and Ogg (ADR-0182): a bitrate row instead of depth, rate and
+    // dither; the window's 44.1k left from above is not sent with them.
+    CHECK(!named(win, QStringLiteral("bounceBitrate"))->isVisible());
+    click(view, named(win, QStringLiteral("bounceFile_opus")));
+    CHECK(named(win, QStringLiteral("bounceBitrate"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceDepth"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceRate_44100"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceDither_auto"))->isVisible());
+    CHECK(text_of(win, "bounceFileHelp").contains(QStringLiteral("48 kHz")));
+    named(win, QStringLiteral("bounceName"))->setProperty("text", QString());
+    sent_argument.clear();
+    click(view, named(win, QStringLiteral("bounceStart")));
+    CHECK(sent_argument.find("file=opus") != std::string::npos);
+    CHECK(sent_argument.find("bitrate=128") != std::string::npos);
+    CHECK(api::parse_bounce_argument(sent_argument, sent, why));
+    CHECK(sent.file == api::BounceFile::Opus && sent.bitrate_kbps == 128 && sent.sample_rate == 0);
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+    // Called with no bitrate, as an older caller does: the default is sent.
+    sent_argument.clear();
+    model.startBounce(false, QStringLiteral("opus"), 16, 96000, QStringLiteral("shaped"), false,
+                      -16.0, QString());
+    CHECK(sent_argument.find("file=opus") != std::string::npos);
+    CHECK(sent_argument.find("bitrate=128") != std::string::npos);
+    CHECK(api::parse_bounce_argument(sent_argument, sent, why));
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+    // Stems take the same words: Ogg at 192 kb/s is not a BWF.
+    click(view, named(win, QStringLiteral("bounceFile_ogg")));
+    click(view, named(win, QStringLiteral("bounceKbps_192")));
+    sent_stems.clear();
+    click(view, named(win, QStringLiteral("stemsStart")));
+    CHECK(api::parse_stems_argument(sent_stems, stems, why));
+    CHECK(stems.base.file == api::BounceFile::Ogg && stems.base.bitrate_kbps == 192);
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+
+    QQuickItem* close = named(win, QStringLiteral("bounceClose"));
+    click(view, close);
+    if (session.bounceOpen() || win->isVisible()) {
+        // Flaky on CI (not reproduced locally): say what the scene looked like.
+        const QPointF centre = close->mapToScene(QPointF(close->width() / 2, close->height() / 2));
+        std::fprintf(stderr,
+                     "close click did not close: bounceOpen=%d winVisible=%d closeVisible=%d closeEnabled=%d "
+                     "closeAt=%.1f,%.1f view=%dx%d bounceResult='%s' bounceRunning=%d\n",
+                     int(session.bounceOpen()), int(win->isVisible()), int(close->isVisible()),
+                     int(close->isEnabled()), centre.x(), centre.y(), view.width(), view.height(),
+                     qPrintable(model.bounceResult()), int(model.bounceRunning()));
+    }
     CHECK(!session.bounceOpen() && !win->isVisible());
     return 0;
 }
@@ -288,8 +371,13 @@ int stems_hidden_without_the_capability() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
+    qInstallMessageHandler(count_qml_errors);
     if (bounce_window_over_the_fake_engine()) return 1;
     if (stems_hidden_without_the_capability()) return 1;
+    if (g_qml_errors != 0) {
+        std::fprintf(stderr, "QML raised %d ReferenceError/TypeError\n", g_qml_errors);
+        return 1;
+    }
     std::printf("ui bounce window: ok\n");
     return 0;
 }

@@ -469,18 +469,28 @@ void version_check() {
     // 66: the bundle's 61 to 63 land together on top of 65.
     // 68: Hello::input_count and output_count, SetBusPath (ADR-0060).
     // 69: SetInsertKey, the window insert's key_bus, PluginInfo::key_inputs (ADR-0058).
-    CHECK(kProtocolVersion == 69);
+    // 71: EngineSettingsSet and EngineSettingsReport (ADR-0204; 70 is another PR's).
+    // 73: plugin.editor.open and .close, EventKind::PluginEditor (ADR-0088).
+    // 74: aux and Master insert chains, state layout 10 (ADR-0244).
+    // 75: TrackMix::record_safe and track.toggle_record_safe (ADR-0245; 72 is another PR's).
+    // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
+    // 77: SessionSettings::key and session.key (ADR-0247).
+    // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
+    // 88: loop.preview.start and .stop, EventKind::LoopPreviewEnded (ADR-0260).
+    CHECK(kProtocolVersion == 92);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
-    // Layout 8: the meters' loudness and kNonfinitePeak.
-    CHECK(kStateLayoutVersion == 8);
+    // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
+    // counts (ADR-0012 amendment of 2026-11-15).
+    // Layout 10: the aux returns and the Master's chain (ADR-0244).
+    CHECK(kStateLayoutVersion == 10);
     Hello engine;
     engine.protocol_version = kProtocolVersion;
     engine.state_layout_version = kStateLayoutVersion;
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 69 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 92 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
@@ -492,7 +502,7 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 69"));
+                   "speaks version 92"));
 }
 
 // Protocol 49: a Bounce event carries the fraction in `frame`, the frames in
@@ -610,7 +620,8 @@ void domains() {
                                id == "window.config_recall" ||
                                id == "comp.toggle_lanes" || id == "comp.toggle_quick_swipe" ||
                                id == "app.save_as_template" || id == "app.new_from_template" ||
-                               id == "session.import_audio";
+                               id == "session.import_audio" || id == "track.toggle_record_safe" ||
+                               id == "session.key" || id == "pitch.edit";
         if (interface != (spec.domain == CommandDomain::Interface)) {
             std::fprintf(stderr, "FAIL %s is in the wrong domain\n", spec.id);
             ++failures;

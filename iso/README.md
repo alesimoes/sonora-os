@@ -110,10 +110,14 @@ directly so that `audio-stack/` stays the single documented source for them —
    stick's partition 3, label `persistence`, as an overlay on `/home`.
 2. `multi-user.target`. No display manager.
 3. The `sonora` user lingers, so the PipeWire user session starts at boot.
-4. `sonora-session.service` takes tty1, waits for the audio server, and
-   launches the engine. It restarts on exit, so the operator never reaches a
-   shell. logind starts no getty on the other VTs (`NAutoVTs=0`), so
-   Ctrl+Alt+F2 shows an empty console, not a passwordless login.
+4. `sonora-compositor.service` takes tty1 with labwc and the Qt UI, which
+   pulls in `sonora-engine.service`: it waits for the audio server and
+   launches the engine at once, with whatever audio device is present
+   ("Display stack" below). Every unit restarts on exit, so the operator
+   never reaches a shell; if the display stack fails, or the boot menu's text
+   entry passed `sonora.nogui`, `sonora-session.service` takes tty1 with the
+   engine and its terminal UI instead. logind starts no getty on the other VTs
+   (`NAutoVTs=0`); tty2 carries the terminal UI (`sonora-tui.service`).
 
 ## Versions
 
@@ -156,40 +160,57 @@ snapshot, and the hook fails the build on any other version.
   `iso/sonora-dev.iso`, its BUILD_ID ends in `-dev`, and `SONORA_RELEASE=1`
   refuses the combination. The committed timestamp is unchanged.
 
-## Display stack (ADR-0010, stage 1)
+## Display stack (ADR-0010, ADR-0118)
 
-Off by default. With `sonora.gui` on the kernel command line,
-`sonora-compositor.service` runs labwc as a kiosk on tty1, pulls in
-`sonora-ui.service` (`sonora-ui --kiosk --demo`, fake engine) and
-`sonora-session.service` stands down. Five failures in 60 s, or the UI's exit
-code 3, run `sonora-display-fallback.service`. It creates
-`/run/sonora-display-failed`, stops the compositor and the UI, and starts
-`sonora-session.service`, whose conditions are `!sonora.gui` *or* that flag,
-so tty1 gets the engine and its terminal UI as on a plain boot. The flag is on
-tmpfs, so the next boot tries the display again. (ADR-0010's `chvt 2` to a
-terminal UI on tty2 is stage 2.) `tools/build-iso.sh` stages `sonora-ui` only
-with `SONORA_WITH_UI=1`; without it the UI unit fails and falls back.
-`tools/test-display-fallback.sh` runs this hand-back under systemd in a
-container.
+On by default (owner, 2026-11-15). Unless the kernel command line carries
+`sonora.nogui`, `sonora-compositor.service` runs labwc as a kiosk on tty1 and
+pulls in `sonora-ui.service` (`sonora-ui --kiosk`), which talks to the real
+engine, `sonora-engine.service`, on `$XDG_RUNTIME_DIR/sonora/engine.sock`:
+recording works from the screen. `sonora-tui.service` puts the terminal UI
+on tty2 as a second client. `sonora-session.service` stands down.
 
-### Kiosk: opt-in, QEMU checks, the default flip (2026-11-09, ADR-0118)
+The engine starts at once: no `--wait-for-inputs` on the boot path (engine
+unit, `sonora-engine-run`, session unit). It comes up with whatever capture
+device is present, or none, and the card is chosen from inside Sonora. A USB
+interface that enumerates after the engine started is picked up only if the
+engine had no device yet; one that arrives after the onboard fallback is
+named on screen, and switching to it at run time is the engine's
+device-selection work (see ADR-0118's 2026-11-15 note).
 
-The kiosk stays opt-in: it runs only when the kernel command line carries
-`sonora.gui`. Without it the image boots the session on tty1 as before.
-To try it in QEMU, boot the ISO with the kiosk flag:
+Five failures in 60 s, or the UI's exit code 3, run
+`sonora-display-fallback.service`. It creates `/run/sonora-display-failed`,
+stops the compositor, the UI and the display stack's engine, and starts
+`sonora-session.service`, whose conditions are `sonora.nogui` *or* that flag,
+so tty1 gets the engine and its terminal UI as on a text-mode boot. The flag is
+on tmpfs, so the next boot tries the display again. `tools/build-iso.sh`
+stages `sonora-ui` by default; with `SONORA_WITH_UI=0` the UI unit fails and
+falls back. `tools/test-display-fallback.sh` runs this hand-back, the
+`sonora.nogui` boot and the default boot under systemd in a container.
 
-- `tools/test-boot-qemu.sh --gui` boots with `sonora.gui` and checks that
-  labwc and the UI come back within 3 s after a SIGKILL.
-- `tools/test-boot-qemu.sh --gui-broken` boots with `sonora.gui sonora.break_ui`
-  and checks that the fallback ends on tty1 with the session.
+### Text mode and the boot menus
 
-The default flip (kiosk on unless the operator opts out) waits for a passing
-`--gui` boot on KVM and a passing `--gui-broken` boot, both recorded under
-`brain/research/` with the machine named (ADR-0118; ADR-0010's stage 2 note
-says the same). Until both are recorded, `sonora.gui` stays opt-in.
+- The live stick's first entry boots the display stack. live-build's second
+  entry ("fail-safe mode") is the text-mode and safe boot: `sonora.nogui
+  nomodeset`, no `quiet`, same user and persistence
+  (`--bootappend-live-failsafe` in `auto/config`).
+- An installed system's `grub-ab.cfg` has "Sonora (slot X)" and "Sonora text
+  mode (slot X)" with `sonora.nogui nomodeset`.
+- `sonora.gui`, the old opt-in flag, is still accepted and changes nothing.
 
-Unverified: neither QEMU run has been executed for this note (no `/dev/kvm`
-on the authoring machine).
+### QEMU checks
+
+- `tools/test-boot-qemu.sh` (or `--gui`, the same boot) checks that labwc and
+  the UI run and come back within 3 s after a SIGKILL, and that the engine
+  unit has not restarted.
+- `tools/test-boot-qemu.sh --nogui` boots with `sonora.nogui` and checks the
+  session owns tty1 with the display stack skipped.
+- `tools/test-boot-qemu.sh --gui-broken` boots with `sonora.break_ui` and
+  checks that the fallback ends on tty1 with the session.
+
+ADR-0118's gate (both QEMU runs recorded before the flip) was overridden by the
+owner on 2026-11-15, after a real-hardware boot of the opt-in image landed in
+text mode. The runs stay the nightly's (`nightly-boot.yml`) and are still
+owed on a KVM host.
 
 ## Installing to disk (ADR-0032)
 
@@ -278,7 +299,9 @@ against a fake machine only.
    persistence partition) into `brain/research/` and open the PR. The report
    names the machine, the kernel and command line, and every result.
 
-`quick` and `soak` stop `sonora-session.service` and start it again at the end.
+`quick` and `soak` stop the image's engine (the display stack and
+`sonora-engine.service`, or `sonora-session.service`) and start what they
+stopped again at the end.
 For the quanta below 128 use `tools/umc-measure.sh`.
 
 ## What is not verified

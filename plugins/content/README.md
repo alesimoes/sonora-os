@@ -87,3 +87,13 @@ for p in m["packages"]:
 print("ok", len(m["packages"]))
 EOF
 ```
+
+## Loop content (`loops.json`, ADR-0163)
+
+Free-licensed loop packs for the loop browser. Schema 1: each pack has `id`,
+`spdx` (CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0 or own-original), https `source`,
+`sha256`, and `bpm`/`key` tags. One pack object per line. No audio is
+vendored: packs are fetched or hosted, and the sha256 pins them. The list is
+empty until the first pack is published. `tools/check-loops.sh` enforces the
+rules; `tools/test-loops-set.sh` proves it rejects bad fixtures. Apple Loops
+are never shipped (ADR-0004).

@@ -192,8 +192,9 @@ echo "staged the engine and sonora-tui into includes.chroot/usr/local/bin/"
 # The graphical interface (ADR-0010) needs Qt, which the engine image lacks, so
 # it is built by tools/build-ui.sh. Staged by default now that stage 2 starts
 # it at boot; SONORA_WITH_UI=0 skips it (a faster build of an image without
-# the display stack, whose unit is inert without sonora.gui anyway). Any stale
-# copy is removed first, so an image never ships a binary from an older commit.
+# a working display stack: the UI unit fails and falls back to the session on
+# tty1). Any stale copy is removed first, so an image never ships a binary
+# from an older commit.
 rm -f "$STAGE/sonora-ui"
 if [[ "${SONORA_WITH_UI:-1}" == 1 ]]; then
   echo "Building the interface for the image..."

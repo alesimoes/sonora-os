@@ -57,11 +57,15 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "sonora/api/bounce.h"
 #include "sonora/api/elastic.h"
+#include "sonora/api/engine_rate.h"
+#include "sonora/api/loop_preview.h"
+#include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
 #include "sonora/api/engine_control.h"
@@ -116,7 +120,8 @@ public:
         // kCapabilityElastic is left out, as by an engine built without the
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
-                                                kCapabilityRender, kCapabilityStems};
+                                                kCapabilityRender, kCapabilityStems,
+                                                kCapabilityPluginEditor};
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;
@@ -219,6 +224,8 @@ public:
     void script_save_as_copying(bool copying) { save_as_copying_ = copying; }
     // Saves written since construction.
     uint32_t saves() const { return saves_; }
+    // The ratio transport.varispeed last set, 1 at every session open.
+    double varispeed() const { return varispeed_; }
     // The capture inputs go away (`why` says how) or come back: an
     // InputsMissing event, the health flag and the per-track flags, as the
     // engine's housekeeping reports them.
@@ -229,6 +236,11 @@ public:
     void script_catalog(std::vector<PluginInfo> plugins);
     // The latency a plugin reports, by catalog id, for every insert of it.
     void script_plugin_latency(const std::string& plugin_id, uint32_t frames);
+    // Layout 9 counts as a host would publish them: touches of `insert`'s
+    // parameters the session could not map, and the touches a track's host
+    // lost. They only rise in the real engine; a script may set any value.
+    void script_touches_unmapped(uint64_t insert, uint32_t count) { touches_unmapped_[insert] = count; }
+    void script_touches_lost(uint32_t track, uint32_t count) { touches_lost_[track] = count; }
     // The plugin of `insert` published a frame (ADR-0057): sent to the client
     // as PluginTelemetry unless the engine's throttle would hold it back
     // (more than kTelemetryMaxHz, or a sequence the client has). Returns
@@ -299,6 +311,14 @@ public:
     // stretches nothing: it checks the request against its document's region
     // with the engine's words, answers Ok and records it here.
     const std::vector<ElasticRequest>& elastic_log() const { return elastic_log_; }
+    // The loop preview (ADR-0260), with Config::capabilities holding
+    // kCapabilityLoopPreview. The fake reads no file: a path it was given
+    // here decodes to `seconds` at the loop's own tempo; any other does not
+    // decode. finish_loop_preview() plays the one sounding to its end.
+    void add_loop_file(const std::string& path, uint32_t seconds) { loop_files_[path] = seconds; }
+    void finish_loop_preview();
+    // The preview sounding now; empty when none.
+    const std::string& loop_preview_playing() const { return loop_preview_; }
     // The engine's own document, read-only: what a test checks a mix field
     // the state block does not carry (solo, solo safe) against, rather than
     // the interface's replica of it.
@@ -313,6 +333,20 @@ public:
     std::string take_folder(int32_t take) const;
     // The active session folder, as SessionFolder last said it.
     const std::string& folder() const { return folder_; }
+
+    // Plug-in editors (ADR-0088, protocol 73; fake_engine_editors.cpp). An
+    // open of an insert's editor goes straight to Open. Scripted: the next
+    // open of `insert` fails with the host's `reason` (an LV2 UI, no
+    // display), or stays Opening until finish_editor_open().
+    void script_editor_open_failure(uint64_t insert, std::string reason);
+    void hold_editor_open(uint64_t insert);
+    void finish_editor_open(uint64_t insert);
+    // The host of the chain on track `track` (its index) stopped or crashed:
+    // each of its editors reports Closed with `why`.
+    void script_editor_host_stopped(uint32_t track, const std::string& why);
+    // Opens of an editor already Opening or Open: raised, never a second one.
+    uint32_t editor_raises() const { return editor_raises_; }
+    PluginEditorStatus editor_status(uint64_t insert) const;
 
 private:
     uint64_t now() const;
@@ -352,6 +386,11 @@ private:
     // As engine/control's PlaybackController::apply_mix: the document's
     // faders onto the published tracks, track i being the document's i-th.
     void apply_mix();
+    // As the engine: no arm left on a track that may not be armed (MIDI,
+    // record-safe), and when a take has just ended, the arms it kept are
+    // judged again (PlaybackController::follow_take_end).
+    void disarm_unarmable();
+    void follow_take_end();
     // As engine/control (ADR-0023 §5): a member adding a track past the
     // engine's count, or deleting or moving an armed track during a take;
     // and an undo or redo that would do the second. Empty otherwise.
@@ -387,6 +426,7 @@ private:
     uint64_t death_ns_ = UINT64_MAX;
 
     TransportState mode_ = TransportState::Stopped;
+    bool was_recording_ = false;
     // Where the playhead was when the transport last started or stopped,
     // and when that was.
     uint64_t position_ = 0;
@@ -399,6 +439,7 @@ private:
     bool record_requested_ = false;
     // Pro Tools' record-ready: Play starts the take (kTransportRecordReady).
     bool record_ready_ = false;
+    double varispeed_ = 1.0;
     std::vector<std::string> planned_;
     std::vector<PlannedCall> planned_log_;
     bool elastic_ = false;
@@ -438,6 +479,8 @@ private:
     uint64_t catalog_generation_ = 1;
     TelemetryThrottle telemetry_throttle_;
     std::map<std::string, uint32_t> plugin_latency_;   // by catalog id
+    std::map<uint64_t, uint32_t> touches_unmapped_;    // scripted, by insert id
+    std::map<uint32_t, uint32_t> touches_lost_;        // scripted, by track
     std::map<uint64_t, std::string> faults_;           // scripted, by insert id
     std::map<uint64_t, std::string> said_faults_;      // standing, as sent
     std::map<uint64_t, uint32_t> misses_;              // by insert id
@@ -485,6 +528,47 @@ private:
     uint64_t render_track_ = 0;
     std::string render_event_;
     void announce_render(uint32_t state, uint32_t permille, const std::string& text);
+    // Editors not Closed, by insert id, each with its standing event.
+    struct FakeEditor {
+        PluginEditorState state;
+        std::string event;
+    };
+    std::map<uint64_t, FakeEditor> editors_;
+    std::map<uint64_t, std::string> editor_failures_;
+    std::set<uint64_t> editor_holds_;
+    uint32_t editor_raises_ = 0;
+    bool editor_command(const CommandRequest& r, std::string& why);
+    // audio.device.list and .select (fake_engine_devices.cpp, ADR-0248).
+    bool audio_device_command(const CommandRequest& r, std::string& why);
+    std::string audio_device_;
+    std::string audio_device_refused_;
+    // loop.preview.start and .stop (fake_engine_loop_preview.cpp, ADR-0260).
+    bool loop_preview_enabled_ = false;
+    bool loop_preview_command(const CommandRequest& r, std::string& why);
+    // A take started: the preview ends Recording.
+    void loop_preview_meets_take();
+    void end_loop_preview(LoopPreviewEnd why);
+    std::map<std::string, uint32_t> loop_files_;
+    std::string loop_preview_;
+    // engine.rate.switch (fake_engine_rate.cpp, ADR-0270), with
+    // Config::capabilities holding kCapabilityEngineRate. The real engine
+    // restarts at the rate; the fake stands for the engine that comes back:
+    // Hello's rate and an empty Untitled document at it.
+    bool rate_switch_enabled_ = false;
+    uint32_t rate_switches_ = 0;
+    bool rate_switch_command(const CommandRequest& r, std::string& why);
+
+public:
+    // Rate switches that moved the rate.
+    uint32_t rate_switches() const { return rate_switches_; }
+
+private:
+    void set_editor(uint64_t insert, const PluginEditorAddress& at, PluginEditorStatus state,
+                    std::string reason);
+    // After a model change: an editor whose insert left the document is
+    // Closed; a session opened closes all of them.
+    void follow_editors(bool opened);
+    void replay_editors();
     void check_render();
     bool consolidate_running_ = false;
     uint32_t consolidate_age_ = 0;

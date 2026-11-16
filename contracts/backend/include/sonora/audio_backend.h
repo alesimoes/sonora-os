@@ -44,6 +44,10 @@ struct BackendConfig {
     // are several. With none yet, the caller decides after its startup wait
     // (choose_capture_device()). See select_device().
     std::string capture_device;
+    // The device the outputs play through, by PortInfo::device: the
+    // operator's choice. Empty, or absent, means select_playback()'s
+    // default (playback_device.h).
+    std::string playback_device{};
 };
 
 // Everything here except what the ProcessCallback receives is called from
@@ -82,6 +86,15 @@ public:
     // Whether input `index` (in_1 is 0) has anything connected right now,
     // so a take can be refused when no armed track would hear anything.
     virtual bool input_connected(uint32_t index) const = 0;
+
+    // Connects output k to playback channel k of the device
+    // select_playback() picks (playback_device.h). Idempotent; an existing
+    // link counts. Returns how many outputs are connected after the call:
+    // zero means nothing the engine plays is heard. -1, the default, for a
+    // backend whose outputs are not patched (it writes to the card itself).
+    virtual int connect_outputs_in_order() { return -1; }
+    // How many outputs have something connected right now; -1 as above.
+    virtual int connected_output_count() const { return -1; }
 
     // Makes `device` the capture device, as if open() had been given it, if
     // none is chosen yet: open() got no name and no USB interface has been

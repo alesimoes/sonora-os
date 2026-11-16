@@ -25,7 +25,8 @@ Read `CLAUDE.md` first; its real-time rules and conventions hold for you too.
    A defect on main that blocks this branch is fixed on this branch too and
    said so in your report, so it reaches main with the merge.
 4. Every bug fixed in the real-time path gets a regression test first.
-5. Prove it with the narrowest build and test that covers the change,
+5. Portability: a neutral module takes no platform header, macro or OS path: ADR-0008 section 1; platform code goes to an edge module through a seam.
+6. Prove it with the narrowest build and test that covers the change,
    through `tools/build-slot.sh` (one heavy job at a time on this machine);
    the orchestrator's local CI gate runs the whole tree after you.
 

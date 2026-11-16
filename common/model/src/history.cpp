@@ -318,6 +318,12 @@ void History::prune_insert_values() {
             if (!seen.insert(t.get()).second) continue;
             for (const Insert& in : t->inserts) live.insert(in.id);
         }
+        // An aux return's chain and the Master's keep their values too
+        // (ADR-0244).
+        for (const Bus& b : s.edit->buses) {
+            for (const Insert& in : b.inserts) live.insert(in.id);
+        }
+        for (const Insert& in : s.edit->master_inserts) live.insert(in.id);
     }
     values.erase(std::remove_if(values.begin(), values.end(),
                                 [&](const InsertMix& m) { return live.count(m.insert) == 0; }),

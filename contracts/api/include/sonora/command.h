@@ -137,6 +137,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"transport.toggle_count_off", CommandTarget::None,
          "Turn the count-off before a take on or off"},
         {"transport.play_half_speed", CommandTarget::None, "Play at half speed"},
+        // ADR-0190 (amends ADR-0033 §4): argument the playback ratio as
+        // decimal text, 0.5 to 2.0, "1" resets; pitch follows, as tape.
+        // Parsed by api/varispeed.h. Not saved: every session opens at 1.
+        {"transport.varispeed", CommandTarget::None, "Set the varispeed ratio", true},
 
         // --- tracks ---
         {"track.arm", CommandTarget::Track, "Record-arm a track"},
@@ -178,6 +182,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // track takes part in punch takes.
         {"track.toggle_track_punch", CommandTarget::Track,
          "Toggle whether a track records in punches (TrackPunch)"},
+        // Protocol 75 (ADR-0245): TrackMix::record_safe, a document edit the
+        // interface makes; the engine refuses to arm a safe track.
+        {"track.toggle_record_safe", CommandTarget::Track,
+         "Toggle Record Safe on a track: a safe track cannot be record-armed", false,
+         CommandDomain::Interface},
         {"track.step_automation_mode", CommandTarget::Track,
          "Step a track's automation mode: Off, Read, Touch, Latch, Write"},
         {"track.select", CommandTarget::Track, "Make a track the selected track"},
@@ -237,6 +246,16 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"tempo.redo", CommandTarget::None, "Redo the last undone tempo edit", false,
          CommandDomain::Interface},
         {"tempo.track", CommandTarget::None, "Show or hide the tempo track", false,
+         CommandDomain::Interface},
+        // The session key (ADR-0247), in the interface: a SetSettings with
+        // every Sonora Tuner's Key and Scale moved to it. Takes "A minor",
+        // "Bb major" or "none" and asks without one.
+        {"session.key", CommandTarget::None, "Set the session key the tuners follow", true,
+         CommandDomain::Interface},
+        // The Edit window's Edit pitch entry (ADR-0251, ADR-0143): opens the
+        // Note Pitch panel on the selected region, refused with a reason unless
+        // it holds pitched, single-voice audio. No key in either profile.
+        {"pitch.edit", CommandTarget::None, "Edit the pitch of the selected region", false,
          CommandDomain::Interface},
         {"clip.gain_render", CommandTarget::None,
          "Render the selected clip's gain into a new file"},
@@ -336,6 +355,7 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // --- nudge ---
         {"nudge.forward", CommandTarget::None, "Nudge forward by the nudge value"},
         {"nudge.back", CommandTarget::None, "Nudge back by the nudge value"},
+        {"nudge.value.next", CommandTarget::None, "Cycle the nudge value (ADR-0149)"},
 
         // --- edit operations ---
         {"edit.undo", CommandTarget::None, "Undo"},
@@ -384,6 +404,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"edit.fade_to_end", CommandTarget::None,
          "Fade from the insertion point to the region end"},
         {"edit.fade_selection", CommandTarget::None, "Fade or crossfade the selection"},
+        // The Fades dialog. Without an argument it asks, opened on what the
+        // selection would fade; "<shape> <ms> <align>" (equal_power 120 post)
+        // makes it. Remove takes away the fade or crossfade the selection spans.
+        {"edit.fades", CommandTarget::None, "Fades: shape, length and alignment of a fade or crossfade",
+         true},
+        {"edit.fades_remove", CommandTarget::None, "Remove the fade or crossfade the selection spans"},
 
         // --- markers (Pro Tools' Memory Locations) ---
         // A marker is session state, an undoable AddMarker. Stopped, the
@@ -441,10 +467,26 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // amendment of 2026-11-03); the list is kept across starts.
         {"plugin.block", CommandTarget::None, "Never run this plug-in", true},
         {"plugin.unblock", CommandTarget::None, "Allow a blocked plug-in again", true},
-        // Argument: "<slot> <parent token>", the slot 0..9 (A..J) and the
-        // window to parent the editor to, opaque, empty on the appliance.
+        // Protocol 73 (ADR-0088, api/plugin_editor.h). Argument: the slot,
+        // 0..9 (A..J), alone: editors are parentless toplevels, so no parent
+        // window is named. The reply says whether a host was asked; the
+        // outcome is a PluginEditor event.
         {"plugin.editor.open", CommandTarget::Track, "Open a plugin's own editor", true},
         {"plugin.editor.close", CommandTarget::Track, "Close a plugin's own editor", true},
+        // --- the audio device (ADR-0248, protocol 78, api/audio_device.h) ---
+        {"audio.device.list", CommandTarget::None, "List the audio devices again"},
+        // Argument: the device id as the list names it; "" for the default.
+        {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
+         true},
+        // --- the loop preview (ADR-0260, protocol 88, api/loop_preview.h) ---
+        // Only an engine announcing the loop.preview capability runs them.
+        // Argument: encode_loop_preview_argument().
+        {"loop.preview.start", CommandTarget::None, "Audition a loop", true},
+        {"loop.preview.stop", CommandTarget::None, "Stop auditioning a loop"},
+        // --- the engine's sample rate (ADR-0270, protocol 92, api/engine_rate.h) ---
+        // Argument: the rate in Hz. Ok: the engine restarts at it.
+        {"engine.rate.switch", CommandTarget::None, "Restart the engine at another sample rate",
+         true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 

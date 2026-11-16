@@ -86,9 +86,10 @@ uint32_t PluginClient::assign(uint32_t slot, const ChannelBinding& b) {
     s.streak_count = 0;
     s.removed.store(0, std::memory_order_relaxed);
     s.streak.store(0, std::memory_order_relaxed);
+    s.excused.store(0, std::memory_order_relaxed);
     for (RtCounter* c : {&s.submitted, &s.collected, &s.misses, &s.busy_skips, &s.nonfinite_samples,
                          &s.nonfinite_blocks, &s.params_refused, &s.budget_waits, &s.resync_deferred,
-                         &s.frame_mismatches})
+                         &s.frame_mismatches, &s.excused_misses})
         c->reset();
     // Last: the release store that makes everything above visible to an
     // audio thread whose slot_current() sees the new generation.
@@ -146,6 +147,8 @@ SlotStatus PluginClient::slot_status(uint32_t slot) const {
     st.submitted = s.submitted.get();
     st.collected = s.collected.get();
     st.misses = s.misses.get();
+    st.excused_misses = s.excused_misses.get();
+    st.excused = s.excused.load(std::memory_order_relaxed) != 0;
     st.busy_skips = s.busy_skips.get();
     st.nonfinite_samples = s.nonfinite_samples.get();
     st.nonfinite_blocks = s.nonfinite_blocks.get();
@@ -175,6 +178,10 @@ uint32_t PluginClient::latency_frames(uint32_t slot) const {
 
 bool PluginClient::removed(uint32_t slot) const {
     return slot < config_.max_channels && slots_[slot].removed.load(std::memory_order_acquire) != 0;
+}
+
+void PluginClient::end_excuse(uint32_t slot) {
+    if (slot < config_.max_channels) slots_[slot].excused.store(0, std::memory_order_relaxed);
 }
 
 }  // namespace sonora::plugin_client

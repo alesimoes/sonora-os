@@ -12,7 +12,8 @@
 #   sonora-acceptance report          one markdown file ready for brain/research
 #
 # Run it as root from the debug shell (README "Hardware acceptance"): it stops
-# sonora-session.service so the engine does not hold the card, runs PipeWire
+# the image's engine (sonora-engine.service and the display stack, or
+# sonora-session.service) so it does not hold the card, runs PipeWire
 # and the engine as the sonora user, and starts the service again at the end.
 # Exit status: 0 no FAIL, 1 at least one FAIL, 2 usage or setup error.
 #
@@ -41,7 +42,8 @@ QUANTUM=128
 UMC_VENDOR=1397
 UMC_PRODUCT=0503
 BYTES_PER_S=$((RATE * 3))
-SERVICE=sonora-session.service
+SERVICES="sonora-compositor.service sonora-tui.service sonora-engine.service sonora-session.service"
+STOPPED_UNITS=
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 RESULTS="$DIR/results.log"
 STATE="$DIR/powercut.state"
@@ -74,13 +76,24 @@ prepare_dir() {
 }
 
 stop_service() {
-  if command -v systemctl >/dev/null 2>&1 && systemctl stop "$SERVICE" 2>/dev/null; then
-    SERVICE_STOPPED=1
-  fi
+  command -v systemctl >/dev/null 2>&1 || return 0
+  # Only what runs: on the default boot that is the display stack and
+  # sonora-engine.service, whose clients (UI, terminal UI) would pull the engine
+  # back in on their next restart; under sonora.nogui, the session.
+  STOPPED_UNITS=
+  for u in $SERVICES; do
+    systemctl is-active --quiet "$u" 2>/dev/null || continue
+    systemctl stop "$u" 2>/dev/null && STOPPED_UNITS="$u $STOPPED_UNITS"
+  done
+  [ -n "$STOPPED_UNITS" ] && SERVICE_STOPPED=1
+  return 0
 }
 start_service() {
   if [ "$SERVICE_STOPPED" = 1 ]; then
-    systemctl start "$SERVICE" 2>/dev/null || true
+    # Reverse order of the stops: the engine before its clients.
+    for u in $STOPPED_UNITS; do
+      systemctl start "$u" 2>/dev/null || true
+    done
     SERVICE_STOPPED=0
   fi
 }

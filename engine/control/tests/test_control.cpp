@@ -29,6 +29,7 @@
 #include "sonora/api/conformance.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/fake_engine.h"
+#include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/closed_take.h"
 #include "sonora/engine_control_in_process.h"
@@ -334,12 +335,23 @@ bool until(api::EngineControl& e, api::Inbox& in, Pred pred) {
     }
 }
 
+// Set by engine/elastic/CMakeLists.txt when Rubber Band is found, so the
+// expectation follows the build, not a guess about the host.
+#ifdef SONORA_ELASTIC_BUILT
+constexpr bool kElasticBuilt = true;
+#else
+constexpr bool kElasticBuilt = false;
+#endif
+
 void same_commands_as_the_fake() {
     RealEngine real(fresh_dir("commands"), {});
     std::string error;
     CHECK(real.connect(error));
     std::vector<std::string> a = real.hello().implemented_commands;
     std::vector<std::string> b = api::testing::FakeEngine::engine_commands();
+    // audio.elastic is installed only where Rubber Band was found at build
+    // time (engine/elastic/CMakeLists.txt); the fake opts in by capability.
+    if (kElasticBuilt) b.push_back("audio.elastic");
     std::sort(a.begin(), a.end());
     std::sort(b.begin(), b.end());
     if (a != b) {
@@ -350,16 +362,18 @@ void same_commands_as_the_fake() {
     }
     // An interface sends its selection as play's range only to an engine
     // announcing it (ADR-0007 §6); the fake announces what the engine does.
-    CHECK(real.hello().capabilities ==
-          (std::vector<std::string>{api::kCapabilityPlayRange, api::kCapabilityBounce,
-                                      api::kCapabilityRender, api::kCapabilityRenderInsert,
-                                      api::kCapabilityStems}));
+    std::vector<std::string> real_caps = {api::kCapabilityPlayRange, api::kCapabilityBounce,
+                                          api::kCapabilityRender, api::kCapabilityRenderInsert,
+                                          api::kCapabilityStems, api::kCapabilityPluginEditor};
+    if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
+    CHECK(real.hello().capabilities == real_caps);
     // The fake's default still stands for an engine before ADR-0087, the
     // one the interface's tests of the hidden entry rely on; it opts in by
     // adding track.render.insert, as --fake-engine does.
     std::vector<std::string> fake_caps = api::testing::FakeEngine::Config{}.capabilities;
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityStems),
                      api::kCapabilityRenderInsert);
+    if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
     CHECK(real.hello().capabilities == fake_caps);
     // app.quit is installed by install_session_commands but belongs to the
     // interface (ADR-0007 §5): never announced, and refused if sent.
@@ -2226,6 +2240,10 @@ void no_plugin_hosting_yet() {
               in.events[i].text.find("slot A) is not running") != std::string::npos);
     }
     CHECK(faults == 1);
+    // No host, so no editor: refused with the reason (ADR-0088), never a
+    // blank window.
+    CHECK(reply_to(real.send(api::to_request(api::OpenPluginEditor{{0, 0}})), r));
+    CHECK(r.result == DispatchResult::Failed && r.message.find("not hosting plug-ins") != std::string::npos);
 
     // Opened again and again, the session's fault stands once: neither the
     // last session's nor a copy per open is replayed to a later client, and

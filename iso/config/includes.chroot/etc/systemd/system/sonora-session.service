@@ -10,10 +10,11 @@ Conflicts=getty@tty1.service
 # The default start limit (5 in 10 s) would stop a crash-looping engine for
 # good and leave tty1 blank with no way back. Never give up.
 StartLimitIntervalSec=0
-# ADR-0010 stage 1: under sonora.gui the compositor owns tty1, unless the
+# The fallback, never the default (ADR-0118, owner 2026-11-15): the compositor
+# owns tty1 unless the boot menu's text-mode entry passed sonora.nogui, or the
 # display stack failed and sonora-display-fallback.service handed tty1 back.
 # The '|' makes these two alternatives: either one lets the session start.
-ConditionKernelCommandLine=|!sonora.gui
+ConditionKernelCommandLine=|sonora.nogui
 ConditionPathExists=|/run/sonora-display-failed
 
 [Service]
@@ -32,12 +33,12 @@ Environment=XDG_RUNTIME_DIR=/run/user/1000
 WorkingDirectory=/home/sonora
 
 ExecStartPre=/usr/local/bin/sonora-wait-for-audio
-# --wait-for-inputs matters at boot: PipeWire can be up before a USB
-# interface is enumerated, and a take that starts first records a silent
-# head with nothing to indicate why.
+# No --wait-for-inputs (owner, 2026-11-15): the engine comes up at once with
+# whatever device is there, or none, and the card is chosen from inside
+# Sonora. A boot never waits on an interface that may not be plugged in.
 # Each session gets its own folder under the sessions root, a fresh
 # "Untitled <n>" at every start, renamed by its first Save (ADR-0018 §3).
-ExecStart=/usr/local/bin/sonora-engine --sessions /home/sonora/Sessions --wait-for-inputs 60
+ExecStart=/usr/local/bin/sonora-engine --sessions /home/sonora/Sessions
 
 # The operator must never land on a shell. If the engine dies, bring it back.
 Restart=always

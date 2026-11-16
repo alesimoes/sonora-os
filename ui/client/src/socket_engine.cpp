@@ -230,6 +230,14 @@ uint64_t SocketEngine::submit(const api::ModelRequest& request) {
     return queue(bytes, m.seq);
 }
 
+uint64_t SocketEngine::send_settings(const api::EngineSettingsSet& request) {
+    api::EngineSettingsSet m = request;
+    m.seq = ++seq_;
+    std::string bytes;
+    api::wire::encode(m, bytes);
+    return queue(bytes, m.seq);
+}
+
 std::string SocketEngine::link_problem() const {
     if (greeted_) return {};
     if (refused_version_) {
@@ -252,6 +260,10 @@ void SocketEngine::poll(api::Inbox& inbox) {
     append(inbox.events, held_.events);
     append(inbox.model, held_.model);
     append(inbox.catalogs, held_.catalogs);
+    // Decoded into held_ like the rest: left there, they would never reach
+    // the interface and would grow for as long as the engine sends them.
+    append(inbox.telemetry, held_.telemetry);
+    append(inbox.settings, held_.settings);
 }
 
 }  // namespace sonora::client

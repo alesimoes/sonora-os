@@ -41,6 +41,11 @@ enum class NodeKind : uint8_t {
     PathOut = 8,
 };
 
+// Whose chain an InsertChain node is (ADR-0244): a track's, with
+// PlanNode::track a plan track; an aux return's, with PlanNode::track an
+// engine bus; or the Master's.
+enum class ChainStrip : uint8_t { Track = 0, Bus = 1, Master = 2 };
+
 // Send slots per strip, A to J: model::kSendSlots (ADR-0022 §2). A send's
 // state is at strip * kStripSendSlots + slot, a track's strip its engine
 // track, an aux bus's the engine track count plus its engine bus.
@@ -171,8 +176,10 @@ struct PlanNode {
     // input edge comes from a lower level, so the nodes of one level are
     // independent of each other. 0 until the builder's level pass sets it.
     uint16_t level = 0;
-    // The model track id, for the control thread; the audio thread never
-    // reads it.
+    // InsertChain only: whose chain it is (ADR-0244).
+    ChainStrip strip = ChainStrip::Track;
+    // The model track id (a bus's, or model::kMasterChain), for the control
+    // thread; the audio thread never reads it.
     uint64_t chain_id = 0;
 };
 
@@ -280,6 +287,10 @@ struct PlaybackPlan {
     std::atomic<uint32_t>* chunk_slots = nullptr;
     uint32_t chunk_slot_count = 0;
     uint32_t chunk_frames = 0;           // the chunk size the slots assume
+    // The engine tracks the document plays (ADR-0271). A plain TrackOut past
+    // it is idle capacity: silence, unmetered, at no per-frame cost. Every
+    // track unless a builder says otherwise.
+    uint32_t live_tracks = UINT32_MAX;
     uint64_t peak_chunk_demand = 0;      // max over window positions
     uint32_t monitor_out[2] = {0, 1};    // indices into AudioBlock::outputs
     // The tempo map's beats, sorted by frame, and the outputs the click is

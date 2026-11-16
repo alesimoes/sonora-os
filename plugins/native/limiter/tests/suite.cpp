@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -200,27 +201,64 @@ void guard_cost(Suite& s) {
     }
 }
 
+// The default (look-ahead 0): the instant limiter. No latency, and the
+// ceiling holds in sample-peak terms (not true-peak: no oversampler, no
+// delay), on the stress set; the true-peak overs it leaves are reported.
+void instant_default(Suite& s) {
+    const double fs = 48000.0;
+    const double ceil_db = -1.0;
+    for (const Stress& st : stress()) {
+        auto p = make_limiter();
+        measure::apply(*p, {{"ceiling", static_cast<float>(ceil_db)}, {"release", 20.0f}});
+        p->prepare(fs, 128, 2);
+        const Chans y = measure::render(*p, st.make(fs));
+        double sample_peak = 0.0, tp = 0.0;
+        for (const auto& c : y) {
+            for (float v : c) sample_peak = std::fmax(sample_peak, std::fabs(static_cast<double>(v)));
+            tp = std::fmax(tp, measure::meter_true_peak(c));
+        }
+        s.check_le("zero-latency default, " + std::string(st.name) + ": sample peak over the ceiling",
+                   dsp::gain_to_db(sample_peak) - ceil_db, 1e-6, "dB",
+                   "latency " + std::to_string(p->latency()) + "; true peak " +
+                       std::to_string(dsp::gain_to_db(tp) - ceil_db) + " dB over (reported)");
+        s.check("zero-latency default: latency", static_cast<double>(p->latency()), 0.0, p->latency() == 0, "samples");
+    }
+}
+
+// What the measured bars were set at: the look-ahead chain. The default
+// (zero latency) is held by instant_default() and the latency check.
+std::unique_ptr<Processor> lookahead_limiter() {
+    auto p = make_limiter();
+    p->set_param(native::limiter::kLookahead, 1.5f);
+    p->set_param(native::limiter::kTruePeak, 1.0f);
+    return p;
+}
+
 }  // namespace
 
 // The golden configuration, shared with the host tests (sonora-dsp-measure
 // --host-fixture): the bundles are rendered through Sonora's hosts with it.
 measure::Config limiter_golden_config() {
-    return {{"input", 9.0f}, {"ceiling", -1.0f}, {"release", 40.0f}};
+    // The look-ahead chain, which the committed golden files were rendered
+    // with; the default is now the zero-latency limiter.
+    return {{"input", 9.0f}, {"ceiling", -1.0f}, {"release", 40.0f}, {"lookahead", 1.5f}, {"true_peak", 1.0f}};
 }
 
 int limiter(const measure::Args& args) {
-    Suite s("limiter", [] { return make_limiter(); }, args);
+    Suite s("limiter", lookahead_limiter, args);
     ceiling(s);
     transparency(s);
     release(s);
     aliasing(s);
     guard_cost(s);
+    instant_default(s);
     const Config golden = limiter_golden_config();
     // The tone at -6 dBFS through 12 dB of drive is limited throughout, so
     // every swept parameter changes the gain the tone gets.
     const Config zipper = {{"input", 12.0f}};
     measure::check_common(s, golden,
-                          {{"look-ahead 1.5 ms", {}},
+                          {{"zero latency (default)", {{"lookahead", 0.0f}, {"true_peak", 0.0f}}},
+                           {"look-ahead 1.5 ms", {}},
                            {"look-ahead 1 ms", {{"lookahead", 1.0f}}},
                            {"look-ahead 5 ms, sample peak", {{"lookahead", 5.0f}, {"true_peak", 0.0f}}}},
                           &zipper);

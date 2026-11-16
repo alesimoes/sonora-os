@@ -19,7 +19,9 @@
 
 #include "sonora/api/state_block.h"
 #include "sonora/json/json.h"
+#include "sonora/model/insert_strips.h"
 #include "sonora/plan_builder.h"
+#include "sonora/plugin_editor_link.h"
 #include "sonora/platform/process.h"
 #include "sonora/plugin/host_control.h"
 #include "sonora/plugin/probe_record.h"
@@ -130,10 +132,8 @@ std::string make_run_dir(std::string root, std::string& why) {
 }
 
 bool insert_in(const model::Snapshot& doc, model::Id insert) {
-    for (const auto& t : doc.edit->tracks)
-        for (const model::Insert& in : t->inserts)
-            if (in.id == insert) return true;
-    return false;
+    model::StripInsertAt at;
+    return model::find_strip_insert(*doc.edit, insert, at);
 }
 
 }  // namespace
@@ -428,6 +428,7 @@ void PluginHosting::abandon_pending(Chain& c) {
 
 void PluginHosting::drop_chain(Chain& c) {
     fail_state_requests(c.track, "its chain was removed or rebuilt before it answered");
+    editors_gone(c, "its plug-in chain was removed", true);
     abandon_pending(c);
     retire(std::move(c.running), c.store, c.node);
     c.store = c.node = kNone;
@@ -562,7 +563,7 @@ bool PluginHosting::desired_spec(const model::TrackEdit& track, const model::Sna
 
 void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want) {
     const model::TrackEdit* track = nullptr;
-    for (const auto& t : doc.edit->tracks)
+    for (const auto& t : strips(doc))
         if (t->id == c.track) track = t.get();
     if (!track) return;
     std::vector<Member> spec_members;
@@ -667,6 +668,7 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
 
 void PluginHosting::show(const model::Snapshot& doc, bool opened) {
     shown_ = doc;
+    if (editor_link_) editor_link_->editor_document(doc, opened);
     if (opened) {
         // A session opened, even the one already open (B3 on #80): ids are
         // per session, so no host of the document it replaces is kept, and
@@ -697,7 +699,7 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
         it = it->first != 0 && !insert_in(doc, it->first) ? held_.erase(it) : std::next(it);
     if (opened) verify_plugin_files(doc);
     std::set<model::Id> seen;
-    for (const auto& tp : doc.edit->tracks) {
+    for (const auto& tp : strips(doc)) {
         const model::TrackEdit& t = *tp;
         const bool any_active =
             std::any_of(t.inserts.begin(), t.inserts.end(), [](const model::Insert& in) { return in.active; });
@@ -886,6 +888,13 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
     // A Save that renamed or moved the folder: a restart from now on names
     // the new one.
     follow_session_dir();
+    // Loud once per rise: the rings were refused a lock (ADR-0237).
+    if (supervisor_ && supervisor_->region_lock_failures() > memlock_said_) {
+        memlock_said_ = supervisor_->region_lock_failures();
+        const std::string text = memlock_failure_notice(memlock_said_);
+        std::fprintf(stderr, "sonora: %s\n", text.c_str());
+        hold(0, text);
+    }
     // A probe that finished lets the chains waiting on it start.
     const bool probes_moved = poll_probes();
     start_probes();
@@ -903,6 +912,7 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                     if (take_messages(c, doc, result.ops)) result.replan = true;
                     close_gestures(c, doc, result.ops);
                     fail_state_requests(c.track, "its chain was rebuilt (an edit) before it answered");
+                    editors_gone(c, "its plug-in chain was rebuilt by an edit", true);
                     retire(std::move(c.running), c.store, c.node);
                     c.running = std::move(c.pending);
                     c.store = c.pstore;
@@ -983,6 +993,13 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                 close_gestures(c, doc, result.ops);
                 // What it answered is in hand; the rest never will be.
                 fail_state_requests(c.track, "its plug-in host stopped before it answered");
+                // A host killed for a broken contract (an OpenEditor it never
+                // answered, kReplyTimeoutMs) says why.
+                std::string why = c.running->restarting() ? "its plug-in host stopped and is restarting"
+                                                          : "its plug-in host stopped";
+                if (c.running->host() && !c.running->host()->protocol_fault().empty())
+                    why += " (" + c.running->host()->protocol_fault() + ")";
+                editors_gone(c, why, false);
             }
             if (c.need_post) post_values(c, doc);
             flush_retry(c);
@@ -1213,6 +1230,22 @@ void PluginHosting::handle_host_message(model::Id track, const std::string& byte
             for (const pc::TouchedValue& v : m.moved) record(m.instance, v.param, v.value);
             for (auto o = c.open_touches.begin(); o != c.open_touches.end();)
                 o = o->first.first == m.instance ? c.open_touches.erase(o) : std::next(o);
+            if (editor_link_ && m.instance < c.running_spec.size())
+                editor_link_->editor_closed(c.running_spec[m.instance].insert,
+                                            m.reason == pc::EditorCloseReason::HostStopping
+                                                ? "its plug-in host stopped"
+                                                : "");
+            break;
+        }
+        case pc::Type::EditorOpened: {
+            pc::EditorOpened m;
+            if (editor_link_ && pc::decode(bytes, m, e)) editor_link_->editor_opened(m.request);
+            break;
+        }
+        case pc::Type::EditorFailed: {
+            // Shown, not trusted (host_supervisor.h): the text is the host's.
+            pc::EditorFailed m;
+            if (editor_link_ && pc::decode(bytes, m, e)) editor_link_->editor_failed(m.request, m.text);
             break;
         }
         case pc::Type::State: take_state_reply(track, bytes); break;
@@ -1224,7 +1257,7 @@ void PluginHosting::handle_host_message(model::Id track, const std::string& byte
                                                                      : n + count;
             };
             const model::TrackEdit* t = nullptr;
-            for (const auto& tp : doc.edit->tracks)
+            for (const auto& tp : strips(doc))
                 if (tp->id == track) t = tp.get();
             if (m.kind == pc::FaultKind::EventsDropped) {
                 add(touches_lost_[track], m.count);
@@ -1296,7 +1329,7 @@ uint64_t PluginHosting::request_states(model::Id only, const model::Snapshot& do
     for (auto& [track, cp] : chains_) {
         Chain& c = *cp;
         const model::TrackEdit* t = nullptr;
-        for (const auto& tp : doc.edit->tracks)
+        for (const auto& tp : strips(doc))
             if (tp->id == c.track) t = tp.get();
         for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
             const model::Id insert = c.running_spec[i].insert;
@@ -1477,6 +1510,71 @@ bool PluginHosting::kill_host_for_test(model::Id track) {
     return true;
 }
 
+// ---- plug-in editors (ADR-0088)
+
+uint32_t PluginHosting::open_editor(model::Id insert, model::Id& track, std::string& why) {
+    for (auto& [id, cp] : chains_) {
+        Chain& c = *cp;
+        for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
+            if (c.running_spec[i].insert != insert) continue;
+            if (!c.running || !c.running->host() || c.running->down()) break;
+            if (c.running->restarting()) {
+                why = "its plug-in host is restarting; open the editor once it runs again";
+                return 0;
+            }
+            pc::OpenEditor m;
+            m.request = next_editor_request_;
+            next_editor_request_ = next_editor_request_ == std::numeric_limits<uint32_t>::max()
+                                       ? kEditorRequestBase
+                                       : next_editor_request_ + 1;
+            m.instance = i;
+            std::string frame, e;
+            pc::encode(m, frame);
+            if (!c.running->host()->send(frame, e)) {
+                why = "its plug-in host would not take the request: " + e;
+                return 0;
+            }
+            track = id;
+            return m.request;
+        }
+    }
+    why = "the plug-in is not running: the insert is inactive, its plug-in is missing or down, or its chain "
+          "is still starting";
+    return 0;
+}
+
+namespace {
+
+// A host that cannot take it is going, and its windows go with it.
+void send_close_editor(plugin_client::HostProcess& host, uint32_t instance) {
+    pc::CloseEditor m;
+    m.instance = instance;
+    std::string frame, e;
+    pc::encode(m, frame);
+    host.send(frame, e);
+}
+
+}  // namespace
+
+void PluginHosting::close_editor(model::Id insert) {
+    for (auto& [id, cp] : chains_) {
+        Chain& c = *cp;
+        if (!c.running || !c.running->host()) continue;
+        for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
+            if (c.running_spec[i].insert != insert) continue;
+            send_close_editor(*c.running->host(), i);
+            return;
+        }
+    }
+}
+
+void PluginHosting::editors_gone(Chain& c, const std::string& why, bool close_windows) {
+    if (!editor_link_) return;
+    if (close_windows && c.running && c.running->host())
+        for (uint32_t i = 0; i < c.running_spec.size(); ++i) send_close_editor(*c.running->host(), i);
+    editor_link_->editor_host_gone(c.track, why);
+}
+
 // ---- what the operator is told (item 5)
 
 void PluginHosting::note_refused_states(Chain& c, const model::Snapshot& doc) {
@@ -1495,7 +1593,7 @@ void PluginHosting::note_refused_states(Chain& c, const model::Snapshot& doc) {
 
 void PluginHosting::recompute_faults(const model::Snapshot& doc) {
     std::map<model::Id, std::string> faults;
-    for (const auto& tp : doc.edit->tracks) {
+    for (const auto& tp : strips(doc)) {
         const model::TrackEdit& t = *tp;
         for (const model::Insert& in : t.inserts) {
             if (!in.active) continue;
@@ -1592,7 +1690,7 @@ void PluginHosting::verify_plugin_files(const model::Snapshot& doc) {
     plugin_files_.open();
     const std::shared_ptr<const std::string> folder = session_.folder();
     if (!folder || folder->empty()) return;
-    for (const auto& tp : doc.edit->tracks) {
+    for (const auto& tp : strips(doc)) {
         for (const model::Insert& in : tp->inserts) {
             const model::InsertMix* m = doc.mix.find_insert(in.id);
             if (!m || !m->state || m->state->files.empty()) continue;
@@ -1765,6 +1863,23 @@ bool PluginHosting::host_value(model::Id insert, const std::string& key, float& 
         }
     }
     return false;
+}
+
+}  // namespace sonora
+
+namespace sonora {
+
+const std::vector<std::shared_ptr<const model::TrackEdit>>& PluginHosting::strips(
+    const model::Snapshot& doc) const {
+    if (strips_of_ == doc.edit) return strips_;
+    // Held, so the address is never another state's while it is the key.
+    strips_of_ = doc.edit;
+    strips_ = doc.edit->tracks;
+    for (const model::Bus& b : doc.edit->buses) {
+        if (!b.inserts.empty()) strips_.push_back(model::bus_chain_track(b));
+    }
+    if (!doc.edit->master_inserts.empty()) strips_.push_back(model::master_chain_track(*doc.edit));
+    return strips_;
 }
 
 }  // namespace sonora

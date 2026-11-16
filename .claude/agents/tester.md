@@ -27,6 +27,8 @@ sub-branch diff against its start-from point and read only the code around it.
    (`Session::process()` and what it calls), apply the checks in
    `.claude/agents/rt-safety-auditor.md`: no allocation, lock, filesystem,
    logging or throw. Each hit is blocking.
+   Portability: a neutral module takes no platform header, macro or OS path
+   (ADR-0008 section 1); a hit is blocking.
 4. **Accept commands.** Run every command in the task's `accept`, in the
    foreground with a timeout, within the build budget (`tools/build-slot.sh`,
    narrow targets, keep the build directory). A build longer than the

@@ -28,6 +28,8 @@ class MeterItem : public QQuickItem {
     Q_PROPERTY(int busSide READ busSide WRITE setBusSide NOTIFY busSideChanged)
     // Post-fader: 0 or 1 reads that side of the track; -1 the louder side.
     Q_PROPERTY(int side READ side WRITE setSide NOTIFY sideChanged)
+    // 0 or more reads that aux return's `side` instead of a track (ADR-0244).
+    Q_PROPERTY(int auxBus READ auxBus WRITE setAuxBus NOTIFY auxBusChanged)
     Q_PROPERTY(sonora::ui::ShellModel* source READ source WRITE setSource NOTIFY sourceChanged)
 
 public:
@@ -40,6 +42,8 @@ public:
     void setBusSide(int s);
     int side() const { return side_; }
     void setSide(int s);
+    int auxBus() const { return aux_bus_; }
+    void setAuxBus(int b);
     // The meter point changed: nothing shown before is worth falling from.
     void reset();
     ShellModel* source() const { return source_; }
@@ -57,6 +61,7 @@ signals:
     void busSideChanged();
     void sourceChanged();
     void sideChanged();
+    void auxBusChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData*) override;
@@ -69,6 +74,7 @@ private:
     int channel_ = -1;
     int bus_side_ = -1;
     int side_ = -1;
+    int aux_bus_ = -1;
     QPointer<ShellModel> source_;
     bool attached_ = false;
     MeterBallistics ballistics_;

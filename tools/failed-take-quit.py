@@ -305,7 +305,11 @@ def run_one(args, mode, log_path):
     again = None
     with open(log_path, "wb") as log:
         screen = Screen(master, log)
+        # Sized to the tracks under test (ADR-0271): at the default 128 the
+        # shared state block alone is past the --fsize limit that makes the
+        # takes fail.
         common = ["--dir", folder, "--tracks", str(args.tracks),
+                  "--max-tracks", str(args.tracks),
                   "--backend", "fake", "--no-memlock", "--plugin-cache", "",
                   "--autosave-seconds", "0"]
         pid = start_engine(args.engine, common + ["--arm-all"], slave,

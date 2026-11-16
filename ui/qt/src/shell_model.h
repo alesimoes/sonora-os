@@ -20,8 +20,11 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <algorithm>
 #include <array>
 #include <functional>
+#include <map>
+#include <string>
 #include <vector>
 
 #include "engine_adapter.h"
@@ -160,6 +163,8 @@ public:
     void setScanCodesAreXkb(bool xkb) { xkb_scan_codes_ = xkb; }
     bool scanCodesAreXkb() const { return xkb_scan_codes_; }
     void addNotice(const QString& n);
+    // The close button on a held notice in the footer.
+    Q_INVOKABLE void dismissNotice(int index);
     // Why the last File > Open did not happen. Held, since the operator
     // asked for a session and may look away before a status line clears;
     // replaced by the next refusal and taken away by the next Open (empty).
@@ -173,6 +178,21 @@ public:
     // and says why it could not; empty, nothing is remembered.
     using Remember = std::function<bool(const std::string& file, std::string& why)>;
     void setProfiles(std::vector<ProfileEntry> entries, std::string current, Remember remember);
+    // A reply for `command` goes to `hook` as well as to the status line: one
+    // consumer of the engine's reply stream, observed, never a second poller.
+    // For a panel that waits on its own command (the Note Pitch render);
+    // called on the interface thread.
+    using ReplyHook = std::function<void(const CommandOutcome&)>;
+    void setReplyHook(const std::string& command, ReplyHook hook) {
+        reply_hooks_[command] = std::move(hook);
+    }
+    // The owner of a hook's target removes it before the target goes.
+    void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
+    // Whether the engine attached now runs `id` (its Hello's commands).
+    bool engineRuns(const std::string& id) const {
+        const std::vector<std::string>& have = router_.engineCommands();
+        return std::find(have.begin(), have.end(), id) != have.end();
+    }
     // From the render-path probe, on the GUI thread.
     void setRenderPath(const QString& text, bool software, bool meters_available);
 
@@ -222,6 +242,8 @@ public:
         std::function<void(const EngineFrame&, bool alive)> frame;
         // One frame of a plugin's telemetry (ADR-0057), as the engine sent it.
         std::function<void(const api::PluginTelemetry&)> telemetry;
+        // A PluginEditor event (ADR-0088), for the insert panel's banner.
+        std::function<void(const EngineEvent&)> editor;
     };
     void setPluginSinks(PluginSinks s) { plugin_sinks_ = std::move(s); }
     // The master's loudness (LoudnessModel), at the state rate, alive or
@@ -232,7 +254,14 @@ public:
     // Measurement hooks; null when not measuring.
     void setTickStats(TickStats* s) { stats_ = s; }
 
-    int trackCount() const { return static_cast<int>(engine_.info().track_count); }
+    // The inputs, read as "N tracks" by Preferences and the latency window;
+    // the engine's track_count is its capacity (ADR-0271). An engine older
+    // than that sent no input_count apart from its tracks.
+    int trackCount() const {
+        const EngineInfo& i = engine_.info();
+        return static_cast<int>(i.input_count != 0 ? std::min(i.input_count, i.track_count)
+                                                   : i.track_count);
+    }
     QString formatText() const;
     QString profileName() const;
     QString transportText() const { return transport_text_; }
@@ -293,17 +322,18 @@ public:
     // The Bounce window's buttons: mix.bounce of the whole session (the end
     // of the last region), mix.bounce_cancel, and the notice put away.
     // `target_lufs` only counts when `normalise` is on.
-    // `file` is bwf, wav, aiff or flac; `bits` 16, 24 or 32 (float); `rate`
-    // 0 for the session's; `dither` auto, none, tpdf or shaped.
+    // `file` is bwf, wav, aiff, flac, opus or ogg; `bits` 16, 24 or 32
+    // (float); `rate` 0 for the session's; `dither` auto, none, tpdf or
+    // shaped; `kbps` the Opus/Ogg bitrate, 0 for 128 (bounce_request.h).
     Q_INVOKABLE void startBounce(bool real_time, const QString& file, int bits, int rate,
                                  const QString& dither, bool normalise, qreal target_lufs,
-                                 const QString& name);
+                                 const QString& name, int kbps = 0);
     // Export Stems (ADR-0085): the same window's second section; defined in
     // shell_model_stems.h. `by` is "track" or "output"; `track_ids` empty = all.
     bool stemsAvailable() const;
     Q_INVOKABLE void startStems(bool real_time, const QString& by, const QVariantList& track_ids,
                                 const QString& file, int bits, int rate, const QString& dither,
-                                const QString& name);
+                                const QString& name, int kbps = 0);
     Q_INVOKABLE void cancelBounce();
     Q_INVOKABLE void dismissBounce();
     bool renderAvailable() const;
@@ -341,8 +371,9 @@ public:
     // A click on a track's R button, as Pro Tools reads its modifiers: alone
     // it toggles the track; Alt arms every track, or disarms every track
     // when the clicked one is armed; Shift (with or without Alt) gives the
-    // `selected` tracks the clicked track's new state. Each is the command a
-    // key would send, so the engine's refusals are the same.
+    // `selected` tracks the clicked track's new state; Ctrl toggles the
+    // track's Record Safe (ADR-0245). Each is the command a key would send,
+    // so the refusals are the same.
     Q_INVOKABLE void armClick(int track, int modifiers, const QList<int>& selected);
     // The same with the value a dialog asked for (Repeat's count). True when
     // it ran, so the dialog closes; on a refusal the reason is on the status
@@ -383,6 +414,8 @@ signals:
     void tracksChanged();
     void engineAliveChanged();
     void statusChanged();
+    // Every say(), the same message again included: the toasts count repeats.
+    void said(const QString& message);
     void noticesChanged();
     void alertChanged();
     void recoveryChanged();
@@ -439,6 +472,7 @@ private:
     api::PluginCatalog catalog_;   // kept, so taking one reuses its storage
     std::vector<api::PluginTelemetry> telemetry_;   // likewise
     std::vector<CommandOutcome> replies_;
+    std::map<std::string, ReplyHook> reply_hooks_;
     std::vector<EngineEvent> events_;
     EngineFrame frame_;
     // readTransport()'s own, so a read between ticks never changes the

@@ -206,7 +206,19 @@ struct SessionConfig {
     // The folder the session starts in; Session::folder() is the one in use.
     std::string dir;
     uint32_t sample_rate = 48000;
+    // The engine's track capacity, fixed for the session's life (ADR-0271):
+    // a document track plays and records on the engine track at its
+    // position, so a session or New Tracks past this many cannot play.
+    // Idle engine tracks cost the callback a few scalar stores each. The
+    // engine starts at 128 (--max-tracks); 8 here keeps tests and offline
+    // sessions small.
     int track_count = 8;
+    // The tracks an engine_document() starts with: one per capture channel
+    // found at start, or --tracks N. 0 or more than track_count: all of them.
+    int initial_tracks = 0;
+    int document_tracks() const {
+        return initial_tracks > 0 && initial_tracks < track_count ? initial_tracks : track_count;
+    }
     // Loudness (BS.1770) and true-peak on every track's meter, not only the
     // master's. Built with the session either way; off, a track meter is
     // peak only and costs almost nothing in the callback.
@@ -518,6 +530,20 @@ public:
     bool input_only() const { return input_only_.load(std::memory_order_relaxed); }
     void set_input_only(bool on) { input_only_.store(on, std::memory_order_relaxed); }
 
+    // The engine tracks the document has (ADR-0271); the rest are idle
+    // capacity, and the callback meters no input for them. All of them
+    // until the control thread says otherwise.
+    uint32_t live_tracks() const { return live_tracks_.load(std::memory_order_relaxed); }
+    // A track that falls idle (a delete) would otherwise show its last
+    // peak for ever: nothing meters it again.
+    void set_live_tracks(uint32_t n) {
+        const uint32_t was = live_tracks_.exchange(n, std::memory_order_relaxed);
+        for (uint32_t i = n; i < was && i < tracks_.size(); ++i) {
+            tracks_[i]->take_peak();
+            reset_meter(static_cast<int>(i));
+        }
+    }
+
     // Monitor bus gain, linear. Mix state, ramped per block.
     void set_bus_gain(float g) { bus_gain_.store(g, std::memory_order_relaxed); }
     float bus_gain() const { return bus_gain_.load(std::memory_order_relaxed); }
@@ -531,6 +557,9 @@ public:
     dsp::TrackMeter& track_meter(std::size_t track) { return track_meters_[track]; }
     std::size_t track_meter_count() const { return tracks_.size(); }
     dsp::TrackMeter& master_meter() { return master_meter_; }
+    // An aux return's meter (ADR-0244), by engine bus, below max_buses():
+    // what the return sends on, after its fader, peak only.
+    dsp::TrackMeter& aux_meter(uint32_t bus) { return aux_meters_[bus]; }
     // The operator's "reset all meters" (any thread). The audio thread
     // restarts at most kMeterResetsPerCallback meters per callback, the
     // master first, so 64 stereo loudness meters (66.6 us of histogram
@@ -817,7 +846,8 @@ private:
     // in-flight list.
     void graph_settle(uint32_t ni) noexcept SONORA_RT;
     void refresh_graph_fences() noexcept SONORA_RT;
-    // The engine track whose state node `ni` writes, or ~0u.
+    // The engine track whose state node `ni` writes, or ~0u; an AuxFader's
+    // bus as tracks().size() + bus.
     uint32_t graph_state_track(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
     // An in-flight worker writes node `ni`'s scratch buffer or track state.
     bool graph_fenced_node(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT;
@@ -1109,6 +1139,9 @@ private:
     // Per engine track, the plan_in_bounds() pass that last saw a source
     // node for it.
     std::unique_ptr<uint64_t[]> source_seen_;
+    // The same per engine bus, for its AuxFader and its chain (ADR-0244).
+    std::unique_ptr<uint64_t[]> aux_fader_seen_;
+    std::unique_ptr<uint64_t[]> aux_chain_seen_;
     uint64_t bounds_pass_ = 0;
     uint32_t max_block_ = 0;
     uint32_t scratch_buffers_ = 0;           // the most nodes a plan has
@@ -1338,6 +1371,7 @@ private:
 
     std::atomic<float> bus_gain_{1.0f};
     std::unique_ptr<dsp::TrackMeter[]> track_meters_;   // one per engine track
+    std::unique_ptr<dsp::TrackMeter[]> aux_meters_;     // one per engine bus
     dsp::TrackMeter master_meter_;
     std::atomic<uint32_t> meter_reset_gen_{0};
     uint32_t meter_reset_seen_ = 0;     // audio thread only
@@ -1363,6 +1397,7 @@ private:
     // the take it starts can be seen.
     std::atomic<uint32_t> punch_passed_{0};
     std::atomic<bool> input_only_{false};
+    std::atomic<uint32_t> live_tracks_{0};
     // Whether the take the audio thread is in is a punch take: TrackPunch
     // applies to it. Set with the block's punch record, audio thread alone.
     bool take_punched_ = false;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Click / Count Off at start (ADR-0075): which toggles a preference needs
-// given the engine's flags, and the version-1 / version-3 file rules.
+// given the engine's flags, and the version-1 / version-4 file rules.
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -61,14 +61,14 @@ private slots:
         QVERIFY2(load_preferences(f, q, why), why.c_str());
         QVERIFY(q.click_at_start && q.count_off_at_start);
     }
-    void version_3_and_bad_values_are_refused_with_a_reason() {
+    void version_4_and_bad_values_are_refused_with_a_reason() {
         QTemporaryDir dir;
         const QString f = dir.filePath("p.json");
         Preferences p;
         std::string why;
-        QVERIFY(write(f, "{\"version\": 3}"));
+        QVERIFY(write(f, "{\"version\": 4}"));
         QVERIFY(!load_preferences(f, p, why));
-        QVERIFY(why.find("version 3") != std::string::npos);
+        QVERIFY(why.find("version 4") != std::string::npos);
         why.clear();
         QVERIFY(write(f, "{\"version\": 2, \"click_at_start\": \"yes\"}"));
         QVERIFY(!load_preferences(f, p, why));

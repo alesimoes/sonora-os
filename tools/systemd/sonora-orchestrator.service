@@ -1,0 +1,28 @@
+# The orchestrator on a native Linux host, as a systemd --user service.
+# Installed by tools/daemon-service.sh install, which fills @ROOT@ (the
+# daemon's checkout), @PYTHON@ and @ENVFILE@; do not copy it by hand.
+#
+# systemd runs the watchdog (tools/supervisor.py); the watchdog starts the
+# daemon (`orchestrator.py run --live`, log .harness/daemon.out.log) and
+# restarts it when it dies or hangs (harness/supervisor_outer.py). systemd
+# restarts the watchdog. KillMode=process: restarting the watchdog (e.g. on
+# a unit update) leaves a healthy daemon running, the watchdog finds it by
+# its status.json. Stop the daemon itself with `orchestrator.py stop`.
+[Unit]
+Description=SonoraOS orchestrator daemon (watchdog + merge train)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+EnvironmentFile=@ENVFILE@
+ExecStart=@PYTHON@ @ROOT@/tools/supervisor.py --root @ROOT@
+Restart=on-failure
+RestartSec=30
+KillMode=process
+StandardOutput=append:@ROOT@/.harness/supervisor.out.log
+StandardError=append:@ROOT@/.harness/supervisor.out.log
+
+[Install]
+WantedBy=default.target

@@ -332,8 +332,7 @@ class Adoption(FlowCase):
     def make_again(self):
         import orchestrator
         from harness import scheduler
-        c = scheduler.Config(cap=20, floors={"daw": 0}, backoff_s=(0, 0, 0),
-                             local_builds=3)
+        c = scheduler.Config(cap=20, floors={"daw": 0}, backoff_s=(0, 0, 0))
         o2 = orchestrator.Orchestrator(
             self.tmp, cfg=c, broker=support.StubBroker(), dry_run=False,
             fake_claude=support.FAKE, clock=self.clock, forge=self.forge,

@@ -32,22 +32,50 @@ void init_meter(MeterState& m) {
     store_meter(m, none);
 }
 
+void init_slots(InsertState* slots) {
+    for (uint32_t k = 0; k < kInsertSlots; ++k) {
+        InsertState& in = slots[k];
+        in.flags.store(0, std::memory_order_relaxed);
+        in.latency_frames.store(0, std::memory_order_relaxed);
+        in.misses.store(0, std::memory_order_relaxed);
+        in.worst_run_us.store(0, std::memory_order_relaxed);
+        in.nonfinite.store(0, std::memory_order_relaxed);
+        in.work_refused.store(0, std::memory_order_relaxed);
+        in.touches_unmapped.store(0, std::memory_order_relaxed);
+    }
+}
+
+void init_ring(PeakRing& ring) {
+    for (auto& s : ring.entries) s.store(0, std::memory_order_relaxed);
+}
+
+// The Master's slots when a publish names no buses: empty, as they would be.
+const InsertFields kNoSlots[kInsertSlots] = {};
+
+uint32_t bus_count_of(const MixBusFields* buses, uint32_t capacity) {
+    if (buses == nullptr || buses->buses == nullptr) return 0;
+    return buses->bus_count < capacity ? buses->bus_count : capacity;
+}
+
 }  // namespace
 
 bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks,
-                       uint32_t track_count, uint64_t publish_period_ns) {
+                       uint32_t track_count, uint64_t publish_period_ns, uint32_t capacity_buses) {
     if (memory == nullptr || reinterpret_cast<std::uintptr_t>(memory) % 64 != 0) return false;
-    if (bytes < state_block_bytes(capacity_tracks) || track_count > capacity_tracks) {
-        return false;
-    }
-    std::memset(memory, 0, state_block_bytes(capacity_tracks));
+    const std::size_t need = state_block_bytes(capacity_tracks, capacity_buses);
+    if (bytes < need || track_count > capacity_tracks) return false;
+    std::memset(memory, 0, need);
     auto* h = new (memory) StateHeader;
     h->magic = kStateMagic;
     h->layout_version = kStateLayoutVersion;
     h->capacity_tracks = capacity_tracks;
     h->peak_slots = kPeakSlots;
     h->publish_period_ns = publish_period_ns;
-    h->block_bytes = state_block_bytes(capacity_tracks);
+    h->block_bytes = need;
+    h->capacity_buses = capacity_buses;
+    h->bus_count.store(0, std::memory_order_relaxed);
+    h->master_latency_frames.store(0, std::memory_order_relaxed);
+    init_slots(h->master_inserts);
     h->track_count.store(track_count, std::memory_order_relaxed);
     h->heartbeat.store(0, std::memory_order_relaxed);
     h->seq.store(0, std::memory_order_relaxed);
@@ -83,30 +111,107 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
             for (auto& s : ring.entries) s.store(0, std::memory_order_relaxed);
         }
         init_meter(ts->meter);
-        for (InsertState& in : ts->inserts) {
-            in.flags.store(0, std::memory_order_relaxed);
-            in.latency_frames.store(0, std::memory_order_relaxed);
-            in.misses.store(0, std::memory_order_relaxed);
-            in.worst_run_us.store(0, std::memory_order_relaxed);
-            in.nonfinite.store(0, std::memory_order_relaxed);
-            in.work_refused.store(0, std::memory_order_relaxed);
-        }
+        ts->touches_lost.store(0, std::memory_order_relaxed);
+        init_slots(ts->inserts);
+    }
+    BusState* b = state_buses(memory, capacity_tracks);
+    for (uint32_t i = 0; i < capacity_buses; ++i) {
+        auto* bs = new (&b[i]) BusState;
+        bs->latency_frames.store(0, std::memory_order_relaxed);
+        for (PeakRing& ring : bs->peaks) init_ring(ring);
+        init_slots(bs->inserts);
     }
     // Everything above happens-before a reader that learns of the block
     // through whatever hands it over (a thread start, a mutex, SCM_RIGHTS).
 
     header_ = h;
     tracks_ = t;
+    buses_ = b;
+    capacity_buses_ = capacity_buses;
     track_count_ = track_count;
     tick_ = 0;
     // Value-initialised: zero, as the block's slots are now.
     inserts_.reset(new InsertFields[std::size_t{capacity_tracks} * kInsertSlots]());
+    bus_inserts_.reset(new InsertFields[(std::size_t{capacity_buses} + 1) * kInsertSlots]());
+    touches_lost_.reset(new uint32_t[capacity_tracks]());
     return true;
+}
+
+void StateWriter::store_slots(InsertState* to, const InsertFields* from, InsertFields* published) {
+    constexpr auto rel = std::memory_order_release;
+    for (uint32_t k = 0; k < kInsertSlots; ++k) {
+        if (from[k].flags == published[k].flags &&
+            from[k].latency_frames == published[k].latency_frames) {
+            continue;
+        }
+        to[k].flags.store(from[k].flags, rel);
+        to[k].latency_frames.store(from[k].latency_frames, rel);
+        published[k].flags = from[k].flags;
+        published[k].latency_frames = from[k].latency_frames;
+    }
+}
+
+void StateWriter::store_counters(InsertState* to, const InsertFields* from,
+                                 InsertFields* published) {
+    constexpr auto rel = std::memory_order_release;
+    for (uint32_t k = 0; k < kInsertSlots; ++k) {
+        const InsertFields& f = from[k];
+        InsertFields& was = published[k];
+        if (f.misses != was.misses) to[k].misses.store(f.misses, rel);
+        if (f.worst_run_us != was.worst_run_us) to[k].worst_run_us.store(f.worst_run_us, rel);
+        if (f.nonfinite != was.nonfinite) to[k].nonfinite.store(f.nonfinite, rel);
+        if (f.work_refused != was.work_refused) to[k].work_refused.store(f.work_refused, rel);
+        if (f.touches_unmapped != was.touches_unmapped) {
+            to[k].touches_unmapped.store(f.touches_unmapped, rel);
+        }
+        was.misses = f.misses;
+        was.worst_run_us = f.worst_run_us;
+        was.nonfinite = f.nonfinite;
+        was.work_refused = f.work_refused;
+        was.touches_unmapped = f.touches_unmapped;
+    }
+}
+
+void StateWriter::publish_buses_locked(const MixBusFields* buses) {
+    constexpr auto rel = std::memory_order_release;
+    const uint32_t n = bus_count_of(buses, capacity_buses_);
+    header_->bus_count.store(n, rel);
+    for (uint32_t i = 0; i < n; ++i) {
+        buses_[i].latency_frames.store(buses->buses[i].latency_frames, rel);
+        store_slots(buses_[i].inserts, buses->buses[i].inserts,
+                    &bus_inserts_[std::size_t{i} * kInsertSlots]);
+    }
+    header_->master_latency_frames.store(buses != nullptr ? buses->master_latency_frames : 0, rel);
+    store_slots(header_->master_inserts, buses != nullptr ? buses->master_inserts : kNoSlots,
+                &bus_inserts_[std::size_t{capacity_buses_} * kInsertSlots]);
+}
+
+void StateWriter::publish_bus_counters(const MixBusFields* buses) {
+    const uint32_t n = bus_count_of(buses, capacity_buses_);
+    for (uint32_t i = 0; i < n; ++i) {
+        store_counters(buses_[i].inserts, buses->buses[i].inserts,
+                       &bus_inserts_[std::size_t{i} * kInsertSlots]);
+    }
+    store_counters(header_->master_inserts, buses != nullptr ? buses->master_inserts : kNoSlots,
+                   &bus_inserts_[std::size_t{capacity_buses_} * kInsertSlots]);
+}
+
+void StateWriter::publish_bus_peaks(const MixBusFields* buses, uint64_t tick) {
+    const uint32_t n = bus_count_of(buses, capacity_buses_);
+    for (uint32_t i = 0; i < n; ++i) {
+        for (uint32_t side = 0; side < kPostPeakSides; ++side) {
+            const float peak = buses->peaks != nullptr
+                                   ? buses->peaks[std::size_t{i} * kPostPeakSides + side]
+                                   : 0.0f;
+            buses_[i].peaks[side].entries[tick % kPeakSlots].store(pack_peak(tick, peak),
+                                                                   std::memory_order_release);
+        }
+    }
 }
 
 void StateWriter::publish(const TransportFields& transport, const TrackFields* tracks,
                           const float* peaks, const float* bus_peaks,
-                          const float* post_peaks) {
+                          const float* post_peaks, const MixBusFields* buses) {
     if (header_ == nullptr) return;
     StateHeader& h = *header_;
     // The seqlock without standalone fences, which ThreadSanitizer cannot
@@ -143,42 +248,22 @@ void StateWriter::publish(const TransportFields& transport, const TrackFields* t
         // section a reader retries around, and storing them all on every
         // publish starved a 60 Hz reader under TSan on a two-core runner.
         // A slot left alone holds the value it would have been given.
-        InsertFields* published = &inserts_[std::size_t{i} * kInsertSlots];
-        for (uint32_t k = 0; k < kInsertSlots; ++k) {
-            const InsertFields& from = tracks[i].inserts[k];
-            if (from.flags == published[k].flags &&
-                from.latency_frames == published[k].latency_frames) {
-                continue;
-            }
-            InsertState& to = t.inserts[k];
-            to.flags.store(from.flags, rel);
-            to.latency_frames.store(from.latency_frames, rel);
-            published[k].flags = from.flags;
-            published[k].latency_frames = from.latency_frames;
-        }
+        store_slots(t.inserts, tracks[i].inserts, &inserts_[std::size_t{i} * kInsertSlots]);
     }
+    publish_buses_locked(buses);
     h.seq.store(s + 2, rel);
 
     // The counters move on most publishes once hosts run, so they are kept
     // out of the section; changed-only still saves the cache lines.
     for (uint32_t i = 0; i < track_count_; ++i) {
-        InsertFields* published = &inserts_[std::size_t{i} * kInsertSlots];
-        for (uint32_t k = 0; k < kInsertSlots; ++k) {
-            const InsertFields& from = tracks[i].inserts[k];
-            InsertFields& was = published[k];
-            InsertState& to = tracks_[i].inserts[k];
-            if (from.misses != was.misses) to.misses.store(from.misses, rel);
-            if (from.worst_run_us != was.worst_run_us) {
-                to.worst_run_us.store(from.worst_run_us, rel);
-            }
-            if (from.nonfinite != was.nonfinite) to.nonfinite.store(from.nonfinite, rel);
-            if (from.work_refused != was.work_refused) to.work_refused.store(from.work_refused, rel);
-            was.misses = from.misses;
-            was.worst_run_us = from.worst_run_us;
-            was.nonfinite = from.nonfinite;
-            was.work_refused = from.work_refused;
+        store_counters(tracks_[i].inserts, tracks[i].inserts,
+                       &inserts_[std::size_t{i} * kInsertSlots]);
+        if (tracks[i].touches_lost != touches_lost_[i]) {
+            tracks_[i].touches_lost.store(tracks[i].touches_lost, rel);
+            touches_lost_[i] = tracks[i].touches_lost;
         }
     }
+    publish_bus_counters(buses);
 
     // The slots before the heartbeat: a reader that sees tick n finds every
     // slot up to n written.
@@ -198,6 +283,7 @@ void StateWriter::publish(const TransportFields& transport, const TrackFields* t
         h.bus_peaks[side].entries[tick % kPeakSlots].store(pack_peak(tick, peak),
                                                          std::memory_order_release);
     }
+    publish_bus_peaks(buses, tick);
     h.heartbeat.store(tick, std::memory_order_release);
     tick_ = tick;
 }

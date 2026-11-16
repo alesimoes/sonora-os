@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "session_model.h"
 
+#include "file_portal.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
+#include <QSettings>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QTimer>
@@ -18,6 +21,7 @@
 #include "scene_item.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
+#include "paste_bring_in.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/render.h"
@@ -73,6 +77,10 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       saved_revision_(doc.revision()),
       ctl_(doc) {
     ctl_.set_marker_views(&marker_views_, {});
+    // Paste across sessions (ADR-0142): the clipboard remembers where its audio came from.
+    const auto folder = [this] { return engine_folder_.toStdString(); };
+    ctl_.set_session_folder_source(folder);
+    ctl_.set_bring_in(make_paste_bring_in(folder));
     updateCounters(true);
     // The list is a view over this session's work; the next one starts
     // without it.
@@ -91,6 +99,48 @@ QObject* SessionModel::importer() {
         connect(import_, &ImportModel::imported, this, [this](int) { sync(); });
     }
     return import_;
+}
+
+QObject* SessionModel::sessionImporter() {
+    if (session_import_ == nullptr) {
+        session_planner_ = std::make_unique<DiskImportPlanner>(ctl_);
+        session_copier_ = std::make_unique<DiskImportCopier>();
+        session_applier_ = std::make_unique<ControllerImportApplier>(
+            ctl_, [this] { return overlay_.recording; },
+            [this] { return engine_folder_.toStdString(); });
+        session_import_ = new SessionImportModel(*session_planner_, *session_copier_,
+                                                 *session_applier_, this);
+        connect(session_import_, &SessionImportModel::imported, this, [this](int) { sync(); });
+    }
+    return session_import_;
+}
+
+QObject* SessionModel::foreignImporter() {
+    if (foreign_import_ == nullptr) {
+        foreign_converter_ = std::make_unique<InterchangeConverter>();
+        ForeignImportModel::Hooks h;
+        h.sessions_dir = [this] { return sessions_dir_; };
+        h.recording = [this] { return overlay_.recording; };
+        h.remembered_folder = [] { return QSettings(QStringLiteral("Sonora"), QStringLiteral("sonora-ui")).value(QStringLiteral("import/lastFolder")).toString(); };
+        h.remember_folder = [](const QString& dir) { QSettings(QStringLiteral("Sonora"), QStringLiteral("sonora-ui")).setValue(QStringLiteral("import/lastFolder"), dir); };
+        h.native_dialog = [this] { return system_file_dialog_available(!native_file_dialog_allowed_); };
+        h.open_session = [this](const QString& file, bool discard, std::string& why) {
+            return openSessionFile(file, discard, why);
+        };
+        foreign_import_ = new ForeignImportModel(*foreign_converter_, std::move(h), this);
+        // The window shows the new session: the same refresh an Open gets.
+        connect(foreign_import_, &ForeignImportModel::imported, this, [this](const QString&) { sync(); });
+    }
+    return foreign_import_;
+}
+
+bool SessionModel::requestSessionImport() {
+    if (overlay_.recording) {
+        emit heldNotice(QStringLiteral("Stop recording before Import Session Data."));
+        return false;
+    }
+    emit importSessionRequested();
+    return true;
 }
 
 void SessionModel::attachItem(SceneItem* item) {
@@ -204,6 +254,7 @@ void SessionModel::documentUpdated() {
     }
     sync();
     saveAfterOpen();
+    followRateSwitch();
 }
 
 void SessionModel::onTransport(const TransportSnapshot& t, bool alive) {

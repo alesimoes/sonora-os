@@ -138,6 +138,10 @@ public:
     // chain + IPC block, through checked_latency, read after Ready. What the
     // plan builder puts in the InsertChain node for PDC (§7.3).
     uint32_t latency_frames() const { return latency_; }
+    // The region's latency_generation that figure was read under, for the
+    // plan's InsertChainRef: a plan from a newer one ends a Reconfigure
+    // excuse (PluginClient::excuse).
+    uint32_t latency_generation() const { return latency_generation_; }
 
     bool running();
     // Ready and its heartbeat has not moved for heartbeat_timeout_ms.
@@ -180,8 +184,10 @@ public:
     void signal_kill();
     // The latency re-read from the region by contracts/plugin's rule
     // (generation, then the figure through checked_latency), after a
-    // LatencyChanged. True when it moved; an implausible figure keeps the
-    // old one.
+    // LatencyChanged or a Reconfigured. True when the figure or its
+    // generation moved, so the owner builds a plan from it: a Reconfigure
+    // that keeps the figure still ends its excuse with that plan. An
+    // implausible figure keeps the old one and its generation.
     bool refresh_latency();
     // "exited with code N" / "killed by signal N", once it is not running.
     std::string exit_text();
@@ -219,7 +225,9 @@ public:
     // answers it, and only that reply is then accepted. False, with
     // `error`, for a request id already outstanding, or when the queue
     // would pass its cap: the caller then treats the host as not reading
-    // its socket.
+    // its socket. A Reconfigure not answered within kReconfigureTimeoutMs,
+    // or an OpenEditor within kReplyTimeoutMs, of the first pump after it is
+    // a fault (pump() false): the host is hung, and its owner kills it.
     bool send(const std::string& encoded, std::string& error);
     // For a poll set (M3 on #78): the engine's end of the socket, and
     // whether frames wait to be sent (poll it for POLLOUT then).
@@ -255,6 +263,9 @@ private:
     bool fault(std::string why);
     bool on_message(std::string_view m, uint64_t now_ms);
     bool hold(std::string_view m, bool unsolicited);
+    // A Reconfigure past kReconfigureTimeoutMs, or an OpenEditor past
+    // kReplyTimeoutMs, without its answer; `why` names which.
+    bool reply_overdue(uint64_t now_ms, std::string& why);
     // A coalesced GestureEnd of (instance, param), held before a newer
     // message of that parameter passes (#78 note 1).
     void flush_coalesced(uint32_t instance, uint32_t param);
@@ -290,6 +301,7 @@ private:
     struct Outstanding {
         plugin::control::Type reply = plugin::control::Type::State;
         uint32_t instance = 0;
+        uint64_t deadline_ms = 0;  // a Reconfigure's or OpenEditor's bound, set by the first pump after it; 0 = none yet
     };
     std::map<uint32_t, Outstanding> outstanding_;
     std::set<uint32_t> open_editors_;
@@ -325,6 +337,7 @@ private:
     plugin::Layout layout_;
     plugin::ParamMap map_;
     uint32_t latency_ = 0;
+    uint32_t latency_generation_ = 0;
     uint64_t last_beat_ = 0;
     uint64_t last_beat_ms_ = 0;
     uint64_t heartbeat_timeout_ms_ = 0;
@@ -461,7 +474,9 @@ public:
     // Every 50 ms or so; never waits. A host starting is looked at once
     // (Swapped when it is Ready and bound, Down when it failed). A bound
     // host that exited, hung, or whose slot the audio thread removed after
-    // 8 misses is killed, and if the policy allows a replacement is spawned
+    // 8 misses, or that left a Reconfigure unanswered past
+    // kReconfigureTimeoutMs, is killed, its slot's excuse ended (kill means
+    // the excuse is over), and if the policy allows a replacement is spawned
     // (Restarting) while the old slot stays in the plan (make-before-break);
     // its Ready is a later Swapped. `now_ms` is a steady clock.
     Event poll(uint64_t now_ms);

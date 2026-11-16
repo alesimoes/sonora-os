@@ -15,6 +15,20 @@ Item {
     required property SessionModel session
     // The solo button's modifier clicks; null where they are not wired.
     property MixModel mixer: null
+    // The inputs the audio tracks record from (IoSetupModel); null where it
+    // is not wired, which draws no input buttons.
+    property IoSetupModel io: null
+    // Where each track's fader feeds (SendModel); null draws no Out buttons.
+    property SendModel sends: null
+    // Ruler scale for the roll drag. SessionModel does not expose the view's
+    // frames-per-pixel yet, so this is the area's default, not the zoom.
+    property real rollPixelsPerSecond: 100
+    // The transport's loop and punch ranges, drawn on the rulers; null where
+    // the transport is not wired, which draws neither band.
+    property var transport: null
+    // The shell sets `rollDrag` as a context property; a host without it (a
+    // test view) gets null, and the ruler's Option-drag is then inert.
+    readonly property var rollMaths: typeof rollDrag !== "undefined" ? rollDrag : null
     // A track header was right-clicked: the window draws the Track menu there.
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
@@ -49,7 +63,7 @@ Item {
                     SButton {
                         required property var modelData
                         text: modelData[0]
-                        implicitWidth: 54
+                        implicitWidth: 48
                         active: edit.session.editMode === modelData[0]
                         onClicked: edit.shell.invoke(modelData[1], -1)
                     }
@@ -63,7 +77,7 @@ Item {
                     SButton {
                         required property var modelData
                         text: modelData[0]
-                        implicitWidth: 50
+                        implicitWidth: 44
                         active: edit.session.tool === modelData[0]
                         onClicked: edit.shell.invoke(modelData[1], -1)
                     }
@@ -79,10 +93,15 @@ Item {
                 }
                 SButton {
                     text: edit.session.gridValue
-                    implicitWidth: 52
+                    implicitWidth: 44
                     bold: false
                     onClicked: edit.session.cycleGrid()
                 }
+            }
+            NudgeButton {
+                anchors.verticalCenter: parent.verticalCenter
+                label: edit.session.nudgeValue
+                onCycle: edit.session.cycleNudge()
             }
             // The shapes the no-dialog fade keys make, shown because a key
             // that makes an unseen shape would be guessing on the operator's
@@ -96,7 +115,7 @@ Item {
                     Column {
                         id: shapeField
                         required property var modelData
-                        width: 66   // the longest shape's name, so a click moves nothing beside it
+                        width: 60   // the longest shape's name, so a click moves nothing beside it
                         objectName: modelData[1]
                         Text {
                             text: shapeField.modelData[0]
@@ -119,11 +138,31 @@ Item {
                         }
                     }
                 }
+                // Crossing curves: the Fades dialog (Ctrl+F). An icon, not a
+                // word, to keep the toolbar to one width at 1280 px.
+                SButton {
+                    objectName: "fadesButton"
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: 22
+                    onClicked: edit.shell.invoke("edit.fades", -1)
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: 14; height: 12
+                        onPaint: {
+                            const c = getContext("2d")
+                            c.reset()
+                            c.lineWidth = 1.5
+                            c.strokeStyle = Theme.text
+                            c.beginPath(); c.moveTo(0, 11); c.quadraticCurveTo(7, 11, 14, 1); c.stroke()
+                            c.beginPath(); c.moveTo(0, 1); c.quadraticCurveTo(7, 1, 14, 11); c.stroke()
+                        }
+                    }
+                }
             }
             Row {
                 spacing: 2
-                SButton { text: "−"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
-                SButton { text: "+"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
+                SButton { text: "−"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
+                SButton { text: "+"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: Theme.space2
@@ -201,6 +240,34 @@ Item {
                     session: edit.session
                     format: index
                     MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
+                    // Loop (neutral) and punch (record colour) ranges, hidden when unset.
+                    Rectangle {
+                        objectName: "loopBand" + index
+                        visible: edit.transport !== null && edit.transport.loopSet
+                        x: visible ? edit.transport.loopStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.loopEndSeconds - edit.transport.loopStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.bottom: parent.bottom
+                        color: Theme.textSecondary
+                        opacity: 0.8
+                    }
+                    Rectangle {
+                        objectName: "punchBand" + index
+                        visible: edit.transport !== null && edit.transport.punchSet
+                        x: visible ? edit.transport.punchStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.punchEndSeconds - edit.transport.punchStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.top: parent.top
+                        color: Theme.record
+                        opacity: 0.8
+                    }
+                    // Option-drag sets pre/post-roll; plain press falls through above.
+                    RollDragArea {
+                        anchors.fill: parent
+                        session: edit.session
+                        maths: edit.rollMaths
+                        pixelsPerSecond: edit.rollPixelsPerSecond
+                    }
                 }
             }
         }
@@ -430,6 +497,18 @@ Item {
         anchors { left: parent.left; right: parent.right; top: rulers.bottom; bottom: samplePanel.top }
         clip: true
 
+        // A new session starts with no tracks (session.empty_default); say
+        // how to make one instead of showing a blank pane.
+        Text {
+            objectName: "editEmptyState"
+            anchors.centerIn: parent
+            z: 2
+            visible: edit.session.trackNames.length === 0
+            text: "No tracks — Track > New… (Ctrl+Shift+N)"
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+        }
+
         // Headers scroll with the lanes, by the same offset.
         Item {
             id: headers
@@ -498,72 +577,120 @@ Item {
                     }
                     Text {
                         id: headerName
+                        objectName: "trackName" + header.index
                         x: Theme.space3; y: Theme.space2
-                        // Narrower where the takes button needs the room.
-                        width: (parent.width - 2 * Theme.space3 - 14) * ((header.row.takes || 0) > 0 ? 0.34 : 0.45)
+                        // Gives way first: the buttons after it keep their labels.
+                        width: Math.max(0, inButton.x - Theme.space1 - x)
                         elide: Text.ElideRight
                         text: header.modelData
                         color: header.selected ? Theme.text : Theme.textSecondary
                         font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
                     }
+                    // The track's other playlists, the takes of a comp: a click
+                    // shows them as lanes under the track (ADR-0031, ADR-0049).
+                    // Only where there are takes; without them it has no width.
+                    SButton {
+                        id: takesButton
+                        objectName: "takes" + header.index
+                        visible: (header.row.takes || 0) > 0
+                        x: autoLanes.x - width - (visible ? Theme.space1 : 0)
+                        y: Theme.space2 - 2
+                        implicitWidth: visible ? 22 : 0; implicitHeight: 20
+                        fontPx: Theme.textCaption
+                        active: header.row.lanesShown === true
+                        text: "\u2261" + (header.row.takes || 0)
+                        onClicked: edit.shell.invoke("comp.toggle_lanes", header.index)
+                    }
                     // The disclosure triangle: this track's automation lanes
                     // (ADR-0027), a lane for each parameter the model
                     // automates, shown under the row.
                     SButton {
+                        id: autoLanes
                         objectName: "autolanes" + header.index
                         visible: header.row.canShow === true
-                        x: parent.width - Theme.space3 - 14 - 20
+                        // Hidden, it gives its room to the playlist menu.
+                        x: parent.width - Theme.space3 - 14 - (visible ? 18 : 0)
                         y: Theme.space2 - 2
-                        implicitWidth: 20; implicitHeight: 20
+                        implicitWidth: 18; implicitHeight: 20
                         fontPx: Theme.textCaption
                         active: header.row.shown === true
                         text: header.row.shown === true ? "▾" : "▸"
                         onClicked: edit.session.toggleAutolanes(header.index)
                     }
-                    // Pro Tools' playlist selector: the active playlist's
-                    // name; a click opens the playlist menu on this track.
+                    // Top row, right to left: the disclosure triangle, the
+                    // playlist menu (with the take count), Out, In, and the
+                    // track name taking what is left. Only the name elides.
+                    TrackInputButton {
+                        id: inButton
+                        objectName: "editTrackInput" + header.index
+                        compact: true
+                        x: outButton.x - Theme.space1 - width
+                        y: Theme.space2 - 2
+                        width: Math.min(implicitWidth, 54); implicitHeight: 20
+                        io: edit.io
+                        row: header.index
+                        onPickRequested: (at, r) => inputPickerHost.item.open(at, r)
+                    }
+                    TrackOutputButton {
+                        id: outButton
+                        objectName: "editTrackOutput" + header.index
+                        compact: true
+                        x: playlistSelector.x - Theme.space1 - width
+                        y: Theme.space2 - 2
+                        width: Math.min(implicitWidth, 62); implicitHeight: 20
+                        sends: edit.sends
+                        io: edit.io
+                        row: header.index
+                    }
+                    // The playlist menu: the name above is the track's; the
+                    // playlist it plays is named in the hint. A click opens
+                    // the playlist menu.
                     SButton {
                         id: playlistSelector
                         objectName: "playlistSelector" + header.index
-                        x: headerName.x + headerName.width + Theme.space1
+                        readonly property string hint: "Playlist: " + (edit.session.playlistNames[header.index] || "")
+                        x: takesButton.x - Theme.space1 - width
                         y: Theme.space2 - 2
-                        width: parent.width - x - Theme.space3 - 14 - 24 -
-                               ((header.row.takes || 0) > 0 ? 32 : 0)
+                        implicitWidth: 16
                         implicitHeight: 20
                         bold: false
                         fontPx: Theme.textCaption
-                        alignLeft: true
-                        text: (edit.session.playlistNames[header.index] || "") + "  \u25BE"
+                        text: "\u25BE"
+                        Accessible.name: hint
                         onClicked: {
                             edit.session.selectTrack(header.index)
                             const p = mapToItem(null, 0, height)
                             edit.playlistMenuRequested(header.index, p.x, p.y)
                         }
-                    }
-                    // The track's other playlists, the takes of a comp: a click
-                    // shows them as lanes under the track (ADR-0031, ADR-0049).
-                    // Only where there are takes, so a track without any keeps
-                    // its header as it was.
-                    SButton {
-                        objectName: "takes" + header.index
-                        visible: (header.row.takes || 0) > 0
-                        x: playlistSelector.x + playlistSelector.width + Theme.space1
-                        y: Theme.space2 - 2
-                        implicitWidth: 28; implicitHeight: 20
-                        fontPx: Theme.textCaption
-                        active: header.row.lanesShown === true
-                        text: "\u2261 " + (header.row.takes || 0)
-                        onClicked: edit.shell.invoke("comp.toggle_lanes", header.index)
+                        HoverHandler { id: playlistHover }
+                        Rectangle {
+                            objectName: "playlistHint" + header.index
+                            visible: playlistHover.hovered
+                            z: 10
+                            y: parent.height + 2
+                            x: Math.min(0, header.width - 14 - width - parent.x)
+                            width: hintText.implicitWidth + 2 * Theme.space2
+                            height: hintText.implicitHeight + Theme.space1
+                            color: Theme.raised; border.color: Theme.borderSubtle; radius: Theme.radius
+                            Text {
+                                id: hintText
+                                anchors.centerIn: parent
+                                text: playlistSelector.hint
+                                color: Theme.text
+                                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                            }
+                        }
                     }
                     Row {
                         x: Theme.space3
                         anchors { bottom: parent.bottom; bottomMargin: Theme.space2 }
                         spacing: Theme.space1
-                        SButton {
-                            text: "R"; implicitWidth: 24; implicitHeight: 20
+                        RecordArmButton {
+                            implicitWidth: 24; implicitHeight: 20
                             objectName: "arm" + header.index
-                            active: header.armed
-                            activeColour: Theme.record
+                            armed: header.armed
+                            safe: edit.session.recordSafes[header.index] === true
+                            padlockName: "editRecordSafe" + header.index
                             available: edit.shell.engineAlive
                             onClicked: (m) => edit.shell.armClick(header.index, m.modifiers,
                                                                   edit.session.selectedTracksFor(header.index))
@@ -793,7 +920,30 @@ Item {
         sourceComponent: TrackListWindow {
             objectName: "trackListWindow"
             views: trackListLoader.views
+            session: edit.session
+            shell: edit.shell
             mover: trackListLoader
         }
+    }
+
+    // The inputs an audio track records from, under the header's button.
+    Loader {
+        id: inputPickerHost
+        objectName: "editInputPickerHost"
+        anchors.fill: parent
+        z: 50
+        active: edit.io !== null
+        sourceComponent: InputPicker { io: edit.io; notice: true }
+    }
+
+    // The bus an Out button picks, as in the Mix window.
+    // Loaded only while open, so the Mix window's chooser (same item names)
+    // is the only one there is the rest of the time.
+    Loader {
+        objectName: "editSendChooserHost"
+        anchors.fill: parent
+        z: 51
+        active: edit.visible && edit.sends !== null && edit.sends.chooserOpen
+        sourceComponent: SendChooser { sends: edit.sends }
     }
 }

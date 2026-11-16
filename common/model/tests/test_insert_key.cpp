@@ -238,7 +238,7 @@ int test_codec_window_and_file() {
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
-    CHECK(l.file_version == kFormatVersion && kFormatVersion == 26);
+    CHECK(l.file_version == kFormatVersion && kFormatVersion >= 26);
     CHECK(same_document(l.snapshot, r.h.current()));
     std::string again;
     CHECK(serialize(l.snapshot, WriteInfo{"test", 1}, again, error) && again == file);
@@ -246,7 +246,7 @@ int test_codec_window_and_file() {
     // A version 25 file holds no key: it opens unkeyed, and one that
     // claims the key is not a version 25 file.
     std::string old = file;
-    old.replace(old.find("\"sonora_session\": 26"), 20, "\"sonora_session\": 25");
+    old.replace(old.find("\"sonora_session\": 29"), 20, "\"sonora_session\": 25");
     Loaded nope;
     CHECK(!deserialize(old, nope, le));
     CHECK(mentions(le.text(), "version 25 does not define"));
@@ -254,7 +254,7 @@ int test_codec_window_and_file() {
     CHECK(r.h.undo());
     CHECK(serialize(r.h.current(), WriteInfo{"test", 1}, unkeyed, error));
     CHECK(unkeyed.find("key_bus") == std::string::npos);
-    unkeyed.replace(unkeyed.find("\"sonora_session\": 26"), 20, "\"sonora_session\": 25");
+    unkeyed.replace(unkeyed.find("\"sonora_session\": 29"), 20, "\"sonora_session\": 25");
     Loaded v25;
     CHECK(deserialize(unkeyed, v25, le));
     CHECK(v25.snapshot.edit->tracks[0]->inserts[0].key_bus == 0);

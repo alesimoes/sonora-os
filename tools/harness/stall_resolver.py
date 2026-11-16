@@ -104,6 +104,11 @@ def _recently_tried(sv, fid, now):
 
 
 def _why(sv, tid):
+    # The scheduler's reason of the last tick is current; an event may be
+    # hours old (a claim_denied from before the task's QA, 2026-11-14).
+    now = (getattr(sv.o, "last_why", None) or {}).get(tid)
+    if now:
+        return f"scheduler: {now}"
     for e in sv.o.store.events(tid, limit=60):
         if e.get("kind") in ("claim_denied", "pre_pr_failed", "launch_failed",
                              "run_failed", "reserve_failed", "retry_later"):
@@ -160,7 +165,10 @@ REPLAN_BRIEF = (
     "When you finish, the daemon applies it: the old unfinished slices "
     "close, the plan's tasks start (start_from may name an old sub-branch "
     "to keep its commits) and the lead distributes them. Nothing is left "
-    "to build (already on main): write it with \"tasks\": []. An "
+    "to build (already on main): write it with \"tasks\": [] and "
+    "\"closure\": {{\"item\": <the planning/progress.json item id>, "
+    "\"open_parts\": []}}; an empty plan that leaves an open catalogue "
+    "item uncited, or lists open parts, is rejected. An "
     "unchanged plan file means you found nothing to change, and the "
     "feature then waits on the owner. A blocked slice under finished ones "
     "holds the whole feature (its integrator waits for every slice): "

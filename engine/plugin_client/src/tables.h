@@ -16,6 +16,8 @@ enum class LastSubmit : uint8_t {
     Busy,       // the host was still on an older block
 };
 
+inline constexpr uint64_t kExcusedBit = uint64_t(1) << 32;
+
 // A counter the audio thread alone writes and the control thread reads.
 struct RtCounter {
     std::atomic<uint64_t> value{0};
@@ -47,8 +49,13 @@ struct PluginClient::Slot {
     // (current_instance is a control-thread word; auditor L1 on PR #49).
     std::atomic<uint32_t> removed{0};
     std::atomic<uint32_t> streak{0};
+    // Reconfigure (host_control.h, rt-engineer M4 on PR #51): 0, or
+    // kExcusedBit | the latency_generation the excuse was given under. One
+    // word, so the audio thread's set and clear and the control thread's
+    // clear on the kill never see half of it.
+    std::atomic<uint64_t> excused{0};
     RtCounter submitted, collected, misses, busy_skips, nonfinite_samples, nonfinite_blocks,
-        params_refused, budget_waits, resync_deferred, frame_mismatches;
+        params_refused, budget_waits, resync_deferred, frame_mismatches, excused_misses;
 
     bool in_use = false;  // control thread only
 };
