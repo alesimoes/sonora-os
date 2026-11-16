@@ -37,6 +37,8 @@ public:
     int connect_inputs_in_order() override;
     int connected_input_count() const override;
     bool input_connected(uint32_t index) const override;
+    int connect_outputs_in_order() override;
+    int connected_output_count() const override;
     bool choose_capture_device(const std::string& device) override;
     void deactivate() noexcept override;
 

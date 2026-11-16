@@ -30,6 +30,12 @@ namespace sonora {
 // channel's input the engine track's own.
 model::Snapshot engine_document(const Session& session);
 
+// The same, with only the first `tracks` engine tracks given a model track.
+// A new session starts with none (session.empty_default): the engine's
+// tracks are its record slots, sized at construction for the audio thread,
+// and a track the operator makes later records into the slot of its input.
+model::Snapshot engine_document(const Session& session, std::size_t tracks);
+
 // Places `relative_path` (from `session_dir`) on the track at display index
 // `track`, at the file's TimeReference, overwriting what is beneath it, as
 // an imported source. Refused, naming both rates, if the file is not at the
