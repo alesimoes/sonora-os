@@ -196,6 +196,7 @@ void encode(const Hello& m, std::string& out) {
     w.list(m.capabilities);
     w.u32(m.input_count);
     w.u32(m.output_count);
+    w.list(m.output_names);
 }
 
 void encode(const CommandRequest& m, std::string& out) {
@@ -406,12 +407,16 @@ bool decode(std::string_view bytes, Hello& out, std::string& error) {
         !r.u32(m.state_layout_version) || !r.u32(m.sample_rate) ||
         !r.u32(m.buffer_frames) || !r.u32(m.track_count) || !r.list(m.track_names) ||
         !r.list(m.implemented_commands) || !r.list(m.capabilities) || !r.u32(m.input_count) ||
-        !r.u32(m.output_count) || !r.done()) {
+        !r.u32(m.output_count) || !r.list(m.output_names) || !r.done()) {
         return false;
     }
     if (m.track_names.size() != m.track_count) {
         return r.fail("hello names " + std::to_string(m.track_names.size()) +
                       " tracks but counts " + std::to_string(m.track_count));
+    }
+    if (m.output_names.size() != m.output_count) {
+        return r.fail("hello names " + std::to_string(m.output_names.size()) +
+                      " outputs but counts " + std::to_string(m.output_count));
     }
     out = std::move(m);
     return true;

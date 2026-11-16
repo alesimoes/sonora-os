@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "sonora/model/insert_key.h"
+#include "sonora/model/routing_ops.h"
 #include "sonora/model/model.h"
 #include "sonora/model/op_variant.h"
 
@@ -574,14 +575,15 @@ struct SetOutput {
 // --- hardware output paths (ADR-0060) ---------------------------------------
 
 // Undoable: names aux bus `bus` and makes it the output path playing on the
-// device's output pair `first`, `first` + 1 (from 0, even), or an ordinary
-// aux bus again when `first` is kNoHardwareOut. A path's output is the
-// interface, so it leaves any bus it fed. Refused for a pair another path
-// or the Master (SetMonitorBus) already plays on.
+// device's outputs from `first` (from 0, any channel) over `width`, 1 or 2,
+// or an ordinary aux bus again when `first` is kNoHardwareOut. A path's
+// output is the interface, so it leaves any bus it fed. It makes an implicit
+// path explicit. Paths may overlap one another and the Master (ADR-0265).
 struct SetBusPath {
     Id bus = 0;
     std::string name;
     std::uint16_t first = kNoHardwareOut;
+    std::uint8_t width = 2;
 };
 
 // --- automation (ADR-0027) --------------------------------------------------
@@ -680,7 +682,8 @@ using PlaylistOp = std::variant<AddPlaylist, SetActivePlaylist, DuplicatePlaylis
 using InsertOp = std::variant<AddInsert, RemoveInsert, MoveInsert, SetInsertActive,
                               ReplaceInsert, SetInsertBypass, SetInsertParams, SetInsertState>;
 using MixOp = std::variant<SetMix, AddBus, RemoveBus, AddSend, RemoveSend, SetSendMix, SetBusMix,
-                           SetOutput, EditAutomation, SetBusPath, SetInsertKey>;
+                           SetOutput, EditAutomation, SetBusPath, SetInsertKey,
+                           RouteToHardware>;
 using GroupOp = std::variant<SetGroup, RemoveGroup, SetVca, RemoveVca, SetVcaMix, SetFolder,
                              RemoveFolder>;
 using MidiOp = std::variant<AddMidiSource, PlaceMidiRegion, EditMidi, SetMidiRouting>;

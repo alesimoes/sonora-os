@@ -17,6 +17,7 @@ set(SONORA_MODEL_SOURCES
   src/apply_insert.cpp
   src/apply_mix.cpp
   src/apply_insert_key.cpp
+  src/apply_routing.cpp
   src/apply_group.cpp
   src/apply_midi.cpp
   src/arrangement.cpp
@@ -51,6 +52,7 @@ set(SONORA_MODEL_SOURCES
   src/replication.cpp
   src/session_file.cpp
   src/session_file_key.cpp
+  src/session_file_paths.cpp
   src/session_file_record_safe.cpp
   src/session_key.cpp
   src/session_template.cpp
@@ -126,6 +128,10 @@ add_test(NAME model_routing COMMAND test_model_routing)
 add_executable(test_model_output_paths tests/test_output_paths.cpp)
 target_link_libraries(test_model_output_paths PRIVATE sonora_model_audited)
 add_test(NAME model_output_paths COMMAND test_model_output_paths)
+# Direct hardware outputs (ADR-0265).
+add_executable(test_model_direct_hw_outputs tests/test_direct_hw_outputs.cpp)
+target_link_libraries(test_model_direct_hw_outputs PRIVATE sonora_model_audited)
+add_test(NAME model_direct_hw_outputs COMMAND test_model_direct_hw_outputs)
 # Aux and Master inserts (ADR-0244).
 add_executable(test_model_strip_inserts tests/test_strip_inserts.cpp)
 target_link_libraries(test_model_strip_inserts PRIVATE sonora_model_audited)

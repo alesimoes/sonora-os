@@ -80,6 +80,7 @@ bool Applier::operator()(const RemoveBus& op) {
     auto edit = std::make_shared<EditState>(*before_.edit);
     edit->buses.erase(edit->buses.begin() + static_cast<std::ptrdiff_t>(b));
     clear_keys(*edit, op.bus);
+    prune_implicit_paths(*edit, before_.mix);
     after_ = before_;
     after_.edit = std::move(edit);
     return true;
@@ -255,6 +256,7 @@ bool Applier::operator()(const SetOutput& op) {
         }
         edit->buses[b].output = op.output;
     }
+    prune_implicit_paths(*edit, before_.mix);
     after_ = before_;
     after_.edit = std::move(edit);
     return true;
@@ -266,28 +268,20 @@ bool Applier::operator()(const SetBusPath& op) {
     if (!detail::valid_text(op.name) || op.name.empty() || op.name.size() > 64) {
         return fail("an output path's name is 1 to 64 characters of valid UTF-8");
     }
-    if (op.first != kNoHardwareOut) {
-        if (op.first % 2 != 0 || op.first + 1 >= kMaxOutputChannels) {
-            return fail("an output path is a pair of outputs from an odd number: 1-2, 3-4"
-                        " ... up to " + str(static_cast<std::uint64_t>(kMaxOutputChannels)));
-        }
-        const auto& master = before_.mix.bus.outputs;
-        if (in_pair(op.first, master[0]) || in_pair(op.first, master[1])) {
-            return fail("the Master plays on outputs " + std::to_string(master[0] + 1u) + " and " +
-                        std::to_string(master[1] + 1u) + "; pick another pair");
-        }
-        for (const Bus& other : before_.edit->buses) {
-            if (other.id != op.bus && other.hardware == op.first) {
-                return fail("outputs " + std::to_string(other.hardware + 1u) + " and " +
-                            std::to_string(other.hardware + 2u) + " already carry the path \"" +
-                            other.name + "\"");
-            }
-        }
+    if (op.width < 1 || op.width > 2) return fail("an output path is 1 or 2 outputs wide");
+    // Another path or the Master on the same channels is no refusal: the
+    // engine adds them (ADR-0265).
+    if (op.first != kNoHardwareOut && op.first + op.width > kMaxOutputChannels) {
+        return fail("an output path plays on outputs 1 to " +
+                    str(static_cast<std::uint64_t>(kMaxOutputChannels)));
     }
     auto edit = std::make_shared<EditState>(*before_.edit);
     Bus& bus = edit->buses[b];
     bus.name = op.name;
     bus.hardware = op.first;
+    bus.hardware_width = op.first == kNoHardwareOut ? 2 : op.width;
+    // Naming a path in I/O Setup keeps it, used or not.
+    bus.implicit = false;
     // A path ends at the interface, so it leaves the bus it fed.
     if (op.first != kNoHardwareOut) bus.output = kMasterOutput;
     after_ = before_;

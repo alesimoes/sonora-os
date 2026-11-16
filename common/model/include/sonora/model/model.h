@@ -676,11 +676,13 @@ struct Send {
 // of an aux bus.
 inline constexpr Id kMasterOutput = 0;
 
-// A hardware output path (ADR-0060, session format 25): an aux bus whose
-// return plays on the device's output pair `hardware`, `hardware` + 1
-// (counted from 0, always even), instead of feeding the Master. The model
-// does not know how many outputs the device has; the engine says so in Hello
-// and plays a pair past them nowhere.
+// A hardware output path (ADR-0060, session format 25; ADR-0265, format 30):
+// an aux bus whose return plays on the device's outputs from `hardware`
+// (counted from 0, any channel) over `hardware_width` channels, 1 or 2,
+// instead of feeding the Master. Paths may overlap one another and the
+// Master's pair; the engine adds them. The model does not know how many
+// outputs the device has; the engine says so in Hello and plays a channel
+// past them nowhere.
 inline constexpr std::uint16_t kNoHardwareOut = 0xFFFF;
 inline constexpr std::uint16_t kMaxOutputChannels = 64;
 
@@ -697,6 +699,13 @@ struct Bus {
     // kNoHardwareOut, or the first channel of the pair this bus plays on;
     // `output` is then the Master and not followed (ADR-0060).
     std::uint16_t hardware = kNoHardwareOut;
+    // 1 (mono: the return folds to (L+R) x 0.7071) or 2; meaningful only on
+    // a path (ADR-0265).
+    std::uint8_t hardware_width = 2;
+    // Made by RouteToHardware, hidden from the aux strips and I/O Setup, and
+    // removed when nothing uses it; SetBusPath makes it explicit. Only a
+    // path is implicit.
+    bool implicit = false;
     // The return's lanes, as a track's AutomationLanes: Volume, Pan, Mute
     // and its sends' (ADR-0027 §9).
     std::vector<std::shared_ptr<const AutomationLane>> automation;
