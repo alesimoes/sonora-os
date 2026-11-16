@@ -35,6 +35,16 @@ Item {
     readonly property var info: inserts !== null ? inserts.panelSlotInfo : ({})
     readonly property var editor: inserts !== null ? inserts.panelEditor : ({})
 
+    // The engine computes the spectrum only for an editor that is on screen:
+    // a hidden or minimised window stops it.
+    Binding {
+        target: panelRoot.inserts
+        property: "graphsVisible"
+        when: panelRoot.inserts !== null
+        value: panelRoot.visible && panelRoot.inserts !== null && panelRoot.inserts.panelOpen
+               && panelRoot.Window.visibility !== Window.Minimized && panelRoot.Window.visibility !== Window.Hidden
+    }
+
     // Behind the panel: a click closes it, the mixer stays visible.
     MouseArea {
         anchors.fill: parent
@@ -202,12 +212,73 @@ Item {
             readonly property string tstate: panelRoot.inserts !== null ? panelRoot.inserts.telemetryState : "none"
             visible: meters.length > 0 || curves.length > 0
             height: visible ? implicitHeight : 0
+            readonly property string graphKind: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphKind : "none"
+            readonly property var graph: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphData : ({})
+            readonly property var graphCurve: graphKind !== "none" && panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] !== undefined
+                                              ? panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] : []
 
+            // The shared response graphs (ADR-0272): they replace the plain
+            // curve of the same plugin and the gain reduction bar.
+            FrequencyResponseView {
+                objectName: "frequencyResponse"
+                visible: telemetry.graphKind === "frequency"
+                width: telemetry.width
+                height: visible ? Math.max(160, Math.min(240, Math.round(width * 0.43))) : 0
+                curve: telemetry.graphCurve
+                nodes: panelRoot.inserts.panelNodes
+                spectrumPre: telemetry.graph.spectrumPre !== undefined ? telemetry.graph.spectrumPre : []
+                spectrumPost: telemetry.graph.spectrumPost !== undefined ? telemetry.graph.spectrumPost : []
+                emptyText: telemetry.tstate === "stopped" ? "the plugin stopped publishing" : "waiting for the plugin"
+                onNodeMoved: (n, hz, db) => panelRoot.inserts.graphNodeMove(n, hz, db)
+                onNodeReleased: panelRoot.inserts.graphNodeEnd()
+                onNodeWheel: (n, steps) => panelRoot.inserts.graphNodeWheel(n, steps)
+                onNodeToggled: (n) => panelRoot.inserts.graphNodeToggle(n)
+                onNodeReset: (n) => panelRoot.inserts.graphNodeReset(n)
+            }
+            Row {
+                objectName: "dynamicsGraphs"
+                visible: telemetry.graphKind === "transfer"
+                spacing: 8
+                TransferCurveView {
+                    objectName: "transferCurve"
+                    curve: telemetry.graphCurve
+                    live: telemetry.graph.live === true
+                    hasLevel: telemetry.graph.hasIn === true && telemetry.graph.hasOut === true
+                    inDb: telemetry.graph.in !== undefined ? telemetry.graph.in : -60
+                    outDb: telemetry.graph.out !== undefined ? telemetry.graph.out : -60
+                    thresholdAvailable: panelRoot.inserts.panelThreshold.available === true
+                    threshold: panelRoot.inserts.panelThreshold.value !== undefined ? panelRoot.inserts.panelThreshold.value : -20
+                    thresholdMin: panelRoot.inserts.panelThreshold.min !== undefined ? panelRoot.inserts.panelThreshold.min : -60
+                    thresholdMax: panelRoot.inserts.panelThreshold.max !== undefined ? panelRoot.inserts.panelThreshold.max : 0
+                    kneeAvailable: panelRoot.inserts.panelThreshold.kneeAvailable === true
+                    knee: panelRoot.inserts.panelThreshold.knee !== undefined ? panelRoot.inserts.panelThreshold.knee : 0
+                    emptyText: telemetry.tstate === "stopped" ? "the plugin stopped publishing" : "waiting for the plugin"
+                    onThresholdMoved: (db, fine) => panelRoot.inserts.graphThresholdMove(db, fine)
+                    onThresholdReleased: panelRoot.inserts.graphNodeEnd()
+                }
+                GainReductionMeter {
+                    objectName: "grMeter"
+                    visible: telemetry.graph.hasGr === true
+                    valid: visible
+                    value: telemetry.graph.gr !== undefined ? telemetry.graph.gr : 0
+                }
+            }
+            Item {
+                visible: telemetry.graphKind === "transfer" && telemetry.graph.hasGr === true
+                width: telemetry.width
+                height: visible ? 72 : 0
+                GainReductionHistory {
+                    objectName: "grHistory"
+                    anchors.right: parent.right
+                    history: telemetry.graph.grHistory !== undefined ? telemetry.graph.grHistory : []
+                }
+            }
             Repeater {
                 model: telemetry.curves
                 CurveView {
                     required property var modelData
                     objectName: "curve_" + modelData.id
+                    visible: telemetry.graphKind === "none" || modelData.id !== panelRoot.inserts.panelGraphCurve
                     width: telemetry.width
                     title: modelData.name
                     xUnit: modelData.xUnit
@@ -227,6 +298,7 @@ Item {
                 MeterBar {
                     required property var modelData
                     objectName: "meter_" + modelData.id
+                    visible: !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                     width: telemetry.width
                     label: modelData.kind === "gain_reduction" ? "GR" : modelData.kind === "input" ? "IN"
                            : modelData.kind === "output" ? "OUT" : modelData.name
