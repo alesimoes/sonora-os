@@ -80,11 +80,36 @@ int main() {
     {  // media copy on a real WAV, and the missing-file error naming it
         PtxDocument d = doc_with("kick.wav");
         std::string err;
-        CHECK(copy_ptx_media(d, (root / "in").string(), (root / "out" / "Audio Files").string(), err));
+        ConversionReport crep;
+        CHECK(copy_ptx_media(d, (root / "in").string(), (root / "out" / "Audio Files").string(), crep, err));
+        CHECK(crep.dropped.empty());
         CHECK(fs::is_regular_file(root / "out" / "Audio Files" / "kick.wav"));
         PtxDocument m = doc_with("nope.wav");
-        CHECK(!copy_ptx_media(m, (root / "in").string(), (root / "out2").string(), err));
-        CHECK(err.find("nope.wav") != std::string::npos);
+        CHECK(copy_ptx_media(m, (root / "in").string(), (root / "out2").string(), crep, err));
+        CHECK(m.sources.empty() && m.tracks.size() == 1 && m.tracks[0].regions.empty());
+        CHECK(crep.dropped.size() == 1 && crep.dropped[0] == "Missing audio: nope.wav (1 clip skipped)");
+    }
+    {  // one present and one missing source: the present clip imports, the report names the other
+        PtxDocument d = doc_with("gone.wav");
+        d.sources.push_back({"snare", "kick.wav", 4800});
+        PtxRegion r;
+        r.source_index = 1;
+        r.start_samples = 2000;
+        r.length_samples = 500;
+        d.tracks[0].regions.push_back(r);
+        d.tracks[0].regions.push_back(d.tracks[0].regions[0]);  // second clip of the missing file
+        FakePtxReader fr;
+        fr.doc = d;
+        const fs::path dest = root / "partial" / "s.sonora";
+        fs::create_directories(dest.parent_path());
+        sonora::model::Snapshot s;
+        ConversionReport rep;
+        std::string err;
+        CHECK(ptx_import_with(&fr, (root / "in" / "a.ptx").string(), dest.string(), s, rep, err));
+        CHECK(s.edit->tracks.size() == 1);
+        CHECK(s.sources->sources.size() == 1);
+        CHECK(has(rep.dropped, "Missing audio: gone.wav (2 clips skipped)"));
+        CHECK(fs::is_regular_file(root / "partial" / "Audio Files" / "kick.wav"));
     }
     {  // glue: fake reader to a session with a copied Audio Files/ entry
         FakePtxReader r;
@@ -107,7 +132,7 @@ int main() {
         CHECK(!ptx_import_with(nullptr, "a.ptx", (root / "x.sonora").string(), s, rep, err));
         CHECK(err.find("no .ptx reader") != std::string::npos);
     }
-    {  // reader failure and missing media are errors
+    {  // reader failure is an error
         FakePtxReader r;
         r.succeed = false;
         sonora::model::Snapshot s;
@@ -116,10 +141,11 @@ int main() {
         CHECK(!ptx_import_with(&r, "a.ptx", (root / "y.sonora").string(), s, rep, err));
         CHECK(err == "fake failure");
         r.succeed = true;
-        r.doc = doc_with("gone.wav");
-        CHECK(!ptx_import_with(&r, (root / "in" / "a.ptx").string(), (root / "y.sonora").string(), s,
-                               rep, err));
-        CHECK(err.find("gone.wav") != std::string::npos);
+        r.doc = doc_with("gone.wav");  // every file missing still imports, with the report
+        CHECK(ptx_import_with(&r, (root / "in" / "a.ptx").string(), (root / "y.sonora").string(), s,
+                              rep, err));
+        CHECK(has(rep.dropped, "Missing audio: gone.wav (1 clip skipped)"));
+        CHECK(s.edit->tracks.size() == 1);
     }
     fs::remove_all(root);
     return fails ? 1 : 0;

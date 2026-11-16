@@ -36,7 +36,7 @@ bool ptx_import_with(PtxReader* reader, const std::string& in, const std::string
     }
     const fs::path folder = fs::absolute(fs::path(dest)).parent_path();
     const fs::path session_dir = fs::absolute(fs::path(in)).parent_path();
-    if (!copy_ptx_media(doc, session_dir.string(), (folder / "Audio Files").string(), error))
+    if (!copy_ptx_media(doc, session_dir.string(), (folder / "Audio Files").string(), report, error))
         return false;
     return map_ptx_document(doc, 0, snap, report, error) &&
            write_session(dest, snap, report, error);
