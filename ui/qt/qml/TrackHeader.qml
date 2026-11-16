@@ -23,12 +23,12 @@ Rectangle {
     readonly property bool showInserts: large && (views & 2) !== 0
     readonly property bool showSends: large && (views & 4) !== 0
     readonly property bool showFader: large && (views & 8) !== 0
-    readonly property int chipsY: 21
-    readonly property int controlsY: !roomy ? height - 22
-        : large ? chipsY + (showChips ? 22 : 0) : height - 22
+    readonly property int chipsY: 22
+    readonly property int controlsY: !roomy ? height - 21
+        : large ? chipsY + (showChips ? 21 : 0) : height - 21
     readonly property int faderY: controlsY + 22
-    readonly property int insertsY: faderY + (showFader ? 16 : 0)
-    readonly property int sendsY: insertsY + (showInserts ? 18 : 0)
+    readonly property int insertsY: faderY + (showFader ? 13 : 0)
+    readonly property int sendsY: insertsY + (showInserts ? 16 : 0)
     readonly property string kind: row.kind !== undefined ? row.kind : "audio"
     readonly property bool stereo: (row.channels || 1) >= 2
     readonly property real bandWidth: width - 2 * Theme.space3 - 8
@@ -89,7 +89,7 @@ Rectangle {
     KindBadge {
         objectName: "kindBadge" + header.index
         visible: header.roomy
-        x: Theme.space3; y: Theme.space2 - 1
+        x: Theme.space3; y: 2
         kind: header.kind
         stereo: header.stereo
     }
@@ -97,7 +97,7 @@ Rectangle {
         id: headerName
         objectName: "trackName" + header.index
         x: Theme.space3 + (header.roomy ? Theme.kindBadgeSize + Theme.space1 : 0)
-        y: Theme.space2
+        y: header.roomy ? 2 : Theme.space2
         // Gives way first: the buttons after it keep their labels. From
         // Medium height it has the row to itself, up to the playlist menu.
         width: Math.max(0, (header.roomy ? playlistSelector.x : inButton.x) - Theme.space1 - x)
@@ -147,7 +147,7 @@ Rectangle {
         visible: header.showChips && info !== null && info.audio === true
         x: header.roomy ? Theme.space3 : outButton.x - Theme.space1 - width
         y: header.roomy ? header.chipsY : Theme.space2 - 2
-        width: Math.min(implicitWidth, header.roomy ? 84 : 48); implicitHeight: 20
+        width: visible ? Math.min(implicitWidth, header.roomy ? 84 : 48) : 0; implicitHeight: 20
         io: owner.io
         row: header.index
         onPickRequested: (at, r) => header.inputPickRequested(at, r)
@@ -157,7 +157,7 @@ Rectangle {
         objectName: "editTrackOutput" + header.index
         compact: true
         visible: header.showChips && info !== null && info.sends === true
-        x: header.roomy ? inButton.x + (inButton.visible ? inButton.width + Theme.space1 : 0)
+        x: header.roomy ? (inButton.visible ? inButton.x + inButton.width + Theme.space1 : Theme.space3)
                         : playlistSelector.x - Theme.space1 - width
         y: header.roomy ? header.chipsY : Theme.space2 - 2
         width: Math.min(implicitWidth, header.roomy ? 96 : 58); implicitHeight: 20
@@ -272,19 +272,19 @@ Rectangle {
         objectName: "headerFader" + header.index
         visible: header.showFader
         x: Theme.space3; y: header.faderY
-        width: header.bandWidth; height: 14
+        width: header.bandWidth; height: 10
         readonly property real db: owner.session.gains[header.index] || 0
         readonly property real pos: Math.max(0, Math.min(1, owner.session.faderPosition(db)))
         Rectangle {
-            x: 0; y: 5; width: parent.width; height: 4; radius: 2
+            x: 0; y: 3; width: parent.width; height: 4; radius: 2
             color: Theme.sunken; border.color: Theme.borderSubtle
         }
         Rectangle {
-            x: 0; y: 5; width: miniFader.pos * parent.width; height: 4; radius: 2
+            x: 0; y: 3; width: miniFader.pos * parent.width; height: 4; radius: 2
             color: Theme.accent
         }
         Rectangle {
-            x: miniFader.pos * (parent.width - width); y: 1; width: 8; height: 12; radius: 2
+            x: miniFader.pos * (parent.width - width); y: 0; width: 8; height: 10; radius: 2
             color: faderArea.pressed ? Theme.hover : Theme.raised
             border.color: Theme.borderStrong
         }

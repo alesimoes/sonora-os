@@ -12,7 +12,7 @@ Rectangle {
     property string label: ""
     signal clicked()
 
-    height: 16
+    height: 14
     radius: Theme.radiusSmall
     color: !info.present ? Theme.sunken
            : info.faulted ? Theme.alarmSurface
