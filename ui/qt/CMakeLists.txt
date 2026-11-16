@@ -114,6 +114,7 @@ target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp
+  src/insert_chooser.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/insert_editor_controller.h src/insert_editor_controller.cpp
   src/send_controller.h src/send_controller.cpp
