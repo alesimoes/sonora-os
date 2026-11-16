@@ -248,6 +248,35 @@ int the_output_button_reads_the_route_and_opens_the_chooser() {
     return 0;
 }
 
+// The header's compact buttons: an arrow and the value, never cut. Header
+// widths are min(implicit, 54 or 62), so the value fits when implicit <= 54, and
+// the words are in the hint.
+int compact_labels_fit_and_say_it_in_the_hint() {
+    Rig r;
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    for (int row : {0, kStereo}) {
+        QQuickItem* in = make(engine, "TrackInputButton.qml",
+                              {{"io", QVariant::fromValue(static_cast<QObject*>(&r.io))},
+                               {"row", row}, {"compact", true}});
+        CHECK(in != nullptr);
+        CHECK(in->property("implicitWidth").toDouble() <= 54);
+        CHECK(!in->property("text").toString().contains(QStringLiteral("In")));
+        CHECK(in->property("hint").toString().startsWith(QStringLiteral("Input: ")));
+        delete in;
+        QQuickItem* out = make(engine, "TrackOutputButton.qml",
+                               {{"io", QVariant::fromValue(static_cast<QObject*>(&r.io))},
+                                {"sends", QVariant::fromValue(static_cast<QObject*>(r.sends.get()))},
+                                {"row", row}, {"compact", true}});
+        CHECK(out != nullptr);
+        CHECK(out->property("implicitWidth").toDouble() <= 62);
+        CHECK(out->property("text").toString().endsWith(QStringLiteral("1-2")));
+        CHECK(out->property("hint").toString() == QStringLiteral("Output: Master 1-2"));
+        delete out;
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -257,6 +286,7 @@ int main(int argc, char** argv) {
     if (both_windows_read_one_model() != 0) return 1;
     if (a_take_in_progress_refuses_and_the_notice_holds() != 0) return 1;
     if (the_output_button_reads_the_route_and_opens_the_chooser() != 0) return 1;
+    if (compact_labels_fit_and_say_it_in_the_hint() != 0) return 1;
     std::printf("test_track_input_selector: all passed\n");
     return 0;
 }

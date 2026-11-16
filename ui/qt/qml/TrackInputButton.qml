@@ -11,7 +11,7 @@ SButton {
     id: btn
     property IoSetupModel io: null
     property int row: -1
-    // The header has no room for the arrow: the text is the whole label.
+    // The header is narrow: an arrow and the value, the words in the hint.
     property bool compact: false
     readonly property var info: io !== null && row >= 0 && row < io.tracks.length ? io.tracks[row] : null
     // "In 3-4" for an unrenamed pair, else the names the I/O Setup gave.
@@ -23,6 +23,9 @@ SButton {
             return "In " + (first + 1) + "-" + (first + 2)
         return info.inputText.replace(/ \+ /g, "+")
     }
+    // What follows the arrow in the header: the number or the names.
+    readonly property string value: label.replace(/^In /, "")
+    readonly property string hint: "Input: " + value
     signal pickRequested(Item at, int row)
 
     visible: info !== null && info.audio === true
@@ -30,6 +33,9 @@ SButton {
     alignLeft: true
     bold: false
     fontPx: Theme.textCaption
-    text: compact ? label : label + "  ▾"
+    elideMode: Text.ElideMiddle
+    text: compact ? "\u2192 " + value : label + "  ▾"
+    Accessible.name: hint
+    Hint { text: btn.compact ? btn.hint : "" }
     onClicked: pickRequested(btn, row)
 }

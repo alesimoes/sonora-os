@@ -13,6 +13,8 @@ SButton {
     property SendModel sends: null
     property IoSetupModel io: null
     property int row: -1
+    // The header is narrow: an arrow and the value, the words in the hint.
+    property bool compact: false
     readonly property var info: sends !== null && row >= 0 && row < sends.strips.length
                                 ? sends.strips[row] : null
     // "Out 1-2" for the Master on its pair, else "Out " and the bus name.
@@ -23,10 +25,16 @@ SButton {
         return "Out " + info.output
     }
 
+    readonly property string value: label.replace(/^Out /, "")
+    readonly property string hint: "Output: " + (info !== null && info.output === "Master" ? "Master " : "") + value
+
     visible: info !== null && info.sends === true
     alignLeft: true
     bold: false
     fontPx: Theme.textCaption
-    text: label
+    elideMode: Text.ElideMiddle
+    text: compact ? "\u21E5 " + value : label
+    Accessible.name: hint
+    Hint { text: btn.compact ? btn.hint : "" }
     onClicked: sends.openOutputChooser(row)
 }
