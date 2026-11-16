@@ -33,6 +33,7 @@ add_library(sonora_control STATIC
   src/engine_settings_commands.cpp
   src/audio_device_commands.cpp
   src/switchable_backend.cpp
+  src/output_names.cpp
   src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp

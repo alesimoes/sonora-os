@@ -25,6 +25,7 @@
 #include "sonora/engine_settings_store.h"
 #include "sonora/fake_backend.h"
 #include "sonora/session.h"
+#include "sonora/output_names.h"
 #include "sonora/switchable_backend.h"
 
 namespace {
@@ -165,6 +166,24 @@ void starts_with_no_device() {
     r = audio.report();
     CHECK(r.state == api::AudioDeviceState::Running && r.current == "UMC1820 Pro");
     CHECK(r.reason.empty() && r.refused.empty() && r.sample_rate == 48000);
+    // ADR-0265: one name per opened output, the device's own.
+    CHECK(r.output_names.size() == 2 && !r.output_names[0].empty() && !r.output_names[1].empty());
+}
+
+// The device's playback ports name the engine's outputs in channel order,
+// without the client prefix; past its ports, or with no device, "".
+void outputs_take_the_device_names() {
+    const std::vector<backend::PortInfo> playback = {
+        {"UMC1820 Pro", "UMC1820 Pro:playback_AUX1", 1, true},
+        {"UMC1820 Pro", "UMC1820 Pro:playback_AUX0", 0, true},
+        {"HDMI Out", "HDMI Out:playback_FL", 0, false},
+    };
+    const std::vector<std::string> umc = output_names_of(playback, "UMC1820 Pro", 3);
+    CHECK((umc == std::vector<std::string>{"playback_AUX0", "playback_AUX1", ""}));
+    CHECK((output_names_of(playback, "", 2) == std::vector<std::string>{"", ""}));
+    const std::vector<backend::PortInfo> one(playback.begin(), playback.begin() + 2);
+    CHECK((output_names_of(one, "UMC1820 Pro capture", 2) ==
+           std::vector<std::string>{"playback_AUX0", "playback_AUX1"}));
 }
 
 // The wiring layer's retry each housekeeping period: quiet while nothing
@@ -478,6 +497,7 @@ void a_late_list_is_announced() {
 
 int main() {
     devices_are_grouped();
+    outputs_take_the_device_names();
     starts_with_no_device();
     retried_until_the_server_comes();
     switch_while_running();

@@ -16,6 +16,7 @@ add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
   src/edge_ramp.cpp
+  src/path_sink.cpp
   src/click.cpp
   src/latency_probe.cpp
   src/track.cpp
@@ -99,6 +100,9 @@ add_test(NAME sends COMMAND test_sends)
 add_executable(test_routing tests/test_routing.cpp)
 target_link_libraries(test_routing PRIVATE sonora_core)
 add_test(NAME routing COMMAND test_routing)
+add_executable(test_direct_hw_outputs tests/test_direct_hw_outputs.cpp)
+target_link_libraries(test_direct_hw_outputs PRIVATE sonora_core)
+add_test(NAME direct_hw_outputs COMMAND test_direct_hw_outputs)
 # Insert chains on the returns and the Master, the returns' meters (ADR-0244).
 add_executable(test_strip_chains tests/test_strip_chains.cpp)
 target_link_libraries(test_strip_chains PRIVATE sonora_core)
