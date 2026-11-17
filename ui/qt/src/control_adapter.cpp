@@ -86,6 +86,7 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             case api::EventKind::Bounce: o.kind = EngineEventKind::Bounce; break;
             case api::EventKind::Render: o.kind = EngineEventKind::Render; break;
             case api::EventKind::PluginEditor: o.kind = EngineEventKind::PluginEditor; break;
+            case api::EventKind::LoopPreviewEnded: o.kind = EngineEventKind::LoopPreviewEnded; break;
             // The Preferences' device row's (device_sink_), not the shell's.
             case api::EventKind::AudioDevices: continue;
         }

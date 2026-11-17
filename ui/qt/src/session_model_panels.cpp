@@ -200,6 +200,12 @@ void SessionModel::setStepSequencerOpen(bool on) {
     emit stepSequencerOpenChanged();
 }
 
+void SessionModel::setLoopsOpen(bool on) {
+    if (on == loops_open_) return;
+    loops_open_ = on;
+    emit loopsOpenChanged();
+}
+
 void SessionModel::setBounceOpen(bool on) {
     if (on == bounce_open_) return;
     bounce_open_ = on;
