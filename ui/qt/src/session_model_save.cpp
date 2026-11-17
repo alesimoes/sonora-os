@@ -18,6 +18,7 @@
 #include "scene_item.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
+#include "session_listing.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/render.h"
@@ -418,6 +419,7 @@ bool SessionModel::finishSave(bool ok, const std::string& message, Written w, st
     save_generation_ = w.generation;
     saved_bytes_ = std::move(w.bytes);
     file_ = w.file;
+    unhide_session(sessions_dir_, file_);
     // An edit made while the engine wrote is not in the file.
     const bool edited_since = doc_.revision() != w.revision;
     // The file is on disk under the new name and id; the document follows

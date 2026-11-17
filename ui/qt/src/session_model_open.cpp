@@ -18,6 +18,7 @@
 #include "scene_item.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
+#include "session_listing.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/render.h"
@@ -240,16 +241,31 @@ QStringList session_roots(const QString& sessions, const QString& record) {
 
 QVariantList SessionModel::sessionList() const {
     QVariantList out;
+    const std::set<QString> hidden = hidden_sessions(sessions_dir_);
     for (const QString& root : session_roots(sessions_dir_, record_folder_)) {
         for (const SessionEntry& e : list_sessions(root)) {
+            // The open session is never hidden: the list must say where we are.
+            if (e.file != file_ && hidden.count(QFileInfo(e.file).absoluteFilePath()) != 0) continue;
+            const SessionSummary s = summarize_session(e.file);
             QVariantMap m;
             m.insert(QStringLiteral("name"), e.name);
             m.insert(QStringLiteral("file"), e.file);
+            m.insert(QStringLiteral("folder"), QFileInfo(e.file).absolutePath());
             m.insert(QStringLiteral("current"), e.file == file_);
+            m.insert(QStringLiteral("modified"), s.modified.toMSecsSinceEpoch());
+            m.insert(QStringLiteral("date"), s.modified.toString(QStringLiteral("yyyy-MM-dd HH:mm")));
+            m.insert(QStringLiteral("rate"), s.sample_rate);
+            m.insert(QStringLiteral("tracks"), s.tracks);
+            m.insert(QStringLiteral("missing"), s.missing_files);
+            m.insert(QStringLiteral("problem"), s.problem);
             out << m;
         }
     }
     return out;
+}
+
+bool SessionModel::removeFromSessionList(const QString& file) {
+    return hide_session(sessions_dir_, file);
 }
 
 bool SessionModel::openSession(const QString& file, bool discard) {
