@@ -1527,9 +1527,18 @@ Rectangle {
                     const n = root.session.trackCount
                     const frozen = root.session.selectedTrackFrozen
                     const render = root.shell.renderAvailable && !root.shell.renderRunning
+                    // ADR-0279: offered only by an engine announcing track.stereo_combine;
+                    // reading the selection too, since the fold follows it.
+                    const nSel = root.session.selectedTracks.length
+                    const fold = nSel > 0 ? root.session.stereoFold : ""
+                    const foldItems = !root.shell.stereoCombineAvailable ? [] : [
+                        { name: "trackCombineStereo", label: "Combine to Stereo", command: "track.combine_stereo", fold: "combine", on: fold === "combine" },
+                        { name: "trackSplitMono", label: "Split to Mono", command: "track.split_mono", fold: "split", on: fold === "split" }
+                    ]
                     return [
                         { name: "trackNew", label: "New…", command: "track.new", on: true },
                         { name: "trackDuplicate", label: "Duplicate", command: "track.duplicate", on: sel >= 0 },
+                    ].concat(foldItems, [
                         { name: "trackDelete", label: "Delete", command: "track.delete", on: sel >= 0 },
                         { name: "", label: "", command: "", on: false },
                         { name: "trackRename", label: "Rename…", command: "track.rename", on: sel >= 0 },
@@ -1547,7 +1556,7 @@ Rectangle {
                         // ADR-0087: one chosen insert, offered only by an engine that renders it.
                         { name: "trackProcessWith", label: "Process Selection With ▸", command: "track.process_selection", render: "with",
                           on: render && root.shell.renderInsertAvailable && sel >= 0 && !frozen && root.session.rangeOnSelectedTrack }
-                    ]
+                    ])
                 }
                 Item {
                     required property var modelData
@@ -1586,6 +1595,7 @@ Rectangle {
                                 return
                             }
                             trackMenu.visible = false
+                            if (modelData.fold) { root.session.foldStereo(modelData.fold); return }
                             // A render names the track and its range from the selection.
                             if (modelData.render) root.session.renderInPlace(modelData.render)
                             else root.shell.invoke(modelData.command, -1)

@@ -133,6 +133,10 @@ public:
                                                 kCapabilityRender, kCapabilityStems,
                                                 kCapabilityPluginEditor, kCapabilityPluginGraphs,
                                                 kCapabilityBounceSource};
+        // Refuses track.combine_stereo and track.split_mono with this reason,
+        // as the engine refuses one that would change audio (ADR-0279). The
+        // commands are announced beside kCapabilityStereoCombine only.
+        std::string stereo_combine_refusal;
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;
@@ -567,6 +571,7 @@ private:
     // restarts at the rate; the fake stands for the engine that comes back:
     // Hello's rate and an empty Untitled document at it.
     bool rate_switch_enabled_ = false;
+    bool stereo_combine_enabled_ = false;
     uint32_t rate_switches_ = 0;
     bool rate_switch_command(const CommandRequest& r, std::string& why);
 

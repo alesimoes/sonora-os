@@ -502,6 +502,13 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     rate_switch_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                      std::string(kCapabilityEngineRate)) != cfg_.capabilities.end();
     if (rate_switch_enabled_) hello_.implemented_commands.push_back(kCommandSwitchRate);
+    stereo_combine_enabled_ =
+        std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                  std::string(kCapabilityStereoCombine)) != cfg_.capabilities.end();
+    if (stereo_combine_enabled_) {
+        hello_.implemented_commands.push_back(kCommandCombineStereo);
+        hello_.implemented_commands.push_back(kCommandSplitMono);
+    }
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -1621,6 +1628,13 @@ void FakeEngine::handle(const std::string& bytes) {
             std::string why;
             const bool ok = loop_preview_command(r, why);
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
+        if (stereo_combine_enabled_ &&
+            (r.command == kCommandCombineStereo || r.command == kCommandSplitMono)) {
+            const bool ok = cfg_.stereo_combine_refusal.empty() && !r.argument.empty();
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed,
+                  ok ? "" : cfg_.stereo_combine_refusal);
             return;
         }
         if (rate_switch_enabled_ && r.command == kCommandSwitchRate) {

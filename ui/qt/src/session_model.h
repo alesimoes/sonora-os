@@ -135,6 +135,10 @@ class SessionModel : public QObject {
     // is what the render under way is doing, for the footer.
     Q_PROPERTY(bool selectedTrackFrozen READ selectedTrackFrozen NOTIFY editStateChanged)
     Q_PROPERTY(QString renderWhat READ renderWhat NOTIFY renderWhatChanged)
+    // Track > Combine to Stereo / Split to Mono (ADR-0279): "combine" when
+    // exactly two mono audio tracks are selected, "split" for one stereo audio
+    // track, "" otherwise.
+    Q_PROPERTY(QString stereoFold READ stereoFold NOTIFY editStateChanged)
     // Track > Process Selection With (ADR-0087) needs a range on the track.
     Q_PROPERTY(bool rangeOnSelectedTrack READ rangeOnSelectedTrack NOTIFY selectionChanged)
     // Every track the selection covers: the headers the Shift-click on R and I
@@ -681,6 +685,11 @@ public:
     // transport.set_post_roll. False, with the reason on the status line,
     // for text that is not a length; the engine's refusal comes back there.
     bool selectedTrackFrozen() const;
+    QString stereoFold() const;
+    // Sends track.combine_stereo ("combine") or track.split_mono ("split")
+    // with the selected tracks' ids. False, with the reason on the status
+    // line, when the selection is not one the entry is offered for.
+    Q_INVOKABLE bool foldStereo(const QString& what);
     QString renderWhat() const { return render_what_; }
     // "freeze", "commit", "unfreeze" or "process": the selected track (and
     // for "process" its selected range) sent to the engine as the matching
