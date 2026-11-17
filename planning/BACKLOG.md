@@ -3287,3 +3287,45 @@ Open, from today's reviews:
 - [ ] engine.rate.switch: clear a stale clock.force-rate when the engine starts; split engine/app/src/main.cpp and ui/qt/src/session_model.h in their own refactor PR (#899)
 - [ ] ui.import_foreign_session: per-file progress for .ptx media copy and a cancel for the worker (the library has no cancel hook) (#895)
 - [ ] ptx import: pair `X L` / `X R` names; playlist, volume and pan need AAF (#904)
+
+## Follow-ups (chore 2026-11-17)
+
+Done on 2026-11-16/17 (from the PR bodies):
+
+- [x] contract: bounce source, MP3 words, ADR-0263, protocol 90 (#882)
+- [x] ui.bounce_sources_mp3: bounce any source (main, bus, tracks), one file each, MP3 CBR/VBR (#886)
+- [x] contracts: direct hardware outputs, RouteToHardware, ADR-0265, protocol 91, format 30 (#884)
+- [x] routing.direct_hardware_outputs: tracks and buses route to any device output, engine and UI (#887)
+- [x] routing: a track on a mono sub-path of Main's outputs (Out 1 / Out 2) goes through Main (ADR-0265 amendment) (#920)
+- [x] ui.compact_toolbar: one 36 px icon toolbar replaces the transport and edit bars (#880)
+- [x] ui.usability_pass_1 so far: toolbar text edit modes and one status line (#891), Edit header (#892), dialogs Bounce, New Tracks, Preferences, inserts (#890), Mix strip sections (#931, replaces #893)
+- [x] ui: track selection by name, New Group dialog (Ctrl+G), Groups list, group send/submix, track drag reorder (#914)
+- [x] ui: track header In and Out, playlist as a menu (#876)
+- [x] ui.plugin_picker_filter_groups: insert picker shows plugins that fit the slot, grouped by category (#864)
+- [x] time.pitch.rest: pitch.edit command and pitched-region enable (#873)
+- [x] mixassist.workflow.rest: bus chains become AddInsert plan steps (#878)
+- [x] logic.loop_browser: loop browser with tempo-following preview (#885); Insert Loop stretches to session tempo (#930, #933)
+- [x] plugins.response-graphs slice A: contract, ADR-0272 (#924)
+- [x] plugins: every native processor's default reports 0 samples of latency (#919)
+- [x] stereo fold: any L/R marker in track names, clip edges up to 32 samples apart, AAF and ptx (#916)
+- [x] jack: engine outputs connect to the playback device in channel order (#912); startup grace before the stall watch (#929)
+- [x] plugins/format: bundle driver --state-param; eq and opto no longer waive the reset check (#926)
+- [x] drivers.sync.ltc.rest, engine part: LTC channel tap, sync runner, sync.ltc.set and the Sync window, protocol 79 (#855); the hardware line is below
+- [x] interchange.sessions.ptx.rest docs: ADR-0278 and libptformat packaging notes (#932)
+- [x] harness: the orchestrator daemon runs natively on Linux (#927); fix main red on Windows folder picker (#928)
+
+Open, from the PR bodies:
+
+- [ ] LTC on a UMC1820: decode/lock on an input, generated LTC read by an external reader, input-to-tick latency measured (ADR-0124 Unverified; drivers.sync.ltc.rest hardware part, #855)
+- [ ] ltc: default the Sync window's rate to the session's timecode rate (#855)
+- [ ] ltc: persist the LTC settings (Preferences or session) across engine restarts (#855)
+- [ ] ltc: compensate the chase for input ring age (#855)
+- [ ] routing.direct_hardware_outputs: engine/app passes the backend's port names into `Options::output_names`; SwitchableBackend::report() fills `output_names` on a device change (until then the UI shows "Out N") (#884)
+- [ ] ui: Bounce "Import into session" needs a small contract PR (wire field and engine path) (#890)
+- [ ] ui: Aux Output reads "Master" (engine label) instead of "Main" (#890)
+- [ ] ui: Edit header all-stereo 48-track frame is 19.1 ms, over a 60 Hz budget; add a peak cache or lane cull (#892)
+- [ ] ui: test_edit_header stereo scene needs a way to make a stereo track with regions (#892)
+- [ ] interchange.sessions.ptx.rest: pin libptformat hash (TODO in ADR-0278), file the upstream issue, GPL licence fit; waits on the owner (#932)
+- [ ] interchange/ptx/README says libptformat decodes Pro Tools 5 to 7 era files; the ADR matrix says 5 to 8; align (#932)
+- [ ] logic.loop_browser: real-engine stretch end to end, sha256 re-download of loop content, plan file planning/plans/logic.loop_browser.rest.md absent (#930, #933)
+- [ ] logic.loop_browser: refusal notice prefixes the text (verbatim substring) (#930)
