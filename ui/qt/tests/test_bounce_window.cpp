@@ -183,7 +183,7 @@ int bounce_window_over_the_fake_engine() {
     CHECK(model.notices().size() == base + 1 && model.notices().last().startsWith(QStringLiteral("Bounced to ")));
     CHECK(!model.statusText().contains(QStringLiteral("Bounced")));
     QQuickItem* result = named(win, QStringLiteral("bounceResult"));
-    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.wav")));
+    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.aiff")));
     QTest::qWait(2700);
     model.tick();
     CHECK(model.notices().size() == base + 1);

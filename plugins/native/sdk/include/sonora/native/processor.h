@@ -10,6 +10,7 @@
 
 #include "sonora/native/files.h"
 #include "sonora/native/param.h"
+#include "sonora/native/response.h"
 #include "sonora/native/ui_hints.h"
 #include "sonora/rt.h"
 
@@ -82,6 +83,12 @@ public:
     // What an editor draws beyond the table (ui_hints.h), or null: static
     // data, valid for the processor's lifetime.
     virtual const UiHints* ui_hints() const noexcept { return nullptr; }
+
+    // The analytic model of what this processor does to a signal, for its
+    // editor's graph (response.h, ADR-0272), or null: no graph. Static for
+    // the processor's lifetime and a pure function of a parameter copy, so
+    // a control thread evaluates it while process() runs.
+    virtual const ResponseModel* response() const noexcept { return nullptr; }
 
     virtual FileSlots* files() noexcept { return nullptr; }
     virtual const FileSlots* files() const noexcept { return nullptr; }

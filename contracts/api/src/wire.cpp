@@ -197,6 +197,7 @@ void encode(const Hello& m, std::string& out) {
     w.list(m.capabilities);
     w.u32(m.input_count);
     w.u32(m.output_count);
+    w.list(m.output_names);
 }
 
 void encode(const CommandRequest& m, std::string& out) {
@@ -366,34 +367,6 @@ bool encode(const PluginCatalog& m, std::string& out, std::string& error) {
     return true;
 }
 
-bool encode(const PluginTelemetry& m, std::string& out, std::string& error) {
-    if (m.meters.size() > kMaxPluginMeters || m.curves.size() > kMaxPluginCurves) {
-        error = "telemetry of " + std::to_string(m.meters.size()) + " meters and " +
-                std::to_string(m.curves.size()) + " curves, over the caps of " +
-                std::to_string(kMaxPluginMeters) + " and " + std::to_string(kMaxPluginCurves);
-        return false;
-    }
-    for (const auto& c : m.curves) {
-        if (c.size() > kMaxCurvePoints) {
-            error = "a curve of " + std::to_string(c.size()) + " points, over the cap of " +
-                    std::to_string(kMaxCurvePoints);
-            return false;
-        }
-    }
-    Writer w(out, Type::PluginTelemetry);
-    w.u64(m.insert);
-    w.u32(m.sequence);
-    w.u32(m.meter_mask);
-    w.u32(static_cast<uint32_t>(m.meters.size()));
-    for (float v : m.meters) w.f32(v);
-    w.u32(static_cast<uint32_t>(m.curves.size()));
-    for (const auto& c : m.curves) {
-        w.u32(static_cast<uint32_t>(c.size()));
-        for (float v : c) w.f32(v);
-    }
-    return true;
-}
-
 bool decode_hello_versions(std::string_view bytes, uint32_t& protocol_version,
                            uint32_t& state_layout_version, std::string& error) {
     Reader r(bytes, error);
@@ -403,16 +376,27 @@ bool decode_hello_versions(std::string_view bytes, uint32_t& protocol_version,
 bool decode(std::string_view bytes, Hello& out, std::string& error) {
     Reader r(bytes, error);
     Hello m;
-    if (!r.type(Type::Hello) || !r.u32(m.protocol_version) ||
-        !r.u32(m.state_layout_version) || !r.u32(m.sample_rate) ||
+    if (!r.type(Type::Hello) || !r.u32(m.protocol_version) || !r.u32(m.state_layout_version)) {
+        return false;
+    }
+    // A peer of another version is refused by its version, not by the
+    // first field whose shape changed since (output_names, protocol 96).
+    if (std::string v = version_mismatch(m.protocol_version, m.state_layout_version); !v.empty()) {
+        return r.fail(v);
+    }
+    if (!r.u32(m.sample_rate) ||
         !r.u32(m.buffer_frames) || !r.u32(m.track_count) || !r.list(m.track_names) ||
         !r.list(m.implemented_commands) || !r.list(m.capabilities) || !r.u32(m.input_count) ||
-        !r.u32(m.output_count) || !r.done()) {
+        !r.u32(m.output_count) || !r.list(m.output_names) || !r.done()) {
         return false;
     }
     if (m.track_names.size() != m.track_count) {
         return r.fail("hello names " + std::to_string(m.track_names.size()) +
                       " tracks but counts " + std::to_string(m.track_count));
+    }
+    if (m.output_names.size() != m.output_count) {
+        return r.fail("hello names " + std::to_string(m.output_names.size()) +
+                      " outputs but counts " + std::to_string(m.output_count));
     }
     out = std::move(m);
     return true;
@@ -658,38 +642,6 @@ bool decode(std::string_view bytes, PluginCatalog& out, std::string& error) {
             }
         }
         m.plugins.push_back(std::move(p));
-    }
-    if (!r.done()) return false;
-    out = std::move(m);
-    return true;
-}
-
-bool decode(std::string_view bytes, PluginTelemetry& out, std::string& error) {
-    Reader r(bytes, error);
-    PluginTelemetry m;
-    uint32_t meters = 0, curves = 0;
-    if (!r.type(Type::PluginTelemetry) || !r.u64(m.insert) || !r.u32(m.sequence) ||
-        !r.u32(m.meter_mask) || !r.count(meters, kMaxPluginMeters, "meters")) {
-        return false;
-    }
-    m.meters.resize(meters);
-    for (float& v : m.meters) {
-        if (!r.f32(v)) return false;
-        if (!std::isfinite(v)) return r.fail("a meter value that is not finite");
-    }
-    if ((m.meter_mask >> meters) != 0) {
-        return r.fail("a meter mask naming a meter past the " + std::to_string(meters) + " sent");
-    }
-    if (!r.count(curves, kMaxPluginCurves, "curves")) return false;
-    m.curves.resize(curves);
-    for (auto& c : m.curves) {
-        uint32_t points = 0;
-        if (!r.count(points, kMaxCurvePoints, "curve points")) return false;
-        c.resize(points);
-        for (float& v : c) {
-            if (!r.f32(v)) return false;
-            if (!std::isfinite(v)) return r.fail("a curve point that is not finite");
-        }
     }
     if (!r.done()) return false;
     out = std::move(m);

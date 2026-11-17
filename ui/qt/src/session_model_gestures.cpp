@@ -108,24 +108,14 @@ void SessionModel::selectTrack(int index) {
 }
 
 QList<int> SessionModel::selectedTracks() const {
-    const Selection& s = ctl_.selection();
-    const int n = static_cast<int>(ctl_.snapshot().edit->tracks.size());
     QList<int> out;
-    if (s.track < 0) return out;
-    for (int i = s.track; i < s.track + s.tracks && i < n; ++i) out << i;
+    for (const int i : ctl_.selected_tracks()) out << i;
     return out;
 }
 
 QList<int> SessionModel::selectedTracksFor(int track) const {
-    const Selection& s = ctl_.selection();
-    const int n = static_cast<int>(ctl_.snapshot().edit->tracks.size());
-    QList<int> out;
-    if (s.track >= 0 && s.covers(track)) {
-        for (int i = s.track; i < s.track + s.tracks && i < n; ++i) out << i;
-    } else {
-        out << track;
-    }
-    return out;
+    const QList<int> all = selectedTracks();
+    return all.contains(track) ? all : QList<int>{track};
 }
 
 void SessionModel::inputClick(int track, int modifiers) {

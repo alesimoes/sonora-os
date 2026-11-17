@@ -14,62 +14,6 @@ namespace sonora::ui {
 using namespace model;
 using namespace edit_detail;
 
-bool EditController::new_tracks(int count, std::string& why) {
-    // The tracks and the reorder that places them, in one compound.
-    constexpr int kMost = static_cast<int>(kMaxCompoundMembers) - 1;
-    if (count < 1 || count > kMost) {
-        why = "make 1 to " + std::to_string(kMost) + " tracks at a time";
-        return false;
-    }
-    const Snapshot& s = snapshot();
-    const auto& tracks = s.edit->tracks;
-    std::vector<std::string> names;
-    std::vector<std::uint16_t> inputs;
-    for (const auto& t : tracks) {
-        names.push_back(t->name);
-        const TrackMix* m = s.mix.find(t->id);
-        if (t->kind == TrackKind::Audio && m != nullptr && !m->input.empty()) {
-            inputs.push_back(m->input.front());
-        }
-    }
-    const auto has = [](const auto& list, const auto& v) {
-        return std::find(list.begin(), list.end(), v) != list.end();
-    };
-    std::vector<Member> members;
-    std::vector<Id> added;
-    int number = 1;
-    std::uint16_t input = 0;
-    for (int i = 0; i < count; ++i) {
-        std::string name;
-        do {
-            name = "Audio " + std::to_string(number++);
-        } while (has(names, name));
-        names.push_back(name);
-        while (has(inputs, input)) ++input;
-        inputs.push_back(input);
-        AddTrack a;
-        a.track = doc_.reserve_id();
-        a.playlist = doc_.reserve_id();
-        a.name = name;
-        a.playlist_name = name + ".01";
-        a.mix.input = {input};
-        added.push_back(a.track);
-        members.push_back(std::move(a));
-    }
-    const int n = static_cast<int>(tracks.size());
-    const int at = sel_.track >= 0 && sel_.track < n ? sel_.track + 1 : n;
-    if (at < n) {
-        std::vector<Id> order = track_order(*s.edit);
-        order.insert(order.begin() + at, added.begin(), added.end());
-        members.push_back(ReorderTracks{std::move(order)});
-    }
-    if (!submit(Compound{std::move(members), count == 1 ? "New Track" : "New Tracks"}, why)) {
-        return false;
-    }
-    select_track(at);
-    return true;
-}
-
 bool EditController::duplicate_track(int index, std::string& why) {
     const TrackEdit* t = track(index);
     if (t == nullptr) {
@@ -89,20 +33,42 @@ bool EditController::duplicate_track(int index, std::string& why) {
 }
 
 bool EditController::delete_track(int index, std::string& why) {
-    const TrackEdit* t = track(index);
+    return delete_tracks(index, 1, why);
+}
+
+bool EditController::delete_tracks(int first, int count, std::string& why) {
+    const TrackEdit* t = track(first);
     if (t == nullptr) {
-        why = no_track(index);
+        why = no_track(first);
         return false;
     }
-    if (!submit(RemoveTrack{t->id}, why)) return false;
+    const int n0 = static_cast<int>(snapshot().edit->tracks.size());
+    count = std::clamp(count, 1, n0 - first);
+    std::vector<Member> members;
+    for (int i = 0; i < count; ++i) members.push_back(RemoveTrack{track(first + i)->id});
+    // One track stays the plain RemoveTrack step; several are one compound,
+    // one undo, as one Delete on a selection is one gesture.
+    const bool ok = count == 1 ? submit(RemoveTrack{t->id}, why)
+                               : submit(Compound{std::move(members), "Delete Tracks"}, why);
+    if (!ok) return false;
     // The track that took its row, or the one above at the bottom; the
     // insertion point stays where it was.
     const int n = static_cast<int>(snapshot().edit->tracks.size());
     sel_.region = kNoId;
     sel_.start = sel_.end = sel_.insertion;
     sel_.tracks = 1;
-    sel_.track = n > 0 ? std::min(index, n - 1) : -1;
+    sel_.track = n > 0 ? std::min(first, n - 1) : -1;
     return true;
+}
+
+TracksAtRisk EditController::delete_risk(int first, int count) const {
+    TracksAtRisk risk;
+    const int n = static_cast<int>(snapshot().edit->tracks.size());
+    for (int i = std::max(first, 0); i < std::min(first + count, n); ++i) {
+        ++risk.tracks;
+        for (const auto& p : track(i)->playlists) risk.clips += static_cast<int>(p->regions.size());
+    }
+    return risk;
 }
 
 bool EditController::move_track(int index, int delta, std::string& why) {

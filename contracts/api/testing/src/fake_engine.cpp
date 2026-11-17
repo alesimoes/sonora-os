@@ -236,6 +236,20 @@ ModelUpdate to_wire(const model::ReplicationUpdate& u) {
 
 }  // namespace
 
+std::vector<std::string> fake_output_names(uint32_t outputs) {
+    std::vector<std::string> names;
+    for (uint32_t i = 0; i < outputs; ++i) {
+        if (i < 10) {
+            names.push_back("Line Out " + std::to_string(i + 1));
+        } else if (i < 12) {
+            names.push_back(i == 10 ? "Phones L" : "Phones R");
+        } else {
+            names.push_back("ADAT " + std::to_string(i - 11));
+        }
+    }
+    return names;
+}
+
 std::vector<PluginInfo> fake_catalog() {
     std::vector<PluginInfo> c(7);
     c[0].format = PluginFormat::Lv2;
@@ -427,7 +441,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
         "sample.edit", "plugin.editor.open", "plugin.editor.close",
-        "audio.device.list", "audio.device.select",
+        "audio.device.list", "audio.device.select", "plugin.graph.watch", "plugin.graph.unwatch",
     };
     return ids;
 }
@@ -462,6 +476,9 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     hello_.capabilities = cfg_.capabilities;
     hello_.input_count = cfg_.tracks;
     hello_.output_count = cfg_.outputs;
+    hello_.output_names =
+        cfg_.output_names.empty() ? fake_output_names(cfg_.outputs) : cfg_.output_names;
+    hello_.output_names.resize(cfg_.outputs);
     for (const std::string& id : cfg_.planned_commands) {
         const auto& have = hello_.implemented_commands;
         if (!is_engine_command(id) || std::find(have.begin(), have.end(), id) != have.end()) {
@@ -1903,6 +1920,13 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     if (id == "mix.bounce") {
         BounceOptions o;
         if (!parse_bounce_argument(r.argument, o, why)) return false;
+        const bool sourced = o.source.kind != BounceSourceKind::Main || o.each;
+        if (sourced && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                 std::string(kCapabilityBounceSource)) == cfg_.capabilities.end()) {
+            why = std::string("mix.bounce: unknown word \"") +
+                  (o.source.kind != BounceSourceKind::Main ? "source" : "each") + "\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;
@@ -1918,6 +1942,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         bounce_running_ = true;
         bounce_age_ = 0;
         stems_folder_.clear();
+        bounce_file_ = o.file;
+        // each=1 runs the stems plan (ADR-0263): a folder, one file per id.
+        if (o.each) {
+            stems_folder_ = stems_folder(o.name.empty() ? std::string("Untitled") : o.name);
+            stems_files_ = o.source.ids.size();
+        }
         announce_bounce(static_cast<uint32_t>(BounceState::Running), 500, "");
         return true;
     }
@@ -2031,6 +2061,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         return true;
     }
     if (id == kCommandOpenPluginEditor || id == kCommandClosePluginEditor) return editor_command(r, why);
+    if (id == kCommandWatchPluginGraph || id == kCommandUnwatchPluginGraph) {
+        // The fake has no plug-in hosts, so no spectrum to compute: it keeps
+        // the engine's refusals of the argument and nothing else (ADR-0272).
+        uint64_t insert = 0;
+        return parse_graph_insert(r.argument, insert, why);
+    }
     if (id == "audio.device.list" || id == "audio.device.select") return audio_device_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {
@@ -2281,8 +2317,9 @@ void FakeEngine::check_bounce() {
     if (!bounce_running_) return;
     if (bounce_age_++ < 1) return;
     bounce_running_ = false;
+    const std::string ext = bounce_file_ == BounceFile::Bwf ? "wav" : bounce_file_word(bounce_file_);
     announce_bounce(static_cast<uint32_t>(BounceState::Done), 1000,
-                    stems_folder_.empty() ? "Bounced Files/Bounce_01.wav" : stems_folder_);
+                    stems_folder_.empty() ? "Bounced Files/Bounce_01." + ext : stems_folder_);
 }
 
 // The server holds the last Consolidate event for a client that attaches

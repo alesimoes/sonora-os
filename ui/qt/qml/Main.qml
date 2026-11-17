@@ -63,9 +63,24 @@ Rectangle {
         id: body
         anchors { left: parent.left; right: parent.right; top: transport.bottom; bottom: footer.top }
 
+        // Pro Tools' Groups list, the Edit window's left column.
+        GroupsList {
+            id: groupsList
+            objectName: "groupsList"
+            // Open where the Edit window keeps room for it (Pro Tools' left column).
+            open: body.width >= 1600
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            visible: root.session.window === "edit"
+            session: root.session
+            shell: root.shell
+            views: typeof trackViews !== "undefined" ? trackViews : null
+            onMembersHidden: (members, hidden) => {
+                for (const m of members) mixWindow.setStripHidden("t" + m, hidden)
+            }
+        }
         EditWindow {
             objectName: "editWindow"
-            anchors.fill: parent
+            anchors { left: groupsList.right; right: parent.right; top: parent.top; bottom: parent.bottom }
             visible: root.session.window === "edit"
             shell: root.shell
             session: root.session
@@ -77,6 +92,7 @@ Rectangle {
             onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
         }
         MixWindow {
+            id: mixWindow
             objectName: "mixWindow"
             anchors.fill: parent
             visible: root.session.window === "mix"
@@ -1461,6 +1477,8 @@ Rectangle {
                         { name: "trackRename", label: "Rename…", command: "track.rename", on: sel >= 0 },
                         { name: "trackColourItem", label: "Colour…", command: "track.colour", on: sel >= 0 },
                         { name: "", label: "", command: "", on: false },
+                        { name: "trackGroup", label: "Group…", command: "group.new", on: root.session.selectedTracks.length > 1 },
+                        { name: "", label: "", command: "", on: false },
                         { name: "trackMoveUp", label: "Move Up", command: "track.move_up", on: sel > 0 },
                         { name: "trackMoveDown", label: "Move Down", command: "track.move_down", on: sel >= 0 && sel < n - 1 },
                         { name: "", label: "", command: "", on: false },
@@ -1580,110 +1598,33 @@ Rectangle {
         }
     }
 
-    // --- New Tracks: how many ------------------------------------------------------
-    // Pro Tools' New Tracks dialog, asked for by track.new with no count:
-    // mono audio tracks, below the selected one. Create and Return send
-    // track.new with the number; a refusal keeps the dialog open.
+    // --- New Tracks (ADR-0274) and what Track > Delete asks -------------------------
     MouseArea {
         anchors.fill: parent
         visible: newTracksPanel.visible
         z: 9
         onClicked: newTracksPanel.close()
     }
-    Rectangle {
+    NewTracksDialog {
         id: newTracksPanel
         objectName: "newTracksPanel"
-        visible: false
         z: 10
         anchors.centerIn: parent
-        width: 340
-        height: newTracksColumn.implicitHeight + 2 * Theme.space4
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        function show() {
-            newTracksInput.text = "1"
-            visible = true
-            newTracksInput.forceActiveFocus()
-            newTracksInput.selectAll()
-        }
-        function close() {
-            visible = false
-            newTracksInput.focus = false
-            root.shell.setTextEntry(false)
-        }
-        function accept() {
-            if (root.shell.invokeWith("track.new", -1, newTracksInput.text)) close()
-        }
-
-        Column {
-            id: newTracksColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
-            spacing: Theme.space2
-
-            Text {
-                text: "New Tracks"
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
-            }
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: "Mono audio tracks, below the selected track, each on the next free input."
-                color: Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-            Row {
-                spacing: Theme.space2
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Number of tracks"
-                    color: Theme.text
-                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                }
-                Rectangle {
-                    width: 72
-                    height: 26
-                    radius: Theme.radiusSmall
-                    color: Theme.window
-                    border.color: newTracksInput.activeFocus ? Theme.accent : Theme.borderStrong
-                    TextInput {
-                        id: newTracksInput
-                        objectName: "newTracksInput"
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        horizontalAlignment: TextInput.AlignRight
-                        verticalAlignment: TextInput.AlignVCenter
-                        clip: true
-                        color: Theme.text
-                        selectionColor: Theme.selectionFill
-                        selectedTextColor: Theme.text
-                        font { family: Theme.fontFamily; pixelSize: Theme.textBody; features: { "tnum": 1 } }
-                        onActiveFocusChanged: root.shell.setTextEntry(activeFocus)
-                        Keys.onEscapePressed: newTracksPanel.close()
-                        Keys.onReturnPressed: newTracksPanel.accept()
-                        Keys.onEnterPressed: newTracksPanel.accept()
-                    }
-                }
-            }
-            Row {
-                anchors.right: parent.right
-                spacing: Theme.space2
-                SButton {
-                    objectName: "newTracksCancel"
-                    text: "Cancel"
-                    implicitHeight: 24
-                    onClicked: newTracksPanel.close()
-                }
-                SButton {
-                    objectName: "newTracksCreate"
-                    text: "Create"
-                    implicitHeight: 24
-                    onClicked: newTracksPanel.accept()
-                }
-            }
-        }
+        shell: root.shell
+        session: root.session
+    }
+    DeleteTracksConfirm {
+        id: deleteTracksPanel
+        objectName: "deleteTracksPanel"
+        z: 10
+        anchors.centerIn: parent
+        shell: root.shell
+    }
+    InputOfferBar {
+        z: 8
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 48 }
+        shell: root.shell
+        session: root.session
     }
 
     // --- the playlist menu --------------------------------------------------------
@@ -1912,6 +1853,7 @@ Rectangle {
 
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
     FadesDialog { id: fadesDialog; shell: root.shell; session: root.session }
+    NewGroupDialog { id: newGroupDialog; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
     SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
@@ -2688,6 +2630,7 @@ Rectangle {
         function onRepeatRequested(count, what) { repeatPanel.show(count, what) }
         function onSpotRequested(name, start) { spotPanel.show(name, start) }
         function onNewTracksRequested() { newTracksPanel.show() }
+        function onDeleteTracksRequested(track, prompt) { deleteTracksPanel.show(track, prompt) }
         function onSaveAsRequested(copy, name, where) { saveAsPanel.show(copy, name, where) }
         function onSaveAsTemplateRequested(name, where) { saveAsPanel.showTemplate(name, where) }
         function onTemplateBrowserRequested() { templatePanel.show() }
@@ -2697,6 +2640,7 @@ Rectangle {
         function onNameRequested(track, current) { namePanel.show(track, current) }
         function onColourRequested(track, current) { colourPalette.show(track, current) }
         function onClipGainRequested(current) { clipGainPanel.show(current) }
+        function onGroupDialogRequested(name, tracks) { newGroupDialog.show(name, tracks) }
         function onFadesRequested(kind, shape, ms, align, existing) {
             fadesDialog.show(kind, shape, ms, align, existing)
         }

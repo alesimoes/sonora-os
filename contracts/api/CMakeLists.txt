@@ -4,6 +4,7 @@
 add_library(sonora_api STATIC
   src/wire.cpp
   src/engine_settings_wire.cpp
+  src/plugin_telemetry_wire.cpp
   src/state_block.cpp
   src/state_view.cpp
   src/automatch_wire.cpp
@@ -27,6 +28,11 @@ add_test(NAME api_wire COMMAND test_api_wire)
 add_executable(test_bounce_wire tests/test_bounce_wire.cpp)
 target_link_libraries(test_bounce_wire PRIVATE sonora_api)
 add_test(NAME bounce_wire COMMAND test_bounce_wire)
+
+# The bounce source and MP3 words, and the fake's gate on them (ADR-0263).
+add_executable(test_bounce_source_wire tests/test_bounce_source_wire.cpp)
+target_link_libraries(test_bounce_source_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME bounce_source_wire COMMAND test_bounce_source_wire)
 
 # Export Stems' wire argument over the bounce one (ADR-0085, no protocol bump).
 add_executable(test_stems_wire tests/test_stems_wire.cpp)
@@ -119,3 +125,15 @@ add_test(NAME api_varispeed_command COMMAND test_varispeed_command)
 add_executable(test_api_fake_record_safe tests/test_fake_record_safe.cpp)
 target_link_libraries(test_api_fake_record_safe PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_fake_record_safe COMMAND test_api_fake_record_safe)
+
+# A plugin editor's live graphs (ADR-0272, protocol 95): PluginTelemetry's
+# spectrum and gain-reduction history, and the watch commands' argument.
+add_executable(test_api_plugin_graphs tests/test_plugin_graphs_wire.cpp)
+target_link_libraries(test_api_plugin_graphs PRIVATE sonora_api)
+add_test(NAME api_plugin_graphs COMMAND test_api_plugin_graphs)
+
+# Direct hardware outputs (ADR-0273, protocol 96): Hello's output names, the
+# device report's, the fake's at 10, 12 and 20 outputs, RouteToHardware.
+add_executable(test_api_direct_hw_wire tests/test_direct_hw_wire.cpp)
+target_link_libraries(test_api_direct_hw_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_direct_hw_wire COMMAND test_api_direct_hw_wire)

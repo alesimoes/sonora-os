@@ -46,7 +46,7 @@ constexpr unsigned kCounterEvery = 4;
 bool same(const Selection& a, const Selection& b) {
     return a.track == b.track && a.tracks == b.tracks && a.region == b.region &&
            a.insertion == b.insertion &&
-           a.start == b.start && a.end == b.end;
+           a.start == b.start && a.end == b.end && a.picked == b.picked;
 }
 
 bool same(const ViewState& a, const ViewState& b) {
@@ -77,6 +77,7 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       saved_revision_(doc.revision()),
       ctl_(doc) {
     ctl_.set_marker_views(&marker_views_, {});
+    connect(this, &SessionModel::sessionOpened, this, &SessionModel::dismissInputOffer);
     // Paste across sessions (ADR-0142): the clipboard remembers where its audio came from.
     const auto folder = [this] { return engine_folder_.toStdString(); };
     ctl_.set_session_folder_source(folder);

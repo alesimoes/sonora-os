@@ -119,19 +119,24 @@ Rectangle {
     property IoSetupModel io: null
     // The input button was clicked: the window draws the input list under it.
     signal inputPickRequested(Item at, int row)
+    // A drag of the name strip, at `x` in the strip's parent: the Mix window
+    // draws the drop line and moves the tracks on release.
+    signal nameDragged(real x)
+    signal nameDropped()
     readonly property var masterPairs: io !== null && isBus ? io.pairs : []
     readonly property string masterPairText: {
         for (let i = 0; i < masterPairs.length; ++i) {
-            if (masterPairs[i].pair === io.masterPair) return masterPairs[i].text
+            if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) return masterPairs[i].text
         }
-        return "Out " + (io !== null ? io.masterPair + 1 : "")
+        return io !== null ? "Out " + (io.masterPair + 1) + "-" + (io.masterPair + 2) : "Out 1-2"
     }
     function nextMasterPair() {
         const n = masterPairs.length
         let at = 0
-        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === io.masterPair) at = i
+        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) at = i
         for (let k = 1; k <= n; ++k) {
             const p = masterPairs[(at + k) % n]
+            if (p.width !== 2) continue
             if (!p.taken || p.pair === io.masterPair) { io.setMasterPair(p.pair); return }
         }
     }
@@ -281,9 +286,10 @@ Rectangle {
             onPickRequested: (at, r) => strip.inputPickRequested(at, r)
         }
         Text {
-            visible: strip.isBus || strip.io === null
+            // The Master has no input; its Out pair is shown once, at the bottom.
+            visible: !strip.isBus && strip.io === null
             anchors.horizontalCenter: parent.horizontalCenter
-            text: strip.isBus ? "Out 1-2" : "In " + (strip.track + 1)
+            text: "In " + (strip.track + 1)
             color: strip.selected ? Theme.textSecondary : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
@@ -800,7 +806,17 @@ Rectangle {
             objectName: strip.isBus ? "" : "stripName" + strip.track
             anchors.fill: parent
             enabled: !strip.isBus
-            onClicked: strip.session.selectTrack(strip.track)
+            property real pressX: 0
+            property bool dragged: false
+            onPressed: (mouse) => { pressX = mouse.x; dragged = false }
+            onPositionChanged: (mouse) => {
+                if (!dragged && Math.abs(mouse.x - pressX) < 6) return
+                dragged = true
+                strip.nameDragged(mapToItem(strip.parent, mouse.x, 0).x)
+            }
+            onReleased: if (dragged) strip.nameDropped()
+            // Pro Tools' name click: Shift extends, Ctrl toggles.
+            onClicked: (mouse) => { if (!dragged) strip.session.clickTrack(strip.track, mouse.modifiers) }
             // As on the Edit window's track name: a double-click renames.
             onDoubleClicked: strip.shell.invoke("track.rename", strip.track)
         }

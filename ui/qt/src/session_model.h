@@ -60,6 +60,7 @@ class SessionModel : public QObject {
     // Each track's palette colour (Theme.paletteColour), stored on the track
     // so it moves with it (ADR-0023, update of 2026-11-02).
     Q_PROPERTY(QList<int> trackColours READ trackColours NOTIFY contentChanged)
+    Q_PROPERTY(QVariantList groupList READ groupList NOTIFY contentChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -234,6 +235,29 @@ public:
         engine_armed_ = std::move(armed);
         engine_track_count_ = std::move(count);
     }
+    // The capture channels of the audio device in use, 0 when the engine has
+    // not said (ADR-0248): the New Tracks dialog's input rule and its
+    // "One mono track per input" action need it, and hide that action without it.
+    void setCaptureChannels(std::function<int()> capture) { capture_channels_ = std::move(capture); }
+    // The connected device's outputs, for the New Tracks Out column (ADR-0273).
+    void setDevice(std::function<DeviceOutputs()> dev) { device_ = std::move(dev); }
+    Q_INVOKABLE int captureChannels() const { return capture_channels_ ? capture_channels_() : 0; }
+    // Capture inputs of that device no audio track uses.
+    // Why track.new would refuse these rows, empty when they are fine: the
+    // dialog shows it held, beside the rows, before anything is sent.
+    Q_INVOKABLE QString newTracksProblem(const QString& spec) const;
+    // The dialog's input column: per row, the capture input its first track
+    // would take; and the outputs a track can feed, as {label, token}.
+    Q_INVOKABLE QStringList newTracksInputs(const QString& spec) const;
+    Q_INVOKABLE QVariantList newTracksOutputs();
+    Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
+    // After a device is picked (ADR-0274): the number of mono tracks the new
+    // device could carry beyond the session's, held until dismissed, a
+    // session opens or the tracks are made. 0: nothing is offered.
+    Q_PROPERTY(int inputOffer READ inputOffer NOTIFY inputOfferChanged)
+    int inputOffer() const { return input_offer_; }
+    Q_INVOKABLE void offerInputs();
+    Q_INVOKABLE void dismissInputOffer();
     // Why the last output change was refused (ADR-0024): a loop through the
     // buses, held until dismissed or until a routing change goes through,
     // as the track refusal is, since the status line clears in seconds.
@@ -592,6 +616,28 @@ public:
     Q_INVOKABLE QString conductorRemove(int mark);
     Q_INVOKABLE QString conductorSetMeter(qreal x, int beats, int note);
     Q_INVOKABLE void selectTrack(int index);
+    // --- track names and the Groups list (session_model_track_groups.cpp) ---
+    // A click on a track's name: Shift extends, Ctrl toggles (Qt modifiers).
+    Q_INVOKABLE void clickTrack(int index, int modifiers);
+    // A name dragged and dropped before row `before`: the selected tracks
+    // when `track` is one of them, else `track` alone. A refusal is held.
+    Q_INVOKABLE bool dropTracks(int track, int before);
+    // One {name, active, members (display indices), colour, kind, hidden}
+    // per group; `kind` "Edit", "Mix" or "Edit/Mix".
+    QVariantList groupList() const;
+    // The New Group dialog's OK: the selected tracks; `kind` "edit", "mix"
+    // or "both"; `attrs` from "volume", "mute", "solo", "record",
+    // "selection"; `colour` -1 leaves the tracks' colours.
+    Q_INVOKABLE bool createGroup(const QString& name, const QString& kind, const QStringList& attrs,
+                                 int colour);
+    Q_INVOKABLE bool setGroupActive(int group, bool active);
+    Q_INVOKABLE bool renameGroup(int group, const QString& name);
+    Q_INVOKABLE bool deleteGroup(int group);
+    Q_INVOKABLE bool colourGroup(int group, int colour);
+    Q_INVOKABLE bool selectGroup(int group);
+    Q_INVOKABLE QList<int> groupMembers(int group) const;
+    // A new aux bus fed by the group: sends, or the members' outputs.
+    Q_INVOKABLE bool routeGroup(int group, bool asReturn);
     // The tracks a Shift-click on a track's R or I button acts on (Pro
     // Tools' "apply to the selected tracks"): the selection's tracks when it
     // covers `track`, else `track` alone, so a click never changes tracks
@@ -832,6 +878,10 @@ signals:
     void spotRequested(const QString& name, const QString& start);
     // track.new without a count: the window asks how many, offering 1.
     void newTracksRequested();
+    // track.delete on tracks that hold clips: the window asks `prompt` and
+    // sends track.delete again, with the argument "confirmed", on Delete.
+    void deleteTracksRequested(int track, const QString& prompt);
+    void inputOfferChanged();
     // track.playlist_rename without a name: the window asks, offering the
     // active playlist's.
     void playlistRenameRequested(int track, const QString& current);
@@ -867,6 +917,8 @@ signals:
     // a Save As the engine refused after the dialog closed. Held in the
     // shell's notice list until dismissed.
     void heldNotice(const QString& text);
+    // group.new without a name: the New Group dialog opens on the selection.
+    void groupDialogRequested(const QString& name, int tracks);
     void arrangementNoticeChanged();
     void copyWithAudioChanged();
     void routingRefusalChanged();
@@ -876,9 +928,14 @@ private:
     // against the engine's tracks with the order it would leave (0 for a
     // track not made yet): past the engine's count, or moving or deleting a
     // track a take records (held).
+    // run(), with a refusal also held: the Groups list and the name drag.
+    bool held(bool ok, const std::string& why);
     bool trackCommand(const std::function<bool(std::string&)>& run_op,
                       const std::vector<model::Id>& after, std::string& why);
     void setTrackRefusal(const QString& why);
+    // track.new with a row spec (session_model_new_tracks.cpp).
+    bool makeTracks(const std::string& argument, std::string& why);
+    static std::string delete_tracks_prompt(const TracksAtRisk& risk);
     void setRoutingRefusal(const QString& why);
     // A playlist command on row `track` through the controller. One that
     // would choose another playlist for a track a take records is refused
@@ -1067,6 +1124,9 @@ private:
     std::vector<bool> live_armed_, live_audio_;   // kept, so a tick allocates nothing
     std::function<std::vector<bool>()> engine_armed_;
     std::function<int()> engine_track_count_;
+    std::function<int()> capture_channels_;
+    std::function<DeviceOutputs()> device_;
+    int input_offer_ = 0;
     QString track_refusal_;
     QString routing_refusal_;
     QString arrangement_notice_;

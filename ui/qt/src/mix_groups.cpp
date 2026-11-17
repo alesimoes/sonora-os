@@ -58,12 +58,12 @@ QStringList MixModel::groupSummaries() const {
 }
 
 bool MixModel::groupSelected(const QString& name) {
-    const Selection& s = session_.controller().selection();
     std::string why;
+    EditController& c = session_.controller();
     return session_.reportEdit(
-        session_.controller().group_tracks(
-            s.track, s.tracks, name.toStdString(),
-            model::kGroupVolume | model::kGroupMute | model::kGroupSolo | model::kGroupArm, why),
+        c.group_track_list(
+            c.selected_tracks(), name.toStdString(),
+            model::kGroupVolume | model::kGroupMute | model::kGroupSolo | model::kGroupArm, -1, why),
         why);
 }
 
