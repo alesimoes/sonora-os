@@ -478,14 +478,23 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
+// The previous default (standard quality), which the bars were set at; the
+// default itself is the zero-latency one and native_default_latency holds it.
+static std::unique_ptr<Processor> pinned_saturator() {
+    auto p = make_saturator();
+    p->set_param(native::saturator::kQuality, 1.0f);
+    return p;
+}
+
 measure::Config saturator_golden_config() {
     // No quality: it reconfigures, so the golden renders at the default
     // (standard) and only the host fixture's reconfigure case moves it.
-    return {{"drive", 15.0f}, {"shape", 1.0f}, {"tone", 3.0f}, {"mix", 80.0f}, {"output", -2.0f}};
+    return {{"drive", 15.0f}, {"shape", 1.0f}, {"tone", 3.0f}, {"mix", 80.0f}, {"output", -2.0f},
+            {"quality", 1.0f}};
 }
 
 int saturator(const measure::Args& args) {
-    Suite s("saturator", [] { return make_saturator(); }, args);
+    Suite s("saturator", pinned_saturator, args);
     small_signal(s);
     harmonics(s);
     exciter(s);
@@ -502,6 +511,8 @@ int saturator(const measure::Args& args) {
         latency.push_back({n + ", saturate", {{"quality", qf}, {"drive", 0.0f}}});
         latency.push_back({n + ", exciter", {{"quality", qf}, {"mode", 1.0f}, {"drive", 0.0f}}});
     }
+    latency.push_back({"off (default), saturate", {{"quality", 3.0f}, {"drive", 0.0f}}});
+    latency.push_back({"off (default), exciter", {{"quality", 3.0f}, {"mode", 1.0f}, {"drive", 0.0f}}});
     measure::check_latency(s, latency);
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

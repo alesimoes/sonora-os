@@ -37,6 +37,9 @@ class Thresholds:
     lock_reap: bool = True
     # a task that waits for a fixer or integrator with no run for this long
     unowned_max_s: float = 30 * 60.0
+    # a check_prs alert standing this long, raised again, gets a stall
+    # resolver run (alert_escalate.py) instead of only another notification
+    escalate_after_s: float = 2 * 3600.0
     # disk, in GB free on the drive of the checkout
     disk_low_gb: float = 40.0
     disk_critical_gb: float = 15.0
@@ -124,6 +127,10 @@ class Alerts:
             self._notify(f"SonoraOS harness: {check or id}", text)
         return a
 
+    def seen(self):
+        """Ids raised in the sweep under way."""
+        return set(self._seen)
+
     def end(self):
         for k in [k for k in self.cur if k not in self._seen]:
             del self.cur[k]
@@ -146,7 +153,8 @@ class Supervisor:
     """Runs inside the daemon: `sv.tick(now)` from Orchestrator.tick()."""
 
     def __init__(self, orch, sys_, th=None, clock=None, checks=None):
-        from . import docker_heal, stall_check, supervisor_checks
+        from . import (alert_escalate, docker_heal, stall_check,
+                       supervisor_checks)
         self.o = orch
         self.sys = sys_
         self.clock = clock or orch.clock
@@ -154,8 +162,9 @@ class Supervisor:
                                                      None))
         self.alerts = Alerts(self.clock, self.th, self._notify)
         self.checks = checks if checks is not None else \
-            supervisor_checks.DAEMON_CHECKS + (stall_check.check_stalls,
-                                               docker_heal.check_docker)
+            supervisor_checks.DAEMON_CHECKS + (
+                stall_check.check_stalls, docker_heal.check_docker,
+                alert_escalate.escalate_repeats)
         self.actions = []
         self.last_sweep = 0.0
         self.mem = {}            # per-check memory (first seen, nudged...)

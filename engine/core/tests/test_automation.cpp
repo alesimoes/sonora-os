@@ -1113,6 +1113,36 @@ int test_write_writes_every_parameter_and_splits_at_the_wrap() {
     return 0;
 }
 
+// A Touch held through the loop's end writes its two spans, then the release
+// just after the wrap lands on the loop's start side, not at the loop's end.
+int test_touch_held_across_the_wrap_splits_and_releases_after_it() {
+    Rig rig("touch_wrap");
+    CHECK(rig.load({{0, -40.0f}}));
+    Session& s = *rig.session;
+    Track& track = *s.tracks()[0];
+    track.set_automation(Track::Automation::Touch);
+    CHECK(rig.loop(1000, 3000));
+    CHECK(rig.park(2850));
+    s.play();
+    rig.block();
+    CHECK(drained(s).empty());
+    track.set_gain(0.25f);
+    track.set_touched(kAutoVolume, true);
+    rig.block();
+    const std::vector<AutomationWrite> w = drained(s);
+    CHECK(w.size() == 2);
+    if (w.size() != 2) return 1;
+    CHECK(w[0].param == kAutoVolume && w[0].frame == 2947 && w[0].frames == 53);
+    CHECK(w[1].param == kAutoVolume && w[1].frame == 1000 && w[1].frames == kBlock - 53);
+    CHECK(w[0].value == 0.25f && w[1].value == 0.25f);
+    track.set_touched(kAutoVolume, false);
+    rig.block();
+    const std::vector<AutomationWrite> r = drained(s);
+    CHECK(r.size() == 1 && r[0].frames == 0);
+    if (r.size() == 1) CHECK(r[0].frame == 1000 + (kBlock - 53));
+    return 0;
+}
+
 // --- Trim (ADR-0027 §8 slice 5) ----------------------------------------------
 
 // Down 12 dB to 3000, up to +6 at 5000, a step to -3 there.
@@ -1352,6 +1382,8 @@ int main() {
     t(test_forgotten_latches_play_the_lane, "test_forgotten_latches_play_the_lane");
     t(test_a_latch_moves_with_its_owner, "test_a_latch_moves_with_its_owner");
     t(test_owners_remap_on_and_off_their_rows, "test_owners_remap_on_and_off_their_rows");
+    t(test_touch_held_across_the_wrap_splits_and_releases_after_it,
+      "test_touch_held_across_the_wrap_splits_and_releases_after_it");
     t(test_write_writes_every_parameter_and_splits_at_the_wrap,
       "test_write_writes_every_parameter_and_splits_at_the_wrap");
     t(test_a_trim_lane_sums_with_the_volume_lane, "test_a_trim_lane_sums_with_the_volume_lane");

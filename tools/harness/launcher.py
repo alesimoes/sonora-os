@@ -15,8 +15,10 @@ import subprocess
 import sys
 import threading
 
+from . import claude_bin
 from .agent_perms import writable_rules
 from .tiers import ALLOWED_MODELS, DEFAULT_MODEL
+from .wt_holder import BranchHeld, holder_of
 
 MODEL = DEFAULT_MODEL
 # agent -> model, whatever the task's tier says.
@@ -171,16 +173,19 @@ def build_command(claude, agent, prompt, mcp_path, settings_path,
     return argv
 
 
-def claude_argv(fake_claude=None, which="claude"):
+def claude_argv(fake_claude=None, which=None):
     if fake_claude:
         return [sys.executable, "-S", str(fake_claude)]  # -S: fast start
-    return [which]
+    return [which or claude_bin.resolve()]
 
 
 def hook_settings(harness_py):
     def cmd(*a):
         return " ".join([f'"{sys.executable}"', f'"{harness_py}"', *a])
-    recv = {"type": "command", "command": cmd("recv", "--brief", "--hook")}
+    # `inbox --hook` answers with additionalContext, the only hook output
+    # that reaches the model after a tool call. `recv --hook` acked the
+    # messages and printed plain text the agent never saw (fixed 2026-11-14).
+    recv = {"type": "command", "command": cmd("inbox", "--brief", "--hook")}
     return {"permissions": {"allow": writable_rules()}, "hooks": {
         "PostToolUse": [{"matcher": "*", "hooks": [recv]}],
         "UserPromptSubmit": [{"hooks": [recv]}],
@@ -247,7 +252,9 @@ def build_prompt(task, run_id, name, kind, result_path, extra=""):
         "Schema: role, task, status (done|fail|blocked), summary, commit, "
         "branch, findings, followups, unverified, and needs_owner (with "
         "status blocked, only when the owner alone can unblock it: a "
-        "decision with no recommended default, or the host).",
+        "decision with no recommended default, or the host), and "
+        "open_parts (a closure with no code: each part of the progress "
+        "item it leaves open; cite the item id in summary).",
     ]
     if task.get("brief"):
         lines += ["", task["brief"]]
@@ -289,6 +296,9 @@ class GitWorktrees:
             else ["-b", branch, wt, start]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
+            held = holder_of(r.stderr)
+            if held:    # a stale checkout of the branch (wt_holder.py)
+                raise BranchHeld(held[0], held[1], r.stderr.strip())
             raise RuntimeError("git worktree add: " + r.stderr.strip())
         return wt
 

@@ -60,7 +60,7 @@ kiosk_asserts=(
   '^  check "[^"]*" unit_running sonora-ui\.service$|kiosk_running does not assert the UI'
   '^  check "[^"]*" unit_running sonora-session\.service$|fallback_ran does not assert the session'
   '^  check "[^"]*" test -e "\$FLAG"$|fallback_ran does not assert /run/sonora-display-failed'
-  '^  kiosk_running$|the sonora.gui branch does not call kiosk_running'
+  '^  kiosk_running$|the default (display stack) branch does not call kiosk_running'
   '^  fallback_ran$|the sonora.expect_fallback branch does not call fallback_ran'
 )
 for a in "${kiosk_asserts[@]}"; do

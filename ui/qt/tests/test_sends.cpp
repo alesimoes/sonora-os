@@ -254,8 +254,12 @@ int outputs_and_aux_solo() {
     CHECK(r.sends.chooserTitle().contains(QStringLiteral("output to")));
     QVariantList items = r.sends.chooserItems();
     CHECK(items.size() == 3);
-    CHECK(items[0].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
-    CHECK(items[0].toMap()[QStringLiteral("bus")].toInt() == -1);
+    // Sections in order: Output (none here, no device), Bus, Main.
+    CHECK(items[2].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
+    CHECK(items[2].toMap()[QStringLiteral("bus")].toInt() == -1);
+    CHECK(items[0].toMap()[QStringLiteral("section")].toString() == QStringLiteral("bus"));
+    CHECK(items[1].toMap()[QStringLiteral("section")].toString() == QStringLiteral("bus"));
+    CHECK(items[2].toMap()[QStringLiteral("section")].toString() == QStringLiteral("main"));
     CHECK(r.sends.choose(0));
     r.settle();
     CHECK(!r.sends.chooserOpen());
@@ -271,9 +275,9 @@ int outputs_and_aux_solo() {
     r.sends.openOutputChooser(bus2);
     items = r.sends.chooserItems();
     CHECK(items.size() == 3);
-    CHECK(items[0].toMap()[QStringLiteral("refusal")].toString().isEmpty());
-    CHECK(items[1].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("feedback loop")));
-    CHECK(items[2].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("itself")));
+    CHECK(items[2].toMap()[QStringLiteral("refusal")].toString().isEmpty());
+    CHECK(items[0].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("feedback loop")));
+    CHECK(items[1].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("itself")));
     r.refused.clear();
     CHECK(!r.sends.choose(0));
     r.settle();
@@ -355,11 +359,16 @@ int qml() {
     QTest::qWait(30);
     CHECK(r.ctl().bus_count() == 1);
     CHECK(named(root, QStringLiteral("aux0")) != nullptr);
-    // The engine publishes no aux level: the strip says so where a meter
-    // would be, instead of a bar at zero that reads as silence.
-    QQuickItem* nodata = named(root, QStringLiteral("auxMeterNoData0"));
-    CHECK(nodata != nullptr &&
-          nodata->property("text").toString() == QStringLiteral("NO DATA"));
+    // The return meters its two sides after its fader (ADR-0244), each
+    // reading that bus.
+    QQuickItem* left = named(root, QStringLiteral("auxMeterL0"));
+    QQuickItem* right = named(root, QStringLiteral("auxMeterR0"));
+    CHECK(left != nullptr && right != nullptr);
+    CHECK(left->property("auxBus").toInt() == 0 && left->property("side").toInt() == 0);
+    CHECK(right->property("auxBus").toInt() == 0 && right->property("side").toInt() == 1);
+    CHECK(named(root, QStringLiteral("auxMeterNoData0")) == nullptr);
+    // Its insert slots, A first, in the row after the tracks'.
+    CHECK(named(root, QStringLiteral("auxInserts0")) != nullptr);
 
     // A click on track 0's empty send A: the chooser; a click on the bus
     // makes the send, shown on the slot.
@@ -382,6 +391,22 @@ int qml() {
     QTest::qWait(30);
     QQuickItem* window = named(root, QStringLiteral("sendWindow"));
     CHECK(window != nullptr && window->isVisible());
+    // Usability pass 1: the strip's sections are captioned, a used send carries
+    // its level bar, an unused one is blank, the aux strip has its kind band,
+    // and the send window spells out what FMP was.
+    CHECK(named(root, QStringLiteral("insertsHeader0")) != nullptr);
+    CHECK(named(root, QStringLiteral("sendsHeader0")) != nullptr && named(root, QStringLiteral("sendsHeader0"))->isVisible());
+    CHECK(named(root, QStringLiteral("outputHeader0")) != nullptr);
+    QQuickItem* bar = named(root, QStringLiteral("sendBar_0_0"));
+    CHECK(bar != nullptr && bar->isVisible());
+    QQuickItem* unusedBar = named(root, QStringLiteral("sendBar_0_1"));
+    CHECK(unusedBar != nullptr && !unusedBar->isVisible());
+    CHECK(named(root, QStringLiteral("auxBand0")) != nullptr);
+    CHECK(named(root, QStringLiteral("auxKind0"))->property("kind").toString() == QStringLiteral("aux"));
+    CHECK(named(root, QStringLiteral("sendWindowFmp"))->property("text").toString() == QStringLiteral("Follow main pan"));
+    // The window sits inside the Mix window and clear of the Master strip.
+    CHECK(window->x() >= 0 && window->x() + window->width() <= root->width());
+    CHECK(window->x() + window->width() <= named(root, QStringLiteral("masterOutput"))->mapToItem(root, QPointF(0, 0)).x());
     QQuickItem* pre = named(root, QStringLiteral("sendWindowPre"));
     CHECK(pre != nullptr);
     QTest::mouseClick(&view, Qt::LeftButton, {}, centre(pre));
@@ -398,18 +423,23 @@ int qml() {
     CHECK(named(root, QStringLiteral("send_0_5")) != nullptr);
     CHECK(named(root, QStringLiteral("send_0_0")) == nullptr);
     // The strip's output button opens the chooser on its output; the Master
-    // is first, and a bus routes the strip there.
+    // is last (Main) and a bus, the first entry here, routes the strip there.
     QQuickItem* out0 = named(root, QStringLiteral("output0"));
     CHECK(out0 != nullptr && out0->isVisible());
     QTest::mouseClick(&view, Qt::LeftButton, {}, centre(out0));
     QTest::qWait(30);
     CHECK(r.sends.chooserOpen() && r.sends.chooserIsOutput() && chooser->isVisible());
     CHECK(!named(root, QStringLiteral("sendChoiceNew"))->isVisible());
-    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(named(root, QStringLiteral("sendChoice1"))));
+    // Section headers: Bus, then Main (no device here, so no Output).
+    CHECK(named(root, QStringLiteral("sendSectionbus")) != nullptr &&
+          named(root, QStringLiteral("sendSectionbus"))->isVisible());
+    CHECK(named(root, QStringLiteral("sendSectionmain")) != nullptr &&
+          named(root, QStringLiteral("sendSectionmain"))->isVisible());
+    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(named(root, QStringLiteral("sendChoice0"))));
     r.settle();
     QTest::qWait(30);
     CHECK(r.ctl().output(0) == 0 && !chooser->isVisible());
-    CHECK(out0->property("text").toString() == QStringLiteral("Bus 1"));
+    CHECK(out0->property("text").toString() == QStringLiteral("Out Bus 1"));
     // The aux strip's solo and output buttons, and the Master strip.
     QQuickItem* solo = named(root, QStringLiteral("auxSolo0"));
     CHECK(solo != nullptr);
@@ -563,12 +593,60 @@ int ride_ends_are_never_lost() {
     return 0;
 }
 
+// Implicit solo (ADR-0024 section 4), outlined on the strips: a soloed
+// strip makes the buses it feeds audible, a soloed bus what feeds it, through
+// a chain; a strip soloed itself is lit, not outlined.
+int implicit_solo_follows_routing() {
+    Rig r;
+    CHECK(r.connect());
+    std::string why;
+    CHECK(r.ctl().new_bus(why) && r.ctl().new_bus(why));   // Bus 1, Bus 2
+    r.settle();
+    const int bus1 = r.ctl().track_count();
+    const auto tracks = [&r]() { return r.session.implicitSolos(); };
+    const auto aux = [&r](int b) {
+        return r.sends.auxes()[b].toMap()[QStringLiteral("implicitSolo")].toBool();
+    };
+    CHECK(tracks() == QList<bool>({false, false, false, false}) && !aux(0) && !aux(1));
+
+    // Track 0 -> Bus 1 (send), Track 1 -> Bus 1 (output), Bus 1 -> Bus 2.
+    CHECK(r.ctl().assign(0, 0, 0, why));
+    CHECK(r.ctl().set_output(1, 0, why));
+    CHECK(r.ctl().set_output(bus1, 1, why));
+    r.settle();
+    // No solo anywhere: nothing is outlined.
+    CHECK(tracks() == QList<bool>({false, false, false, false}) && !aux(0) && !aux(1));
+
+    // Soloing a track outlines every bus it reaches, and no other track.
+    CHECK(r.session.controller().toggle_solo(0, why));
+    r.settle();
+    CHECK(tracks() == QList<bool>({false, false, false, false}));
+    CHECK(aux(0) && aux(1));
+    CHECK(r.session.controller().toggle_solo(0, why));
+    r.settle();
+
+    // Soloing the last bus outlines what feeds it through the chain, not
+    // the track that feeds nothing there, and not the bus itself.
+    r.sends.toggleAuxSolo(1);
+    r.settle();
+    CHECK(tracks() == QList<bool>({true, true, false, false}));
+    CHECK(aux(0) && !aux(1));
+    // Soloing a feeder lights it instead of outlining it.
+    CHECK(r.session.controller().toggle_solo(1, why));
+    r.settle();
+    CHECK(tracks() == QList<bool>({true, false, false, false}));
+    CHECK(r.refused.empty());
+    std::printf("  implicit solo follows sends and outputs: ok\n");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     if (new_bus_send_and_values() != 0) return 1;
     if (reassign_loop_and_remove_bus() != 0) return 1;
     if (outputs_and_aux_solo() != 0) return 1;
+    if (implicit_solo_follows_routing() != 0) return 1;
     if (rides_are_live_and_saved_once() != 0) return 1;
     if (ride_ends_are_never_lost() != 0) return 1;
     if (qml() != 0) return 1;

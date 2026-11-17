@@ -19,6 +19,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 
 #include <QObject>
 #include <QString>
@@ -34,12 +35,17 @@ class SessionModel;
 
 class SendModel : public QObject {
     Q_OBJECT
-    // [{name, sends, output, slots: [10 x {present, letter, bus, levelText,
+    // [{name, sends, output, outputLabel, outputCompact, outputMissing,
+    // outputNotice, slots: [10 x {present, letter, bus, levelText,
     // pre, mute}]}]: the tracks in display order, then the aux buses. `output`
     // is where the strip feeds: "Master" or a bus's name (ADR-0024).
+    // `outputLabel` is what the Out button says ("Out 8", "Out 16 (missing)");
+    // `outputCompact` the header's ("8", "1-2", "Drums"); `outputNotice` is
+    // set, and `outputMissing` true, for a route on an output the connected
+    // device lacks (ADR-0273): never an entry of the chooser.
     Q_PROPERTY(QVariantList strips READ strips NOTIFY changed)
-    // [{name, gainDb, gainText, pan, panText, mute, solo, output}], one per
-    // aux bus.
+    // [{name, gainDb, gainText, pan, panText, mute, solo, output, implicit}],
+    // one per aux bus; `implicit` buses (made by an Out pick) have no strip.
     Q_PROPERTY(QVariantList auxes READ auxes NOTIFY changed)
     Q_PROPERTY(int trackCount READ trackCount NOTIFY changed)
     // 0: sends A-E shown on the strips; 5: F-J.
@@ -49,7 +55,10 @@ class SendModel : public QObject {
     Q_PROPERTY(bool chooserOpen READ chooserOpen NOTIFY chooserChanged)
     Q_PROPERTY(QString chooserTitle READ chooserTitle NOTIFY chooserChanged)
     Q_PROPERTY(bool chooserIsOutput READ chooserIsOutput NOTIFY chooserChanged)
-    // [{bus, name, refusal}]
+    // [{bus, name, refusal, hw, width, current, section}]: `hw` is the first
+    // device output from 0 (-1 for the Master and the buses), `width` 1 or 2.
+    // `section` is "output", "bus" or "main" for the Out chooser, in that
+    // order, and "" for a send's bus list.
     Q_PROPERTY(QVariantList chooserItems READ chooserItems NOTIFY chooserChanged)
 
     // The send window.
@@ -63,6 +72,12 @@ public:
     SendModel(TimelineDocument& doc, SessionModel& session, QObject* parent = nullptr);
 
     SendController& controller() { return ctl_; }
+
+    // The connected device's outputs, asked each time the lists are built so
+    // the chooser follows a device change (ADR-0273).
+    void setDevice(std::function<DeviceOutputs()> dev) { device_ = std::move(dev); refresh(); }
+    // The device or the engine connection changed.
+    Q_INVOKABLE void deviceChanged() { refresh(); }
 
     // Sends the live level of a send (`aux` false, its model id) or of an
     // aux bus (`aux` true, its id), linear 0 .. 4. Empty: no live path.
@@ -98,6 +113,8 @@ public:
     // `bus` from chooserItems; -1 makes a new bus for it (a send), or is the
     // Master (an output).
     Q_INVOKABLE bool choose(int bus);
+    // Entry `index` of chooserItems: a bus, the Master or a device output.
+    Q_INVOKABLE bool chooseItem(int index);
     Q_INVOKABLE void openWindow(int strip, int slot);
     Q_INVOKABLE void closeWindow();
 
@@ -136,6 +153,8 @@ signals:
 
 private:
     void refresh();
+    // Holds a notice when a strip's route is on an output the device lacks.
+    void noteMissingRoutes();
     void refreshWindow();
     bool report(bool ok, const std::string& why);
     // An output change: a refusal is held, not flashed (SessionModel).
@@ -152,6 +171,8 @@ private:
     void finishRide(bool save);
 
     SendController ctl_;
+    std::function<DeviceOutputs()> device_;
+    std::string missing_noted_;
     LiveSender sender_;
     uint64_t live_steps_ = 0;
     Ride ride_ = Ride::None;

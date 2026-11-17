@@ -39,9 +39,16 @@ add_executable(test_plugin_probe_record tests/test_probe_record.cpp)
 target_link_libraries(test_plugin_probe_record PRIVATE sonora_plugin_probe_record)
 add_test(NAME plugin_probe_record COMMAND test_plugin_probe_record)
 
-# The telemetry region, layout version 1 (ADR-0057): a third, read-only
+# The telemetry region (ADR-0057; layout version 2, ADR-0272): a third, read-only
 # region of per-insert meters and a response curve, written by a plugin's
 # audio thread through a seqlock. Header-only like protocol.h.
 add_executable(test_plugin_telemetry tests/test_telemetry.cpp)
 target_link_libraries(test_plugin_telemetry PRIVATE sonora_plugin_protocol Threads::Threads)
 add_test(NAME plugin_telemetry COMMAND test_plugin_telemetry)
+
+# Version 2 (ADR-0272): the spectrum rings, the wanted flag, the curves'
+# own seqlock and a version 1 reader's refusal; one writer and one reader
+# thread, for TSan on main.
+add_executable(test_plugin_telemetry_spectrum tests/test_telemetry_spectrum.cpp)
+target_link_libraries(test_plugin_telemetry_spectrum PRIVATE sonora_plugin_protocol Threads::Threads)
+add_test(NAME plugin_telemetry_spectrum COMMAND test_plugin_telemetry_spectrum)

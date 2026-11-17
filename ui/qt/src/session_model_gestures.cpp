@@ -63,7 +63,9 @@ void SessionModel::drag(qreal x, qreal y) {
 void SessionModel::release(qreal x, qreal y) {
     std::string why;
     const bool swipe = ctl_.drag().kind == Drag::Kind::Swipe;
+    const bool crossfade = ctl_.drag().kind == Drag::Kind::Crossfade;
     const bool ok = ctl_.release(x, y, why);
+    if (crossfade && !ok && !why.empty()) emit heldNotice(q(why));
     // A swipe's refusal, and the note that a join stayed a cut, are held with
     // the other track refusals; the gesture is over, so the status line would
     // be gone before it could be read.
@@ -106,24 +108,14 @@ void SessionModel::selectTrack(int index) {
 }
 
 QList<int> SessionModel::selectedTracks() const {
-    const Selection& s = ctl_.selection();
-    const int n = static_cast<int>(ctl_.snapshot().edit->tracks.size());
     QList<int> out;
-    if (s.track < 0) return out;
-    for (int i = s.track; i < s.track + s.tracks && i < n; ++i) out << i;
+    for (const int i : ctl_.selected_tracks()) out << i;
     return out;
 }
 
 QList<int> SessionModel::selectedTracksFor(int track) const {
-    const Selection& s = ctl_.selection();
-    const int n = static_cast<int>(ctl_.snapshot().edit->tracks.size());
-    QList<int> out;
-    if (s.track >= 0 && s.covers(track)) {
-        for (int i = s.track; i < s.track + s.tracks && i < n; ++i) out << i;
-    } else {
-        out << track;
-    }
-    return out;
+    const QList<int> all = selectedTracks();
+    return all.contains(track) ? all : QList<int>{track};
 }
 
 void SessionModel::inputClick(int track, int modifiers) {
@@ -162,6 +154,55 @@ void SessionModel::toggleAutolanes(int track) {
 void SessionModel::cycleGrid() {
     ctl_.set_grid(next_grid_value(ctl_.grid()));
     sync();
+}
+
+void SessionModel::cycleNudge() {
+    ctl_.nudge_controller().advance();
+    sync();
+}
+
+QStringList SessionModel::gridValues() const {
+    QStringList out;
+    GridValue g = GridValue::Bar;
+    do {
+        out << QString::fromLatin1(grid_value_name(g));
+        g = next_grid_value(g);
+    } while (g != GridValue::Bar);
+    return out;
+}
+
+QStringList SessionModel::nudgeValues() const {
+    QStringList out;
+    NudgeValue v = NudgeValue::FollowGrid;
+    do {
+        out << QString::fromLatin1(nudge_value_name(v));
+        v = next_nudge_value(v);
+    } while (v != NudgeValue::FollowGrid);
+    return out;
+}
+
+void SessionModel::setGridValue(const QString& name) {
+    GridValue g = GridValue::Bar;
+    do {
+        if (name == QLatin1String(grid_value_name(g))) {
+            ctl_.set_grid(g);
+            sync();
+            return;
+        }
+        g = next_grid_value(g);
+    } while (g != GridValue::Bar);
+}
+
+void SessionModel::setNudgeValue(const QString& name) {
+    NudgeValue v = NudgeValue::FollowGrid;
+    do {
+        if (name == QLatin1String(nudge_value_name(v))) {
+            ctl_.set_nudge_value(v);
+            sync();
+            return;
+        }
+        v = next_nudge_value(v);
+    } while (v != NudgeValue::FollowGrid);
 }
 
 void SessionModel::peaksReady() {

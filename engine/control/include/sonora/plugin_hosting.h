@@ -62,6 +62,7 @@
 #include "sonora/plan_graph.h"
 #include "sonora/platform/wait_set.h"
 #include "sonora/plugin_hosting_state.h"
+#include "sonora/plugin_insert_counts.h"
 #include "sonora/render_solo.h"
 #include "sonora/session_files/session_plugin_verify.h"
 
@@ -69,6 +70,7 @@ namespace sonora {
 
 class Session;
 class PluginChainRunner;
+class PluginEditorLink;
 struct LaneTarget;
 class PluginScanner;
 namespace plugin_client {
@@ -100,7 +102,7 @@ struct PluginHostingConfig {
     std::string plugin_scratch_root;
 };
 
-class PluginHosting final : public RenderSolo {
+class PluginHosting final : public RenderSolo, public PluginCounts {
 public:
     // Builds the client for config.block_frames and two-channel chains,
     // the supervisor (the host's --version, the sealed clock) and the
@@ -188,13 +190,13 @@ public:
     uint32_t insert_flags(model::Id insert) const;
     // LV2 worker messages refused for an insert because a ring was full
     // (host_control.h Fault{WorkRefused}), over every run; only rises.
-    uint64_t work_refused(model::Id insert) const;
+    uint64_t work_refused(model::Id insert) const override;
     // Touches of a parameter an insert's plugin offers no dense index for
     // (Fault{ParamUnmapped}), over every run; only rises.
-    uint64_t param_unmapped(model::Id insert) const;
+    uint64_t param_unmapped(model::Id insert) const override;
     // Touches lost in a track's host before they reached the engine
     // (Fault{EventsDropped}), over every run; only rises.
-    uint64_t touches_lost(model::Id track) const;
+    uint64_t touches_lost(model::Id track) const override;
     // Non-standing notices since the last call (ADR-0012 change G): the
     // first worker refusal, unmapped touch or lost touch of an insert (a
     // chain, for lost touches) in a run. The server posts each once, to the
@@ -235,6 +237,7 @@ public:
         model::Id insert = 0;
         model::PluginRef plugin;
         plugin::TelemetrySnapshot snapshot;
+        plugin::TelemetryBlock* block = nullptr;  // writable view (ADR-0272)
     };
     // Appends a frame for every insert of every running host that has
     // published one: what the control thread reads each turn, before the
@@ -307,6 +310,20 @@ public:
     // SIGKILL to the running host of the chain on `track`, as a plugin's
     // crash would end it. For tests; false when it has none.
     bool kill_host_for_test(model::Id track);
+
+    // ---- plug-in editors (ADR-0088): the window is the host's; this only
+    // sends the request and reports what comes back, through the link.
+    // Null: no editor service (replies are dropped). Not owned.
+    void set_editor_link(PluginEditorLink* link) { editor_link_ = link; }
+    // OpenEditor (empty parent token, decision 4) to the running host of
+    // `insert`: the request id, never 0, and the track whose host it went
+    // to; 0, with `why`, when no running host has the insert or its host is
+    // restarting or would not take the message.
+    uint32_t open_editor(model::Id insert, model::Id& track, std::string& why);
+    // CloseEditor to that host; nothing when none runs the insert.
+    void close_editor(model::Id insert);
+    // Editor request ids: the top half of the range, never a GetState's.
+    static constexpr uint32_t kEditorRequestBase = 0x80000000u;
 
     // The parameter keys of the probe answer cached for `host_id` (any
     // channel count); false when none is Ok. For tests.
@@ -382,9 +399,20 @@ private:
     // A session opened: each state's plugin files hashed against their
     // digests now, before a take (ADR-0151 §2); a bad one is held by name.
     void verify_plugin_files(const model::Snapshot& doc);
+    // Every strip that may carry a chain, as a TrackEdit (ADR-0244): the
+    // document's tracks, then each aux return and the Master that holds an
+    // insert (model::insert_chain_strips' bus and Master entries). Cached by
+    // edit state, which is immutable.
+    const std::vector<std::shared_ptr<const model::TrackEdit>>& strips(const model::Snapshot& doc) const;
+    // The running host is let go (an edit swapped it, the chain dropped):
+    // CloseEditor for each of its instances, so no window outlives the
+    // chain while the host waits to retire, and the link told why.
+    void editors_gone(Chain& c, const std::string& why, bool close_windows);
 
     Session& session_;
     PluginHostingConfig config_;
+    mutable std::shared_ptr<const model::EditState> strips_of_;
+    mutable std::vector<std::shared_ptr<const model::TrackEdit>> strips_;
     PluginScanner& scanner_;
     bool ok_ = false;
     std::string why_;
@@ -427,6 +455,7 @@ private:
     // since take_held_notices().
     std::map<model::Id, std::string> held_;
     std::vector<model::Id> held_new_;
+    uint64_t memlock_said_ = 0;  // region lock refusals already announced
     // "<scratch root>/<pid>-<n>": this object's makePath folders, removed
     // with it; empty when there is no root. A session opened takes the
     // next `session_serial_`, so ids reused by the next session never share
@@ -448,6 +477,8 @@ private:
     std::vector<Flush> flushes_done_;
     uint64_t next_flush_ = 1;
     uint32_t next_state_request_ = 1;
+    PluginEditorLink* editor_link_ = nullptr;
+    uint32_t next_editor_request_ = kEditorRequestBase;
 };
 
 }  // namespace sonora

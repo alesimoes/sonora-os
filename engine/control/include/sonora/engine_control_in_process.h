@@ -35,6 +35,7 @@ public:
     uint64_t send(const api::ParameterChange& change) override;
     uint64_t send(const api::PluginParameterChange& change) override;
     uint64_t submit(const api::ModelRequest& request) override;
+    uint64_t send_settings(const api::EngineSettingsSet& request) override;
     void poll(api::Inbox& inbox) override;
     api::StateView& state() override { return view_; }
 

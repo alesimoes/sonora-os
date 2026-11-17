@@ -3,7 +3,7 @@
 Status: accepted (architect, 2026-11-09)
 
 ## Summary
-LTC (SMPTE 12M linear timecode, an 80-bit biphase-mark signal carried as audio) gets its own module `drivers/ltc`, separate from the MIDI surfaces. A pure codec (decoder fed samples, encoder filling samples) and a control-thread chase/generate driver sit behind two small interfaces, `LtcSampleSource` and `LtcSampleSink`. Wiring to the audio thread is a later item. No protocol, `contracts/` or format change.
+LTC (SMPTE 12M linear timecode, an 80-bit biphase-mark signal carried as audio) gets its own module `drivers/ltc`, separate from the MIDI surfaces. A pure codec (decoder fed samples, encoder filling samples) and a control-thread chase/generate driver sit behind two small interfaces, `LtcSampleSource` and `LtcSampleSink`. The ring hand-off to the audio thread is `LtcTap` (§7); `engine/sync` taps it after the session's callback and the Sync window sets it over protocol 97 (amendment of 2026-11-15). No session format change.
 
 ## Context
 MTC (ADR-0122) rides a `MidiPort`. LTC is audio: the decoder must see samples of one input channel, the generator must write samples to one output channel. Tapping a channel on the audio thread is real-time-path work with its own risk, and it needs a hardware answer (UMC1820 line-level LTC, jitter) we do not have.
@@ -43,3 +43,58 @@ of the following is measured yet; the tests above run only through the fakes.
 - Generator read by an external device: the samples LTC out writes on a
   UMC1820 output are read back by an external timecode reader and agree with
   the published position. Pending, handed to the researcher.
+
+Amendment (tap, 2026-11-14): `LtcTap` (drivers/ltc/include/sonora/ltc/ltc_tap.h) is the section 7 RingBuffer hand-off, one SPSC ring per direction; push_input/pull_output are the allocation-free audio-side calls, overruns and underruns are counted. Calling them from the engine callback and the settings UI stay with the engine wiring item; drivers never depend on engine/core.
+
+Amendment (wiring and the Sync window, 2026-11-15; protocol 97):
+1. The audio-thread half lives in `engine/sync` (`sonora_sync`, ADR-0007 §1),
+   not in `engine/core`: `LtcChannelTap` copies one input channel per block
+   into the `LtcTap` input ring and plays the output ring on one output
+   channel, and `LtcTapCallback` runs it after `Session::process()`, as a
+   `ProcessCallback` decorator the backend holds instead of the session. The
+   session therefore writes every output first and the LTC channel replaces
+   what the mix left there; the core and the Live Loops transport work are
+   untouched. Channel choice is two atomics read once per block; nothing on
+   that path allocates, locks or makes a system call (RTSan-checked test).
+2. The output waits for a cushion (50 ms at the session rate) before it plays
+   and again after it runs dry, so the generator's once-per-tick writes are
+   not heard as a dropout per tick; the generator leads the timecode by the
+   same cushion. A stale output ring is dropped while no output is chosen.
+3. The control half, `LtcSyncRunner`, runs on the control server's thread
+   every 10 ms while LTC is on (the server wakes at least that often), with
+   a 12-tick silence budget and free-wheel shown after 6 silent ticks. It
+   chases through `ServerClient`, an `api::EngineControl` attached to the
+   running server, so its transport.locate / play / stop meet the same
+   checks as an interface's. The rate must be the open session's timecode
+   rate (24, 25, 29.97 drop, 30; 23.976 and 29.97 non-drop are refused) and
+   the session's timecode origin is the offset. A session opened, or an edit
+   of its timecode, restarts the driver; one that no longer fits stops the
+   sync with a held notice.
+4. Wire (protocol 97, renumbered from 79 then 96 after main took 88, 92, 94, 95 and 96; 78 was the audio device selection PR's): the command
+   `sync.ltc.set` with "off", "chase <rate> in=<n>" or "generate <rate>
+   out=<n>", and the standing `EventKind::LtcSync` (14; 12 is protocol 78's, 13 protocol 88's) carrying the
+   settings, the status (off, no signal, searching, locked, free-wheel,
+   generating, stopped), the last timecode and a refusal held until the next
+   accepted request (`contracts/api/include/sonora/api/ltc_sync.h`). Chase
+   and generate are exclusive, as §5 decided. out_1 and out_2, the monitor
+   pair, are refused for generate.
+5. Setup > Sync in the Qt interface: mode, rate, chase input, generate
+   output, a lamp with the status and the timecode readout.
+6. Review of #855: when the output starts, and when it starts again after
+   running dry, anything queued past the cushion is dropped, oldest first,
+   at most 4096 samples a block. After a control-thread stall longer than
+   the cushion the generator writes the positions the output already passed
+   in silence; played late they would leave the LTC behind the session for
+   good. The tap's absent input, input overruns and output underruns while
+   generating show as trouble bits in the LtcSync event, held about a
+   second.
+7. Varispeed: chase and generate assume the session runs at its sample
+   rate. Under varispeed the generator writes one sample per playhead
+   sample, so the output ring fills up (faster than 1, short writes
+   counted) or runs dry (slower, a dropout and a re-prime each time), and
+   the timecode goes out at the varispeed rate, not at a true frame rate. Neither is refused in v1; using LTC with
+   varispeed is not supported.
+Unverified, still for the researcher: everything of the 2026-11-13
+amendment, plus the input-to-tick latency the chase does not compensate
+(up to one tick and one period), and whether the cushion lead leaves the
+generated LTC in step with the playhead at the output connector.

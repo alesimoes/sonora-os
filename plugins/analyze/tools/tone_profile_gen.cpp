@@ -15,6 +15,9 @@
 // Cards and the manifest are read, never written (ADR-0072 §7).
 // Offline: allocates and reads files.
 //
+// --check writes nothing: exit 1 names the first capture whose profile is
+// missing or stale (tone_check.h).
+//
 // Exit: 0 done (also nothing to do), 1 failed, 2 usage.
 #include <algorithm>
 #include <cmath>
@@ -31,6 +34,7 @@
 #include "sonora/analyze/tone_profile.h"
 #include "sonora/json/json.h"
 #include "sonora/sha256.h"
+#include "tone_check.h"
 #include "tone_measure.h"
 
 #ifndef SONORA_TONE_DEFAULT_CAPTURES
@@ -52,6 +56,7 @@ struct Options {
     std::string manifest;
     std::string cards = SONORA_TONE_DEFAULT_CARDS;
     std::string out;
+    bool check = false;
 };
 
 int usage() {
@@ -61,6 +66,10 @@ int usage() {
 
 bool parse_args(int argc, char** argv, Options& o) {
     for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--check") {
+            o.check = true;
+            continue;
+        }
         if (i + 1 >= argc) return false;
         const std::string a = argv[i];
         const std::string v = argv[++i];
@@ -201,9 +210,23 @@ int main(int argc, char** argv) {
     if (!parse_args(argc, argv, o)) return usage();
     std::string error;
     std::vector<std::string> ids;
+    std::error_code ec;
+    // --check on a captures dir with no manifest: nothing installed, nothing stale.
+    if (o.check && !fs::exists(o.manifest, ec)) {
+        std::puts("no captures installed");
+        return 0;
+    }
     if (!manifest_ids(o, ids, error)) {
         std::fprintf(stderr, "ampcab-tone-profile: %s\n", error.c_str());
         return 1;
+    }
+    if (o.check) {
+        if (sonora::analyze::check_tone_profiles({o.captures, o.cards, o.out}, ids, error) != 0) {
+            std::fprintf(stderr, "ampcab-tone-profile: %s\n", error.c_str());
+            return 1;
+        }
+        std::puts("profiles fresh");
+        return 0;
     }
     int written = 0;
     for (const std::string& id : ids) {

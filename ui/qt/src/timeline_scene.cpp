@@ -18,6 +18,7 @@ using namespace model;
 namespace {
 
 constexpr float kLaneInset = 2.0f;  // between a region and its lane's edges
+constexpr double kTwoLaneMinHeight = 40.0;  // a stereo waveform splits from here
 
 void add(std::vector<SceneRect>& out, double x, double y, double w, double h, uint32_t argb) {
     if (w <= 0 || h <= 0) return;
@@ -116,6 +117,34 @@ void draw_gain_line(const Region& r, Frames offset, double x0, double cx0, doubl
     }
 }
 
+// One channel's min/max columns, one a pixel, centred in [wy, wy + wh).
+void draw_wave_lane(const Region& r, std::size_t ch, Frames offset, double x0, double cx0,
+                    double cx1, double wy, double wh, const ViewState& v, uint32_t palette,
+                    uint8_t alpha, const PeakSource& peaks, Scene& out) {
+    const int first_px = static_cast<int>(std::floor(cx0));
+    const int count = static_cast<int>(std::ceil(cx1)) - first_px;
+    static thread_local std::vector<PeakPair> buf;
+    buf.resize(static_cast<std::size_t>(count));
+    const double src_first = static_cast<double>(offset) + (first_px - x0) * v.fpp;
+    peaks.peaks(r.channels[ch].source, r.channels[ch].channel,
+                static_cast<Frames>(std::llround(src_first)), v.fpp, count, buf.data());
+    const double mid = wy + wh / 2, half = wh / 2;
+    const uint32_t wave = with_alpha(r.mute ? theme::kTextTertiary : theme::region_wave(palette), alpha);
+    for (int i = 0; i < count; ++i) {
+        const double px = first_px + i;
+        if (px < cx0 - 0.5 || px >= cx1) continue;
+        // The waveform is drawn at the clip's level, so a boost shows.
+        double lin = 1.0;
+        if (r.gain_db != 0.0f || !r.gain_line.empty()) {
+            const Frames src = offset + static_cast<Frames>(std::llround((px + 0.5 - x0) * v.fpp));
+            lin = std::pow(10.0, clip_db_at(r, src) / 20.0);
+        }
+        const double top = std::max(wy, mid - std::min(1.0, static_cast<double>(buf[i].max) * v.wave_scale * lin) * half);
+        const double bot = std::min(wy + wh, mid - std::max(-1.0, static_cast<double>(buf[i].min) * v.wave_scale * lin) * half);
+        add(out.rects, px, top, 1.0, std::max(1.0, bot - top), wave);
+    }
+}
+
 // One region at [pos, pos + len) reading its source from `offset`, drawn on
 // lane `lane_y`, with the fades `fades` says are heard. `ghost` draws it
 // translucent (a drag's origin).
@@ -149,25 +178,14 @@ void draw_region(const Region& r, Frames pos, Frames len, Frames offset, const R
                           r.mute ? theme::kTextTertiary : theme::region_wave(palette), *samples,
                           out);
     } else if (count > 0 && wh > 2 && !r.channels.empty()) {
-        static thread_local std::vector<PeakPair> buf;
-        buf.resize(static_cast<std::size_t>(count));
-        const double src_first = static_cast<double>(offset) + (first_px - x0) * v.fpp;
-        peaks.peaks(r.channels[0].source, r.channels[0].channel,
-                    static_cast<Frames>(std::llround(src_first)), v.fpp, count, buf.data());
-        const double mid = wy + wh / 2, half = wh / 2;
-        const uint32_t wave = with_alpha(r.mute ? theme::kTextTertiary : theme::region_wave(palette), alpha);
-        for (int i = 0; i < count; ++i) {
-            const double px = first_px + i;
-            if (px < cx0 - 0.5 || px >= cx1) continue;
-            // The waveform is drawn at the clip's level, so a boost shows.
-            double lin = 1.0;
-            if (r.gain_db != 0.0f || !r.gain_line.empty()) {
-                const Frames src = offset + static_cast<Frames>(std::llround((px + 0.5 - x0) * v.fpp));
-                lin = std::pow(10.0, clip_db_at(r, src) / 20.0);
-            }
-            const double top = std::max(wy, mid - std::min(1.0, static_cast<double>(buf[i].max) * v.wave_scale * lin) * half);
-            const double bot = std::min(wy + wh, mid - std::max(-1.0, static_cast<double>(buf[i].min) * v.wave_scale * lin) * half);
-            add(out.rects, px, top, 1.0, std::max(1.0, bot - top), wave);
+        // A stereo region from Medium height is two lanes, left over right,
+        // so a one-sided take shows; shorter, one lane as before.
+        const bool two = r.channels.size() >= 2 && wh >= kTwoLaneMinHeight;
+        const double lane_h = two ? (wh - 1) / 2 : wh;
+        draw_wave_lane(r, 0, offset, x0, cx0, cx1, wy, lane_h, v, palette, alpha, peaks, out);
+        if (two) {
+            draw_wave_lane(r, 1, offset, x0, cx0, cx1, wy + lane_h + 1, lane_h, v, palette, alpha,
+                           peaks, out);
         }
     }
     // A trim in the hand can leave fades longer than the region; they are
@@ -557,7 +575,8 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         for (const Region& r : p->regions) {
             // The Pencil leaves its clip where it is; its stroke is drawn over it.
             const bool dragged =
-                drag.moved && drag.region == r.id && drag.kind != Drag::Kind::Pencil;
+                drag.moved && drag.region == r.id && drag.kind != Drag::Kind::Pencil &&
+                drag.kind != Drag::Kind::Crossfade;
             const bool selected = sel.region == r.id;
             RegionFades fades = region_fades(*p, r);
             if (!dragged) {
@@ -571,6 +590,13 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                 }
                 draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
                             selected, false, peaks, out, tag.empty() ? nullptr : &tag, samples);
+                if (selected) {
+                    // The loop handle: a tab in the bottom-right corner.
+                    const double hx = v.x_of(r.end());
+                    const double hw = std::min(10.0, (hx - v.x_of(r.position)) / 4);
+                    add(out.rects, hx - hw - 1, y + v.track_height - kLaneInset - 8, hw, 6,
+                        theme::kClipLoop);
+                }
                 continue;
             }
             switch (drag.kind) {
@@ -579,6 +605,14 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                                 false, true, peaks, out);
                     draw_region(r, drag.start, r.length, r.source_offset, fades, y, v, colour_of(r),
                                 true, false, peaks, out);
+                    break;
+                case Drag::Kind::Loop:
+                    draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
+                                true, false, peaks, out);
+                    for (int k = 1; k <= drag.loops; ++k) {
+                        draw_region(r, r.position + r.length * k, r.length, r.source_offset, fades,
+                                    y, v, colour_of(r), false, true, peaks, out);
+                    }
                     break;
                 case Drag::Kind::FadeIn:
                 case Drag::Kind::FadeOut:
@@ -617,7 +651,8 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
     // A time range on the selected tracks, or the one being dragged out.
     Frames ra = sel.start, rb = sel.end;
     int rt = sel.track, rn = sel.tracks;
-    if (drag.kind == Drag::Kind::Range && drag.moved) {
+    // A crossfade drag shows the range it will make, as a range drag does.
+    if ((drag.kind == Drag::Kind::Range || drag.kind == Drag::Kind::Crossfade) && drag.moved) {
         ra = drag.start;
         rb = drag.end;
         rt = std::min(drag.track, drag.track_end);

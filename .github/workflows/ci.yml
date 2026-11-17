@@ -40,6 +40,7 @@ jobs:
       image_labwc: ${{ steps.filter.outputs.image_labwc }}
       image_labwc_input: ${{ steps.filter.outputs.image_labwc_input }}
       image_systemd: ${{ steps.filter.outputs.image_systemd }}
+      host: ${{ steps.filter.outputs.host }}
       micro_build: ${{ steps.filter.outputs.micro_build }}
       micro_label: ${{ steps.filter.outputs.micro_label }}
       rtsan_label: ${{ steps.filter.outputs.rtsan_label }}
@@ -87,6 +88,8 @@ jobs:
             printf '%s\n' "$files"
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          # plugins/host builds only where lilv is: micro-build.sh then uses the plugins image.
+          if printf '%s\n' "$files" | grep -q '^plugins/host/'; then echo "host=true" >> "$GITHUB_OUTPUT"; else echo "host=false" >> "$GITHUB_OUTPUT"; fi
 
           # The micro build jobs are named for what they do (owner,
           # 2026-11-07); "Gate" below is the one stable name to require.
@@ -126,10 +129,10 @@ jobs:
           # harness scripts the Sonora build depends on are NOT harness-only
           # and build everything: tools/build-*.sh (build-slot.sh excepted,
           # it is the lock, tested by tools/test-build-slot.sh in the Harness
-          # job), tools/micro-build.sh, tools/Dockerfile*, tools/*-entrypoint.sh.
+          # job, and so are build-job.sh/build-wait.sh, its detached form), tools/micro-build.sh, tools/Dockerfile*, tools/*-entrypoint.sh.
           harness_only=false
           if [ "${{ github.event_name }}" = pull_request ] && [ -n "$files" ] &&
-             ! printf '%s\n' "$files" | grep -qvE '^(planning|brain|docs|\.claude)/|\.md$|^tools/(harness/|harness[^/]*\.py$|orchestrator\.py$|supervisor\.py$|check_syntax\.py$|dashboard[^/]*$|build-slot\.sh$|test-build-slot\.sh$)'; then
+             ! printf '%s\n' "$files" | grep -qvE '^(planning|brain|docs|\.claude)/|\.md$|^tools/(harness/|harness[^/]*\.py$|orchestrator\.py$|supervisor\.py$|check_syntax\.py$|dashboard[^/]*$|build-slot\.sh$|test-build-slot\.sh$|build-job\.sh$|build-wait\.sh$|test-build-job\.sh$)'; then
             harness_only=true
           fi
           echo "harness_only=$harness_only" >> "$GITHUB_OUTPUT"
@@ -141,6 +144,7 @@ jobs:
               case "$f" in
                 planning/*|brain/*|docs/*|*.md) ;;
                 tools/build-slot.sh|tools/test-build-slot.sh|tools/supervisor.py|tools/check_syntax.py) ;;
+                tools/build-job.sh|tools/build-wait.sh|tools/test-build-job.sh) ;;
                 engine/core/*|common/audiofile/*) core=true rt=true bwf=true ;;
                 engine/*|drivers/*) core=true rt=true ;;
                 contracts/*) core=true ;;
@@ -366,6 +370,9 @@ jobs:
       - name: Build slot limiter
         run: tools/test-build-slot.sh
 
+      - name: Detached build jobs
+        run: tools/test-build-job.sh
+
       - name: Secure Boot chain, static
         run: tools/test-secure-boot.sh
 
@@ -493,6 +500,14 @@ jobs:
           dockerfile: tools/Dockerfile.ui
           context: .
           rebuild: ${{ needs.changes.outputs.image_ui }}
+      - name: Get the sonora-plugins image (pulled from GHCR, lilv and the stock plugins)
+        if: needs.changes.outputs.host == 'true'
+        uses: ./.github/actions/sonora-image
+        with:
+          name: sonora-plugins
+          dockerfile: tools/Dockerfile.plugins
+          context: tools
+          rebuild: ${{ needs.changes.outputs.image_plugins }}
       - name: Build the affected targets, run their tests
         env:
           SONORA_HEAVY_HELD: "1"
@@ -539,6 +554,14 @@ jobs:
           dockerfile: tools/Dockerfile.ui
           context: .
           rebuild: ${{ needs.changes.outputs.image_ui }}
+      - name: Get the sonora-plugins image (pulled from GHCR, lilv and the stock plugins)
+        if: needs.changes.outputs.host == 'true'
+        uses: ./.github/actions/sonora-image
+        with:
+          name: sonora-plugins
+          dockerfile: tools/Dockerfile.plugins
+          context: tools
+          rebuild: ${{ needs.changes.outputs.image_plugins }}
       - name: Get the sonora-rtsan image (pulled from GHCR)
         uses: ./.github/actions/sonora-image
         with:
@@ -592,9 +615,17 @@ jobs:
           python -m pip install --quiet pyyaml
           python tools/check_syntax.py yaml .github/workflows/*.yml
       - name: Harness shell scripts
-        run: shellcheck tools/build-slot.sh tools/test-build-slot.sh tools/micro-build.sh tools/micro-build-entrypoint.sh tools/ci-micro-label.sh tools/dashboard-up.sh
+        run: shellcheck tools/build-slot.sh tools/test-build-slot.sh tools/build-job.sh tools/build-wait.sh tools/test-build-job.sh tools/micro-build.sh tools/lib/python.sh tools/test-python-lib.sh tools/micro-build-entrypoint.sh tools/ci-micro-label.sh tools/dashboard-up.sh tools/lib/build-mode.sh tools/lib/micro-docker.sh tools/lib/micro-native.sh tools/test-micro-build-native.sh tools/daemon-service.sh tools/test-daemon-service.sh
       - name: Build slot limiter
         run: tools/test-build-slot.sh
+      - name: Native micro build, stub entrypoint
+        run: tools/test-micro-build-native.sh
+      - name: systemd user service files
+        run: tools/test-daemon-service.sh
+      - name: Detached build jobs
+        run: tools/test-build-job.sh
+      - name: Python picker
+        run: tools/test-python-lib.sh
       - name: Harness unit tests
         # Output goes to a file, not the step's pipes: a child that outlives
         # the suite then cannot keep the step open until the job timeout,

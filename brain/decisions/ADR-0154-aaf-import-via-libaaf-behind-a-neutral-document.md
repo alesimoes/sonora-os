@@ -86,6 +86,39 @@ file shows a construct it cannot hold.
   `test_aaf_fixture` runs when libaaf is on and reports SKIPPED (exit 77)
   while the file is missing.
 
+## Amendment 2026-11-15: compiled and run against real files
+
+- **Licence resolved.** LibAAF's LICENSE file is GPL-2.0 and the source headers say
+  "version 2 of the License, or (at your option) any later version": GPL-2.0-or-later,
+  not LGPL. Fine for us (GPL-3.0-or-later project, separate `sonora-convert`
+  process); the earlier "LGPL-2.1+" comments are corrected. Unverified 4 is closed
+  for the licence; the build on our toolchain is closed too (below).
+- **Compiled.** Master of LibAAF built as a static library in the `sonora-build`
+  image (GCC 14, Debian trixie) and `aaf_libaaf_reader.cpp` compiled and linked
+  with `SONORA_WITH_LIBAAF=ON`. The old reader did not compile against current
+  libaaf (`clip->Essence` is now `essencePointerList`); rewritten.
+- **Real fixtures.** libaaf's own test set (GPL-2.0-or-later, so redistributable
+  with us): `PT_WAV_External.aaf` (Pro Tools), `MC_Fades.aaf`, `MC_Audio_Levels.aaf`
+  (Media Composer) are committed under `interchange/tests/fixtures/aaf/` with their
+  provenance. Closes Unverified 5 for those two DAWs.
+- **Fades (Unverified 1).** libaaf exposes a fade as a transition item next to its
+  clip (`aafi_getFadeIn/Out`); cross-fades stay in the sequence as `AafTransition`.
+  Lengths are in track edit units (5 frames at 30000/1001 in `MC_Fades.aaf`;
+  `aaftool` prints the same value as 8008 samples).
+- **Gain (Unverified 2).** A constant clip gain is read (`MC_Audio_Levels.aaf`: +3 dB
+  on the second clip). Volume envelopes, clip mute, fader automation, markers and
+  video tracks are reported in `unmapped`, not carried.
+- **Essence lookup.** A path outside the session ("../res/x.wav") is rewritten by the
+  mapper to `Audio Files/x.wav`. `sonora-convert` tries the exact and same-folder
+  candidates first, then searches the AAF's own folder tree (two levels) by name.
+  It never searches the parent folder (another session's media shares Pro Tools
+  names), and two matches are an error naming both, not a pick (`essence_lookup`).
+- **Still open.** Media Composer essence is Avid MXF; the 2026-11-17 amendment
+  below reads OP-Atom PCM. Fade shape (linear/power) and
+  the gain round trip back out (export) are not checked. The tests that need libaaf
+  are not in the PR gate (option OFF); they were run by hand in the build image,
+  and the last edit to two expected values (fade 5, below) was not re-run.
+
 ## Amendment 2026-11-17: MXF essence (Avid OP-Atom, PCM)
 
 - **Decision.** Avid media is MXF OP-Atom, not WAV. `interchange/src/mxf_essence`

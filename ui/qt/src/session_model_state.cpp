@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "session_model.h"
+#include "implicit_solo.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -74,6 +75,10 @@ QVariantList SessionModel::trackRows() const {
         row[QStringLiteral("hidden")] = v.row_hidden(static_cast<int>(i));
         row[QStringLiteral("shown")] = v.autolanes_open(static_cast<int>(i));
         row[QStringLiteral("canShow")] = t.kind != TrackKind::Midi;
+        // The header's kind badge and its stereo waveform lanes read these.
+        row[QStringLiteral("kind")] = t.kind == TrackKind::Audio ? QStringLiteral("audio")
+                                                                  : QStringLiteral("midi");
+        row[QStringLiteral("channels")] = static_cast<int>(t.channels);
         // Take lanes (ADR-0031 §1): the other playlists, shown under the
         // track (and under its automation lanes) when lanesShown.
         QStringList lane_names;
@@ -141,6 +146,12 @@ QStringList SessionModel::trackPlaylists(int track) const {
     return out;
 }
 
+int SessionModel::trackChannels(int track) const {
+    const auto& tracks = ctl_.snapshot().edit->tracks;
+    if (track < 0 || static_cast<std::size_t>(track) >= tracks.size()) return 1;
+    return tracks[static_cast<std::size_t>(track)]->channels;
+}
+
 QString SessionModel::selectionStart() const {
     return q(format_time(main_fmt_, ctl_.selection().start, ctl_.snapshot().settings));
 }
@@ -201,11 +212,27 @@ QList<bool> SessionModel::inputMonitors() const {
     });
 }
 
+QList<bool> SessionModel::trackPunches() const {
+    return per_strip<bool>(ctl_.snapshot(),
+                           [](const model::TrackMix& m) { return m.track_punch; });
+}
+
+QList<bool> SessionModel::recordSafes() const {
+    return per_strip<bool>(ctl_.snapshot(),
+                           [](const model::TrackMix& m) { return m.record_safe; });
+}
+
 QList<bool> SessionModel::implicitMutes() const {
     const bool any = anySolo();
     return per_strip<bool>(ctl_.snapshot(), [any](const model::TrackMix& m) {
         return any && !m.solo && !m.solo_safe;
     });
+}
+
+QList<bool> SessionModel::implicitSolos() const {
+    QList<bool> out;
+    for (const bool b : implicit_solo(ctl_.snapshot()).tracks) out << b;
+    return out;
 }
 
 QList<qreal> SessionModel::gains() const {

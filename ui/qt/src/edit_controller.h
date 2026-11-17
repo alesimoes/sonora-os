@@ -31,6 +31,8 @@
 #include "automation_edit.h"
 #include "sonora/model/arrangement.h"
 #include "edit_clipboard.h"
+#include "hw_outputs.h"
+#include "nudge_controller.h"
 #include "peak_source.h"
 #include "sample_view.h"
 #include "strip_silence.h"
@@ -41,7 +43,9 @@
 namespace sonora::ui {
 
 enum class EditMode { Shuffle, Slip, Spot, Grid };
-enum class Tool { Smart, Trim, Select, Grab, Pencil };
+// Zoomer and Scrubber are view tools (ADR-0158, ADR-0219): they move the
+// view or the playhead and never touch the session, so they leave no undo step.
+enum class Tool { Smart, Trim, Select, Grab, Pencil, Zoomer, Scrubber };
 
 const char* edit_mode_name(EditMode m);
 const char* tool_name(Tool t);
@@ -145,6 +149,10 @@ struct Selection {
     // and that lane's point selected, -1 for none.
     int autolane = -1;
     int point = -1;
+    // Tracks picked one by one with Ctrl-click on their names, ascending,
+    // when they are not one run (`track` is then the first and `tracks` 1).
+    // Empty for a run; EditController::selected_tracks() reads both.
+    std::vector<int> picked;
 
     bool has_range() const { return end > start; }
     bool covers(int index) const { return index >= track && index < track + tracks; }
@@ -153,7 +161,29 @@ struct Selection {
 // FadeIn / FadeOut: the Smart Tool's top corners, as in Pro Tools.
 enum class HitZone {
     None, Lane, Body, Select, TrimStart, TrimEnd, FadeIn, FadeOut, Automation,
+    LoopHandle,   // a selected clip's bottom-right corner: drag past it to loop (ADR-0098 4a)
+    Crossfade,    // the lower half of a cut between butted clips, Smart Tool: drag to crossfade
     TakeLane   // a take lane under the track: Hit::lane, and its region if one is there
+};
+
+// What the selection would fade: across one cut a crossfade, over a region's
+// start or end a fade. `edge` is the cut or the region's end that is faded;
+// `length` and `align` read off the selection; `existing` says one is already
+// there (its shape in `shape`), which the dialog may change or remove.
+struct FadeTarget {
+    enum class Kind { None, FadeIn, FadeOut, Crossfade };
+    Kind kind = Kind::None;
+    model::Id left = 0, right = 0;  // a fade's region is `left`
+    model::Frames edge = 0, length = 0;
+    model::Align align = model::Align::Centre;
+    model::FadeShape shape = model::FadeShape::Linear;
+    bool existing = false;
+};
+// The Fades dialog's choice: a zero length keeps the selection's own.
+struct FadeSettings {
+    model::FadeShape shape = model::FadeShape::Linear;
+    model::Frames length = 0;
+    model::Align align = model::Align::Centre;
 };
 
 struct Hit {
@@ -171,7 +201,7 @@ struct Drag {
     // Swipe: a range dragged across a take lane (`lane` its playlist).
     // Pencil: the Pencil on a clip's waveform at sample zoom (ADR-0096).
     enum class Kind { None, Move, TrimStart, TrimEnd, Range, FadeIn, FadeOut, Point, Stroke, Swipe,
-                      Pencil };
+                      Pencil, Loop, Crossfade };
     Kind kind = Kind::None;
     model::Id lane = 0;
     // An automation gesture: its lane (-1 for the others); the point it
@@ -193,6 +223,8 @@ struct Drag {
     bool moved = false;
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
+    // A Loop drag: the whole repeats the drop would lay (0 lays none).
+    int loops = 0;
     // A trim's playlist as the drop would leave it, neighbours overwritten;
     // null when there is nothing to show beyond start and end.
     std::shared_ptr<const model::Playlist> preview;
@@ -215,6 +247,11 @@ SampleLane sample_lane(double row_top, double row_height, int count, int lane);
 
 class MarkerViewStore;
 class SelectionLink;
+struct NewTracksSpec;
+struct TracksAtRisk {
+    int tracks = 0;
+    int clips = 0;
+};
 
 class EditController {
 public:
@@ -227,6 +264,8 @@ public:
     void apply_timeline_range(model::Frames a, model::Frames b);
 
     TimelineDocument& document() { return doc_; }
+    // Import Session Data: the planned Compound as one undo step.
+    bool apply_import(const model::Compound& ops, std::string& why);
     // After TimelineDocument::reset (a session was opened): the selection,
     // the drag and the scroll belonged to the old session and are dropped.
     // Zoom, mode, tool and grid are how the operator works and are kept.
@@ -266,7 +305,12 @@ public:
     void set_tool(Tool t) { tool_ = t; }
     void next_tool();
     GridValue grid() const { return grid_; }
+    NudgeController& nudge_controller() { return nudge_; }
+    const NudgeController& nudge_controller() const { return nudge_; }
     void set_grid(GridValue g) { grid_ = g; }
+    // How far Nudge moves (ADR-0149); FollowGrid is the grid's step.
+    void set_nudge_value(NudgeValue v) { nudge_.set(v); }
+    NudgeValue nudge_value() const { return nudge_.value(); }
     bool grid_lines() const { return mode_ == EditMode::Grid; }
     // Pro Tools' Automation Follows Edit (Options menu), on by default as
     // there: a region moved or cleared takes the automation under it along
@@ -284,6 +328,22 @@ public:
     // --- selection ---
     const Selection& selection() const { return sel_; }
     void select_track(int index);
+    // A click on a track's name, as Pro Tools': alone it selects that track
+    // (and its group's members when the group links selection), Shift
+    // extends from the selected track to it, Ctrl adds or removes it.
+    // Hidden tracks are never picked up by a Shift range.
+    void click_track(int index, bool shift, bool ctrl);
+    // The selected tracks, display indices ascending: the picked ones, or
+    // the run from selection().track.
+    std::vector<int> selected_tracks() const;
+    // Exactly `indices` selected (a group's members); false when none exist.
+    bool select_tracks(std::vector<int> indices);
+    // A drag of track names, as Pro Tools': `moved` (display indices) go
+    // together, in their order, before the track now at `before` (the
+    // track count: to the bottom). One ReorderTracks, one undo step; the
+    // moved tracks stay selected. dropped_order is the order it leaves.
+    std::vector<model::Id> dropped_order(std::vector<int> moved, int before) const;
+    bool move_tracks(std::vector<int> moved, int before, std::string& why);
     bool select_next_track(int delta, std::string& why);
     void set_insertion(model::Frames f);
     // As a click with the Grabber: the region, its track, and its bounds.
@@ -305,6 +365,23 @@ public:
     void move(double x, double y);
     bool release(double x, double y, std::string& why);
     const Drag& drag() const { return drag_; }
+    // Esc during a gesture: nothing is submitted, the session is untouched.
+    void cancel_drag() { drag_ = Drag{}; }
+
+    // The Zoomer and Scrubber's pointer, apart from press/move/release so the
+    // Edit tools' own gestures stay as they are. Each returns false when the
+    // current tool is not a view tool (the caller then uses press/move).
+    // `dt_us` is the time since the last move, from the event timestamps.
+    bool view_press(double x, double y);
+    bool view_move(double x, double y, int64_t dt_us);
+    bool view_release(double x, double y, bool alt);
+    bool is_view_tool() const { return tool_ == Tool::Zoomer || tool_ == Tool::Scrubber; }
+    // The Zoomer's rubber band while dragging, for the window to draw.
+    bool zoom_box(double& x0, double& y0, double& x1, double& y1) const;
+    // UI-side bounded audition: the signed speed (+-4x) the scrub asks for,
+    // 0 on release. Never reaches the audio thread but through transport.
+    using Auditioner = std::function<void(double speed)>;
+    void set_auditioner(Auditioner a) { audition_ = std::move(a); }
 
     // --- edit commands; each one operation at most ---
     bool separate(std::string& why);
@@ -431,6 +508,12 @@ public:
     // A crossfade longer than the handles at the cut is shortened to them
     // (ADR-0021): true, with `why` saying what was made instead.
     bool fade_selection(std::string& why);
+    // The Fades dialog (edit_fade_dialog.cpp): what the selection would fade,
+    // the same done with the dialog's shape, length and alignment, and the
+    // fade or crossfade there taken away. Refusals are fade_selection's.
+    bool fade_target(FadeTarget& out, std::string& why) const;
+    bool apply_fades(const FadeSettings& s, std::string& why);
+    bool remove_fades(std::string& why);
     model::FadeShape fade_shape() const { return fade_shape_; }
     model::FadeShape crossfade_shape() const { return crossfade_shape_; }
     void set_fade_shape(model::FadeShape s) { fade_shape_ = s; }
@@ -543,11 +626,36 @@ public:
     // numbers, each on the lowest capture input no audio track uses, below
     // the selected track (at the end with none). The first is selected.
     bool new_tracks(int count, std::string& why);
+    // The New Tracks dialog's rows (edit_tracks_new.cpp, ADR-0274): audio
+    // tracks, mono or stereo, below the selection in row order, aux inputs
+    // as buses at the end of the aux order, all one undo step. `capture` is
+    // the device's capture channels, 0 when unknown; `note`, when given, says
+    // what the operator must know (tracks whose input the device lacks).
+    bool new_tracks(const NewTracksSpec& spec, int capture, std::string& why,
+                    std::string* note = nullptr);
+    // Per row, the capture input its first track would take, as the dialog
+    // shows it: "In 4", "In 8-9", "none" for an aux row, "In 1" with assign off.
+    std::vector<std::string> new_tracks_inputs(const NewTracksSpec& spec, int capture) const;
+    // The device the Out lists are built from (hw_outputs.h).
+    void set_device(DeviceOutputs dev) { dev_ = std::move(dev); }
+    // The outputs a new track can feed, as {label, token}: the Master, then
+    // each aux input the session has ("b<id>"), then the device's outputs
+    // ("h<first>w<width>", ADR-0273). The dialog adds "New Aux...".
+    std::vector<std::pair<std::string, std::string>> new_tracks_outputs() const;
+    // How many capture inputs no audio track uses, of `capture`.
+    int free_input_count(int capture) const;
     // The track's active playlist, plug-ins and mix copied onto a new track
     // below it, named "<name>.dup<n>" (Pro Tools' Duplicate Tracks with its
     // default choices). The copy is selected.
     bool duplicate_track(int track, std::string& why);
     bool delete_track(int track, std::string& why);
+    // `count` tracks from `first` down, one compound, one undo step; the
+    // count is cut at the last track.
+    bool delete_tracks(int first, int count, std::string& why);
+    // What a delete of those tracks would take with it: they, and the clips
+    // on any of their playlists. The Track > Delete confirm asks when
+    // clips > 0 (ADR-0274).
+    TracksAtRisk delete_risk(int first, int count) const;
     // One row up (delta -1) or down (+1); the selection goes with it.
     bool move_track(int track, int delta, std::string& why);
 
@@ -752,6 +860,22 @@ public:
     // since a track is in one group at most.
     bool group_tracks(int first, int count, const std::string& name, std::uint8_t attrs,
                       std::string& why);
+    // The same for any set of tracks; `colour` (below model::kColours, or
+    // -1 to leave them) recolours the members in the same undo step.
+    bool group_track_list(const std::vector<int>& tracks, const std::string& name,
+                          std::uint8_t attrs, int colour, std::string& why);
+    // The Groups list (edit_group_list.cpp): `group` is an index in
+    // snapshot().edit->groups; each is one undo step and refuses by name.
+    bool set_group_active(int group, bool active, std::string& why);
+    bool rename_group(int group, const std::string& name, std::string& why);
+    bool remove_group(int group, std::string& why);
+    bool colour_group(int group, int colour, std::string& why);
+    std::vector<int> group_members(int group) const;
+    // A new aux bus ("Bus N") fed by every member: a send in each member's
+    // first free slot (`as_return` false), or each member's output routed
+    // to it, a submix (true). One undo step; refused whole, by name, when a
+    // member cannot (a MIDI track, no free send slot).
+    bool route_group(int group, bool as_return, std::string& why);
     // The group `track` is in goes; the tracks and their mix stay.
     bool dissolve_group(int track, std::string& why);
     // Pro Tools' suspend: the group stays and links nothing, or links again.
@@ -782,6 +906,9 @@ public:
     // TrackPunch (TrackMix::track_punch, ADR-0043): whether the armed track
     // records in punch takes. Refused on a MIDI or instrument track.
     bool toggle_track_punch(int track, std::string& why);
+    // Record Safe (TrackMix::record_safe, ADR-0245): the engine refuses to
+    // arm the track. Refused on a MIDI or instrument track.
+    bool toggle_record_safe(int track, std::string& why);
     // Off, Read, Touch, Latch, Write, Trim (Touch/Trim), Write/Trim and
     // round to Off: the selector's order. Pro Tools' own order is unverified
     // (brain/research/protools-logic-key-bindings.md has no automation modes).
@@ -815,6 +942,13 @@ private:
                          std::string& why);
     // Clear on a range that is exactly one fade or crossfade removes it.
     bool clear_fade_at_selection(bool& done, std::string& why);
+    // The Smart Tool's crossfade drag (edit_crossfade_drag.cpp), from a cut
+    // between butted clips: the press, the move and the release that makes it.
+    bool cut_zone(int row, const model::Region& r, double x, double x0, double x1) const;
+    bool press_crossfade(const Hit& h, double x);
+    void move_crossfade(double x);
+    bool release_crossfade(const Drag& d, std::string& why);
+    bool reshape_fade(const FadeTarget& t, model::FadeShape shape, std::string& why);
     // The tracks and range a clipboard edit acts on.
     struct Span {
         int first = -1, count = 0;
@@ -862,6 +996,7 @@ private:
     bool group_move_ops(const model::MoveRegion& op, std::vector<model::Member>& out) const;
 
     TimelineDocument& doc_;
+    DeviceOutputs dev_;
     void refresh_rows() const;
     const RowPolicy* rows_ = nullptr;
     bool autolane_selected() const { return sel_.autolane >= 0; }
@@ -900,6 +1035,7 @@ private:
     std::string follow_notice_;
     Tool tool_ = Tool::Smart;
     GridValue grid_ = GridValue::Beat;
+    NudgeController nudge_;
     Selection sel_;
     SelectionLink* link_ = nullptr;
     struct TempoStep {
@@ -929,6 +1065,13 @@ private:
     Locator locate_;
     MarkerViewStore* marker_views_ = nullptr;
     TrackHider hide_tracks_;
+    Auditioner audition_;
+    // View tools (view_tool_gestures.cpp).
+    struct ViewDrag {
+        bool active = false;
+        double x0 = 0, y0 = 0, x = 0, y = 0;
+    };
+    ViewDrag view_drag_;
     uint64_t clipboard_serial_ = 0;
     model::Id spot_request_ = kNoId;
     const SampleSource* samples_ = nullptr;

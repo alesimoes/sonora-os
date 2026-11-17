@@ -40,11 +40,23 @@ runs:
           # Public packages pull anonymously; the login only matters while
           # a package is still private, and fails harmlessly on fork PRs.
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin || true
-          if docker pull "$REMOTE"; then
-            docker tag "$REMOTE" "$NAME:trixie"
-            exit 0
+          # A registry or network blip used to read as "missing" and kept a
+          # PR red on a stale run for a day (#894, 2026-11-17): retry a few
+          # times, then say "missing" only when GHCR itself says so.
+          err=""
+          for attempt in 1 2 3; do
+            if err="$(docker pull "$REMOTE" 2>&1 >/dev/null)"; then
+              docker tag "$REMOTE" "$NAME:trixie"
+              exit 0
+            fi
+            echo "pull $attempt/3 failed: $err" >&2
+            [ "$attempt" = 3 ] || sleep $((attempt * 15))
+          done
+          if printf '%s' "$err" | grep -qiE 'manifest unknown|not found|denied'; then
+            echo "::error::$REMOTE is missing from GHCR (or private). Run 'gh workflow run images.yml' on main to build and push it, and make the package public."
+          else
+            echo "::error::GHCR unreachable pulling $REMOTE (not a missing image; rerun the job): $err"
           fi
-          echo "::error::$REMOTE is missing from GHCR. Run 'gh workflow run images.yml' on main to build and push it, and make the package public."
           exit 1
         else
           echo "This change edits the inputs of $NAME; building it locally."

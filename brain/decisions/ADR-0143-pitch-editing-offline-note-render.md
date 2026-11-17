@@ -52,6 +52,10 @@ resting on unmeasured CPU. ADR-0136 already settled the same trade for time stre
    `sonora_control` with a plain `target_sources` and labels its tests itself. Its
    module edges live in the drop-in `tools/module-deps.d/pitch_engine.allow`. The contract test is `contracts/api/pitch`. They move to the root and `engine/control/CMakeLists.txt`
    once time.elastic and ui.mixer.sidechain merge.
+   Amended 2026-11-14 by ADR-0203: the pitch module edges (`common/pitch`, `engine/pitch`,
+   `ui/pitch` and the edges into them) are folded into the shared `tools/module-deps.allow`
+   and the drop-in `tools/module-deps.d/pitch*.allow` files are deleted, so the edges cannot
+   drift from the shared file. `plugins/analyze/CMakeLists.txt` keeps its existing include hook.
 
 ## Rationale
 Reuses the one proven destructive path, adds nothing to `process()`, cannot lose a take.
@@ -61,6 +65,12 @@ Notes are re-detected after Apply (the copy is re-analysed, or the operator undo
 window hook and menu entry (EditWindow.qml, scene files) are claimed by other features: the
 first PR ships the module, the panel and screenshots, and the one-line hook follows once
 they free (PR title says partial).
+
+Amendment 2026-11-15 (UI): the panel is reachable from the Edit window, as an "Edit pitch…" item
+in the track playlist menu (PitchPanelController, ui/qt): hidden when the engine does not
+advertise pitch edit, disabled with no region selected; Apply sends sample.edit and the reply
+returns through a ShellModel reply hook (no second poller).
+Refined by ADR-0251: the item is the registry command `pitch.edit`, enabled only for pitched regions.
 
 ## Alternatives rejected
 - Live non-destructive pitch (format bump, shifter near the audio thread, unmeasured CPU).

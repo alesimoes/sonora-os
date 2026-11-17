@@ -4,8 +4,8 @@
 // its mute and solo, its own sends, its output, a fader and the name, laid
 // out as ChannelStrip so every fader starts at the same height. It returns
 // to its output, the Master or another bus (ADR-0024). Soloing it plays
-// what feeds it; its inserts come later, and its meter says NO DATA, and the insert area is
-// left empty until then.
+// what feeds it. Its inserts A to J sit between its sum and its fader, and
+// its two meters read what it sends on, after the fader (ADR-0244).
 //
 // Fader: drag (Ctrl for fine), Alt-click for 0 dB, click the readout to
 // type a gain. Pan: drag, Alt-click centres. The x by the name removes the
@@ -20,10 +20,21 @@ Rectangle {
     required property SendModel sends
     // The Mix window's views; null where none is wired.
     property MixModel mixer: null
+    // Null where no insert slots are wired.
+    property InsertModel inserts: null
+    property Item dragHost: null
     property int bus: 0
     property var info: ({ name: "", gainDb: 0, gainText: "0.0", pan: 0, panText: "C", mute: false })
     readonly property int strip: sends.trackCount + bus
     readonly property var stripInfo: strip < sends.strips.length ? sends.strips[strip] : null
+    // InsertModel's rows are the tracks, then the returns, then the Master:
+    // the same index as the send strips'.
+    readonly property var insertInfo: inserts !== null && strip < inserts.strips.length - 1
+                                      ? inserts.strips[strip] : null
+    readonly property int firstInsert: viewInsertsAE ? 0 : 5
+    // For the Mix window's insert drag, as ChannelStrip's.
+    readonly property alias insertFrame: auxInsertFrame
+    readonly property alias insertColumn: auxInsertColumn
 
     // The same height budget as ChannelStrip's, so every fader starts level.
     readonly property bool viewIO: mixer === null || mixer.showIO
@@ -34,9 +45,10 @@ Rectangle {
     readonly property bool expanded: viewInsertsFJ || (viewSends && sends.bank === 5)
     readonly property real faderFloor: Math.ceil(height * (expanded ? Theme.faderShareExpandedPercent
                                                                     : Theme.faderSharePercent) / 100)
-    readonly property real room: height - (Theme.space2 + top.height) - 2 * Theme.space2
+    readonly property real chrome: insertsHeader.height + sendsHeader.height + outputHeader.height
+    readonly property real room: height - (Theme.space2 + top.height) - chrome - 2 * Theme.space2
                                  - faderFloor - (Theme.space3 + Theme.space2)
-                                 - (viewIO ? 16 + Theme.space2 : 0) - (18 + Theme.space2 + 22 + Theme.space1)
+                                 - (viewIO ? 16 : 0) - (18 + Theme.space2 + 22 + Theme.space1)
     readonly property real sendsHeight: viewSends ? 5 * Theme.insertSlotHeight + 4 : 0
     readonly property real insertsHeight: insertCount === 0 ? 0
         : Math.min(insertCount * Theme.insertSlotHeight + (insertCount - 1) + 2 + 12,
@@ -48,11 +60,15 @@ Rectangle {
     radius: Theme.radius
     border.color: Theme.borderSubtle
 
+    // A kind badge and the bus's name on a tinted band, so a return does not
+    // pass for a track. An output path plays on the device; the rest are Aux
+    // Inputs, the bus and its return strip being one object (ADR-0022).
+    readonly property bool isPath: info.path === true
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
         height: 3
         radius: Theme.radiusSmall
-        color: Theme.accent
+        color: badge.kindColour
     }
 
     Column {
@@ -66,14 +82,29 @@ Rectangle {
             width: 1
             height: 12
         }
-        Text {
+        Rectangle {
+            id: band
+            objectName: "auxBand" + aux.bus
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width - 2 * Theme.space1
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: aux.info.name
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            height: 16
+            radius: Theme.radiusSmall
+            color: Qt.rgba(badge.kindColour.r, badge.kindColour.g, badge.kindColour.b, 0.14)
+            KindBadge {
+                id: badge
+                objectName: "auxKind" + aux.bus
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                kind: aux.isPath ? "bus" : "aux"
+            }
+            Text {
+                anchors { left: badge.right; leftMargin: Theme.space1; right: parent.right; rightMargin: 2
+                          verticalCenter: parent.verticalCenter }
+                visible: aux.width >= 90
+                elide: Text.ElideRight
+                text: aux.info.name
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            }
         }
 
         Item {
@@ -131,20 +162,69 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "S"; implicitWidth: 18; implicitHeight: 18; fontPx: Theme.textCaption
             active: aux.info.solo === true; activeColour: Theme.solo
+            border.color: active ? Qt.darker(Theme.solo, 1.15) : aux.info.implicitSolo === true ? Theme.solo : Theme.borderSubtle
             onClicked: aux.sends.toggleAuxSolo(aux.bus)
         }
     }
 
-    // No inserts on a return yet (ui.mixer.io): the space keeps the faders level.
+    SectionHeader {
+        id: insertsHeader
+        objectName: "auxInsertsHeader" + aux.bus
+        anchors { left: parent.left; right: parent.right; top: top.bottom }
+        label: "Inserts"
+        shown: aux.insertCount > 0
+    }
     Item {
         id: insertArea
-        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space2 }
+        objectName: "auxInserts" + aux.bus
+        anchors { left: parent.left; right: parent.right; top: insertsHeader.bottom
+                  leftMargin: Theme.space1; rightMargin: Theme.space1 }
         height: aux.insertsHeight
+        ScrollFrame {
+            id: auxInsertFrame
+            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: auxDelay.top }
+            contentHeight: auxInsertColumn.height
+            Column {
+                id: auxInsertColumn
+                width: parent.width
+                spacing: 1
+                Repeater {
+                    model: aux.inserts === null ? 0 : aux.insertCount
+                    InsertSlot {
+                        required property int index
+                        width: auxInsertColumn.width
+                        inserts: aux.inserts
+                        dragHost: aux.dragHost
+                        track: aux.strip
+                        slot: aux.firstInsert + index
+                        info: aux.insertInfo !== null ? aux.insertInfo.slots[slot]
+                                                      : ({ present: false, letter: String.fromCharCode(65 + slot) })
+                    }
+                }
+            }
+        }
+        Text {
+            id: auxDelay
+            objectName: "auxDelay" + aux.bus
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            height: 12
+            text: aux.insertInfo !== null ? aux.insertInfo.latencyText : ""
+            color: aux.insertInfo !== null && aux.insertInfo.latency > 0 ? Theme.textSecondary : Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
+        }
     }
 
+    SectionHeader {
+        id: sendsHeader
+        objectName: "auxSendsHeader" + aux.bus
+        anchors { left: parent.left; right: parent.right; top: insertArea.bottom }
+        label: "Sends"
+        shown: aux.viewSends
+        note: aux.sends.bank === 5 ? "F-J" : "A-E"
+    }
     Item {
         id: sendArea
-        anchors { left: parent.left; right: parent.right; top: insertArea.bottom; topMargin: Theme.space2
+        anchors { left: parent.left; right: parent.right; top: sendsHeader.bottom; topMargin: 0
                   leftMargin: Theme.space1; rightMargin: Theme.space1 }
         height: aux.sendsHeight
         visible: aux.viewSends
@@ -170,11 +250,18 @@ Rectangle {
         }
     }
 
+    SectionHeader {
+        id: outputHeader
+        objectName: "auxOutputHeader" + aux.bus
+        anchors { left: parent.left; right: parent.right; top: sendArea.bottom }
+        label: "Output"
+        shown: aux.viewIO
+    }
     SButton {
         id: outputButton
         objectName: "auxOutput" + aux.bus
-        anchors { left: parent.left; right: parent.right; top: sendArea.bottom
-                  topMargin: aux.viewIO ? Theme.space2 : 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
+        anchors { left: parent.left; right: parent.right; top: outputHeader.bottom
+                  topMargin: 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
         implicitHeight: aux.viewIO ? 16 : 0
         visible: aux.viewIO
         bold: false
@@ -233,17 +320,30 @@ Rectangle {
         }
     }
 
-    // The engine publishes no level for an aux bus, and a meter at zero would
-    // look like silence: say there is nothing to read, where a meter would be.
-    Text {
-        objectName: "auxMeterNoData" + aux.bus
-        anchors { right: faderArea.right; rightMargin: 1; bottom: faderArea.bottom }
-        rotation: -90
-        transformOrigin: Item.BottomRight
-        text: "NO DATA"
-        color: Theme.textTertiary
-        font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold
-               letterSpacing: 0.5 }
+    // The return's left and right after its fader (state layout 10); with
+    // the engine gone the meters say so themselves.
+    Row {
+        id: auxMeters
+        anchors { right: faderArea.right; rightMargin: 1 }
+        y: faderArea.y + faderArea.capH / 2 - 4
+        height: faderArea.travel + 8
+        spacing: 2
+        Meter {
+            objectName: "auxMeterL" + aux.bus
+            source: aux.shell
+            auxBus: aux.bus
+            side: 0
+            width: 6
+            height: parent.height
+        }
+        Meter {
+            objectName: "auxMeterR" + aux.bus
+            source: aux.shell
+            auxBus: aux.bus
+            side: 1
+            width: 6
+            height: parent.height
+        }
     }
 
     Rectangle {

@@ -52,6 +52,7 @@ struct InsertSnapshot {
     uint32_t worst_run_us = 0;
     uint32_t nonfinite = 0;
     uint32_t work_refused = 0;
+    uint32_t touches_unmapped = 0;   // layout 9; only rises
 
     bool present() const { return (flags & kInsertPresent) != 0; }
     bool faulted() const { return (flags & kInsertFaulted) != 0; }
@@ -64,6 +65,9 @@ struct TrackSnapshot {
     uint32_t clip_count = 0;
     uint32_t latency_frames = 0;
     std::array<InsertSnapshot, kInsertSlots> inserts{};   // slot A first
+    // Layout 9: touches the track's plug-in host lost; read with the insert
+    // counters, outside the seqlock. Only rises while the session is open.
+    uint32_t touches_lost = 0;
     bool stale = false;
 
     bool armed() const { return (flags & kTrackArmed) != 0; }
@@ -73,10 +77,27 @@ struct TrackSnapshot {
     bool compensation_short() const { return (flags & kTrackCompensationShort) != 0; }
 };
 
-// The transport and every track from one publish.
+// An aux bus's return (layout 10, ADR-0244).
+struct BusSnapshot {
+    uint32_t latency_frames = 0;
+    std::array<InsertSnapshot, kInsertSlots> inserts{};   // slot A first
+    bool stale = false;
+};
+
+// The Master's insert chain (layout 10).
+struct MasterSnapshot {
+    uint32_t latency_frames = 0;
+    std::array<InsertSnapshot, kInsertSlots> inserts{};
+    bool stale = false;
+};
+
+// The transport, every track, every aux bus and the Master's chain from one
+// publish.
 struct StateFrame {
     TransportSnapshot transport;
     std::vector<TrackSnapshot> tracks;   // track_count() entries
+    std::vector<BusSnapshot> buses;      // bus_count() entries
+    MasterSnapshot master;
 };
 
 class StateView {
@@ -103,10 +124,14 @@ public:
     bool attached() const { return header_ != nullptr; }
 
     uint32_t track_count() const;
+    // Layout 10: the aux buses the playing document has.
+    uint32_t bus_count() const;
     uint64_t publish_period_ns() const;
 
     TransportSnapshot transport() const;
     TrackSnapshot track(uint32_t index) const;
+    BusSnapshot bus(uint32_t index) const;
+    MasterSnapshot master() const;
     // The transport and every track in one seqlock read, so what a tick
     // draws is one publish and never a transport from one beside track
     // flags from the next. An interface's tick uses this. `out.tracks` is
@@ -127,6 +152,9 @@ public:
     // cursor per track and side. 0 for a track past track_count or another
     // side.
     float take_post_peak(uint32_t index, uint32_t side);
+    // An aux return's post-fader peak (layout 10), the same way, a cursor
+    // per bus and side. 0 for a bus past bus_count or another side.
+    float take_aux_peak(uint32_t index, uint32_t side);
 
     // The loudness of the master and of track `index` (layout 8), as last
     // published; none-yet values for a track past track_count.
@@ -148,7 +176,9 @@ private:
 
     const StateHeader* header_ = nullptr;
     const TrackState* tracks_ = nullptr;
+    const BusState* buses_ = nullptr;
     std::vector<uint64_t> cursors_;
+    std::vector<uint64_t> aux_cursors_;   // bus * kPostPeakSides + side
     std::array<uint64_t, kBusPeakSides> bus_cursors_{};
     std::vector<uint64_t> post_cursors_;   // track * kPostPeakSides + side
     mutable uint64_t stale_reads_ = 0;

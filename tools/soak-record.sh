@@ -25,8 +25,10 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=tools/lib/python.sh
+. "$ROOT/tools/lib/python.sh"
 ENGINE="${SONORA_ENGINE:-sonora-engine}"
-VERIFY_CMD=(python3 -I "$ROOT/tools/verify-recording.py")
+VERIFY_CMD=("$(find_python || echo python3)" -I "$ROOT/tools/verify-recording.py")
 [ -z "${SONORA_VERIFY:-}" ] || VERIFY_CMD=("$SONORA_VERIFY")
 SECONDS_TOTAL=86400
 BUFFER=""
@@ -85,7 +87,7 @@ fi
 [ -n "$BUFFER" ] || refuse "--buffer N is required (the quantum is chosen explicitly, never negotiated)"
 case "$BUFFER$SECONDS_TOTAL$INTERVAL" in *[!0-9]*) refuse "--buffer, --seconds, --interval must be whole numbers" ;; esac
 command -v "$ENGINE" >/dev/null || [ -x "$ENGINE" ] || refuse "engine '$ENGINE' not found (set SONORA_ENGINE)"
-[ -n "${SONORA_VERIFY:-}" ] || command -v python3 >/dev/null || refuse "python3 not found"
+[ -n "${SONORA_VERIFY:-}" ] || find_python >/dev/null || refuse "no working python3 found"
 [ -n "${SONORA_SOAK_NO_PREFLIGHT:-}" ] && PREFLIGHT_HW=0
 
 # ---- 4. disk need, computed -------------------------------------------------

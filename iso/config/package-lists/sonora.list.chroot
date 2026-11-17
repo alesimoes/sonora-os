@@ -61,9 +61,9 @@ htop
 less
 nano
 
-# Display stack (ADR-0010). Inert unless the kernel command line has
-# sonora.gui. libpam-systemd is listed explicitly: without it libseat1 is
-# satisfied by the seatd daemon instead of logind.
+# Display stack (ADR-0010), the default boot unless the kernel command line
+# has sonora.nogui (ADR-0118). libpam-systemd is listed explicitly: without
+# it libseat1 is satisfied by the seatd daemon instead of logind.
 libpam-systemd
 labwc
 xwayland
@@ -77,6 +77,13 @@ qt6-wayland
 libqt6quick6
 qml6-module-qtquick
 qml6-module-qtquick-window
+# The compact toolbar (ADR-0250): its SVG icons are read through the Qt SVG
+# image plugin.
+libqt6svg6
+qt6-svg-plugins
+# FileDialog for File > Import > Session (native through the portal on a
+# desktop; the kiosk has none and keeps its own browser).
+qml6-module-qtquick-dialogs
 libgl1-mesa-dri
 libglx-mesa0
 libegl-mesa0
@@ -97,3 +104,13 @@ grub-common
 # /usr/local/lib/{lv2,vst3} need nothing beyond libc.
 liblilv-0-0
 libx11-6
+
+# Ogg Opus and Vorbis export (ADR-0182): linked when the engine is built
+libopus0
+libvorbis0a
+libvorbisenc2
+libogg0
+
+# MP3 export (ADR-0263 §2): LAME, LGPL-2.0-or-later, linked shared only;
+# its copyright file ships in /usr/share/doc/libmp3lame0
+libmp3lame0

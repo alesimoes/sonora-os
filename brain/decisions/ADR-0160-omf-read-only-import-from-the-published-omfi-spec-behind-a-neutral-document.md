@@ -65,3 +65,11 @@ with a fake reader (the shape ADR-0154 already uses).
 same essence lookup as AAF. `interchange/tests/test_omf_convert.cpp` covers a
 synthetic round trip and truncated or missing files (exit 1, message). Real-world
 OMF files remain unverified, as listed above.
+
+## Amendment 2026-11-15: libaaf does not read OMF
+
+Checked in LibAAF master: no OMFI code in `src/` or `include/` and no mention in its
+README. libaaf reads AAF only, so it is no route to OMF and the own parser stays.
+Still open, and not something this repository can close: a redistributable real OMF
+file (none found; the format is Avid legacy and public samples were not located), so
+the parser is verified only on synthetic files.

@@ -34,6 +34,8 @@ const char* tool_name(Tool t) {
         case Tool::Select: return "Select";
         case Tool::Grab: return "Grab";
         case Tool::Pencil: return "Pencil";
+        case Tool::Zoomer: return "Zoomer";
+        case Tool::Scrubber: return "Scrubber";
     }
     return "";
 }
@@ -380,6 +382,7 @@ void EditController::select_track(int index) {
     }
     sel_.track = index;
     sel_.tracks = 1;
+    sel_.picked.clear();
 }
 
 bool EditController::select_next_track(int delta, std::string& why) {
@@ -419,6 +422,7 @@ bool EditController::select_region(Id region) {
     if (r == nullptr) return false;
     sel_.track = track_index(snapshot(), t->id);
     sel_.tracks = 1;
+    sel_.picked.clear();
     sel_.region = r->id;
     sel_.autolane = sel_.point = -1;
     sel_.start = sel_.insertion = r->position;
@@ -429,6 +433,7 @@ bool EditController::select_region(Id region) {
 void EditController::select_range(int index, Frames a, Frames b, int count) {
     if (track(index) == nullptr) return;
     sel_.track = index;
+    sel_.picked.clear();
     sel_.tracks = std::clamp(count, 1, static_cast<int>(snapshot().edit->tracks.size()) - index);
     sel_.region = kNoId;
     sel_.autolane = sel_.point = -1;

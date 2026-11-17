@@ -9,20 +9,18 @@
 
 #include "sonora/dsp/loudness.h"
 #include "sonora/wav_reader.h"
+#include "mix_planner_inserts.h"
 
 namespace sonora {
 
 namespace {
 
 using namespace model;
+using planner_detail::AuxBuilder;
+using planner_detail::find_bus_named;
+using planner_detail::num;
 
 constexpr std::uint32_t kBlock = 4096;
-
-std::string num(double v, const char* fmt = "%.1f") {
-    char buf[48];
-    std::snprintf(buf, sizeof buf, fmt, v);
-    return buf;
-}
 
 double to_db(double linear) { return linear > 1e-10 ? 20.0 * std::log10(linear) : -200.0; }
 
@@ -247,40 +245,10 @@ Id next_free_id(const Snapshot& at, const Plan& plan) {
     return next;
 }
 
-const Bus* find_bus_named(const EditState& e, const std::string& name) {
-    for (const Bus& b : e.buses) {
-        if (b.name == name) return &b;
-    }
-    return nullptr;
-}
-
-// A slot neither the track nor an AddSend already in `plan` uses.
-bool has_send_slot(const TrackEdit& t, const Plan& plan, std::uint8_t& slot) {
-    for (std::uint8_t s = 0; s < kSendSlots; ++s) {
-        bool taken = std::any_of(t.sends.begin(), t.sends.end(),
-                                 [&](const Send& x) { return x.slot == s; });
-        for (const PlanStep& st : plan.steps) {
-            const auto* a = model::get_if<AddSend>(&st.op);
-            if (a != nullptr && a->strip == t.id && a->slot == s) taken = true;
-        }
-        if (!taken) {
-            slot = s;
-            return true;
-        }
-    }
-    return false;
-}
-
 double round_half(double v) { return std::round(v * 2.0) / 2.0; }
 double floor_half(double v) { return std::floor(v * 2.0) / 2.0; }
 
 ParamValue pv(const char* key, float value) { return ParamValue{key, value}; }
-
-std::string describe(const ProcessorSetting& p) {
-    std::string s = p.name + " (" + p.uri + "):";
-    for (const ParamValue& v : p.params) s += " " + v.key + " " + num(v.value, "%g") + ";";
-    return s;
-}
 
 }  // namespace
 
@@ -526,37 +494,12 @@ bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error)
         }
         return v;
     };
+    AuxBuilder aux{at, plan, next, suggestions_, catalog_};
     const auto add_aux = [&](const std::string& bus_name, const std::vector<Strip>& members,
                              float send_db, const std::string& why, ProcessorSetting proc) {
-        if (find_bus_named(*at.edit, bus_name) != nullptr) {
-            plan.notes.push_back({bus_name, "a bus of that name exists: not added again"});
-            return;
-        }
-        AddBus ab;
-        ab.bus = next++;
-        ab.name = bus_name;
-        const std::size_t bus_step = plan.steps.size();
-        plan.steps.push_back({ab, "Add " + bus_name + " bus", why, {}});
-        for (const Strip& m : members) {
-            std::uint8_t slot = 0;
-            if (!has_send_slot(*m.track, plan, slot)) {
-                plan.notes.push_back({"Track " + m.track->name, "no free send slot: no send to " +
-                                                                   bus_name});
-                continue;
-            }
-            AddSend as;
-            as.strip = m.track->id;
-            as.send = next++;
-            as.slot = slot;
-            as.bus = ab.bus;
-            as.mix.level_db = send_db;
-            plan.steps.push_back({as, "Send " + m.track->name + " to " + bus_name + " at " +
-                                          num(send_db) + " dB",
-                                  "post-fader send; " + why, {bus_step}});
-        }
-        plan.notes.push_back({bus_name, "put " + describe(proc) +
-                                            " on the bus; aux buses cannot hold inserts yet"});
-        suggestions_.push_back({bus_name, std::move(proc)});
+        std::vector<const TrackEdit*> tracks;
+        for (const Strip& m : members) tracks.push_back(m.track);
+        aux.add(bus_name, tracks, send_db, why, std::move(proc));
     };
 
     const std::vector<Strip> drums = gather(Role::Drums);
@@ -682,37 +625,12 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
         }
         return v;
     };
+    AuxBuilder aux{at, plan, next, suggestions_, catalog_};
     const auto add_aux = [&](const std::string& bus_name, const std::vector<Strip>& members,
                              float send_db, const std::string& why, ProcessorSetting proc) {
-        if (find_bus_named(*at.edit, bus_name) != nullptr) {
-            plan.notes.push_back({bus_name, "a bus of that name exists: not added again"});
-            return;
-        }
-        AddBus ab;
-        ab.bus = next++;
-        ab.name = bus_name;
-        const std::size_t bus_step = plan.steps.size();
-        plan.steps.push_back({ab, "Add " + bus_name + " bus", why, {}});
-        for (const Strip& m : members) {
-            std::uint8_t slot = 0;
-            if (!has_send_slot(*m.track, plan, slot)) {
-                plan.notes.push_back({"Track " + m.track->name, "no free send slot: no send to " +
-                                                                   bus_name});
-                continue;
-            }
-            AddSend as;
-            as.strip = m.track->id;
-            as.send = next++;
-            as.slot = slot;
-            as.bus = ab.bus;
-            as.mix.level_db = send_db;
-            plan.steps.push_back({as, "Send " + m.track->name + " to " + bus_name + " at " +
-                                          num(send_db) + " dB",
-                                  "post-fader send; " + why, {bus_step}});
-        }
-        plan.notes.push_back({bus_name, "put " + describe(proc) +
-                                            " on the bus; aux buses cannot hold inserts yet"});
-        suggestions_.push_back({bus_name, std::move(proc)});
+        std::vector<const TrackEdit*> tracks;
+        for (const Strip& m : members) tracks.push_back(m.track);
+        aux.add(bus_name, tracks, send_db, why, std::move(proc));
     };
 
     const std::vector<Strip> vocals = gather(Role::Vocals);
@@ -793,11 +711,13 @@ bool parse_plan_kind(const std::string& word, MixPlanKind& out) {
 }
 
 bool propose_mix_plan(MixPlanKind kind, const Snapshot& at, const MixAnalysis& analysis, Plan& out,
-                      std::string& error, const ReverbDelayReference* reference) {
+                      std::string& error, const ReverbDelayReference* reference,
+                      const PluginCatalog* catalog) {
     GainStagingPlanner gain(analysis);
     BusStructurePlanner buses;
-    ParallelPlanner parallel(analysis);
-    ReverbDelayPlanner space(analysis, reference != nullptr ? *reference : ReverbDelayReference{});
+    ParallelPlanner parallel(analysis, catalog);
+    ReverbDelayPlanner space(analysis, reference != nullptr ? *reference : ReverbDelayReference{},
+                             catalog);
     std::vector<std::pair<const char*, PlanSource*>> run;
     if (kind == MixPlanKind::Gain || kind == MixPlanKind::All) run.emplace_back("Gain", &gain);
     if (kind == MixPlanKind::Buses || kind == MixPlanKind::All) run.emplace_back("Buses", &buses);

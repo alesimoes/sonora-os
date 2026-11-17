@@ -30,6 +30,12 @@ namespace sonora {
 // channel's input the engine track's own.
 model::Snapshot engine_document(const Session& session);
 
+// The same, with only the first `tracks` engine tracks given a model track.
+// A new session starts with none (session.empty_default): the engine's
+// tracks are its record slots, sized at construction for the audio thread,
+// and a track the operator makes later records into the slot of its input.
+model::Snapshot engine_document(const Session& session, std::size_t tracks);
+
 // Places `relative_path` (from `session_dir`) on the track at display index
 // `track`, at the file's TimeReference, overwriting what is beneath it, as
 // an imported source. Refused, naming both rates, if the file is not at the
@@ -122,8 +128,9 @@ bool document_loop(const model::Snapshot& document, uint32_t latency, LoopRange&
                    std::string& refusal);
 
 // Whether engine track `engine_track` may be armed: not while a MIDI or
-// instrument track sits on it, which records no audio (ADR-0014 M-1). An
-// engine track past the document's tracks may: it records as it always has.
+// instrument track sits on it, which records no audio (ADR-0014 M-1), nor a
+// record-safe track (ADR-0245). An engine track past the document's tracks
+// may: it records as it always has.
 bool may_arm_track(const model::Snapshot& document, std::size_t engine_track, std::string& why);
 
 // At open, before anything records: every take in `session_dir`'s audio

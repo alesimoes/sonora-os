@@ -134,3 +134,22 @@ def changed_files(run, root, base, branch):
     if r.returncode:
         return None
     return [ln for ln in r.stdout.splitlines() if ln.strip()]
+
+
+def differs_from_main(run, root, branch, paths):
+    """Those of `paths` whose content on the branch's head differs from
+    origin/main, or None when that cannot be told. A tree comparison, not
+    ancestry: a squash merge leaves the branch's commits out of main's
+    history while every file they wrote is on main (drivers.sync.clock,
+    #614, 2026-11-14)."""
+    tip = branch_tip(run, root, branch)
+    if tip is None or not paths:
+        return None if tip is None else []
+    main = _resolve(run, root, "refs/remotes/origin/main", "refs/heads/main")
+    if main is None:
+        return None
+    r = run(["git", "diff", "--name-only", main, tip["sha"], "--", *paths],
+            root, 120)
+    if r.returncode:
+        return None
+    return [ln for ln in r.stdout.splitlines() if ln.strip()]
