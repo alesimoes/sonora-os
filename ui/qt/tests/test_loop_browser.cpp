@@ -142,8 +142,8 @@ int qml() {
 bool write_loop(const QString& path) {
     QDir().mkpath(QFileInfo(path).absolutePath());
     WavWriter w;
-    if (!w.open(path.toStdString(), 44100, 2, WavWriter::Format::Int24, 0)) return false;
-    std::vector<float> buf(44100 * 2);
+    if (!w.open(path.toStdString(), 44100, 1, WavWriter::Format::Int24, 0)) return false;
+    std::vector<float> buf(44100);
     for (std::size_t i = 0; i < buf.size(); ++i) buf[i] = static_cast<float>(0.4 * std::sin(0.05 * i));
     return w.write(buf.data(), 44100) && w.close();
 }
@@ -196,34 +196,52 @@ struct HostRig {
     }
 };
 
-// Inserts a 90 bpm loop into the 120 bpm session; true when the new track landed.
-bool host_inserts_a_90_bpm_loop(HostRig& r) {
-    if (!r.connect() || !write_loop(r.folder.path() + "/loops/Dusty Kit 90.wav")) return false;
+// Inserts a 90 bpm loop into the 120 bpm session; true when its region landed.
+bool host_inserts_a_90_bpm_loop(HostRig& r, QString& notice) {
+    if (!r.connect()) return std::fprintf(stderr, "step: connect\n"), false;
+    if (!write_loop(r.folder.path() + "/loops/Dusty Kit 90bpm.wav")) return std::fprintf(stderr, "step: wav\n"), false;
     LoopBrowserHost host(r.session, r.shell);
     // Bounded by progress, never by the clock: the scan and the copy end.
     while (host.scanning()) QCoreApplication::processEvents();
-    if (host.model().filtered().size() != 1) return false;
-    const std::size_t before = r.doc.snapshot().edit->tracks.size();
-    if (!host.model().insertEntry(QString::fromStdString(host.model().filtered()[0].id))) return false;
-    for (long spins = 0; spins < 50000000 && r.doc.snapshot().edit->tracks.size() == before; ++spins) {
+    if (host.model().filtered().size() != 1) {
+        std::fprintf(stderr, "step: %zu entries\n", host.model().filtered().size());
+        return false;
+    }
+    // The selected track is the mono "Audio 1": the loop lands on it.
+    const auto regions = [&r] {
+        const Playlist* p = active_playlist(r.doc.snapshot().edit->tracks.front().get());
+        return p == nullptr ? std::size_t{0} : p->regions.size();
+    };
+    const std::size_t before = regions();
+    if (!host.model().insertEntry(QString::fromStdString(host.model().filtered()[0].id))) {
+        std::fprintf(stderr, "step: insert refused: %s\n", qPrintable(host.model().notice()));
+        return false;
+    }
+    // The insert ends with a held notice, stretched or not.
+    for (long spins = 0; spins < 3000000 && host.model().notice().isEmpty(); ++spins) {
         QCoreApplication::processEvents();
         r.settle();
     }
     r.settle();
-    return r.doc.snapshot().edit->tracks.size() == before + 1;
+    notice = host.model().notice();
+    return regions() == before + 1;
 }
 
 int host_sends_one_elastic_when_the_tempo_differs() {
     HostRig r(true);
-    CHECK(host_inserts_a_90_bpm_loop(r));
+    QString notice;
+    CHECK(host_inserts_a_90_bpm_loop(r, notice));
     CHECK(r.fake.elastic_log().size() == 1);
+    CHECK(notice.contains(QStringLiteral("stretching it to the session tempo")));
     return 0;
 }
 
 int host_without_the_capability_keeps_the_unstretched_notice() {
     HostRig r(false);
-    CHECK(host_inserts_a_90_bpm_loop(r));
+    QString notice;
+    CHECK(host_inserts_a_90_bpm_loop(r, notice));
     CHECK(r.fake.elastic_log().empty());
+    CHECK(notice.contains(QStringLiteral("stayed at its own tempo")));
     return 0;
 }
 
