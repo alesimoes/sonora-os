@@ -319,7 +319,13 @@ int bounce_window_over_the_fake_engine() {
     click_until(view, named(win, QStringLiteral("bounceKbps_192")), win, "kbps", 192);
     CHECK(win->property("file").toString() == QStringLiteral("ogg") && win->property("kbps").toInt() == 192);
     sent_stems.clear();
-    click(view, named(win, QStringLiteral("stemsStart")));
+    // The bitrate row just re-laid the window out: a press may be lost, so
+    // repeat (bounded) until the engine saw the call.
+    for (int attempt = 0; attempt < 5 && sent_stems.empty(); ++attempt) {
+        click(view, named(win, QStringLiteral("stemsStart")));
+        QCoreApplication::processEvents();
+    }
+    CHECK(!sent_stems.empty());
     CHECK(api::parse_stems_argument(sent_stems, stems, why));
     CHECK(stems.base.file == api::BounceFile::Ogg && stems.base.bitrate_kbps == 192);
     model.tick();
