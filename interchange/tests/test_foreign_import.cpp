@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include "sonora/interchange/foreign_import.h"
 
@@ -84,7 +85,9 @@ int aaf_fixture_converts(const fs::path& root) {
                                    [&](const std::string& stage, int, int) {
                                        if (stage == "Copying audio") ++copies;
                                    });
-    const FormatSupport* aaf = foreign_format_for(foreign_format_support(), in.string());
+    // Held in a local: foreign_format_for points into the vector it is given.
+    const std::vector<FormatSupport> support = foreign_format_support();
+    const FormatSupport* aaf = foreign_format_for(support, in.string());
     if (!aaf->available) {
         CHECK(!ok && mentions(r.error, "LibAAF") && mentions(r.error, "SONORA_WITH_LIBAAF"));
         return 0;
@@ -103,7 +106,8 @@ int ptx_fixture_converts(const fs::path& root) {
     if (!fs::exists(in)) return 77;
     ForeignImportResult r;
     const bool ok = import_foreign(in.string(), (root / "rt" / "rt.sonora").string(), r);
-    const FormatSupport* ptx = foreign_format_for(foreign_format_support(), in.string());
+    const std::vector<FormatSupport> support = foreign_format_support();
+    const FormatSupport* ptx = foreign_format_for(support, in.string());
     if (!ptx->available) {
         CHECK(!ok && mentions(r.error, "libptformat") && mentions(r.error, "SONORA_WITH_LIBPTFORMAT"));
         return 0;
