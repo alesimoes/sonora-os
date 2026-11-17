@@ -239,7 +239,7 @@ public:
     // not said (ADR-0248): the New Tracks dialog's input rule and its
     // "One mono track per input" action need it, and hide that action without it.
     void setCaptureChannels(std::function<int()> capture) { capture_channels_ = std::move(capture); }
-    // The connected device's outputs, for the New Tracks Out column (ADR-0265).
+    // The connected device's outputs, for the New Tracks Out column (ADR-0273).
     void setDevice(std::function<DeviceOutputs()> dev) { device_ = std::move(dev); }
     Q_INVOKABLE int captureChannels() const { return capture_channels_ ? capture_channels_() : 0; }
     // Capture inputs of that device no audio track uses.
@@ -251,7 +251,7 @@ public:
     Q_INVOKABLE QStringList newTracksInputs(const QString& spec) const;
     Q_INVOKABLE QVariantList newTracksOutputs();
     Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
-    // After a device is picked (ADR-0262): the number of mono tracks the new
+    // After a device is picked (ADR-0274): the number of mono tracks the new
     // device could carry beyond the session's, held until dismissed, a
     // session opens or the tracks are made. 0: nothing is offered.
     Q_PROPERTY(int inputOffer READ inputOffer NOTIFY inputOfferChanged)

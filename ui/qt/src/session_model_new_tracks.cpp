@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // track.new with the New Tracks dialog's rows, and the offer after a device
-// is picked (ADR-0262).
+// is picked (ADR-0274).
 #include <QVariantList>
 #include <QVariantMap>
 #include <algorithm>

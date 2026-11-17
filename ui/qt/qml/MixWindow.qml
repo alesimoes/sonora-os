@@ -68,7 +68,7 @@ Rectangle {
     // and the cards after it close up. Keys: "t3" track, "a0" aux bus,
     // "v1" VCA. The master is pinned and has no key.
     property var hiddenIds: ({})
-    // A bus an Out pick made (ADR-0265) has no strip: it is the device
+    // A bus an Out pick made (ADR-0273) has no strip: it is the device
     // output, not a bus the operator made, so its card is never drawn.
     function isImplicitAux(i) {
         return sends !== null && i < sends.auxes.length && sends.auxes[i].implicit === true

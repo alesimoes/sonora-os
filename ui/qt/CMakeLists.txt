@@ -458,7 +458,7 @@ target_compile_definitions(test_ui_tracks PRIVATE
 add_test(NAME ui_tracks COMMAND test_ui_tracks)
 set_tests_properties(ui_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# The New Tracks dialog and the confirmed multi-delete (ADR-0262): the row
+# The New Tracks dialog and the confirmed multi-delete (ADR-0274): the row
 # spec, the input rule, rows as one undo step, the per-input action, a range
 # delete and the dialog in the real QML.
 add_executable(test_ui_new_tracks tests/test_new_tracks.cpp)
@@ -754,7 +754,7 @@ set_tests_properties(ui_sends PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
 
 # The Out chooser lists the device's own outputs by its names, routes a track
 # or an aux bus to one (RouteToHardware), shows a route the device lacks as
-# missing, and carries the same list into the New Tracks dialog (ADR-0265).
+# missing, and carries the same list into the New Tracks dialog (ADR-0273).
 add_executable(test_ui_hw_outputs tests/test_hw_outputs.cpp)
 target_link_libraries(test_ui_hw_outputs PRIVATE sonora_ui_qt)
 add_test(NAME ui_hw_outputs COMMAND test_ui_hw_outputs)

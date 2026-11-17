@@ -79,7 +79,7 @@ struct AudioDeviceReport {
     std::string refused;         // the last select's refusal; empty after one that moved
     std::vector<AudioDeviceInfo> devices;
     // The running device's output names, one per output the engine opened,
-    // as Hello::output_names (ADR-0265, protocol 95); empty while none runs.
+    // as Hello::output_names (ADR-0273, protocol 96); empty while none runs.
     std::vector<std::string> output_names;
 
     bool operator==(const AudioDeviceReport& o) const {

@@ -66,6 +66,7 @@
 #include "sonora/api/engine_rate.h"
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/plugin_editor.h"
+#include "sonora/api/plugin_graphs.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
 #include "sonora/api/engine_control.h"
@@ -92,7 +93,7 @@ namespace sonora::api::testing {
 std::vector<PluginInfo> fake_catalog();
 
 // Device names for `outputs` outputs, as a rack interface reports them
-// (ADR-0265): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
+// (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
 // then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.
 std::vector<std::string> fake_output_names(uint32_t outputs);
 
@@ -129,7 +130,7 @@ public:
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
-                                                kCapabilityPluginEditor,
+                                                kCapabilityPluginEditor, kCapabilityPluginGraphs,
                                                 kCapabilityBounceSource};
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Edit track headers' Out button on device outputs (ADR-0265): compact
+// The Edit track headers' Out button on device outputs (ADR-0273): compact
 // labels "8" and "1-2" beside the arrow, and a track saved on Out 16, which
 // the demo's 10-output device lacks, reading "16 (missing)" with its notice.
 // The Out chooser is open on a fourth track: Output, Bus and Main sections.

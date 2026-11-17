@@ -55,7 +55,7 @@ struct SendDestination {
     int bus = 0;
     std::string name;
     std::string refusal;
-    // An output chooser entry that is a device output (ADR-0265): `hw_first`
+    // An output chooser entry that is a device output (ADR-0273): `hw_first`
     // from 0, `hw_width` 1 or 2; hw_width 0 for the Master and the buses.
     int hw_first = -1;
     int hw_width = 0;

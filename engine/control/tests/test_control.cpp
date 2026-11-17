@@ -365,6 +365,7 @@ void same_commands_as_the_fake() {
     std::vector<std::string> real_caps = {api::kCapabilityPlayRange, api::kCapabilityBounce,
                                           api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
+                                          api::kCapabilityPluginGraphs,
                                           api::kCapabilityBounceSource};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
     CHECK(real.hello().capabilities == real_caps);

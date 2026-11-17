@@ -34,6 +34,8 @@ add_library(sonora_control STATIC
   src/loop_preview_commands.cpp
   src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
+  src/plugin_graph_commands.cpp
+  src/plugin_graphs.cpp
   src/switchable_backend.cpp
   src/output_names.cpp
   src/record_folder.cpp
@@ -112,6 +114,12 @@ add_test(NAME loop_preview COMMAND test_loop_preview)
 add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
 target_link_libraries(test_rate_switch_commands PRIVATE sonora_control Threads::Threads)
 add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
+
+# A plugin editor's live graphs on the control thread (ADR-0272): the
+# spectrum from the telemetry rings, the watch flag, the GR history.
+add_executable(test_plugin_graphs tests/test_plugin_graphs.cpp)
+target_link_libraries(test_plugin_graphs PRIVATE sonora_control)
+add_test(NAME plugin_graphs COMMAND test_plugin_graphs)
 # The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
 # checked on the control thread, kept, and where a new session records.
 add_executable(test_record_folder tests/record_folder_test.cpp)
@@ -509,7 +517,7 @@ add_executable(test_space_measure tests/test_space_measure.cpp)
 target_link_libraries(test_space_measure PRIVATE sonora_control)
 add_test(NAME space_measure COMMAND test_space_measure)
 
-# ADR-0265's mono, odd and shared output paths taken through the server.
+# ADR-0273's mono, odd and shared output paths taken through the server.
 add_executable(test_direct_hw_server tests/test_direct_hw_server.cpp)
 target_link_libraries(test_direct_hw_server PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME direct_hw_server COMMAND test_direct_hw_server)

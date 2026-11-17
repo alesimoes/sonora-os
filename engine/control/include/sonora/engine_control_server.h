@@ -89,6 +89,7 @@
 #include "sonora/model/operations.h"
 #include "sonora/orphan_offer.h"
 #include "sonora/platform/wait_set.h"
+#include "sonora/plugin_graphs.h"
 #include "sonora/plugin_hosting.h"
 #include "sonora/session_commands.h"
 #include "sonora/session_saver.h"
@@ -261,7 +262,7 @@ public:
         uint32_t latency_outputs = 2;
         // The outputs the backend was opened with (Hello::output_count).
         uint32_t output_count = 2;
-        // The device's name for each of them (Hello::output_names, ADR-0265);
+        // The device's name for each of them (Hello::output_names, ADR-0273);
         // short or empty: the rest are sent empty, shown as "Out N".
         std::vector<std::string> output_names;
         // The Preferences values (ADR-0204), outliving the server; engine/app
@@ -573,6 +574,8 @@ private:
     api::TelemetryThrottle telemetry_throttle_;
     std::vector<PluginHosting::TelemetryRead> telemetry_reads_;
     std::set<uint64_t> telemetry_live_;
+    // ADR-0272: the watched inserts' spectra and every GR history.
+    PluginGraphs plugin_graphs_;
     // The catalog a client is sent after the Snapshot.
     void send_catalog(Client& client);
     // Item 6: AddInsert and ReplaceInsert against the catalog. Empty when
@@ -765,6 +768,8 @@ private:
     // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
     // Options::switch_rate is given.
     void install_rate_commands();
+    // plugin.graph.watch and .unwatch (plugin_graph_commands.cpp, ADR-0272).
+    void install_graph_commands();
     bool select_audio_device(const std::string& device, std::string& why);
     // The AudioDevices event, standing; `audio_devices_` keeps it for a
     // client that attaches later.

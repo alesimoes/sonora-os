@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The device's real outputs as the Out chooser lists them (ADR-0265): one
+// The device's real outputs as the Out chooser lists them (ADR-0273): one
 // mono entry per output and one stereo entry per even pair, by number only
 // ("Out 1", "Out 1-2"). The device's own port names (Hello::output_names) stay
 // in `names` and are never shown. Nothing past the device's count is listed, greyed or otherwise: a

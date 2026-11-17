@@ -626,7 +626,7 @@ public:
     // numbers, each on the lowest capture input no audio track uses, below
     // the selected track (at the end with none). The first is selected.
     bool new_tracks(int count, std::string& why);
-    // The New Tracks dialog's rows (edit_tracks_new.cpp, ADR-0262): audio
+    // The New Tracks dialog's rows (edit_tracks_new.cpp, ADR-0274): audio
     // tracks, mono or stereo, below the selection in row order, aux inputs
     // as buses at the end of the aux order, all one undo step. `capture` is
     // the device's capture channels, 0 when unknown; `note`, when given, says
@@ -640,7 +640,7 @@ public:
     void set_device(DeviceOutputs dev) { dev_ = std::move(dev); }
     // The outputs a new track can feed, as {label, token}: the Master, then
     // each aux input the session has ("b<id>"), then the device's outputs
-    // ("h<first>w<width>", ADR-0265). The dialog adds "New Aux...".
+    // ("h<first>w<width>", ADR-0273). The dialog adds "New Aux...".
     std::vector<std::pair<std::string, std::string>> new_tracks_outputs() const;
     // How many capture inputs no audio track uses, of `capture`.
     int free_input_count(int capture) const;
@@ -654,7 +654,7 @@ public:
     bool delete_tracks(int first, int count, std::string& why);
     // What a delete of those tracks would take with it: they, and the clips
     // on any of their playlists. The Track > Delete confirm asks when
-    // clips > 0 (ADR-0262).
+    // clips > 0 (ADR-0274).
     TracksAtRisk delete_risk(int first, int count) const;
     // One row up (delta -1) or down (+1); the selection goes with it.
     bool move_track(int track, int delta, std::string& why);

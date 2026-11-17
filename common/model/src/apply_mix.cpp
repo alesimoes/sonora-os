@@ -270,7 +270,7 @@ bool Applier::operator()(const SetBusPath& op) {
     }
     if (op.width < 1 || op.width > 2) return fail("an output path is 1 or 2 outputs wide");
     // Another path or the Master on the same channels is no refusal: the
-    // engine adds them (ADR-0265).
+    // engine adds them (ADR-0273).
     if (op.first != kNoHardwareOut && op.first + op.width > kMaxOutputChannels) {
         return fail("an output path plays on outputs 1 to " +
                     str(static_cast<std::uint64_t>(kMaxOutputChannels)));

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Track > New... (ADR-0262): one grid row per kind of track,
+// Track > New... (ADR-0274): one grid row per kind of track,
 //   count | Mono/Stereo | type | input (auto) | output | name | -
 // below the selected track in row order. Return creates, Esc cancels, Tab
 // walks the fields; Space or the arrows change a choice. What the rows cannot

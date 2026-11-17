@@ -171,7 +171,7 @@ struct PlanNode {
     uint16_t key_channels = 0;
     // PathOut only: the device output the left side plays on; the right
     // side plays on the next. A mono path (hardware_width 1) plays the fold
-    // of both sides on hardware_out alone (ADR-0265).
+    // of both sides on hardware_out alone (ADR-0273).
     uint16_t hardware_out = 0;
     uint8_t hardware_width = 2;
     // The node's level (ADR-0063 §1): its longest path from a source. Every

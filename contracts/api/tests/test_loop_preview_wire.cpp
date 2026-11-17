@@ -34,8 +34,7 @@ int failures = 0;
 bool mentions(const std::string& text, const char* what) { return text.find(what) != std::string::npos; }
 
 void commands() {
-    // 88 introduced the loop preview; later versions keep it.
-    CHECK(kProtocolVersion >= 88);
+    CHECK(kProtocolVersion == 96);
     const sonora::CommandSpec* start = sonora::find_command(kCommandStartLoopPreview);
     CHECK(start != nullptr && start->takes_argument && sonora::is_engine_command(start->id));
     const sonora::CommandSpec* stop = sonora::find_command(kCommandStopLoopPreview);

@@ -114,7 +114,7 @@ public:
     // A new output path called `name` (empty: named for its pair) on the
     // pair whose left output is `pair`, from 0.
     Q_INVOKABLE bool addPath(const QString& name, int pair);
-    // `width` 1 (mono) or 2 (stereo) from any output `first` (ADR-0265).
+    // `width` 1 (mono) or 2 (stereo) from any output `first` (ADR-0273).
     Q_INVOKABLE bool addPathWidth(const QString& name, int first, int width);
     Q_INVOKABLE bool setPathWidth(int row, int width);
     Q_INVOKABLE bool setPathPair(int row, int pair);

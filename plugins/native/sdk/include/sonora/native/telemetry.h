@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The publish helper for a native processor's telemetry (ADR-0057): gain
+// The publish helper for a native processor's telemetry (ADR-0057,
+// ADR-0272 for the spectrum tap): gain
 // reduction, levels and a response curve, written from process() into the
 // telemetry region's block for this insert, for the engine's control thread
 // to read and an editor to draw.
@@ -86,6 +87,34 @@ public:
     void curve(std::uint32_t index, const float* points, std::uint32_t count) noexcept SONORA_RT {
         block_->set_curve(index, points, count);
     }
+
+    // The graph's drag handles (ADR-0272), published with the curves by
+    // their one writer; at most plugin::kMaxTelemetryNodes.
+    void nodes(const plugin::TelemetryNode* in, std::uint32_t count) noexcept SONORA_RT {
+        block_->set_nodes(in, count);
+    }
+
+    // The spectrum tap (ADR-0272 decision 4). A processor whose
+    // ResponseModel declares a spectrum calls these once per block, the
+    // input before it is processed and the output after; they copy only
+    // while the reader wants the spectrum (an editor shows it), so a closed
+    // editor costs one relaxed load. Wait-free; a full ring overwrites its
+    // oldest samples and never blocks.
+    bool spectrum_wanted() const noexcept SONORA_RT { return block_->spectrum_requested(); }
+    void spectrum_pre(const float* const* in, std::uint32_t channels,
+                      std::uint32_t frames) noexcept SONORA_RT {
+        block_->push_spectrum(false, in, channels, frames);
+    }
+    void spectrum_post(const float* const* out, std::uint32_t channels,
+                       std::uint32_t frames) noexcept SONORA_RT {
+        block_->push_spectrum(true, out, channels, frames);
+    }
+    // The reader's side of the flag, for an owner that reads its own block
+    // (the harness, tests, an in-process engine). Any thread.
+    void set_spectrum_wanted(bool wanted) noexcept {
+        block_->spectrum_wanted.store(wanted ? 1u : 0u, std::memory_order_relaxed);
+    }
+    const plugin::TelemetryBlock& block() const noexcept { return *block_; }
 
     // How many non-finite values were replaced since the block was made.
     std::uint32_t rejected() const noexcept {
