@@ -480,8 +480,9 @@ void version_check() {
     // 88: loop.preview.start and .stop, EventKind::LoopPreviewEnded (ADR-0260).
     // 92: engine.rate.switch (ADR-0270).
     // 94: mix.bounce source= (ADR-0263).
-    // 95: RouteToHardware, SetBusPath width, Hello::output_names (ADR-0265).
-    CHECK(kProtocolVersion == 95);
+    // 96: RouteToHardware, SetBusPath width, Hello::output_names (ADR-0265).
+    // 95: PluginTelemetry spectrum and history, plugin.graph.watch (ADR-0272).
+    CHECK(kProtocolVersion == 96);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

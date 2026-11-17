@@ -82,7 +82,8 @@ void round_trip() {
     b->set_curve(1, curve, kMaxCurvePoints);
     b->end_write();
     CHECK(b->read(s));
-    CHECK(s.sequence == 1);
+    // Version 2: one meter frame plus one curve publication.
+    CHECK(s.sequence == 2);
     CHECK(s.meter_mask == ((1u << 0) | (1u << 7)));
     CHECK(s.meters[0] == -6.5f && s.meters[7] == 0.25f);
     CHECK(s.curve_points[0] == 0 && s.curve_points[1] == kMaxCurvePoints);
@@ -93,7 +94,7 @@ void round_trip() {
     b->set_curve(kMaxTelemetryCurves, curve, 4);
     b->set_curve(0, curve, kMaxCurvePoints + 50);
     b->end_write();
-    CHECK(b->read(s) && s.sequence == 2 && s.curve_points[0] == kMaxCurvePoints);
+    CHECK(b->read(s) && s.sequence == 4 && s.curve_points[0] == kMaxCurvePoints);
     // Blocks are independent.
     CHECK(!telemetry_block(r.base, 1)->read(s));
 }
@@ -124,7 +125,9 @@ void non_finite_and_scribbled() {
 }
 
 // A reader never returns a frame that mixes two writes: the writer keeps
-// every meter and curve point of a frame equal to the frame number.
+// every meter and curve point of a frame equal to the frame number. Meters
+// and curves have their own seqlocks (version 2), so each is checked
+// against itself.
 void no_torn_frame() {
     Region r;
     TelemetryBlock* b = telemetry_block(r.base, 0);
@@ -155,7 +158,7 @@ void no_torn_frame() {
             if (s.meters[m] != s.meters[0]) ++torn;
         }
         for (uint32_t p = 0; p < s.curve_points[0]; ++p) {
-            if (s.curves[0][p] != s.meters[0]) ++torn;
+            if (s.curves[0][p] != s.curves[0][0]) ++torn;
         }
     }
     stop = true;
