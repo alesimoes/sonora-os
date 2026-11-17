@@ -25,6 +25,24 @@ Do not run it against a session an engine has open.
 
 Tests: `ctest -R interchange`.
 
+## File > Import > Session (the application)
+
+`sonora/interchange/foreign_import.h` is the library entry the application's
+File > Import > Session... calls, in its own process and on a worker thread,
+instead of running `sonora-convert import`: `foreign_format_support()` says
+which of `.ptx`, `.aaf`, `.omf` and `.mid` this build reads (a reader that is
+not built names its library and the CMake option, `SONORA_WITH_LIBPTFORMAT`
+or `SONORA_WITH_LIBAAF`), and `import_foreign()` converts into a new session
+folder, reports what was dropped or approximated, counts what came across,
+and removes the folder it made when it fails. A reader that throws is caught
+there; one that crashes takes the interface process with it, and the engine,
+a separate process, keeps running.
+
+The media search for AAF and OMF essence tries the file's own folder, its
+`Audio Files/` and `Media/`, `../res` and `../Audio Files` (as Pro Tools
+exports lay them out), then the folder's tree by name; two matches are an
+error naming both.
+
 ## Import Session Data (ADR-0123)
 
 Tracks taken from another `.sonora` session into the open one live in
@@ -42,7 +60,7 @@ Tests: `ctest -R session_import`.
 ## AAF import (ADR-0154)
 
 `sonora-convert import x.aaf out.sonora` (or `aaf-import`) reads the
-composition through libaaf (LGPL-2.1-or-later), maps it with the neutral
+composition through libaaf (GPL-2.0-or-later, confirmed from its LICENSE file), maps it with the neutral
 `AafDocument` and copies the essence it references into `Audio Files/` as BWF
 at the session rate. The file is looked for at the path the mapper chose,
 beside the `.aaf`, in `Audio Files/` and in `Media/`; a missing one is an error

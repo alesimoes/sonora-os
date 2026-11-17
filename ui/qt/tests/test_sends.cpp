@@ -254,8 +254,12 @@ int outputs_and_aux_solo() {
     CHECK(r.sends.chooserTitle().contains(QStringLiteral("output to")));
     QVariantList items = r.sends.chooserItems();
     CHECK(items.size() == 3);
-    CHECK(items[0].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
-    CHECK(items[0].toMap()[QStringLiteral("bus")].toInt() == -1);
+    // Sections in order: Output (none here, no device), Bus, Main.
+    CHECK(items[2].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
+    CHECK(items[2].toMap()[QStringLiteral("bus")].toInt() == -1);
+    CHECK(items[0].toMap()[QStringLiteral("section")].toString() == QStringLiteral("bus"));
+    CHECK(items[1].toMap()[QStringLiteral("section")].toString() == QStringLiteral("bus"));
+    CHECK(items[2].toMap()[QStringLiteral("section")].toString() == QStringLiteral("main"));
     CHECK(r.sends.choose(0));
     r.settle();
     CHECK(!r.sends.chooserOpen());
@@ -271,9 +275,9 @@ int outputs_and_aux_solo() {
     r.sends.openOutputChooser(bus2);
     items = r.sends.chooserItems();
     CHECK(items.size() == 3);
-    CHECK(items[0].toMap()[QStringLiteral("refusal")].toString().isEmpty());
-    CHECK(items[1].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("feedback loop")));
-    CHECK(items[2].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("itself")));
+    CHECK(items[2].toMap()[QStringLiteral("refusal")].toString().isEmpty());
+    CHECK(items[0].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("feedback loop")));
+    CHECK(items[1].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("itself")));
     r.refused.clear();
     CHECK(!r.sends.choose(0));
     r.settle();
@@ -355,11 +359,16 @@ int qml() {
     QTest::qWait(30);
     CHECK(r.ctl().bus_count() == 1);
     CHECK(named(root, QStringLiteral("aux0")) != nullptr);
-    // The engine publishes no aux level: the strip says so where a meter
-    // would be, instead of a bar at zero that reads as silence.
-    QQuickItem* nodata = named(root, QStringLiteral("auxMeterNoData0"));
-    CHECK(nodata != nullptr &&
-          nodata->property("text").toString() == QStringLiteral("NO DATA"));
+    // The return meters its two sides after its fader (ADR-0244), each
+    // reading that bus.
+    QQuickItem* left = named(root, QStringLiteral("auxMeterL0"));
+    QQuickItem* right = named(root, QStringLiteral("auxMeterR0"));
+    CHECK(left != nullptr && right != nullptr);
+    CHECK(left->property("auxBus").toInt() == 0 && left->property("side").toInt() == 0);
+    CHECK(right->property("auxBus").toInt() == 0 && right->property("side").toInt() == 1);
+    CHECK(named(root, QStringLiteral("auxMeterNoData0")) == nullptr);
+    // Its insert slots, A first, in the row after the tracks'.
+    CHECK(named(root, QStringLiteral("auxInserts0")) != nullptr);
 
     // A click on track 0's empty send A: the chooser; a click on the bus
     // makes the send, shown on the slot.
@@ -398,18 +407,23 @@ int qml() {
     CHECK(named(root, QStringLiteral("send_0_5")) != nullptr);
     CHECK(named(root, QStringLiteral("send_0_0")) == nullptr);
     // The strip's output button opens the chooser on its output; the Master
-    // is first, and a bus routes the strip there.
+    // is last (Main) and a bus, the first entry here, routes the strip there.
     QQuickItem* out0 = named(root, QStringLiteral("output0"));
     CHECK(out0 != nullptr && out0->isVisible());
     QTest::mouseClick(&view, Qt::LeftButton, {}, centre(out0));
     QTest::qWait(30);
     CHECK(r.sends.chooserOpen() && r.sends.chooserIsOutput() && chooser->isVisible());
     CHECK(!named(root, QStringLiteral("sendChoiceNew"))->isVisible());
-    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(named(root, QStringLiteral("sendChoice1"))));
+    // Section headers: Bus, then Main (no device here, so no Output).
+    CHECK(named(root, QStringLiteral("sendSectionbus")) != nullptr &&
+          named(root, QStringLiteral("sendSectionbus"))->isVisible());
+    CHECK(named(root, QStringLiteral("sendSectionmain")) != nullptr &&
+          named(root, QStringLiteral("sendSectionmain"))->isVisible());
+    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(named(root, QStringLiteral("sendChoice0"))));
     r.settle();
     QTest::qWait(30);
     CHECK(r.ctl().output(0) == 0 && !chooser->isVisible());
-    CHECK(out0->property("text").toString() == QStringLiteral("Bus 1"));
+    CHECK(out0->property("text").toString() == QStringLiteral("Out Bus 1"));
     // The aux strip's solo and output buttons, and the Master strip.
     QQuickItem* solo = named(root, QStringLiteral("auxSolo0"));
     CHECK(solo != nullptr);

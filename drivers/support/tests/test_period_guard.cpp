@@ -149,6 +149,35 @@ int test_stall_is_fatal() {
     return 0;
 }
 
+// A new link can make the server re-drive the graph from a card that takes
+// seconds to start: the stall limit is longer until a period arrives, and
+// back to a second once one has.
+int test_relink_gets_a_startup_grace() {
+    PeriodGuard g;
+    g.expect_rate(kRate);
+    uint64_t now = 5 * kSecond;
+    g.watch_from(now);
+    CHECK(g.admit(128, kRate));
+    CHECK(!g.check_stall(now));
+    g.relink_from(now);
+    now += 9 * kSecond;
+    CHECK(!g.check_stall(now));
+    CHECK(g.admit(128, kRate));
+    CHECK(!g.check_stall(now));  // a period ended the grace
+    now += kSecond;
+    CHECK(g.check_stall(now));
+    CHECK(g.fatal() == Fatal::Stalled);
+
+    PeriodGuard h;
+    h.expect_rate(kRate);
+    now = 0;
+    h.watch_from(now);
+    h.relink_from(now);
+    now += PeriodGuard::kRelinkStallNs;
+    CHECK(h.check_stall(now));  // still bounded: a card that never starts is fatal
+    return 0;
+}
+
 // Before activation and after deactivation nothing calls the client, and
 // that is not a stall.
 int test_no_stall_unless_watched() {
@@ -227,6 +256,7 @@ int main() {
     if (test_first_reason_wins() != 0) return 1;
     if (test_stall_is_fatal() != 0) return 1;
     if (test_no_stall_unless_watched() != 0) return 1;
+    if (test_relink_gets_a_startup_grace() != 0) return 1;
     if (test_raise_from_another_thread() != 0) return 1;
     if (test_state_is_one_reading() != 0) return 1;
     std::printf("test_period_guard: ok\n");

@@ -236,6 +236,12 @@ Item {
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
                 SButton {
+                    objectName: "importSessionData"
+                    text: "Session data..."
+                    available: !panel.model.busy
+                    onClicked: if (panel.session.requestSessionImport()) panel.visible = false
+                }
+                SButton {
                     objectName: "importCancel"
                     text: panel.model.busy ? "Cancel import" : "Close"
                     onClicked: panel.model.busy ? panel.model.cancelImport() : panel.close()

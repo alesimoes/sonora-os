@@ -202,7 +202,8 @@ bool read_midi_region_value(Reader& rd, const Value& v, const std::string& p, Mi
 bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& m) {
     if (!rd.keys(v, p,
                  {"track", "input", "monitor", "gain_db", "pan", "mute", "solo", "solo_safe",
-                  "midi_input", "midi_output", "automation", "track_punch"}) ||
+                  "midi_input", "midi_output", "automation", "track_punch",
+                  "record_safe"}) ||
         !rd.id(v, p, "track", m.track)) {
         return false;
     }
@@ -220,7 +221,8 @@ bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& 
            rd.flag(v, p, "mute", m.mute) && rd.flag(v, p, "solo", m.solo) &&
            rd.flag(v, p, "solo_safe", m.solo_safe) && read_routing(rd, v, p, m.midi) &&
            rd.choice(v, p, "automation", kAutomationModes, m.automation) &&
-           rd.flag(v, p, "track_punch", m.track_punch);
+           rd.flag(v, p, "track_punch", m.track_punch) &&
+           rd.flag(v, p, "record_safe", m.record_safe);
 }
 
 bool read_points(Reader& rd, const Value& obj, const std::string& p,
@@ -282,9 +284,21 @@ bool read_bus(Reader& rd, const Value& obj, MonitorBus& b) {
 bool read_settings(Reader& rd, const Value& obj, SessionSettings& s) {
     const Value& v = *obj.find("settings");
     const std::string p = "settings";
-    if (!rd.keys(v, p, {"name", "sample_rate", "audio_format", "timecode", "tempo",
-                        "transport", "session_id", "left_takes"})) {
+    // "key" is there only when the session has one (ADR-0247).
+    const bool keyed = v.is_object() && v.find("key") != nullptr;
+    if (keyed ? !rd.keys(v, p, {"name", "sample_rate", "audio_format", "timecode", "tempo",
+                                "transport", "session_id", "left_takes", "key"})
+              : !rd.keys(v, p, {"name", "sample_rate", "audio_format", "timecode", "tempo",
+                                "transport", "session_id", "left_takes"})) {
         return false;
+    }
+    s.key = SessionKey{};
+    if (keyed) {
+        std::string text;
+        if (!rd.text(v, p, "key", text)) return false;
+        if (!read_canonical_key(text, s.key)) {
+            return rd.fail(p + ".key", "must be a tonic and a mode, as \"A minor\" or \"C# major\"");
+        }
     }
     std::int64_t rate = 0;
     if (!rd.text(v, p, "name", s.name) || !rd.integer(v, p, "sample_rate", 0xFFFFFFFF, rate) ||
@@ -477,7 +491,9 @@ bool read_named_set(Reader& rd, const Value& v, const std::string& p, bool with_
 bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b) {
     const Value* sends = nullptr;
     // Its "automation" is table indices, which read_edits resolves.
-    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware"}) ||
+    // Its "inserts" are the window reader's (window format 22).
+    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware",
+                        "hardware_width", "implicit", "inserts"}) ||
         !rd.id(v, p, "id", b.id) ||
         !rd.text(v, p, "name", b.name) || !rd.array(v, p, "sends", sends) ||
         !rd.id(v, p, "output", b.output)) {
@@ -489,11 +505,19 @@ bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b
         b.sends.push_back(sd);
     }
     std::uint16_t first = kNoHardwareOut;
-    if (!rd.small(v, p, "hardware", first)) return false;
-    if (first != kNoHardwareOut && (first % 2 != 0 || first + 1 >= kMaxOutputChannels)) {
-        return rd.fail(Reader::at(p, "hardware"), "is not the first of a pair of outputs");
+    std::uint8_t width = 2;
+    if (!rd.small(v, p, "hardware", first) || !rd.small(v, p, "hardware_width", width) ||
+        !rd.flag(v, p, "implicit", b.implicit)) {
+        return false;
+    }
+    if (width < 1 || width > 2) {
+        return rd.fail(Reader::at(p, "hardware_width"), "is 1 or 2 outputs");
+    }
+    if (first != kNoHardwareOut && first + width > kMaxOutputChannels) {
+        return rd.fail(Reader::at(p, "hardware"), "is past the last output");
     }
     b.hardware = first;
+    b.hardware_width = width;
     return true;
 }
 

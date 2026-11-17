@@ -101,7 +101,9 @@ void Session::start_graph() {
     graph_flight_.reset(new GraphFlight[nodes]());
     graph_fence_node_.reset(new uint8_t[nodes]());
     graph_fence_buf_.reset(new uint8_t[nodes]());
-    graph_fence_track_.reset(new uint8_t[tracks_.size() + 1]());
+    // A row per engine track, then one per bus: an AuxFader writes its
+    // return's meter (ADR-0244).
+    graph_fence_track_.reset(new uint8_t[tracks_.size() + max_buses_ + 1]());
 }
 
 bool Session::graph_parallel_safe(const PlanNode& node) const noexcept SONORA_RT {
@@ -278,6 +280,12 @@ void Session::set_graph_fence(uint32_t entry, uint8_t on) noexcept SONORA_RT {
 
 uint32_t Session::graph_state_track(const PlaybackPlan& plan, uint32_t ni) const noexcept SONORA_RT {
     const PlanNode& node = plan.nodes[ni];
+    // A late AuxFader may still be writing its return's meter when the next
+    // plan puts that bus's fader on another node (ADR-0244).
+    if (node.kind == NodeKind::AuxFader) {
+        return node.track < max_buses_ ? static_cast<uint32_t>(tracks_.size()) + node.track
+                                       : kNoGraphTrack;
+    }
     if (node.kind != NodeKind::TrackSource && node.kind != NodeKind::TrackFader &&
         node.kind != NodeKind::TrackOut) {
         return kNoGraphTrack;

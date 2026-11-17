@@ -11,6 +11,10 @@
 
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
+#include "sonora/api/audio_device.h"
+#include "sonora/api/engine_rate.h"
+#include "sonora/api/plugin_editor.h"
+#include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
 #include "sonora/audio_backend.h"
@@ -22,11 +26,13 @@
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
 #include "sonora/model/groups.h"
+#include "sonora/model/insert_strips.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
 #include "sonora/playback_controller.h"
 #include "sonora/plugin_block_list.h"
+#include "sonora/plugin_editors.h"
 #include "sonora/plugin_hosting.h"
 #include "sonora/plugin_scanner.h"
 #include "sonora/sample_edit.h"
@@ -383,18 +389,19 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
         block_ = opts_.state_memory;
         block_bytes_ = opts_.state_memory_bytes;
     } else {
-        own_block_ = api::StateBlockMemory(n);
+        own_block_ = api::StateBlockMemory(n, session.max_buses());
         block_ = own_block_.data();
         block_bytes_ = own_block_.bytes();
     }
-    state_ready_ = writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns);
+    state_ready_ =
+        writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns, session.max_buses());
     if (!state_ready_) {
         // Memory the caller got wrong: the server still runs, on a block of
         // its own, rather than writing past the end of theirs.
-        own_block_ = api::StateBlockMemory(n);
+        own_block_ = api::StateBlockMemory(n, session.max_buses());
         block_ = own_block_.data();
         block_bytes_ = own_block_.bytes();
-        writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns);
+        writer_.init(block_, block_bytes_, n, n, opts_.publish_period_ns, session.max_buses());
     }
     publisher_ = std::make_unique<StatePublisher>(session_, audio_, writer_,
                                                   opts_.publish_period_ns);
@@ -576,6 +583,12 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::BounceOptions o;
                           if (!api::parse_bounce_argument(ctx.argument, o, why)) return false;
+                          // ADR-0263's sources render once the engine side lands; until
+                          // then a source is refused, never bounced as the main mix.
+                          if (o.source.kind != api::BounceSourceKind::Main || o.each) {
+                              why = "this engine bounces the main mix only";
+                              return false;
+                          }
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;
@@ -700,6 +713,21 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           return start_render(model::RenderKind::Process, ctx.argument, why);
                       }));
+    // A plug-in's own editor (ADR-0088): the slot's host is asked; the
+    // outcome is a PluginEditor event.
+    for (const char* id : {api::kCommandOpenPluginEditor, api::kCommandClosePluginEditor}) {
+        const bool open = std::string(id) == api::kCommandOpenPluginEditor;
+        registry_.install(id, ExplainingHandler([this, open](const CommandContext& ctx, std::string& why) {
+                              if (!editors_) {
+                                  why = "this engine is not hosting plug-ins, so no plug-in editor can open";
+                                  return false;
+                              }
+                              const bool ok = open ? editors_->open(ctx.target, ctx.argument, why)
+                                                   : editors_->close(ctx.target, ctx.argument, why);
+                              post_editor_events();
+                              return ok;
+                          }));
+    }
     registry_.install("track.render_cancel",
                       ExplainingHandler([this](const CommandContext&, std::string& why) {
                           if (elastic_ && elastic_->cancel()) return true;
@@ -801,6 +829,10 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           return true;
                       }));
     install_latency_commands();
+    install_audio_device_commands();
+    install_loop_preview_commands();
+    install_rate_commands();
+    install_graph_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
             implemented_.push_back(spec.id);
@@ -819,15 +851,22 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     folder_ = opts_.active_folder != nullptr ? opts_.active_folder : own_folder_.get();
     announce_folder();
     latency_source_ = opts_.latency_source;
+    // Standing from the start, so the first interface sees "no audio device".
+    announce_audio_devices();
     announce_latency();
 }
 
 EngineControlServer::~EngineControlServer() {
     stop();
+    // The backend is deactivated before the server goes (engine/app), so no
+    // callback still holds the voice.
+    session_.set_loop_preview(nullptr);
     // A render reads the hosts and rolls the playback controller: it goes first.
     render_.reset();
     // Its worker only reads files; the copy of one unplaced is removed.
     elastic_.reset();
+    // The editor service is the hosting's link: it goes before it.
+    editors_.reset();
     // Hosts before the plans that name their slots are freed.
     hosting_.reset();
     // Every probe child killed and reaped before its thread is joined.
@@ -847,6 +886,7 @@ void EngineControlServer::after_deactivate() {
     drop_reading_flushes();
     // Its worker reads the hosts that go next.
     render_.reset();
+    release_editors("the plug-in hosts were stopped with the audio device");
     hosting_.reset();
     // The next activation builds hosting again, for its own period.
     hosting_tried_ = false;
@@ -866,6 +906,7 @@ void EngineControlServer::start_hosting() {
     hc.max_block_frames = session_.config().playback.max_block_frames;
     hc.max_stores = session_.config().playback.max_param_stores;
     hosting_ = std::make_unique<PluginHosting>(session_, hc, *scanner_);
+    editors_ = std::make_unique<PluginEditors>(*hosting_);
     if (!hosting_->ok()) {
         api::EngineEvent e;
         e.kind = api::EventKind::Notice;
@@ -905,6 +946,18 @@ void EngineControlServer::release_plays(bool cancelled) {
         played = played || d == DispatchResult::Ok;
         reply(p.to, p.seq, d, why);
     }
+}
+
+void EngineControlServer::post_editor_events() {
+    if (!editors_) return;
+    for (const api::EngineEvent& e : editors_->take_events()) post_transient(e);
+}
+
+void EngineControlServer::release_editors(const std::string& why) {
+    if (!editors_) return;
+    editors_->close_all(why);
+    post_editor_events();
+    editors_.reset();
 }
 
 void EngineControlServer::apply_hosting_ops(std::vector<model::Operation>& ops) {
@@ -999,7 +1052,6 @@ void EngineControlServer::show_inserts(bool new_session) {
     std::set<uint64_t> in_chain;
     for (std::size_t t = 0; t < session_.tracks().size(); ++t) {
         uint32_t flags[api::kInsertSlots] = {};
-        uint32_t refused[api::kInsertSlots] = {};
         const auto& inserts = t < tracks.size() ? tracks[t]->inserts : kNoInserts;
         for (const model::Insert& in : inserts) {
             const model::InsertMix* m = doc.mix.find_insert(in.id);
@@ -1010,7 +1062,6 @@ void EngineControlServer::show_inserts(bool new_session) {
             else if (in.active) hosted = hosting_->insert_flags(in.id);
             flags[in.slot] = api::kInsertPresent | hosted | (in.active ? api::kInsertActive : 0u) |
                              (m != nullptr && m->bypass ? api::kInsertBypassed : 0u);
-            if (hosting_) refused[in.slot] = uint32_t(std::min<uint64_t>(hosting_->work_refused(in.id), UINT32_MAX));
             if (!in.active) continue;
             // One fault stands per insert, the latest replacing the last
             // (ADR-0012 §8); from the hosts when there are any.
@@ -1028,9 +1079,10 @@ void EngineControlServer::show_inserts(bool new_session) {
         }
         for (uint32_t k = 0; k < api::kInsertSlots; ++k) {
             publisher_->set_insert_flags(static_cast<uint32_t>(t), k, flags[k]);
-            publisher_->set_insert_work_refused(static_cast<uint32_t>(t), k, refused[k]);
         }
     }
+    publish_plugin_counts(gather_plugin_counts(hosting_.get(), doc, session_.tracks().size()), *publisher_);
+    publish_strip_inserts(doc, kNoHosting, in_chain, say);
     std::vector<uint64_t> gone;
     for (const auto& [insert, bytes] : plugin_faults_) {
         if (in_chain.count(insert) == 0) gone.push_back(insert);
@@ -1049,12 +1101,9 @@ bool EngineControlServer::flush_plugin_state(ClientId from, const api::ModelRequ
             }
             id = id * 10 + static_cast<uint64_t>(c - '0');
         }
-        bool found = false;
-        for (const auto& t : document_->current().edit->tracks) {
-            for (const model::Insert& in : t->inserts) found = found || in.id == id;
-        }
-        if (!found) {
-            why = "insert " + which + " is not on any track";
+        model::StripInsertAt at;
+        if (!model::find_strip_insert(*document_->current().edit, id, at)) {
+            why = "insert " + which + " is not on any track, aux bus or the Master";
             return false;
         }
     }
@@ -1200,6 +1249,7 @@ void EngineControlServer::follow_transport() {
         }
         if (!added.updates.empty()) show_document(false);
     }
+    playback_->follow_take_end(document_->current());
 }
 
 void EngineControlServer::follow_automation() {
@@ -1402,6 +1452,7 @@ void EngineControlServer::pump_playback() {
         for (std::size_t t = 0; t < r.track_shortfall.size(); ++t) {
             publisher_->set_track_shortfall(static_cast<uint32_t>(t), r.track_shortfall[t]);
         }
+        publish_strip_latency(r);
     }
     // A take asked for behind the gate starts inside pump().
     publisher_->set_take(take_);
@@ -1448,6 +1499,11 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         case api::EventKind::Bounce: bounce_ = bytes; break;
         case api::EventKind::Consolidate: consolidate_ = bytes; break;
         case api::EventKind::Render: render_event_ = bytes; break;
+        // Standing editors are the editor service's (attach()).
+        case api::EventKind::PluginEditor: break;
+        case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
+        // Not standing (ADR-0260): a client attaching later is sent none.
+        case api::EventKind::LoopPreviewEnded: break;
     }
 }
 
@@ -1663,7 +1719,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
         namespace fs = std::filesystem;
         const fs::path t(file);
         std::error_code ec;
-        if (opts_.sessions_root.empty()) {
+        if (new_session_root().empty()) {
             why = "this engine has no sessions folder to make a session from a template in";
             return false;
         }
@@ -1703,7 +1759,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     ActiveFolder::Kind kind = ActiveFolder::Kind::Named;
     // A new session in a fresh Untitled folder; one with nothing in it yet
     // is as good as a new one, and is kept.
-    const bool new_folder = file.empty() && !opts_.sessions_root.empty() &&
+    const bool new_folder = file.empty() && !new_session_root().empty() &&
                             (!folder_->fresh() || !template_folder.empty());
     if (!file.empty()) {
         const fs::path p(file);
@@ -1723,7 +1779,9 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
             }
             // Entered Untitled, the first Save would rename it: only a
             // session folder, never any directory such as ~/Music.
-            if (!fs::is_directory(p / "Audio Files", ec) && !folder_of_root(p, opts_.sessions_root)) {
+            if (!fs::is_directory(p / "Audio Files", ec) && !folder_of_root(p, opts_.sessions_root) &&
+                !(folder_of_root(p, opts_.record_folder) &&
+                  ActiveFolder::untitled_name(p.lexically_normal().filename().string()))) {
                 why = file + " is not a session folder: it has no \"Audio Files\" folder";
                 return false;
             }
@@ -1755,7 +1813,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     }
     if (new_folder) {
         // Made only now, so a refused document leaves no folder behind.
-        folder = ActiveFolder::make_untitled(opts_.sessions_root, why);
+        folder = make_new_session_folder(why);
         if (folder.empty()) {
             why = "the new session's folder could not be made: " + why;
             return false;
@@ -1935,8 +1993,12 @@ void EngineControlServer::greet(ClientId id) {
     hello.track_count = static_cast<uint32_t>(session_.tracks().size());
     for (const auto& t : session_.tracks()) hello.track_names.push_back(t->name());
     hello.implemented_commands = implemented_;
-    hello.input_count = static_cast<uint32_t>(session_.tracks().size());
+    // The capture channels the engine started with; track_count is the
+    // capacity (ADR-0271).
+    hello.input_count = static_cast<uint32_t>(session_.config().document_tracks());
     hello.output_count = opts_.output_count;
+    hello.output_names = opts_.output_names;
+    hello.output_names.resize(opts_.output_count);
     // session_commands' transport.play reads the range; a server wired
     // without it must not claim it.
     if (std::find(implemented_.begin(), implemented_.end(), "transport.play") !=
@@ -1947,7 +2009,12 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityRender);
     hello.capabilities.push_back(api::kCapabilityRenderInsert);
     hello.capabilities.push_back(api::kCapabilityStems);
+    hello.capabilities.push_back(api::kCapabilityPluginEditor);
+    hello.capabilities.push_back(api::kCapabilityPluginGraphs);
+    if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
+    if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
+    if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);
@@ -1970,8 +2037,16 @@ void EngineControlServer::greet(ClientId id) {
     }
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
-          &recovery_offer_, &bounce_, &render_event_, &consolidate_}) {
+          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_}) {
         if (!e->empty()) send_to(client, *e);
+    }
+    send_settings_report(client);
+    if (editors_) {
+        for (const api::EngineEvent& e : editors_->standing()) {
+            std::string encoded;
+            api::wire::encode(e, encoded);
+            send_to(client, encoded);
+        }
     }
 }
 
@@ -2026,13 +2101,20 @@ void EngineControlServer::forward_telemetry() {
         const api::PluginInfo* info = catalog_find(*catalog, r.plugin.format, r.plugin.id);
         api::PluginTelemetry frame;
         if (info == nullptr || !telemetry_frame(*info, r.insert, r.snapshot, frame)) continue;
-        if (!telemetry_throttle_.admit(r.insert, r.snapshot.sequence, now)) continue;
+        const bool watched = plugin_graphs_.watched(r.insert);
+        if (!telemetry_throttle_.admit(r.insert, PluginGraphs::progress(r.snapshot.sequence, r.block, watched),
+                                       now))
+            continue;
+        const bool gr0 = !info->meters.empty() &&
+                         info->meters[0].kind == static_cast<uint32_t>(api::PluginMeterKind::GainReduction);
+        plugin_graphs_.fill(r.insert, r.block, gr0, session_.config().sample_rate, now, frame);
         std::string bytes, why;
         if (api::wire::encode(frame, bytes, why)) send(bytes);
     }
     // An insert that is gone starts afresh if its id ever comes back.
     for (const uint64_t id : telemetry_live_)
         if (live.count(id) == 0) telemetry_throttle_.forget(id);
+    plugin_graphs_.forget_except(live);
     telemetry_live_ = std::move(live);
 }
 
@@ -2136,18 +2218,36 @@ std::string EngineControlServer::catalog_refusal(const model::Snapshot& doc, mod
         return std::string(model::insert_key_refusal::kNoKeyInput) + ": " + name +
                " cannot be keyed by a bus";
     }
+    // A return's or the Master's chain is stereo, as its TrackEdit says
+    // (ADR-0244).
+    std::shared_ptr<const model::TrackEdit> strip;
+    const auto strip_of = [&](model::Id id) {
+        if (id == model::kMasterOutput) {
+            strip = model::master_chain_track(*doc.edit);
+            return;
+        }
+        for (const model::Bus& b : doc.edit->buses)
+            if (b.id == id) strip = model::bus_chain_track(b);
+    };
     if (const auto* a = member.get_if<model::AddInsert>()) {
         ref = &a->plugin;
         for (const auto& t : doc.edit->tracks)
             if (t->id == a->track) on = t.get();
+        if (on == nullptr) strip_of(a->track);
     } else if (const auto* r = member.get_if<model::ReplaceInsert>()) {
         ref = &r->plugin;
-        for (const auto& t : doc.edit->tracks)
-            for (const model::Insert& in : t->inserts)
-                if (in.id == r->insert) on = t.get();
+        model::StripInsertAt at;
+        if (model::find_strip_insert(*doc.edit, r->insert, at)) {
+            if (at.kind == model::StripKind::Track) {
+                on = doc.edit->tracks[at.strip].get();
+            } else {
+                strip_of(model::strip_op_id(*doc.edit, at));
+            }
+        }
     } else {
         return {};
     }
+    if (on == nullptr) on = strip.get();
     // apply() names a track or insert that is not there.
     if (on == nullptr) return {};
     if (!scanner_) return kNoHosting;
@@ -3163,7 +3263,9 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             // included), before the plan is built from it.
             if (hosting_) hosting_->show(document_->current(), m.action == api::ModelAction::Load);
             if (m.action == api::ModelAction::Load) {
+                plugin_graphs_.clear();
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
+                if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();
@@ -3203,6 +3305,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             show_inserts(m.action == api::ModelAction::Load);
             warn_midi_budget();
         }
+        return;
+    }
+
+    if (type == api::wire::Type::EngineSettingsSet) {
+        handle_settings(from, bytes);
         return;
     }
 
@@ -3698,6 +3805,9 @@ void EngineControlServer::tick() {
     autosave_when_due();
     follow_latency();
     follow_reported_latency();
+    if (loop_preview_) {
+        loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
+    }
 
     // The scan worker's catalog and notices (one try_lock), before the
     // chains read its answers.
@@ -3736,6 +3846,7 @@ void EngineControlServer::tick() {
         }
         show_inserts(false);
         forward_telemetry();
+        post_editor_events();
     }
     follow_flushes();
     // Every plug-in of the session just opened has loaded or failed, or the
@@ -3777,11 +3888,12 @@ void EngineControlServer::tick() {
         }
     }
 
-    if (opts_.housekeeping) {
+    if (opts_.housekeeping || opts_.devices != nullptr) {
         const uint64_t now = steady_ns();
         if (now >= next_housekeeping_ns_) {
             next_housekeeping_ns_ = now + opts_.housekeeping_period_ns;
-            opts_.housekeeping(*this);
+            if (opts_.housekeeping) opts_.housekeeping(*this);
+            follow_audio_device();
         }
     }
 }

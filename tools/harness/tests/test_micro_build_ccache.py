@@ -5,12 +5,21 @@ import os
 import unittest
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "..", "..", "micro-build.sh")
+# The container setup moved out of micro-build.sh (native Linux mode,
+# 2026-11-16); the volume hand-over lives there now, unchanged.
+DOCKER_LIB = os.path.join(os.path.dirname(SCRIPT), "lib", "micro-docker.sh")
 
 
 class CcacheVolumeOwner(unittest.TestCase):
     def setUp(self):
-        with open(SCRIPT, encoding="utf-8") as f:
+        with open(DOCKER_LIB, encoding="utf-8") as f:
             self.text = f.read()
+        with open(SCRIPT, encoding="utf-8") as f:
+            self.main = f.read()
+
+    def test_micro_build_uses_the_docker_setup(self):
+        self.assertIn('. "$ROOT/tools/lib/micro-docker.sh"', self.main)
+        self.assertIn("micro_docker_setup", self.main)
 
     def test_named_volume_is_handed_to_caller(self):
         self.assertIn('own_volume sonora-ccache:/ccache "$owner"', self.text)

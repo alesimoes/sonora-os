@@ -5,6 +5,7 @@
 // reach the engine as mix.bounce's argument; progress shows while it runs;
 // how it ended is a held notice in the footer, not the status line, until the
 // window's Dismiss puts it away; a refusal is held in the window.
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -49,9 +50,37 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
     return nullptr;
 }
 
+int g_qml_errors = 0;
+
+void count_qml_errors(QtMsgType type, const QMessageLogContext& ctx, const QString& msg) {
+    if (msg.contains(QStringLiteral("ReferenceError")) || msg.contains(QStringLiteral("TypeError"))) {
+        ++g_qml_errors;
+    }
+    // Keep the default output so a failure shows what the QML said.
+    qt_message_output(type, ctx, msg);
+}
+
+// Positioners and bindings re-lay out from queued events, so after a change
+// the item can still be where it was a moment ago. A click goes to the
+// centre once it is visible, enabled and has stayed put over two passes of
+// the event loop: progress on the scene, not a delay.
+QPoint settled_centre(QQuickItem* item) {
+    QPoint last(-1, -1);
+    int stable = 0;
+    QPoint now;
+    QTest::qWaitFor([&]() {
+        QCoreApplication::sendPostedEvents(nullptr, 0);
+        QCoreApplication::processEvents();
+        now = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        stable = (now == last && item->isVisible() && item->isEnabled()) ? stable + 1 : 0;
+        last = now;
+        return stable >= 2;
+    });
+    return now;
+}
+
 void click(QQuickView& view, QQuickItem* item) {
-    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
-                      item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(item));
 }
 
 QString text_of(QQuickItem* root, const char* name) {
@@ -94,6 +123,9 @@ int bounce_window_over_the_fake_engine() {
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
     for (const auto& e : view.errors()) std::fprintf(stderr, "%s\n", qPrintable(e.toString()));
     CHECK(view.status() == QQuickView::Ready);
+    // setSource sizes the view to Main.qml's 1280x720; the Bounce window with
+    // its Stems section is taller, and a click below the view is dropped.
+    view.resize(1280, 1100);
     view.show();
     CHECK(QTest::qWaitForWindowExposed(&view));
     QQuickItem* root = view.rootObject();
@@ -148,7 +180,7 @@ int bounce_window_over_the_fake_engine() {
     CHECK(model.notices().size() == base + 1 && model.notices().last().startsWith(QStringLiteral("Bounced to ")));
     CHECK(!model.statusText().contains(QStringLiteral("Bounced")));
     QQuickItem* result = named(win, QStringLiteral("bounceResult"));
-    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.wav")));
+    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.aiff")));
     QTest::qWait(2700);
     model.tick();
     CHECK(model.notices().size() == base + 1);
@@ -279,7 +311,18 @@ int bounce_window_over_the_fake_engine() {
     model.tick();
     click(view, named(win, QStringLiteral("bounceDismiss")));
 
-    click(view, named(win, QStringLiteral("bounceClose")));
+    QQuickItem* close = named(win, QStringLiteral("bounceClose"));
+    click(view, close);
+    if (session.bounceOpen() || win->isVisible()) {
+        // Flaky on CI (not reproduced locally): say what the scene looked like.
+        const QPointF centre = close->mapToScene(QPointF(close->width() / 2, close->height() / 2));
+        std::fprintf(stderr,
+                     "close click did not close: bounceOpen=%d winVisible=%d closeVisible=%d closeEnabled=%d "
+                     "closeAt=%.1f,%.1f view=%dx%d bounceResult='%s' bounceRunning=%d\n",
+                     int(session.bounceOpen()), int(win->isVisible()), int(close->isVisible()),
+                     int(close->isEnabled()), centre.x(), centre.y(), view.width(), view.height(),
+                     qPrintable(model.bounceResult()), int(model.bounceRunning()));
+    }
     CHECK(!session.bounceOpen() && !win->isVisible());
     return 0;
 }
@@ -328,8 +371,13 @@ int stems_hidden_without_the_capability() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
+    qInstallMessageHandler(count_qml_errors);
     if (bounce_window_over_the_fake_engine()) return 1;
     if (stems_hidden_without_the_capability()) return 1;
+    if (g_qml_errors != 0) {
+        std::fprintf(stderr, "QML raised %d ReferenceError/TypeError\n", g_qml_errors);
+        return 1;
+    }
     std::printf("ui bounce window: ok\n");
     return 0;
 }

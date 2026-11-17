@@ -8,6 +8,7 @@
 #include "io_setup_model.h"
 #include "meter_item.h"
 #include "mix_model.h"
+#include "notification_feed.h"
 #include "plugin_manager_model.h"
 #include "scene_item.h"
 #include "send_model.h"
@@ -23,7 +24,11 @@ namespace sonora::ui {
 // The `Sonora` QML module: the scene-graph items (meter, timeline, ruler),
 // the two models as types QML can name but not create (there is exactly one
 // of each, made in main()), and the Theme singleton.
+// Once per process: the kiosk's wait page needs the Theme before the shell.
 inline void register_types() {
+    static bool registered = false;
+    if (registered) return;
+    registered = true;
     qmlRegisterType<MeterItem>("Sonora", 1, 0, "Meter");
     qmlRegisterType<TimelineItem>("Sonora", 1, 0, "Timeline");
     qmlRegisterType<RulerItem>("Sonora", 1, 0, "Ruler");
@@ -48,6 +53,7 @@ inline void register_types() {
     qmlRegisterUncreatableType<SendModel>("Sonora", 1, 0, "SendModel",
                                           QStringLiteral("made once, in main()"));
     qmlRegisterType<TransportVarispeed>("Sonora", 1, 0, "TransportVarispeed");
+    qmlRegisterType<NotificationFeed>("Sonora", 1, 0, "NotificationFeed");
     qmlRegisterType<StepSequencerModel>("Sonora", 1, 0, "StepSequencerModel");
     qmlRegisterSingletonType<ThemeObject>("Sonora", 1, 0, "Theme",
                                           [](QQmlEngine*, QJSEngine*) -> QObject* {

@@ -157,6 +157,7 @@ space as `sources` ([`midi.md`](midi.md) §4.2).
 | `audio_format` | `"int24"` \| `"float32"` | Format of new recordings. Existing sources keep their own. |
 | `session_id` | string | Version 7. Which session this is: 128 random bits as a lowercase version 4 UUID (`new_session_id()`), made when the document is made (the engine's new document) and kept by every save. Every take's `Description` carries it, so a take is told from another session's of the same name: two unsaved sessions are both "Untitled". A copy saved as a new session (Save As, when it exists) gets a new one. Empty, or up to 64 of `0-9`, `a-f`, `-`. Empty only for a session saved before version 7, until its first save in this version gives it one. |
 | `left_takes` | array of strings | Version 7. Take files in `Audio Files/` the operator left unplaced when they were offered for recovery ("Crash recovery"), as session-relative paths: never offered again. Sorted, no repeats, at most 4,096. A setting, so outside edit undo, as the rest of the settings are; saved with the session. |
+| `key` | string | Version 29, optional (ADR-0247). The key the music is in: `"A minor"`, `"C# major"`; sharps, mode `major` or `minor`, no other spelling. Absent means none. Setting it moves every Sonora Tuner's Key and Scale. A setting, outside edit undo. |
 
 ### `timecode`: where sample 0 of the timeline sits in the day
 
@@ -1116,6 +1117,28 @@ adds its own step to the migration table.
 0), written only when it is a path, after `output`. The Master's pair and
 another path's are refused. Nothing is filled in; a file at 24 that holds the
 key is refused by the migration.
+
+**v27→v28 (Record Safe, ADR-0245; 26→27 is ADR-0244's):** an audio track may
+carry `"record_safe": true`, after `track_punch`, written only when the track
+is record-safe (`false` is refused); a MIDI or instrument track has none. The
+engine will not arm a safe track. Nothing is filled in: an older file opens
+with no track safe, and a file at 27 or lower that holds the key is refused by
+the migration.
+
+**v28→v29 (session key, ADR-0247):** the session may carry `"key"`, after
+`left_takes`: a tonic and a mode as one string, `"A minor"`, `"C# major"`
+(sharps, the mode `major` or `minor`), written only when the session has a
+key. Any other spelling is refused. Nothing is filled in: an older file opens
+with no key, and a file at 28 or lower that holds it is refused by the
+migration.
+
+**v29→v30 (direct hardware outputs, ADR-0273):** a path's `"hardware"` may be
+any output from 0, and the bus may carry `"hardware_width": 1` (a mono path;
+left out when 2, and `2` written is refused) and `"implicit": true` (made by
+RouteToHardware; `false` is refused), after `hardware`, only on a path. Paths
+may share outputs with each other and with the Master. Nothing is filled in:
+a file at 29 or lower that holds either key, or an odd `"hardware"`, is
+refused by the migration. The current fixture is `v30-current.sonora`.
 
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,

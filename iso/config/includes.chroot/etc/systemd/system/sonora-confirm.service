@@ -4,7 +4,7 @@ Documentation=file:///usr/local/bin/sonora-update
 # Only on an installed A/B system; the live stick has no sonora.slot= and no
 # slot to commit.
 ConditionKernelCommandLine=sonora.slot
-After=sonora-session.service
+After=sonora-session.service sonora-engine.service
 
 [Service]
 Type=oneshot

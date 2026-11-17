@@ -19,10 +19,16 @@ Rectangle {
     // Moves the label sideways, to make room for a mark beside it.
     property real labelOffset: 0
     property color activeColour: Theme.accent
+    // A kind of thing the label names (a chip): the label and the border take
+    // it. Transparent: the usual colours.
+    property color kindColour: "transparent"
+    readonly property bool kinded: kindColour.a > 0
     property int fontPx: Theme.textSmall
     property bool bold: true
     // A menu row or a selector: the label from the left edge, elided.
     property bool alignLeft: false
+    // Where a label too long for the button loses its middle or its end.
+    property int elideMode: Text.ElideRight
     signal clicked(var mouse)
 
     implicitWidth: Math.max(implicitHeight, label.implicitWidth + 2 * Theme.space2)
@@ -31,7 +37,7 @@ Rectangle {
     color: active ? activeColour
                   : recessed ? Theme.sunken
                   : (area.containsMouse && available ? Theme.hover : Theme.raised)
-    border.color: active ? Qt.darker(activeColour, 1.15) : Theme.borderSubtle
+    border.color: active ? Qt.darker(activeColour, 1.15) : kinded ? Qt.darker(kindColour, 1.6) : Theme.borderSubtle
     border.width: 1
     opacity: available ? 1.0 : 0.45
 
@@ -51,9 +57,9 @@ Rectangle {
         anchors.horizontalCenterOffset: b.labelOffset
         x: b.alignLeft ? Theme.space2 : 0
         width: b.alignLeft ? Math.min(implicitWidth, b.width - 2 * Theme.space2) : implicitWidth
-        elide: b.alignLeft ? Text.ElideRight : Text.ElideNone
+        elide: b.alignLeft ? b.elideMode : Text.ElideNone
         text: b.text
-        color: b.active ? Theme.textOnAccent : b.recessed ? Theme.textTertiary : Theme.text
+        color: b.active ? Theme.textOnAccent : b.recessed ? Theme.textTertiary : b.kinded ? b.kindColour : Theme.text
         font { family: Theme.fontFamily; pixelSize: b.fontPx; weight: b.bold ? Font.DemiBold : Font.Normal }
     }
 

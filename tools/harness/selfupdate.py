@@ -36,7 +36,12 @@ WATCH = ("tools/harness", "tools/orchestrator.py", "tools/build-slot.sh",
          ".claude/agents",
          # the daemon reads its config at start: a config-only merge must
          # re-exec it (2026-11-14, #775 never applied)
-         "planning/orchestrator/orchestrator.toml")
+         "planning/orchestrator/orchestrator.toml",
+         # the lead picks features from `progress.sh list` in this checkout: a
+         # progress-only chore PR never moved it, so pools sat idle on a stale
+         # catalogue (2026-11-15, #840). Any WATCH hit re-execs; progress PRs
+         # are rare, so no data-only exemption.
+         "planning/progress.json", "tools/progress.py", "tools/progress.sh")
 CHECK_S = 300
 # Local commits the planners may leave in the daemon checkout; anything else
 # there is a mistake that must be seen, not rebased under the daemon's feet.

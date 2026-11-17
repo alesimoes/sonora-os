@@ -56,6 +56,9 @@ link a library, register from the module that builds them.
 
 ## §2 Licences
 
+Superseded for MP3 by ADR-0263 (owner, 2026-11-15): MP3 is accepted, LAME
+linked shared only. The AAC row below stands.
+
 | Codec | Library | Licence | Image |
 |---|---|---|---|
 | Opus (`.opus`) | libopus + libogg | BSD-3-Clause; the Opus patent grants are royalty-free | accepted |

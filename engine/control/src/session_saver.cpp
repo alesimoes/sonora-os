@@ -11,7 +11,8 @@ SessionSaver::SessionSaver(Checkpoints checkpoints, Ready ready, std::chrono::mi
     : checkpoints_(std::move(checkpoints)),
       ready_(std::move(ready)),
       poll_(poll),
-      folder_(sync_directory) {
+      folder_(sync_directory),
+      backups_(backups) {
     folder_.set_backups(backups);
 }
 
@@ -31,6 +32,11 @@ void SessionSaver::stop() {
     }
     wake_.notify_all();
     if (thread_.joinable()) thread_.join();
+}
+
+void SessionSaver::set_backups(std::size_t backups) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    backups_ = backups;
 }
 
 void SessionSaver::set_take_open(bool open) {
@@ -118,6 +124,7 @@ void SessionSaver::run() {
             Job job = std::move(jobs_.front());
             jobs_.pop_front();
             busy_ = true;
+            folder_.set_backups(backups_);
             Done d;
             d.kind = job.kind;
             d.client = job.client;

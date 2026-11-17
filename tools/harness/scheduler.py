@@ -4,11 +4,11 @@ plan() takes a snapshot and returns which tasks get an agent this tick. The
 daemon executes the answer; nothing here launches, kills or writes.
 """
 import os
-import re
-import subprocess
 from dataclasses import dataclass, field
 
-from harness import shell, siblings
+from harness import sched_why, siblings
+from harness.build_slot_probe import (  # noqa: F401  (re-exported)
+    holder_in_list, holds_build_slot)
 
 try:
     import tomllib
@@ -155,6 +155,7 @@ class Plan:
     wakes: list = field(default_factory=list)  # (role, kind, detail)
     seats_free: int = 0
     holds: dict = field(default_factory=dict)  # budget -> reason held
+    why: dict = field(default_factory=dict)  # task id -> not launched because
 
 
 def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
@@ -210,7 +211,7 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
     def ready(t):
         return t["id"] not in running and t["not_before"] <= now
 
-    cands = []  # (class, task priority, created, task, kind)
+    cands = []  # (class, *queue_key, task, kind)
     eligible_by_track, held_by_track = {}, {}
     for t in tasks:
         kind = "planner" if t["kind"] == "wake" and t["state"] == "queued" \
@@ -222,27 +223,41 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
             # so it must not pass for eligible work and silence the lead
             # (2026-11-13: one held task kept the DAW track at 0 of 8).
             held_by_track[t["track"]] = held_by_track.get(t["track"], 0) + 1
+            out.why[t["id"]] = sched_why.HELD
             continue
         if kind is None or not ready(t):
+            if kind is not None and t["id"] not in running:
+                out.why[t["id"]] = sched_why.BACKOFF
             continue
         if kind in ("fixer", "integrator", "principal") and                 t["state"] in ("ci_fix", "integrating"):
-            sibs = by_feature[t["feature_id"] or t["id"]]
+            # A slice merged in an earlier round (a closure added to a merged
+            # feature) is done: it never runs again, so it must not stand
+            # for the feature (ro_root.closure sat 9 h behind its merged
+            # .docs, 2026-11-14).
+            sibs = siblings.pending(by_feature[t["feature_id"] or t["id"]])
             if t["id"] != sibs[0]["id"]:
+                out.why[t["id"]] = sched_why.stands_for(sibs[0])
                 continue  # the feature's first task stands for it
             if t["state"] == "integrating" and (t.get("integrated") or any(
                     s["state"] not in DONE_STATES for s in sibs)):
+                out.why[t["id"]] = sched_why.siblings_wait(t, sibs,
+                                                           DONE_STATES)
                 continue  # waiting for sibling tasks, or PR being opened
             if kind == "fixer" and t.get("fix_kind") in ("conflict",
                                                          "bundle"):
                 kind = "integrator"
         if kind == "engineer":
-            if not store_deps_ok(t, by_id):
+            dep = sched_why.dependency(t, by_id, DONE_STATES)
+            if dep:
+                out.why[t["id"]] = dep
                 continue
             mine = t["files"]
             built_on = finished_deps(t, by_id)
-            if t["state"] == "queued" and mine and any(
-                    files_overlap(mine, c) for tid, c in claims
-                    if tid not in built_on):
+            holder = next((tid for tid, c in claims if tid not in built_on
+                           and files_overlap(mine, c)), None) \
+                if t["state"] == "queued" and mine else None
+            if holder:
+                out.why[t["id"]] = sched_why.claimed(holder)
                 continue
             eligible_by_track[t["track"]] = \
                 eligible_by_track.get(t["track"], 0) + 1
@@ -250,7 +265,7 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
                "engineer": P_ENGINEER, "planner": P_PLANNER}[kind]
         if t["state"] == "ci_fix":
             cls = P_FIX  # a conflict run is as urgent as a CI fix
-        cands.append((cls, t["priority"], t["created"], t["id"], kind))
+        cands.append((cls, *queue_key(t, kind), t["id"], kind))
     cands.sort()
 
     launched = 0
@@ -264,43 +279,45 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
             return None
         return "planner" if kind == "planner" else "work"
 
-    def can(kind, t):
+    def refusal(kind, t):
+        """Why kind cannot launch on t now, or None when it can."""
         pool = POOL_OF_KIND[kind]
         b = budget_of(kind, t)
         if b is not None and left[b] is not None and left[b] <= 0:
-            return False
+            return f"{b} hourly run limit"
         if paused_for(pool, t["track"] if kind != "planner" else None):
-            return False
+            return f"pool {pool} paused"
         # No gate on runs in the build-slot queue: the lock serialises every
         # build, and engineers kept that queue full so QA never started
         # (claude.assistant, 2026-11-14).
-        if kind == "tester" and count["tester"] >= cfg.max_testers:
-            return False
-        if kind == "principal" and count["principal"] >= cfg.max_principals:
-            return False  # waits for the slot; never blocks for it
-        if kind == "fixer" and count["fixer"] >= cfg.max_fixers:
-            return False
-        if kind == "integrator" and (
-                count["integrator"] >= cfg.max_integrators
-                or (t["state"] != "ci_fix" and open_prs >= cfg.max_open_prs)):
-            return False
+        caps = {"tester": cfg.max_testers, "principal": cfg.max_principals,
+                "fixer": cfg.max_fixers, "integrator": cfg.max_integrators}
+        if kind in caps and count[kind] >= caps[kind]:
+            # A principal waits for the slot; it never blocks for it.
+            return sched_why.limit(kind, count[kind], caps[kind])
+        if kind == "integrator" and t["state"] != "ci_fix" and \
+                open_prs >= cfg.max_open_prs:
+            return f"{open_prs} open PRs: merging first"
         if kind == "engineer":
             # A sibling of a feature already waiting for its PR completes
             # that feature; refusing it would deadlock the budget.
             if ready_unpr >= cfg.max_ready_unpr and \
                     (t["feature_id"] or t["id"]) not in ready_features:
-                return False
+                return "CI budget"
             if t["state"] == "queued" and t["files"] and any(
                     files_overlap(t["files"], c) for c in new_claims):
-                return False
+                return "files claimed by a run launched this tick"
             # Owner 2026-11-08: the brake on new work is the number of open
             # PRs; while it is reached, seats go to fixers and integrators
             # that merge them. Work already started and bug fixes go on.
             if t["state"] == "queued" and open_prs >= cfg.max_open_prs:
-                return False
+                return f"{open_prs} open PRs: merging first"
         if kind == "planner" and t.get("agent") in running_names:
-            return False
-        return True
+            return f"{t.get('agent')} already running"
+        return None
+
+    def can(kind, t):
+        return refusal(kind, t) is None
 
     def take(cls, kind, tid, reason=""):
         nonlocal launched, seats
@@ -363,6 +380,9 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
                     and can(kind, by_id[tid]):
                 take(P_BURST, kind, tid, "burst")
                 taken.add(tid)
+    for _, _, _, tid, kind in cands:
+        if tid not in taken:
+            out.why[tid] = block or refusal(kind, by_id[tid]) or "cap"
 
     for track, floor in sorted(cfg.floors.items()):
         have = working_eng.get(track, 0)
@@ -396,6 +416,25 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
     return out
 
 
+# Kinds that serve work already built: one queue across every feature.
+FIFO_KINDS = ("tester", "fixer", "integrator", "principal")
+
+
+def queue_key(t, kind):
+    """Place in line inside a priority class. A task's priority is its slice
+    order within its own feature (flow.py), meaningless across features: as
+    the sort key it let every slice 1-3 reaching qa jump a slice 4 already
+    waiting there (2026-11-14, logic.live_loops.ui-grid in qa for 2 h).
+    Built work is served by arrival in its state; a negative priority (the
+    nightly's fix tasks) still goes first. Engineers keep slice order so a
+    feature's contract slices start before the slices that build on them."""
+    prio = t["priority"] or 0
+    if kind not in FIFO_KINDS:
+        return prio, t["created"] or 0
+    since = t.get("state_since") or t.get("updated") or t["created"] or 0
+    return min(prio, 0), since
+
+
 def idle_reason(held):
     """The gap of a track with nothing an engineer can start."""
     if not held:
@@ -407,15 +446,6 @@ def ready_feature_ids(tasks):
     """Features with a work slice integrating (ready, PR not yet open)."""
     return {t["feature_id"] or t["id"] for t in tasks
             if t["kind"] == "work" and t["state"] == "integrating"}
-
-
-def store_deps_ok(t, by_id):
-    for dep in t["depends_on"]:
-        d = by_id.get(dep)
-        if d is None or d["state"] not in ("integrating", "pr_open",
-                                           "ci_fix", "merged"):
-            return False
-    return True
 
 
 def finished_deps(t, by_id):
@@ -433,48 +463,3 @@ def finished_deps(t, by_id):
         seen.add(dep)
         todo.extend(by_id[dep].get("depends_on") or ())
     return {d for d in seen if by_id[d]["state"] == "integrating"}
-
-
-def holds_build_slot(root, worktree):
-    """True when tools/build-slot.sh --list shows a holder or a waiter whose
-    cwd is this worktree (the machine-wide lock lives under
-    %LOCALAPPDATA%/sonora). A waiter counts: its build is the agent's work,
-    and a run killed as stalled while its build sat in the queue never
-    finished (2026-11-07)."""
-    if not worktree:
-        return False
-    script = os.path.join(root, "tools", "build-slot.sh")
-    try:
-        out = subprocess.run([shell.bash(), script, "--list"], capture_output=True,
-                             text=True, timeout=15).stdout
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return holder_in_list(out, worktree)
-
-
-def _posix(path):
-    """Both C:/x/y and /c/x/y (the shell's $PWD) become c:/x/y."""
-    p = path.replace("\\", "/")
-    m = re.match(r"^/([a-zA-Z])/(.*)$", p)
-    p = f"{m.group(1)}:/{m.group(2)}" if m else p
-    return p.lower() if re.match(r"^[a-zA-Z]:/", p) else p
-
-
-# Task worktrees live under the daemon checkout; their builds are theirs,
-# not the wake runs' that work in the checkout itself.
-NESTED = "/.claude/worktrees/"
-
-
-def holder_in_list(listing, worktree):
-    want = _posix(worktree if re.match(r"^([a-zA-Z]:)?[\\/]", worktree)
-                  else os.path.abspath(worktree))
-    for line in listing.splitlines():
-        if not line.startswith(("holds ", "waits ")):
-            continue
-        m = re.search(r"cwd=(.*?)\s+cmd=", line)
-        cwd = m.group(1) if m else ""
-        cwd = _posix(cwd)
-        if cwd and (cwd == want or (cwd.startswith(want + "/") and
-                                    not cwd.startswith(want + NESTED))):
-            return True
-    return False

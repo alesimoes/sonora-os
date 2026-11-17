@@ -18,6 +18,7 @@ void SessionModel::applyPreferences() {
     setCounterFormat(prefs_.counter);
     ctl_.set_grid(prefs_.grid);
     ctl_.set_mode(prefs_.mode);
+    ctl_.set_nudge_value(prefs_.nudge);
     applyTransportPrefs();
     sync();
 }
@@ -86,6 +87,11 @@ bool SessionModel::setPreference(const QString& what, const QString& value) {
         choose(next.grid, GridValue::Bar, GridValue::Sixteenth, grid_value_name);
     } else if (what == QLatin1String("mode")) {
         choose(next.mode, EditMode::Shuffle, EditMode::Grid, edit_mode_name);
+    } else if (what == QLatin1String("nudge")) {
+        choose(next.nudge, NudgeValue::FollowGrid, NudgeValue::Ms1, nudge_value_name);
+    } else if (what == QLatin1String("loopfolder")) {
+        next.loop_folder = value.trimmed().toStdString();
+        known = true;
     } else if (what == QLatin1String("click") || what == QLatin1String("countoff")) {
         bool& field = what == QLatin1String("click") ? next.click_at_start
                                                      : next.count_off_at_start;

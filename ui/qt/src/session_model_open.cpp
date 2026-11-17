@@ -54,10 +54,14 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
     if (!read_session_file(file, bytes, loaded, why)) return false;
     const uint32_t rate = ctl_.snapshot().settings.sample_rate;
     if (loaded.snapshot.settings.sample_rate != rate) {
-        why = "the session is at " + std::to_string(loaded.snapshot.settings.sample_rate) +
-              " Hz and this system runs at " + std::to_string(rate) +
-              " Hz; it cannot play here until sample-rate conversion exists";
-        return false;
+        // The operator's discard is given: the engine's restart drops what
+        // the old session held, and the retry must not ask again.
+        return switchRateThen(
+            loaded.snapshot.settings.sample_rate, QFileInfo(file).fileName(),
+            [this, file](std::string& w) { return openSessionFile(file, true, w); },
+            "the session is at " + std::to_string(loaded.snapshot.settings.sample_rate) +
+                " Hz and this system runs at " + std::to_string(rate) + " Hz",
+            why);
     }
     const std::shared_ptr<const model::SourcePool> pool = loaded.snapshot.sources;
     const std::string path = QFileInfo(file).absoluteFilePath().toStdString();
@@ -218,14 +222,32 @@ void SessionModel::openWasLost() {
     }
 }
 
+namespace {
+
+// The sessions folder, then the record folder unless it is the same one.
+QStringList session_roots(const QString& sessions, const QString& record) {
+    QStringList roots{sessions};
+    const auto same = [](const QString& a, const QString& b) {
+        const QString ca = QFileInfo(a).canonicalFilePath();
+        return QDir::cleanPath(a) == QDir::cleanPath(b) ||
+               (!ca.isEmpty() && ca == QFileInfo(b).canonicalFilePath());
+    };
+    if (!record.isEmpty() && !same(sessions, record)) roots << record;
+    return roots;
+}
+
+}  // namespace
+
 QVariantList SessionModel::sessionList() const {
     QVariantList out;
-    for (const SessionEntry& e : list_sessions(sessions_dir_)) {
-        QVariantMap m;
-        m.insert(QStringLiteral("name"), e.name);
-        m.insert(QStringLiteral("file"), e.file);
-        m.insert(QStringLiteral("current"), e.file == file_);
-        out << m;
+    for (const QString& root : session_roots(sessions_dir_, record_folder_)) {
+        for (const SessionEntry& e : list_sessions(root)) {
+            QVariantMap m;
+            m.insert(QStringLiteral("name"), e.name);
+            m.insert(QStringLiteral("file"), e.file);
+            m.insert(QStringLiteral("current"), e.file == file_);
+            out << m;
+        }
     }
     return out;
 }
@@ -237,12 +259,14 @@ bool SessionModel::openSession(const QString& file, bool discard) {
 
 QVariantList SessionModel::unsavedRecordingList() const {
     QVariantList out;
-    for (const RecordingEntry& e : list_unsaved_recordings(sessions_dir_)) {
-        QVariantMap m;
-        m.insert(QStringLiteral("name"), e.name);
-        m.insert(QStringLiteral("folder"), e.folder);
-        m.insert(QStringLiteral("current"), e.folder == engine_folder_);
-        out << m;
+    for (const QString& root : session_roots(sessions_dir_, record_folder_)) {
+        for (const RecordingEntry& e : list_unsaved_recordings(root)) {
+            QVariantMap m;
+            m.insert(QStringLiteral("name"), e.name);
+            m.insert(QStringLiteral("folder"), e.folder);
+            m.insert(QStringLiteral("current"), e.folder == engine_folder_);
+            out << m;
+        }
     }
     return out;
 }

@@ -126,8 +126,9 @@ chmod 0755 /usr/local/bin/sonora-display-gave-up
 chmod 0755 /usr/local/bin/sonora-rtirq
 chmod 0755 /usr/local/bin/sonora-cpu-latency
 chmod 0644 /etc/udev/rules.d/90-sonora-usb-audio.rules
-# sonora-ui is staged only when a UI build exists; the units are inert without
-# sonora.gui, so its absence must not fail the build.
+# sonora-ui is staged only when a UI build exists. Its absence must not fail
+# the build: the UI unit then fails its start limit and the display fallback
+# hands tty1 to sonora-session.service, as for any broken display.
 [ -e /usr/local/bin/sonora-ui ] && chmod 0755 /usr/local/bin/sonora-ui
 
 # The engine must exist, or the image boots into a Restart=always loop against
@@ -189,10 +190,11 @@ systemctl enable sonora-smoketest.service
 # Same shape for the installer screen (ADR-0032): the unit carries
 # ConditionKernelCommandLine=sonora.install and is inert without it.
 systemctl enable sonora-installer.service
-# Same for the display stack (ADR-0010): ConditionKernelCommandLine=sonora.gui
-# on the compositor and UI units; sonora-session.service carries the negation.
+# The display stack (ADR-0010) is the default boot (ADR-0118, owner
+# 2026-11-15): ConditionKernelCommandLine=!sonora.nogui on the compositor and UI
+# units; sonora-session.service runs only under sonora.nogui or the fallback.
 systemctl enable sonora-compositor.service
-# The terminal UI on tty2 (ADR-0010 stage 2); same sonora.gui condition.
+# The terminal UI on tty2 (ADR-0010 stage 2); same !sonora.nogui condition.
 systemctl enable sonora-tui.service
 # Inert on the live stick: ConditionKernelCommandLine=sonora.slot (ADR-0044).
 systemctl enable sonora-confirm.service

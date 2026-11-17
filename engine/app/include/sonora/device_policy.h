@@ -46,9 +46,9 @@ Fallback fall_back_after_wait(backend::AudioBackend& audio);
 std::string onboard_notice(const std::string& device);
 
 // Non-empty when `all` has a USB interface, for an engine running on its
-// onboard fallback: the inputs are not moved to it mid-session, since that
-// would change the channel count under the tracks, so it suggests a
-// restart.
+// onboard fallback: the inputs are not moved to it by themselves, since that
+// would change the channels under the tracks, so it says to pick it in
+// Preferences (ADR-0248).
 std::string late_usb_notice(const std::vector<backend::PortInfo>& all);
 
 // Why no armed track would hear anything, in terms the operator can act on:
@@ -57,5 +57,11 @@ std::string late_usb_notice(const std::vector<backend::PortInfo>& all);
 // is how many the session registered.
 std::string why_no_inputs(backend::AudioBackend& audio, const std::string& device,
                           std::size_t inputs);
+
+// Connects the outputs to the playback device in channel order when none is
+// connected (at start, after a device change, after a restart in place).
+// Empty when something is connected or the backend patches nothing; else
+// the refusal the operator must see, held on screen.
+std::string connect_outputs(backend::AudioBackend& audio);
 
 }  // namespace sonora

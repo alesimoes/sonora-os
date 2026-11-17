@@ -20,7 +20,7 @@ if [ -f "$SMOKE_UNIT" ]; then
 fi
 
 # --- display stack staged into the image (ADR-0010 stage 1) ---
-# Each is a way sonora.gui boots to a blank screen with no build error.
+# Each is a way the default boot ends on a blank screen with no build error.
 for p in libpam-systemd labwc xwayland qt6-wayland libqt6quick6 qml6-module-qtquick; do
   grep -qx "$p" "$PKGS" || bad "package list lacks $p (display block)"
 done
@@ -39,8 +39,10 @@ grep -q 'sonora-ui' "$HOOK" || bad "hook does not handle sonora-ui"
 COMP="$INC/etc/systemd/system/sonora-compositor.service"
 UIU="$INC/etc/systemd/system/sonora-ui.service"
 if [ -f "$COMP" ] && [ -f "$UIU" ]; then
-  grep -qx 'ConditionKernelCommandLine=sonora.gui' "$COMP" || bad "compositor unit is not gated on sonora.gui"
-  grep -qx 'ConditionKernelCommandLine=sonora.gui' "$UIU" || bad "UI unit is not gated on sonora.gui"
+  # The default boot (ADR-0118, owner 2026-11-15): only sonora.nogui turns it off.
+  grep -qx 'ConditionKernelCommandLine=!sonora.nogui' "$COMP" || bad "compositor unit is not the default (needs '!sonora.nogui')"
+  grep -qx 'ConditionKernelCommandLine=!sonora.nogui' "$UIU" || bad "UI unit is not the default (needs '!sonora.nogui')"
+  grep -q 'sonora\.gui' "$COMP" "$UIU" && bad "a display unit still names the old opt-in sonora.gui"
   grep -qx 'PAMName=sonora-ui' "$COMP" || bad "compositor unit has no PAM session (no logind seat)"
   grep -qx 'Conflicts=getty@tty1.service' "$COMP" || bad "compositor unit does not displace the tty1 getty"
   grep -qx 'OnFailure=sonora-display-fallback.service' "$COMP" || bad "compositor failure does not start the fallback"
@@ -58,7 +60,7 @@ for f in "$ENG" "$RUN" "$INC/usr/share/sonora/labwc/autostart"; do
   [ -f "$f" ] || bad "kiosk stage 2 lacks ${f#"$INC"/}"
 done
 if [ -f "$ENG" ] && [ -f "$UIU" ]; then
-  grep -qx 'ConditionKernelCommandLine=sonora.gui' "$ENG" || bad "engine unit is not gated on sonora.gui"
+  grep -qx 'ConditionKernelCommandLine=!sonora.nogui' "$ENG" || bad "engine unit does not run on the default boot (needs '!sonora.nogui')"
   grep -qx 'ConditionPathExists=!/run/sonora-display-failed' "$ENG" || bad "engine unit does not stand down after the display fallback"
   # Not Conflicts=: the session is enabled at boot, and a Conflicts= between two
   # units in one boot transaction made systemd drop the session (measured in
@@ -75,11 +77,14 @@ if [ -f "$ENG" ] && [ -f "$UIU" ]; then
   grep -qx 'After=sonora-engine.service' "$UIU" || bad "UI unit is not ordered after the engine"
   grep -Eq '^(BindsTo|Requires)=.*sonora-engine' "$UIU" && bad "UI unit is bound to the engine; the engine's restart would restart the UI"
   grep -Eq '^ExecStart=/usr/local/bin/sonora-ui --kiosk$' "$UIU" || bad "UI unit does not run the real-engine kiosk (--demo left in?)"
+  # The boot must not wait on an interface (owner, 2026-11-15): the card is
+  # chosen from inside Sonora, and a UI waiting on a silent engine gives up.
+  cat "$RUN" "$UNIT" | grep -Ev '^[[:space:]]*#' | grep -q -- '--wait-for-inputs' && bad "the boot path still waits for inputs (--wait-for-inputs in the engine launcher or session unit)"
   grep -qx 'Restart=always' "$UIU" || bad "UI unit does not restart"
 fi
 grep -qx 'chmod 0755 /usr/local/bin/sonora-engine-run' "$HOOK" || bad "hook does not chmod sonora-engine-run"
 grep -qx 'chmod 0755 /usr/share/sonora/labwc/autostart' "$HOOK" || bad "hook does not chmod the labwc autostart"
-# The engine is pulled in by the UI; enabling it would start it without sonora.gui checks.
+# The engine is pulled in by the UI; enabling it would start it beside the session under sonora.nogui.
 grep -q 'systemctl enable sonora-engine.service' "$HOOK" && bad "hook enables the engine unit; the UI unit pulls it in"
 grep -q 'display.env' "$RUN" 2>/dev/null || bad "engine launcher does not read the display file"
 grep -q 'display.env' "$INC/usr/share/sonora/labwc/autostart" 2>/dev/null || bad "labwc autostart does not write the display file"
@@ -120,9 +125,28 @@ if [ -f "$SMOKE_SCRIPT" ]; then
   grep -q 'find /dev/dri' "$SMOKE_SCRIPT" || bad "smoketest does not record the render node situation"
 fi
 grep -q -- '--gui)' "$BOOT_QEMU" || bad "test-boot-qemu.sh has no --gui mode"
+grep -q -- '--nogui)' "$BOOT_QEMU" || bad "test-boot-qemu.sh has no --nogui mode (text-mode boot)"
+grep -q 'QEMU_APPEND_EXTRA="sonora.nogui' "$BOOT_QEMU" || bad "--nogui does not pass sonora.nogui"
 grep -q -- '--gui-broken)' "$BOOT_QEMU" || bad "test-boot-qemu.sh has no --gui-broken mode"
-grep -q 'sonora.gui sonora.break_ui' "$BOOT_QEMU" || bad "--gui-broken does not pass sonora.break_ui"
+grep -q 'QEMU_APPEND_EXTRA="sonora.break_ui' "$BOOT_QEMU" || bad "--gui-broken does not pass sonora.break_ui"
+grep -q 'sonora\.nogui) GUI=0' "$SMOKE_SCRIPT" || bad "smoketest does not treat sonora.nogui as the text-mode boot"
+grep -q '^GUI=1$' "$SMOKE_SCRIPT" || bad "smoketest does not expect the display stack by default"
 grep -q 'iso size' "$BOOT_QEMU" || bad "test-boot-qemu.sh does not record the ISO size"
+
+# --- boot menus: the display stack by default, text mode one entry away ---
+# The default entry must not opt out, or every stick boots to text (the
+# owner's real-hardware boot of 2026-11-15); the second must, or the operator
+# whose GPU hangs the screen has no way in.
+AUTOCFG="$ROOT/iso/auto/config"
+GRUB_AB="$INC/usr/local/share/sonora/grub-ab.cfg"
+grep -E -- '--bootappend-live "' "$AUTOCFG" | grep -q 'sonora\.nogui' && bad "auto/config: the default boot entry opts out of the display stack"
+grep -E -- '--bootappend-live-failsafe "[^"]*\bsonora\.nogui\b' "$AUTOCFG" | grep -q persistence ||
+  bad "auto/config: no text-mode entry (--bootappend-live-failsafe with sonora.nogui and persistence)"
+if [ -f "$GRUB_AB" ]; then
+  first_linux="$(grep -m1 -E '^[[:space:]]*linux ' "$GRUB_AB")"
+  case "$first_linux" in *sonora.nogui*) bad "grub-ab.cfg: the default entry opts out of the display stack" ;; esac
+  grep -Eq '^[[:space:]]*linux .*sonora\.slot=\$sonora_boot .*sonora\.nogui' "$GRUB_AB" || bad "grub-ab.cfg: no text-mode entry for the installed system"
+fi
 
 # TCG fallback for hosts without /dev/kvm: one shared policy, every QEMU test
 # uses it, and exit codes tell skip (77) and inconclusive (3) from fail (1).

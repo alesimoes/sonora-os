@@ -27,6 +27,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -848,14 +849,22 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
+// The previous default (standard quality), which the bars were set at; the
+// default itself is the zero-latency one and native_default_latency holds it.
+static std::unique_ptr<Processor> pinned_opto() {
+    auto p = make_opto();
+    p->set_param(native::opto::kQuality, 1.0f);
+    return p;
+}
+
 // The golden configuration, shared with the host tests (sonora-dsp-measure
 // --host-fixture).
 measure::Config opto_golden_config() {
-    return {{"peak_reduction", 75.0f}, {"gain", 6.0f}, {"emphasis", 30.0f}, {"mix", 90.0f}};
+    return {{"peak_reduction", 75.0f}, {"gain", 6.0f}, {"emphasis", 30.0f}, {"mix", 90.0f}, {"quality", 1.0f}};
 }
 
 int opto(const measure::Args& args) {
-    Suite s("opto", [] { return make_opto(); }, args);
+    Suite s("opto", pinned_opto, args);
     spice(s);
     static_curve(s);
     release(s);
