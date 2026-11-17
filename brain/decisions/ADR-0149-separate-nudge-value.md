@@ -61,3 +61,10 @@ Decision only now; the code is the follow-up feature, after these merge
 3. `SessionModel` property exposing the value to QML.
 4. `EditWindow.qml` NUDGE button beside GRID.
 5. Screenshots of the scenes the toolbar touches, under `docs/images`.
+
+## Amendment 2026-11-15 (architect)
+
+A new session starts at the default Nudge preference (#819), not at GRID.
+`NudgeController` is the single holder of the nudge value: the preference
+default is applied through `EditController::set_nudge_value`, and
+`nudge.value.next` cycles the same value.

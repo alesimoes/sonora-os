@@ -1,7 +1,8 @@
 [Unit]
 Description=Sonora kiosk compositor (labwc)
-# Opt-in until ADR-0010 stage 2: without sonora.gui the image boots as before.
-ConditionKernelCommandLine=sonora.gui
+# The default boot (ADR-0118, owner 2026-11-15): sonora.nogui at the boot menu
+# (the "text mode" entry) leaves tty1 to sonora-session.service instead.
+ConditionKernelCommandLine=!sonora.nogui
 After=systemd-user-sessions.service systemd-logind.service
 Wants=sonora-ui.service
 Conflicts=getty@tty1.service

@@ -10,6 +10,7 @@
 #include "sonora/click.h"
 #include "sonora/graph_levels.h"
 #include "sonora/key_edges.h"
+#include "sonora/model/insert_strips.h"
 #include "sonora/model/musical_map.h"
 
 namespace sonora {
@@ -407,10 +408,45 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     // Output paths (ADR-0060): the pair a bus plays on, past the device's
     // outputs or not (the session writes a missing output nowhere).
     std::vector<uint16_t> bus_hardware(bus_count, kNoHardware);
+    std::vector<uint8_t> bus_hardware_width(bus_count, 2);
     for (uint32_t b = 0; b < bus_count; ++b) {
         if (buses[b].hardware != model::kNoHardwareOut) bus_hardware[b] = buses[b].hardware;
+        bus_hardware_width[b] = buses[b].hardware_width;
     }
     mix.bus_hardware = bus_hardware.data();
+    mix.bus_hardware_width = bus_hardware_width.data();
+    // A path on Main's outputs goes through Main (Pro Tools' sub-path of the
+    // Master's output path), as plan->monitor_out below plays them.
+    mix.main_out[0] = snapshot.mix.bus.outputs[0];
+    mix.main_out[1] = snapshot.mix.bus.outputs[1];
+    // ADR-0244: a return's chain and the Master's, bound as a track's.
+    const auto has_active = [](const std::vector<model::Insert>& list) {
+        return std::any_of(list.begin(), list.end(),
+                           [](const model::Insert& in) { return in.active; });
+    };
+    std::vector<ChainBinding> bus_chains(bus_count);
+    for (uint32_t b = 0; b < bus_count; ++b) {
+        ChainBinding& c = bus_chains[b];
+        c.stable_key = bus_keys[b];
+        if (!has_active(buses[b].inserts)) continue;
+        c.active = true;
+        c.chain_id = buses[b].id;
+        if (chains) chains(*model::bus_chain_track(buses[b]), limits.engine_tracks + b, c);
+        c.active = true;
+        c.stable_key = bus_keys[b];
+    }
+    ChainBinding master_chain;
+    if (has_active(snapshot.edit->master_inserts)) {
+        master_chain.active = true;
+        master_chain.chain_id = model::kMasterChain;
+        if (chains) {
+            chains(*model::master_chain_track(*snapshot.edit), limits.engine_tracks + bus_count,
+                   master_chain);
+        }
+        master_chain.active = true;
+    }
+    mix.bus_chains = bus_chains.data();
+    mix.master_chain = &master_chain;
     const GraphSize graph = mix_graph_size(limits.engine_tracks, bindings.data(), mix);
     const std::vector<uint32_t> keys = chain_keys(tracks, bindings, bus_index);
 
@@ -491,6 +527,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     }
     plan->epoch = epoch;
     plan->model_revision = snapshot.revision;
+    plan->live_tracks = static_cast<uint32_t>(tracks.size());
     plan->chunk_frames = chunk;
     const model::MonitorBus& bus = snapshot.mix.bus;
     plan->monitor_out[0] = bus.outputs[0];
@@ -545,7 +582,10 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     layout_mix_graph(*plan, bindings.data(), mix);
     for (uint32_t ni = 0; ni < plan->node_count; ++ni) {
         PlanNode& n = plan->nodes[ni];
-        if (n.kind != NodeKind::InsertChain || n.param_store == kNoParamStore) continue;
+        if (n.kind != NodeKind::InsertChain || n.strip != ChainStrip::Track ||
+            n.param_store == kNoParamStore) {
+            continue;
+        }
         const uint32_t t = plan->tracks[n.track].engine_track;
         if (t >= limits.engine_tracks) continue;
         n.first_plugin_lane = lanes_first[t];
@@ -572,9 +612,18 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     // layout left unbound plays with latency 0, and the state block must
     // show the latency that is compensated (PR #59 re-review).
     report.track_latency.assign(limits.engine_tracks, 0);
+    report.bus_latency.assign(bus_count, 0);
     for (uint32_t ni = 0; ni < plan->node_count; ++ni) {
         const PlanNode& n = plan->nodes[ni];
         if (n.kind != NodeKind::InsertChain) continue;
+        if (n.strip == ChainStrip::Bus) {
+            if (n.track < bus_count) report.bus_latency[n.track] = n.latency_frames;
+            continue;
+        }
+        if (n.strip == ChainStrip::Master) {
+            report.master_latency = n.latency_frames;
+            continue;
+        }
         const uint32_t t = plan->tracks[n.track].engine_track;
         if (t < limits.engine_tracks) report.track_latency[t] = n.latency_frames;
     }

@@ -2,7 +2,7 @@
 // LTC chase and generate on the control thread (ADR-0124 §4, §5).
 //
 // The samples come in through LtcSampleSource and go out through
-// LtcSampleSink; the audio-thread tap behind them is a later item (§6). The
+// LtcSampleSink; the audio-thread tap behind them is LtcTap (§7). The
 // drivers speak to the engine through api::EngineControl only.
 //
 // LtcChase is the policy, pure and inline: fed the engine's transport and

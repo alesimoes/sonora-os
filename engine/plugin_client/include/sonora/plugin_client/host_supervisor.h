@@ -132,12 +132,20 @@ public:
     // published, or the read overlapped writes every time; `out` is then
     // untouched and the caller keeps its last frame.
     bool read_telemetry(uint32_t instance, plugin::TelemetrySnapshot& out) const;
+    // The engine's writable view of an instance's block, for the reader's
+    // side of spectrum_wanted (ADR-0272) and the rings; null when there is
+    // no region or the instance is out of range.
+    plugin::TelemetryBlock* telemetry_block(uint32_t instance);
     bool has_telemetry() const { return telemetry_region_ != nullptr; }
     const plugin::Layout& layout() const { return layout_; }
     const plugin::ParamMap& map() const { return map_; }
     // chain + IPC block, through checked_latency, read after Ready. What the
     // plan builder puts in the InsertChain node for PDC (§7.3).
     uint32_t latency_frames() const { return latency_; }
+    // The region's latency_generation that figure was read under, for the
+    // plan's InsertChainRef: a plan from a newer one ends a Reconfigure
+    // excuse (PluginClient::excuse).
+    uint32_t latency_generation() const { return latency_generation_; }
 
     bool running();
     // Ready and its heartbeat has not moved for heartbeat_timeout_ms.
@@ -180,8 +188,10 @@ public:
     void signal_kill();
     // The latency re-read from the region by contracts/plugin's rule
     // (generation, then the figure through checked_latency), after a
-    // LatencyChanged. True when it moved; an implausible figure keeps the
-    // old one.
+    // LatencyChanged or a Reconfigured. True when the figure or its
+    // generation moved, so the owner builds a plan from it: a Reconfigure
+    // that keeps the figure still ends its excuse with that plan. An
+    // implausible figure keeps the old one and its generation.
     bool refresh_latency();
     // "exited with code N" / "killed by signal N", once it is not running.
     std::string exit_text();
@@ -219,7 +229,9 @@ public:
     // answers it, and only that reply is then accepted. False, with
     // `error`, for a request id already outstanding, or when the queue
     // would pass its cap: the caller then treats the host as not reading
-    // its socket.
+    // its socket. A Reconfigure not answered within kReconfigureTimeoutMs,
+    // or an OpenEditor within kReplyTimeoutMs, of the first pump after it is
+    // a fault (pump() false): the host is hung, and its owner kills it.
     bool send(const std::string& encoded, std::string& error);
     // For a poll set (M3 on #78): the engine's end of the socket, and
     // whether frames wait to be sent (poll it for POLLOUT then).
@@ -228,13 +240,19 @@ public:
     // with no host or no pidfd, and then only running() tells.
     int exit_handle() const;
     bool wants_write() const { return link_.wants_write(); }
-    // Its entries for the control thread's WaitSet (M3 on #78): the exit
-    // handle while the process runs, and the socket, Writable, while frames
-    // wait on an open socket. Only what the owner services on the turn after
-    // a wake, or a ready handle would wake the loop again at once: running()
-    // here reaps a child that exited, so a fired pidfd is listed once, and
-    // the turn's pump() writes to the socket (or finds it closed, or the
-    // host faulted, and it is listed no more).
+    // Its entries for the control thread's WaitSet (M3 on #78, ADR-0213):
+    // the exit handle while the process runs; the open socket Readable, so
+    // an editor gesture ends the sleep instead of waiting for the next
+    // 50 ms turn; and the socket Writable while frames wait on it. Only what
+    // the owner services on the turn after a wake, or a ready handle would
+    // wake the loop again at once: running() here reaps a child that
+    // exited, so a fired pidfd is listed once; every holder pumps its hosts
+    // every turn (a chain's poll() or poll_parked(), stopped(), the
+    // supervisor's reap()), and the pump reads what waits and writes what
+    // is queued, or finds the socket closed or the host faulted, after which
+    // it is listed no more. A host signalled to die is not listed Readable:
+    // a down chain no longer pumps it, its exit handle is the wake it needs,
+    // and what it left unread must not end every sleep.
     void watch(std::vector<HostWatch>& out);
     // GestureEnds a burst coalesced (M2): counted, never a kill.
     uint64_t gesture_ends_coalesced() const { return gesture_ends_coalesced_; }
@@ -249,6 +267,9 @@ private:
     bool fault(std::string why);
     bool on_message(std::string_view m, uint64_t now_ms);
     bool hold(std::string_view m, bool unsolicited);
+    // A Reconfigure past kReconfigureTimeoutMs, or an OpenEditor past
+    // kReplyTimeoutMs, without its answer; `why` names which.
+    bool reply_overdue(uint64_t now_ms, std::string& why);
     // A coalesced GestureEnd of (instance, param), held before a newer
     // message of that parameter passes (#78 note 1).
     void flush_coalesced(uint32_t instance, uint32_t param);
@@ -265,6 +286,9 @@ private:
     std::unique_ptr<platform::ControlChannel> ctl_;
     plugin::control::Link link_;
     bool ctl_closed_ = false;
+    // SIGKILL sent (signal_kill, a fault, a grace passed): watch() stops
+    // listing the socket for reading (ADR-0213).
+    bool kill_signalled_ = false;
     bool hello_ = false;
     bool loaded_seen_ = false;
     bool refused_seen_ = false;
@@ -281,6 +305,7 @@ private:
     struct Outstanding {
         plugin::control::Type reply = plugin::control::Type::State;
         uint32_t instance = 0;
+        uint64_t deadline_ms = 0;  // a Reconfigure's or OpenEditor's bound, set by the first pump after it; 0 = none yet
     };
     std::map<uint32_t, Outstanding> outstanding_;
     std::set<uint32_t> open_editors_;
@@ -316,6 +341,7 @@ private:
     plugin::Layout layout_;
     plugin::ParamMap map_;
     uint32_t latency_ = 0;
+    uint32_t latency_generation_ = 0;
     uint64_t last_beat_ = 0;
     uint64_t last_beat_ms_ = 0;
     uint64_t heartbeat_timeout_ms_ = 0;
@@ -452,7 +478,9 @@ public:
     // Every 50 ms or so; never waits. A host starting is looked at once
     // (Swapped when it is Ready and bound, Down when it failed). A bound
     // host that exited, hung, or whose slot the audio thread removed after
-    // 8 misses is killed, and if the policy allows a replacement is spawned
+    // 8 misses, or that left a Reconfigure unanswered past
+    // kReconfigureTimeoutMs, is killed, its slot's excuse ended (kill means
+    // the excuse is over), and if the policy allows a replacement is spawned
     // (Restarting) while the old slot stays in the plan (make-before-break);
     // its Ready is a later Swapped. `now_ms` is a steady clock.
     Event poll(uint64_t now_ms);

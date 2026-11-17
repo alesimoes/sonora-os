@@ -80,7 +80,19 @@ namespace sonora::model {
 // 26 (ADR-0058, side-chain keys): an insert may carry "key_bus", the aux bus
 //    whose sum keys its side-chain input, only when it is keyed. A version 25
 //    file opens with every insert unkeyed.
-constexpr std::int64_t kFormatVersion = 26;
+// 27 (ADR-0244, aux and Master inserts): an aux bus and "monitor_bus" may
+//    carry "inserts", as a track's, only when they hold one. A version 26
+//    file opens with none.
+// 28 (ADR-0245, record safe): an audio track may carry
+//    "record_safe": true, only when it is safe. An older file opens with no
+//    track safe.
+// 29 (ADR-0247, session key): the session may carry "key", "A minor", only
+//    when it has one. An older file opens with no key.
+// 30 (ADR-0273, direct hardware outputs): an output path's "hardware" may be
+//    any output, and the bus may carry "hardware_width": 1 (omitted when 2)
+//    and "implicit": true, only when it is a path. An older file opens as it
+//    did; one that holds either key, or an odd "hardware", is refused.
+constexpr std::int64_t kFormatVersion = 30;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

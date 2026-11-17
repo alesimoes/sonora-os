@@ -74,7 +74,7 @@ public:
         std::uint64_t position;
     };
     bool insert(const LoopEntry& e, int track, std::uint64_t pos) override {
-        if (track < 0 || track >= track_count_) return false;
+        if (track < -1 || track >= track_count_) return false;
         calls_.push_back({e.id, track, pos});
         return true;
     }

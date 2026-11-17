@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_model.h"
+#include "plugin_groups.h"
 
 #include <QLocale>
 
@@ -28,6 +29,12 @@ QVariantMap slot_map(const SlotView& v, int slot) {
     m.insert(QStringLiteral("restarting"), v.restarting);
     m.insert(QStringLiteral("running"), v.running);
     m.insert(QStringLiteral("fault"), q(v.fault));
+    m.insert(QStringLiteral("touchesUnmapped"), static_cast<qreal>(v.touches_unmapped));
+    m.insert(QStringLiteral("touchesNote"),
+             v.touches_unmapped == 0
+                 ? QString()
+                 : QStringLiteral("%1 parameter touches not mapped: the move was not recorded")
+                       .arg(v.touches_unmapped));
     return m;
 }
 
@@ -75,6 +82,8 @@ InsertModel::InsertModel(TimelineDocument& doc, SessionModel& session, QObject* 
         refresh();
         refreshPanel();
     });
+    // The editor banner is the panel's insert's.
+    connect(this, &InsertModel::panelChanged, this, &InsertModel::editorChanged);
     refresh();
 }
 
@@ -109,6 +118,9 @@ void InsertModel::onFrame(const EngineFrame& f, bool alive) {
 
 void InsertModel::onLinkReplaced() {
     ctl_.clear_faults();
+    // The new connection replays the editors that stand.
+    editor_.reset();
+    emit editorChanged();
     // The new connection's engine is another run: its frames start afresh.
     ctl_.clear_telemetry();
     ctl_.compare_reset();
@@ -121,7 +133,8 @@ void InsertModel::onLinkReplaced() {
 void InsertModel::refresh() {
     ctl_.prune_inserts();
     QVariantList strips;
-    const int n = ctl_.track_count();
+    // The tracks, then each aux return, then the Master (ADR-0244).
+    const int n = ctl_.strip_count();
     for (int t = 0; t < n; ++t) {
         QVariantList cells;
         for (int s = 0; s < static_cast<int>(kInsertSlots); ++s) {
@@ -132,6 +145,13 @@ void InsertModel::refresh() {
         strip.insert(QStringLiteral("slots"), cells);
         strip.insert(QStringLiteral("latency"), static_cast<qreal>(latency));
         strip.insert(QStringLiteral("latencyText"), latencyText(static_cast<qreal>(latency)));
+        const uint32_t lost = ctl_.track_touches_lost(t);
+        strip.insert(QStringLiteral("touchesLost"), static_cast<qreal>(lost));
+        strip.insert(QStringLiteral("touchesLostText"),
+                     lost == 0 ? QString() : QStringLiteral("lost %1").arg(lost));
+        strip.insert(QStringLiteral("touchesLostNote"),
+                     lost == 0 ? QString()
+                               : QStringLiteral("%1 plug-in touches lost on the way from the host").arg(lost));
         strips << strip;
     }
     // Re-published only when something shown changed: the state block
@@ -139,8 +159,7 @@ void InsertModel::refresh() {
     const QVariantMap summary{{QStringLiteral("compensation"), compensationText()},
                               {QStringLiteral("short"), compensationShort()},
                               {QStringLiteral("disabled"), pluginsDisabled()},
-                              {QStringLiteral("catalog"), hasCatalog()},
-                              {QStringLiteral("categories"), categories()}};
+                              {QStringLiteral("catalog"), hasCatalog()}};
     const bool same = strips == strips_ && summary == summary_;
     strips_ = std::move(strips);
     summary_ = summary;
@@ -149,8 +168,14 @@ void InsertModel::refresh() {
 
 QStringList InsertModel::categories() const {
     QStringList out;
-    for (const std::string& c : ctl_.categories()) out << q(c);
+    for (const std::string& c : ctl_.categories(browser_track_, show_all_formats_)) out << q(c);
     return out;
+}
+
+void InsertModel::setShowAllFormats(bool on) {
+    if (on == show_all_formats_) return;
+    show_all_formats_ = on;
+    emit browserChanged();
 }
 
 QString InsertModel::latencyText(qreal frames) const {
@@ -245,7 +270,8 @@ QVariantList InsertModel::keyChoices(int track, int slot) const {
 
 QVariantList InsertModel::browse(const QString& category, const QString& search) const {
     QVariantList out;
-    for (const int i : ctl_.browse(category.toStdString(), search.toStdString())) {
+    for (const int i : ctl_.browse(category.toStdString(), search.toStdString(), browser_track_,
+                              show_all_formats_)) {
         const api::PluginInfo& p = ctl_.plugins()[static_cast<std::size_t>(i)];
         QVariantMap m;
         m.insert(QStringLiteral("index"), i);
@@ -259,6 +285,7 @@ QVariantList InsertModel::browse(const QString& category, const QString& search)
             if (c != "Fx") cats << q(c);
         }
         m.insert(QStringLiteral("category"), cats.join(QStringLiteral(" / ")));
+        m.insert(QStringLiteral("group"), q(group_of(p)));
         m.insert(QStringLiteral("refusal"), q(ctl_.refusal(i, browser_track_)));
         out << m;
     }
@@ -267,23 +294,21 @@ QVariantList InsertModel::browse(const QString& category, const QString& search)
 
 QString InsertModel::browserTitle() const {
     if (browser_track_ < 0) return {};
-    const auto& ts = ctl_.snapshot().edit->tracks;
-    const QString track = browser_track_ < static_cast<int>(ts.size())
-                              ? q(ts[static_cast<std::size_t>(browser_track_)]->name)
-                              : QString();
+    const QString track = q(ctl_.strip_name(browser_track_));
     return QStringLiteral("%1 · Insert %2%3")
         .arg(track, q(slot_letter(browser_slot_)),
              browser_replaces_ ? QStringLiteral(" · replace") : QString());
 }
 
 void InsertModel::openBrowser(int track, int slot) {
-    if (track < 0 || track >= ctl_.track_count() || slot < 0 ||
+    if (track < 0 || track >= ctl_.strip_count() || slot < 0 ||
         slot >= static_cast<int>(kInsertSlots)) {
         return;
     }
     browser_track_ = track;
     browser_slot_ = slot;
     browser_replaces_ = ctl_.slot(track, slot).present;
+    show_all_formats_ = false;
     emit browserChanged();
 }
 
@@ -291,6 +316,7 @@ void InsertModel::closeBrowser() {
     if (browser_track_ < 0) return;
     browser_track_ = browser_slot_ = -1;
     browser_replaces_ = false;
+    show_all_formats_ = false;
     emit browserChanged();
 }
 
@@ -346,11 +372,11 @@ void InsertModel::refreshPanel() {
         return;
     }
     const SlotView v = ctl_.slot(panel_track_, panel_slot_);
-    const auto& t = *ctl_.snapshot().edit->tracks[static_cast<std::size_t>(panel_track_)];
     const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
 
     QString title = q(v.name);
-    QString subtitle = QStringLiteral("%1 · Insert %2").arg(q(t.name), q(slot_letter(panel_slot_)));
+    QString subtitle = QStringLiteral("%1 · Insert %2")
+                           .arg(q(ctl_.strip_name(panel_track_)), q(slot_letter(panel_slot_)));
     if (p != nullptr) {
         subtitle += QStringLiteral(" · %1 %2 · %3")
                         .arg(QString::fromLatin1(format_name(p->format)), q(p->version), q(p->vendor));

@@ -42,6 +42,9 @@ class TrackViewModel : public QObject, public RowPolicy {
     Q_PROPERTY(int hiddenCount READ hiddenCount NOTIFY changed)
     // The last refusal, held until dismissed or the session changes.
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
+    // Which extra bands the Edit track header shows from Large height, as
+    // bits: 1 I/O, 2 Inserts, 4 Sends, 8 Fader. Per session, I/O on at first.
+    Q_PROPERTY(int headerViews READ headerViews NOTIFY headerViewsChanged)
 
 public:
     TrackViewModel(TrackViewStore& store, TrackViewSource source, QObject* parent = nullptr);
@@ -69,10 +72,14 @@ public:
     Q_INVOKABLE bool setHiddenHeld(int index, bool hidden);
     Q_INVOKABLE bool showAllHeld();
     Q_INVOKABLE void dismissNotice();
+    // False for a name other than io, inserts, sends or fader: refused, not guessed.
+    Q_INVOKABLE bool toggleHeaderView(const QString& name);
+    int headerViews() const;
 
 signals:
     void openChanged();
     void changed();
+    void headerViewsChanged();
     void noticeChanged();
     // A refusal the operator must see: the shell shows it until dismissed.
     void heldNotice(const QString& text);
@@ -91,6 +98,7 @@ private:
     TrackViewSource src_;
     bool open_ = false;
     mutable QString notice_;
+    mutable int header_views_ = 1;
     mutable std::string seen_session_;
     // active() runs on every row layout; the scan behind it is redone only
     // when the session, the track count or a view changed.

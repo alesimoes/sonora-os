@@ -120,6 +120,9 @@ hasnt quick1 '^FAIL'
 has quick1 'card 1: 18 capture, 20 playback'
 grep -q 'stop sonora-session.service' "$T/systemctl.log" || bad "service not stopped"
 grep -q 'start sonora-session.service' "$T/systemctl.log" || bad "service not restarted"
+# The default boot runs the engine as its own unit under the display stack.
+grep -q 'stop sonora-engine.service' "$T/systemctl.log" || bad "display stack's engine not stopped"
+grep -q 'start sonora-engine.service' "$T/systemctl.log" || bad "display stack's engine not restarted"
 
 # 2. a bad machine fails each check and the exit status says so
 mkmachine m2

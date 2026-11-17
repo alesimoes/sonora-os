@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "mix_planner_rig.h"
 #include "model_test.h"
 #include "sonora/mix_planner.h"
 #include "sonora/model/plan.h"
@@ -19,89 +20,9 @@
 
 using namespace model_test;
 using namespace sonora;
-namespace fs = std::filesystem;
+using namespace mix_rig;
 
 namespace {
-
-constexpr std::uint32_t kRate = 48000;
-constexpr std::size_t kLen = kRate * 3;
-const double kPi = 3.14159265358979323846;
-
-using Signal = std::function<float(std::size_t)>;
-
-// A sine of `amp` that sounds for `on` frames at the start of every `period`.
-Signal bursts(double hz, double amp, std::size_t on, std::size_t period) {
-    return [=](std::size_t i) {
-        return i % period < on ? static_cast<float>(amp * std::sin(2.0 * kPi * hz * i / kRate))
-                               : 0.0f;
-    };
-}
-Signal tone(double hz, double amp) { return bursts(hz, amp, 1, 1); }
-
-struct Rig {
-    fs::path dir = fs::temp_directory_path() / "sonora_mix_planner_test";
-    History h{new_session(settings())};
-    Ids ids{h.current()};
-
-    Rig() {
-        fs::remove_all(dir);
-        fs::create_directories(dir / "Audio Files");
-    }
-    ~Rig() { fs::remove_all(dir); }
-
-    // Mono track with one region of the signal. Returns its id.
-    Id add(const std::string& name, const Signal& s) {
-        if (ids.next < h.current().next_id) ids.next = h.current().next_id;   // after a plan
-        const AddTrack t = add_track(ids, name);
-        if (!h.apply(t, err_)) return fail(err_);
-        const AddSource src = add_source(ids, static_cast<Frames>(kLen), 1, t.track);
-        if (!h.apply(src, err_)) return fail(err_);
-        std::vector<float> data(kLen);
-        for (std::size_t i = 0; i < kLen; ++i) data[i] = s(i);
-        WavWriter w;
-        if (!w.open((dir / src.source.path).string(), kRate, 1, WavWriter::Format::Float32, 0) ||
-            !w.write(data.data(), kLen) || !w.close())
-            return fail("cannot write the test file");
-        PlaceRegion pr;
-        pr.playlist = t.playlist;
-        pr.region = region(ids(), src.source.id, 0, static_cast<Frames>(kLen));
-        if (!h.apply(pr, err_)) return fail(err_);
-        return t.track;
-    }
-    Id fail(const std::string& why) {
-        std::fprintf(stderr, "rig: %s\n", why.c_str());
-        return 0;
-    }
-    std::string err_;
-};
-
-double gain_of(const Snapshot& s, Id t) { return s.mix.find(t)->gain_db; }
-
-const PlanStep* step_titled(const Plan& p, const char* prefix) {
-    for (const PlanStep& s : p.steps)
-        if (s.title.rfind(prefix, 0) == 0) return &s;
-    return nullptr;
-}
-
-// preview == applied, and one undo takes the whole plan back.
-int check_apply_and_undo(Rig& r, const Plan& plan, bool expect_step) {
-    std::string error;
-    CHECK(plan_problem(plan).empty());
-    PlanPreview pv;
-    CHECK(preview(r.h.current(), plan, Selection::all(plan), pv, error));
-    const Snapshot before = r.h.current();
-    const std::size_t depth = r.h.undo_depth();
-    PlanReceipt rc;
-    CHECK(accept_plan(r.h, plan, Selection::all(plan), rc, error));
-    CHECK(pv.result == r.h.current());
-    if (expect_step) CHECK(r.h.current().revision == before.revision + 1);
-    CHECK(r.h.undo_depth() == depth + (expect_step ? 1 : 0));
-    CHECK(undo_plan(r.h, rc, error));
-    CHECK(*r.h.current().edit == *before.edit);
-    CHECK(r.h.current().mix.tracks == before.mix.tracks);
-    CHECK(r.h.undo_depth() == depth);
-    return 0;
-}
 
 int test_analysis() {
     Rig r;
@@ -353,7 +274,7 @@ int test_kick_and_bass() {
 
     ParallelPlanner pp(a);
     CHECK(pp.propose(r.h.current(), plan, error));
-    CHECK(plan.steps.size() == 2);
+    CHECK(plan.steps.size() == 3);   // bus, send, the saturator on the bus
     CHECK(plan.steps[0].title == "Add Bass Saturation bus");
     const auto& send = model::get<AddSend>(plan.steps[1].op);
     CHECK(send.strip == bass && send.bus == model::get<AddBus>(plan.steps[0].op).bus);
@@ -387,8 +308,8 @@ int test_parallel_drums_and_all() {
     ParallelPlanner pp(a);
     Plan plan;
     CHECK(pp.propose(r.h.current(), plan, error));
-    // Drums Parallel: bus + 3 sends; Bass Saturation: bus + 1 send.
-    CHECK(plan.steps.size() == 6);
+    // Drums Parallel: bus + 3 sends + insert; Bass Saturation: bus + 1 send + insert.
+    CHECK(plan.steps.size() == 8);
     CHECK(plan.steps[0].title == "Add Drums Parallel bus");
     CHECK(mentions(plan.steps[0].reason, "crest"));
     const float level = model::get<AddSend>(plan.steps[1].op).mix.level_db;
@@ -404,6 +325,12 @@ int test_parallel_drums_and_all() {
     }
     CHECK(ratio == 8.0f && threshold < 0.0f && threshold >= -60.0f);
     CHECK(check_apply_and_undo(r, plan, true) == 0);
+
+    // An undoable edit first: it drops the redo branch of the undone plan and
+    // with it that plan's insert values, as the real next edit would.
+    CHECK_APPLY(r.h, (SetTrackColour{kick, static_cast<std::uint8_t>(
+                                               (r.h.current().edit->tracks[0]->colour + 1) % 8)}));
+    CHECK(analyse_session(r.h.current(), r.dir.string(), AnalysisHooks{}, a, error));
 
     // The whole assistant: gain, buses and parallel in one plan, ids carried
     // on, dependencies re-indexed, one undo step for the lot.
@@ -501,6 +428,40 @@ int test_reverb_delay() {
     CHECK(vsend.strip == vocal && vsend.mix.level_db == -14.0f);
     CHECK(check_apply_and_undo(r, plan, true) == 0);
 
+    // Each aux carries its effect as an AddInsert on the bus, after the bus
+    // it needs, with the suggested settings; accepting the plan puts them on
+    // the returns (ADR-0244), and the preview is the applied state.
+    {
+        std::size_t inserts = 0;
+        for (std::size_t i = 0; i < plan.steps.size(); ++i) {
+            const auto* ai = model::get_if<AddInsert>(&plan.steps[i].op);
+            if (ai == nullptr) continue;
+            ++inserts;
+            CHECK(!plan.steps[i].needs.empty());
+            const auto* ab = model::get_if<AddBus>(&plan.steps[plan.steps[i].needs[0]].op);
+            CHECK(ab != nullptr && ai->track == ab->bus && ai->slot == 0);
+            CHECK(ai->plugin.id == "urn:sonora:native:reverb" ||
+                  ai->plugin.id == "urn:sonora:native:delay");
+        }
+        CHECK(inserts == 3);
+        // The apply and undo above moved the revision; a plan is only valid for
+        // the session it was proposed on, so propose again.
+        CHECK(rp.propose(r.h.current(), plan, error) == true);
+        PlanReceipt rc;
+        CHECK(accept_plan(r.h, plan, Selection::all(plan), rc, error));
+        std::size_t on_buses = 0;
+        for (const Bus& b : r.h.current().edit->buses) {
+            if (b.name == "Vocal Reverb") {
+                CHECK(b.inserts.size() == 1 && b.inserts[0].plugin.id == "urn:sonora:native:reverb");
+                CHECK(b.inserts[0].plugin.name == "Sonora Reverb");
+            }
+            on_buses += b.inserts.size();
+        }
+        CHECK(on_buses == 3);
+        CHECK(undo_plan(r.h, rc, error));
+        for (const Bus& b : r.h.current().edit->buses) CHECK(b.inserts.empty());
+    }
+
     // The same session at 60 bpm: the times follow the tempo.
     SessionSettings slow = r.h.current().settings;
     slow.tempo[0].bpm = 60.0f;
@@ -511,6 +472,13 @@ int test_reverb_delay() {
 
     // Parallel drums and the drum room both send from the same tracks: the
     // joined plan must give each send its own slot (it previews and undoes).
+    // An undoable edit first: it drops the redo branch of the undone plan
+    // above, and with it that plan's insert values, as the real next edit
+    // would; a preview cannot see the history, so it only matches an apply
+    // that has no stale values to prune.
+    CHECK_APPLY(r.h, (SetTrackColour{vocal, static_cast<std::uint8_t>(
+                                                (r.h.current().edit->tracks[0]->colour + 1) % 8)}));
+    CHECK(analyse_session(r.h.current(), r.dir.string(), AnalysisHooks{}, a, error));
     Plan all;
     CHECK(propose_mix_plan(MixPlanKind::All, r.h.current(), a, all, error));
     int room_sends = 0;

@@ -33,6 +33,11 @@ const Doc kDocumented[] = {
     {"protools.json", "numpad_3", "transport.record_ready"},
     {"protools.json", "numpad_4", "transport.toggle_loop"},
     {"protools.json", "ctrl+shift+l", "transport.toggle_loop"},
+    // ADR-0043, ADR-0129: the record-mode switches.
+    {"protools.json", "alt+k", "transport.toggle_input_only"},
+    {"protools.json", "ctrl+k", "transport.toggle_pre_post_roll"},
+    {"protools.json", "ctrl+shift+p", "transport.toggle_quick_punch"},
+    {"protools.json", "ctrl+shift+t", "track.toggle_track_punch"},
     // Pro Tools: edit modes, with the Option+digit alternates
     {"protools.json", "f1", "edit.mode.shuffle"},
     {"protools.json", "f2", "edit.mode.slip"},
@@ -79,6 +84,7 @@ const Doc kDocumented[] = {
     {"protools.json", "ctrl+e", "edit.separate_at_selection"},
     {"protools.json", "ctrl+h", "edit.heal_separation"},
     {"protools.json", "ctrl+b", "edit.clear"},
+    {"protools.json", "ctrl+f", "edit.fades"},
     {"protools.json", "alt+r", "edit.repeat"},
     {"protools.json", "alt+shift+3", "edit.consolidate"},
     {"protools.json", "ctrl+s", "app.save"},
@@ -175,6 +181,52 @@ int main() {
                          d.chord, d.command,
                          b == nullptr ? "unbound" : b->command.c_str());
             ++failures;
+        }
+    }
+    // ADR-0190: our own chord, so not in the vendor lists above: it must
+    // resolve to the reset, with its argument, in both profiles.
+    for (const char* file : {"protools.json", "logic.json"}) {
+        KeyMap map;
+        std::string err;
+        const std::string path = std::string(SONORA_KEYMAP_DIR) + "/" + file;
+        if (!KeyMap::load_file(path, map, err)) {
+            std::fprintf(stderr, "FAIL %s does not load: %s\n", path.c_str(), err.c_str());
+            return 1;
+        }
+        const Binding* b = map.resolve("ctrl+alt+0");
+        if (find_command("transport.varispeed") == nullptr || b == nullptr ||
+            b->command != "transport.varispeed" || b->ctx.argument != "1") {
+            std::fprintf(stderr, "FAIL %s: ctrl+alt+0 is not the varispeed reset\n", file);
+            ++failures;
+        }
+    }
+    // ADR-0251: pitch.edit is in the catalogue, so a profile may bind it and
+    // load, and neither shipped profile binds it (no published key to cite).
+    {
+        KeyMap own;
+        std::string err;
+        if (find_command("pitch.edit") == nullptr ||
+            !KeyMap::load_string(R"({"name":"t","bindings":{"ctrl+alt+shift+p":"pitch.edit"}})",
+                                 "pitch.edit test", own, err)) {
+            std::fprintf(stderr, "FAIL pitch.edit does not resolve: %s\n", err.c_str());
+            ++failures;
+        }
+        KeyMap bad;
+        if (KeyMap::load_string(R"({"name":"t","bindings":{"ctrl+alt+shift+p":"pitch.edit.nope"}})",
+                                "typo", bad, err)) {
+            std::fprintf(stderr, "FAIL a misspelled pitch command loaded\n");
+            ++failures;
+        }
+        for (const char* file : {"protools.json", "logic.json"}) {
+            KeyMap map;
+            const std::string path = std::string(SONORA_KEYMAP_DIR) + "/" + file;
+            if (!KeyMap::load_file(path, map, err)) return 1;
+            for (const Binding& b : map.bindings()) {
+                if (b.command == "pitch.edit") {
+                    std::fprintf(stderr, "FAIL %s binds pitch.edit\n", file);
+                    ++failures;
+                }
+            }
         }
     }
     std::printf("documented shortcuts checked: %d, pending a command: %d\n",

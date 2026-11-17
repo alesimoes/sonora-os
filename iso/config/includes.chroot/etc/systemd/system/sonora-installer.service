@@ -4,8 +4,8 @@ Documentation=file:///usr/local/bin/sonora-install-tty
 # Inert on the shipped boot: it runs only when the stick is booted with
 # sonora.install (added at the boot menu), only from a live medium, and never
 # on a system that is already installed, so an installed machine cannot offer
-# to erase itself. Under sonora.gui tty2 belongs to the terminal UI of
-# ADR-0010 stage 2; the two are not meant to be asked for together.
+# to erase itself. On the default boot tty2 belongs to the terminal UI of
+# ADR-0010 stage 2, which stands down under sonora.install.
 ConditionKernelCommandLine=sonora.install
 ConditionPathExists=/run/live/medium
 ConditionPathExists=!/var/lib/sonora/installed

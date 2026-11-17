@@ -20,6 +20,7 @@
 
 #include "checks.h"
 #include "local_edit.h"
+#include "sonora/model/insert_strips.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/operations.h"
 
@@ -208,6 +209,10 @@ public:
 
     bool operator()(const SetBusPath& op);
 
+    // --- direct hardware outputs (ADR-0273): undoable ---
+
+    bool operator()(const RouteToHardware& op);
+
     // --- side-chain keys (ADR-0058): structure, undoable ---
 
     bool operator()(const SetInsertKey& op);
@@ -379,6 +384,11 @@ private:
 
     std::string bus_name(Id bus) const;
 
+    // Removes every implicit path nothing uses: no strip routed to it, no
+    // send or key from it, default fader, no automation or insert
+    // (ADR-0273). Its mix values stay, as a removed bus's do, for undo.
+    static void prune_implicit_paths(EditState& edit, const MixState& mix);
+
     static bool has_send(const std::vector<Send>& sends, Id send);
 
     bool send_exists(Id send) const;
@@ -391,45 +401,77 @@ private:
 
     // `slot` on `t` holds nothing, or only the insert `moving` itself.
     bool free_slot(const TrackEdit& t, std::uint8_t slot, Id moving);
+    // The same on any strip's list, `strip` naming it in the refusal.
+    bool free_slot(const std::vector<Insert>& v, std::uint8_t slot, Id moving,
+                   const std::string& strip);
 
     static void set_insert_mix(MixState& mix, InsertMix m);
 
-    // The track holding `insert` copied, its insert list edited by `f`.
+    // The strip `id` names for an insert operation (ADR-0244): the Master
+    // for kMasterOutput, an aux bus, else a track. False, failed, when it
+    // names none, or a MIDI track.
+    bool insert_strip(Id id, StripInsertAt& at);
+    static std::uint16_t strip_channels(const EditState& e, const StripInsertAt& at);
+    // "track <id>", "aux bus <id>" or "the Master", for a refusal.
+    std::string strip_name(const StripInsertAt& at) const;
+
+    // The strip `at` names copied, its insert list edited by `f(inserts,
+    // lanes)`; `lanes` is the track's AutomationLanes, null for a bus or
+    // the Master, whose inserts carry no plugin lane.
+    template <typename F>
+    bool edit_strip(const StripInsertAt& at, F&& f) {
+        if (at.kind == StripKind::Track) {
+            return edit_track(before_.edit->tracks[at.strip]->id,
+                              [&](TrackEdit& t) { return f(t.inserts, &t.automation); });
+        }
+        auto edit = std::make_shared<EditState>(*before_.edit);
+        next_id_ = before_.next_id;
+        std::vector<Insert>& list =
+            at.kind == StripKind::Bus ? edit->buses[at.strip].inserts : edit->master_inserts;
+        if (!f(list, static_cast<AutomationLanes*>(nullptr))) return false;
+        after_ = before_;
+        after_.edit = std::move(edit);
+        after_.next_id = next_id_;
+        return true;
+    }
+
+    // The strip holding `insert` copied, its insert list edited by `f`.
     template <typename F>
     bool edit_insert(Id insert, F&& f) {
-        InsertAt at;
-        if (!locate_insert(*before_.edit, insert, at)) return no_insert(insert);
-        return edit_track(before_.edit->tracks[at.track]->id,
-                          [&](TrackEdit& t) { return f(t.inserts, at.index); });
+        StripInsertAt at;
+        if (!find_strip_insert(*before_.edit, insert, at)) return no_insert(insert);
+        return edit_strip(at, [&](std::vector<Insert>& v, AutomationLanes*) {
+            return f(v, at.index);
+        });
     }
 
     // As edit_insert, for an edit that takes the insert's plugin lanes with
     // it (ADR-0027 §5, update of 2026-11-01): the plugin it keyed is gone.
     template <typename F>
     bool edit_insert_dropping_lanes(Id insert, F&& f) {
-        InsertAt at;
-        if (!locate_insert(*before_.edit, insert, at)) return no_insert(insert);
-        return edit_track(before_.edit->tracks[at.track]->id, [&](TrackEdit& t) {
-            if (!f(t.inserts, at.index)) return false;
-            auto& lanes = t.automation;
-            lanes.erase(std::remove_if(lanes.begin(), lanes.end(),
-                                       [&](const std::shared_ptr<const AutomationLane>& l) {
-                                           return l->param == AutomationParam::Plugin &&
-                                                  l->insert == insert;
-                                       }),
-                        lanes.end());
+        StripInsertAt at;
+        if (!find_strip_insert(*before_.edit, insert, at)) return no_insert(insert);
+        return edit_strip(at, [&](std::vector<Insert>& v, AutomationLanes* lanes) {
+            if (!f(v, at.index)) return false;
+            if (lanes == nullptr) return true;
+            lanes->erase(std::remove_if(lanes->begin(), lanes->end(),
+                                        [&](const std::shared_ptr<const AutomationLane>& l) {
+                                            return l->param == AutomationParam::Plugin &&
+                                                   l->insert == insert;
+                                        }),
+                         lanes->end());
             return true;
         });
     }
 
     // An insert's values, checked against its plugin's format. Only an
-    // insert that is on a track: values left behind by a removal are kept
+    // insert that is on a strip: values left behind by a removal are kept
     // for undo, not edited.
     template <typename F>
     bool edit_insert_mix(Id insert, F&& f) {
-        InsertAt at;
-        if (!locate_insert(*before_.edit, insert, at)) return no_insert(insert);
-        const Insert& in = before_.edit->tracks[at.track]->inserts[at.index];
+        StripInsertAt at;
+        if (!find_strip_insert(*before_.edit, insert, at)) return no_insert(insert);
+        const Insert& in = strip_inserts(*before_.edit, at)[at.index];
         const InsertMix* existing = before_.mix.find_insert(insert);
         InsertMix m = existing != nullptr ? *existing : InsertMix{insert, false, {}, {}};
         if (!f(m)) return false;

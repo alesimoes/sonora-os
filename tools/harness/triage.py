@@ -5,8 +5,10 @@ below is recognised from the result text and acted on by the daemon, so no
 human has to look:
 
   infra     broker down / WinError 10061, a command limit hit waiting on
-            tools/build-slot.sh, docker engine errors -> requeue with
-            backoff, attempts kept
+            tools/build-slot.sh, a build that never left the lock's queue
+            (unless the note also reports a failure), docker engine
+            errors -> requeue with backoff, at most INFRA_MAX times, then
+            blocked with cause infra and the lead told
   nocommit  "No commits between main and <branch>" -> close as already on
             main when the task's files are there, else requeue once
   scope     the work is green (accept, tests, QA or "functionally green"),
@@ -55,6 +57,26 @@ _INFRA = re.compile(
     r"|(docker|container) (engine|daemon)[^.\n]{0,40}(error|not running|"
     r"unreachable|unavailable)|cannot connect to the docker daemon"
     r"|error during connect.{0,60}docker", re.I | re.S)
+# The build never started: it sat in the machine-wide lock's queue
+# behind other agents' builds (ampcab.artist_tone.tests and
+# logic.chords.tests, 2026-11-14: blocked "other", nobody retried them and
+# both features' integrators waited hours).
+_LOCK_WAIT = re.compile(
+    r"\b(waited|waiting|queued|stuck|sat)\s+(on|behind|in|for)\s+(the\s+)?"
+    r"(heavy|machine(-wide)?|build)[- ](build[- ])?(lock|slot)"
+    r"|build-slot (queue|lock)\b.{0,120}\bnever (started|ran)", re.I | re.S)
+# A note that waited on the lock AND reports a failure is that failure: a
+# retry only fails again (review of #801: "3 tests failed ... the second
+# run waited on the build lock" was requeued as infra).
+_FAILURE = re.compile(
+    r"\b\w*tests?\w*\b[^.;\n]{0,40}\bfail(s|ed|ing|ures?)?\b"
+    r"|\b(build|compil\w*|link\w*)\s+(failed|fails|error)"
+    r"|\berror\s*:|\berror C\d{4}\b|\bLNK\d{4}\b"
+    r"|\bundefined reference\b|\bunresolved external\b|\bno member\b"
+    r"|\bdoes not (include|add|link|wire|register)\b"
+    r"|\bnot (wired|registered|included)\b"
+    r"|\bmissing (wiring|include|target|link)\b", re.I)
+INFRA_MAX = 3          # infra retries before the block stays for the lead
 _NOCOMMIT = re.compile(r"no commits between\s+\S*main\b", re.I)
 _ACCEPT_OK = re.compile(
     r"accept(ance)?[^.\n]{0,40}\b(pass(es|ed|ing)?|green|ok)\b", re.I)
@@ -85,7 +107,8 @@ _MARK = re.compile(r"\[triage:(\w+) (\d+)\]")
 
 def classify(role, summary):
     s = summary or ""
-    if _INFRA.search(s):
+    if _INFRA.search(s) or (_LOCK_WAIT.search(s)
+                            and not _FAILURE.search(s)):
         return "infra"
     if _NOCOMMIT.search(s):
         return "nocommit"
@@ -128,7 +151,29 @@ def _requeue(o, t, now, why, cls, delay, note=None):
     o.store.event(t["id"], "triage_" + cls, why[:200])
 
 
+def infra_spent(t):
+    """The task already had its INFRA_MAX infra retries."""
+    return count(t.get("note"), "infra") >= INFRA_MAX
+
+
+def _infra_give_up(o, t, why):
+    """Block for good with cause infra. The mark stays in the note: advance
+    resets attempts, so only the mark counts the retries and keeps the
+    hourly sweep from reviving it. The lead is told: the machine needs a
+    look."""
+    n = count(t.get("note"), "infra")
+    o._block(t, mark(f"infra retries spent ({n}): {why}", "infra", n),
+             cause="infra")
+    o.store.event(t["id"], "triage_infra_spent", why[:200])
+    o._tell("lead", "task_blocked",
+            {"task": t["id"], "cause": "infra", "retries": n,
+             "why": why[:400]}, feature=t.get("feature_id"), task=t["id"])
+
+
 def _infra(o, t, why, now):
+    if infra_spent(t):
+        _infra_give_up(o, t, why)
+        return
     n = count(t.get("note"), "infra")
     _requeue(o, t, now, why, "infra", min(RETRY_S * 2 ** n, RETRY_MAX_S))
 

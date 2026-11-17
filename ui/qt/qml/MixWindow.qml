@@ -37,6 +37,7 @@ Rectangle {
     }
     property InsertModel inserts: null
     property SendModel sends: null
+    property IoSetupModel io: null
     property MixModel mixer: null
     // The master's loudness (LoudnessModel); null where it is not wired.
     property LoudnessModel loudness: null
@@ -67,7 +68,14 @@ Rectangle {
     // and the cards after it close up. Keys: "t3" track, "a0" aux bus,
     // "v1" VCA. The master is pinned and has no key.
     property var hiddenIds: ({})
-    function isHidden(key) { return hiddenIds[key] === true }
+    // A bus an Out pick made (ADR-0273) has no strip: it is the device
+    // output, not a bus the operator made, so its card is never drawn.
+    function isImplicitAux(i) {
+        return sends !== null && i < sends.auxes.length && sends.auxes[i].implicit === true
+    }
+    function isHidden(key) {
+        return hiddenIds[key] === true || (key[0] === "a" && isImplicitAux(parseInt(key.substring(1))))
+    }
     function setStripHidden(key, hidden) {
         if (!/^[tav][0-9]+$/.test(key) || isHidden(key) === hidden) return
         const h = Object.assign({}, hiddenIds)
@@ -79,6 +87,25 @@ Rectangle {
         for (let i = 0; i < n; ++i) setStripHidden(kind + i, hidden)
     }
     function showAll() { hiddenIds = ({}) }
+    // A strip name dragged to `x` along the strips lands before the first
+    // shown track strip whose middle is right of it, or after the last.
+    property int dropBefore: -1
+    function stripShown(i) { return slotOf(i) >= 0 && !isHidden("t" + i) }
+    function dropStrip(x) {
+        const w = mix.stripWidth
+        for (let i = 0; i < session.trackCount; ++i) {
+            if (stripShown(i) && x < column(slotOf(i)) * w + w / 2) return i
+        }
+        return session.trackCount
+    }
+    function dropX(before) {
+        const w = mix.stripWidth
+        if (before >= 0 && before < session.trackCount) return column(slotOf(before)) * w
+        let right = 0
+        for (let i = 0; i < session.trackCount; ++i)
+            if (stripShown(i)) right = Math.max(right, (column(slotOf(i)) + 1) * w)
+        return right
+    }
     readonly property int vcaCount: vcaList.length
     // The places of the cards that are hidden and would have been drawn.
     readonly property var hiddenSlots: {
@@ -88,6 +115,9 @@ Rectangle {
             const slot = k[0] === "t" ? slotOf(i)
                        : k[0] === "a" ? slotCount + i : slotCount + auxCount + i
             if (slot >= 0) out.push(slot)
+        }
+        for (let a = 0; a < auxCount; ++a) {
+            if (isImplicitAux(a) && hiddenIds["a" + a] !== true) out.push(slotCount + a)
         }
         return out
     }
@@ -280,39 +310,79 @@ Rectangle {
     // (ui-design.md, "Mixer strip anatomy"). Regular until the Mix window's
     // View menu (ui.mixer.views) chooses another.
     property int stripWidth: Theme.stripRegular
+    // The least height a strip is laid out in; a shorter window scrolls.
+    readonly property real stripMinHeight: 520
 
     Flickable {
         id: strips
         objectName: "mixStrips"
         anchors {
-            left: parent.left; right: loudnessPanel.visible ? loudnessPanel.left : bus.left; top: note.bottom; bottom: parent.bottom
-            leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space2; bottomMargin: Theme.space3
+            left: parent.left; right: vBar.visible ? vBar.left : (loudnessPanel.visible ? loudnessPanel.left : bus.left)
+            top: note.bottom; bottom: hBar.top
+            leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space2
+            bottomMargin: Theme.space1
         }
         clip: true
         contentWidth: (mix.slotCount + mix.auxCount + mix.vcaCount - mix.hiddenSlots.length) * mix.stripWidth
-        contentHeight: height
-        flickableDirection: Flickable.HorizontalFlick
+        // A window shorter than a strip needs scrolls up and down; the
+        // strips are never squeezed below what their sections can use.
+        contentHeight: Math.max(height, mix.stripMinHeight)
+        // Not dragged with the left button: a drag on a fader, a pan or an
+        // insert slot is that control's, and a flick would take it from it.
+        interactive: false
+        flickableDirection: Flickable.HorizontalAndVerticalFlick
         boundsBehavior: Flickable.StopAtBounds
         readonly property real stripWidth: mix.stripWidth
 
-        // A vertical wheel moves the strips sideways, as a mixer's does.
+        function scrollBy(dx, dy) {
+            strips.contentX = Math.max(0, Math.min(Math.max(0, strips.contentWidth - strips.width), strips.contentX + dx))
+            strips.contentY = Math.max(0, Math.min(Math.max(0, strips.contentHeight - strips.height), strips.contentY + dy))
+        }
+        // True where the pointer is over something that takes the wheel
+        // itself (a fader, a pan, a button, a field): the wheel then changes
+        // that control and never moves the strips.
+        function overControl(p) {
+            let it = strips.contentItem
+            let x = p.x, y = p.y
+            for (let n = 0; n < 32; ++n) {
+                const c = it.childAt(x, y)
+                if (c === null) return false
+                if (c.acceptedButtons !== undefined || c.cursorPosition !== undefined) return true
+                const q = it.mapToItem(c, x, y)
+                it = c; x = q.x; y = q.y
+            }
+            return false
+        }
+
+        // The wheel moves the strips sideways as a mixer's does, Shift too;
+        // Ctrl (or a plain wheel when only the height overflows) moves them
+        // up and down. A touchpad's pixel deltas are used as they come.
         WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: (e) => {
-                const d = e.angleDelta.x !== 0 ? e.angleDelta.x : e.angleDelta.y
-                strips.contentX = Math.max(0, Math.min(strips.contentWidth - strips.width, strips.contentX - d))
+                if (strips.overControl(Qt.point(e.x, e.y))) return
+                const px = e.pixelDelta
+                const hasPx = px.x !== 0 || px.y !== 0
+                let dx = hasPx ? -px.x : -e.angleDelta.x
+                let dy = hasPx ? -px.y : -e.angleDelta.y
+                const wide = strips.contentWidth > strips.width + 0.5
+                const tall = strips.contentHeight > strips.height + 0.5
+                if (dx === 0 && dy !== 0) {
+                    const vertical = (e.modifiers & Qt.ControlModifier) !== 0 || (tall && !wide)
+                    if (!vertical) { dx = dy; dy = 0 }
+                }
+                strips.scrollBy(dx, dy)
             }
         }
-        Rectangle {
-            objectName: "stripsScrollBar"
-            parent: strips
-            z: 5
-            visible: strips.contentWidth > strips.width
-            y: strips.height - height
-            height: 4
-            radius: 2
-            color: Theme.textTertiary
-            x: strips.contentWidth > 0 ? strips.contentX / strips.contentWidth * strips.width : 0
-            width: strips.contentWidth > 0 ? strips.width * strips.width / strips.contentWidth : 0
+        // Middle button: press and drag to pan the view.
+        DragHandler {
+            acceptedButtons: Qt.MiddleButton
+            target: null
+            property real startX: 0
+            property real startY: 0
+            onActiveChanged: { startX = strips.contentX; startY = strips.contentY }
+            onTranslationChanged: if (active) strips.scrollBy(startX - translation.x - strips.contentX,
+                                                              startY - translation.y - strips.contentY)
         }
 
         Repeater {
@@ -325,21 +395,48 @@ Rectangle {
                 visible: slot >= 0 && !mix.isHidden("t" + index)
                 x: mix.column(slot) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
+                channels: mix.session.trackChannels(index)
                 shell: mix.shell
                 session: mix.session
                 inserts: mix.inserts
                 sends: mix.sends
+                io: mix.io
+                onInputPickRequested: (at, r) => inputPickerHost.item.open(at, r)
                 mixer: mix.mixer
                 dragHost: dragLayer
                 track: index
                 name: modelData
                 gainDb: mix.session.gains[index] || 0
                 pan: mix.session.pans[index] || 0
-                selected: mix.session.selectedTrack === index
+                selected: mix.session.selectedTracks.indexOf(index) >= 0
+                onNameDragged: (x) => mix.dropBefore = mix.dropStrip(x)
+                onNameDropped: {
+                    if (mix.dropBefore >= 0) mix.session.dropTracks(index, mix.dropBefore)
+                    mix.dropBefore = -1
+                }
             }
         }
+        // The drop line of a name drag, between the strips.
+        Rectangle {
+            objectName: "stripDropLine"
+            z: 6
+            visible: mix.dropBefore >= 0
+            width: 2; height: strips.height
+            color: Theme.accent
+            x: mix.dropX(mix.dropBefore) - 2
+        }
+        // Buses and returns sit to the right of the tracks behind a divider.
+        Rectangle {
+            objectName: "auxDivider"
+            visible: mix.slotCount > 0 && mix.column(mix.slotCount + mix.auxCount) > mix.column(mix.slotCount)
+            x: mix.column(mix.slotCount) * strips.stripWidth - 2
+            width: 2
+            height: strips.height
+            color: Theme.borderStrong
+        }
         Repeater {
+            id: auxRepeater
             model: mix.sends !== null ? mix.sends.auxes : []
             AuxStrip {
                 required property int index
@@ -347,11 +444,13 @@ Rectangle {
                 visible: !mix.isHidden("a" + index)
                 x: mix.column(mix.slotCount + index) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
                 shell: mix.shell
                 session: mix.session
                 sends: mix.sends
                 mixer: mix.mixer
+                inserts: mix.inserts
+                dragHost: dragLayer
                 bus: index
                 info: modelData
             }
@@ -362,7 +461,7 @@ Rectangle {
                 required property var modelData
                 x: mix.column(modelData.slot) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
                 mixer: mix.mixer
                 info: modelData
             }
@@ -377,13 +476,33 @@ Rectangle {
                 visible: !mix.isHidden("v" + index)
                 x: mix.column(mix.slotCount + mix.auxCount + index) * strips.stripWidth
                 width: strips.stripWidth - 2
-                height: strips.height
+                height: strips.contentHeight
                 shell: mix.shell
                 session: mix.session
                 mixer: mix.mixer
                 info: modelData
             }
         }
+    }
+
+    // The bars sit outside the strips, so a strip's controls never lie under
+    // them. Dragging a thumb, or a click on its track, moves the strips. The
+    // sideways bar's row is always reserved, so the strips' height does not
+    // change when it appears.
+    StripScrollBar {
+        id: hBar
+        flick: strips
+        anchors { left: parent.left; right: strips.right; bottom: parent.bottom
+                  leftMargin: Theme.space3; bottomMargin: Theme.space1 }
+        height: 12
+    }
+    StripScrollBar {
+        id: vBar
+        flick: strips
+        vertical: true
+        anchors { right: loudnessPanel.visible ? loudnessPanel.left : bus.left; top: strips.top; bottom: strips.bottom
+                  rightMargin: Theme.space1 }
+        width: 12
     }
 
     // Beside the master: its loudness against a target.
@@ -412,7 +531,9 @@ Rectangle {
         session: mix.session
         inserts: mix.inserts
         sends: mix.sends
+        io: mix.io
         mixer: mix.mixer
+        dragHost: dragLayer
         track: -1
         name: "Master"
         hasPan: false
@@ -441,22 +562,34 @@ Rectangle {
             targetTrack = -1; targetSlot = -1
             dragging = true
         }
+        function slotIn(st, x, y) {
+            if (st === null || !st.visible) return -1
+            const f = dragLayer.mapToItem(st.insertFrame, x, y)
+            if (f.x < 0 || f.y < 0 || f.x >= st.insertFrame.width || f.y >= st.insertFrame.height) return -1
+            const col = st.insertColumn
+            const p = dragLayer.mapToItem(col, x, y)
+            if (p.x < 0 || p.y < 0 || p.x >= col.width || p.y >= col.height) return -1
+            const c = col.childAt(p.x, p.y)
+            return c !== null && c.slot !== undefined ? c.slot : -1
+        }
         function slotUnder(x, y) {
+            // The Master's slots, outside the scrolling strips (ADR-0244).
+            const m = slotIn(bus, x, y)
+            if (m >= 0) return { track: bus.insertStrip, slot: m }
             // Strips scrolled out of view, and slots scrolled out of their
             // frame, are not drop targets: the pointer is over something else.
             const v = dragLayer.mapToItem(strips, x, y)
             if (v.x < 0 || v.y < 0 || v.x >= strips.width || v.y >= strips.height)
                 return { track: -1, slot: -1 }
             for (let i = 0; i < stripRepeater.count; ++i) {
-                const st = stripRepeater.itemAt(i)
-                if (st === null || !st.visible) continue
-                const f = dragLayer.mapToItem(st.insertFrame, x, y)
-                if (f.x < 0 || f.y < 0 || f.x >= st.insertFrame.width || f.y >= st.insertFrame.height) continue
-                const col = st.insertColumn
-                const p = dragLayer.mapToItem(col, x, y)
-                if (p.x < 0 || p.y < 0 || p.x >= col.width || p.y >= col.height) continue
-                const c = col.childAt(p.x, p.y)
-                if (c !== null && c.slot !== undefined) return { track: i, slot: c.slot }
+                const s = slotIn(stripRepeater.itemAt(i), x, y)
+                if (s >= 0) return { track: i, slot: s }
+            }
+            // The returns' rows follow the tracks' in InsertModel::strips.
+            for (let a = 0; a < auxRepeater.count; ++a) {
+                const st = auxRepeater.itemAt(a)
+                const s = slotIn(st, x, y)
+                if (s >= 0) return { track: st.strip, slot: s }
             }
             return { track: -1, slot: -1 }
         }
@@ -564,7 +697,9 @@ Rectangle {
             const names = mix.session.trackNames
             for (let i = 0; i < names.length; ++i) out.push({ key: "t" + i, label: names[i], kind: "t" })
             const aux = mix.sends !== null ? mix.sends.auxes : []
-            for (let a = 0; a < aux.length; ++a) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
+            for (let a = 0; a < aux.length; ++a) {
+                if (aux[a].implicit !== true) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
+            }
             for (let v = 0; v < mix.vcaList.length; ++v) out.push({ key: "v" + v, label: mix.vcaList[v].name, kind: "v" })
             return out
         }
@@ -704,7 +839,11 @@ Rectangle {
     }
     SendWindow {
         objectName: "sendWindow"
-        anchors { right: parent.right; top: parent.top; rightMargin: 104; topMargin: Theme.space6 }
+        // Beside the master and the loudness panel, never under them, and
+        // inside the window whatever its size.
+        x: Math.max(Theme.space2, Math.min(parent.width - width - Theme.space2,
+               (loudnessPanel.visible ? loudnessPanel.x : bus.x) - width - Theme.space2))
+        y: Math.max(Theme.space2, Math.min(parent.height - height - Theme.space2, Theme.space6))
         z: 36
         visible: mix.sends !== null && mix.sends.windowOpen
         shell: mix.shell
@@ -728,5 +867,14 @@ Rectangle {
         visible: mix.inserts !== null && mix.inserts.panelOpen
         shell: mix.shell
         inserts: mix.inserts
+    }
+    // The inputs an audio track records from, under a strip's input button.
+    Loader {
+        id: inputPickerHost
+        objectName: "mixInputPickerHost"
+        anchors.fill: parent
+        z: 45
+        active: mix.io !== null
+        sourceComponent: InputPicker { io: mix.io; notice: true }
     }
 }

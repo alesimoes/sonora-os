@@ -60,6 +60,26 @@ void TrackViewModel::checkSession() const {
     if (id == seen_session_) return;
     seen_session_ = id;
     notice_.clear();
+    header_views_ = 1;
+}
+
+int TrackViewModel::headerViews() const {
+    checkSession();
+    return header_views_;
+}
+
+bool TrackViewModel::toggleHeaderView(const QString& name) {
+    checkSession();
+    static const struct { const char* name; int bit; } kViews[] = {
+        {"io", 1}, {"inserts", 2}, {"sends", 4}, {"fader", 8}};
+    for (const auto& v : kViews) {
+        if (name != QLatin1String(v.name)) continue;
+        header_views_ ^= v.bit;
+        emit headerViewsChanged();
+        return true;
+    }
+    hold("\"" + name.toStdString() + "\" is not a header view; use io, inserts, sends or fader.");
+    return false;
 }
 
 QString TrackViewModel::notice() const {
@@ -83,6 +103,7 @@ void TrackViewModel::hold(const std::string& why) {
 void TrackViewModel::touched() {
     ++generation_;
     emit changed();
+    emit headerViewsChanged();
 }
 
 bool TrackViewModel::armed(int index) const { return src_.armed && src_.armed(index); }

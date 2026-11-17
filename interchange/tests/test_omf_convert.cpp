@@ -126,6 +126,27 @@ int main() {
     CHECK(fs::exists(dir / "out" / "Audio Files" / "omf_media_2.wav"));
     CHECK(convert("omf-import", dir / "mix.omf", dir / "out2" / "s.sonora", so, se) == 0);
 
+    // The descriptor claims 60 frames, the file holds 100 (an AAF from Pro
+    // Tools does this): the session keeps the file's length, or the peaks
+    // built from the file never match it and the clip draws no waveform.
+    write(dir / "short.omf",
+          build({{1, "HEAD", {{"RATE", u32(48000)}}},
+                 {2, "MEDA", {{"NAME", str("kick")}, {"LENG", i64(60)}, {"DATA", wav(100)}}},
+                 {4, "SCLP", {{"SRCM", u32(2)}, {"STRT", i64(0)}, {"OFFS", i64(10)}, {"LENG", i64(50)}}},
+                 {5, "SLOT", {{"NAME", str("Kick")}, {"SEGS", ids({4})}}},
+                 {6, "MOBS", {{"SLTS", ids({5})}}}}));
+    CHECK(convert("import", dir / "short.omf", dir / "short" / "s.sonora", so, se) == 0);
+    {
+        sonora::model::Snapshot snap;
+        sonora::interchange::ConversionReport report;
+        std::string err;
+        CHECK(sonora::interchange::read_session((dir / "short" / "s.sonora").string(), snap,
+                                                report, err));
+        CHECK(snap.sources && snap.sources->sources.size() == 1);
+        if (snap.sources && snap.sources->sources.size() == 1)
+            CHECK(snap.sources->sources[0].length == 100);
+    }
+
     // Every proper prefix is refused with a message, never a crash.
     for (std::size_t n : {std::size_t(0), std::size_t(7), good.size() / 2, good.size() - 1}) {
         write(dir / "bad.omf", Bytes(good.begin(), good.begin() + n));

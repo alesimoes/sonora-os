@@ -92,9 +92,18 @@ class TransportModel : public QObject {
     Q_PROPERTY(bool punchSet READ punchSet NOTIFY settingsChanged)
     Q_PROPERTY(qint64 punchStart READ punchStart NOTIFY settingsChanged)
     Q_PROPERTY(qint64 punchEnd READ punchEnd NOTIFY settingsChanged)
+    // The ranges in seconds, for the ruler bands; 0 while unset.
+    Q_PROPERTY(double loopStartSeconds READ loopStartSeconds NOTIFY settingsChanged)
+    Q_PROPERTY(double loopEndSeconds READ loopEndSeconds NOTIFY settingsChanged)
+    Q_PROPERTY(double punchStartSeconds READ punchStartSeconds NOTIFY settingsChanged)
+    Q_PROPERTY(double punchEndSeconds READ punchEndSeconds NOTIFY settingsChanged)
     Q_PROPERTY(bool clickOn READ clickOn NOTIFY stateChanged)
     Q_PROPERTY(bool countOffOn READ countOffOn NOTIFY stateChanged)
     Q_PROPERTY(bool countingOff READ countingOff NOTIFY stateChanged)
+    // ADR-0043's three record-mode switches, as the session holds them.
+    Q_PROPERTY(bool inputOnly READ inputOnly NOTIFY settingsChanged)
+    Q_PROPERTY(bool rollsOn READ rollsOn NOTIFY settingsChanged)
+    Q_PROPERTY(bool quickPunch READ quickPunch NOTIFY settingsChanged)
     Q_PROPERTY(bool rollsAvailable READ rollsAvailable CONSTANT)
     Q_PROPERTY(QString rollsWhy READ rollsWhy CONSTANT)
 
@@ -146,6 +155,13 @@ public:
     bool punchSet() const { return range_set(settings_.transport.punch); }
     qint64 punchStart() const { return settings_.transport.punch[0]; }
     qint64 punchEnd() const { return settings_.transport.punch[1]; }
+    double loopStartSeconds() const { return seconds(loopSet(), loopStart()); }
+    double loopEndSeconds() const { return seconds(loopSet(), loopEnd()); }
+    double punchStartSeconds() const { return seconds(punchSet(), punchStart()); }
+    double punchEndSeconds() const { return seconds(punchSet(), punchEnd()); }
+    bool inputOnly() const { return settings_.transport.input_only; }
+    bool rollsOn() const { return settings_.transport.rolls_on; }
+    bool quickPunch() const { return settings_.transport.quick_punch; }
     // The engine's switches, from the state block; off with no engine.
     bool clickOn() const { return click_; }
     bool countOffOn() const { return count_off_; }
@@ -170,6 +186,11 @@ signals:
 
 private:
     friend void link_transport(ShellModel&, SessionModel&, TransportModel&);
+    double seconds(bool set, qint64 frames) const {
+        return set && settings_.sample_rate > 0
+                   ? static_cast<double>(frames) / static_cast<double>(settings_.sample_rate)
+                   : 0.0;
+    }
     static bool range_set(const std::array<model::Frames, 2>& r) { return r[1] > r[0]; }
     void refreshPosition(bool force);
     void refreshTempo(bool force);

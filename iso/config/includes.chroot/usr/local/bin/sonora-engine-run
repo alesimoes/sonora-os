@@ -14,7 +14,10 @@ if [ -r "$ENVF" ]; then
   . "$ENVF"
   [ -n "$DISPLAY" ] && export DISPLAY
 fi
-set -- --headless --sessions /home/sonora/Sessions --wait-for-inputs 60
+# No --wait-for-inputs (owner, 2026-11-15): the engine, and the UI waiting on
+# its socket, come up at once with whatever device is there, or none; the
+# card is chosen from inside Sonora, not by how long the boot waited.
+set -- --headless --sessions /home/sonora/Sessions
 # The plugin host is not shipped in every image; the engine must not be told
 # about a binary that is not there.
 if [ -x /usr/local/bin/sonora-plugin-host ]; then

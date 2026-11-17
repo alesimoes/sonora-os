@@ -3,9 +3,9 @@
 // One channel strip, top to bottom as a console reads: input, pan, record /
 // input monitor / solo / mute, inserts A to J and the chain's delay, five
 // sends (A-E or F-J, SendModel::bank), fader beside its meter, gain
-// readout, name. `track` -1 is the monitor bus, which has a
-// fader and two meters and nothing else; its insert area is left empty so
-// every fader starts at the same height.
+// readout, name. `track` -1 is the monitor bus, the Master: a fader, two
+// meters and its own inserts A to J (ADR-0244), the last row of
+// InsertModel::strips; it has no sends, input or record.
 //
 // Fader: drag to ride it, Ctrl-drag for fine (a tenth of the travel),
 // Alt-click to return to 0 dB; click the readout under it to type a gain.
@@ -73,15 +73,22 @@ Rectangle {
     readonly property real capValue: trimMode ? shownTrim : shownGain
     property real pan: 0
     property bool hasPan: true
+    // Two channels or more: the one value is a balance between left and
+    // right (as the engine's pan_gains treats it), drawn with end marks.
+    // Set by the host that knows the track's channel count; 1 until then.
+    property int channels: 1
+    readonly property bool stereo: !isBus && channels >= 2
     property bool selected: false
     // Null where no insert slots are wired (the shell's routing test).
     property InsertModel inserts: null
     // Null where no send slots are wired.
     property SendModel sends: null
     property Item dragHost: null
-    readonly property var insertInfo: inserts !== null && !isBus && track < inserts.strips.length
-                                      ? inserts.strips[track] : null
-    readonly property alias insertColumn: insertColumn
+    // The InsertModel row: the track's, or for the Master the last one.
+    readonly property int insertStrip: inserts === null ? -1 : isBus ? inserts.strips.length - 1 : track
+    readonly property var insertInfo: insertStrip >= 0 && insertStrip < inserts.strips.length
+                                      ? inserts.strips[insertStrip] : null
+    readonly property alias insertColumn: sections.insertColumn
 
     readonly property bool isBus: track < 0
     readonly property bool armed: !isBus && shell.engineAlive && shell.armed[track] === true
@@ -107,6 +114,33 @@ Rectangle {
     readonly property color groupColour: Theme.paletteColour((groupIndex * 5 + 3) % 16)
     // Another track's solo silences this one; a console shows that, so does
     // this. SessionModel applies the engine's rule, solo safe included.
+    // The Master's output pair (IoSetupModel, SetMonitorBus): a click takes
+    // the next pair no output path plays on; a refusal is a held notice.
+    property IoSetupModel io: null
+    // The input button was clicked: the window draws the input list under it.
+    signal inputPickRequested(Item at, int row)
+    // A drag of the name strip, at `x` in the strip's parent: the Mix window
+    // draws the drop line and moves the tracks on release.
+    signal nameDragged(real x)
+    signal nameDropped()
+    readonly property var masterPairs: io !== null && isBus ? io.pairs : []
+    readonly property string masterPairText: {
+        for (let i = 0; i < masterPairs.length; ++i) {
+            if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) return masterPairs[i].text
+        }
+        return io !== null ? "Out " + (io.masterPair + 1) + "-" + (io.masterPair + 2) : "Out 1-2"
+    }
+    function nextMasterPair() {
+        const n = masterPairs.length
+        let at = 0
+        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) at = i
+        for (let k = 1; k <= n; ++k) {
+            const p = masterPairs[(at + k) % n]
+            if (p.width !== 2) continue
+            if (!p.taken || p.pair === io.masterPair) { io.setMasterPair(p.pair); return }
+        }
+    }
+    readonly property bool implicitlySoloed: !isBus && session.implicitSolos[track] === true
     readonly property bool implicitlyMuted: !isBus && session.implicitMutes[track] === true
     // R, I, S and M share the strip's width: eighteen tracks across a
     // laptop screen leave about 70 px a strip.
@@ -134,16 +168,16 @@ Rectangle {
     readonly property real sendsFull: sends === null || !viewSends ? 0 : 5 * Theme.insertSlotHeight + 4
     readonly property real minSection: insertCount === 0 ? 0
         : Math.min(insertCount, Theme.stripMinSlots) * Theme.insertSlotHeight + 2 + 12
-    readonly property real outputRow: viewIO ? 16 + Theme.space2 : 0
+    readonly property real outputRow: viewIO ? 16 : 0
     readonly property real room: height - (Theme.space2 + top.height) - 2 * Theme.space2
                                  - faderFloor - (Theme.space3 + Theme.space2)
-                                 - outputRow - (18 + Theme.space2 + 22 + Theme.space1)
+                                 - outputRow - sections.chrome - (18 + Theme.space2 + 22 + Theme.space1)
     readonly property real sendsHeight: sendsFull
     // Both banks collapsed with a plugin in one: the area is only the "+N" chip's row.
     readonly property real insertsHeight: inserts === null ? 0
         : insertCount === 0 ? (hiddenInserts > 0 ? 12 : 0)
         : Math.min(insertsFull, Math.max(minSection, room - sendsHeight))
-    readonly property alias insertFrame: insertFrame
+    readonly property alias insertFrame: sections.insertFrame
     // Plugins in a collapsed insert bank, said on the strip ("+N").
     readonly property int hiddenInserts: {
         if (insertInfo === null) return 0
@@ -239,9 +273,23 @@ Rectangle {
             }
         }
 
-        Text {
+        // Where a console reads "input": the track's real input, a click
+        // picks another. Without the I/O model the old slot number stays.
+        TrackInputButton {
+            objectName: strip.isBus ? "" : "stripInput" + strip.track
+            visible: !strip.isBus && strip.io !== null && info !== null && info.audio === true
             anchors.horizontalCenter: parent.horizontalCenter
-            text: strip.isBus ? "Out 1-2" : "In " + (strip.track + 1)
+            width: parent.width - 2 * Theme.space2
+            implicitHeight: 18
+            io: strip.io
+            row: strip.track
+            onPickRequested: (at, r) => strip.inputPickRequested(at, r)
+        }
+        Text {
+            // The Master has no input; its Out pair is shown once, at the bottom.
+            visible: !strip.isBus && strip.io === null
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: "In " + (strip.track + 1)
             color: strip.selected ? Theme.textSecondary : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
@@ -275,7 +323,8 @@ Rectangle {
             }
         }
 
-        // Pan: a bar filled from the centre toward the side it leans.
+        // Pan: a bar filled from the centre toward the side it leans. A
+        // stereo strip reads it as a balance: centre detent and L / R marks.
         Item {
             visible: strip.hasPan
             anchors.horizontalCenter: parent.horizontalCenter
@@ -297,6 +346,20 @@ Rectangle {
                 }
                 Rectangle { x: panTrack.width / 2; width: 1; height: parent.height; color: Theme.textTertiary }
             }
+            Item {
+                objectName: strip.stereo ? "balanceMarks" + strip.track : ""
+                visible: strip.stereo
+                anchors.fill: parent
+                Rectangle { x: parent.width / 2; width: 2; height: 12; color: Theme.textSecondary }
+                Text {
+                    anchors { left: parent.left; bottom: parent.bottom }
+                    text: "L"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
+                }
+                Text {
+                    anchors { right: parent.right; bottom: parent.bottom }
+                    text: "R"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
+                }
+            }
             ValueField {
                 id: panField
                 objectName: strip.isBus ? "" : "panValue" + strip.track
@@ -310,12 +373,12 @@ Rectangle {
                 editable: strip.mixer !== null
                 onSubmitted: (t) => { if (strip.mixer.setPanText(strip.track, t)) panField.finish() }
             }
-            // The bar and the space around it; the value below is a field.
             MouseArea {
                 objectName: strip.isBus ? "" : "panArea" + strip.track
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: 14
                 property real lastX: 0
+                property bool holding: false
                 onPressed: (m) => {
                     lastX = m.x
                     if (m.modifiers & Qt.AltModifier) {
@@ -325,10 +388,22 @@ Rectangle {
                         strip.mixer.beginPan(strip.track)
                     }
                 }
-                property bool holding: false
                 function finish() {
                     if (holding) strip.mixer.endPan(strip.track)
                     holding = false
+                }
+                // The wheel over the pan moves the pan and never the window.
+                onWheel: (w) => {
+                    const dx = w.angleDelta.y / 120 * 4
+                    if (dx === 0) return
+                    const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                    if (strip.mixer !== null) {
+                        strip.mixer.beginPan(strip.track)
+                        strip.mixer.panDrag(strip.track, dx, width, fine)
+                        strip.mixer.endPan(strip.track)
+                    } else {
+                        strip.session.panDrag(strip.track, dx, width)
+                    }
                 }
                 onReleased: finish()
                 onCanceled: finish()
@@ -352,10 +427,12 @@ Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 2
             visible: !strip.isBus
-            SButton {
+            RecordArmButton {
                 objectName: strip.isBus ? "" : "stripArm" + strip.track
-                text: "R"; implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
-                active: strip.armed; activeColour: Theme.record
+                implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
+                armed: strip.armed
+                safe: !strip.isBus && strip.session.recordSafes[strip.track] === true
+                padlockName: strip.isBus ? "" : "stripRecordSafe" + strip.track
                 available: strip.shell.engineAlive
                 onClicked: (m) => strip.shell.armClick(strip.track, m.modifiers,
                                                        strip.session.selectedTracksFor(strip.track))
@@ -370,6 +447,7 @@ Rectangle {
                 objectName: "solo" + strip.track
                 implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
                 soloed: strip.soloed
+                implicit: strip.implicitlySoloed
                 safe: strip.soloSafe
                 padlockName: strip.isBus ? "" : "soloSafe" + strip.track
                 onClicked: (m) => {
@@ -407,114 +485,11 @@ Rectangle {
         }
     }
 
-    // --- inserts A to J, and the chain's delay ---
-    Item {
-        id: insertArea
-        objectName: strip.isBus ? "" : "inserts" + strip.track
-        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space2
-                  leftMargin: Theme.space1; rightMargin: Theme.space1 }
-        // The same on the bus (no inserts), which keeps its fader level with the tracks'.
-        height: strip.insertsHeight
-        visible: strip.inserts !== null && (strip.insertCount > 0 || strip.hiddenInserts > 0)
-
-        ScrollFrame {
-            id: insertFrame
-            contentHeight: insertColumn.height
-            objectName: strip.isBus ? "" : "insertFrame" + strip.track
-            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: delay.top }
-            Column {
-                id: insertColumn
-                width: parent.width
-                spacing: 1
-                visible: !strip.isBus
-                Repeater {
-                    model: strip.isBus || strip.inserts === null ? 0 : strip.insertCount
-                    InsertSlot {
-                        required property int index
-                        width: insertColumn.width
-                        inserts: strip.inserts
-                        dragHost: strip.dragHost
-                        track: strip.track
-                        slot: strip.firstInsert + index
-                        info: strip.insertInfo !== null ? strip.insertInfo.slots[slot]
-                                                        : ({ present: false, letter: String.fromCharCode(65 + slot) })
-                    }
-                }
-            }
-        }
-        Text {
-            id: delay
-            objectName: strip.isBus ? "" : "delay" + strip.track
-            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-            height: 12
-            visible: !strip.isBus
-            text: strip.insertInfo !== null ? strip.insertInfo.latencyText : ""
-            color: strip.insertInfo !== null && strip.insertInfo.latency > 0 ? Theme.textSecondary : Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
-        }
-        // A collapsed bank with a plugin in it says so.
-        Text {
-            objectName: strip.isBus ? "" : "insertsMore" + strip.track
-            anchors { right: parent.right; bottom: parent.bottom }
-            height: 12
-            visible: !strip.isBus && strip.hiddenInserts > 0
-            text: "+" + strip.hiddenInserts
-            color: Theme.accent
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold
-                   features: { "tnum": 1 } }
-        }
-    }
-
-    // --- sends: five of A to J ---
-    Item {
-        id: sendArea
-        objectName: strip.isBus ? "" : "sends" + strip.track
-        anchors { left: parent.left; right: parent.right; top: insertArea.bottom; topMargin: strip.sends === null ? 0 : Theme.space2
-                  leftMargin: Theme.space1; rightMargin: Theme.space1 }
-        height: strip.sendsHeight
-        visible: strip.sends !== null && strip.viewSends
-        readonly property var info: strip.sends !== null && !strip.isBus && strip.track < strip.sends.strips.length
-                                    ? strip.sends.strips[strip.track] : null
-
-        ScrollFrame {
-            anchors.fill: parent
-            objectName: strip.isBus ? "" : "sendFrame" + strip.track
-            contentHeight: 5 * Theme.insertSlotHeight + 4
-            Column {
-                width: parent.width
-                spacing: 1
-                visible: !strip.isBus && sendArea.info !== null && sendArea.info.sends
-                Repeater {
-                    model: strip.isBus || strip.sends === null ? 0 : 5
-                    SendSlot {
-                        required property int index
-                        width: sendArea.width
-                        sends: strip.sends
-                        stripIndex: strip.track
-                        slot: strip.sends.bank + index
-                        info: sendArea.info !== null ? sendArea.info.slots[strip.sends.bank + index]
-                                                     : ({ present: false, letter: String.fromCharCode(65 + strip.sends.bank + index) })
-                    }
-                }
-            }
-        }
-    }
-
-    // --- output (ADR-0024): where the fader feeds; the Master's is its device ---
-    SButton {
-        id: outputButton
-        objectName: strip.isBus ? "masterOutput" : "output" + strip.track
-        readonly property var info: strip.sends !== null && !strip.isBus && strip.track < strip.sends.strips.length
-                                    ? strip.sends.strips[strip.track] : null
-        anchors { left: parent.left; right: parent.right; top: sendArea.bottom
-                  topMargin: strip.viewIO ? Theme.space2 : 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
-        implicitHeight: strip.viewIO ? 16 : 0
-        visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
-        bold: false
-        fontPx: Theme.textCaption
-        text: strip.isBus ? "Out" : info !== null ? info.output : ""
-        available: !strip.isBus
-        onClicked: strip.sends.openOutputChooser(strip.track)
+    StripSections {
+        id: sections
+        strip: strip
+        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space1 }
+        height: implicitHeight
     }
 
     // --- fader and meter ---
@@ -523,7 +498,7 @@ Rectangle {
         objectName: strip.isBus ? "busFaderZone" : "faderZone" + strip.track
         anchors {
             left: parent.left; right: parent.right
-            top: outputButton.bottom; bottom: readout.top
+            top: sections.bottom; bottom: readout.top
             topMargin: Theme.space3; bottomMargin: Theme.space2
         }
         readonly property real capH: 26
@@ -603,6 +578,19 @@ Rectangle {
                 if (riding) strip.mixer.ride(strip.track, m.y - lastY, faderArea.travel, fine)
                 else strip.session.faderDrag(strip.track, m.y - lastY, faderArea.travel, fine)
                 lastY = m.y
+            }
+            // The wheel over the fader moves the fader and never the window.
+            onWheel: (w) => {
+                const dy = -w.angleDelta.y / 120 * 4
+                if (dy === 0) return
+                const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                if (strip.mixer !== null) {
+                    strip.mixer.beginRide(strip.track)
+                    strip.mixer.ride(strip.track, dy, faderArea.travel, fine)
+                    strip.mixer.endRide(strip.track)
+                } else {
+                    strip.session.faderDrag(strip.track, dy, faderArea.travel, fine)
+                }
             }
             function finish() {
                 if (riding) strip.mixer.endRide(strip.track)
@@ -699,7 +687,17 @@ Rectangle {
             objectName: strip.isBus ? "" : "stripName" + strip.track
             anchors.fill: parent
             enabled: !strip.isBus
-            onClicked: strip.session.selectTrack(strip.track)
+            property real pressX: 0
+            property bool dragged: false
+            onPressed: (mouse) => { pressX = mouse.x; dragged = false }
+            onPositionChanged: (mouse) => {
+                if (!dragged && Math.abs(mouse.x - pressX) < 6) return
+                dragged = true
+                strip.nameDragged(mapToItem(strip.parent, mouse.x, 0).x)
+            }
+            onReleased: if (dragged) strip.nameDropped()
+            // Pro Tools' name click: Shift extends, Ctrl toggles.
+            onClicked: (mouse) => { if (!dragged) strip.session.clickTrack(strip.track, mouse.modifiers) }
             // As on the Edit window's track name: a double-click renames.
             onDoubleClicked: strip.shell.invoke("track.rename", strip.track)
         }

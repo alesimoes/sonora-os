@@ -60,6 +60,12 @@ bool HostProcess::read_telemetry(uint32_t instance, plugin::TelemetrySnapshot& o
     return block != nullptr && block->read(out);
 }
 
+plugin::TelemetryBlock* HostProcess::telemetry_block(uint32_t instance) {
+    if (!telemetry_region_ || instance >= telemetry_instances_) return nullptr;
+    void* base = telemetry_region_->writable_data();
+    return base != nullptr ? plugin::telemetry_block(base, instance) : nullptr;
+}
+
 HostProcess::~HostProcess() {
     // On the control thread, so never stop()'s 2 s Shutdown grace (#191
     // review): one SIGKILL and a bounded reap. A child the kill has not
@@ -121,20 +127,23 @@ bool HostProcess::stopped(uint64_t now_ms, uint64_t grace_ms) {
     // The signal only: running() reaps it on a later call, so a child slow
     // to die (D state on a slow stick) never holds the control thread (M5
     // on #80).
-    if (stop_requested_ms_ != 0 && now_ms - stop_requested_ms_ >= grace_ms) child_->kill();
+    if (stop_requested_ms_ != 0 && now_ms - stop_requested_ms_ >= grace_ms) signal_kill();
     return !child_->running();
 }
 
 void HostProcess::signal_kill() {
-    if (child_ && child_->running()) child_->kill();
+    if (!child_ || !child_->running()) return;
+    kill_signalled_ = true;
+    child_->kill();
 }
 
 bool HostProcess::refresh_latency() {
     if (!header_) return false;
-    header_->latency_generation.load(std::memory_order_acquire);
+    const uint32_t generation = header_->latency_generation.load(std::memory_order_acquire);
     const uint32_t l = plugin::checked_latency(header_->latency_frames.load(std::memory_order_relaxed));
-    if (l == plugin::kLatencyInvalid || l == latency_) return false;
+    if (l == plugin::kLatencyInvalid || (l == latency_ && generation == latency_generation_)) return false;
     latency_ = l;
+    latency_generation_ = generation;
     return true;
 }
 
@@ -188,7 +197,7 @@ HostProcess::Startup HostProcess::poll_startup(uint64_t now_ms, std::string& err
     // tables: both, before the chain is bound (host_control.h, "Ordering").
     if (state == plugin::HostState::Ready && loaded_seen_) {
         // Contracts/plugin, "Latency": generation (acquire) before the figure.
-        h.latency_generation.load(std::memory_order_acquire);
+        latency_generation_ = h.latency_generation.load(std::memory_order_acquire);
         latency_ = plugin::checked_latency(h.latency_frames.load(std::memory_order_relaxed));
         if (latency_ == plugin::kLatencyInvalid) return fail(name + ": reported an implausible latency", true);
         last_beat_ = h.heartbeat.load(std::memory_order_relaxed);
@@ -539,11 +548,42 @@ bool HostProcess::pump(uint64_t now_ms) {
     if (!protocol_fault_.empty()) return false;
     if (r == pc::Io::Error) return fault(error.empty() ? "a frame out of place" : error);
     if (r == pc::Io::Closed || f == pc::Io::Closed) ctl_closed_ = true;
+    std::string overdue;
+    if (reply_overdue(now_ms, overdue)) return fault(overdue);
     // M1: a message half received that stopped growing pins engine memory.
     if (link_.stalled(now_ns, uint64_t(pc::kStalledMessageMs) * 1'000'000ull)) {
         return fault("a message half received for " + std::to_string(pc::kStalledMessageMs) + " ms (M1)");
     }
     return true;
+}
+
+bool HostProcess::reply_overdue(uint64_t now_ms, std::string& why) {
+    // The bound runs from the first pump after the send, which is what
+    // queued it on the socket: send() is not given the time. GetState's
+    // bound is the control server's (its own deadlines, by request).
+    for (auto& entry : outstanding_) {
+        Outstanding& o = entry.second;
+        int bound_ms = 0;
+        const char* reply = nullptr;
+        if (o.reply == plugin::control::Type::Reconfigured) {
+            bound_ms = plugin::control::kReconfigureTimeoutMs;
+            reply = "no Reconfigured";
+        } else if (o.reply == plugin::control::Type::EditorOpened) {
+            // A host that never answers OpenEditor would leave the editor
+            // Opening for ever (host_control.h, timeouts: kReplyTimeoutMs).
+            bound_ms = plugin::control::kReplyTimeoutMs;
+            reply = "no answer to OpenEditor";
+        } else {
+            continue;
+        }
+        if (o.deadline_ms == 0) {
+            o.deadline_ms = now_ms + uint64_t(bound_ms);
+        } else if (now_ms > o.deadline_ms) {
+            why = std::string(reply) + " within " + std::to_string(bound_ms) + " ms";
+            return true;
+        }
+    }
+    return false;
 }
 
 std::vector<std::string> HostProcess::take_messages() {
@@ -635,9 +675,13 @@ void HostProcess::watch(std::vector<HostWatch>& out) {
     if (!child_ || !child_->running()) return;
     if (child_->exit_handle() >= 0) out.push_back({child_->exit_handle(), false});
     // A host that broke the contract is pumped no more (pump() returns at
-    // once), so its socket would stay writable with nobody writing.
-    if (ctl_ && !ctl_closed_ && protocol_fault_.empty() && link_.wants_write())
-        out.push_back({ctl_->native_handle(), true});
+    // once), so its socket would stay ready with nobody reading or writing.
+    if (!ctl_ || ctl_closed_ || !protocol_fault_.empty()) return;
+    // ADR-0213: the socket is listed only because every holder pumps it on
+    // the turn after the wake. A gesture wakes that turn; a dying host is
+    // reaped through its exit handle, its unread datagrams left alone.
+    if (!kill_signalled_) out.push_back({ctl_->native_handle(), false});
+    if (link_.wants_write()) out.push_back({ctl_->native_handle(), true});
 }
 
 std::string HostProcess::exit_text() {
@@ -1075,8 +1119,11 @@ void SupervisedChain::poll_parked(uint64_t now_ms) {
     if (starting_) let_go(std::move(starting_), now_ms, true);
     for (HostProcess* h : {current_.get(), retiring_.get()}) {
         // A broken contract is killed as poll() would; its slot plays
-        // silent in the plans that still name it.
-        if (h && !h->pump(now_ms)) h->signal_kill();
+        // silent in the plans that still name it, with no excuse left.
+        if (h && !h->pump(now_ms)) {
+            h->signal_kill();
+            sup_.client().end_excuse(h == current_.get() ? slot_ : retiring_slot_);
+        }
     }
     reap_let_go(now_ms);
     (void)take_host_messages();
@@ -1153,6 +1200,7 @@ InsertChainRef SupervisedChain::node() const {
     r.node_state = node_;
     r.channels = spec_.channels;
     r.key_channels = spec_.key_channels;
+    r.latency_generation = current_ ? current_->latency_generation() : 0;
     return r;
 }
 
@@ -1231,6 +1279,9 @@ SupervisedChain::Event SupervisedChain::replace(uint64_t now_ms, const std::stri
     // running() reaps it later, or let_go() once its slot is retired.
     removed_seen_ = false;
     current_->signal_kill();
+    // A Reconfigure's excuse ends with the kill (host_control.h): the
+    // slot's silence from here is a dead host's, counted toward removal.
+    sup_.client().end_excuse(slot_);
     while (!restart_times_.empty() && now_ms - restart_times_.front() > sup_.config().restart_window_ms)
         restart_times_.pop_front();
     if (restart_times_.size() >= sup_.config().max_restarts) {

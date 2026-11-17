@@ -36,6 +36,21 @@ add_executable(test_plugin_client tests/test_plugin_client.cpp)
 target_link_libraries(test_plugin_client PRIVATE sonora_plugin_client sonora_platform)
 add_test(NAME plugin_client COMMAND test_plugin_client)
 
+# The Reconfigure excuse (host_control.h, rt-engineer M4 on PR #51): the
+# audio thread's half on any OS; the kill at kReconfigureTimeoutMs and the
+# answered request against this binary as its own scripted host, on Linux
+# (pidfd, sealed memfd regions, /proc/self/exe). The 10 s bound is passed
+# as now_ms, never waited for.
+add_executable(test_plugin_client_excused tests/test_plugin_client_excused.cpp)
+target_link_libraries(test_plugin_client_excused PRIVATE sonora_plugin_client sonora_platform)
+add_test(NAME plugin_client_excused COMMAND test_plugin_client_excused)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  foreach(scenario timeout answered editor_timeout)
+    add_test(NAME plugin_client_excused_${scenario} COMMAND test_plugin_client_excused ${scenario})
+    set_tests_properties(plugin_client_excused_${scenario} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
+  endforeach()
+endif()
+
 # A3: nothing in common/platform but wake_all is reachable from the audio
 # thread, checked on the objects with nm, BEFORE any SONORA_RT caller of
 # wake_all lands (ADR-0012 Consequences).
@@ -106,6 +121,18 @@ if(SONORA_RTSAN)
 else()
   message(STATUS "engine/plugin_client: not a SONORA_RTSAN build; the RTSan check of "
                  "wake_all (ADR-0012 Unverified 10) runs in tools/build-rtsan.sh")
+endif()
+
+# ADR-0213: what the control thread's WaitSet lists for each host socket.
+# The binary is its own scripted host, so it needs no plugin and no lilv;
+# Linux only (pidfd, sealed memfd regions, /proc/self/exe).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(test_plugin_client_host_watch tests/test_plugin_client_host_watch.cpp)
+  target_link_libraries(test_plugin_client_host_watch PRIVATE sonora_plugin_client sonora_platform)
+  foreach(scenario gesture parked_unread)
+    add_test(NAME plugin_client_host_watch_${scenario} COMMAND test_plugin_client_host_watch ${scenario})
+    set_tests_properties(plugin_client_host_watch_${scenario} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
+  endforeach()
 endif()
 
 # End to end: drivers/fake drives the callback, the supervisor starts the

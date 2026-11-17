@@ -768,8 +768,13 @@ int test_profile_paths() {
     } else {
         qunsetenv("XDG_CONFIG_HOME");
     }
-    CHECK(from_relative == (std::filesystem::path(home) / ".config" / "sonora" / "keymap").string());
-    CHECK(from_absolute == (std::filesystem::path(home) / "xdg" / "sonora" / "keymap").string());
+    // generic_string: Qt hands back "C:/x/xdg" and std::filesystem appends
+    // with "\\" on Windows, so the same path differs in its separators.
+    const auto same = [](const std::string& got, const std::filesystem::path& want) {
+        return std::filesystem::path(got).generic_string() == want.generic_string();
+    };
+    CHECK(same(from_relative, std::filesystem::path(home) / ".config" / "sonora" / "keymap"));
+    CHECK(same(from_absolute, std::filesystem::path(home) / "xdg" / "sonora" / "keymap"));
     return 0;
 }
 

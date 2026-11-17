@@ -5,6 +5,7 @@
 // reach the engine as mix.bounce's argument; progress shows while it runs;
 // how it ended is a held notice in the footer, not the status line, until the
 // window's Dismiss puts it away; a refusal is held in the window.
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -21,6 +22,7 @@
 #include "shell_model.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/fake_engine.h"
+#include "sonora/api/stems.h"
 #include "timeline_document.h"
 
 using namespace sonora;
@@ -48,9 +50,37 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
     return nullptr;
 }
 
+int g_qml_errors = 0;
+
+void count_qml_errors(QtMsgType type, const QMessageLogContext& ctx, const QString& msg) {
+    if (msg.contains(QStringLiteral("ReferenceError")) || msg.contains(QStringLiteral("TypeError"))) {
+        ++g_qml_errors;
+    }
+    // Keep the default output so a failure shows what the QML said.
+    qt_message_output(type, ctx, msg);
+}
+
+// Positioners and bindings re-lay out from queued events, so after a change
+// the item can still be where it was a moment ago. A click goes to the
+// centre once it is visible, enabled and has stayed put over two passes of
+// the event loop: progress on the scene, not a delay.
+QPoint settled_centre(QQuickItem* item) {
+    QPoint last(-1, -1);
+    int stable = 0;
+    QPoint now;
+    QTest::qWaitFor([&]() {
+        QCoreApplication::sendPostedEvents(nullptr, 0);
+        QCoreApplication::processEvents();
+        now = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
+        stable = (now == last && item->isVisible() && item->isEnabled()) ? stable + 1 : 0;
+        last = now;
+        return stable >= 2;
+    });
+    return now;
+}
+
 void click(QQuickView& view, QQuickItem* item) {
-    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
-                      item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(item));
 }
 
 QString text_of(QQuickItem* root, const char* name) {
@@ -72,9 +102,11 @@ int bounce_window_over_the_fake_engine() {
     SyntheticPeakSource peaks(kRate, 120.0);
     SessionModel session(doc, peaks, true);
     std::string sent_argument;
+    std::string sent_stems;
     KeyRouter router(map, engine.info().implemented_commands,
                      [&](const std::string& c, const CommandContext& ctx) {
                          if (c == "mix.bounce") sent_argument = ctx.argument;
+                         if (c == "mix.stems") sent_stems = ctx.argument;
                          return engine.send(c, ctx);
                      });
     session.installCommands(router.local());
@@ -85,7 +117,13 @@ int bounce_window_over_the_fake_engine() {
     const int base = model.notices().size();   // what the shell holds already
 
     QQuickView view;
-    view.resize(1280, 720);
+    // The root follows the view, as in the application (main.cpp). The Bounce
+    // window with its Stems section is taller than Main.qml's 1280x720: left
+    // at that size the footer and the toast stack above it stand across the
+    // window, and a held toast takes the click meant for a stems button
+    // wherever the font's metrics put that button under it (Inter, on CI).
+    view.setResizeMode(QQuickView::SizeRootObjectToView);
+    view.resize(1280, 1100);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
@@ -94,6 +132,10 @@ int bounce_window_over_the_fake_engine() {
     view.show();
     CHECK(QTest::qWaitForWindowExposed(&view));
     QQuickItem* root = view.rootObject();
+    CHECK(root->height() == 1100);
+    // The whole Bounce window is above the toast stack's floor.
+    CHECK(named(root, QStringLiteral("bounceLoader"))->y() + named(root, QStringLiteral("bounceWindow"))->height()
+          < root->height());
 
     // File > Bounce Mix… opens it.
     QQuickItem* win = named(root, QStringLiteral("bounceWindow"));
@@ -145,7 +187,7 @@ int bounce_window_over_the_fake_engine() {
     CHECK(model.notices().size() == base + 1 && model.notices().last().startsWith(QStringLiteral("Bounced to ")));
     CHECK(!model.statusText().contains(QStringLiteral("Bounced")));
     QQuickItem* result = named(win, QStringLiteral("bounceResult"));
-    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.wav")));
+    CHECK(result->isVisible() && text_of(win, "bounceResult").contains(QStringLiteral("Bounce_01.aiff")));
     QTest::qWait(2700);
     model.tick();
     CHECK(model.notices().size() == base + 1);
@@ -184,8 +226,150 @@ int bounce_window_over_the_fake_engine() {
     CHECK(model.bounceRefusal().isEmpty());
     CHECK(engine.send("mix.bounce_cancel", none) != 0);
 
-    click(view, named(win, QStringLiteral("bounceClose")));
+    // Export Stems: the section is there, the checked tracks are the ids sent.
+    model.tick();   // the cancel sent straight to the engine above
+    CHECK(model.stemsAvailable() && !model.bounceRunning());
+    CHECK(named(win, QStringLiteral("stemsStart"))->isVisible());
+    // The bounce above left the window on real time, where stems are refused.
+    click(view, named(win, QStringLiteral("bounceOffline")));
+    click(view, named(win, QStringLiteral("stemsTrack_1")));   // leave track 1 out
+    click(view, named(win, QStringLiteral("bounceFile_wav")));
+    named(win, QStringLiteral("bounceName"))->setProperty("text", QStringLiteral("Mix"));
+    sent_stems.clear();
+    click(view, named(win, QStringLiteral("stemsStart")));
+    api::StemsOptions stems;
+    CHECK(api::parse_stems_argument(sent_stems, stems, why));
+    CHECK(stems.by == api::StemsBy::Track && stems.base.name == "Mix");
+    CHECK(stems.base.file == api::BounceFile::Wav && stems.base.mode == api::BounceMode::Offline);
+    CHECK(stems.tracks.size() == 3);
+    for (const uint64_t id : stems.tracks) CHECK(id != session.trackIdAt(1));
+    model.tick();
+    CHECK(model.bounceRunning());
+    model.tick();
+    // Done names the folder and the files, held until dismissed.
+    CHECK(model.notices().size() == base + 1);
+    const QString done = model.notices().last();
+    CHECK(done.contains(QStringLiteral("Bounced Files/Mix Stems")) && done.contains(QStringLiteral("3 files")));
+    CHECK(text_of(win, "bounceResult").contains(QStringLiteral("Mix Stems")));
+    QTest::qWait(2700);
+    model.tick();
+    CHECK(model.notices().size() == base + 1);
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+    CHECK(model.notices().size() == base);
+
+    // Real time is refused, loudly and held; the button is off in the window.
+    model.startStems(true, QStringLiteral("output"), {}, QStringLiteral("bwf"), 24, 0,
+                     QStringLiteral("auto"), QString());
+    model.tick();
+    CHECK(model.bounceRefusal().contains(QStringLiteral("offline only")));
+    CHECK(named(win, QStringLiteral("bounceRefusal"))->isVisible());
+    click(view, named(win, QStringLiteral("bounceRealTime")));
+    CHECK(named(win, QStringLiteral("stemsRealTimeNote"))->isVisible());
+    CHECK(!named(win, QStringLiteral("stemsStart"))->property("available").toBool());
+    click(view, named(win, QStringLiteral("bounceOffline")));
+
+    // Cancel reuses mix.bounce_cancel.
+    model.startStems(false, QStringLiteral("output"), {}, QStringLiteral("bwf"), 24, 0,
+                     QStringLiteral("auto"), QString());
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceCancel")));
+    model.tick();
+    CHECK(model.bounceState() == static_cast<int>(api::BounceState::Cancelled));
+    CHECK(model.notices().last().startsWith(QStringLiteral("Stems stopped")));
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+
+    // Opus and Ogg (ADR-0182): a bitrate row instead of depth, rate and
+    // dither; the window's 44.1k left from above is not sent with them.
+    CHECK(!named(win, QStringLiteral("bounceBitrate"))->isVisible());
+    click(view, named(win, QStringLiteral("bounceFile_opus")));
+    CHECK(named(win, QStringLiteral("bounceBitrate"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceDepth"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceRate_44100"))->isVisible());
+    CHECK(!named(win, QStringLiteral("bounceDither_auto"))->isVisible());
+    CHECK(text_of(win, "bounceFileHelp").contains(QStringLiteral("48 kHz")));
+    named(win, QStringLiteral("bounceName"))->setProperty("text", QString());
+    sent_argument.clear();
+    click(view, named(win, QStringLiteral("bounceStart")));
+    CHECK(sent_argument.find("file=opus") != std::string::npos);
+    CHECK(sent_argument.find("bitrate=128") != std::string::npos);
+    CHECK(api::parse_bounce_argument(sent_argument, sent, why));
+    CHECK(sent.file == api::BounceFile::Opus && sent.bitrate_kbps == 128 && sent.sample_rate == 0);
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+    // Called with no bitrate, as an older caller does: the default is sent.
+    sent_argument.clear();
+    model.startBounce(false, QStringLiteral("opus"), 16, 96000, QStringLiteral("shaped"), false,
+                      -16.0, QString());
+    CHECK(sent_argument.find("file=opus") != std::string::npos);
+    CHECK(sent_argument.find("bitrate=128") != std::string::npos);
+    CHECK(api::parse_bounce_argument(sent_argument, sent, why));
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+    // Stems take the same words: Ogg at 192 kb/s is not a BWF.
+    click(view, named(win, QStringLiteral("bounceFile_ogg")));
+    click(view, named(win, QStringLiteral("bounceKbps_192")));
+    sent_stems.clear();
+    click(view, named(win, QStringLiteral("stemsStart")));
+    CHECK(api::parse_stems_argument(sent_stems, stems, why));
+    CHECK(stems.base.file == api::BounceFile::Ogg && stems.base.bitrate_kbps == 192);
+    model.tick();
+    model.tick();
+    click(view, named(win, QStringLiteral("bounceDismiss")));
+
+    QQuickItem* close = named(win, QStringLiteral("bounceClose"));
+    click(view, close);
+    if (session.bounceOpen() || win->isVisible()) {
+        // Flaky on CI (not reproduced locally): say what the scene looked like.
+        const QPointF centre = close->mapToScene(QPointF(close->width() / 2, close->height() / 2));
+        std::fprintf(stderr,
+                     "close click did not close: bounceOpen=%d winVisible=%d closeVisible=%d closeEnabled=%d "
+                     "closeAt=%.1f,%.1f view=%dx%d bounceResult='%s' bounceRunning=%d\n",
+                     int(session.bounceOpen()), int(win->isVisible()), int(close->isVisible()),
+                     int(close->isEnabled()), centre.x(), centre.y(), view.width(), view.height(),
+                     qPrintable(model.bounceResult()), int(model.bounceRunning()));
+    }
     CHECK(!session.bounceOpen() && !win->isVisible());
+    return 0;
+}
+
+// An engine that does not list the capability: no Stems section.
+int stems_hidden_without_the_capability() {
+    api::testing::FakeEngine::Config cfg;
+    cfg.tracks = 2;
+    cfg.capabilities = {api::kCapabilityBounce};
+    api::testing::FakeEngine fake(cfg);
+    ControlAdapter engine(fake);
+    std::string err;
+    CHECK(engine.connect(err));
+    KeyMap map;
+    CHECK(KeyMap::load_file(std::string(SONORA_KEYMAP_DIR) + "/protools.json", map, err));
+    ModelDocument doc(make_empty_session(2, kRate));
+    SyntheticPeakSource peaks(kRate, 120.0);
+    SessionModel session(doc, peaks, true);
+    KeyRouter router(map, engine.info().implemented_commands,
+                     [&](const std::string& c, const CommandContext& ctx) {
+                         return engine.send(c, ctx);
+                     });
+    session.installCommands(router.local());
+    router.prepare(qt_device_chords(true));
+    ShellModel model(engine, router);
+    model.tick();
+    CHECK(model.bounceAvailable() && !model.stemsAvailable());
+    QQuickView view;
+    view.resize(1280, 720);
+    view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
+                               {QStringLiteral("session"), QVariant::fromValue(&session)}});
+    view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
+    CHECK(view.status() == QQuickView::Ready);
+    view.show();
+    CHECK(QTest::qWaitForWindowExposed(&view));
+    model.invoke(QStringLiteral("window.bounce"), -1);
+    QQuickItem* win = named(view.rootObject(), QStringLiteral("bounceWindow"));
+    CHECK(win != nullptr && win->isVisible());
+    CHECK(!named(win, QStringLiteral("stemsStart"))->isVisible());
+    CHECK(!named(win, QStringLiteral("stemsByTrack"))->isVisible());
     return 0;
 }
 
@@ -194,7 +378,13 @@ int bounce_window_over_the_fake_engine() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
+    qInstallMessageHandler(count_qml_errors);
     if (bounce_window_over_the_fake_engine()) return 1;
+    if (stems_hidden_without_the_capability()) return 1;
+    if (g_qml_errors != 0) {
+        std::fprintf(stderr, "QML raised %d ReferenceError/TypeError\n", g_qml_errors);
+        return 1;
+    }
     std::printf("ui bounce window: ok\n");
     return 0;
 }

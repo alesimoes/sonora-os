@@ -20,6 +20,26 @@
     },
     "numpad_4": "transport.toggle_loop",
     "ctrl+shift+l": "transport.toggle_loop",
+    "alt+k": {
+      "command": "transport.toggle_input_only",
+      "verified": false,
+      "comment": "Input Only Monitoring against Auto Input (ADR-0043, ADR-0129). Chord not confirmed against Avid's guide."
+    },
+    "ctrl+k": {
+      "command": "transport.toggle_pre_post_roll",
+      "verified": false,
+      "comment": "Pre/Post-Roll on/off (ADR-0043, ADR-0129). Chord not confirmed against Avid's guide."
+    },
+    "ctrl+shift+p": {
+      "command": "transport.toggle_quick_punch",
+      "verified": false,
+      "comment": "QuickPunch record mode on/off; Command+Shift+P in brain/research/protools-logic-key-bindings.md, Ctrl on this profile's modifier map (ADR-0043, ADR-0129)."
+    },
+    "ctrl+shift+t": {
+      "command": "track.toggle_track_punch",
+      "verified": false,
+      "comment": "TrackPunch on/off for the selected armed track (ADR-0043, ADR-0129); the header button is a later PR."
+    },
     "alt+l": {
       "command": "transport.toggle_loop_record",
       "verified": false,
@@ -29,6 +49,12 @@
       "command": "transport.toggle_click",
       "verified": false,
       "comment": "Click on/off, 7 on the numeric keypad in Transport mode. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "ctrl+alt+0": {
+      "command": "transport.varispeed",
+      "argument": "1",
+      "verified": false,
+      "comment": "Varispeed back to 100 %: our own chord, not a vendor default (ADR-0190). Other speeds are typed in the transport bar's varispeed field."
     },
     "numpad_8": {
       "command": "transport.toggle_count_off",
@@ -115,6 +141,11 @@
       "verified": false,
       "comment": "New Memory Location, Enter on the numeric keypad. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
     },
+    "ctrl+alt+o": {
+      "command": "window.loops",
+      "origin": "sonora",
+      "comment": "Ours. Pro Tools has no loop browser; this shows or hides the Loops window."
+    },
     "ctrl+numpad_5": {
       "command": "window.memory_locations",
       "verified": false,
@@ -126,6 +157,7 @@
       "comment": "Not listed in Avid's Shortcuts Guide; macOS convention."
     },
     "ctrl+b": "edit.clear",
+    "ctrl+f": "edit.fades",
     "ctrl+alt+w": {
       "command": "automation.write_selection",
       "origin": "sonora",
@@ -329,6 +361,16 @@
       "command": "track.new",
       "verified": false,
       "comment": "Track > New, Command+Shift+N: opens New Tracks, which asks how many. Not yet checked against Avid's guides in brain/research/protools-logic-key-bindings.md."
+    },
+    "ctrl+alt+shift+up": {
+      "command": "track.move_up",
+      "origin": "sonora",
+      "comment": "Track > Move Up: the selected track one row up. Pro Tools moves tracks by dragging their names and has no key for it."
+    },
+    "ctrl+alt+shift+down": {
+      "command": "track.move_down",
+      "origin": "sonora",
+      "comment": "Track > Move Down: the selected track one row down."
     },
     "ctrl+alt+up": {
       "command": "clip.gain_up",

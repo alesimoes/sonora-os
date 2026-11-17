@@ -25,7 +25,7 @@ branch, worktree and progress names and the root's history is untouched.
 import json
 import re
 
-from . import closed, queueimport
+from . import catalogue, closed, queueimport, remainder_park
 
 SUFFIX = ".rest"
 MAX_ROUNDS = 3
@@ -76,7 +76,10 @@ def _open_link(f):
 def next_id(store, fid):
     """The id the chain of fid continues with, or None."""
     links = chain(store, root_of(fid))
-    if not links or not links[0]["partial"] or links[0]["state"] != "merged":
+    # A closed root counts too (2026-11-14: drivers.sync.ltc was closed by
+    # closures with partial=1 and nothing tracked its rest).
+    if not links or not links[0]["partial"] \
+            or links[0]["state"] not in TERMINAL:
         return None
     tip = links[-1]
     if _open_link(tip) or (tip["state"] == "merged" and not tip["partial"]):
@@ -111,12 +114,24 @@ def _in_scope(store, f):
     return not queueimport.out_of_scope(" ".join([f["id"], *map(str, ids)]))
 
 
+def _parked_roots(store):
+    return remainder_park.roots(store)
+
+
+def parked(store, track=None):
+    """Roots parked for a hardware run (owner 2026-11-13: until the product
+    is complete), not offered until the parking is re-checked
+    (remainder_park.py)."""
+    return [root for root, _ in remainder_park.rows(store, track)]
+
+
 def continuable(store, track=None):
     """[{root, next, track, prs}] for the lead, oldest first PR first."""
     rows = []
+    held = _parked_roots(store)
     for f in store.features():
         if round_of(f["id"]) or (track and f["track"] != track) \
-                or not _in_scope(store, f):
+                or not _in_scope(store, f) or f["id"] in held:
             continue
         nid = next_id(store, f["id"])
         if nid:
@@ -129,7 +144,8 @@ def spent(store, track=None):
     """Roots still partial whose chain used every round: the owner's call."""
     out = []
     for f in store.features():
-        if round_of(f["id"]) or not f["partial"] or f["state"] != "merged" \
+        if round_of(f["id"]) or not f["partial"] \
+                or f["state"] not in TERMINAL \
                 or (track and f["track"] != track):
             continue
         links = chain(store, f["id"])
@@ -148,6 +164,8 @@ def target(store, fid):
         return None, None
     if store.get_feature(root) is None:
         return None, f"no feature {root} to continue"
+    if root in _parked_roots(store):
+        return None, f"{root} is parked for a hardware run"
     nid = next_id(store, fid)
     if nid and len(nid) > MAX_ID:
         return None, f"{nid} is longer than a feature id may be"
@@ -191,16 +209,26 @@ def plan_lines(flow, fid):
     nums = ", ".join(f"#{p}" for p in info.get("prs", [])) or "(PR unknown)"
     reads = sorted({f"planning/plans/{root}.md", f"planning/plans/{prev}.md"})
     adr = info.get("root_adr")
+    left = catalogue.open_parts(flow.store, root)
     return [
         f"REMAINDER (round {info.get('round')} of at most {MAX_ROUNDS}): "
-        f"{root} merged partially, its earlier part(s) as PR {nums}.",
+        f"{root} ended partially, its earlier part(s) as PR {nums}.",
         f"Read those PRs' bodies (`gh pr view N`) and {', '.join(reads)}; "
         "plan ONLY what is still open, never what already merged.",
-        f"Nothing left: write {flow.plan_file(fid)} with \"tasks\": [] and "
-        "the feature is marked complete (partial false).",
-        "What is left needs hardware or an owner decision: finish with "
-        "status blocked and `needs_owner` saying what the owner must decide; "
-        "it goes to waits_on_owner.",
+        *([f"Still open per planning/progress.json on main or the last "
+           f"closure: {left}"] if left else []),
+        f"Nothing left: write {flow.plan_file(fid)} with \"tasks\": [], "
+        "plus \"closure\": {\"item\": <the progress item id>, "
+        "\"open_parts\": []} citing the catalogue item you checked; the "
+        "feature is then marked complete (partial false). An empty plan "
+        "that leaves an open item uncited, or lists open parts, is "
+        "rejected.",
+        "Plan every part that can be built and tested without hardware, "
+        "even when a hardware run is also left, and name the hardware run "
+        "in pr.partial_reason. Only when NOTHING but an owner decision or a "
+        "hardware run is left: finish with status blocked, `needs_owner` "
+        "saying what the owner must decide, and a summary that lists each "
+        "open part.",
         "No new ADR number is reserved for a remainder: set adr and "
         f"reserved.adr to null and amend ADR-{adr:04d} as a file of a task."
         if adr else "No ADR number is reserved for a remainder: adr and "
@@ -228,6 +256,9 @@ def ingest(flow, fid):
         return flow.ingest_plan(fid)
     plan, err = flow._read_json(flow.plan_file(fid))
     if err is None and isinstance(plan, dict) and plan.get("tasks") == []:
+        errs = catalogue.empty_plan_errors(flow, fid, plan)
+        if errs:
+            return False, errs
         complete(flow.store, fid)
         closed.close_feature(flow.o, flow.store.get_feature(fid), EMPTY_WHY)
         return True, []

@@ -31,6 +31,7 @@ public:
         for (Slot& s : input_) s.read = false;
         for (Slot& s : post_) s.read = false;
         for (Slot& s : bus_) s.read = false;
+        for (Slot& s : aux_) s.read = false;
     }
 
     // False past the track count: the caller skips the meter rather than
@@ -70,6 +71,21 @@ public:
         return true;
     }
 
+    // An aux return's side (ADR-0244). Grown on first use: a session's
+    // buses come and go, and the GUI thread may allocate.
+    bool aux(EngineAdapter& e, std::size_t bus, std::size_t side, float& out) {
+        if (side > 1 || bus >= kMaxAux) return false;
+        if (aux_.size() <= bus * 2 + side) aux_.resize(bus * 2 + 2, Slot{});
+        Slot& s = aux_[bus * 2 + side];
+        if (!s.read) {
+            fill(s, e.take_aux_peak(static_cast<uint32_t>(bus), static_cast<uint32_t>(side)));
+        }
+        out = s.value;
+        return true;
+    }
+    // model::kMaxBuses.
+    static constexpr std::size_t kMaxAux = 256;
+
     // Input peaks as read this tick, for the live take; unread tracks hold 0.
     const std::vector<float>& input_values() {
         values_.resize(input_.size());
@@ -91,6 +107,7 @@ private:
     std::vector<Slot> post_;
     std::vector<float> values_;
     std::array<Slot, 2> bus_{};
+    std::vector<Slot> aux_;   // bus * 2 + side
 };
 
 }  // namespace sonora::ui

@@ -40,6 +40,8 @@ StatePublisher::StatePublisher(Session& session, const backend::AudioBackend* au
       input_connected_(new std::atomic<bool>[session.tracks().size()]),
       insert_flags_(new std::atomic<uint32_t>[session.tracks().size() * api::kInsertSlots]),
       insert_work_refused_(new std::atomic<uint32_t>[session.tracks().size() * api::kInsertSlots]),
+      insert_touches_unmapped_(new std::atomic<uint32_t>[session.tracks().size() * api::kInsertSlots]),
+      track_touches_lost_(new std::atomic<uint32_t>[session.tracks().size()]),
       track_latency_(new std::atomic<uint32_t>[session.tracks().size()]),
       track_shortfall_(new std::atomic<uint32_t>[session.tracks().size()]),
       tracks_(session.tracks().size()),
@@ -47,15 +49,21 @@ StatePublisher::StatePublisher(Session& session, const backend::AudioBackend* au
       post_peaks_(session.tracks().size() * api::kPostPeakSides, 0.0f),
       clips_(session.tracks().size(), 0),
       meters_(session.tracks().size() + 1),
-      nonfinite_seen_(session.tracks().size() + 1, 0) {
+      nonfinite_seen_(session.tracks().size() + 1, 0),
+      buses_(session.max_buses()),
+      bus_fields_(session.max_buses()),
+      aux_peaks_(std::size_t{session.max_buses()} * api::kPostPeakSides, 0.0f),
+      aux_nonfinite_seen_(session.max_buses(), 0) {
     for (std::size_t i = 0; i < session.tracks().size(); ++i) {
         input_connected_[i].store(false, std::memory_order_relaxed);
         track_latency_[i].store(0, std::memory_order_relaxed);
         track_shortfall_[i].store(0, std::memory_order_relaxed);
+        track_touches_lost_[i].store(0, std::memory_order_relaxed);
     }
     for (std::size_t i = 0; i < session.tracks().size() * api::kInsertSlots; ++i) {
         insert_flags_[i].store(0, std::memory_order_relaxed);
         insert_work_refused_[i].store(0, std::memory_order_relaxed);
+        insert_touches_unmapped_[i].store(0, std::memory_order_relaxed);
     }
 }
 
@@ -85,6 +93,16 @@ void StatePublisher::set_insert_work_refused(uint32_t track, uint32_t slot, uint
     if (track < session_.tracks().size() && slot < api::kInsertSlots) {
         insert_work_refused_[track * api::kInsertSlots + slot].store(count, std::memory_order_relaxed);
     }
+}
+
+void StatePublisher::set_insert_touches_unmapped(uint32_t track, uint32_t slot, uint32_t count) {
+    if (track < session_.tracks().size() && slot < api::kInsertSlots) {
+        insert_touches_unmapped_[track * api::kInsertSlots + slot].store(count, std::memory_order_relaxed);
+    }
+}
+
+void StatePublisher::set_track_touches_lost(uint32_t track, uint32_t count) {
+    if (track < session_.tracks().size()) track_touches_lost_[track].store(count, std::memory_order_relaxed);
 }
 
 void StatePublisher::set_compensation(uint32_t frames, uint32_t shortfall_frames) {
@@ -197,9 +215,27 @@ void StatePublisher::publish_once() {
                 insert_flags_[i * api::kInsertSlots + k].load(std::memory_order_relaxed);
             f.inserts[k].work_refused =
                 insert_work_refused_[i * api::kInsertSlots + k].load(std::memory_order_relaxed);
+            f.inserts[k].touches_unmapped =
+                insert_touches_unmapped_[i * api::kInsertSlots + k].load(std::memory_order_relaxed);
+        }
+        f.touches_lost = track_touches_lost_[i].load(std::memory_order_relaxed);
+    }
+    // Every return's meter is taken, named by the document or not, so a bus
+    // added later starts from its own first publish (ADR-0244).
+    for (uint32_t b = 0; b < session_.max_buses(); ++b) {
+        dsp::TrackMeter& m = session_.aux_meter(b);
+        const uint64_t nf = m.nonfinite_samples();
+        const bool blown = nf != aux_nonfinite_seen_[b] && nf != 0;
+        aux_nonfinite_seen_[b] = nf;
+        for (uint32_t side = 0; side < api::kPostPeakSides; ++side) {
+            const float p = m.take_peak(side);
+            aux_peaks_[std::size_t{b} * api::kPostPeakSides + side] = blown ? api::kNonfinitePeak : p;
         }
     }
-    writer_.publish(t, tracks_.data(), peaks_.data(), bus, post_peaks_.data());
+    api::MixBusFields mix;
+    buses_.fill(mix, bus_fields_);
+    mix.peaks = aux_peaks_.data();
+    writer_.publish(t, tracks_.data(), peaks_.data(), bus, post_peaks_.data(), &mix);
     writer_.publish_meters(&meters_[master_at], meters_.data());
     publishes_.fetch_add(1, std::memory_order_relaxed);
 }

@@ -34,6 +34,7 @@ Snapshot template_of(const Snapshot& session, const TemplateOptions& options) {
     auto edit = std::make_shared<EditState>();
     edit->buses = session.edit->buses;
     edit->master_automation = session.edit->master_automation;
+    edit->master_inserts = session.edit->master_inserts;
     edit->markers = options.markers && session.edit->markers ? session.edit->markers
                                                              : std::make_shared<const MarkerList>();
     edit->tracks.reserve(session.edit->tracks.size());
