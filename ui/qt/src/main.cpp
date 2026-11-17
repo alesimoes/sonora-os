@@ -812,7 +812,7 @@ int main(int argc, char** argv) {
         },
         [&model]() { return model.engineAlive() ? model.trackCount() : 0; });
     QObject::connect(&session, &SessionModel::heldNotice, &model, &ShellModel::addNotice);
-    // The Out chooser lists the device's own outputs, by its own names (ADR-0265).
+    // The Out chooser lists the device's own outputs, by its own names (ADR-0273).
     sends.setDevice([&model]() { return model.deviceOutputInfo(); });
     session.setDevice([&model]() { return model.deviceOutputInfo(); });
     QObject::connect(&model, &ShellModel::engineFormatChanged, &sends, &SendModel::deviceChanged);
@@ -939,7 +939,7 @@ int main(int argc, char** argv) {
                              model.invoke(QStringLiteral("window.preferences"), -1);
                          }
                      });
-    // New Tracks (ADR-0262) sizes its input rule by the device in use; a pick
+    // New Tracks (ADR-0274) sizes its input rule by the device in use; a pick
     // in Preferences offers one mono track per input it adds, never makes them.
     session.setCaptureChannels([&audio_devices]() { return audio_devices.captureChannels(); });
     QObject::connect(&audio_devices, &AudioDeviceControls::deviceSwitched, &session,

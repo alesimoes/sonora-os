@@ -1151,7 +1151,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     }
     control.output_count = std::max({2u, probe_output, output_ports});
-    // ADR-0265: Hello names each output as the device does.
+    // ADR-0273: Hello names each output as the device does.
     control.output_names = sonora::output_names_of(audio->physical_playback_ports(),
                                                    audio->capture_device(), control.output_count);
     if (!choose_latency(session, *audio, input_latency, probe_output, probe_input,

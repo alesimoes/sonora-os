@@ -93,7 +93,7 @@ namespace sonora::api::testing {
 std::vector<PluginInfo> fake_catalog();
 
 // Device names for `outputs` outputs, as a rack interface reports them
-// (ADR-0265): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
+// (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
 // then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.
 std::vector<std::string> fake_output_names(uint32_t outputs);
 

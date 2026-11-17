@@ -1,7 +1,7 @@
 # ADR-0060: Hardware output paths and I/O Setup (session format 25, protocol 68)
 
 Status: Accepted (engineer, 2026-11-06; recommended defaults, nothing here needs the owner).
-Amended by: ADR-0265 (direct hardware outputs: mono and odd paths, overlaps allowed, implicit paths, RouteToHardware; session format 30, protocol 93).
+Amended by: ADR-0273 (direct hardware outputs: mono and odd paths, overlaps allowed, implicit paths, RouteToHardware; session format 30, protocol 96).
 Backlog: `ui.mixer.io`, the line "Hardware output paths and the I/O setup page".
 Builds on: ADR-0024 section 5 (this is the slice it left), ADR-0022 (aux buses), ADR-0012 section 7.3 (PDC).
 

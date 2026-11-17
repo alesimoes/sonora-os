@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// An output path's sink (ADR-0060, ADR-0265): adds a path's return into the
+// An output path's sink (ADR-0060, ADR-0273): adds a path's return into the
 // device outputs. Several paths and the Master may share a channel, so the
 // sink adds and never assigns; Session::mix() clears every output at the top
 // of the block. Runs on the audio thread: no allocation, lock or throw.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// What the New Tracks dialog asks for (ADR-0262): rows of "count, mono or
+// What the New Tracks dialog asks for (ADR-0274): rows of "count, mono or
 // stereo, audio track or aux input", an optional name prefix and whether the
 // audio tracks take capture inputs. It travels as the text argument of
 // `track.new`: `5:mono:audio,2:stereo:audio;Drums;1`. A row may go on with

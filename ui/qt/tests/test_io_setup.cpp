@@ -275,7 +275,7 @@ int output_paths_are_made_moved_named_and_removed() {
     CHECK(l.io.paths()[0].toMap()[QStringLiteral("strips")].toInt() == 1);
 
     // Refused and held, with nothing changed: a pair or an output the
-    // interface lacks. (Overlaps and odd starts are no refusal, ADR-0265.)
+    // interface lacks. (Overlaps and odd starts are no refusal, ADR-0273.)
     CHECK(!l.io.addPath(QStringLiteral("Far"), 10));
     CHECK(l.io.refusal().contains(QStringLiteral("there is no pair of outputs")));
     CHECK(!l.io.addPathWidth(QStringLiteral("Past"), 10, 1));
@@ -315,7 +315,7 @@ int output_paths_are_made_moved_named_and_removed() {
     return 0;
 }
 
-// ADR-0265: a path is mono or stereo, from any output, and may overlap
+// ADR-0273: a path is mono or stereo, from any output, and may overlap
 // another path or the Master; I/O Setup shows its width and hides the
 // implicit paths an Out pick makes.
 int paths_have_a_width_and_may_overlap() {

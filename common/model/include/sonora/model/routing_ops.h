@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Direct hardware outputs (ADR-0265): a strip routed to a device output in
+// Direct hardware outputs (ADR-0273): a strip routed to a device output in
 // one undo step. Its own header so operations.h does not grow.
 #pragma once
 

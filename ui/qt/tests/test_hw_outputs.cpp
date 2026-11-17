@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Out chooser lists the device's own outputs (ADR-0265, routing.direct_
+// The Out chooser lists the device's own outputs (ADR-0273, routing.direct_
 // hardware_outputs) on FakeEngine, wired as main() wires it:
 //
 //   - a device of 12 outputs lists exactly 12 mono entries by the device's

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// apply() for RouteToHardware (ADR-0265), of the family MixOp, and the
+// apply() for RouteToHardware (ADR-0273), of the family MixOp, and the
 // cleanup of implicit output paths that SetOutput, RemoveTrack and
 // RemoveBus share with it.
 #include <algorithm>

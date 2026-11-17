@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// ADR-0265 through the real control server: mono paths, paths on an odd
+// ADR-0273 through the real control server: mono paths, paths on an odd
 // start and paths sharing outputs with the Master or another path are taken
 // (the engine's PathOut adds and folds mono; engine/core's
 // test_direct_hw_outputs checks what they play), as an interface sends them.

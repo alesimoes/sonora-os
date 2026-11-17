@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Hardware output paths (ADR-0060, amended by ADR-0265): SetBusPath as an
+// Hardware output paths (ADR-0060, amended by ADR-0273): SetBusPath as an
 // undo step, the channels it refuses and the overlaps it no longer refuses, a
 // path that cannot be routed on, the Master kept off an explicit path's
 // channels, and the path surviving the codec, the undo window and the
@@ -73,7 +73,7 @@ int test_refusals() {
     CHECK_APPLY(h, a);
     CHECK_APPLY(h, b);
     CHECK_APPLY(h, c);
-    // The Master's pair and an odd start were refused before ADR-0265; the
+    // The Master's pair and an odd start were refused before ADR-0273; the
     // engine now adds whatever plays on a channel.
     CHECK_APPLY(h, (SetBusPath{a.bus, "A", 0}));
     CHECK_APPLY(h, (SetBusPath{a.bus, "A", 3}));

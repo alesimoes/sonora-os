@@ -1600,7 +1600,7 @@ Rectangle {
         }
     }
 
-    // --- New Tracks (ADR-0262) and what Track > Delete asks -------------------------
+    // --- New Tracks (ADR-0274) and what Track > Delete asks -------------------------
     MouseArea {
         anchors.fill: parent
         visible: newTracksPanel.visible

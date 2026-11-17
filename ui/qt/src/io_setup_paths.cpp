@@ -93,7 +93,7 @@ void IoSetupModel::buildPaths(QVariantList& paths, QVariantList& pairs) const {
     }
 
     // Every start a path of either width may take. Paths and the Master may
-    // share outputs (the engine adds them, ADR-0265), so `by` only informs.
+    // share outputs (the engine adds them, ADR-0273), so `by` only informs.
     for (int width = 1; width <= 2; ++width) {
         for (int first = 0; first + width <= output_count_; ++first) {
             QStringList by;
