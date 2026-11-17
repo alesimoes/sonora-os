@@ -60,6 +60,12 @@ bool HostProcess::read_telemetry(uint32_t instance, plugin::TelemetrySnapshot& o
     return block != nullptr && block->read(out);
 }
 
+plugin::TelemetryBlock* HostProcess::telemetry_block(uint32_t instance) {
+    if (!telemetry_region_ || instance >= telemetry_instances_) return nullptr;
+    void* base = telemetry_region_->writable_data();
+    return base != nullptr ? plugin::telemetry_block(base, instance) : nullptr;
+}
+
 HostProcess::~HostProcess() {
     // On the control thread, so never stop()'s 2 s Shutdown grace (#191
     // review): one SIGKILL and a bounded reap. A child the kill has not
