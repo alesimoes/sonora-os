@@ -294,7 +294,15 @@ namespace sonora::api {
 //   bytes left over; the commands plugin.graph.watch and
 //   plugin.graph.unwatch and the capability "plugin.graphs"
 //   (api/plugin_graphs.h). A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 95;
+// 96 (ADR-0273, direct hardware outputs; first reserved as 91, renumbered to
+//   93, then to 96 when 95 landed first): the operation codec's SetBusPath carries `width`
+//   and the codec has RouteToHardware; the undo window's aux bus carries
+//   `hardware_width` and `implicit` (window format 25, session format 30).
+//   Hello carries `output_names`, one per output, and the AudioDevices
+//   event's state line carries the running device's output names after its
+//   six fields, so a device change re-announces them. A peer of another
+//   version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 96;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -521,6 +529,10 @@ struct Hello {
     // Setup lists and an output path may name. 0: the engine did not say.
     uint32_t input_count = 0;
     uint32_t output_count = 0;
+    // The device's name for each output, `output_count` entries (ADR-0273):
+    // the backend's port name, or empty where it gives none, which an
+    // interface shows as "Out N" counted from 1.
+    std::vector<std::string> output_names;
 };
 
 // The answer to one CommandRequest, ParameterChange or ModelRequest.

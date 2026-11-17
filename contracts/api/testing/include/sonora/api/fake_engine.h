@@ -92,6 +92,11 @@ namespace sonora::api::testing {
 // plugin the scan refused.
 std::vector<PluginInfo> fake_catalog();
 
+// Device names for `outputs` outputs, as a rack interface reports them
+// (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
+// then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.
+std::vector<std::string> fake_output_names(uint32_t outputs);
+
 class FakeEngine final : public EngineControl {
 public:
     using Clock = std::function<uint64_t()>;   // monotonic nanoseconds
@@ -99,6 +104,9 @@ public:
     struct Config {
         uint32_t tracks = 18;   // the UMC1820's inputs, as the engine defaults to
         uint32_t outputs = 10;  // and its outputs (Hello::output_count)
+        // Hello::output_names; empty: fake_output_names(outputs). A test
+        // scripting a device sets it, padded or cut to `outputs`.
+        std::vector<std::string> output_names;
         uint32_t sample_rate = 48000;
         uint32_t buffer_frames = 128;
         uint64_t publish_period_ns = 10'000'000;

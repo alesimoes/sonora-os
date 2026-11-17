@@ -68,7 +68,14 @@ Rectangle {
     // and the cards after it close up. Keys: "t3" track, "a0" aux bus,
     // "v1" VCA. The master is pinned and has no key.
     property var hiddenIds: ({})
-    function isHidden(key) { return hiddenIds[key] === true }
+    // A bus an Out pick made (ADR-0273) has no strip: it is the device
+    // output, not a bus the operator made, so its card is never drawn.
+    function isImplicitAux(i) {
+        return sends !== null && i < sends.auxes.length && sends.auxes[i].implicit === true
+    }
+    function isHidden(key) {
+        return hiddenIds[key] === true || (key[0] === "a" && isImplicitAux(parseInt(key.substring(1))))
+    }
     function setStripHidden(key, hidden) {
         if (!/^[tav][0-9]+$/.test(key) || isHidden(key) === hidden) return
         const h = Object.assign({}, hiddenIds)
@@ -108,6 +115,9 @@ Rectangle {
             const slot = k[0] === "t" ? slotOf(i)
                        : k[0] === "a" ? slotCount + i : slotCount + auxCount + i
             if (slot >= 0) out.push(slot)
+        }
+        for (let a = 0; a < auxCount; ++a) {
+            if (isImplicitAux(a) && hiddenIds["a" + a] !== true) out.push(slotCount + a)
         }
         return out
     }
@@ -678,7 +688,9 @@ Rectangle {
             const names = mix.session.trackNames
             for (let i = 0; i < names.length; ++i) out.push({ key: "t" + i, label: names[i], kind: "t" })
             const aux = mix.sends !== null ? mix.sends.auxes : []
-            for (let a = 0; a < aux.length; ++a) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
+            for (let a = 0; a < aux.length; ++a) {
+                if (aux[a].implicit !== true) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
+            }
             for (let v = 0; v < mix.vcaList.length; ++v) out.push({ key: "v" + v, label: mix.vcaList[v].name, kind: "v" })
             return out
         }

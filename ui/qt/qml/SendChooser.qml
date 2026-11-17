@@ -30,7 +30,7 @@ Item {
         objectName: "sendChooserPanel"
         anchors.centerIn: parent
         width: 300
-        height: Math.min(parent.height - 2 * Theme.space4, list.implicitHeight + title.height + 3 * Theme.space3)
+        height: Math.min(parent.height - 2 * Theme.space4, list.contentHeight + newBus.height + title.height + 4 * Theme.space3)
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
@@ -46,56 +46,82 @@ Item {
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
         }
 
-        Column {
+        // A device with 20 outputs lists 30 entries and more: it scrolls.
+        ListView {
             id: list
-            anchors { left: parent.left; right: parent.right; top: title.bottom; margins: Theme.space3 }
-            spacing: 2
-            Repeater {
-                model: chooser.sends !== null ? chooser.sends.chooserItems : []
+            objectName: "sendChoiceList"
+            anchors { left: parent.left; right: parent.right; top: title.bottom
+                      bottom: newBus.top; margins: Theme.space3 }
+            clip: true
+            spacing: 1
+            boundsBehavior: Flickable.StopAtBounds
+            model: chooser.sends !== null ? chooser.sends.chooserItems : []
+            delegate: Rectangle {
+                required property var modelData
+                required property int index
+                readonly property bool allowed: modelData.refusal.length === 0
+                objectName: "sendChoice" + index
+                width: list.width
+                // The Out chooser's sections: Output, Bus, Main.
+                readonly property string sectionName: modelData.section === "output" ? "Output"
+                                                      : modelData.section === "bus" ? "Bus"
+                                                      : modelData.section === "main" ? "Main" : ""
+                readonly property bool headed: sectionName.length > 0
+                    && (index === 0 || list.model[index - 1].section !== modelData.section)
+                readonly property int headH: headed ? 20 : 0
+                height: headH + (modelData.refusal.length === 0 ? 20 : 34)
+                radius: Theme.radiusSmall
+                color: "transparent"
+                Text {
+                    visible: parent.headed
+                    objectName: "sendSection" + modelData.section
+                    x: Theme.space2; y: 4
+                    text: parent.sectionName.toUpperCase()
+                    color: Theme.textTertiary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
+                }
                 Rectangle {
-                    required property var modelData
-                    required property int index
-                    readonly property bool allowed: modelData.refusal.length === 0
-                    objectName: "sendChoice" + index
-                    width: list.width
-                    height: modelData.refusal.length === 0 ? 24 : 36
+                    y: parent.headH
+                    width: parent.width
+                    height: parent.height - parent.headH
                     radius: Theme.radiusSmall
-                    color: allowed && area.containsMouse ? Theme.hover : Theme.raised
-                    opacity: allowed ? 1.0 : 0.55
-                    Text {
-                        x: Theme.space2; y: 4
-                        text: modelData.name
-                        color: Theme.text
-                        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                    }
-                    Text {
-                        visible: !parent.allowed
-                        x: Theme.space2; y: 20
-                        width: parent.width - 2 * Theme.space2
-                        elide: Text.ElideRight
-                        text: modelData.refusal
-                        color: Theme.textSecondary
-                        font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-                    }
-                    MouseArea {
-                        id: area
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: chooser.sends.choose(modelData.bus)
-                    }
+                    color: parent.allowed && area.containsMouse ? Theme.hover : modelData.current ? Theme.selectionFill : Theme.raised
+                    opacity: parent.allowed ? 1.0 : 0.55
+                }
+                Text {
+                    x: Theme.space2; y: headH + 2
+                    text: modelData.name
+                    color: Theme.text
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                Text {
+                    visible: !parent.allowed
+                    x: Theme.space2; y: headH + 17
+                    width: parent.width - 2 * Theme.space2
+                    elide: Text.ElideRight
+                    text: modelData.refusal
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                }
+                MouseArea {
+                    id: area
+                    anchors { fill: parent; topMargin: headH }
+                    hoverEnabled: true
+                    onClicked: chooser.sends.chooseItem(index)
                 }
             }
-            SButton {
-                objectName: "sendChoiceNew"
-                visible: chooser.sends !== null && !chooser.sends.chooserIsOutput
-                width: list.width
-                height: visible ? implicitHeight : 0
-                implicitHeight: 24
-                bold: false
-                fontPx: Theme.textSmall
-                text: "New bus"
-                onClicked: chooser.sends.choose(-1)
-            }
+        }
+        SButton {
+            id: newBus
+            objectName: "sendChoiceNew"
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space3 }
+            visible: chooser.sends !== null && !chooser.sends.chooserIsOutput
+            height: visible ? implicitHeight : 0
+            implicitHeight: 24
+            bold: false
+            fontPx: Theme.textSmall
+            text: "New bus"
+            onClicked: chooser.sends.choose(-1)
         }
     }
 }

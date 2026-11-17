@@ -78,11 +78,14 @@ struct AudioDeviceReport {
     std::string reason;          // why state is None; empty when Running
     std::string refused;         // the last select's refusal; empty after one that moved
     std::vector<AudioDeviceInfo> devices;
+    // The running device's output names, one per output the engine opened,
+    // as Hello::output_names (ADR-0273, protocol 96); empty while none runs.
+    std::vector<std::string> output_names;
 
     bool operator==(const AudioDeviceReport& o) const {
         return state == o.state && current == o.current && sample_rate == o.sample_rate &&
                buffer_frames == o.buffer_frames && reason == o.reason && refused == o.refused &&
-               devices == o.devices;
+               devices == o.devices && output_names == o.output_names;
     }
 };
 

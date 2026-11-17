@@ -60,7 +60,7 @@ Finding: NO contract change. `model::AddTrack` already has `channels` (1 or 2) a
 rows go as a compact text spec parsed in the UI: `rows;prefix;assign` e.g.
 `5:mono:audio,2:stereo:audio;Drums;1`. A bare "3" stays valid (3 mono audio) so the existing
 scene, tests and keymaps keep working.
-Reserved numbers: ADR-0262 (UI behaviour: row spec, input assignment rule, aux placement, confirm
+Reserved numbers: ADR-0274 (UI behaviour: row spec, input assignment rule, aux placement, confirm
 rule). Protocol 89: reserved but NOT used; the coordinator releases it (no wire change, so
 `kProtocolVersion` stays 78 on main).
 Acceptance: `git diff --stat` shows nothing under `contracts/` or `common/model`.
@@ -107,7 +107,7 @@ deletes, undo restores clips. Empty track deletes without a prompt. Return/Esc/T
 ## 9. Quality checks
 No RT path touched, so no RTSan/TSan beyond the micro build. File size under ~500 lines. Reviewer
 focus: assignment rule edge cases, undo as one step, `kMaxCompoundMembers` (rows total + reorder <= 256).
-Docs: ADR-0262, `brain/INDEX.md` line, keymap/help text for Track > New.
+Docs: ADR-0274, `brain/INDEX.md` line, keymap/help text for Track > New.
 
 ## 10. Code standards
 `.claude/rules/code-structure.md`, `testing-and-flakes.md`, `gates-and-checks.md`, `design-faceplates.md`.
@@ -118,7 +118,7 @@ in parallel (both need U1's controller file layout; U3 is independent of the spe
 | Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
 |---|---|---|---|---|---|---|---|
 | U1 spec + controller + command | ui-engineer | M | med | sonnet | feat/ntd-core | origin/main | ui/qt/src/new_tracks_spec.*, edit_tracks_new.cpp, session_model_commands_track.cpp |
-| U2 dialog QML + scene + ADR-0262 | ui-engineer | M | low | sonnet | feat/ntd-qml | feat/ntd-core | ui/qt/qml/NewTracksDialog.qml, Main.qml, scenes/edit_tracks.cpp, brain/ |
+| U2 dialog QML + scene + ADR-0274 | ui-engineer | M | low | sonnet | feat/ntd-qml | feat/ntd-core | ui/qt/qml/NewTracksDialog.qml, Main.qml, scenes/edit_tracks.cpp, brain/ |
 | U3 multi-delete + confirm | ui-engineer | M | med | sonnet | feat/ntd-delete | origin/main | edit_tracks.cpp, session_model_commands_track.cpp, QML confirm |
 | Tests | tester | M | low | sonnet | feat/ntd-tests | slices | ui/qt/tests/ |
 Integrator: integrator (U1 and U3 both touch session_model_commands_track.cpp).

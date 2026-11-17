@@ -262,6 +262,9 @@ public:
         uint32_t latency_outputs = 2;
         // The outputs the backend was opened with (Hello::output_count).
         uint32_t output_count = 2;
+        // The device's name for each of them (Hello::output_names, ADR-0273);
+        // short or empty: the rest are sent empty, shown as "Out N".
+        std::vector<std::string> output_names;
         // The Preferences values (ADR-0204), outliving the server; engine/app
         // passes the file it read at start. Null: an EngineSettingsSet is
         // refused NotStored and Hello is followed by no report.
