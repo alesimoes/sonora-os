@@ -88,16 +88,27 @@ Walk walk_frames(const std::vector<unsigned char>& b) {
 }
 
 // Left channel decoded by LAME's hip decoder. hip_decode1 hands back at most
-// one frame per call; the rest of the input stays buffered inside hip.
+// one frame per call and may return 0 for "need more data" (LAME 3.100 does
+// after the first frame), so feed one MP3 frame at a time and drain what
+// hip holds before the next; a 0 never ends the decode early.
 std::vector<short> decode_left(const std::vector<unsigned char>& b) {
     hip_t hip = hip_decode_init();
     std::vector<short> out;
     std::vector<short> l(kSamplesPerFrame), r(kSamplesPerFrame);
     std::vector<unsigned char> in(b);
-    int n = hip_decode1(hip, in.data(), in.size(), l.data(), r.data());
-    while (n > 0) {
-        out.insert(out.end(), l.begin(), l.begin() + n);
-        n = hip_decode1(hip, in.data(), 0, l.data(), r.data());
+    std::size_t i = 0;
+    while (i + 4 <= in.size()) {
+        static const uint32_t kbps[16] = {0,   32,  40,  48,  56,  64,  80,  96,
+                                          112, 128, 160, 192, 224, 256, 320, 0};
+        const std::size_t len =
+            144 * kbps[in[i + 2] >> 4] * 1000 / 44100 + ((in[i + 2] >> 1) & 1);
+        if (len == 0 || i + len > in.size()) break;
+        int n = hip_decode1(hip, in.data() + i, len, l.data(), r.data());
+        while (n > 0) {
+            out.insert(out.end(), l.begin(), l.begin() + n);
+            n = hip_decode1(hip, in.data(), 0, l.data(), r.data());
+        }
+        i += len;
     }
     hip_decode_exit(hip);
     return out;
@@ -128,6 +139,8 @@ int encodes(const LossyRegistry& reg, const std::string& src, uint32_t kbps, int
         CHECK(w.min_kbps != w.max_kbps);  // a VBR file really varies
     }
     const std::vector<short> pcm = decode_left(bytes);
+    if (pcm.size() != w.frames * kSamplesPerFrame)
+        std::fprintf(stderr, "decoded %zu samples from %zu frames\n", pcm.size(), w.frames);
     CHECK(pcm.size() == w.frames * kSamplesPerFrame);
     CHECK(pcm.size() >= static_cast<std::size_t>(kFrames));
     CHECK(pcm.size() <= static_cast<std::size_t>(kFrames) + kMaxExtra);
