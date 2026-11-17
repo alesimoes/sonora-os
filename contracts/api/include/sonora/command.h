@@ -195,6 +195,13 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Pro Tools' Track menu (ADR-0023). New asks how many; the argument
         // is the count. The others act on the track given, or the selected one.
         {"track.new", CommandTarget::None, "New mono audio tracks below the selected one", true},
+        // Protocol 98 (ADR-0279). The argument is one or two model track ids,
+        // decimal, space apart: the two mono tracks to fold, or the stereo one
+        // to split. The engine may refuse with the first cause, held.
+        {"track.combine_stereo", CommandTarget::None,
+         "Combine two mono audio tracks into one stereo track", true},
+        {"track.split_mono", CommandTarget::None,
+         "Split a stereo audio track into two mono tracks, panned hard left and right", true},
         {"track.duplicate", CommandTarget::Track,
          "Duplicate a track: its playlist, plug-ins and mix, below it"},
         {"track.delete", CommandTarget::Track, "Delete a track"},

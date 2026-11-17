@@ -539,6 +539,11 @@ bool ShellModel::renderInsertAvailable() const {
     return std::find(caps.begin(), caps.end(), api::kCapabilityRenderInsert) != caps.end();
 }
 
+bool ShellModel::stereoCombineAvailable() const {
+    const auto& caps = engine_.info().capabilities;
+    return std::find(caps.begin(), caps.end(), api::kCapabilityStereoCombine) != caps.end();
+}
+
 void ShellModel::holdRenderNotice(const QString& text) {
     if (text == render_notice_) return;
     render_notice_ = text;
@@ -663,6 +668,13 @@ void ShellModel::tick() {
         // that clears, so the operator does not believe the samples changed.
         if (r.command == "sample.edit") {
             addNotice(QStringLiteral("Sample edit refused: ") + QString::fromStdString(why));
+        }
+        // A fold that would change audio is refused with its first cause; held
+        // until dismissed so the operator does not believe the tracks changed.
+        if (r.command == api::kCommandCombineStereo || r.command == api::kCommandSplitMono) {
+            addNotice((r.command == api::kCommandCombineStereo ? QStringLiteral("Combine to Stereo refused: ")
+                                                               : QStringLiteral("Split to Mono refused: ")) +
+                      QString::fromStdString(why));
         }
         if (r.command.compare(0, 10, "mix.bounce") == 0 || r.command == "mix.stems") {
             holdBounceRefusal(QString::fromStdString(why));

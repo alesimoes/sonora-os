@@ -137,6 +137,10 @@ class ShellModel : public QObject {
     Q_PROPERTY(bool renderAvailable READ renderAvailable NOTIFY renderChanged)
     // "track.render.insert": Process Selection through one insert (ADR-0087).
     Q_PROPERTY(bool renderInsertAvailable READ renderInsertAvailable NOTIFY renderChanged)
+    // Track > Combine to Stereo and Split to Mono (ADR-0279): offered only
+    // when the engine announces track.stereo_combine. Read with the render
+    // capabilities, so it follows the same Hello.
+    Q_PROPERTY(bool stereoCombineAvailable READ stereoCombineAvailable NOTIFY renderChanged)
     Q_PROPERTY(bool renderRunning READ renderRunning NOTIFY renderChanged)
     Q_PROPERTY(qreal renderProgress READ renderProgress NOTIFY renderChanged)
     Q_PROPERTY(QString renderNotice READ renderNotice NOTIFY renderChanged)
@@ -356,6 +360,7 @@ public:
     Q_INVOKABLE void dismissBounce();
     bool renderAvailable() const;
     bool renderInsertAvailable() const;
+    bool stereoCombineAvailable() const;
     bool renderRunning() const { return render_state_ == 0; }
     qreal renderProgress() const { return render_progress_; }
     QString renderNotice() const { return render_notice_; }
