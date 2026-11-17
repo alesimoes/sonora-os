@@ -26,8 +26,8 @@
 namespace sonora::loop_preview {
 
 struct VoiceEnd {
-    std::uint32_t id = 0;   // the producer's preview id
-    std::uint32_t why = 0;  // an api::LoopPreviewEnd
+    std::uint32_t id;   // the producer's preview id
+    std::uint32_t why;  // an api::LoopPreviewEnd; no initialisers, so RingBuffer may memset it
 };
 static_assert(std::is_trivially_copyable<VoiceEnd>::value, "RingBuffer memcpys its slots");
 
