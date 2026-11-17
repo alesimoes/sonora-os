@@ -135,11 +135,17 @@ void InsertModel::refreshGraphs() {
 // and gain-reduction history, and the meters by what they mean. Nothing for
 // a frame that is not there: a view says "no data", it never draws zeros.
 bool InsertModel::refreshGraphData(const api::PluginTelemetry* f, const api::PluginInfo* p) {
-    if (f != nullptr && panel_insert_ != kNoId &&
-        (graph_wire_insert_ != panel_insert_ || !same_handles(f->nodes, graph_wire_nodes_))) {
-        graph_wire_insert_ = panel_insert_;
-        graph_wire_nodes_ = f->nodes;
-        refreshGraphs();
+    // A frame that carries no nodes (the host publishes them only when they
+    // change) keeps the handles the plugin last sent for this insert; they
+    // are dropped when another insert opens, never by a quiet frame.
+    if (f != nullptr && panel_insert_ != kNoId) {
+        const bool other = graph_wire_insert_ != panel_insert_;
+        const bool adopt = other || (!f->nodes.empty() && !same_handles(f->nodes, graph_wire_nodes_));
+        if (adopt) {
+            graph_wire_insert_ = panel_insert_;
+            graph_wire_nodes_ = f->nodes;
+            refreshGraphs();
+        }
     }
     QVariantMap d;
     d.insert(QStringLiteral("live"), f != nullptr);

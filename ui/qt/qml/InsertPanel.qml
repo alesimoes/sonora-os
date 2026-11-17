@@ -304,7 +304,6 @@ Item {
                 MeterBar {
                     required property var modelData
                     objectName: "meter_" + modelData.id
-                    visible: !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                     width: telemetry.width
                     label: modelData.kind === "gain_reduction" ? "GR" : modelData.kind === "input" ? "IN"
                            : modelData.kind === "output" ? "OUT" : modelData.name
@@ -314,7 +313,7 @@ Item {
                     valid: now.valid === true
                     // Three bars all saying "no data" are one line instead; the
                     // bars return with the first value.
-                    visible: telemetry.anyValid
+                    visible: telemetry.anyValid && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                     fraction: now.valid === true ? now.fraction : 0
                     valueText: now.valid === true ? now.text : ""
                 }
