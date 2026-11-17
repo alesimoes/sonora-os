@@ -171,12 +171,7 @@ int select_in(const char* window, const char* prefix, const char* plate) {
           off->property("color").value<QColor>() != accent);
 
     QSignalSpy asked(&r.session, &SessionModel::groupDialogRequested);
-    // The Pro Tools profile binds it (keymaps/protools.json); the default
-    // map carries no group key.
-    KeyMap pt;
-    std::string err;
-    CHECK(KeyMap::load_string(R"({"name":"t","bindings":{"ctrl+g":"group.new"}})", "t", pt, err));
-    r.router.setMap(pt);
+    // The default map, the one a first start runs, binds Ctrl+G.
     KeyChord chord;
     chord.key = "g";
     chord.mods = kModCtrl;
