@@ -189,7 +189,7 @@ int scroll() {
     QQuickItem* thumb = named(root, QStringLiteral("stripsScrollBar"));
     QQuickItem* track = named(root, QStringLiteral("stripsScrollTrack"));
     CHECK(thumb != nullptr && track != nullptr && thumb->isVisible());
-    CHECK(track->height() >= 8);
+    CHECK(track->height() >= 6 && track->height() <= 8);
     const QPoint t0 = scene_centre(thumb).toPoint();
     QTest::mousePress(&view, Qt::LeftButton, Qt::NoModifier, t0);
     QTest::mouseMove(&view, t0 + QPoint(100, 0));
