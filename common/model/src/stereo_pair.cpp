@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "sonora/interchange/stereo_names.h"
+#include "sonora/model/stereo_pair.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
+#include <cstdlib>
 #include <cstddef>
 #include <sstream>
 #include <vector>
 
-namespace sonora::interchange {
+namespace sonora::model {
 namespace {
 
 enum class Side { None, Left, Right, Conflict };
@@ -118,4 +120,72 @@ bool stereo_names_pair(const std::string& left, const std::string& right, std::s
     return true;
 }
 
-}  // namespace sonora::interchange
+namespace {
+
+bool within(std::int64_t a, std::int64_t b, std::int64_t tolerance) {
+    return std::llabs(a - b) <= tolerance;
+}
+
+std::int64_t misplacement(const StereoSpan& s) { return s.source_offset - s.start; }
+
+std::size_t distance(std::size_t a, std::size_t b) { return a > b ? a - b : b - a; }
+
+}  // namespace
+
+StereoMatch match_stereo_spans(const std::vector<StereoSpan>& left,
+                               const std::vector<StereoSpan>& right, std::int64_t tolerance) {
+    StereoMatch m;
+    std::vector<bool> used(right.size(), false);
+    for (std::size_t i = 0; i < left.size(); ++i) {
+        const StereoSpan& l = left[i];
+        std::size_t best = right.size();
+        for (std::size_t j = 0; j < right.size(); ++j) {
+            const StereoSpan& r = right[j];
+            if (used[j] || !within(l.start, r.start, tolerance) ||
+                !within(l.length, r.length, tolerance) ||
+                !within(misplacement(l), misplacement(r), tolerance)) {
+                continue;
+            }
+            if (best == right.size() ||
+                std::llabs(r.start - l.start) < std::llabs(right[best].start - l.start)) {
+                best = j;
+            }
+        }
+        if (best == right.size()) {
+            m.lone_left.push_back(i);
+            continue;
+        }
+        used[best] = true;
+        m.pairs.emplace_back(i, best);
+        m.max_misplacement = std::max<std::int64_t>(
+            m.max_misplacement, std::llabs(misplacement(right[best]) - misplacement(l)));
+    }
+    for (std::size_t j = 0; j < right.size(); ++j)
+        if (!used[j]) m.lone_right.push_back(j);
+    return m;
+}
+
+std::vector<StereoPartner> find_stereo_partners(const std::vector<std::string>& names) {
+    std::vector<StereoPartner> out;
+    std::vector<bool> taken(names.size(), false);
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (taken[i] || mark(names[i]).side != Side::Left) continue;
+        std::size_t best = names.size();
+        std::string best_stem;
+        for (std::size_t j = 0; j < names.size(); ++j) {
+            if (j == i || taken[j] || names[j] == names[i]) continue;
+            std::string stem;
+            if (!stereo_names_pair(names[i], names[j], stem)) continue;
+            if (best == names.size() || distance(i, j) < distance(i, best)) {
+                best = j;
+                best_stem = stem;
+            }
+        }
+        if (best == names.size()) continue;
+        taken[i] = taken[best] = true;
+        out.push_back({i, best, best_stem});
+    }
+    return out;
+}
+
+}  // namespace sonora::model
