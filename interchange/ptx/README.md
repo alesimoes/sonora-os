@@ -19,3 +19,18 @@ routing. libptformat decodes Pro Tools 5 to 7 era files; others fail loudly.
 
 ## Fallback
 Export AAF from Pro Tools and import that (`interchange.sessions.aaf_import`).
+
+## Version matrix and packaging (ADR-0278)
+
+| Pro Tools version | Status |
+|---|---|
+| 12 | Verified: `RegionTest.ptx`, `TestMXF.ptx` |
+| 5 to 8 | Documented by libptformat, untested here; not supported |
+| Any other | Unsupported until a redistributable fixture exists; an unreadable file shows an error dialog naming the file |
+
+libptformat is not assumed to come from Debian. The ISO and the `sonora-build`
+image build it from a pinned upstream commit (the pin is pending owner approval
+and is not yet set). With `SONORA_WITH_LIBPTFORMAT` OFF, or the library missing,
+the importer is absent and the menu entry reports "not available". A build that
+asks for the library and cannot find it fails at configure time; it never
+produces a partial importer.
