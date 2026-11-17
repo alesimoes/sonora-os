@@ -1,4 +1,4 @@
-# ADR-0265: Direct hardware outputs (session format 30, protocol 93)
+# ADR-0265: Direct hardware outputs (session format 30, protocol 95)
 
 Status: Accepted (architect, 2026-11-15; plan `planning/plans/routing.direct_hardware_outputs.md`).
 Amends: ADR-0060 (hardware output paths), ADR-0024 section 5.
@@ -6,7 +6,7 @@ Backlog: `routing.direct_hardware_outputs`.
 
 ## Summary
 
-Any strip, a track with audio or an aux bus, can play on any output the device has, mono or stereo, picked in one undo step. The bus-as-path model of ADR-0060 stays: `Bus` gains `hardware_width` (1 or 2) and `implicit`, `hardware` may be any channel, and paths may overlap each other and the Master's pair, because the engine adds them. A new operation, `RouteToHardware {strip, first, width}`, finds the path on those channels or makes an implicit one ("Out 8", "Out 15-16"), routes the strip there, and removes implicit paths nothing uses. `SetBusPath` gains `width` and makes a path explicit. Hello carries `output_names`, and the AudioDevices report carries them again when the device changes. Session format 30, window format 25, protocol 93.
+Any strip, a track with audio or an aux bus, can play on any output the device has, mono or stereo, picked in one undo step. The bus-as-path model of ADR-0060 stays: `Bus` gains `hardware_width` (1 or 2) and `implicit`, `hardware` may be any channel, and paths may overlap each other and the Master's pair, because the engine adds them. A new operation, `RouteToHardware {strip, first, width}`, finds the path on those channels or makes an implicit one ("Out 8", "Out 15-16"), routes the strip there, and removes implicit paths nothing uses. `SetBusPath` gains `width` and makes a path explicit. Hello carries `output_names`, and the AudioDevices report carries them again when the device changes. Session format 30, window format 25, protocol 95.
 
 ## Context
 
@@ -19,7 +19,7 @@ The owner (2026-11-15, a 12-output interface, 20 with ADAT) needs a track on out
 3. `RouteToHardware {strip, first, width}` in its own header, `routing_ops.h`, one more entry in the `MixOp` family. `first == kNoHardwareOut` routes to the Master. Otherwise it uses an explicit path on (first, width), else an implicit one, else makes an implicit one with the session's next id, then applies `SetOutput`. Refused when the strip is a path, a MIDI track or unknown, for a bad width or range, and when a new bus would pass `kMaxBuses`.
 4. Cleanup. After `SetOutput`, `RemoveTrack` and `RemoveBus`, and so after `RouteToHardware`, in the same undo step, an implicit path with no strip routed to it, no send or key into it, no sends, automation or inserts of its own, and a default fader, pan, mute and solo is removed.
 5. Session format 30: a path may carry `"hardware_width": 1` (left out when 2) and `"implicit": true`, and its `hardware` may be odd. A file of 29 or lower opens as before; one holding either key or an odd start is refused.
-6. Protocol 93: the operation codec carries `width` on `SetBusPath` (required) and `RouteToHardware`; the undo window's aux bus carries `hardware_width` and `implicit` (window format 25). `Hello::output_names` has `output_count` entries, the backend's port names or empty ("Out N" in the interface); a count mismatch is refused at decode. The AudioDevices event's state line carries the running device's output names after its six fields. A peer of 90 or lower is refused at Hello.
+6. Protocol 95: the operation codec carries `width` on `SetBusPath` (required) and `RouteToHardware`; the undo window's aux bus carries `hardware_width` and `implicit` (window format 25). `Hello::output_names` has `output_count` entries, the backend's port names or empty ("Out N" in the interface); a count mismatch is refused at decode. The AudioDevices event's state line carries the running device's output names after its six fields. A peer of 94 or lower is refused at Hello.
 7. Engine (slice S2): a `PathOut` adds into the outputs instead of copying, mono as (L+R) x 0.7071; channels past `output_count` are skipped, so a route the device lacks plays nowhere and is never refused at load.
 
 ## Rationale
