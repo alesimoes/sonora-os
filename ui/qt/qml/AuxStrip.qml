@@ -68,7 +68,7 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
         height: 3
         radius: Theme.radiusSmall
-        color: badge.tint
+        color: badge.kindColour
     }
 
     Column {
@@ -89,13 +89,12 @@ Rectangle {
             width: parent.width - 2 * Theme.space1
             height: 16
             radius: Theme.radiusSmall
-            color: Qt.rgba(badge.tint.r, badge.tint.g, badge.tint.b, 0.14)
+            color: Qt.rgba(badge.kindColour.r, badge.kindColour.g, badge.kindColour.b, 0.14)
             KindBadge {
                 id: badge
                 objectName: "auxKind" + aux.bus
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 kind: aux.isPath ? "bus" : "aux"
-                channels: 2
             }
             Text {
                 anchors { left: badge.right; leftMargin: Theme.space1; right: parent.right; rightMargin: 2
