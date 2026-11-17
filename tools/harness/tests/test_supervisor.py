@@ -100,7 +100,8 @@ class Case(support.DaemonCase):
             self.o.store.add_task(task, "daw", "rt-engineer", files=["x/**"])
         self.o.store.add_run(
             id=rid, task_id=task, role="engineer", name=name, state="building",
-            pid=7000, started=self.now() - beat_ago - 10,
+            pid=support.NO_SUCH_PID,
+            started=self.now() - beat_ago - 10,
             last_beat=self.now() - beat_ago, result_path="r", stream_path="s",
             worktree=worktree or self.wt(task))
         if suspect:

@@ -167,7 +167,8 @@ class Daemon(support.DaemonCase):
         o.store.add_task("t1", "daw", "rt-engineer")
         o.store.add_task("t0", "daw", "rt-engineer")
         o.store.add_run(id="t0-r1", task_id="t0", role="integrator",
-                        name="int-1", state="integrating", pid=7000,
+                        name="int-1", state="integrating",
+                        pid=support.NO_SUCH_PID,
                         started=o.clock(), last_beat=o.clock(),
                         result_path="r", stream_path="s",
                         worktree=path.replace("\\", "/"))
