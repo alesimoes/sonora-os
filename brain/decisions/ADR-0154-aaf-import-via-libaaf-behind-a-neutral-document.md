@@ -85,3 +85,34 @@ file shows a construct it cannot hold.
   authored without libaaf or a DAW; a hand-made binary would be unverifiable).
   `test_aaf_fixture` runs when libaaf is on and reports SKIPPED (exit 77)
   while the file is missing.
+
+## Amendment 2026-11-17: MXF essence (Avid OP-Atom, PCM)
+
+- **Decision.** Avid media is MXF OP-Atom, not WAV. `interchange/src/mxf_essence`
+  walks the KLV triples (every length checked against the file's end, never
+  throws), reads the Generic Sound / Wave Audio descriptor (channels, bits,
+  rate, coding UL) and the sound essence element
+  (`06.0E.2B.34.01.02.01.01.0D.01.03.01.16.*`), decodes 16/24/32-bit
+  little-endian PCM and writes a WAV through `WavWriter`. `copy_essence`
+  converts a found `.mxf` to a temporary WAV, then runs the normal
+  `import_audio` path and deletes the temporary. The earlier "MXF imports as a
+  document" limit is gone.
+- **Refused, never partial.** A compressed coding UL, zero channels, a bit depth
+  other than 16/24/32, a missing sample rate, a non-interleaved block layout,
+  a length past EOF, essence before a descriptor, or no essence returns an
+  error naming the cause and removes the WAV. 32-bit integer PCM is written as
+  float32 (24 significant bits survive).
+- **Tests.** `test_mxf_essence` builds synthetic files (16/24-bit, mono and
+  stereo, bit-exact; truncated, wrong key, zero channels, length past EOF,
+  compressed, no descriptor); no libaaf and no real Avid file.
+
+### Unverified (MXF)
+
+1. Real Media Composer files were not opened: descriptor variants (tag layouts
+   via the primer pack rather than the static tags assumed here, extra
+   descriptors, index tables, edit-unit wrapping of several frames) are
+   assumed. Settled by importing one OP-Atom file exported from Media Composer
+   and comparing the WAV's samples with the same clip exported as WAV.
+2. The libaaf-ON run was not exercised: no AAF-with-MXF import was run end to
+   end. Settled by building with `SONORA_WITH_LIBAAF=ON` and importing an AAF
+   plus its `.mxf` media, checking track audio against the source.
