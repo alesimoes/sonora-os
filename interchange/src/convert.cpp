@@ -10,6 +10,7 @@
 #include "sonora/interchange/interchange.h"
 #include "sonora/interchange/omf_import.h"
 #include "convert_ptx.h"
+#include "mxf_essence.h"
 #include "essence_lookup.h"
 
 namespace sonora::interchange {
@@ -85,10 +86,22 @@ bool copy_essence(const std::string& aaf, const std::string& dest, model::Snapsh
         const fs::path to = folder / fs::path(s.path);
         std::error_code ec;
         fs::create_directories(to.parent_path(), ec);
-        ImportResult r;
+        // Avid media is MXF: decoded to a temporary WAV, then imported like any other.
+        fs::path wav_src = from;
         std::string why;
-        if (!import_audio(from.string(), to.string(), snap.settings.sample_rate, nullptr, nullptr,
-                          r, why)) {
+        const bool mxf = has_ext(from.string(), ".mxf");
+        if (mxf) {
+            wav_src = to.string() + ".mxf-tmp.wav";
+            if (!mxf_to_wav(from.string(), wav_src.string(), why)) {
+                error = from.string() + ": " + why;
+                return false;
+            }
+        }
+        ImportResult r;
+        const bool ok = import_audio(wav_src.string(), to.string(), snap.settings.sample_rate,
+                                     nullptr, nullptr, r, why);
+        if (mxf) fs::remove(wav_src, ec);
+        if (!ok) {
             error = from.string() + ": " + why;
             return false;
         }

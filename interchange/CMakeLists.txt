@@ -13,6 +13,7 @@ add_library(sonora_interchange STATIC
   src/convert.cpp
   src/essence_lookup.cpp
   src/foreign_import.cpp
+  src/mxf_essence.cpp
   src/session_io.cpp
   src/smf_export.cpp
   src/smf_import.cpp
@@ -56,6 +57,13 @@ add_executable(test_aaf_map tests/test_aaf_map.cpp)
 target_link_libraries(test_aaf_map PRIVATE sonora_interchange)
 target_include_directories(test_aaf_map PRIVATE src)
 add_test(NAME aaf_map COMMAND test_aaf_map)
+
+# MXF OP-Atom PCM reader, no libaaf needed.
+add_executable(test_mxf_essence tests/test_mxf_essence.cpp)
+target_link_libraries(test_mxf_essence PRIVATE sonora_interchange)
+target_include_directories(test_mxf_essence PRIVATE src)
+add_test(NAME mxf_essence COMMAND test_mxf_essence)
+set_tests_properties(mxf_essence PROPERTIES LABELS interchange)
 
 # The mix half: fader, pan, mute, solo, automation, clip gain lines, curves,
 # stereo and missing media, on hand-built documents.
