@@ -87,6 +87,7 @@ Rectangle {
             session: root.session
             io: root.io
             sends: root.sends
+            inserts: root.inserts
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
