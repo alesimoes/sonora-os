@@ -121,12 +121,11 @@ int bounce_window_over_the_fake_engine() {
 
     QQuickView view;
     // The root follows the view, as in the application (main.cpp). The Bounce
-    // window with its Stems section is taller than Main.qml's 1280x720: left
-    // at that size the footer and the toast stack above it stand across the
-    // window, and a held toast takes the click meant for a stems button
-    // wherever the font's metrics put that button under it (Inter, on CI).
+    // window with its Stems section is about 1000 px tall: in a shorter view the
+    // footer and the toast stack above it stand across the window, and a held
+    // toast takes the click meant for the Export Stems button.
     view.setResizeMode(QQuickView::SizeRootObjectToView);
-    view.resize(1280, 1100);
+    view.resize(1280, 1400);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
@@ -135,7 +134,7 @@ int bounce_window_over_the_fake_engine() {
     view.show();
     CHECK(QTest::qWaitForWindowExposed(&view));
     QQuickItem* root = view.rootObject();
-    CHECK(root->height() == 1100);
+    CHECK(root->height() == 1400);
     // The whole Bounce window is above the toast stack's floor.
     CHECK(named(root, QStringLiteral("bounceLoader"))->y() + named(root, QStringLiteral("bounceWindow"))->height()
           < root->height());
