@@ -1832,6 +1832,7 @@ void PluginHosting::read_telemetry(std::vector<TelemetryRead>& out) {
             if (!h.read_telemetry(i, r.snapshot)) continue;
             r.insert = c.running_spec[i].insert;
             r.plugin = c.running_spec[i].plugin;
+            r.block = h.telemetry_block(i);
             out.push_back(std::move(r));
         }
     }

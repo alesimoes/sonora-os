@@ -364,7 +364,8 @@ void same_commands_as_the_fake() {
     // announcing it (ADR-0007 §6); the fake announces what the engine does.
     std::vector<std::string> real_caps = {api::kCapabilityPlayRange, api::kCapabilityBounce,
                                           api::kCapabilityRender, api::kCapabilityRenderInsert,
-                                          api::kCapabilityStems, api::kCapabilityPluginEditor};
+                                          api::kCapabilityStems, api::kCapabilityPluginEditor,
+                                          api::kCapabilityPluginGraphs};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
     CHECK(real.hello().capabilities == real_caps);
     // The fake's default still stands for an engine before ADR-0087, the

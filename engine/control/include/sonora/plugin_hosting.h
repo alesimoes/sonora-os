@@ -237,6 +237,7 @@ public:
         model::Id insert = 0;
         model::PluginRef plugin;
         plugin::TelemetrySnapshot snapshot;
+        plugin::TelemetryBlock* block = nullptr;  // writable view (ADR-0272)
     };
     // Appends a frame for every insert of every running host that has
     // published one: what the control thread reads each turn, before the
