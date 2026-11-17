@@ -568,7 +568,7 @@ Item {
                     // Ctrl toggles); a drag moves the selected tracks, or
                     // this one, to the row the line shows.
                     MouseArea {
-                        objectName: "trackName" + header.index
+                        objectName: "trackNameArea" + header.index
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         property real pressY: 0
