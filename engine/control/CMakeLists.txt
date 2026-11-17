@@ -34,6 +34,7 @@ add_library(sonora_control STATIC
   src/loop_preview_commands.cpp
   src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
+  src/stereo_commands.cpp
   src/plugin_graph_commands.cpp
   src/plugin_graphs.cpp
   src/switchable_backend.cpp
@@ -530,3 +531,9 @@ add_test(NAME space_measure COMMAND test_space_measure)
 add_executable(test_direct_hw_server tests/test_direct_hw_server.cpp)
 target_link_libraries(test_direct_hw_server PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME direct_hw_server COMMAND test_direct_hw_server)
+
+# Combine to Stereo / Split to Mono through the server (ADR-0279, protocol
+# 98): one id and two ids, the undo step, the held notices.
+add_executable(test_stereo_commands tests/test_stereo_commands.cpp)
+target_link_libraries(test_stereo_commands PRIVATE sonora_control Threads::Threads)
+add_test(NAME stereo_commands COMMAND test_stereo_commands)

@@ -171,7 +171,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/io_names.h src/io_names.cpp
   src/io_setup_model.h src/io_setup_model.cpp src/io_setup_paths.cpp
   src/session_model_commands.cpp
-  src/session_model_commands_track.cpp src/session_model_new_tracks.cpp
+  src/session_model_commands_track.cpp src/session_model_stereo.cpp src/session_model_new_tracks.cpp
   src/session_model_track_groups.cpp
   src/session_model_commands_clip.cpp
   src/session_model_commands_fades.cpp
@@ -466,6 +466,15 @@ target_compile_definitions(test_ui_tracks PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_tracks COMMAND test_ui_tracks)
 set_tests_properties(ui_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Track > Combine to Stereo / Split to Mono (ADR-0279): enablement per
+# selection and capability, the ids sent, the refusal held.
+add_executable(test_ui_tracks_stereo tests/test_tracks_stereo.cpp)
+target_link_libraries(test_ui_tracks_stereo PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_tracks_stereo PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_tracks_stereo COMMAND test_ui_tracks_stereo)
+set_tests_properties(ui_tracks_stereo PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The New Tracks dialog and the confirmed multi-delete (ADR-0274): the row
 # spec, the input rule, rows as one undo step, the per-input action, a range
