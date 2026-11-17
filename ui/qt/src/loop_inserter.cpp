@@ -32,7 +32,7 @@ bool ImportLoopInserter::insert(const loops::LoopEntry& entry, int track_index, 
     ids_before_.clear();
     const auto& tracks = ctl_.snapshot().edit->tracks;
     if (track_index >= 0 && static_cast<std::size_t>(track_index) < tracks.size()) {
-        if (const model::Playlist* p = model::active_playlist(tracks[track_index].get())) {
+        if (const auto* p = active_playlist(tracks[track_index].get())) {
             for (const model::Region& r : p->regions) ids_before_.push_back(r.id);
         }
     }
@@ -43,7 +43,7 @@ std::string ImportLoopInserter::stretch_inserted(double ratio) {
     const auto& tracks = ctl_.snapshot().edit->tracks;
     const int index = target_track_ >= 0 ? target_track_ : static_cast<int>(tracks.size()) - 1;
     if (index < 0 || static_cast<std::size_t>(index) >= tracks.size()) return "the inserted region was not found.";
-    const model::Playlist* p = model::active_playlist(tracks[index].get());
+    const auto* p = active_playlist(tracks[index].get());
     if (p == nullptr) return "the inserted region was not found.";
     const std::unordered_set<model::Id> before(ids_before_.begin(), ids_before_.end());
     const model::Region* placed = nullptr;
