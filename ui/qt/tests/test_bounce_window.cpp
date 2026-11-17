@@ -64,11 +64,14 @@ void count_qml_errors(QtMsgType type, const QMessageLogContext& ctx, const QStri
 // the item can still be where it was a moment ago. A click goes to the
 // centre once it is visible, enabled and has stayed put over two passes of
 // the event loop: progress on the scene, not a delay.
-QPoint settled_centre(QQuickItem* item) {
+QPoint settled_centre(QQuickView& view, QQuickItem* item) {
     QPoint last(-1, -1);
     int stable = 0;
     QPoint now;
-    QTest::qWaitFor([&]() {
+    (void)QTest::qWaitFor([&]() {
+        // Polish runs at render time: grab so a row that just appeared or
+        // moved has its place before it is read.
+        view.grabWindow();
         QCoreApplication::sendPostedEvents(nullptr, 0);
         QCoreApplication::processEvents();
         now = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
@@ -80,7 +83,7 @@ QPoint settled_centre(QQuickItem* item) {
 }
 
 void click(QQuickView& view, QQuickItem* item) {
-    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(item));
+    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(view, item));
 }
 
 QString text_of(QQuickItem* root, const char* name) {
