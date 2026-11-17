@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "sonora/plugin/response_hook.h"
+
 namespace sonora::plugin_host {
 
 // A shared library opened with local symbol binding, so two plugins that
@@ -30,6 +32,28 @@ public:
     ~TelemetryOffer();
     TelemetryOffer(const TelemetryOffer&) = delete;
     TelemetryOffer& operator=(const TelemetryOffer&) = delete;
+};
+
+// The response-publish hook a Sonora native instance registers while it is
+// created (contracts/plugin response_hook.h, ADR-0272 amendment
+// 2026-11-17). Empty: none (a third-party plugin, a native with no graph).
+struct ResponseHook {
+    plugin::ResponsePublishFn publish = nullptr;
+    void* context = nullptr;
+    bool empty() const noexcept { return publish == nullptr; }
+};
+// Opens the window in which sonora_host_response_register() is accepted:
+// the first registration while this object lives is kept, later ones (the
+// other replicas of a mono plugin) are refused. Main thread only, one at a
+// time, around one instantiation.
+class ResponseOffer {
+public:
+    ResponseOffer();
+    ~ResponseOffer();
+    ResponseOffer(const ResponseOffer&) = delete;
+    ResponseOffer& operator=(const ResponseOffer&) = delete;
+    // What was registered so far; clears it.
+    ResponseHook take();
 };
 
 // The directory part of the platform's per-user and system VST3 locations

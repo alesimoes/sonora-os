@@ -54,7 +54,10 @@ Chain::Chain(PluginSource& source, const ChainConfig& config)
 }
 
 // Processors go before the buffers they point into.
-Chain::~Chain() { slots_.clear(); }
+Chain::~Chain() {
+    responses_.clear();
+    slots_.clear();
+}
 
 float* Chain::buffer(std::size_t stage, uint32_t channel) {
     return stages_[stage].data() + std::size_t(channel) * stride_;
@@ -80,6 +83,7 @@ bool Chain::add(const std::string& id, ChainError& error, StatePaths* paths) {
     ChainConfig config = config_;
     config.state_paths = paths;
     if (telemetry_base_ != nullptr) config.telemetry = plugin::telemetry_block(telemetry_base_, uint32_t(index));
+    ResponseOffer response;
     std::unique_ptr<Processor> p = source_.instantiate(id, config, in, out, key, error);
     if (!p) {
         error.instance = index;
@@ -87,6 +91,7 @@ bool Chain::add(const std::string& id, ChainError& error, StatePaths* paths) {
         return false;
     }
     slots_.push_back(std::move(p));
+    responses_.push(response.take());
     error = ChainError{};
     return true;
 }
@@ -321,6 +326,7 @@ const PluginInfo& Chain::info(std::size_t i) const { return slots_[i]->info(); }
 
 void Chain::control() {
     for (auto& s : slots_) s->control();
+    responses_.publish();
 }
 
 bool Chain::reactivate(uint64_t deadline_ns, ChainError& error) {

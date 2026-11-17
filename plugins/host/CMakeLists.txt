@@ -137,6 +137,13 @@ target_link_libraries(test_urid_map PRIVATE sonora_urid_map Threads::Threads)
 add_test(NAME plugin_host_urid_map COMMAND test_urid_map)
 set_tests_properties(plugin_host_urid_map PROPERTIES LABELS plugins)
 
+# The response-publish hook's host side (ADR-0272 amendment 2026-11-17).
+add_executable(test_response_hooks tests/test_response_hooks.cpp)
+target_include_directories(test_response_hooks PRIVATE src)
+target_link_libraries(test_response_hooks PRIVATE sonora_plugin_loader)
+add_test(NAME plugin_host_response_hooks COMMAND test_response_hooks)
+set_tests_properties(plugin_host_response_hooks PROPERTIES LABELS plugins)
+
 # The LV2 worker's request and response ring (worker:schedule).
 add_executable(test_lv2_worker tests/test_lv2_worker.cpp src/lv2_worker.cpp)
 target_include_directories(test_lv2_worker PRIVATE src)

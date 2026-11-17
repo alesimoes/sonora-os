@@ -16,7 +16,7 @@
 # in each processor's directory and link that processor and this library:
 # the plugins/native/<name> -> plugins/native/format edge.
 
-add_library(sonora_native_format STATIC src/bridge.cpp)
+add_library(sonora_native_format STATIC src/bridge.cpp src/response_publisher.cpp)
 target_include_directories(sonora_native_format PUBLIC include)
 target_link_libraries(sonora_native_format PUBLIC sonora_native_sdk)
 
@@ -29,6 +29,12 @@ target_link_libraries(test_native_format PRIVATE sonora_native_format Threads::T
 # mismatch, which it is not.
 target_compile_options(test_native_format PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME native_format COMMAND test_native_format)
+
+# The response-publish hook on a fake bundle (ADR-0272 amendment 2026-11-17).
+add_executable(test_native_format_response tests/test_response_publisher.cpp)
+target_link_libraries(test_native_format_response PRIVATE sonora_native_format)
+target_compile_options(test_native_format_response PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
+add_test(NAME native_format_response COMMAND test_native_format_response)
 
 # Bundles are Linux-only for now, like the host that loads them. DPF itself
 # builds on Windows and macOS; turning those on is a packaging decision for
