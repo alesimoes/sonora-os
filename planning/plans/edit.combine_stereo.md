@@ -44,7 +44,7 @@ Deliverables / paths:
   `kStereoFoldTolerance = 32`, `StereoSpan`, `StereoMatch match_stereo_spans(...)`,
   `find_stereo_partners(...)` (ADR-0279 section 1). `interchange/include/sonora/interchange/stereo_names.h`
   becomes a forwarding include; its `.cpp` is deleted.
-- `contracts/api/include/sonora/api/messages.h`: `kProtocolVersion = 98` with
+- `contracts/api/include/sonora/api/messages.h`: the protocol version constant set to 98, with
   the history comment; command names `track.combine_stereo`,
   `track.split_mono`; capability `track.stereo_combine`.
 - `common/model/include/sonora/model/stereo_combine.h`: the planner
