@@ -1903,6 +1903,13 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     if (id == "mix.bounce") {
         BounceOptions o;
         if (!parse_bounce_argument(r.argument, o, why)) return false;
+        const bool sourced = o.source.kind != BounceSourceKind::Main || o.each;
+        if (sourced && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                 std::string(kCapabilityBounceSource)) == cfg_.capabilities.end()) {
+            why = std::string("mix.bounce: unknown word \"") +
+                  (o.source.kind != BounceSourceKind::Main ? "source" : "each") + "\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;
@@ -1918,6 +1925,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         bounce_running_ = true;
         bounce_age_ = 0;
         stems_folder_.clear();
+        bounce_file_ = o.file;
+        // each=1 runs the stems plan (ADR-0263): a folder, one file per id.
+        if (o.each) {
+            stems_folder_ = stems_folder(o.name.empty() ? std::string("Untitled") : o.name);
+            stems_files_ = o.source.ids.size();
+        }
         announce_bounce(static_cast<uint32_t>(BounceState::Running), 500, "");
         return true;
     }
@@ -2287,8 +2300,9 @@ void FakeEngine::check_bounce() {
     if (!bounce_running_) return;
     if (bounce_age_++ < 1) return;
     bounce_running_ = false;
+    const std::string ext = bounce_file_ == BounceFile::Bwf ? "wav" : bounce_file_word(bounce_file_);
     announce_bounce(static_cast<uint32_t>(BounceState::Done), 1000,
-                    stems_folder_.empty() ? "Bounced Files/Bounce_01.wav" : stems_folder_);
+                    stems_folder_.empty() ? "Bounced Files/Bounce_01." + ext : stems_folder_);
 }
 
 // The server holds the last Consolidate event for a client that attaches

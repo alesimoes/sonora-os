@@ -148,6 +148,10 @@ struct Selection {
     // and that lane's point selected, -1 for none.
     int autolane = -1;
     int point = -1;
+    // Tracks picked one by one with Ctrl-click on their names, ascending,
+    // when they are not one run (`track` is then the first and `tracks` 1).
+    // Empty for a run; EditController::selected_tracks() reads both.
+    std::vector<int> picked;
 
     bool has_range() const { return end > start; }
     bool covers(int index) const { return index >= track && index < track + tracks; }
@@ -318,6 +322,22 @@ public:
     // --- selection ---
     const Selection& selection() const { return sel_; }
     void select_track(int index);
+    // A click on a track's name, as Pro Tools': alone it selects that track
+    // (and its group's members when the group links selection), Shift
+    // extends from the selected track to it, Ctrl adds or removes it.
+    // Hidden tracks are never picked up by a Shift range.
+    void click_track(int index, bool shift, bool ctrl);
+    // The selected tracks, display indices ascending: the picked ones, or
+    // the run from selection().track.
+    std::vector<int> selected_tracks() const;
+    // Exactly `indices` selected (a group's members); false when none exist.
+    bool select_tracks(std::vector<int> indices);
+    // A drag of track names, as Pro Tools': `moved` (display indices) go
+    // together, in their order, before the track now at `before` (the
+    // track count: to the bottom). One ReorderTracks, one undo step; the
+    // moved tracks stay selected. dropped_order is the order it leaves.
+    std::vector<model::Id> dropped_order(std::vector<int> moved, int before) const;
+    bool move_tracks(std::vector<int> moved, int before, std::string& why);
     bool select_next_track(int delta, std::string& why);
     void set_insertion(model::Frames f);
     // As a click with the Grabber: the region, its track, and its bounds.
@@ -809,6 +829,22 @@ public:
     // since a track is in one group at most.
     bool group_tracks(int first, int count, const std::string& name, std::uint8_t attrs,
                       std::string& why);
+    // The same for any set of tracks; `colour` (below model::kColours, or
+    // -1 to leave them) recolours the members in the same undo step.
+    bool group_track_list(const std::vector<int>& tracks, const std::string& name,
+                          std::uint8_t attrs, int colour, std::string& why);
+    // The Groups list (edit_group_list.cpp): `group` is an index in
+    // snapshot().edit->groups; each is one undo step and refuses by name.
+    bool set_group_active(int group, bool active, std::string& why);
+    bool rename_group(int group, const std::string& name, std::string& why);
+    bool remove_group(int group, std::string& why);
+    bool colour_group(int group, int colour, std::string& why);
+    std::vector<int> group_members(int group) const;
+    // A new aux bus ("Bus N") fed by every member: a send in each member's
+    // first free slot (`as_return` false), or each member's output routed
+    // to it, a submix (true). One undo step; refused whole, by name, when a
+    // member cannot (a MIDI track, no free send slot).
+    bool route_group(int group, bool as_return, std::string& why);
     // The group `track` is in goes; the tracks and their mix stay.
     bool dissolve_group(int track, std::string& why);
     // Pro Tools' suspend: the group stays and links nothing, or links again.

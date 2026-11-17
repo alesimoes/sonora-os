@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QVariantMap>
+#include <algorithm>
 #include <utility>
 
 namespace sonora::ui {
@@ -74,6 +75,11 @@ void FolderPicker::list(const QString& path) {
     // under ".cache" is not one the operator meant.
     folders_ = QDir(folder_).entryList(QDir::Dirs | QDir::NoDotAndDotDot,
                                        QDir::Name | QDir::IgnoreCase);
+    // Windows marks hidden by attribute, not by a leading dot, so the
+    // filter alone lets ".cache" through there.
+    folders_.erase(std::remove_if(folders_.begin(), folders_.end(),
+                                  [](const QString& n) { return n.startsWith('.'); }),
+                   folders_.end());
     emit changed();
 }
 
