@@ -203,9 +203,9 @@ PW_QUANTUM="$(setting clock.quantum)/$(setting clock.min-quantum)/$(setting cloc
 PW_RATE="$(setting clock.rate)|$(setting clock.allowed-rates)"
 echo "SMOKETEST info  pipewire quantum/min/max $PW_QUANTUM, rate|allowed $PW_RATE"
 check "pipewire quantum pinned at 128" test "$PW_QUANTUM" = "128/128/128"
-# ADR-0270: 48000 by default, the session rates allowed for the engine's switch.
-# PipeWire may join the list with commas; compared without them.
-check "pipewire rate 48000, session rates allowed" test "$(printf %s "$PW_RATE" | tr -d ,)" = "48000|[ 44100 48000 88200 96000 ]"
+# 48000 only at rest: the engine lists the session rates itself while it
+# switches (ADR-0270). A longer list let the idle graph re-clock at boot.
+check "pipewire rate 48000, only 48000 allowed" test "$(printf %s "$PW_RATE" | tr -d ,)" = "48000|[ 48000 ]"
 check "wireplumber pro-audio rule" sh -c 'grep -q "pro-audio" /etc/wireplumber/wireplumber.conf.d/99-sonora.conf'
 check "pipewire running" pgrep -x pipewire
 # PipeWire was running above only because the session's PAM login started the
