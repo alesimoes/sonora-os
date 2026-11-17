@@ -15,7 +15,8 @@ naming it), audio tracks, region positions, offsets and lengths, sample rate.
 
 ## Dropped (reported in the conversion report)
 MIDI, plug-ins, automation, fades, inactive playlists, clip gain, markers,
-routing. libptformat decodes Pro Tools 5 to 7 era files; others fail loudly.
+routing. libptformat's range is Pro Tools 5 to 8; only Pro Tools 12 is verified
+(see the version matrix below). Other versions fail loudly.
 
 ## Fallback
 Export AAF from Pro Tools and import that (`interchange.sessions.aaf_import`).

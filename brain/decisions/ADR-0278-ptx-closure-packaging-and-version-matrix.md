@@ -19,7 +19,8 @@ close-out:
   Ubuntu, so the image cannot assume one.
 - The only `.ptx` fixtures we hold are `RegionTest.ptx` and `TestMXF.ptx`, both
   Pro Tools 12 files. Every other Pro Tools version is untested, and libptformat
-  documents Pro Tools 5 to 7 era decoding. A version we have not seen must not
+  is documented as covering Pro Tools 5 to 8 (the matrix range; only Pro Tools
+  12 is verified). A version we have not seen must not
   be claimed as read.
 
 The image must also never run a half-working importer: a session that opens
@@ -29,9 +30,10 @@ with some tracks silently missing is worse than a clear refusal.
 
 1. **Packaging.** libptformat is not assumed to come from Debian. The ISO
    (`iso/`) and the `sonora-build` image build its single source file into a
-   static library from a pinned upstream commit. The pin is **TODO: commit hash
-   to be chosen by the researcher and approved by the owner**; no hash is
-   invented here. `SONORA_WITH_LIBPTFORMAT` stays OFF by default. When the
+   static library from a pinned upstream commit. The pin is **proposed, owner to
+   approve**: zamaudio/ptformat commit `af15ee90825f59b84b9977591862cce96bb1d781`
+   (upstream HEAD, read by `git ls-remote` on 2026-11-17).
+   `SONORA_WITH_LIBPTFORMAT` stays OFF by default. When the
    library is missing, the importer is absent, and the File > Import menu entry
    reports "not available" rather than failing silently. A build that asks for
    the library (`ON`) and cannot find it fails loudly at configure time; it never
@@ -91,6 +93,7 @@ with some tracks silently missing is worse than a clear refusal.
   assumption, not a finding.
 - Pro Tools 5 to 8 and every other version: no fixtures in the repository.
   Needs redistributable fixtures from the owner.
-- The pinned commit hash: TODO, researcher to propose and owner to approve.
+- The pinned commit hash: `af15ee90825f59b84b9977591862cce96bb1d781`
+  (zamaudio/ptformat upstream HEAD on 2026-11-17), proposed, owner to approve.
 - Licence fit of libptformat (GPL) with the distributed image: still the
   owner's decision (ADR-0156).
