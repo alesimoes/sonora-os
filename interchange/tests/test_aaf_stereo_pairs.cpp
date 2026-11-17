@@ -162,6 +162,57 @@ void test_marker_forms_and_edge_tolerance() {
     CHECK(s.edit->tracks.size() == 2 && mentions(rep.approximated, "look like a stereo pair"));
 }
 
+// A track sits between the two sides (cause 1: only the neighbour was tried).
+void test_partner_not_adjacent() {
+    AafSlot l = slot("Over L", kL), r = slot("Over R", kR), other = slot("Kick", kL);
+    model::Snapshot s;
+    ConversionReport rep;
+    CHECK(run(doc_of({l, other, r}), s, rep));
+    CHECK(s.edit->tracks.size() == 2);
+    CHECK(s.edit->tracks[0]->name == "Over" && s.edit->tracks[0]->channels == 2);
+    CHECK(s.edit->tracks[1]->name == "Kick" && s.edit->tracks[1]->channels == 1);
+}
+
+// The right side is listed before the left.
+void test_right_first() {
+    AafSlot l = slot("Teclado L", kL), r = slot("Teclado R", kR);
+    model::Snapshot s;
+    ConversionReport rep;
+    CHECK(run(doc_of({r, l}), s, rep));
+    CHECK(s.edit->tracks.size() == 1);
+    CHECK(s.edit->tracks[0]->name == "Teclado" && s.edit->tracks[0]->channels == 2);
+}
+
+// Cause 2: a 12-sample filler leads the right side only, so the component
+// counts differ although the clips line up within the tolerance.
+void test_leading_filler_on_one_side() {
+    AafSlot l = slot("Over L", kL), r = slot("Over R", kR);
+    r.clips.insert(r.clips.begin(), AafFiller{12});
+    std::get<AafFiller>(r.clips[2]).length -= 12;
+    model::Snapshot s;
+    ConversionReport rep;
+    CHECK(run(doc_of({l, r}), s, rep));
+    CHECK(s.edit->tracks.size() == 1 && s.edit->tracks[0]->channels == 2);
+    CHECK(s.edit->tracks[0]->playlists[0]->regions.size() == 2);
+}
+
+// Cause 3: the tolerance is in samples. At a 96000 edit rate on a 44100 session
+// 70 units are 32.2 samples; the old integer division gave a 69-unit tolerance.
+void test_tolerance_converts_in_samples() {
+    auto at96k = [](const std::string& name, const std::string& id, std::int64_t extra) {
+        AafSlot s = slot(name, id);
+        s.edit_rate = {96000, 1};
+        s.clips = {clip(0, 96000 + extra, id), AafFiller{9600 - extra}, clip(96000, 48000, id)};
+        return s;
+    };
+    AafSlot l = at96k("Over L", kL, 0), r = at96k("Over R", kR, 70);
+    model::Snapshot s;
+    ConversionReport rep;
+    std::string e;
+    CHECK(map_aaf(doc_of({l, r}), 44100, s, rep, e));
+    CHECK(s.edit->tracks.size() == 1 && s.edit->tracks[0]->channels == 2);
+}
+
 }  // namespace
 
 int main() {
@@ -170,6 +221,10 @@ int main() {
     test_dot_l_dot_r_pair_takes_the_stem();
     test_not_a_pair_stays_two_tracks();
     test_pairs_and_mono_tracks_mix_in_order();
+    test_partner_not_adjacent();
+    test_right_first();
+    test_leading_filler_on_one_side();
+    test_tolerance_converts_in_samples();
     if (fails == 0) std::printf("aaf_stereo_pairs: ok\n");
     return fails == 0 ? 0 : 1;
 }
