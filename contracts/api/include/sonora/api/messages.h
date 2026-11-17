@@ -305,7 +305,17 @@ namespace sonora::api {
 // 97 (ADR-0124 amendment of 2026-11-15, LTC sync; renumbered from 79, main took 88, 92, 94, 95 and 96 since): the command sync.ltc.set and
 //   EventKind::LtcSync (14), which an older decoder refuses as an unknown
 //   kind (api/ltc_sync.h). A peer of 96 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 97;
+// 98 (ADR-0279, Combine to Stereo / Split to Mono): the commands
+//   track.combine_stereo (one or two track ids) and track.split_mono (one
+//   id), and the capability "track.stereo_combine". No codec, window or
+//   session format change. A peer of 97 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 98;
+
+// ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
+// an engine announcing this.
+inline constexpr const char* kCommandCombineStereo = "track.combine_stereo";
+inline constexpr const char* kCommandSplitMono = "track.split_mono";
+inline constexpr const char* kCapabilityStereoCombine = "track.stereo_combine";
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions

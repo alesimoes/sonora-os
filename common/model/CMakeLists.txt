@@ -7,6 +7,8 @@
 # each file visits one short variant, so no unit grows with all of them.
 set(SONORA_MODEL_SOURCES
   src/apply.cpp
+  src/stereo_pair.cpp
+  src/stereo_combine_fake.cpp
   src/apply_applier.cpp
   src/apply_helpers.cpp
   src/apply_session.cpp
@@ -266,3 +268,8 @@ add_test(NAME model_tempo_edit COMMAND test_model_tempo_edit)
 add_executable(test_model_arrangement tests/test_arrangement.cpp)
 target_link_libraries(test_model_arrangement PRIVATE sonora_model_audited)
 add_test(NAME model_arrangement COMMAND test_model_arrangement)
+
+# The shared stereo-pair rule and the Combine/Split planner contract (ADR-0279).
+add_executable(test_model_stereo_pair tests/test_stereo_pair.cpp)
+target_link_libraries(test_model_stereo_pair PRIVATE sonora_model_audited)
+add_test(NAME model_stereo_pair COMMAND test_model_stereo_pair)
