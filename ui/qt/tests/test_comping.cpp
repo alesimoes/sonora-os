@@ -492,21 +492,31 @@ int test_exit() {
     CHECK(takes->property("text").toString().endsWith(QStringLiteral("2")));
     CHECK(named(root, QStringLiteral("takes0")) == nullptr ||
           !named(root, QStringLiteral("takes0"))->isVisible());   // a track without takes has no button
-    // The header's top row at 216 px with takes: no two items overlap, and
-    // the name stops where In begins.
+    // The header at 216 px with takes, in two rows: the name, then the
+    // playlist menu, takes and triangle; below it In and Out. No two items on
+    // a row overlap, and the name stops where the playlist menu begins.
     {
-        const char* names[] = {"trackName1", "editTrackInput1", "editTrackOutput1",
-                               "playlistSelector1", "takes1", "autolanes1"};
+        const char* const rows[][4] = {{"trackName1", "playlistSelector1", "takes1", "autolanes1"},
+                                       {"editTrackInput1", "editTrackOutput1", nullptr, nullptr}};
         QQuickItem* header = takes->parentItem();
-        double right = 0;
-        for (const char* n : names) {
-            QQuickItem* it = named(root, QString::fromLatin1(n));
-            CHECK(it != nullptr);
-            const double left = it->mapToItem(header, QPointF(0, 0)).x();
-            CHECK(left >= right);
-            right = left + it->width();
+        double row_y[2] = {0, 0};
+        int r = 0;
+        for (const auto& row : rows) {
+            double right = 0;
+            for (const char* n : row) {
+                if (n == nullptr) continue;
+                QQuickItem* it = named(root, QString::fromLatin1(n));
+                CHECK(it != nullptr);
+                const QPointF at = it->mapToItem(header, QPointF(0, 0));
+                CHECK(at.x() >= right);
+                right = at.x() + it->width();
+                if (n == row[0]) row_y[r] = at.y();
+            }
+            CHECK(right <= 216);
+            ++r;
         }
-        CHECK(right <= 216);
+        CHECK(row_y[1] > row_y[0]);   // the chips sit under the name
+        CHECK(named(root, QStringLiteral("kindBadge1")) != nullptr);
     }
     click(view, takes);
     CHECK(c.comp_lanes_shown(kVox));
