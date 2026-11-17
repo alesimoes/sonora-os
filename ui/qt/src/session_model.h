@@ -726,9 +726,13 @@ public:
     // --- File ---
     // Save is the app.save command, so the button and the key are one path.
     Q_INVOKABLE QString sessionsFolder() const { return sessions_dir_; }
-    // [{name, file, current}], for the Open panel: the sessions folder's,
-    // then the record folder's.
+    // [{name, file, folder, current, modified (ms since epoch), date, rate,
+    // tracks, missing, problem}], for the Open dashboard: the sessions
+    // folder's, then the record folder's, by name; the dashboard orders them.
+    // Rows the operator removed from the list are left out.
     Q_INVOKABLE QVariantList sessionList() const;
+    // Remove from list: hides the row, never touches the session's folder.
+    Q_INVOKABLE bool removeFromSessionList(const QString& file);
     Q_INVOKABLE bool openSession(const QString& file, bool discard);
     // [{name, folder}]: the folders of the sessions and record folders with takes and
     // no session file (ADR-0018 §3, "After a crash"), for the Open panel.

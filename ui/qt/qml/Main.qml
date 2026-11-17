@@ -435,139 +435,16 @@ Rectangle {
         bottomEdge: footer.y
     }
 
-    // --- Open: the sessions folder, and nothing else ----------------------------
+    // --- Open: the start dashboard ----------------------------------------------
     // The appliance has no file browser (an operator must never reach one);
-    // the panel lists the session folders File > Save makes, by name.
-    MouseArea {
-        anchors.fill: parent
-        visible: openPanel.visible
-        z: 9
-        onClicked: openPanel.visible = false
-    }
-    Rectangle {
+    // OpenSessionPanel lists the saved sessions and the ways to make one.
+    OpenSessionPanel {
         id: openPanel
-        objectName: "openPanel"
-        property var entries: []
-        property var recordings: []
-        property bool discard: false
-        function show() {
-            entries = root.session.sessionList()
-            recordings = root.session.unsavedRecordingList()
-            discard = false
-            visible = true
-        }
-        visible: false
-        z: 10
-        anchors.centerIn: parent
-        width: 520
-        height: panelColumn.implicitHeight + 2 * Theme.space4
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }  // a click inside does not close it
-
-        Column {
-            id: panelColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
-            spacing: Theme.space2
-
-            Text {
-                text: "Open session"
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
-            }
-            Text {
-                width: parent.width
-                elide: Text.ElideMiddle
-                text: root.session.sessionsFolder()
-                color: Theme.textTertiary
-                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-            }
-            Text {
-                visible: openPanel.entries.length === 0
-                text: "No saved sessions yet. Save puts one here."
-                color: Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-            }
-            Repeater {
-                model: openPanel.entries
-                SButton {
-                    required property var modelData
-                    width: panelColumn.width
-                    implicitHeight: 28
-                    bold: false
-                    fontPx: Theme.textBody
-                    text: modelData.name + (modelData.current ? "  (open now)" : "")
-                    onClicked: if (root.session.openSession(modelData.file, openPanel.discard)) openPanel.visible = false
-                }
-            }
-            // ADR-0018 §3: takes the engine was recording into a session
-            // never saved; opening one offers them for placing.
-            Text {
-                visible: openPanel.recordings.length > 0
-                topPadding: Theme.space2
-                text: "Unsaved recordings"
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
-            }
-            Text {
-                visible: openPanel.recordings.length > 0
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: "Takes with no session file. Open one to place its takes, then save to name it."
-                color: Theme.textTertiary
-                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-            }
-            Repeater {
-                model: openPanel.recordings
-                SButton {
-                    required property var modelData
-                    objectName: "unsavedRecording"
-                    width: panelColumn.width
-                    implicitHeight: 28
-                    bold: false
-                    fontPx: Theme.textBody
-                    text: modelData.name + (modelData.current ? "  (open now)" : "")
-                    onClicked: if (root.session.openRecording(modelData.folder, openPanel.discard)) openPanel.visible = false
-                }
-            }
-            // Unsaved edits are lost only when the operator says so.
-            Row {
-                visible: root.session.dirty
-                spacing: Theme.space2
-                SButton {
-                    text: "Discard edits"
-                    implicitHeight: 24
-                    active: openPanel.discard
-                    activeColour: Theme.caution
-                    onClicked: openPanel.discard = !openPanel.discard
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "This session has unsaved edits."
-                    color: Theme.caution
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-            Row {
-                spacing: Theme.space2
-                SButton {
-                    text: "Cancel"
-                    implicitHeight: 24
-                    onClicked: openPanel.visible = false
-                }
-                // Pro Tools' "Create From Template", beside Open.
-                SButton {
-                    objectName: "openNewFromTemplate"
-                    text: "New from Template…"
-                    implicitHeight: 24
-                    onClicked: {
-                        openPanel.visible = false
-                        templatePanel.show()
-                    }
-                }
-            }
-        }
+        shell: root.shell
+        session: root.session
+        onNewRequested: newSessionPanel.show()
+        onTemplateRequested: templatePanel.show()
+        onImportRequested: foreignImportPanel.show()
     }
 
     // --- Recovered takes: on disk, not in this session --------------------------

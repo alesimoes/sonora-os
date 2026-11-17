@@ -146,6 +146,7 @@ target_link_libraries(sonora_ui_shell PRIVATE sonora_client)
 
 sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_files.h src/session_files.cpp
+  src/session_listing.h src/session_listing.cpp
   src/paste_bring_in.h src/paste_bring_in.cpp
   src/window_layouts.h src/window_layouts.cpp
   src/track_views.h src/track_views.cpp src/track_row_geometry.h
@@ -261,7 +262,7 @@ set(SONORA_UI_QML_FILES
   qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/StripSections.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
@@ -782,6 +783,11 @@ target_link_libraries(test_ui_session_open PRIVATE sonora_ui_session sonora_sess
 add_test(NAME ui_session_open COMMAND test_ui_session_open)
 set_tests_properties(ui_session_open PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+add_executable(test_ui_open_dashboard tests/test_open_dashboard.cpp)
+target_link_libraries(test_ui_open_dashboard PRIVATE sonora_ui_session sonora_session_files)
+add_test(NAME ui_open_dashboard COMMAND test_ui_open_dashboard)
+set_tests_properties(ui_open_dashboard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Setup > I/O Setup (the ports' names, a track's input picked by them, the
 # output paths of ADR-0060, the refusals held) and File > New Session on
 # FakeEngine (written only once the engine has its Load).
@@ -994,3 +1000,13 @@ if(TARGET sonora_ui_pitchentry)
   add_test(NAME ui_shell_reply_hook COMMAND test_ui_shell_reply_hook)
   set_tests_properties(ui_shell_reply_hook PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
+
+# The Open / start dashboard in the real QML: order, search, keyboard,
+# double click, remove from list, the three actions.
+add_executable(test_ui_open_dashboard_panel tests/test_open_dashboard_panel.cpp)
+target_link_libraries(test_ui_open_dashboard_panel PRIVATE sonora_ui_qt sonora_ui_session sonora_session_files Qt6::Test)
+target_compile_definitions(test_ui_open_dashboard_panel PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts"
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_open_dashboard_panel COMMAND test_ui_open_dashboard_panel)
+set_tests_properties(ui_open_dashboard_panel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
