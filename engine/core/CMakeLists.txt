@@ -18,6 +18,7 @@ add_library(sonora_core STATIC
   src/edge_ramp.cpp
   src/path_sink.cpp
   src/click.cpp
+  src/loop_preview_voice.cpp
   src/latency_probe.cpp
   src/track.cpp
   src/disk_thread.cpp
@@ -165,6 +166,12 @@ add_test(NAME punch_points COMMAND test_punch_points)
 # where it flaked beside the other tests (2026-11-07).
 set_tests_properties(punch_points PROPERTIES RUN_SERIAL TRUE)
 set_property(TEST punch_points APPEND PROPERTY LABELS timing)
+
+# The loop preview's voice (ADR-0260): plays, ramps, ends, is replaced,
+# stops for a take, and process() touches no heap while it sounds.
+add_executable(test_loop_preview_voice tests/test_loop_preview_voice.cpp)
+target_link_libraries(test_loop_preview_voice PRIVATE sonora_core)
+add_test(NAME loop_preview_voice COMMAND test_loop_preview_voice)
 
 add_executable(test_heap_counter tests/test_heap_counter.cpp)
 target_link_libraries(test_heap_counter PRIVATE sonora_core)
