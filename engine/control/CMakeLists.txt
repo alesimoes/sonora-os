@@ -31,6 +31,8 @@ add_library(sonora_control STATIC
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
   src/audio_device_commands.cpp
+  src/loop_preview_commands.cpp
+  src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
   src/switchable_backend.cpp
   src/record_folder.cpp
@@ -99,6 +101,11 @@ add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
 target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
 add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+# The loop preview (ADR-0260): decode, Varispeed, refusals in the
+# contract's words, and the commands beside the capability on the server.
+add_executable(test_loop_preview tests/test_loop_preview.cpp)
+target_link_libraries(test_loop_preview PRIVATE sonora_control Threads::Threads)
+add_test(NAME loop_preview COMMAND test_loop_preview)
 
 # engine.rate.switch on the control server (ADR-0270, protocol 92).
 add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)

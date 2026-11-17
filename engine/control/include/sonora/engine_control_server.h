@@ -82,6 +82,7 @@
 #include "sonora/bounce_job.h"
 #include "sonora/bounce_source.h"
 #include "sonora/command.h"
+#include "sonora/loop_preview_service.h"
 #include "sonora/render_in_place.h"
 #include "sonora/consolidate_job.h"
 #include "sonora/machine_latency.h"
@@ -272,6 +273,10 @@ public:
         // stream to, before it is stored as the Preferences device, so the
         // store counts it as running rather than pending a restart.
         std::function<void(const std::string& device)> device_switched;
+        // Seconds of stereo the loop preview's voice holds (ADR-0260; the
+        // app passes api::kLoopPreviewMaxSeconds). 0: no voice, and
+        // loop.preview.* and the "loop.preview" capability are absent.
+        uint32_t loop_preview_seconds = 0;
         // engine.rate.switch (ADR-0270): engine/app's, on the control thread.
         // Moves the audio server to `rate` and has the engine leave to start
         // again at it, or refuses with `why` and changes nothing. The take
@@ -750,6 +755,10 @@ private:
     void install_latency_commands();
     // audio.device.list and .select (audio_device_commands.cpp, ADR-0248).
     void install_audio_device_commands();
+    // loop.preview.start and .stop (loop_preview_commands.cpp, ADR-0260),
+    // installed only with the voice, beside the capability.
+    void install_loop_preview_commands();
+    std::unique_ptr<LoopPreviewService> loop_preview_;
     // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
     // Options::switch_rate is given.
     void install_rate_commands();

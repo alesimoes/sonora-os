@@ -71,3 +71,26 @@ import (`audio_importer`) and the existing region operations.
   path; the 60 s bound makes a whole-buffer preload cheap.
 - **Decimal gain and ratio on the wire**: `strtod` reads the locale's decimal
   point (the trap `elastic.h` and `varispeed.h` already avoid by hand).
+
+## Amendment 2026-11-15: the engine slice (rt-engineer)
+Following the research note `brain/research/2026-11-15-loop-browser.md` §1
+(Rubber Band's offline render costs 3 to 19 s a minute here; Varispeed
+about 0.1 s):
+- **Tempo.** Within 0.5% of the loop's tempo the file plays unstretched;
+  otherwise it plays Varispeed (resampled; the pitch follows the tempo).
+  The interface knows the ratio it asked for, so it says "pitch follows the
+  tempo" itself; the reply carries no text on Ok. A Rhythmic render on a
+  worker, cached by file hash and ratio, is a follow-up.
+- **Where it decodes.** Varispeed is cheap enough to run in the start's
+  handler on the control thread, so the refusals stay in the reply. The
+  audio thread still only reads a preallocated buffer.
+- **Two slots.** `LoopPreviewVoice` (engine/core) holds two stereo slots of
+  `kLoopPreviewMaxSeconds` each (about 46 MB at 48 kHz), so a new preview
+  loads into one while the other sounds and nobody waits; a third start
+  while one sounds and one is queued is refused ("still starting").
+  Built by engine/control only when `Options::loop_preview_seconds` is set
+  (engine/app sets 60), which is also when the commands and the capability
+  exist; `FakeEngine::engine_commands()` is unchanged.
+- **Ramps.** 64 frames in on a start, out on a stop, a replace or a take,
+  so none clicks. A take ends the preview in the period it starts,
+  count-off included.

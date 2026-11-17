@@ -80,6 +80,11 @@ public:
     Q_INVOKABLE bool insertSelected();
     Q_INVOKABLE bool insertEntry(const QString& id);
     Q_INVOKABLE void dismissNotice();
+    // The catalog changed under the browser (a rescan finished).
+    void reload();
+    // A refusal that arrives after the call returned (the engine's reply to
+    // an audition, an import that failed in its worker): held like any other.
+    void hold(const QString& why);
 
 signals:
     void changed();
