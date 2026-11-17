@@ -981,7 +981,11 @@ int qml() {
     // before the first one (ADR-0057).
     QQuickItem* gr_bar = named(root, QStringLiteral("meter_gr"));
     QQuickItem* curve = named(root, QStringLiteral("curve_transfer"));
-    CHECK(gr_bar != nullptr && gr_bar->isVisible() && !gr_bar->property("valid").toBool());
+    // Three "no data" bars are one line until the first frame.
+    QQuickItem* no_data = named(root, QStringLiteral("insertPanelNoData"));
+    CHECK(gr_bar != nullptr && !gr_bar->isVisible() && !gr_bar->property("valid").toBool());
+    CHECK(no_data != nullptr && no_data->isVisible());
+    CHECK(named(root, QStringLiteral("insertPanelRemove")) != nullptr);
     CHECK(curve != nullptr && curve->isVisible() && curve->property("points").toList().isEmpty());
     api::PluginTelemetry frame;
     frame.sequence = 1;
@@ -991,6 +995,7 @@ int qml() {
     CHECK(r.fake.script_plugin_telemetry(comp, frame));
     r.settle();
     QTest::qWait(30);
+    CHECK(gr_bar->isVisible() && !no_data->isVisible());
     CHECK(gr_bar->property("valid").toBool() && std::fabs(gr_bar->property("fraction").toReal() - 9.0 / 24.0) < 1e-3 &&
           gr_bar->property("valueText").toString() == QStringLiteral("9.0 dB"));
     CHECK(curve->property("points").toList().size() == 128);

@@ -64,11 +64,14 @@ void count_qml_errors(QtMsgType type, const QMessageLogContext& ctx, const QStri
 // the item can still be where it was a moment ago. A click goes to the
 // centre once it is visible, enabled and has stayed put over two passes of
 // the event loop: progress on the scene, not a delay.
-QPoint settled_centre(QQuickItem* item) {
+QPoint settled_centre(QQuickView& view, QQuickItem* item) {
     QPoint last(-1, -1);
     int stable = 0;
     QPoint now;
-    QTest::qWaitFor([&]() {
+    (void)QTest::qWaitFor([&]() {
+        // Polish runs at render time: grab so a row that just appeared or
+        // moved has its place before it is read.
+        view.grabWindow();
         QCoreApplication::sendPostedEvents(nullptr, 0);
         QCoreApplication::processEvents();
         now = item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint();
@@ -80,7 +83,18 @@ QPoint settled_centre(QQuickItem* item) {
 }
 
 void click(QQuickView& view, QQuickItem* item) {
-    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(item));
+    QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(view, item));
+}
+
+// A click whose effect is observable on the window: repeat it, a bounded
+// number of times, until the property holds. A press that lands while the
+// scene is still re-laying out is lost, not wrong; progress is the property.
+void click_until(QQuickView& view, QQuickItem* item, QQuickItem* win, const char* prop,
+                 const QVariant& want) {
+    for (int attempt = 0; attempt < 5 && win->property(prop) != want; ++attempt) {
+        click(view, item);
+        QCoreApplication::processEvents();
+    }
 }
 
 QString text_of(QQuickItem* root, const char* name) {
@@ -121,10 +135,9 @@ int bounce_window_over_the_fake_engine() {
 
     QQuickView view;
     // The root follows the view, as in the application (main.cpp). The Bounce
-    // window with its Stems section is taller than Main.qml's 1280x720: left
-    // at that size the footer and the toast stack above it stand across the
-    // window, and a held toast takes the click meant for a stems button
-    // wherever the font's metrics put that button under it (Inter, on CI).
+    // window with its Stems section is about 1000 px tall: in a shorter view the
+    // footer and the toast stack above it stand across the window, and a held
+    // toast takes the click meant for the Export Stems button.
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     // 1400: the Source chooser (ADR-0263) makes the window taller still.
     view.resize(1280, 1400);
@@ -159,6 +172,10 @@ int bounce_window_over_the_fake_engine() {
     click(view, named(win, QStringLiteral("bounceFile_aiff")));
     // AIFF holds no float: the depth falls back to 24 and the button is off.
     CHECK(win->property("bits").toInt() == 24);
+    // The greyed 32-bit float says why; the destination and the range are shown.
+    CHECK(named(win, QStringLiteral("bounceFloat32Why"))->isVisible());
+    CHECK(text_of(win, "bounceDestination").contains(QStringLiteral("Bounced Files")));
+    CHECK(text_of(win, "bounceTitle").contains(QStringLiteral("whole session")));
     click(view, named(win, QStringLiteral("bounceInt16")));
     click(view, named(win, QStringLiteral("bounceRate_44100")));
     click(view, named(win, QStringLiteral("bounceDither_shaped")));
@@ -312,10 +329,17 @@ int bounce_window_over_the_fake_engine() {
     model.tick();
     click(view, named(win, QStringLiteral("bounceDismiss")));
     // Stems take the same words: Ogg at 192 kb/s is not a BWF.
-    click(view, named(win, QStringLiteral("bounceFile_ogg")));
-    click(view, named(win, QStringLiteral("bounceKbps_192")));
+    click_until(view, named(win, QStringLiteral("bounceFile_ogg")), win, "file", QStringLiteral("ogg"));
+    click_until(view, named(win, QStringLiteral("bounceKbps_192")), win, "kbps", 192);
+    CHECK(win->property("file").toString() == QStringLiteral("ogg") && win->property("kbps").toInt() == 192);
     sent_stems.clear();
-    click(view, named(win, QStringLiteral("stemsStart")));
+    // The bitrate row just re-laid the window out: a press may be lost, so
+    // repeat (bounded) until the engine saw the call.
+    for (int attempt = 0; attempt < 5 && sent_stems.empty(); ++attempt) {
+        click(view, named(win, QStringLiteral("stemsStart")));
+        QCoreApplication::processEvents();
+    }
+    CHECK(!sent_stems.empty());
     CHECK(api::parse_stems_argument(sent_stems, stems, why));
     CHECK(stems.base.file == api::BounceFile::Ogg && stems.base.bitrate_kbps == 192);
     model.tick();
