@@ -140,6 +140,19 @@ int main() {
         fails(dir, "length past EOF", f, "past the end");
     }
     {
+        // 8-byte BER length 2^32 + 12: truncated to 32 bits it would be 12, which
+        // matches the 12 bytes present. The 64-bit length and offset must reject it.
+        Bytes f;
+        klv(f, desc_key(), descriptor(2, 24, 48000));
+        const Bytes k = essence_key();
+        f.insert(f.end(), k.begin(), k.end());
+        f.push_back(0x88);
+        put(f, (1ull << 32) + 12, 8);
+        const Bytes p = pcm(s, 24);
+        f.insert(f.end(), p.begin(), p.end());
+        fails(dir, "length past 4 GiB", f, "past the end");
+    }
+    {
         Bytes f;
         klv(f, desc_key(), descriptor(2, 12, 48000));
         klv(f, essence_key(), pcm(s, 24));
