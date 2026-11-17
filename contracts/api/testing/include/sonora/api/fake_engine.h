@@ -66,6 +66,7 @@
 #include "sonora/api/engine_rate.h"
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/plugin_editor.h"
+#include "sonora/api/plugin_graphs.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
 #include "sonora/api/engine_control.h"
@@ -121,7 +122,7 @@ public:
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
-                                                kCapabilityPluginEditor};
+                                                kCapabilityPluginEditor, kCapabilityPluginGraphs};
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;

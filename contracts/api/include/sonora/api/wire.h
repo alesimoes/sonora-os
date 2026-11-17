@@ -98,7 +98,9 @@ bool decode(std::string_view bytes, PluginParameterChange& out, std::string& err
 // define, one step, labels that are not one per step.
 bool decode(std::string_view bytes, PluginCatalog& out, std::string& error);
 // Also refuses a mask naming a meter that is not there, a value that is not
-// finite, and a curve of more than kMaxCurvePoints points.
+// finite, a curve of more than kMaxCurvePoints points, a spectrum that is
+// neither empty nor kSpectrumBins long, and a history past kGrHistoryPoints
+// (plugin_telemetry_wire.cpp; protocol 95 for the last two).
 bool decode(std::string_view bytes, PluginTelemetry& out, std::string& error);
 
 // Protocol 71 (engine_settings_wire.cpp). The decoders check the shape only:
