@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// LTC sync on the wire (ADR-0124, amendment of 2026-11-15; protocol 79):
+// LTC sync on the wire (ADR-0124, amendment of 2026-11-15; protocol 93):
 // sync.ltc.set's argument reads back to the same settings and refuses in
 // words, the shared checks refuse what the engine refuses, the LtcSync event
 // round-trips through the codec and what this version cannot show is
@@ -100,7 +100,7 @@ void shared_checks() {
 }
 
 void event_round_trip() {
-    CHECK(static_cast<uint32_t>(EventKind::LtcSync) == 13);
+    CHECK(static_cast<uint32_t>(EventKind::LtcSync) == 14);
     LtcSyncReport r;
     r.settings.mode = LtcSyncMode::Chase;
     r.settings.rate = LtcSyncRate::Fps2997Drop;

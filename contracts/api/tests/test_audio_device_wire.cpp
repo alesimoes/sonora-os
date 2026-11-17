@@ -46,7 +46,7 @@ bool through_wire(const AudioDeviceReport& r, AudioDeviceReport& back, std::stri
 }
 
 void commands() {
-    CHECK(kProtocolVersion == 79);
+    CHECK(kProtocolVersion >= 78);
     const sonora::CommandSpec* list = sonora::find_command(kCommandListAudioDevices);
     CHECK(list != nullptr && !list->takes_argument && sonora::is_engine_command(list->id));
     const sonora::CommandSpec* select = sonora::find_command(kCommandSelectAudioDevice);

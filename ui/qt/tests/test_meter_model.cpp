@@ -247,7 +247,7 @@ int main() {
         CHECK(f.tracks.size() == 18 && f.tracks[0].armed && !f.tracks[1].armed);
 
         // The round trip stands from the start (protocol 22), and LTC sync,
-        // off (protocol 79).
+        // off (protocol 93).
         std::vector<EngineEvent> standing;
         e.take_events(standing);
         CHECK(standing.size() == 2 && standing[0].kind == EngineEventKind::Latency &&

@@ -7,6 +7,7 @@
 
 #include "sonora/api/audio_device.h"
 #include "sonora/api/bounce.h"
+#include "sonora/api/loop_preview.h"
 #include "sonora/api/ltc_sync.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
@@ -509,6 +510,9 @@ bool decode(std::string_view bytes, EngineEvent& out, std::string& error) {
         if (!error.empty()) return false;
     } else if (m.kind == EventKind::AudioDevices) {
         error = audio_device_event_problem(m);
+        if (!error.empty()) return false;
+    } else if (m.kind == EventKind::LoopPreviewEnded) {
+        error = loop_preview_event_problem(m);
         if (!error.empty()) return false;
     } else if (m.kind == EventKind::LtcSync) {
         error = ltc_sync_event_problem(m);

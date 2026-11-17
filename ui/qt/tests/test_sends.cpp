@@ -414,7 +414,7 @@ int qml() {
     r.settle();
     QTest::qWait(30);
     CHECK(r.ctl().output(0) == 0 && !chooser->isVisible());
-    CHECK(out0->property("text").toString() == QStringLiteral("Bus 1"));
+    CHECK(out0->property("text").toString() == QStringLiteral("Out Bus 1"));
     // The aux strip's solo and output buttons, and the Master strip.
     QQuickItem* solo = named(root, QStringLiteral("auxSolo0"));
     CHECK(solo != nullptr);

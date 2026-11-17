@@ -12,6 +12,7 @@
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/audio_device.h"
+#include "sonora/api/engine_rate.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
@@ -823,6 +824,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       }));
     install_latency_commands();
     install_audio_device_commands();
+    install_rate_commands();
     install_ltc_sync();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
@@ -1995,7 +1997,9 @@ void EngineControlServer::greet(ClientId id) {
     hello.track_count = static_cast<uint32_t>(session_.tracks().size());
     for (const auto& t : session_.tracks()) hello.track_names.push_back(t->name());
     hello.implemented_commands = implemented_;
-    hello.input_count = static_cast<uint32_t>(session_.tracks().size());
+    // The capture channels the engine started with; track_count is the
+    // capacity (ADR-0271).
+    hello.input_count = static_cast<uint32_t>(session_.config().document_tracks());
     hello.output_count = opts_.output_count;
     // session_commands' transport.play reads the range; a server wired
     // without it must not claim it.
@@ -2009,6 +2013,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityStems);
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
+    if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     std::string bytes;
     api::wire::encode(hello, bytes);

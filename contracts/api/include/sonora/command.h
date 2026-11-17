@@ -252,6 +252,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // "Bb major" or "none" and asks without one.
         {"session.key", CommandTarget::None, "Set the session key the tuners follow", true,
          CommandDomain::Interface},
+        // The Edit window's Edit pitch entry (ADR-0251, ADR-0143): opens the
+        // Note Pitch panel on the selected region, refused with a reason unless
+        // it holds pitched, single-voice audio. No key in either profile.
+        {"pitch.edit", CommandTarget::None, "Edit the pitch of the selected region", false,
+         CommandDomain::Interface},
         {"clip.gain_render", CommandTarget::None,
          "Render the selected clip's gain into a new file"},
         // Clip groups and loops (ADR-0052). Group joins the clips the range
@@ -399,6 +404,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"edit.fade_to_end", CommandTarget::None,
          "Fade from the insertion point to the region end"},
         {"edit.fade_selection", CommandTarget::None, "Fade or crossfade the selection"},
+        // The Fades dialog. Without an argument it asks, opened on what the
+        // selection would fade; "<shape> <ms> <align>" (equal_power 120 post)
+        // makes it. Remove takes away the fade or crossfade the selection spans.
+        {"edit.fades", CommandTarget::None, "Fades: shape, length and alignment of a fade or crossfade",
+         true},
+        {"edit.fades_remove", CommandTarget::None, "Remove the fade or crossfade the selection spans"},
 
         // --- markers (Pro Tools' Memory Locations) ---
         // A marker is session state, an undoable AddMarker. Stopped, the
@@ -449,7 +460,7 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the frames, decimal, as transport.locate's.
         {"latency.set", CommandTarget::None, "Set the round trip by hand", true},
 
-        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 79) ---
+        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 93) ---
         // Argument: "off", "chase <rate> in=<n>" or "generate <rate> out=<n>"
         // (api/ltc_sync.h). The outcome stands in the LtcSync event.
         {"sync.ltc.set", CommandTarget::None, "Chase or generate LTC timecode", true},
@@ -471,6 +482,15 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"audio.device.list", CommandTarget::None, "List the audio devices again"},
         // Argument: the device id as the list names it; "" for the default.
         {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
+         true},
+        // --- the loop preview (ADR-0260, protocol 88, api/loop_preview.h) ---
+        // Only an engine announcing the loop.preview capability runs them.
+        // Argument: encode_loop_preview_argument().
+        {"loop.preview.start", CommandTarget::None, "Audition a loop", true},
+        {"loop.preview.stop", CommandTarget::None, "Stop auditioning a loop"},
+        // --- the engine's sample rate (ADR-0270, protocol 92, api/engine_rate.h) ---
+        // Argument: the rate in Hz. Ok: the engine restarts at it.
+        {"engine.rate.switch", CommandTarget::None, "Restart the engine at another sample rate",
          true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},

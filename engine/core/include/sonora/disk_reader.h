@@ -60,6 +60,20 @@ struct LoopHold {
     bool operator==(const LoopHold& o) const { return from == o.from && to == o.to; }
 };
 
+// The pool for `tracks` engine tracks (ADR-0271), in chunks; a window
+// spans window_chunks + 1 of them when it straddles a boundary. Every track
+// gets three windows: the playhead's and both loop starts a loop change
+// holds for the playing plan, which is what a locate or a loop change waits
+// on. A pending edit's windows share the playing plan's chunks where they
+// play the same audio; where they do not, the first sixteen tracks get a
+// fourth window, and past that the edit publishes once it fits (§4.3). At 8
+// tracks this is ADR-0009's four windows per track.
+inline uint32_t reader_pool_chunks(uint32_t tracks, uint32_t channels, uint32_t window_chunks) {
+    constexpr uint32_t kFourthWindowTracks = 16;
+    const uint32_t windows = 3 * tracks + (tracks < kFourthWindowTracks ? tracks : kFourthWindowTracks);
+    return windows * channels * (window_chunks + 1) + 16;
+}
+
 class DiskReader {
 public:
     DiskReader(const ReaderConfig& cfg, PlanExchange& exchange, const Transport& transport);
@@ -117,6 +131,13 @@ public:
     // the playing and the pending plan play from the playhead (and from the
     // locate target, and each held loop start) through the window linked.
     uint64_t resident() const { return resident_.load(std::memory_order_acquire); }
+    // The same for the playing plan alone: what a locate or a loop change
+    // needs, since only the playing plan is heard when it lands. A pending
+    // plan that does not fit beside it then waits for its own gate rather
+    // than holding the transport (ADR-0271).
+    uint64_t playing_resident() const {
+        return playing_resident_.load(std::memory_order_acquire);
+    }
     // Wakes the thread now rather than at its next tick.
     void wake();
 
@@ -211,6 +232,7 @@ private:
     bool window_resident(const PlaybackPlan* plan, int64_t from, int64_t to) const;
     uint32_t take_buffer(int64_t playhead);
     void evict_behind(int64_t playhead);
+    void evict_behind_in(PlaybackPlan& plan, int64_t playhead, bool ahead_too, uint32_t& evicted);
     bool protected_chunk(const PlanSegment& seg, uint64_t chunk) const;
     // Reads chunks [first_chunk, first_chunk + count) of `source` in one call
     // and keeps the `wanted` pairs, which lie in that span sorted by chunk
@@ -263,6 +285,7 @@ private:
     std::atomic<bool> running_{false};
     std::atomic<uint64_t> adopted_{0};
     std::atomic<uint64_t> resident_{0};
+    std::atomic<uint64_t> playing_resident_{0};
     std::atomic<uint64_t> passes_{0};
     std::atomic<uint64_t> cache_full_{0};
     std::atomic<uint64_t> chunks_read_{0};

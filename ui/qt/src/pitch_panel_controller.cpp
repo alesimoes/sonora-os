@@ -65,6 +65,48 @@ void PitchPanelController::connectPanel() {
     connect(p, SIGNAL(closed()), this, SLOT(onClosed()));
 }
 
+namespace {
+
+bool analyse_capture(ui_pitch::PitchEditorModel& model, const PitchCapture& cap,
+                     std::string& why) {
+    pitch::YinConfig config;
+    config.hop_ms = 10.0;  // the interface's thread: a long stall reads as a lost engine
+    config.min_hz = 100.0;
+    pitch::YinTracker yin(config);
+    return model.analyse(cap.region, cap.mono, yin, why);
+}
+
+}  // namespace
+
+const PitchPanelController::Verdict& PitchPanelController::verdict() const {
+    const uint64_t key = region_key_ ? region_key_() : 0;
+    if (verdict_.known && region_key_ && verdict_.key == key) return verdict_;
+    verdict_ = Verdict();
+    verdict_.known = true;
+    verdict_.key = key;
+    PitchCapture cap;
+    std::string why;
+    if (!capture_ || !capture_(cap, why)) return verdict_;  // unreadable: the panel says so
+    ui_pitch::PitchEditorModel scratch;
+    if (!analyse_capture(scratch, cap, why)) {
+        verdict_.pitched = false;
+        verdict_.reason = why.empty() ? "This region is not pitched, single-voice audio" : why;
+    }
+    return verdict_;
+}
+
+bool PitchPanelController::pitchedRegion() const { return verdict().pitched; }
+
+QString PitchPanelController::pitchReason() const {
+    return QString::fromStdString(verdict().reason);
+}
+
+QString PitchPanelController::disabledReason() const {
+    if (!available()) return reason();
+    if (!hasRegion()) return QStringLiteral("Select a region to edit its pitch");
+    return pitchedRegion() ? QString() : pitchReason();
+}
+
 bool PitchPanelController::open(QQuickItem* parent) {
     if (parent == nullptr || !canOpen()) return false;
     if (panel_ == nullptr && !build(parent)) return false;
@@ -78,12 +120,8 @@ bool PitchPanelController::open(QQuickItem* parent) {
     if (!capture_ || !capture_(cap, why)) {
         refusal_ = why.empty() ? "Select a region to edit its pitch" : why;
     } else {
-        pitch::YinConfig config;
-        config.hop_ms = 10.0;  // the interface's thread: a long stall reads as a lost engine
-        config.min_hz = 100.0;
-        pitch::YinTracker yin(config);
         // The model holds its own refusal as a notice.
-        model_.analyse(cap.region, cap.mono, yin, why);
+        analyse_capture(model_, cap, why);
     }
     refresh();
     QMetaObject::invokeMethod(panel_, "show");

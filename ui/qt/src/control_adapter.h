@@ -79,7 +79,7 @@ public:
     // device row; they are not among take_events()'s.
     using DeviceSink = std::function<void(const api::EngineEvent& event)>;
     void setDeviceSink(DeviceSink sink) { device_sink_ = std::move(sink); }
-    // Each LtcSync event (ADR-0124, protocol 79), raw, for the Sync window:
+    // Each LtcSync event (ADR-0124, protocol 93), raw, for the Sync window:
     // api::read_ltc_sync_event() reads it there.
     using LtcSink = std::function<void(const api::EngineEvent& event)>;
     void setLtcSink(LtcSink sink) { ltc_sink_ = std::move(sink); }

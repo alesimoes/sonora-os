@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Sync window's model (Setup > Sync, ADR-0124 amendment of 2026-11-15;
-// protocol 79): the LTC settings the operator picks, sent as sync.ltc.set,
+// protocol 93): the LTC settings the operator picks, sent as sync.ltc.set,
 // and the engine's LtcSync event read back as the settings in force, the
 // status (locked, free-wheel, no signal...), the timecode and a refusal held
 // until the next accepted request. The engine is the authority: the picks

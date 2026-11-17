@@ -175,6 +175,25 @@ int test_numbered_lexicographic_scrambled_ids() {
     return 0;
 }
 
+// out_k plays through playback channel k, whatever order the server lists
+// them in: listed lexicographically, AUX10 would come before AUX2.
+int test_outputs_connect_in_channel_order() {
+    FakeBackend::Config cfg;
+    cfg.list_order = FakeBackend::ListOrder::Lexicographic;
+    FakeBackend f(cfg);
+    Capture cap(18);
+    CHECK(start(f, cap, 18, 10));
+    CHECK(f.connected_output_count() == 0);
+    CHECK(f.connect_outputs_in_order() == 10);
+    CHECK(f.connect_outputs_in_order() == 10);
+    for (uint32_t k = 0; k < 10; ++k) {
+        CHECK(f.output_link(k) == "UMC1820 Pro:playback_AUX" + std::to_string(k));
+    }
+    CHECK(f.unplug("UMC1820 Pro"));
+    CHECK(f.connected_output_count() == 0);
+    return 0;
+}
+
 int test_reversed_listing() {
     FakeBackend::Config cfg;
     cfg.list_order = FakeBackend::ListOrder::Reversed;
@@ -221,7 +240,8 @@ int test_unconnected_inputs_are_null_by_default() {
     Capture cap(20);
     CHECK(start(f, cap, 20, 0));
     CHECK(f.connect_inputs_in_order() == 18);
-    CHECK(f.last_warning().find("18 capture channels for 20 tracks") == 0);
+    // The engine registers its capacity; spare inputs are not a warning.
+    CHECK(f.last_warning().empty());
     f.run_blocks(1);
     CHECK(!cap.was_null[17]);
     CHECK(cap.was_null[18]);
@@ -649,6 +669,7 @@ int main() {
     int failed = 0;
     failed += test_umc1820_shape();
     failed += test_onboard_shape();
+    failed += test_outputs_connect_in_channel_order();
     failed += test_tones_match_the_verifier();
     failed += test_each_input_carries_its_channel();
     failed += test_numbered_lexicographic_scrambled_ids();
