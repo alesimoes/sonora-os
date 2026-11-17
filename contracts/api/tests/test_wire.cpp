@@ -479,10 +479,10 @@ void version_check() {
     // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
     // 88: loop.preview.start and .stop, EventKind::LoopPreviewEnded (ADR-0260).
     // 92: engine.rate.switch (ADR-0270).
-    // 93: mix.bounce source and MP3 (ADR-0263).
-    // 94: RouteToHardware, SetBusPath width, Hello::output_names (ADR-0265; 79 to 93
-    // are other PRs').
-    CHECK(kProtocolVersion == 94);
+    // 93: skipped by another PR.
+    // 94: mix.bounce source=, each=, file=mp3, vbr= (ADR-0263).
+    // 95: RouteToHardware, SetBusPath width, Hello::output_names (ADR-0265).
+    CHECK(kProtocolVersion == 95);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

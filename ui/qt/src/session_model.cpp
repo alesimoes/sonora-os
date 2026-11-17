@@ -46,7 +46,7 @@ constexpr unsigned kCounterEvery = 4;
 bool same(const Selection& a, const Selection& b) {
     return a.track == b.track && a.tracks == b.tracks && a.region == b.region &&
            a.insertion == b.insertion &&
-           a.start == b.start && a.end == b.end;
+           a.start == b.start && a.end == b.end && a.picked == b.picked;
 }
 
 bool same(const ViewState& a, const ViewState& b) {

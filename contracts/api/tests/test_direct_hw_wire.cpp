@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Direct hardware outputs on the wire (ADR-0265, protocol 94): Hello's
+// Direct hardware outputs on the wire (ADR-0265, protocol 95): Hello's
 // output names, one per output and refused when they do not match the count;
 // the AudioDevices report re-announcing them on a device change; the fake
 // engine's names at 10, 12 and 20 outputs; and RouteToHardware applied
@@ -29,7 +29,7 @@ static int failures = 0;
 namespace {
 
 void hello_names() {
-    CHECK(kProtocolVersion >= 94);
+    CHECK(kProtocolVersion >= 95);
     Hello h;
     h.protocol_version = kProtocolVersion;
     h.state_layout_version = kStateLayoutVersion;
@@ -41,7 +41,7 @@ void hello_names() {
     CHECK(wire::decode(bytes, back, error));
     CHECK(back.output_count == 3 && back.output_names == h.output_names);
 
-    // A protocol 93 engine sends no names: refused by its version, by name.
+    // A protocol 94 engine sends no names: refused by its version, by name.
     Hello old = h;
     old.protocol_version = 93;
     old.output_count = 0;

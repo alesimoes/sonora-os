@@ -17,7 +17,7 @@
 - §2: LAME (libmp3lame, LGPL-2.0-or-later) is linked dynamically only.
 - §3: `SONORA_MP3=AUTO|ON|OFF`; static and MSVC builds default to OFF and
   refuse `file=mp3` by name.
-- §4: protocol 93: `file=mp3`, `bitrate=` 320/256/192 for MP3, `vbr=0|2`,
+- §4: protocol 94: `file=mp3`, `bitrate=` 320/256/192 for MP3, `vbr=0|2`,
   `source=main|output:<ids>|tracks:<ids>`, `each=1`, capability
   `mix.bounce.source`.
 - §5: the interface gates on the capability, never on the version number.
@@ -59,7 +59,7 @@ written. ON on MSVC requires a dynamic LAME DLL shipped beside the executable
 with its LGPL notice. Windows releases exclude MP3 until the owner picks a
 DLL package.
 
-## §4 Wire (protocol 93)
+## §4 Wire (protocol 94)
 
 Additive words on `mix.bounce` (`contracts/api/include/sonora/api/bounce.h`,
 `bounce_source.h`):
@@ -85,9 +85,9 @@ Additive words on `mix.bounce` (`contracts/api/include/sonora/api/bounce.h`,
   Until the engine side lands, the engine refuses `source=` other than main
   and `each=` by name rather than bouncing the main mix in their place.
 
-The bump is a version (90, reserved by the coordinator; 79 to 89 are other
-PRs') because `BounceFile` gains a value an older peer cannot name and the
-source words change what a file holds: a peer of 89 or lower is refused at
+The bump is a version (94; first reserved as 90, renumbered at the merge
+with main at 92, 93 being another PR's) because `BounceFile` gains a value an older peer cannot name and the
+source words change what a file holds: a peer of 93 or lower is refused at
 Hello, as every protocol bump does.
 
 ## §5 The interface

@@ -96,6 +96,8 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_names.cpp
   src/edit_vcas.cpp
   src/edit_groups.cpp
+  src/edit_group_list.cpp
+  src/edit_track_selection.cpp
   src/edit_clip_gain.cpp
   src/edit_tempo.cpp
   src/edit_clip_groups.cpp
@@ -168,6 +170,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/io_setup_model.h src/io_setup_model.cpp src/io_setup_paths.cpp
   src/session_model_commands.cpp
   src/session_model_commands_track.cpp src/session_model_new_tracks.cpp
+  src/session_model_track_groups.cpp
   src/session_model_commands_clip.cpp
   src/session_model_commands_fades.cpp
   src/session_model_commands_comping.cpp
@@ -256,7 +259,7 @@ set(SONORA_UI_QML_FILES
   qml/Main.qml qml/SButton.qml qml/KindBadge.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
@@ -541,6 +544,17 @@ target_compile_definitions(test_ui_groups PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_groups COMMAND test_ui_groups)
 set_tests_properties(ui_groups PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Track names: click, Shift and Ctrl selection, the New Group dialog's
+# command and OK, and a name drag reordering the selected tracks.
+add_executable(test_ui_track_selection tests/test_track_selection.cpp)
+target_link_libraries(test_ui_track_selection PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_track_selection COMMAND test_ui_track_selection)
+set_tests_properties(ui_track_selection PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The Groups list: on/off, rename, colour, delete, and a group feeding a new
+# aux bus by sends or by its members' outputs.
+add_executable(test_ui_group_list tests/test_group_list.cpp)
+target_link_libraries(test_ui_group_list PRIVATE sonora_ui_qt)
+add_test(NAME ui_group_list COMMAND test_ui_group_list)
 # Window configurations (ui.workflow.windows): the numbered slots, their file,
 # Store and Recall in the real QML, and an empty slot refused and held.
 add_executable(test_ui_window_layouts tests/test_window_layouts.cpp)
