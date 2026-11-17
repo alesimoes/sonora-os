@@ -928,6 +928,12 @@ set_tests_properties(ui_mix_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 
 # Scrolling the Mix window: wheel, Shift+wheel, touchpad, the draggable bar,
 # the Master pinned, and up and down in a short window.
+add_executable(test_ui_track_click tests/test_track_click.cpp)
+target_link_libraries(test_ui_track_click PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_track_click COMMAND test_ui_track_click)
+set_tests_properties(ui_track_click PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
 add_executable(test_ui_mix_scroll tests/test_mix_scroll.cpp)
 target_link_libraries(test_ui_mix_scroll PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_scroll COMMAND test_ui_mix_scroll)
