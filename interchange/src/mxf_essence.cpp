@@ -2,8 +2,10 @@
 #include "mxf_essence.h"
 
 #include <cstdint>
-#include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <limits>
+#include <string>
 #include <vector>
 
 #include "sonora/wav_writer.h"
@@ -22,11 +24,8 @@ struct Descriptor {
 };
 
 struct File {
-    std::FILE* f = nullptr;
+    std::ifstream f;
     uint64_t size = 0;
-    ~File() {
-        if (f) std::fclose(f);
-    }
 };
 
 uint64_t be(const uint8_t* p, int n) {
@@ -35,8 +34,15 @@ uint64_t be(const uint8_t* p, int n) {
     return v;
 }
 
-bool read_at(std::FILE* f, uint64_t pos, void* dst, size_t n) {
-    return std::fseek(f, static_cast<long>(pos), SEEK_SET) == 0 && std::fread(dst, 1, n, f) == n;
+// The offset is carried as a 64-bit streamoff end to end: a 32-bit offset
+// wraps past 2 GiB on Windows and 32-bit builds.
+bool read_at(std::istream& f, uint64_t pos, void* dst, size_t n) {
+    if (pos > static_cast<uint64_t>(std::numeric_limits<std::streamoff>::max())) return false;
+    f.clear();
+    f.seekg(static_cast<std::streamoff>(pos));
+    if (!f) return false;
+    f.read(static_cast<char*>(dst), static_cast<std::streamsize>(n));
+    return static_cast<size_t>(f.gcount()) == n;
 }
 
 // BER length at `pos`; `used` is the bytes it took.
@@ -234,13 +240,13 @@ bool mxf_to_wav(const std::string& mxf, const std::string& wav, std::string& err
     }
     File file;
     try {
-        file.f = std::fopen(mxf.c_str(), "rb");
-        if (!file.f) {
+        file.f.open(mxf, std::ios::binary);
+        if (!file.f.is_open()) {
             error = "MXF: cannot open " + mxf;
             return false;
         }
-        std::fseek(file.f, 0, SEEK_END);
-        const long end = std::ftell(file.f);
+        file.f.seekg(0, std::ios::end);
+        const std::streamoff end = file.f.tellg();
         file.size = end < 0 ? 0 : static_cast<uint64_t>(end);
         if (convert(file, wav, error)) return true;
     } catch (...) {
