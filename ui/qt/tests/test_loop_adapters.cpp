@@ -215,19 +215,27 @@ struct Rig {
     QTemporaryDir folder;  // the session folder
     QTemporaryDir source;  // where the loops are
     bool recording = false;
+    double bpm = 120.0;
+    std::vector<std::string> caps;
+    std::vector<std::pair<std::string, std::string>> sent;
     std::vector<std::string> held;
-    ImportLoopInserter inserter{session.controller(), hooks()};
+    ImportLoopInserter inserter{session.controller(), hooks(false)};
+    ImportLoopInserter stretching{session.controller(), hooks(true)};
 
     static api::testing::FakeEngine::Config config() {
         api::testing::FakeEngine::Config c;
         c.tracks = 6;
         return c;
     }
-    ImportLoopInserter::Hooks hooks() {
+    ImportLoopInserter::Hooks hooks(bool stretch) {
         ImportLoopInserter::Hooks h;
         h.session_folder = [this] { return folder.path().toStdString(); };
         h.recording = [this] { return recording; };
-        h.session_bpm = [] { return 120.0; };
+        h.session_bpm = [this] { return bpm; };
+        if (stretch) {
+            h.stretch_send = [this](const std::string& c, const std::string& a) { sent.emplace_back(c, a); };
+            h.capabilities = [this] { return &caps; };
+        }
         h.held = [this](const std::string& w) { held.push_back(w); };
         return h;
     }
@@ -258,9 +266,10 @@ struct Rig {
         for (int i = 0; i < 8; ++i) shell.tick();
     }
     // The copy runs on a worker: wait on its state, not on the clock.
-    bool finish() {
-        while (inserter.busy()) QCoreApplication::processEvents();
-        const bool changed = inserter.poll();
+    bool finish() { return finish(inserter); }
+    bool finish(ImportLoopInserter& ins) {
+        while (ins.busy()) QCoreApplication::processEvents();
+        const bool changed = ins.poll();
         settle();
         return changed;
     }
@@ -350,6 +359,88 @@ int insert_refusals_are_said_and_change_nothing() {
     return 0;
 }
 
+// ---- Insert Loop stretches to the session tempo (ADR-0275) ------------------
+
+// What the engine's reply does on the document: a second undo step on the
+// inserted region, here a rename (the fake engine only logs audio.elastic).
+void pretend_engine_stretch(Rig& r) {
+    std::string why;
+    const model::Region* reg = r.session.controller().selected_region(why);
+    const TrackEdit* t = nullptr;
+    for (const auto& tr : r.doc.snapshot().edit->tracks) {
+        const Playlist* p = active_playlist(tr.get());
+        if (p == nullptr) continue;
+        for (const Region& g : p->regions) {
+            if (reg != nullptr && g.id == reg->id) t = tr.get();
+        }
+    }
+    if (reg == nullptr || t == nullptr) return;
+    r.doc.submit(model::SetRegionName{active_playlist(t)->id, reg->id, "stretched"}, why);
+}
+
+int insert_stretches_when_the_tempo_differs() {
+    Rig r;
+    CHECK(r.connect());
+    r.caps = {api::kCapabilityElastic};
+    const QString f = make_wav(r.source.path() + "/Dusty Kit 96.wav", 44100, 44100, 2);
+    CHECK(!f.isEmpty());
+    const std::size_t before = r.tracks();
+    CHECK(r.stretching.insert(entry(f.toStdString(), 96.0), -1, 0));
+    CHECK(r.finish(r.stretching));
+    CHECK(r.sent.size() == 1 && r.sent[0].first == "audio.elastic");
+    api::ElasticRequest req;
+    std::string why;
+    CHECK(api::parse_elastic_request(r.sent[0].second, req, why));
+    CHECK(std::fabs(req.ratio - 0.8) < 1e-6);
+    CHECK(req.algorithm == api::ElasticAlgorithm::Rhythmic);
+    CHECK(r.held.size() == 1 && r.held[0].find("Undo takes the stretch back first") != std::string::npos);
+    CHECK(r.held[0].find("not stretched") == std::string::npos);
+
+    // Two undo steps: the stretch, then the insert.
+    pretend_engine_stretch(r);
+    r.settle();
+    const Region& reg = active_playlist(r.doc.snapshot().edit->tracks.back().get())->regions.front();
+    CHECK(reg.name == "stretched");
+    CHECK(r.session.controller().undo(why));
+    r.settle();
+    CHECK(r.tracks() == before + 1);
+    CHECK(active_playlist(r.doc.snapshot().edit->tracks.back().get())->regions.front().name != "stretched");
+    CHECK(r.session.controller().undo(why));
+    r.settle();
+    CHECK(r.tracks() == before);
+    return 0;
+}
+
+int insert_within_half_a_percent_is_not_stretched() {
+    Rig r;
+    CHECK(r.connect());
+    r.caps = {api::kCapabilityElastic};
+    const QString f = make_wav(r.source.path() + "/Close 120.wav", 44100, 22050, 2);
+    CHECK(!f.isEmpty());
+    CHECK(r.stretching.insert(entry(f.toStdString(), 120.5), -1, 0));  // 0.4 percent
+    CHECK(r.finish(r.stretching));
+    CHECK(r.sent.empty() && r.held.empty());
+    return 0;
+}
+
+int refused_stretch_is_held_verbatim_and_keeps_the_loop() {
+    Rig r;
+    CHECK(r.connect());
+    const QString f = make_wav(r.source.path() + "/Slow 96.wav", 44100, 22050, 2);
+    CHECK(!f.isEmpty());
+    const std::size_t before = r.tracks();
+    // No audio.elastic capability: the words refuse, the region stays.
+    CHECK(r.stretching.insert(entry(f.toStdString(), 96.0), -1, 0));
+    CHECK(r.finish(r.stretching));
+    CHECK(r.sent.empty() && r.tracks() == before + 1);
+    CHECK(r.held.size() == 1);
+    CHECK(r.held[0].find("Elastic Audio is not available: this engine was built without the time "
+                         "stretcher. Nothing was stretched.") != std::string::npos);
+    CHECK(r.held[0].find("stayed at its own tempo") != std::string::npos);
+    CHECK(active_playlist(r.doc.snapshot().edit->tracks.back().get())->regions.size() == 1);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -360,6 +451,9 @@ int main(int argc, char** argv) {
     if (insert_makes_a_track_when_none_is_selected() != 0) return 1;
     if (insert_lands_on_the_selected_track_and_undoes() != 0) return 1;
     if (insert_refusals_are_said_and_change_nothing() != 0) return 1;
+    if (insert_stretches_when_the_tempo_differs() != 0) return 1;
+    if (insert_within_half_a_percent_is_not_stretched() != 0) return 1;
+    if (refused_stretch_is_held_verbatim_and_keeps_the_loop() != 0) return 1;
     std::printf("loop adapters: ok\n");
     return 0;
 }
