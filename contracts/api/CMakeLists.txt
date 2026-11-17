@@ -28,6 +28,11 @@ add_executable(test_bounce_wire tests/test_bounce_wire.cpp)
 target_link_libraries(test_bounce_wire PRIVATE sonora_api)
 add_test(NAME bounce_wire COMMAND test_bounce_wire)
 
+# The bounce source and MP3 words, and the fake's gate on them (ADR-0263).
+add_executable(test_bounce_source_wire tests/test_bounce_source_wire.cpp)
+target_link_libraries(test_bounce_source_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME bounce_source_wire COMMAND test_bounce_source_wire)
+
 # Export Stems' wire argument over the bounce one (ADR-0085, no protocol bump).
 add_executable(test_stems_wire tests/test_stems_wire.cpp)
 target_link_libraries(test_stems_wire PRIVATE sonora_api)
@@ -120,7 +125,7 @@ add_executable(test_api_fake_record_safe tests/test_fake_record_safe.cpp)
 target_link_libraries(test_api_fake_record_safe PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_fake_record_safe COMMAND test_api_fake_record_safe)
 
-# Direct hardware outputs (ADR-0273, protocol 93): Hello's output names, the
+# Direct hardware outputs (ADR-0273, protocol 95): Hello's output names, the
 # device report's, the fake's at 10, 12 and 20 outputs, RouteToHardware.
 add_executable(test_api_direct_hw_wire tests/test_direct_hw_wire.cpp)
 target_link_libraries(test_api_direct_hw_wire PRIVATE sonora_api_fake sonora_model)

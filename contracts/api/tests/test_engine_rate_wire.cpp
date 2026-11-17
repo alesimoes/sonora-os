@@ -34,7 +34,7 @@ int failures = 0;
 bool mentions(const std::string& text, const char* what) { return text.find(what) != std::string::npos; }
 
 void command_and_argument() {
-    CHECK(kProtocolVersion == 93);
+    CHECK(kProtocolVersion == 95);
     const sonora::CommandSpec* spec = sonora::find_command(kCommandSwitchRate);
     CHECK(spec != nullptr && spec->takes_argument && sonora::is_engine_command(spec->id));
     // Installed only beside the capability, as engine/control does.

@@ -1,4 +1,4 @@
-# ADR-0273: Direct hardware outputs (session format 30, protocol 93)
+# ADR-0273: Direct hardware outputs (session format 30, protocol 95)
 
 Status: Accepted (architect, 2026-11-15; plan `planning/plans/routing.direct_hardware_outputs.md`).
 Amends: ADR-0060 (hardware output paths), ADR-0024 section 5.
@@ -6,7 +6,7 @@ Backlog: `routing.direct_hardware_outputs`.
 
 ## Summary
 
-Any strip, a track with audio or an aux bus, can play on any output the device has, mono or stereo, picked in one undo step. The bus-as-path model of ADR-0060 stays: `Bus` gains `hardware_width` (1 or 2) and `implicit`, `hardware` may be any channel, and paths may overlap each other and the Master's pair, because the engine adds them. A new operation, `RouteToHardware {strip, first, width}`, finds the path on those channels or makes an implicit one ("Out 8", "Out 15-16"), routes the strip there, and removes implicit paths nothing uses. `SetBusPath` gains `width` and makes a path explicit. Hello carries `output_names`, and the AudioDevices report carries them again when the device changes. Session format 30, window format 25, protocol 93.
+Any strip, a track with audio or an aux bus, can play on any output the device has, mono or stereo, picked in one undo step. The bus-as-path model of ADR-0060 stays: `Bus` gains `hardware_width` (1 or 2) and `implicit`, `hardware` may be any channel, and paths may overlap each other and the Master's pair, because the engine adds them. A new operation, `RouteToHardware {strip, first, width}`, finds the path on those channels or makes an implicit one ("Out 8", "Out 15-16"), routes the strip there, and removes implicit paths nothing uses. `SetBusPath` gains `width` and makes a path explicit. Hello carries `output_names`, and the AudioDevices report carries them again when the device changes. Session format 30, window format 25, protocol 95.
 
 ## Context
 
