@@ -89,9 +89,13 @@ FilePeakSource::~FilePeakSource() {
     worker_.join();
 }
 
-std::shared_ptr<FilePeakSource::Entry> FilePeakSource::entry(model::Id source) const {
+// One critical section finds or queues the entry and reads its state. Read
+// under a second lock, the worker could finish in between and the ask that
+// queued a source would already draw it: whether the first paint showed
+// silence or audio then depended on the scheduler (ui_file_peaks, PR #890).
+FilePeakSource::Seen FilePeakSource::seen(model::Id source) const {
     Located where;
-    if (!locate_ || !locate_(source, where)) return nullptr;
+    if (!locate_ || !locate_(source, where)) return {};
     std::lock_guard<std::mutex> lock(m_);
     auto it = entries_.find(source);
     // Another session's source with the same id, or a take that grew.
@@ -107,19 +111,14 @@ std::shared_ptr<FilePeakSource::Entry> FilePeakSource::entry(model::Id source) c
         queue_.push_back(e);
         cv_.notify_one();
     }
-    return it->second;
+    const Entry& e = *it->second;
+    return e.state == Entry::State::Ready ? Seen{true, e.file} : Seen{};
 }
 
 void FilePeakSource::peaks(model::Id source, uint16_t channel, model::Frames first,
                            double frames_per_bucket, int count, PeakPair* out) const {
     for (int i = 0; i < count; ++i) out[i] = PeakPair{};
-    const std::shared_ptr<Entry> e = entry(source);
-    if (e == nullptr) return;
-    std::shared_ptr<const PeakFile> file;
-    {
-        std::lock_guard<std::mutex> lock(m_);
-        if (e->state == Entry::State::Ready) file = e->file;
-    }
+    const std::shared_ptr<const PeakFile> file = seen(source).file;
     if (file == nullptr) return;
     std::vector<float> lo(static_cast<std::size_t>(count)), hi(static_cast<std::size_t>(count));
     file->read(channel, first, frames_per_bucket, count, lo.data(), hi.data());
@@ -127,12 +126,7 @@ void FilePeakSource::peaks(model::Id source, uint16_t channel, model::Frames fir
                                                       hi[static_cast<std::size_t>(i)]};
 }
 
-bool FilePeakSource::ready(model::Id source) const {
-    const std::shared_ptr<Entry> e = entry(source);
-    if (e == nullptr) return false;
-    std::lock_guard<std::mutex> lock(m_);
-    return e->state == Entry::State::Ready;
-}
+bool FilePeakSource::ready(model::Id source) const { return seen(source).ready; }
 
 void FilePeakSource::wait_idle() const {
     std::unique_lock<std::mutex> lock(m_);

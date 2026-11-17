@@ -2,6 +2,7 @@
 // ADR-0263 on the wire: source=, each=, file=mp3 and vbr= round-trip, every
 // refusal has a reason, mix.stems keeps its own words, and the fake engine
 // renders a source only when it announces the capability.
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -132,7 +133,12 @@ int fake_engine_gates_on_the_capability() {
     for (const bool announced : {false, true}) {
         FakeEngine::Config cfg;
         cfg.tracks = 2;
-        if (announced) cfg.capabilities.push_back(kCapabilityBounceSource);
+        // The fake's default announces it, as the engine does.
+        if (!announced) {
+            cfg.capabilities.erase(std::remove(cfg.capabilities.begin(), cfg.capabilities.end(),
+                                               std::string(kCapabilityBounceSource)),
+                                   cfg.capabilities.end());
+        }
         FakeEngine e(cfg);
         std::string error;
         CHECK(e.connect(error));

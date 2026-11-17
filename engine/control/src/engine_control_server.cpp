@@ -584,12 +584,6 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::BounceOptions o;
                           if (!api::parse_bounce_argument(ctx.argument, o, why)) return false;
-                          // ADR-0263's sources render once the engine side lands; until
-                          // then a source is refused, never bounced as the main mix.
-                          if (o.source.kind != api::BounceSourceKind::Main || o.each) {
-                              why = "this engine bounces the main mix only";
-                              return false;
-                          }
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;
@@ -605,10 +599,20 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                               return false;
                           }
                           const model::Snapshot now = document_->current();
-                          if (!bounce_check(now, o, why)) return false;
+                          // ADR-0263: a source renders the solo copy of its stem.
+                          StemsPlan plan;
+                          if (!bounce_source_plan(now, o, plan, why)) return false;
+                          if (!plan.stems.empty() && o.mode == api::BounceMode::RealTime) {
+                              why = "a source other than the main mix renders offline; "
+                                    "real time records the live main mix only";
+                              return false;
+                          }
+                          if (o.each) return start_each_bounce(now, o, plan, why);
+                          const model::Snapshot render = bounce_source_snapshot(now, plan);
+                          if (!bounce_check(render, o, why)) return false;
                           bounce_said_ = 0;
-                          if (!bounce_job_.start(session_, *playback_, now, *session_.folder(), o,
-                                                 why)) {
+                          if (!bounce_job_.start(session_, *playback_, render, *session_.folder(),
+                                                 o, why)) {
                               return false;
                           }
                           announce_bounce(api::BounceState::Running, 0, 0, "");
@@ -2029,6 +2033,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityStems);
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
+    hello.capabilities.push_back(api::kCapabilityBounceSource);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
@@ -3557,6 +3562,20 @@ void EngineControlServer::announce_consolidate(uint32_t state, uint32_t permille
     e.flags = state;
     e.text = text;
     post_event(e);
+}
+
+bool EngineControlServer::start_each_bounce(const model::Snapshot& now,
+                                            const api::BounceOptions& o, const StemsPlan& plan,
+                                            std::string& why) {
+    const auto folder = session_.folder();
+    if (!folder) {
+        why = "the session has no folder to bounce into yet; save it first";
+        return false;
+    }
+    if (!stems_check_plan(now, *folder, o, plan, why)) return false;
+    stems_job_.start(now, *folder, o, plan);
+    announce_bounce(api::BounceState::Running, 0, 0, "");
+    return true;
 }
 
 void EngineControlServer::follow_bounce() {

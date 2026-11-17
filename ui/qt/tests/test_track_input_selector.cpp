@@ -261,7 +261,7 @@ int compact_labels_fit_and_say_it_in_the_hint() {
                                {"row", row}, {"compact", true}});
         CHECK(in != nullptr);
         CHECK(in->property("implicitWidth").toDouble() <= 54);
-        CHECK(!in->property("text").toString().contains(QStringLiteral("In")));
+        CHECK(in->property("text").toString().startsWith(QStringLiteral("In ")));
         CHECK(in->property("hint").toString().startsWith(QStringLiteral("Input: ")));
         delete in;
         QQuickItem* out = make(engine, "TrackOutputButton.qml",

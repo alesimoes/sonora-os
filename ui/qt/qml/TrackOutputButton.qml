@@ -42,7 +42,7 @@ SButton {
     fontPx: Theme.textCaption
     elideMode: Text.ElideMiddle
     kindColour: kind === "main" ? Theme.solo : kind === "bus" ? Theme.automationPan : Theme.accent
-    text: compact ? "\u21E5 " + value : label
+    text: compact ? (kind === "bus" ? value : label) : label
     Accessible.name: hint
     Hint { text: btn.compact || btn.missing ? btn.hint : "" }
     onClicked: sends.openOutputChooser(row)

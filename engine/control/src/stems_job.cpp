@@ -12,6 +12,21 @@ StemsJob::~StemsJob() {
 
 void StemsJob::start(const model::Snapshot& snapshot, const std::string& session_dir,
                      const api::StemsOptions& opts) {
+    run(session_dir, [this, snap = snapshot, session_dir, opts](
+                         const BounceHooks& hooks, StemsResult& out, std::string& error) {
+        return stems_offline(snap, session_dir, opts, hooks, out, error, render_);
+    });
+}
+
+void StemsJob::start(const model::Snapshot& snapshot, const std::string& session_dir,
+                     const api::BounceOptions& base, const StemsPlan& plan) {
+    run(session_dir, [this, snap = snapshot, session_dir, base, plan](
+                         const BounceHooks& hooks, StemsResult& out, std::string& error) {
+        return stems_render_plan(snap, session_dir, base, plan, hooks, out, error, render_);
+    });
+}
+
+void StemsJob::run(const std::string& session_dir, Work work) {
     if (worker_.joinable()) worker_.join();
     result_ = Result{};
     result_.session_dir = session_dir;
@@ -20,14 +35,13 @@ void StemsJob::start(const model::Snapshot& snapshot, const std::string& session
     permille_.store(0, std::memory_order_relaxed);
     said_ = 0;
     active_ = true;
-    worker_ = std::thread([this, snap = snapshot, session_dir, opts]() {
+    worker_ = std::thread([this, work = std::move(work)]() {
         BounceHooks hooks;
         hooks.cancel = &cancel_;
         hooks.progress = [this](double f) {
             permille_.store(static_cast<uint32_t>(f * 1000.0), std::memory_order_relaxed);
         };
-        result_.ok = stems_offline(snap, session_dir, opts, hooks, result_.stems, result_.error,
-                                   render_);
+        result_.ok = work(hooks, result_.stems, result_.error);
         finished_.store(true, std::memory_order_release);
     });
 }

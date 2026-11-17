@@ -110,3 +110,7 @@ libopus0
 libvorbis0a
 libvorbisenc2
 libogg0
+
+# MP3 export (ADR-0263 §2): LAME, LGPL-2.0-or-later, linked shared only;
+# its copyright file ships in /usr/share/doc/libmp3lame0
+libmp3lame0

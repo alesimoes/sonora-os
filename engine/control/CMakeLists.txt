@@ -44,6 +44,7 @@ add_library(sonora_control STATIC
   src/bounce.cpp
   src/bounce_lossy.cpp
   src/bounce_job.cpp
+  src/bounce_source.cpp
   src/stems.cpp
   src/stems_job.cpp
   src/stems_commands.cpp
@@ -216,6 +217,20 @@ if(UNIX)
   target_link_libraries(test_stems_sum PRIVATE sonora_control Threads::Threads)
   add_test(NAME stems_sum COMMAND test_stems_sum)
   set_tests_properties(stems_sum PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Bounce sources (ADR-0263): the plan on a snapshot, the renders on a real
+  # session. Alone under `ctest -j`, as stems_sum: several offline passes.
+  add_executable(test_bounce_source tests/test_bounce_source.cpp)
+  target_link_libraries(test_bounce_source PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source COMMAND test_bounce_source)
+  set_tests_properties(bounce_source PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Real time ignores a snapshot's solo flags (ADR-0263): why a source is
+  # offline only. Drives a live session, so serial and `timing`, as bounce.
+  add_executable(test_bounce_source_rt tests/test_bounce_source_rt.cpp)
+  target_link_libraries(test_bounce_source_rt PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source_rt COMMAND test_bounce_source_rt)
+  set_tests_properties(bounce_source_rt PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
   # Track Freeze, Commit and Process Selection (ADR-0051): the print through
   # a chain with a declared latency, to the sample.

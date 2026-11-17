@@ -131,7 +131,8 @@ public:
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
-                                                kCapabilityPluginEditor, kCapabilityPluginGraphs};
+                                                kCapabilityPluginEditor, kCapabilityPluginGraphs,
+                                                kCapabilityBounceSource};
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;

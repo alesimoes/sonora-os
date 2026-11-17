@@ -105,6 +105,9 @@ QString text_of(QQuickItem* root, const char* name) {
 int bounce_window_over_the_fake_engine() {
     api::testing::FakeEngine::Config cfg;
     cfg.tracks = 4;
+    // An engine with stems but without "mix.bounce.source": the window keeps
+    // its Export Stems section (test_bounce_source.cpp covers the source one).
+    cfg.capabilities = {api::kCapabilityBounce, api::kCapabilityStems};
     api::testing::FakeEngine fake(cfg);
     ControlAdapter engine(fake);
     std::string err;
@@ -132,12 +135,11 @@ int bounce_window_over_the_fake_engine() {
 
     QQuickView view;
     // The root follows the view, as in the application (main.cpp). The Bounce
-    // window with its Stems section is taller than Main.qml's 1280x720: left
-    // at that size the footer and the toast stack above it stand across the
-    // window, and a held toast takes the click meant for a stems button
-    // wherever the font's metrics put that button under it (Inter, on CI).
+    // window with its Stems section is about 1000 px tall: in a shorter view the
+    // footer and the toast stack above it stand across the window, and a held
+    // toast takes the click meant for the Export Stems button.
     view.setResizeMode(QQuickView::SizeRootObjectToView);
-    view.resize(1280, 1100);
+    view.resize(1280, 1400);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
@@ -146,7 +148,7 @@ int bounce_window_over_the_fake_engine() {
     view.show();
     CHECK(QTest::qWaitForWindowExposed(&view));
     QQuickItem* root = view.rootObject();
-    CHECK(root->height() == 1100);
+    CHECK(root->height() == 1400);
     // The whole Bounce window is above the toast stack's floor.
     CHECK(named(root, QStringLiteral("bounceLoader"))->y() + named(root, QStringLiteral("bounceWindow"))->height()
           < root->height());
@@ -169,6 +171,10 @@ int bounce_window_over_the_fake_engine() {
     click(view, named(win, QStringLiteral("bounceFile_aiff")));
     // AIFF holds no float: the depth falls back to 24 and the button is off.
     CHECK(win->property("bits").toInt() == 24);
+    // The greyed 32-bit float says why; the destination and the range are shown.
+    CHECK(named(win, QStringLiteral("bounceFloat32Why"))->isVisible());
+    CHECK(text_of(win, "bounceDestination").contains(QStringLiteral("Bounced Files")));
+    CHECK(text_of(win, "bounceTitle").contains(QStringLiteral("whole session")));
     click(view, named(win, QStringLiteral("bounceInt16")));
     click(view, named(win, QStringLiteral("bounceRate_44100")));
     click(view, named(win, QStringLiteral("bounceDither_shaped")));

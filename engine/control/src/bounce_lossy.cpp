@@ -62,7 +62,8 @@ bool bounce_convert(const std::string& src, const std::string& dst,
                                                                  : api::kBounceDefaultKbps;
     const uint32_t kbps = opts.bitrate_kbps != 0 ? opts.bitrate_kbps : fallback;
     return export_lossy(src, dst, codec_of(opts.file), kbps * 1000u, meta, gain_db,
-                        builtin_codecs(), error);
+                        builtin_codecs(), error,
+                        opts.vbr == api::kBounceNoVbr ? kLossyCbr : opts.vbr);
 }
 
 }  // namespace sonora
