@@ -114,7 +114,7 @@ Rectangle {
     }
 
     component Sep: Item {
-        width: bar.compact ? 5 : 9; height: Theme.barHeight
+        width: bar.tight ? 3 : (bar.compact ? 5 : 9); height: Theme.barHeight
         Rectangle { anchors.centerIn: parent; width: 1; height: 20; color: Theme.borderSubtle }
     }
     component MenuButton: SButton {
@@ -403,12 +403,12 @@ Rectangle {
             spacing: 4
             ToolbarDropdown {
                 objectName: "gridDropdown"
-                implicitWidth: bar.tighter ? 50 : 62; caption: "GRID"; value: bar.session.gridValue; values: bar.session.gridValues()
+                implicitWidth: bar.tight ? 50 : 62; caption: "GRID"; value: bar.session.gridValue; values: bar.session.gridValues()
                 onPicked: (v) => bar.session.setGridValue(v)
             }
             ToolbarDropdown {
                 objectName: "nudgeDropdown"
-                implicitWidth: bar.tighter ? 50 : 62; caption: "NUDGE"; value: bar.session.nudgeValue; values: bar.session.nudgeValues()
+                implicitWidth: bar.tight ? 50 : 62; caption: "NUDGE"; value: bar.session.nudgeValue; values: bar.session.nudgeValues()
                 onPicked: (v) => bar.session.setNudgeValue(v)
             }
         }
