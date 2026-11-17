@@ -258,6 +258,10 @@ add_subdirectory(engine/plugin_client)
 add_subdirectory(engine/editor_service)
 add_subdirectory(ui/keymap)
 add_subdirectory(ui/tui)
+# LTC sync's audio-thread tap and control-thread runner (ADR-0124 amendment
+# of 2026-11-15), on drivers/ltc, which drivers/support adds; before
+# engine/control, which links it.
+add_subdirectory(engine/sync)
 add_subdirectory(engine/control)
 # The audio.elastic job and its stretcher adapter (ADR-0136), on sonora_control.
 if(EXISTS ${CMAKE_SOURCE_DIR}/engine/elastic/CMakeLists.txt)
@@ -312,6 +316,7 @@ sonora_label_module_tests(engine/core core)
 sonora_label_module_tests(engine/plugin_client plugin_client)
 sonora_label_module_tests(engine/editor_service control)
 sonora_label_module_tests(engine/control control)
+sonora_label_module_tests(engine/sync drivers)
 sonora_label_module_tests(engine/app app)
 sonora_label_module_tests(drivers/support drivers)
 sonora_label_module_tests(drivers/jack drivers)

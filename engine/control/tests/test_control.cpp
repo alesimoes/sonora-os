@@ -2044,12 +2044,13 @@ void housekeeping_and_early_events() {
     std::string error;
     CHECK(real.connect(error));
     api::Inbox in;
-    // The standing SessionFolder (ADR-0018 §4) and Latency (ADR-0019) are
-    // not what this is about.
+    // The standing SessionFolder (ADR-0018 §4), Latency (ADR-0019) and
+    // LtcSync (ADR-0124) are not what this is about.
     const auto said = [&]() {
         std::vector<api::EngineEvent> out;
         for (const auto& e : in.events) {
-            if (e.kind != api::EventKind::SessionFolder && e.kind != api::EventKind::Latency) {
+            if (e.kind != api::EventKind::SessionFolder && e.kind != api::EventKind::Latency &&
+                e.kind != api::EventKind::LtcSync) {
                 out.push_back(e);
             }
         }

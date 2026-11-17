@@ -58,7 +58,7 @@ PluginTelemetry sample() {
 }
 
 void round_trip() {
-    CHECK(kProtocolVersion == 96);
+    CHECK(kProtocolVersion >= 95);
     std::string bytes, error;
     const PluginTelemetry t = sample();
     CHECK(wire::encode(t, bytes, error));

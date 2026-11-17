@@ -30,6 +30,7 @@
 #include "keymap_profiles.h"
 #include "measure.h"
 #include "peak_source.h"
+#include "ltc_sync_model.h"
 #include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
@@ -715,6 +716,23 @@ int main(int argc, char** argv) {
         if (api::from_event(e, report, why)) audio_devices.on_report(report);
         if (device_changed) device_changed();
     });
+    // Setup > Sync (ADR-0124 amendment of 2026-11-15): LTC chase and
+    // generate. The engine's LtcSync event is the authority; the window's
+    // picks go out as sync.ltc.set.
+    LtcSyncModel ltc_sync;
+    {
+        const EngineInfo& info = engine.info();
+        const bool implements = std::find(info.implemented_commands.begin(),
+                                          info.implemented_commands.end(),
+                                          api::kLtcSyncCommand) != info.implemented_commands.end();
+        ltc_sync.set_engine(implements, info.input_count, info.output_count);
+    }
+    ltc_sync.set_sender([&engine](const std::string& argument) {
+        CommandContext ctx;
+        ctx.argument = argument;
+        return engine.send(api::kLtcSyncCommand, ctx);
+    });
+    engine.setLtcSink([&ltc_sync](const api::EngineEvent& e) { ltc_sync.on_event(e); });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
         if (document.receive(updates, replies)) session.documentUpdated();
@@ -1003,6 +1021,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
+    view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));

@@ -968,6 +968,9 @@ target_link_libraries(test_ui_stem_split_controller PRIVATE sonora_ui_stemsplit 
 add_test(NAME ui_stem_split_controller COMMAND test_ui_stem_split_controller)
 set_tests_properties(ui_stem_split_controller PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The Sync window (ADR-0124 amendment of 2026-11-15).
+include(ltc_sync.cmake)
+
 # Note Pitch panel entry (ADR-0143): enabled, disabled and hidden by the
 # engine's Hello read and the selection; the panel opens on the model.
 if(TARGET sonora_ui_pitchentry)

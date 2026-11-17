@@ -56,6 +56,8 @@ add_library(sonora_control STATIC
   src/mix_planner.cpp
   src/mix_planner_inserts.cpp
   src/space_measure.cpp
+  src/server_client.cpp
+  src/ltc_sync_control.cpp
 )
 target_include_directories(sonora_control PUBLIC include)
 # common/platform for the control socket and the memfd (ADR-0008 P9): no
@@ -69,7 +71,7 @@ target_include_directories(sonora_control PUBLIC include)
 # a session folder with (ADR-0015 update of 2026-10-25).
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
-  sonora_editor_service_hosted
+  sonora_editor_service_hosted sonora_sync
   PRIVATE sonora_json)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
@@ -113,6 +115,13 @@ add_test(NAME loop_preview COMMAND test_loop_preview)
 add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
 target_link_libraries(test_rate_switch_commands PRIVATE sonora_control Threads::Threads)
 add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
+# LTC sync through the server (ADR-0124 amendment of 2026-11-15, protocol
+# 79): sync.ltc.set's refusals held in the LtcSync event, the tap's input
+# chosen, synthetic LTC locked, off releasing it. Waits on events, bounded
+# by the signal pushed.
+add_executable(test_ltc_sync_control tests/ltc_sync_control_test.cpp)
+target_link_libraries(test_ltc_sync_control PRIVATE sonora_control Threads::Threads)
+add_test(NAME ltc_sync_control COMMAND test_ltc_sync_control)
 
 # A plugin editor's live graphs on the control thread (ADR-0272): the
 # spectrum from the telemetry rings, the watch flag, the GR history.

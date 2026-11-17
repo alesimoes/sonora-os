@@ -218,6 +218,10 @@ public:
 
     const LtcChase& chase() const { return chase_; }
     std::uint64_t commands_sent() const { return commands_sent_; }
+    // Good frames decoded since start(), and the newest, for a readout.
+    std::uint64_t good_frames() const { return decoder_.good_frames(); }
+    bool has_time() const { return has_time_; }
+    const LtcTime& last_time() const { return last_time_; }
 
 private:
     void act(ChaseAction action);
@@ -230,6 +234,8 @@ private:
     LtcDecoded decoded_;
     float scratch_[kChunk] = {};
     std::uint64_t commands_sent_ = 0;
+    LtcTime last_time_;
+    bool has_time_ = false;
     bool started_ = false;
 };
 
@@ -247,6 +253,10 @@ public:
     void tick();
 
     std::uint64_t short_writes() const { return short_writes_; }
+    // Whether LTC is going out, and the frame the next sample starts or
+    // continues, for a readout.
+    bool rolling() const { return rolling_; }
+    const LtcTime& next_time() const { return next_; }
 
 private:
     api::EngineControl& engine_;

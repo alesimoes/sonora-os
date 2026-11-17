@@ -100,6 +100,7 @@ namespace sonora {
 class ActiveFolder;
 class AudioDeviceSwitch;
 class FactoryPresetReader;
+class LtcSyncControl;
 class PlaybackController;
 struct PlanReport;
 class PluginEditors;
@@ -115,6 +116,9 @@ class AudioBackend;
 }
 namespace elastic {
 class ElasticService;
+}
+namespace sync {
+class LtcChannelTap;
 }
 namespace model {
 class Document;
@@ -261,6 +265,10 @@ public:
         uint32_t latency_outputs = 2;
         // The outputs the backend was opened with (Hello::output_count).
         uint32_t output_count = 2;
+        // The audio-thread LTC tap the backend's callback runs after the
+        // session (ADR-0124 amendment of 2026-11-15), outliving the server.
+        // Null: sync.ltc.set accepts only "off".
+        sync::LtcChannelTap* ltc_tap = nullptr;
         // The device's name for each of them (Hello::output_names, ADR-0273);
         // short or empty: the rest are sent empty, shown as "Out N".
         std::vector<std::string> output_names;
@@ -898,6 +906,12 @@ private:
     bool fatal_said_ = false;
     int failed_take_ = 0;
     bool take_failed_shown_ = false;
+
+    // LTC sync (ltc_sync_control.h) and its standing event. Last, so it is
+    // destroyed first: its client detaches from a server still whole.
+    std::unique_ptr<LtcSyncControl> ltc_;
+    std::string ltc_event_;
+    void install_ltc_sync();
 };
 
 }  // namespace sonora
