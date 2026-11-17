@@ -302,7 +302,10 @@ namespace sonora::api {
 //   event's state line carries the running device's output names after its
 //   six fields, so a device change re-announces them. A peer of another
 //   version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 96;
+// 97 (ADR-0124 amendment of 2026-11-15, LTC sync; renumbered from 79, main took 88, 92, 94, 95 and 96 since): the command sync.ltc.set and
+//   EventKind::LtcSync (14), which an older decoder refuses as an unknown
+//   kind (api/ltc_sync.h). A peer of 96 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 97;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -633,6 +636,12 @@ enum class EventKind : uint32_t {
     // A loop preview stopped sounding (api/loop_preview.h, protocol 88):
     // `flags` a LoopPreviewEnd, `text` the file. Not standing.
     LoopPreviewEnded = 13,
+    // LTC chase or generate (api/ltc_sync.h, protocol 97): `flags` the
+    // status, mode and rate, `insert` the input and output channels, `frame`
+    // the last timecode heard or sent, `text` a held refusal or why the sync
+    // stopped. One stands from the engine's start; a client that attaches
+    // later is sent it. 12 is protocol 78's (#852).
+    LtcSync = 14,
 };
 
 // EngineEvent::flags of a Consolidate.

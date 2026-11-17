@@ -60,6 +60,11 @@ add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
 add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
 target_link_libraries(test_api_audio_device PRIVATE sonora_api)
 add_test(NAME api_audio_device COMMAND test_api_audio_device)
+# LTC sync on the wire (ADR-0124 amendment of 2026-11-15, protocol 96): the
+# argument, the shared checks, the event and the fake engine's rules.
+add_executable(test_api_ltc_sync tests/test_ltc_sync_wire.cpp)
+target_link_libraries(test_api_ltc_sync PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_ltc_sync COMMAND test_api_ltc_sync)
 
 # The loop preview (ADR-0260, protocol 88): the argument and event
 # round-trip, the wire's refusals, the fake engine's refusals while recording

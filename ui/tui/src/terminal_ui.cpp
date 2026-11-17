@@ -235,6 +235,9 @@ void TerminalView::tick(uint64_t /*now_ns*/) {
             // The device is picked in the Qt interface's Preferences; here
             // InputsMissing already says when nothing is connected.
             case api::EventKind::AudioDevices: break;
+            case api::EventKind::LtcSync:
+                // Set and watched from the Qt interface's Sync window.
+                break;
             // The loop preview is the Qt interface's Loops panel's.
             case api::EventKind::LoopPreviewEnded: break;
         }

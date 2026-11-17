@@ -672,7 +672,8 @@ if(_native)
     # host_control.h): its state saved, written to "Plugin State/", and
     # restored into a new host byte for byte; and, for the two whose
     # latency moves with a value, the golden re-activation render through
-    # Load, then Reconfigure while running.
+    # Load, then Reconfigure while running. Both formats move the look-ahead
+    # to 3 ms: VST3 carries it normalised over the 0..5 ms range, so 0.6.
     get_property(_uri GLOBAL PROPERTY SONORA_NATIVE_${n}_LV2_URI)
     get_property(_cid GLOBAL PROPERTY SONORA_NATIVE_${n}_VST3_ID)
     set(_lv2_bundle ${SONORA_NATIVE_LV2_DIR}/sonora-${n}.lv2)
@@ -703,7 +704,7 @@ if(_native)
                          --args-file ${_fixtures}/limiter-reconfigure-48000-vst3.args)
         add_test(NAME native_vst3_limiter_control_reconfigure
                  COMMAND ${_ctl} --bundle ${_vst3_bundle} --scenario reconfigure --chain ${_cid} --channels 2
-                         --change-param Look-ahead --change-value 0.5 --expect-latency 502)
+                         --change-param Look-ahead --change-value 0.6 --expect-latency 502)
         set_tests_properties(native_vst3_limiter_control_render PROPERTIES FIXTURES_REQUIRED native_fixture_${n})
         list(APPEND _native_tests native_vst3_limiter_control_render native_vst3_limiter_control_reconfigure)
       endif()

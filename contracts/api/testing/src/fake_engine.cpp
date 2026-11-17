@@ -441,7 +441,8 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
         "sample.edit", "plugin.editor.open", "plugin.editor.close",
-        "audio.device.list", "audio.device.select", "plugin.graph.watch", "plugin.graph.unwatch",
+        "audio.device.list", "audio.device.select", "sync.ltc.set",
+        "plugin.graph.watch", "plugin.graph.unwatch",
     };
     return ids;
 }
@@ -568,6 +569,7 @@ bool FakeEngine::connect(std::string& error) {
     offer_recovered();
     if (!folder_.empty()) announce_folder();
     announce_latency();
+    post_event(ltc_sync_event(ltc_));
     if (!bounce_event_.empty()) queue(outbound_, bounce_event_);
     if (!consolidate_event_.empty()) queue(outbound_, consolidate_event_);
     if (!render_event_.empty()) queue(outbound_, render_event_);
@@ -1914,6 +1916,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     };
     const std::string& id = r.command;
     if (id.compare(0, 8, "latency.") == 0) return latency_command(r, why);
+    if (id == kLtcSyncCommand) return ltc_command(r, why);
     // The words of engine/control's handlers. The fake renders nothing: it
     // says Running, then Done on the next poll, so an interface can be
     // driven; the render is test_bounce's.
@@ -2545,6 +2548,40 @@ void FakeEngine::publish() {
         bus[side] = bus_peaks_[side] >= 0.0f ? bus_peaks_[side] : loudest;
     }
     writer_.publish(tf, tracks.data(), peaks.data(), bus, post.data());
+}
+
+// As engine/control's LtcSyncControl: the shared parser and checks, the
+// refusal held in the event until the next accepted request.
+bool FakeEngine::ltc_command(const CommandRequest& r, std::string& why) {
+    LtcSyncSettings settings;
+    bool ok = parse_ltc_sync(r.argument, settings, why);
+    if (ok) {
+        const model::Fps fps = document_->current().settings.timecode.fps;
+        LtcSyncRate rate = LtcSyncRate::Fps25;
+        bool carried = true;
+        std::string name;
+        switch (fps) {
+            case model::Fps::F24: rate = LtcSyncRate::Fps24; break;
+            case model::Fps::F25: rate = LtcSyncRate::Fps25; break;
+            case model::Fps::F29_97df: rate = LtcSyncRate::Fps2997Drop; break;
+            case model::Fps::F30: rate = LtcSyncRate::Fps30; break;
+            case model::Fps::F23_976: carried = false; name = "23.976"; break;
+            case model::Fps::F29_97: carried = false; name = "29.97 non-drop"; break;
+        }
+        if (carried) name = ltc_rate_text(rate);
+        ok = check_ltc_sync(settings, cfg_.tracks, cfg_.outputs, carried ? &rate : nullptr, name, why);
+    }
+    if (ok) {
+        ltc_ = LtcSyncReport{};
+        ltc_.settings = settings;
+        ltc_.status = settings.mode == LtcSyncMode::Chase      ? LtcSyncStatus::NoSignal
+                      : settings.mode == LtcSyncMode::Generate ? LtcSyncStatus::Idle
+                                                               : LtcSyncStatus::Off;
+    } else {
+        ltc_.reason = why;
+    }
+    post_event(ltc_sync_event(ltc_));
+    return ok;
 }
 
 }  // namespace sonora::api::testing
