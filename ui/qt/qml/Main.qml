@@ -52,7 +52,7 @@ Rectangle {
         editMenuOpen: editMenu.visible
         onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
         trackMenuOpen: trackMenu.visible
-        trailingReserve: notifications.indicatorsWidth + Theme.space4
+        trailingReserve: notifications.indicatorsWidth
         onSetupMenuRequested: (x, y) => setupMenu.show(x, y)
         setupMenuOpen: setupMenu.visible
     }
