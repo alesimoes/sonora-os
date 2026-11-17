@@ -23,6 +23,7 @@
 #include "sonora/elastic/elastic_commands.h"
 #include "sonora/elastic/library_stretcher.h"
 #include "sonora/factory_preset_reader.h"
+#include "sonora/ltc_sync_control.h"
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
 #include "sonora/model/groups.h"
@@ -836,6 +837,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_audio_device_commands();
     install_loop_preview_commands();
     install_rate_commands();
+    install_ltc_sync();
     install_graph_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
@@ -1506,9 +1508,25 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         // Standing editors are the editor service's (attach()).
         case api::EventKind::PluginEditor: break;
         case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
+        case api::EventKind::LtcSync: ltc_event_ = bytes; break;
         // Not standing (ADR-0260): a client attaching later is sent none.
         case api::EventKind::LoopPreviewEnded: break;
     }
+}
+
+void EngineControlServer::install_ltc_sync() {
+    sync::LtcSyncFormat format;
+    format.sample_rate = session_.config().sample_rate;
+    format.inputs = static_cast<uint32_t>(session_.tracks().size());
+    format.outputs = opts_.output_count;
+    LtcSyncControl::Deps deps;
+    deps.post = [this](const api::EngineEvent& e) { post_event(e); };
+    deps.timecode = [this]() { return document_->current().settings.timecode; };
+    ltc_ = std::make_unique<LtcSyncControl>(*this, opts_.ltc_tap, format, std::move(deps));
+    ltc_->install(registry_);
+    // Off, from the start: an interface shows the Sync window's state
+    // without asking.
+    ltc_->announce();
 }
 
 void EngineControlServer::announce_folder() {
@@ -2042,7 +2060,8 @@ void EngineControlServer::greet(ClientId id) {
     }
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
-          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_}) {
+          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
+          &ltc_event_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);
@@ -2842,6 +2861,10 @@ void EngineControlServer::run() {
             if (stopping_) return;
             work = snapshot_ready_ || save_ready_ || !inbound_.empty();
             period_ms = int((playback_busy() || sending_snapshot_ ? kBusy : kIdle).count());
+            // A chase decodes and acts every LtcSyncControl::kTickMs.
+            if (ltc_ && ltc_->active()) {
+                period_ms = std::min(period_ms, int(LtcSyncControl::kTickMs));
+            }
         }
         if (!work) {
             if (hosting_) hosting_->watch(watches);
@@ -3303,6 +3326,8 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 }
                 // A copy for the old session's region: stopped and removed.
                 if (elastic_) elastic_->abandon();
+                // Nothing the old session's chase heard carries over.
+                if (ltc_) ltc_->session_opened();
                 withdraw_orphans();
                 offer_orphans();
             }
@@ -3824,6 +3849,7 @@ void EngineControlServer::tick() {
     autosave_when_due();
     follow_latency();
     follow_reported_latency();
+    if (ltc_) ltc_->follow(steady_ms_now());
     if (loop_preview_) {
         loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
     }

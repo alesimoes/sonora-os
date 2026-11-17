@@ -168,12 +168,33 @@ int aux_meter_feed() {
 
 }  // namespace
 
+int unknown_latency_is_not_a_delay() {
+    Rig r;
+    CHECK(r.connect());
+    std::string why;
+    model::AddBus bus;
+    bus.bus = r.doc.reserve_id();
+    bus.name = "Verb";
+    CHECK(r.doc.submit(bus, why));
+    r.settle();
+    EngineFrame f;
+    f.tracks.resize(kTracks);
+    f.buses.resize(1);
+    f.buses[0].latency_frames = 0xFFFFFFFFu;
+    r.inserts.onFrame(f, true);
+    CHECK(r.ctl().track_latency(kTracks) == -1);
+    const QVariantMap row = r.inserts.strips()[kTracks].toMap();
+    CHECK(row[QStringLiteral("latencyText")].toString() == QStringLiteral("dly –"));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     int failed = 0;
     failed += aux_and_master_rows();
     failed += aux_meter_feed();
+    failed += unknown_latency_is_not_a_delay();
     if (failed != 0) {
         std::fprintf(stderr, "test_ui_aux_inserts: %d failed\n", failed);
         return 1;

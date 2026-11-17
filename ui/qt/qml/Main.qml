@@ -243,6 +243,23 @@ Rectangle {
         }
     }
 
+    // --- the Sync window (Setup > Sync…), floating over either window ---
+    Loader {
+        id: syncLoader
+        objectName: "syncLoader"
+        x: root.width - width - Theme.space6
+        y: body.y + Theme.space6
+        z: 8
+        // The app sets ltcSync; a test that loads this file without it has
+        // no Sync window.
+        active: typeof ltcSync !== "undefined"
+        sourceComponent: SyncWindow {
+            objectName: "syncWindow"
+            sync: ltcSync
+            mover: syncLoader
+        }
+    }
+
     // --- the Bounce window (File > Bounce Mix…), floating over either window ---
     Loader {
         id: bounceLoader
@@ -2175,6 +2192,19 @@ Rectangle {
                 onClicked: {
                     setupMenu.visible = false
                     root.shell.invoke("window.latency", -1)
+                }
+            }
+            SButton {
+                objectName: "setupSync"
+                width: setupColumn.width
+                implicitHeight: 26
+                bold: false
+                fontPx: Theme.textBody
+                text: "Sync…"
+                visible: syncLoader.active
+                onClicked: {
+                    setupMenu.visible = false
+                    syncLoader.item.sync.toggleOpen()
                 }
             }
             SButton {

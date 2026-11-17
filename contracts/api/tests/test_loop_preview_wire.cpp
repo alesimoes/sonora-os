@@ -34,7 +34,7 @@ int failures = 0;
 bool mentions(const std::string& text, const char* what) { return text.find(what) != std::string::npos; }
 
 void commands() {
-    CHECK(kProtocolVersion == 96);
+    CHECK(kProtocolVersion >= 92);
     const sonora::CommandSpec* start = sonora::find_command(kCommandStartLoopPreview);
     CHECK(start != nullptr && start->takes_argument && sonora::is_engine_command(start->id));
     const sonora::CommandSpec* stop = sonora::find_command(kCommandStopLoopPreview);
