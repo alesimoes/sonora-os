@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The window: transport bar (with the condition chip and the notification
-// bell), the Edit or the Mix window, the toasts, and the footer. Layout only -- values come from ShellModel (the engine)
-// and SessionModel (the session), audio-critical drawing from the
-// scene-graph items, and every colour and size from Theme
-// (brain/specs/ui-design.md).
+// The window: the compact toolbar (with the condition chip and the
+// notification bell), the Edit or the Mix window, the toasts, and the one
+// status line. Layout only -- values come from ShellModel (the engine) and
+// SessionModel (the session), audio-critical drawing from the scene-graph
+// items, every colour and size from Theme (brain/specs/ui-design.md).
 //
 // The workflow is Pro Tools' and the look is ours (ADR-0004, ADR-0006).
 import QtQuick
@@ -34,14 +34,13 @@ Rectangle {
     width: 1280
     height: 720
     color: Theme.window
-    // The Transport window's model; null where it is not wired, and then
-    // there is no Transport window.
+    // The Transport window's model; null where it is not wired (no window).
     property TransportModel transport: null
     // Setup > I/O Setup's model; null where it is not wired, and then the
     // menu item says so.
     property IoSetupModel io: null
 
-    TransportBar {
+    CompactToolbar {
         id: transport
         anchors { left: parent.left; right: parent.right; top: parent.top }
         shell: root.shell
@@ -55,7 +54,7 @@ Rectangle {
         editMenuOpen: editMenu.visible
         onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
         trackMenuOpen: trackMenu.visible
-        trailingReserve: notifications.indicatorsWidth + Theme.space4
+        trailingReserve: notifications.indicatorsWidth
         onSetupMenuRequested: (x, y) => setupMenu.show(x, y)
         setupMenuOpen: setupMenu.visible
     }
@@ -87,6 +86,7 @@ Rectangle {
             session: root.session
             io: root.io
             sends: root.sends
+            inserts: root.inserts
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
@@ -320,21 +320,58 @@ Rectangle {
     Rectangle {
         id: footer
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: footerColumn.implicitHeight + 2 * Theme.space2
+        height: footerColumn.implicitHeight + 4
         color: Theme.panel
         Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.borderSubtle }
 
         Column {
             id: footerColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
+            property bool noticesOpen: false
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
             spacing: 2
 
-            // The profile (it opens the Keys menu), Pro Tools' a-z, lit
-            // while Commands Keyboard Focus is on, and the keys this build
-            // answers on one line; the profile has more.
+            // The one status line, 22 px with its margins: the last status,
+            // else the first key-map notice, then the counted badge, a-z and
+            // the Keys menu. Key hints are a tooltip on Keys, not a strip.
             Row {
+                id: statusLine
+                objectName: "statusLine"
                 width: footerColumn.width
+                height: 18
                 spacing: Theme.space2
+                Text {
+                    objectName: "statusText"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - parent.spacing * 3 - noticeBadge.width - focusButton.width
+                           - keysButton.width
+                    elide: Text.ElideRight
+                    text: root.shell.statusText.length > 0 ? root.shell.statusText
+                          : (root.shell.notices.length > 0 ? "! " + root.shell.notices[0] : " ")
+                    color: Theme.caution
+                    font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
+                }
+                SButton {
+                    id: noticeBadge
+                    objectName: "noticeBadge"
+                    visible: root.shell.notices.length > 0
+                    width: visible ? implicitWidth : 0
+                    text: "! " + root.shell.notices.length
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    active: footerColumn.noticesOpen
+                    onClicked: footerColumn.noticesOpen = !footerColumn.noticesOpen
+                }
+                SButton {
+                    id: focusButton
+                    objectName: "focusButton"
+                    visible: root.shell.focusKeys
+                    width: visible ? implicitWidth : 0
+                    text: "a-z"
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    active: root.shell.commandsFocus
+                    onClicked: root.shell.invoke("focus.commands", -1)
+                }
                 SButton {
                     id: keysButton
                     objectName: "keysButton"
@@ -343,24 +380,27 @@ Rectangle {
                     fontPx: Theme.textCaption
                     active: profilePanel.visible
                     onClicked: profilePanel.visible = !profilePanel.visible
+                    HoverHandler { id: keysHover }
+                    Tip {
+                        objectName: "keysHint"
+                        // The footer is the window's last line: above, and
+                        // flush with the right edge.
+                        x: parent.width - width
+                        y: -height - Theme.space1
+                        shown: keysHover.hovered && !profilePanel.visible && text.length > 0
+                        text: root.shell.helpEntries.join("   ")
+                    }
                 }
-                SButton {
-                    id: focusButton
-                    objectName: "focusButton"
-                    visible: root.shell.focusKeys
-                    text: "a-z"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    active: root.shell.commandsFocus
-                    onClicked: root.shell.invoke("focus.commands", -1)
-                }
+            }
+            Repeater {
+                model: footerColumn.noticesOpen ? root.shell.notices : []
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - keysButton.width - (focusButton.visible ? focusButton.width + parent.spacing : 0) - parent.spacing
-                    elide: Text.ElideRight
-                    text: root.shell.helpEntries.join("   ")
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                    required property string modelData
+                    width: footerColumn.width
+                    wrapMode: Text.Wrap
+                    text: "! " + modelData
+                    color: Theme.caution
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
             }
         }

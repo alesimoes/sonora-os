@@ -77,6 +77,9 @@ qt6-wayland
 libqt6quick6
 qml6-module-qtquick
 qml6-module-qtquick-window
+# The compact toolbar (ADR-0250): its SVG icons are read through the Qt SVG
+# image plugin.
+libqt6svg6
 # FileDialog for File > Import > Session (native through the portal on a
 # desktop; the kiosk has none and keeps its own browser).
 qml6-module-qtquick-dialogs

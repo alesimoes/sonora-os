@@ -27,4 +27,13 @@ void add_path_out(float* const* outputs, uint32_t output_count, uint32_t offset,
     if (c + 1u < output_count) add_into(outputs[c + 1u] + offset, R, n);
 }
 
+void fold_to_side(uint8_t side, float* L, float* R, uint32_t n) noexcept SONORA_RT {
+    float* const keep = side == 2 ? R : L;
+    float* const quiet = side == 2 ? L : R;
+    for (uint32_t i = 0; i < n; ++i) {
+        keep[i] = (L[i] + R[i]) * kFold;
+        quiet[i] = 0.0f;
+    }
+}
+
 }  // namespace sonora

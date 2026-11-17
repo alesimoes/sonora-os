@@ -33,3 +33,6 @@ Local CI context: `sonora-ui`. Agent: ui-engineer (look: visual-designer).
 - Do not own model/session logic; it lives in `common/model`.
 - Keep QML/C++ files under ~500 lines (`.claude/rules/code-structure.md`).
 - Bounce Source vs Stems (ADR-0263): with "mix.bounce.source" the window sends mix.bounce source=/each=; the old Export Stems block (mix.stems) shows only for an engine without it. A non-Main source renders offline only.
+- The one top bar is `CompactToolbar.qml` (ADR-0250, 36 px / 14 px folded): new buttons are `ToolIconButton`
+  over an SVG in `ui/qt/icons` (the CMake glob picks it up). Alarms stay in the bar, never only in
+  `ToolbarOverflow`. Test: `ui_compact_toolbar`.
