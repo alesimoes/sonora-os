@@ -4,6 +4,7 @@
 add_library(sonora_api STATIC
   src/wire.cpp
   src/engine_settings_wire.cpp
+  src/plugin_telemetry_wire.cpp
   src/state_block.cpp
   src/state_view.cpp
   src/automatch_wire.cpp
@@ -27,6 +28,11 @@ add_test(NAME api_wire COMMAND test_api_wire)
 add_executable(test_bounce_wire tests/test_bounce_wire.cpp)
 target_link_libraries(test_bounce_wire PRIVATE sonora_api)
 add_test(NAME bounce_wire COMMAND test_bounce_wire)
+
+# The bounce source and MP3 words, and the fake's gate on them (ADR-0263).
+add_executable(test_bounce_source_wire tests/test_bounce_source_wire.cpp)
+target_link_libraries(test_bounce_source_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME bounce_source_wire COMMAND test_bounce_source_wire)
 
 # Export Stems' wire argument over the bounce one (ADR-0085, no protocol bump).
 add_executable(test_stems_wire tests/test_stems_wire.cpp)
@@ -54,7 +60,7 @@ add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
 add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
 target_link_libraries(test_api_audio_device PRIVATE sonora_api)
 add_test(NAME api_audio_device COMMAND test_api_audio_device)
-# LTC sync on the wire (ADR-0124 amendment of 2026-11-15, protocol 93): the
+# LTC sync on the wire (ADR-0124 amendment of 2026-11-15, protocol 96): the
 # argument, the shared checks, the event and the fake engine's rules.
 add_executable(test_api_ltc_sync tests/test_ltc_sync_wire.cpp)
 target_link_libraries(test_api_ltc_sync PRIVATE sonora_api_fake sonora_model)
@@ -124,3 +130,9 @@ add_test(NAME api_varispeed_command COMMAND test_varispeed_command)
 add_executable(test_api_fake_record_safe tests/test_fake_record_safe.cpp)
 target_link_libraries(test_api_fake_record_safe PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_fake_record_safe COMMAND test_api_fake_record_safe)
+
+# A plugin editor's live graphs (ADR-0272, protocol 95): PluginTelemetry's
+# spectrum and gain-reduction history, and the watch commands' argument.
+add_executable(test_api_plugin_graphs tests/test_plugin_graphs_wire.cpp)
+target_link_libraries(test_api_plugin_graphs PRIVATE sonora_api)
+add_test(NAME api_plugin_graphs COMMAND test_api_plugin_graphs)

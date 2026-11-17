@@ -460,7 +460,7 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the frames, decimal, as transport.locate's.
         {"latency.set", CommandTarget::None, "Set the round trip by hand", true},
 
-        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 93) ---
+        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 96) ---
         // Argument: "off", "chase <rate> in=<n>" or "generate <rate> out=<n>"
         // (api/ltc_sync.h). The outcome stands in the LtcSync event.
         {"sync.ltc.set", CommandTarget::None, "Chase or generate LTC timecode", true},
@@ -492,6 +492,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the rate in Hz. Ok: the engine restarts at it.
         {"engine.rate.switch", CommandTarget::None, "Restart the engine at another sample rate",
          true},
+        // --- a plugin editor's live graphs (ADR-0272, protocol 95,
+        // api/plugin_graphs.h). Argument: the insert's model id. ---
+        {"plugin.graph.watch", CommandTarget::None, "Compute an insert's spectrum for its editor", true},
+        {"plugin.graph.unwatch", CommandTarget::None, "Stop computing an insert's spectrum", true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 
@@ -536,6 +540,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Setup > Latency: measures and sets the round trip through the
         // latency.* commands.
         {"window.latency", CommandTarget::None, "Show or hide the Latency window",
+         false, CommandDomain::Interface},
+        // The Loops panel (ADR-0163): tagged loops from the loop folders, with
+        // audition and Insert. What Insert changes goes through an Import.
+        {"window.loops", CommandTarget::None, "Show or hide the Loops window",
          false, CommandDomain::Interface},
         // Step Sequencer (ADR-0169): the drum-machine grid, opened from Edit.
         {"window.step_sequencer", CommandTarget::None,

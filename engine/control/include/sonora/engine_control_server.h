@@ -81,12 +81,14 @@
 #include "sonora/automation_writer.h"
 #include "sonora/bounce_job.h"
 #include "sonora/command.h"
+#include "sonora/loop_preview_service.h"
 #include "sonora/render_in_place.h"
 #include "sonora/consolidate_job.h"
 #include "sonora/machine_latency.h"
 #include "sonora/model/operations.h"
 #include "sonora/orphan_offer.h"
 #include "sonora/platform/wait_set.h"
+#include "sonora/plugin_graphs.h"
 #include "sonora/plugin_hosting.h"
 #include "sonora/session_commands.h"
 #include "sonora/session_saver.h"
@@ -279,6 +281,10 @@ public:
         // stream to, before it is stored as the Preferences device, so the
         // store counts it as running rather than pending a restart.
         std::function<void(const std::string& device)> device_switched;
+        // Seconds of stereo the loop preview's voice holds (ADR-0260; the
+        // app passes api::kLoopPreviewMaxSeconds). 0: no voice, and
+        // loop.preview.* and the "loop.preview" capability are absent.
+        uint32_t loop_preview_seconds = 0;
         // engine.rate.switch (ADR-0270): engine/app's, on the control thread.
         // Moves the audio server to `rate` and has the engine leave to start
         // again at it, or refuses with `why` and changes nothing. The take
@@ -572,6 +578,8 @@ private:
     api::TelemetryThrottle telemetry_throttle_;
     std::vector<PluginHosting::TelemetryRead> telemetry_reads_;
     std::set<uint64_t> telemetry_live_;
+    // ADR-0272: the watched inserts' spectra and every GR history.
+    PluginGraphs plugin_graphs_;
     // The catalog a client is sent after the Snapshot.
     void send_catalog(Client& client);
     // Item 6: AddInsert and ReplaceInsert against the catalog. Empty when
@@ -754,9 +762,15 @@ private:
     void install_latency_commands();
     // audio.device.list and .select (audio_device_commands.cpp, ADR-0248).
     void install_audio_device_commands();
+    // loop.preview.start and .stop (loop_preview_commands.cpp, ADR-0260),
+    // installed only with the voice, beside the capability.
+    void install_loop_preview_commands();
+    std::unique_ptr<LoopPreviewService> loop_preview_;
     // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
     // Options::switch_rate is given.
     void install_rate_commands();
+    // plugin.graph.watch and .unwatch (plugin_graph_commands.cpp, ADR-0272).
+    void install_graph_commands();
     bool select_audio_device(const std::string& device, std::string& why);
     // The AudioDevices event, standing; `audio_devices_` keeps it for a
     // client that attaches later.

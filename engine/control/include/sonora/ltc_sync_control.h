@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // LTC sync on the server's control thread (ADR-0124, amendment of
-// 2026-11-15; protocol 93): the command sync.ltc.set, the runner's ticks,
+// 2026-11-15; protocol 96): the command sync.ltc.set, the runner's ticks,
 // and the standing LtcSync event (api/ltc_sync.h).
 //
 // The runner chases through a ServerClient, so its locate, play and stop

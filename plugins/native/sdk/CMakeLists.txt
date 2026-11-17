@@ -24,3 +24,9 @@ add_test(NAME native_sdk COMMAND test_native_sdk)
 add_executable(test_native_telemetry tests/test_telemetry.cpp)
 target_link_libraries(test_native_telemetry PRIVATE sonora_native_sdk)
 add_test(NAME native_telemetry COMMAND test_native_telemetry)
+
+# ADR-0272: the response model contract through its fake, the curves a
+# control thread publishes from it, and the spectrum tap.
+add_executable(test_native_response tests/test_response.cpp)
+target_link_libraries(test_native_response PRIVATE sonora_native_sdk)
+add_test(NAME native_response COMMAND test_native_response)

@@ -31,7 +31,11 @@ add_library(sonora_control STATIC
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
   src/audio_device_commands.cpp
+  src/loop_preview_commands.cpp
+  src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
+  src/plugin_graph_commands.cpp
+  src/plugin_graphs.cpp
   src/switchable_backend.cpp
   src/record_folder.cpp
   src/preset_store.cpp
@@ -100,6 +104,11 @@ add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
 target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
 add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+# The loop preview (ADR-0260): decode, Varispeed, refusals in the
+# contract's words, and the commands beside the capability on the server.
+add_executable(test_loop_preview tests/test_loop_preview.cpp)
+target_link_libraries(test_loop_preview PRIVATE sonora_control Threads::Threads)
+add_test(NAME loop_preview COMMAND test_loop_preview)
 
 # engine.rate.switch on the control server (ADR-0270, protocol 92).
 add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
@@ -112,6 +121,12 @@ add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
 add_executable(test_ltc_sync_control tests/ltc_sync_control_test.cpp)
 target_link_libraries(test_ltc_sync_control PRIVATE sonora_control Threads::Threads)
 add_test(NAME ltc_sync_control COMMAND test_ltc_sync_control)
+
+# A plugin editor's live graphs on the control thread (ADR-0272): the
+# spectrum from the telemetry rings, the watch flag, the GR history.
+add_executable(test_plugin_graphs tests/test_plugin_graphs.cpp)
+target_link_libraries(test_plugin_graphs PRIVATE sonora_control)
+add_test(NAME plugin_graphs COMMAND test_plugin_graphs)
 # The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
 # checked on the control thread, kept, and where a new session records.
 add_executable(test_record_folder tests/record_folder_test.cpp)

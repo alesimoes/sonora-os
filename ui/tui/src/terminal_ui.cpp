@@ -238,6 +238,8 @@ void TerminalView::tick(uint64_t /*now_ns*/) {
             case api::EventKind::LtcSync:
                 // Set and watched from the Qt interface's Sync window.
                 break;
+            // The loop preview is the Qt interface's Loops panel's.
+            case api::EventKind::LoopPreviewEnded: break;
         }
     }
     // Model updates are for an editor's replica; this interface draws none.

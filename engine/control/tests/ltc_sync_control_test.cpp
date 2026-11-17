@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // sync.ltc.set and the LtcSync event through the real server (ADR-0124,
-// amendment of 2026-11-15; protocol 93): refusals in words, held in the
+// amendment of 2026-11-15; protocol 96): refusals in words, held in the
 // event; an accepted chase taps its input; synthetic LTC pushed through the
 // tap, as the audio thread would, comes back as a locked status with the
 // timecode; off releases the tap; an engine without a tap accepts only off.
