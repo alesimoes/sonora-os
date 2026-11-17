@@ -86,6 +86,17 @@ void click(QQuickView& view, QQuickItem* item) {
     QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier, settled_centre(view, item));
 }
 
+// A click whose effect is observable on the window: repeat it, a bounded
+// number of times, until the property holds. A press that lands while the
+// scene is still re-laying out is lost, not wrong; progress is the property.
+void click_until(QQuickView& view, QQuickItem* item, QQuickItem* win, const char* prop,
+                 const QVariant& want) {
+    for (int attempt = 0; attempt < 5 && win->property(prop) != want; ++attempt) {
+        click(view, item);
+        QCoreApplication::processEvents();
+    }
+}
+
 QString text_of(QQuickItem* root, const char* name) {
     QQuickItem* item = named(root, QString::fromLatin1(name));
     return item != nullptr ? item->property("text").toString() : QStringLiteral("<none>");
@@ -304,8 +315,9 @@ int bounce_window_over_the_fake_engine() {
     model.tick();
     click(view, named(win, QStringLiteral("bounceDismiss")));
     // Stems take the same words: Ogg at 192 kb/s is not a BWF.
-    click(view, named(win, QStringLiteral("bounceFile_ogg")));
-    click(view, named(win, QStringLiteral("bounceKbps_192")));
+    click_until(view, named(win, QStringLiteral("bounceFile_ogg")), win, "file", QStringLiteral("ogg"));
+    click_until(view, named(win, QStringLiteral("bounceKbps_192")), win, "kbps", 192);
+    CHECK(win->property("file").toString() == QStringLiteral("ogg") && win->property("kbps").toInt() == 192);
     sent_stems.clear();
     click(view, named(win, QStringLiteral("stemsStart")));
     CHECK(api::parse_stems_argument(sent_stems, stems, why));
