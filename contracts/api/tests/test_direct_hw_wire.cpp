@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Direct hardware outputs on the wire (ADR-0265, protocol 93): Hello's
+// Direct hardware outputs on the wire (ADR-0265, protocol 95): Hello's
 // output names, one per output and refused when they do not match the count;
 // the AudioDevices report re-announcing them on a device change; the fake
 // engine's names at 10, 12 and 20 outputs; and RouteToHardware applied

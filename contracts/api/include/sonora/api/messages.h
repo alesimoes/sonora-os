@@ -281,15 +281,20 @@ namespace sonora::api {
 //   coordinator reserved it, 89..91 are other PRs'): the command
 //   engine.rate.switch and the capability "engine.rate"
 //   (api/engine_rate.h). A peer of another version is refused at Hello.
-// 93 (ADR-0265, direct hardware outputs; renumbered from 91 when main took
-//   92 for ADR-0270): the operation codec's SetBusPath carries `width`
+// 94 (ADR-0263, the bounce source and MP3; reserved at the merge with 92
+//   on main, 93 is #887's; first reserved as 90): mix.bounce takes source=main|output:<ids>|
+//   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
+//   "mix.bounce.source" says the engine renders a source (api/bounce_source.h).
+//   A peer of 93 or lower is refused at Hello.
+// 95 (ADR-0265, direct hardware outputs; renumbered from 91, then 93, when main
+//   took 92 for ADR-0270 and 94 for ADR-0263): the operation codec's SetBusPath carries `width`
 //   and the codec has RouteToHardware; the undo window's aux bus carries
 //   `hardware_width` and `implicit` (window format 25, session format 30).
 //   Hello carries `output_names`, one per output, and the AudioDevices
 //   event's state line carries the running device's output names after its
-//   six fields, so a device change re-announces them. A peer of 92 or lower
+//   six fields, so a device change re-announces them. A peer of 94 or lower
 //   is refused at Hello.
-constexpr uint32_t kProtocolVersion = 93;
+constexpr uint32_t kProtocolVersion = 95;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
