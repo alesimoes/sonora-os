@@ -45,11 +45,33 @@ Rectangle {
 
     // Right-click, as Pro Tools' track name menu: the track
     // is selected and the Track menu acts on it.
+    // A left click is Pro Tools' name click (Shift extends, Ctrl toggles);
+    // a drag moves the selected tracks, or this one, to the row the line shows.
     MouseArea {
+        objectName: "trackNameArea" + header.index
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        property real pressY: 0
+        property bool dragged: false
+        onPressed: (mouse) => { pressY = mouse.y; dragged = false }
+        onPositionChanged: (mouse) => {
+            if (!(mouse.buttons & Qt.LeftButton)) return
+            if (!dragged && Math.abs(mouse.y - pressY) < 6) return
+            dragged = true
+            owner.dropBefore = owner.dropRow(header.y + mouse.y + owner.session.scrollY)
+        }
+        onReleased: {
+            if (dragged && owner.dropBefore >= 0)
+                owner.session.dropTracks(header.index, owner.dropBefore)
+            owner.dropBefore = -1
+        }
+        onCanceled: { dragged = false; owner.dropBefore = -1 }
         onClicked: (mouse) => {
-            owner.session.selectTrack(header.index)
+            if (dragged) return
+            if (mouse.button === Qt.LeftButton)
+                owner.session.clickTrack(header.index, mouse.modifiers)
+            else if (!header.selected)
+                owner.session.selectTrack(header.index)
             if (mouse.button === Qt.RightButton) {
                 const p = mapToItem(null, mouse.x, mouse.y)
                 owner.trackMenuRequested(p.x, p.y)
@@ -93,6 +115,16 @@ Rectangle {
         kind: header.kind
         stereo: header.stereo
     }
+    // Pro Tools marks a selected track by its name plate.
+    Rectangle {
+        objectName: "trackNamePlate" + header.index
+        visible: header.selected
+        x: headerName.x - 3; y: headerName.y - 1
+        width: Math.min(headerName.contentWidth, headerName.width) + 6
+        height: headerName.height + 2
+        radius: Theme.radiusSmall
+        color: Theme.accent
+    }
     Text {
         id: headerName
         objectName: "trackName" + header.index
@@ -103,7 +135,7 @@ Rectangle {
         width: Math.max(0, (header.roomy ? playlistSelector.x : inButton.x) - Theme.space1 - x)
         elide: Text.ElideRight
         text: header.modelData
-        color: header.selected ? Theme.text : Theme.textSecondary
+        color: header.selected ? Theme.textOnAccent : Theme.textSecondary
         font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
     }
     // The track's other playlists, the takes of a comp: a click

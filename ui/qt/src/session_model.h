@@ -60,6 +60,7 @@ class SessionModel : public QObject {
     // Each track's palette colour (Theme.paletteColour), stored on the track
     // so it moves with it (ADR-0023, update of 2026-11-02).
     Q_PROPERTY(QList<int> trackColours READ trackColours NOTIFY contentChanged)
+    Q_PROPERTY(QVariantList groupList READ groupList NOTIFY contentChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -101,6 +102,8 @@ class SessionModel : public QObject {
     // File > Bounce Mix: the Bounce window (ui.mixer.bounce).
     Q_PROPERTY(bool bounceOpen READ bounceOpen NOTIFY bounceOpenChanged)
     Q_PROPERTY(bool stepSequencerOpen READ stepSequencerOpen NOTIFY stepSequencerOpenChanged)
+    // Edit > Loops (window.loops, ADR-0163): the loop browser.
+    Q_PROPERTY(bool loopsOpen READ loopsOpen NOTIFY loopsOpenChanged)
     // Setup > Preferences: window.preferences, what the operator starts with
     // (counter format, grid, edit mode) and why a save or a read was refused.
     Q_PROPERTY(bool preferencesOpen READ preferencesOpen NOTIFY preferencesChanged)
@@ -109,6 +112,7 @@ class SessionModel : public QObject {
     Q_PROPERTY(QString prefMode READ prefMode NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefNudge READ prefNudge NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefClick READ prefClick NOTIFY preferencesChanged)
+    Q_PROPERTY(QString prefLoopFolder READ prefLoopFolder NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefCountOff READ prefCountOff NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefRefusal READ prefRefusal NOTIFY preferencesChanged)
     Q_PROPERTY(QString preferencesFile READ preferencesFile NOTIFY preferencesChanged)
@@ -412,6 +416,9 @@ public:
     void detachItem(SceneItem* item);
 
     EditController& controller() { return ctl_; }
+    // After a change to the document made outside a command (a loop placed by
+    // the Loops panel's import): publish what changed.
+    void resync() { sync(); }
     const PeakSource& peaks() const { return peaks_; }
     const TransportOverlay& transportOverlay() const { return overlay_; }
 
@@ -472,6 +479,8 @@ public:
     Q_INVOKABLE void setBounceOpen(bool on);
     bool stepSequencerOpen() const { return step_sequencer_open_; }
     void setStepSequencerOpen(bool on);
+    bool loopsOpen() const { return loops_open_; }
+    void setLoopsOpen(bool on);
     bool preferencesOpen() const { return prefs_open_; }
     QString prefCounter() const { return QString::fromLatin1(time_format_name(prefs_.counter)); }
     QString prefGrid() const { return QString::fromLatin1(grid_value_name(prefs_.grid)); }
@@ -479,6 +488,7 @@ public:
     QString prefNudge() const { return QString::fromLatin1(nudge_value_name(prefs_.nudge)); }
     bool prefClick() const { return prefs_.click_at_start; }
     bool prefCountOff() const { return prefs_.count_off_at_start; }
+    QString prefLoopFolder() const { return QString::fromStdString(prefs_.loop_folder); }
     QString prefRefusal() const { return prefs_refusal_; }
     QString preferencesFile() const { return prefs_file_; }
     Q_INVOKABLE void setPreferencesOpen(bool on);
@@ -606,6 +616,28 @@ public:
     Q_INVOKABLE QString conductorRemove(int mark);
     Q_INVOKABLE QString conductorSetMeter(qreal x, int beats, int note);
     Q_INVOKABLE void selectTrack(int index);
+    // --- track names and the Groups list (session_model_track_groups.cpp) ---
+    // A click on a track's name: Shift extends, Ctrl toggles (Qt modifiers).
+    Q_INVOKABLE void clickTrack(int index, int modifiers);
+    // A name dragged and dropped before row `before`: the selected tracks
+    // when `track` is one of them, else `track` alone. A refusal is held.
+    Q_INVOKABLE bool dropTracks(int track, int before);
+    // One {name, active, members (display indices), colour, kind, hidden}
+    // per group; `kind` "Edit", "Mix" or "Edit/Mix".
+    QVariantList groupList() const;
+    // The New Group dialog's OK: the selected tracks; `kind` "edit", "mix"
+    // or "both"; `attrs` from "volume", "mute", "solo", "record",
+    // "selection"; `colour` -1 leaves the tracks' colours.
+    Q_INVOKABLE bool createGroup(const QString& name, const QString& kind, const QStringList& attrs,
+                                 int colour);
+    Q_INVOKABLE bool setGroupActive(int group, bool active);
+    Q_INVOKABLE bool renameGroup(int group, const QString& name);
+    Q_INVOKABLE bool deleteGroup(int group);
+    Q_INVOKABLE bool colourGroup(int group, int colour);
+    Q_INVOKABLE bool selectGroup(int group);
+    Q_INVOKABLE QList<int> groupMembers(int group) const;
+    // A new aux bus fed by the group: sends, or the members' outputs.
+    Q_INVOKABLE bool routeGroup(int group, bool asReturn);
     // The tracks a Shift-click on a track's R or I button acts on (Pro
     // Tools' "apply to the selected tracks"): the selection's tracks when it
     // covers `track`, else `track` alone, so a click never changes tracks
@@ -805,6 +837,7 @@ signals:
     void latencyOpenChanged();
     void bounceOpenChanged();
     void stepSequencerOpenChanged();
+    void loopsOpenChanged();
     void preferencesChanged();
     void windowConfigsChanged();
     void windowConfigsOpenChanged();
@@ -878,6 +911,8 @@ signals:
     // a Save As the engine refused after the dialog closed. Held in the
     // shell's notice list until dismissed.
     void heldNotice(const QString& text);
+    // group.new without a name: the New Group dialog opens on the selection.
+    void groupDialogRequested(const QString& name, int tracks);
     void arrangementNoticeChanged();
     void copyWithAudioChanged();
     void routingRefusalChanged();
@@ -887,6 +922,8 @@ private:
     // against the engine's tracks with the order it would leave (0 for a
     // track not made yet): past the engine's count, or moving or deleting a
     // track a take records (held).
+    // run(), with a refusal also held: the Groups list and the name drag.
+    bool held(bool ok, const std::string& why);
     bool trackCommand(const std::function<bool(std::string&)>& run_op,
                       const std::vector<model::Id>& after, std::string& why);
     void setTrackRefusal(const QString& why);
@@ -1016,6 +1053,7 @@ private:
     bool latency_open_ = false;
     bool bounce_open_ = false;
     bool step_sequencer_open_ = false;
+    bool loops_open_ = false;
     bool prefs_open_ = false;
     Preferences prefs_;
     QString prefs_file_, prefs_refusal_;

@@ -45,6 +45,24 @@ Item {
         const r = session.trackRows[index]
         return r !== undefined ? r.top : index * session.trackHeight
     }
+    // The row a name dragged to content height `y` lands before: the first
+    // shown row whose middle is below it, or the track count (the bottom).
+    function dropRow(y) {
+        const n = session.trackCount
+        for (let i = 0; i < n; ++i) {
+            const r = session.trackRows[i] || ({})
+            if (r.hidden === true) continue
+            const h = r.height !== undefined ? r.height : session.trackHeight
+            if (y < rowTop(i) + h / 2) return i
+        }
+        return n
+    }
+    function rowBottom(index) {
+        const r = session.trackRows[index] || ({})
+        return rowTop(index) + (r.height !== undefined ? r.height : session.trackHeight)
+    }
+    // Where a name drag would drop, -1 when none is under way.
+    property int dropBefore: -1
 
     // --- toolbar --------------------------------------------------------------
     Rectangle {
@@ -520,6 +538,17 @@ Item {
             width: Theme.trackHeaderWidth
             height: parent.height
             clip: true
+            // The drop line of a name drag, over the rows.
+            Rectangle {
+                objectName: "trackDropLine"
+                z: 200
+                visible: edit.dropBefore >= 0
+                width: parent.width; height: 2
+                color: Theme.accent
+                y: (edit.dropBefore >= edit.session.trackCount
+                    ? (edit.session.trackCount > 0 ? edit.rowBottom(edit.session.trackCount - 1) : 0)
+                    : edit.rowTop(Math.max(edit.dropBefore, 0))) - edit.session.scrollY - 1
+            }
             Repeater {
                 model: edit.session.trackNames
                 TrackHeader {

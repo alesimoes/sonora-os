@@ -28,6 +28,8 @@ Rectangle {
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
+    // The Loops panel's model (ADR-0163); null where it is not wired.
+    property var loopBrowser: null
 
     width: 1280
     height: 720
@@ -62,9 +64,24 @@ Rectangle {
         id: body
         anchors { left: parent.left; right: parent.right; top: transport.bottom; bottom: footer.top }
 
+        // Pro Tools' Groups list, the Edit window's left column.
+        GroupsList {
+            id: groupsList
+            objectName: "groupsList"
+            // Open where the Edit window keeps room for it (Pro Tools' left column).
+            open: body.width >= 1600
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            visible: root.session.window === "edit"
+            session: root.session
+            shell: root.shell
+            views: typeof trackViews !== "undefined" ? trackViews : null
+            onMembersHidden: (members, hidden) => {
+                for (const m of members) mixWindow.setStripHidden("t" + m, hidden)
+            }
+        }
         EditWindow {
             objectName: "editWindow"
-            anchors.fill: parent
+            anchors { left: groupsList.right; right: parent.right; top: parent.top; bottom: parent.bottom }
             visible: root.session.window === "edit"
             shell: root.shell
             session: root.session
@@ -77,6 +94,7 @@ Rectangle {
             onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
         }
         MixWindow {
+            id: mixWindow
             objectName: "mixWindow"
             anchors.fill: parent
             visible: root.session.window === "mix"
@@ -251,6 +269,20 @@ Rectangle {
         z: 8
         sourceComponent: StepSequencer {
             seq: StepSequencerModel { objectName: "stepSequencerModel" }
+        }
+    }
+
+    // --- the Loops panel (Edit > Loops) ---
+    Loader {
+        id: loopsLoader
+        objectName: "loopsLoader"
+        active: root.session.loopsOpen && root.loopBrowser !== null
+        x: (root.width - 720) / 2
+        y: body.y + Theme.space6
+        z: 8
+        sourceComponent: LoopBrowser {
+            browser: root.loopBrowser
+            onCloseRequested: root.shell.invoke("window.loops", -1)
         }
     }
 
@@ -1353,6 +1385,7 @@ Rectangle {
                     { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
                     { name: "editMemoryLocations", label: "Memory Locations", command: "window.memory_locations",on: true },
                     { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
+                    { name: "editLoops", label: "Loops", command: "window.loops", on: true },
                     { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
                     { name: "editWriteSelection", label: "Write Automation to Selection", command: "automation.write_selection", on: true },
                     { name: "editSnapshotAutomation", label: "Snapshot Automation", command: "automation.snapshot", on: true }
@@ -1445,6 +1478,8 @@ Rectangle {
                         { name: "", label: "", command: "", on: false },
                         { name: "trackRename", label: "Rename…", command: "track.rename", on: sel >= 0 },
                         { name: "trackColourItem", label: "Colour…", command: "track.colour", on: sel >= 0 },
+                        { name: "", label: "", command: "", on: false },
+                        { name: "trackGroup", label: "Group…", command: "group.new", on: root.session.selectedTracks.length > 1 },
                         { name: "", label: "", command: "", on: false },
                         { name: "trackMoveUp", label: "Move Up", command: "track.move_up", on: sel > 0 },
                         { name: "trackMoveDown", label: "Move Down", command: "track.move_down", on: sel >= 0 && sel < n - 1 },
@@ -1820,6 +1855,7 @@ Rectangle {
 
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
     FadesDialog { id: fadesDialog; shell: root.shell; session: root.session }
+    NewGroupDialog { id: newGroupDialog; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
     SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
@@ -2606,6 +2642,7 @@ Rectangle {
         function onNameRequested(track, current) { namePanel.show(track, current) }
         function onColourRequested(track, current) { colourPalette.show(track, current) }
         function onClipGainRequested(current) { clipGainPanel.show(current) }
+        function onGroupDialogRequested(name, tracks) { newGroupDialog.show(name, tracks) }
         function onFadesRequested(kind, shape, ms, align, existing) {
             fadesDialog.show(kind, shape, ms, align, existing)
         }
