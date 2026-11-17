@@ -8,6 +8,7 @@
 #include "sonora/api/audio_device.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/loop_preview.h"
+#include "sonora/api/ltc_sync.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/render.h"
 #include "sonora/api/state_block.h"
@@ -171,7 +172,7 @@ constexpr uint32_t kLastDispatchResult = static_cast<uint32_t>(DispatchResult::F
 constexpr uint32_t kLastParam = static_cast<uint32_t>(ParamId::VolumeTrim);
 constexpr uint32_t kLastGesture = static_cast<uint32_t>(Gesture::Release);
 constexpr uint32_t kLastAction = static_cast<uint32_t>(ModelAction::SaveAs);
-constexpr uint32_t kLastEvent = static_cast<uint32_t>(EventKind::LoopPreviewEnded);
+constexpr uint32_t kLastEvent = static_cast<uint32_t>(EventKind::LtcSync);
 constexpr uint32_t kEventFlags = kFolderUntitled | kFolderReadOnly;
 constexpr uint32_t kLastUpdate = static_cast<uint32_t>(ModelUpdateKind::SnapshotPart);
 constexpr uint32_t kLastFormat = static_cast<uint32_t>(PluginFormat::Vst3);
@@ -197,6 +198,7 @@ void encode(const Hello& m, std::string& out) {
     w.list(m.capabilities);
     w.u32(m.input_count);
     w.u32(m.output_count);
+    w.list(m.output_names);
 }
 
 void encode(const CommandRequest& m, std::string& out) {
@@ -375,16 +377,27 @@ bool decode_hello_versions(std::string_view bytes, uint32_t& protocol_version,
 bool decode(std::string_view bytes, Hello& out, std::string& error) {
     Reader r(bytes, error);
     Hello m;
-    if (!r.type(Type::Hello) || !r.u32(m.protocol_version) ||
-        !r.u32(m.state_layout_version) || !r.u32(m.sample_rate) ||
+    if (!r.type(Type::Hello) || !r.u32(m.protocol_version) || !r.u32(m.state_layout_version)) {
+        return false;
+    }
+    // A peer of another version is refused by its version, not by the
+    // first field whose shape changed since (output_names, protocol 96).
+    if (std::string v = version_mismatch(m.protocol_version, m.state_layout_version); !v.empty()) {
+        return r.fail(v);
+    }
+    if (!r.u32(m.sample_rate) ||
         !r.u32(m.buffer_frames) || !r.u32(m.track_count) || !r.list(m.track_names) ||
         !r.list(m.implemented_commands) || !r.list(m.capabilities) || !r.u32(m.input_count) ||
-        !r.u32(m.output_count) || !r.done()) {
+        !r.u32(m.output_count) || !r.list(m.output_names) || !r.done()) {
         return false;
     }
     if (m.track_names.size() != m.track_count) {
         return r.fail("hello names " + std::to_string(m.track_names.size()) +
                       " tracks but counts " + std::to_string(m.track_count));
+    }
+    if (m.output_names.size() != m.output_count) {
+        return r.fail("hello names " + std::to_string(m.output_names.size()) +
+                      " outputs but counts " + std::to_string(m.output_count));
     }
     out = std::move(m);
     return true;
@@ -484,6 +497,9 @@ bool decode(std::string_view bytes, EngineEvent& out, std::string& error) {
         if (!error.empty()) return false;
     } else if (m.kind == EventKind::LoopPreviewEnded) {
         error = loop_preview_event_problem(m);
+        if (!error.empty()) return false;
+    } else if (m.kind == EventKind::LtcSync) {
+        error = ltc_sync_event_problem(m);
         if (!error.empty()) return false;
     } else if ((m.flags & ~kEventFlags) != 0) {
         error = "an event with flags " + std::to_string(m.flags) + " this version does not define";

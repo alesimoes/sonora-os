@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "denormals.h"
+#include "path_sink.h"
 #include "sonora/chain_key.h"
 #include "sonora/frame_text.h"
 #include "sonora/plan_graph.h"
@@ -1598,6 +1599,13 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
     if (plan_valid_ && !vs_on_) {
         click_->render(*plan, block, rolling, playhead, play_until_, loop_from_, loop_to_);
     }
+    // After the mix, on the monitor outputs only; a count-off is a take
+    // starting, so it ends the preview too (ADR-0260 §5).
+    if (LoopPreviewVoice* preview = loop_preview_.load(std::memory_order_acquire)) {
+        const uint32_t out_l = plan_valid_ ? plan->monitor_out[0] : 0;
+        const uint32_t out_r = plan_valid_ ? plan->monitor_out[1] : 1;
+        preview->render(block, out_l, out_r, word.state == TransportState::Recording);
+    }
 
     params_count_ = 0;
     // After the mix, which it overwrites on its own output while it runs.
@@ -1895,7 +1903,7 @@ void Session::mix(const PlaybackPlan& plan, const backend::AudioBlock& block, ui
                   uint32_t n, bool rolling, bool recording, uint64_t from) noexcept SONORA_RT {
     ++mix_stamp_;
     // A backend buffer holds whatever its last cycle left; HardwareOut
-    // overwrites its two below.
+    // overwrites its two below and every PathOut adds into its channels.
     for (uint32_t o = 0; o < block.output_count; ++o) {
         std::memset(block.outputs[o] + offset, 0, n * sizeof(float));
     }
@@ -2074,6 +2082,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                     L[i] = in0[i] * (l0 + dl * a);
                     R[i] = in1[i] * (r0 + dr * a);
                 }
+                if (node.main_side != 0) fold_to_side(node.main_side, L, R, n);
                 // plan_in_bounds() held b below max_buses_. One AuxFader per
                 // bus in a plan, so one writer per meter a callback.
                 aux_meters_[b].process(out, n);
@@ -2105,12 +2114,8 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
         sum_ghosts(pass, ni, out, n);
         if (node.kind == NodeKind::PathOut) {
             // Straight to the interface: no Master gain, meter or tap.
-            if (node.hardware_out < block.output_count) {
-                std::memcpy(block.outputs[node.hardware_out] + offset, L, n * sizeof(float));
-            }
-            if (node.hardware_out + 1u < block.output_count) {
-                std::memcpy(block.outputs[node.hardware_out + 1u] + offset, R, n * sizeof(float));
-            }
+            add_path_out(block.outputs, block.output_count, offset, node.hardware_out,
+                         node.hardware_width, L, R, n);
             return;
         }
         if (node.kind != NodeKind::HardwareOut) return;

@@ -913,12 +913,13 @@
   ],
   "label": "Paste é"
 }
-=== SetBusPath 69
+=== SetBusPath 83
 {
   "op": "SetBusPath",
   "bus": 60,
   "name": "Cue",
-  "first": 2
+  "first": 2,
+  "width": 2
 }
 === SetInsertKey 74
 {
@@ -926,4 +927,11 @@
   "track": 2,
   "insert": 30,
   "key_bus": 60
+}
+=== RouteToHardware 72
+{
+  "op": "RouteToHardware",
+  "strip": 2,
+  "first": 7,
+  "width": 1
 }

@@ -23,6 +23,7 @@ const LossyRegistry& builtin_codecs() {
 }
 
 LossyCodec codec_of(api::BounceFile file) {
+    if (file == api::BounceFile::Mp3) return LossyCodec::Mp3;
     return file == api::BounceFile::Opus ? LossyCodec::Opus : LossyCodec::Vorbis;
 }
 
@@ -57,9 +58,12 @@ bool bounce_convert(const std::string& src, const std::string& dst,
     if (!api::bounce_file_is_lossy(opts.file)) {
         return export_audio(src, dst, spec, meta, gain_db, error);
     }
-    const uint32_t kbps = opts.bitrate_kbps != 0 ? opts.bitrate_kbps : api::kBounceDefaultKbps;
+    const uint32_t fallback = opts.file == api::BounceFile::Mp3 ? api::kBounceMp3DefaultKbps
+                                                                 : api::kBounceDefaultKbps;
+    const uint32_t kbps = opts.bitrate_kbps != 0 ? opts.bitrate_kbps : fallback;
     return export_lossy(src, dst, codec_of(opts.file), kbps * 1000u, meta, gain_db,
-                        builtin_codecs(), error);
+                        builtin_codecs(), error,
+                        opts.vbr == api::kBounceNoVbr ? kLossyCbr : opts.vbr);
 }
 
 }  // namespace sonora

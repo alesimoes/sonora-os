@@ -36,7 +36,11 @@ class InsertModel : public QObject {
     // display track.
     Q_PROPERTY(QVariantList strips READ strips NOTIFY changed)
     Q_PROPERTY(bool hasCatalog READ hasCatalog NOTIFY changed)
-    Q_PROPERTY(QStringList categories READ categories NOTIFY changed)
+    // The chooser's group headings that have a plugin for its track (ADR-0249).
+    Q_PROPERTY(QStringList categories READ categories NOTIFY browserChanged)
+    // "Show all formats": also list plugins that do not fit the track, dimmed
+    // with the reason. Off each time the chooser opens.
+    Q_PROPERTY(bool showAllFormats READ showAllFormats WRITE setShowAllFormats NOTIFY browserChanged)
     Q_PROPERTY(QString compensationText READ compensationText NOTIFY changed)
     // The compensation is clamped at its maximum: the inserts need more.
     Q_PROPERTY(bool compensationShort READ compensationShort NOTIFY changed)
@@ -117,6 +121,8 @@ public:
     QVariantList strips() const { return strips_; }
     bool hasCatalog() const { return ctl_.has_catalog(); }
     QStringList categories() const;
+    bool showAllFormats() const { return show_all_formats_; }
+    void setShowAllFormats(bool on);
     QString compensationText() const;
     bool compensationShort() const { return ctl_.compensation_shortfall() > 0; }
     bool pluginsDisabled() const { return ctl_.plugins_disabled(); }
@@ -197,7 +203,7 @@ public:
     Q_INVOKABLE QVariantList keyChoices(int track, int slot) const;
     Q_INVOKABLE void setKey(int track, int slot, const QString& busId);
 
-    // [{index, name, vendor, format, channels, host, category, refusal}]
+    // [{index, name, vendor, format, channels, host, category, group, refusal}]
     // for the chooser's track; `host` is "Windows (Wine)" for a plug-in
     // bridged by yabridge, empty for a native one.
     Q_INVOKABLE QVariantList browse(const QString& category, const QString& search) const;
@@ -271,6 +277,7 @@ private:
     int browser_track_ = -1;
     int browser_slot_ = -1;
     bool browser_replaces_ = false;
+    bool show_all_formats_ = false;
     model::Id panel_insert_ = kNoId;
     int panel_track_ = -1;
     int panel_slot_ = -1;

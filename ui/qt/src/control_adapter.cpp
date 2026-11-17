@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "control_adapter.h"
 
+#include "sonora/api/audio_device.h"
+
 namespace sonora::ui {
 
 static_assert(kInsertSlotCount == api::kInsertSlots,
@@ -14,6 +16,7 @@ bool ControlAdapter::connect(std::string& error) {
     info_.track_count = h.track_count;
     info_.input_count = h.input_count;
     info_.output_count = h.output_count;
+    info_.output_names = h.output_names;
     info_.implemented_commands = h.implemented_commands;
     info_.capabilities = h.capabilities;
     if (probe_) connection_ = probe_();
@@ -86,8 +89,10 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             case api::EventKind::Bounce: o.kind = EngineEventKind::Bounce; break;
             case api::EventKind::Render: o.kind = EngineEventKind::Render; break;
             case api::EventKind::PluginEditor: o.kind = EngineEventKind::PluginEditor; break;
+            case api::EventKind::LoopPreviewEnded: o.kind = EngineEventKind::LoopPreviewEnded; break;
             // The Preferences' device row's (device_sink_), not the shell's.
             case api::EventKind::AudioDevices: continue;
+            case api::EventKind::LtcSync: o.kind = EngineEventKind::LtcSync; break;
         }
         o.track = e.track;
         o.take = e.frame;
@@ -111,6 +116,11 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             folder_sink_(e.text, (e.flags & api::kFolderUntitled) != 0);
         }
     }
+    if (ltc_sink_) {
+        for (const api::EngineEvent& e : inbox_.events) {
+            if (e.kind == api::EventKind::LtcSync) ltc_sink_(e);
+        }
+    }
     if (settings_sink_) {
         for (const api::EngineSettingsReport& r : inbox_.settings) settings_sink_(r);
     }
@@ -118,6 +128,15 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
         for (const api::EngineEvent& e : inbox_.events) {
             if (e.kind == api::EventKind::AudioDevices) device_sink_(e);
         }
+    }
+    // A device change re-announces the outputs, so the Out chooser follows.
+    for (const api::EngineEvent& e : inbox_.events) {
+        if (e.kind != api::EventKind::AudioDevices) continue;
+        api::AudioDeviceReport report;
+        std::string why;
+        if (!api::from_event(e, report, why) || report.state != api::AudioDeviceState::Running) continue;
+        info_.output_names = report.output_names;
+        info_.output_count = static_cast<uint32_t>(report.output_names.size());
     }
     if (model_sink_) model_sink_(inbox_.model, model_replies_);
 
@@ -145,6 +164,7 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
         info_.track_count = h.track_count;
         info_.input_count = h.input_count;
         info_.output_count = h.output_count;
+        info_.output_names = h.output_names;
         info_.implemented_commands = h.implemented_commands;
         info_.capabilities = h.capabilities;
     }

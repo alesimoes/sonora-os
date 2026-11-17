@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "sonora/active_folder.h"
+#include "sonora/api/loop_preview.h"
 #include "sonora/api/state_block.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
@@ -39,6 +40,7 @@
 #include "sonora/fake_backend.h"
 #include "sonora/jack_backend.h"
 #include "sonora/machine_latency.h"
+#include "sonora/output_names.h"
 #include "sonora/platform/file.h"
 #include "sonora/platform/ipc.h"
 #include "sonora/platform/process.h"
@@ -47,6 +49,7 @@
 #include "sonora/rate_switch.h"
 #include "sonora/session.h"
 #include "sonora/session_commands.h"
+#include "sonora/sync/ltc_channel_tap.h"
 #include "sonora/settings_flags.h"
 #include "sonora/switchable_backend.h"
 
@@ -1053,6 +1056,13 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         std::fprintf(stderr, "sonora: %s\n", line.c_str());
     }
 
+    // LTC sync's audio-thread tap (ADR-0124 amendment of 2026-11-15): the
+    // backend calls the session, then the tap, which copies the chased
+    // input and plays the generated output. A second of ring each way; the
+    // output waits for 50 ms queued so a control tick's gap is no dropout.
+    // Off until sync.ltc.set; declared before the backend, which it outlives.
+    sonora::sync::LtcChannelTap ltc_tap(cfg.sample_rate, cfg.sample_rate / 20);
+    sonora::sync::LtcTapCallback callback(session, ltc_tap);
     // Declared after the session, so it is destroyed first: its destructor
     // deactivates, and the callback never outlives what it calls into.
     // The one backend the engine keeps; the stream moves between real ones
@@ -1087,7 +1097,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     const sonora::backend::BackendConfig backend_config{
         "sonora", static_cast<uint32_t>(cfg.track_count),
         std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device};
-    bool opened = audio->open(backend_config, session, backend_error);
+    bool opened = audio->open(backend_config, callback, backend_error);
     // A force an engine left when it was killed (ADR-0270) holds the server
     // at its session's rate; this engine was not started to keep it.
     if (!opened && server_rate && forced_at_start == 0 && rate_refusal(backend_error)) {
@@ -1097,7 +1107,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         for (int i = 0; i < 150 && !graph_runs_at(backend_name, cfg.sample_rate); ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
-        opened = audio->open(backend_config, session, backend_error);
+        opened = audio->open(backend_config, callback, backend_error);
     }
     if (!opened || !audio->activate(backend_error)) {
         std::fprintf(stderr, "sonora: %s\n", backend_error.c_str());
@@ -1149,6 +1159,10 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     }
     control.output_count = std::max({2u, probe_output, output_ports});
+    // ADR-0273: Hello names each output as the device does.
+    control.output_names = sonora::output_names_of(audio->physical_playback_ports(),
+                                                   audio->capture_device(), control.output_count);
+    control.ltc_tap = &ltc_tap;
     if (!choose_latency(session, *audio, input_latency, probe_output, probe_input,
                         latency_file_given, control)) {
         return 2;
@@ -1305,6 +1319,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     };
     control.devices = audio.get();
+    // Two 60 s stereo slots at the session rate (ADR-0260 §4).
+    control.loop_preview_seconds = sonora::api::kLoopPreviewMaxSeconds;
     // engine.rate.switch (ADR-0270). Only a JACK client runs on a server
     // whose rate the engine moves; ALSA opens the card at the rate it is
     // started with, and the restart is all a switch needs there.

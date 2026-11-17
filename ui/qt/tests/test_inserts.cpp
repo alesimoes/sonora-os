@@ -137,22 +137,33 @@ int catalog_and_chooser() {
     CHECK(r.connect());
     CHECK(r.ctl().has_catalog());
     CHECK(r.ctl().plugins().size() == 7);
-    const auto cats = r.ctl().categories();
+    const auto cats = r.ctl().categories(0, true);
     CHECK(std::find(cats.begin(), cats.end(), "Dynamics") != cats.end());
-    CHECK(std::find(cats.begin(), cats.end(), "Utility") != cats.end());
+    CHECK(std::find(cats.begin(), cats.end(), "Utility/Analysis") != cats.end());
     CHECK(std::find(cats.begin(), cats.end(), "Fx") == cats.end());
-    // Search over name and vendor, any case; a category narrows it.
-    auto found = r.ctl().browse("", "COMP");
+    // Search over name and vendor, any case; a group narrows it. Track 0 is
+    // mono: the stereo limiter is not offered unless every format is.
+    auto found = r.ctl().browse("", "COMP", 0, false);
     CHECK(found.size() == 1 && found[0] == kComp);
-    found = r.ctl().browse("Dynamics", "");
+    found = r.ctl().browse("Dynamics", "", 0, false);
+    CHECK(found.size() == 1 && found[0] == kComp);
+    found = r.ctl().browse("Dynamics", "", 0, true);
     CHECK(found.size() == 2);
-    CHECK(r.ctl().browse("", "sonora").size() == 7);
-    // Shown with the reason, never hidden.
+    CHECK(r.ctl().browse("", "sonora", 0, true).size() == 7);
+    // Shown with the reason under "Show all formats".
     CHECK(r.ctl().refusal(kLimiter, 0).find("stereo") != std::string::npos);
     CHECK(r.ctl().refusal(kRefused, 0).find("instance-access") != std::string::npos);
     CHECK(r.ctl().refusal(kGain, 0).empty());
+    r.inserts.openBrowser(0, 0);
+    CHECK(r.inserts.browse(QString(), QString()).size() == 5);
+    r.inserts.setShowAllFormats(true);
     const QVariantList rows = r.inserts.browse(QString(), QString());
     CHECK(rows.size() == 7);
+    // Reopening starts with the filter on again.
+    r.inserts.closeBrowser();
+    r.inserts.openBrowser(0, 0);
+    CHECK(!r.inserts.showAllFormats());
+    r.inserts.closeBrowser();
     // ADR-0017 Y2: the fake's compressor is a Windows build through
     // yabridge, and says so; the others are native and say nothing.
     for (const QVariant& row : rows) {
@@ -161,6 +172,45 @@ int catalog_and_chooser() {
         CHECK(m[QStringLiteral("host")].toString() == (comp ? QStringLiteral("Windows (Wine)") : QString()));
     }
     std::printf("  catalog and chooser: ok\n");
+    return 0;
+}
+
+// ADR-0249: the chooser lists what fits the track, grouped by kind, and the
+// refusal is the negation of the same rule.
+int chooser_fits_and_groups() {
+    Rig r;
+    CHECK(r.connect());
+    const auto in_order = [&](int t, bool all) { return r.ctl().browse("", "", t, all); };
+    // Mono track 0: the five usable mono plugins, not the stereo limiter or
+    // the one the scan refused.
+    const std::vector<int> mono = in_order(0, false);
+    CHECK(mono.size() == 5);
+    for (const int i : mono) CHECK(r.ctl().refusal(i, 0).empty());
+    CHECK(std::find(mono.begin(), mono.end(), kLimiter) == mono.end());
+    CHECK(std::find(mono.begin(), mono.end(), kRefused) == mono.end());
+    // Group order, then name: Dynamics (comp), EQ, Reverb, Utility (gain),
+    // and the cabinet, whose class "Amp" the table does not know: Other.
+    const auto& cat = r.ctl().plugins();
+    std::vector<std::string> names;
+    for (const int i : mono) names.push_back(cat[static_cast<std::size_t>(i)].name);
+    CHECK((names == std::vector<std::string>{"Fake Compressor", "Fake EQ", "Fake Reverb",
+                                              "Fake Gain", "Fake Cabinet"}));
+    const auto groups = r.ctl().categories(0, false);
+    CHECK((groups == std::vector<std::string>{"Dynamics", "EQ", "Reverb",
+                                               "Utility/Analysis", "Other"}));
+    // Every format: the rest come too, each still refused with its reason.
+    const std::vector<int> all = in_order(0, true);
+    CHECK(all.size() == 7);
+    CHECK(!r.ctl().refusal(kLimiter, 0).empty() && !r.ctl().refusal(kRefused, 0).empty());
+    // A stereo track, where the fake has one, lists only the stereo plugin.
+    for (int t = 0; t < r.ctl().strip_count(); ++t) {
+        if (!r.ctl().refusal(kLimiter, t).empty()) continue;
+        const std::vector<int> st = in_order(t, false);
+        CHECK(st.size() == 1 && st[0] == kLimiter);
+    }
+    // No track known: nothing fits, nothing is invented.
+    CHECK(in_order(-1, false).empty());
+    std::printf("  chooser fits and groups: ok\n");
     return 0;
 }
 
@@ -931,7 +981,11 @@ int qml() {
     // before the first one (ADR-0057).
     QQuickItem* gr_bar = named(root, QStringLiteral("meter_gr"));
     QQuickItem* curve = named(root, QStringLiteral("curve_transfer"));
-    CHECK(gr_bar != nullptr && gr_bar->isVisible() && !gr_bar->property("valid").toBool());
+    // Three "no data" bars are one line until the first frame.
+    QQuickItem* no_data = named(root, QStringLiteral("insertPanelNoData"));
+    CHECK(gr_bar != nullptr && !gr_bar->isVisible() && !gr_bar->property("valid").toBool());
+    CHECK(no_data != nullptr && no_data->isVisible());
+    CHECK(named(root, QStringLiteral("insertPanelRemove")) != nullptr);
     CHECK(curve != nullptr && curve->isVisible() && curve->property("points").toList().isEmpty());
     api::PluginTelemetry frame;
     frame.sequence = 1;
@@ -941,6 +995,7 @@ int qml() {
     CHECK(r.fake.script_plugin_telemetry(comp, frame));
     r.settle();
     QTest::qWait(30);
+    CHECK(gr_bar->isVisible() && !no_data->isVisible());
     CHECK(gr_bar->property("valid").toBool() && std::fabs(gr_bar->property("fraction").toReal() - 9.0 / 24.0) < 1e-3 &&
           gr_bar->property("valueText").toString() == QStringLiteral("9.0 dB"));
     CHECK(curve->property("points").toList().size() == 128);
@@ -973,6 +1028,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     if (catalog_and_chooser() != 0) return 1;
+    if (chooser_fits_and_groups() != 0) return 1;
     if (add_bypass_undo() != 0) return 1;
     if (move_copy_remove() != 0) return 1;
     if (copy_of_an_inactive_insert() != 0) return 1;

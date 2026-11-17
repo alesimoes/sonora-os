@@ -23,6 +23,7 @@
 #include "sonora/elastic/elastic_commands.h"
 #include "sonora/elastic/library_stretcher.h"
 #include "sonora/factory_preset_reader.h"
+#include "sonora/ltc_sync_control.h"
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
 #include "sonora/model/groups.h"
@@ -598,10 +599,20 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                               return false;
                           }
                           const model::Snapshot now = document_->current();
-                          if (!bounce_check(now, o, why)) return false;
+                          // ADR-0263: a source renders the solo copy of its stem.
+                          StemsPlan plan;
+                          if (!bounce_source_plan(now, o, plan, why)) return false;
+                          if (!plan.stems.empty() && o.mode == api::BounceMode::RealTime) {
+                              why = "a source other than the main mix renders offline; "
+                                    "real time records the live main mix only";
+                              return false;
+                          }
+                          if (o.each) return start_each_bounce(now, o, plan, why);
+                          const model::Snapshot render = bounce_source_snapshot(now, plan);
+                          if (!bounce_check(render, o, why)) return false;
                           bounce_said_ = 0;
-                          if (!bounce_job_.start(session_, *playback_, now, *session_.folder(), o,
-                                                 why)) {
+                          if (!bounce_job_.start(session_, *playback_, render, *session_.folder(),
+                                                 o, why)) {
                               return false;
                           }
                           announce_bounce(api::BounceState::Running, 0, 0, "");
@@ -824,7 +835,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       }));
     install_latency_commands();
     install_audio_device_commands();
+    install_loop_preview_commands();
     install_rate_commands();
+    install_ltc_sync();
     install_graph_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
@@ -851,6 +864,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
 
 EngineControlServer::~EngineControlServer() {
     stop();
+    // The backend is deactivated before the server goes (engine/app), so no
+    // callback still holds the voice.
+    session_.set_loop_preview(nullptr);
     // A render reads the hosts and rolls the playback controller: it goes first.
     render_.reset();
     // Its worker only reads files; the copy of one unplaced is removed.
@@ -1492,7 +1508,25 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         // Standing editors are the editor service's (attach()).
         case api::EventKind::PluginEditor: break;
         case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
+        case api::EventKind::LtcSync: ltc_event_ = bytes; break;
+        // Not standing (ADR-0260): a client attaching later is sent none.
+        case api::EventKind::LoopPreviewEnded: break;
     }
+}
+
+void EngineControlServer::install_ltc_sync() {
+    sync::LtcSyncFormat format;
+    format.sample_rate = session_.config().sample_rate;
+    format.inputs = static_cast<uint32_t>(session_.tracks().size());
+    format.outputs = opts_.output_count;
+    LtcSyncControl::Deps deps;
+    deps.post = [this](const api::EngineEvent& e) { post_event(e); };
+    deps.timecode = [this]() { return document_->current().settings.timecode; };
+    ltc_ = std::make_unique<LtcSyncControl>(*this, opts_.ltc_tap, format, std::move(deps));
+    ltc_->install(registry_);
+    // Off, from the start: an interface shows the Sync window's state
+    // without asking.
+    ltc_->announce();
 }
 
 void EngineControlServer::announce_folder() {
@@ -1985,6 +2019,8 @@ void EngineControlServer::greet(ClientId id) {
     // capacity (ADR-0271).
     hello.input_count = static_cast<uint32_t>(session_.config().document_tracks());
     hello.output_count = opts_.output_count;
+    hello.output_names = opts_.output_names;
+    hello.output_names.resize(opts_.output_count);
     // session_commands' transport.play reads the range; a server wired
     // without it must not claim it.
     if (std::find(implemented_.begin(), implemented_.end(), "transport.play") !=
@@ -1997,9 +2033,11 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityStems);
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
+    hello.capabilities.push_back(api::kCapabilityBounceSource);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
+    if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);
@@ -2022,7 +2060,8 @@ void EngineControlServer::greet(ClientId id) {
     }
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
-          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_}) {
+          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
+          &ltc_event_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);
@@ -2822,6 +2861,10 @@ void EngineControlServer::run() {
             if (stopping_) return;
             work = snapshot_ready_ || save_ready_ || !inbound_.empty();
             period_ms = int((playback_busy() || sending_snapshot_ ? kBusy : kIdle).count());
+            // A chase decodes and acts every LtcSyncControl::kTickMs.
+            if (ltc_ && ltc_->active()) {
+                period_ms = std::min(period_ms, int(LtcSyncControl::kTickMs));
+            }
         }
         if (!work) {
             if (hosting_) hosting_->watch(watches);
@@ -3250,6 +3293,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             if (m.action == api::ModelAction::Load) {
                 plugin_graphs_.clear();
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
+                if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();
@@ -3282,6 +3326,8 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 }
                 // A copy for the old session's region: stopped and removed.
                 if (elastic_) elastic_->abandon();
+                // Nothing the old session's chase heard carries over.
+                if (ltc_) ltc_->session_opened();
                 withdraw_orphans();
                 offer_orphans();
             }
@@ -3516,6 +3562,20 @@ void EngineControlServer::announce_consolidate(uint32_t state, uint32_t permille
     e.flags = state;
     e.text = text;
     post_event(e);
+}
+
+bool EngineControlServer::start_each_bounce(const model::Snapshot& now,
+                                            const api::BounceOptions& o, const StemsPlan& plan,
+                                            std::string& why) {
+    const auto folder = session_.folder();
+    if (!folder) {
+        why = "the session has no folder to bounce into yet; save it first";
+        return false;
+    }
+    if (!stems_check_plan(now, *folder, o, plan, why)) return false;
+    stems_job_.start(now, *folder, o, plan);
+    announce_bounce(api::BounceState::Running, 0, 0, "");
+    return true;
 }
 
 void EngineControlServer::follow_bounce() {
@@ -3789,6 +3849,10 @@ void EngineControlServer::tick() {
     autosave_when_due();
     follow_latency();
     follow_reported_latency();
+    if (ltc_) ltc_->follow(steady_ms_now());
+    if (loop_preview_) {
+        loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
+    }
 
     // The scan worker's catalog and notices (one try_lock), before the
     // chains read its answers.

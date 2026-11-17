@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The window: transport bar (with the condition chip and the notification
-// bell), the Edit or the Mix window, the toasts, and the footer. Layout only -- values come from ShellModel (the engine)
-// and SessionModel (the session), audio-critical drawing from the
-// scene-graph items, and every colour and size from Theme
-// (brain/specs/ui-design.md).
+// The window: the compact toolbar (with the condition chip and the
+// notification bell), the Edit or the Mix window, the toasts, and the one
+// status line. Layout only -- values come from ShellModel (the engine) and
+// SessionModel (the session), audio-critical drawing from the scene-graph
+// items, every colour and size from Theme (brain/specs/ui-design.md).
 //
 // The workflow is Pro Tools' and the look is ours (ADR-0004, ADR-0006).
 import QtQuick
@@ -28,18 +28,19 @@ Rectangle {
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
+    // The Loops panel's model (ADR-0163); null where it is not wired.
+    property var loopBrowser: null
 
     width: 1280
     height: 720
     color: Theme.window
-    // The Transport window's model; null where it is not wired, and then
-    // there is no Transport window.
+    // The Transport window's model; null where it is not wired (no window).
     property TransportModel transport: null
     // Setup > I/O Setup's model; null where it is not wired, and then the
     // menu item says so.
     property IoSetupModel io: null
 
-    TransportBar {
+    CompactToolbar {
         id: transport
         anchors { left: parent.left; right: parent.right; top: parent.top }
         shell: root.shell
@@ -53,7 +54,7 @@ Rectangle {
         editMenuOpen: editMenu.visible
         onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
         trackMenuOpen: trackMenu.visible
-        trailingReserve: notifications.indicatorsWidth + Theme.space4
+        trailingReserve: notifications.indicatorsWidth
         onSetupMenuRequested: (x, y) => setupMenu.show(x, y)
         setupMenuOpen: setupMenu.visible
     }
@@ -62,20 +63,37 @@ Rectangle {
         id: body
         anchors { left: parent.left; right: parent.right; top: transport.bottom; bottom: footer.top }
 
+        // Pro Tools' Groups list, the Edit window's left column.
+        GroupsList {
+            id: groupsList
+            objectName: "groupsList"
+            // Open where the Edit window keeps room for it (Pro Tools' left column).
+            open: body.width >= 1600
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+            visible: root.session.window === "edit"
+            session: root.session
+            shell: root.shell
+            views: typeof trackViews !== "undefined" ? trackViews : null
+            onMembersHidden: (members, hidden) => {
+                for (const m of members) mixWindow.setStripHidden("t" + m, hidden)
+            }
+        }
         EditWindow {
             objectName: "editWindow"
-            anchors.fill: parent
+            anchors { left: groupsList.right; right: parent.right; top: parent.top; bottom: parent.bottom }
             visible: root.session.window === "edit"
             shell: root.shell
             session: root.session
             io: root.io
             sends: root.sends
+            inserts: root.inserts
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
             onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
         }
         MixWindow {
+            id: mixWindow
             objectName: "mixWindow"
             anchors.fill: parent
             visible: root.session.window === "mix"
@@ -225,6 +243,23 @@ Rectangle {
         }
     }
 
+    // --- the Sync window (Setup > Sync…), floating over either window ---
+    Loader {
+        id: syncLoader
+        objectName: "syncLoader"
+        x: root.width - width - Theme.space6
+        y: body.y + Theme.space6
+        z: 8
+        // The app sets ltcSync; a test that loads this file without it has
+        // no Sync window.
+        active: typeof ltcSync !== "undefined"
+        sourceComponent: SyncWindow {
+            objectName: "syncWindow"
+            sync: ltcSync
+            mover: syncLoader
+        }
+    }
+
     // --- the Bounce window (File > Bounce Mix…), floating over either window ---
     Loader {
         id: bounceLoader
@@ -250,6 +285,20 @@ Rectangle {
         z: 8
         sourceComponent: StepSequencer {
             seq: StepSequencerModel { objectName: "stepSequencerModel" }
+        }
+    }
+
+    // --- the Loops panel (Edit > Loops) ---
+    Loader {
+        id: loopsLoader
+        objectName: "loopsLoader"
+        active: root.session.loopsOpen && root.loopBrowser !== null
+        x: (root.width - 720) / 2
+        y: body.y + Theme.space6
+        z: 8
+        sourceComponent: LoopBrowser {
+            browser: root.loopBrowser
+            onCloseRequested: root.shell.invoke("window.loops", -1)
         }
     }
 
@@ -288,21 +337,58 @@ Rectangle {
     Rectangle {
         id: footer
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: footerColumn.implicitHeight + 2 * Theme.space2
+        height: footerColumn.implicitHeight + 4
         color: Theme.panel
         Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.borderSubtle }
 
         Column {
             id: footerColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
+            property bool noticesOpen: false
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 2; leftMargin: Theme.space4; rightMargin: Theme.space4 }
             spacing: 2
 
-            // The profile (it opens the Keys menu), Pro Tools' a-z, lit
-            // while Commands Keyboard Focus is on, and the keys this build
-            // answers on one line; the profile has more.
+            // The one status line, 22 px with its margins: the last status,
+            // else the first key-map notice, then the counted badge, a-z and
+            // the Keys menu. Key hints are a tooltip on Keys, not a strip.
             Row {
+                id: statusLine
+                objectName: "statusLine"
                 width: footerColumn.width
+                height: 18
                 spacing: Theme.space2
+                Text {
+                    objectName: "statusText"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - parent.spacing * 3 - noticeBadge.width - focusButton.width
+                           - keysButton.width
+                    elide: Text.ElideRight
+                    text: root.shell.statusText.length > 0 ? root.shell.statusText
+                          : (root.shell.notices.length > 0 ? "! " + root.shell.notices[0] : " ")
+                    color: Theme.caution
+                    font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
+                }
+                SButton {
+                    id: noticeBadge
+                    objectName: "noticeBadge"
+                    visible: root.shell.notices.length > 0
+                    width: visible ? implicitWidth : 0
+                    text: "! " + root.shell.notices.length
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    active: footerColumn.noticesOpen
+                    onClicked: footerColumn.noticesOpen = !footerColumn.noticesOpen
+                }
+                SButton {
+                    id: focusButton
+                    objectName: "focusButton"
+                    visible: root.shell.focusKeys
+                    width: visible ? implicitWidth : 0
+                    text: "a-z"
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    active: root.shell.commandsFocus
+                    onClicked: root.shell.invoke("focus.commands", -1)
+                }
                 SButton {
                     id: keysButton
                     objectName: "keysButton"
@@ -311,24 +397,27 @@ Rectangle {
                     fontPx: Theme.textCaption
                     active: profilePanel.visible
                     onClicked: profilePanel.visible = !profilePanel.visible
+                    HoverHandler { id: keysHover }
+                    Tip {
+                        objectName: "keysHint"
+                        // The footer is the window's last line: above, and
+                        // flush with the right edge.
+                        x: parent.width - width
+                        y: -height - Theme.space1
+                        shown: keysHover.hovered && !profilePanel.visible && text.length > 0
+                        text: root.shell.helpEntries.join("   ")
+                    }
                 }
-                SButton {
-                    id: focusButton
-                    objectName: "focusButton"
-                    visible: root.shell.focusKeys
-                    text: "a-z"
-                    implicitHeight: 18
-                    fontPx: Theme.textCaption
-                    active: root.shell.commandsFocus
-                    onClicked: root.shell.invoke("focus.commands", -1)
-                }
+            }
+            Repeater {
+                model: footerColumn.noticesOpen ? root.shell.notices : []
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - keysButton.width - (focusButton.visible ? focusButton.width + parent.spacing : 0) - parent.spacing
-                    elide: Text.ElideRight
-                    text: root.shell.helpEntries.join("   ")
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                    required property string modelData
+                    width: footerColumn.width
+                    wrapMode: Text.Wrap
+                    text: "! " + modelData
+                    color: Theme.caution
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
             }
         }
@@ -630,9 +719,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: fileColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1339,6 +1441,7 @@ Rectangle {
                     { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
                     { name: "editMemoryLocations", label: "Memory Locations", command: "window.memory_locations",on: true },
                     { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
+                    { name: "editLoops", label: "Loops", command: "window.loops", on: true },
                     { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
                     { name: "editWriteSelection", label: "Write Automation to Selection", command: "automation.write_selection", on: true },
                     { name: "editSnapshotAutomation", label: "Snapshot Automation", command: "automation.snapshot", on: true }
@@ -1346,9 +1449,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: editColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1419,6 +1535,8 @@ Rectangle {
                         { name: "trackRename", label: "Rename…", command: "track.rename", on: sel >= 0 },
                         { name: "trackColourItem", label: "Colour…", command: "track.colour", on: sel >= 0 },
                         { name: "", label: "", command: "", on: false },
+                        { name: "trackGroup", label: "Group…", command: "group.new", on: root.session.selectedTracks.length > 1 },
+                        { name: "", label: "", command: "", on: false },
                         { name: "trackMoveUp", label: "Move Up", command: "track.move_up", on: sel > 0 },
                         { name: "trackMoveDown", label: "Move Down", command: "track.move_down", on: sel >= 0 && sel < n - 1 },
                         { name: "", label: "", command: "", on: false },
@@ -1434,9 +1552,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: trackColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1525,110 +1656,33 @@ Rectangle {
         }
     }
 
-    // --- New Tracks: how many ------------------------------------------------------
-    // Pro Tools' New Tracks dialog, asked for by track.new with no count:
-    // mono audio tracks, below the selected one. Create and Return send
-    // track.new with the number; a refusal keeps the dialog open.
+    // --- New Tracks (ADR-0274) and what Track > Delete asks -------------------------
     MouseArea {
         anchors.fill: parent
         visible: newTracksPanel.visible
         z: 9
         onClicked: newTracksPanel.close()
     }
-    Rectangle {
+    NewTracksDialog {
         id: newTracksPanel
         objectName: "newTracksPanel"
-        visible: false
         z: 10
         anchors.centerIn: parent
-        width: 340
-        height: newTracksColumn.implicitHeight + 2 * Theme.space4
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        function show() {
-            newTracksInput.text = "1"
-            visible = true
-            newTracksInput.forceActiveFocus()
-            newTracksInput.selectAll()
-        }
-        function close() {
-            visible = false
-            newTracksInput.focus = false
-            root.shell.setTextEntry(false)
-        }
-        function accept() {
-            if (root.shell.invokeWith("track.new", -1, newTracksInput.text)) close()
-        }
-
-        Column {
-            id: newTracksColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
-            spacing: Theme.space2
-
-            Text {
-                text: "New Tracks"
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
-            }
-            Text {
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: "Mono audio tracks, below the selected track, each on the next free input."
-                color: Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-            Row {
-                spacing: Theme.space2
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Number of tracks"
-                    color: Theme.text
-                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                }
-                Rectangle {
-                    width: 72
-                    height: 26
-                    radius: Theme.radiusSmall
-                    color: Theme.window
-                    border.color: newTracksInput.activeFocus ? Theme.accent : Theme.borderStrong
-                    TextInput {
-                        id: newTracksInput
-                        objectName: "newTracksInput"
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        horizontalAlignment: TextInput.AlignRight
-                        verticalAlignment: TextInput.AlignVCenter
-                        clip: true
-                        color: Theme.text
-                        selectionColor: Theme.selectionFill
-                        selectedTextColor: Theme.text
-                        font { family: Theme.fontFamily; pixelSize: Theme.textBody; features: { "tnum": 1 } }
-                        onActiveFocusChanged: root.shell.setTextEntry(activeFocus)
-                        Keys.onEscapePressed: newTracksPanel.close()
-                        Keys.onReturnPressed: newTracksPanel.accept()
-                        Keys.onEnterPressed: newTracksPanel.accept()
-                    }
-                }
-            }
-            Row {
-                anchors.right: parent.right
-                spacing: Theme.space2
-                SButton {
-                    objectName: "newTracksCancel"
-                    text: "Cancel"
-                    implicitHeight: 24
-                    onClicked: newTracksPanel.close()
-                }
-                SButton {
-                    objectName: "newTracksCreate"
-                    text: "Create"
-                    implicitHeight: 24
-                    onClicked: newTracksPanel.accept()
-                }
-            }
-        }
+        shell: root.shell
+        session: root.session
+    }
+    DeleteTracksConfirm {
+        id: deleteTracksPanel
+        objectName: "deleteTracksPanel"
+        z: 10
+        anchors.centerIn: parent
+        shell: root.shell
+    }
+    InputOfferBar {
+        z: 8
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 48 }
+        shell: root.shell
+        session: root.session
     }
 
     // --- the playlist menu --------------------------------------------------------
@@ -1652,11 +1706,13 @@ Rectangle {
         property bool canSplit: false
         property bool offerPitch: false
         property bool canPitch: false
+        property string pitchWhy: ""
         function show(t, px, py) {
             track = t
             canSplit = root.stemSplit !== null && root.stemSplit.hasRegion()
             offerPitch = root.pitchPanel !== null && root.pitchPanel.available()
-            canPitch = offerPitch && root.pitchPanel.hasRegion()
+            canPitch = offerPitch && root.pitchPanel.canOpen()
+            pitchWhy = offerPitch ? root.pitchPanel.disabledReason() : ""
             names = root.session.trackPlaylists(t)
             x = Math.min(px, root.width - width - Theme.space2)
             y = Math.min(py + Theme.space1, root.height - height - Theme.space2)
@@ -1688,7 +1744,10 @@ Rectangle {
                         items.push({ name: "", label: "", command: "", argument: "", on: false })
                     }
                     if (playlistMenu.offerPitch) {
-                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch", argument: "", on: playlistMenu.canPitch })
+                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch.edit", argument: "", on: playlistMenu.canPitch })
+                        // A greyed entry says why, where the operator reads it.
+                        if (!playlistMenu.canPitch && playlistMenu.pitchWhy.length > 0)
+                            items.push({ name: "playlistPitchWhy", label: playlistMenu.pitchWhy, command: "", note: true, argument: "", on: false })
                         items.push({ name: "", label: "", command: "", argument: "", on: false })
                     }
                     for (let i = 0; i < playlistMenu.names.length; ++i) {
@@ -1701,9 +1760,22 @@ Rectangle {
                 Item {
                     required property var modelData
                     width: playlistColumn.width
-                    height: modelData.command.length > 0 ? 26 : 7
+                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                    Text {
+                        visible: modelData.note === true
+                        // Only a note carries the name: the entry's own button has it otherwise.
+                        objectName: modelData.note === true ? modelData.name : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: modelData.label
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                    }
                     Rectangle {
-                        visible: modelData.command.length === 0
+                        visible: modelData.command.length === 0 && modelData.note !== true
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 1
                         color: Theme.borderSubtle
@@ -1719,8 +1791,8 @@ Rectangle {
                         text: modelData.label
                         onClicked: {
                             playlistMenu.visible = false
-                            if (modelData.command === "pitch") {
-                                root.pitchPanel.open(root)
+                            if (modelData.command === "pitch.edit") {
+                                root.shell.invoke("pitch.edit", -1)
                             } else if (modelData.command === "stems") {
                                 if (stemSplitLoader.item) stemSplitLoader.item.show()
                             } else {
@@ -1839,6 +1911,7 @@ Rectangle {
 
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
     FadesDialog { id: fadesDialog; shell: root.shell; session: root.session }
+    NewGroupDialog { id: newGroupDialog; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
     SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
@@ -2119,6 +2192,19 @@ Rectangle {
                 onClicked: {
                     setupMenu.visible = false
                     root.shell.invoke("window.latency", -1)
+                }
+            }
+            SButton {
+                objectName: "setupSync"
+                width: setupColumn.width
+                implicitHeight: 26
+                bold: false
+                fontPx: Theme.textBody
+                text: "Sync…"
+                visible: syncLoader.active
+                onClicked: {
+                    setupMenu.visible = false
+                    syncLoader.item.sync.toggleOpen()
                 }
             }
             SButton {
@@ -2615,6 +2701,7 @@ Rectangle {
         function onRepeatRequested(count, what) { repeatPanel.show(count, what) }
         function onSpotRequested(name, start) { spotPanel.show(name, start) }
         function onNewTracksRequested() { newTracksPanel.show() }
+        function onDeleteTracksRequested(track, prompt) { deleteTracksPanel.show(track, prompt) }
         function onSaveAsRequested(copy, name, where) { saveAsPanel.show(copy, name, where) }
         function onSaveAsTemplateRequested(name, where) { saveAsPanel.showTemplate(name, where) }
         function onTemplateBrowserRequested() { templatePanel.show() }
@@ -2624,6 +2711,7 @@ Rectangle {
         function onNameRequested(track, current) { namePanel.show(track, current) }
         function onColourRequested(track, current) { colourPalette.show(track, current) }
         function onClipGainRequested(current) { clipGainPanel.show(current) }
+        function onGroupDialogRequested(name, tracks) { newGroupDialog.show(name, tracks) }
         function onFadesRequested(kind, shape, ms, align, existing) {
             fadesDialog.show(kind, shape, ms, align, existing)
         }

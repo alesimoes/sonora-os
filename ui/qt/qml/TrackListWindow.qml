@@ -75,6 +75,32 @@ Rectangle {
             }
         }
 
+        // The extra bands of the Edit track header (Large height and up).
+        Row {
+            objectName: "headerViewChips"
+            spacing: 2
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                rightPadding: Theme.space2
+                text: "Header"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+            Repeater {
+                model: [{ key: "io", text: "I/O", bit: 1 }, { key: "inserts", text: "Inserts", bit: 2 },
+                        { key: "sends", text: "Sends", bit: 4 }, { key: "fader", text: "Fader", bit: 8 }]
+                SButton {
+                    required property var modelData
+                    objectName: "headerView_" + modelData.key
+                    text: modelData.text
+                    implicitHeight: 20; fontPx: Theme.textSmall; bold: false
+                    active: (win.views.headerViews & modelData.bit) !== 0
+                    Hint { text: "Shown in the track header at Large height or taller" }
+                    onClicked: win.views.toggleHeaderView(modelData.key)
+                }
+            }
+        }
+
         Repeater {
             model: win.views.rows
             Rectangle {

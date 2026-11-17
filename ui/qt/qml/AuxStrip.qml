@@ -45,9 +45,10 @@ Rectangle {
     readonly property bool expanded: viewInsertsFJ || (viewSends && sends.bank === 5)
     readonly property real faderFloor: Math.ceil(height * (expanded ? Theme.faderShareExpandedPercent
                                                                     : Theme.faderSharePercent) / 100)
-    readonly property real room: height - (Theme.space2 + top.height) - 2 * Theme.space2
+    readonly property real chrome: insertsHeader.height + sendsHeader.height + outputHeader.height
+    readonly property real room: height - (Theme.space2 + top.height) - chrome - 2 * Theme.space2
                                  - faderFloor - (Theme.space3 + Theme.space2)
-                                 - (viewIO ? 16 + Theme.space2 : 0) - (18 + Theme.space2 + 22 + Theme.space1)
+                                 - (viewIO ? 16 : 0) - (18 + Theme.space2 + 22 + Theme.space1)
     readonly property real sendsHeight: viewSends ? 5 * Theme.insertSlotHeight + 4 : 0
     readonly property real insertsHeight: insertCount === 0 ? 0
         : Math.min(insertCount * Theme.insertSlotHeight + (insertCount - 1) + 2 + 12,
@@ -59,11 +60,15 @@ Rectangle {
     radius: Theme.radius
     border.color: Theme.borderSubtle
 
+    // A kind badge and the bus's name on a tinted band, so a return does not
+    // pass for a track. An output path plays on the device; the rest are Aux
+    // Inputs, the bus and its return strip being one object (ADR-0022).
+    readonly property bool isPath: info.path === true
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
         height: 3
         radius: Theme.radiusSmall
-        color: Theme.accent
+        color: badge.kindColour
     }
 
     Column {
@@ -77,14 +82,29 @@ Rectangle {
             width: 1
             height: 12
         }
-        Text {
+        Rectangle {
+            id: band
+            objectName: "auxBand" + aux.bus
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width - 2 * Theme.space1
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: aux.info.name
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            height: 16
+            radius: Theme.radiusSmall
+            color: Qt.rgba(badge.kindColour.r, badge.kindColour.g, badge.kindColour.b, 0.14)
+            KindBadge {
+                id: badge
+                objectName: "auxKind" + aux.bus
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                kind: aux.isPath ? "bus" : "aux"
+            }
+            Text {
+                anchors { left: badge.right; leftMargin: Theme.space1; right: parent.right; rightMargin: 2
+                          verticalCenter: parent.verticalCenter }
+                visible: aux.width >= 90
+                elide: Text.ElideRight
+                text: aux.info.name
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            }
         }
 
         Item {
@@ -147,10 +167,17 @@ Rectangle {
         }
     }
 
+    SectionHeader {
+        id: insertsHeader
+        objectName: "auxInsertsHeader" + aux.bus
+        anchors { left: parent.left; right: parent.right; top: top.bottom }
+        label: "Inserts"
+        shown: aux.insertCount > 0
+    }
     Item {
         id: insertArea
         objectName: "auxInserts" + aux.bus
-        anchors { left: parent.left; right: parent.right; top: top.bottom; topMargin: Theme.space2
+        anchors { left: parent.left; right: parent.right; top: insertsHeader.bottom
                   leftMargin: Theme.space1; rightMargin: Theme.space1 }
         height: aux.insertsHeight
         ScrollFrame {
@@ -187,9 +214,17 @@ Rectangle {
         }
     }
 
+    SectionHeader {
+        id: sendsHeader
+        objectName: "auxSendsHeader" + aux.bus
+        anchors { left: parent.left; right: parent.right; top: insertArea.bottom }
+        label: "Sends"
+        shown: aux.viewSends
+        note: aux.sends.bank === 5 ? "F-J" : "A-E"
+    }
     Item {
         id: sendArea
-        anchors { left: parent.left; right: parent.right; top: insertArea.bottom; topMargin: Theme.space2
+        anchors { left: parent.left; right: parent.right; top: sendsHeader.bottom; topMargin: 0
                   leftMargin: Theme.space1; rightMargin: Theme.space1 }
         height: aux.sendsHeight
         visible: aux.viewSends
@@ -215,11 +250,18 @@ Rectangle {
         }
     }
 
+    SectionHeader {
+        id: outputHeader
+        objectName: "auxOutputHeader" + aux.bus
+        anchors { left: parent.left; right: parent.right; top: sendArea.bottom }
+        label: "Output"
+        shown: aux.viewIO
+    }
     SButton {
         id: outputButton
         objectName: "auxOutput" + aux.bus
-        anchors { left: parent.left; right: parent.right; top: sendArea.bottom
-                  topMargin: aux.viewIO ? Theme.space2 : 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
+        anchors { left: parent.left; right: parent.right; top: outputHeader.bottom
+                  topMargin: 0; leftMargin: Theme.space1; rightMargin: Theme.space1 }
         implicitHeight: aux.viewIO ? 16 : 0
         visible: aux.viewIO
         bold: false

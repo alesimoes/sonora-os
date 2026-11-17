@@ -44,8 +44,13 @@ public:
     // Checks every file (readable WAV, 1 or 2 channels) and starts copying
     // them into `<folder>/Audio Files/`. Refused, nothing started, with
     // `why` naming the file that is the problem.
+    //
+    // `target_track` (display index, -1 = none): the one file is placed on
+    // that audio track's active playlist instead of on a track of its own
+    // (the loop browser's Insert). It is refused here, before anything is
+    // converted, when it is not a single file or the channels do not match.
     bool start(const std::vector<std::string>& files, const std::string& folder,
-               bool at_insertion, std::string& why);
+               bool at_insertion, std::string& why, int target_track = -1);
 
     State state() const { return state_.load(std::memory_order_acquire); }
     // 0 to 1000 across all the files.
@@ -86,6 +91,7 @@ private:
 
     void run();
     void discard_files();
+    bool commit_onto_track(std::string& why);
 
     EditController& ctl_;
     std::vector<Item> items_;
@@ -93,6 +99,7 @@ private:
     uint32_t rate_ = 0;
     bool at_insertion_ = false;
     model::Frames insertion_ = 0;
+    model::Id target_playlist_ = 0;  // 0: a new track per file
 
     std::thread worker_;
     std::atomic<State> state_{State::Idle};

@@ -281,6 +281,11 @@ namespace sonora::api {
 //   coordinator reserved it, 89..91 are other PRs'): the command
 //   engine.rate.switch and the capability "engine.rate"
 //   (api/engine_rate.h). A peer of another version is refused at Hello.
+// 94 (ADR-0263, the bounce source and MP3; reserved at the merge with 92
+//   on main, 93 is #887's; first reserved as 90): mix.bounce takes source=main|output:<ids>|
+//   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
+//   "mix.bounce.source" says the engine renders a source (api/bounce_source.h).
+//   A peer of 93 or lower is refused at Hello.
 // 95 (ADR-0272, plugin response graphs; the coordinator reserved it, 93 and
 //   94 being other PRs'): PluginTelemetry carries, after its curves, the
 //   pre and post spectrum (0 or kSpectrumBins dB values each), the
@@ -289,7 +294,18 @@ namespace sonora::api {
 //   bytes left over; the commands plugin.graph.watch and
 //   plugin.graph.unwatch and the capability "plugin.graphs"
 //   (api/plugin_graphs.h). A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 95;
+// 96 (ADR-0273, direct hardware outputs; first reserved as 91, renumbered to
+//   93, then to 96 when 95 landed first): the operation codec's SetBusPath carries `width`
+//   and the codec has RouteToHardware; the undo window's aux bus carries
+//   `hardware_width` and `implicit` (window format 25, session format 30).
+//   Hello carries `output_names`, one per output, and the AudioDevices
+//   event's state line carries the running device's output names after its
+//   six fields, so a device change re-announces them. A peer of another
+//   version is refused at Hello.
+// 97 (ADR-0124 amendment of 2026-11-15, LTC sync; renumbered from 79, main took 88, 92, 94, 95 and 96 since): the command sync.ltc.set and
+//   EventKind::LtcSync (14), which an older decoder refuses as an unknown
+//   kind (api/ltc_sync.h). A peer of 96 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 97;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -516,6 +532,10 @@ struct Hello {
     // Setup lists and an output path may name. 0: the engine did not say.
     uint32_t input_count = 0;
     uint32_t output_count = 0;
+    // The device's name for each output, `output_count` entries (ADR-0273):
+    // the backend's port name, or empty where it gives none, which an
+    // interface shows as "Out N" counted from 1.
+    std::vector<std::string> output_names;
 };
 
 // The answer to one CommandRequest, ParameterChange or ModelRequest.
@@ -616,6 +636,12 @@ enum class EventKind : uint32_t {
     // A loop preview stopped sounding (api/loop_preview.h, protocol 88):
     // `flags` a LoopPreviewEnd, `text` the file. Not standing.
     LoopPreviewEnded = 13,
+    // LTC chase or generate (api/ltc_sync.h, protocol 97): `flags` the
+    // status, mode and rate, `insert` the input and output channels, `frame`
+    // the last timecode heard or sent, `text` a held refusal or why the sync
+    // stopped. One stands from the engine's start; a client that attaches
+    // later is sent it. 12 is protocol 78's (#852).
+    LtcSync = 14,
 };
 
 // EngineEvent::flags of a Consolidate.

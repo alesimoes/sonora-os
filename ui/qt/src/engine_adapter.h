@@ -58,6 +58,9 @@ struct EngineInfo {
     // what I/O Setup lists and an output path may name. 0: not said.
     uint32_t input_count = 0;
     uint32_t output_count = 0;
+    // The device's name for each output (Hello::output_names, protocol 96),
+    // re-read when the device changes; "" where it gives none.
+    std::vector<std::string> output_names;
     // What the engine has handlers for. Feeds KeyMap::ensure_essentials()
     // together with the interface's own registry, as §5 says.
     //
@@ -197,6 +200,12 @@ enum class EngineEventKind {
     // the track's index, text = the reason of a Failed or of a Closed the
     // engine caused.
     PluginEditor,
+    // Protocol 88 (ADR-0260): a loop preview stopped sounding; flags = the
+    // api::LoopPreviewEnd, text = the file.
+    LoopPreviewEnded,
+    // Protocol 79 (ADR-0124): LTC sync's settings and status, for the Sync
+    // window (api/ltc_sync.h); ControlAdapter's LTC sink reads the raw event.
+    LtcSync,
 };
 
 // api::EngineEvent: a discrete fact, in the order the engine said it.

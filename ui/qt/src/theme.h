@@ -49,6 +49,12 @@ constexpr uint32_t kAlarm = 0xffff5a5f;      // banners: engine gone, software G
 constexpr uint32_t kAlarmSurface = 0xff3a1618;
 constexpr uint32_t kPlayhead = 0xfff5f7fa;
 constexpr uint32_t kBypass = 0xff9d7cf0;     // a bypassed insert
+// Track kind badges (KindBadge.qml); apart from the meaning colours above.
+constexpr uint32_t kKindAudio = 0xff6fa8dc;
+constexpr uint32_t kKindAux = 0xffc58ae0;
+constexpr uint32_t kKindBus = 0xff7fd0a0;
+constexpr uint32_t kKindMaster = 0xfff0f0f0;
+constexpr uint32_t kKindMidi = 0xffe69a6a;
 constexpr uint32_t kMarker = 0xffe0a83c;     // markers and memory locations
 constexpr uint32_t kMarkerRange = 0x59e0a83c;  // a selection marker's bar: marker at 35 %
 constexpr uint32_t kConductor = 0xff8ccf7e;  // tempo and meter changes on their rulers
@@ -166,6 +172,8 @@ constexpr int kTextDisplay = 40;   // NO DATA over dead meters, and nothing else
 // --- fixed layout dimensions ---
 constexpr int kTransportHeight = 64;
 constexpr int kToolbarHeight = 40;
+constexpr int kBarHeight = 36;          // the one compact toolbar (ADR-0250)
+constexpr int kBarCollapsedHeight = 14; // its folded strip
 constexpr int kRulerHeight = 20;
 constexpr int kTrackHeaderWidth = 216;
 constexpr int kTrackHeight = 64;
@@ -175,6 +183,7 @@ constexpr int kRegionNameBand = 14;
 constexpr int kMarkerFlagWidth = 9;
 constexpr int kMarkerHitSlop = 3;
 constexpr int kInsertSlotHeight = 16;
+constexpr int kKindBadgeSize = 16;
 // Mixer strip widths (ui-design.md, "Mixer strip anatomy"): fixed, never the
 // window divided by the strip count. The master is always Wide.
 constexpr int kStripNarrow = 64;

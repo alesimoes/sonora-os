@@ -124,11 +124,6 @@ Item {
                     onClicked: panelRoot.inserts.setActive(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot,
                                                            panelRoot.info.active === false)
                 }
-                SButton {
-                    text: "Remove"
-                    implicitHeight: 22
-                    onClicked: panelRoot.inserts.remove(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot)
-                }
                 // The plug-in's own editor: lit while it is opening or open.
                 SButton {
                     objectName: "insertPanelEditor"
@@ -137,6 +132,16 @@ Item {
                     implicitHeight: 22
                     active: panelRoot.editor.state === "open" || panelRoot.editor.state === "opening"
                     onClicked: panelRoot.inserts.toggleEditor()
+                }
+                // Destructive, so apart from Editor and in the danger colour.
+                Item { width: Theme.space4; height: 1 }
+                SButton {
+                    objectName: "insertPanelRemove"
+                    text: "Remove"
+                    implicitHeight: 22
+                    activeColour: Theme.alarm
+                    active: true
+                    onClicked: panelRoot.inserts.remove(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot)
                 }
             }
 
@@ -210,6 +215,7 @@ Item {
             readonly property var meters: panelRoot.inserts !== null ? panelRoot.inserts.panelMeters : []
             readonly property var curves: panelRoot.inserts !== null ? panelRoot.inserts.panelCurves : []
             readonly property string tstate: panelRoot.inserts !== null ? panelRoot.inserts.telemetryState : "none"
+            readonly property bool anyValid: meters.some(m => (panelRoot.inserts.panelMeterValues[m.id] ?? ({})).valid === true)
             visible: meters.length > 0 || curves.length > 0
             height: visible ? implicitHeight : 0
             readonly property string graphKind: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphKind : "none"
@@ -306,9 +312,21 @@ Item {
                     readonly property var now: panelRoot.inserts.panelMeterValues[modelData.id] !== undefined
                                                ? panelRoot.inserts.panelMeterValues[modelData.id] : ({ valid: false })
                     valid: now.valid === true
+                    // Three bars all saying "no data" are one line instead; the
+                    // bars return with the first value.
+                    visible: telemetry.anyValid
                     fraction: now.valid === true ? now.fraction : 0
                     valueText: now.valid === true ? now.text : ""
                 }
+            }
+            Text {
+                objectName: "insertPanelNoData"
+                visible: telemetry.meters.length > 0 && !telemetry.anyValid
+                width: parent.width
+                elide: Text.ElideRight
+                text: "Meters: no data yet"
+                color: Theme.textTertiary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }
             Text {
                 visible: telemetry.tstate === "stopped" || telemetry.tstate === "waiting"

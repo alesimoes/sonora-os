@@ -144,8 +144,10 @@ void IoSetupModel::refresh() {
     QVariantList pairs;
     buildPaths(paths, pairs);
 
+    QVariantList buses = buildBuses();
     const bool same = ins == inputs_ && outs == outputs_ && rows == tracks_ &&
-                      paths == paths_ && pairs == pairs_;
+                      paths == paths_ && pairs == pairs_ && buses == buses_;
+    buses_ = std::move(buses);
     inputs_ = std::move(ins);
     outputs_ = std::move(outs);
     tracks_ = std::move(rows);

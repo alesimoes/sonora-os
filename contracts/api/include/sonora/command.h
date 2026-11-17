@@ -252,6 +252,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // "Bb major" or "none" and asks without one.
         {"session.key", CommandTarget::None, "Set the session key the tuners follow", true,
          CommandDomain::Interface},
+        // The Edit window's Edit pitch entry (ADR-0251, ADR-0143): opens the
+        // Note Pitch panel on the selected region, refused with a reason unless
+        // it holds pitched, single-voice audio. No key in either profile.
+        {"pitch.edit", CommandTarget::None, "Edit the pitch of the selected region", false,
+         CommandDomain::Interface},
         {"clip.gain_render", CommandTarget::None,
          "Render the selected clip's gain into a new file"},
         // Clip groups and loops (ADR-0052). Group joins the clips the range
@@ -455,6 +460,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the frames, decimal, as transport.locate's.
         {"latency.set", CommandTarget::None, "Set the round trip by hand", true},
 
+        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 97) ---
+        // Argument: "off", "chase <rate> in=<n>" or "generate <rate> out=<n>"
+        // (api/ltc_sync.h). The outcome stands in the LtcSync event.
+        {"sync.ltc.set", CommandTarget::None, "Chase or generate LTC timecode", true},
+
         // --- plugins (ADR-0012 §8) ---
         {"plugin.rescan", CommandTarget::None, "Scan the installed plugins again"},
         // Argument: "<lv2|vst3> <id>", the id as the catalog names it. A
@@ -530,6 +540,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Setup > Latency: measures and sets the round trip through the
         // latency.* commands.
         {"window.latency", CommandTarget::None, "Show or hide the Latency window",
+         false, CommandDomain::Interface},
+        // The Loops panel (ADR-0163): tagged loops from the loop folders, with
+        // audition and Insert. What Insert changes goes through an Import.
+        {"window.loops", CommandTarget::None, "Show or hide the Loops window",
          false, CommandDomain::Interface},
         // Step Sequencer (ADR-0169): the drum-machine grid, opened from Edit.
         {"window.step_sequencer", CommandTarget::None,

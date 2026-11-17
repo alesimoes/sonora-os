@@ -492,7 +492,8 @@ bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b
     const Value* sends = nullptr;
     // Its "automation" is table indices, which read_edits resolves.
     // Its "inserts" are the window reader's (window format 22).
-    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware", "inserts"}) ||
+    if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware",
+                        "hardware_width", "implicit", "inserts"}) ||
         !rd.id(v, p, "id", b.id) ||
         !rd.text(v, p, "name", b.name) || !rd.array(v, p, "sends", sends) ||
         !rd.id(v, p, "output", b.output)) {
@@ -504,11 +505,19 @@ bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b
         b.sends.push_back(sd);
     }
     std::uint16_t first = kNoHardwareOut;
-    if (!rd.small(v, p, "hardware", first)) return false;
-    if (first != kNoHardwareOut && (first % 2 != 0 || first + 1 >= kMaxOutputChannels)) {
-        return rd.fail(Reader::at(p, "hardware"), "is not the first of a pair of outputs");
+    std::uint8_t width = 2;
+    if (!rd.small(v, p, "hardware", first) || !rd.small(v, p, "hardware_width", width) ||
+        !rd.flag(v, p, "implicit", b.implicit)) {
+        return false;
+    }
+    if (width < 1 || width > 2) {
+        return rd.fail(Reader::at(p, "hardware_width"), "is 1 or 2 outputs");
+    }
+    if (first != kNoHardwareOut && first + width > kMaxOutputChannels) {
+        return rd.fail(Reader::at(p, "hardware"), "is past the last output");
     }
     b.hardware = first;
+    b.hardware_width = width;
     return true;
 }
 

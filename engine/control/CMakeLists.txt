@@ -31,16 +31,20 @@ add_library(sonora_control STATIC
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
   src/audio_device_commands.cpp
+  src/loop_preview_commands.cpp
+  src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
   src/plugin_graph_commands.cpp
   src/plugin_graphs.cpp
   src/switchable_backend.cpp
+  src/output_names.cpp
   src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
   src/bounce_lossy.cpp
   src/bounce_job.cpp
+  src/bounce_source.cpp
   src/stems.cpp
   src/stems_job.cpp
   src/stems_commands.cpp
@@ -53,6 +57,8 @@ add_library(sonora_control STATIC
   src/mix_planner.cpp
   src/mix_planner_inserts.cpp
   src/space_measure.cpp
+  src/server_client.cpp
+  src/ltc_sync_control.cpp
 )
 target_include_directories(sonora_control PUBLIC include)
 # common/platform for the control socket and the memfd (ADR-0008 P9): no
@@ -66,7 +72,7 @@ target_include_directories(sonora_control PUBLIC include)
 # a session folder with (ADR-0015 update of 2026-10-25).
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
-  sonora_editor_service_hosted
+  sonora_editor_service_hosted sonora_sync
   PRIVATE sonora_json)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
@@ -100,11 +106,23 @@ add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
 target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
 add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+# The loop preview (ADR-0260): decode, Varispeed, refusals in the
+# contract's words, and the commands beside the capability on the server.
+add_executable(test_loop_preview tests/test_loop_preview.cpp)
+target_link_libraries(test_loop_preview PRIVATE sonora_control Threads::Threads)
+add_test(NAME loop_preview COMMAND test_loop_preview)
 
 # engine.rate.switch on the control server (ADR-0270, protocol 92).
 add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
 target_link_libraries(test_rate_switch_commands PRIVATE sonora_control Threads::Threads)
 add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
+# LTC sync through the server (ADR-0124 amendment of 2026-11-15, protocol
+# 79): sync.ltc.set's refusals held in the LtcSync event, the tap's input
+# chosen, synthetic LTC locked, off releasing it. Waits on events, bounded
+# by the signal pushed.
+add_executable(test_ltc_sync_control tests/ltc_sync_control_test.cpp)
+target_link_libraries(test_ltc_sync_control PRIVATE sonora_control Threads::Threads)
+add_test(NAME ltc_sync_control COMMAND test_ltc_sync_control)
 
 # A plugin editor's live graphs on the control thread (ADR-0272): the
 # spectrum from the telemetry rings, the watch flag, the GR history.
@@ -199,6 +217,20 @@ if(UNIX)
   target_link_libraries(test_stems_sum PRIVATE sonora_control Threads::Threads)
   add_test(NAME stems_sum COMMAND test_stems_sum)
   set_tests_properties(stems_sum PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Bounce sources (ADR-0263): the plan on a snapshot, the renders on a real
+  # session. Alone under `ctest -j`, as stems_sum: several offline passes.
+  add_executable(test_bounce_source tests/test_bounce_source.cpp)
+  target_link_libraries(test_bounce_source PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source COMMAND test_bounce_source)
+  set_tests_properties(bounce_source PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Real time ignores a snapshot's solo flags (ADR-0263): why a source is
+  # offline only. Drives a live session, so serial and `timing`, as bounce.
+  add_executable(test_bounce_source_rt tests/test_bounce_source_rt.cpp)
+  target_link_libraries(test_bounce_source_rt PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source_rt COMMAND test_bounce_source_rt)
+  set_tests_properties(bounce_source_rt PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
   # Track Freeze, Commit and Process Selection (ADR-0051): the print through
   # a chain with a declared latency, to the sample.
@@ -493,3 +525,8 @@ add_test(NAME plugin_insert_counts COMMAND test_plugin_insert_counts)
 add_executable(test_space_measure tests/test_space_measure.cpp)
 target_link_libraries(test_space_measure PRIVATE sonora_control)
 add_test(NAME space_measure COMMAND test_space_measure)
+
+# ADR-0273's mono, odd and shared output paths taken through the server.
+add_executable(test_direct_hw_server tests/test_direct_hw_server.cpp)
+target_link_libraries(test_direct_hw_server PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME direct_hw_server COMMAND test_direct_hw_server)

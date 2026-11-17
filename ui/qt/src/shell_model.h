@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "engine_adapter.h"
+#include "hw_outputs.h"
 #include "meter_feed.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
@@ -268,6 +269,9 @@ public:
     bool recording() const { return recording_; }
     bool recordReady() const { return record_ready_; }
     QString recordCommand() const;
+    // The active profile's chord for `command` as written in the file, or ""
+    // when it has none; for tooltips. Bind it together with `profileName`.
+    Q_INVOKABLE QString keyFor(const QString& command) const;
     QString recordRefusal() const { return record_refusal_; }
     QString clockText() const { return clock_text_; }
     int take() const { return take_; }
@@ -301,6 +305,10 @@ public:
     int latencyOutputs() const { return latency_outputs_; }
     // The outputs the engine opened, from its Hello (0 when it did not say).
     int deviceOutputs() const { return static_cast<int>(engine_.info().output_count); }
+    // The device's outputs and their names, from its Hello and device changes.
+    DeviceOutputs deviceOutputInfo() const {
+        return {static_cast<int>(engine_.info().output_count), engine_.info().output_names};
+    }
     QString latencyRefusal() const { return latency_refusal_; }
     QString consolidateText() const { return consolidate_text_; }
     bool consolidateFailed() const { return consolidate_failed_; }
@@ -334,6 +342,16 @@ public:
     Q_INVOKABLE void startStems(bool real_time, const QString& by, const QVariantList& track_ids,
                                 const QString& file, int bits, int rate, const QString& dither,
                                 const QString& name, int kbps = 0);
+    // Bounce Source (ADR-0263), shell_model_bounce_source.h: startBounce plus
+    // `vbr` (-1: CBR; 0 or 2: MP3 VBR quality), `source` main, output or
+    // tracks, its `ids`, and `each` for one file per id. The capability gates
+    // the window's source rows.
+    Q_PROPERTY(bool bounceSourceAvailable READ bounceSourceAvailable NOTIFY bounceChanged)
+    bool bounceSourceAvailable() const;
+    Q_INVOKABLE void startBounceFrom(bool real_time, const QString& file, int bits, int rate,
+                                     const QString& dither, bool normalise, qreal target_lufs,
+                                     const QString& name, int kbps, int vbr, const QString& source,
+                                     const QVariantList& ids, bool each);
     Q_INVOKABLE void cancelBounce();
     Q_INVOKABLE void dismissBounce();
     bool renderAvailable() const;
@@ -406,6 +424,8 @@ signals:
     // The engine's SessionFolder (ADR-0018 §4): where the open session's
     // takes are written, an absolute path; `untitled`: kFolderUntitled.
     void sessionFolder(const QString& path, bool untitled);
+    // A loop preview stopped (api::LoopPreviewEnd as `why`), for the Loops panel.
+    void loopPreviewEnded(quint32 why, const QString& path);
     // A new engine's Hello with another sample rate, buffer size or track
     // count: trackCount and formatText changed, and what was sized from them
     // here (the meters' peaks, the arm buttons, the clock) already follows.
@@ -540,4 +560,5 @@ private:
 
 }  // namespace sonora::ui
 
+#include "shell_model_bounce_source.h"
 #include "shell_model_stems.h"

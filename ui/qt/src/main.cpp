@@ -17,6 +17,7 @@
 #include <QQuickView>
 #include <QTimer>
 #include <algorithm>
+#include <functional>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -29,6 +30,7 @@
 #include "keymap_profiles.h"
 #include "measure.h"
 #include "peak_source.h"
+#include "ltc_sync_model.h"
 #include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
@@ -49,6 +51,7 @@
 #include "theme.h"
 #include "capture.h"
 #include "timeline_document.h"
+#include "loop_browser_host.h"
 #include "track_view_model.h"
 #include "track_views.h"
 #include "session_rate_switch.h"
@@ -705,11 +708,31 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityAudioDevice) != caps.end();
         });
-    engine.setDeviceSink([&audio_devices](const api::EngineEvent& e) {
+    // Set once the Mix models exist: the device's outputs and names changed.
+    std::function<void()> device_changed;
+    engine.setDeviceSink([&audio_devices, &device_changed](const api::EngineEvent& e) {
         api::AudioDeviceReport report;
         std::string why;
         if (api::from_event(e, report, why)) audio_devices.on_report(report);
+        if (device_changed) device_changed();
     });
+    // Setup > Sync (ADR-0124 amendment of 2026-11-15): LTC chase and
+    // generate. The engine's LtcSync event is the authority; the window's
+    // picks go out as sync.ltc.set.
+    LtcSyncModel ltc_sync;
+    {
+        const EngineInfo& info = engine.info();
+        const bool implements = std::find(info.implemented_commands.begin(),
+                                          info.implemented_commands.end(),
+                                          api::kLtcSyncCommand) != info.implemented_commands.end();
+        ltc_sync.set_engine(implements, info.input_count, info.output_count);
+    }
+    ltc_sync.set_sender([&engine](const std::string& argument) {
+        CommandContext ctx;
+        ctx.argument = argument;
+        return engine.send(api::kLtcSyncCommand, ctx);
+    });
+    engine.setLtcSink([&ltc_sync](const api::EngineEvent& e) { ltc_sync.on_event(e); });
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
         if (document.receive(updates, replies)) session.documentUpdated();
@@ -732,6 +755,7 @@ int main(int argc, char** argv) {
         [&engine]() { return engine.info().track_count; }, fake == nullptr);
     InsertModel inserts(document, session);
     SendModel sends(document, session);
+    device_changed = [&sends]() { sends.deviceChanged(); };
     sends.setLiveSender([&engine](bool aux, model::Id id, float linear) {
         if (aux) engine.send_aux_gain(id, linear);
         else engine.send_send_level(id, linear);
@@ -806,6 +830,11 @@ int main(int argc, char** argv) {
         },
         [&model]() { return model.engineAlive() ? model.trackCount() : 0; });
     QObject::connect(&session, &SessionModel::heldNotice, &model, &ShellModel::addNotice);
+    // The Out chooser lists the device's own outputs, by its own names (ADR-0273).
+    sends.setDevice([&model]() { return model.deviceOutputInfo(); });
+    session.setDevice([&model]() { return model.deviceOutputInfo(); });
+    QObject::connect(&model, &ShellModel::engineFormatChanged, &sends, &SendModel::deviceChanged);
+    QObject::connect(&model, &ShellModel::engineAliveChanged, &sends, &SendModel::deviceChanged);
     QObject::connect(&model, &ShellModel::sessionFolder, &session, &SessionModel::setEngineFolder);
     // Setup > I/O Setup: the inputs the engine says are connected, the
     // outputs it opened, and this machine's names for them.
@@ -934,6 +963,11 @@ int main(int argc, char** argv) {
                              model.invoke(QStringLiteral("window.preferences"), -1);
                          }
                      });
+    // New Tracks (ADR-0274) sizes its input rule by the device in use; a pick
+    // in Preferences offers one mono track per input it adds, never makes them.
+    session.setCaptureChannels([&audio_devices]() { return audio_devices.captureChannels(); });
+    QObject::connect(&audio_devices, &AudioDeviceControls::deviceSwitched, &session,
+                     &SessionModel::offerInputs);
     LoudnessModel loudness(
         // A sent command answers later, on the status line; invokeWith
         // returns true only for the interface's own, so it says nothing here.
@@ -973,6 +1007,10 @@ int main(int argc, char** argv) {
 
     QQuickView view;
     view.setTitle(QStringLiteral("Sonora"));
+    // On the desktop the bar draws the window controls (ADR-0250). The kiosk
+    // compositor maximizes the window itself and gets no flag, so no close
+    // button; a capture's frame is not part of the picture either way.
+    if (!a.opt.kiosk) view.setFlags(view.flags() | Qt::FramelessWindowHint);
     view.setColor(QColor::fromRgba(theme::kWindow));
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
@@ -989,6 +1027,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
+    view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
@@ -1012,8 +1051,9 @@ int main(int argc, char** argv) {
         [&session] { return sonora::ui::session_has_region(session.controller()); });
     view.rootObject()->setProperty("stemSplit", QVariant::fromValue(&stem_split));
 #ifdef SONORA_UI_PITCH_ENTRY
-    const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model);
+    const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());
 #endif
+    const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     // One line, for the boot-time check (ADR-0010 migration, stage 1).

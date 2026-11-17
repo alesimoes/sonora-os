@@ -31,14 +31,28 @@ Rectangle {
         // visibility (a binding loop); the margin is the level's room.
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom
                   leftMargin: Theme.space1
+                  topMargin: 0; bottomMargin: s.present ? 3 : 0
                   rightMargin: level.visible ? level.implicitWidth + 2 * Theme.space1 : 0 }
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: s.present ? Text.AlignLeft : Text.AlignHCenter
         elide: Text.ElideRight
-        text: !s.present ? s.info.letter : (s.info.pre ? "P " : "") + s.info.bus
+        text: !s.present ? (area.containsMouse ? s.info.letter : "") : (s.info.pre ? "P " : "") + s.info.bus
         color: !s.present ? Theme.textTertiary : s.info.mute ? Theme.textSecondary : Theme.text
         font { family: Theme.fontFamily; pixelSize: Theme.textCaption
                weight: s.present ? Font.DemiBold : Font.Normal }
+    }
+    // The send's level as a thin bar along the slot's foot: -60 dB to +12 dB.
+    Rectangle {
+        id: bar
+        objectName: "sendBar_" + s.stripIndex + "_" + s.slot
+        visible: s.present
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: 2; bottomMargin: 2 }
+        height: 2
+        radius: 1
+        readonly property real db: s.present && s.info.levelDb !== undefined ? s.info.levelDb : -120
+        readonly property real fraction: Math.max(0, Math.min(1, (db + 60) / 72))
+        width: (s.width - 4) * fraction
+        color: s.info.mute ? Theme.textTertiary : db > 0.05 ? Theme.caution : Theme.accent
     }
     Text {
         id: level

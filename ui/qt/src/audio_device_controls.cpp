@@ -4,6 +4,8 @@
 namespace sonora::ui {
 
 void AudioDeviceControls::on_report(const api::AudioDeviceReport& report) {
+    const bool switched = reported_ && report.state == api::AudioDeviceState::Running &&
+                          report.current != report_.current;
     report_ = report;
     reported_ = true;
     // The engine holds the last select's refusal until one moves the stream.
@@ -12,6 +14,12 @@ void AudioDeviceControls::on_report(const api::AudioDeviceReport& report) {
     // the row shows what the engine records from.
     selected_ = currentIndex();
     emit changed();
+    if (switched) emit deviceSwitched();
+}
+
+int AudioDeviceControls::captureChannels() const {
+    const int i = currentIndex();
+    return i < 0 ? 0 : static_cast<int>(report_.devices[static_cast<std::size_t>(i)].capture_channels);
 }
 
 void AudioDeviceControls::reset() {

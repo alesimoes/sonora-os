@@ -38,6 +38,12 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor automationTrim READ automationTrim CONSTANT)
     Q_PROPERTY(QColor input READ input CONSTANT)
     Q_PROPERTY(QColor caution READ caution CONSTANT)
+    Q_PROPERTY(QColor kindAudio READ kindAudio CONSTANT)
+    Q_PROPERTY(QColor kindAux READ kindAux CONSTANT)
+    Q_PROPERTY(QColor kindBus READ kindBus CONSTANT)
+    Q_PROPERTY(QColor kindMaster READ kindMaster CONSTANT)
+    Q_PROPERTY(QColor kindMidi READ kindMidi CONSTANT)
+    Q_PROPERTY(int kindBadgeSize READ kindBadgeSize CONSTANT)
     Q_PROPERTY(QColor alarm READ alarm CONSTANT)
     Q_PROPERTY(QColor alarmSurface READ alarmSurface CONSTANT)
     Q_PROPERTY(QColor playhead READ playhead CONSTANT)
@@ -93,6 +99,8 @@ class ThemeObject : public QObject {
     Q_PROPERTY(int textDisplay READ textDisplay CONSTANT)
     Q_PROPERTY(int transportHeight READ transportHeight CONSTANT)
     Q_PROPERTY(int toolbarHeight READ toolbarHeight CONSTANT)
+    Q_PROPERTY(int barHeight READ barHeight CONSTANT)
+    Q_PROPERTY(int barCollapsedHeight READ barCollapsedHeight CONSTANT)
     Q_PROPERTY(int rulerHeight READ rulerHeight CONSTANT)
     Q_PROPERTY(int trackHeaderWidth READ trackHeaderWidth CONSTANT)
     Q_PROPERTY(int trackHeight READ trackHeight CONSTANT)
@@ -151,6 +159,12 @@ public:
     QColor graphBand5() const { return QColor::fromRgba(theme::kGraphBands[5]); }
     QColor graphBand6() const { return QColor::fromRgba(theme::kGraphBands[6]); }
     QColor graphBand7() const { return QColor::fromRgba(theme::kGraphBands[7]); }
+    QColor kindAudio() const { return QColor::fromRgba(theme::kKindAudio); }
+    QColor kindAux() const { return QColor::fromRgba(theme::kKindAux); }
+    QColor kindBus() const { return QColor::fromRgba(theme::kKindBus); }
+    QColor kindMaster() const { return QColor::fromRgba(theme::kKindMaster); }
+    QColor kindMidi() const { return QColor::fromRgba(theme::kKindMidi); }
+    int kindBadgeSize() const { return theme::kKindBadgeSize; }
     int insertSlotHeight() const { return theme::kInsertSlotHeight; }
     int stripNarrow() const { return theme::kStripNarrow; }
     int stripRegular() const { return theme::kStripRegular; }
@@ -178,6 +192,8 @@ public:
     int textDisplay() const { return theme::kTextDisplay; }
     int transportHeight() const { return theme::kTransportHeight; }
     int toolbarHeight() const { return theme::kToolbarHeight; }
+    int barHeight() const { return theme::kBarHeight; }
+    int barCollapsedHeight() const { return theme::kBarCollapsedHeight; }
     int rulerHeight() const { return theme::kRulerHeight; }
     int trackHeaderWidth() const { return theme::kTrackHeaderWidth; }
     int trackHeight() const { return theme::kTrackHeight; }

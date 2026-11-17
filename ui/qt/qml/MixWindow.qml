@@ -68,7 +68,14 @@ Rectangle {
     // and the cards after it close up. Keys: "t3" track, "a0" aux bus,
     // "v1" VCA. The master is pinned and has no key.
     property var hiddenIds: ({})
-    function isHidden(key) { return hiddenIds[key] === true }
+    // A bus an Out pick made (ADR-0273) has no strip: it is the device
+    // output, not a bus the operator made, so its card is never drawn.
+    function isImplicitAux(i) {
+        return sends !== null && i < sends.auxes.length && sends.auxes[i].implicit === true
+    }
+    function isHidden(key) {
+        return hiddenIds[key] === true || (key[0] === "a" && isImplicitAux(parseInt(key.substring(1))))
+    }
     function setStripHidden(key, hidden) {
         if (!/^[tav][0-9]+$/.test(key) || isHidden(key) === hidden) return
         const h = Object.assign({}, hiddenIds)
@@ -80,6 +87,25 @@ Rectangle {
         for (let i = 0; i < n; ++i) setStripHidden(kind + i, hidden)
     }
     function showAll() { hiddenIds = ({}) }
+    // A strip name dragged to `x` along the strips lands before the first
+    // shown track strip whose middle is right of it, or after the last.
+    property int dropBefore: -1
+    function stripShown(i) { return slotOf(i) >= 0 && !isHidden("t" + i) }
+    function dropStrip(x) {
+        const w = mix.stripWidth
+        for (let i = 0; i < session.trackCount; ++i) {
+            if (stripShown(i) && x < column(slotOf(i)) * w + w / 2) return i
+        }
+        return session.trackCount
+    }
+    function dropX(before) {
+        const w = mix.stripWidth
+        if (before >= 0 && before < session.trackCount) return column(slotOf(before)) * w
+        let right = 0
+        for (let i = 0; i < session.trackCount; ++i)
+            if (stripShown(i)) right = Math.max(right, (column(slotOf(i)) + 1) * w)
+        return right
+    }
     readonly property int vcaCount: vcaList.length
     // The places of the cards that are hidden and would have been drawn.
     readonly property var hiddenSlots: {
@@ -89,6 +115,9 @@ Rectangle {
             const slot = k[0] === "t" ? slotOf(i)
                        : k[0] === "a" ? slotCount + i : slotCount + auxCount + i
             if (slot >= 0) out.push(slot)
+        }
+        for (let a = 0; a < auxCount; ++a) {
+            if (isImplicitAux(a) && hiddenIds["a" + a] !== true) out.push(slotCount + a)
         }
         return out
     }
@@ -380,8 +409,31 @@ Rectangle {
                 name: modelData
                 gainDb: mix.session.gains[index] || 0
                 pan: mix.session.pans[index] || 0
-                selected: mix.session.selectedTrack === index
+                selected: mix.session.selectedTracks.indexOf(index) >= 0
+                onNameDragged: (x) => mix.dropBefore = mix.dropStrip(x)
+                onNameDropped: {
+                    if (mix.dropBefore >= 0) mix.session.dropTracks(index, mix.dropBefore)
+                    mix.dropBefore = -1
+                }
             }
+        }
+        // The drop line of a name drag, between the strips.
+        Rectangle {
+            objectName: "stripDropLine"
+            z: 6
+            visible: mix.dropBefore >= 0
+            width: 2; height: strips.height
+            color: Theme.accent
+            x: mix.dropX(mix.dropBefore) - 2
+        }
+        // Buses and returns sit to the right of the tracks behind a divider.
+        Rectangle {
+            objectName: "auxDivider"
+            visible: mix.slotCount > 0 && mix.column(mix.slotCount + mix.auxCount) > mix.column(mix.slotCount)
+            x: mix.column(mix.slotCount) * strips.stripWidth - 2
+            width: 2
+            height: strips.height
+            color: Theme.borderStrong
         }
         Repeater {
             id: auxRepeater
@@ -645,7 +697,9 @@ Rectangle {
             const names = mix.session.trackNames
             for (let i = 0; i < names.length; ++i) out.push({ key: "t" + i, label: names[i], kind: "t" })
             const aux = mix.sends !== null ? mix.sends.auxes : []
-            for (let a = 0; a < aux.length; ++a) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
+            for (let a = 0; a < aux.length; ++a) {
+                if (aux[a].implicit !== true) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
+            }
             for (let v = 0; v < mix.vcaList.length; ++v) out.push({ key: "v" + v, label: mix.vcaList[v].name, kind: "v" })
             return out
         }
@@ -785,7 +839,11 @@ Rectangle {
     }
     SendWindow {
         objectName: "sendWindow"
-        anchors { right: parent.right; top: parent.top; rightMargin: 104; topMargin: Theme.space6 }
+        // Beside the master and the loudness panel, never under them, and
+        // inside the window whatever its size.
+        x: Math.max(Theme.space2, Math.min(parent.width - width - Theme.space2,
+               (loudnessPanel.visible ? loudnessPanel.x : bus.x) - width - Theme.space2))
+        y: Math.max(Theme.space2, Math.min(parent.height - height - Theme.space2, Theme.space6))
         z: 36
         visible: mix.sends !== null && mix.sends.windowOpen
         shell: mix.shell

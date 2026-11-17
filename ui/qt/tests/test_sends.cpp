@@ -254,8 +254,12 @@ int outputs_and_aux_solo() {
     CHECK(r.sends.chooserTitle().contains(QStringLiteral("output to")));
     QVariantList items = r.sends.chooserItems();
     CHECK(items.size() == 3);
-    CHECK(items[0].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
-    CHECK(items[0].toMap()[QStringLiteral("bus")].toInt() == -1);
+    // Sections in order: Output (none here, no device), Bus, Main.
+    CHECK(items[2].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Master"));
+    CHECK(items[2].toMap()[QStringLiteral("bus")].toInt() == -1);
+    CHECK(items[0].toMap()[QStringLiteral("section")].toString() == QStringLiteral("bus"));
+    CHECK(items[1].toMap()[QStringLiteral("section")].toString() == QStringLiteral("bus"));
+    CHECK(items[2].toMap()[QStringLiteral("section")].toString() == QStringLiteral("main"));
     CHECK(r.sends.choose(0));
     r.settle();
     CHECK(!r.sends.chooserOpen());
@@ -271,9 +275,9 @@ int outputs_and_aux_solo() {
     r.sends.openOutputChooser(bus2);
     items = r.sends.chooserItems();
     CHECK(items.size() == 3);
-    CHECK(items[0].toMap()[QStringLiteral("refusal")].toString().isEmpty());
-    CHECK(items[1].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("feedback loop")));
-    CHECK(items[2].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("itself")));
+    CHECK(items[2].toMap()[QStringLiteral("refusal")].toString().isEmpty());
+    CHECK(items[0].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("feedback loop")));
+    CHECK(items[1].toMap()[QStringLiteral("refusal")].toString().contains(QStringLiteral("itself")));
     r.refused.clear();
     CHECK(!r.sends.choose(0));
     r.settle();
@@ -387,6 +391,22 @@ int qml() {
     QTest::qWait(30);
     QQuickItem* window = named(root, QStringLiteral("sendWindow"));
     CHECK(window != nullptr && window->isVisible());
+    // Usability pass 1: the strip's sections are captioned, a used send carries
+    // its level bar, an unused one is blank, the aux strip has its kind band,
+    // and the send window spells out what FMP was.
+    CHECK(named(root, QStringLiteral("insertsHeader0")) != nullptr);
+    CHECK(named(root, QStringLiteral("sendsHeader0")) != nullptr && named(root, QStringLiteral("sendsHeader0"))->isVisible());
+    CHECK(named(root, QStringLiteral("outputHeader0")) != nullptr);
+    QQuickItem* bar = named(root, QStringLiteral("sendBar_0_0"));
+    CHECK(bar != nullptr && bar->isVisible());
+    QQuickItem* unusedBar = named(root, QStringLiteral("sendBar_0_1"));
+    CHECK(unusedBar != nullptr && !unusedBar->isVisible());
+    CHECK(named(root, QStringLiteral("auxBand0")) != nullptr);
+    CHECK(named(root, QStringLiteral("auxKind0"))->property("kind").toString() == QStringLiteral("aux"));
+    CHECK(named(root, QStringLiteral("sendWindowFmp"))->property("text").toString() == QStringLiteral("Follow main pan"));
+    // The window sits inside the Mix window and clear of the Master strip.
+    CHECK(window->x() >= 0 && window->x() + window->width() <= root->width());
+    CHECK(window->x() + window->width() <= named(root, QStringLiteral("masterOutput"))->mapToItem(root, QPointF(0, 0)).x());
     QQuickItem* pre = named(root, QStringLiteral("sendWindowPre"));
     CHECK(pre != nullptr);
     QTest::mouseClick(&view, Qt::LeftButton, {}, centre(pre));
@@ -403,14 +423,19 @@ int qml() {
     CHECK(named(root, QStringLiteral("send_0_5")) != nullptr);
     CHECK(named(root, QStringLiteral("send_0_0")) == nullptr);
     // The strip's output button opens the chooser on its output; the Master
-    // is first, and a bus routes the strip there.
+    // is last (Main) and a bus, the first entry here, routes the strip there.
     QQuickItem* out0 = named(root, QStringLiteral("output0"));
     CHECK(out0 != nullptr && out0->isVisible());
     QTest::mouseClick(&view, Qt::LeftButton, {}, centre(out0));
     QTest::qWait(30);
     CHECK(r.sends.chooserOpen() && r.sends.chooserIsOutput() && chooser->isVisible());
     CHECK(!named(root, QStringLiteral("sendChoiceNew"))->isVisible());
-    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(named(root, QStringLiteral("sendChoice1"))));
+    // Section headers: Bus, then Main (no device here, so no Output).
+    CHECK(named(root, QStringLiteral("sendSectionbus")) != nullptr &&
+          named(root, QStringLiteral("sendSectionbus"))->isVisible());
+    CHECK(named(root, QStringLiteral("sendSectionmain")) != nullptr &&
+          named(root, QStringLiteral("sendSectionmain"))->isVisible());
+    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(named(root, QStringLiteral("sendChoice0"))));
     r.settle();
     QTest::qWait(30);
     CHECK(r.ctl().output(0) == 0 && !chooser->isVisible());

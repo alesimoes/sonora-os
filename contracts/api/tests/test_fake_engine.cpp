@@ -145,9 +145,10 @@ void deterministic() {
     // on both sides: the fake has no pan.
     CHECK(e.state().take_post_peak(2, 0) == 0.75f * e.state().track(2).gain);
     CHECK(e.state().take_post_peak(2, 1) == 0.75f * e.state().track(2).gain);
-    // After the Latency event that stands from the start (protocol 22).
-    CHECK(in.events.size() == 2 && in.events[0].kind == EventKind::Latency &&
-          in.events[1].text == ev.text);
+    // After the Latency event that stands from the start (protocol 22) and
+    // the LtcSync one (protocol 97).
+    CHECK(in.events.size() == 3 && in.events[0].kind == EventKind::Latency &&
+          in.events[1].kind == EventKind::LtcSync && in.events[2].text == ev.text);
 
     // Death at a time: no publish, no reply after it.
     e.die_at(now + 1);
@@ -570,11 +571,12 @@ void bounce_events() {
     FakeEngine e(cfg);
     std::string error;
     CHECK(e.connect(error));
-    CHECK(e.hello().capabilities.size() == 6 && e.hello().capabilities[1] == kCapabilityBounce &&
+    CHECK(e.hello().capabilities.size() == 7 && e.hello().capabilities[1] == kCapabilityBounce &&
           e.hello().capabilities[2] == kCapabilityRender &&
           e.hello().capabilities[3] == kCapabilityStems &&
           e.hello().capabilities[4] == kCapabilityPluginEditor &&
-          e.hello().capabilities[5] == kCapabilityPluginGraphs);
+          e.hello().capabilities[5] == kCapabilityPluginGraphs &&
+          e.hello().capabilities[6] == kCapabilityBounceSource);
     Inbox in;
     const auto run = [&](const char* id, const char* arg) {
         CommandRequest r;

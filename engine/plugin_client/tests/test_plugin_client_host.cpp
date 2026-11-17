@@ -1613,6 +1613,7 @@ int scenario_native(const Args& a) {
     double tolerance = 0.0;
     std::string input, expected;
     std::vector<std::string> sets;
+    bool reactivate = false;
     for (std::size_t i = 0; i + 1 < lines.size(); i += 2) {
         const std::string& k = lines[i];
         const std::string& v = lines[i + 1];
@@ -1622,6 +1623,7 @@ int scenario_native(const Args& a) {
         else if (k == "--tolerance") tolerance = std::atof(v.c_str());
         else if (k == "--expect-latency") expect_latency = std::atoll(v.c_str());
         else if (k == "--set") sets.push_back(v);
+        else if (k == "--reactivate") reactivate = v == "1";
     }
     std::printf("native: %s, %u channel(s), %zu value(s) from the model, tolerance %.3g\n", a.chain[0].c_str(),
                 channels, sets.size(), tolerance);
@@ -1639,6 +1641,9 @@ int scenario_native(const Args& a) {
     spec.param_counts = {uint32_t(p.defaults.size())};
     spec.values = p.defaults;
     spec.channels = channels;
+    // A golden configuration that pins a reconfiguring value (the mode the
+    // golden files were rendered at) only takes effect after a re-activation.
+    if (reactivate) spec.load_flags = pc::kLoadReactivate;
     for (const std::string& s : sets) {
         const std::size_t colon = s.find(':'), eq = s.rfind('=');
         const std::string symbol = s.substr(colon + 1, eq - colon - 1);

@@ -50,6 +50,11 @@
 //   latency is checked against the reference's, and the preroll is the
 //   host's two validations.
 //
+// A golden configuration that pins a reconfiguring value away from its
+// default (the oversampled or look-ahead mode the golden files were rendered
+// at; the defaults are the zero-latency ones) makes every case of that
+// processor a re-activating one, for the same reason.
+//
 // With --golden, the LV2 golden reference is also compared with the
 // committed golden WAV at the golden bar (1e-6), and a difference, an
 // unreadable file or a length mismatch fails the fixture, so a bundle that
@@ -229,6 +234,46 @@ Chans with_preroll(const Chans& x, std::uint32_t preroll) {
     return padded;
 }
 
+// The values of one case: the golden configuration, then what the case adds.
+// A later value for the same parameter replaces the earlier one, so the host
+// is handed each parameter once and the reference holds what the host ends
+// up with (the reconfigure case moves a value the golden configuration pins).
+Config case_config(const Target& t, const Case& k) {
+    Config cfg;
+    const auto put = [&cfg](const std::pair<const char*, float>& kv) {
+        for (auto& have : cfg) {
+            if (std::strcmp(have.first, kv.first) == 0) {
+                have.second = kv.second;
+                return;
+            }
+        }
+        cfg.push_back(kv);
+    };
+    for (const auto& kv : t.golden()) put(kv);
+    for (const auto& kv : k.extra) put(kv);
+    if (k.key || k.unrouted_key) put({"external_sc", 1.0f});
+    if (k.reactivate) {
+        for (const auto& kv : t.reconfigure) put(kv);
+    }
+    return cfg;
+}
+
+// A reconfiguring value reaches the plugin in its first block and waits for
+// the next activation (format/bridge.h), so a case that sets one away from
+// the default is what it says only through a host that re-activates. The
+// golden configurations pin the mode their bars and golden files were made
+// at since the defaults became the zero-latency ones (ADR-0011), so the
+// plain cases of those processors re-activate too.
+bool needs_reactivation(native::Processor& p, const Config& cfg, const Case& k) {
+    if (k.reactivate) return true;
+    const native::Descriptor& d = p.descriptor();
+    for (const auto& kv : cfg) {
+        const native::ParamInfo& info = d.params[param_index(p, kv.first)];
+        if (info.reconfigures && kv.second != info.def) return true;
+    }
+    return false;
+}
+
 int write_case(const Target& t, const std::string& dir, const std::string& golden_dir, const Case& k,
                bool vst3, std::uint32_t preroll, double vst3_tempo) {
     const char* fmt = vst3 ? "vst3" : "lv2";
@@ -241,21 +286,11 @@ int write_case(const Target& t, const std::string& dir, const std::string& golde
 
     auto p = t.make();
     const native::Descriptor& d = p->descriptor();
-    Config cfg = t.golden();
-    cfg.insert(cfg.end(), k.extra.begin(), k.extra.end());
-    if (k.key || k.unrouted_key) cfg.push_back({"external_sc", 1.0f});
-    if (k.reactivate) cfg.insert(cfg.end(), t.reconfigure.begin(), t.reconfigure.end());
+    const Config cfg = case_config(t, k);
+    const bool reactivate = needs_reactivation(*p, cfg, k);
     std::vector<Set> sets;
     for (const auto& kv : cfg) {
         const std::uint32_t i = param_index(*p, kv.first);
-        if (d.params[i].reconfigures && !k.reactivate) {
-            // Through a host it would arrive in the first block and wait for
-            // the next activation; without --reactivate the case would test
-            // something else than it says.
-            std::fprintf(stderr, "host fixture %s: '%s' reconfigures; only the reconfigure case sets it\n",
-                         t.name, kv.first);
-            return 1;
-        }
         // A fresh instance holds the defaults when the first block brings
         // these.
         sets.push_back(make_set(d, i, kv.second, d.params[i].def, vst3, true));
@@ -275,7 +310,7 @@ int write_case(const Target& t, const std::string& dir, const std::string& golde
     const std::uint32_t latency = p->latency();
 
     // The host validates twice when it re-activates (host --reactivate).
-    const std::uint32_t pre = k.reactivate ? 2 * preroll : preroll;
+    const std::uint32_t pre = reactivate ? 2 * preroll : preroll;
     Chans input = golden_input(k.fs, kSeconds);
     input.resize(k.channels);
     const Chans padded = with_preroll(input, pre);
@@ -338,7 +373,7 @@ int write_case(const Target& t, const std::string& dir, const std::string& golde
     for (const Set& s : sets) std::fprintf(a, "--set\n%s\n", s.arg.c_str());
     if (k.key) std::fprintf(a, "--key\n%s\n--key-channels\n%u\n", key_path.c_str(), k.channels);
     if (k.automation) std::fprintf(a, "--change\n%u:%s\n", kChangeBlock, change.arg.c_str());
-    if (k.reactivate) std::fprintf(a, "--reactivate\n1\n");
+    if (reactivate) std::fprintf(a, "--reactivate\n1\n");
     std::fclose(a);
 
     // The LV2 golden case has no host tempo, so it is the golden render

@@ -34,7 +34,8 @@ SButton {
     bold: false
     fontPx: Theme.textCaption
     elideMode: Text.ElideMiddle
-    text: compact ? "\u2192 " + value : label + "  ▾"
+    kindColour: Theme.input
+    text: compact ? label : label + "  ▾"
     Accessible.name: hint
     Hint { text: btn.compact ? btn.hint : "" }
     onClicked: pickRequested(btn, row)

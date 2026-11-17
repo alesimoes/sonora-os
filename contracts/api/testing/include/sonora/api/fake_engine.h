@@ -65,6 +65,7 @@
 #include "sonora/api/elastic.h"
 #include "sonora/api/engine_rate.h"
 #include "sonora/api/loop_preview.h"
+#include "sonora/api/ltc_sync.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/render.h"
@@ -92,6 +93,11 @@ namespace sonora::api::testing {
 // plugin the scan refused.
 std::vector<PluginInfo> fake_catalog();
 
+// Device names for `outputs` outputs, as a rack interface reports them
+// (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
+// then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.
+std::vector<std::string> fake_output_names(uint32_t outputs);
+
 class FakeEngine final : public EngineControl {
 public:
     using Clock = std::function<uint64_t()>;   // monotonic nanoseconds
@@ -99,6 +105,9 @@ public:
     struct Config {
         uint32_t tracks = 18;   // the UMC1820's inputs, as the engine defaults to
         uint32_t outputs = 10;  // and its outputs (Hello::output_count)
+        // Hello::output_names; empty: fake_output_names(outputs). A test
+        // scripting a device sets it, padded or cut to `outputs`.
+        std::vector<std::string> output_names;
         uint32_t sample_rate = 48000;
         uint32_t buffer_frames = 128;
         uint64_t publish_period_ns = 10'000'000;
@@ -122,7 +131,8 @@ public:
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
-                                                kCapabilityPluginEditor, kCapabilityPluginGraphs};
+                                                kCapabilityPluginEditor, kCapabilityPluginGraphs,
+                                                kCapabilityBounceSource};
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;
@@ -522,6 +532,7 @@ private:
     // Set while the export running is mix.stems: its Done names the folder.
     std::string stems_folder_;
     uint64_t stems_files_ = 0;
+    BounceFile bounce_file_ = BounceFile::Bwf;
     void announce_bounce(uint32_t state, uint32_t permille, const std::string& text);
     void check_bounce();
     bool render_running_ = false;
@@ -586,6 +597,11 @@ private:
     void check_consolidate();
     void check_latency();
     bool latency_command(const CommandRequest& r, std::string& why);
+    // sync.ltc.set (ADR-0124, protocol 97): the engine's checks and words;
+    // the fake hears no LTC, so a chase says no signal and a generator
+    // stopped. The event stands from connect().
+    LtcSyncReport ltc_;
+    bool ltc_command(const CommandRequest& r, std::string& why);
 };
 
 }  // namespace sonora::api::testing

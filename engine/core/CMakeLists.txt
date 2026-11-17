@@ -16,7 +16,9 @@ add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
   src/edge_ramp.cpp
+  src/path_sink.cpp
   src/click.cpp
+  src/loop_preview_voice.cpp
   src/latency_probe.cpp
   src/track.cpp
   src/disk_thread.cpp
@@ -110,6 +112,9 @@ add_test(NAME sends COMMAND test_sends)
 add_executable(test_routing tests/test_routing.cpp)
 target_link_libraries(test_routing PRIVATE sonora_core)
 add_test(NAME routing COMMAND test_routing)
+add_executable(test_direct_hw_outputs tests/test_direct_hw_outputs.cpp)
+target_link_libraries(test_direct_hw_outputs PRIVATE sonora_core)
+add_test(NAME direct_hw_outputs COMMAND test_direct_hw_outputs)
 # Insert chains on the returns and the Master, the returns' meters (ADR-0244).
 add_executable(test_strip_chains tests/test_strip_chains.cpp)
 target_link_libraries(test_strip_chains PRIVATE sonora_core)
@@ -161,6 +166,12 @@ add_test(NAME punch_points COMMAND test_punch_points)
 # where it flaked beside the other tests (2026-11-07).
 set_tests_properties(punch_points PROPERTIES RUN_SERIAL TRUE)
 set_property(TEST punch_points APPEND PROPERTY LABELS timing)
+
+# The loop preview's voice (ADR-0260): plays, ramps, ends, is replaced,
+# stops for a take, and process() touches no heap while it sounds.
+add_executable(test_loop_preview_voice tests/test_loop_preview_voice.cpp)
+target_link_libraries(test_loop_preview_voice PRIVATE sonora_core)
+add_test(NAME loop_preview_voice COMMAND test_loop_preview_voice)
 
 add_executable(test_heap_counter tests/test_heap_counter.cpp)
 target_link_libraries(test_heap_counter PRIVATE sonora_core)

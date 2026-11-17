@@ -91,6 +91,14 @@ bool ShellModel::cycleMode() const {
                        [](const Binding& x) { return x.command == "transport.toggle_cycle"; });
 }
 
+QString ShellModel::keyFor(const QString& command) const {
+    const std::string name = command.toStdString();
+    for (const auto& b : router_.map().bindings()) {
+        if (b.command == name) return QString::fromStdString(b.spec);
+    }
+    return QString();
+}
+
 QString ShellModel::recordCommand() const {
     const auto& b = router_.map().bindings();
     const bool ready = std::any_of(b.begin(), b.end(), [](const Binding& x) {
@@ -827,9 +835,14 @@ void ShellModel::takeEvents() {
                 emit renderChanged();
                 break;
             }
+            case EngineEventKind::LoopPreviewEnded:
+                emit loopPreviewEnded(e.flags, text);
+                break;
             case EngineEventKind::PluginEditor:
                 if (plugin_sinks_.editor) plugin_sinks_.editor(e);
                 break;
+            // The Sync window's, through ControlAdapter's LTC sink.
+            case EngineEventKind::LtcSync: break;
             case EngineEventKind::PluginFault:
                 if (plugin_sinks_.fault) {
                     plugin_sinks_.fault(e.insert, e.text);

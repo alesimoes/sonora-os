@@ -28,11 +28,15 @@ bool Applier::operator()(const SetMonitorBus& op) {
     const std::string why = detail::bus_problem(op.bus, where);
     if (!why.empty()) return fail("monitor_bus." + where + ": " + why);
     for (const Bus& path : before_.edit->buses) {
-        if (path.hardware != kNoHardwareOut &&
-            (in_pair(path.hardware, op.bus.outputs[0]) ||
-             in_pair(path.hardware, op.bus.outputs[1]))) {
-            return fail("outputs " + std::to_string(path.hardware + 1u) + " and " +
-                        std::to_string(path.hardware + 2u) + " carry the path \"" + path.name + "\"");
+        const auto on_path = [&](std::uint32_t ch) {
+            return ch >= path.hardware && ch < path.hardware + path.hardware_width;
+        };
+        // Implicit paths follow the strips routed to them, so they never
+        // hold the Master off a pair.
+        if (path.hardware != kNoHardwareOut && !path.implicit &&
+            (on_path(op.bus.outputs[0]) || on_path(op.bus.outputs[1]))) {
+            return fail("output " + std::to_string(path.hardware + 1u) + " carries the path \"" +
+                        path.name + "\"");
         }
     }
     after_ = before_;
