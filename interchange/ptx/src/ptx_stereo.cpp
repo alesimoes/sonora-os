@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ptx_stereo.h"
 
-#include "sonora/interchange/stereo_names.h"
+#include "sonora/model/stereo_pair.h"
 
 #include <algorithm>
 #include <cctype>
@@ -10,6 +10,7 @@
 #include <vector>
 
 namespace sonora::interchange {
+namespace model = sonora::model;
 namespace {
 
 std::string lower(std::string s) {
@@ -49,10 +50,6 @@ std::string channel_key(const std::string& file, int& side) {
     return lower(base + ext);
 }
 
-// Edges this many samples apart still line up (a clip boundary the decoder or
-// the engineer placed a few samples off); the folded region uses the left's.
-constexpr std::int64_t kTolerance = 32;
-
 std::int64_t diff(std::uint64_t a, std::uint64_t b) {
     return static_cast<std::int64_t>(a) - static_cast<std::int64_t>(b);
 }
@@ -64,10 +61,15 @@ std::int64_t misplacement(const PtxRegion& l, const PtxRegion& r) {
     return diff(r.offset_samples, r.start_samples) - diff(l.offset_samples, l.start_samples);
 }
 
-bool same_span(const PtxRegion& a, const PtxRegion& b) {
-    return abs64(diff(a.start_samples, b.start_samples)) <= kTolerance &&
-           abs64(diff(a.length_samples, b.length_samples)) <= kTolerance &&
-           abs64(misplacement(a, b)) <= kTolerance;
+model::StereoSpan span_of(const PtxRegion& r) {
+    return {static_cast<std::int64_t>(r.start_samples), static_cast<std::int64_t>(r.length_samples),
+            static_cast<std::int64_t>(r.offset_samples)};
+}
+
+std::vector<model::StereoSpan> spans_of(const PtxTrack& t) {
+    std::vector<model::StereoSpan> out;
+    for (const PtxRegion& r : t.regions) out.push_back(span_of(r));
+    return out;
 }
 
 bool sources_pair(const PtxDocument& d, const PtxRegion& l, const PtxRegion& r) {
@@ -94,13 +96,25 @@ std::string region_label(const std::string& name) {
     return side < 0 ? name : name.substr(0, name.size() - 2);
 }
 
-// With a side marker in the names, the track names already say left and right, so the clips need
-// only line up in time; their files may carry any names.
-bool any_match(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b, bool by_marker) {
-    for (const PtxRegion& l : a.regions)
-        for (const PtxRegion& r : b.regions)
-            if (same_span(l, r) && (by_marker || sources_pair(d, l, r))) return true;
-    return false;
+// The regions of `a` and `b` that line up by the shared rule. With a side
+// marker in the names, the track names already say left and right, so the
+// clips need only line up in time; otherwise they must also share files (or
+// differ only by the .L/.R token).
+model::StereoMatch match_regions(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b,
+                                 bool by_marker) {
+    model::StereoMatch m = model::match_stereo_spans(spans_of(a), spans_of(b));
+    if (by_marker) return m;
+    std::vector<std::pair<std::size_t, std::size_t>> kept;
+    for (const auto& p : m.pairs) {
+        if (sources_pair(d, a.regions[p.first], b.regions[p.second])) {
+            kept.push_back(p);
+        } else {
+            m.lone_left.push_back(p.first);
+            m.lone_right.push_back(p.second);
+        }
+    }
+    m.pairs = std::move(kept);
+    return m;
 }
 
 PtxRegion stereo_region(const PtxRegion& r, std::int64_t right) {
@@ -115,22 +129,23 @@ PtxTrack merge(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b,
     PtxTrack out;
     out.name = name;
     out.channels = 2;
-    std::vector<bool> used(b.regions.size(), false);
-    for (const PtxRegion& l : a.regions) {
-        std::int64_t right = l.source_index;
-        bool muted = l.muted;
-        bool found = false;
-        for (std::size_t i = 0; i < b.regions.size() && !found; ++i) {
-            if (used[i] || !same_span(l, b.regions[i]) || !(by_marker || sources_pair(d, l, b.regions[i]))) continue;
-            used[i] = found = true;
-            right = b.regions[i].source_index;
-            shift = std::max(shift, abs64(misplacement(l, b.regions[i])));
-            muted = l.muted && b.regions[i].muted;
+    const model::StereoMatch m = match_regions(d, a, b, by_marker);
+    std::vector<std::int64_t> mate(a.regions.size(), -1);
+    for (const auto& p : m.pairs) mate[p.first] = static_cast<std::int64_t>(p.second);
+    for (std::size_t i = 0; i < a.regions.size(); ++i) {
+        const PtxRegion& l = a.regions[i];
+        if (mate[i] < 0) {
+            ++lone;
+            out.regions.push_back(stereo_region(l, l.source_index));
+            continue;
         }
-        if (!found) ++lone;
-        out.regions.push_back(stereo_region(l, right));
-        out.regions.back().muted = muted;
+        const PtxRegion& r = b.regions[static_cast<std::size_t>(mate[i])];
+        shift = std::max(shift, abs64(misplacement(l, r)));
+        out.regions.push_back(stereo_region(l, r.source_index));
+        out.regions.back().muted = l.muted && r.muted;
     }
+    std::vector<bool> used(b.regions.size(), false);
+    for (const auto& p : m.pairs) used[p.second] = true;
     for (std::size_t i = 0; i < b.regions.size(); ++i) {
         if (used[i]) continue;
         ++lone;
@@ -139,28 +154,77 @@ PtxTrack merge(const PtxDocument& d, const PtxTrack& a, const PtxTrack& b,
     return out;
 }
 
+constexpr std::size_t kNone = static_cast<std::size_t>(-1);
+
+// Left track index -> its right track index, for pairs that fold.
+struct Plan {
+    std::vector<std::size_t> right_of;
+    std::vector<bool> consumed;
+    std::vector<bool> by_marker;
+};
+
+bool mono(const PtxTrack& t) { return t.channels < 2; }
+
+void plan_marked(const PtxDocument& d, Plan& plan) {
+    // Only mono tracks take part; a stereo track in between keeps its place.
+    std::vector<std::string> names;
+    std::vector<std::size_t> index;
+    for (std::size_t i = 0; i < d.tracks.size(); ++i) {
+        if (!mono(d.tracks[i])) continue;
+        names.push_back(d.tracks[i].name);
+        index.push_back(i);
+    }
+    for (const model::StereoPartner& p : model::find_stereo_partners(names)) {
+        const std::size_t l = index[p.left], r = index[p.right];
+        // A side marker alone must also share a clip, or two unrelated mono
+        // tracks would be folded together.
+        if (match_regions(d, d.tracks[l], d.tracks[r], true).pairs.empty()) continue;
+        plan.right_of[l] = r;
+        plan.consumed[r] = true;
+        plan.by_marker[l] = true;
+    }
+}
+
+// Equal names carry no side, so only neighbours pair, and by shared file.
+void plan_equal(const PtxDocument& d, Plan& plan) {
+    for (std::size_t i = 0; i + 1 < d.tracks.size(); ++i) {
+        const PtxTrack& a = d.tracks[i];
+        const PtxTrack& b = d.tracks[i + 1];
+        const bool free = plan.right_of[i] == kNone && plan.right_of[i + 1] == kNone &&
+                          !plan.consumed[i] && !plan.consumed[i + 1];
+        std::string stem;
+        if (free && mono(a) && mono(b) && a.name == b.name &&
+            model::stereo_names_pair(a.name, b.name, stem) &&
+            !match_regions(d, a, b, false).pairs.empty()) {
+            plan.right_of[i] = i + 1;
+            plan.consumed[i + 1] = true;
+        }
+    }
+}
+
 }  // namespace
 
 void pair_stereo_tracks(PtxDocument& doc) {
+    const std::size_t n = doc.tracks.size();
+    Plan plan{std::vector<std::size_t>(n, kNone), std::vector<bool>(n, false),
+              std::vector<bool>(n, false)};
+    plan_marked(doc, plan);
+    plan_equal(doc, plan);
     std::vector<PtxTrack> out;
     std::size_t pairs = 0, lone = 0;
     std::int64_t shift = 0;
-    for (std::size_t i = 0; i < doc.tracks.size(); ++i) {
-        const PtxTrack& a = doc.tracks[i];
-        if (a.channels < 2 && i + 1 < doc.tracks.size() && doc.tracks[i + 1].channels < 2) {
-            const PtxTrack& b = doc.tracks[i + 1];
-            bool by_marker = false;
-            const std::string name = pair_name(a, b, by_marker);
-            // A pair told only by a side marker must also share a clip, or two
-            // unrelated mono tracks would be folded together.
-            if (!name.empty() && (!by_marker || any_match(doc, a, b, by_marker))) {
-                out.push_back(merge(doc, a, b, name, by_marker, lone, shift));
-                ++pairs;
-                ++i;
-                continue;
-            }
+    for (std::size_t i = 0; i < n; ++i) {
+        if (plan.consumed[i]) continue;
+        if (plan.right_of[i] == kNone) {
+            out.push_back(doc.tracks[i]);
+            continue;
         }
-        out.push_back(a);
+        const PtxTrack& a = doc.tracks[i];
+        const PtxTrack& b = doc.tracks[plan.right_of[i]];
+        bool by_marker = false;
+        const std::string name = pair_name(a, b, by_marker);
+        out.push_back(merge(doc, a, b, name, by_marker, lone, shift));
+        ++pairs;
     }
     doc.tracks = std::move(out);
     if (pairs > 0)
