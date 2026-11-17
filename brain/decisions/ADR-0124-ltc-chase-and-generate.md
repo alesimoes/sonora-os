@@ -3,7 +3,7 @@
 Status: accepted (architect, 2026-11-09)
 
 ## Summary
-LTC (SMPTE 12M linear timecode, an 80-bit biphase-mark signal carried as audio) gets its own module `drivers/ltc`, separate from the MIDI surfaces. A pure codec (decoder fed samples, encoder filling samples) and a control-thread chase/generate driver sit behind two small interfaces, `LtcSampleSource` and `LtcSampleSink`. The ring hand-off to the audio thread is `LtcTap` (§7); `engine/sync` taps it after the session's callback and the Sync window sets it over protocol 96 (amendment of 2026-11-15). No session format change.
+LTC (SMPTE 12M linear timecode, an 80-bit biphase-mark signal carried as audio) gets its own module `drivers/ltc`, separate from the MIDI surfaces. A pure codec (decoder fed samples, encoder filling samples) and a control-thread chase/generate driver sit behind two small interfaces, `LtcSampleSource` and `LtcSampleSink`. The ring hand-off to the audio thread is `LtcTap` (§7); `engine/sync` taps it after the session's callback and the Sync window sets it over protocol 97 (amendment of 2026-11-15). No session format change.
 
 ## Context
 MTC (ADR-0122) rides a `MidiPort`. LTC is audio: the decoder must see samples of one input channel, the generator must write samples to one output channel. Tapping a channel on the audio thread is real-time-path work with its own risk, and it needs a hardware answer (UMC1820 line-level LTC, jitter) we do not have.
@@ -46,7 +46,7 @@ of the following is measured yet; the tests above run only through the fakes.
 
 Amendment (tap, 2026-11-14): `LtcTap` (drivers/ltc/include/sonora/ltc/ltc_tap.h) is the section 7 RingBuffer hand-off, one SPSC ring per direction; push_input/pull_output are the allocation-free audio-side calls, overruns and underruns are counted. Calling them from the engine callback and the settings UI stay with the engine wiring item; drivers never depend on engine/core.
 
-Amendment (wiring and the Sync window, 2026-11-15; protocol 96):
+Amendment (wiring and the Sync window, 2026-11-15; protocol 97):
 1. The audio-thread half lives in `engine/sync` (`sonora_sync`, ADR-0007 §1),
    not in `engine/core`: `LtcChannelTap` copies one input channel per block
    into the `LtcTap` input ring and plays the output ring on one output
@@ -70,7 +70,7 @@ Amendment (wiring and the Sync window, 2026-11-15; protocol 96):
    the session's timecode origin is the offset. A session opened, or an edit
    of its timecode, restarts the driver; one that no longer fits stops the
    sync with a held notice.
-4. Wire (protocol 96, renumbered from 79 after main took 88 and 92; 78 was the audio device selection PR's): the command
+4. Wire (protocol 97, renumbered from 79 then 96 after main took 88, 92, 94, 95 and 96; 78 was the audio device selection PR's): the command
    `sync.ltc.set` with "off", "chase <rate> in=<n>" or "generate <rate>
    out=<n>", and the standing `EventKind::LtcSync` (14; 12 is protocol 78's, 13 protocol 88's) carrying the
    settings, the status (off, no signal, searching, locked, free-wheel,

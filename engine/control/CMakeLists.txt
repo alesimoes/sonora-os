@@ -37,6 +37,7 @@ add_library(sonora_control STATIC
   src/plugin_graph_commands.cpp
   src/plugin_graphs.cpp
   src/switchable_backend.cpp
+  src/output_names.cpp
   src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp
@@ -509,3 +510,8 @@ add_test(NAME plugin_insert_counts COMMAND test_plugin_insert_counts)
 add_executable(test_space_measure tests/test_space_measure.cpp)
 target_link_libraries(test_space_measure PRIVATE sonora_control)
 add_test(NAME space_measure COMMAND test_space_measure)
+
+# ADR-0273's mono, odd and shared output paths taken through the server.
+add_executable(test_direct_hw_server tests/test_direct_hw_server.cpp)
+target_link_libraries(test_direct_hw_server PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME direct_hw_server COMMAND test_direct_hw_server)

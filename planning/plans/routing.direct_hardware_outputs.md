@@ -3,7 +3,7 @@
 Status: approved
 Written by: architect   Dispatched by: lead   Architect sign-off: architect 2026-11-15
 Owner request (2026-11-15, UMC1820: 12 outputs, 20 with ADAT): "Track 1 might need to go out on channel 8, on channel 16, on channel 20."
-Amends ADR-0060 (hardware output paths) and ADR-0024 section 5. Reserved: ADR-0265, protocol 91, session format 30.
+Amends ADR-0060 (hardware output paths) and ADR-0024 section 5. Reserved: ADR-0273, protocol 91, session format 30.
 
 ## 1. Goal and user experience  (architect)
 1. On any track's Out chooser (the header Out button from PR #876, the Mix strip, the New Tracks dialog) the user sees, after the Master and the aux buses, a "Hardware" group: every output the connected device actually has, by the name and number the device gives it (a mono entry per output; a stereo entry per even pair, named from its two outputs), and nothing beyond them. Channels 8, 16 and 20 were only the owner's example; a UMC1820 shows its 12 outputs, or 20 with ADAT, as the device reports them. Picking one routes the track there in one undo step.
@@ -28,12 +28,12 @@ Design choice (least contract churn): keep the bus-as-path model of ADR-0060 and
 - Session format 30 (`session_file.h`, `kFormatVersion` 29 -> 30): a bus may carry `"hardware_width": 1` (omitted when 2) and `"implicit": true`, only when it is a path. A file of version 29 or lower opens as today; one that holds either key is refused. Odd `hardware` is accepted from 30 only.
 - Protocol 91 (`messages.h` comment block and constant; the `kProtocolVersion` assertion in the wire tests moves): the operation codec carries `width` on SetBusPath and the new RouteToHardware; the undo window's aux bus carries `hardware_width` and `implicit` (window format: next free number at merge). A peer of 90 or lower is refused at Hello.
 - Device names (owner, 2026-11-15): Hello carries `output_names`, `std::vector<std::string>` of size `output_count`, taken from the opened backend's port names (empty string where the backend gives none; the UI then shows "Out N", 1-based). It is a contract addition in the same protocol 91 (also on the engine-settings/audio-device report when the device changes, ADR-0248: the engine re-announces `output_count` and `output_names` on a device change so the chooser follows). `output_count` is unchanged. FakeEngine reports 10 names by default, and a test can set 12 or 20.
-- ADR-0265 "Direct hardware outputs (session format 30, protocol 91)": Context, Decision, Rationale, Consequences, Alternatives rejected; one line in `brain/INDEX.md`; "Amended by ADR-0265" in ADR-0060's header. Alternatives rejected:
+- ADR-0273 "Direct hardware outputs (session format 30, protocol 91)": Context, Decision, Rationale, Consequences, Alternatives rejected; one line in `brain/INDEX.md`; "Amended by ADR-0273" in ADR-0060's header. Alternatives rejected:
   (a) a `hardware` field on Track and on Bus beside `output`: every strip kind, the plan (a strip-to-device edge), PDC, solo, loops and the chooser would each get a second case; ADR-0060 rejected it for the same reason.
   (b) separate OutputPath objects with their own ids: new ids, operations and chooser entries for what a bus with a destination already is.
   (c) encoding a channel in `output` as a reserved id range: hides width and validity in an id and breaks the "an id names a bus" invariant that undo, loops and the Mix window rely on.
-Deliverables / paths: `common/model/include/sonora/model/{model.h,operations.h,routing_ops.h,session_file.h}` and their sources, `common/model/tests/`, `contracts/api/include/sonora/api/messages.h`, the operation codec, the `kProtocolVersion` wire test plus a new `test_direct_hw_wire.cpp`, the FakeEngine, `brain/decisions/ADR-0265-direct-hardware-outputs.md`, `brain/INDEX.md`.
-Reserved numbers (ADR, protocol, format): ADR-0265, protocol 91, session format 30. On 2026-11-15 main is protocol 78, session format 29 and ADR-0248; open PRs hold protocols 79, 88, 90 and ADR-0260, 0263. Recheck at launch; if another PR landed 91, the coordinator renumbers, the ADR number stays.
+Deliverables / paths: `common/model/include/sonora/model/{model.h,operations.h,routing_ops.h,session_file.h}` and their sources, `common/model/tests/`, `contracts/api/include/sonora/api/messages.h`, the operation codec, the `kProtocolVersion` wire test plus a new `test_direct_hw_wire.cpp`, the FakeEngine, `brain/decisions/ADR-0273-direct-hardware-outputs.md`, `brain/INDEX.md`.
+Reserved numbers (ADR, protocol, format): ADR-0273, protocol 91, session format 30. On 2026-11-15 main is protocol 78, session format 29 and ADR-0248; open PRs hold protocols 79, 88, 90 and ADR-0260, 0263. Recheck at launch; if another PR landed 91, the coordinator renumbers, the ADR number stays.
 Acceptance: the contract PR builds `sonora_model` and the api wire tests; both operations and the undo window round-trip; a v30 file round-trips (mono, odd stereo, implicit); a v29 file with the new keys is refused; RouteToHardware undo is one step and removes the implicit bus; two tracks to one channel share one bus; the overlap ADR-0060 refused now succeeds.
 
 ## 4. DAW core  (rt-engineer)
@@ -77,15 +77,15 @@ Unverified, handed to the researcher: (1) how many output channels the UMC1820 e
 `.claude/rules/code-structure.md`, `testing-and-flakes.md`, `gates-and-checks.md`; RT rules in CLAUDE.md. Area files: `.claude/context/model-contracts.md`, `engine-rt.md`, `ui.md`.
 
 ## 11. Dependencies and order
-Contract PR (S1, merged first, carries ADR-0265) -> S2 and S3 in parallel from it (S3 may use FakeEngine) -> integrator merges into one feature branch -> S4 tests and QA -> one PR.
+Contract PR (S1, merged first, carries ADR-0273) -> S2 and S3 in parallel from it (S3 may use FakeEngine) -> integrator merges into one feature branch -> S4 tests and QA -> one PR.
 | Slice | Agent | Difficulty (S/M/L) | Risk (low/med/high) | Tier (haiku/sonnet/opus) | Sub-branch | Starts from | Files |
 |---|---|---|---|---|---|---|---|
-| S1 contract: model fields, ops, session format 30, wire, FakeEngine, ADR-0265 | model/contract owner | M | high | opus | feat/direct-hw-contract (its own PR) | origin/main | common/model, contracts/api, FakeEngine, brain/ |
+| S1 contract: model fields, ops, session format 30, wire, FakeEngine, ADR-0273 | model/contract owner | M | high | opus | feat/direct-hw-contract (its own PR) | origin/main | common/model, contracts/api, FakeEngine, brain/ |
 | S2 engine: plan width, accumulating PathOut sink, mono fold, zeroing, RT test | rt-engineer | L | high | opus | feat/direct-hw-engine | S1 branch | engine/core |
 | S3 UI: Out chooser group from device names, missing-route notice, I/O Setup width, New Tracks, screenshots | ui-engineer | L | med | sonnet | feat/direct-hw-ui | S1 branch | ui/qt, docs/images |
 | S4 integration tests and QA | tester | M | low | sonnet | feat/direct-hw-tests | feature branch | engine/core/tests, ui/qt/tests |
 Integrator: named by the lead (opus, conflicts only).
-Contract PR title: "contracts: direct hardware outputs (RouteToHardware, mono and odd paths; ADR-0265, protocol 91, format 30)"
+Contract PR title: "contracts: direct hardware outputs (RouteToHardware, mono and odd paths; ADR-0273, protocol 91, format 30)"
 Single PR title (feature, after the contract PR): "routing.direct_hardware_outputs: a track's Out can be any hardware output, mono or stereo"
 
 ## 12. Risks and open questions

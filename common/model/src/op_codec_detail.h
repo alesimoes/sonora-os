@@ -507,6 +507,8 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    record_safe.
 // 24 (ADR-0247, session key): the settings carry "key" when the session has
 //    one.
-constexpr std::int64_t kWindowFormat = 24;
+// 25 (ADR-0273, direct hardware outputs): an aux bus carries
+//    "hardware_width" and "implicit".
+constexpr std::int64_t kWindowFormat = 25;
 
 }  // namespace sonora::model::codec

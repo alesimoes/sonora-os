@@ -146,7 +146,7 @@ void deterministic() {
     CHECK(e.state().take_post_peak(2, 0) == 0.75f * e.state().track(2).gain);
     CHECK(e.state().take_post_peak(2, 1) == 0.75f * e.state().track(2).gain);
     // After the Latency event that stands from the start (protocol 22) and
-    // the LtcSync one (protocol 96).
+    // the LtcSync one (protocol 97).
     CHECK(in.events.size() == 3 && in.events[0].kind == EventKind::Latency &&
           in.events[1].kind == EventKind::LtcSync && in.events[2].text == ev.text);
 

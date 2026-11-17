@@ -1,6 +1,6 @@
 #pragma once
 
-// LTC sync on the wire (ADR-0124, amendment of 2026-11-15; protocol 96).
+// LTC sync on the wire (ADR-0124, amendment of 2026-11-15; protocol 97).
 //
 //   Command  sync.ltc.set, the argument one of
 //              "off"

@@ -236,6 +236,20 @@ ModelUpdate to_wire(const model::ReplicationUpdate& u) {
 
 }  // namespace
 
+std::vector<std::string> fake_output_names(uint32_t outputs) {
+    std::vector<std::string> names;
+    for (uint32_t i = 0; i < outputs; ++i) {
+        if (i < 10) {
+            names.push_back("Line Out " + std::to_string(i + 1));
+        } else if (i < 12) {
+            names.push_back(i == 10 ? "Phones L" : "Phones R");
+        } else {
+            names.push_back("ADAT " + std::to_string(i - 11));
+        }
+    }
+    return names;
+}
+
 std::vector<PluginInfo> fake_catalog() {
     std::vector<PluginInfo> c(7);
     c[0].format = PluginFormat::Lv2;
@@ -463,6 +477,9 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     hello_.capabilities = cfg_.capabilities;
     hello_.input_count = cfg_.tracks;
     hello_.output_count = cfg_.outputs;
+    hello_.output_names =
+        cfg_.output_names.empty() ? fake_output_names(cfg_.outputs) : cfg_.output_names;
+    hello_.output_names.resize(cfg_.outputs);
     for (const std::string& id : cfg_.planned_commands) {
         const auto& have = hello_.implemented_commands;
         if (!is_engine_command(id) || std::find(have.begin(), have.end(), id) != have.end()) {

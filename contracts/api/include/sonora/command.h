@@ -460,7 +460,7 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the frames, decimal, as transport.locate's.
         {"latency.set", CommandTarget::None, "Set the round trip by hand", true},
 
-        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 96) ---
+        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 97) ---
         // Argument: "off", "chase <rate> in=<n>" or "generate <rate> out=<n>"
         // (api/ltc_sync.h). The outcome stands in the LtcSync event.
         {"sync.ltc.set", CommandTarget::None, "Chase or generate LTC timecode", true},

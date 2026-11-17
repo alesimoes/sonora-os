@@ -61,6 +61,14 @@ struct Encoder {
         v.set("bus", id_value(o.bus));
         v.set("name", Value::string(o.name));
         v.set("first", integer(o.first));
+        v.set("width", integer(o.width));
+        return v;
+    }
+    Value operator()(const RouteToHardware& o) const {
+        Value v = with_kind("RouteToHardware");
+        v.set("strip", id_value(o.strip));
+        v.set("first", integer(o.first));
+        v.set("width", integer(o.width));
         return v;
     }
     Value operator()(const SetInsertKey& o) const {
@@ -139,11 +147,20 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MixOp& out,
         out = o;
     } else if (kind == "SetBusPath") {
         SetBusPath o;
-        if (!rd.keys(v, "", {"op", "bus", "name", "first"}) || !rd.id(v, "", "bus", o.bus) ||
-            !rd.text(v, "", "name", o.name) || !rd.small(v, "", "first", o.first)) {
+        if (!rd.keys(v, "", {"op", "bus", "name", "first", "width"}) ||
+            !rd.id(v, "", "bus", o.bus) || !rd.text(v, "", "name", o.name) ||
+            !rd.small(v, "", "first", o.first) || !rd.small(v, "", "width", o.width)) {
             return false;
         }
         out = std::move(o);
+    } else if (kind == "RouteToHardware") {
+        RouteToHardware o;
+        if (!rd.keys(v, "", {"op", "strip", "first", "width"}) ||
+            !rd.id(v, "", "strip", o.strip) || !rd.small(v, "", "first", o.first) ||
+            !rd.small(v, "", "width", o.width)) {
+            return false;
+        }
+        out = o;
     } else if (kind == "EditAutomation") {
         EditAutomation o;
         std::array<std::int64_t, 2> range{};

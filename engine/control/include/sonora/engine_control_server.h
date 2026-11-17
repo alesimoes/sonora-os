@@ -269,6 +269,9 @@ public:
         // session (ADR-0124 amendment of 2026-11-15), outliving the server.
         // Null: sync.ltc.set accepts only "off".
         sync::LtcChannelTap* ltc_tap = nullptr;
+        // The device's name for each of them (Hello::output_names, ADR-0273);
+        // short or empty: the rest are sent empty, shown as "Out N".
+        std::vector<std::string> output_names;
         // The Preferences values (ADR-0204), outliving the server; engine/app
         // passes the file it read at start. Null: an EngineSettingsSet is
         // refused NotStored and Hello is followed by no report.
