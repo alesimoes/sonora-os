@@ -353,6 +353,8 @@ Value aux_bus_value(const Bus& b) {
     // Always present, as every key of the window is; kNoHardwareOut for an
     // ordinary bus (ADR-0060).
     v.set("hardware", integer(b.hardware));
+    v.set("hardware_width", integer(b.hardware_width));
+    v.set("implicit", Value::boolean(b.implicit));
     return v;
 }
 

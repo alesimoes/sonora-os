@@ -76,9 +76,15 @@ public:
     bool canApply() const;
     const QString& refusal() const { return refusal_; }
     const api::AudioDeviceReport& report() const { return report_; }
+    // Capture channels of the device in use as the engine listed it; 0 with
+    // none running or not listed (the New Tracks input rule then is blind).
+    int captureChannels() const;
 
 signals:
     void changed();
+    // The engine moved to another device than the one it reported before:
+    // an operator's pick, not the first report (ADR-0274 offers tracks then).
+    void deviceSwitched();
 
 private:
     bool send(const char* command, const std::string& argument, const char* what);

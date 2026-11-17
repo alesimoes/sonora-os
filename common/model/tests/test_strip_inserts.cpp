@@ -207,7 +207,7 @@ int test_window_and_file() {
 
     // Version 26 knew no such chain.
     std::string old = file;
-    old.replace(old.find("\"sonora_session\": 29"), 20, "\"sonora_session\": 26");
+    old.replace(old.find("\"sonora_session\": 30"), 20, "\"sonora_session\": 26");
     Loaded nope;
     CHECK(!deserialize(old, nope, le));
     CHECK(mentions(le.text(), "version 26 does not define"));

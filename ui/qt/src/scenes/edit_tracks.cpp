@@ -30,10 +30,11 @@ bool step(ShotContext& c, const char* command, int target, const QString& argume
 }
 
 void build(ShotContext& c) {
+    const QString confirmed = QStringLiteral("confirmed");
     const int last = c.session.trackCount() - 1;
-    if (!step(c, "track.delete", last)) return;
+    if (!step(c, "track.delete", last, confirmed)) return;
     // The demo fills every engine track: a second row makes room for two.
-    if (!step(c, "track.delete", c.session.trackCount() - 1)) return;
+    if (!step(c, "track.delete", c.session.trackCount() - 1, confirmed)) return;
     if (!step(c, "track.duplicate", c.track)) return;
     if (!step(c, "track.new", -1, QStringLiteral("1"))) return;
     c.model.invoke(QStringLiteral("zoom.fit_session"), -1);
