@@ -256,10 +256,9 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/SButton.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/WindowEdges.qml
-  qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml
+  qml/Main.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
-  qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
+  qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/StripSections.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
@@ -870,6 +869,14 @@ target_compile_definitions(test_ui_compact_toolbar PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_compact_toolbar COMMAND test_ui_compact_toolbar)
 set_tests_properties(ui_compact_toolbar PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_test(NAME ui_compact_toolbar_125 COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_125 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1.25")
+add_test(NAME ui_compact_toolbar_150 COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_150 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1.5")
+add_test(NAME ui_compact_toolbar_200 COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_200 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=2")
+add_test(NAME ui_compact_toolbar_bigfont COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_bigfont PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;SONORA_TEST_BIG_FONT=1")
 
 add_executable(test_ui_shell tests/test_shell.cpp)
 target_link_libraries(test_ui_shell PRIVATE sonora_ui_qt Qt6::Test)

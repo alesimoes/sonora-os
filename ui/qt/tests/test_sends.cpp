@@ -391,6 +391,22 @@ int qml() {
     QTest::qWait(30);
     QQuickItem* window = named(root, QStringLiteral("sendWindow"));
     CHECK(window != nullptr && window->isVisible());
+    // Usability pass 1: the strip's sections are captioned, a used send carries
+    // its level bar, an unused one is blank, the aux strip has its kind band,
+    // and the send window spells out what FMP was.
+    CHECK(named(root, QStringLiteral("insertsHeader0")) != nullptr);
+    CHECK(named(root, QStringLiteral("sendsHeader0")) != nullptr && named(root, QStringLiteral("sendsHeader0"))->isVisible());
+    CHECK(named(root, QStringLiteral("outputHeader0")) != nullptr);
+    QQuickItem* bar = named(root, QStringLiteral("sendBar_0_0"));
+    CHECK(bar != nullptr && bar->isVisible());
+    QQuickItem* unusedBar = named(root, QStringLiteral("sendBar_0_1"));
+    CHECK(unusedBar != nullptr && !unusedBar->isVisible());
+    CHECK(named(root, QStringLiteral("auxBand0")) != nullptr);
+    CHECK(named(root, QStringLiteral("auxKind0"))->property("kind").toString() == QStringLiteral("aux"));
+    CHECK(named(root, QStringLiteral("sendWindowFmp"))->property("text").toString() == QStringLiteral("Follow main pan"));
+    // The window sits inside the Mix window and clear of the Master strip.
+    CHECK(window->x() >= 0 && window->x() + window->width() <= root->width());
+    CHECK(window->x() + window->width() <= named(root, QStringLiteral("masterOutput"))->mapToItem(root, QPointF(0, 0)).x());
     QQuickItem* pre = named(root, QStringLiteral("sendWindowPre"));
     CHECK(pre != nullptr);
     QTest::mouseClick(&view, Qt::LeftButton, {}, centre(pre));

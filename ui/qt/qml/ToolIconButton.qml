@@ -24,6 +24,9 @@ Item {
     // shows none.
     property bool showKey: true
     property real iconSize: 24
+    // A word instead of the glyph (the edit modes): the button is as wide as
+    // the word plus its padding, so it never clips.
+    property string label
     // Forced by a test; the real source is the mouse.
     property bool hot: area.containsMouse
     readonly property string key: {
@@ -38,7 +41,7 @@ Item {
         return spec.split("+").map(p => p.length ? p.charAt(0).toUpperCase() + p.slice(1) : p).join("+")
     }
 
-    implicitWidth: 28
+    implicitWidth: label.length > 0 ? caption.implicitWidth + 10 : 28
     implicitHeight: 28
     width: implicitWidth
     height: implicitHeight
@@ -56,9 +59,19 @@ Item {
         id: glyph
         objectName: "icon"
         anchors.centerIn: parent
+        visible: b.label.length === 0
         width: b.iconSize; height: b.iconSize
         name: b.icon
         color: b.active ? b.activeColour : (b.hot ? Theme.text : Theme.textSecondary)
+    }
+    Text {
+        id: caption
+        objectName: "label"
+        anchors.centerIn: parent
+        visible: b.label.length > 0
+        text: b.label
+        color: b.active ? b.activeColour : (b.hot ? Theme.text : Theme.textSecondary)
+        font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: b.active ? Font.DemiBold : Font.Normal }
     }
     MouseArea {
         id: area

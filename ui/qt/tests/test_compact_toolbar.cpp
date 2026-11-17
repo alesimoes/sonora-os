@@ -124,12 +124,14 @@ void test_height_and_names() {
         OK(r.item(n) != nullptr);
         if (r.item(n) == nullptr) std::fprintf(stderr, "missing objectName %s\n", n);
     }
-    // Both windows start right below the one bar: the condition chip sits in
-    // the bar's right end, not in a row of its own.
+    // Both windows start below the one bar: the condition is a chip in it now,
+    // not a bar of its own.
     QQuickItem* edit = r.item("editWindow");
-    OK(edit != nullptr);
-    if (edit != nullptr) {
-        OK(qFuzzyCompare(edit->mapToScene(QPointF(0, 0)).y() + 1.0, bar->height() + 1.0));
+    QQuickItem* banner = r.item("banner");
+    OK(edit != nullptr && banner != nullptr);
+    if (edit != nullptr && banner != nullptr) {
+        OK(qFuzzyCompare(edit->mapToScene(QPointF(0, 0)).y() + 1.0,
+                         bar->height() + 1.0));
     }
 }
 
@@ -337,8 +339,97 @@ void test_icons_are_coloured() {
 
 }  // namespace
 
+// The edit modes are words, the counter is one width at every window width,
+// and the right cluster never reaches the left one (Nudge against Take 1).
+void test_modes_counter_and_right_cluster() {
+    for (int w : {1280, 1400, 1440, 1500, 1600, 1920}) for (bool frameless : {false, true}) {
+        Rig r(w, "protools.json", frameless);
+        if (r.root == nullptr) return;
+        // The rarely seen chips on: the worst case for the room.
+        model::SessionSettings st = r.session.controller().snapshot().settings;
+        st.transport.quick_punch = true;
+        st.transport.input_only = true;
+        std::string why;
+        OK(r.document.submit(model::SetSettings{st}, why));
+        r.session.documentUpdated();
+        r.tick4();
+        r.view.grabWindow();
+        QQuickItem* bar = r.item("toolbar");
+        QQuickItem* left = r.item("barLeft");
+        QQuickItem* right = r.item("barRight");
+        QQuickItem* nudge = r.item("nudgeDropdown");
+        OK(bar != nullptr && left != nullptr && right != nullptr && nudge != nullptr);
+        if (bar == nullptr || left == nullptr || right == nullptr || nudge == nullptr) return;
+        for (const char* cmd : {"shuffle", "slip", "spot", "grid"}) {
+            QQuickItem* m = r.item((std::string("btn:edit.mode.") + cmd).c_str());
+            OK(m != nullptr);
+            if (m == nullptr) continue;
+            QQuickItem* label = named(m, QStringLiteral("label"));
+            OK(label != nullptr && label->isVisible() && !label->property("text").toString().isEmpty());
+            OK(label != nullptr && label->width() <= m->width());
+        }
+        QQuickItem* counter = r.item("mainCounter");
+        OK(counter != nullptr);
+        // Every format, with the widest position it can show: the caption
+        // has its own line, the value fits the box unshrunk, and nothing
+        // leaves the box or the 32 px (the box is sized from the font).
+        const char* widest[] = {"999|16|999", "9:59:59.999", "00:00:00:00", "999999999999"};
+        for (int pass = 0; pass < 4 && counter != nullptr; ++pass) {
+            if (pass > 0) { r.session.cycleMainCounter(); r.tick4(); }
+            counter->setProperty("text", QString::fromLatin1(widest[pass]));
+            r.view.grabWindow();
+            QQuickItem* cap = r.item("mainCounterCaption");
+            QQuickItem* box = counter->parentItem();
+            const QRectF c = cap->mapRectToItem(box, QRectF(0, 0, cap->width(), cap->height()));
+            const QRectF v = counter->mapRectToItem(box, QRectF(0, 0, counter->width(), counter->height()));
+            OK(c.bottom() <= v.top());
+            OK(c.top() >= 0 && v.bottom() <= box->height());
+            OK(box->height() <= theme::kBarHeight);
+            OK(counter->property("naturalWidth").toReal() <= counter->width());
+            OK(cap->property("contentWidth").toReal() <= cap->width());
+            OK(cap->property("contentHeight").toReal() <= cap->height());
+            QQuickItem* shown = r.item("counterValueText");
+            OK(shown != nullptr && shown->property("contentWidth").toReal() <= shown->width());
+            OK(shown != nullptr && shown->property("contentHeight").toReal() <= shown->height());
+            if (pass == 3) {
+                OK(box->width() >= counter->property("naturalWidth").toReal() + 12);
+                const qreal box_end = box->mapToItem(bar, QPointF(box->width(), 0)).x();
+                std::fprintf(stderr, "%d: counter box %.0f wide, ends %.0f\n", w, box->width(), box_end);
+            }
+        }
+        const qreal nudge_end = nudge->mapToItem(bar, QPointF(nudge->width(), 0)).x();
+        const qreal right_start = right->mapToItem(bar, QPointF(0, 0)).x();
+        std::fprintf(stderr, "%d: nudge ends %.0f, right starts %.0f\n", w, nudge_end, right_start);
+        OK(nudge_end <= right_start);
+        if (QQuickItem* take = r.item("takeText"); take != nullptr && take->isVisible()) {
+            OK(take->width() >= 56);
+        }
+    }
+}
+
+// One 22 px status line; the key hints are on demand, not a strip.
+void test_one_status_line() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    r.view.grabWindow();
+    QQuickItem* footer = r.item("statusLine");
+    OK(footer != nullptr);
+    if (footer == nullptr) return;
+    QQuickItem* column = footer->parentItem();
+    OK(column->parentItem()->height() == 22);
+    QQuickItem* hint = r.item("keysHint");
+    OK(hint != nullptr && !hint->isVisible());
+    OK(r.item("keysButton")->isVisible());
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
+    // A larger system font, for the variant that must not spill either.
+    if (qEnvironmentVariableIsSet("SONORA_TEST_BIG_FONT")) {
+        QFont f = app.font();
+        f.setPointSize(f.pointSize() + 6);
+        app.setFont(f);
+    }
     if (!sonora_test::registerTestFont()) return 1;
     register_types();
     test_height_and_names();
@@ -349,7 +440,10 @@ int main(int argc, char** argv) {
     test_fits_1280(false);
     test_fits_1280(true);
     test_window_controls();
-    test_icons_are_coloured();
+    // Samples pixels at a fixed size: meaningful at scale 1 only.
+    if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR") && !qEnvironmentVariableIsSet("SONORA_TEST_BIG_FONT")) test_icons_are_coloured();
+    test_modes_counter_and_right_cluster();
+    test_one_status_line();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

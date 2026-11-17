@@ -95,6 +95,7 @@ void SendModel::refresh() {
             m.insert(QStringLiteral("letter"), letter(k));
             m.insert(QStringLiteral("bus"), q(v.bus_name));
             m.insert(QStringLiteral("levelText"), q(gain_text(v.level_db)));
+            m.insert(QStringLiteral("levelDb"), v.level_db);
             m.insert(QStringLiteral("pre"), v.pre);
             m.insert(QStringLiteral("mute"), v.mute);
             cells.append(m);
@@ -120,6 +121,8 @@ void SendModel::refresh() {
         m.insert(QStringLiteral("outputMissing"), route.missing);
         m.insert(QStringLiteral("outputNotice"), q(route.notice));
         m.insert(QStringLiteral("implicit"), ctl_.snapshot().edit->buses[static_cast<std::size_t>(b)].implicit);
+        // An output path plays on the device, not on the Master.
+        m.insert(QStringLiteral("path"), ctl_.snapshot().edit->buses[static_cast<std::size_t>(b)].hardware != model::kNoHardwareOut);
         auxes_.append(m);
     }
     noteMissingRoutes();
