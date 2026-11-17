@@ -174,6 +174,10 @@ struct PlanNode {
     // of both sides on hardware_out alone (ADR-0273).
     uint16_t hardware_out = 0;
     uint8_t hardware_width = 2;
+    // AuxFader only: a mono path on one side of Main (MixLayout::main_out)
+    // folds its return, as a mono PathOut does, onto that side alone: 1
+    // left, 2 right, 0 no fold.
+    uint8_t main_side = 0;
     // The node's level (ADR-0063 §1): its longest path from a source. Every
     // input edge comes from a lower level, so the nodes of one level are
     // independent of each other. 0 until the builder's level pass sets it.
