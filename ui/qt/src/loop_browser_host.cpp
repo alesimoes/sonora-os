@@ -43,6 +43,12 @@ LoopBrowserHost::LoopBrowserHost(SessionModel& session, ShellModel& shell, QObje
         return static_cast<double>(tempo_at(ctl.selection().insertion, ctl.snapshot().settings).bpm);
     };
     hooks.held = hold;
+    hooks.stretch_send = [this](const std::string& command, const std::string& argument) {
+        CommandContext ctx;
+        ctx.argument = argument;
+        shell_.engineAdapter().send(command, ctx);
+    };
+    hooks.capabilities = [this] { return &shell_.engineAdapter().info().capabilities; };
     inserter_ = std::make_unique<ImportLoopInserter>(ctl, std::move(hooks));
 
     LoopBrowserModel::Context context;
