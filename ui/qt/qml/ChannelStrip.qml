@@ -95,8 +95,10 @@ Rectangle {
     readonly property bool soloed: !isBus && session.solos[track] === true
     readonly property bool muted: !isBus && session.mutes[track] === true
     readonly property bool soloSafe: !isBus && session.soloSafes[track] === true
-    // After the fader a track has a left and a right; before it, the one input.
-    readonly property bool stereoMeter: !isBus && mixer !== null && mixer.meterPoint === "post"
+    // After the fader a stereo track has a left and a right; a mono track, or
+    // the one input before the fader, has one bar.
+    readonly property bool stereoMeter: !isBus && channels >= 2 && mixer !== null
+                                        && mixer.meterPoint === "post"
     readonly property bool inputMonitor: !isBus && session.inputMonitors[track] === true
     // The folder this strip is in, an index or -1, and the VCAs that hold it
     // (MixModel, ADR-0048).
