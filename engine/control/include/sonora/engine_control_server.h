@@ -87,6 +87,7 @@
 #include "sonora/consolidate_job.h"
 #include "sonora/machine_latency.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/stereo_combine.h"
 #include "sonora/orphan_offer.h"
 #include "sonora/platform/wait_set.h"
 #include "sonora/plugin_graphs.h"
@@ -295,6 +296,9 @@ public:
         // check is the server's, made before. Empty: the command is not
         // installed and Hello does not announce "engine.rate".
         std::function<bool(uint32_t rate, std::string& why)> switch_rate;
+        // Combine to Stereo / Split to Mono (ADR-0279). Null: the model's
+        // planner (model::ModelStereoPlanner).
+        std::shared_ptr<const model::StereoPlanner> stereo_planner;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -778,6 +782,12 @@ private:
     void install_rate_commands();
     // plugin.graph.watch and .unwatch (plugin_graph_commands.cpp, ADR-0272).
     void install_graph_commands();
+    // track.combine_stereo and track.split_mono (stereo_commands.cpp,
+    // ADR-0279): the planner's Compound applied as one undo step through
+    // the same member checks as a client's edit; a refusal is a held Notice.
+    void install_stereo_commands();
+    bool run_stereo(bool combine, const std::string& argument, std::string& why);
+    void stereo_notice(const std::string& text);
     bool select_audio_device(const std::string& device, std::string& why);
     // The AudioDevices event, standing; `audio_devices_` keeps it for a
     // client that attaches later.

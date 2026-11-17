@@ -9,6 +9,9 @@ set(SONORA_MODEL_SOURCES
   src/apply.cpp
   src/stereo_pair.cpp
   src/stereo_combine_fake.cpp
+  src/stereo_combine.cpp
+  src/stereo_combine_clips.cpp
+  src/stereo_combine_mix.cpp
   src/apply_applier.cpp
   src/apply_helpers.cpp
   src/apply_session.cpp
@@ -273,3 +276,9 @@ add_test(NAME model_arrangement COMMAND test_model_arrangement)
 add_executable(test_model_stereo_pair tests/test_stereo_pair.cpp)
 target_link_libraries(test_model_stereo_pair PRIVATE sonora_model_audited)
 add_test(NAME model_stereo_pair COMMAND test_model_stereo_pair)
+
+# The real Combine / Split planner (ADR-0279 sections 3 to 5): undo
+# exactness, split then combine, each refusal, balance, member counts.
+add_executable(test_model_stereo_combine tests/test_stereo_combine.cpp)
+target_link_libraries(test_model_stereo_combine PRIVATE sonora_model_audited)
+add_test(NAME model_stereo_combine COMMAND test_model_stereo_combine)
