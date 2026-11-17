@@ -281,14 +281,6 @@ namespace sonora::api {
 //   coordinator reserved it, 89..91 are other PRs'): the command
 //   engine.rate.switch and the capability "engine.rate"
 //   (api/engine_rate.h). A peer of another version is refused at Hello.
-// 93 (ADR-0273, direct hardware outputs; first reserved as 91, renumbered to
-//   93 when 92 landed first): the operation codec's SetBusPath carries `width`
-//   and the codec has RouteToHardware; the undo window's aux bus carries
-//   `hardware_width` and `implicit` (window format 25, session format 30).
-//   Hello carries `output_names`, one per output, and the AudioDevices
-//   event's state line carries the running device's output names after its
-//   six fields, so a device change re-announces them. A peer of another
-//   version is refused at Hello.
 // 94 (ADR-0263, the bounce source and MP3; reserved at the merge with 92
 //   on main, 93 is #887's; first reserved as 90): mix.bounce takes source=main|output:<ids>|
 //   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
@@ -302,7 +294,15 @@ namespace sonora::api {
 //   bytes left over; the commands plugin.graph.watch and
 //   plugin.graph.unwatch and the capability "plugin.graphs"
 //   (api/plugin_graphs.h). A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 95;
+// 96 (ADR-0273, direct hardware outputs; first reserved as 91, renumbered to
+//   93, then to 96 when 95 landed first): the operation codec's SetBusPath carries `width`
+//   and the codec has RouteToHardware; the undo window's aux bus carries
+//   `hardware_width` and `implicit` (window format 25, session format 30).
+//   Hello carries `output_names`, one per output, and the AudioDevices
+//   event's state line carries the running device's output names after its
+//   six fields, so a device change re-announces them. A peer of another
+//   version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 96;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
