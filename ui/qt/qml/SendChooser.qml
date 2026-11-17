@@ -63,8 +63,8 @@ Item {
                 objectName: "sendChoice" + index
                 width: list.width
                 // The Out chooser's sections: Output, Bus, Main.
-                readonly property string sectionName: modelData.section === "output" ? "Output"
-                                                      : modelData.section === "bus" ? "Bus"
+                readonly property string sectionName: modelData.section === "output" ? "Hardware outputs"
+                                                      : modelData.section === "bus" ? "Buses"
                                                       : modelData.section === "main" ? "Main" : ""
                 readonly property bool headed: sectionName.length > 0
                     && (index === 0 || list.model[index - 1].section !== modelData.section)
