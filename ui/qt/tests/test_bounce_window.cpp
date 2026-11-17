@@ -139,6 +139,7 @@ int bounce_window_over_the_fake_engine() {
     // footer and the toast stack above it stand across the window, and a held
     // toast takes the click meant for the Export Stems button.
     view.setResizeMode(QQuickView::SizeRootObjectToView);
+    // 1400: the Source chooser (ADR-0263) makes the window taller still.
     view.resize(1280, 1400);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});

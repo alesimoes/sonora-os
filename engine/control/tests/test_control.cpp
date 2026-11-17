@@ -365,8 +365,7 @@ void same_commands_as_the_fake() {
     std::vector<std::string> real_caps = {api::kCapabilityPlayRange, api::kCapabilityBounce,
                                           api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
-                                          api::kCapabilityPluginGraphs,
-                                          api::kCapabilityBounceSource};
+                                          api::kCapabilityPluginGraphs, api::kCapabilityBounceSource};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
     CHECK(real.hello().capabilities == real_caps);
     // The fake's default still stands for an engine before ADR-0087, the
@@ -3738,26 +3737,33 @@ void a_bounce_reaches_the_interface() {
         run("mix.bounce", ("mode=realtime source=tracks:" + source_track).c_str());
     CHECK(live.result == DispatchResult::Failed &&
           live.message.find("real time records the live main mix only") != std::string::npos);
-    const size_t events_before = bounce_events(in.events).size();
-    CHECK(run("mix.bounce", ("format=float32 source=tracks:" + source_track + " name=Solo").c_str())
-              .result == DispatchResult::Ok);
-    CHECK(until(real, in, [&]() {
-        const auto e2 = bounce_events(in.events);
-        return e2.size() > events_before &&
-               e2.back().flags == static_cast<uint32_t>(api::BounceState::Done);
-    }));
-    CHECK(bounce_events(in.events).back().text == "Bounced Files/Solo_01.wav");
-    const size_t events_mid = bounce_events(in.events).size();
-    CHECK(run("mix.bounce",
-              ("format=float32 each=1 source=tracks:" + source_track + " name=Each").c_str())
-              .result == DispatchResult::Ok);
-    CHECK(until(real, in, [&]() {
-        const auto e3 = bounce_events(in.events);
-        return e3.size() > events_mid &&
-               e3.back().flags == static_cast<uint32_t>(api::BounceState::Done);
-    }));
-    CHECK(bounce_events(in.events).back().text == "Bounced Files/Each Stems");
-    CHECK(bounce_events(in.events).back().insert == 1);
+    // A refused bounce sends no event, so waiting for one would never end
+    // (it held CI for two hours once): the wait is only for an accepted one,
+    // and it ends on any state that is not Running.
+    const auto bounced = [&](const std::string& arg) {
+        const size_t before = bounce_events(in.events).size();
+        const api::CommandReply started = run("mix.bounce", arg.c_str());
+        CHECK(started.result == DispatchResult::Ok);
+        if (started.result != DispatchResult::Ok) {
+            std::fprintf(stderr, "mix.bounce %s: %s\n", arg.c_str(), started.message.c_str());
+            return api::EngineEvent{};
+        }
+        until(real, in, [&]() {
+            const auto e = bounce_events(in.events);
+            return e.size() > before &&
+                   e.back().flags != static_cast<uint32_t>(api::BounceState::Running);
+        });
+        return bounce_events(in.events).back();
+    };
+    const api::EngineEvent solo =
+        bounced("format=float32 source=tracks:" + source_track + " name=Solo");
+    CHECK(solo.flags == static_cast<uint32_t>(api::BounceState::Done));
+    CHECK(solo.text == "Bounced Files/Solo_01.wav");
+    const api::EngineEvent each =
+        bounced("format=float32 each=1 source=tracks:" + source_track + " name=Each");
+    CHECK(each.flags == static_cast<uint32_t>(api::BounceState::Done));
+    CHECK(each.text == "Bounced Files/Each Stems");
+    CHECK(each.insert == 1);
     // Render in place (ADR-0051): each refusal says why, no render starts and
     // no Render event is sent. The rolling render is test_render_in_place's.
     const std::string track = "track=" + std::to_string(doc.current().edit->tracks[0]->id);

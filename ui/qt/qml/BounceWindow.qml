@@ -275,6 +275,7 @@ Rectangle {
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
+
         Rectangle {
             width: parent.width
             height: 24
