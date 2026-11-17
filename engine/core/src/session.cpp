@@ -2082,6 +2082,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                     L[i] = in0[i] * (l0 + dl * a);
                     R[i] = in1[i] * (r0 + dr * a);
                 }
+                if (node.main_side != 0) fold_to_side(node.main_side, L, R, n);
                 // plan_in_bounds() held b below max_buses_. One AuxFader per
                 // bus in a plan, so one writer per meter a callback.
                 aux_meters_[b].process(out, n);
