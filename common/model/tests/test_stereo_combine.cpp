@@ -55,8 +55,8 @@ int build(Pair& p, Frames r_shift = 10, std::size_t clips = 2) {
         if (n == "Keys L") p.left = t.track, p.left_playlist = t.playlist;
         if (n == "Keys R") p.right = t.track, p.right_playlist = t.playlist;
     }
-    const AddSource sl = add_source(ids, 1'000'000);
-    const AddSource sr = add_source(ids, 1'000'000);
+    const AddSource sl = add_source(ids, 2'000'000);
+    const AddSource sr = add_source(ids, 2'000'000);
     CHECK_APPLY(p.h, sl);
     CHECK_APPLY(p.h, sr);
     for (std::size_t k = 0; k < clips; ++k) {
@@ -206,7 +206,11 @@ int refusals() {
         CHECK(build(p) == 0);
         Ids ids(p.h.current());
         const Id other = ids();
-        CHECK_APPLY(p.h, (AddPlaylist{p.right, other, "Keys R.02"}));
+        AddPlaylist add;
+        add.track = p.right;
+        add.playlist = other;
+        add.name = "Keys R.02";
+        CHECK_APPLY(p.h, add);
         const AddSource src = add_source(ids, 10000);
         CHECK_APPLY(p.h, src);
         CHECK_APPLY(p.h, (PlaceRegion{other, region(ids(), src.source.id, 0, 100)}));
