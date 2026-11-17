@@ -89,6 +89,9 @@ bool SessionModel::setPreference(const QString& what, const QString& value) {
         choose(next.mode, EditMode::Shuffle, EditMode::Grid, edit_mode_name);
     } else if (what == QLatin1String("nudge")) {
         choose(next.nudge, NudgeValue::FollowGrid, NudgeValue::Ms1, nudge_value_name);
+    } else if (what == QLatin1String("loopfolder")) {
+        next.loop_folder = value.trimmed().toStdString();
+        known = true;
     } else if (what == QLatin1String("click") || what == QLatin1String("countoff")) {
         bool& field = what == QLatin1String("click") ? next.click_at_start
                                                      : next.count_off_at_start;

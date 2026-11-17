@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include "sonora/active_folder.h"
+#include "sonora/api/loop_preview.h"
 #include "sonora/api/state_block.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
@@ -1305,6 +1306,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     };
     control.devices = audio.get();
+    // Two 60 s stereo slots at the session rate (ADR-0260 §4).
+    control.loop_preview_seconds = sonora::api::kLoopPreviewMaxSeconds;
     // engine.rate.switch (ADR-0270). Only a JACK client runs on a server
     // whose rate the engine moves; ALSA opens the card at the rate it is
     // started with, and the restart is all a switch needs there.

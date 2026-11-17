@@ -824,6 +824,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       }));
     install_latency_commands();
     install_audio_device_commands();
+    install_loop_preview_commands();
     install_rate_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
@@ -850,6 +851,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
 
 EngineControlServer::~EngineControlServer() {
     stop();
+    // The backend is deactivated before the server goes (engine/app), so no
+    // callback still holds the voice.
+    session_.set_loop_preview(nullptr);
     // A render reads the hosts and rolls the playback controller: it goes first.
     render_.reset();
     // Its worker only reads files; the copy of one unplaced is removed.
@@ -1491,6 +1495,8 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         // Standing editors are the editor service's (attach()).
         case api::EventKind::PluginEditor: break;
         case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
+        // Not standing (ADR-0260): a client attaching later is sent none.
+        case api::EventKind::LoopPreviewEnded: break;
     }
 }
 
@@ -2006,6 +2012,7 @@ void EngineControlServer::greet(ClientId id) {
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
+    if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);
@@ -3251,6 +3258,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             if (hosting_) hosting_->show(document_->current(), m.action == api::ModelAction::Load);
             if (m.action == api::ModelAction::Load) {
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
+                if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();
@@ -3790,6 +3798,9 @@ void EngineControlServer::tick() {
     autosave_when_due();
     follow_latency();
     follow_reported_latency();
+    if (loop_preview_) {
+        loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
+    }
 
     // The scan worker's catalog and notices (one try_lock), before the
     // chains read its answers.
