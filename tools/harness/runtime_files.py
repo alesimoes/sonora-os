@@ -21,7 +21,6 @@ FILES = tuple(ODIR + p for p in (
 # Kept across every move of the checkout even when git does not track them.
 CORE = tuple(ODIR + p for p in ("state.json", "events.jsonl", "status.json",
                                 "paused.json", "waits-on-owner.md"))
-EXCLUDES = tuple(":(exclude)" + p.rstrip("/") for p in DIRS + FILES)
 
 
 def norm(path):
@@ -47,8 +46,12 @@ def _names(out):
 
 
 def add_all_argv():
-    """`git add -A` over the whole tree except the runtime files."""
-    return ["git", "add", "-A", "--", "."] + list(EXCLUDES)
+    """`git add -A` over the whole tree. No exclude pathspecs: git exits 1
+    when one names a path .gitignore covers (".harness is ignored"), and
+    every closures PR and WIP checkpoint failed on it (2026-11-17).
+    stage_all's unstage() is what keeps runtime files out, and it raises
+    when one is still staged."""
+    return ["git", "add", "-A", "--", "."]
 
 
 def staged(run):
@@ -77,7 +80,7 @@ def unstage(run):
 
 
 def stage_all(run):
-    """Stages every change except runtime files, by explicit pathspec; a
-    runtime file that is staged anyway (tracked by HEAD) is unstaged."""
+    """Stages every change, then takes every runtime file back out of the
+    index (raises when one stays staged)."""
     run(add_all_argv())
     return unstage(run)
