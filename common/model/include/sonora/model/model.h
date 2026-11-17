@@ -676,7 +676,7 @@ struct Send {
 // of an aux bus.
 inline constexpr Id kMasterOutput = 0;
 
-// A hardware output path (ADR-0060, session format 25; ADR-0265, format 30):
+// A hardware output path (ADR-0060, session format 25; ADR-0273, format 30):
 // an aux bus whose return plays on the device's outputs from `hardware`
 // (counted from 0, any channel) over `hardware_width` channels, 1 or 2,
 // instead of feeding the Master. Paths may overlap one another and the
@@ -700,7 +700,7 @@ struct Bus {
     // `output` is then the Master and not followed (ADR-0060).
     std::uint16_t hardware = kNoHardwareOut;
     // 1 (mono: the return folds to (L+R) x 0.7071) or 2; meaningful only on
-    // a path (ADR-0265).
+    // a path (ADR-0273).
     std::uint8_t hardware_width = 2;
     // Made by RouteToHardware, hidden from the aux strips and I/O Setup, and
     // removed when nothing uses it; SetBusPath makes it explicit. Only a

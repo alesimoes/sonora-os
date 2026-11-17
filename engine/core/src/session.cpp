@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "denormals.h"
+#include "path_sink.h"
 #include "sonora/chain_key.h"
 #include "sonora/frame_text.h"
 #include "sonora/plan_graph.h"
@@ -1902,7 +1903,7 @@ void Session::mix(const PlaybackPlan& plan, const backend::AudioBlock& block, ui
                   uint32_t n, bool rolling, bool recording, uint64_t from) noexcept SONORA_RT {
     ++mix_stamp_;
     // A backend buffer holds whatever its last cycle left; HardwareOut
-    // overwrites its two below.
+    // overwrites its two below and every PathOut adds into its channels.
     for (uint32_t o = 0; o < block.output_count; ++o) {
         std::memset(block.outputs[o] + offset, 0, n * sizeof(float));
     }
@@ -2081,6 +2082,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                     L[i] = in0[i] * (l0 + dl * a);
                     R[i] = in1[i] * (r0 + dr * a);
                 }
+                if (node.main_side != 0) fold_to_side(node.main_side, L, R, n);
                 // plan_in_bounds() held b below max_buses_. One AuxFader per
                 // bus in a plan, so one writer per meter a callback.
                 aux_meters_[b].process(out, n);
@@ -2112,12 +2114,8 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
         sum_ghosts(pass, ni, out, n);
         if (node.kind == NodeKind::PathOut) {
             // Straight to the interface: no Master gain, meter or tap.
-            if (node.hardware_out < block.output_count) {
-                std::memcpy(block.outputs[node.hardware_out] + offset, L, n * sizeof(float));
-            }
-            if (node.hardware_out + 1u < block.output_count) {
-                std::memcpy(block.outputs[node.hardware_out + 1u] + offset, R, n * sizeof(float));
-            }
+            add_path_out(block.outputs, block.output_count, offset, node.hardware_out,
+                         node.hardware_width, L, R, n);
             return;
         }
         if (node.kind != NodeKind::HardwareOut) return;

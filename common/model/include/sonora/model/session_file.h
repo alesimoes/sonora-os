@@ -88,7 +88,7 @@ namespace sonora::model {
 //    track safe.
 // 29 (ADR-0247, session key): the session may carry "key", "A minor", only
 //    when it has one. An older file opens with no key.
-// 30 (ADR-0265, direct hardware outputs): an output path's "hardware" may be
+// 30 (ADR-0273, direct hardware outputs): an output path's "hardware" may be
 //    any output, and the bus may carry "hardware_width": 1 (omitted when 2)
 //    and "implicit": true, only when it is a path. An older file opens as it
 //    did; one that holds either key, or an odd "hardware", is refused.

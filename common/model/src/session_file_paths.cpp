@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Output paths in the session file (ADR-0060, format 25; ADR-0265, format
+// Output paths in the session file (ADR-0060, format 25; ADR-0273, format
 // 30), kept out of session_file.cpp, which is over the size the
 // code-structure rule allows.
 #include <cstdint>

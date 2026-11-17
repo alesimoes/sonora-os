@@ -17,7 +17,6 @@
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
-#include "sonora/path_guard.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
 #include "sonora/consolidate.h"
@@ -1812,12 +1811,6 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     if (!next.load(bytes, session_.config().sample_rate, why, parts, api::wire::kMaxModelBytes)) {
         return false;
     }
-    // The loaded state is undo's floor, so a path the sink would play over
-    // the Master or a neighbour could not be undone away: refused whole.
-    if (std::string refusal = path_guard_document_refusal(next.current()); !refusal.empty()) {
-        why = "the session was not opened: " + refusal;
-        return false;
-    }
     if (new_folder) {
         // Made only now, so a refused document leaves no folder behind.
         folder = make_new_session_folder(why);
@@ -3151,9 +3144,6 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                         return refusal;
                     }
                     if (std::string refusal = transport_refusal(at, member); !refusal.empty()) {
-                        return refusal;
-                    }
-                    if (std::string refusal = path_guard_refusal(at, member); !refusal.empty()) {
                         return refusal;
                     }
                     // Accepted, it would leave the plan unbuildable: the

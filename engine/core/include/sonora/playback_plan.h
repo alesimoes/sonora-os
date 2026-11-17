@@ -37,7 +37,7 @@ enum class NodeKind : uint8_t {
     AuxSum = 6,
     AuxFader = 7,
     // A hardware output path's sink (ADR-0060): one input edge, the path's
-    // return, written to two device outputs at PlanNode::hardware_out.
+    // return, added into one or two device outputs at PlanNode::hardware_out.
     PathOut = 8,
 };
 
@@ -170,8 +170,14 @@ struct PlanNode {
     // edge (its key bus is gone) hears a silent key.
     uint16_t key_channels = 0;
     // PathOut only: the device output the left side plays on; the right
-    // side plays on the next.
+    // side plays on the next. A mono path (hardware_width 1) plays the fold
+    // of both sides on hardware_out alone (ADR-0273).
     uint16_t hardware_out = 0;
+    uint8_t hardware_width = 2;
+    // AuxFader only: a mono path on one side of Main (MixLayout::main_out)
+    // folds its return, as a mono PathOut does, onto that side alone: 1
+    // left, 2 right, 0 no fold.
+    uint8_t main_side = 0;
     // The node's level (ADR-0063 §1): its longest path from a source. Every
     // input edge comes from a lower level, so the nodes of one level are
     // independent of each other. 0 until the builder's level pass sets it.

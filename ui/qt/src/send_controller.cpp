@@ -5,6 +5,8 @@
 #include <cmath>
 #include <unordered_set>
 
+#include "sonora/model/routing_ops.h"
+
 namespace sonora::ui {
 
 using namespace model;
@@ -146,6 +148,46 @@ std::string SendController::output_name(int strip) const {
     return b == kMaster ? "Master" : snapshot().edit->buses[static_cast<std::size_t>(b)].name;
 }
 
+const Bus* SendController::output_path(int strip) const {
+    const int b = output(strip);
+    if (b == kMaster) return nullptr;
+    const Bus& bus = snapshot().edit->buses[static_cast<std::size_t>(b)];
+    return bus.hardware == kNoHardwareOut ? nullptr : &bus;
+}
+
+OutputRoute SendController::output_route(int strip) const {
+    OutputRoute r;
+    const Bus* path = output_path(strip);
+    if (path == nullptr) {
+        r.label = output_name(strip);
+        r.compact = r.label;
+        return r;
+    }
+    const int width = path->hardware_width;
+    r.missing = path_missing(dev_, path->hardware, width);
+    // An implicit path is named for its outputs; a named one by its name.
+    r.label = path->implicit ? "Out " + path_numbers(path->hardware, width) : path->name;
+    r.compact = path->implicit ? path_numbers(path->hardware, width) : path->name;
+    if (r.missing) {
+        r.label += " (missing)";
+        r.compact += " (missing)";
+        r.notice = kMissingOutputNotice;
+    }
+    return r;
+}
+
+bool SendController::route_hardware(int strip, int first, int width, std::string& why) {
+    const Id id = strip_id(strip);
+    if (id == kNoId) {
+        why = "that strip is gone";
+        return false;
+    }
+    const Bus* now = output_path(strip);
+    if (now != nullptr && now->hardware == first && now->hardware_width == width) return true;
+    return doc_.submit(RouteToHardware{id, static_cast<std::uint16_t>(first),
+                                       static_cast<std::uint8_t>(width)}, why);
+}
+
 std::vector<SendDestination> SendController::output_choices(int strip) const {
     std::vector<SendDestination> out;
     const EditState& e = *snapshot().edit;
@@ -153,10 +195,21 @@ std::vector<SendDestination> SendController::output_choices(int strip) const {
     const bool from_bus = strip >= track_count();
     const bool audio = strip_sends(strip);
     const std::string midi = "\"" + strip_name(strip) + "\" is a MIDI track; it has no audio output";
-    out.push_back({kMaster, "Master", audio ? std::string() : midi});
+    const int now = output(strip);
+    const Bus* path = output_path(strip);
+    // The Out chooser's order: the device's outputs (then named paths), the
+    // internal buses, the Main. An Aux Input track is reached through its bus.
+    std::vector<SendDestination> buses;
+    std::vector<SendDestination> named_paths;
+    // A path is itself the device's output; the model refuses to route one on.
+    const bool is_path = from_bus &&
+        e.buses[static_cast<std::size_t>(strip - track_count())].hardware != kNoHardwareOut;
     for (int b = 0; b < bus_count(); ++b) {
         const Bus& bus = e.buses[static_cast<std::size_t>(b)];
+        if (bus.implicit) continue;
         SendDestination d{b, bus.name, {}};
+        // A named path is the device's output under its own name.
+        d.section = bus.hardware == kNoHardwareOut ? "bus" : "output";
         if (!audio) {
             d.refusal = midi;
         } else if (from_bus && bus.id == from) {
@@ -165,8 +218,28 @@ std::vector<SendDestination> SendController::output_choices(int strip) const {
             d.refusal = "\"" + bus.name + "\" already feeds \"" + strip_name(strip) +
                         "\": a feedback loop";
         }
+        d.current = b == now;
+        (d.section == "bus" ? buses : named_paths).push_back(std::move(d));
+    }
+    for (const HardwareEntry& h : hardware_entries(dev_)) {
+        SendDestination d{-1, h.label, {}};
+        d.hw_first = h.first;
+        d.hw_width = h.width;
+        d.section = "output";
+        if (!audio) {
+            d.refusal = midi;
+        } else if (is_path) {
+            d.refusal = "an output path already plays on the device";
+        }
+        d.current = path != nullptr && path->hardware == h.first && path->hardware_width == h.width;
         out.push_back(std::move(d));
     }
+    for (SendDestination& d : named_paths) out.push_back(std::move(d));
+    for (SendDestination& d : buses) out.push_back(std::move(d));
+    SendDestination master{kMaster, "Master", audio ? std::string() : midi};
+    master.section = "main";
+    master.current = now == kMaster;
+    out.push_back(std::move(master));
     return out;
 }
 
@@ -195,6 +268,7 @@ std::vector<SendDestination> SendController::destinations(int strip, int slot) c
     const std::vector<Send>* sends = sends_of(strip);
     for (int b = 0; b < bus_count(); ++b) {
         const Bus& bus = e.buses[static_cast<std::size_t>(b)];
+        if (bus.implicit) continue;
         SendDestination d{b, bus.name, {}};
         if (from_bus && bus.id == from) {
             d.refusal = "a bus cannot send to itself";

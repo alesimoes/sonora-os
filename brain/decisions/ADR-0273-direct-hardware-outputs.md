@@ -1,4 +1,4 @@
-# ADR-0265: Direct hardware outputs (session format 30, protocol 96)
+# ADR-0273: Direct hardware outputs (session format 30, protocol 96)
 
 Status: Accepted (architect, 2026-11-15; plan `planning/plans/routing.direct_hardware_outputs.md`).
 Amends: ADR-0060 (hardware output paths), ADR-0024 section 5.
@@ -19,7 +19,7 @@ The owner (2026-11-15, a 12-output interface, 20 with ADAT) needs a track on out
 3. `RouteToHardware {strip, first, width}` in its own header, `routing_ops.h`, one more entry in the `MixOp` family. `first == kNoHardwareOut` routes to the Master. Otherwise it uses an explicit path on (first, width), else an implicit one, else makes an implicit one with the session's next id, then applies `SetOutput`. Refused when the strip is a path, a MIDI track or unknown, for a bad width or range, and when a new bus would pass `kMaxBuses`.
 4. Cleanup. After `SetOutput`, `RemoveTrack` and `RemoveBus`, and so after `RouteToHardware`, in the same undo step, an implicit path with no strip routed to it, no send or key into it, no sends, automation or inserts of its own, and a default fader, pan, mute and solo is removed.
 5. Session format 30: a path may carry `"hardware_width": 1` (left out when 2) and `"implicit": true`, and its `hardware` may be odd. A file of 29 or lower opens as before; one holding either key or an odd start is refused.
-6. Protocol 95: the operation codec carries `width` on `SetBusPath` (required) and `RouteToHardware`; the undo window's aux bus carries `hardware_width` and `implicit` (window format 25). `Hello::output_names` has `output_count` entries, the backend's port names or empty ("Out N" in the interface); a count mismatch is refused at decode. The AudioDevices event's state line carries the running device's output names after its six fields. A peer of 95 or lower is refused at Hello.
+6. Protocol 93 (reserved as 91; renumbered when 92, ADR-0270, landed first): the operation codec carries `width` on `SetBusPath` (required) and `RouteToHardware`; the undo window's aux bus carries `hardware_width` and `implicit` (window format 25). `Hello::output_names` has `output_count` entries, the backend's port names or empty ("Out N" in the interface); a count mismatch is refused at decode. The AudioDevices event's state line carries the running device's output names after its six fields. A peer of another version is refused at Hello.
 7. Engine (slice S2): a `PathOut` adds into the outputs instead of copying, mono as (L+R) x 0.7071; channels past `output_count` are skipped, so a route the device lacks plays nowhere and is never refused at load.
 
 ## Rationale
@@ -39,3 +39,22 @@ A hardware output is already a bus with a destination; making one on demand keep
 (b) Separate OutputPath objects with their own ids: new ids, operations and chooser entries for what a bus with a destination already is.
 (c) A channel encoded in `output` as a reserved id range: it hides width and validity in an id and breaks the "an id names a bus" invariant that undo, loops and the Mix window rely on.
 (d) AddBus + SetBusPath + SetOutput from the interface: three undo steps and a visible half-state.
+
+## Amendment (2026-11-16): a path on Main's outputs goes through Main
+
+Owner bug: a track on Out 1 or Out 2 while Main plays Out 1-2 bypassed Main's
+inserts, sends and fader. Pro Tools treats a mono sub-path of the Master's
+output path as part of it, so the engine now does too. The plan builder hands
+Main's outputs to the layout (`MixLayout::main_out`); a path whose channels
+lie inside them is laid out as an ordinary bus into the BusSum, not a PathOut:
+
+- a stereo path on exactly Main's pair (Out 1-2 with Main on 1-2) is Main;
+- a mono path on Main's left or right folds its return after its fader,
+  (L + R) x 0.7071 as a mono PathOut does, onto that side alone, the other
+  side silent (`PlanNode::main_side`). A centred mono track at the -3 dB law
+  arrives at unity on that side: no pan-law surprise, same level as before;
+- any other path (Out 3, Out 2-3 straddling Main, a pair swapped against
+  Main's) stays a direct PathOut, aligned with the Master as before.
+
+No session format or wire change: the routing is derived from the existing
+path and Main outputs at plan build, and follows a change of Main's outputs.

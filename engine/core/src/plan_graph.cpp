@@ -45,10 +45,33 @@ std::vector<uint32_t> resolve_outputs(uint32_t tracks, const MixLayout& mix,
     return dest;
 }
 
-// Whether the bus in plan position `i` is an output path the layout places.
+constexpr uint8_t kMainNone = 0xFF;
+
+// Where engine bus `b`, a path, sits in Main: 0 Main's whole pair, 1 its
+// left, 2 its right, kMainNone outside it. A stereo path swapped against
+// Main's pair or straddling it is not Main and stays direct.
+uint8_t main_side(const MixLayout& mix, uint32_t b) {
+    const uint32_t first = mix.bus_hardware[b];
+    const uint8_t width = mix.bus_hardware_width != nullptr ? mix.bus_hardware_width[b] : 2;
+    if (mix.main_out[0] == kNoMainOut) return kMainNone;
+    if (width == 1) return first == mix.main_out[0] ? 1 : first == mix.main_out[1] ? 2 : kMainNone;
+    return first == mix.main_out[0] && first + 1u == mix.main_out[1] ? 0 : kMainNone;
+}
+
+// Whether the bus in plan position `i` is an output path the layout places
+// as a PathOut, past Main.
 bool is_path(const MixLayout& mix, uint32_t i) {
-    return mix.bus_hardware != nullptr && mix.bus_order != nullptr &&
-           mix.bus_order[i] < mix.bus_count && mix.bus_hardware[mix.bus_order[i]] != kNoHardware;
+    if (mix.bus_hardware == nullptr || mix.bus_order == nullptr) return false;
+    const uint32_t b = mix.bus_order[i];
+    return b < mix.bus_count && mix.bus_hardware[b] != kNoHardware &&
+           main_side(mix, b) == kMainNone;
+}
+
+// The AuxFader's fold for bus `b`: a mono path inside Main, onto its side.
+uint8_t fader_fold(const MixLayout& mix, uint32_t b) {
+    if (mix.bus_hardware == nullptr || mix.bus_hardware[b] == kNoHardware) return 0;
+    const uint8_t side = main_side(mix, b);
+    return side == 1 || side == 2 ? side : 0;
 }
 
 // A path's return does not feed the BusSum: it is neither another bus's
@@ -270,6 +293,7 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
         f.input_edge_count = 1;
         f.scratch_buffer = n;
         f.track = b;
+        f.main_side = fader_fold(mix, b);
         plan.edges[e++] = PlanEdge{pre[tracks + b], n, 0, kNoDelayLine};
         returns[i] = n++;
     }
@@ -324,6 +348,7 @@ void layout_mix_graph(PlaybackPlan& plan, const ChainBinding* chains, const MixL
         p.scratch_buffer = n;
         p.track = b;
         p.hardware_out = mix.bus_hardware[b];
+        if (mix.bus_hardware_width != nullptr) p.hardware_width = mix.bus_hardware_width[b];
         plan.edges[e++] = PlanEdge{returns[i], n, 0, kNoDelayLine};
         ++n;
     }

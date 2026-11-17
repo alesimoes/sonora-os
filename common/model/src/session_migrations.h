@@ -16,7 +16,7 @@ namespace sonora::model::detail {
 bool v27_to_v28(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 // v28 -> v29 (ADR-0247): the session may carry "key".
 bool v28_to_v29(json::Value& root, std::vector<Repair>& repairs, std::string& error);
-// v29 -> v30 (ADR-0265): an output path may be mono, start on any output and
+// v29 -> v30 (ADR-0273): an output path may be mono, start on any output and
 // be implicit.
 bool v29_to_v30(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 

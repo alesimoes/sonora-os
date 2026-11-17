@@ -75,6 +75,10 @@ QVariantList SessionModel::trackRows() const {
         row[QStringLiteral("hidden")] = v.row_hidden(static_cast<int>(i));
         row[QStringLiteral("shown")] = v.autolanes_open(static_cast<int>(i));
         row[QStringLiteral("canShow")] = t.kind != TrackKind::Midi;
+        // The header's kind badge and its stereo waveform lanes read these.
+        row[QStringLiteral("kind")] = t.kind == TrackKind::Audio ? QStringLiteral("audio")
+                                                                  : QStringLiteral("midi");
+        row[QStringLiteral("channels")] = static_cast<int>(t.channels);
         // Take lanes (ADR-0031 §1): the other playlists, shown under the
         // track (and under its automation lanes) when lanesShown.
         QStringList lane_names;

@@ -2209,7 +2209,7 @@ bool check_invariants(const Snapshot& s, std::string& error) {
         }
         if (bus.hardware != kNoHardwareOut) {
             // A path ends at the interface; paths may share channels and
-            // the Master's pair, the engine adds them (ADR-0265).
+            // the Master's pair, the engine adds them (ADR-0273).
             if (bus.hardware_width < 1 || bus.hardware_width > 2 ||
                 bus.hardware + bus.hardware_width > kMaxOutputChannels) {
                 error = path + ".hardware: is not 1 or 2 outputs on the interface";

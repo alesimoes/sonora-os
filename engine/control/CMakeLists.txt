@@ -5,7 +5,6 @@ add_library(sonora_control STATIC
   src/automation_writer.cpp
   src/session_commands.cpp
   src/varispeed_command.cpp
-  src/path_guard.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
   src/engine_control_strip_inserts.cpp
@@ -38,6 +37,7 @@ add_library(sonora_control STATIC
   src/plugin_graph_commands.cpp
   src/plugin_graphs.cpp
   src/switchable_backend.cpp
+  src/output_names.cpp
   src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp
@@ -502,8 +502,7 @@ add_executable(test_space_measure tests/test_space_measure.cpp)
 target_link_libraries(test_space_measure PRIVATE sonora_control)
 add_test(NAME space_measure COMMAND test_space_measure)
 
-# Output paths the real engine can play until ADR-0265's engine slice: mono,
-# odd and overlapping paths refused by name, through the control server.
-add_executable(test_path_guard tests/test_path_guard.cpp)
-target_link_libraries(test_path_guard PRIVATE sonora_control sonora_backend_fake)
-add_test(NAME path_guard COMMAND test_path_guard)
+# ADR-0273's mono, odd and shared output paths taken through the server.
+add_executable(test_direct_hw_server tests/test_direct_hw_server.cpp)
+target_link_libraries(test_direct_hw_server PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME direct_hw_server COMMAND test_direct_hw_server)
