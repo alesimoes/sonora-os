@@ -149,3 +149,6 @@ file shows a construct it cannot hold.
 2. The libaaf-ON run was not exercised: no AAF-with-MXF import was run end to
    end. Settled by building with `SONORA_WITH_LIBAAF=ON` and importing an AAF
    plus its `.mxf` media, checking track audio against the source.
+3. Multi-descriptor Avid files are not measured: only the first sound
+   descriptor is read, and real Media Composer files (more than one descriptor,
+   index tables) remain unmeasured against this reader.
