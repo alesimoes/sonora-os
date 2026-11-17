@@ -289,7 +289,12 @@ namespace sonora::api {
 //   event's state line carries the running device's output names after its
 //   six fields, so a device change re-announces them. A peer of another
 //   version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 93;
+// 94 (ADR-0263, the bounce source and MP3; reserved at the merge with 92
+//   on main, 93 is #887's; first reserved as 90): mix.bounce takes source=main|output:<ids>|
+//   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
+//   "mix.bounce.source" says the engine renders a source (api/bounce_source.h).
+//   A peer of 93 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 94;
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
