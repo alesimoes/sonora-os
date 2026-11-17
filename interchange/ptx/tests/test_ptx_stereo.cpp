@@ -138,5 +138,25 @@ int main() {
         pair_stereo_tracks(d);
         CHECK(d.tracks.size() == 2);
     }
+    {  // a track between the two sides
+        PtxDocument d = doc_with_sources({"a.wav", "b.wav", "k.wav"});
+        d.tracks.push_back(track("Over L", {region(0, 0, "a")}));
+        d.tracks.push_back(track("Kick", {region(2, 0, "k")}));
+        d.tracks.push_back(track("Over R", {region(1, 0, "b")}));
+        pair_stereo_tracks(d);
+        CHECK(d.tracks.size() == 2);
+        CHECK(d.tracks[0].name == "Over" && d.tracks[0].channels == 2);
+        CHECK(d.tracks[0].regions[0].right_source_index == 1);
+        CHECK(d.tracks[1].name == "Kick" && d.tracks[1].channels == 1);
+    }
+    {  // the right side listed first
+        PtxDocument d = doc_with_sources({"a.wav", "b.wav"});
+        d.tracks.push_back(track("Teclado R", {region(1, 0, "b")}));
+        d.tracks.push_back(track("Teclado L", {region(0, 0, "a")}));
+        pair_stereo_tracks(d);
+        CHECK(d.tracks.size() == 1 && d.tracks[0].name == "Teclado");
+        CHECK(d.tracks[0].regions[0].source_index == 0);
+        CHECK(d.tracks[0].regions[0].right_source_index == 1);
+    }
     return fails == 0 ? 0 : 1;
 }
