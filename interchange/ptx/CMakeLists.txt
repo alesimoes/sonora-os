@@ -9,7 +9,8 @@ target_include_directories(test_ptx_contract PRIVATE tests)
 target_link_libraries(test_ptx_contract PRIVATE sonora_ptx_map)
 add_test(NAME interchange_ptx_contract COMMAND test_ptx_contract)
 
-add_library(sonora_ptx_map STATIC src/ptx_map.cpp src/ptx_import.cpp)
+add_library(sonora_ptx_map STATIC src/ptx_map.cpp src/ptx_import.cpp src/ptx_stereo.cpp
+    src/ptx_overlap.cpp src/ptx_artefacts.cpp)
 target_include_directories(sonora_ptx_map PUBLIC src)
 target_link_libraries(sonora_ptx_map PUBLIC sonora_ptx)
 
@@ -44,6 +45,7 @@ if(SONORA_WITH_LIBPTFORMAT)
             FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
         target_link_libraries(test_ptx_libptformat PRIVATE sonora_ptx_libptformat)
         add_test(NAME interchange_ptx_libptformat COMMAND test_ptx_libptformat)
+        set_tests_properties(interchange_ptx_libptformat PROPERTIES SKIP_RETURN_CODE 77)
     else()
         message(WARNING "SONORA_WITH_LIBPTFORMAT is ON but libptformat was not found")
     endif()
@@ -58,3 +60,15 @@ add_executable(test_ptx_convert tests/test_ptx_convert.cpp)
 target_include_directories(test_ptx_convert PRIVATE tests ${CMAKE_CURRENT_SOURCE_DIR}/../src)
 target_link_libraries(test_ptx_convert PRIVATE sonora_interchange)
 add_test(NAME interchange_ptx_convert COMMAND test_ptx_convert)
+
+add_executable(test_ptx_stereo tests/test_ptx_stereo.cpp)
+target_link_libraries(test_ptx_stereo PRIVATE sonora_ptx_map)
+add_test(NAME interchange_ptx_stereo COMMAND test_ptx_stereo)
+
+add_executable(test_ptx_overlap tests/test_ptx_overlap.cpp)
+target_link_libraries(test_ptx_overlap PRIVATE sonora_ptx_map)
+add_test(NAME interchange_ptx_overlap COMMAND test_ptx_overlap)
+
+add_executable(test_ptx_artefacts tests/test_ptx_artefacts.cpp)
+target_link_libraries(test_ptx_artefacts PRIVATE sonora_ptx_map)
+add_test(NAME interchange_ptx_artefacts COMMAND test_ptx_artefacts)

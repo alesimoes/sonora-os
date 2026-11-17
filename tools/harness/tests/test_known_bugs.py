@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 import support  # noqa: F401  (sets sys.path)
-from harness import gitguard, launcher, scheduler, status
+from harness import build_slot_probe, gitguard, launcher, scheduler, status
 
 
 class StatusWrite(unittest.TestCase):
@@ -61,12 +61,24 @@ class BuildSlot(unittest.TestCase):
         self.assertFalse(scheduler.holder_in_list(self.LISTING, "C:\\src\\wt\\on"))
         self.assertFalse(scheduler.holder_in_list(self.LISTING, "C:\\src\\wt\\three"))
 
+    def test_nested_task_worktree_is_not_the_parent_runs_build(self):
+        # 2026-11-14: a wake run's worktree is the daemon checkout, and task
+        # worktrees live under its .claude/worktrees/; every task's build
+        # counted as the wake run's, so it never looked idle.
+        listing = ("waits pid=9 kind=win cwd=/c/src/root/.claude/worktrees/"
+                   "t1 cmd=x \n")
+        self.assertFalse(scheduler.holder_in_list(listing, "C:\\src\\root"))
+        self.assertTrue(scheduler.holder_in_list(
+            listing, "C:\\src\\root\\.claude\\worktrees\\t1"))
+        sub = "waits pid=9 kind=win cwd=/c/src/root/engine/build cmd=x \n"
+        self.assertTrue(scheduler.holder_in_list(sub, "C:\\src\\root"))
+
     def test_holds_build_slot_reads_the_script_list(self):
         run = types.SimpleNamespace(stdout=self.LISTING)
-        with mock.patch.object(scheduler.subprocess, "run", return_value=run) as r:
+        with mock.patch.object(build_slot_probe.subprocess, "run", return_value=run) as r:
             self.assertTrue(scheduler.holds_build_slot("/root", "C:\\src\\wt\\one"))
         self.assertIn("--list", r.call_args[0][0])
-        with mock.patch.object(scheduler.subprocess, "run", side_effect=OSError):
+        with mock.patch.object(build_slot_probe.subprocess, "run", side_effect=OSError):
             self.assertFalse(scheduler.holds_build_slot("/root", "C:\\src\\wt\\one"))
 
 

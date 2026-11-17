@@ -196,6 +196,21 @@ void frames() {
               f.meters[1] == 1.0f,
           "two meters, the mask limited to them");
     check(f.curves.size() == 1 && f.curves[0].size() == 128, "one curve, the undeclared one dropped");
+    // ADR-0272: the nodes go out, an unknown kind dropped and a parameter
+    // index past the catalog's parameters made "none".
+    s.node_count = 3;
+    s.nodes[0].kind = uint32_t(api::PluginNodeKind::Band);
+    s.nodes[0].x_param = 1;
+    s.nodes[0].y_param = int32_t(p.params.size());
+    s.nodes[0].x = 1000.0f;
+    s.nodes[1].kind = 99;
+    s.nodes[2].kind = uint32_t(api::PluginNodeKind::Ceiling);
+    s.nodes[2].band = -7;
+    check(telemetry_frame(p, 42, s, f) && f.nodes.size() == 2 && f.nodes[0].x_param == 1 &&
+              f.nodes[0].y_param == -1 && f.nodes[0].x == 1000.0f &&
+              f.nodes[1].kind == uint32_t(api::PluginNodeKind::Ceiling) && f.nodes[1].band == -1,
+          "nodes bounded by the catalog");
+    s.node_count = 0;
     s.curve_points[0] = 100;
     p.curves[0].points = 64;
     check(telemetry_frame(p, 42, s, f) && f.curves[0].size() == 64, "a curve is cut to its declared points");

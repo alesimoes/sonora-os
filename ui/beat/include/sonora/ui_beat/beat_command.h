@@ -8,6 +8,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
 
 #include "sonora/analyze/beat_detector.h"
@@ -46,7 +47,22 @@ private:
 // unchanged. A null runner refuses: nothing here can reach the analyzer.
 bool beat_command(EditController& ec, BeatRunner* runner, const std::string& text, std::string& why);
 
-// The tempo.edit entry: no runner reachable from there yet.
+// Builds the runner for one detection, or returns null with `why` (ADR-0236).
+using RunnerFactory = std::function<std::unique_ptr<BeatRunner>(EditController& ec, std::string& why)>;
+
+// The production runner: `sonora-analyze` from `analyze_exe` (empty: env
+// SONORA_ANALYZE_EXE, else next to the running binary); it must exist. A
+// source path is used as is when absolute, else joined to `session_dir`
+// (EditController exposes none, so "" refuses a relative one). The report
+// goes to a unique file in the temp dir, removed when the runner is gone.
+std::unique_ptr<BeatRunner> make_process_runner(const model::Snapshot& snap, const std::string& analyze_exe,
+                                                const std::string& session_dir, std::string& why);
+
+// Runs `text` with a runner built by `factory` (run on the UI thread only:
+// the child is waited on, never the audio thread).
+bool beat_command(EditController& ec, const RunnerFactory& factory, const std::string& text, std::string& why);
+
+// The tempo.edit entry: builds the production runner itself (ADR-0236).
 bool beat_command(EditController& ec, const std::string& text, std::string& why);
 
 }  // namespace sonora::ui

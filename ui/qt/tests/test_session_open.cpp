@@ -6,6 +6,8 @@
 // runs in the refused session's folder. Both Open refusals (the engine's,
 // and the interface's own over the size a Load can carry) are held notices,
 // not a status line that clears before the operator has looked.
+#include <filesystem>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>

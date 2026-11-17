@@ -52,6 +52,11 @@ public:
     QString caveat() const;
     QStringList methods() const;
 
+    // The menu item is offered only while this says a region is selected;
+    // unset (no session wired) it says no, never "maybe".
+    void setHasRegion(std::function<bool()> f) { has_region_ = std::move(f); }
+    Q_INVOKABLE bool hasRegion() const { return has_region_ && has_region_(); }
+
     // A new dialog session: forgets the last result and notice.
     Q_INVOKABLE void open();
     Q_INVOKABLE bool start();
@@ -70,9 +75,21 @@ private:
 
     ui_stems::StemSplitModel model_;
     Capture capture_;
+    std::function<bool()> has_region_;
     std::unique_ptr<ui_stems::TrackImporter> importer_;
     std::string capture_notice_;
     QTimer timer_;
 };
+
+class EditController;
+
+// The real capture (ADR-0223 wiring): the selected region's audio, read from
+// its source file under `folder()` (the session folder, empty when none is
+// open), with the importer that places the stems beside it. Refuses, with a
+// reason the dialog holds, when no region is selected, the session has no
+// folder or the file cannot be read.
+bool session_has_region(const EditController& ctl);
+StemSplitController::Capture session_stem_capture(EditController& ctl,
+                                                  std::function<std::string()> folder);
 
 }  // namespace sonora::ui

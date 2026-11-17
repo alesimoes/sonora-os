@@ -59,6 +59,10 @@ public:
     // Starts `opts` on a copy of `snapshot`; stems_check() has passed.
     void start(const model::Snapshot& snapshot, const std::string& session_dir,
                const api::StemsOptions& opts);
+    // The same for a plan made by bounce_source_plan() (mix.bounce each=1),
+    // which stems_check_plan() has passed.
+    void start(const model::Snapshot& snapshot, const std::string& session_dir,
+               const api::BounceOptions& base, const StemsPlan& plan);
     void cancel() { cancel_.store(true, std::memory_order_relaxed); }
     // The fraction of the whole export, in thousandths.
     uint32_t permille() const { return permille_.load(std::memory_order_relaxed); }
@@ -72,6 +76,9 @@ public:
     bool abandon();
 
 private:
+    using Work = std::function<bool(const BounceHooks&, StemsResult&, std::string&)>;
+    void run(const std::string& session_dir, Work work);
+
     StemRenderer render_;
     std::thread worker_;
     std::atomic<bool> cancel_{false};

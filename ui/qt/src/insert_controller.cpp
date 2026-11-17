@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_controller.h"
+#include "plugin_groups.h"
 
 #include <iterator>
 
@@ -53,9 +54,7 @@ std::string number(float v) {
     return buf;
 }
 
-std::string channels_text(uint32_t n) {
-    return n == 1 ? "mono" : n == 2 ? "stereo" : std::to_string(n) + "-channel";
-}
+std::string channels_text(uint32_t n) { return channels_word(n); }
 
 }  // namespace
 
@@ -173,29 +172,11 @@ std::string param_text(const api::PluginInfo& plugin, const api::PluginParam& p,
 
 InsertController::InsertController(TimelineDocument& doc) : doc_(doc) {}
 
-const TrackEdit* InsertController::track(int index) const {
-    const auto& ts = snapshot().edit->tracks;
-    if (index < 0 || index >= static_cast<int>(ts.size())) return nullptr;
-    return ts[static_cast<std::size_t>(index)].get();
-}
-
 const Insert* InsertController::insert_at(int t, int s) const {
     const TrackEdit* tr = track(t);
     if (tr == nullptr) return nullptr;
     for (const Insert& in : tr->inserts) {
         if (in.slot == s) return &in;
-    }
-    return nullptr;
-}
-
-const Insert* InsertController::find(Id insert, int* track_index) const {
-    const auto& ts = snapshot().edit->tracks;
-    for (std::size_t t = 0; t < ts.size(); ++t) {
-        for (const Insert& in : ts[t]->inserts) {
-            if (in.id != insert) continue;
-            if (track_index != nullptr) *track_index = static_cast<int>(t);
-            return &in;
-        }
     }
     return nullptr;
 }
@@ -242,15 +223,25 @@ bool InsertController::set_frame(const EngineFrame& f, bool alive) {
     std::vector<TrackState> now(f.tracks.size());
     for (std::size_t i = 0; i < f.tracks.size(); ++i) {
         now[i].latency = f.tracks[i].latency_frames;
+        now[i].touches_lost = f.tracks[i].touches_lost;
         now[i].cells = f.tracks[i].inserts;
     }
+    // The returns' and the Master's chains (ADR-0244), after them.
+    std::vector<TrackState> chains(f.buses.size() + 1);
+    for (std::size_t b = 0; b < f.buses.size(); ++b) {
+        chains[b].latency = f.buses[b].latency_frames;
+        chains[b].cells = f.buses[b].inserts;
+    }
+    chains.back().latency = f.master.latency_frames;
+    chains.back().cells = f.master.inserts;
     const bool disabled = (f.transport.health_flags & kHealthPluginsDisabled) != 0;
     const auto comp = static_cast<int64_t>(f.transport.compensation_frames);
     const auto short_by = static_cast<int64_t>(f.transport.compensation_shortfall_frames);
-    const bool changed = !alive_ || now != tracks_ || disabled != plugins_disabled_ ||
+    const bool changed = !alive_ || now != tracks_ || chains != chains_ || disabled != plugins_disabled_ ||
                          comp != compensation_ || short_by != shortfall_;
     alive_ = true;
     tracks_ = std::move(now);
+    chains_ = std::move(chains);
     plugins_disabled_ = disabled;
     compensation_ = comp;
     shortfall_ = short_by;
@@ -271,11 +262,13 @@ SlotView InsertController::slot(int t, int s) const {
     uint32_t flags = 0;
     // The block may not have caught up with an edit shown ahead of the
     // engine's answer; a slot it says is empty tells nothing about this one.
-    if (alive_ && t < static_cast<int>(tracks_.size())) {
-        const InsertSlotSnapshot& b = tracks_[static_cast<std::size_t>(t)].cells[static_cast<std::size_t>(s)];
+    const TrackState* state = alive_ ? state_of(t) : nullptr;
+    if (state != nullptr) {
+        const InsertSlotSnapshot& b = state->cells[static_cast<std::size_t>(s)];
         if ((b.flags & kSlotPresent) != 0) {
             flags = b.flags;
             v.latency_frames = b.latency_frames;
+            v.touches_unmapped = b.touches_unmapped;
         }
     }
     v.running = (flags & kSlotRunning) != 0;
@@ -303,59 +296,16 @@ SlotView InsertController::slot(int t, int s) const {
 }
 
 int64_t InsertController::track_latency(int t) const {
-    if (!alive_ || t < 0 || t >= static_cast<int>(tracks_.size())) return -1;
-    return tracks_[static_cast<std::size_t>(t)].latency;
+    const TrackState* state = alive_ ? state_of(t) : nullptr;
+    // An unsigned "unknown" (all ones) from a return that has not published
+    // is not 4294967295 samples of delay.
+    if (state == nullptr || state->latency == 0xFFFFFFFFu) return -1;
+    return state->latency;
 }
 
-// --- the chooser ---
-
-std::vector<std::string> InsertController::categories() const {
-    std::set<std::string> all;
-    for (const api::PluginInfo& p : catalog_.plugins) {
-        for (const std::string& c : p.categories) {
-            if (!c.empty() && c != "Fx") all.insert(c);
-        }
-    }
-    return {all.begin(), all.end()};
-}
-
-std::vector<int> InsertController::browse(const std::string& category,
-                                          const std::string& search) const {
-    const std::string needle = lower(search);
-    std::vector<int> out;
-    for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
-        const api::PluginInfo& p = catalog_.plugins[i];
-        if (!category.empty() &&
-            std::find(p.categories.begin(), p.categories.end(), category) == p.categories.end()) {
-            continue;
-        }
-        if (!needle.empty() && lower(p.name).find(needle) == std::string::npos &&
-            lower(p.vendor).find(needle) == std::string::npos) {
-            continue;
-        }
-        out.push_back(static_cast<int>(i));
-    }
-    std::sort(out.begin(), out.end(), [this](int a, int b) {
-        return lower(catalog_.plugins[static_cast<std::size_t>(a)].name) <
-               lower(catalog_.plugins[static_cast<std::size_t>(b)].name);
-    });
-    return out;
-}
-
-std::string InsertController::refusal(int index, int t) const {
-    if (index < 0 || index >= static_cast<int>(catalog_.plugins.size())) {
-        return "no such plugin in the engine's catalog";
-    }
-    const api::PluginInfo& p = catalog_.plugins[static_cast<std::size_t>(index)];
-    if (!p.usable) return p.name + " cannot be used: " + p.refusal;
-    const TrackEdit* tr = track(t);
-    if (tr == nullptr) return "there is no track " + std::to_string(t + 1);
-    if (p.inputs != tr->channels || p.outputs != tr->channels) {
-        return p.name + " is " + channels_text(p.inputs) +
-               (p.outputs != p.inputs ? " in, " + channels_text(p.outputs) + " out" : "") +
-               "; " + tr->name + " is " + channels_text(tr->channels);
-    }
-    return {};
+uint32_t InsertController::track_touches_lost(int t) const {
+    const TrackState* state = alive_ ? state_of(t) : nullptr;
+    return state == nullptr ? 0 : state->touches_lost;
 }
 
 // --- structure ---
@@ -383,7 +333,7 @@ bool InsertController::add(int t, int s, int plugin, std::string& why) {
     why = refusal(plugin, t);
     if (!why.empty()) return false;
     AddInsert op;
-    op.track = track(t)->id;
+    op.track = strip_id(t);
     op.insert = doc_.reserve_id();
     op.slot = static_cast<uint8_t>(s);
     op.plugin = ref_of(catalog_.plugins[static_cast<std::size_t>(plugin)]);
@@ -434,7 +384,7 @@ bool InsertController::move(int ft, int fs, int tt, int ts, std::string& why) {
               ". Choose the plugin there instead";
         return false;
     }
-    return doc_.submit(MoveInsert{in->id, to->id, static_cast<uint8_t>(ts)}, why);
+    return doc_.submit(MoveInsert{in->id, strip_id(tt), static_cast<uint8_t>(ts)}, why);
 }
 
 void InsertController::copy(int ft, int fs, int tt, int ts, Done done) {
@@ -455,7 +405,7 @@ void InsertController::copy(int ft, int fs, int tt, int ts, Done done) {
         return;
     }
     const Id source = in->id;
-    const Id to_track = track(tt)->id;
+    const Id to_track = strip_id(tt);
     const uint64_t generation = doc_.session_generation();
     doc_.flush_plugin_state(source, [this, source, to_track, ts, done, generation](
                                         bool flushed, const std::string& fw) {
@@ -469,7 +419,7 @@ void InsertController::copy(int ft, int fs, int tt, int ts, Done done) {
         // The same session may have moved on: find both ends again by id.
         int from_index = -1;
         const Insert* src = find(source, &from_index);
-        const int to_index = track_index(snapshot(), to_track);
+        const int to_index = strip_index(to_track);
         std::string why;
         if (src == nullptr) {
             done(false, "the insert to copy is gone");

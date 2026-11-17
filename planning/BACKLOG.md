@@ -954,8 +954,8 @@ Against `common/model` and `FakeEngine` now; wired to M4 when it lands.
              Ctrl+K) without losing the amounts: a `transport.rolls_on`
              session setting (session format bump); and Option-drag in the
              ruler to set them.
-       - [ ] ui.record.punch_loop: the loop and punch ranges drawn on the
-             ruler (Pro Tools' timeline markers), punch in the record colour.
+       - [x] ui.record.punch_loop: the loop and punch ranges drawn on the
+             ruler (Pro Tools' timeline markers), punch in the record colour. Done: build_ruler_scene draws the bands (#439, 7c794eef), tested in ui/qt/tests/test_edit.cpp.
        - [x] #156 review N1 (`t3-transport-followups`): engine handlers for
              `transport.punch_selection` (the selection attached by the Qt
              router, as for `transport.toggle_cycle`) and
@@ -2507,14 +2507,15 @@ Order and owners are in ADR-0008 §5.
       first 10 run durations are recorded. Widen its ctest filter to
       `dsp_|native_|json|measure_` (`test_dsp_transformer` is in the Build step since
       #222; the filter waits for the job to be proven).
-- [ ] P8, inside M6: put the ADR-0008 §1 table into OPERATIONS.md and the
-      charters, and propose the rule for CLAUDE.md. The CLAUDE.md edit is
-      the owner's.
+- [x] P8, inside M6: put the ADR-0008 §1 table into OPERATIONS.md and the
+      charters, and propose the rule for CLAUDE.md (#843, ADR-0246).
+- [ ] P8 follow-up: adopt the CLAUDE.md portability line proposed in
+      ADR-0246. The CLAUDE.md edit is the owner's.
 - [x] P9, inside M7: socket and shared memory behind `common/platform`
       (`ControlChannel`, `SharedRegion`). No socket or mapping code in
       `engine/control` or `ui/client`. rt-engineer and ui-engineer.
-- [ ] P10, once `ui/qt` is on main: Qt in the `portable` job, from a cached
-      install. distro-engineer.
+- [x] P10, once `ui/qt` is on main: Qt in the `portable` job, from a cached
+      install. distro-engineer (#784, #823).
 - [ ] Only when the owner opens a Windows ADR: read the ASIO SDK licence
       from Steinberg's current distribution (it is reported as dual
       proprietary/GPLv3 since 2025-10-15, and that is unverified), and
@@ -3160,3 +3161,171 @@ ADR-0011 "For the owner".
 - [ ] harness.selfupdate.runtime-strip-event: a self-update that only strips runtime files logs self_update_runtime_stripped, not the "touched more than plans" ALERT (follow-up #767)
 - [ ] harness.gitguard.nested-shell: gitguard/commitguard parse bash -c / sh -c / eval arguments (follow-up #767)
 - [ ] harness.untrack-harness-plans: git rm --cached the 4 .harness/plan/*.plan.json files main still tracks (follow-up #767)
+- [ ] ui: ChannelStrip.qml master-pair block sits between the implicit-mute comment and implicitlyMuted; move it above the comment (follow-up #792)
+- [ ] ui: implicit_solo() runs per QML binding read (SessionModel::implicitSolos and SendModel::refresh); compute once per snapshot and cache (follow-up #792)
+- [ ] ui: QML test for the Master 'Out' button pair cycle (nextMasterPair) (follow-up #792)
+- [ ] ltc: replace the ltc_tap test's `good + 2 >= 200*1024/1920` slack with the decoder's measured start-up frame loss (follow-up #788)
+- [ ] interchange.audio.export: refuse an Ogg Vorbis bitrate/rate libvorbis cannot encode in bounce_check (trial vorbis_encode_init), not in Sink::finish after the render (bounce.h allows 6..512 for ogg) (follow-up #789)
+- [ ] docs: ARCHITECTURE.md Bounce Mix section names Opus/Ogg Vorbis files and the bitrate word (ADR-0182 amendment 2026-11-14) (follow-up #789)
+- [ ] refactor: split engine/control/src/bounce.cpp (570 lines) - move Sink into its own file (follow-up #789)
+- [ ] harness: micro-build prints "rtsan skipped (nothing built)" while the plan says rtsan=1 (#769 merge commit 160a224b, job 20261114-200012-720177); RTSan must build its targets or fail, never skip silently
+- [ ] ui.editing.commands: paste_bring_in.cpp must not append "; nothing was pasted" to disk_copier's error (already included); assert the notice text in test_paste_wiring (follow-up #794)
+- [ ] ui.editing.commands: run the paste copy (disk_copier) on a worker with a cancel flag and progress; BringInFn is synchronous today and freezes the UI on large files (follow-up #794)
+- [ ] ADR-0142: rewrite the Unverified bullets to match the 2026-11-14 wiring line (worker still open) (follow-up #794)
+- [ ] test_paste_wiring: unique temp dir plus RAII cleanup; cover empty destination folder and a failing copy (follow-up #794)
+- [ ] harness: wt_holder.why_kept treats a timed-out/failed fetch as TIMED_OUT (wait) instead of reading stale origin refs and blocking as "unpushed commits" (follow-up #795)
+- [ ] harness: alert when a hardware-parked remainder has no open-parts marker in its note, so un-marked software work is not parked forever (follow-up #795)
+- [ ] harness: one-off backfill of merged_at/closed_at for features merged before #795 (follow-up #795)
+- [ ] harness: wt_holder.run_git starts git with start_new_session=True on POSIX so a timeout kills the whole git tree (follow-up #795)
+- [ ] harness: a branch held by the main checkout goes to the coordinator, not cause infra, so no agent acts on the "switch that checkout" note (follow-up #795)
+- [ ] ui_session_import: end-to-end test on the fake engine (DiskImportPlanner on a temp source session, apply, single undo restores, refused while recording), driven by finishNow and bounded event processing, no sleeps (follow-up #805)
+- [ ] ImportSessionPanel: visible styled folder field with placeholder and a folder picker (follow-up #805)
+- [ ] ControllerImportApplier: surface the submit() refusal text, and chunk or refuse cleanly a plan over kMaxCompoundMembers (follow-up #805)
+- [ ] harness: hold_check.landed requires every non-merged slice of a closed feature to carry a landed note (all, not any), so a partly-landed dependency keeps its dependents held and alerts (review of #804)
+- [ ] harness: reset the [triage:infra n] mark when a task changes state, so infra retries spent while building do not shorten the integrator's and fixer's budget (review of #804)
+- [ ] harness: pr_sync.sync_tasks sets state_since when it moves a stray task to pr_open/ci_fix (or goes through store.advance), so #803's fixer FIFO order holds (review of #803)
+- [ ] ui.session_import: move the synthetic_peaks comment back above the SessionModel constructor in session_model.h (follow-up #805)
+- [ ] harness tests: unittest discover from tools/harness/tests errors in test_broker/test_daemon_alias (cannot import tools) and test_build_job_killed (only inside the full suite); make the suite pass when discovered from tests/ (from #804 report)
+- [ ] harness: a run whose task is closed by the coordinator/console keeps running (interchange.audio.export.rest.contract-r526 ran >1 h after its task closed, holding a seat); the daemon kills or ends runs of closed tasks (2026-11-14)
+- [ ] harness: an engineer/tester whose sub-branch was cut from an old main lacks current tools (build-slot --detach, build-wait.sh); the launcher merges origin/main into the sub-branch (or rebases tools/) before the run starts (ampcab.artist_tone.tests 2026-11-15)
+- [ ] plugins.host.editors follow-up: integration test of PluginEditors over PluginHosting with the real sonora-plugin-host (open/raise/close, swap closes windows, crash -> Closed with reason, LV2 -> Failed) (#813)
+- [ ] split engine/control/src/plugin_hosting.cpp (1858 lines): move Chain/Member to a private header and the editor section to plugin_hosting_editors.cpp (#813)
+- [ ] fold tools/module-deps.d/editor_service.allow into tools/module-deps.allow (#813)
+- [ ] harness: tools/pre-pr.sh runs tools/contracts-lock.sh so a stale CONTRACTS.lock is caught before push (missed on #813)
+- [ ] harness: tools/pre-pr.sh flags 'ADR-NNNN is also added by open PR #N' when #N is the PR being checked (self-reference false positive, seen on #814)
+- [ ] plugins.host.editors follow-up: a PluginHosting test where a host deaf to OpenEditor is faulted and the editor's Closed reason carries "no answer to OpenEditor" (not a hand-fed host_gone string) (#813)
+- [ ] plugins.host.editors follow-up: measure OpenEditor reply time on heavy VST3 editors; if any exceed kReplyTimeoutMs, the host answers EditorOpened before the window finishes building instead of the chain being killed (#813)
+- [ ] flake: plugin_rescan_presets fails at cleanup 'cannot remove: Directory not empty' in a shared build tree (seen on #813 micro build); unique temp dir per run
+- [ ] ui.mixer.io.followup: test a non-zero aux peak reaches the aux Meter (RecordingAdapter take_aux_peak override or FakeEngine bus data) and that frame() chains reach InsertModel slot state for aux/Master (#817)
+- [ ] ui.mixer.io.followup: aux meter for a bus the engine has not published yet shows NO DATA, not a zero bar (#817)
+- [ ] ui.mixer.io.followup: tooltip explains why a keyable plugin on an aux/Master insert has no key chooser (#817)
+- [ ] engine: test of the AuxFader fence path (late worker writing the aux meter across a plan swap) in test_session_parallel (#817 audit)
+- [ ] engine: bus and Master chain PDC shortfall reported per strip (compensate sets track_shortfall only for track edges) (#817 audit)
+- [ ] engine: PluginHosting::strips() returns a reference to a mutable cache; return by value or make nested calls safe (#817 audit)
+Harness follow-ups from the review of PR #725 (2026-11-13), for the coordinator's next chore PR:
+- [ ] plugins.host.oop: a server_touch_counts scenario in test_plugin_hosting (real host, Fault{EventsDropped}/Fault{ParamUnmapped}) asserting touches_lost/touches_unmapped in the client's state block (#822 follow-up)
+- [ ] plugins.host.oop: reuse one TrackPluginCounts buffer in EngineControlServer instead of a vector per turn (#822 follow-up)
+- [ ] plugins.host.oop: show touches_lost / touches_unmapped in the UI (insert slot / track strip) (#822 follow-up)
+- [ ] ADR-0149: dated amendment 2026-11-15 (architect): a new session starts at the default Nudge preference (#819), not GRID; NudgeController is the single holder of the nudge value (#816)
+- [ ] ADR-0245 Consequences: state the merge-order rule (if it lands before ADR-0244, ADR-0244 renumbers to session 29 / window 24) (#824 follow-up)
+- [ ] flake: native_fet denormals CPU-timing ratio 1.40 vs bar 1.2 on the windows-latest runner (run 43697885449), passed on rerun with no change; make the measurement load-independent (fix-flaky-test), do not raise the bar
+- [ ] docs: insert_chain_runner.h end() comment and ADR-0012 §7.2 step 3 say the tick follows the last InsertChain node; now it runs once after the whole mix (#817)
+- [ ] engine tests: second bus chain on one bus refused; aux meter reset; opening an editor on a bus/Master insert at control/UI level (#817 follow-up)
+- [ ] engine: varispeed piecing may call InsertChainRunner::run() more than once per node per callback (begin() not gated on vs_on_, session.cpp:1326); prove with a counting-runner test (max_block 256, nframes 200, ratio 1.5) and fix (pre-existing)
+- [ ] model: locate_strip_slot switch needs a default for future StripKind values (#817)
+- [ ] session_files: kept_file_key folds case on Windows (or save() re-keys from the folder scan / fs::equivalent), so a session opened as "mix.sonora" over "Mix.sonora" does not lose its new MIDI sequence to clean(); regression in test_kept_file_key (#823 follow-up, Windows data-loss)
+- [ ] ci: build and run session_kept_file_key in the Windows Portable job so its _WIN32 separator cases actually run (#823 follow-up)
+- [ ] ui: session_path_problem measures the saver's longest path (Session File Backups/<name>.<stamp>-NNNNNN.sonora.tmp, root + 2*name + 57), or embed longPathAware in tools/windows-utf8.manifest, so accepted names can autosave and keep backups on Windows (#823 follow-up)
+- [ ] ui.workflow.preferences follow-up: an engine-app test that starts with an unusable stored record_folder and asserts the session is in the sessions folder and a Notice event says so (#827)
+- [ ] record folder: refuse a record folder whose parent is an unmounted static mount point (same st_dev as its parent's parent / not in the mount list), so takes never land under a mount point while the drive is unplugged (#827 follow-up)
+- [ ] Preferences record folder: when overridden by --sessions/--dir, say "until the engine starts without --sessions" (not "choose it again"); model the override in FakeEngineSettings (#827 follow-up)
+- [ ] Open panel: show the parent folder for sessions whose name appears in both the sessions and the record folder (#827 follow-up)
+- [ ] engine start: a record folder equal to the sessions folder is reported as in use, not kSettingsPendingRecordFolder (#827 follow-up)
+- [ ] ui.record.punch_loop: surface a refused transport.punch_selection (loop record on) sent before Record, and do not send the record when the punch was refused (#835)
+- [ ] ui.record.punch_loop: decide and test whether a punch range set by Record-over-selection is cleared when the take ends (#835)
+- [ ] ui.record.punch_loop: test that a bar-button record click and record_ready then play behave like the key path for selection-as-punch (#835)
+
+## Follow-ups (chore 2026-11-15 evening)
+
+- [ ] native.ai_analysis.key_vst3: the VST3 build of the Sonora Tuner follows the session key (param ids, normalised values) (#845)
+- [ ] native.ai_analysis.key_seed: seed a newly inserted tuner from the session key (#845)
+- [ ] native.ai_analysis.key_suggest: run `sonora-analyze key` on the selection and offer it in the Session Key dialog (#845)
+- [ ] ui: show the session key beside tempo/meter in the counter or transport (#845)
+- [ ] session.key sends whole SessionSettings: stale-snapshot overwrite, as tempo.edit does; send only the key (#845 review)
+- [ ] audio.device: drop to no-device on device loss in place instead of ending the engine (#852)
+- [ ] audio.device: re-read the kept round trip after a switch; announce AudioDevices when the list or reason changes; close retired JACK clients (#852 review)
+- [ ] audio.device: tests for refused-during-take and double-failure; runtime buffer change (#852 review)
+- [ ] ui kiosk: fall back to FakeEngine only on request, not when the engine socket is not live at start (ui/qt/src/main.cpp:501) (#851 review)
+- [ ] iso: tools/test-virtualcard-qemu.sh needs sonora.nogui now that the GUI is the default (#851 review)
+- [ ] logic.stem_split: split Main.qml and main.cpp by domain; a region-level context menu for "Split into stems" (#847)
+- [ ] time.pitch: key binding and command id for the Note Pitch panel (touches contracts/api); read_mono chunking (#858 review)
+- [ ] interchange: essence_lookup test for extra_dir ordering; copy_essence when from == to (#857 review)
+
+## Follow-ups (chore 2026-11-16)
+
+Done on 2026-11-15/16 (from the PR bodies):
+
+- [x] ui.track_input_selector: pick a track's input on the Edit header and the Mix strip (#865)
+- [x] ui.import_foreign_session: File > Import > Session (.ptx, .aaf, .omf, .mid), native file dialog, compact import sheet, readable failures (#895, #896)
+- [x] ptx import: missing audio pauses for Skip/Stop, searched by name and reported (#897); overlapping clips get a crossfade (#898)
+- [x] ptx import: stereo tracks fold into one 2-channel track, Pro Tools clip names (#904)
+- [x] ptx import: drop libptformat crossfade-misread clips by family ownership, listed in the report (#908, #909)
+- [x] aaf import: full mix (fader, pan, mute, solo, automation, clip gain lines, curves, stereo) and missing-media scan (#905)
+- [x] aaf import: source length from the copied file so clips draw waveforms (#910); Pro Tools stereo tracks fold into one 2-channel track (#911)
+- [x] engine.rate.switch: open a session at its own sample rate (ADR-0270, protocol 92), on a stock PipeWire (#899, #900)
+- [x] engine.track_capacity follow-ups (RT audit #903): loop change and locate never wait on 128 tracks, idle tracks cost ~nothing (#907)
+- [x] ui: notifications as toasts, bell + popover, condition chip; no full-width bars (#917)
+- [x] test(core): automatic delay compensation as a null test over every routing, ADR-0012 section 7.3 (#918)
+- [x] ui: Mix window scrolling, Fades dialog (Ctrl+F), Smart Tool crossfade drag (#913, #906)
+
+Open, from today's reviews:
+
+- [ ] session Hello carries the document track count explicitly (#903/#907 review)
+- [ ] a stale idle meter after a track goes idle (#903/#907 review)
+- [ ] gain ramp when a track returns from idle (#903/#907 review)
+- [ ] conformance test: exact input count (#903/#907 review)
+- [ ] test rig for the add-track-past-capacity refusal (#903/#907 review)
+- [ ] audio.device: a manual all-disconnected is overridden by housekeeping (#912 review)
+- [ ] audio.device: playback_device is never set; wire the #887 chooser (#912 review)
+- [ ] audio.device: a notice for the HDMI fallback (#912 review)
+- [ ] ui: per-track applied compensation shown in the UI (needs a state_block amendment to its owner) (#918)
+- [ ] engine: low-latency input monitoring, ADR-0012 section 1.5 (#918)
+- [ ] native saturator/tape/tube: "off" aliasing (#919 review)
+- [ ] native limiter: instant sample-peak only (#919 review)
+- [ ] ui: create a VCA or folder from Ctrl-picked tracks (#914 review)
+- [ ] ui: Move Up/Down moves the whole selection (#914 review)
+- [ ] ui: the Groups list open state is saved (#914 review)
+- [ ] ptx import: post the libptformat upstream issue (draft in #909); waits on the owner; then update the libptformat pin and the same-start flag stops firing
+- [ ] plugins.response-graphs slice A: engine/analysis data for the response graphs (planning/plans/plugins.response-graphs.md, #921, ADR-0272)
+- [ ] plugins.response-graphs slice B: wire and state for the graph data (same plan)
+- [ ] plugins.response-graphs slice C: the views, from the spec and mockups of #922 (same plan)
+- [ ] plugins.response-graphs slice D: native editors show the live graphs, with screenshots (same plan)
+- [ ] ui: StemSplitDialog prints null property errors at startup
+- [ ] ui_comping: test_comping.cpp:577 is red; find the cause (not "fix" the check)
+- [ ] ui_tracks: test_tracks.cpp:293 is red; find the cause (not "fix" the check)
+- [ ] ui: a manual "Combine to stereo" command for two mono tracks (the owner may want it)
+- [ ] engine.rate.switch: clear a stale clock.force-rate when the engine starts; split engine/app/src/main.cpp and ui/qt/src/session_model.h in their own refactor PR (#899)
+- [ ] ui.import_foreign_session: per-file progress for .ptx media copy and a cancel for the worker (the library has no cancel hook) (#895)
+- [ ] ptx import: pair `X L` / `X R` names; playlist, volume and pan need AAF (#904)
+
+## Follow-ups (chore 2026-11-17)
+
+Done on 2026-11-16/17 (from the PR bodies):
+
+- [x] contract: bounce source, MP3 words, ADR-0263, protocol 90 (#882)
+- [x] ui.bounce_sources_mp3: bounce any source (main, bus, tracks), one file each, MP3 CBR/VBR (#886)
+- [x] contracts: direct hardware outputs, RouteToHardware, ADR-0265, protocol 91, format 30 (#884)
+- [x] routing.direct_hardware_outputs: tracks and buses route to any device output, engine and UI (#887)
+- [x] routing: a track on a mono sub-path of Main's outputs (Out 1 / Out 2) goes through Main (ADR-0265 amendment) (#920)
+- [x] ui.compact_toolbar: one 36 px icon toolbar replaces the transport and edit bars (#880)
+- [x] ui.usability_pass_1 so far: toolbar text edit modes and one status line (#891), Edit header (#892), dialogs Bounce, New Tracks, Preferences, inserts (#890), Mix strip sections (#931, replaces #893)
+- [x] ui: track selection by name, New Group dialog (Ctrl+G), Groups list, group send/submix, track drag reorder (#914)
+- [x] ui: track header In and Out, playlist as a menu (#876)
+- [x] ui.plugin_picker_filter_groups: insert picker shows plugins that fit the slot, grouped by category (#864)
+- [x] time.pitch.rest: pitch.edit command and pitched-region enable (#873)
+- [x] mixassist.workflow.rest: bus chains become AddInsert plan steps (#878)
+- [x] logic.loop_browser: loop browser with tempo-following preview (#885); Insert Loop stretches to session tempo (#930, #933)
+- [x] plugins.response-graphs slice A: contract, ADR-0272 (#924)
+- [x] plugins: every native processor's default reports 0 samples of latency (#919)
+- [x] stereo fold: any L/R marker in track names, clip edges up to 32 samples apart, AAF and ptx (#916)
+- [x] jack: engine outputs connect to the playback device in channel order (#912); startup grace before the stall watch (#929)
+- [x] plugins/format: bundle driver --state-param; eq and opto no longer waive the reset check (#926)
+- [x] drivers.sync.ltc.rest, engine part: LTC channel tap, sync runner, sync.ltc.set and the Sync window, protocol 79 (#855); the hardware line is below
+- [x] interchange.sessions.ptx.rest docs: ADR-0278 and libptformat packaging notes (#932)
+- [x] harness: the orchestrator daemon runs natively on Linux (#927); fix main red on Windows folder picker (#928)
+
+Open, from the PR bodies:
+
+- [ ] LTC on a UMC1820: decode/lock on an input, generated LTC read by an external reader, input-to-tick latency measured (ADR-0124 Unverified; drivers.sync.ltc.rest hardware part, #855)
+- [ ] ltc: default the Sync window's rate to the session's timecode rate (#855)
+- [ ] ltc: persist the LTC settings (Preferences or session) across engine restarts (#855)
+- [ ] ltc: compensate the chase for input ring age (#855)
+- [ ] routing.direct_hardware_outputs: engine/app passes the backend's port names into `Options::output_names`; SwitchableBackend::report() fills `output_names` on a device change (until then the UI shows "Out N") (#884)
+- [ ] ui: Bounce "Import into session" needs a small contract PR (wire field and engine path) (#890)
+- [ ] ui: Aux Output reads "Master" (engine label) instead of "Main" (#890)
+- [ ] ui: Edit header all-stereo 48-track frame is 19.1 ms, over a 60 Hz budget; add a peak cache or lane cull (#892)
+- [ ] ui: test_edit_header stereo scene needs a way to make a stereo track with regions (#892)
+- [ ] interchange.sessions.ptx.rest: pin libptformat hash (TODO in ADR-0278), file the upstream issue, GPL licence fit; waits on the owner (#932)
+- [ ] interchange/ptx/README says libptformat decodes Pro Tools 5 to 7 era files; the ADR matrix says 5 to 8; align (#932)
+- [ ] logic.loop_browser: real-engine stretch end to end, sha256 re-download of loop content, plan file planning/plans/logic.loop_browser.rest.md absent (#930, #933)
+- [ ] logic.loop_browser: refusal notice prefixes the text (verbatim substring) (#930)

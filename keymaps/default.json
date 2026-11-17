@@ -1,6 +1,6 @@
 {
   "name": "Default",
-  "comment": "Sonora's own keys, for when no profile is chosen: the terminal and the Qt window both start on it, and both repair a profile that cannot arm, record, stop or quit from it (keymaps/README.md). Space starts a take or stops it, 1 to 8 arm a track, A arms every track, Q leaves the interface. Compiled into ui/keymap as built_in_default(), which test_keymap holds equal to this file.",
+  "comment": "Sonora's own keys, for when no profile is chosen: the terminal and the Qt window both start on it, and both repair a profile that cannot arm, record, stop or quit from it (keymaps/README.md). Space starts a take or stops it, 1 to 8 arm a track, A arms every track, Ctrl+G groups the selected tracks, Q leaves the interface. Compiled into ui/keymap as built_in_default(), which test_keymap holds equal to this file.",
   "bindings": {
     "space": "transport.toggle_record",
     "1": { "command": "track.toggle_arm", "target": 1 },
@@ -12,6 +12,9 @@
     "7": { "command": "track.toggle_arm", "target": 7 },
     "8": { "command": "track.toggle_arm", "target": 8 },
     "a": "track.arm_all",
+    "ctrl+g": "group.new",
+    "ctrl+alt+shift+up": { "command": "track.move_up", "origin": "sonora" },
+    "ctrl+alt+shift+down": { "command": "track.move_down", "origin": "sonora" },
     "q": "app.quit"
   }
 }

@@ -10,10 +10,11 @@ lists every feature id the daemon has.
 whose remainder may be opened are now listed apart, with the PRs that
 merged the earlier parts (remainder.py).
 """
-from . import queueimport, remainder
+from . import queueimport, remainder, remainder_park
 
 WAKE_PREFIX = "wake-lead-pool_under_floor-"
 MAX_ROWS = 15
+PARKED_TEXT = 300
 
 
 def track_of(wake_id):
@@ -38,9 +39,10 @@ def continuable(store, track=None):
     rows = remainder.continuable(store, track)
     if not rows:
         return ""
-    lines = [f"- {r['root']} ({r['track']}, merged as "
-             f"{', '.join('#%d' % p for p in r['prs']) or 'PR unknown'}): "
-             f"propose feature {r['next']}" for r in rows[:MAX_ROWS]]
+    lines = [f"- {r['root']} ({r['track']}, "
+             + (f"merged as {', '.join('#%d' % p for p in r['prs'])}"
+                if r["prs"] else "closed partial, no PR")
+             + f"): propose feature {r['next']}" for r in rows[:MAX_ROWS]]
     more = len(rows) - MAX_ROWS
     if more > 0:
         lines.append(f"- ... and {more} more")
@@ -63,12 +65,16 @@ def out_of_scope():
 
 
 def parked(store, track=None):
-    ids = remainder.parked(store, track)
-    if not ids:
+    rows = remainder_park.rows(store, track)
+    if not rows:
         return ""
+    lines = [f"- {root}: {left[:PARKED_TEXT] or 'no note'}"
+             for root, left in rows[:MAX_ROWS]]
     return ("Parked for a hardware run (owner 2026-11-13: hardware-only "
             "validations wait until the product is complete; do not "
-            "propose them or their remainder): " + ", ".join(sorted(ids)))
+            "propose them or their remainder; a later merge on the same "
+            "item re-plans them). What each said is left:\n"
+            + "\n".join(lines))
 
 
 def text(store, wake_id=None):

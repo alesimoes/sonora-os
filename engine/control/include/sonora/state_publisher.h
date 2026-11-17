@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "sonora/api/state_block.h"
+#include "sonora/bus_state_table.h"
 
 namespace sonora {
 
@@ -67,6 +68,10 @@ public:
     void set_insert_flags(uint32_t track, uint32_t slot, uint32_t flags);
     // InsertState::work_refused: only rises while the slot holds one insert.
     void set_insert_work_refused(uint32_t track, uint32_t slot, uint32_t count);
+    // Layout 9: InsertState::touches_unmapped and TrackState::touches_lost,
+    // which only rise while the session stays open.
+    void set_insert_touches_unmapped(uint32_t track, uint32_t slot, uint32_t count);
+    void set_track_touches_lost(uint32_t track, uint32_t count);
     // The playing plan's delay compensation and each track's chain latency
     // (ADR-0012 §7.3), reported honestly: a non-zero shortfall is red.
     void set_compensation(uint32_t frames, uint32_t shortfall_frames);
@@ -79,6 +84,10 @@ public:
     // The control thread's record-ready after each command and session
     // open: kTransportRecordReady.
     void set_record_ready(bool on) { record_ready_.store(on, std::memory_order_relaxed); }
+
+    // The aux returns and the Master's chain (ADR-0244): set from the
+    // control thread, as the per-track words above are.
+    BusStateTable& buses() { return buses_; }
 
     uint64_t period_ns() const { return period_ns_; }
     uint64_t publishes() const { return publishes_.load(std::memory_order_relaxed); }
@@ -97,6 +106,8 @@ private:
     std::unique_ptr<std::atomic<bool>[]> input_connected_;
     std::unique_ptr<std::atomic<uint32_t>[]> insert_flags_;   // track * kInsertSlots + slot
     std::unique_ptr<std::atomic<uint32_t>[]> insert_work_refused_;  // the same index
+    std::unique_ptr<std::atomic<uint32_t>[]> insert_touches_unmapped_;  // the same index
+    std::unique_ptr<std::atomic<uint32_t>[]> track_touches_lost_;
     std::unique_ptr<std::atomic<uint32_t>[]> track_latency_;
     std::unique_ptr<std::atomic<uint32_t>[]> track_shortfall_;
     std::atomic<uint32_t> compensation_{0};
@@ -111,6 +122,10 @@ private:
     std::vector<uint32_t> clips_;
     std::vector<api::MeterFields> meters_;   // tracks, then the master
     std::vector<uint64_t> nonfinite_seen_;   // the same order
+    BusStateTable buses_;
+    std::vector<api::BusFields> bus_fields_;   // per engine bus
+    std::vector<float> aux_peaks_;             // bus * kPostPeakSides + side
+    std::vector<uint64_t> aux_nonfinite_seen_;
 
     std::atomic<bool> stop_{false};
     std::atomic<uint64_t> publishes_{0};

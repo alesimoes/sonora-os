@@ -552,10 +552,15 @@ int main(int argc, char** argv) {
     CHECK(model.transportText() == QStringLiteral("NO ENGINE"));
     CHECK(!model.recording());
     CHECK(model.clockText().startsWith(QStringLiteral("--")));
-    // ...and the over that happened before is still latched.
+    // ...and the over that happened before is still latched. Read in the Mix
+    // window, whose meters were fed it: the Edit window's lanes on screen
+    // depend on the height the bar leaves them, and its channel-9 lane (when
+    // it fits) was never fed.
+    session.setWindow(QStringLiteral("mix"));
     for (MeterItem* m : visible_meters(view)) {
         if (m->channel() == 9) CHECK(m->ballistics().over);
     }
+    session.setWindow(QStringLiteral("edit"));
 
     // --- why the link is down leads the banner, over a gone engine's last
     // alert (ui BACKLOG Track 3 item 6) ---
@@ -570,8 +575,9 @@ int main(int argc, char** argv) {
     CHECK(banner_text->property("text").toString().startsWith(model.linkErrorText()));
     CHECK(banner_text->property("text").toString().contains(QStringLiteral("Meters show no data")));
     CHECK(!banner_text->property("text").toString().contains(QStringLiteral("audio server")));
-    // Two lines at 1280 px, and the banner grows to hold them.
-    CHECK(banner->height() > 26);
+    // The chip is short; its detail holds the whole reason, wrapped, not cut.
+    CHECK(banner_text->property("lineCount").toInt() > 1);
+    CHECK(!banner_text->property("truncated").toBool());
 
     engine.alive = true;
     engine.peaks[0] = 0.25f;

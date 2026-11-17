@@ -501,6 +501,14 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    "vca_mix"; 18 and 19 are other work's.
 // 21 (ADR-0058, side-chain keys): an insert carries "key_bus" (0: none), and
 //    the operation codec has SetInsertKey.
-constexpr std::int64_t kWindowFormat = 21;
+// 22 (ADR-0244, aux and Master inserts): an aux bus carries "inserts", the
+//    edit state "master_inserts".
+// 23 (ADR-0245, record safe): each track mix carries
+//    record_safe.
+// 24 (ADR-0247, session key): the settings carry "key" when the session has
+//    one.
+// 25 (ADR-0273, direct hardware outputs): an aux bus carries
+//    "hardware_width" and "implicit".
+constexpr std::int64_t kWindowFormat = 25;
 
 }  // namespace sonora::model::codec

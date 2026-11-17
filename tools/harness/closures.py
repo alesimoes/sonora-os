@@ -14,6 +14,8 @@ chore PR, which reads that report.
 import json
 import os
 
+from . import catalogue
+
 DOC_DIRS = ("brain/", "planning/", "docs/")
 BATCH_EVERY_S = 4 * 3600
 RETRY_S = 900
@@ -61,17 +63,31 @@ def record(store, f, ts, wt, files, now):
              "summary": (ready.get("summary") or "").strip(),
              "followups": ready.get("followups") or [],
              "unverified": ready.get("unverified") or [],
+             "open_parts": ready.get("open_parts") or [],
              "files": _carried(wt, files)}
     store.set_meta(KEY, json.dumps(pending(store) + [entry]))
     return entry
 
 
+def _annotate(store, fid, item, verdict):
+    rows = pending(store)
+    for e in rows:
+        if e["id"] == fid:
+            e.update(item=item, verdict=verdict)
+    store.set_meta(KEY, json.dumps(rows))
+
+
 def route(o, f, ts, wt, branch, now):
-    """True when feature `f` was a closure: recorded and closed, no PR."""
+    """True when feature `f` was a closure: recorded and closed, no PR.
+    Checked against the progress item on main (catalogue.py): one that does
+    not cite the open item, or names open parts, leaves f partial."""
     files = o.forge.changed_files(None, branch)
     if not closure_only(files):
         return False
-    record(o.store, f, ts, wt, files, now)
+    e = record(o.store, f, ts, wt, files, now)
+    _annotate(o.store, f["id"], *catalogue.judge_closure(
+        o, f, " ".join([e["summary"], *map(str, e["followups"])]),
+        e["open_parts"]))
     note = "closure recorded; no PR (batched in the closures PR)"
     o.store.advance_feature(f["id"], "closed", note=note)
     for x in ts:
@@ -87,6 +103,10 @@ def report(entries):
     for e in entries:
         lines.append(f"## {e['id']}")
         lines.append(f"- Evidence: {e['evidence'] or 'none recorded'}")
+        if e.get("verdict"):
+            lines.append(f"- Progress item: {e.get('item') or '-'} "
+                         f"({e['verdict']})")
+        lines += [f"- Open part: {x}" for x in e.get("open_parts") or ()]
         lines.append(f"- {e['summary'] or 'no summary'}")
         lines += [f"- Follow-up: {x}" for x in e["followups"]]
         lines += [f"- Unverified: {x}" for x in e["unverified"]]

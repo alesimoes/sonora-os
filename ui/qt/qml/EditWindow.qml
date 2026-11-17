@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Edit window: toolbar, rulers, track headers, and the timeline.
+// The Edit window: rulers, track headers, and the timeline.
 // The timeline and rulers are scene-graph items (Sonora.Timeline,
 // Sonora.Ruler); the headers are ordinary controls, which is what they are.
 // Every gesture goes to SessionModel, and every button sends the command its
@@ -15,6 +15,25 @@ Item {
     required property SessionModel session
     // The solo button's modifier clicks; null where they are not wired.
     property MixModel mixer: null
+    // The inputs the audio tracks record from (IoSetupModel); null where it
+    // is not wired, which draws no input buttons.
+    property IoSetupModel io: null
+    // Where each track's fader feeds (SendModel); null draws no Out buttons.
+    property SendModel sends: null
+    property InsertModel inserts: null
+    // The Header chips of the track list (TrackViewModel): bits 1 I/O, 2 Inserts,
+    // 4 Sends, 8 Fader; I/O alone where the model is not wired.
+    readonly property int headerViews: typeof trackViews !== "undefined" && trackViews !== null
+                                       ? trackViews.headerViews : 1
+    // Ruler scale for the roll drag. SessionModel does not expose the view's
+    // frames-per-pixel yet, so this is the area's default, not the zoom.
+    property real rollPixelsPerSecond: 100
+    // The transport's loop and punch ranges, drawn on the rulers; null where
+    // the transport is not wired, which draws neither band.
+    property var transport: null
+    // The shell sets `rollDrag` as a context property; a host without it (a
+    // test view) gets null, and the ruler's Option-drag is then inert.
+    readonly property var rollMaths: typeof rollDrag !== "undefined" ? rollDrag : null
     // A track header was right-clicked: the window draws the Track menu there.
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
@@ -26,154 +45,29 @@ Item {
         const r = session.trackRows[index]
         return r !== undefined ? r.top : index * session.trackHeight
     }
-
-    // --- toolbar --------------------------------------------------------------
-    Rectangle {
-        id: toolbar
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: Theme.toolbarHeight
-        color: Theme.panel
-        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.borderSubtle }
-
-        Row {
-            id: toolRow
-            anchors { left: parent.left; leftMargin: Theme.space4; verticalCenter: parent.verticalCenter }
-            spacing: Theme.space4
-
-            // Edit modes, in the order an engineer's F1-F4 reach them.
-            Row {
-                spacing: 2
-                Repeater {
-                    model: [["Shuffle", "edit.mode.shuffle"], ["Spot", "edit.mode.spot"],
-                            ["Slip", "edit.mode.slip"], ["Grid", "edit.mode.grid"]]
-                    SButton {
-                        required property var modelData
-                        text: modelData[0]
-                        implicitWidth: 54
-                        active: edit.session.editMode === modelData[0]
-                        onClicked: edit.shell.invoke(modelData[1], -1)
-                    }
-                }
-            }
-            Row {
-                spacing: 2
-                Repeater {
-                    model: [["Smart", "tool.smart"], ["Trim", "tool.trim"],
-                            ["Select", "tool.select"], ["Grab", "tool.grab"], ["Pencil", "tool.pencil"]]
-                    SButton {
-                        required property var modelData
-                        text: modelData[0]
-                        implicitWidth: 50
-                        active: edit.session.tool === modelData[0]
-                        onClicked: edit.shell.invoke(modelData[1], -1)
-                    }
-                }
-            }
-            Row {
-                spacing: Theme.space1
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "GRID"
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption; letterSpacing: 0.6 }
-                }
-                SButton {
-                    text: edit.session.gridValue
-                    implicitWidth: 52
-                    bold: false
-                    onClicked: edit.session.cycleGrid()
-                }
-            }
-            // The shapes the no-dialog fade keys make, shown because a key
-            // that makes an unseen shape would be guessing on the operator's
-            // behalf. Laid out as the selection fields are, a caption over
-            // its value, to keep the toolbar to one width at 1280 px; a
-            // click on the value picks the next shape.
-            Row {
-                spacing: Theme.space3
-                Repeater {
-                    model: [["FADE", "fadeShape"], ["X-FADE", "crossfadeShape"]]
-                    Column {
-                        id: shapeField
-                        required property var modelData
-                        width: 66   // the longest shape's name, so a click moves nothing beside it
-                        objectName: modelData[1]
-                        Text {
-                            text: shapeField.modelData[0]
-                            color: Theme.textTertiary
-                            font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
-                        }
-                        Text {
-                            text: shapeField.modelData[1] === "fadeShape" ? edit.session.fadeShape
-                                                                          : edit.session.crossfadeShape
-                            color: shapeArea.containsMouse ? Theme.accent : Theme.text
-                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; underline: shapeArea.containsMouse }
-                            MouseArea {
-                                id: shapeArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: shapeField.modelData[1] === "fadeShape"
-                                           ? edit.session.cycleFadeShape()
-                                           : edit.session.cycleCrossfadeShape()
-                            }
-                        }
-                    }
-                }
-            }
-            Row {
-                spacing: 2
-                SButton { text: "−"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
-                SButton { text: "+"; implicitWidth: 28; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    leftPadding: Theme.space2
-                    text: edit.session.zoomText
-                    color: Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                }
-            }
-            Row {
-                spacing: Theme.space3
-                Repeater {
-                    model: [["START", edit.session.selectionStart], ["END", edit.session.selectionEnd],
-                            ["LENGTH", edit.session.selectionLength]]
-                    Column {
-                        required property var modelData
-                        Text {
-                            text: modelData[0]
-                            color: Theme.textTertiary
-                            font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
-                        }
-                        Text {
-                            text: modelData[1]
-                            color: Theme.text
-                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                        }
-                    }
-                }
-            }
+    // The row a name dragged to content height `y` lands before: the first
+    // shown row whose middle is below it, or the track count (the bottom).
+    function dropRow(y) {
+        const n = session.trackCount
+        for (let i = 0; i < n; ++i) {
+            const r = session.trackRows[i] || ({})
+            if (r.hidden === true) continue
+            const h = r.height !== undefined ? r.height : session.trackHeight
+            if (y < rowTop(i) + h / 2) return i
         }
-        // Elided rather than drawn under the selection fields when the
-        // window is narrow.
-        Text {
-            objectName: "sessionName"
-            anchors {
-                left: toolRow.right; leftMargin: Theme.space4
-                right: parent.right; rightMargin: Theme.space4
-                verticalCenter: parent.verticalCenter
-            }
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideMiddle
-            text: edit.session.sessionName
-            color: edit.session.synthetic ? Theme.caution : Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
-        }
+        return n
     }
+    function rowBottom(index) {
+        const r = session.trackRows[index] || ({})
+        return rowTop(index) + (r.height !== undefined ? r.height : session.trackHeight)
+    }
+    // Where a name drag would drop, -1 when none is under way.
+    property int dropBefore: -1
 
     // --- rulers ---------------------------------------------------------------
     Column {
         id: rulers
-        anchors { left: parent.left; right: parent.right; top: toolbar.bottom }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         Repeater {
             model: ["Timecode", "Bars|Beats", "Min:Secs"]
             Item {
@@ -201,6 +95,34 @@ Item {
                     session: edit.session
                     format: index
                     MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
+                    // Loop (neutral) and punch (record colour) ranges, hidden when unset.
+                    Rectangle {
+                        objectName: "loopBand" + index
+                        visible: edit.transport !== null && edit.transport.loopSet
+                        x: visible ? edit.transport.loopStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.loopEndSeconds - edit.transport.loopStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.bottom: parent.bottom
+                        color: Theme.textSecondary
+                        opacity: 0.8
+                    }
+                    Rectangle {
+                        objectName: "punchBand" + index
+                        visible: edit.transport !== null && edit.transport.punchSet
+                        x: visible ? edit.transport.punchStartSeconds * edit.rollPixelsPerSecond : 0
+                        width: visible ? (edit.transport.punchEndSeconds - edit.transport.punchStartSeconds) * edit.rollPixelsPerSecond : 0
+                        height: 4
+                        anchors.top: parent.top
+                        color: Theme.record
+                        opacity: 0.8
+                    }
+                    // Option-drag sets pre/post-roll; plain press falls through above.
+                    RollDragArea {
+                        anchors.fill: parent
+                        session: edit.session
+                        maths: edit.rollMaths
+                        pixelsPerSecond: edit.rollPixelsPerSecond
+                    }
                 }
             }
         }
@@ -430,197 +352,40 @@ Item {
         anchors { left: parent.left; right: parent.right; top: rulers.bottom; bottom: samplePanel.top }
         clip: true
 
+        // A new session starts with no tracks (session.empty_default); say
+        // how to make one instead of showing a blank pane.
+        Text {
+            objectName: "editEmptyState"
+            anchors.centerIn: parent
+            z: 2
+            visible: edit.session.trackNames.length === 0
+            text: "No tracks — Track > New… (Ctrl+Shift+N)"
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+        }
+
         // Headers scroll with the lanes, by the same offset.
         Item {
             id: headers
             width: Theme.trackHeaderWidth
             height: parent.height
             clip: true
+            // The drop line of a name drag, over the rows.
+            Rectangle {
+                objectName: "trackDropLine"
+                z: 200
+                visible: edit.dropBefore >= 0
+                width: parent.width; height: 2
+                color: Theme.accent
+                y: (edit.dropBefore >= edit.session.trackCount
+                    ? (edit.session.trackCount > 0 ? edit.rowBottom(edit.session.trackCount - 1) : 0)
+                    : edit.rowTop(Math.max(edit.dropBefore, 0))) - edit.session.scrollY - 1
+            }
             Repeater {
                 model: edit.session.trackNames
-                Rectangle {
-                    id: header
-                    objectName: "trackHeader" + index
-                    required property int index
-                    required property string modelData
-                    readonly property bool selected: edit.session.selectedTracks.indexOf(index) >= 0
-                    readonly property var row: edit.session.trackRows[index] || ({})
-                    readonly property bool armed: edit.shell.engineAlive && edit.shell.armed[index] === true
-                    y: edit.rowTop(index) - edit.session.scrollY
-                    width: headers.width
-                    // Its own height, and none when hidden (ADR-0106).
-                    height: row.height !== undefined ? row.height : edit.session.trackHeight
-                    visible: row.hidden !== true && y + height >= 0 && y <= headers.height
-                    color: selected ? Theme.raised : Theme.panel
-                    z: headerAutoMode.open ? 100 : 0
-
-                    // Right-click, as Pro Tools' track name menu: the track
-                    // is selected and the Track menu acts on it.
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: (mouse) => {
-                            edit.session.selectTrack(header.index)
-                            if (mouse.button === Qt.RightButton) {
-                                const p = mapToItem(null, mouse.x, mouse.y)
-                                edit.trackMenuRequested(p.x, p.y)
-                            }
-                        }
-                        // Pro Tools: a double-click on the name renames the track.
-                        onDoubleClicked: (mouse) => {
-                            if (mouse.button === Qt.LeftButton &&
-                                mouse.y <= headerName.y + headerName.height + Theme.space1 &&
-                                mouse.x <= headerName.x + headerName.width)
-                                edit.shell.invoke("track.rename", header.index)
-                        }
-                    }
-                    // The track's colour, as its regions wear it; a click
-                    // opens the palette on it.
-                    Rectangle {
-                        objectName: "trackColour" + header.index
-                        width: 3; height: parent.height - 2
-                        color: Theme.paletteColour(edit.session.trackColours[header.index] || 0)
-                        MouseArea {
-                            width: 10; height: parent.height
-                            onClicked: {
-                                edit.session.selectTrack(header.index)
-                                edit.shell.invoke("track.colour", header.index)
-                            }
-                        }
-                    }
-                    Rectangle {
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                        height: 1; color: Theme.borderSubtle
-                    }
-                    Rectangle {
-                        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                        width: 1; color: Theme.borderSubtle
-                    }
-                    Text {
-                        id: headerName
-                        x: Theme.space3; y: Theme.space2
-                        // Narrower where the takes button needs the room.
-                        width: (parent.width - 2 * Theme.space3 - 14) * ((header.row.takes || 0) > 0 ? 0.34 : 0.45)
-                        elide: Text.ElideRight
-                        text: header.modelData
-                        color: header.selected ? Theme.text : Theme.textSecondary
-                        font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
-                    }
-                    // The disclosure triangle: this track's automation lanes
-                    // (ADR-0027), a lane for each parameter the model
-                    // automates, shown under the row.
-                    SButton {
-                        objectName: "autolanes" + header.index
-                        visible: header.row.canShow === true
-                        x: parent.width - Theme.space3 - 14 - 20
-                        y: Theme.space2 - 2
-                        implicitWidth: 20; implicitHeight: 20
-                        fontPx: Theme.textCaption
-                        active: header.row.shown === true
-                        text: header.row.shown === true ? "▾" : "▸"
-                        onClicked: edit.session.toggleAutolanes(header.index)
-                    }
-                    // Pro Tools' playlist selector: the active playlist's
-                    // name; a click opens the playlist menu on this track.
-                    SButton {
-                        id: playlistSelector
-                        objectName: "playlistSelector" + header.index
-                        x: headerName.x + headerName.width + Theme.space1
-                        y: Theme.space2 - 2
-                        width: parent.width - x - Theme.space3 - 14 - 24 -
-                               ((header.row.takes || 0) > 0 ? 32 : 0)
-                        implicitHeight: 20
-                        bold: false
-                        fontPx: Theme.textCaption
-                        alignLeft: true
-                        text: (edit.session.playlistNames[header.index] || "") + "  \u25BE"
-                        onClicked: {
-                            edit.session.selectTrack(header.index)
-                            const p = mapToItem(null, 0, height)
-                            edit.playlistMenuRequested(header.index, p.x, p.y)
-                        }
-                    }
-                    // The track's other playlists, the takes of a comp: a click
-                    // shows them as lanes under the track (ADR-0031, ADR-0049).
-                    // Only where there are takes, so a track without any keeps
-                    // its header as it was.
-                    SButton {
-                        objectName: "takes" + header.index
-                        visible: (header.row.takes || 0) > 0
-                        x: playlistSelector.x + playlistSelector.width + Theme.space1
-                        y: Theme.space2 - 2
-                        implicitWidth: 28; implicitHeight: 20
-                        fontPx: Theme.textCaption
-                        active: header.row.lanesShown === true
-                        text: "\u2261 " + (header.row.takes || 0)
-                        onClicked: edit.shell.invoke("comp.toggle_lanes", header.index)
-                    }
-                    Row {
-                        x: Theme.space3
-                        anchors { bottom: parent.bottom; bottomMargin: Theme.space2 }
-                        spacing: Theme.space1
-                        SButton {
-                            text: "R"; implicitWidth: 24; implicitHeight: 20
-                            objectName: "arm" + header.index
-                            active: header.armed
-                            activeColour: Theme.record
-                            available: edit.shell.engineAlive
-                            onClicked: (m) => edit.shell.armClick(header.index, m.modifiers,
-                                                                  edit.session.selectedTracksFor(header.index))
-                        }
-                        SButton {
-                            text: "I"; implicitWidth: 24; implicitHeight: 20
-                            objectName: "editInput" + header.index
-                            active: edit.session.inputMonitors[header.index] === true
-                            activeColour: Theme.input
-                            onClicked: (m) => edit.session.inputClick(header.index, m.modifiers)
-                        }
-                        SoloButton {
-                            implicitWidth: 24; implicitHeight: 20
-                            soloed: edit.session.solos[header.index] === true
-                            safe: edit.session.soloSafes[header.index] === true
-                            padlockName: "editSoloSafe" + header.index
-                            objectName: "editSolo" + header.index
-                            onClicked: (m) => {
-                                if (edit.mixer === null || !edit.mixer.soloClick(header.index, m.modifiers))
-                                    edit.shell.invoke("track.toggle_solo", header.index)
-                            }
-                        }
-                        SButton {
-                            text: "M"; implicitWidth: 24; implicitHeight: 20
-                            active: edit.session.mutes[header.index] === true
-                            activeColour: Theme.mute
-                            onClicked: edit.shell.invoke("track.toggle_mute", header.index)
-                        }
-                        // The automation mode, as on the Mix strip, so a lane
-                        // can be armed to write without leaving the Edit window.
-                        AutomationModeButton {
-                            id: headerAutoMode
-                            objectName: "editAutoMode" + header.index
-                            visible: edit.mixer !== null
-                            width: 38; height: 20
-                            shell: edit.shell
-                            mixer: edit.mixer
-                            track: header.index
-                            mode: header.index < edit.session.automationModes.length
-                                  ? edit.session.automationModes[header.index] : "Read"
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            leftPadding: Theme.space1
-                            // No unit: the automation selector took its room.
-                            text: edit.session.gainText(edit.session.gains[header.index] || 0)
-                            color: header.selected ? Theme.textSecondary : Theme.textTertiary
-                            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
-                        }
-                    }
-                    Meter {
-                        objectName: "editMeter" + header.index
-                        source: edit.shell
-                        channel: header.index
-                        anchors { right: parent.right; rightMargin: Theme.space2; top: parent.top; bottom: parent.bottom; margins: Theme.space1 }
-                        width: 6
-                    }
+                TrackHeader {
+                    owner: edit
+                    onInputPickRequested: (at, r) => inputPickerHost.item.open(at, r)
                 }
             }
         }
@@ -788,12 +553,35 @@ Item {
         readonly property var views: typeof trackViews !== "undefined" ? trackViews : null
         active: views !== null
         x: edit.width - 380
-        y: Theme.toolbarHeight + Theme.space6
+        y: Theme.space6
         z: 9
         sourceComponent: TrackListWindow {
             objectName: "trackListWindow"
             views: trackListLoader.views
+            session: edit.session
+            shell: edit.shell
             mover: trackListLoader
         }
+    }
+
+    // The inputs an audio track records from, under the header's button.
+    Loader {
+        id: inputPickerHost
+        objectName: "editInputPickerHost"
+        anchors.fill: parent
+        z: 50
+        active: edit.io !== null
+        sourceComponent: InputPicker { io: edit.io; notice: true }
+    }
+
+    // The bus an Out button picks, as in the Mix window.
+    // Loaded only while open, so the Mix window's chooser (same item names)
+    // is the only one there is the rest of the time.
+    Loader {
+        objectName: "editSendChooserHost"
+        anchors.fill: parent
+        z: 51
+        active: edit.visible && edit.sends !== null && edit.sends.chooserOpen
+        sourceComponent: SendChooser { sends: edit.sends }
     }
 }

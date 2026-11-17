@@ -36,6 +36,7 @@ An audio appliance has hard constraints that settle most arguments:
 - Losing a take is the worst outcome in the product. Prefer designs that fail
   loudly at start-up over designs that degrade silently while recording.
 - The image must boot the same way every time on hardware we have never seen.
+- Portability: a neutral module takes no platform header, macro or OS path: ADR-0008 section 1; platform code goes to an edge module through a seam.
 
 Name the alternative you rejected and why. An ADR that presents one option has
 not recorded a decision.
@@ -92,3 +93,11 @@ that touches only `brain/`, `planning/`, `docs/` or `*.md`, records it in its
 pending-closures list and opens no PR; one batched closures PR (at most every
 few hours) carries every closure together with the coordinator's BACKLOG and
 progress ticks. Never edit BACKLOG or progress yourself.
+
+The daemon checks every closure against the item in `planning/progress.json`
+on main (`tools/progress.sh get ID`). Cite the item id in `summary` and list
+in `open_parts` each part the item still names that you leave open (`[]` when
+none). A closure that does not cite an open item, or that lists open parts,
+leaves the feature partial and its remainder is planned. An empty plan
+(`"tasks": []`) carries `"closure": {"item": ID, "open_parts": []}` the same
+way; one that leaves an open item uncited or lists open parts is rejected.

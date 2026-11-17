@@ -19,9 +19,20 @@ Rectangle {
     required property IoSetupModel io
     property Item mover: win
     // The track row whose input list is open; -1: none.
-    property int picking: -1
     // The output path whose pair list is open; -1: none.
     property int pathPicking: -1
+    // "input", "output", "bus" or "main": the tab shown.
+    property string tab: "input"
+    // The first start of `width` no other path or the Master plays on, else the first.
+    function newPath(width) {
+        for (let i = 0; i < io.pairs.length; ++i) {
+            if (io.pairs[i].width === width && io.pairs[i].by.length === 0) {
+                io.addPathWidth("", io.pairs[i].pair, width)
+                return
+            }
+        }
+        io.addPathWidth("", 0, width)
+    }
     readonly property int rowHeight: 24
     readonly property int listRows: 18
 
@@ -31,9 +42,9 @@ Rectangle {
     color: Theme.panel
     border.color: Theme.borderStrong
     visible: io.open
-    onVisibleChanged: if (!visible) { picking = -1; pathPicking = -1 }
+    onVisibleChanged: if (!visible) { picker.close(); pathPicking = -1 }
 
-    MouseArea { anchors.fill: parent; onClicked: { win.picking = -1; win.pathPicking = -1 } }
+    MouseArea { anchors.fill: parent; onClicked: { picker.close(); win.pathPicking = -1 } }
 
     Rectangle {
         anchors { fill: parent; topMargin: 4; leftMargin: 4; rightMargin: -4; bottomMargin: -4 }
@@ -152,20 +163,41 @@ Rectangle {
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
 
+        // Pro Tools' I/O Setup tabs: Input, Output, Bus.
+        Row {
+            spacing: Theme.space1
+            Repeater {
+                model: [["input", "Input"], ["output", "Output"], ["bus", "Bus"], ["main", "Main"]]
+                SButton {
+                    required property var modelData
+                    objectName: "ioTab" + modelData[1]
+                    implicitWidth: 72
+                    implicitHeight: 22
+                    bold: false
+                    text: modelData[1]
+                    active: win.tab === modelData[0]
+                    onClicked: { picker.close(); win.pathPicking = -1; win.tab = modelData[0] }
+                }
+            }
+        }
+
         Row {
             width: parent.width
             spacing: Theme.space4
 
             // --- the hardware ---
             Column {
+                visible: win.tab === "input" || win.tab === "output"
                 width: 300
                 spacing: Theme.space1
                 Caption {
                     objectName: "ioInputsCaption"
+                    visible: win.tab === "input"
                     text: "INPUTS" + (win.io.known ? "  ·  " + win.io.inputs.length + " CONNECTED" : "")
                 }
                 Flickable {
                     id: inputList
+                    visible: win.tab === "input"
                     width: parent.width
                     height: Math.min(win.io.inputs.length, win.listRows) * win.rowHeight
                     contentHeight: inputColumn.implicitHeight
@@ -186,13 +218,14 @@ Rectangle {
                         }
                     }
                 }
-                Item { width: 1; height: Theme.space2 }
                 Caption {
+                    visible: win.tab === "output"
                     text: "OUTPUTS" + (win.io.outputs.length > 0 ? "  ·  " + win.io.outputs.length + " OPEN" : "")
                 }
                 Repeater {
                     model: win.io.outputs
                     PortRow {
+                        visible: win.tab === "output"
                         required property var modelData
                         slot: modelData.number - 1
                         name: modelData.name
@@ -201,15 +234,16 @@ Rectangle {
                     }
                 }
                 Text {
-                    visible: win.io.outputs.length === 0
+                    visible: win.tab === "output" && win.io.outputs.length === 0
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: "The engine has not said which outputs it opened."
                     color: Theme.textTertiary
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
-                Item { width: 1; height: Theme.space2 }
+                Item { width: 1; height: Theme.space2; visible: win.tab === "output" }
                 Row {
+                    visible: win.tab === "output"
                     spacing: Theme.space2
                     Caption {
                         anchors.verticalCenter: parent.verticalCenter
@@ -222,23 +256,23 @@ Rectangle {
                         fontPx: Theme.textCaption
                         text: "New Path"
                         available: win.io.outputs.length >= 2
-                        onClicked: {
-                            win.pathPicking = -1
-                            // The first pair nobody plays on.
-                            for (let i = 0; i < win.io.pairs.length; ++i) {
-                                if (!win.io.pairs[i].taken) {
-                                    win.io.addPath("", win.io.pairs[i].pair)
-                                    return
-                                }
-                            }
-                            win.io.addPath("", -1)
-                        }
+                        onClicked: { win.pathPicking = -1; win.newPath(2) }
+                    }
+                    SButton {
+                        objectName: "ioPathNewMono"
+                        implicitHeight: 20
+                        bold: false
+                        fontPx: Theme.textCaption
+                        text: "New Mono Path"
+                        available: win.io.outputs.length >= 1
+                        onClicked: { win.pathPicking = -1; win.newPath(1) }
                     }
                 }
                 Repeater {
                     model: win.io.paths
                     Column {
                         id: pathItem
+                        visible: win.tab === "output"
                         required property var modelData
                         width: parent.width
                         spacing: 2
@@ -279,6 +313,15 @@ Rectangle {
                                         focus = false
                                     }
                                 }
+                            }
+                            SButton {
+                                objectName: "ioPathWidth" + pathItem.modelData.row
+                                implicitWidth: 52
+                                implicitHeight: win.rowHeight - 4
+                                bold: false
+                                fontPx: Theme.textCaption
+                                text: pathItem.modelData.widthText
+                                onClicked: win.io.setPathWidth(pathItem.modelData.row, pathItem.modelData.width === 1 ? 2 : 1)
                             }
                             SButton {
                                 objectName: "ioPathPair" + pathItem.modelData.row
@@ -322,7 +365,8 @@ Rectangle {
                                 model: win.io.pairs
                                 SButton {
                                     required property var modelData
-                                    objectName: "ioPathPick" + modelData.pair
+                                    visible: modelData.width === pathItem.modelData.width
+                                    objectName: "ioPathPick" + modelData.width + "_" + modelData.pair
                                     implicitHeight: 20
                                     bold: false
                                     fontPx: Theme.textCaption
@@ -339,7 +383,7 @@ Rectangle {
                     }
                 }
                 Text {
-                    visible: win.io.paths.length === 0
+                    visible: win.tab === "output" && win.io.paths.length === 0
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: "None. A path plays a bus on a pair of outputs of its own, such as headphones."
@@ -348,8 +392,86 @@ Rectangle {
                 }
             }
 
+            // --- the aux buses, numbered; they are made and named in the Mix window ---
+            Column {
+                visible: win.tab === "bus"
+                width: 300
+                spacing: Theme.space1
+                Caption {
+                    objectName: "ioBusesCaption"
+                    text: "BUSES" + (win.io.buses.length > 0 ? "  ·  " + win.io.buses.length : "")
+                }
+                Repeater {
+                    model: win.io.buses
+                    Item {
+                        required property var modelData
+                        width: 300
+                        height: win.rowHeight
+                        Text {
+                            width: 36
+                            anchors.verticalCenter: parent.verticalCenter
+                            horizontalAlignment: Text.AlignRight
+                            text: modelData.number
+                            color: Theme.textTertiary
+                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
+                        }
+                        Text {
+                            objectName: "ioBusName" + (modelData.number - 1)
+                            x: 44
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.name + "  ·  " + modelData.strips + (modelData.strips === 1 ? " strip" : " strips")
+                            color: Theme.text
+                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                        }
+                    }
+                }
+                Text {
+                    visible: win.io.buses.length === 0
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: "None. A bus is made from a send or an Aux Input track."
+                    color: Theme.textTertiary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+            }
+
+            // --- the Main: the Master's own pair of outputs ---
+            Column {
+                visible: win.tab === "main"
+                width: parent.width
+                spacing: Theme.space1
+                Caption { objectName: "ioMainCaption"; text: "MAIN OUTPUT" }
+                Flow {
+                    width: parent.width
+                    spacing: Theme.space1
+                    Repeater {
+                        model: win.io.pairs
+                        SButton {
+                            required property var modelData
+                            visible: modelData.width === 2
+                            objectName: "ioMainPick" + modelData.pair
+                            implicitHeight: 22
+                            bold: false
+                            fontPx: Theme.textSmall
+                            text: modelData.text
+                            active: win.io.masterPair === modelData.pair
+                            onClicked: win.io.setMasterPair(modelData.pair)
+                        }
+                    }
+                }
+                Text {
+                    visible: win.io.outputs.length < 2
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: "The engine has not said which outputs it opened."
+                    color: Theme.textTertiary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+            }
+
             // --- each track's input ---
             Column {
+                visible: win.tab === "input"
                 width: parent.width - 300 - Theme.space4
                 spacing: Theme.space1
                 Caption { text: "TRACK INPUTS" }
@@ -378,6 +500,7 @@ Rectangle {
                                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                                 }
                                 SButton {
+                                    id: inputButton
                                     objectName: "ioTrackInput" + modelData.row
                                     x: 128
                                     width: 150
@@ -387,14 +510,14 @@ Rectangle {
                                     bold: false
                                     text: modelData.inputText + (modelData.audio ? "  ▾" : "")
                                     available: modelData.audio && win.io.known
-                                    active: win.picking === modelData.row
+                                    active: picker.row === modelData.row
                                     onClicked: {
-                                        win.io.dismissRefusal()
                                         if (!modelData.audio) {
+                                            win.io.dismissRefusal()
                                             win.io.setTrackInput(modelData.row, 0)
                                             return
                                         }
-                                        win.picking = win.picking === modelData.row ? -1 : modelData.row
+                                        picker.open(inputButton, modelData.row)
                                     }
                                 }
                                 Text {
@@ -426,57 +549,9 @@ Rectangle {
     }
 
     // --- the input list of one track, under its button ---
-    Rectangle {
+    InputPicker {
         id: picker
-        objectName: "ioInputPicker"
-        visible: win.picking >= 0
-        z: 5
-        readonly property var row: win.picking >= 0 && win.picking < win.io.tracks.length
-                                   ? win.io.tracks[win.picking] : null
-        width: 3 * 120 + 2 * Theme.space1 + 2 * Theme.space2
-        height: pickerColumn.implicitHeight + 2 * Theme.space2
-        radius: Theme.radius
-        color: Theme.raised
-        border.color: Theme.borderStrong
-        x: Math.min(win.width - width - Theme.space2, trackList.mapToItem(win, 128, 0).x)
-        y: {
-            const top = trackList.mapToItem(win, 0, (win.picking + 1) * win.rowHeight - trackList.contentY).y
-            return Math.min(win.height - height - Theme.space2, top)
-        }
-        MouseArea { anchors.fill: parent }
-        Column {
-            id: pickerColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space2 }
-            spacing: Theme.space1
-            Caption {
-                text: picker.row ? (picker.row.channels > 1
-                                    ? picker.row.name.toUpperCase() + " RECORDS " + picker.row.channels
-                                      + " INPUTS FROM"
-                                    : picker.row.name.toUpperCase() + " RECORDS FROM")
-                                 : ""
-            }
-            Grid {
-                columns: 3
-                spacing: Theme.space1
-                Repeater {
-                    model: win.io.inputs
-                    SButton {
-                        required property var modelData
-                        objectName: "ioPick" + (modelData.number - 1)
-                        width: 120
-                        implicitHeight: 22
-                        alignLeft: true
-                        bold: false
-                        text: modelData.number + "  " + modelData.name
-                        active: picker.row !== null && picker.row.input === modelData.number - 1
-                        onClicked: {
-                            const row = win.picking
-                            win.picking = -1
-                            win.io.setTrackInput(row, modelData.number - 1)
-                        }
-                    }
-                }
-            }
-        }
+        anchors.fill: parent
+        io: win.io
     }
 }

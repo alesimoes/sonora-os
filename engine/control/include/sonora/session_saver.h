@@ -125,6 +125,9 @@ public:
     void set_take_open(bool open);
     void set_transport_stopped(bool stopped);
     void submit(Job job);
+    // The rotated backups each later save keeps (Preferences, ADR-0204
+    // section 4): a job already handed over keeps the count it was taken with.
+    void set_backups(std::size_t backups);
     std::vector<Done> take_done();
     // Waits until every job handed over is written, unpaced, and drops a
     // deferred cleanup: a Load calls it before the session leaves its
@@ -168,6 +171,8 @@ private:
     bool take_open_ = false;
     bool stopped_ = true;
     bool clean_pending_ = false;
+    // Handed to folder_ as each job is taken, on the saver thread.
+    std::size_t backups_ = 0;
     std::thread thread_;
 
     std::atomic<uint64_t> paced_{0};

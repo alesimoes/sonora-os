@@ -363,6 +363,9 @@ bool register_builtin_lossy_codecs(LossyRegistry& registry, std::string& error) 
 #ifdef SONORA_HAVE_VORBIS
     if (!registry.add(LossyCodec::Vorbis, make_vorbis_encoder, error)) return false;
 #endif
+#ifdef SONORA_HAVE_MP3
+    if (!registry.add(LossyCodec::Mp3, make_mp3_encoder, error)) return false;
+#endif
     (void)registry;
     (void)error;
     return true;
@@ -370,7 +373,7 @@ bool register_builtin_lossy_codecs(LossyRegistry& registry, std::string& error) 
 
 bool export_lossy(const std::string& src, const std::string& dst, LossyCodec codec,
                   uint32_t bitrate, const ExportMeta& meta, double gain_db,
-                  const LossyRegistry& registry, std::string& error) {
+                  const LossyRegistry& registry, std::string& error, int vbr) {
     // Refused before the source or the destination is touched.
     if (!registry.available(codec)) {
         const LossyCodecInfo& info = lossy_codec_info(codec);
@@ -389,7 +392,7 @@ bool export_lossy(const std::string& src, const std::string& dst, LossyCodec cod
         error = "export writes mono or stereo files";
         return false;
     }
-    // Opus has one rate; Vorbis keeps the source's.
+    // Opus has one rate; Vorbis and MP3 keep the source's.
     const uint32_t out_rate = codec == LossyCodec::Opus ? 48000u : in.sample_rate();
     FileSink sink;
     if (!sink.open(dst)) {
@@ -403,7 +406,7 @@ bool export_lossy(const std::string& src, const std::string& dst, LossyCodec cod
         return false;
     };
     std::unique_ptr<LossyEncoder> enc =
-        registry.start(codec, sink, out_rate, ch, bitrate, error);
+        registry.start(codec, sink, out_rate, ch, bitrate, error, vbr);
     if (!enc) return fail(error);
     enc->set_description(meta.description);
     const bool ok = stream_blocks(in, src, out_rate, converted_frames(in.frames(), in.sample_rate(), out_rate),

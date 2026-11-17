@@ -45,6 +45,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from harness.queueimport import track_of  # noqa: E402  one agent->track map
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOGUE = os.path.join(ROOT, "planning", "progress.json")
 REPORT = os.path.join(ROOT, "planning", "PROGRESS.md")
@@ -255,6 +258,9 @@ def set_item(text, ident, status, evidence=None, branch=None):
     return out
 
 
+ORCH_TRACKS = ("daw", "os", "plugin")
+
+
 def on_track(module, track):
     """A module is on a track named by its id, the id without its front,
     or one of its owners ("rt-engineer (model squad)" is rt-engineer)."""
@@ -262,7 +268,12 @@ def on_track(module, track):
     ident = module["id"].lower()
     owners = [o.split()[0] for o in
               str(module.get("owner", "")).lower().split(",") if o.split()]
-    return t in (ident, ident.split(".", 1)[-1]) or t in owners
+    if t in (ident, ident.split(".", 1)[-1]) or t in owners:
+        return True
+    if t in ORCH_TRACKS:
+        # The first owner leads the module, as in the harness's bundles.
+        return bool(owners) and track_of(owners[0]) == t
+    return False
 
 
 def render_item(data, ident):

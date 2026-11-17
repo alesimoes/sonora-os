@@ -18,6 +18,12 @@ max_open_prs = 16
 max_ready_unpr = 12
 max_integrators = 8
 train_slots = 8
+
+# QA. 2026-11-14 (21:55): 4 testers ran (the default cap), 5 of 12 seats sat
+# empty and 6 slices waited in qa for hours, holding their features'
+# integrators. Testers' builds queue on tools/build-slot.sh like everyone
+# else's, so the machine still runs one heavy job; the cap only bounds seats.
+max_testers = 8
 daemon_merge = true
 
 # Features planned or being built at once (owner 2026-11-08: plan the v1

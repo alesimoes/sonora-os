@@ -89,6 +89,12 @@ void MeterItem::setSide(int s) {
     emit sideChanged();
 }
 
+void MeterItem::setAuxBus(int b) {
+    if (b == aux_bus_) return;
+    aux_bus_ = b;
+    emit auxBusChanged();
+}
+
 void MeterItem::reset() {
     ballistics_ = MeterBallistics{};
     update();

@@ -82,6 +82,7 @@ Phase 4.
 ## Decision
 
 ### 1. Modules, directories and the dependency graph
+> 2026-11-15 (architect, owner delegated): `ui/qt -> ui/edit_tools` allowed; `ui/edit_tools` is a Qt-free helper module for editing-tool geometry and gestures.
 
 All C++ moves under one CMake root at the repository top level. It is
 organised by owner, so a path tells you who owns the code and whether it may
@@ -109,6 +110,7 @@ code written before the design exists.
 | `ui/client/` | `sonora_client` | UI side of the control API: transport, `StateView`, reconnect | ui-engineer |
 | `ui/tui/` | `sonora-tui` (exe, after M7; a library before) | The terminal interface, the diagnostic of last resort (ADR-0006) | ui-engineer |
 | `ui/qt/` *(P3)* | `sonora-ui` (exe) | The Qt 6 interface. The **only** target that may include Qt | ui-engineer |
+| `ui/edit_tools/` | `sonora_ui_edit_tools` (static) | Qt-free helper for editing-tool geometry and gestures (zoomer, scrubber); `ui/qt` may depend on it (amendment 2026-11-15) | ui-engineer |
 | `plugins/host/` *(P4)* | `sonora-plugin-host` (exe) | Loads LV2/VST3 out of process. The only target that links plugin SDKs | plugin-engineer |
 | `interchange/` *(P4)* | `sonora_interchange`, `sonora-convert` (exe) | AAF, `.ptx`, SMF import and export to and from `sonora_model` | plugin-engineer |
 | `keymaps/`, `iso/`, `audio-stack/`, `tools/`, `.github/` | — | Unchanged | as today |

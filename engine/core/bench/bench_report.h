@@ -46,7 +46,9 @@ struct Verdict {
 // Exit 1 on drops, allocations, a nonzero lag, an alignment error over
 // `tolerance` or no alignment window compared; with `strict_time`, also on
 // a miss or a host miss.
-Verdict verdict(const BenchCounts& c, bool strict_time, double tolerance);
+// `sanitized`: a sanitizer build slows the hosts by an unknown factor, so late
+// blocks (and the alignment they break) are reported, not judged there.
+Verdict verdict(const BenchCounts& c, bool strict_time, double tolerance, bool sanitized = false);
 
 // "RESULT callbacks=... p50_us=... p99_us=... max_us=... budget_us=...
 // misses=... host_miss=... drops=... allocs=... lag=... align_err=...

@@ -1,0 +1,12 @@
+# engine/sync, LTC sync's audio-thread tap and control-thread runner
+# (ADR-0007 §1 engine/sync; ADR-0124 amendment of 2026-11-15). Its control
+# half speaks api::EngineControl as every driver does; engine/core does not
+# link it (the tap is a callback decorator after the session).
+engine/sync -> common/base
+engine/sync -> contracts/api
+engine/sync -> contracts/backend
+engine/sync -> drivers/ltc
+engine/control -> engine/sync
+# ltc_sync_control_test feeds the tap synthetic LTC from the codec.
+engine/control -> drivers/ltc
+engine/app -> engine/sync

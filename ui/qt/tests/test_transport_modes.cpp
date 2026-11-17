@@ -19,6 +19,7 @@
 #include "qt_keys.h"
 #include "recording_adapter.h"
 #include "register_types.h"
+#include "roll_drag.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
@@ -238,6 +239,30 @@ void test_refusal_during_take_is_held() {
     OK(r.model.recordRefusal().isEmpty());
 }
 
+// --- the TP header button: lit from the replica's track_punch only -----------
+
+void test_track_punch_lights_from_replica() {
+    Rig r(quiet_session());
+    if (r.root == nullptr) return;
+    // TrackPunch is on by default (ADR-0043).
+    const QList<bool> start = r.session.trackPunches();
+    OK(!start.isEmpty() && start[0]);
+    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 0);
+    OK(!r.session.trackPunches()[0]);
+    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 0);
+    OK(r.session.trackPunches()[0]);
+    // A refused toggle (no such track) moves nothing.
+    r.model.invoke(QStringLiteral("track.toggle_track_punch"), 99);
+    OK(r.session.trackPunches() == start);
+    // An engine-side change reaches the property through the document alone.
+    std::string why;
+    model::TrackMix mix = r.session.controller().snapshot().mix.tracks.front();
+    mix.track_punch = false;
+    OK(r.document.submit(model::SetMix{mix}, why));
+    r.session.documentUpdated();
+    OK(!r.session.trackPunches()[0]);
+}
+
 // --- the Pro Tools chords resolve to the commands the buttons send ------------
 
 void test_chords_resolve_to_commands() {
@@ -260,6 +285,52 @@ void test_chords_resolve_to_commands() {
     }
 }
 
+// --- Option-drag roll: the maths, and the refusals it reaches ----------------
+
+void test_roll_drag_sets_rolls() {
+    RollDrag d;
+    OK(d.side(-5) == -1 && d.side(5) == 1 && d.side(0) == 0);
+    OK(d.text(-250, 100) == "2.5");
+    OK(d.text(120, 100) == "1.2");
+    OK(d.text(0, 100).isEmpty() && d.text(50, 0).isEmpty());
+    Rig r(quiet_session());
+    if (r.root == nullptr) return;
+    r.engine.sent.clear();
+    OK(r.session.setPreRollText(d.text(-250, 100)));
+    r.model.tick();
+    OK(r.last_command() == "transport.set_pre_roll");
+    OK(r.session.setPostRollText(d.text(300, 100)));
+    r.model.tick();
+    OK(r.last_command() == "transport.set_post_roll");
+    // Past 60 s the window refuses; nothing is sent and nothing is clamped.
+    const auto before = r.engine.sent.size();
+    OK(d.text(-6100, 100) == "61.0");
+    OK(!r.session.setPreRollText(d.text(-6100, 100)));
+    OK(r.engine.sent.size() == before);
+}
+
+// --- loop and punch bands on the ruler ---------------------------------------
+
+void test_ruler_range_bands() {
+    Rig r(quiet_session());
+    if (r.root == nullptr) return;
+    QQuickItem* loop = r.item("loopBand0");
+    QQuickItem* punch = r.item("punchBand0");
+    OK(loop != nullptr && punch != nullptr);
+    if (loop == nullptr || punch == nullptr) return;
+    OK(!loop->isVisible() && !punch->isVisible());   // unset: nothing drawn
+    r.engine_sets([](model::Transport& t) {
+        t.loop = {2 * kRate, 5 * kRate};
+        t.punch = {1 * kRate, 3 * kRate};
+    });
+    OK(r.transport.loopStartSeconds() == 2.0 && r.transport.punchEndSeconds() == 3.0);
+    OK(loop->isVisible() && punch->isVisible());
+    OK(loop->x() == 200.0 && loop->width() == 300.0);   // 100 px/s default
+    OK(punch->x() == 100.0 && punch->width() == 200.0);
+    r.engine_sets([](model::Transport& t) { t.punch = {0, 0}; });
+    OK(!punch->isVisible() && r.transport.punchStartSeconds() == 0.0);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -268,7 +339,10 @@ int main(int argc, char** argv) {
     test_switches_send_and_reflect();
     test_bar_chips_follow_the_replica();
     test_refusal_during_take_is_held();
+    test_track_punch_lights_from_replica();
     test_chords_resolve_to_commands();
+    test_roll_drag_sets_rolls();
+    test_ruler_range_bands();
     if (failures != 0) {
         std::fprintf(stderr, "test_ui_transport_modes: %d failure(s)\n", failures);
         return 1;

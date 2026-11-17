@@ -64,11 +64,20 @@ target_link_libraries(sonora_plugin_loader PUBLIC sonora_plugin_ipc ${CMAKE_DL_L
 add_library(sonora_vstpreset STATIC src/vstpreset.h src/vstpreset.cpp src/vstpreset_info.cpp)
 target_include_directories(sonora_vstpreset PUBLIC src)
 
+# The host's own confinement (ADR-0237); a no-op stub off Linux.
+add_library(sonora_plugin_sandbox STATIC src/sandbox.h)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(sonora_plugin_sandbox PRIVATE src/linux/sandbox_linux.cpp)
+else()
+  target_sources(sonora_plugin_sandbox PRIVATE src/sandbox_none.cpp)
+endif()
+target_include_directories(sonora_plugin_sandbox PUBLIC src)
+
 add_executable(sonora-plugin-host src/main.cpp src/processor.h src/chain.cpp src/chain.h
                src/lv2_host.cpp src/lv2_host.h src/lv2_worker.cpp src/lv2_worker.h
                src/state_paths.cpp src/state_paths.h src/control.cpp src/control.h
                src/lv2_presets.cpp src/lv2_presets.h)
-target_link_libraries(sonora-plugin-host PRIVATE sonora_vstpreset sonora_plugin_ipc sonora_plugin_loader
+target_link_libraries(sonora-plugin-host PRIVATE sonora_plugin_sandbox sonora_vstpreset sonora_plugin_ipc sonora_plugin_loader
                       sonora_urid_map sonora_plugin_host_control sonora_plugin_probe_record PkgConfig::LILV)
 # sonora_host_telemetry_take (loader.h) must be visible to the plugin libraries.
 set_target_properties(sonora-plugin-host PROPERTIES ENABLE_EXPORTS ON)
@@ -117,6 +126,11 @@ target_include_directories(test_state_paths PRIVATE src)
 target_link_libraries(test_state_paths PRIVATE sonora_plugin_host_control PkgConfig::LILV)
 add_test(NAME plugins_host_state_copy_caps COMMAND test_state_paths)
 set_tests_properties(plugins_host_state_copy_caps PROPERTIES LABELS plugins)
+
+add_executable(test_sandbox tests/test_sandbox.cpp)
+target_link_libraries(test_sandbox PRIVATE sonora_plugin_sandbox)
+add_test(NAME plugin_host_sandbox COMMAND test_sandbox)
+set_tests_properties(plugin_host_sandbox PROPERTIES LABELS plugins)
 
 add_executable(test_urid_map tests/test_urid_map.cpp)
 target_link_libraries(test_urid_map PRIVATE sonora_urid_map Threads::Threads)
@@ -658,7 +672,8 @@ if(_native)
     # host_control.h): its state saved, written to "Plugin State/", and
     # restored into a new host byte for byte; and, for the two whose
     # latency moves with a value, the golden re-activation render through
-    # Load, then Reconfigure while running.
+    # Load, then Reconfigure while running. Both formats move the look-ahead
+    # to 3 ms: VST3 carries it normalised over the 0..5 ms range, so 0.6.
     get_property(_uri GLOBAL PROPERTY SONORA_NATIVE_${n}_LV2_URI)
     get_property(_cid GLOBAL PROPERTY SONORA_NATIVE_${n}_VST3_ID)
     set(_lv2_bundle ${SONORA_NATIVE_LV2_DIR}/sonora-${n}.lv2)
@@ -689,7 +704,7 @@ if(_native)
                          --args-file ${_fixtures}/limiter-reconfigure-48000-vst3.args)
         add_test(NAME native_vst3_limiter_control_reconfigure
                  COMMAND ${_ctl} --bundle ${_vst3_bundle} --scenario reconfigure --chain ${_cid} --channels 2
-                         --change-param Look-ahead --change-value 0.5 --expect-latency 502)
+                         --change-param Look-ahead --change-value 0.6 --expect-latency 502)
         set_tests_properties(native_vst3_limiter_control_render PROPERTIES FIXTURES_REQUIRED native_fixture_${n})
         list(APPEND _native_tests native_vst3_limiter_control_render native_vst3_limiter_control_reconfigure)
       endif()

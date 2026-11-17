@@ -13,6 +13,9 @@ Rectangle {
     id: win
     required property var views
     property Item mover: win
+    // TrackPunch lights from the replica only; the click sends the command.
+    property var session: null
+    property var shell: null
 
     width: 360
     height: column.implicitHeight + 2 * Theme.space3
@@ -72,6 +75,32 @@ Rectangle {
             }
         }
 
+        // The extra bands of the Edit track header (Large height and up).
+        Row {
+            objectName: "headerViewChips"
+            spacing: 2
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                rightPadding: Theme.space2
+                text: "Header"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+            Repeater {
+                model: [{ key: "io", text: "I/O", bit: 1 }, { key: "inserts", text: "Inserts", bit: 2 },
+                        { key: "sends", text: "Sends", bit: 4 }, { key: "fader", text: "Fader", bit: 8 }]
+                SButton {
+                    required property var modelData
+                    objectName: "headerView_" + modelData.key
+                    text: modelData.text
+                    implicitHeight: 20; fontPx: Theme.textSmall; bold: false
+                    active: (win.views.headerViews & modelData.bit) !== 0
+                    Hint { text: "Shown in the track header at Large height or taller" }
+                    onClicked: win.views.toggleHeaderView(modelData.key)
+                }
+            }
+        }
+
         Repeater {
             model: win.views.rows
             Rectangle {
@@ -93,11 +122,21 @@ Rectangle {
                     onClicked: win.views.setHiddenHeld(entry.modelData.index, !entry.modelData.hidden)
                 }
                 Text {
-                    anchors { left: parent.left; leftMargin: 56; right: presetRow.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: 56; right: punchButton.visible ? punchButton.left : presetRow.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
                     text: entry.modelData.name + (entry.modelData.armed ? "  ● armed" : "")
                     color: entry.modelData.armed ? Theme.record : Theme.text
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                }
+                SButton {
+                    id: punchButton
+                    objectName: "trackPunch" + entry.modelData.index
+                    visible: entry.modelData.armed && win.session !== null && win.shell !== null
+                    anchors { right: presetRow.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
+                    text: "TP"; implicitWidth: 26; implicitHeight: 20; fontPx: Theme.textSmall
+                    active: win.session !== null && win.session.trackPunches[entry.modelData.index] === true
+                    activeColour: Theme.record
+                    onClicked: win.shell.invoke("track.toggle_track_punch", entry.modelData.index)
                 }
                 Row {
                     id: presetRow

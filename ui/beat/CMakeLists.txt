@@ -16,3 +16,8 @@ add_executable(test_ui_beat tests/test_beat_command.cpp)
 target_link_libraries(test_ui_beat PRIVATE sonora_ui_edit)
 add_test(NAME ui_beat COMMAND test_ui_beat)
 set_tests_properties(ui_beat PROPERTIES LABELS ui)
+
+add_executable(test_ui_beat_runner_factory tests/test_beat_runner_factory.cpp)
+target_link_libraries(test_ui_beat_runner_factory PRIVATE sonora_ui_edit)
+add_test(NAME ui_beat_runner_factory COMMAND test_ui_beat_runner_factory)
+set_tests_properties(ui_beat_runner_factory PROPERTIES LABELS ui)

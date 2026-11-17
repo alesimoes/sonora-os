@@ -22,6 +22,12 @@ The micro build builds nothing for these paths. Agent: harness-engineer.
 - Lock: `tools/build-slot.sh --list`; lock dir `%LOCALAPPDATA%\sonora\build-lock`.
 - The nightly (`.github/workflows/nightly.yml`) is main's full run; `gh run
   list --workflow nightly.yml` shows it.
+- Context meter: `harness/context_meter.py`, called by the inbox hook
+  (`harness.py inbox --hook`); one line per band (60%, 80%) per run, the
+  last measurement in `<run dir>/context.json`. `SONORA_CONTEXT_WINDOW`
+  sets the window (default 200000).
+- Feedback loop: `tools/retro.py` over `harness/retro*.py` (skill `retro`);
+  reads the event log, never writes it; ledger in `.harness/retro/`.
 
 ## Traps
 - Never touch a live daemon's checkout, database or lock.
