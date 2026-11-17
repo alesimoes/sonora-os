@@ -80,6 +80,25 @@ Rectangle {
         for (let i = 0; i < n; ++i) setStripHidden(kind + i, hidden)
     }
     function showAll() { hiddenIds = ({}) }
+    // A strip name dragged to `x` along the strips lands before the first
+    // shown track strip whose middle is right of it, or after the last.
+    property int dropBefore: -1
+    function stripShown(i) { return slotOf(i) >= 0 && !isHidden("t" + i) }
+    function dropStrip(x) {
+        const w = mix.stripWidth
+        for (let i = 0; i < session.trackCount; ++i) {
+            if (stripShown(i) && x < column(slotOf(i)) * w + w / 2) return i
+        }
+        return session.trackCount
+    }
+    function dropX(before) {
+        const w = mix.stripWidth
+        if (before >= 0 && before < session.trackCount) return column(slotOf(before)) * w
+        let right = 0
+        for (let i = 0; i < session.trackCount; ++i)
+            if (stripShown(i)) right = Math.max(right, (column(slotOf(i)) + 1) * w)
+        return right
+    }
     readonly property int vcaCount: vcaList.length
     // The places of the cards that are hidden and would have been drawn.
     readonly property var hiddenSlots: {
@@ -380,8 +399,22 @@ Rectangle {
                 name: modelData
                 gainDb: mix.session.gains[index] || 0
                 pan: mix.session.pans[index] || 0
-                selected: mix.session.selectedTrack === index
+                selected: mix.session.selectedTracks.indexOf(index) >= 0
+                onNameDragged: (x) => mix.dropBefore = mix.dropStrip(x)
+                onNameDropped: {
+                    if (mix.dropBefore >= 0) mix.session.dropTracks(index, mix.dropBefore)
+                    mix.dropBefore = -1
+                }
             }
+        }
+        // The drop line of a name drag, between the strips.
+        Rectangle {
+            objectName: "stripDropLine"
+            z: 6
+            visible: mix.dropBefore >= 0
+            width: 2; height: strips.height
+            color: Theme.accent
+            x: mix.dropX(mix.dropBefore) - 2
         }
         Repeater {
             id: auxRepeater
