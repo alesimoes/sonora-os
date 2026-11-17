@@ -85,7 +85,7 @@ bool sources_pair(const PtxDocument& d, const PtxRegion& l, const PtxRegion& r) 
 // do not describe a pair.
 std::string pair_name(const PtxTrack& a, const PtxTrack& b, bool& by_marker) {
     std::string stem;
-    if (!stereo_names_pair(a.name, b.name, stem)) return {};
+    if (!model::stereo_names_pair(a.name, b.name, stem)) return {};
     by_marker = a.name != b.name;
     return stem;
 }
