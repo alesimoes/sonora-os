@@ -88,7 +88,11 @@ namespace sonora::model {
 //    track safe.
 // 29 (ADR-0247, session key): the session may carry "key", "A minor", only
 //    when it has one. An older file opens with no key.
-constexpr std::int64_t kFormatVersion = 29;
+// 30 (ADR-0273, direct hardware outputs): an output path's "hardware" may be
+//    any output, and the bus may carry "hardware_width": 1 (omitted when 2)
+//    and "implicit": true, only when it is a path. An older file opens as it
+//    did; one that holds either key, or an odd "hardware", is refused.
+constexpr std::int64_t kFormatVersion = 30;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

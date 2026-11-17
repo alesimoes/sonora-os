@@ -15,6 +15,8 @@ namespace {
 
 constexpr std::size_t kStateFields = 6;
 constexpr std::size_t kDeviceFields = 4;
+// The model's kMaxOutputChannels, which contracts/api may not include.
+constexpr std::size_t kMaxDeviceOutputs = 64;
 
 void put_field(std::string& out, const std::string& field) {
     for (const char c : field) {
@@ -64,6 +66,10 @@ std::string encode_audio_devices(const AudioDeviceReport& r) {
     put_field(out, r.reason);
     out.push_back('\t');
     put_field(out, r.refused);
+    for (const std::string& name : r.output_names) {
+        out.push_back('\t');
+        put_field(out, name);
+    }
     std::size_t n = 0;
     for (const AudioDeviceInfo& d : r.devices) {
         if (n++ == kMaxAudioDevices) break;
@@ -82,9 +88,10 @@ std::string encode_audio_devices(const AudioDeviceReport& r) {
 bool decode_audio_devices(const std::string& text, AudioDeviceReport& out, std::string& why) {
     const std::vector<std::string> lines = split(text, '\n');
     const std::vector<std::string> head = split(lines.front(), '\t');
-    if (head.size() != kStateFields) {
+    if (head.size() < kStateFields || head.size() > kStateFields + kMaxDeviceOutputs) {
         why = "an audio device report whose first line has " + std::to_string(head.size()) +
-              " fields, not " + std::to_string(kStateFields);
+              " fields, not " + std::to_string(kStateFields) + " and up to " +
+              std::to_string(kMaxDeviceOutputs) + " output names";
         return false;
     }
     AudioDeviceReport r;
@@ -101,6 +108,7 @@ bool decode_audio_devices(const std::string& text, AudioDeviceReport& out, std::
     }
     r.reason = head[4];
     r.refused = head[5];
+    r.output_names.assign(head.begin() + kStateFields, head.end());
     if (r.state == AudioDeviceState::Running && r.current.empty()) {
         why = "an audio device report running on no device";
         return false;

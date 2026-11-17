@@ -1997,6 +1997,8 @@ void EngineControlServer::greet(ClientId id) {
     // capacity (ADR-0271).
     hello.input_count = static_cast<uint32_t>(session_.config().document_tracks());
     hello.output_count = opts_.output_count;
+    hello.output_names = opts_.output_names;
+    hello.output_names.resize(opts_.output_count);
     // session_commands' transport.play reads the range; a server wired
     // without it must not claim it.
     if (std::find(implemented_.begin(), implemented_.end(), "transport.play") !=
