@@ -161,15 +161,27 @@ int select_in(const char* window, const char* prefix, const char* plate) {
     CHECK(picked() == QList<int>({1, 2, 3, 4}));
     click(view, name(2), Qt::ControlModifier);
     CHECK(picked() == QList<int>({1, 3, 4}));
-    if (plate[0] != 0) {
-        QQuickItem* p = named(root, QString::fromLatin1(plate) + "3");
-        CHECK(p != nullptr && p->isVisible());
-        QQuickItem* off = named(root, QString::fromLatin1(plate) + "2");
-        CHECK(off == nullptr || !off->isVisible());
-    }
+    // The selected name is drawn highlighted, an unselected one is not.
+    const QColor accent = QColor::fromRgba(theme::kAccent);
+    QQuickItem* on = named(root, QString::fromLatin1(plate) + "3");
+    CHECK(on != nullptr && on->isVisible());
+    CHECK(on->property("color").value<QColor>() == accent);
+    QQuickItem* off = named(root, QString::fromLatin1(plate) + "2");
+    CHECK(off == nullptr || !off->isVisible() ||
+          off->property("color").value<QColor>() != accent);
 
     QSignalSpy asked(&r.session, &SessionModel::groupDialogRequested);
-    QTest::keyClick(&view, Qt::Key_G, Qt::ControlModifier);
+    // The Pro Tools profile binds it (keymaps/protools.json); the default
+    // map carries no group key.
+    KeyMap pt;
+    std::string err;
+    CHECK(KeyMap::load_string(R"({"name":"t","bindings":{"ctrl+g":"group.new"}})", "t", pt, err));
+    r.router.setMap(pt);
+    KeyChord chord;
+    chord.key = "g";
+    chord.mods = kModCtrl;
+    const RouteResult res = r.router.route(chord);
+    CHECK(res.command == "group.new" && res.kind == RouteResult::Kind::Local);
     QTest::qWait(20);
     CHECK(asked.count() == 1);
     std::printf("  %s: ok\n", window);
@@ -182,7 +194,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     if (select_in("edit", "trackName", "trackNamePlate") != 0) return 1;
-    if (select_in("mix", "stripName", "") != 0) return 1;
+    if (select_in("mix", "stripName", "stripNamePlate") != 0) return 1;
     std::printf("ui track click: all checks passed\n");
     return 0;
 }

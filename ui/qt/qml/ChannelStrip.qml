@@ -669,10 +669,13 @@ Rectangle {
     }
     Rectangle {
         id: nameplate
+        objectName: strip.isBus ? "" : "stripNamePlate" + strip.track
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space1 }
         height: 22
         radius: Theme.radiusSmall
-        color: strip.selected ? Theme.hover : Theme.raised
+        // As the Edit window's name plate: the accent, so a selected strip
+        // is seen across a row of thirty.
+        color: strip.selected ? Theme.accent : Theme.raised
         Text {
             anchors.fill: parent
             anchors.margins: 2
@@ -680,7 +683,7 @@ Rectangle {
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             text: strip.name
-            color: Theme.text
+            color: strip.selected ? Theme.textOnAccent : Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
         }
         MouseArea {
