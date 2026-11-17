@@ -60,6 +60,7 @@ class SessionModel : public QObject {
     // Each track's palette colour (Theme.paletteColour), stored on the track
     // so it moves with it (ADR-0023, update of 2026-11-02).
     Q_PROPERTY(QList<int> trackColours READ trackColours NOTIFY contentChanged)
+    Q_PROPERTY(QVariantList groupList READ groupList NOTIFY contentChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -615,6 +616,28 @@ public:
     Q_INVOKABLE QString conductorRemove(int mark);
     Q_INVOKABLE QString conductorSetMeter(qreal x, int beats, int note);
     Q_INVOKABLE void selectTrack(int index);
+    // --- track names and the Groups list (session_model_track_groups.cpp) ---
+    // A click on a track's name: Shift extends, Ctrl toggles (Qt modifiers).
+    Q_INVOKABLE void clickTrack(int index, int modifiers);
+    // A name dragged and dropped before row `before`: the selected tracks
+    // when `track` is one of them, else `track` alone. A refusal is held.
+    Q_INVOKABLE bool dropTracks(int track, int before);
+    // One {name, active, members (display indices), colour, kind, hidden}
+    // per group; `kind` "Edit", "Mix" or "Edit/Mix".
+    QVariantList groupList() const;
+    // The New Group dialog's OK: the selected tracks; `kind` "edit", "mix"
+    // or "both"; `attrs` from "volume", "mute", "solo", "record",
+    // "selection"; `colour` -1 leaves the tracks' colours.
+    Q_INVOKABLE bool createGroup(const QString& name, const QString& kind, const QStringList& attrs,
+                                 int colour);
+    Q_INVOKABLE bool setGroupActive(int group, bool active);
+    Q_INVOKABLE bool renameGroup(int group, const QString& name);
+    Q_INVOKABLE bool deleteGroup(int group);
+    Q_INVOKABLE bool colourGroup(int group, int colour);
+    Q_INVOKABLE bool selectGroup(int group);
+    Q_INVOKABLE QList<int> groupMembers(int group) const;
+    // A new aux bus fed by the group: sends, or the members' outputs.
+    Q_INVOKABLE bool routeGroup(int group, bool asReturn);
     // The tracks a Shift-click on a track's R or I button acts on (Pro
     // Tools' "apply to the selected tracks"): the selection's tracks when it
     // covers `track`, else `track` alone, so a click never changes tracks
@@ -888,6 +911,8 @@ signals:
     // a Save As the engine refused after the dialog closed. Held in the
     // shell's notice list until dismissed.
     void heldNotice(const QString& text);
+    // group.new without a name: the New Group dialog opens on the selection.
+    void groupDialogRequested(const QString& name, int tracks);
     void arrangementNoticeChanged();
     void copyWithAudioChanged();
     void routingRefusalChanged();
@@ -897,6 +922,8 @@ private:
     // against the engine's tracks with the order it would leave (0 for a
     // track not made yet): past the engine's count, or moving or deleting a
     // track a take records (held).
+    // run(), with a refusal also held: the Groups list and the name drag.
+    bool held(bool ok, const std::string& why);
     bool trackCommand(const std::function<bool(std::string&)>& run_op,
                       const std::vector<model::Id>& after, std::string& why);
     void setTrackRefusal(const QString& why);
