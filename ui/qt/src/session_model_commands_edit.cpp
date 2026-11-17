@@ -94,11 +94,22 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
     // Mix and edit groups (ADR-0041). New groups the selected tracks; the
     // others act on the track given or the selected one.
     simple("group.new", [this](const CommandContext& ctx, Why& why) {
-        const Selection& s = ctl_.selection();
-        return ctl_.group_tracks(s.track, s.tracks, ctx.argument,
+        const std::vector<int> picked = ctl_.selected_tracks();
+        if (ctx.argument.empty()) {
+            if (picked.size() < 2) {
+                why = picked.empty() ? "no track is selected; select two or more tracks to group"
+                                     : "select two or more tracks to group; a group of one links nothing";
+                emit heldNotice(q(why));
+                return false;
+            }
+            emit groupDialogRequested(q("Group " + std::to_string(ctl_.snapshot().edit->groups.size() + 1)),
+                                      static_cast<int>(picked.size()));
+            return true;
+        }
+        return ctl_.group_track_list(picked, ctx.argument,
                                  model::kGroupVolume | model::kGroupMute | model::kGroupSolo |
                                      model::kGroupArm,
-                                 why);
+                                 -1, why);
     });
     simple("group.dissolve", [this](const CommandContext& ctx, Why& why) {
         return ctl_.dissolve_group(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
