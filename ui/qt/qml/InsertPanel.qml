@@ -219,6 +219,8 @@ Item {
             visible: meters.length > 0 || curves.length > 0
             height: visible ? implicitHeight : 0
             readonly property string graphKind: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphKind : "none"
+            readonly property var graphNodes: panelRoot.inserts !== null ? panelRoot.inserts.panelNodes : []
+            readonly property var graphThr: panelRoot.inserts !== null ? panelRoot.inserts.panelThreshold : ({})
             readonly property var graph: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphData : ({})
             readonly property var graphCurve: graphKind !== "none" && panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] !== undefined
                                               ? panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] : []
@@ -231,7 +233,7 @@ Item {
                 width: telemetry.width
                 height: visible ? Math.max(160, Math.min(240, Math.round(width * 0.43))) : 0
                 curve: telemetry.graphCurve
-                nodes: panelRoot.inserts.panelNodes
+                nodes: telemetry.graphNodes
                 spectrumPre: telemetry.graph.spectrumPre !== undefined ? telemetry.graph.spectrumPre : []
                 spectrumPost: telemetry.graph.spectrumPost !== undefined ? telemetry.graph.spectrumPost : []
                 emptyText: telemetry.tstate === "stopped" ? "the plugin stopped publishing" : "waiting for the plugin"
@@ -252,12 +254,12 @@ Item {
                     hasLevel: telemetry.graph.hasIn === true && telemetry.graph.hasOut === true
                     inDb: telemetry.graph.in !== undefined ? telemetry.graph.in : -60
                     outDb: telemetry.graph.out !== undefined ? telemetry.graph.out : -60
-                    thresholdAvailable: panelRoot.inserts.panelThreshold.available === true
-                    threshold: panelRoot.inserts.panelThreshold.value !== undefined ? panelRoot.inserts.panelThreshold.value : -20
-                    thresholdMin: panelRoot.inserts.panelThreshold.min !== undefined ? panelRoot.inserts.panelThreshold.min : -60
-                    thresholdMax: panelRoot.inserts.panelThreshold.max !== undefined ? panelRoot.inserts.panelThreshold.max : 0
-                    kneeAvailable: panelRoot.inserts.panelThreshold.kneeAvailable === true
-                    knee: panelRoot.inserts.panelThreshold.knee !== undefined ? panelRoot.inserts.panelThreshold.knee : 0
+                    thresholdAvailable: telemetry.graphThr.available === true
+                    threshold: telemetry.graphThr.value !== undefined ? telemetry.graphThr.value : -20
+                    thresholdMin: telemetry.graphThr.min !== undefined ? telemetry.graphThr.min : -60
+                    thresholdMax: telemetry.graphThr.max !== undefined ? telemetry.graphThr.max : 0
+                    kneeAvailable: telemetry.graphThr.kneeAvailable === true
+                    knee: telemetry.graphThr.knee !== undefined ? telemetry.graphThr.knee : 0
                     emptyText: telemetry.tstate === "stopped" ? "the plugin stopped publishing" : "waiting for the plugin"
                     onThresholdMoved: (db, fine) => panelRoot.inserts.graphThresholdMove(db, fine)
                     onThresholdReleased: panelRoot.inserts.graphNodeEnd()
@@ -284,7 +286,7 @@ Item {
                 CurveView {
                     required property var modelData
                     objectName: "curve_" + modelData.id
-                    visible: telemetry.graphKind === "none" || modelData.id !== panelRoot.inserts.panelGraphCurve
+                    visible: telemetry.graphKind === "none" || modelData.id !== (panelRoot.inserts !== null ? panelRoot.inserts.panelGraphCurve : "")
                     width: telemetry.width
                     title: modelData.name
                     xUnit: modelData.xUnit

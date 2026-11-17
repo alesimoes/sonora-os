@@ -57,7 +57,7 @@ Item {
     function fmtDb(d) { return (d >= 0 ? "+" : "") + d.toFixed(1) + " dB" }
     function bandColour(n) { return Theme["graphBand" + ((n - 1) % 8)] }
     function a(c, alpha) { return Qt.rgba(c.r, c.g, c.b, alpha) }
-    function nodeOf(n) { for (const b of nodes) if (b.number === n) return b; return null }
+    function nodeOf(n) { for (const b of (nodes || [])) if (b.number === n) return b; return null }
     function shownHz(b) { return view.heldBand === b.number ? view.heldHz : b.freq }
     function shownDb(b) { return !b.hasGain ? 0 : (view.heldBand === b.number ? view.heldDb : b.gain) }
 

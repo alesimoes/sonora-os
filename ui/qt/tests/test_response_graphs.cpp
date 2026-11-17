@@ -378,7 +378,8 @@ int wire_nodes() {
     const api::PluginInfo& comp = r.inserts.controller().plugins()[kComp];
     api::PluginInfo renamed = comp;
     for (api::PluginParam& p : renamed.params) {
-        if (p.key == "threshold") p.key = p.name = "ceiling";
+        // The fake catalog keys its parameters by index; the name says which.
+        if (p.name == "Threshold") p.key = p.name = "ceiling";
     }
     CHECK(graph_threshold(renamed).threshold == nullptr);
     api::PluginGraphNode ceiling;
@@ -391,7 +392,7 @@ int wire_nodes() {
     r.inserts.openPanel(0, 1);
     api::PluginGraphNode thr;
     thr.kind = static_cast<uint32_t>(api::PluginNodeKind::Threshold);
-    thr.x_param = index_of(comp, "threshold");
+    thr.x_param = static_cast<int32_t>(comp.params[0].index);
     api::PluginTelemetry c = frame_for(r.comp, 1);
     c.nodes = {thr};
     r.inserts.onTelemetry(c);
