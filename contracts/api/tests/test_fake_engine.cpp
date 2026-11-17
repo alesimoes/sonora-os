@@ -573,7 +573,8 @@ void bounce_events() {
     CHECK(e.hello().capabilities.size() == 6 && e.hello().capabilities[1] == kCapabilityBounce &&
           e.hello().capabilities[2] == kCapabilityRender &&
           e.hello().capabilities[3] == kCapabilityStems &&
-          e.hello().capabilities[4] == kCapabilityPluginEditor);
+          e.hello().capabilities[4] == kCapabilityPluginEditor &&
+          e.hello().capabilities[5] == kCapabilityPluginGraphs);
     Inbox in;
     const auto run = [&](const char* id, const char* arg) {
         CommandRequest r;

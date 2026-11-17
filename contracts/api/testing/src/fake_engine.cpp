@@ -427,7 +427,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
         "sample.edit", "plugin.editor.open", "plugin.editor.close",
-        "audio.device.list", "audio.device.select",
+        "audio.device.list", "audio.device.select", "plugin.graph.watch", "plugin.graph.unwatch",
     };
     return ids;
 }
@@ -2044,6 +2044,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         return true;
     }
     if (id == kCommandOpenPluginEditor || id == kCommandClosePluginEditor) return editor_command(r, why);
+    if (id == kCommandWatchPluginGraph || id == kCommandUnwatchPluginGraph) {
+        // The fake has no plug-in hosts, so no spectrum to compute: it keeps
+        // the engine's refusals of the argument and nothing else (ADR-0272).
+        uint64_t insert = 0;
+        return parse_graph_insert(r.argument, insert, why);
+    }
     if (id == "audio.device.list" || id == "audio.device.select") return audio_device_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {

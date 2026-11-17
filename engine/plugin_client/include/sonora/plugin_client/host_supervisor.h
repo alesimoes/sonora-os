@@ -132,6 +132,10 @@ public:
     // published, or the read overlapped writes every time; `out` is then
     // untouched and the caller keeps its last frame.
     bool read_telemetry(uint32_t instance, plugin::TelemetrySnapshot& out) const;
+    // The engine's writable view of an instance's block, for the reader's
+    // side of spectrum_wanted (ADR-0272) and the rings; null when there is
+    // no region or the instance is out of range.
+    plugin::TelemetryBlock* telemetry_block(uint32_t instance);
     bool has_telemetry() const { return telemetry_region_ != nullptr; }
     const plugin::Layout& layout() const { return layout_; }
     const plugin::ParamMap& map() const { return map_; }
