@@ -90,7 +90,8 @@ int insert() {
     CHECK(r.inserter.calls_.size() == 1 && r.inserter.calls_[0].id == "b" &&
           r.inserter.calls_[0].track == 1 && r.inserter.calls_[0].position == 480);
     r.track = -1;
-    CHECK(!r.model.insertEntry("b") && r.inserter.calls_.size() == 1);
+    CHECK(r.model.insertEntry("b") && r.inserter.calls_.size() == 2 &&
+          r.inserter.calls_[1].track == -1);  // no track selected: a new one
     r.track = 9;  // the inserter refuses an unknown track
     r.model.dismissNotice();
     CHECK(!r.model.insertEntry("b") && !r.model.notice().isEmpty());

@@ -536,6 +536,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // latency.* commands.
         {"window.latency", CommandTarget::None, "Show or hide the Latency window",
          false, CommandDomain::Interface},
+        // The Loops panel (ADR-0163): tagged loops from the loop folders, with
+        // audition and Insert. What Insert changes goes through an Import.
+        {"window.loops", CommandTarget::None, "Show or hide the Loops window",
+         false, CommandDomain::Interface},
         // Step Sequencer (ADR-0169): the drum-machine grid, opened from Edit.
         {"window.step_sequencer", CommandTarget::None,
          "Show or hide the Step Sequencer window", false, CommandDomain::Interface},
