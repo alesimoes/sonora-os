@@ -23,6 +23,11 @@ enum class Fatal : uint32_t {
 class PeriodGuard {
 public:
     static constexpr uint64_t kStallNs = 1000000000ull;
+    // After a new link the server may re-drive the graph from another device,
+    // and a suspended card (or a USB interface) can need seconds to run its
+    // first period. Without this the first link of a boot read as a stall,
+    // the unit restarted the engine, and the restart linked again.
+    static constexpr uint64_t kRelinkStallNs = 10000000000ull;
 
     // Before activation, on the control thread.
     void expect_rate(uint32_t rate) noexcept {
@@ -111,7 +116,16 @@ public:
     void watch_from(uint64_t now_ns) noexcept {
         seen_periods_.store(periods(), std::memory_order_relaxed);
         seen_at_ns_.store(now_ns, std::memory_order_relaxed);
+        relinked_.store(false, std::memory_order_relaxed);
         watching_.store(true, std::memory_order_release);
+    }
+    // The control thread has just made a new link: until a period arrives the
+    // stall limit is kRelinkStallNs, counted from now.
+    void relink_from(uint64_t now_ns) noexcept {
+        if (!watching_.load(std::memory_order_acquire)) return;
+        seen_periods_.store(periods(), std::memory_order_relaxed);
+        seen_at_ns_.store(now_ns, std::memory_order_relaxed);
+        relinked_.store(true, std::memory_order_release);
     }
     void unwatch() noexcept { watching_.store(false, std::memory_order_release); }
 
@@ -123,10 +137,14 @@ public:
             if (p != seen_periods_.load(std::memory_order_relaxed)) {
                 seen_periods_.store(p, std::memory_order_relaxed);
                 seen_at_ns_.store(now_ns, std::memory_order_relaxed);
+                relinked_.store(false, std::memory_order_relaxed);
             } else {
                 // Another poller may have stored a later time than ours.
                 const uint64_t seen = seen_at_ns_.load(std::memory_order_relaxed);
-                if (now_ns > seen && now_ns - seen >= kStallNs) {
+                const uint64_t limit = relinked_.load(std::memory_order_acquire)
+                                           ? kRelinkStallNs
+                                           : kStallNs;
+                if (now_ns > seen && now_ns - seen >= limit) {
                     raise(Fatal::Stalled);
                 }
             }
@@ -141,6 +159,7 @@ private:
     std::atomic<uint32_t> frames_{0};
     std::atomic<uint64_t> periods_{0};
     std::atomic<bool> watching_{false};
+    std::atomic<bool> relinked_{false};
     std::atomic<uint64_t> seen_periods_{0};
     std::atomic<uint64_t> seen_at_ns_{0};
 };

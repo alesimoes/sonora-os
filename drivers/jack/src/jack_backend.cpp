@@ -512,6 +512,7 @@ int JackBackend::connect_inputs_in_order() {
                                     jack_port_name(d.in_ports[i]));
         // An existing link is the outcome asked for, not a failure.
         if (rc == 0 || rc == EEXIST) ++connected;
+        if (rc == 0) d.guard.relink_from(now_ns());
     }
     if (connected > 0 && d.capture_device.empty()) d.capture_device = hw.front().device;
 
@@ -539,6 +540,7 @@ int JackBackend::connect_outputs_in_order() {
         const int rc = jack_connect(d.client, jack_port_name(d.out_ports[i]),
                                     hw[i].name.c_str());
         if (rc == 0 || rc == EEXIST) ++connected;
+        if (rc == 0) d.guard.relink_from(now_ns());
     }
     // Said once per change, not every time the caller retries.
     std::string what;
