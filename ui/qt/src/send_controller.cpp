@@ -176,6 +176,16 @@ OutputRoute SendController::output_route(int strip) const {
     return r;
 }
 
+int SendController::output_width(int strip) const {
+    const EditState& e = *snapshot().edit;
+    if (strip >= track_count() && strip < strip_count()) {
+        const Bus& own = e.buses[static_cast<std::size_t>(strip - track_count())];
+        if (own.hardware != model::kNoHardwareOut) return own.hardware_width == 1 ? 1 : 2;
+    }
+    const Bus* path = output_path(strip);
+    return path != nullptr && path->hardware_width == 1 ? 1 : 2;
+}
+
 bool SendController::route_hardware(int strip, int first, int width, std::string& why) {
     const Id id = strip_id(strip);
     if (id == kNoId) {

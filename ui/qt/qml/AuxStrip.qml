@@ -64,6 +64,8 @@ Rectangle {
     // pass for a track. An output path plays on the device; the rest are Aux
     // Inputs, the bus and its return strip being one object (ADR-0022).
     readonly property bool isPath: info.path === true
+    // One bar when the return plays on one channel.
+    readonly property bool monoOut: info.outputWidth === 1
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
         height: 3
@@ -332,17 +334,20 @@ Rectangle {
             objectName: "auxMeterL" + aux.bus
             source: aux.shell
             auxBus: aux.bus
-            side: 0
-            width: 6
+            side: aux.monoOut ? -1 : 0
+            width: aux.monoOut ? 8 : 6
             height: parent.height
         }
-        Meter {
-            objectName: "auxMeterR" + aux.bus
-            source: aux.shell
-            auxBus: aux.bus
-            side: 1
+        Loader {
+            active: !aux.monoOut
             width: 6
             height: parent.height
+            sourceComponent: Meter {
+                objectName: "auxMeterR" + aux.bus
+                source: aux.shell
+                auxBus: aux.bus
+                side: 1
+            }
         }
     }
 

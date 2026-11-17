@@ -95,9 +95,13 @@ Rectangle {
     readonly property bool soloed: !isBus && session.solos[track] === true
     readonly property bool muted: !isBus && session.mutes[track] === true
     readonly property bool soloSafe: !isBus && session.soloSafes[track] === true
-    // After the fader a stereo track has a left and a right; a mono track, or
-    // the one input before the fader, has one bar.
-    readonly property bool stereoMeter: !isBus && channels >= 2 && mixer !== null
+    // After the fader the meter has as many bars as the output carries: one
+    // on a mono device output, two on a pair or the Master. Before it, the
+    // one input.
+    readonly property int outputWidth: sends !== null && sends.strips[track] !== undefined
+                                       && sends.strips[track].outputWidth !== undefined
+                                       ? sends.strips[track].outputWidth : 2
+    readonly property bool stereoMeter: !isBus && outputWidth >= 2 && mixer !== null
                                         && mixer.meterPoint === "post"
     readonly property bool inputMonitor: !isBus && session.inputMonitors[track] === true
     // The folder this strip is in, an index or -1, and the VCAs that hold it

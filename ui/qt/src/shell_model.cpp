@@ -262,8 +262,9 @@ void ShellModel::feedMeter(MeterItem* m, bool alive, float dt) {
         ok = feed_.bus(engine_, static_cast<std::size_t>(m->busSide()), peak);
     } else if (m->auxBus() >= 0) {
         // A return's meter is always after its fader, whatever the tracks'.
-        ok = feed_.aux(engine_, static_cast<std::size_t>(m->auxBus()),
-                       static_cast<std::size_t>(m->side() > 0 ? 1 : 0), peak);
+        const auto bus = static_cast<std::size_t>(m->auxBus());
+        ok = m->side() < 0 ? feed_.aux_max(engine_, bus, peak)
+                           : feed_.aux(engine_, bus, static_cast<std::size_t>(m->side() > 0 ? 1 : 0), peak);
     } else {
         const auto ch = static_cast<std::size_t>(m->channel());
         if (meter_point_ == MeterPoint::Pre) {

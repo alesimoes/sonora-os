@@ -83,6 +83,14 @@ public:
         out = s.value;
         return true;
     }
+    // A mono output's return shows the louder side.
+    bool aux_max(EngineAdapter& e, std::size_t bus, float& out) {
+        float l = 0.0f;
+        float r = 0.0f;
+        if (!aux(e, bus, 0, l) || !aux(e, bus, 1, r)) return false;
+        out = std::max(l, r);
+        return true;
+    }
     // model::kMaxBuses.
     static constexpr std::size_t kMaxAux = 256;
 

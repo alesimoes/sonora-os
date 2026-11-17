@@ -85,6 +85,7 @@ void SendModel::refresh() {
         const OutputRoute route = ctl_.output_route(s);
         strip.insert(QStringLiteral("outputLabel"), q(route.label));
         strip.insert(QStringLiteral("outputCompact"), q(route.compact));
+        strip.insert(QStringLiteral("outputWidth"), ctl_.output_width(s));
         strip.insert(QStringLiteral("outputMissing"), route.missing);
         strip.insert(QStringLiteral("outputNotice"), q(route.notice));
         QVariantList cells;
@@ -118,6 +119,7 @@ void SendModel::refresh() {
         m.insert(QStringLiteral("implicitSolo"), implicit.buses[static_cast<std::size_t>(b)]);
         const OutputRoute route = ctl_.output_route(ctl_.track_count() + b);
         m.insert(QStringLiteral("output"), q(route.label));
+        m.insert(QStringLiteral("outputWidth"), ctl_.output_width(ctl_.track_count() + b));
         m.insert(QStringLiteral("outputMissing"), route.missing);
         m.insert(QStringLiteral("outputNotice"), q(route.notice));
         m.insert(QStringLiteral("implicit"), ctl_.snapshot().edit->buses[static_cast<std::size_t>(b)].implicit);

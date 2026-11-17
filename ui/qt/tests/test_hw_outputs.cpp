@@ -161,6 +161,8 @@ int a_pick_routes_a_track_and_a_bus_in_one_step() {
     CHECK(strip[QStringLiteral("outputLabel")].toString() == QStringLiteral("Out 16"));
     CHECK(strip[QStringLiteral("outputCompact")].toString() == QStringLiteral("16"));
     CHECK(!strip[QStringLiteral("outputMissing")].toBool());
+    // A mono device output meters as one bar, whatever the track's width.
+    CHECK(strip[QStringLiteral("outputWidth")].toInt() == 1);
     // The bus an Out pick made is a device output, not an aux input: its
     // strip is marked for the Mix window to skip, and no list offers it.
     CHECK(r.sends.auxes()[0].toMap()[QStringLiteral("implicit")].toBool());
@@ -174,6 +176,7 @@ int a_pick_routes_a_track_and_a_bus_in_one_step() {
     CHECK(r.sends.chooseItem(index_of_hw(r.sends.chooserItems(), 0, 2)));
     r.settle();
     CHECK(r.sends.strips()[0].toMap()[QStringLiteral("outputCompact")].toString() == QStringLiteral("1-2"));
+    CHECK(r.sends.strips()[0].toMap()[QStringLiteral("outputWidth")].toInt() == 2);
     // The old implicit path went with its last strip (same step).
     CHECK(r.engine_doc().edit->buses.size() == 1);
 
@@ -191,6 +194,10 @@ int a_pick_routes_a_track_and_a_bus_in_one_step() {
     CHECK(r.sends.chooseItem(index_of_hw(r.sends.chooserItems(), 7, 1)));
     r.settle();
     CHECK(r.sends.strips()[bus_strip].toMap()[QStringLiteral("outputLabel")].toString() == QStringLiteral("Out 8"));
+    CHECK(r.sends.strips()[bus_strip].toMap()[QStringLiteral("outputWidth")].toInt() == 1);
+    // Both implicit paths are mono buses: one bar each.
+    CHECK(r.sends.auxes()[1].toMap()[QStringLiteral("outputWidth")].toInt() == 1);
+    CHECK(r.sends.auxes()[0].toMap()[QStringLiteral("outputWidth")].toInt() == 1);
     return 0;
 }
 

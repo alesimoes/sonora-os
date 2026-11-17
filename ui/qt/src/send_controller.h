@@ -104,6 +104,10 @@ public:
     void set_device(DeviceOutputs dev) { dev_ = std::move(dev); }
     const DeviceOutputs& device() const { return dev_; }
     OutputRoute output_route(int strip) const;
+    // How many channels the strip's output carries: 1 on a mono device
+    // output, 2 on a pair, the Master or a bus. A path bus plays on its own
+    // outputs, so its width is its own.
+    int output_width(int strip) const;
     // The strip's path bus (a hardware path), or null when it feeds the
     // Master or a plain bus.
     const model::Bus* output_path(int strip) const;
