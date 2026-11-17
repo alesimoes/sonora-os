@@ -161,6 +161,50 @@ void SessionModel::cycleNudge() {
     sync();
 }
 
+QStringList SessionModel::gridValues() const {
+    QStringList out;
+    GridValue g = GridValue::Bar;
+    do {
+        out << QString::fromLatin1(grid_value_name(g));
+        g = next_grid_value(g);
+    } while (g != GridValue::Bar);
+    return out;
+}
+
+QStringList SessionModel::nudgeValues() const {
+    QStringList out;
+    NudgeValue v = NudgeValue::FollowGrid;
+    do {
+        out << QString::fromLatin1(nudge_value_name(v));
+        v = next_nudge_value(v);
+    } while (v != NudgeValue::FollowGrid);
+    return out;
+}
+
+void SessionModel::setGridValue(const QString& name) {
+    GridValue g = GridValue::Bar;
+    do {
+        if (name == QLatin1String(grid_value_name(g))) {
+            ctl_.set_grid(g);
+            sync();
+            return;
+        }
+        g = next_grid_value(g);
+    } while (g != GridValue::Bar);
+}
+
+void SessionModel::setNudgeValue(const QString& name) {
+    NudgeValue v = NudgeValue::FollowGrid;
+    do {
+        if (name == QLatin1String(nudge_value_name(v))) {
+            ctl_.set_nudge_value(v);
+            sync();
+            return;
+        }
+        v = next_nudge_value(v);
+    } while (v != NudgeValue::FollowGrid);
+}
+
 void SessionModel::peaksReady() {
     for (SceneItem* item : items_) item->markContentDirty();
 }
