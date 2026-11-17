@@ -29,6 +29,15 @@ Item {
         function onRefused(why) { field.reason = why }
     }
 
+    // The reading as it is when not shrunk: a test compares it with the box.
+    readonly property real naturalWidth: natural.implicitWidth
+    readonly property real naturalHeight: natural.implicitHeight
+    Text {
+        id: natural
+        visible: false
+        text: field.text
+        font { family: Theme.fontFamily; pixelSize: field.fontPx; weight: Font.Medium; features: { "tnum": 1 } }
+    }
     implicitWidth: shown.implicitWidth
     implicitHeight: shown.implicitHeight
 
@@ -53,6 +62,12 @@ Item {
     Text {
         id: shown
         visible: !input.visible
+        objectName: "counterValueText"
+        width: field.width; height: field.height
+        verticalAlignment: Text.AlignVCenter
+        // Last resort on an odd display: shrink, never overflow.
+        fontSizeMode: Text.Fit
+        minimumPixelSize: 9
         text: field.text
         color: field.textColour
         font { family: Theme.fontFamily; pixelSize: field.fontPx; weight: Font.Medium; features: { "tnum": 1 } }

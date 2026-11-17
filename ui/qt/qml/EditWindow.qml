@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Edit window: toolbar, rulers, track headers, and the timeline.
+// The Edit window: rulers, track headers, and the timeline.
 // The timeline and rulers are scene-graph items (Sonora.Timeline,
 // Sonora.Ruler); the headers are ordinary controls, which is what they are.
 // Every gesture goes to SessionModel, and every button sends the command its
@@ -64,178 +64,10 @@ Item {
     // Where a name drag would drop, -1 when none is under way.
     property int dropBefore: -1
 
-    // --- toolbar --------------------------------------------------------------
-    Rectangle {
-        id: toolbar
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: Theme.toolbarHeight
-        color: Theme.panel
-        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.borderSubtle }
-
-        Row {
-            id: toolRow
-            anchors { left: parent.left; leftMargin: Theme.space4; verticalCenter: parent.verticalCenter }
-            spacing: Theme.space4
-
-            // Edit modes, in the order an engineer's F1-F4 reach them.
-            Row {
-                spacing: 2
-                Repeater {
-                    model: [["Shuffle", "edit.mode.shuffle"], ["Spot", "edit.mode.spot"],
-                            ["Slip", "edit.mode.slip"], ["Grid", "edit.mode.grid"]]
-                    SButton {
-                        required property var modelData
-                        text: modelData[0]
-                        implicitWidth: 48
-                        active: edit.session.editMode === modelData[0]
-                        onClicked: edit.shell.invoke(modelData[1], -1)
-                    }
-                }
-            }
-            Row {
-                spacing: 2
-                Repeater {
-                    model: [["Smart", "tool.smart"], ["Trim", "tool.trim"],
-                            ["Select", "tool.select"], ["Grab", "tool.grab"], ["Pencil", "tool.pencil"]]
-                    SButton {
-                        required property var modelData
-                        text: modelData[0]
-                        implicitWidth: 44
-                        active: edit.session.tool === modelData[0]
-                        onClicked: edit.shell.invoke(modelData[1], -1)
-                    }
-                }
-            }
-            Row {
-                spacing: Theme.space1
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "GRID"
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption; letterSpacing: 0.6 }
-                }
-                SButton {
-                    text: edit.session.gridValue
-                    implicitWidth: 44
-                    bold: false
-                    onClicked: edit.session.cycleGrid()
-                }
-            }
-            NudgeButton {
-                anchors.verticalCenter: parent.verticalCenter
-                label: edit.session.nudgeValue
-                onCycle: edit.session.cycleNudge()
-            }
-            // The shapes the no-dialog fade keys make, shown because a key
-            // that makes an unseen shape would be guessing on the operator's
-            // behalf. Laid out as the selection fields are, a caption over
-            // its value, to keep the toolbar to one width at 1280 px; a
-            // click on the value picks the next shape.
-            Row {
-                spacing: Theme.space3
-                Repeater {
-                    model: [["FADE", "fadeShape"], ["X-FADE", "crossfadeShape"]]
-                    Column {
-                        id: shapeField
-                        required property var modelData
-                        width: 60   // the longest shape's name, so a click moves nothing beside it
-                        objectName: modelData[1]
-                        Text {
-                            text: shapeField.modelData[0]
-                            color: Theme.textTertiary
-                            font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
-                        }
-                        Text {
-                            text: shapeField.modelData[1] === "fadeShape" ? edit.session.fadeShape
-                                                                          : edit.session.crossfadeShape
-                            color: shapeArea.containsMouse ? Theme.accent : Theme.text
-                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; underline: shapeArea.containsMouse }
-                            MouseArea {
-                                id: shapeArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                onClicked: shapeField.modelData[1] === "fadeShape"
-                                           ? edit.session.cycleFadeShape()
-                                           : edit.session.cycleCrossfadeShape()
-                            }
-                        }
-                    }
-                }
-                // Crossing curves: the Fades dialog (Ctrl+F). An icon, not a
-                // word, to keep the toolbar to one width at 1280 px.
-                SButton {
-                    objectName: "fadesButton"
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: 22
-                    onClicked: edit.shell.invoke("edit.fades", -1)
-                    Canvas {
-                        anchors.centerIn: parent
-                        width: 14; height: 12
-                        onPaint: {
-                            const c = getContext("2d")
-                            c.reset()
-                            c.lineWidth = 1.5
-                            c.strokeStyle = Theme.text
-                            c.beginPath(); c.moveTo(0, 11); c.quadraticCurveTo(7, 11, 14, 1); c.stroke()
-                            c.beginPath(); c.moveTo(0, 1); c.quadraticCurveTo(7, 1, 14, 11); c.stroke()
-                        }
-                    }
-                }
-            }
-            Row {
-                spacing: 2
-                SButton { text: "−"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.out", -1) }
-                SButton { text: "+"; implicitWidth: 24; fontPx: Theme.textTitle; onClicked: edit.shell.invoke("zoom.in", -1) }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    leftPadding: Theme.space2
-                    text: edit.session.zoomText
-                    color: Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                }
-            }
-            Row {
-                spacing: Theme.space3
-                Repeater {
-                    model: [["START", edit.session.selectionStart], ["END", edit.session.selectionEnd],
-                            ["LENGTH", edit.session.selectionLength]]
-                    Column {
-                        required property var modelData
-                        Text {
-                            text: modelData[0]
-                            color: Theme.textTertiary
-                            font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
-                        }
-                        Text {
-                            text: modelData[1]
-                            color: Theme.text
-                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                        }
-                    }
-                }
-            }
-        }
-        // Elided rather than drawn under the selection fields when the
-        // window is narrow.
-        Text {
-            objectName: "sessionName"
-            anchors {
-                left: toolRow.right; leftMargin: Theme.space4
-                right: parent.right; rightMargin: Theme.space4
-                verticalCenter: parent.verticalCenter
-            }
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideMiddle
-            text: edit.session.sessionName
-            color: edit.session.synthetic ? Theme.caution : Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
-        }
-    }
-
     // --- rulers ---------------------------------------------------------------
     Column {
         id: rulers
-        anchors { left: parent.left; right: parent.right; top: toolbar.bottom }
+        anchors { left: parent.left; right: parent.right; top: parent.top }
         Repeater {
             model: ["Timecode", "Bars|Beats", "Min:Secs"]
             Item {
@@ -721,7 +553,7 @@ Item {
         readonly property var views: typeof trackViews !== "undefined" ? trackViews : null
         active: views !== null
         x: edit.width - 380
-        y: Theme.toolbarHeight + Theme.space6
+        y: Theme.space6
         z: 9
         sourceComponent: TrackListWindow {
             objectName: "trackListWindow"

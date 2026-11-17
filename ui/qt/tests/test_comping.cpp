@@ -423,6 +423,7 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
 }
 
 void click(QQuickView& view, QQuickItem* item) {
+    view.grabWindow();   // polish: a notice that just appeared has no place yet
     QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
                       item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
 }

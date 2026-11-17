@@ -130,6 +130,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/shell_model.h src/shell_model.cpp
   src/qt_keys.h src/qt_keys.cpp
   src/meter_item.h src/meter_item.cpp
+  src/icon_item.h src/icon_item.cpp
   src/render_path.h src/render_path.cpp
   src/measure.h src/measure.cpp
   src/refusal_page.h src/refusal_page.cpp
@@ -256,7 +257,8 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/TransportBar.qml qml/TransportWindow.qml qml/EditWindow.qml qml/NudgeButton.qml qml/RollDragArea.qml
+  qml/Main.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/WindowEdges.qml
+  qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml
@@ -273,6 +275,12 @@ target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonor
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
+)
+# The toolbar's SVGs (ui/qt/icons, ADR-0250); QML reaches them as ../icons/x.svg.
+file(GLOB SONORA_UI_ICON_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS icons/*.svg)
+qt_add_resources(sonora_ui_qml sonora_icons
+  PREFIX /sonora
+  FILES ${SONORA_UI_ICON_FILES}
 )
 
 include(live_loops.cmake)
@@ -860,6 +868,23 @@ target_compile_definitions(test_ui_play_range PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_play_range COMMAND test_ui_play_range)
 set_tests_properties(ui_play_range PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# ADR-0250: the compact toolbar over both windows.
+add_executable(test_ui_compact_toolbar tests/test_compact_toolbar.cpp)
+target_link_libraries(test_ui_compact_toolbar PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_compact_toolbar PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts"
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_compact_toolbar COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_test(NAME ui_compact_toolbar_125 COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_125 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1.25")
+add_test(NAME ui_compact_toolbar_150 COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_150 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=1.5")
+add_test(NAME ui_compact_toolbar_200 COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_200 PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_SCALE_FACTOR=2")
+add_test(NAME ui_compact_toolbar_bigfont COMMAND test_ui_compact_toolbar)
+set_tests_properties(ui_compact_toolbar_bigfont PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;SONORA_TEST_BIG_FONT=1")
 
 add_executable(test_ui_shell tests/test_shell.cpp)
 target_link_libraries(test_ui_shell PRIVATE sonora_ui_qt Qt6::Test)
