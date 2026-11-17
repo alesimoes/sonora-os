@@ -28,6 +28,8 @@ Rectangle {
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
+    // The Loops panel's model (ADR-0163); null where it is not wired.
+    property var loopBrowser: null
 
     width: 1280
     height: 720
@@ -249,6 +251,20 @@ Rectangle {
         z: 8
         sourceComponent: StepSequencer {
             seq: StepSequencerModel { objectName: "stepSequencerModel" }
+        }
+    }
+
+    // --- the Loops panel (Edit > Loops) ---
+    Loader {
+        id: loopsLoader
+        objectName: "loopsLoader"
+        active: root.session.loopsOpen && root.loopBrowser !== null
+        x: (root.width - 720) / 2
+        y: body.y + Theme.space6
+        z: 8
+        sourceComponent: LoopBrowser {
+            browser: root.loopBrowser
+            onCloseRequested: root.shell.invoke("window.loops", -1)
         }
     }
 
@@ -1351,6 +1367,7 @@ Rectangle {
                     { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
                     { name: "editMemoryLocations", label: "Memory Locations", command: "window.memory_locations",on: true },
                     { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
+                    { name: "editLoops", label: "Loops", command: "window.loops", on: true },
                     { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
                     { name: "editWriteSelection", label: "Write Automation to Selection", command: "automation.write_selection", on: true },
                     { name: "editSnapshotAutomation", label: "Snapshot Automation", command: "automation.snapshot", on: true }

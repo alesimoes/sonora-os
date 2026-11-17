@@ -9,6 +9,7 @@ import Sonora
 Rectangle {
     id: panel
     property var browser: null
+    signal closeRequested()
 
     width: 720
     height: 460
@@ -179,19 +180,21 @@ Rectangle {
     Item {
         id: footer
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space4 }
-        height: notice.visible ? 56 : 28
+        height: notice.visible ? 68 : 28
         Rectangle {
             id: notice
             objectName: "loopNotice"
             visible: panel.browser !== null && panel.browser.notice.length > 0
             anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: 24
+            height: 36
             radius: Theme.radius
             color: Theme.sunken
             border.color: Theme.caution
             Text {
-                anchors { fill: parent; leftMargin: Theme.space2; rightMargin: 60 }
+                anchors { fill: parent; leftMargin: Theme.space2; rightMargin: 70 }
                 verticalAlignment: Text.AlignVCenter
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
                 elide: Text.ElideRight
                 text: panel.browser !== null ? panel.browser.notice : ""
                 color: Theme.text
@@ -203,6 +206,13 @@ Rectangle {
                 text: "Dismiss"
                 onClicked: panel.browser.dismissNotice()
             }
+        }
+        SButton {
+            objectName: "loopClose"
+            anchors { left: parent.left; bottom: parent.bottom }
+            implicitHeight: 24
+            text: "Close"
+            onClicked: panel.closeRequested()
         }
         SButton {
             objectName: "loopInsert"

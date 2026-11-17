@@ -32,6 +32,9 @@ struct Preferences {
     // the state block (transport_prefs.h), never by blind toggling.
     bool click_at_start = false;
     bool count_off_at_start = false;
+    // Version 4: the operator's loop folder, read by the loop browser beside
+    // the session's own "loops" folder and ~/Loops. Empty: none named.
+    std::string loop_folder;
 };
 
 // $SONORA_PREFERENCES_FILE, else $XDG_CONFIG_HOME/sonora/preferences.json.
