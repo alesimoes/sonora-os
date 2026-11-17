@@ -35,10 +35,21 @@ _PLAN = re.compile(r"\bnot\s+an?\s+owner\s+decision\b|\bcoordinator\s+action\b"
                    r"|^\s*coordinator\b", re.I)
 
 
+def as_text(ask, why=""):
+    """An agent's `needs_owner` as text. Agents send `true` too (2026-11-17,
+    ampcab.budget: the bool crashed poll_run every tick); a bare yes means
+    the block's own summary is what the owner is asked."""
+    if ask is True:
+        return str(why or "").strip() or None
+    if isinstance(ask, str):
+        return ask.strip() or None
+    return None if not ask else str(ask)
+
+
 def cause(ask, note=""):
     """None when `ask` names a real owner ruling (or is empty); else the
     cause it really is: hardware | infra | plan."""
-    text = (ask or "").strip()
+    text = as_text(ask, note) or ""
     if not text:
         return None
     if text == LEGACY_BOUNCE:
@@ -54,6 +65,7 @@ def cause(ask, note=""):
 
 def real_ask(ask, note=""):
     """`ask` when it is the owner's, else None."""
+    ask = as_text(ask, note)
     return ask if ask and cause(ask, note) is None else None
 
 
@@ -61,6 +73,7 @@ def route(ask, why):
     """(owner, cause, note) for a block whose agent asked `ask`: a real ask
     stays the owner's; any other keeps its words in the note, where the
     agent that picks it up reads them."""
+    ask = as_text(ask, why)
     c = cause(ask, why)
     if c is None:
         return (ask or None), None, why

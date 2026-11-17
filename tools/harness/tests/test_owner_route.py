@@ -127,6 +127,22 @@ class Daemon(support.DaemonCase):
         t = o.store.get_task("w")
         self.assertEqual((t["owner"], t["cause"]), (None, "infra"))
 
+    def test_a_boolean_needs_owner_does_not_crash_the_poll(self):
+        # 2026-11-17 ampcab.budget: needs_owner true -> AttributeError
+        # 'bool' object has no attribute 'strip' on every tick.
+        o = self.make()
+        for i, ask in enumerate((True, False, 1)):
+            o.store.add_task(f"w{i}", None, "architect", kind="wake")
+            o._on_agent_blocked(o.store.get_task(f"w{i}"), "planner", {
+                "summary": "Decide whether to ship the eco mode.",
+                "needs_owner": ask}, o.clock())
+            self.assertEqual(o.store.get_task(f"w{i}")["state"], "blocked")
+        self.assertEqual(o.store.get_task("w0")["owner"],
+                         "Decide whether to ship the eco mode.")
+        self.assertEqual(owner_route.as_text(True, " x "), "x")
+        self.assertIsNone(owner_route.as_text(False, "x"))
+        self.assertIsNone(owner_route.cause(True, ""))
+
     def test_a_false_owner_ask_no_longer_silences_the_feature(self):
         o = self.make()
         o.store.add_task("f.a", "daw", "rt-engineer", state="integrating",

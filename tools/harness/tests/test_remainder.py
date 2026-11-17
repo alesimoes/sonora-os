@@ -107,7 +107,15 @@ class Remainder(support.DaemonCase):
         self.merged(o, partial=False)
         self.assertFalse(self.propose(o, REST))
         self.assertIsNone(o.store.get_feature(REST))
-        self.assertFalse(self.propose(o, "x.y.rest", ["x.y"]))
+
+    def test_a_rest_of_a_root_the_store_forgot_opens_as_a_new_feature(self):
+        # 2026-11-17: time.pitch merged before the store's memory; every
+        # time.pitch.rest proposal was refused and the pools sat empty.
+        o = self.make()
+        self.assertTrue(self.propose(o, "time.pitch.rest", ["time.pitch"]))
+        f = o.store.get_feature("time.pitch.rest")
+        self.assertEqual((f["state"], f["track"]), ("queued", "daw"))
+        self.assertNotIn("continues", o.flow.info("time.pitch.rest"))
 
     def test_no_mass_opening_on_the_tick(self):
         o = self.make()
