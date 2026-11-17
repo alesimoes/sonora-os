@@ -260,15 +260,13 @@ int output_paths_are_made_moved_named_and_removed() {
     l.io.refresh();
     CHECK(l.io.paths()[0].toMap()[QStringLiteral("strips")].toInt() == 1);
 
-    // Refused and held, with nothing changed: the Master's pair, a taken
-    // pair, a pair the interface lacks, one that starts on an even output.
-    CHECK(!l.io.addPath(QStringLiteral("Mon"), 0));
-    CHECK(l.io.refusal().contains(QStringLiteral("the Master plays on outputs 1 and 2")));
+    // Refused and held, with nothing changed: a taken pair, a pair the
+    // interface lacks. The Master's pair and an odd start are no longer
+    // refused (ADR-0265); the interface follows in its own slice.
     CHECK(!l.io.addPath(QStringLiteral("Again"), 2));
     CHECK(l.io.refusal().contains(QStringLiteral("already carry the path")));
     CHECK(!l.io.addPath(QStringLiteral("Far"), 10));
     CHECK(l.io.refusal().contains(QStringLiteral("there is no pair of outputs")));
-    CHECK(!l.io.addPath(QStringLiteral("Odd"), 3));
     CHECK(l.doc.snapshot().edit->buses.size() == 1);
 
     // Moved, named; a bus of the same name is refused.
