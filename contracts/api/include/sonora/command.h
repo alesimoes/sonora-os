@@ -197,14 +197,6 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"track.new", CommandTarget::None, "New mono audio tracks below the selected one", true},
         {"track.duplicate", CommandTarget::Track,
          "Duplicate a track: its playlist, plug-ins and mix, below it"},
-        // Protocol 98 (ADR-0279). The argument is the tracks' model ids in
-        // decimal, separated by a space: Combine takes two, or one whose
-        // partner the names' L/R markers find; Split takes one. One undo
-        // step each; a refusal changes nothing and is a held Notice.
-        {"track.combine_stereo", CommandTarget::None,
-         "Combine two mono tracks into one stereo track", true},
-        {"track.split_mono", CommandTarget::None, "Split a stereo track into two mono tracks",
-         true},
         {"track.delete", CommandTarget::Track, "Delete a track"},
         {"track.move_up", CommandTarget::Track, "Move a track up one row"},
         {"track.move_down", CommandTarget::Track, "Move a track down one row"},
