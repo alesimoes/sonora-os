@@ -16,7 +16,7 @@
 # in each processor's directory and link that processor and this library:
 # the plugins/native/<name> -> plugins/native/format edge.
 
-add_library(sonora_native_format STATIC src/bridge.cpp)
+add_library(sonora_native_format STATIC src/bridge.cpp src/response_publisher.cpp)
 target_include_directories(sonora_native_format PUBLIC include)
 target_link_libraries(sonora_native_format PUBLIC sonora_native_sdk)
 
@@ -29,6 +29,12 @@ target_link_libraries(test_native_format PRIVATE sonora_native_format Threads::T
 # mismatch, which it is not.
 target_compile_options(test_native_format PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME native_format COMMAND test_native_format)
+
+# The response-publish hook on a fake bundle (ADR-0272 amendment 2026-11-17).
+add_executable(test_native_format_response tests/test_response_publisher.cpp)
+target_link_libraries(test_native_format_response PRIVATE sonora_native_format)
+target_compile_options(test_native_format_response PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
+add_test(NAME native_format_response COMMAND test_native_format_response)
 
 # Bundles are Linux-only for now, like the host that loads them. DPF itself
 # builds on Windows and macOS; turning those on is a packaging decision for
@@ -105,13 +111,15 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # MEMORYLESS: with its defaults the processor keeps no signal memory (the
 # cabinet with no response is a unit impulse), so the driver's "a burst left
 # state that reset() cleared" proof is waived for it (bundle_driver.cpp).
+# STATE_PARAMS: "<Descriptor index>=<value>" pairs the driver sets before
+# its reset checks, for a processor whose defaults keep no signal memory.
 # TELEMETRY: the processor publishes through native::Telemetry; the LV2 driver
 # then checks the host hand-over lands (--telemetry 1).
 # SIDECHAIN: the processor takes a key (Descriptor::sidechain), and each
 # layout gets a key input with as many channels as its main input.
 option(SONORA_INSTALL_EXPERIMENTAL "Install bundles marked EXPERIMENTAL" OFF)
 function(sonora_native_plugin name)
-  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES" "LINK" ${ARGN})
+  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES" "LINK;STATE_PARAMS" ${ARGN})
   foreach(uid "${P_UID}" "${P_MONO_UID}")
     string(LENGTH "${uid}" uid_len)
     if(NOT uid_len EQUAL 4)
@@ -254,6 +262,11 @@ function(_sonora_native_bundle name suffix channels uid display)
   if(P_MEMORYLESS)
     set(memoryless_args --memoryless 1)
   endif()
+  # STATE_PARAMS "<Descriptor index>=<plain value>" ...: the driver sets
+  # them on every instance (bundle_driver.cpp, g_state_params).
+  foreach(sp ${P_STATE_PARAMS})
+    list(APPEND memoryless_args --state-param ${sp})
+  endforeach()
   list(APPEND state_args ${memoryless_args})
   if(P_TELEMETRY)
     list(APPEND state_args --telemetry 1)

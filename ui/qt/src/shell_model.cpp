@@ -91,6 +91,14 @@ bool ShellModel::cycleMode() const {
                        [](const Binding& x) { return x.command == "transport.toggle_cycle"; });
 }
 
+QString ShellModel::keyFor(const QString& command) const {
+    const std::string name = command.toStdString();
+    for (const auto& b : router_.map().bindings()) {
+        if (b.command == name) return QString::fromStdString(b.spec);
+    }
+    return QString();
+}
+
 QString ShellModel::recordCommand() const {
     const auto& b = router_.map().bindings();
     const bool ready = std::any_of(b.begin(), b.end(), [](const Binding& x) {
@@ -114,6 +122,15 @@ void ShellModel::showRecoveryOffer(const QString& text, int count) {
 
 void ShellModel::addNotice(const QString& n) {
     notices_ << n;
+    emit noticesChanged();
+}
+
+void ShellModel::dismissNotice(int index) {
+    if (index < 0 || index >= notices_.size()) return;
+    const QString gone = notices_.takeAt(index);
+    // A dismissed notice must not come back when the same state is set again.
+    if (gone == open_notice_) open_notice_.clear();
+    if (gone == bounce_notice_) bounce_notice_.clear();
     emit noticesChanged();
 }
 
@@ -522,6 +539,11 @@ bool ShellModel::renderInsertAvailable() const {
     return std::find(caps.begin(), caps.end(), api::kCapabilityRenderInsert) != caps.end();
 }
 
+bool ShellModel::stereoCombineAvailable() const {
+    const auto& caps = engine_.info().capabilities;
+    return std::find(caps.begin(), caps.end(), api::kCapabilityStereoCombine) != caps.end();
+}
+
 void ShellModel::holdRenderNotice(const QString& text) {
     if (text == render_notice_) return;
     render_notice_ = text;
@@ -578,6 +600,7 @@ void ShellModel::report(const RouteResult& r) {
 
 void ShellModel::say(const QString& message) {
     status_until_ns_ = clock_.nsecsElapsed() + kStatusNs;
+    if (!message.isEmpty()) emit said(message);
     if (status_ == message) return;
     status_ = message;
     emit statusChanged();
@@ -616,6 +639,7 @@ void ShellModel::tick() {
                              info.track_count != sized_tracks_;
     if (reformatted) followEngineFormat();
     for (const auto& r : replies_) {
+        if (const auto hook = reply_hooks_.find(r.command); hook != reply_hooks_.end()) hook->second(r);
         const bool recovery =
             r.command == "session.place_recovered" || r.command == "session.leave_recovered";
         const bool latency = r.command.compare(0, 8, "latency.") == 0;
@@ -644,6 +668,13 @@ void ShellModel::tick() {
         // that clears, so the operator does not believe the samples changed.
         if (r.command == "sample.edit") {
             addNotice(QStringLiteral("Sample edit refused: ") + QString::fromStdString(why));
+        }
+        // A fold that would change audio is refused with its first cause; held
+        // until dismissed so the operator does not believe the tracks changed.
+        if (r.command == api::kCommandCombineStereo || r.command == api::kCommandSplitMono) {
+            addNotice((r.command == api::kCommandCombineStereo ? QStringLiteral("Combine to Stereo refused: ")
+                                                               : QStringLiteral("Split to Mono refused: ")) +
+                      QString::fromStdString(why));
         }
         if (r.command.compare(0, 10, "mix.bounce") == 0 || r.command == "mix.stems") {
             holdBounceRefusal(QString::fromStdString(why));
@@ -816,9 +847,14 @@ void ShellModel::takeEvents() {
                 emit renderChanged();
                 break;
             }
+            case EngineEventKind::LoopPreviewEnded:
+                emit loopPreviewEnded(e.flags, text);
+                break;
             case EngineEventKind::PluginEditor:
                 if (plugin_sinks_.editor) plugin_sinks_.editor(e);
                 break;
+            // The Sync window's, through ControlAdapter's LTC sink.
+            case EngineEventKind::LtcSync: break;
             case EngineEventKind::PluginFault:
                 if (plugin_sinks_.fault) {
                     plugin_sinks_.fault(e.insert, e.text);

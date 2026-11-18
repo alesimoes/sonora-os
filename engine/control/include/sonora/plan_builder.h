@@ -33,6 +33,11 @@ struct BuildLimits {
     // Past either the plan is still built, and the shortfall reported.
     uint32_t max_delay_frames = 0;
     uint32_t delay_lines = 0;
+    // The open devices' latencies (ADR-0289 ง3), Interface 1 first, and the
+    // session's PlaybackConfig::max_device_pad_frames. None: one device.
+    const DeviceLatency* devices = nullptr;
+    uint32_t device_count = 0;
+    uint32_t max_device_pad_frames = 0;
     // The session's aux buses (PlaybackConfig::max_buses, ADR-0022 ยง8).
     uint32_t max_buses = 0;
     // PlaybackConfig::max_plugin_lanes: the session refuses a plan with more.
@@ -111,6 +116,9 @@ struct PlanReport {
     uint32_t compensation_shortfall_frames = 0;
     uint32_t clamped_edges = 0;
     uint32_t undelayed_edges = 0;
+    // The per-device pads and the one target they make; its record_latency
+    // is the session's input latency (Session::set_input_latency).
+    DeviceAlignment devices;
     // Per engine track: its chain's latency, and how early it reaches the
     // bus.
     std::vector<uint32_t> track_latency;

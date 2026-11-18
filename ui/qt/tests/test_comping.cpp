@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "comping_demo.h"
+#include "consolidate_send.h"
 #include "edit_controller.h"
 #include "key_router.h"
 #include "peak_source.h"
@@ -265,25 +266,41 @@ int test_consolidate_request() {
     std::string why;
     CHECK(f.build(why));
     EditController& c = f.c;
-    EditController::ConsolidateRequest r;
+    std::vector<EditController::ConsolidateRequest> rs;
 
     c.select_track(kVox);
     c.clear_selection();
-    CHECK(!c.consolidate_request(r, why));
+    CHECK(!c.consolidate_request(rs, why));
     CHECK(why.find("select a region") != std::string::npos);
 
     c.select_range(kVox, kBar, 3 * kBar);
-    CHECK(c.consolidate_request(r, why));
-    CHECK(r.track == track(f.doc, kVox).id && r.playlist == track(f.doc, kVox).active_playlist &&
-          r.start == kBar && r.end == 3 * kBar);
+    CHECK(c.consolidate_request(rs, why) && rs.size() == 1);
+    CHECK(rs[0].track == track(f.doc, kVox).id &&
+          rs[0].playlist == track(f.doc, kVox).active_playlist && rs[0].start == kBar &&
+          rs[0].end == 3 * kBar);
 
     CHECK(c.select_region(active(f.doc, kVox)->regions[0].id));
-    CHECK(c.consolidate_request(r, why));
-    CHECK(r.start == 0 && r.end == 8 * kBar && r.name == "Audio 2 take 1");
+    CHECK(c.consolidate_request(rs, why) && rs.size() == 1);
+    CHECK(rs[0].start == 0 && rs[0].end == 8 * kBar && rs[0].name == "Audio 2 take 1");
 
+    // A range over two tracks is one request per track, one range, no name
+    // (the engine names each "<track> Consolidated"; ADR-0288).
     c.select_range(0, kBar, 3 * kBar, 2);
-    CHECK(!c.consolidate_request(r, why));
-    CHECK(why.find("one track") != std::string::npos || why.find("several") != std::string::npos);
+    CHECK(c.consolidate_request(rs, why) && rs.size() == 2);
+    CHECK(rs[0].track == track(f.doc, 0).id && rs[1].track == track(f.doc, kVox).id);
+    CHECK(rs[1].start == kBar && rs[1].end == 3 * kBar && rs[0].name.empty());
+
+    // The send: tracks= to an engine that takes it, the contract's refusal
+    // to one that does not, so it never consolidates only the first.
+    std::vector<std::string> sent;
+    const auto send = [&sent](const QString&, const QString& arg) { sent.push_back(arg.toStdString()); };
+    CHECK(!send_consolidate(send, rs, false, "the consolidated file", why));
+    CHECK(why == api::kConsolidateOneTrackRefusal && sent.empty());
+    CHECK(send_consolidate(send, rs, true, "the consolidated file", why) && sent.size() == 1);
+    api::ConsolidateArgument arg;
+    CHECK(api::parse_consolidate_argument(sent[0], arg, why));
+    CHECK(arg.track == rs[0].track && arg.extra.size() == 1 && arg.extra[0].track == rs[1].track &&
+          arg.start == kBar && arg.end == 3 * kBar);
     return 0;
 }
 
@@ -423,6 +440,7 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
 }
 
 void click(QQuickView& view, QQuickItem* item) {
+    view.grabWindow();   // polish: a notice that just appeared has no place yet
     QTest::mouseClick(&view, Qt::LeftButton, Qt::NoModifier,
                       item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
 }
@@ -491,6 +509,32 @@ int test_exit() {
     CHECK(takes->property("text").toString().endsWith(QStringLiteral("2")));
     CHECK(named(root, QStringLiteral("takes0")) == nullptr ||
           !named(root, QStringLiteral("takes0"))->isVisible());   // a track without takes has no button
+    // The header at 216 px with takes, in two rows: the name, then the
+    // playlist menu, takes and triangle; below it In and Out. No two items on
+    // a row overlap, and the name stops where the playlist menu begins.
+    {
+        const char* const rows[][4] = {{"trackName1", "playlistSelector1", "takes1", "autolanes1"},
+                                       {"editTrackInput1", "editTrackOutput1", nullptr, nullptr}};
+        QQuickItem* header = takes->parentItem();
+        double row_y[2] = {0, 0};
+        int r = 0;
+        for (const auto& row : rows) {
+            double right = 0;
+            for (const char* n : row) {
+                if (n == nullptr) continue;
+                QQuickItem* it = named(root, QString::fromLatin1(n));
+                CHECK(it != nullptr);
+                const QPointF at = it->mapToItem(header, QPointF(0, 0));
+                CHECK(at.x() >= right);
+                right = at.x() + it->width();
+                if (n == row[0]) row_y[r] = at.y();
+            }
+            CHECK(right <= 216);
+            ++r;
+        }
+        CHECK(row_y[1] > row_y[0]);   // the chips sit under the name
+        CHECK(named(root, QStringLiteral("kindBadge1")) != nullptr);
+    }
     click(view, takes);
     CHECK(c.comp_lanes_shown(kVox));
     QQuickItem* header0 = nullptr;

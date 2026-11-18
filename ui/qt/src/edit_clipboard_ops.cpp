@@ -24,101 +24,10 @@ using namespace edit_detail;
 // the selection) and "Repeat Command" (Duplicate a number of times, the
 // number asked in a dialog). The workflow only (ADR-0004).
 
-namespace {
-
-// "Gtr", "Gtr and Bass", "Gtr, Bass and Keys".
-std::string spoken_list(const std::vector<std::string>& names) {
-    std::string out;
-    for (std::size_t i = 0; i < names.size(); ++i) {
-        if (i > 0) out += i + 1 == names.size() ? " and " : ", ";
-        out += names[i];
-    }
-    return out;
-}
-
-}  // namespace
-
-bool EditController::submit_shuffle_trim(const TrimRegion& op, std::string& why) {
-    const TrackEdit* t = nullptr;
-    const Region* r = find_region(snapshot(), op.region, &t);
-    if (r == nullptr) {
-        why = "the region is gone";
-        return false;
-    }
-    if (r->clip_group != 0) {
-        why = "a grouped clip does not ripple in Shuffle mode; ungroup it or use Slip. "
-              "Nothing was trimmed.";
-        return false;
-    }
-    TrimRegion limited = op;
-    if (!shuffle_limit_trim(*active(t), *r, limited)) return true;
-    std::vector<Member> members;
-    shuffle_trim(*active(t), *r, limited, members);
-    const int at = track_index(snapshot(), t->id);
-    if (!submit_compound(std::move(members), "Trim", "trimmed", why)) return false;
-    note_shuffle_automation("Trim", at, 1);
-    return true;
-}
-
-bool EditController::submit_shuffle_move(const MoveRegion& op, std::string& why) {
-    const TrackEdit* t = nullptr;
-    const Region* r = find_region(snapshot(), op.region, &t);
-    if (r == nullptr) {
-        why = "the region is gone";
-        return false;
-    }
-    if (r->clip_group != 0) {
-        why = "a grouped clip does not ripple in Shuffle mode; ungroup it or use Slip. "
-              "Nothing was moved.";
-        return false;
-    }
-    if (op.position == r->position) return true;
-    std::vector<Member> members;
-    shuffle_move(*active(t), *r, op.position, [this]() { return doc_.reserve_id(); }, members);
-    const int at = track_index(snapshot(), t->id);
-    if (!submit_compound(std::move(members), "Move", "moved", why)) return false;
-    note_shuffle_automation("Move", at, 1);
-    return true;
-}
-
-bool EditController::submit_trim(const TrimRegion& op, std::string& why) {
-    return mode_ == EditMode::Shuffle ? submit_shuffle_trim(op, why) : submit(op, why);
-}
-
-bool EditController::submit_place(const MoveRegion& op, std::string& why) {
-    return mode_ == EditMode::Shuffle ? submit_shuffle_move(op, why) : submit_move(op, why);
-}
-
-void EditController::note_shuffle_automation(const char* gesture, int first, int count) {
-    // Pro Tools' Automation Follows Edit would carry the lanes along with the
-    // ripple; ours stay put, and an edit that leaves a lane out of step with
-    // its audio says so.
-    std::vector<std::string> names;
-    for (int i = 0; i < count; ++i) {
-        const TrackEdit* t = track(first + i);
-        if (t == nullptr) continue;
-        const bool any = std::any_of(t->automation.begin(), t->automation.end(), [](const auto& l) {
-            return l != nullptr && !l->points.empty();
-        });
-        if (any) names.push_back(t->name);
-    }
-    follow_notice_.clear();
-    if (names.empty()) return;
-    follow_notice_ = std::string("Automation did not follow the Shuffle ") + gesture + ": " +
-                     spoken_list(names) + (names.size() == 1 ? " keeps" : " keep") +
-                     " its automation where it was";
-}
-
 int EditController::span() const {
     const int n = static_cast<int>(snapshot().edit->tracks.size());
     if (sel_.track < 0 || sel_.track >= n) return 0;
     return std::clamp(sel_.tracks, 1, n - sel_.track);
-}
-
-bool EditController::refuse_several(const char* gesture, std::string& why) const {
-    if (sel_.region != kNoId || span() <= 1) return false;
-    why = std::string(gesture) + " on several tracks is not built yet; select one track";
-    return true;
 }
 
 bool EditController::edit_range(Span& out, const char* nothing_was, std::string& why) const {

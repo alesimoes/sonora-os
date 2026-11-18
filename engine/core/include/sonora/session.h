@@ -19,6 +19,7 @@
 #include "sonora/graph_schedule.h"
 #include "sonora/insert_chain_runner.h"
 #include "sonora/latency_probe.h"
+#include "sonora/loop_preview_voice.h"
 #include "sonora/master_tap.h"
 #include "sonora/track_tap.h"
 #include "sonora/plan_exchange.h"
@@ -31,6 +32,7 @@
 namespace sonora {
 
 class GraphWorkerPool;
+class DevicePad;
 
 // The playback path's fixed maxima and cache sizing (ADR-0009 §4.3, §4.5).
 // Everything here is allocated when the session is created; a plan that
@@ -61,6 +63,12 @@ struct PlaybackConfig {
     // early and is counted in undelayed_edges (test_sends).
     uint32_t max_delay_frames = 16384;
     uint32_t max_delayed_edges = 128;
+    // Per-device alignment (ADR-0289 §3): the input and output channels a
+    // DevicePad can delay, by up to max_device_pad_frames each. 0: one
+    // device, nothing allocated, every block passed through.
+    uint32_t device_pad_inputs = 0;
+    uint32_t device_pad_outputs = 0;
+    uint32_t max_device_pad_frames = 0;
     // Aux buses a plan may carry (ADR-0022 §8). Sizes the scratch buffers
     // and the send and return state; a plan with more is refused.
     uint32_t max_buses = 32;
@@ -206,7 +214,19 @@ struct SessionConfig {
     // The folder the session starts in; Session::folder() is the one in use.
     std::string dir;
     uint32_t sample_rate = 48000;
+    // The engine's track capacity, fixed for the session's life (ADR-0271):
+    // a document track plays and records on the engine track at its
+    // position, so a session or New Tracks past this many cannot play.
+    // Idle engine tracks cost the callback a few scalar stores each. The
+    // engine starts at 128 (--max-tracks); 8 here keeps tests and offline
+    // sessions small.
     int track_count = 8;
+    // The tracks an engine_document() starts with: one per capture channel
+    // found at start, or --tracks N. 0 or more than track_count: all of them.
+    int initial_tracks = 0;
+    int document_tracks() const {
+        return initial_tracks > 0 && initial_tracks < track_count ? initial_tracks : track_count;
+    }
     // Loudness (BS.1770) and true-peak on every track's meter, not only the
     // master's. Built with the session either way; off, a track meter is
     // peak only and costs almost nothing in the callback.
@@ -518,6 +538,20 @@ public:
     bool input_only() const { return input_only_.load(std::memory_order_relaxed); }
     void set_input_only(bool on) { input_only_.store(on, std::memory_order_relaxed); }
 
+    // The engine tracks the document has (ADR-0271); the rest are idle
+    // capacity, and the callback meters no input for them. All of them
+    // until the control thread says otherwise.
+    uint32_t live_tracks() const { return live_tracks_.load(std::memory_order_relaxed); }
+    // A track that falls idle (a delete) would otherwise show its last
+    // peak for ever: nothing meters it again.
+    void set_live_tracks(uint32_t n) {
+        const uint32_t was = live_tracks_.exchange(n, std::memory_order_relaxed);
+        for (uint32_t i = n; i < was && i < tracks_.size(); ++i) {
+            tracks_[i]->take_peak();
+            reset_meter(static_cast<int>(i));
+        }
+    }
+
     // Monitor bus gain, linear. Mix state, ramped per block.
     void set_bus_gain(float g) { bus_gain_.store(g, std::memory_order_relaxed); }
     float bus_gain() const { return bus_gain_.load(std::memory_order_relaxed); }
@@ -669,6 +703,13 @@ public:
     // the tap's track plays is also pushed to it, and every frame that chain
     // did not play is counted. Same rules as set_master_tap().
     void set_track_tap(TrackTap* tap) { track_tap_.store(tap, std::memory_order_release); }
+    // The loop preview (ADR-0260): while set, its voice is added to the
+    // monitor outputs after the mix, every callback. Same rules as
+    // set_master_tap(): not owned, cleared and a callback passed before the
+    // voice is freed.
+    void set_loop_preview(LoopPreviewVoice* voice) {
+        loop_preview_.store(voice, std::memory_order_release);
+    }
     // Callbacks whose chains did not run because the callback was longer
     // than max_block_frames, or not the runner's block_frames
     // (insert_chain_runner.h).
@@ -1145,6 +1186,7 @@ private:
     uint32_t last_nframes_ = 0;
     std::atomic<InsertChainRunner*> chains_{nullptr};
     std::atomic<MasterTap*> master_tap_{nullptr};
+    std::atomic<LoopPreviewVoice*> loop_preview_{nullptr};
     std::atomic<TrackTap*> track_tap_{nullptr};
     // This callback's runner, when its chains run: loaded once per callback.
     InsertChainRunner* runner_ = nullptr;
@@ -1371,6 +1413,7 @@ private:
     // the take it starts can be seen.
     std::atomic<uint32_t> punch_passed_{0};
     std::atomic<bool> input_only_{false};
+    std::atomic<uint32_t> live_tracks_{0};
     // Whether the take the audio thread is in is a punch take: TrackPunch
     // applies to it. Set with the block's punch record, audio thread alone.
     bool take_punched_ = false;
@@ -1383,6 +1426,7 @@ private:
     // block reads it after.
     std::atomic<uint32_t> input_latency_{0};
     std::unique_ptr<LatencyProbe> probe_;
+    std::unique_ptr<DevicePad> device_pad_;
     std::unique_ptr<Click> click_;
     // Odd while process() runs; each callback adds one on entry and one on
     // exit. stop() waits, after storing Stopped, for the callback in flight

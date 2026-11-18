@@ -29,7 +29,7 @@ namespace {
 using namespace mixbus;
 
 const char* const kOffOn[] = {"off", "on"};
-const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)"};
+const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"};
 const char* const kRatioNames[] = {"1.5:1", "2:1", "4:1", "10:1"};
 
 const ParamInfo kParams[kParamCount] = {
@@ -46,7 +46,7 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"width", "Width", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     // Part 2. Quality changes the latency, so it reconfigures.
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
     // 0 % is the compressor's output delayed by the latency, exactly.
     {"colour", "Colour", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"sag", "Sag", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
@@ -60,16 +60,45 @@ const Descriptor kDesc = {"org.sonora.mixbus", "Sonora Mix Bus", "Dynamics", 1, 
 constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;
 
+// What an editor draws (ui_hints.h): sections, the gain-reduction and level
+// meters (ADR-0272 slots 0, 1, 2) and the static transfer curve, which the
+// host's control thread writes from the ResponseModel, never process().
+constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
+const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
+const ParamHint kHints[] = {
+    {"threshold", "Compressor", Widget::Knob, "transfer"},
+    {"ratio", "Compressor", Widget::Knob, "transfer"},
+    {"knee", "Compressor", Widget::Knob, "transfer"},
+    {"attack", "Timing", Widget::Knob, nullptr},
+    {"release", "Timing", Widget::Knob, nullptr},
+    {"auto_release", "Timing", Widget::Switch, nullptr},
+    {"sc_hpf_on", "Side-chain", Widget::Switch, nullptr},
+    {"sc_hpf_freq", "Side-chain", Widget::Knob, nullptr},
+    {"makeup", "Output", Widget::Knob, "transfer"},
+    {"mix", "Output", Widget::Knob, "transfer"},
+    {"width", "Output", Widget::Knob, nullptr},
+    {"colour", "Colour", Widget::Knob, nullptr},
+    {"sag", "Colour", Widget::Knob, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
+
 class MixBus final : public ProcessorBase {
 public:
-    MixBus() : ProcessorBase(kDesc) {}
+    MixBus() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return mixbus_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override {
+        t.meter(kMeterGr, static_cast<float>(gr_db_ > 0.0 ? gr_db_ : 0.0));
+    }
+
     bool on_prepare() override {
         update_filter(0, true);
         update_times();
         long q = std::lround(value(kQuality));
-        q = q < 0 ? 0 : (q > 2 ? 2 : q);
+        q = q < 0 ? 0 : (q > 3 ? 3 : q);
         factor_ = kFactors[q];
         const std::uint32_t chs = channels();
         // The protected band is 20 kHz at every rate, as the tube's.
@@ -79,7 +108,7 @@ protected:
         // the driver's clip at the oversampled rate: the figures the tube's
         // output stage was measured at (brain/research/native-tube-n2.md,
         // "Output stage at class B").
-        xf_sub_ = factor_ == 2 ? 2 : factor_ / 2;
+        xf_sub_ = factor_ <= 2 ? factor_ : factor_ / 2;
         if (!out_stage_.prepare(sample_rate() * factor_, chs, {}, {}, xf_sub_)) return false;
         latency_ = os_.latency();
         set_latency(latency_);
@@ -153,6 +182,7 @@ protected:
                 const double automatic = fast > slow ? fast : slow;
                 const double red = manual + autow * (automatic - manual);
                 const double g = dsp::db_to_gain(makeup - red);
+                gr_db_ = red;
 
                 for (std::uint32_t c = 0; c < chs; ++c) {
                     const double dry = in[c][k];
@@ -240,6 +270,7 @@ private:
         slow_.set_times(kAutoSlowAttack, kAutoSlowRelease, sample_rate());
     }
 
+    double gr_db_ = 0.0;
     dsp::SvfRamp hpf_ramp_;
     dsp::SvfState hpf_[kMaxCh];
     dsp::BranchingSmoother det_, fast_, slow_;

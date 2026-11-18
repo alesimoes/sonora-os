@@ -2492,7 +2492,7 @@ int scenario_telemetry(const Args& a) {
     std::ostringstream text;
     text << f.rdbuf();
     check(apply_descriptor_hints(info, text.str()), "the bundle's descriptor.json is taken whole");
-    check(info.meters.size() == 2 && info.curves.size() == 1 && info.curves[0].points == 128,
+    check(info.meters.size() == 2 && info.curves.size() == 2 && info.curves[0].points == 128,
           "two meters and a curve declared");
     check(info.params[0].section == "Bell 2" && info.params[0].curve_source == "response" &&
               info.params[0].widget == static_cast<uint32_t>(api::PluginWidget::Knob) &&
@@ -2507,7 +2507,7 @@ int scenario_telemetry(const Args& a) {
           "a client accepts that catalog");
     api::PluginTelemetry frame, got_frame;
     check(telemetry_frame(info, reads[0].insert, s, frame), "a frame is built for it");
-    check(frame.meters.size() == 2 && frame.curves.size() == 1 && frame.curves[0].size() == 128 &&
+    check(frame.meters.size() == 2 && frame.curves.size() == 2 && frame.curves[0].size() == 128 &&
               api::wire::encode(frame, bytes, err) && api::wire::decode(bytes, got_frame, err) &&
               got_frame.insert == 200,
           "and a client accepts the frame");

@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "sonora/device_alignment.h"
 #include "sonora/fade_curve.h"
 #include "sonora/rt.h"
 
@@ -37,7 +38,7 @@ enum class NodeKind : uint8_t {
     AuxSum = 6,
     AuxFader = 7,
     // A hardware output path's sink (ADR-0060): one input edge, the path's
-    // return, written to two device outputs at PlanNode::hardware_out.
+    // return, added into one or two device outputs at PlanNode::hardware_out.
     PathOut = 8,
 };
 
@@ -170,8 +171,14 @@ struct PlanNode {
     // edge (its key bus is gone) hears a silent key.
     uint16_t key_channels = 0;
     // PathOut only: the device output the left side plays on; the right
-    // side plays on the next.
+    // side plays on the next. A mono path (hardware_width 1) plays the fold
+    // of both sides on hardware_out alone (ADR-0273).
     uint16_t hardware_out = 0;
+    uint8_t hardware_width = 2;
+    // AuxFader only: a mono path on one side of Main (MixLayout::main_out)
+    // folds its return, as a mono PathOut does, onto that side alone: 1
+    // left, 2 right, 0 no fold.
+    uint8_t main_side = 0;
     // The node's level (ADR-0063 §1): its longest path from a source. Every
     // input edge comes from a lower level, so the nodes of one level are
     // independent of each other. 0 until the builder's level pass sets it.
@@ -287,6 +294,10 @@ struct PlaybackPlan {
     std::atomic<uint32_t>* chunk_slots = nullptr;
     uint32_t chunk_slot_count = 0;
     uint32_t chunk_frames = 0;           // the chunk size the slots assume
+    // The engine tracks the document plays (ADR-0271). A plain TrackOut past
+    // it is idle capacity: silence, unmetered, at no per-frame cost. Every
+    // track unless a builder says otherwise.
+    uint32_t live_tracks = UINT32_MAX;
     uint64_t peak_chunk_demand = 0;      // max over window positions
     uint32_t monitor_out[2] = {0, 1};    // indices into AudioBlock::outputs
     // The tempo map's beats, sorted by frame, and the outputs the click is
@@ -301,6 +312,9 @@ struct PlaybackPlan {
     uint32_t compensation_frames = 0;
     uint32_t compensation_shortfall_frames = 0;
     uint32_t undelayed_edges = 0;
+    // The per-device pads around that compensation (ADR-0289 §3), which
+    // the session's DevicePad applies to its inputs and outputs.
+    DeviceAlignment devices;
     // The last InsertChain node, after which the hosts are woken once
     // (ADR-0012 §7.2 step 3); kNoNode when there is none.
     uint32_t last_insert_node = kNoNode;

@@ -22,6 +22,7 @@
 
 #include "insert_controller.h"
 #include "insert_editor_controller.h"
+#include "insert_graphs.h"
 #include "insert_key_controller.h"
 
 namespace sonora::ui {
@@ -35,7 +36,11 @@ class InsertModel : public QObject {
     // display track.
     Q_PROPERTY(QVariantList strips READ strips NOTIFY changed)
     Q_PROPERTY(bool hasCatalog READ hasCatalog NOTIFY changed)
-    Q_PROPERTY(QStringList categories READ categories NOTIFY changed)
+    // The chooser's group headings that have a plugin for its track (ADR-0249).
+    Q_PROPERTY(QStringList categories READ categories NOTIFY browserChanged)
+    // "Show all formats": also list plugins that do not fit the track, dimmed
+    // with the reason. Off each time the chooser opens.
+    Q_PROPERTY(bool showAllFormats READ showAllFormats WRITE setShowAllFormats NOTIFY browserChanged)
     Q_PROPERTY(QString compensationText READ compensationText NOTIFY changed)
     // The compensation is clamped at its maximum: the inserts need more.
     Q_PROPERTY(bool compensationShort READ compensationShort NOTIFY changed)
@@ -77,6 +82,23 @@ class InsertModel : public QObject {
     // "none" (nothing declared), "waiting" (nothing yet), "live", "stopped"
     // (the last frame is over a second old).
     Q_PROPERTY(QString telemetryState READ telemetryState NOTIFY telemetryChanged)
+    // The panel's live graphs (ADR-0272, docs/design/response-graphs.md).
+    // "frequency", "transfer" or "none", and the curve's id; for a
+    // frequency graph, [{number, name, freq, gain, q, bypassed, hasGain,
+    // hasQ, hasOn, fMin, fMax, gMin, gMax, qMin, qMax}] per draggable band;
+    // for a transfer graph, {available, value, min, max, knee,
+    // kneeAvailable} of the threshold.
+    Q_PROPERTY(QString panelGraphKind READ panelGraphKind NOTIFY graphLayoutChanged)
+    Q_PROPERTY(QString panelGraphCurve READ panelGraphCurve NOTIFY graphLayoutChanged)
+    Q_PROPERTY(QVariantList panelNodes READ panelNodes NOTIFY graphLayoutChanged)
+    Q_PROPERTY(QVariantMap panelThreshold READ panelThreshold NOTIFY graphLayoutChanged)
+    // {live, spectrumPre, spectrumPost, grHistory, hasGr, gr, hasLevel, in,
+    // out}: the latest frame's graph sections and the meters the views
+    // read. Spectrum values are dB full scale on kSpectrumBins log bins.
+    Q_PROPERTY(QVariantMap panelGraphData READ panelGraphData NOTIFY telemetryChanged)
+    // Whether an editor showing the graphs is on screen: the spectrum is
+    // watched only while it is (a hidden or minimised window stops it).
+    Q_PROPERTY(bool graphsVisible READ graphsVisible WRITE setGraphsVisible NOTIFY graphsVisibleChanged)
     // A/B compare: "A" or "B".
     Q_PROPERTY(QString compareSlot READ compareSlot NOTIFY compareChanged)
     // The panel's insert's own editor (ADR-0088): {available, state
@@ -99,6 +121,8 @@ public:
     QVariantList strips() const { return strips_; }
     bool hasCatalog() const { return ctl_.has_catalog(); }
     QStringList categories() const;
+    bool showAllFormats() const { return show_all_formats_; }
+    void setShowAllFormats(bool on);
     QString compensationText() const;
     bool compensationShort() const { return ctl_.compensation_shortfall() > 0; }
     bool pluginsDisabled() const { return ctl_.plugins_disabled(); }
@@ -122,6 +146,26 @@ public:
     QVariantMap panelMeterValues() const { return meter_values_; }
     QVariantMap panelCurveData() const { return curve_data_; }
     QString telemetryState() const { return telemetry_state_; }
+    QString panelGraphKind() const { return graph_kind_; }
+    QString panelGraphCurve() const { return graph_curve_; }
+    QVariantList panelNodes() const { return graph_nodes_; }
+    QVariantMap panelThreshold() const { return graph_threshold_; }
+    QVariantMap panelGraphData() const { return graph_data_; }
+    bool graphsVisible() const { return graphs_visible_; }
+    void setGraphsVisible(bool visible);
+    // Where plugin.graph.watch / unwatch go, and whether the engine
+    // announced plugin.graphs.
+    void setGraphLink(GraphWatch::Sender send, GraphWatch::Capability available);
+    // The graph gestures (insert_model_graphs.cpp). A node is a band of the
+    // frequency graph by its number; every one goes through the ordinary
+    // parameter path, so it is undoable and automation-aware. Move sets as
+    // the pointer goes; End records the gesture.
+    Q_INVOKABLE void graphNodeMove(int number, qreal hz, qreal db);
+    Q_INVOKABLE void graphNodeEnd();
+    Q_INVOKABLE void graphNodeWheel(int number, int steps);
+    Q_INVOKABLE void graphNodeToggle(int number);
+    Q_INVOKABLE void graphNodeReset(int number);
+    Q_INVOKABLE void graphThresholdMove(qreal db, bool fine);
     QString compareSlot() const;
 
     // From ShellModel's tick, one PluginTelemetry frame of the engine.
@@ -159,7 +203,7 @@ public:
     Q_INVOKABLE QVariantList keyChoices(int track, int slot) const;
     Q_INVOKABLE void setKey(int track, int slot, const QString& busId);
 
-    // [{index, name, vendor, format, channels, host, category, refusal}]
+    // [{index, name, vendor, format, channels, host, category, group, refusal}]
     // for the chooser's track; `host` is "Windows (Wine)" for a plug-in
     // bridged by yabridge, empty for a native one.
     Q_INVOKABLE QVariantList browse(const QString& category, const QString& search) const;
@@ -195,12 +239,25 @@ signals:
     void telemetryChanged();
     void compareChanged();
     void editorChanged();
+    void graphLayoutChanged();
+    void graphsVisibleChanged();
 
 private:
     void refresh();
     void refreshPanel();
     // Meters and curves of the panel's insert from its latest frame.
     void refreshTelemetry();
+    // insert_model_graphs.cpp: the layout (kind, nodes, threshold) from the
+    // catalog and the values, the telemetry sections, and the watch.
+    void refreshGraphs();
+    bool refreshGraphData(const api::PluginTelemetry* frame, const api::PluginInfo* plugin);
+    void syncGraphWatch();
+    bool find_band(int number, GraphBand& out) const;
+    // The plugin's own nodes when its frames carry them, the key-suffix
+    // guess otherwise (a plugin without a response model).
+    std::vector<GraphBand> panel_bands(const api::PluginInfo& plugin, const std::string& curve_id) const;
+    GraphThreshold panel_threshold(const api::PluginInfo& plugin) const;
+    bool set_graph_param(const api::PluginParam& p, float value);
     bool report(bool ok, const std::string& why);
     // Finds the panel's insert again after the document changed; closes the
     // panel if it is gone.
@@ -220,6 +277,7 @@ private:
     int browser_track_ = -1;
     int browser_slot_ = -1;
     bool browser_replaces_ = false;
+    bool show_all_formats_ = false;
     model::Id panel_insert_ = kNoId;
     int panel_track_ = -1;
     int panel_slot_ = -1;
@@ -230,6 +288,14 @@ private:
     QVariantList panel_sections_, panel_meters_, panel_curves_;
     QVariantMap meter_values_, curve_data_;
     QString telemetry_state_ = QStringLiteral("none");
+    GraphWatch graph_watch_;
+    bool graphs_visible_ = false;
+    QString graph_kind_ = QStringLiteral("none"), graph_curve_;
+    QVariantList graph_nodes_;
+    // The last frame's nodes, for graph_wire_insert_ only.
+    std::vector<api::PluginGraphNode> graph_wire_nodes_;
+    model::Id graph_wire_insert_ = kNoId;
+    QVariantMap graph_threshold_, graph_data_;
     std::function<uint64_t()> now_ns_;
 };
 

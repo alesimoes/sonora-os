@@ -25,6 +25,7 @@
 #include "sonora/fatal_reason.h"
 #include "sonora/frame_clock.h"
 #include "sonora/period_guard.h"
+#include "sonora/playback_device.h"
 #include "sonora/port_devices.h"
 #include "sonora/source_watch.h"
 
@@ -111,6 +112,10 @@ struct JackBackend::Impl {
     // What connect_inputs_in_order() last said, so a caller that polls it
     // while waiting for an interface does not repeat it every time.
     std::string last_complaint;
+    // BackendConfig::playback_device, and what connect_outputs_in_order()
+    // last said, for the same reason as last_complaint.
+    std::string playback_device;
+    std::string last_output_complaint;
     std::vector<jack_port_t*> in_ports;
     std::vector<jack_port_t*> out_ports;
     // Sized in open() and only overwritten afterwards, so the callback never
@@ -427,6 +432,7 @@ bool JackBackend::open(const backend::BackendConfig& config,
     d.capture_device = config.capture_device.empty() && !chosen.empty()
                            ? chosen.front().device
                            : config.capture_device;
+    d.playback_device = config.playback_device;
 
     if (!d.register_ports(config.inputs, "in", JackPortIsInput, d.in_ports,
                           error) ||
@@ -506,17 +512,14 @@ int JackBackend::connect_inputs_in_order() {
                                     jack_port_name(d.in_ports[i]));
         // An existing link is the outcome asked for, not a failure.
         if (rc == 0 || rc == EEXIST) ++connected;
+        if (rc == 0) d.guard.relink_from(now_ns());
     }
     if (connected > 0 && d.capture_device.empty()) d.capture_device = hw.front().device;
 
-    // A count mismatch either way is worth saying out loud. More tracks than
-    // channels means the extra tracks record silence; more channels than
-    // tracks means inputs the operator plugged in are not being captured.
-    if (hw.size() < d.in_ports.size()) {
-        complain(std::to_string(hw.size()) + " capture channels for " +
-                 std::to_string(d.in_ports.size()) + " tracks; tracks " +
-                 std::to_string(hw.size() + 1) + " and above will be silent.");
-    } else if (hw.size() > d.in_ports.size()) {
+    // More channels than ports means inputs the operator plugged in are not
+    // being captured. Fewer is the normal case: the engine registers its
+    // track capacity (ADR-0271).
+    if (hw.size() > d.in_ports.size()) {
         complain(std::to_string(hw.size()) + " capture channels but only " +
                  std::to_string(d.in_ports.size()) + " tracks; channels " +
                  std::to_string(d.in_ports.size() + 1) +
@@ -524,6 +527,44 @@ int JackBackend::connect_inputs_in_order() {
     }
 
     return connected;
+}
+
+int JackBackend::connect_outputs_in_order() {
+    Impl& d = *impl_;
+    if (!d.client) return 0;
+    const std::vector<PortInfo> hw = backend::select_playback(
+        d.physical(JackPortIsInput), d.playback_device, d.capture_device);
+    int connected = 0;
+    const std::size_t n = std::min(hw.size(), d.out_ports.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        const int rc = jack_connect(d.client, jack_port_name(d.out_ports[i]),
+                                    hw[i].name.c_str());
+        if (rc == 0 || rc == EEXIST) ++connected;
+        if (rc == 0) d.guard.relink_from(now_ns());
+    }
+    // Said once per change, not every time the caller retries.
+    std::string what;
+    if (d.out_ports.empty()) {
+        // Nothing to connect is not a refusal.
+    } else if (hw.empty()) {
+        what = "outputs not connected: the audio server offers no playback device";
+    } else if (connected == 0) {
+        what = "outputs not connected: the server refused every link to \"" +
+               hw.front().device + "\"";
+    }
+    if (what != d.last_output_complaint) {
+        d.last_output_complaint = what;
+        if (!what.empty()) std::fprintf(stderr, "sonora: %s\n", what.c_str());
+    }
+    return connected;
+}
+
+int JackBackend::connected_output_count() const {
+    int n = 0;
+    for (jack_port_t* p : impl_->out_ports) {
+        if (jack_port_connected(p) > 0) ++n;
+    }
+    return n;
 }
 
 int JackBackend::connected_input_count() const {

@@ -62,8 +62,13 @@
 #include <vector>
 
 #include "sonora/api/bounce.h"
+#include "sonora/api/consolidate_argument.h"
 #include "sonora/api/elastic.h"
+#include "sonora/api/engine_rate.h"
+#include "sonora/api/loop_preview.h"
+#include "sonora/api/ltc_sync.h"
 #include "sonora/api/plugin_editor.h"
+#include "sonora/api/plugin_graphs.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
 #include "sonora/api/engine_control.h"
@@ -89,6 +94,11 @@ namespace sonora::api::testing {
 // plugin the scan refused.
 std::vector<PluginInfo> fake_catalog();
 
+// Device names for `outputs` outputs, as a rack interface reports them
+// (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
+// then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.
+std::vector<std::string> fake_output_names(uint32_t outputs);
+
 class FakeEngine final : public EngineControl {
 public:
     using Clock = std::function<uint64_t()>;   // monotonic nanoseconds
@@ -96,6 +106,9 @@ public:
     struct Config {
         uint32_t tracks = 18;   // the UMC1820's inputs, as the engine defaults to
         uint32_t outputs = 10;  // and its outputs (Hello::output_count)
+        // Hello::output_names; empty: fake_output_names(outputs). A test
+        // scripting a device sets it, padded or cut to `outputs`.
+        std::vector<std::string> output_names;
         uint32_t sample_rate = 48000;
         uint32_t buffer_frames = 128;
         uint64_t publish_period_ns = 10'000'000;
@@ -119,7 +132,12 @@ public:
         // stretcher (ADR-0136 §3); added, audio.elastic is announced too.
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
-                                                kCapabilityPluginEditor};
+                                                kCapabilityPluginEditor, kCapabilityPluginGraphs,
+                                                kCapabilityBounceSource};
+        // Refuses track.combine_stereo and track.split_mono with this reason,
+        // as the engine refuses one that would change audio (ADR-0279). The
+        // commands are announced beside kCapabilityStereoCombine only.
+        std::string stereo_combine_refusal;
         // The engine's midi_max_entries (ADR-0015 §5), so a test can make a
         // Load the engine refuses without 2^24 notes.
         uint64_t midi_max_entries = uint64_t{1} << 24;
@@ -305,10 +323,22 @@ public:
         int32_t target;
     };
     const std::vector<PlannedCall>& planned_log() const { return planned_log_; }
+    // Every session.consolidate accepted, as parsed. A tracks= request
+    // (ADR-0288) is accepted only with kCapabilityConsolidateBatch in
+    // Config::capabilities and is one entry, `extra` holding the rest.
+    const std::vector<ConsolidateArgument>& consolidate_log() const { return consolidate_log_; }
     // Every audio.elastic request accepted, as parsed (ADR-0136). The fake
     // stretches nothing: it checks the request against its document's region
     // with the engine's words, answers Ok and records it here.
     const std::vector<ElasticRequest>& elastic_log() const { return elastic_log_; }
+    // The loop preview (ADR-0260), with Config::capabilities holding
+    // kCapabilityLoopPreview. The fake reads no file: a path it was given
+    // here decodes to `seconds` at the loop's own tempo; any other does not
+    // decode. finish_loop_preview() plays the one sounding to its end.
+    void add_loop_file(const std::string& path, uint32_t seconds) { loop_files_[path] = seconds; }
+    void finish_loop_preview();
+    // The preview sounding now; empty when none.
+    const std::string& loop_preview_playing() const { return loop_preview_; }
     // The engine's own document, read-only: what a test checks a mix field
     // the state block does not carry (solo, solo safe) against, rather than
     // the interface's replica of it.
@@ -511,6 +541,7 @@ private:
     // Set while the export running is mix.stems: its Done names the folder.
     std::string stems_folder_;
     uint64_t stems_files_ = 0;
+    BounceFile bounce_file_ = BounceFile::Bwf;
     void announce_bounce(uint32_t state, uint32_t permille, const std::string& text);
     void check_bounce();
     bool render_running_ = false;
@@ -528,6 +559,32 @@ private:
     std::set<uint64_t> editor_holds_;
     uint32_t editor_raises_ = 0;
     bool editor_command(const CommandRequest& r, std::string& why);
+    // audio.device.list and .select (fake_engine_devices.cpp, ADR-0248).
+    bool audio_device_command(const CommandRequest& r, std::string& why);
+    std::string audio_device_;
+    std::string audio_device_refused_;
+    // loop.preview.start and .stop (fake_engine_loop_preview.cpp, ADR-0260).
+    bool loop_preview_enabled_ = false;
+    bool loop_preview_command(const CommandRequest& r, std::string& why);
+    // A take started: the preview ends Recording.
+    void loop_preview_meets_take();
+    void end_loop_preview(LoopPreviewEnd why);
+    std::map<std::string, uint32_t> loop_files_;
+    std::string loop_preview_;
+    // engine.rate.switch (fake_engine_rate.cpp, ADR-0270), with
+    // Config::capabilities holding kCapabilityEngineRate. The real engine
+    // restarts at the rate; the fake stands for the engine that comes back:
+    // Hello's rate and an empty Untitled document at it.
+    bool rate_switch_enabled_ = false;
+    bool stereo_combine_enabled_ = false;
+    uint32_t rate_switches_ = 0;
+    bool rate_switch_command(const CommandRequest& r, std::string& why);
+
+public:
+    // Rate switches that moved the rate.
+    uint32_t rate_switches() const { return rate_switches_; }
+
+private:
     void set_editor(uint64_t insert, const PluginEditorAddress& at, PluginEditorStatus state,
                     std::string reason);
     // After a model change: an editor whose insert left the document is
@@ -536,6 +593,8 @@ private:
     void replay_editors();
     void check_render();
     bool consolidate_running_ = false;
+    bool consolidate_batch_enabled_ = false;
+    std::vector<ConsolidateArgument> consolidate_log_;
     uint32_t consolidate_age_ = 0;
     uint64_t consolidate_track_ = 0;
     std::string consolidate_event_;
@@ -550,6 +609,11 @@ private:
     void check_consolidate();
     void check_latency();
     bool latency_command(const CommandRequest& r, std::string& why);
+    // sync.ltc.set (ADR-0124, protocol 97): the engine's checks and words;
+    // the fake hears no LTC, so a chase says no signal and a generator
+    // stopped. The event stands from connect().
+    LtcSyncReport ltc_;
+    bool ltc_command(const CommandRequest& r, std::string& why);
 };
 
 }  // namespace sonora::api::testing

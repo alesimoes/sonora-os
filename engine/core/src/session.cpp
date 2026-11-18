@@ -16,6 +16,8 @@
 #include <vector>
 
 #include "denormals.h"
+#include "sonora/device_pad.h"
+#include "path_sink.h"
 #include "sonora/chain_key.h"
 #include "sonora/frame_text.h"
 #include "sonora/plan_graph.h"
@@ -217,6 +219,9 @@ Session::Session(SessionConfig cfg)
       session_name_(cfg_.name) {
     transport_ = std::make_unique<Transport>(cfg_.sample_rate);
     probe_ = std::make_unique<LatencyProbe>(cfg_.sample_rate);
+    device_pad_ = std::make_unique<DevicePad>(cfg_.playback.device_pad_inputs, cfg_.playback.device_pad_outputs,
+                                              cfg_.playback.max_device_pad_frames,
+                                              cfg_.playback.max_block_frames);
     click_ = std::make_unique<Click>(cfg_.sample_rate);
 
     const auto ring_frames =
@@ -231,6 +236,7 @@ Session::Session(SessionConfig cfg)
     }
 
     const auto tracks_n = static_cast<uint32_t>(cfg_.track_count);
+    live_tracks_.store(tracks_n, std::memory_order_relaxed);
     // timeline-model.md: at least four records per track; a take started
     // over another pushes two at once, and the disk thread wakes every 10 ms.
     // A loop take adds a Wrap per track per pass, and start_loop() holds a
@@ -281,7 +287,7 @@ Session::Session(SessionConfig cfg)
     // loop take each needs a second window at A.
     rc.pool_chunks = pb.pool_chunks
                          ? pb.pool_chunks
-                         : 4 * tracks * cfg_.channels_per_track * (window_chunks + 1) + 16;
+                         : reader_pool_chunks(tracks, cfg_.channels_per_track, window_chunks);
     plans_ = std::make_unique<PlanExchange>();
     reader_ = std::make_unique<DiskReader>(rc, *plans_, *transport_);
     commands_ = std::make_unique<RingBuffer<RtCommand>>(pb.command_capacity);
@@ -438,6 +444,8 @@ Session::Session(SessionConfig cfg)
     PlaybackPlan* empty = create_plan(sizes);
     empty->epoch = plans_->next_epoch();
     empty->chunk_frames = pb.chunk_frames;
+    // What engine_document() will have, until its first plan says.
+    empty->live_tracks = static_cast<uint32_t>(cfg_.document_tracks());
     // 0.5 ^ e = 10 ^ (law / 20)
     empty->pan_exponent = static_cast<float>(pb.pan_law_db / (20.0 * std::log10(0.5)));
     for (uint32_t t = 0; t < tracks; ++t) {
@@ -576,7 +584,9 @@ void Session::hold_playback_loop() {
 }
 
 void Session::pump_loop() {
-    if (!loop_pending() || recording_take_ != 0 || reader_->resident() < loop_gen_) return;
+    // The playing plan's windows are what the wrap plays; a pending edit
+    // that does not fit beside them must not hold the loop (ADR-0271).
+    if (!loop_pending() || recording_take_ != 0 || reader_->playing_resident() < loop_gen_) return;
     RtCommand c{};
     c.kind = RtCommand::Kind::Loop;
     c.frame = static_cast<uint64_t>(loop_wanted_.from);
@@ -1186,7 +1196,7 @@ void add_with_gain_line(const PlanAutoPoint* p, uint32_t n, const PlanSegment& s
 
 }  // namespace
 
-void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
+void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     // Per thread, and a backend may call from a new thread after a
     // reactivation, so it is checked every block.
     const FlushDenormals flush_denormals;
@@ -1198,6 +1208,8 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
     // ADR-0009 ยง4.1: the block count, then the plan, before anything reads
     // either. A new plan is told by its epoch, never its address.
     const PlaybackPlan* plan = plans_->acquire();
+    // Every reader below sees the inputs aligned across devices.
+    const backend::AudioBlock block = device_pad_->inputs(raw, plan->devices);
     step_meter_reset();
     if (plan->epoch != seen_epoch_) {
         seen_epoch_ = plan->epoch;
@@ -1348,7 +1360,8 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
 
     // Meter every input, armed or not, so the UI shows signal before anyone
     // hits record.
-    for (std::size_t i = 0; i < tracks_.size(); ++i) {
+    const std::size_t metered = std::min<std::size_t>(tracks_.size(), live_tracks());
+    for (std::size_t i = 0; i < metered; ++i) {
         const uint32_t c = mix_view(*plan, i).input;
         const float* in = c < block.input_count ? block.inputs[c] : nullptr;
         if (!in) continue;
@@ -1592,6 +1605,13 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
     if (plan_valid_ && !vs_on_) {
         click_->render(*plan, block, rolling, playhead, play_until_, loop_from_, loop_to_);
     }
+    // After the mix, on the monitor outputs only; a count-off is a take
+    // starting, so it ends the preview too (ADR-0260 ง5).
+    if (LoopPreviewVoice* preview = loop_preview_.load(std::memory_order_acquire)) {
+        const uint32_t out_l = plan_valid_ ? plan->monitor_out[0] : 0;
+        const uint32_t out_r = plan_valid_ ? plan->monitor_out[1] : 1;
+        preview->render(block, out_l, out_r, word.state == TransportState::Recording);
+    }
 
     params_count_ = 0;
     // After the mix, which it overwrites on its own output while it runs.
@@ -1615,6 +1635,7 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
         auto_start_ + play_until_ >= loop_to_) {
         auto_wrapped_ = true;
     }
+    device_pad_->outputs(block, plan->devices);
     // Release is enough here, not at entry: a stop() whose load reads this
     // value reads it before the next callback's seq_cst entry in the single
     // total order, so that callback's transport load sees Stopped.
@@ -1889,7 +1910,7 @@ void Session::mix(const PlaybackPlan& plan, const backend::AudioBlock& block, ui
                   uint32_t n, bool rolling, bool recording, uint64_t from) noexcept SONORA_RT {
     ++mix_stamp_;
     // A backend buffer holds whatever its last cycle left; HardwareOut
-    // overwrites its two below.
+    // overwrites its two below and every PathOut adds into its channels.
     for (uint32_t o = 0; o < block.output_count; ++o) {
         std::memset(block.outputs[o] + offset, 0, n * sizeof(float));
     }
@@ -1915,6 +1936,11 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
 
         switch (node.kind) {
             case NodeKind::TrackOut: {
+                if (plan.tracks[node.track].engine_track >= plan.live_tracks) {
+                    std::memset(L, 0, n * sizeof(float));
+                    std::memset(R, 0, n * sizeof(float));
+                    return;
+                }
                 const bool stereo =
                     render_source(plan, node, block, offset, n, rolling, recording, from, tb);
                 const float* const in[2] = {tb[0], tb[1]};
@@ -2063,6 +2089,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                     L[i] = in0[i] * (l0 + dl * a);
                     R[i] = in1[i] * (r0 + dr * a);
                 }
+                if (node.main_side != 0) fold_to_side(node.main_side, L, R, n);
                 // plan_in_bounds() held b below max_buses_. One AuxFader per
                 // bus in a plan, so one writer per meter a callback.
                 aux_meters_[b].process(out, n);
@@ -2080,6 +2107,13 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
         std::memset(R, 0, n * sizeof(float));
         for (uint32_t k = 0; k < node.input_edge_count; ++k) {
             const PlanEdge& edge = plan.edges[node.first_input_edge + k];
+            // An idle track's silence adds nothing (ADR-0271). Only through
+            // no delay line: a line's contents still have to play out.
+            const PlanNode& src = plan.nodes[edge.from_node];
+            if (edge.delay_line == kNoDelayLine && src.kind == NodeKind::TrackOut &&
+                plan.tracks[src.track].engine_track >= plan.live_tracks) {
+                continue;
+            }
             const float* const in[2] = {node_out(pass, edge.from_node, 0),
                                         node_out(pass, edge.from_node, 1)};
             sum_routed(plan, node.first_input_edge + k, in, out, n);
@@ -2087,12 +2121,8 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
         sum_ghosts(pass, ni, out, n);
         if (node.kind == NodeKind::PathOut) {
             // Straight to the interface: no Master gain, meter or tap.
-            if (node.hardware_out < block.output_count) {
-                std::memcpy(block.outputs[node.hardware_out] + offset, L, n * sizeof(float));
-            }
-            if (node.hardware_out + 1u < block.output_count) {
-                std::memcpy(block.outputs[node.hardware_out + 1u] + offset, R, n * sizeof(float));
-            }
+            add_path_out(block.outputs, block.output_count, offset, node.hardware_out,
+                         node.hardware_width, L, R, n);
             return;
         }
         if (node.kind != NodeKind::HardwareOut) return;

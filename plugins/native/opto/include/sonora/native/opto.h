@@ -40,7 +40,7 @@
 // - Quality: the rate the attenuator and the cell run at. The gain moves
 //   with the side chain's ripple, and the product of that movement with
 //   the signal has components above Nyquist; at the base rate they fold
-//   into the band. Eco runs at the base rate with no latency (aliasing at
+//   into the band. Eco (the default) runs at the base rate with no latency (aliasing at
 //   the nominal level -71.1, -73.8 and -91.7 dBc at 44.1, 48 and 96 kHz,
 //   against ADR-0011 §3.2's eco bar of -70; class A). Its level at high
 //   frequencies depends on the tone's phase against the samples: the
@@ -50,7 +50,7 @@
 //   phase), at 8 kHz within 0.07 dB; a tone not locked to the rate
 //   averages over the phases, or near fs/4 beats slowly at its offset.
 //   Not fixed in eco (tests/suite.cpp, eco_high_frequency, says why).
-//   Standard (the default) runs at 4x through the half-band oversampler,
+//   Standard runs at 4x through the half-band oversampler,
 //   with its latency: 2x leaves the light's fourth harmonic folding into
 //   the band at 44.1 kHz (-89 dBc at 19 kHz, over the -90 bar). High is
 //   8x. Reconfigures (ADR-0011 §1.5), so not automatable.
@@ -71,6 +71,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_opto();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* opto_response() noexcept;
 
 namespace opto {
 enum : std::uint32_t {

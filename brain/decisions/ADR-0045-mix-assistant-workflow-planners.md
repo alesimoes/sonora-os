@@ -58,7 +58,9 @@ our own processors only.
    colour the operator moved off its place's own counts; such a track borrows
    only when every classified track of that colour agrees. The
    reason quotes the evidence.
-5. **Parallel sends and the missing aux insert.** The model has no insert
+5. **Parallel sends and the missing aux insert.** (Delivered by ADR-0252:
+   the processor is now an `AddInsert` step on the bus; the text below is
+   the original design.) The model has no insert
    on an aux bus (BACKLOG "Aux and Master inserts"; `AddInsert` takes a
    track). A plan can hold only what the model applies, so the processor is
    not a step: it is a `PlanNote` on the bus and `ParallelPlanner::

@@ -71,6 +71,16 @@ class Staging(unittest.TestCase):
         staged = git(self.repo, "diff", "--cached", "--name-only")
         self.assertEqual(staged.splitlines(), ["planning/plans/b.md"])
 
+    def test_stage_all_with_the_real_gitignore(self):
+        # 2026-11-17: with .harness/ ignored, git add -A exited 1 on the
+        # exclude pathspec and every closures PR failed for a day.
+        shutil.copy(os.path.join(selfupdate.CODE_ROOT, ".gitignore"),
+                    os.path.join(self.repo, ".gitignore"))
+        runtime_files.stage_all(self.run_git)
+        staged = git(self.repo, "diff", "--cached", "--name-only")
+        self.assertEqual(sorted(staged.splitlines()),
+                         [".gitignore", "planning/plans/b.md"])
+
     def test_staged_runtime_files_are_unstaged(self):
         git(self.repo, "add", "-f", STATE, ".harness/plan/x.json")
         self.assertEqual(runtime_files.unstage(self.run_git),

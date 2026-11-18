@@ -1082,9 +1082,9 @@ void test_bar_loop_record() {
         OK(rec->isVisible());
         OK(r.active("barLoopRecord"));
         OK(!r.active("barLoop"));
-        OK(rec->property("text").toString() == QStringLiteral("LOOP REC"));
-        OK(loop->property("text").toString() ==
-           (cycle ? QStringLiteral("CYCLE") : QStringLiteral("LOOP")));
+        OK(rec->property("name").toString() == QStringLiteral("Loop record"));
+        OK(loop->property("name").toString() ==
+           (cycle ? QStringLiteral("Cycle playback") : QStringLiteral("Loop playback")));
         // Each chip sends what its key sends.
         click(r.view, loop);
         click(r.view, rec);

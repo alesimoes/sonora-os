@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_model.h"
+#include "pdc_text.h"
+#include "plugin_groups.h"
 
 #include <QLocale>
 
@@ -123,6 +125,8 @@ void InsertModel::onLinkReplaced() {
     // The new connection's engine is another run: its frames start afresh.
     ctl_.clear_telemetry();
     ctl_.compare_reset();
+    // ... and has watched nothing yet.
+    graph_watch_.link_replaced();
     refreshTelemetry();
     emit compareChanged();
     refresh();
@@ -144,6 +148,9 @@ void InsertModel::refresh() {
         strip.insert(QStringLiteral("slots"), cells);
         strip.insert(QStringLiteral("latency"), static_cast<qreal>(latency));
         strip.insert(QStringLiteral("latencyText"), latencyText(static_cast<qreal>(latency)));
+        const StripPdc pdc = strip_pdc(latency, ctl_.compensation(), ctl_.snapshot().settings.sample_rate);
+        strip.insert(QStringLiteral("pdcText"), QString::fromStdString(pdc.text));
+        strip.insert(QStringLiteral("pdcNote"), QString::fromStdString(pdc.note));
         const uint32_t lost = ctl_.track_touches_lost(t);
         strip.insert(QStringLiteral("touchesLost"), static_cast<qreal>(lost));
         strip.insert(QStringLiteral("touchesLostText"),
@@ -158,8 +165,7 @@ void InsertModel::refresh() {
     const QVariantMap summary{{QStringLiteral("compensation"), compensationText()},
                               {QStringLiteral("short"), compensationShort()},
                               {QStringLiteral("disabled"), pluginsDisabled()},
-                              {QStringLiteral("catalog"), hasCatalog()},
-                              {QStringLiteral("categories"), categories()}};
+                              {QStringLiteral("catalog"), hasCatalog()}};
     const bool same = strips == strips_ && summary == summary_;
     strips_ = std::move(strips);
     summary_ = summary;
@@ -168,8 +174,14 @@ void InsertModel::refresh() {
 
 QStringList InsertModel::categories() const {
     QStringList out;
-    for (const std::string& c : ctl_.categories()) out << q(c);
+    for (const std::string& c : ctl_.categories(browser_track_, show_all_formats_)) out << q(c);
     return out;
+}
+
+void InsertModel::setShowAllFormats(bool on) {
+    if (on == show_all_formats_) return;
+    show_all_formats_ = on;
+    emit browserChanged();
 }
 
 QString InsertModel::latencyText(qreal frames) const {
@@ -264,7 +276,8 @@ QVariantList InsertModel::keyChoices(int track, int slot) const {
 
 QVariantList InsertModel::browse(const QString& category, const QString& search) const {
     QVariantList out;
-    for (const int i : ctl_.browse(category.toStdString(), search.toStdString())) {
+    for (const int i : ctl_.browse(category.toStdString(), search.toStdString(), browser_track_,
+                              show_all_formats_)) {
         const api::PluginInfo& p = ctl_.plugins()[static_cast<std::size_t>(i)];
         QVariantMap m;
         m.insert(QStringLiteral("index"), i);
@@ -278,6 +291,7 @@ QVariantList InsertModel::browse(const QString& category, const QString& search)
             if (c != "Fx") cats << q(c);
         }
         m.insert(QStringLiteral("category"), cats.join(QStringLiteral(" / ")));
+        m.insert(QStringLiteral("group"), q(group_of(p)));
         m.insert(QStringLiteral("refusal"), q(ctl_.refusal(i, browser_track_)));
         out << m;
     }
@@ -300,6 +314,7 @@ void InsertModel::openBrowser(int track, int slot) {
     browser_track_ = track;
     browser_slot_ = slot;
     browser_replaces_ = ctl_.slot(track, slot).present;
+    show_all_formats_ = false;
     emit browserChanged();
 }
 
@@ -307,6 +322,7 @@ void InsertModel::closeBrowser() {
     if (browser_track_ < 0) return;
     browser_track_ = browser_slot_ = -1;
     browser_replaces_ = false;
+    show_all_formats_ = false;
     emit browserChanged();
 }
 
@@ -342,6 +358,7 @@ void InsertModel::closePanel() {
     // across a close, so they cannot outlive the session they were taken in.
     ctl_.compare_reset();
     refreshTelemetry();
+    refreshGraphs();
     emit compareChanged();
     emit panelChanged();
 }
@@ -358,6 +375,7 @@ void InsertModel::refreshPanel() {
     const bool was_open = panel_insert_ != kNoId;
     locatePanel();
     if (panel_insert_ == kNoId) {
+        refreshGraphs();
         if (was_open) emit panelChanged();
         return;
     }
@@ -498,6 +516,7 @@ void InsertModel::refreshPanel() {
         emit panelValuesChanged();
     }
     refreshTelemetry();
+    refreshGraphs();
     if (title == panel_title_ && subtitle == panel_subtitle_ && params == panel_params_ &&
         note == panel_note_ && info == panel_slot_info_ && meters == panel_meters_ &&
         curves == panel_curves_ && was_open) {
@@ -526,6 +545,7 @@ void InsertModel::onTelemetry(const api::PluginTelemetry& t) {
 void InsertModel::refreshTelemetry() {
     QVariantMap meter_values, curve_data;
     QString state = QStringLiteral("none");
+    const api::PluginTelemetry* graph_frame = nullptr;
     const api::PluginInfo* p = panel_insert_ == kNoId ? nullptr : ctl_.plugin_of(panel_insert_);
     if (p != nullptr && (!p->meters.empty() || !p->curves.empty())) {
         const uint64_t now = now_ns_ ? now_ns_()
@@ -534,6 +554,7 @@ void InsertModel::refreshTelemetry() {
                                                                  .count());
         bool ever = false;
         const api::PluginTelemetry* f = ctl_.telemetry(panel_insert_, now, &ever);
+        graph_frame = f;
         state = f != nullptr ? QStringLiteral("live") : ever ? QStringLiteral("stopped") : QStringLiteral("waiting");
         for (std::size_t i = 0; i < p->meters.size(); ++i) {
             const api::PluginMeterInfo& info = p->meters[i];
@@ -559,7 +580,8 @@ void InsertModel::refreshTelemetry() {
             curve_data.insert(q(p->curves[i].id), points);
         }
     }
-    if (meter_values == meter_values_ && curve_data == curve_data_ && state == telemetry_state_) return;
+    const bool graph_moved = refreshGraphData(graph_frame, p);
+    if (!graph_moved && meter_values == meter_values_ && curve_data == curve_data_ && state == telemetry_state_) return;
     meter_values_ = meter_values;
     curve_data_ = curve_data;
     telemetry_state_ = state;

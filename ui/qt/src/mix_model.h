@@ -86,6 +86,7 @@
 #include <vector>
 
 #include "sonora/api/messages.h"
+#include "sonora/model/groups.h"
 #include "sonora/model/model.h"
 
 namespace sonora::ui {
@@ -352,9 +353,9 @@ private:
         float from_db;
         float last_db;
         bool touched;
+        model::VolumeMode mode;   // resolved once per ride (ADR-0287 rule 2)
     };
     std::vector<RidePeer> ride_peers_;
-    model::Group ride_group_;
     // What each track's engine trim atomic holds, as this interface last
     // sent it; a track not here is at 0 dB. Cleared when a session opens.
     std::map<model::Id, float> held_trim_db_;

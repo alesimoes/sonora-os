@@ -142,8 +142,11 @@ scenario "a JACK client forcing its own node.rate (node.force-rate=0, PIPEWIRE_R
   'PIPEWIRE_PROPS={ node.force-rate = 0 }' PIPEWIRE_RATE=1/96000
 scenario "a JACK client calling jack_set_sample_rate(96000)" : "$RESET_FORCE" \
   -- --set-sample-rate 96000
-scenario "pw-metadata clock.force-rate 96000" \
-  "pw-metadata -n settings 0 clock.force-rate 96000 >/dev/null" "$RESET_FORCE"
+# The session rates (44100..96000) are allowed since ADR-0270: the engine
+# forces one through this key between takes to open a session at it. A
+# rate outside them is still refused by settings.check-rate.
+scenario "pw-metadata clock.force-rate 192000 (not a session rate)" \
+  "pw-metadata -n settings 0 clock.force-rate 192000 >/dev/null" "$RESET_FORCE"
 scenario "pw-metadata clock.rate 96000" \
   "pw-metadata -n settings 0 clock.rate 96000 >/dev/null" \
   "pw-metadata -n settings 0 clock.rate 0 >/dev/null" \

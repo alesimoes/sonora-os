@@ -126,6 +126,8 @@ public:
     int connect_inputs_in_order() override;
     int connected_input_count() const override;
     bool input_connected(uint32_t index) const override;
+    int connect_outputs_in_order() override;
+    int connected_output_count() const override;
     bool choose_capture_device(const std::string& device) override;
     void deactivate() noexcept override;
     uint32_t sample_rate() const override;
@@ -206,6 +208,8 @@ public:
     // channel count that does not match the input count, or why nothing was
     // connected. The fake prints nothing.
     std::string last_warning() const;
+    // The playback port output `index` is linked to; empty if none.
+    std::string output_link(uint32_t index) const;
 
     // What Signal::Tones puts on capture channel `channel` at server frame
     // `frame` (the block's frame_time plus the offset in the block).

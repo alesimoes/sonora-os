@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The publish helper for a native processor's telemetry (ADR-0057): gain
+// The publish helper for a native processor's telemetry (ADR-0057,
+// ADR-0272 for the spectrum tap): gain
 // reduction, levels and a response curve, written from process() into the
 // telemetry region's block for this insert, for the engine's control thread
 // to read and an editor to draw.
@@ -83,8 +84,54 @@ public:
         block_->set_meter(slot, value);
     }
     // `points` samples of PluginCurveInfo `index`, at most kMaxCurvePoints.
+    // Dropped, and counted in curve_violations(), when the processor has a
+    // ResponseModel: the host's publish_response() is then the one writer
+    // (ADR-0272 §2), and a processor that still writes from process() is
+    // caught by the tests instead of racing it.
     void curve(std::uint32_t index, const float* points, std::uint32_t count) noexcept SONORA_RT {
+        if (host_owns_curves_) {
+            curve_violations_.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
         block_->set_curve(index, points, count);
+    }
+    // The control thread's write, the one writer when a ResponseModel exists.
+    // count 0 clears the curve.
+    void host_curve(std::uint32_t index, const float* points, std::uint32_t count) noexcept {
+        block_->set_curve(index, points, count);
+    }
+    // ProcessorBase::prepare sets it from Processor::response().
+    void set_host_owns_curves(bool owns) noexcept { host_owns_curves_ = owns; }
+    std::uint32_t curve_violations() const noexcept {
+        return curve_violations_.load(std::memory_order_relaxed);
+    }
+
+    // The spectrum tap (ADR-0272 decision 4). A processor whose
+    // ResponseModel declares a spectrum calls these once per block, the
+    // input before it is processed and the output after; they copy only
+    // while the reader wants the spectrum (an editor shows it), so a closed
+    // editor costs one relaxed load. Wait-free; a full ring overwrites its
+    // oldest samples and never blocks.
+    bool spectrum_wanted() const noexcept SONORA_RT { return block_->spectrum_requested(); }
+    void spectrum_pre(const float* const* in, std::uint32_t channels,
+                      std::uint32_t frames) noexcept SONORA_RT {
+        block_->push_spectrum(false, in, channels, frames);
+    }
+    void spectrum_post(const float* const* out, std::uint32_t channels,
+                       std::uint32_t frames) noexcept SONORA_RT {
+        block_->push_spectrum(true, out, channels, frames);
+    }
+    // The reader's side of the flag, for an owner that reads its own block
+    // (the harness, tests, an in-process engine). Any thread.
+    void set_spectrum_wanted(bool wanted) noexcept {
+        block_->spectrum_wanted.store(wanted ? 1u : 0u, std::memory_order_relaxed);
+    }
+    const plugin::TelemetryBlock& block() const noexcept { return *block_; }
+
+    // The graph's drag handles (ADR-0272), published with the curves by
+    // their one writer; at most plugin::kMaxTelemetryNodes.
+    void nodes(const plugin::TelemetryNode* in, std::uint32_t count) noexcept SONORA_RT {
+        block_->set_nodes(in, count);
     }
 
     // How many non-finite values were replaced since the block was made.
@@ -95,6 +142,8 @@ public:
     bool read(plugin::TelemetrySnapshot& out) const noexcept { return block_->read(out); }
 
 private:
+    bool host_owns_curves_ = false;
+    std::atomic<std::uint32_t> curve_violations_{0};
     static constexpr std::size_t kPending = 8;
     static std::atomic<Telemetry*>* pending() noexcept {
         static std::atomic<Telemetry*> slots[kPending] = {};

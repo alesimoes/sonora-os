@@ -161,7 +161,8 @@ bool same_lanes(const AutomationLanes& a, const AutomationLanes& b) {
 
 bool Bus::operator==(const Bus& o) const {
     return id == o.id && name == o.name && sends == o.sends && output == o.output &&
-           hardware == o.hardware && same_lanes(automation, o.automation) &&
+           hardware == o.hardware && hardware_width == o.hardware_width &&
+           implicit == o.implicit && same_lanes(automation, o.automation) &&
            inserts == o.inserts;
 }
 
@@ -238,7 +239,7 @@ bool TrackMix::operator==(const TrackMix& o) const {
            gain_db == o.gain_db && pan == o.pan && mute == o.mute &&
            solo == o.solo && solo_safe == o.solo_safe && midi == o.midi &&
            automation == o.automation && track_punch == o.track_punch &&
-           record_safe == o.record_safe;
+           record_safe == o.record_safe && input_unit == o.input_unit;
 }
 
 const Source* SourcePool::find(Id id) const {
@@ -1262,6 +1263,18 @@ std::string mix_problem(const TrackMix& m, TrackKind kind, std::uint16_t track_c
         where = "record_safe";
         return "only an audio track records, so only one can be record-safe";
     }
+    if (!m.input_unit.empty()) {
+        where = "input_unit";
+        if (kind != TrackKind::Audio) return "only an audio track records from an interface";
+        // backend::unit_key_problem()'s rule; common/model may not include
+        // contracts/backend.
+        if (m.input_unit.size() > 256) return "a unit key is at most 256 bytes";
+        if (m.input_unit.find_first_of(std::string("\t\n\r\0", 4)) != std::string::npos) {
+            return "a unit key holds no tab, newline or NUL";
+        }
+        if (!valid_text(m.input_unit)) return "is not valid UTF-8";
+        where.clear();
+    }
     return {};
 }
 
@@ -1708,8 +1721,11 @@ std::string group_problem(const EditState& e, std::string& where) {
     }
     std::unordered_set<Id> tracks;
     for (const auto& t : e.tracks) tracks.insert(t->id);
+    // A track may be in several groups (ADR-0287); only one group may not
+    // name it twice.
     std::unordered_set<Id> taken;
     for (std::size_t g = 0; g < e.groups.size(); ++g) {
+        taken.clear();
         const Group& grp = e.groups[g];
         where = "[" + std::to_string(g) + "]";
         if (!valid_text(grp.name)) return "the name is not valid UTF-8";
@@ -1720,7 +1736,7 @@ std::string group_problem(const EditState& e, std::string& where) {
         for (const Id m : grp.members) {
             if (tracks.count(m) == 0) return "track " + std::to_string(m) + " does not exist";
             if (!taken.insert(m).second) {
-                return "track " + std::to_string(m) + " is in two groups";
+                return "track " + std::to_string(m) + " is listed twice";
             }
         }
     }
@@ -2207,28 +2223,20 @@ bool check_invariants(const Snapshot& s, std::string& error) {
             return false;
         }
         if (bus.hardware != kNoHardwareOut) {
-            // A path ends at the interface, on a pair of its own (ADR-0060).
-            const auto in_pair = [&](std::uint16_t ch) {
-                return ch == bus.hardware || ch == bus.hardware + 1;
-            };
-            if (bus.hardware % 2 != 0 || bus.hardware + 1 >= kMaxOutputChannels) {
-                error = path + ".hardware: is not the first of a pair of outputs";
+            // A path ends at the interface; paths may share channels and
+            // the Master's pair, the engine adds them (ADR-0273).
+            if (bus.hardware_width < 1 || bus.hardware_width > 2 ||
+                bus.hardware + bus.hardware_width > kMaxOutputChannels) {
+                error = path + ".hardware: is not 1 or 2 outputs on the interface";
                 return false;
             }
             if (bus.output != kMasterOutput) {
                 error = path + ".output: an output path plays on the interface";
                 return false;
             }
-            if (in_pair(s.mix.bus.outputs[0]) || in_pair(s.mix.bus.outputs[1])) {
-                error = path + ".hardware: the Master plays on that pair";
-                return false;
-            }
-            for (std::size_t o = 0; o < b; ++o) {
-                if (buses[o].hardware == bus.hardware) {
-                    error = path + ".hardware: another output path plays on that pair";
-                    return false;
-                }
-            }
+        } else if (bus.implicit) {
+            error = path + ".implicit: only an output path is implicit";
+            return false;
         }
     }
     {

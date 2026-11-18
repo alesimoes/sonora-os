@@ -43,11 +43,43 @@ constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;
 constexpr double kFollowerFall = 0.010;
 
+// What an editor draws (ui_hints.h): sections, the gain-reduction and level
+// meters (ADR-0272 slots 0, 1, 2) and the static transfer curve, which the
+// host's control thread writes from the ResponseModel, never process().
+constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
+const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
+const ParamHint kHints[] = {
+    {"mode", "Mode", Widget::Choice, nullptr},
+    {"threshold", "Gate", Widget::Knob, "transfer"},
+    {"range", "Gate", Widget::Knob, "transfer"},
+    {"ratio", "Gate", Widget::Knob, "transfer"},
+    {"knee", "Gate", Widget::Knob, "transfer"},
+    {"attack", "Timing", Widget::Knob, nullptr},
+    {"hold", "Timing", Widget::Knob, nullptr},
+    {"release", "Timing", Widget::Knob, nullptr},
+    {"hysteresis", "Timing", Widget::Knob, nullptr},
+    {"key_hpf_on", "Key", Widget::Switch, nullptr},
+    {"key_hpf_freq", "Key", Widget::Knob, nullptr},
+    {"key_lpf_on", "Key", Widget::Switch, nullptr},
+    {"key_lpf_freq", "Key", Widget::Knob, nullptr},
+    {"link", "Key", Widget::Knob, nullptr},
+    {"external_sc", "Key", Widget::Switch, nullptr},
+    {"listen", "Key", Widget::Switch, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
+
 class Gate final : public ProcessorBase {
 public:
-    Gate() : ProcessorBase(kDesc) {}
+    Gate() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return gate_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override {
+        t.meter(kMeterGr, static_cast<float>(gr_db_ > 0.0 ? gr_db_ : 0.0));
+    }
+
     bool on_prepare() override {
         for (auto& f : env_) f.set_release(kFollowerFall, sample_rate());
         update_filters(0, true);
@@ -139,6 +171,7 @@ protected:
                     }
                     if (atten > -range) atten = -range;
                     const double a = det_[c].process(atten);
+                    if (c == 0) gr_db_ = a;
                     const double g = dsp::db_to_gain(-a);
                     out[c][k] = static_cast<float>(listen ? keyv[c] : in[c][k] * g);
                 }
@@ -175,6 +208,7 @@ private:
     dsp::BranchingSmoother det_[kMaxCh];
     bool open_[kMaxCh] = {false, false};
     double hold_left_[kMaxCh] = {0.0, 0.0};
+    double gr_db_ = 0.0;
 };
 
 }  // namespace

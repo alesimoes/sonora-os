@@ -44,6 +44,7 @@ bool LtcChaseDriver::start(LtcRate session_rate, std::string& why) {
     started_ = validate_ltc_config(config_, LtcMode::Chase, session_rate, why);
     decoder_.reset();
     chase_.reset();
+    has_time_ = false;
     return started_;
 }
 
@@ -59,6 +60,10 @@ void LtcChaseDriver::tick() {
         // Decoded even when the transport is unknown, so the bit clock stays
         // in step and the next good tick acts on fresh frames, not old ones.
         decoder_.feed(Span<const float>{scratch_, n}, decoded_);
+        if (decoded_.count > 0) {
+            last_time_ = decoded_.time[decoded_.count - 1];
+            has_time_ = true;
+        }
         if (!known) continue;
         for (std::size_t i = 0; i < decoded_.count; ++i) act(chase_.on_time(decoded_.time[i]));
     }

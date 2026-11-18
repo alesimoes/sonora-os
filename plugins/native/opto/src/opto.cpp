@@ -32,7 +32,7 @@ const ParamInfo kParams[kParamCount] = {
     {"link", "Stereo link", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 20.0f, true, false, false, "%.0f", kOffOn, 2},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"external_sc", "External key", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
 };
 
 const Descriptor kDesc = {"org.sonora.opto", "Sonora Opto", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
@@ -47,22 +47,25 @@ constexpr std::uint32_t kMaxCh = 2;
 // state (OptoChannel), not an estimate from the signal.
 constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
 const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+// Written by the host's control thread from the ResponseModel, not process().
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
 const ParamHint kHints[] = {
-    {"peak_reduction", "Compression", Widget::Knob, nullptr},
-    {"gain", "Compression", Widget::Knob, nullptr},
-    {"mode", "Mode", Widget::Choice, nullptr},
-    {"emphasis", "Side-chain", Widget::Knob, nullptr},
+    {"peak_reduction", "Compression", Widget::Knob, "transfer"},
+    {"gain", "Compression", Widget::Knob, "transfer"},
+    {"mode", "Mode", Widget::Choice, "transfer"},
+    {"emphasis", "Side-chain", Widget::Knob, "transfer"},
     {"external_sc", "Side-chain", Widget::Switch, nullptr},
     {"link", "Stereo", Widget::Switch, nullptr},
-    {"mix", "Stereo", Widget::Knob, nullptr},
+    {"mix", "Stereo", Widget::Knob, "transfer"},
     {"quality", "Quality", Widget::Choice, nullptr},
 };
-const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, nullptr, 0};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
 
 class Opto final : public ProcessorBase {
 public:
     Opto() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
     const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return opto_response(); }
 
 protected:
     void on_publish(Telemetry& t) noexcept override {

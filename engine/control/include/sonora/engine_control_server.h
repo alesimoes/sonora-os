@@ -80,13 +80,17 @@
 #include "sonora/automation_write.h"
 #include "sonora/automation_writer.h"
 #include "sonora/bounce_job.h"
+#include "sonora/bounce_source.h"
 #include "sonora/command.h"
+#include "sonora/loop_preview_service.h"
 #include "sonora/render_in_place.h"
 #include "sonora/consolidate_job.h"
 #include "sonora/machine_latency.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/stereo_combine.h"
 #include "sonora/orphan_offer.h"
 #include "sonora/platform/wait_set.h"
+#include "sonora/plugin_graphs.h"
 #include "sonora/plugin_hosting.h"
 #include "sonora/session_commands.h"
 #include "sonora/session_saver.h"
@@ -96,7 +100,11 @@
 namespace sonora {
 
 class ActiveFolder;
+class AudioDeviceSwitch;
 class FactoryPresetReader;
+class LtcSyncControl;
+class DeviceSetControl;
+class DeviceSetHost;
 class PlaybackController;
 struct PlanReport;
 class PluginEditors;
@@ -104,11 +112,17 @@ class PluginHosting;
 class PluginScanner;
 class SessionSaver;
 class Session;
+namespace api {
+struct AudioDeviceReport;
+}
 namespace backend {
 class AudioBackend;
 }
 namespace elastic {
 class ElasticService;
+}
+namespace sync {
+class LtcChannelTap;
 }
 namespace model {
 class Document;
@@ -165,6 +179,9 @@ public:
         // The document the server starts from (what --place put on the
         // timeline). Null: engine_document(session), empty tracks.
         std::shared_ptr<const model::Snapshot> initial_document;
+        // The consolidate job's render (tests make it fail or wait); null:
+        // render_range().
+        ConsolidateJob::RenderFn consolidate_render;
         // False: an armed track sends nothing to the monitor bus, whatever
         // its mode in the document (--no-input-monitoring).
         bool input_monitoring = true;
@@ -255,10 +272,42 @@ public:
         uint32_t latency_outputs = 2;
         // The outputs the backend was opened with (Hello::output_count).
         uint32_t output_count = 2;
+        // The audio-thread LTC tap the backend's callback runs after the
+        // session (ADR-0124 amendment of 2026-11-15), outliving the server.
+        // Null: sync.ltc.set accepts only "off".
+        sync::LtcChannelTap* ltc_tap = nullptr;
+        // The device's name for each of them (Hello::output_names, ADR-0273);
+        // short or empty: the rest are sent empty, shown as "Out N".
+        std::vector<std::string> output_names;
         // The Preferences values (ADR-0204), outliving the server; engine/app
         // passes the file it read at start. Null: an EngineSettingsSet is
         // refused NotStored and Hello is followed by no report.
         api::EngineSettingsStore* settings = nullptr;
+        // The audio device chosen from the interface (ADR-0248): engine/app's
+        // SwitchableBackend, outliving the server. Null: audio.device.list and
+        // .select are refused and Hello does not announce "audio.device".
+        AudioDeviceSwitch* devices = nullptr;
+        // Two or more interfaces at once (ADR-0289): engine/app's host,
+        // outliving the server. Null: devices.* are not installed and Hello
+        // does not announce "audio.device_set".
+        DeviceSetHost* device_set = nullptr;
+        // Told, on the control thread, the device id a select moved the
+        // stream to, before it is stored as the Preferences device, so the
+        // store counts it as running rather than pending a restart.
+        std::function<void(const std::string& device)> device_switched;
+        // Seconds of stereo the loop preview's voice holds (ADR-0260; the
+        // app passes api::kLoopPreviewMaxSeconds). 0: no voice, and
+        // loop.preview.* and the "loop.preview" capability are absent.
+        uint32_t loop_preview_seconds = 0;
+        // engine.rate.switch (ADR-0270): engine/app's, on the control thread.
+        // Moves the audio server to `rate` and has the engine leave to start
+        // again at it, or refuses with `why` and changes nothing. The take
+        // check is the server's, made before. Empty: the command is not
+        // installed and Hello does not announce "engine.rate".
+        std::function<bool(uint32_t rate, std::string& why)> switch_rate;
+        // Combine to Stereo / Split to Mono (ADR-0279). Null: the model's
+        // planner (model::ModelStereoPlanner).
+        std::shared_ptr<const model::StereoPlanner> stereo_planner;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -546,6 +595,8 @@ private:
     api::TelemetryThrottle telemetry_throttle_;
     std::vector<PluginHosting::TelemetryRead> telemetry_reads_;
     std::set<uint64_t> telemetry_live_;
+    // ADR-0272: the watched inserts' spectra and every GR history.
+    PluginGraphs plugin_graphs_;
     // The catalog a client is sent after the Snapshot.
     void send_catalog(Client& client);
     // Item 6: AddInsert and ReplaceInsert against the catalog. Empty when
@@ -675,6 +726,9 @@ private:
     void announce_bounce(api::BounceState state, uint32_t permille, uint64_t frames,
                          const std::string& text);
     void follow_bounce();
+    // mix.bounce each=1: the stems job on a plan from bounce_source.h.
+    bool start_each_bounce(const model::Snapshot& now, const api::BounceOptions& o,
+                           const StemsPlan& plan, std::string& why);
     // Export Stems (ADR-0085): a worker renders, install_stems_commands()
     // starts it, follow_stems() says how it ended on the same Bounce event.
     // One export at a time: each side asks the other's gate.
@@ -708,6 +762,7 @@ private:
     uint32_t consolidate_said_ = 0;
     void announce_consolidate(uint32_t state, uint32_t permille, const std::string& text);
     void follow_consolidate();
+    void install_consolidate_commands();   // consolidate_commands.cpp
     api::LatencySource latency_source_ = api::LatencySource::None;
     api::LatencyStatus latency_status_ = api::LatencyStatus::Idle;
     std::string latency_text_;
@@ -726,6 +781,36 @@ private:
     // A measured or manual L kept for the next start, if a file is given.
     void keep_latency(uint32_t frames, api::LatencySource source);
     void install_latency_commands();
+    // audio.device.list and .select (audio_device_commands.cpp, ADR-0248).
+    void install_audio_device_commands();
+    // loop.preview.start and .stop (loop_preview_commands.cpp, ADR-0260),
+    // installed only with the voice, beside the capability.
+    void install_loop_preview_commands();
+    std::unique_ptr<LoopPreviewService> loop_preview_;
+    // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
+    // Options::switch_rate is given.
+    void install_rate_commands();
+    // plugin.graph.watch and .unwatch (plugin_graph_commands.cpp, ADR-0272).
+    void install_graph_commands();
+    // track.combine_stereo and track.split_mono (stereo_commands.cpp,
+    // ADR-0279): the planner's Compound applied as one undo step through
+    // the same member checks as a client's edit; a refusal is a held Notice.
+    void install_stereo_commands();
+    bool run_stereo(bool combine, const std::string& argument, std::string& why);
+    void stereo_notice(const std::string& text);
+    bool select_audio_device(const std::string& device, std::string& why);
+    // The AudioDevices event, standing; `audio_devices_` keeps it for a
+    // client that attaches later.
+    void announce_audio_devices();
+    void announce_audio_devices(const api::AudioDeviceReport& report);
+    // Announces again when the device in use changed underneath (the
+    // wiring layer's fallback, a device lost), and, while none is in use,
+    // when the list or the reason changed; every housekeeping period.
+    void follow_audio_device();
+    std::string audio_devices_;
+    std::string audio_device_announced_;
+    // The last announcement's report, encoded, to tell a changed list.
+    std::string audio_device_text_;
     // ModelAction::Load: refused (false, `why`) during a take, for a path
     // that is no session file, or a folder that cannot be entered; the old
     // session, document and folder then stay. `notices` are the entry's.
@@ -845,6 +930,17 @@ private:
     bool fatal_said_ = false;
     int failed_take_ = 0;
     bool take_failed_shown_ = false;
+
+    // LTC sync (ltc_sync_control.h) and its standing event. Last, so it is
+    // destroyed first: its client detaches from a server still whole.
+    std::unique_ptr<LtcSyncControl> ltc_;
+    std::string ltc_event_;
+    void install_ltc_sync();
+
+    // The device set (device_set_control.h) and its standing event.
+    std::unique_ptr<DeviceSetControl> device_set_;
+    std::string device_set_event_;
+    void install_device_set();
 };
 
 }  // namespace sonora

@@ -195,6 +195,13 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Pro Tools' Track menu (ADR-0023). New asks how many; the argument
         // is the count. The others act on the track given, or the selected one.
         {"track.new", CommandTarget::None, "New mono audio tracks below the selected one", true},
+        // Protocol 98 (ADR-0279). The argument is one or two model track ids,
+        // decimal, space apart: the two mono tracks to fold, or the stereo one
+        // to split. The engine may refuse with the first cause, held.
+        {"track.combine_stereo", CommandTarget::None,
+         "Combine two mono audio tracks into one stereo track", true},
+        {"track.split_mono", CommandTarget::None,
+         "Split a stereo audio track into two mono tracks, panned hard left and right", true},
         {"track.duplicate", CommandTarget::Track,
          "Duplicate a track: its playlist, plug-ins and mix, below it"},
         {"track.delete", CommandTarget::Track, "Delete a track"},
@@ -251,6 +258,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // every Sonora Tuner's Key and Scale moved to it. Takes "A minor",
         // "Bb major" or "none" and asks without one.
         {"session.key", CommandTarget::None, "Set the session key the tuners follow", true,
+         CommandDomain::Interface},
+        // The Edit window's Edit pitch entry (ADR-0251, ADR-0143): opens the
+        // Note Pitch panel on the selected region, refused with a reason unless
+        // it holds pitched, single-voice audio. No key in either profile.
+        {"pitch.edit", CommandTarget::None, "Edit the pitch of the selected region", false,
          CommandDomain::Interface},
         {"clip.gain_render", CommandTarget::None,
          "Render the selected clip's gain into a new file"},
@@ -399,6 +411,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"edit.fade_to_end", CommandTarget::None,
          "Fade from the insertion point to the region end"},
         {"edit.fade_selection", CommandTarget::None, "Fade or crossfade the selection"},
+        // The Fades dialog. Without an argument it asks, opened on what the
+        // selection would fade; "<shape> <ms> <align>" (equal_power 120 post)
+        // makes it. Remove takes away the fade or crossfade the selection spans.
+        {"edit.fades", CommandTarget::None, "Fades: shape, length and alignment of a fade or crossfade",
+         true},
+        {"edit.fades_remove", CommandTarget::None, "Remove the fade or crossfade the selection spans"},
 
         // --- markers (Pro Tools' Memory Locations) ---
         // A marker is session state, an undoable AddMarker. Stopped, the
@@ -449,6 +467,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the frames, decimal, as transport.locate's.
         {"latency.set", CommandTarget::None, "Set the round trip by hand", true},
 
+        // --- LTC sync (ADR-0124, amendment of 2026-11-15; protocol 97) ---
+        // Argument: "off", "chase <rate> in=<n>" or "generate <rate> out=<n>"
+        // (api/ltc_sync.h). The outcome stands in the LtcSync event.
+        {"sync.ltc.set", CommandTarget::None, "Chase or generate LTC timecode", true},
+
         // --- plugins (ADR-0012 §8) ---
         {"plugin.rescan", CommandTarget::None, "Scan the installed plugins again"},
         // Argument: "<lv2|vst3> <id>", the id as the catalog names it. A
@@ -462,6 +485,31 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // outcome is a PluginEditor event.
         {"plugin.editor.open", CommandTarget::Track, "Open a plugin's own editor", true},
         {"plugin.editor.close", CommandTarget::Track, "Close a plugin's own editor", true},
+        // --- the audio device (ADR-0248, protocol 78, api/audio_device.h) ---
+        {"audio.device.list", CommandTarget::None, "List the audio devices again"},
+        // Argument: the device id as the list names it; "" for the default.
+        {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
+         true},
+        // --- two or more interfaces (ADR-0289, protocol 101, api/device_set.h) ---
+        // Only an engine announcing audio.device_set runs them; the outcome
+        // stands in the DeviceSet event. Argument: a unit key.
+        {"devices.list", CommandTarget::None, "List the audio interfaces again"},
+        {"devices.set_master", CommandTarget::None, "Make an interface the clock master", true},
+        {"devices.measure_latency", CommandTarget::None, "Measure an interface's round trip",
+         true},
+        // --- the loop preview (ADR-0260, protocol 88, api/loop_preview.h) ---
+        // Only an engine announcing the loop.preview capability runs them.
+        // Argument: encode_loop_preview_argument().
+        {"loop.preview.start", CommandTarget::None, "Audition a loop", true},
+        {"loop.preview.stop", CommandTarget::None, "Stop auditioning a loop"},
+        // --- the engine's sample rate (ADR-0270, protocol 92, api/engine_rate.h) ---
+        // Argument: the rate in Hz. Ok: the engine restarts at it.
+        {"engine.rate.switch", CommandTarget::None, "Restart the engine at another sample rate",
+         true},
+        // --- a plugin editor's live graphs (ADR-0272, protocol 95,
+        // api/plugin_graphs.h). Argument: the insert's model id. ---
+        {"plugin.graph.watch", CommandTarget::None, "Compute an insert's spectrum for its editor", true},
+        {"plugin.graph.unwatch", CommandTarget::None, "Stop computing an insert's spectrum", true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
 
@@ -506,6 +554,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Setup > Latency: measures and sets the round trip through the
         // latency.* commands.
         {"window.latency", CommandTarget::None, "Show or hide the Latency window",
+         false, CommandDomain::Interface},
+        // The Loops panel (ADR-0163): tagged loops from the loop folders, with
+        // audition and Insert. What Insert changes goes through an Import.
+        {"window.loops", CommandTarget::None, "Show or hide the Loops window",
          false, CommandDomain::Interface},
         // Step Sequencer (ADR-0169): the drum-machine grid, opened from Edit.
         {"window.step_sequencer", CommandTarget::None,

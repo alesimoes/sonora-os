@@ -76,6 +76,7 @@ bool Applier::operator()(const RemoveTrack& op) {
         std::remove_if(edit->groups.begin(), edit->groups.end(),
                        [](const Group& g) { return g.members.size() < 2; }),
         edit->groups.end());
+    prune_implicit_paths(*edit, before_.mix);
     after_ = before_;
     after_.edit = std::move(edit);
     return true;

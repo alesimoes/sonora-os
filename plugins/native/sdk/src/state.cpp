@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/native/state.h"
 
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -226,6 +227,7 @@ bool load_state(Processor& p, const std::string& text, std::string& error) {
         return false;
     }
     std::vector<float> values(d.param_count);
+    std::vector<bool> seen(d.param_count, false);
     for (std::uint32_t i = 0; i < d.param_count; ++i) values[i] = d.params[i].def;
     for (const auto& kv : params->members()) {
         std::uint32_t idx = d.param_count;
@@ -242,6 +244,10 @@ bool load_state(Processor& p, const std::string& text, std::string& error) {
             return false;
         }
         values[idx] = sanitize(d.params[idx], v);
+        seen[idx] = true;
+    }
+    for (std::uint32_t i = 0; i < d.param_count; ++i) {
+        if (!seen[i] && std::isfinite(d.params[i].absent_value)) values[i] = d.params[i].absent_value;
     }
     // A state without "files" puts a slot back to its default, as a missing
     // parameter takes its default. Resolved before any value is applied, so

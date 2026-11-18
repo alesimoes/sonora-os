@@ -49,6 +49,12 @@ constexpr uint32_t kAlarm = 0xffff5a5f;      // banners: engine gone, software G
 constexpr uint32_t kAlarmSurface = 0xff3a1618;
 constexpr uint32_t kPlayhead = 0xfff5f7fa;
 constexpr uint32_t kBypass = 0xff9d7cf0;     // a bypassed insert
+// Track kind badges (KindBadge.qml); apart from the meaning colours above.
+constexpr uint32_t kKindAudio = 0xff6fa8dc;
+constexpr uint32_t kKindAux = 0xffc58ae0;
+constexpr uint32_t kKindBus = 0xff7fd0a0;
+constexpr uint32_t kKindMaster = 0xfff0f0f0;
+constexpr uint32_t kKindMidi = 0xffe69a6a;
 constexpr uint32_t kMarker = 0xffe0a83c;     // markers and memory locations
 constexpr uint32_t kMarkerRange = 0x59e0a83c;  // a selection marker's bar: marker at 35 %
 constexpr uint32_t kConductor = 0xff8ccf7e;  // tempo and meter changes on their rulers
@@ -121,6 +127,28 @@ constexpr uint32_t kMeterOverOff = 0xff2b3036;
 constexpr uint32_t kMeterOverOn = 0xffff3b3b;
 constexpr uint32_t kMeterMark = 0xff4a525b;
 
+// --- response graphs (docs/design/response-graphs.md section 2, dark) ---
+// Where the spec says "= token" the value is that token; the alpha ones are
+// the spec's 18 % and 70 %. Light values wait for a light theme.
+constexpr uint32_t kGraphWell = kSunken;
+constexpr uint32_t kGraphBorder = kBorderStrong;
+constexpr uint32_t kGraphGridMinor = 0xff1c2026;
+constexpr uint32_t kGraphGridMajor = kBorderSubtle;
+constexpr uint32_t kGraphZero = 0xff5b636d;
+constexpr uint32_t kGraphAxisText = kTextSecondary;
+constexpr uint32_t kGraphText = kText;
+constexpr uint32_t kGraphCurveSum = kAccent;
+constexpr uint32_t kGraphPreFill = 0x2ea3abb5;
+constexpr uint32_t kGraphPostLine = 0xb3e8ebef;
+constexpr uint32_t kGraphLevel = kInput;
+constexpr uint32_t kGraphThreshold = kCaution;
+constexpr uint32_t kGraphBypass = kBypass;
+constexpr uint32_t kGraphPeak = kCaution;
+constexpr uint32_t kGraphNodeFace = kPanel;
+constexpr uint32_t kGraphStale = kCaution;
+// Band 1..8: curve, node ring and number; never the only mark of a band.
+constexpr uint32_t kGraphBands[8] = {0xff7ec8f2, 0xff4cc38a, 0xffb8dc64, 0xffe8b04b, 0xfff08a5d, 0xffff7a90, 0xffd9a2f0, 0xff9d9df5};
+
 // --- spacing: a 4 px grid ---
 constexpr int kSpace1 = 4;
 constexpr int kSpace2 = 8;
@@ -144,6 +172,8 @@ constexpr int kTextDisplay = 40;   // NO DATA over dead meters, and nothing else
 // --- fixed layout dimensions ---
 constexpr int kTransportHeight = 64;
 constexpr int kToolbarHeight = 40;
+constexpr int kBarHeight = 36;          // the one compact toolbar (ADR-0250)
+constexpr int kBarCollapsedHeight = 14; // its folded strip
 constexpr int kRulerHeight = 20;
 constexpr int kTrackHeaderWidth = 216;
 constexpr int kTrackHeight = 64;
@@ -153,6 +183,7 @@ constexpr int kRegionNameBand = 14;
 constexpr int kMarkerFlagWidth = 9;
 constexpr int kMarkerHitSlop = 3;
 constexpr int kInsertSlotHeight = 16;
+constexpr int kKindBadgeSize = 16;
 // Mixer strip widths (ui-design.md, "Mixer strip anatomy"): fixed, never the
 // window divided by the strip count. The master is always Wide.
 constexpr int kStripNarrow = 64;

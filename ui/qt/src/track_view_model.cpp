@@ -2,6 +2,7 @@
 #include "track_view_model.h"
 
 #include <QVariantMap>
+#include <algorithm>
 
 namespace sonora::ui {
 
@@ -60,6 +61,26 @@ void TrackViewModel::checkSession() const {
     if (id == seen_session_) return;
     seen_session_ = id;
     notice_.clear();
+    header_views_ = 1;
+}
+
+int TrackViewModel::headerViews() const {
+    checkSession();
+    return header_views_;
+}
+
+bool TrackViewModel::toggleHeaderView(const QString& name) {
+    checkSession();
+    static const struct { const char* name; int bit; } kViews[] = {
+        {"io", 1}, {"inserts", 2}, {"sends", 4}, {"fader", 8}};
+    for (const auto& v : kViews) {
+        if (name != QLatin1String(v.name)) continue;
+        header_views_ ^= v.bit;
+        emit headerViewsChanged();
+        return true;
+    }
+    hold("\"" + name.toStdString() + "\" is not a header view; use io, inserts, sends or fader.");
+    return false;
 }
 
 QString TrackViewModel::notice() const {
@@ -83,6 +104,7 @@ void TrackViewModel::hold(const std::string& why) {
 void TrackViewModel::touched() {
     ++generation_;
     emit changed();
+    emit headerViewsChanged();
 }
 
 bool TrackViewModel::armed(int index) const { return src_.armed && src_.armed(index); }
@@ -173,6 +195,32 @@ bool TrackViewModel::showAll(std::string& why) {
     }
     touched();
     return true;
+}
+
+bool TrackViewModel::showOnly(const std::vector<int>& keep, std::string& armed_kept) {
+    checkSession();
+    armed_kept.clear();
+    for (int i = 0; i < src_.count(); ++i) {
+        TrackView v = view(i);
+        const bool kept = std::find(keep.begin(), keep.end(), i) != keep.end();
+        if (!kept && armed(i)) {
+            armed_kept += (armed_kept.empty() ? "" : ", ") + src_.name(i);
+            continue;
+        }
+        if (v.hidden == !kept) continue;
+        v.hidden = !kept;
+        write(i, v);
+    }
+    return true;
+}
+
+bool TrackViewModel::showOnlyHeld(const QList<int>& keep) {
+    std::string armed_kept;
+    const bool ok = showOnly(std::vector<int>(keep.begin(), keep.end()), armed_kept);
+    if (!armed_kept.empty()) {
+        hold(armed_kept + " is record-armed and stays visible; disarm it to hide it.");
+    }
+    return ok;
 }
 
 bool TrackViewModel::setHeightHeld(int index, const QString& preset) {

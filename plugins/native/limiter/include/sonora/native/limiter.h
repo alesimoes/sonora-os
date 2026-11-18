@@ -11,9 +11,15 @@
 //
 // Input gain (drive), ceiling in dBTP, release, look-ahead (a reconfiguring
 // parameter: it sets the latency), true-peak or sample-peak detection,
-// stereo link. Latency = look-ahead + the detector's 48 samples + the
-// guard's 1 ms and its 8x alignment (about 262 samples at 48 kHz), reported
-// exactly and unchanged by the detection switch.
+// stereo link.
+//
+// Look-ahead 0 (the default, below 0.5 ms) is the instant limiter
+// (common/dsp/limiter_instant.h): no latency, a sample-peak ceiling (the
+// true-peak switch has no effect there, since a true-peak guard needs an
+// oversampler). Look-ahead from 0.5 to 5 ms is the chain above, with
+// latency = look-ahead + the detector's 48 samples + the guard's 1 ms and
+// its 8x alignment (about 262 samples at 48 kHz), reported exactly and
+// unchanged by the detection switch.
 #pragma once
 
 #include <memory>
@@ -23,6 +29,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_limiter();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* limiter_response() noexcept;
 
 namespace limiter {
 enum : std::uint32_t {

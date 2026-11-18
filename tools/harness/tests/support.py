@@ -21,6 +21,13 @@ if TOOLS not in sys.path:
 FAKE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                     "fake_claude.py")
 
+# A made-up pid for a run no test starts. Teardown and the heartbeat pass a
+# live run's pid to the real launcher.kill_tree, so a small number (7000) was
+# whatever process or thread had it on the machine running the suite
+# (2026-11-17, #946). Above the kernel's largest pid_max (2**22), it names
+# nothing.
+NO_SUCH_PID = 2 ** 22 + 7000
+
 from harness import scheduler  # noqa: E402
 from harness.forge import Forge, ForgeError  # noqa: E402
 import orchestrator  # noqa: E402

@@ -7,6 +7,11 @@
 # each file visits one short variant, so no unit grows with all of them.
 set(SONORA_MODEL_SOURCES
   src/apply.cpp
+  src/stereo_pair.cpp
+  src/stereo_combine_fake.cpp
+  src/stereo_combine.cpp
+  src/stereo_combine_clips.cpp
+  src/stereo_combine_mix.cpp
   src/apply_applier.cpp
   src/apply_helpers.cpp
   src/apply_session.cpp
@@ -17,6 +22,7 @@ set(SONORA_MODEL_SOURCES
   src/apply_insert.cpp
   src/apply_mix.cpp
   src/apply_insert_key.cpp
+  src/apply_routing.cpp
   src/apply_group.cpp
   src/apply_midi.cpp
   src/arrangement.cpp
@@ -50,8 +56,19 @@ set(SONORA_MODEL_SOURCES
   src/render_in_place.cpp
   src/replication.cpp
   src/session_file.cpp
+  src/session_file_bundle.cpp
+  src/session_file_migrate_early.cpp
+  src/session_file_migrate.cpp
+  src/session_file_write.cpp
+  src/session_file_read_basics.cpp
+  src/session_file_read_regions.cpp
+  src/session_file_read_mix.cpp
+  src/session_file_read_tracks.cpp
   src/session_file_key.cpp
+  src/session_file_paths.cpp
+  src/session_file_groups.cpp
   src/session_file_record_safe.cpp
+  src/session_file_input_unit.cpp
   src/session_key.cpp
   src/session_template.cpp
   src/tempo_edit.cpp
@@ -126,6 +143,10 @@ add_test(NAME model_routing COMMAND test_model_routing)
 add_executable(test_model_output_paths tests/test_output_paths.cpp)
 target_link_libraries(test_model_output_paths PRIVATE sonora_model_audited)
 add_test(NAME model_output_paths COMMAND test_model_output_paths)
+# Direct hardware outputs (ADR-0273).
+add_executable(test_model_direct_hw_outputs tests/test_direct_hw_outputs.cpp)
+target_link_libraries(test_model_direct_hw_outputs PRIVATE sonora_model_audited)
+add_test(NAME model_direct_hw_outputs COMMAND test_model_direct_hw_outputs)
 # Aux and Master inserts (ADR-0244).
 add_executable(test_model_strip_inserts tests/test_strip_inserts.cpp)
 target_link_libraries(test_model_strip_inserts PRIVATE sonora_model_audited)
@@ -172,6 +193,16 @@ target_link_libraries(test_model_groups PRIVATE sonora_model_audited)
 target_compile_definitions(test_model_groups PRIVATE
   SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME model_groups COMMAND test_model_groups)
+
+add_executable(test_model_groups_overlap tests/test_groups_overlap.cpp)
+target_link_libraries(test_model_groups_overlap PRIVATE sonora_model_audited)
+add_test(NAME model_groups_overlap COMMAND test_model_groups_overlap)
+
+add_executable(test_model_groups_overlap_file tests/test_groups_overlap_file.cpp)
+target_link_libraries(test_model_groups_overlap_file PRIVATE sonora_model_audited)
+target_compile_definitions(test_model_groups_overlap_file PRIVATE
+  SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+add_test(NAME model_groups_overlap_file COMMAND test_model_groups_overlap_file)
 
 # Clip gain: SetRegionGain, the source-frame gain line, codec and undo window.
 add_executable(test_model_clip_gain tests/test_clip_gain.cpp)
@@ -260,3 +291,19 @@ add_test(NAME model_tempo_edit COMMAND test_model_tempo_edit)
 add_executable(test_model_arrangement tests/test_arrangement.cpp)
 target_link_libraries(test_model_arrangement PRIVATE sonora_model_audited)
 add_test(NAME model_arrangement COMMAND test_model_arrangement)
+
+# The shared stereo-pair rule and the Combine/Split planner contract (ADR-0279).
+add_executable(test_model_stereo_pair tests/test_stereo_pair.cpp)
+target_link_libraries(test_model_stereo_pair PRIVATE sonora_model_audited)
+add_test(NAME model_stereo_pair COMMAND test_model_stereo_pair)
+
+# The real Combine / Split planner (ADR-0279 sections 3 to 5): undo
+# exactness, split then combine, each refusal, balance, member counts.
+add_executable(test_model_stereo_combine tests/test_stereo_combine.cpp)
+target_link_libraries(test_model_stereo_combine PRIVATE sonora_model_audited)
+add_test(NAME model_stereo_combine COMMAND test_model_stereo_combine)
+
+# A track's input interface (ADR-0289, session format 32).
+add_executable(test_model_input_unit tests/test_input_unit.cpp)
+target_link_libraries(test_model_input_unit PRIVATE sonora_model_audited)
+add_test(NAME model_input_unit COMMAND test_model_input_unit)

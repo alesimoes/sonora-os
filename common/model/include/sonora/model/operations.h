@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "sonora/model/insert_key.h"
+#include "sonora/model/routing_ops.h"
 #include "sonora/model/model.h"
 #include "sonora/model/op_variant.h"
 
@@ -574,14 +575,15 @@ struct SetOutput {
 // --- hardware output paths (ADR-0060) ---------------------------------------
 
 // Undoable: names aux bus `bus` and makes it the output path playing on the
-// device's output pair `first`, `first` + 1 (from 0, even), or an ordinary
-// aux bus again when `first` is kNoHardwareOut. A path's output is the
-// interface, so it leaves any bus it fed. Refused for a pair another path
-// or the Master (SetMonitorBus) already plays on.
+// device's outputs from `first` (from 0, any channel) over `width`, 1 or 2,
+// or an ordinary aux bus again when `first` is kNoHardwareOut. A path's
+// output is the interface, so it leaves any bus it fed. It makes an implicit
+// path explicit. Paths may overlap one another and the Master (ADR-0273).
 struct SetBusPath {
     Id bus = 0;
     std::string name;
     std::uint16_t first = kNoHardwareOut;
+    std::uint8_t width = 2;
 };
 
 // --- automation (ADR-0027) --------------------------------------------------
@@ -644,9 +646,9 @@ struct RemoveFolder {
 // Mix and edit groups (ADR-0041). SetGroup makes the group `group` when no
 // group has that id (the id is then new, as a bus's is) and replaces its
 // name, members and settings when one does. Undoable, as a structure.
-// Refused: fewer than two members, a member that is not a track or is in
-// another group, no attribute, a name that is not UTF-8, more than
-// kMaxGroups groups.
+// Refused: fewer than two members, a member that is not a track or is
+// listed twice, no attribute, a name that is not UTF-8, more than
+// kMaxGroups groups. A member may be in other groups too (ADR-0287).
 struct SetGroup {
     Id group = 0;
     std::string name;
@@ -680,7 +682,8 @@ using PlaylistOp = std::variant<AddPlaylist, SetActivePlaylist, DuplicatePlaylis
 using InsertOp = std::variant<AddInsert, RemoveInsert, MoveInsert, SetInsertActive,
                               ReplaceInsert, SetInsertBypass, SetInsertParams, SetInsertState>;
 using MixOp = std::variant<SetMix, AddBus, RemoveBus, AddSend, RemoveSend, SetSendMix, SetBusMix,
-                           SetOutput, EditAutomation, SetBusPath, SetInsertKey>;
+                           SetOutput, EditAutomation, SetBusPath, SetInsertKey,
+                           RouteToHardware>;
 using GroupOp = std::variant<SetGroup, RemoveGroup, SetVca, RemoveVca, SetVcaMix, SetFolder,
                              RemoveFolder>;
 using MidiOp = std::variant<AddMidiSource, PlaceMidiRegion, EditMidi, SetMidiRouting>;

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import threading
 
+from . import claude_bin, proctree
 from .agent_perms import writable_rules
 from .tiers import ALLOWED_MODELS, DEFAULT_MODEL
 from .wt_holder import BranchHeld, holder_of
@@ -172,10 +173,10 @@ def build_command(claude, agent, prompt, mcp_path, settings_path,
     return argv
 
 
-def claude_argv(fake_claude=None, which="claude"):
+def claude_argv(fake_claude=None, which=None):
     if fake_claude:
         return [sys.executable, "-S", str(fake_claude)]  # -S: fast start
-    return [which]
+    return [which or claude_bin.resolve()]
 
 
 def hook_settings(harness_py):
@@ -385,7 +386,8 @@ def _pump(src, path, secrets_):
 def kill_tree(pid):
     # pid 1 is init and our own group is the daemon: a test run with a fake
     # pid=1 made the supervisor killpg the CI runner (2026-11-08, #515).
-    if not pid or int(pid) <= 1 or int(pid) == os.getpid():
+    # A pid that is one of our own threads is refused too (#946).
+    if proctree.protected(pid):
         return
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)],

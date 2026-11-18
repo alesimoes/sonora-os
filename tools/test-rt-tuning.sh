@@ -65,6 +65,15 @@ run_rtirq >/dev/null
 prio="$(awk '/rt\.prio/ { print $3; exit }' "$ROOT/audio-stack/pipewire-sonora.conf")"
 [ "${prio:-0}" -gt 85 ] || bad "rtirq prio 85 is not below the pipewire rt.prio ($prio)"
 
+# The image allows 48000 only at rest; the engine lists the session rates
+# itself while it switches (ADR-0270). A longer list let the idle graph
+# re-clock at boot and the engine restarted on every boot (nightly-boot red).
+for conf in "$ROOT/audio-stack/pipewire-sonora.conf" \
+            "$ROOT/iso/config/includes.chroot/usr/share/sonora/pipewire-sonora.conf"; do
+  rates="$(sed -n 's/^[[:space:]]*default\.clock\.allowed-rates[[:space:]]*=[[:space:]]*//p' "$conf")"
+  [ "$rates" = "[ 48000 ]" ] || bad "$conf allows '$rates', not [ 48000 ]"
+done
+
 # Override and no-match / no-thread / chrt failure all exit 0.
 : >"$T/chrt.log"
 SONORA_RTIRQ_PRIO=70 SONORA_PROC="$P" SONORA_CHRT="$T/chrt" sh "$RTIRQ" >/dev/null

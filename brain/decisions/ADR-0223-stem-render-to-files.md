@@ -74,3 +74,13 @@ source clip and track are never edited. A refusal (no region, mono for
 centre, failure) is a held notice in `StemSplitDialog.qml`, not the status
 line. Not yet wired: the region context action and the session hook that
 captures the selected region's audio (`StemSplitController::Capture`).
+
+## Wiring note (stems-wire)
+
+`Main.qml` takes a `stemSplit` property (null where not wired) and loads
+`StemSplitDialog` from it. The playlist menu offers "Split into stems…" only
+while `StemSplitController::hasRegion()` is true (re-read each time the menu
+opens). `main.cpp` builds the controller on the real session:
+`session_stem_capture` reads the selected region's source under the session
+folder and returns a `StemTrackImporter` (one undo step); with no region, no
+folder or an unreadable file it refuses and the dialog holds the notice.

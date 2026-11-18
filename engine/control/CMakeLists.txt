@@ -4,9 +4,11 @@
 add_library(sonora_control STATIC
   src/automation_writer.cpp
   src/session_commands.cpp
+  src/group_arm.cpp
   src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
+  src/engine_control_server_standing.cpp
   src/engine_control_strip_inserts.cpp
   src/bus_state_table.cpp
   src/engine_control_in_process.cpp
@@ -15,6 +17,11 @@ add_library(sonora_control STATIC
   src/bus_order.cpp
   src/key_edges.cpp
   src/playback_controller.cpp
+  src/playback_controller_track_mix.cpp
+  src/device_binding.cpp
+  src/device_set_host.cpp
+  src/device_set_control.cpp
+  src/multi_device_backend.cpp
   src/closed_take.cpp
   src/orphan_offer.cpp
   src/plugin_hosting.cpp
@@ -30,23 +37,38 @@ add_library(sonora_control STATIC
   src/machine_latency.cpp
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
+  src/audio_device_commands.cpp
+  src/loop_preview_commands.cpp
+  src/loop_preview_service.cpp
+  src/rate_switch_commands.cpp
+  src/stereo_commands.cpp
+  src/plugin_graph_commands.cpp
+  src/plugin_graphs.cpp
+  src/switchable_backend.cpp
+  src/output_names.cpp
   src/record_folder.cpp
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
   src/bounce_lossy.cpp
   src/bounce_job.cpp
+  src/bounce_source.cpp
   src/stems.cpp
   src/stems_job.cpp
   src/stems_commands.cpp
   src/render_in_place.cpp
   src/render_solo.cpp
   src/consolidate_job.cpp
+  src/consolidate_batch.cpp
+  src/consolidate_commands.cpp
   src/sample_edit.cpp
   src/sample_edit_parse.cpp
   src/sample_edit_pitch.cpp
   src/mix_planner.cpp
+  src/mix_planner_inserts.cpp
   src/space_measure.cpp
+  src/server_client.cpp
+  src/ltc_sync_control.cpp
 )
 target_include_directories(sonora_control PUBLIC include)
 # common/platform for the control socket and the memfd (ADR-0008 P9): no
@@ -60,7 +82,7 @@ target_include_directories(sonora_control PUBLIC include)
 # a session folder with (ADR-0015 update of 2026-10-25).
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
-  sonora_editor_service_hosted
+  sonora_editor_service_hosted sonora_sync sonora_clock_domain
   PRIVATE sonora_json)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
@@ -88,6 +110,35 @@ add_test(NAME machine_latency COMMAND test_machine_latency)
 add_executable(test_engine_settings_store tests/engine_settings_store_test.cpp)
 target_link_libraries(test_engine_settings_store PRIVATE sonora_control Threads::Threads)
 add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
+# The audio device chosen while the engine runs (ADR-0248, protocol 78): a
+# switch on drivers/fake, no device at start, refusals keeping the device,
+# and list and select through the control server.
+add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
+target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
+add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+# The loop preview (ADR-0260): decode, Varispeed, refusals in the
+# contract's words, and the commands beside the capability on the server.
+add_executable(test_loop_preview tests/test_loop_preview.cpp)
+target_link_libraries(test_loop_preview PRIVATE sonora_control Threads::Threads)
+add_test(NAME loop_preview COMMAND test_loop_preview)
+
+# engine.rate.switch on the control server (ADR-0270, protocol 92).
+add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)
+target_link_libraries(test_rate_switch_commands PRIVATE sonora_control Threads::Threads)
+add_test(NAME rate_switch_commands COMMAND test_rate_switch_commands)
+# LTC sync through the server (ADR-0124 amendment of 2026-11-15, protocol
+# 79): sync.ltc.set's refusals held in the LtcSync event, the tap's input
+# chosen, synthetic LTC locked, off releasing it. Waits on events, bounded
+# by the signal pushed.
+add_executable(test_ltc_sync_control tests/ltc_sync_control_test.cpp)
+target_link_libraries(test_ltc_sync_control PRIVATE sonora_control Threads::Threads)
+add_test(NAME ltc_sync_control COMMAND test_ltc_sync_control)
+
+# A plugin editor's live graphs on the control thread (ADR-0272): the
+# spectrum from the telemetry rings, the watch flag, the GR history.
+add_executable(test_plugin_graphs tests/test_plugin_graphs.cpp)
+target_link_libraries(test_plugin_graphs PRIVATE sonora_control)
+add_test(NAME plugin_graphs COMMAND test_plugin_graphs)
 # The default record folder (ADR-0204 amendment of 2026-11-15, protocol 76):
 # checked on the control thread, kept, and where a new session records.
 add_executable(test_record_folder tests/record_folder_test.cpp)
@@ -113,6 +164,11 @@ add_executable(test_takes tests/test_takes.cpp)
 target_link_libraries(test_takes PRIVATE sonora_control)
 add_test(NAME takes COMMAND test_takes)
 
+# ADR-0271: a new document has one track per input, not one per engine track.
+add_executable(test_track_capacity_document tests/test_track_capacity_document.cpp)
+target_link_libraries(test_track_capacity_document PRIVATE sonora_control)
+add_test(NAME track_capacity_document COMMAND test_track_capacity_document)
+
 # The active session folder (ADR-0018 §1): entering one refused during a
 # take or a close and on a busy lock, recovery on entry, the next take in
 # the folder entered. Uses the folder lock, so POSIX's.
@@ -120,6 +176,10 @@ if(UNIX)
   add_executable(test_active_folder tests/test_active_folder.cpp)
   target_link_libraries(test_active_folder PRIVATE sonora_control)
   add_test(NAME active_folder COMMAND test_active_folder)
+  # A new session is Master only; a track made later records into its slot.
+  add_executable(test_empty_session tests/test_empty_session.cpp)
+  target_link_libraries(test_empty_session PRIVATE sonora_control)
+  add_test(NAME empty_session COMMAND test_empty_session)
 endif()
 
 # Consolidate's engine half (ADR-0031 §6): the rendered range, its file
@@ -128,6 +188,9 @@ if(UNIX)
   add_executable(test_consolidate tests/test_consolidate.cpp)
   target_link_libraries(test_consolidate PRIVATE sonora_control)
   add_test(NAME consolidate COMMAND test_consolidate)
+  add_executable(test_consolidate_batch tests/test_consolidate_batch.cpp)
+  target_link_libraries(test_consolidate_batch PRIVATE sonora_control Threads::Threads)
+  add_test(NAME consolidate_batch COMMAND test_consolidate_batch)
 endif()
 
 # Sample editing (ADR-0052): the processes, the copy that leaves the take alone,
@@ -167,6 +230,20 @@ if(UNIX)
   target_link_libraries(test_stems_sum PRIVATE sonora_control Threads::Threads)
   add_test(NAME stems_sum COMMAND test_stems_sum)
   set_tests_properties(stems_sum PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Bounce sources (ADR-0263): the plan on a snapshot, the renders on a real
+  # session. Alone under `ctest -j`, as stems_sum: several offline passes.
+  add_executable(test_bounce_source tests/test_bounce_source.cpp)
+  target_link_libraries(test_bounce_source PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source COMMAND test_bounce_source)
+  set_tests_properties(bounce_source PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Real time ignores a snapshot's solo flags (ADR-0263): why a source is
+  # offline only. Drives a live session, so serial and `timing`, as bounce.
+  add_executable(test_bounce_source_rt tests/test_bounce_source_rt.cpp)
+  target_link_libraries(test_bounce_source_rt PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_source_rt COMMAND test_bounce_source_rt)
+  set_tests_properties(bounce_source_rt PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
   # Track Freeze, Commit and Process Selection (ADR-0051): the print through
   # a chain with a declared latency, to the sample.
@@ -224,6 +301,11 @@ add_test(NAME loop_take_late COMMAND test_loop_take_late)
 add_executable(test_session_commands tests/test_session_commands.cpp)
 target_link_libraries(test_session_commands PRIVATE sonora_control)
 add_test(NAME session_commands COMMAND test_session_commands)
+
+add_executable(test_group_arm_overlap tests/test_group_arm_overlap.cpp)
+target_link_libraries(test_group_arm_overlap PRIVATE sonora_control)
+target_include_directories(test_group_arm_overlap PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+add_test(NAME group_arm_overlap COMMAND test_group_arm_overlap)
 
 add_executable(test_varispeed_control tests/test_varispeed_control.cpp)
 target_link_libraries(test_varispeed_control PRIVATE sonora_control)
@@ -440,6 +522,10 @@ add_executable(test_mix_planner tests/test_mix_planner.cpp)
 target_include_directories(test_mix_planner PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_mix_planner PRIVATE sonora_control)
 add_test(NAME mix_planner COMMAND test_mix_planner)
+add_executable(test_mix_planner_inserts tests/test_mix_planner_inserts.cpp)
+target_include_directories(test_mix_planner_inserts PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_mix_planner_inserts PRIVATE sonora_control)
+add_test(NAME mix_planner_inserts COMMAND test_mix_planner_inserts)
 
 # GetState deadlines and the one-copying-save-at-a-time queue (ADR-0151
 # sections 1 and 4) on a fake clock: no host, no sleep.
@@ -457,3 +543,28 @@ add_test(NAME plugin_insert_counts COMMAND test_plugin_insert_counts)
 add_executable(test_space_measure tests/test_space_measure.cpp)
 target_link_libraries(test_space_measure PRIVATE sonora_control)
 add_test(NAME space_measure COMMAND test_space_measure)
+
+# ADR-0273's mono, odd and shared output paths taken through the server.
+add_executable(test_direct_hw_server tests/test_direct_hw_server.cpp)
+target_link_libraries(test_direct_hw_server PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME direct_hw_server COMMAND test_direct_hw_server)
+
+# Combine to Stereo / Split to Mono through the server (ADR-0279, protocol
+# 98): one id and two ids, the undo step, the held notices.
+add_executable(test_stereo_commands tests/test_stereo_commands.cpp)
+target_link_libraries(test_stereo_commands PRIVATE sonora_control Threads::Threads)
+add_test(NAME stereo_commands COMMAND test_stereo_commands)
+
+# drivers.multi_interface S4 (ADR-0289): tracks bound to interfaces by unit
+# key, and the session run over a FakeDeviceSet stepped by the test.
+add_executable(test_device_binding tests/test_device_binding.cpp)
+target_link_libraries(test_device_binding PRIVATE sonora_control)
+add_test(NAME device_binding COMMAND test_device_binding)
+add_executable(test_device_set_host tests/test_device_set_host.cpp)
+target_link_libraries(test_device_set_host PRIVATE sonora_control sonora_backend_fake_devices)
+add_test(NAME device_set_host COMMAND test_device_set_host)
+# S5: the set behind the engine's one AudioBackend, the devices.* commands,
+# the clock pin and the followers' outputs, on the stepped FakeDeviceSet.
+add_executable(test_device_set_runtime tests/test_device_set_runtime.cpp)
+target_link_libraries(test_device_set_runtime PRIVATE sonora_control sonora_backend_fake_devices)
+add_test(NAME device_set_runtime COMMAND test_device_set_runtime)

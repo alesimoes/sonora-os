@@ -75,6 +75,18 @@ public:
     }
     using SettingsSink = std::function<void(const api::EngineSettingsReport& report)>;
     void setSettingsSink(SettingsSink sink) { settings_sink_ = std::move(sink); }
+    // Each AudioDevices event (ADR-0248), from poll(), for the Preferences'
+    // device row; they are not among take_events()'s.
+    using DeviceSink = std::function<void(const api::EngineEvent& event)>;
+    void setDeviceSink(DeviceSink sink) { device_sink_ = std::move(sink); }
+    // Each DeviceSet event (ADR-0289, protocol 102), raw, for the Interfaces
+    // panel: api::decode_device_set() reads its text there.
+    using InterfacesSink = std::function<void(const api::EngineEvent& event)>;
+    void setInterfacesSink(InterfacesSink sink) { interfaces_sink_ = std::move(sink); }
+    // Each LtcSync event (ADR-0124, protocol 96), raw, for the Sync window:
+    // api::read_ltc_sync_event() reads it there.
+    using LtcSink = std::function<void(const api::EngineEvent& event)>;
+    void setLtcSink(LtcSink sink) { ltc_sink_ = std::move(sink); }
 
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
@@ -104,6 +116,9 @@ private:
     ModelSink model_sink_;
     FolderSink folder_sink_;
     SettingsSink settings_sink_;
+    DeviceSink device_sink_;
+    InterfacesSink interfaces_sink_;
+    LtcSink ltc_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

@@ -1390,3 +1390,32 @@ in `plugins/native/format/third_party/dpf/SONORA.md`.
    agree. The tests run a keyed bundle with no key in both formats,
    through Sonora's host (`native_{lv2,vst3}_{compressor,gate}_nokey*`)
    and through DPF directly (`native_format_nokey_vst3_*`).
+
+## Amendment 3, 2026-11-16: every default reports 0 samples of latency
+
+Owner: "the default latency of every plugin should be 0, no latency."
+
+1. A new instance of every native processor reports `latency() == 0` at its
+   default parameters, at every rate and channel layout. The oversampled,
+   look-ahead and linear-phase modes stay as explicit choices that report
+   their latency exactly (§1.5 is unchanged: measured equals reported,
+   bypass compensated).
+2. Saved sessions keep what they had. Parameter values are saved explicitly,
+   so only a fresh instance sees a new default. Where an explicit "off"
+   choice had to be added to a choice list, it is appended (index 3 of
+   Quality on the saturator, tape, tube and mix bus) so no saved index moves.
+   A parameter added by this change (the mastering console's Latency) carries
+   `ParamInfo::absent_value`, the value a state that does not mention it
+   takes: the mode the session ran in.
+3. What changed: EQ mode, FET/opto quality (eco), saturator/tape/tube/mix bus
+   quality (off), limiter look-ahead 0 (an instant sample-peak limiter,
+   `common/dsp/limiter_instant.h`; true-peak detection and look-ahead are
+   the explicit mode), mastering console Latency choice.
+4. Cannot be zero, and marked in `native_default_latency`: the tuner (the
+   pitch shifter's grain reach is its latency) and the amp, whose capture
+   goes through a resampler when its rate is not the session's (0 at
+   48 kHz with nothing loaded).
+5. The price of "off" is aliasing: the four colour processors' off mode
+   aliases more than eco on hot material (figures in
+   `native_default_latency`'s output), so their -90 dBc bars are held at
+   eco, standard and high, and off is reported, not barred.

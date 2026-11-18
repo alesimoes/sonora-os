@@ -4,9 +4,13 @@
 add_library(sonora_api STATIC
   src/wire.cpp
   src/engine_settings_wire.cpp
+  src/plugin_telemetry_wire.cpp
   src/state_block.cpp
   src/state_view.cpp
   src/automatch_wire.cpp
+  src/audio_device.cpp
+  src/device_set_wire.cpp
+  src/loop_preview.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -25,6 +29,11 @@ add_test(NAME api_wire COMMAND test_api_wire)
 add_executable(test_bounce_wire tests/test_bounce_wire.cpp)
 target_link_libraries(test_bounce_wire PRIVATE sonora_api)
 add_test(NAME bounce_wire COMMAND test_bounce_wire)
+
+# The bounce source and MP3 words, and the fake's gate on them (ADR-0263).
+add_executable(test_bounce_source_wire tests/test_bounce_source_wire.cpp)
+target_link_libraries(test_bounce_source_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME bounce_source_wire COMMAND test_bounce_source_wire)
 
 # Export Stems' wire argument over the bounce one (ADR-0085, no protocol bump).
 add_executable(test_stems_wire tests/test_stems_wire.cpp)
@@ -46,6 +55,30 @@ add_test(NAME api_wire_automatch COMMAND test_api_wire_automatch)
 add_executable(test_api_plugin_editor tests/test_plugin_editor_wire.cpp)
 target_link_libraries(test_api_plugin_editor PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
+
+# The audio device list and select (ADR-0248, protocol 78): the event text
+# round-trip, the wire's refusals, the commands.
+add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
+target_link_libraries(test_api_audio_device PRIVATE sonora_api)
+add_test(NAME api_audio_device COMMAND test_api_audio_device)
+# LTC sync on the wire (ADR-0124 amendment of 2026-11-15, protocol 96): the
+# argument, the shared checks, the event and the fake engine's rules.
+add_executable(test_api_ltc_sync tests/test_ltc_sync_wire.cpp)
+target_link_libraries(test_api_ltc_sync PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_ltc_sync COMMAND test_api_ltc_sync)
+
+# The loop preview (ADR-0260, protocol 88): the argument and event
+# round-trip, the wire's refusals, the fake engine's refusals while recording
+# and of a file past the preallocated preview.
+add_executable(test_api_loop_preview tests/test_loop_preview_wire.cpp)
+target_link_libraries(test_api_loop_preview PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_loop_preview COMMAND test_api_loop_preview)
+
+# The engine switched to a session's rate (ADR-0270, protocol 92): the
+# argument's refusals, the fake engine's switch and its refusal over a take.
+add_executable(test_api_engine_rate tests/test_engine_rate_wire.cpp)
+target_link_libraries(test_api_engine_rate PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_engine_rate COMMAND test_api_engine_rate)
 
 # The blocked-by-operator marker on PluginInfo::refusal (ADR-0065).
 add_executable(test_plugin_refusal tests/test_plugin_refusal.cpp)
@@ -98,3 +131,24 @@ add_test(NAME api_varispeed_command COMMAND test_varispeed_command)
 add_executable(test_api_fake_record_safe tests/test_fake_record_safe.cpp)
 target_link_libraries(test_api_fake_record_safe PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_fake_record_safe COMMAND test_api_fake_record_safe)
+
+# A plugin editor's live graphs (ADR-0272, protocol 95): PluginTelemetry's
+# spectrum and gain-reduction history, and the watch commands' argument.
+add_executable(test_api_plugin_graphs tests/test_plugin_graphs_wire.cpp)
+target_link_libraries(test_api_plugin_graphs PRIVATE sonora_api)
+add_test(NAME api_plugin_graphs COMMAND test_api_plugin_graphs)
+
+# Direct hardware outputs (ADR-0273, protocol 96): Hello's output names, the
+# device report's, the fake's at 10, 12 and 20 outputs, RouteToHardware.
+add_executable(test_api_direct_hw_wire tests/test_direct_hw_wire.cpp)
+target_link_libraries(test_api_direct_hw_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_direct_hw_wire COMMAND test_api_direct_hw_wire)
+
+# Two or more audio interfaces (ADR-0289, protocol 101): the DeviceSet event
+# round-trip and refusals, the commands, state layout 11's interfaces.
+add_executable(test_api_device_set tests/test_device_set_wire.cpp)
+target_link_libraries(test_api_device_set PRIVATE sonora_api)
+add_test(NAME api_device_set COMMAND test_api_device_set)
+add_executable(test_api_device_set_extras tests/test_device_set_extras.cpp)
+target_link_libraries(test_api_device_set_extras PRIVATE sonora_api)
+add_test(NAME api_device_set_extras COMMAND test_api_device_set_extras)

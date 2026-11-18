@@ -89,12 +89,15 @@ int test_licence_record() {
     const LossyCodecInfo& vorbis = lossy_codec_info(LossyCodec::Vorbis);
     CHECK(vorbis.accepted && contains(vorbis.licence, "BSD-3") &&
           contains(vorbis.library, "libvorbis"));
-    CHECK(!lossy_codec_info(LossyCodec::Mp3).accepted);
+    // ADR-0263: MP3 accepted (LAME, linked shared only); AAC still rejected.
+    const LossyCodecInfo& mp3 = lossy_codec_info(LossyCodec::Mp3);
+    CHECK(mp3.accepted && contains(mp3.licence, "LGPL") && contains(mp3.library, "LAME"));
     CHECK(!lossy_codec_info(LossyCodec::Aac).accepted);
 
     LossyCodec c = LossyCodec::Aac;
     CHECK(parse_lossy_codec("opus", c) && c == LossyCodec::Opus);
     CHECK(parse_lossy_codec("ogg", c) && c == LossyCodec::Vorbis);
+    CHECK(parse_lossy_codec("mp3", c) && c == LossyCodec::Mp3);
     CHECK(!parse_lossy_codec("flac", c));
     CHECK(!parse_lossy_codec("", c));
     return 0;
@@ -123,17 +126,45 @@ int test_rejected_licence_cannot_register() {
     LossyRegistry registry;
     FakeLog log;
     std::string error;
-    CHECK(!registry.add(LossyCodec::Mp3, fake_factory(log), error));
-    CHECK(contains(error, "MP3") && contains(error, "LGPL"));
-    error.clear();
     CHECK(!registry.add(LossyCodec::Aac, fake_factory(log), error));
-    CHECK(contains(error, "AAC"));
-    CHECK(!registry.available(LossyCodec::Mp3) && !registry.available(LossyCodec::Aac));
+    CHECK(contains(error, "AAC") && contains(error, "rejected"));
+    CHECK(!registry.available(LossyCodec::Aac));
 
     BufferSink sink;
     error.clear();
-    CHECK(registry.start(LossyCodec::Mp3, sink, 48000, 2, 192000, error) == nullptr);
-    CHECK(contains(error, "MP3") && contains(error, "rejected"));
+    CHECK(registry.start(LossyCodec::Aac, sink, 48000, 2, 192000, error) == nullptr);
+    CHECK(contains(error, "AAC") && contains(error, "rejected"));
+    CHECK(sink.bytes.empty());
+    return 0;
+}
+
+// ADR-0263: a build without LAME refuses MP3 by name at start; one with it
+// registers the factory like any accepted codec.
+int test_mp3_registers_when_built_in() {
+    LossyRegistry registry;
+    BufferSink sink;
+    std::string error;
+    CHECK(registry.start(LossyCodec::Mp3, sink, 48000, 2, 320000, error) == nullptr);
+    CHECK(contains(error, "MP3") && contains(error, "not available"));
+    CHECK(sink.bytes.empty());
+    FakeLog log;
+    error.clear();
+    CHECK(registry.add(LossyCodec::Mp3, fake_factory(log), error));
+    CHECK(registry.available(LossyCodec::Mp3));
+    return 0;
+}
+
+// A VBR request to an encoder without VBR is refused at start, never encoded
+// as CBR instead.
+int test_vbr_refused_by_an_encoder_without_it() {
+    LossyRegistry registry;
+    FakeLog log;
+    std::string error;
+    CHECK(registry.add(LossyCodec::Opus, fake_factory(log), error));
+    BufferSink sink;
+    CHECK(registry.start(LossyCodec::Opus, sink, 48000, 2, 160000, error, 0) == nullptr);
+    CHECK(contains(error, "Opus") && contains(error, "VBR"));
+    CHECK(sink.bytes.empty());
     return 0;
 }
 
@@ -193,6 +224,8 @@ int main() {
     if (test_licence_record() != 0) return 1;
     if (test_unavailable_codec_refused_at_start() != 0) return 1;
     if (test_rejected_licence_cannot_register() != 0) return 1;
+    if (test_mp3_registers_when_built_in() != 0) return 1;
+    if (test_vbr_refused_by_an_encoder_without_it() != 0) return 1;
     if (test_registered_codec_runs_through_the_seam() != 0) return 1;
     if (test_bad_requests_refused_before_the_encoder() != 0) return 1;
     std::printf("lossy_registry: ok\n");

@@ -121,12 +121,15 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
         for (PeakRing& ring : bs->peaks) init_ring(ring);
         init_slots(bs->inserts);
     }
+    InterfaceState* in = state_interfaces(memory, capacity_tracks, capacity_buses);
+    for (uint32_t i = 0; i < kMaxInterfaces; ++i) store_interface(*new (&in[i]) InterfaceState, {});
     // Everything above happens-before a reader that learns of the block
     // through whatever hands it over (a thread start, a mutex, SCM_RIGHTS).
 
     header_ = h;
     tracks_ = t;
     buses_ = b;
+    interfaces_ = in;
     capacity_buses_ = capacity_buses;
     track_count_ = track_count;
     tick_ = 0;
@@ -303,6 +306,14 @@ void StateWriter::begin_write_for_test() {
 void StateWriter::finish_write_for_test() {
     const uint64_t s = header_->seq.load(std::memory_order_relaxed);
     header_->seq.store(s + 1, std::memory_order_release);
+}
+
+void StateWriter::publish_interfaces(const InterfaceFields* interfaces, uint32_t count) {
+    if (interfaces_ == nullptr) return;
+    const uint32_t n = interfaces == nullptr ? 0 : (count < kMaxInterfaces ? count : kMaxInterfaces);
+    for (uint32_t i = 0; i < kMaxInterfaces; ++i) {
+        store_interface(interfaces_[i], i < n ? interfaces[i] : InterfaceFields{});
+    }
 }
 
 }  // namespace sonora::api

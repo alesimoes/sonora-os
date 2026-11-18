@@ -90,14 +90,14 @@ int test_refusals() {
     const Id id = r.h.current().next_id;
     CHECK(refused(r.h, make_group(id, {r.t[0]}), "at least two"));
     CHECK(refused(r.h, make_group(id, {r.t[0], 99999}), "does not exist"));
-    CHECK(refused(r.h, make_group(id, {r.t[0], r.t[0]}), "two groups"));
+    CHECK(refused(r.h, make_group(id, {r.t[0], r.t[0]}), "listed twice"));
     CHECK(refused(r.h, make_group(id, {r.t[0], r.t[1]}, 0), "attrs"));
     CHECK(refused(r.h, make_group(id, {r.t[0], r.t[1]}, 64), "attrs"));
     CHECK(refused(r.h, make_group(1, {r.t[0], r.t[1]}), "already taken"));
     CHECK(refused(r.h, RemoveGroup{id}, "does not exist"));
     CHECK_APPLY(r.h, make_group(id, {r.t[0], r.t[1]}));
-    // A track is in one group at most.
-    CHECK(refused(r.h, make_group(id + 1, {r.t[1], r.t[2]}), "two groups"));
+    // A track may be in another group too (ADR-0287): test_groups_overlap.cpp.
+    CHECK_APPLY(r.h, make_group(id + 1, {r.t[1], r.t[2]}));
     return 0;
 }
 
@@ -216,7 +216,7 @@ int test_codec_and_file() {
     CHECK(!deserialize(bad, loaded, le));
     // A version 18 file may not hold groups.
     std::string old = file;
-    const std::size_t v = old.find("\"sonora_session\": 29");
+    const std::size_t v = old.find("\"sonora_session\": 32");
     CHECK(v != std::string::npos);
     old.replace(v, 20, "\"sonora_session\": 18");
     CHECK(!deserialize(old, loaded, le) && le.message.find("groups") != std::string::npos);

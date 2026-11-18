@@ -267,7 +267,81 @@ namespace sonora::api {
 //   which a decoder of 76 or lower refuses as unknown; the interface command
 //   session.key sets it and every Sonora Tuner's Key and Scale. A peer of 76
 //   or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 77;
+// 78 (ADR-0248, the audio device chosen from the interface; the coordinator
+//   reserved it): the commands audio.device.list and audio.device.select,
+//   the capability "audio.device" and EventKind::AudioDevices (12), which an
+//   older decoder refuses as an unknown kind (api/audio_device.h). A peer of
+//   77 or lower is refused at Hello.
+// 88 (ADR-0260, the loop preview; the coordinator reserved it, 79..87 are
+//   other PRs'): the commands loop.preview.start and loop.preview.stop, the
+//   capability "loop.preview" and EventKind::LoopPreviewEnded (13), which an
+//   older decoder refuses as an unknown kind (api/loop_preview.h). A peer of
+//   another version is refused at Hello.
+// 92 (ADR-0270, the engine switched to a session's sample rate; the
+//   coordinator reserved it, 89..91 are other PRs'): the command
+//   engine.rate.switch and the capability "engine.rate"
+//   (api/engine_rate.h). A peer of another version is refused at Hello.
+// 94 (ADR-0263, the bounce source and MP3; reserved at the merge with 92
+//   on main, 93 is #887's; first reserved as 90): mix.bounce takes source=main|output:<ids>|
+//   tracks:<ids>, each=1, file=mp3 and vbr=0|2, and the capability
+//   "mix.bounce.source" says the engine renders a source (api/bounce_source.h).
+//   A peer of 93 or lower is refused at Hello.
+// 95 (ADR-0272, plugin response graphs; the coordinator reserved it, 93 and
+//   94 being other PRs'): PluginTelemetry carries, after its curves, the
+//   pre and post spectrum (0 or kSpectrumBins dB values each), the
+//   gain-reduction history (at most kGrHistoryPoints) and the graph's
+//   nodes (at most kMaxGraphNodes), which an older decoder refuses as
+//   bytes left over; the commands plugin.graph.watch and
+//   plugin.graph.unwatch and the capability "plugin.graphs"
+//   (api/plugin_graphs.h). A peer of another version is refused at Hello.
+// 96 (ADR-0273, direct hardware outputs; first reserved as 91, renumbered to
+//   93, then to 96 when 95 landed first): the operation codec's SetBusPath carries `width`
+//   and the codec has RouteToHardware; the undo window's aux bus carries
+//   `hardware_width` and `implicit` (window format 25, session format 30).
+//   Hello carries `output_names`, one per output, and the AudioDevices
+//   event's state line carries the running device's output names after its
+//   six fields, so a device change re-announces them. A peer of another
+//   version is refused at Hello.
+// 97 (ADR-0124 amendment of 2026-11-15, LTC sync; renumbered from 79, main took 88, 92, 94, 95 and 96 since): the command sync.ltc.set and
+//   EventKind::LtcSync (14), which an older decoder refuses as an unknown
+//   kind (api/ltc_sync.h). A peer of 96 or lower is refused at Hello.
+// 98 (ADR-0279, Combine to Stereo / Split to Mono): the commands
+//   track.combine_stereo (one or two track ids) and track.split_mono (one
+//   id), and the capability "track.stereo_combine". No codec, window or
+//   session format change. A peer of 97 or lower is refused at Hello.
+// 99 (ADR-0287, overlapping groups): a SetGroup may name a track that is in
+//   another group, and a move reaches the members of every group linking it.
+//   The encoding does not change, but a peer of 98 or lower would refuse such
+//   a SetGroup mid-session or expand a move to one group only, so it is
+//   refused at Hello.
+// 100 (ADR-0288, Consolidate on several tracks):
+//   session.consolidate takes "tracks=<id>[:<playlist>],..." (api/
+//   consolidate_argument.h) under the capability "session.consolidate_batch".
+//   An engine without it refuses tracks= whole with
+//   kConsolidateOneTrackRefusal. The Consolidate event keeps its layout:
+//   `frame` is the overall fraction, `insert` the track being rendered (the
+//   first for Done), Failed/Cancelled text names the track. No codec,
+//   window or session format change. A peer of 99 or lower is refused at Hello.
+// 101 (ADR-0289, two or more audio interfaces; reserved by the coordinator): the commands devices.list, devices.set_master and
+//   devices.measure_latency, EventKind::DeviceSet (15), which an older
+//   decoder refuses as an unknown kind, and the capability
+//   "audio.device_set" (api/device_set.h); state layout 11's
+//   InterfaceState; the operation codec's TrackMix carries "input_unit"
+//   (window format 26, session format 32). A peer of another version is
+//   refused at Hello.
+// 102 (ADR-0289 amendment of 2026-11-18): the DeviceSet event's text may end
+//   with an empty line then "unassigned" lines (tracks whose interface is
+//   missing, by unit) and "lost" lines (an interface gone and the frame),
+//   api/device_set.h. A 101 engine never writes them; with both lists empty
+//   the text is 101's byte for byte. Runtime only: no state layout, session
+//   or window format change. A peer of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 102;
+
+// ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
+// an engine announcing this.
+inline constexpr const char* kCommandCombineStereo = "track.combine_stereo";
+inline constexpr const char* kCommandSplitMono = "track.split_mono";
+inline constexpr const char* kCapabilityStereoCombine = "track.stereo_combine";
 
 // ModelAction::Load's file, when it starts with this and names a template's
 // session file: the engine makes a new Untitled folder in its sessions
@@ -494,6 +568,10 @@ struct Hello {
     // Setup lists and an output path may name. 0: the engine did not say.
     uint32_t input_count = 0;
     uint32_t output_count = 0;
+    // The device's name for each output, `output_count` entries (ADR-0273):
+    // the backend's port name, or empty where it gives none, which an
+    // interface shows as "Out N" counted from 1.
+    std::vector<std::string> output_names;
 };
 
 // The answer to one CommandRequest, ParameterChange or ModelRequest.
@@ -572,7 +650,9 @@ enum class EventKind : uint32_t {
     // finished it. One stands from the first request, replaced at every
     // step and held after the last one until the next request, so a failure
     // stays on screen until the operator dismisses it and a client that
-    // attaches later is sent it.
+    // attaches later is sent it. For a tracks= batch (protocol 100,
+    // ADR-0288) `frame` is the overall fraction, `insert` the track being
+    // rendered (the first for Done) and Failed/Cancelled text names it.
     Consolidate = 9,
     // A render in place (api/render.h, protocol 56): `frame` the fraction in
     // thousandths, `insert` the track's model id, `flags` a RenderState,
@@ -587,6 +667,23 @@ enum class EventKind : uint32_t {
     // a Failed or of a Closed the engine caused. Every state but Closed
     // stands per insert; a client that attaches later is sent those.
     PluginEditor = 11,
+    // The audio devices and the one in use (api/audio_device.h, protocol
+    // 78): `flags` an AudioDeviceState, `text` encode_audio_devices(). The
+    // latest stands; a client that attaches later is sent it.
+    AudioDevices = 12,
+    // A loop preview stopped sounding (api/loop_preview.h, protocol 88):
+    // `flags` a LoopPreviewEnd, `text` the file. Not standing.
+    LoopPreviewEnded = 13,
+    // LTC chase or generate (api/ltc_sync.h, protocol 97): `flags` the
+    // status, mode and rate, `insert` the input and output channels, `frame`
+    // the last timecode heard or sent, `text` a held refusal or why the sync
+    // stopped. One stands from the engine's start; a client that attaches
+    // later is sent it. 12 is protocol 78's (#852).
+    LtcSync = 14,
+    // The audio interfaces of the device set (ADR-0289, protocol 101):
+    // flags 0, `text` encode_device_set() (api/device_set.h). One stands
+    // from the engine's start; a client that attaches later is sent it.
+    DeviceSet = 15,
 };
 
 // EngineEvent::flags of a Consolidate.
@@ -822,6 +919,23 @@ struct PluginInfo {
 // 128 floats at 30 Hz is about 15 KB/s.
 constexpr uint32_t kTelemetryMaxHz = 30;
 
+// A drag handle of an editor's graph (ADR-0272, protocol 95), as the
+// plugin's response model declares it: which parameters a gesture on it
+// edits, by PluginParam::index, -1 for none. Append-only kinds.
+enum class PluginNodeKind : uint32_t { Band = 0, Threshold = 1, Knee = 2, Ceiling = 3 };
+constexpr uint32_t kLastNodeKind = static_cast<uint32_t>(PluginNodeKind::Ceiling);
+struct PluginGraphNode {
+    uint32_t kind = 0;      // PluginNodeKind
+    int32_t band = -1;
+    float x = 0.0f;         // in the curve's x unit (Hz; input dB)
+    float y = 0.0f;         // and y unit (dB)
+    int32_t x_param = -1;   // horizontal drag
+    int32_t y_param = -1;   // vertical drag
+    int32_t q_param = -1;   // the wheel
+    int32_t on_param = -1;  // a double-click toggles it
+    bool active = true;     // false: drawn hollow
+};
+
 // An insert's live meters and curves, engine to client, read from the
 // telemetry region on the control thread. The descriptors are in the
 // catalog; this carries values only. Protocol 65.
@@ -831,7 +945,21 @@ struct PluginTelemetry {
     uint32_t meter_mask = 0; // bit n: meters[n] is a published value
     std::vector<float> meters;               // by PluginMeterInfo::slot, at most 8
     std::vector<std::vector<float>> curves;  // by PluginCurveInfo::slot, at most 2
+    // Protocol 95 (ADR-0272), each empty when not sent. The spectrum of the
+    // insert's input and output, kSpectrumBins values in dB full scale on
+    // log-spaced centres (api/plugin_graphs.h); sent only
+    // while a client watches the insert (plugin.graph.watch) and the
+    // plugin feeds its spectrum tap.
+    std::vector<float> spectrum_pre;
+    std::vector<float> spectrum_post;
+    // Meter slot 0 (gain reduction, dB) sampled by the engine at
+    // kTelemetryMaxHz, oldest first, at most kGrHistoryPoints (4 s).
+    std::vector<float> gr_history;
+    // The graph's drag handles, at most kMaxGraphNodes (api/plugin_graphs.h);
+    // published with the curves, so they follow a parameter change.
+    std::vector<PluginGraphNode> nodes;
 };
+
 
 // Every plugin the engine can host, as its last scan found them. Sent after
 // the Snapshot when a client connects, and again after a rescan; each one

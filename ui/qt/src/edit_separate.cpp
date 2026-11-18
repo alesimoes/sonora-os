@@ -160,28 +160,50 @@ bool EditController::heal_separation(std::string& why) {
     return true;
 }
 
-bool EditController::trim_start_to_insertion(std::string& why) {
-    if (refuse_several("Trimming to the insertion point", why)) return false;
-    int index = -1;
-    const Region* r = target_region(index);
-    TrimRegion op;
-    if (r == nullptr || !resolve_trim(snapshot(), r->id, Edge::Start, sel_.insertion, op)) {
-        why = "the insertion point is not inside a region on the selected track";
+// Every selected track with a region under the insertion point is trimmed,
+// as one undo step; a MIDI track or a refusing one leaves all as they were.
+bool EditController::trim_to_insertion(Edge edge, std::string& why) {
+    std::vector<int> tracks;
+    if (sel_.region == kNoId) tracks = selected_tracks();
+    if (tracks.size() <= 1) {
+        int index = -1;
+        const Region* r = target_region(index);
+        TrimRegion op;
+        if (r == nullptr || !resolve_trim(snapshot(), r->id, edge, sel_.insertion, op)) {
+            why = "the insertion point is not inside a region on the selected track";
+            return false;
+        }
+        return submit_trim(op, why);
+    }
+    std::vector<TrimRegion> ops;
+    for (const int index : tracks) {
+        const TrackEdit* t = track(index);
+        if (t == nullptr) continue;
+        if (t->kind == TrackKind::Midi) {
+            why = t->name + " is a MIDI track; there are no audio regions to trim on it. "
+                            "Nothing was trimmed.";
+            return false;
+        }
+        const Region* r = region_at(index, sel_.insertion);
+        TrimRegion op;
+        if (r != nullptr && resolve_trim(snapshot(), r->id, edge, sel_.insertion, op)) {
+            ops.push_back(op);
+        }
+    }
+    if (ops.empty()) {
+        why = "the insertion point is not inside a region on any of the " +
+              std::to_string(tracks.size()) + " selected tracks";
         return false;
     }
-    return submit_trim(op, why);
+    return submit_trims(ops, why);
+}
+
+bool EditController::trim_start_to_insertion(std::string& why) {
+    return trim_to_insertion(Edge::Start, why);
 }
 
 bool EditController::trim_end_to_insertion(std::string& why) {
-    if (refuse_several("Trimming to the insertion point", why)) return false;
-    int index = -1;
-    const Region* r = target_region(index);
-    TrimRegion op;
-    if (r == nullptr || !resolve_trim(snapshot(), r->id, Edge::End, sel_.insertion, op)) {
-        why = "the insertion point is not inside a region on the selected track";
-        return false;
-    }
-    return submit_trim(op, why);
+    return trim_to_insertion(Edge::End, why);
 }
 
 bool EditController::clear(std::string& why) {

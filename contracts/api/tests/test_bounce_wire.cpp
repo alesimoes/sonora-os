@@ -45,7 +45,7 @@ int main() {
     CHECK(back.name == "For CD rate=1");
     CHECK(parse_bounce_argument("", back, why));
     CHECK(back.file == BounceFile::Bwf && back.sample_rate == 0 && back.dither == BounceDither::Auto);
-    for (const char* bad : {"file=mp3", "rate=100", "rate=500000", "rate=x", "dither=loud",
+    for (const char* bad : {"file=aac", "rate=100", "rate=500000", "rate=x", "dither=loud",
                             "file=flac format=float32", "format=float32 file=aiff"}) {
         why.clear();
         CHECK(!parse_bounce_argument(bad, back, why) && !why.empty());

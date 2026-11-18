@@ -50,6 +50,13 @@ bool measure_reverb(const float* interleaved, std::size_t frames, unsigned chann
     double floor_e = 0.0;
     for (std::size_t i = frames - tail; i < frames; ++i) floor_e += e[i];
     floor_e /= static_cast<double>(tail);
+    // A decay is only measurable when the peak stands at least the fit range
+    // plus a 5 dB margin over the floor; steady noise has a peak about 10 dB
+    // over its own mean and so is refused here, not fitted to its random walk.
+    if (e[peak] < floor_e * std::pow(10.0, (-kFitLowDb + 5.0) / 10.0)) {
+        error = "the decay is not above the noise floor";
+        return false;
+    }
     const std::size_t win = std::max<std::size_t>(static_cast<std::size_t>(0.005 * sample_rate), 1);
     std::size_t cut = frames;
     for (std::size_t i = peak + win; i + win <= frames; i += win) {

@@ -20,11 +20,15 @@
 #include <QStringList>
 #include <QTimer>
 #include <QVariantList>
+#include <algorithm>
 #include <array>
 #include <functional>
+#include <map>
+#include <string>
 #include <vector>
 
 #include "engine_adapter.h"
+#include "hw_outputs.h"
 #include "meter_feed.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
@@ -133,6 +137,10 @@ class ShellModel : public QObject {
     Q_PROPERTY(bool renderAvailable READ renderAvailable NOTIFY renderChanged)
     // "track.render.insert": Process Selection through one insert (ADR-0087).
     Q_PROPERTY(bool renderInsertAvailable READ renderInsertAvailable NOTIFY renderChanged)
+    // Track > Combine to Stereo and Split to Mono (ADR-0279): offered only
+    // when the engine announces track.stereo_combine. Read with the render
+    // capabilities, so it follows the same Hello.
+    Q_PROPERTY(bool stereoCombineAvailable READ stereoCombineAvailable NOTIFY renderChanged)
     Q_PROPERTY(bool renderRunning READ renderRunning NOTIFY renderChanged)
     Q_PROPERTY(qreal renderProgress READ renderProgress NOTIFY renderChanged)
     Q_PROPERTY(QString renderNotice READ renderNotice NOTIFY renderChanged)
@@ -160,6 +168,8 @@ public:
     void setScanCodesAreXkb(bool xkb) { xkb_scan_codes_ = xkb; }
     bool scanCodesAreXkb() const { return xkb_scan_codes_; }
     void addNotice(const QString& n);
+    // The close button on a held notice in the footer.
+    Q_INVOKABLE void dismissNotice(int index);
     // Why the last File > Open did not happen. Held, since the operator
     // asked for a session and may look away before a status line clears;
     // replaced by the next refusal and taken away by the next Open (empty).
@@ -173,6 +183,21 @@ public:
     // and says why it could not; empty, nothing is remembered.
     using Remember = std::function<bool(const std::string& file, std::string& why)>;
     void setProfiles(std::vector<ProfileEntry> entries, std::string current, Remember remember);
+    // A reply for `command` goes to `hook` as well as to the status line: one
+    // consumer of the engine's reply stream, observed, never a second poller.
+    // For a panel that waits on its own command (the Note Pitch render);
+    // called on the interface thread.
+    using ReplyHook = std::function<void(const CommandOutcome&)>;
+    void setReplyHook(const std::string& command, ReplyHook hook) {
+        reply_hooks_[command] = std::move(hook);
+    }
+    // The owner of a hook's target removes it before the target goes.
+    void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
+    // Whether the engine attached now runs `id` (its Hello's commands).
+    bool engineRuns(const std::string& id) const {
+        const std::vector<std::string>& have = router_.engineCommands();
+        return std::find(have.begin(), have.end(), id) != have.end();
+    }
     // From the render-path probe, on the GUI thread.
     void setRenderPath(const QString& text, bool software, bool meters_available);
 
@@ -234,13 +259,23 @@ public:
     // Measurement hooks; null when not measuring.
     void setTickStats(TickStats* s) { stats_ = s; }
 
-    int trackCount() const { return static_cast<int>(engine_.info().track_count); }
+    // The inputs, read as "N tracks" by Preferences and the latency window;
+    // the engine's track_count is its capacity (ADR-0271). An engine older
+    // than that sent no input_count apart from its tracks.
+    int trackCount() const {
+        const EngineInfo& i = engine_.info();
+        return static_cast<int>(i.input_count != 0 ? std::min(i.input_count, i.track_count)
+                                                   : i.track_count);
+    }
     QString formatText() const;
     QString profileName() const;
     QString transportText() const { return transport_text_; }
     bool recording() const { return recording_; }
     bool recordReady() const { return record_ready_; }
     QString recordCommand() const;
+    // The active profile's chord for `command` as written in the file, or ""
+    // when it has none; for tooltips. Bind it together with `profileName`.
+    Q_INVOKABLE QString keyFor(const QString& command) const;
     QString recordRefusal() const { return record_refusal_; }
     QString clockText() const { return clock_text_; }
     int take() const { return take_; }
@@ -274,6 +309,10 @@ public:
     int latencyOutputs() const { return latency_outputs_; }
     // The outputs the engine opened, from its Hello (0 when it did not say).
     int deviceOutputs() const { return static_cast<int>(engine_.info().output_count); }
+    // The device's outputs and their names, from its Hello and device changes.
+    DeviceOutputs deviceOutputInfo() const {
+        return {static_cast<int>(engine_.info().output_count), engine_.info().output_names};
+    }
     QString latencyRefusal() const { return latency_refusal_; }
     QString consolidateText() const { return consolidate_text_; }
     bool consolidateFailed() const { return consolidate_failed_; }
@@ -307,10 +346,21 @@ public:
     Q_INVOKABLE void startStems(bool real_time, const QString& by, const QVariantList& track_ids,
                                 const QString& file, int bits, int rate, const QString& dither,
                                 const QString& name, int kbps = 0);
+    // Bounce Source (ADR-0263), shell_model_bounce_source.h: startBounce plus
+    // `vbr` (-1: CBR; 0 or 2: MP3 VBR quality), `source` main, output or
+    // tracks, its `ids`, and `each` for one file per id. The capability gates
+    // the window's source rows.
+    Q_PROPERTY(bool bounceSourceAvailable READ bounceSourceAvailable NOTIFY bounceChanged)
+    bool bounceSourceAvailable() const;
+    Q_INVOKABLE void startBounceFrom(bool real_time, const QString& file, int bits, int rate,
+                                     const QString& dither, bool normalise, qreal target_lufs,
+                                     const QString& name, int kbps, int vbr, const QString& source,
+                                     const QVariantList& ids, bool each);
     Q_INVOKABLE void cancelBounce();
     Q_INVOKABLE void dismissBounce();
     bool renderAvailable() const;
     bool renderInsertAvailable() const;
+    bool stereoCombineAvailable() const;
     bool renderRunning() const { return render_state_ == 0; }
     qreal renderProgress() const { return render_progress_; }
     QString renderNotice() const { return render_notice_; }
@@ -379,6 +429,8 @@ signals:
     // The engine's SessionFolder (ADR-0018 §4): where the open session's
     // takes are written, an absolute path; `untitled`: kFolderUntitled.
     void sessionFolder(const QString& path, bool untitled);
+    // A loop preview stopped (api::LoopPreviewEnd as `why`), for the Loops panel.
+    void loopPreviewEnded(quint32 why, const QString& path);
     // A new engine's Hello with another sample rate, buffer size or track
     // count: trackCount and formatText changed, and what was sized from them
     // here (the meters' peaks, the arm buttons, the clock) already follows.
@@ -387,6 +439,8 @@ signals:
     void tracksChanged();
     void engineAliveChanged();
     void statusChanged();
+    // Every say(), the same message again included: the toasts count repeats.
+    void said(const QString& message);
     void noticesChanged();
     void alertChanged();
     void recoveryChanged();
@@ -443,6 +497,7 @@ private:
     api::PluginCatalog catalog_;   // kept, so taking one reuses its storage
     std::vector<api::PluginTelemetry> telemetry_;   // likewise
     std::vector<CommandOutcome> replies_;
+    std::map<std::string, ReplyHook> reply_hooks_;
     std::vector<EngineEvent> events_;
     EngineFrame frame_;
     // readTransport()'s own, so a read between ticks never changes the
@@ -510,4 +565,5 @@ private:
 
 }  // namespace sonora::ui
 
+#include "shell_model_bounce_source.h"
 #include "shell_model_stems.h"

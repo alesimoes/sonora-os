@@ -181,7 +181,10 @@ if(SONORA_PORTABLE_UI AND NOT SONORA_PLATFORM STREQUAL "linux" AND NOT SONORA_PL
   add_subdirectory(ui/qt)
   # ui/qt links the stems dialog model (ADR-0223); the full build adds it below.
   if(EXISTS ${CMAKE_SOURCE_DIR}/ui/stems/CMakeLists.txt)
-    add_subdirectory(ui/stems)
+    # ui/qt already adds it on this path; a second add is a CMake error.
+    if(NOT TARGET sonora_ui_stems)
+      add_subdirectory(ui/stems)
+    endif()
     list(APPEND _ui_extra_dirs ui/stems)
   endif()
   _sonora_collect_targets(${CMAKE_SOURCE_DIR}/ui/qt _ui_targets)
@@ -255,6 +258,12 @@ add_subdirectory(engine/plugin_client)
 add_subdirectory(engine/editor_service)
 add_subdirectory(ui/keymap)
 add_subdirectory(ui/tui)
+# LTC sync's audio-thread tap and control-thread runner (ADR-0124 amendment
+# of 2026-11-15), on drivers/ltc, which drivers/support adds; before
+# engine/control, which links it.
+add_subdirectory(engine/sync)
+# Follower interfaces brought to the master's clock (ADR-0289).
+add_subdirectory(engine/clock_domain)
 add_subdirectory(engine/control)
 # The audio.elastic job and its stretcher adapter (ADR-0136), on sonora_control.
 if(EXISTS ${CMAKE_SOURCE_DIR}/engine/elastic/CMakeLists.txt)
@@ -309,6 +318,8 @@ sonora_label_module_tests(engine/core core)
 sonora_label_module_tests(engine/plugin_client plugin_client)
 sonora_label_module_tests(engine/editor_service control)
 sonora_label_module_tests(engine/control control)
+sonora_label_module_tests(engine/sync drivers)
+sonora_label_module_tests(engine/clock_domain core)
 sonora_label_module_tests(engine/app app)
 sonora_label_module_tests(drivers/support drivers)
 sonora_label_module_tests(drivers/jack drivers)

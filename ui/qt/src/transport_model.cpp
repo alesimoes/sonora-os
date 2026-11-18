@@ -9,6 +9,7 @@
 
 #include "session_model.h"
 #include "shell_model.h"
+#include "sonora/api/consolidate_argument.h"
 #include "sonora/command.h"
 
 namespace sonora::ui {
@@ -208,6 +209,10 @@ void link_transport(ShellModel& shell, SessionModel& session, TransportModel& tr
                      &TransportModel::followCounter);
     session.setCommandSender([&shell](const QString& command, const QString& argument) {
         shell.invokeWith(command, -1, argument);
+    });
+    session.setConsolidateBatch([&shell]() {
+        const auto& caps = shell.engineAdapter().info().capabilities;
+        return std::find(caps.begin(), caps.end(), api::kCapabilityConsolidateBatch) != caps.end();
     });
 }
 

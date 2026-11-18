@@ -53,13 +53,30 @@ bool EditController::submit_mix(const TrackMix& m, std::string& why) {
 
 bool EditController::group_tracks(int first, int count, const std::string& name_in,
                                   std::uint8_t attrs, std::string& why) {
-    const auto& tracks = snapshot().edit->tracks;
     if (track(first) == nullptr) {
         why = no_track(first);
         return false;
     }
-    const int last = std::min(first + std::max(count, 1), static_cast<int>(tracks.size()));
-    if (last - first < 2) {
+    const int last = std::min(first + std::max(count, 1),
+                              static_cast<int>(snapshot().edit->tracks.size()));
+    std::vector<int> run;
+    for (int i = first; i < last; ++i) run.push_back(i);
+    return group_track_list(run, name_in, attrs, -1, why);
+}
+
+bool EditController::group_track_list(const std::vector<int>& indices, const std::string& name_in,
+                                      std::uint8_t attrs, int colour, std::string& why) {
+    if (indices.empty()) {
+        why = no_track(-1);
+        return false;
+    }
+    for (const int i : indices) {
+        if (track(i) == nullptr) {
+            why = no_track(i);
+            return false;
+        }
+    }
+    if (indices.size() < 2) {
         why = "select two or more tracks to group; a group of one links nothing";
         return false;
     }
@@ -69,15 +86,8 @@ bool EditController::group_tracks(int first, int count, const std::string& name_
         return false;
     }
     SetGroup op;
-    for (int i = first; i < last; ++i) {
-        const TrackEdit& t = *tracks[static_cast<std::size_t>(i)];
-        const int g = group_index(i);
-        if (g >= 0) {
-            why = "\"" + t.name + "\" is already in group \"" +
-                  groups[static_cast<std::size_t>(g)].name +
-                  "\"; a track is in one group at most. Dissolve that group first. Nothing was grouped.";
-            return false;
-        }
+    for (const int i : indices) {
+        const TrackEdit& t = *track(i);
         op.members.push_back(t.id);
     }
     std::string name = name_in;
@@ -99,10 +109,19 @@ bool EditController::group_tracks(int first, int count, const std::string& name_
         why = "a group needs at least one attribute to link";
         return false;
     }
-    op.group = snapshot().next_id;
+    if (colour >= static_cast<int>(kColours)) {
+        why = "there is no colour " + std::to_string(colour + 1) + " in the palette";
+        return false;
+    }
+    op.group = document().reserve_id();
     op.name = name;
     op.attrs = attrs;
-    return submit(op, why);
+    if (colour < 0) return submit(op, why);
+    std::vector<Member> members{op};
+    for (const int i : indices) {
+        members.push_back(SetTrackColour{track(i)->id, static_cast<std::uint8_t>(colour)});
+    }
+    return submit_compound(std::move(members), "Group Tracks", "grouped", why);
 }
 
 bool EditController::dissolve_group(int index, std::string& why) {

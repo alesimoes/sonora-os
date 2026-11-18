@@ -145,9 +145,10 @@ void deterministic() {
     // on both sides: the fake has no pan.
     CHECK(e.state().take_post_peak(2, 0) == 0.75f * e.state().track(2).gain);
     CHECK(e.state().take_post_peak(2, 1) == 0.75f * e.state().track(2).gain);
-    // After the Latency event that stands from the start (protocol 22).
-    CHECK(in.events.size() == 2 && in.events[0].kind == EventKind::Latency &&
-          in.events[1].text == ev.text);
+    // After the Latency event that stands from the start (protocol 22) and
+    // the LtcSync one (protocol 97).
+    CHECK(in.events.size() == 3 && in.events[0].kind == EventKind::Latency &&
+          in.events[1].kind == EventKind::LtcSync && in.events[2].text == ev.text);
 
     // Death at a time: no publish, no reply after it.
     e.die_at(now + 1);
@@ -570,10 +571,12 @@ void bounce_events() {
     FakeEngine e(cfg);
     std::string error;
     CHECK(e.connect(error));
-    CHECK(e.hello().capabilities.size() == 5 && e.hello().capabilities[1] == kCapabilityBounce &&
+    CHECK(e.hello().capabilities.size() == 7 && e.hello().capabilities[1] == kCapabilityBounce &&
           e.hello().capabilities[2] == kCapabilityRender &&
           e.hello().capabilities[3] == kCapabilityStems &&
-          e.hello().capabilities[4] == kCapabilityPluginEditor);
+          e.hello().capabilities[4] == kCapabilityPluginEditor &&
+          e.hello().capabilities[5] == kCapabilityPluginGraphs &&
+          e.hello().capabilities[6] == kCapabilityBounceSource);
     Inbox in;
     const auto run = [&](const char* id, const char* arg) {
         CommandRequest r;
@@ -762,6 +765,48 @@ void consolidate_events() {
     in.clear();
     e.poll(in);
     CHECK((states() == std::vector<uint32_t>{kConsolidateCancelled}));
+    CHECK(e.consolidate_log().size() == 2 && e.consolidate_log()[0].extra.empty());
+
+    // ADR-0288: without the capability tracks= is refused whole, in the
+    // engine's words, and nothing starts.
+    const CommandReply old = run("session.consolidate", "tracks=1,2 start=0 end=1000");
+    CHECK(old.result == DispatchResult::Failed && old.message == kConsolidateOneTrackRefusal);
+    CHECK(states().empty() && e.consolidate_log().size() == 2);
+}
+
+// Protocol 100 (ADR-0288): announced, a tracks= request is one job, logged
+// once with every track, and goes Running then Done like one track.
+void consolidate_batch() {
+    FakeEngine::Config cfg;
+    cfg.tracks = 3;
+    cfg.capabilities.push_back(kCapabilityConsolidateBatch);
+    FakeEngine e(cfg);
+    std::string error;
+    CHECK(e.connect(error));
+    const auto& caps = e.hello().capabilities;
+    CHECK(std::find(caps.begin(), caps.end(), std::string(kCapabilityConsolidateBatch)) != caps.end());
+    Inbox in;
+    CommandRequest r;
+    r.command = "session.consolidate";
+    r.argument = "tracks=1,2:5,3 start=0 end=1000 name=Take";
+    const uint64_t seq = e.send(r);
+    e.poll(in);
+    bool ok = false;
+    for (const CommandReply& c : in.replies) ok = ok || (c.seq == seq && c.result == DispatchResult::Ok);
+    CHECK(ok);
+    CHECK(e.consolidate_log().size() == 1);
+    const ConsolidateArgument& a = e.consolidate_log()[0];
+    CHECK(a.track == 1 && a.extra.size() == 2 && a.extra[0].track == 2 && a.extra[0].playlist == 5 &&
+          a.extra[1].track == 3 && a.name == "Take");
+    std::vector<uint32_t> states;
+    for (int i = 0; i < 2; ++i) {
+        for (const EngineEvent& ev : in.events) {
+            if (ev.kind == EventKind::Consolidate) states.push_back(ev.flags);
+        }
+        in.clear();
+        e.poll(in);
+    }
+    CHECK((states == std::vector<uint32_t>{kConsolidateRunning, kConsolidateDone}));
 }
 
 
@@ -863,6 +908,7 @@ int main() {
     bus_limit();
     no_take_during_a_save_as_copy();
     consolidate_events();
+    consolidate_batch();
     bounce_events();
     render_events();
     if (failures) return EXIT_FAILURE;

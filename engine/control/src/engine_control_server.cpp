@@ -11,18 +11,23 @@
 
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
+#include "sonora/api/audio_device.h"
+#include "sonora/api/engine_rate.h"
 #include "sonora/api/plugin_editor.h"
+#include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
-#include "sonora/consolidate.h"
+#include "sonora/consolidate_batch.h"
 #include "sonora/elastic/elastic_commands.h"
 #include "sonora/elastic/library_stretcher.h"
 #include "sonora/factory_preset_reader.h"
+#include "sonora/ltc_sync_control.h"
+#include "sonora/device_set_control.h"
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
-#include "sonora/model/groups.h"
+#include "sonora/group_arm.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
@@ -266,11 +271,6 @@ std::vector<model::Id> send_layout(const model::Snapshot& s) {
     return ids;
 }
 
-// Notices replayed to a client that attaches later. A device notice comes
-// first and matters most; a flood after it is not worth a restarted
-// interface's screen.
-constexpr std::size_t kMaxStandingNotices = 32;
-
 static_assert(api::kInsertSlots == model::kInsertSlots,
               "the state block has a slot for every insert slot the model has");
 
@@ -451,19 +451,8 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                              },
                              &record_ready_,
                              [this](std::size_t engine_track) {
-                                 // Positional: engine track i plays the
-                                 // document's display track i.
-                                 std::vector<std::size_t> peers;
                                  const model::Snapshot doc = document_->current();
-                                 const auto& tracks = doc.edit->tracks;
-                                 if (engine_track >= tracks.size()) return peers;
-                                 for (const model::Id id : model::group_peers(
-                                          *doc.edit, tracks[engine_track]->id, model::kGroupArm)) {
-                                     for (std::size_t i = 0; i < tracks.size(); ++i) {
-                                         if (tracks[i]->id == id) peers.push_back(i);
-                                     }
-                                 }
-                                 return peers;
+                                 return arm_peer_tracks(*doc.edit, engine_track);
                              },
                              [this]() { return document_->current().settings.transport.quick_punch; });
     if (!opts_.plugin_host.empty()) {
@@ -595,10 +584,20 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                               return false;
                           }
                           const model::Snapshot now = document_->current();
-                          if (!bounce_check(now, o, why)) return false;
+                          // ADR-0263: a source renders the solo copy of its stem.
+                          StemsPlan plan;
+                          if (!bounce_source_plan(now, o, plan, why)) return false;
+                          if (!plan.stems.empty() && o.mode == api::BounceMode::RealTime) {
+                              why = "a source other than the main mix renders offline; "
+                                    "real time records the live main mix only";
+                              return false;
+                          }
+                          if (o.each) return start_each_bounce(now, o, plan, why);
+                          const model::Snapshot render = bounce_source_snapshot(now, plan);
+                          if (!bounce_check(render, o, why)) return false;
                           bounce_said_ = 0;
-                          if (!bounce_job_.start(session_, *playback_, now, *session_.folder(), o,
-                                                 why)) {
+                          if (!bounce_job_.start(session_, *playback_, render, *session_.folder(),
+                                                 o, why)) {
                               return false;
                           }
                           announce_bounce(api::BounceState::Running, 0, 0, "");
@@ -650,45 +649,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     elastic::install_elastic_commands(registry_, elastic_, elastic::library_stretcher(),
                                       std::make_unique<elastic::PeakOnsetSource>(),
                                       std::move(elastic_deps));
-    // Consolidate (ADR-0031 §6): the render runs on a worker, never the
-    // audio thread; the edit is committed here, in tick().
-    registry_.install("session.consolidate",
-                      ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
-                          api::ConsolidateArgument a;
-                          if (!api::parse_consolidate_argument(ctx.argument, a, why)) return false;
-                          if (consolidate_job_.active()) {
-                              why = "a consolidate is already running; cancel it or wait for it";
-                              return false;
-                          }
-                          if (takes_in_flight()) {
-                              why = "stop recording before consolidating; nothing was consolidated";
-                              return false;
-                          }
-                          ConsolidateRequest rq;
-                          rq.track = a.track;
-                          rq.playlist = a.playlist;
-                          rq.start = a.start;
-                          rq.end = a.end;
-                          rq.name = a.name;
-                          const model::Snapshot now = document_->current();
-                          ConsolidateRequest resolved;
-                          if (!consolidate_check(now, rq, resolved, why)) return false;
-                          consolidate_dir_ = *session_.folder();
-                          consolidate_track_ = a.track;
-                          consolidate_said_ = 0;
-                          consolidate_job_.start(now, consolidate_dir_, std::move(resolved));
-                          announce_consolidate(api::kConsolidateRunning, 0, "");
-                          return true;
-                      }));
-    registry_.install("session.consolidate_cancel",
-                      ExplainingHandler([this](const CommandContext&, std::string& why) {
-                          if (!consolidate_job_.active()) {
-                              why = "no consolidate is running";
-                              return false;
-                          }
-                          consolidate_job_.cancel();
-                          return true;
-                      }));
+    install_consolidate_commands();
     // Render in place (plugins.graph.freeze, plugins.offline; ADR-0051): the
     // render rolls the live chain in real time, this thread starts it and
     // puts the file in the document (follow_render()).
@@ -820,6 +781,13 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           return true;
                       }));
     install_latency_commands();
+    install_audio_device_commands();
+    install_loop_preview_commands();
+    install_rate_commands();
+    install_ltc_sync();
+    install_device_set();
+    install_graph_commands();
+    install_stereo_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
             implemented_.push_back(spec.id);
@@ -838,11 +806,16 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     folder_ = opts_.active_folder != nullptr ? opts_.active_folder : own_folder_.get();
     announce_folder();
     latency_source_ = opts_.latency_source;
+    // Standing from the start, so the first interface sees "no audio device".
+    announce_audio_devices();
     announce_latency();
 }
 
 EngineControlServer::~EngineControlServer() {
     stop();
+    // The backend is deactivated before the server goes (engine/app), so no
+    // callback still holds the voice.
+    session_.set_loop_preview(nullptr);
     // A render reads the hosts and rolls the playback controller: it goes first.
     render_.reset();
     // Its worker only reads files; the copy of one unplaced is removed.
@@ -1454,82 +1427,6 @@ bool EngineControlServer::playback_busy() const {
            playback_->record_requested() || !held_records_.empty() || !held_plays_.empty();
 }
 
-void EngineControlServer::remember(const api::EngineEvent& event, const std::string& bytes) {
-    switch (event.kind) {
-        case api::EventKind::Notice:
-            if (notices_.size() < kMaxStandingNotices) notices_.push_back(bytes);
-            break;
-        case api::EventKind::PluginFault:
-            if (event.text.empty()) {
-                plugin_faults_.erase(event.insert);
-            } else {
-                plugin_faults_[event.insert] = bytes;
-            }
-            break;
-        case api::EventKind::InputsMissing:
-            inputs_missing_ = event.text.empty() ? std::string() : bytes;
-            break;
-        case api::EventKind::TakeFailed:
-            take_failed_ = event.text.empty() ? std::string() : bytes;
-            break;
-        case api::EventKind::Fatal: fatal_ = bytes; break;
-        case api::EventKind::RecoveryOffer:
-            recovery_offer_ = event.text.empty() ? std::string() : bytes;
-            break;
-        case api::EventKind::SessionFolder: session_folder_ = bytes; break;
-        case api::EventKind::Latency: latency_ = bytes; break;
-        case api::EventKind::Bounce: bounce_ = bytes; break;
-        case api::EventKind::Consolidate: consolidate_ = bytes; break;
-        case api::EventKind::Render: render_event_ = bytes; break;
-        // Standing editors are the editor service's (attach()).
-        case api::EventKind::PluginEditor: break;
-    }
-}
-
-void EngineControlServer::announce_folder() {
-    // Absolute, because a client builds the Save path from it, and Save
-    // takes only an absolute path: --dir and the tests may give a relative
-    // one.
-    std::error_code ec;
-    const std::filesystem::path absolute = std::filesystem::absolute(*session_.folder(), ec);
-    api::EngineEvent e;
-    e.kind = api::EventKind::SessionFolder;
-    e.text = ec ? *session_.folder() : absolute.lexically_normal().string();
-    e.frame = folder_->free_bytes();
-    e.flags = (folder_->untitled() ? api::kFolderUntitled : 0u) |
-              (folder_->read_only() ? api::kFolderReadOnly : 0u);
-    post_event(e);
-}
-
-void EngineControlServer::announce_latency() {
-    api::EngineEvent e;
-    e.kind = api::EventKind::Latency;
-    e.frame = session_.input_latency();
-    e.insert = opts_.latency_outputs;
-    e.flags = api::latency_flags(latency_source_, latency_status_);
-    e.text = latency_text_;
-    post_event(e);
-}
-
-bool EngineControlServer::latency_fixed(std::string& why) const {
-    if (session_.recording_take() != 0 || playback_->record_requested() ||
-        !held_records_.empty()) {
-        why = "the round trip cannot change during a take; stop the take first";
-        return true;
-    }
-    return false;
-}
-
-void EngineControlServer::keep_latency(uint32_t frames, api::LatencySource source) {
-    if (opts_.latency_file.empty()) return;
-    std::string why;
-    if (save_machine_latency(opts_.latency_file, opts_.latency_key, {frames, source}, why)) return;
-    api::EngineEvent e;
-    e.kind = api::EventKind::Notice;
-    e.text = "the round trip is in effect but not kept for the next start: " + why;
-    post_event(e);
-}
-
 void EngineControlServer::install_latency_commands() {
     registry_.install("latency.measure",
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
@@ -1972,8 +1869,12 @@ void EngineControlServer::greet(ClientId id) {
     hello.track_count = static_cast<uint32_t>(session_.tracks().size());
     for (const auto& t : session_.tracks()) hello.track_names.push_back(t->name());
     hello.implemented_commands = implemented_;
-    hello.input_count = static_cast<uint32_t>(session_.tracks().size());
+    // The capture channels the engine started with; track_count is the
+    // capacity (ADR-0271).
+    hello.input_count = static_cast<uint32_t>(session_.config().document_tracks());
     hello.output_count = opts_.output_count;
+    hello.output_names = opts_.output_names;
+    hello.output_names.resize(opts_.output_count);
     // session_commands' transport.play reads the range; a server wired
     // without it must not claim it.
     if (std::find(implemented_.begin(), implemented_.end(), "transport.play") !=
@@ -1985,7 +1886,15 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityRenderInsert);
     hello.capabilities.push_back(api::kCapabilityStems);
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
+    hello.capabilities.push_back(api::kCapabilityPluginGraphs);
+    hello.capabilities.push_back(api::kCapabilityBounceSource);
+    hello.capabilities.push_back(api::kCapabilityStereoCombine);
+    hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
+    if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);
+    if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
+    if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
+    if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);
@@ -2008,7 +1917,8 @@ void EngineControlServer::greet(ClientId id) {
     }
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
-          &recovery_offer_, &bounce_, &render_event_, &consolidate_}) {
+          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
+          &ltc_event_, &device_set_event_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);
@@ -2072,13 +1982,20 @@ void EngineControlServer::forward_telemetry() {
         const api::PluginInfo* info = catalog_find(*catalog, r.plugin.format, r.plugin.id);
         api::PluginTelemetry frame;
         if (info == nullptr || !telemetry_frame(*info, r.insert, r.snapshot, frame)) continue;
-        if (!telemetry_throttle_.admit(r.insert, r.snapshot.sequence, now)) continue;
+        const bool watched = plugin_graphs_.watched(r.insert);
+        if (!telemetry_throttle_.admit(r.insert, PluginGraphs::progress(r.snapshot.sequence, r.block, watched),
+                                       now))
+            continue;
+        const bool gr0 = !info->meters.empty() &&
+                         info->meters[0].kind == static_cast<uint32_t>(api::PluginMeterKind::GainReduction);
+        plugin_graphs_.fill(r.insert, r.block, gr0, session_.config().sample_rate, now, frame);
         std::string bytes, why;
         if (api::wire::encode(frame, bytes, why)) send(bytes);
     }
     // An insert that is gone starts afresh if its id ever comes back.
     for (const uint64_t id : telemetry_live_)
         if (live.count(id) == 0) telemetry_throttle_.forget(id);
+    plugin_graphs_.forget_except(live);
     telemetry_live_ = std::move(live);
 }
 
@@ -2801,6 +2718,10 @@ void EngineControlServer::run() {
             if (stopping_) return;
             work = snapshot_ready_ || save_ready_ || !inbound_.empty();
             period_ms = int((playback_busy() || sending_snapshot_ ? kBusy : kIdle).count());
+            // A chase decodes and acts every LtcSyncControl::kTickMs.
+            if (ltc_ && ltc_->active()) {
+                period_ms = std::min(period_ms, int(LtcSyncControl::kTickMs));
+            }
         }
         if (!work) {
             if (hosting_) hosting_->watch(watches);
@@ -2905,6 +2826,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         // folder being left (#164 review). FakeEngine's start() says the same.
         if (takes && save_as_in_flight_) {
             reply(from, r.seq, DispatchResult::Failed, kSaveAsRefusal);
+            return;
+        }
+        // ADR-0288: a render's writes would compete with the take's.
+        if (takes && consolidate_job_.active()) {
+            reply(from, r.seq, DispatchResult::Failed, kConsolidateRecordRefusal);
             return;
         }
         // Play from a session just opened waits for its plug-ins, at most
@@ -3227,7 +3153,9 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             // included), before the plan is built from it.
             if (hosting_) hosting_->show(document_->current(), m.action == api::ModelAction::Load);
             if (m.action == api::ModelAction::Load) {
+                plugin_graphs_.clear();
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
+                if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();
@@ -3260,6 +3188,8 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 }
                 // A copy for the old session's region: stopped and removed.
                 if (elastic_) elastic_->abandon();
+                // Nothing the old session's chase heard carries over.
+                if (ltc_) ltc_->session_opened();
                 withdraw_orphans();
                 offer_orphans();
             }
@@ -3485,15 +3415,18 @@ void EngineControlServer::announce_bounce(api::BounceState state, uint32_t permi
     post_event(e);
 }
 
-void EngineControlServer::announce_consolidate(uint32_t state, uint32_t permille,
-                                               const std::string& text) {
-    api::EngineEvent e;
-    e.kind = api::EventKind::Consolidate;
-    e.insert = consolidate_track_;
-    e.frame = permille;
-    e.flags = state;
-    e.text = text;
-    post_event(e);
+bool EngineControlServer::start_each_bounce(const model::Snapshot& now,
+                                            const api::BounceOptions& o, const StemsPlan& plan,
+                                            std::string& why) {
+    const auto folder = session_.folder();
+    if (!folder) {
+        why = "the session has no folder to bounce into yet; save it first";
+        return false;
+    }
+    if (!stems_check_plan(now, *folder, o, plan, why)) return false;
+    stems_job_.start(now, *folder, o, plan);
+    announce_bounce(api::BounceState::Running, 0, 0, "");
+    return true;
 }
 
 void EngineControlServer::follow_bounce() {
@@ -3528,48 +3461,6 @@ void EngineControlServer::follow_bounce() {
         return;
     }
     announce_bounce(api::BounceState::Done, 1000, r.bounced.frames, r.bounced.relative_path);
-}
-
-void EngineControlServer::follow_consolidate() {
-    if (!consolidate_job_.active()) return;
-    if (!consolidate_job_.finished()) {
-        // A step in a hundred: a long render is not a flood of events.
-        const uint32_t p = consolidate_job_.permille();
-        if (p >= consolidate_said_ + 10) {
-            consolidate_said_ = p;
-            announce_consolidate(api::kConsolidateRunning, p, "");
-        }
-        return;
-    }
-    ConsolidateJob::Result r = consolidate_job_.collect();
-    const std::string file = r.session_dir + "/" + r.rendered.relative_path;
-    if (r.cancelled) {
-        if (r.ok) std::remove(file.c_str());
-        announce_consolidate(api::kConsolidateCancelled, 0,
-                             "consolidate was cancelled; nothing was changed");
-        return;
-    }
-    if (!r.ok) {
-        announce_consolidate(api::kConsolidateFailed, 0, r.error);
-        return;
-    }
-    // Another session was opened, or this one moved, while it rendered: the
-    // file belongs to a folder the document no longer names.
-    if (*session_.folder() != r.session_dir) {
-        std::remove(file.c_str());
-        announce_consolidate(api::kConsolidateFailed, 0,
-                             "the session was closed while consolidating; nothing was changed");
-        return;
-    }
-    std::vector<model::ReplicationUpdate> updates;
-    std::string why;
-    if (!consolidate_commit(*document_, r.session_dir, r.request, r.rendered, updates, why)) {
-        announce_consolidate(api::kConsolidateFailed, 0, why);
-        return;
-    }
-    for (const auto& u : updates) send_update(u);
-    show_document(false);
-    announce_consolidate(api::kConsolidateDone, 1000, r.rendered.relative_path);
 }
 
 void EngineControlServer::announce_render(api::RenderState state, uint32_t permille,
@@ -3767,6 +3658,11 @@ void EngineControlServer::tick() {
     autosave_when_due();
     follow_latency();
     follow_reported_latency();
+    if (ltc_) ltc_->follow(steady_ms_now());
+    if (device_set_) device_set_->follow(steady_ms_now());
+    if (loop_preview_) {
+        loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
+    }
 
     // The scan worker's catalog and notices (one try_lock), before the
     // chains read its answers.
@@ -3847,11 +3743,12 @@ void EngineControlServer::tick() {
         }
     }
 
-    if (opts_.housekeeping) {
+    if (opts_.housekeeping || opts_.devices != nullptr) {
         const uint64_t now = steady_ns();
         if (now >= next_housekeeping_ns_) {
             next_housekeeping_ns_ = now + opts_.housekeeping_period_ns;
-            opts_.housekeeping(*this);
+            if (opts_.housekeeping) opts_.housekeeping(*this);
+            follow_audio_device();
         }
     }
 }

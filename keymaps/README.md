@@ -252,7 +252,8 @@ for more than the workflow), and Logic's number keys are bound elsewhere
 here. Recalling an empty slot is refused and the reason is held in the list.
 `edit.consolidate` (`alt+shift+3`, `ctrl+b` in Logic) sends the engine the selected
 region or range (`session.consolidate`, ADR-0031 §6.1) and the window holds the
-progress and any failure under it (ADR-0049 §5). Comping (ADR-0049): `ctrl+alt+l` (`ctrl+alt+shift+t` in `protools.json`, where `ctrl+alt+l` is Loop Clip, ADR-0052)
+progress and any failure under it (ADR-0049 §5). A range over several tracks is
+consolidated as one job and one undo step (ADR-0288); Record is refused while it runs. Comping (ADR-0049): `ctrl+alt+l` (`ctrl+alt+shift+t` in `protools.json`, where `ctrl+alt+l` is Loop Clip, ADR-0052)
 shows a track's other playlists as take lanes, `ctrl+alt+c` copies the range
 selected on a lane to the main playlist, `ctrl+alt+n` makes a new comp,
 `ctrl+alt+q` turns Quick Swipe on or off; all four are `"origin": "sonora"` in
@@ -269,7 +270,7 @@ The window sends a command where its `CommandSpec::domain` says
 `window.undo_history`, `window.memory_locations`, `window.latency`,
 `window.preferences` (Setup > Preferences; no profile binds a key),
 `window.configurations`, `window.config_store`, `window.config_recall`, `window.event_list`, `app.quit`,
-`app.save_as_template`, `app.new_from_template`, `session.import_audio`) runs in the window
+`app.save_as_template`, `app.new_from_template`, `session.import_audio`, `pitch.edit`) runs in the window
 and never reaches the engine, even if an engine lists it. The two template
 commands have no key in either profile: Pro Tools ships no default shortcut
 for File > Save As Template or for Create From Template, and none is invented

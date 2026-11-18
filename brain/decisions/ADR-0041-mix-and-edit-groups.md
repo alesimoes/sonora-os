@@ -10,6 +10,7 @@
 ## Summary
 
 *Navigation only; the sections below are the decision.*
+Amended by [ADR-0287](ADR-0287-overlapping-groups.md): a track may be in more than one group (§2-§4).
 
 - §1: a group is **structure** in the edit state: `Group{id, name, members,
   attrs, relative, active}`. Two operations, `SetGroup` (create or replace)

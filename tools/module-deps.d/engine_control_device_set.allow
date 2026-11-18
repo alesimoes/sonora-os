@@ -1,0 +1,3 @@
+# drivers.multi_interface S4 (ADR-0289): engine/control runs the session over
+# a DeviceSet, bringing followers to the master's clock through the domain.
+engine/control -> engine/clock_domain

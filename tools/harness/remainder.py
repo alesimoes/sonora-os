@@ -163,7 +163,11 @@ def target(store, fid):
     if fid == root and store.get_feature(fid) is None:
         return None, None
     if store.get_feature(root) is None:
-        return None, f"no feature {root} to continue"
+        # 2026-11-17: the store forgot roots merged before it (38 features
+        # left), the lead kept proposing time.pitch.rest & co. from open
+        # BACKLOG lines and every one was refused, so no pool filled for
+        # hours. With no chain to continue it is a plain new feature.
+        return None, None
     if root in _parked_roots(store):
         return None, f"{root} is parked for a hardware run"
     nid = next_id(store, fid)

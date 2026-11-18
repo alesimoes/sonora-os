@@ -2,11 +2,16 @@
 # The ADR-0010 stage 1 recovery path, run by a real systemd, without QEMU.
 #
 # The image's own compositor, UI, fallback and session units boot as PID 1 in
-# a container, with stub binaries behind them. Three boots:
-#   plain       no sonora.gui: the session owns tty1, the compositor is skipped
-#   gui         sonora.gui, healthy UI: the display runs, the session stands down
-#   gui-broken  sonora.gui, the UI exits 3 ("unfit display"): the fallback must
+# a container, with stub binaries behind them. The display stack is the
+# default boot (ADR-0118, owner 2026-11-15). Boots:
+#   nogui       sonora.nogui (text mode): the session owns tty1, the
+#               compositor and the engine unit are skipped
+#   gui         no flag, healthy UI: the display runs, the session stands down
+#   gui-legacy  sonora.gui, the old opt-in flag: the same as no flag
+#   gui-broken  the UI exits 3 ("unfit display"): the fallback must
 #               create the flag, stop the display and start the session
+#   gui-kill    SIGKILLs of the UI, labwc and the engine, each recovered alone
+#   gui-failing the UI exits 1 five times: the start limit, then the fallback
 # plus `systemd-analyze verify` of every unit the image ships.
 #
 # What this cannot show: VT ownership (a container has no tty1, so a drop-in
@@ -138,12 +143,14 @@ run() {
   cid="$(docker run -d --label org.sonora=1 --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
     --tmpfs /run --tmpfs /run/lock -v "$src:/src:ro" "$IMAGE" sh -c "$setup" sh "$ui" "$@")"
   case "$scenario" in
-    plain)
+    nogui)
       wait_for sonora-session.service active || bad "session never became active"
       expect sonora-compositor.service inactive
-      flag && bad "fallback flag exists on a plain boot"
+      expect sonora-ui.service inactive
+      expect sonora-engine.service inactive
+      flag && bad "fallback flag exists on a text-mode boot"
       ;;
-    gui)
+    gui|gui-legacy)
       wait_for sonora-ui.service active || bad "UI never became active"
       sleep 3
       expect sonora-compositor.service active
@@ -197,13 +204,14 @@ run() {
   cid=
 }
 
-run plain healthy
-run gui healthy sonora.gui
-run gui-broken broken sonora.gui
-run gui-kill healthy sonora.gui
+run nogui healthy sonora.nogui
+run gui healthy
+run gui-legacy healthy sonora.gui
+run gui-broken broken
+run gui-kill healthy
 # Exit 1 is retried (only 3 is not): five restarts in 60 s trip the start
 # limit, and only then does OnFailure= hand tty1 to the session.
-run gui-failing failing sonora.gui
+run gui-failing failing
 
 [ "$fail" -eq 0 ] && echo "ok: display fallback hands tty1 back to sonora-session; units verify"
 exit "$fail"

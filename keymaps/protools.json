@@ -141,6 +141,11 @@
       "verified": false,
       "comment": "New Memory Location, Enter on the numeric keypad. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
     },
+    "ctrl+alt+o": {
+      "command": "window.loops",
+      "origin": "sonora",
+      "comment": "Ours. Pro Tools has no loop browser; this shows or hides the Loops window."
+    },
     "ctrl+numpad_5": {
       "command": "window.memory_locations",
       "verified": false,
@@ -152,6 +157,7 @@
       "comment": "Not listed in Avid's Shortcuts Guide; macOS convention."
     },
     "ctrl+b": "edit.clear",
+    "ctrl+f": "edit.fades",
     "ctrl+alt+w": {
       "command": "automation.write_selection",
       "origin": "sonora",
@@ -355,6 +361,16 @@
       "command": "track.new",
       "verified": false,
       "comment": "Track > New, Command+Shift+N: opens New Tracks, which asks how many. Not yet checked against Avid's guides in brain/research/protools-logic-key-bindings.md."
+    },
+    "ctrl+alt+shift+up": {
+      "command": "track.move_up",
+      "origin": "sonora",
+      "comment": "Track > Move Up: the selected track one row up. Pro Tools moves tracks by dragging their names and has no key for it."
+    },
+    "ctrl+alt+shift+down": {
+      "command": "track.move_down",
+      "origin": "sonora",
+      "comment": "Track > Move Down: the selected track one row down."
     },
     "ctrl+alt+up": {
       "command": "clip.gain_up",

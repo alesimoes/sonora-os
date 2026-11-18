@@ -88,7 +88,22 @@ namespace sonora::model {
 //    track safe.
 // 29 (ADR-0247, session key): the session may carry "key", "A minor", only
 //    when it has one. An older file opens with no key.
-constexpr std::int64_t kFormatVersion = 29;
+// 30 (ADR-0273, direct hardware outputs): an output path's "hardware" may be
+//    any output, and the bus may carry "hardware_width": 1 (omitted when 2)
+//    and "implicit": true, only when it is a path. An older file opens as it
+//    did; one that holds either key, or an odd "hardware", is refused.
+// 31 (ADR-0287, overlapping groups): a track may be a member of more than one
+//    group. Nothing else is written differently. A version 30 file opens as
+//    it did; one that names a track in two groups is refused, as a reader of
+//    that version would. A build of 30 or older refuses a version 31 file
+//    whole, so it never mis-applies an overlap it cannot read.
+// 32 (ADR-0289, two or more audio interfaces): an audio track may carry
+//    "input_unit", the boot-stable unit key of the interface its "input"
+//    channels are on, only when that is not the clock master. A version 31
+//    file opens unchanged, every track on the master as before; one that
+//    holds the key is refused. A build of 31 or older refuses a version 32
+//    file whole, so it never records a track from the wrong interface.
+constexpr std::int64_t kFormatVersion = 32;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

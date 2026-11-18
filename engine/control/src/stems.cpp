@@ -20,20 +20,22 @@ std::string file_safe(std::string name) {
     return name;
 }
 
-bool audible_audio(const model::Snapshot& s, const model::TrackEdit& t) {
+}  // namespace
+
+bool stems_audible_audio(const model::Snapshot& s, const model::TrackEdit& t) {
     if (t.kind != model::TrackKind::Audio) return false;
     const model::TrackMix* m = s.mix.find(t.id);
     return m == nullptr || !m->mute;
 }
 
-const model::TrackEdit* find_track(const model::Snapshot& s, model::Id id) {
+const model::TrackEdit* stems_find_track(const model::Snapshot& s, model::Id id) {
     for (const auto& t : s.edit->tracks) {
         if (t->id == id) return t.get();
     }
     return nullptr;
 }
 
-std::string output_name(const model::Snapshot& s, model::Id output) {
+std::string stems_output_name(const model::Snapshot& s, model::Id output) {
     if (output == model::kMasterOutput) return "Master";
     for (const model::Bus& b : s.edit->buses) {
         if (b.id == output) return b.name.empty() ? "Bus " + std::to_string(output) : b.name;
@@ -41,22 +43,24 @@ std::string output_name(const model::Snapshot& s, model::Id output) {
     return "Output " + std::to_string(output);
 }
 
+namespace {
+
 bool plan_by_track(const model::Snapshot& s, const api::StemsOptions& o, StemsPlan& out,
                    std::string& error) {
     if (o.tracks.empty()) {
         for (const auto& t : s.edit->tracks) {
-            if (audible_audio(s, *t)) out.stems.push_back(Stem{t->name, {t->id}});
+            if (stems_audible_audio(s, *t)) out.stems.push_back(Stem{t->name, {t->id}});
         }
         return true;
     }
     for (const model::Id id : o.tracks) {
-        const model::TrackEdit* t = find_track(s, id);
+        const model::TrackEdit* t = stems_find_track(s, id);
         if (t == nullptr || t->kind != model::TrackKind::Audio) {
             error = "track " + std::to_string(id) + " is not an audio track of this session";
             return false;
         }
         // A muted track's stem is a silent file that looks like a mistake.
-        if (!audible_audio(s, *t)) {
+        if (!stems_audible_audio(s, *t)) {
             error = "track \"" + t->name + "\" is muted; unmute it or leave it out of the stems";
             return false;
         }
@@ -68,21 +72,25 @@ bool plan_by_track(const model::Snapshot& s, const api::StemsOptions& o, StemsPl
 void plan_by_output(const model::Snapshot& s, StemsPlan& out) {
     std::vector<model::Id> outputs;
     for (const auto& t : s.edit->tracks) {
-        if (!audible_audio(s, *t)) continue;
+        if (!stems_audible_audio(s, *t)) continue;
         const auto at = std::find(outputs.begin(), outputs.end(), t->output);
         if (at == outputs.end()) {
             outputs.push_back(t->output);
-            out.stems.push_back(Stem{output_name(s, t->output), {t->id}});
+            out.stems.push_back(Stem{stems_output_name(s, t->output), {t->id}});
         } else {
             out.stems[static_cast<std::size_t>(at - outputs.begin())].tracks.push_back(t->id);
         }
     }
 }
 
-std::string export_name(const model::Snapshot& s, const api::StemsOptions& o) {
-    if (!o.base.name.empty()) return file_safe(o.base.name);
+}  // namespace
+
+std::string stems_export_name(const model::Snapshot& s, const api::BounceOptions& base) {
+    if (!base.name.empty()) return file_safe(base.name);
     return file_safe(s.settings.name.empty() ? std::string("Untitled") : s.settings.name);
 }
+
+namespace {
 
 uint64_t range_end(const model::Snapshot& s, const api::BounceOptions& o) {
     return o.end != 0 ? o.end : static_cast<uint64_t>(bounce_extent(s));
@@ -117,7 +125,7 @@ std::string extension_of(const std::string& path) {
 bool stems_plan(const model::Snapshot& snapshot, const api::StemsOptions& opts, StemsPlan& out,
                 std::string& error) {
     out = StemsPlan{};
-    out.folder = api::stems_folder(export_name(snapshot, opts));
+    out.folder = api::stems_folder(stems_export_name(snapshot, opts.base));
     if (opts.by == api::StemsBy::Output) {
         plan_by_output(snapshot, out);
     } else if (!plan_by_track(snapshot, opts, out, error)) {
@@ -130,11 +138,10 @@ bool stems_plan(const model::Snapshot& snapshot, const api::StemsOptions& opts, 
     return true;
 }
 
-bool stems_check(const model::Snapshot& snapshot, const std::string& session_dir,
-                 const api::StemsOptions& opts, std::string& error) {
-    StemsPlan plan;
-    if (!stems_plan(snapshot, opts, plan, error)) return false;
-    if (range_end(snapshot, opts.base) <= opts.base.start) {
+bool stems_check_plan(const model::Snapshot& snapshot, const std::string& session_dir,
+                      const api::BounceOptions& base, const StemsPlan& plan,
+                      std::string& error) {
+    if (range_end(snapshot, base) <= base.start) {
         error = "there is nothing to export: the range is empty";
         return false;
     }
@@ -145,12 +152,12 @@ bool stems_check(const model::Snapshot& snapshot, const std::string& session_dir
                 "the tracks with active inserts first";
         return false;
     }
-    if (opts.base.normalise) {
+    if (base.normalise) {
         error = "stems are not normalised: a gain of its own per file would stop them summing "
                 "to the mix; normalise the mix bounce instead";
         return false;
     }
-    api::BounceOptions offline = opts.base;
+    api::BounceOptions offline = base;
     offline.mode = api::BounceMode::Offline;
     if (!bounce_check(snapshot, offline, error)) return false;
     std::error_code ec;
@@ -159,6 +166,13 @@ bool stems_check(const model::Snapshot& snapshot, const std::string& session_dir
         return false;
     }
     return true;
+}
+
+bool stems_check(const model::Snapshot& snapshot, const std::string& session_dir,
+                 const api::StemsOptions& opts, std::string& error) {
+    StemsPlan plan;
+    if (!stems_plan(snapshot, opts, plan, error)) return false;
+    return stems_check_plan(snapshot, session_dir, opts.base, plan, error);
 }
 
 model::Snapshot stem_snapshot(const model::Snapshot& snapshot, const Stem& stem) {
@@ -199,9 +213,17 @@ bool stems_offline(const model::Snapshot& snapshot, const std::string& session_d
                    const api::StemsOptions& opts, const BounceHooks& hooks, StemsResult& out,
                    std::string& error, const StemRenderer& render) {
     out = StemsResult{};
-    if (!stems_check(snapshot, session_dir, opts, error)) return false;
     StemsPlan plan;
     if (!stems_plan(snapshot, opts, plan, error)) return false;
+    if (!stems_check_plan(snapshot, session_dir, opts.base, plan, error)) return false;
+    return stems_render_plan(snapshot, session_dir, opts.base, plan, hooks, out, error, render);
+}
+
+bool stems_render_plan(const model::Snapshot& snapshot, const std::string& session_dir,
+                       const api::BounceOptions& base, const StemsPlan& plan,
+                       const BounceHooks& hooks, StemsResult& out, std::string& error,
+                       const StemRenderer& render) {
+    out = StemsResult{};
 
     std::error_code ec;
     fs::create_directories(session_dir + "/" + kBouncedDir, ec);
@@ -221,9 +243,9 @@ bool stems_offline(const model::Snapshot& snapshot, const std::string& session_d
     };
 
     // One range for every pass, resolved once, so every file lines up.
-    api::BounceOptions pass = opts.base;
+    api::BounceOptions pass = base;
     pass.mode = api::BounceMode::Offline;
-    pass.end = range_end(snapshot, opts.base);
+    pass.end = range_end(snapshot, base);
     const double n = static_cast<double>(plan.stems.size());
     for (std::size_t k = 0; k < plan.stems.size(); ++k) {
         if (cancelled()) return fail("the stem export was cancelled");

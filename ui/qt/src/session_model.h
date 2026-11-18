@@ -31,6 +31,7 @@
 #include "sonora/model/sequence_file.h"
 #include <memory>
 #include "import_model.h"
+#include "foreign_import_model.h"
 #include "session_import_adapters.h"
 #include "time_format.h"
 #include "marker_views.h"
@@ -59,6 +60,10 @@ class SessionModel : public QObject {
     // Each track's palette colour (Theme.paletteColour), stored on the track
     // so it moves with it (ADR-0023, update of 2026-11-02).
     Q_PROPERTY(QList<int> trackColours READ trackColours NOTIFY contentChanged)
+    Q_PROPERTY(QVariantList groupList READ groupList NOTIFY contentChanged)
+    // One entry per track: the groups it is in, {group, name, colour, active},
+    // in group order (ADR-0287: a track may be in several).
+    Q_PROPERTY(QVariantList trackGroupTags READ trackGroupTags NOTIFY contentChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -100,6 +105,8 @@ class SessionModel : public QObject {
     // File > Bounce Mix: the Bounce window (ui.mixer.bounce).
     Q_PROPERTY(bool bounceOpen READ bounceOpen NOTIFY bounceOpenChanged)
     Q_PROPERTY(bool stepSequencerOpen READ stepSequencerOpen NOTIFY stepSequencerOpenChanged)
+    // Edit > Loops (window.loops, ADR-0163): the loop browser.
+    Q_PROPERTY(bool loopsOpen READ loopsOpen NOTIFY loopsOpenChanged)
     // Setup > Preferences: window.preferences, what the operator starts with
     // (counter format, grid, edit mode) and why a save or a read was refused.
     Q_PROPERTY(bool preferencesOpen READ preferencesOpen NOTIFY preferencesChanged)
@@ -108,6 +115,7 @@ class SessionModel : public QObject {
     Q_PROPERTY(QString prefMode READ prefMode NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefNudge READ prefNudge NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefClick READ prefClick NOTIFY preferencesChanged)
+    Q_PROPERTY(QString prefLoopFolder READ prefLoopFolder NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefCountOff READ prefCountOff NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefRefusal READ prefRefusal NOTIFY preferencesChanged)
     Q_PROPERTY(QString preferencesFile READ preferencesFile NOTIFY preferencesChanged)
@@ -130,6 +138,10 @@ class SessionModel : public QObject {
     // is what the render under way is doing, for the footer.
     Q_PROPERTY(bool selectedTrackFrozen READ selectedTrackFrozen NOTIFY editStateChanged)
     Q_PROPERTY(QString renderWhat READ renderWhat NOTIFY renderWhatChanged)
+    // Track > Combine to Stereo / Split to Mono (ADR-0279): "combine" when
+    // exactly two mono audio tracks are selected, "split" for one stereo audio
+    // track, "" otherwise.
+    Q_PROPERTY(QString stereoFold READ stereoFold NOTIFY editStateChanged)
     // Track > Process Selection With (ADR-0087) needs a range on the track.
     Q_PROPERTY(bool rangeOnSelectedTrack READ rangeOnSelectedTrack NOTIFY selectionChanged)
     // Every track the selection covers: the headers the Shift-click on R and I
@@ -208,6 +220,8 @@ public:
     ~SessionModel() override {
         delete session_import_;
         session_import_ = nullptr;
+        delete foreign_import_;
+        foreign_import_ = nullptr;
     }
     SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool synthetic_peaks,
                  QObject* parent = nullptr);
@@ -215,6 +229,8 @@ public:
     // Where File > Save puts a new session and File > Open looks
     // (session_files.h). Set before the first save.
     void setSessionsDir(const QString& dir) { sessions_dir_ = dir; }
+    // False under --kiosk: no portal there, so file choosers are our own.
+    void setNativeFileDialogAllowed(bool on) { native_file_dialog_allowed_ = on; }
     // The engine's record folder (ADR-0204 amendment of 2026-11-15), held:
     // new sessions are made and saved there, so File > Open and the unsaved
     // recordings look there as well as in the sessions folder.
@@ -226,6 +242,29 @@ public:
         engine_armed_ = std::move(armed);
         engine_track_count_ = std::move(count);
     }
+    // The capture channels of the audio device in use, 0 when the engine has
+    // not said (ADR-0248): the New Tracks dialog's input rule and its
+    // "One mono track per input" action need it, and hide that action without it.
+    void setCaptureChannels(std::function<int()> capture) { capture_channels_ = std::move(capture); }
+    // The connected device's outputs, for the New Tracks Out column (ADR-0273).
+    void setDevice(std::function<DeviceOutputs()> dev) { device_ = std::move(dev); }
+    Q_INVOKABLE int captureChannels() const { return capture_channels_ ? capture_channels_() : 0; }
+    // Capture inputs of that device no audio track uses.
+    // Why track.new would refuse these rows, empty when they are fine: the
+    // dialog shows it held, beside the rows, before anything is sent.
+    Q_INVOKABLE QString newTracksProblem(const QString& spec) const;
+    // The dialog's input column: per row, the capture input its first track
+    // would take; and the outputs a track can feed, as {label, token}.
+    Q_INVOKABLE QStringList newTracksInputs(const QString& spec) const;
+    Q_INVOKABLE QVariantList newTracksOutputs();
+    Q_INVOKABLE int freeInputCount() const { return ctl_.free_input_count(captureChannels()); }
+    // After a device is picked (ADR-0274): the number of mono tracks the new
+    // device could carry beyond the session's, held until dismissed, a
+    // session opens or the tracks are made. 0: nothing is offered.
+    Q_PROPERTY(int inputOffer READ inputOffer NOTIFY inputOfferChanged)
+    int inputOffer() const { return input_offer_; }
+    Q_INVOKABLE void offerInputs();
+    Q_INVOKABLE void dismissInputOffer();
     // Why the last output change was refused (ADR-0024): a loop through the
     // buses, held until dismissed or until a routing change goes through,
     // as the track refusal is, since the status line clears in seconds.
@@ -360,6 +399,9 @@ public:
     // file's folder. `later_load`: another Open is in flight and shown, so
     // the window keeps naming it, and that one's refusal can only clear.
     void openWasRefused(const QString& why, bool later_load);
+    // The file shown before the last Open, empty when there was none or it
+    // was never saved: what Stop on the missing-interface dialog goes back to.
+    QString fileBeforeOpen() const { return before_open_.valid ? before_open_.file : QString(); }
 
     // The interface's editing commands, installed before KeyRouter::prepare().
     void installCommands(CommandRegistry& local);
@@ -384,6 +426,9 @@ public:
     void detachItem(SceneItem* item);
 
     EditController& controller() { return ctl_; }
+    // After a change to the document made outside a command (a loop placed by
+    // the Loops panel's import): publish what changed.
+    void resync() { sync(); }
     const PeakSource& peaks() const { return peaks_; }
     const TransportOverlay& transportOverlay() const { return overlay_; }
 
@@ -444,6 +489,8 @@ public:
     Q_INVOKABLE void setBounceOpen(bool on);
     bool stepSequencerOpen() const { return step_sequencer_open_; }
     void setStepSequencerOpen(bool on);
+    bool loopsOpen() const { return loops_open_; }
+    void setLoopsOpen(bool on);
     bool preferencesOpen() const { return prefs_open_; }
     QString prefCounter() const { return QString::fromLatin1(time_format_name(prefs_.counter)); }
     QString prefGrid() const { return QString::fromLatin1(grid_value_name(prefs_.grid)); }
@@ -451,6 +498,7 @@ public:
     QString prefNudge() const { return QString::fromLatin1(nudge_value_name(prefs_.nudge)); }
     bool prefClick() const { return prefs_.click_at_start; }
     bool prefCountOff() const { return prefs_.count_off_at_start; }
+    QString prefLoopFolder() const { return QString::fromStdString(prefs_.loop_folder); }
     QString prefRefusal() const { return prefs_refusal_; }
     QString preferencesFile() const { return prefs_file_; }
     Q_INVOKABLE void setPreferencesOpen(bool on);
@@ -578,6 +626,35 @@ public:
     Q_INVOKABLE QString conductorRemove(int mark);
     Q_INVOKABLE QString conductorSetMeter(qreal x, int beats, int note);
     Q_INVOKABLE void selectTrack(int index);
+    // --- track names and the Groups list (session_model_track_groups.cpp) ---
+    // A click on a track's name: Shift extends, Ctrl toggles (Qt modifiers).
+    Q_INVOKABLE void clickTrack(int index, int modifiers);
+    // A name dragged and dropped before row `before`: the selected tracks
+    // when `track` is one of them, else `track` alone. A refusal is held.
+    Q_INVOKABLE bool dropTracks(int track, int before);
+    // One {name, active, members (display indices), colour, kind, hidden}
+    // per group; `kind` "Edit", "Mix" or "Edit/Mix".
+    QVariantList groupList() const;
+    // The New Group dialog's OK: the selected tracks; `kind` "edit", "mix"
+    // or "both"; `attrs` from "volume", "mute", "solo", "record",
+    // "selection"; `colour` -1 leaves the tracks' colours.
+    Q_INVOKABLE bool createGroup(const QString& name, const QString& kind, const QStringList& attrs,
+                                 int colour);
+    Q_INVOKABLE bool setGroupActive(int group, bool active);
+    Q_INVOKABLE bool renameGroup(int group, const QString& name);
+    Q_INVOKABLE bool deleteGroup(int group);
+    Q_INVOKABLE bool colourGroup(int group, int colour);
+    Q_INVOKABLE bool selectGroup(int group);
+    QVariantList trackGroupTags() const;
+    Q_INVOKABLE QVariantList groupsOfTrack(int track) const;
+    // The Edit Group dialog's OK: `group`'s members become `members`
+    // (indices) and its name `name` (empty keeps it), one undo step. Fewer
+    // than two members is refused and held; the dialog offers Dissolve.
+    Q_INVOKABLE bool editGroup(int group, const QString& name, const QList<int>& members);
+    Q_INVOKABLE bool setGroupMembers(int group, const QList<int>& members);
+    Q_INVOKABLE QList<int> groupMembers(int group) const;
+    // A new aux bus fed by the group: sends, or the members' outputs.
+    Q_INVOKABLE bool routeGroup(int group, bool asReturn);
     // The tracks a Shift-click on a track's R or I button acts on (Pro
     // Tools' "apply to the selected tracks"): the selection's tracks when it
     // covers `track`, else `track` alone, so a click never changes tracks
@@ -593,12 +670,21 @@ public:
     Q_INVOKABLE void toggleAutolanes(int track);
     Q_INVOKABLE void cycleGrid();
     Q_INVOKABLE void cycleNudge();
+    // The toolbar's dropdowns: every value in the order the cycle visits
+    // them, and a pick by name (an unknown name changes nothing).
+    Q_INVOKABLE QStringList gridValues() const;
+    Q_INVOKABLE QStringList nudgeValues() const;
+    Q_INVOKABLE void setGridValue(const QString& name);
+    Q_INVOKABLE void setNudgeValue(const QString& name);
     // A file peak source finished a source: redraw the lanes (GUI thread).
     void peaksReady();
     // The shape the next fade, or crossfade, is made with: the no-dialog
     // fades use the last shape chosen, as Pro Tools' do.
     Q_INVOKABLE void cycleFadeShape();
     Q_INVOKABLE void cycleCrossfadeShape();
+    // The gain a fade shape ("linear", "equal_power", "s_curve") has x of the
+    // way through a fade-in: the engine's own curve, for the Fades dialog's preview.
+    Q_INVOKABLE double fadeGain(const QString& shape, double x) const;
     Q_INVOKABLE void cycleMainCounter();
     // Counter entry (Pro Tools: click the main counter, type, Enter): `text`
     // in the main counter's format. The insertion point moves there and the
@@ -612,6 +698,11 @@ public:
     // transport.set_post_roll. False, with the reason on the status line,
     // for text that is not a length; the engine's refusal comes back there.
     bool selectedTrackFrozen() const;
+    QString stereoFold() const;
+    // Sends track.combine_stereo ("combine") or track.split_mono ("split")
+    // with the selected tracks' ids. False, with the reason on the status
+    // line, when the selection is not one the entry is offered for.
+    Q_INVOKABLE bool foldStereo(const QString& what);
     QString renderWhat() const { return render_what_; }
     // "freeze", "commit", "unfreeze" or "process": the selected track (and
     // for "process" its selected range) sent to the engine as the matching
@@ -623,6 +714,13 @@ public:
     // run through alone: active and not bypassed, in slot order. The id is a
     // decimal string, since a JS number cannot hold every 64-bit id.
     Q_INVOKABLE QVariantList selectedTrackInserts() const;
+    // Bounce Source (ADR-0263), session_model_bounce.cpp. [{id, name, tracks}]
+    // of the buses an unmuted audio track goes out on, directly or through
+    // other buses; the id is a decimal string. The master is the "Main" row.
+    Q_INVOKABLE QVariantList bounceOutputs() const;
+    // Names, "<plug-in> on <strip>", of the active inserts on what a source
+    // reaches: `kind` main, output or tracks, `ids` the ids it names.
+    Q_INVOKABLE QStringList bounceActiveInserts(const QString& kind, const QVariantList& ids) const;
     Q_INVOKABLE bool setPreRollText(const QString& text);
     Q_INVOKABLE bool setPostRollText(const QString& text);
     // How an engine command with an argument leaves this model: the shell's
@@ -640,6 +738,8 @@ public:
             send_command_(QStringLiteral("sample.edit"), QString::fromStdString(argument));
         });
     }
+    // Whether the engine takes Consolidate on several tracks (ADR-0288).
+    void setConsolidateBatch(std::function<bool()> probe) { consolidate_batch_ = std::move(probe); }
     // The engine's transport read when a command runs, the shell's
     // readTransport(), set by link_marker_locate(). None, or false from it,
     // and marker.add takes the last tick's onTransport() reading.
@@ -650,9 +750,13 @@ public:
     // --- File ---
     // Save is the app.save command, so the button and the key are one path.
     Q_INVOKABLE QString sessionsFolder() const { return sessions_dir_; }
-    // [{name, file, current}], for the Open panel: the sessions folder's,
-    // then the record folder's.
+    // [{name, file, folder, current, modified (ms since epoch), date, rate,
+    // tracks, missing, problem}], for the Open dashboard: the sessions
+    // folder's, then the record folder's, by name; the dashboard orders them.
+    // Rows the operator removed from the list are left out.
     Q_INVOKABLE QVariantList sessionList() const;
+    // Remove from list: hides the row, never touches the session's folder.
+    Q_INVOKABLE bool removeFromSessionList(const QString& file);
     Q_INVOKABLE bool openSession(const QString& file, bool discard);
     // [{name, folder}]: the folders of the sessions and record folders with takes and
     // no session file (ADR-0018 §3, "After a crash"), for the Open panel.
@@ -678,22 +782,46 @@ public:
     Q_INVOKABLE QObject* importer();
     // Import Session Data (ADR-0123): the panel's model, made on first use.
     Q_INVOKABLE QObject* sessionImporter();
+    // File > Import > Session: a foreign session (.ptx, .aaf, .omf, .mid)
+    // converted into a new session and opened. The panel's model, made on
+    // first use (foreign_import_model.h).
+    Q_INVOKABLE QObject* foreignImporter();
     // False with a held refusal while a take is being recorded.
     Q_INVOKABLE bool requestSessionImport();
     bool openRecordingFolder(const QString& folder, bool discard, std::string& why);
     // File > New Session (session_new.cpp): an empty session called `name`
-    // with this session's tracks, at this system's sample rate and bit
-    // depth, written to <sessions folder>/<name>/<name>.sonora once the
-    // engine has taken it. Refused, as Open is, while a take is open, while
-    // a save is in hand and over unsaved edits unless `discard`; and for a
+    // with this session's tracks, at `rate` (0: this system's) and this
+    // system's bit depth, written to <sessions folder>/<name>/<name>.sonora
+    // once the engine has taken it. Another rate restarts the engine at it
+    // first (ADR-0270). Refused, as Open is, while a take is open, while a
+    // save is in hand and over unsaved edits unless `discard`; and for a
     // name that cannot name a folder or is taken. Returns the refusal,
-    // empty when the session was made.
-    Q_INVOKABLE QString newSession(const QString& name, bool discard);
-    bool makeNewSession(const QString& name, bool discard, std::string& why);
-    // What the New Session dialog offers: {name, where, rates: [{text, on,
-    // why}], depths: [{text, on, why}]}. Only the rate and the depth this
-    // system runs at are `on`; the others say why not.
+    // empty when the session was made or waits for the engine's rate.
+    Q_INVOKABLE QString newSession(const QString& name, bool discard, int rate = 0);
+    bool makeNewSession(const QString& name, bool discard, uint32_t rate, std::string& why);
+    // What the New Session dialog offers: {name, where, rate, rates: [{text,
+    // hz, on, why}], depths: [{text, on, why}]}. `rate` is this system's;
+    // the other rates are `on` when the engine can switch to them, and the
+    // depth this system runs at is the only one `on`; the others say why not.
     Q_INVOKABLE QVariantMap newSessionChoices() const;
+
+    // --- A session at another sample rate (session_rate_switch.cpp, ADR-0270) ---
+    // Pro Tools moves the interface to the rate of the session it opens. An
+    // Open, a New or a New from Template at another rate asks the engine to
+    // start again at it and runs once the engine's document is at that
+    // rate. `available`: the engine attached runs engine.rate.switch;
+    // `request`: sends it, false with `why` when it could not be sent.
+    struct RateSwitcher {
+        std::function<bool()> available;
+        std::function<bool(uint32_t rate, std::string& why)> request;
+    };
+    void setRateSwitcher(RateSwitcher switcher) { rate_switcher_ = std::move(switcher); }
+    bool rateSwitchAvailable() const { return rate_switcher_.available && rate_switcher_.available(); }
+    // The engine refused the switch: the open waiting on it is dropped and
+    // the reason held.
+    void rateSwitchRefused(const QString& why);
+    // The rate an open is waiting for the engine to run at; 0 for none.
+    uint32_t rateSwitchPending() const { return rate_open_.rate; }
 
     // --- Mix window ---
     Q_INVOKABLE qreal faderPosition(qreal db) const;
@@ -750,6 +878,7 @@ signals:
     void latencyOpenChanged();
     void bounceOpenChanged();
     void stepSequencerOpenChanged();
+    void loopsOpenChanged();
     void preferencesChanged();
     void windowConfigsChanged();
     void windowConfigsOpenChanged();
@@ -784,6 +913,10 @@ signals:
     void spotRequested(const QString& name, const QString& start);
     // track.new without a count: the window asks how many, offering 1.
     void newTracksRequested();
+    // track.delete on tracks that hold clips: the window asks `prompt` and
+    // sends track.delete again, with the argument "confirmed", on Delete.
+    void deleteTracksRequested(int track, const QString& prompt);
+    void inputOfferChanged();
     // track.playlist_rename without a name: the window asks, offering the
     // active playlist's.
     void playlistRenameRequested(int track, const QString& current);
@@ -797,6 +930,11 @@ signals:
     // clip.gain without a level: the dialog opens on the selected clip's
     // current gain in dB.
     void clipGainRequested(double current);
+    // edit.fades without an argument: what the selection would fade
+    // ("fade_in", "fade_out" or "crossfade"), the shape and alignment it
+    // opens on, its length in ms, and whether one is already there.
+    void fadesRequested(const QString& kind, const QString& shape, double ms,
+                        const QString& align, bool existing);
     void trackRefusalChanged();
     // app.save_as or app.save_copy_in without a name: the window asks for
     // one, offering `name` (the first free one), and says where it goes.
@@ -814,6 +952,8 @@ signals:
     // a Save As the engine refused after the dialog closed. Held in the
     // shell's notice list until dismissed.
     void heldNotice(const QString& text);
+    // group.new without a name: the New Group dialog opens on the selection.
+    void groupDialogRequested(const QString& name, int tracks);
     void arrangementNoticeChanged();
     void copyWithAudioChanged();
     void routingRefusalChanged();
@@ -823,9 +963,14 @@ private:
     // against the engine's tracks with the order it would leave (0 for a
     // track not made yet): past the engine's count, or moving or deleting a
     // track a take records (held).
+    // run(), with a refusal also held: the Groups list and the name drag.
+    bool held(bool ok, const std::string& why);
     bool trackCommand(const std::function<bool(std::string&)>& run_op,
                       const std::vector<model::Id>& after, std::string& why);
     void setTrackRefusal(const QString& why);
+    // track.new with a row spec (session_model_new_tracks.cpp).
+    bool makeTracks(const std::string& argument, std::string& why);
+    static std::string delete_tracks_prompt(const TracksAtRisk& risk);
     void setRoutingRefusal(const QString& why);
     // A playlist command on row `track` through the controller. One that
     // would choose another playlist for a track a take records is refused
@@ -840,6 +985,7 @@ private:
     void installTrackMenuCommands(CommandRegistry& local, const InstallSimple& simple);
     void installNameCommands(CommandRegistry& local, const InstallSimple& simple);
     void installClipCommands(CommandRegistry& local, const InstallSimple& simple);
+    void installFadeCommands(CommandRegistry& local, const InstallSimple& simple);
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
     void installWindowCommands(CommandRegistry& local, const InstallSimple& simple);
     void installEditCommands(CommandRegistry& local, const InstallSimple& simple);
@@ -903,6 +1049,7 @@ private:
     const PeakSource& peaks_;
     bool synthetic_peaks_;
     QString sessions_dir_;
+    bool native_file_dialog_allowed_ = true;
     QString record_folder_;
     QString templates_dir_;
     QString engine_folder_;
@@ -936,6 +1083,8 @@ private:
     std::unique_ptr<DiskImportCopier> session_copier_;
     std::unique_ptr<ControllerImportApplier> session_applier_;
     SessionImportModel* session_import_ = nullptr;
+    std::unique_ptr<InterchangeConverter> foreign_converter_;
+    ForeignImportModel* foreign_import_ = nullptr;
     std::vector<SceneItem*> items_;
     QString window_ = QStringLiteral("edit");
     bool undo_history_open_ = false;
@@ -945,6 +1094,7 @@ private:
     bool latency_open_ = false;
     bool bounce_open_ = false;
     bool step_sequencer_open_ = false;
+    bool loops_open_ = false;
     bool prefs_open_ = false;
     Preferences prefs_;
     QString prefs_file_, prefs_refusal_;
@@ -980,7 +1130,27 @@ private:
         QVariantList repairs;
     };
     BeforeOpen before_open_;
+    // The open waiting for the engine at its rate (ADR-0270): `retry` runs
+    // it, with the operator's discard already given.
+    struct RateOpen {
+        uint32_t rate = 0;
+        QString what;
+        std::function<bool(std::string&)> retry;
+    };
+    RateSwitcher rate_switcher_;
+    RateOpen rate_open_;
+    // Asks the engine for `rate` and keeps `retry` until it runs at it, or
+    // refuses with `why` (the session's rate against this system's, and
+    // why the engine cannot move) when it cannot.
+    bool switchRateThen(uint32_t rate, const QString& what, std::function<bool(std::string&)> retry,
+                        const std::string& refusal, std::string& why);
+    // From documentUpdated(): the waiting open, once the document is at its
+    // rate, queued to run after the engine poll (runRateOpen).
+    void followRateSwitch();
+    void runRateOpen();
+    bool rate_retry_queued_ = false;
     SendCommand send_command_;
+    std::function<bool()> consolidate_batch_;
     ReadTransport read_transport_;
 
     TransportOverlay overlay_;
@@ -990,6 +1160,9 @@ private:
     std::vector<bool> live_armed_, live_audio_;   // kept, so a tick allocates nothing
     std::function<std::vector<bool>()> engine_armed_;
     std::function<int()> engine_track_count_;
+    std::function<int()> capture_channels_;
+    std::function<DeviceOutputs()> device_;
+    int input_offer_ = 0;
     QString track_refusal_;
     QString routing_refusal_;
     QString arrangement_notice_;

@@ -1082,12 +1082,18 @@ int test_several_tracks() {
     CHECK(lane(doc.snapshot(), 0).regions.size() == 3 && lane(doc.snapshot(), 2).regions.size() == 2);
     CHECK(c.undo(why));
 
-    // One track's commands say so on several, rather than edit the top one.
+    // Consolidate on several tracks asks for every one of them over the one
+    // range (ADR-0288), and asking changes nothing here: the engine renders
+    // and lands them as one undo step (the fades and trims have their own
+    // tests, test_edit_multitrack).
     c.select_range(0, kBar / 2, kBar + kBar / 2, 3);
     r0 = doc.revision();
-    CHECK(!c.fade_selection(why) && has(why, "on several tracks is not built yet"));
-    CHECK(!c.fade_to_start(why) && has(why, "on several tracks"));
-    CHECK(!c.trim_start_to_insertion(why) && has(why, "on several tracks"));
+    std::vector<EditController::ConsolidateRequest> req;
+    CHECK(c.consolidate_request(req, why) && req.size() == 3);
+    for (std::size_t i = 0; i < req.size(); ++i) {
+        CHECK(req[i].track == doc.snapshot().edit->tracks[i]->id);
+        CHECK(req[i].start == kBar / 2 && req[i].end == kBar + kBar / 2);
+    }
     CHECK(doc.revision() == r0);
 
     // Select All: every track, from the start to the last region's end.

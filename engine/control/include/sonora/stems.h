@@ -46,6 +46,18 @@ bool stems_plan(const model::Snapshot& snapshot, const api::StemsOptions& opts, 
 bool stems_check(const model::Snapshot& snapshot, const std::string& session_dir,
                  const api::StemsOptions& opts, std::string& error);
 
+// The checks of stems_check() on a plan already made (by stems_plan() or
+// bounce_source.h), for the base options of the export.
+bool stems_check_plan(const model::Snapshot& snapshot, const std::string& session_dir,
+                      const api::BounceOptions& base, const StemsPlan& plan, std::string& error);
+
+// Shared with bounce_source.cpp, so a source and a stem name things alike.
+bool stems_audible_audio(const model::Snapshot& snapshot, const model::TrackEdit& track);
+const model::TrackEdit* stems_find_track(const model::Snapshot& snapshot, model::Id id);
+std::string stems_output_name(const model::Snapshot& snapshot, model::Id output);
+// The name of the export's folder, file-safe: the bounce's name, else the session's.
+std::string stems_export_name(const model::Snapshot& snapshot, const api::BounceOptions& base);
+
 // The copy one stem's pass plays: its tracks soloed, every other track's
 // solo and solo safe and every bus's solo cleared, so nothing else is heard
 // but what the stem's tracks feed.
@@ -72,6 +84,13 @@ using StemRenderer =
 bool stems_offline(const model::Snapshot& snapshot, const std::string& session_dir,
                    const api::StemsOptions& opts, const BounceHooks& hooks, StemsResult& out,
                    std::string& error, const StemRenderer& render = bounce_offline);
+
+// The passes of stems_offline() for a plan the caller has checked
+// (stems_check_plan()); every file is over the same [start, end).
+bool stems_render_plan(const model::Snapshot& snapshot, const std::string& session_dir,
+                       const api::BounceOptions& base, const StemsPlan& plan,
+                       const BounceHooks& hooks, StemsResult& out, std::string& error,
+                       const StemRenderer& render = bounce_offline);
 
 // Removes the folder of a finished export; for one the operator cancelled
 // after its last pass, or that belongs to a session no longer open.

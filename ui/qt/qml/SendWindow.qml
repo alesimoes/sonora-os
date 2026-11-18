@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The send window, Pro Tools' (ADR-0022): one send's level fader and
-// readout, its pan, PRE (pre-fader), M (the send's own mute), FMP (follow
-// the strip's main pan; a pan dragged here turns it off) and the bus it
+// readout, its pan, PRE (pre-fader), M (the send's own mute), "Follow main pan" (the strip's pan; a pan dragged here turns it off) and the bus it
 // goes to, which opens the chooser to send it elsewhere. Fader and pan
 // behave as a strip's: drag, Ctrl for fine, Alt-click for 0 dB or centre,
 // click a readout to type. Values are mix state: no undo step.
@@ -17,7 +16,7 @@ Rectangle {
     readonly property var info: sends !== null && sends.windowOpen ? sends.window : ({})
 
     width: 200
-    height: 360
+    height: 384
     radius: Theme.radius
     color: Theme.panel
     border.color: Theme.borderStrong
@@ -66,17 +65,20 @@ Rectangle {
             active: w.info.mute === true; activeColour: Theme.mute
             onClicked: w.sends.toggleMute()
         }
-        SButton {
-            objectName: "sendWindowFmp"
-            text: "FMP"; implicitHeight: 20; fontPx: Theme.textCaption
-            active: w.info.followPan === true
-            onClicked: w.sends.toggleFollowPan()
-        }
+    }
+    // Spelled out: a bare "FMP" told nobody it follows the strip's pan.
+    SButton {
+        id: followPan
+        objectName: "sendWindowFmp"
+        anchors { left: parent.left; right: parent.right; top: toggles.bottom; margins: Theme.space2 }
+        text: "Follow main pan"; implicitHeight: 20; fontPx: Theme.textCaption
+        active: w.info.followPan === true
+        onClicked: w.sends.toggleFollowPan()
     }
 
     Item {
         id: pan
-        anchors { left: parent.left; right: parent.right; top: toggles.bottom; margins: Theme.space2 }
+        anchors { left: parent.left; right: parent.right; top: followPan.bottom; margins: Theme.space2 }
         height: 30
         Rectangle {
             id: panTrack
@@ -102,7 +104,7 @@ Rectangle {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
             width: 60; height: 16
             shell: w.shell
-            text: w.info.followPan === true ? "FMP" : (w.info.panText || "")
+            text: w.info.followPan === true ? "follows main" : (w.info.panText || "")
             textColour: Theme.textSecondary
             fontPx: Theme.textCaption
             onSubmitted: (t) => { if (w.sends.setPanText(t)) panField.finish() }

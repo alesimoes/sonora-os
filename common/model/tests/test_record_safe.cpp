@@ -127,7 +127,7 @@ int test_session_file() {
     // A version 27 file has no Record Safe: it opens with no track safe, and
     // one that claims the key is not a version 27 file.
     std::string old = plain;
-    old.replace(old.find("\"sonora_session\": 29"), 20, "\"sonora_session\": 27");
+    old.replace(old.find("\"sonora_session\": 32"), 20, "\"sonora_session\": 27");
     Loaded v27;
     CHECK(deserialize(old, v27, le));
     CHECK(v27.repairs.empty());
@@ -135,7 +135,7 @@ int test_session_file() {
         CHECK(!v27.snapshot.mix.find(t->id)->record_safe);
     }
     std::string claims = file;
-    claims.replace(claims.find("\"sonora_session\": 29"), 20, "\"sonora_session\": 27");
+    claims.replace(claims.find("\"sonora_session\": 32"), 20, "\"sonora_session\": 27");
     CHECK(!deserialize(claims, nope, le));
     CHECK(mentions(le.text(), "version 27 does not define"));
     return 0;

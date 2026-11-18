@@ -13,6 +13,7 @@
 // is caught instead of trusted.
 
 #include "processor.h"
+#include "response_hooks.h"
 #include "sonora/plugin/protocol.h"
 
 #include <cstdint>
@@ -50,8 +51,11 @@ public:
                  plugin::ChannelHeader* report, ChainError& error) noexcept SONORA_RT;
 
     // The main thread, concurrently with process(): Processor::control for
-    // every plugin.
+    // every plugin, then the response curves of every native instance whose
+    // parameters changed (ADR-0272 amendment 2026-11-17).
     void control();
+    // The band instance `i`'s graph shows on curve 1; -1 for none. Main thread.
+    void set_graph_band(std::size_t i, int32_t band) { responses_.set_band(i, band); }
     // The main thread, while process() is not running: re-activates every
     // plugin (Processor::reactivate). False, with `error` set, when one
     // refused, or was not re-activated by `deadline_ns` (monotonic_ns); the
@@ -145,6 +149,7 @@ private:
     PluginSource& source_;
     ChainConfig config_;
     std::vector<std::unique_ptr<Processor>> slots_;
+    ResponseHooks responses_;  // one per slot; cleared before slots_ goes
     void* telemetry_base_ = nullptr;
     std::vector<BypassLine> bypass_;  // one per slot; ring empty when designated
     // Stage k is slot k's input and slot k-1's output. Each channel buffer is

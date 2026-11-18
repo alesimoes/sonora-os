@@ -51,6 +51,7 @@ void round_trips() {
         h.capabilities = {kCapabilityPlayRange};
         h.input_count = 18;
         h.output_count = 10;
+        h.output_names.assign(10, "");
         wire::encode(h, bytes);
         Hello back;
         CHECK(wire::decode(bytes, back, error));
@@ -394,6 +395,11 @@ void refusals() {
 }
 
 void version_check() {
+    // A protocol 101 peer would refuse a DeviceSet text with unassigned or
+    // lost lines (ADR-0289 amendment): it is refused at connect time.
+    CHECK(mentions(wire::version_mismatch(101, kStateLayoutVersion),
+                   "the engine speaks control protocol version 101 and this interface "
+                   "speaks version 102"));
     CHECK(wire::version_mismatch(kProtocolVersion, kStateLayoutVersion).empty());
     const std::string p = wire::version_mismatch(kProtocolVersion + 1, kStateLayoutVersion);
     CHECK(mentions(p, "refusing to connect"));
@@ -475,20 +481,33 @@ void version_check() {
     // 75: TrackMix::record_safe and track.toggle_record_safe (ADR-0245; 72 is another PR's).
     // 76: EngineSettings::record_folder, SettingsRefusal::RecordFolder (ADR-0204).
     // 77: SessionSettings::key and session.key (ADR-0247).
-    CHECK(kProtocolVersion == 77);
+    // 78: audio.device.list and .select, EventKind::AudioDevices (ADR-0248).
+    // 88: loop.preview.start and .stop, EventKind::LoopPreviewEnded (ADR-0260).
+    // 92: engine.rate.switch (ADR-0270).
+    // 94: mix.bounce source=, each=, file=mp3, vbr= (ADR-0263).
+    // 95: PluginTelemetry spectrum and history, plugin.graph.watch (ADR-0272).
+    // 96: RouteToHardware, SetBusPath width, Hello::output_names (ADR-0273).
+    // 97: sync.ltc.set and EventKind::LtcSync (ADR-0124).
+    // 98: track.combine_stereo and track.split_mono (ADR-0279).
+    // 99: overlapping groups (ADR-0287).
+    // 100: session.consolidate tracks= (ADR-0288).
+    // 101: devices.*, EventKind::DeviceSet, TrackMix input_unit (ADR-0289).
+    // 102: DeviceSet unassigned and lost lines (ADR-0289 amendment).
+    CHECK(kProtocolVersion == 102);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
     // counts (ADR-0012 amendment of 2026-11-15).
     // Layout 10: the aux returns and the Master's chain (ADR-0244).
-    CHECK(kStateLayoutVersion == 10);
+    // Layout 11: the device set's interfaces (ADR-0289).
+    CHECK(kStateLayoutVersion == 11);
     Hello engine;
     engine.protocol_version = kProtocolVersion;
     engine.state_layout_version = kStateLayoutVersion;
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 77 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 102 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
@@ -500,7 +519,18 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 77"));
+                   "speaks version 102"));
+    // A protocol 98 replica would refuse an overlapping SetGroup, or expand a
+    // move through one group only (ADR-0287): it is refused at connect time.
+    CHECK(mentions(wire::version_mismatch(98, kStateLayoutVersion),
+                   "the engine speaks control protocol version 98 and this interface "
+                   "speaks version 102"));
+    // A protocol 100 peer would refuse a DeviceSet event as an unknown kind
+    // (ADR-0289): it is refused at connect time.
+    CHECK(mentions(wire::version_mismatch(100, kStateLayoutVersion),
+                   "the engine speaks control protocol version 100 and this interface "
+                   "speaks version 102"));
+    CHECK(wire::version_mismatch(kProtocolVersion, kStateLayoutVersion).empty());
 }
 
 // Protocol 49: a Bounce event carries the fraction in `frame`, the frames in
@@ -529,6 +559,49 @@ void bounce_event() {
 // Protocol 63: a Consolidate event carries the track in `insert`, the
 // progress in `frame` (thousandths), the state in `flags`; a state this
 // version does not define is refused.
+// Protocol 100 (ADR-0288): tracks= puts the first track in track/playlist
+// and the rest in extra; a one-track argument keeps extra empty and its form.
+void consolidate_batch_argument() {
+    std::string error;
+    ConsolidateArgument a;
+    a.track = 3;
+    a.start = 10;
+    a.end = 20;
+    a.name = "Verse";
+    a.extra = {{5, 9}, {7, 0}};
+    const std::string text = format_consolidate_argument(a);
+    CHECK(text == "tracks=3,5:9,7 start=10 end=20 name=Verse");
+    ConsolidateArgument b;
+    CHECK(parse_consolidate_argument(text, b, error));
+    CHECK(b.track == 3 && b.playlist == 0 && b.start == 10 && b.end == 20 && b.name == "Verse" &&
+          b.extra.size() == 2 && b.extra[0].track == 5 && b.extra[0].playlist == 9 &&
+          b.extra[1].track == 7 && b.extra[1].playlist == 0);
+    CHECK(parse_consolidate_argument("start=0 tracks=4:2,6 end=5", b, error) && b.track == 4 &&
+          b.playlist == 2 && b.extra.size() == 1);
+    CHECK(parse_consolidate_argument("track=4 start=0 end=5", b, error) && b.extra.empty());
+    a.extra.clear();
+    a.playlist = 8;
+    CHECK(format_consolidate_argument(a) == "track=3 start=10 end=20 playlist=8 name=Verse");
+
+    for (const char* bad : {"tracks=3 start=0 end=5", "tracks=3,3 start=0 end=5",
+                            "tracks=3,0 start=0 end=5", "tracks=3,x start=0 end=5",
+                            "tracks=3,4: start=0 end=5", "tracks=3,,4 start=0 end=5",
+                            "tracks= start=0 end=5", "tracks=3,4 track=3 start=0 end=5",
+                            "tracks=3,4 playlist=2 start=0 end=5",
+                            "tracks=3,4 tracks=5,6 start=0 end=5", "tracks=3,4 start=5 end=5",
+                            "tracks=3:1,3:2 start=0 end=5"}) {
+        error.clear();
+        CHECK(!parse_consolidate_argument(bad, b, error) && !error.empty());
+    }
+    std::string many = "tracks=1";
+    for (std::size_t i = 2; i <= kConsolidateMaxTracks; ++i) many += "," + std::to_string(i);
+    CHECK(parse_consolidate_argument(many + " start=0 end=5", b, error) &&
+          b.extra.size() == kConsolidateMaxTracks - 1);
+    many += "," + std::to_string(kConsolidateMaxTracks + 1);
+    error.clear();
+    CHECK(!parse_consolidate_argument(many + " start=0 end=5", b, error) && !error.empty());
+}
+
 void consolidate_event() {
     EngineEvent e;
     e.kind = EventKind::Consolidate;
@@ -567,6 +640,7 @@ void consolidate_event() {
         error.clear();
         CHECK(!parse_consolidate_argument(bad, b, error) && !error.empty());
     }
+    consolidate_batch_argument();
 }
 
 // Protocol 56: a Render event carries the fraction in `frame`, the track in
@@ -613,13 +687,13 @@ void domains() {
                                id == "window.transport" ||
                                id == "window.undo_history" ||
                                id == "window.memory_locations" || id == "window.latency" || id == "window.preferences" ||
-                               id == "window.bounce" || id == "window.step_sequencer" ||
+                               id == "window.bounce" || id == "window.step_sequencer" || id == "window.loops" ||
                                id == "window.configurations" || id == "window.config_store" ||
                                id == "window.config_recall" ||
                                id == "comp.toggle_lanes" || id == "comp.toggle_quick_swipe" ||
                                id == "app.save_as_template" || id == "app.new_from_template" ||
                                id == "session.import_audio" || id == "track.toggle_record_safe" ||
-                               id == "session.key";
+                               id == "session.key" || id == "pitch.edit";
         if (interface != (spec.domain == CommandDomain::Interface)) {
             std::fprintf(stderr, "FAIL %s is in the wrong domain\n", spec.id);
             ++failures;

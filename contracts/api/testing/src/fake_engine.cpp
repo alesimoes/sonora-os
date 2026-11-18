@@ -236,6 +236,20 @@ ModelUpdate to_wire(const model::ReplicationUpdate& u) {
 
 }  // namespace
 
+std::vector<std::string> fake_output_names(uint32_t outputs) {
+    std::vector<std::string> names;
+    for (uint32_t i = 0; i < outputs; ++i) {
+        if (i < 10) {
+            names.push_back("Line Out " + std::to_string(i + 1));
+        } else if (i < 12) {
+            names.push_back(i == 10 ? "Phones L" : "Phones R");
+        } else {
+            names.push_back("ADAT " + std::to_string(i - 11));
+        }
+    }
+    return names;
+}
+
 std::vector<PluginInfo> fake_catalog() {
     std::vector<PluginInfo> c(7);
     c[0].format = PluginFormat::Lv2;
@@ -427,6 +441,8 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
         "sample.edit", "plugin.editor.open", "plugin.editor.close",
+        "audio.device.list", "audio.device.select", "sync.ltc.set",
+        "plugin.graph.watch", "plugin.graph.unwatch",
     };
     return ids;
 }
@@ -461,6 +477,9 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     hello_.capabilities = cfg_.capabilities;
     hello_.input_count = cfg_.tracks;
     hello_.output_count = cfg_.outputs;
+    hello_.output_names =
+        cfg_.output_names.empty() ? fake_output_names(cfg_.outputs) : cfg_.output_names;
+    hello_.output_names.resize(cfg_.outputs);
     for (const std::string& id : cfg_.planned_commands) {
         const auto& have = hello_.implemented_commands;
         if (!is_engine_command(id) || std::find(have.begin(), have.end(), id) != have.end()) {
@@ -474,6 +493,25 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     elastic_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                          std::string(kCapabilityElastic)) != cfg_.capabilities.end();
     if (elastic_) hello_.implemented_commands.push_back("audio.elastic");
+    loop_preview_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                      std::string(kCapabilityLoopPreview)) != cfg_.capabilities.end();
+    if (loop_preview_enabled_) {
+        hello_.implemented_commands.push_back(kCommandStartLoopPreview);
+        hello_.implemented_commands.push_back(kCommandStopLoopPreview);
+    }
+    rate_switch_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                     std::string(kCapabilityEngineRate)) != cfg_.capabilities.end();
+    if (rate_switch_enabled_) hello_.implemented_commands.push_back(kCommandSwitchRate);
+    stereo_combine_enabled_ =
+        std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                  std::string(kCapabilityStereoCombine)) != cfg_.capabilities.end();
+    if (stereo_combine_enabled_) {
+        hello_.implemented_commands.push_back(kCommandCombineStereo);
+        hello_.implemented_commands.push_back(kCommandSplitMono);
+    }
+    consolidate_batch_enabled_ =
+        std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                  std::string(kCapabilityConsolidateBatch)) != cfg_.capabilities.end();
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -541,6 +579,7 @@ bool FakeEngine::connect(std::string& error) {
     offer_recovered();
     if (!folder_.empty()) announce_folder();
     announce_latency();
+    post_event(ltc_sync_event(ltc_));
     if (!bounce_event_.empty()) queue(outbound_, bounce_event_);
     if (!consolidate_event_.empty()) queue(outbound_, consolidate_event_);
     if (!render_event_.empty()) queue(outbound_, render_event_);
@@ -762,6 +801,7 @@ void FakeEngine::hold_record_start(bool hold) {
     moved_ns_ = now();
     mode_ = TransportState::Recording;
     take_folders_[take_] = folder_;
+    loop_preview_meets_take();
 }
 
 std::string FakeEngine::step_refusal(bool undo) const {
@@ -1586,6 +1626,26 @@ void FakeEngine::handle(const std::string& bytes) {
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
             return;
         }
+        if (loop_preview_enabled_ &&
+            (r.command == kCommandStartLoopPreview || r.command == kCommandStopLoopPreview)) {
+            std::string why;
+            const bool ok = loop_preview_command(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
+        if (stereo_combine_enabled_ &&
+            (r.command == kCommandCombineStereo || r.command == kCommandSplitMono)) {
+            const bool ok = cfg_.stereo_combine_refusal.empty() && !r.argument.empty();
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed,
+                  ok ? "" : cfg_.stereo_combine_refusal);
+            return;
+        }
+        if (rate_switch_enabled_ && r.command == kCommandSwitchRate) {
+            std::string why;
+            const bool ok = rate_switch_command(r, why);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+            return;
+        }
         const auto& ids = engine_commands();
         if (std::find(ids.begin(), ids.end(), r.command) == ids.end()) {
             reply(r.seq, DispatchResult::NotImplemented, "");
@@ -1594,6 +1654,7 @@ void FakeEngine::handle(const std::string& bytes) {
         std::string why;
         const bool ok = command(r, why);
         follow_take_end();
+        loop_preview_meets_take();
         reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
     } else if (type == wire::Type::ParameterChange) {
         ParameterChange c;
@@ -1872,12 +1933,20 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     };
     const std::string& id = r.command;
     if (id.compare(0, 8, "latency.") == 0) return latency_command(r, why);
+    if (id == kLtcSyncCommand) return ltc_command(r, why);
     // The words of engine/control's handlers. The fake renders nothing: it
     // says Running, then Done on the next poll, so an interface can be
     // driven; the render is test_bounce's.
     if (id == "mix.bounce") {
         BounceOptions o;
         if (!parse_bounce_argument(r.argument, o, why)) return false;
+        const bool sourced = o.source.kind != BounceSourceKind::Main || o.each;
+        if (sourced && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                 std::string(kCapabilityBounceSource)) == cfg_.capabilities.end()) {
+            why = std::string("mix.bounce: unknown word \"") +
+                  (o.source.kind != BounceSourceKind::Main ? "source" : "each") + "\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;
@@ -1893,6 +1962,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         bounce_running_ = true;
         bounce_age_ = 0;
         stems_folder_.clear();
+        bounce_file_ = o.file;
+        // each=1 runs the stems plan (ADR-0263): a folder, one file per id.
+        if (o.each) {
+            stems_folder_ = stems_folder(o.name.empty() ? std::string("Untitled") : o.name);
+            stems_files_ = o.source.ids.size();
+        }
         announce_bounce(static_cast<uint32_t>(BounceState::Running), 500, "");
         return true;
     }
@@ -1932,6 +2007,10 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     if (id == "session.consolidate") {
         ConsolidateArgument a;
         if (!parse_consolidate_argument(r.argument, a, why)) return false;
+        if (!a.extra.empty() && !consolidate_batch_enabled_) {
+            why = kConsolidateOneTrackRefusal;
+            return false;
+        }
         if (recording) {
             why = "stop recording before consolidating; nothing was consolidated";
             return false;
@@ -1945,6 +2024,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         consolidate_running_ = true;
         consolidate_age_ = 0;
         consolidate_track_ = a.track;
+        consolidate_log_.push_back(std::move(a));
         announce_consolidate(kConsolidateRunning, 500);
         return true;
     }
@@ -2006,6 +2086,13 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         return true;
     }
     if (id == kCommandOpenPluginEditor || id == kCommandClosePluginEditor) return editor_command(r, why);
+    if (id == kCommandWatchPluginGraph || id == kCommandUnwatchPluginGraph) {
+        // The fake has no plug-in hosts, so no spectrum to compute: it keeps
+        // the engine's refusals of the argument and nothing else (ADR-0272).
+        uint64_t insert = 0;
+        return parse_graph_insert(r.argument, insert, why);
+    }
+    if (id == "audio.device.list" || id == "audio.device.select") return audio_device_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {
         if (offered_.empty()) {
@@ -2255,8 +2342,9 @@ void FakeEngine::check_bounce() {
     if (!bounce_running_) return;
     if (bounce_age_++ < 1) return;
     bounce_running_ = false;
+    const std::string ext = bounce_file_ == BounceFile::Bwf ? "wav" : bounce_file_word(bounce_file_);
     announce_bounce(static_cast<uint32_t>(BounceState::Done), 1000,
-                    stems_folder_.empty() ? "Bounced Files/Bounce_01.wav" : stems_folder_);
+                    stems_folder_.empty() ? "Bounced Files/Bounce_01." + ext : stems_folder_);
 }
 
 // The server holds the last Consolidate event for a client that attaches
@@ -2482,6 +2570,40 @@ void FakeEngine::publish() {
         bus[side] = bus_peaks_[side] >= 0.0f ? bus_peaks_[side] : loudest;
     }
     writer_.publish(tf, tracks.data(), peaks.data(), bus, post.data());
+}
+
+// As engine/control's LtcSyncControl: the shared parser and checks, the
+// refusal held in the event until the next accepted request.
+bool FakeEngine::ltc_command(const CommandRequest& r, std::string& why) {
+    LtcSyncSettings settings;
+    bool ok = parse_ltc_sync(r.argument, settings, why);
+    if (ok) {
+        const model::Fps fps = document_->current().settings.timecode.fps;
+        LtcSyncRate rate = LtcSyncRate::Fps25;
+        bool carried = true;
+        std::string name;
+        switch (fps) {
+            case model::Fps::F24: rate = LtcSyncRate::Fps24; break;
+            case model::Fps::F25: rate = LtcSyncRate::Fps25; break;
+            case model::Fps::F29_97df: rate = LtcSyncRate::Fps2997Drop; break;
+            case model::Fps::F30: rate = LtcSyncRate::Fps30; break;
+            case model::Fps::F23_976: carried = false; name = "23.976"; break;
+            case model::Fps::F29_97: carried = false; name = "29.97 non-drop"; break;
+        }
+        if (carried) name = ltc_rate_text(rate);
+        ok = check_ltc_sync(settings, cfg_.tracks, cfg_.outputs, carried ? &rate : nullptr, name, why);
+    }
+    if (ok) {
+        ltc_ = LtcSyncReport{};
+        ltc_.settings = settings;
+        ltc_.status = settings.mode == LtcSyncMode::Chase      ? LtcSyncStatus::NoSignal
+                      : settings.mode == LtcSyncMode::Generate ? LtcSyncStatus::Idle
+                                                               : LtcSyncStatus::Off;
+    } else {
+        ltc_.reason = why;
+    }
+    post_event(ltc_sync_event(ltc_));
+    return ok;
 }
 
 }  // namespace sonora::api::testing

@@ -16,8 +16,12 @@ add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
   src/edge_ramp.cpp
+  src/path_sink.cpp
   src/click.cpp
+  src/loop_preview_voice.cpp
   src/latency_probe.cpp
+  src/device_alignment.cpp
+  src/device_pad.cpp
   src/track.cpp
   src/disk_thread.cpp
   src/loop_take.cpp
@@ -60,6 +64,11 @@ add_executable(test_session_process tests/test_session_process.cpp)
 target_link_libraries(test_session_process PRIVATE sonora_core)
 add_test(NAME session_process COMMAND test_session_process)
 
+# ADR-0271: 128 tracks, any input on any track, no allocation in process().
+add_executable(test_track_capacity tests/test_track_capacity.cpp)
+target_link_libraries(test_track_capacity PRIVATE sonora_core)
+add_test(NAME track_capacity COMMAND test_track_capacity)
+
 # ADR-0007 §7: the core tests against drivers/fake, the backend's own fake,
 # never a private mock of it. A test-only edge; sonora_core itself links no
 # driver.
@@ -82,6 +91,12 @@ add_executable(test_disk_reader tests/test_disk_reader.cpp)
 target_link_libraries(test_disk_reader PRIVATE sonora_core)
 add_test(NAME disk_reader COMMAND test_disk_reader)
 
+# ADR-0271: the pool sized for 128 tracks lets a loop change and a locate
+# with an edit pending land.
+add_executable(test_reader_capacity tests/test_reader_capacity.cpp)
+target_link_libraries(test_reader_capacity PRIVATE sonora_core)
+add_test(NAME reader_capacity COMMAND test_reader_capacity)
+
 add_executable(test_playback_mix tests/test_playback_mix.cpp)
 target_link_libraries(test_playback_mix PRIVATE sonora_core)
 add_test(NAME playback_mix COMMAND test_playback_mix)
@@ -99,10 +114,22 @@ add_test(NAME sends COMMAND test_sends)
 add_executable(test_routing tests/test_routing.cpp)
 target_link_libraries(test_routing PRIVATE sonora_core)
 add_test(NAME routing COMMAND test_routing)
+add_executable(test_direct_hw_outputs tests/test_direct_hw_outputs.cpp)
+target_link_libraries(test_direct_hw_outputs PRIVATE sonora_core)
+add_test(NAME direct_hw_outputs COMMAND test_direct_hw_outputs)
 # Insert chains on the returns and the Master, the returns' meters (ADR-0244).
 add_executable(test_strip_chains tests/test_strip_chains.cpp)
 target_link_libraries(test_strip_chains PRIVATE sonora_core)
 add_test(NAME strip_chains COMMAND test_strip_chains)
+# Automatic delay compensation as a null test over every routing (ADR-0012 §7.3).
+add_executable(test_pdc_null tests/test_pdc_null.cpp)
+target_link_libraries(test_pdc_null PRIVATE sonora_core)
+add_test(NAME pdc_null COMMAND test_pdc_null)
+# One alignment target across interfaces (ADR-0289 �3): the per-device
+# pads and two FakeDeviceSet interfaces stepped by periods.
+add_executable(test_device_alignment tests/test_device_alignment.cpp)
+target_link_libraries(test_device_alignment PRIVATE sonora_core sonora_backend_fake_devices)
+add_test(NAME device_alignment COMMAND test_device_alignment)
 # The runner's end() once per begun callback, a fenced last chain included;
 # one fader and chain per bus, one Master chain (ADR-0244).
 add_executable(test_chain_end tests/test_chain_end.cpp)
@@ -146,6 +173,12 @@ add_test(NAME punch_points COMMAND test_punch_points)
 # where it flaked beside the other tests (2026-11-07).
 set_tests_properties(punch_points PROPERTIES RUN_SERIAL TRUE)
 set_property(TEST punch_points APPEND PROPERTY LABELS timing)
+
+# The loop preview's voice (ADR-0260): plays, ramps, ends, is replaced,
+# stops for a take, and process() touches no heap while it sounds.
+add_executable(test_loop_preview_voice tests/test_loop_preview_voice.cpp)
+target_link_libraries(test_loop_preview_voice PRIVATE sonora_core)
+add_test(NAME loop_preview_voice COMMAND test_loop_preview_voice)
 
 add_executable(test_heap_counter tests/test_heap_counter.cpp)
 target_link_libraries(test_heap_counter PRIVATE sonora_core)
