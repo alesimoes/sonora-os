@@ -1,6 +1,6 @@
 # Hardware run: host sandbox deny-list against the stock plug-in set
 
-Checklist for the run of the sandbox (ADR-0237 amendment); the feature ADR is ADR-0287. The sandbox it exercises is
+Checklist for the run of the sandbox (ADR-0237 amendment); the feature ADR is ADR-0288. The sandbox it exercises is
 the amendment of ADR-0237 (2026-11-15): `apply_sandbox()` in
 `plugins/host/src/sandbox.h`, called by `plugins/host/src/main.cpp` before any
 plug-in loads, with the Linux implementation in

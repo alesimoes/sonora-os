@@ -1019,7 +1019,7 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
         if (r.first_epoch_without == 0 || oldest_live_epoch < r.first_epoch_without) {
             // Its hosts are still in watch(), Readable and, while frames
             // wait, Writable: one left unserviced would end every sleep of
-            // the control thread at once (the #198 review's spin; ADR-0287).
+            // the control thread at once (the #198 review's spin; ADR-0288).
             r.chain->poll_parked(now_ms);
             ++it;
             continue;

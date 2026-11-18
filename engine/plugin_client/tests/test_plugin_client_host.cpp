@@ -1147,7 +1147,7 @@ int scenario_control_watch(const Args&) {
             return 0;
         }
         std::vector<HostWatch> w = listed();
-        // ADR-0287: the socket is read every turn, so it is listed Readable
+        // ADR-0288: the socket is read every turn, so it is listed Readable
         // (a gesture wakes the turn); Writable only while frames wait.
         check(w.size() == 2 && w[0].handle == h->exit_handle() && !w[0].writable &&
                   w[1].handle == h->socket_handle() && !w[1].writable,

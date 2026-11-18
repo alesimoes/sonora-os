@@ -639,7 +639,7 @@ void HostProcess::watch(std::vector<HostWatch>& out) {
     // A host that broke the contract is pumped no more (pump() returns at
     // once), so its socket would stay ready with nobody reading or writing.
     if (!ctl_ || ctl_closed_ || !protocol_fault_.empty()) return;
-    // ADR-0287: the socket is listed only because every holder pumps it on
+    // ADR-0288: the socket is listed only because every holder pumps it on
     // the turn after the wake. A gesture wakes that turn; a dying host is
     // reaped through its exit handle, its unread datagrams left alone.
     if (!kill_signalled_) out.push_back({ctl_->native_handle(), false});
