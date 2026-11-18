@@ -765,6 +765,48 @@ void consolidate_events() {
     in.clear();
     e.poll(in);
     CHECK((states() == std::vector<uint32_t>{kConsolidateCancelled}));
+    CHECK(e.consolidate_log().size() == 2 && e.consolidate_log()[0].extra.empty());
+
+    // ADR-0288: without the capability tracks= is refused whole, in the
+    // engine's words, and nothing starts.
+    const CommandReply old = run("session.consolidate", "tracks=1,2 start=0 end=1000");
+    CHECK(old.result == DispatchResult::Failed && old.message == kConsolidateOneTrackRefusal);
+    CHECK(states().empty() && e.consolidate_log().size() == 2);
+}
+
+// Protocol 100 (ADR-0288): announced, a tracks= request is one job, logged
+// once with every track, and goes Running then Done like one track.
+void consolidate_batch() {
+    FakeEngine::Config cfg;
+    cfg.tracks = 3;
+    cfg.capabilities.push_back(kCapabilityConsolidateBatch);
+    FakeEngine e(cfg);
+    std::string error;
+    CHECK(e.connect(error));
+    const auto& caps = e.hello().capabilities;
+    CHECK(std::find(caps.begin(), caps.end(), std::string(kCapabilityConsolidateBatch)) != caps.end());
+    Inbox in;
+    CommandRequest r;
+    r.command = "session.consolidate";
+    r.argument = "tracks=1,2:5,3 start=0 end=1000 name=Take";
+    const uint64_t seq = e.send(r);
+    e.poll(in);
+    bool ok = false;
+    for (const CommandReply& c : in.replies) ok = ok || (c.seq == seq && c.result == DispatchResult::Ok);
+    CHECK(ok);
+    CHECK(e.consolidate_log().size() == 1);
+    const ConsolidateArgument& a = e.consolidate_log()[0];
+    CHECK(a.track == 1 && a.extra.size() == 2 && a.extra[0].track == 2 && a.extra[0].playlist == 5 &&
+          a.extra[1].track == 3 && a.name == "Take");
+    std::vector<uint32_t> states;
+    for (int i = 0; i < 2; ++i) {
+        for (const EngineEvent& ev : in.events) {
+            if (ev.kind == EventKind::Consolidate) states.push_back(ev.flags);
+        }
+        in.clear();
+        e.poll(in);
+    }
+    CHECK((states == std::vector<uint32_t>{kConsolidateRunning, kConsolidateDone}));
 }
 
 
@@ -866,6 +908,7 @@ int main() {
     bus_limit();
     no_take_during_a_save_as_copy();
     consolidate_events();
+    consolidate_batch();
     bounce_events();
     render_events();
     if (failures) return EXIT_FAILURE;

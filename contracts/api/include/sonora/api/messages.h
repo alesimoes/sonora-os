@@ -314,7 +314,15 @@ namespace sonora::api {
 //   The encoding does not change, but a peer of 98 or lower would refuse such
 //   a SetGroup mid-session or expand a move to one group only, so it is
 //   refused at Hello.
-constexpr uint32_t kProtocolVersion = 99;
+// 100 (ADR-0288, Consolidate on several tracks):
+//   session.consolidate takes "tracks=<id>[:<playlist>],..." (api/
+//   consolidate_argument.h) under the capability "session.consolidate_batch".
+//   An engine without it refuses tracks= whole with
+//   kConsolidateOneTrackRefusal. The Consolidate event keeps its layout:
+//   `frame` is the overall fraction, `insert` the track being rendered (the
+//   first for Done), Failed/Cancelled text names the track. No codec,
+//   window or session format change. A peer of 99 or lower is refused at Hello.
+constexpr uint32_t kProtocolVersion = 100;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -629,7 +637,9 @@ enum class EventKind : uint32_t {
     // finished it. One stands from the first request, replaced at every
     // step and held after the last one until the next request, so a failure
     // stays on screen until the operator dismisses it and a client that
-    // attaches later is sent it.
+    // attaches later is sent it. For a tracks= batch (protocol 100,
+    // ADR-0288) `frame` is the overall fraction, `insert` the track being
+    // rendered (the first for Done) and Failed/Cancelled text names it.
     Consolidate = 9,
     // A render in place (api/render.h, protocol 56): `frame` the fraction in
     // thousandths, `insert` the track's model id, `flags` a RenderState,
