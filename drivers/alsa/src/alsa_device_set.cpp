@@ -163,10 +163,12 @@ std::vector<DeviceInfo> AlsaDeviceSet::enumerate() {
 bool AlsaDeviceSet::open(const backend::DeviceSetConfig& config, backend::ProcessCallback& master,
                          const std::vector<backend::DeviceStream*>& followers, std::string& error) {
     Impl& d = *impl_;
-    if (d.count != 0) {
-        error = "the interfaces are already open";
+    if (d.active) {
+        error = "the interfaces are running; deactivate them first";
         return false;
     }
+    // A set deactivated is opened again (a new master, a new activation).
+    d.close_all();
     if (!d.system) {
         error = "this build has no ALSA support (libasound was not found at build time)";
         return false;

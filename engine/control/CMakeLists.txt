@@ -19,6 +19,8 @@ add_library(sonora_control STATIC
   src/playback_controller_track_mix.cpp
   src/device_binding.cpp
   src/device_set_host.cpp
+  src/device_set_control.cpp
+  src/multi_device_backend.cpp
   src/closed_take.cpp
   src/orphan_offer.cpp
   src/plugin_hosting.cpp
@@ -560,3 +562,8 @@ add_test(NAME device_binding COMMAND test_device_binding)
 add_executable(test_device_set_host tests/test_device_set_host.cpp)
 target_link_libraries(test_device_set_host PRIVATE sonora_control sonora_backend_fake_devices)
 add_test(NAME device_set_host COMMAND test_device_set_host)
+# S5: the set behind the engine's one AudioBackend, the devices.* commands,
+# the clock pin and the followers' outputs, on the stepped FakeDeviceSet.
+add_executable(test_device_set_runtime tests/test_device_set_runtime.cpp)
+target_link_libraries(test_device_set_runtime PRIVATE sonora_control sonora_backend_fake_devices)
+add_test(NAME device_set_runtime COMMAND test_device_set_runtime)

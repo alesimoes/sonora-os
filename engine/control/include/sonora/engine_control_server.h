@@ -103,6 +103,8 @@ class ActiveFolder;
 class AudioDeviceSwitch;
 class FactoryPresetReader;
 class LtcSyncControl;
+class DeviceSetControl;
+class DeviceSetHost;
 class PlaybackController;
 struct PlanReport;
 class PluginEditors;
@@ -285,6 +287,10 @@ public:
         // SwitchableBackend, outliving the server. Null: audio.device.list and
         // .select are refused and Hello does not announce "audio.device".
         AudioDeviceSwitch* devices = nullptr;
+        // Two or more interfaces at once (ADR-0289): engine/app's host,
+        // outliving the server. Null: devices.* are not installed and Hello
+        // does not announce "audio.device_set".
+        DeviceSetHost* device_set = nullptr;
         // Told, on the control thread, the device id a select moved the
         // stream to, before it is stored as the Preferences device, so the
         // store counts it as running rather than pending a restart.
@@ -930,6 +936,11 @@ private:
     std::unique_ptr<LtcSyncControl> ltc_;
     std::string ltc_event_;
     void install_ltc_sync();
+
+    // The device set (device_set_control.h) and its standing event.
+    std::unique_ptr<DeviceSetControl> device_set_;
+    std::string device_set_event_;
+    void install_device_set();
 };
 
 }  // namespace sonora

@@ -90,6 +90,11 @@ public:
     void process(const backend::AudioBlock& block) noexcept SONORA_RT override;
 
     const InterfaceMap& map() const { return map_; }
+    backend::DeviceSet& devices() { return set_; }
+    const backend::DeviceSet& devices() const { return set_; }
+    // Device index in the set (0 master, k + 1 follower k) of interface
+    // `slot` (map().interfaces() order). Fixed from open().
+    uint32_t device_of(uint32_t slot) const { return device_[slot]; }
     clock_domain::ClockDomain* domain() { return domain_.get(); }
 
     // Control thread. Each interface's latencies in Interface order, with
@@ -122,9 +127,6 @@ public:
 
 private:
     static constexpr uint64_t kNotLost = UINT64_MAX;
-
-    // Device index in the set (0 master, k + 1 follower k) of each slot.
-    uint32_t device_of(uint32_t slot) const { return device_[slot]; }
 
     backend::DeviceSet& set_;
     Session& session_;

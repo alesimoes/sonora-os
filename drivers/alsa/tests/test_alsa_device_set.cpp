@@ -329,6 +329,17 @@ void deactivate_stops_every_thread() {
     CHECK(master.periods.load() == m && follower.periods.load() == f);
     CHECK(set->state(0) == DeviceState::Closed && set->state(1) == DeviceState::Closed);
     CHECK(set->buffer_frames() == 0);
+
+    // Opened again with the roles swapped: the clock master moved.
+    Master master2;
+    Follower follower2;
+    CHECK(set->open(two("serial-a@1-3:1.0", "serial-b@1-4:1.0"), master2, {&follower2}, why));
+    CHECK(set->card_of(0) == "UMC1820_1");
+    CHECK(set->activate(why));
+    CHECK(!set->open(two("serial-a@1-3:1.0", "serial-b@1-4:1.0"), master2, {&follower2}, why));
+    CHECK(wait_for([&] { return master2.periods.load() >= 5 && follower2.periods.load() >= 5; }));
+    CHECK(master.periods.load() == m && follower.periods.load() == f);
+    set->deactivate();
 }
 
 }  // namespace

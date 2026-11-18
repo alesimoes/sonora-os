@@ -40,6 +40,7 @@
 #include "sonora/fake_backend.h"
 #include "sonora/jack_backend.h"
 #include "sonora/machine_latency.h"
+#include "sonora/multi_interface.h"
 #include "sonora/output_names.h"
 #include "sonora/platform/file.h"
 #include "sonora/platform/ipc.h"
@@ -67,6 +68,8 @@ sonora::AlsaBackend::Options g_alsa_options;
 // card itself, no server (ADR-0053).
 std::unique_ptr<AudioBackend> make_backend(const std::string& name) {
     if (name == "alsa") return std::make_unique<sonora::AlsaBackend>(g_alsa_options);
+    // Only lists the interfaces' ports; MultiInterface runs the stream.
+    if (name == "multi") return sonora::make_device_set_probe(sonora::device_set_options(g_alsa_options, 0));
     if (name == "jack") return std::make_unique<sonora::JackBackend>();
     if (name == "fake" || name == "fake:onboard") {
         sonora::FakeBackend::Config cfg = name == "fake"
@@ -741,7 +744,9 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                 "                    18-in UMC1820 with a distinct tone per channel\n"
                 "                    (fake:onboard: 2-in onboard audio instead), or\n"
                 "                    alsa: the card directly, no server, nothing else\n"
-                "                    may hold it (--device names the card by id)\n"
+                "                    may hold it (--device names the card by id), or\n"
+                "                    multi: every USB interface at once, up to 8, on\n"
+                "                    ALSA as one clock (Interface 1 the master)\n"
                 "  --alsa-period N   alsa: frames per period (default 128)\n"
                 "  --alsa-periods N  alsa: periods in the ring (default 2)\n"
                 "  --alsa-rtprio N   alsa: SCHED_FIFO priority (default 70, 0: off)\n"
@@ -819,7 +824,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
 
     // Before anything else is set up: a misspelled backend is a usage error.
     if (!make_backend(backend_name)) {
-        std::fprintf(stderr, "sonora: unknown backend %s (jack, alsa, fake, fake:onboard)\n",
+        std::fprintf(stderr, "sonora: unknown backend %s (jack, alsa, multi, fake, fake:onboard)\n",
                      backend_name.c_str());
         return 2;
     }
@@ -1067,8 +1072,14 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // deactivates, and the callback never outlives what it calls into.
     // The one backend the engine keeps; the stream moves between real ones
     // under it when the operator picks another device (ADR-0248).
-    const auto audio = std::make_unique<sonora::SwitchableBackend>(
-        [backend_name]() { return make_backend(backend_name); });
+    // --backend multi (ADR-0289): outlives `audio`, which drives its host.
+    const std::unique_ptr<sonora::MultiInterface> multi =
+        backend_name == "multi" ? std::make_unique<sonora::MultiInterface>(
+                                      session, sonora::device_set_options(g_alsa_options, cfg.sample_rate))
+                                : nullptr;
+    const auto audio = std::make_unique<sonora::SwitchableBackend>([backend_name, &multi]() {
+        return multi ? multi->backend() : make_backend(backend_name);
+    });
     std::string backend_error;
     // Destroyed before `audio`, so every way out from here bounds the
     // backend's teardown; the explicit deactivate() calls below arm it first
@@ -1225,8 +1236,10 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         return false;
     };
 
+    // Over several interfaces a take waits for every follower's lock.
+    const sonora::MayRecord gated_record = multi ? multi->host().gate_record(may_record) : may_record;
     if (record_seconds > 0.0) {
-        control.may_record = may_record;
+        control.may_record = gated_record;
         sonora::InProcessEngine engine(session, audio.get(), std::move(control));
         const int rc = run_headless(session, *audio, engine, record_seconds, connected,
                                     capture_device, arm_all, arm_tracks);
@@ -1256,7 +1269,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     std::string inputs_missing_said = "(unset)";
     std::string outputs_missing_said;
     bool late_usb_said = false;
-    control.may_record = may_record;
+    control.may_record = gated_record;
     control.housekeeping = [&](sonora::EngineControlServer& server) {
         const auto notice = [&server](sonora::api::EventKind kind, const std::string& text) {
             sonora::api::EngineEvent e;
@@ -1319,6 +1332,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     };
     control.devices = audio.get();
+    control.device_set = multi ? &multi->host() : nullptr;
     // Two 60 s stereo slots at the session rate (ADR-0260 §4).
     control.loop_preview_seconds = sonora::api::kLoopPreviewMaxSeconds;
     // engine.rate.switch (ADR-0270). Only a JACK client runs on a server

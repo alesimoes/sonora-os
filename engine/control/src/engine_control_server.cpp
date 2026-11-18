@@ -24,6 +24,7 @@
 #include "sonora/elastic/library_stretcher.h"
 #include "sonora/factory_preset_reader.h"
 #include "sonora/ltc_sync_control.h"
+#include "sonora/device_set_control.h"
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
 #include "sonora/group_arm.h"
@@ -789,6 +790,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_loop_preview_commands();
     install_rate_commands();
     install_ltc_sync();
+    install_device_set();
     install_graph_commands();
     install_stereo_commands();
     for (const auto& spec : command_catalog()) {
@@ -1461,9 +1463,21 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         case api::EventKind::PluginEditor: break;
         case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
         case api::EventKind::LtcSync: ltc_event_ = bytes; break;
+        case api::EventKind::DeviceSet: device_set_event_ = bytes; break;
         // Not standing (ADR-0260): a client attaching later is sent none.
         case api::EventKind::LoopPreviewEnded: break;
     }
+}
+
+void EngineControlServer::install_device_set() {
+    if (opts_.device_set == nullptr) return;
+    DeviceSetControl::Deps deps;
+    deps.post = [this](const api::EngineEvent& e) { post_event(e); };
+    deps.snapshot = [this]() { return document_->current(); };
+    deps.playback = playback_.get();
+    device_set_ = std::make_unique<DeviceSetControl>(*opts_.device_set, std::move(deps));
+    device_set_->install(registry_);
+    device_set_->announce();
 }
 
 void EngineControlServer::install_ltc_sync() {
@@ -1988,6 +2002,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityBounceSource);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
+    if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
@@ -2015,7 +2030,7 @@ void EngineControlServer::greet(ClientId id) {
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
           &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
-          &ltc_event_}) {
+          &ltc_event_, &device_set_event_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);
@@ -3756,6 +3771,7 @@ void EngineControlServer::tick() {
     follow_latency();
     follow_reported_latency();
     if (ltc_) ltc_->follow(steady_ms_now());
+    if (device_set_) device_set_->follow(steady_ms_now());
     if (loop_preview_) {
         loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
     }
