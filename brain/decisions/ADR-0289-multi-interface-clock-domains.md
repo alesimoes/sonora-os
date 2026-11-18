@@ -162,6 +162,38 @@ corrects drift today.
   opens with input none, keeps its `input_unit`, and is rebound when the
   unit returns) or Stop, the same pattern as missing media.
 
+### 4.1 As built (S4)
+
+- `engine/control` `InterfaceMap` (`device_binding.h`) numbers the units
+  present by key ("Interface N") and lays their channels end to end: the
+  session's flat input and output lists are "Input/Output 1..N",
+  Interface 1's first, whichever unit is the master. A track's
+  `{input_unit, input}` resolves to that flat number in
+  `PlaybackController` (`set_interfaces()`, used by `apply_mix()` and every
+  plan); an absent unit gives `kUnboundInput`, so the track neither captures
+  nor monitors, keeps its `input_unit`, and binds again under the next map
+  that holds the unit. `bind_tracks()` and `missing_interface_notice()` are
+  the engine half of the Skip/Stop dialog (S6 shows them);
+  `unbound_arm_refusal()` refuses arming such a track.
+- `DeviceSetHost` (`device_set_host.h`) is the master's ProcessCallback: the
+  clock domain first, then one flat block to `Session::process()`. A
+  follower the set reports Gone reads silence from that period, the take
+  runs on and is kept, and `poll()` reports the interface and frame once.
+  The master gone (`fatal()`): `poll()` reports it and
+  `stop_after_master_loss()` stops the transport, closing every take, as
+  ADR-0007's DeviceGone does for one device. `arm_refusal()` (via
+  `gate_record()` / `gate_arm()`) refuses a take or an arm until every
+  follower is Locked or Pinned, naming the interface. `align()` feeds
+  `align_devices()` the measured or reported latencies and the domain's,
+  sets the session's input latency to the shared round trip and hands
+  `PlaybackController::set_devices()` the device pads.
+- Output binding stays per interface span (no per-track output unit): a
+  track's output is a bus or the Main, and hardware outputs are numbered
+  globally from the map. No session, window or protocol format changed.
+- Not yet: follower outputs (the session writes them to scratch until S5's
+  output path), the real DeviceSet and `engine/app` wiring (S5), the dialog,
+  banner and pickers (S6).
+
 ### 5. The contract (`audio_device_set.h`)
 
 - `DeviceSet::enumerate()` (numbered by `number_devices()`),
