@@ -573,6 +573,13 @@ set_tests_properties(ui_track_selection PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=
 add_executable(test_ui_group_list tests/test_group_list.cpp)
 target_link_libraries(test_ui_group_list PRIVATE sonora_ui_qt)
 add_test(NAME ui_group_list COMMAND test_ui_group_list)
+# Managing groups from Edit and Mix (ADR-0287): Edit Group, Show Only, the
+# chips on strips and headers, a ride on a track in two groups.
+add_executable(test_ui_group_manage tests/test_group_manage.cpp)
+target_include_directories(test_ui_group_manage PRIVATE src)
+target_link_libraries(test_ui_group_manage PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_group_manage COMMAND test_ui_group_manage)
+set_tests_properties(ui_group_manage PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Window configurations (ui.workflow.windows): the numbered slots, their file,
 # Store and Recall in the real QML, and an empty slot refused and held.
 add_executable(test_ui_window_layouts tests/test_window_layouts.cpp)
