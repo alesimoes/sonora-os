@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "sonora/clock_domain/follower_output.h"
+
 namespace sonora::clock_domain {
 
 namespace {
@@ -24,10 +26,13 @@ FollowerRing::FollowerRing(uint32_t channels, uint32_t max_period, uint32_t ring
       zeros_(static_cast<std::size_t>(max_period_) * channels_, 0.0f) {}
 
 void FollowerRing::transfer(const backend::AudioBlock& block) noexcept {
-    // Follower outputs are not carried yet (playback direction is a later
-    // slice); the contract still wants every output frame written.
-    for (uint32_t c = 0; c < block.output_count; ++c) {
-        if (block.outputs[c] != nullptr) std::fill(block.outputs[c], block.outputs[c] + block.nframes, 0.0f);
+    if (output_ != nullptr) {
+        output_->render(block);
+    } else {
+        // The contract still wants every output frame written.
+        for (uint32_t c = 0; c < block.output_count; ++c) {
+            if (block.outputs[c] != nullptr) std::fill(block.outputs[c], block.outputs[c] + block.nframes, 0.0f);
+        }
     }
     if (started_ && block.frame_time > next_time_) fill_gap(block.frame_time - next_time_);
     // The contract's counter never decreases; one that does is a device

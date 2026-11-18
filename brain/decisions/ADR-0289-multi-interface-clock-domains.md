@@ -284,3 +284,49 @@ Asked after the S2 real-time audit and the S4 report; no new ADR number.
   shows the text notice in `refused` as before. Peers of different protocol
   versions are refused at Hello as for every bump. Runtime only: no state
   layout, session or window format change.
+
+## Amendment (2026-11-18): the real backend, as built (S5)
+
+- **Route for the real set: ALSA directly, until R1 says otherwise.**
+  `drivers/alsa` `AlsaDeviceSet` opens every USB interface as its own mmap
+  duplex on its own SCHED_FIFO thread (`src/alsa_set_stream.cpp`), so each
+  runs on its own hardware clock. A JACK/PipeWire client per unit would run
+  on the graph's one driver, which resamples the other units with a delay
+  we are not told (route A by the back door); whether PipeWire can give each
+  unit its own driver is the open row of "Unverified", measured on the
+  owner's hardware. Like `AlsaBackend` (ADR-0053) it needs the cards free.
+- Units are keyed by `alsa_card_unit()` with its separator written `@`
+  (`printable_unit_key()`): the wire writes a control byte as a space and
+  could not name the unit back. Two cards with one key are both left out
+  (neither could be named); a card with no key is left out; at most eight,
+  by key. `open()` refuses, naming the interface, a card that grants another
+  rate or another period than the master; a deactivated set opens again
+  (that is how `devices.set_master` moves the master).
+- **Follower outputs** (`engine/clock_domain` `FollowerOutput`): the master
+  pushes the session's outputs for a follower into an SPSC ring; the
+  follower's thread renders them through the same 32-tap resampler at the
+  inverse of the input servo's ratio, so one clock estimate steers both
+  directions. Same prefill as the input, so `domain_frames` covers both. No
+  servo of its own: a trim on this ring's fill was tried and walked the
+  delay by frames, because the callback phase makes that fill a poor
+  measure; a fill two periods off where it settled is recentred, counted.
+  Pinned (ADR-0125): ratio exactly 1, a bit-exact copy (tested).
+- **The ADR-0125 pin**: `DeviceSetHost::apply_clocks()` takes each
+  interface's `DeviceClock` (external, source, locked) and pins a follower
+  exactly when it and the master report the same external source, both
+  locked (`shares_clock()`, `device_clock_pin.h`). Nothing feeds it on a
+  real machine yet: there is no libasound `ClockMixer` behind
+  `AlsaClockControl`, so until one lands every follower is resampled, which
+  is correct on a shared clock too, only not bit-transparent.
+- **Engine wiring**: `engine/app` `--backend multi` (`MultiInterface`)
+  builds the set and a `DeviceSetHost`; `MultiDeviceBackend` is the one
+  `AudioBackend` the engine drives, reporting every interface as ports of
+  one device, "Interfaces", numbered globally, so the single-device paths
+  (`select_device()`, output names) see one device. The arm gate wraps the
+  engine's `may_record`. `DeviceSetControl` (server control thread) answers
+  `devices.list`, `devices.set_master` (refused while a take records),
+  keeps the DeviceSet event standing, fills `unassigned` from
+  `bind_tracks()` and `lost` from `poll()`, and posts each loss as a held
+  notice. `devices.measure_latency` is refused with its reason: per-unit
+  loopback and `interfaces.json` are not built yet. The default backends
+  (jack, alsa, fake) are byte-for-byte as they were.

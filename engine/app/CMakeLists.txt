@@ -1,7 +1,7 @@
 add_executable(sonora-engine
   src/main.cpp src/exit_watchdog.cpp
   src/device_policy.cpp src/plugin_paths.cpp src/settings_flags.cpp
-  src/rate_switch.cpp src/server_rate.cpp)
+  src/rate_switch.cpp src/server_rate.cpp src/multi_interface.cpp src/usage.cpp)
 target_include_directories(sonora-engine PRIVATE include)
 # Headless since M7: interfaces connect on the control socket. Nothing of
 # ui/ is linked. On a terminal the engine starts sonora-tui, a separate

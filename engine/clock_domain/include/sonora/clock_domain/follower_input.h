@@ -44,6 +44,9 @@ public:
 
     // Handed to DeviceSet::open for this follower.
     backend::DeviceStream& stream() noexcept { return ring_; }
+    // Control thread, before stream() is handed out: the playback half its
+    // device thread renders (FollowerOutput).
+    void attach_output(FollowerOutput* output) noexcept { ring_.set_output(output); }
 
     // Control thread, any time: the follower and the master share a clock
     // (ADR-0125), so the ratio is held at exactly 1 and the stream is a

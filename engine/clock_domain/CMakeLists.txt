@@ -7,6 +7,7 @@ add_library(sonora_clock_domain STATIC
   src/sinc_resampler.cpp
   src/drift_servo.cpp
   src/follower_input.cpp
+  src/follower_output.cpp
   src/clock_domain.cpp
 )
 target_include_directories(sonora_clock_domain PUBLIC include)
@@ -15,7 +16,7 @@ target_link_libraries(sonora_clock_domain PUBLIC sonora_backend_api sonora_base)
 target_link_libraries(sonora_clock_domain PRIVATE sonora_dsp)
 
 # On the FakeDeviceSet, stepped by frames: no thread, no clock.
-foreach(t drift lock xrun hardening saturation)
+foreach(t drift lock xrun hardening saturation output)
   add_executable(test_clock_domain_${t} tests/test_${t}.cpp)
   target_link_libraries(test_clock_domain_${t} PRIVATE sonora_clock_domain sonora_backend_fake_devices)
   add_test(NAME clock_domain_${t} COMMAND test_clock_domain_${t})

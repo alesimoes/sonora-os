@@ -13,7 +13,8 @@ else()
   set(SONORA_ALSA_SYSTEM src/alsa_system_stub.cpp)
 endif()
 
-add_library(sonora_backend_alsa STATIC src/alsa_backend.cpp ${SONORA_ALSA_SYSTEM})
+add_library(sonora_backend_alsa STATIC src/alsa_backend.cpp src/alsa_device_set.cpp
+  src/alsa_set_stream.cpp ${SONORA_ALSA_SYSTEM})
 target_include_directories(sonora_backend_alsa PUBLIC include)
 target_link_libraries(sonora_backend_alsa
   PUBLIC sonora_backend_api sonora_base
@@ -44,6 +45,19 @@ set_tests_properties(alsa_backend PROPERTIES TIMEOUT 120)
 if(ALSA_FOUND)
   add_executable(sonora-alsa-passthrough tests/alsa_passthrough.cpp)
   target_link_libraries(sonora-alsa-passthrough PRIVATE sonora_backend_alsa Threads::Threads)
+  # Measurement R1 of drivers.multi_interface: two real interfaces' drift
+  # and callback jitter through AlsaDeviceSet (tools/mi-measure.sh runs it).
+  add_executable(sonora-alsa-set-drift tests/alsa_set_drift.cpp)
+  target_link_libraries(sonora-alsa-set-drift PRIVATE sonora_backend_alsa Threads::Threads)
 endif()
+
+# The device set (ADR-0289, plan drivers.multi_interface S5) on fake cards:
+# real threads, one per interface, gated on each other's progress, never on
+# time. Run it under TSan too.
+add_executable(test_alsa_device_set tests/test_alsa_device_set.cpp)
+target_include_directories(test_alsa_device_set PRIVATE testing)
+target_link_libraries(test_alsa_device_set PRIVATE sonora_backend_alsa Threads::Threads)
+add_test(NAME alsa_device_set COMMAND test_alsa_device_set)
+set_tests_properties(alsa_device_set PROPERTIES TIMEOUT 120)
 
 add_subdirectory(../clock clock)
