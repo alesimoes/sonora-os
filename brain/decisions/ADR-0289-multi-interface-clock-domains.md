@@ -254,3 +254,33 @@ the control thread's.
 | PipeWire lets each unit be its own driver node | Researcher: node driver assignment, `node.group`, `node.lock-rate`; confirm on the image |
 | ADR-0019 loopback per unit is within 1 sample | Loopback cable per unit, 10 runs |
 | 32-tap resampler, 18 ch x 2 directions at 48 kHz, under 3 % of one core | Benchmark on the fake (CI) |
+
+## Amendment (2026-11-18): real-time marks and the unassigned/lost lists
+
+Asked after the S2 real-time audit and the S4 report; no new ADR number.
+
+- **Real-time marks.** `DeviceSet::frames()`, `xruns()` and `state()` are
+  `SONORA_RT` (`[[clang::nonblocking]]`): the master's `process()` path
+  (`ClockDomain::process()`, `DeviceSetHost::process()`) calls them. The
+  contract still promises lock-free atomics, no lock, no allocation; every
+  implementation (`FakeDeviceSet`, the clock domain's scripted test set, S5's
+  real backend) carries the mark, so clang's `-Wfunction-effects` checks
+  them. `SincResampler::consumed()` and its inline siblings are marked too
+  (RTSan flagged `consumed()` on main).
+- **Wire, protocol 102.** S4 could carry the missing-interface and loss
+  notices only as text in `DeviceSetReport::refused`. The report now has two
+  bounded lists: `unassigned` (`{display_index or 0 when the unit is
+  absent, unit_key, track ids}`, at most `kMaxInterfaces` units of
+  `kMaxUnassignedTracks` = 1024 ids) for S6's Skip/Stop dialog and the
+  per-track marks, and `lost` (`{display_index, master, frame}`, at most
+  `kMaxInterfaces`) for the held "Interface N lost at <time>" banner, the
+  time formatted by the interface from the frame. On the text they follow
+  the interface lines after an empty line, tagged `unassigned` / `lost`;
+  with both empty the text is 101's byte for byte.
+- **Not on the audio thread.** The lists are built on the control thread
+  from `bind_tracks()` and `DeviceSetHost::poll()`, which already copy out
+  of preallocated atomics; nothing new runs in `process()`.
+- **Old behaviour.** A 101 engine never writes the lists; the interface then
+  shows the text notice in `refused` as before. Peers of different protocol
+  versions are refused at Hello as for every bump. Runtime only: no state
+  layout, session or window format change.

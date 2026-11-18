@@ -329,7 +329,13 @@ namespace sonora::api {
 //   InterfaceState; the operation codec's TrackMix carries "input_unit"
 //   (window format 26, session format 32). A peer of another version is
 //   refused at Hello.
-constexpr uint32_t kProtocolVersion = 101;
+// 102 (ADR-0289 amendment of 2026-11-18): the DeviceSet event's text may end
+//   with an empty line then "unassigned" lines (tracks whose interface is
+//   missing, by unit) and "lost" lines (an interface gone and the frame),
+//   api/device_set.h. A 101 engine never writes them; with both lists empty
+//   the text is 101's byte for byte. Runtime only: no state layout, session
+//   or window format change. A peer of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 102;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

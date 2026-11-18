@@ -487,7 +487,8 @@ void version_check() {
     // 99: overlapping groups (ADR-0287).
     // 100: session.consolidate tracks= (ADR-0288).
     // 101: devices.*, EventKind::DeviceSet, TrackMix input_unit (ADR-0289).
-    CHECK(kProtocolVersion == 101);
+    // 102: DeviceSet unassigned and lost lines (ADR-0289 amendment).
+    CHECK(kProtocolVersion == 102);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

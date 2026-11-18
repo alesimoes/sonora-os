@@ -27,11 +27,11 @@ public:
     uint32_t device_count() const override { return 2; }
     uint32_t sample_rate() const override { return rig::kRate; }
     uint32_t buffer_frames() const override { return buffer_frames_; }
-    uint64_t frames(uint32_t device) const noexcept override {
+    uint64_t frames(uint32_t device) const noexcept SONORA_RT override {
         return device < 2 ? frames_[device].load(std::memory_order_acquire) : 0;
     }
-    uint32_t xruns(uint32_t) const noexcept override { return 0; }
-    sonora::backend::DeviceState state(uint32_t device) const noexcept override {
+    uint32_t xruns(uint32_t) const noexcept SONORA_RT override { return 0; }
+    sonora::backend::DeviceState state(uint32_t device) const noexcept SONORA_RT override {
         return device < 2 ? state_[device] : sonora::backend::DeviceState::Closed;
     }
     bool fatal() const override { return false; }

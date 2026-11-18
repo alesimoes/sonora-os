@@ -175,13 +175,14 @@ public:
     // The period, in frames, every device runs; 0 before the first.
     virtual uint32_t buffer_frames() const = 0;
 
-    // Per device, any thread, the audio thread included: atomics, no lock,
-    // no allocation. An index past device_count() reads 0 / Closed.
+    // Per device, any thread, the audio thread included: lock-free atomics,
+    // no lock, no allocation, no system call (SONORA_RT, ADR-0289
+    // amendment 2026-11-18). An index past device_count() reads 0 / Closed.
     // The device's own frame clock since activate(): the hardware's count,
     // which drifts against the master's. The engine's drift servo reads it.
-    virtual uint64_t frames(uint32_t device) const noexcept = 0;
-    virtual uint32_t xruns(uint32_t device) const noexcept = 0;
-    virtual DeviceState state(uint32_t device) const noexcept = 0;
+    virtual uint64_t frames(uint32_t device) const noexcept SONORA_RT = 0;
+    virtual uint32_t xruns(uint32_t device) const noexcept SONORA_RT = 0;
+    virtual DeviceState state(uint32_t device) const noexcept SONORA_RT = 0;
 
     // The master gone, or the set unable to go on. Followers going never
     // make it fatal: their state() says Gone and the take goes on.
