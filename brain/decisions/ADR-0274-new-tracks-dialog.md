@@ -79,3 +79,17 @@ the + under the last row, Create and Cancel bottom right; the Input column is
 read-only and shows where the row's first track lands (`In 4`, `In 7-8`).
 Rendered offscreen at 100% and 200% scale, nothing wraps or overlaps. The
 Output field cycles with a click, Space or the arrows.
+
+## Amendment (owner, 2026-11-17: "it doesn't let me select the input")
+The Input column is no longer read-only. Every row opens the shared
+`InputPicker` (`openFor()`): numbers only, a stereo row lists pairs
+(`In 1-2`), and "Auto" goes back to the next free inputs, shown lighter and
+italic. A picked row reserves its channels and the auto rows fill around them.
+The spec row gains a sixth field, `auto` or `i<first>`; an old five-field row
+is auto. The Output column uses the sectioned list of ADR-0265 (Output, Bus,
+Main; numbers only) and an Aux Input can be routed too; its input is its own
+bus, shown as `Bus N`. An invalid row (count, an input range past the
+device's inputs, a device input on an aux) shows its reason inline and Create
+stays disabled. Keys: Tab walks the fields, Space or Down opens the chooser,
+Esc closes the chooser and then the dialog, Return creates, + and - add and
+remove a row. No contract or model change.
