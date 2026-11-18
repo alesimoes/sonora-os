@@ -77,9 +77,11 @@ matches what Sonora installed. A file you edited is left alone.
 Neither command removes your `audio` group membership or any session or take
 data you recorded.
 
-Installed with install.sh: the installer does not yet provide an uninstall
-option in this version. Remove the installed files by hand under the prefix you
-used (`bin/sonora`, `bin/sonora-engine`, `bin/sonora-ui`, `bin/sonora-ctl`,
-`lib/sonora/`, `share/sonora/`, `share/applications/org.sonora.Sonora.desktop`,
-`share/icons/hicolor/scalable/apps/org.sonora.Sonora.svg`), and delete
-`/etc/security/limits.d/95-sonora-audio.conf` if you do not want the limits.
+Installed with install.sh:
+
+    sudo ./install.sh --uninstall          # removes the files under the prefix
+    sudo ./install.sh --uninstall --purge  # also removes the limits file
+
+Pass the same `--prefix` you installed with. `--purge` leaves the limits file
+alone when you edited it, and neither option touches your `audio` group
+membership or your sessions.

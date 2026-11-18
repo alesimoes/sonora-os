@@ -39,8 +39,12 @@ test -x /usr/bin/sonora || bad "launcher missing"
 test -x /usr/bin/sonora-engine || bad "engine missing"
 id -nG tester | tr ' ' '\n' | grep -qx audio || bad "tester not in audio"
 cmp -s "$LIM" /usr/share/sonora/audio-stack/limits-audio.conf || bad "limits file differs from the shipped source"
-sonora-engine --version >/dev/null || bad "sonora-engine --version failed"
-if command -v lintian >/dev/null; then lintian ./sonora.deb || true; fi
+# The engine has no --version flag: a missing shared library is the failure
+# an install must not leave. (Lintian runs in the CI build job, `--fail-on error`.)
+if ldd /usr/bin/sonora-engine | grep -q "not found"; then
+  ldd /usr/bin/sonora-engine | grep "not found" >&2
+  bad "sonora-engine has unresolved libraries"
+fi
 apt-get purge -y -qq sonora
 test ! -e "$LIM" || bad "limits file survived purge"
 test -d /home/tester || bad "purge touched /home/tester"
