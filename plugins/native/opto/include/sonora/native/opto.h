@@ -71,6 +71,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_opto();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* opto_response() noexcept;
 
 namespace opto {
 enum : std::uint32_t {

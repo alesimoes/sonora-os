@@ -48,6 +48,30 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor alarmSurface READ alarmSurface CONSTANT)
     Q_PROPERTY(QColor playhead READ playhead CONSTANT)
     Q_PROPERTY(QColor bypass READ bypass CONSTANT)
+    Q_PROPERTY(QColor graphWell READ graphWell CONSTANT)
+    Q_PROPERTY(QColor graphBorder READ graphBorder CONSTANT)
+    Q_PROPERTY(QColor graphGridMinor READ graphGridMinor CONSTANT)
+    Q_PROPERTY(QColor graphGridMajor READ graphGridMajor CONSTANT)
+    Q_PROPERTY(QColor graphZero READ graphZero CONSTANT)
+    Q_PROPERTY(QColor graphAxisText READ graphAxisText CONSTANT)
+    Q_PROPERTY(QColor graphText READ graphText CONSTANT)
+    Q_PROPERTY(QColor graphCurveSum READ graphCurveSum CONSTANT)
+    Q_PROPERTY(QColor graphPreFill READ graphPreFill CONSTANT)
+    Q_PROPERTY(QColor graphPostLine READ graphPostLine CONSTANT)
+    Q_PROPERTY(QColor graphLevel READ graphLevel CONSTANT)
+    Q_PROPERTY(QColor graphThreshold READ graphThreshold CONSTANT)
+    Q_PROPERTY(QColor graphBypass READ graphBypass CONSTANT)
+    Q_PROPERTY(QColor graphPeak READ graphPeak CONSTANT)
+    Q_PROPERTY(QColor graphNodeFace READ graphNodeFace CONSTANT)
+    Q_PROPERTY(QColor graphStale READ graphStale CONSTANT)
+    Q_PROPERTY(QColor graphBand0 READ graphBand0 CONSTANT)
+    Q_PROPERTY(QColor graphBand1 READ graphBand1 CONSTANT)
+    Q_PROPERTY(QColor graphBand2 READ graphBand2 CONSTANT)
+    Q_PROPERTY(QColor graphBand3 READ graphBand3 CONSTANT)
+    Q_PROPERTY(QColor graphBand4 READ graphBand4 CONSTANT)
+    Q_PROPERTY(QColor graphBand5 READ graphBand5 CONSTANT)
+    Q_PROPERTY(QColor graphBand6 READ graphBand6 CONSTANT)
+    Q_PROPERTY(QColor graphBand7 READ graphBand7 CONSTANT)
     Q_PROPERTY(int insertSlotHeight READ insertSlotHeight CONSTANT)
     Q_PROPERTY(int stripNarrow READ stripNarrow CONSTANT)
     Q_PROPERTY(int stripRegular READ stripRegular CONSTANT)
@@ -111,6 +135,30 @@ public:
     QColor alarmSurface() const { return QColor::fromRgba(theme::kAlarmSurface); }
     QColor playhead() const { return QColor::fromRgba(theme::kPlayhead); }
     QColor bypass() const { return QColor::fromRgba(theme::kBypass); }
+    QColor graphWell() const { return QColor::fromRgba(theme::kGraphWell); }
+    QColor graphBorder() const { return QColor::fromRgba(theme::kGraphBorder); }
+    QColor graphGridMinor() const { return QColor::fromRgba(theme::kGraphGridMinor); }
+    QColor graphGridMajor() const { return QColor::fromRgba(theme::kGraphGridMajor); }
+    QColor graphZero() const { return QColor::fromRgba(theme::kGraphZero); }
+    QColor graphAxisText() const { return QColor::fromRgba(theme::kGraphAxisText); }
+    QColor graphText() const { return QColor::fromRgba(theme::kGraphText); }
+    QColor graphCurveSum() const { return QColor::fromRgba(theme::kGraphCurveSum); }
+    QColor graphPreFill() const { return QColor::fromRgba(theme::kGraphPreFill); }
+    QColor graphPostLine() const { return QColor::fromRgba(theme::kGraphPostLine); }
+    QColor graphLevel() const { return QColor::fromRgba(theme::kGraphLevel); }
+    QColor graphThreshold() const { return QColor::fromRgba(theme::kGraphThreshold); }
+    QColor graphBypass() const { return QColor::fromRgba(theme::kGraphBypass); }
+    QColor graphPeak() const { return QColor::fromRgba(theme::kGraphPeak); }
+    QColor graphNodeFace() const { return QColor::fromRgba(theme::kGraphNodeFace); }
+    QColor graphStale() const { return QColor::fromRgba(theme::kGraphStale); }
+    QColor graphBand0() const { return QColor::fromRgba(theme::kGraphBands[0]); }
+    QColor graphBand1() const { return QColor::fromRgba(theme::kGraphBands[1]); }
+    QColor graphBand2() const { return QColor::fromRgba(theme::kGraphBands[2]); }
+    QColor graphBand3() const { return QColor::fromRgba(theme::kGraphBands[3]); }
+    QColor graphBand4() const { return QColor::fromRgba(theme::kGraphBands[4]); }
+    QColor graphBand5() const { return QColor::fromRgba(theme::kGraphBands[5]); }
+    QColor graphBand6() const { return QColor::fromRgba(theme::kGraphBands[6]); }
+    QColor graphBand7() const { return QColor::fromRgba(theme::kGraphBands[7]); }
     QColor kindAudio() const { return QColor::fromRgba(theme::kKindAudio); }
     QColor kindAux() const { return QColor::fromRgba(theme::kKindAux); }
     QColor kindBus() const { return QColor::fromRgba(theme::kKindBus); }

@@ -84,14 +84,26 @@ public:
         block_->set_meter(slot, value);
     }
     // `points` samples of PluginCurveInfo `index`, at most kMaxCurvePoints.
+    // Dropped, and counted in curve_violations(), when the processor has a
+    // ResponseModel: the host's publish_response() is then the one writer
+    // (ADR-0272 §2), and a processor that still writes from process() is
+    // caught by the tests instead of racing it.
     void curve(std::uint32_t index, const float* points, std::uint32_t count) noexcept SONORA_RT {
+        if (host_owns_curves_) {
+            curve_violations_.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
         block_->set_curve(index, points, count);
     }
-
-    // The graph's drag handles (ADR-0272), published with the curves by
-    // their one writer; at most plugin::kMaxTelemetryNodes.
-    void nodes(const plugin::TelemetryNode* in, std::uint32_t count) noexcept SONORA_RT {
-        block_->set_nodes(in, count);
+    // The control thread's write, the one writer when a ResponseModel exists.
+    // count 0 clears the curve.
+    void host_curve(std::uint32_t index, const float* points, std::uint32_t count) noexcept {
+        block_->set_curve(index, points, count);
+    }
+    // ProcessorBase::prepare sets it from Processor::response().
+    void set_host_owns_curves(bool owns) noexcept { host_owns_curves_ = owns; }
+    std::uint32_t curve_violations() const noexcept {
+        return curve_violations_.load(std::memory_order_relaxed);
     }
 
     // The spectrum tap (ADR-0272 decision 4). A processor whose
@@ -116,6 +128,12 @@ public:
     }
     const plugin::TelemetryBlock& block() const noexcept { return *block_; }
 
+    // The graph's drag handles (ADR-0272), published with the curves by
+    // their one writer; at most plugin::kMaxTelemetryNodes.
+    void nodes(const plugin::TelemetryNode* in, std::uint32_t count) noexcept SONORA_RT {
+        block_->set_nodes(in, count);
+    }
+
     // How many non-finite values were replaced since the block was made.
     std::uint32_t rejected() const noexcept {
         return block_->rejected.load(std::memory_order_relaxed);
@@ -124,6 +142,8 @@ public:
     bool read(plugin::TelemetrySnapshot& out) const noexcept { return block_->read(out); }
 
 private:
+    bool host_owns_curves_ = false;
+    std::atomic<std::uint32_t> curve_violations_{0};
     static constexpr std::size_t kPending = 8;
     static std::atomic<Telemetry*>* pending() noexcept {
         static std::atomic<Telemetry*> slots[kPending] = {};

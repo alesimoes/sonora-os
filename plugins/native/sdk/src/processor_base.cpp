@@ -44,6 +44,9 @@ bool ProcessorBase::prepare(double sample_rate, std::uint32_t max_frames, std::u
         channels > desc_.max_channels) {
         return false;
     }
+    // One writer per curve (ADR-0272 §2): a model means the host writes them.
+    telemetry_.set_host_owns_curves(response() != nullptr);
+    spectrum_ = response() != nullptr && response()->spectrum();
     rate_ = sample_rate;
     max_frames_ = max_frames;
     channels_ = channels;
@@ -213,6 +216,16 @@ void ProcessorBase::process(const AudioBuffers& io, const ParamEvent* events,
             }
         }
 
+        // The spectrum tap (ADR-0272 §4): the sanitised input, before any
+        // processing; one relaxed load when no editor shows it.
+        const bool tap = spectrum_ && telemetry_.spectrum_wanted();
+        if (tap) {
+            const float* pre[kSpectrumChannels];
+            const std::uint32_t n = channels_ < kSpectrumChannels ? channels_ : kSpectrumChannels;
+            for (std::uint32_t c = 0; c < n; ++c) pre[c] = &in_buf_[static_cast<std::size_t>(c) * max_frames_];
+            telemetry_.spectrum_pre(pre, n, chunk);
+        }
+
         // Render and mix between events, so each change (bypass included)
         // lands on its sample. Bypass mixes the wet against the dry signal
         // delayed by the latency, so the timing never moves when it toggles.
@@ -255,6 +268,12 @@ void ProcessorBase::process(const AudioBuffers& io, const ParamEvent* events,
                     if (a > peak_out_) peak_out_ = a;
                 }
             }
+        }
+        if (tap) {
+            const float* post[kSpectrumChannels];
+            const std::uint32_t n = channels_ < kSpectrumChannels ? channels_ : kSpectrumChannels;
+            for (std::uint32_t c = 0; c < n; ++c) post[c] = io.out[c] + done;
+            telemetry_.spectrum_post(post, n, chunk);
         }
         done += chunk;
     }

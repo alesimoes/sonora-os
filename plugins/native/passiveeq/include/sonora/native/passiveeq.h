@@ -35,6 +35,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_passiveeq();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* passiveeq_response() noexcept;
 
 namespace passiveeq {
 enum : std::uint32_t {

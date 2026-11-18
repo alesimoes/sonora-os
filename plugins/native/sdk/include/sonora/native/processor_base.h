@@ -156,6 +156,9 @@ private:
     bool publishing_ = false;
     std::uint32_t in_slot_ = kNoSlot, out_slot_ = kNoSlot;
     float peak_in_ = 0.0f, peak_out_ = 0.0f;
+    // True when the ResponseModel declares a spectrum (set in prepare()).
+    static constexpr std::uint32_t kSpectrumChannels = 8;
+    bool spectrum_ = false;
 };
 
 }  // namespace sonora::native

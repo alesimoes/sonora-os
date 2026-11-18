@@ -127,6 +127,28 @@ constexpr uint32_t kMeterOverOff = 0xff2b3036;
 constexpr uint32_t kMeterOverOn = 0xffff3b3b;
 constexpr uint32_t kMeterMark = 0xff4a525b;
 
+// --- response graphs (docs/design/response-graphs.md section 2, dark) ---
+// Where the spec says "= token" the value is that token; the alpha ones are
+// the spec's 18 % and 70 %. Light values wait for a light theme.
+constexpr uint32_t kGraphWell = kSunken;
+constexpr uint32_t kGraphBorder = kBorderStrong;
+constexpr uint32_t kGraphGridMinor = 0xff1c2026;
+constexpr uint32_t kGraphGridMajor = kBorderSubtle;
+constexpr uint32_t kGraphZero = 0xff5b636d;
+constexpr uint32_t kGraphAxisText = kTextSecondary;
+constexpr uint32_t kGraphText = kText;
+constexpr uint32_t kGraphCurveSum = kAccent;
+constexpr uint32_t kGraphPreFill = 0x2ea3abb5;
+constexpr uint32_t kGraphPostLine = 0xb3e8ebef;
+constexpr uint32_t kGraphLevel = kInput;
+constexpr uint32_t kGraphThreshold = kCaution;
+constexpr uint32_t kGraphBypass = kBypass;
+constexpr uint32_t kGraphPeak = kCaution;
+constexpr uint32_t kGraphNodeFace = kPanel;
+constexpr uint32_t kGraphStale = kCaution;
+// Band 1..8: curve, node ring and number; never the only mark of a band.
+constexpr uint32_t kGraphBands[8] = {0xff7ec8f2, 0xff4cc38a, 0xffb8dc64, 0xffe8b04b, 0xfff08a5d, 0xffff7a90, 0xffd9a2f0, 0xff9d9df5};
+
 // --- spacing: a 4 px grid ---
 constexpr int kSpace1 = 4;
 constexpr int kSpace2 = 8;

@@ -986,7 +986,10 @@ int qml() {
     CHECK(gr_bar != nullptr && !gr_bar->isVisible() && !gr_bar->property("valid").toBool());
     CHECK(no_data != nullptr && no_data->isVisible());
     CHECK(named(root, QStringLiteral("insertPanelRemove")) != nullptr);
-    CHECK(curve != nullptr && curve->isVisible() && curve->property("points").toList().isEmpty());
+    // The shared transfer graph replaces the plain curve of the same plugin (ADR-0272).
+    QQuickItem* transfer = named(root, QStringLiteral("transferCurve"));
+    CHECK(curve != nullptr && !curve->isVisible() && curve->property("points").toList().isEmpty());
+    CHECK(transfer != nullptr && transfer->isVisible());
     api::PluginTelemetry frame;
     frame.sequence = 1;
     frame.meter_mask = 0b111;
@@ -995,9 +998,11 @@ int qml() {
     CHECK(r.fake.script_plugin_telemetry(comp, frame));
     r.settle();
     QTest::qWait(30);
-    CHECK(gr_bar->isVisible() && !no_data->isVisible());
-    CHECK(gr_bar->property("valid").toBool() && std::fabs(gr_bar->property("fraction").toReal() - 9.0 / 24.0) < 1e-3 &&
-          gr_bar->property("valueText").toString() == QStringLiteral("9.0 dB"));
+    // The dynamics graph carries the gain reduction in its own meter (ADR-0272).
+    QQuickItem* gr_meter = named(root, QStringLiteral("grMeter"));
+    CHECK(!gr_bar->isVisible() && !no_data->isVisible());
+    CHECK(gr_meter != nullptr && gr_meter->isVisible() && gr_meter->property("valid").toBool() &&
+          std::fabs(gr_meter->property("value").toReal() - 9.0) < 1e-3);
     CHECK(curve->property("points").toList().size() == 128);
     // A/B compare is in the header: a click plays the other set.
     QQuickItem* ab = named(root, QStringLiteral("insertPanelCompare"));

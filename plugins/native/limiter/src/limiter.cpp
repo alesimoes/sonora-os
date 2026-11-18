@@ -46,20 +46,23 @@ const Descriptor kDesc = {"org.sonora.limiter", "Sonora Limiter", "Dynamics", 1,
 // look-ahead stage or the true-peak guard took since the last frame.
 constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
 const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+// Written by the host's control thread from the ResponseModel, not process().
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
 const ParamHint kHints[] = {
-    {"input", "Level", Widget::Knob, nullptr},
-    {"ceiling", "Level", Widget::Knob, nullptr},
+    {"input", "Level", Widget::Knob, "transfer"},
+    {"ceiling", "Level", Widget::Knob, "transfer"},
     {"release", "Timing", Widget::Knob, nullptr},
     {"lookahead", "Timing", Widget::Knob, nullptr},
     {"true_peak", "Detection", Widget::Switch, nullptr},
     {"link", "Detection", Widget::Choice, nullptr},
 };
-const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, nullptr, 0};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
 
 class Limiter final : public ProcessorBase {
 public:
     Limiter() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
     const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return limiter_response(); }
 
 protected:
     void on_publish(Telemetry& t) noexcept override {

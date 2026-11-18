@@ -946,6 +946,12 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityPluginEditor) != caps.end();
         });
+    inserts.setGraphLink(
+        [&engine](const std::string& c, const CommandContext& ctx) { return engine.send(c, ctx); },
+        [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityPluginGraphs) != caps.end();
+        });
     // First run, or the interface gone: with no device in use and some to
     // pick from, Preferences opens once on its own, at the device row.
     bool device_prompted = false;
