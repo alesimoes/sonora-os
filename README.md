@@ -61,6 +61,10 @@ stops the engine, and the take is closed cleanly. `sonora-ui` started on its
 own uses the engine on the default socket if one is listening and its
 built-in fake engine otherwise, and says which on screen.
 
+To install it on an existing Debian or Ubuntu desktop instead (a `.deb` or
+`install.sh`, then one log-out and log-in), see
+[`docs/install-desktop.md`](docs/install-desktop.md).
+
 ### On Windows 11, through WSL2
 
 `tools/dev-wsl.ps1` installs a Debian WSL distro if there is none (no admin

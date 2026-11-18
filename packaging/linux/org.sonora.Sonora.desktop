@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Sonora
+GenericName=Multitrack recorder
+Comment=Multitrack recording engine and editor
+Exec=sonora
+Icon=org.sonora.Sonora
+Terminal=false
+StartupNotify=true
+Categories=AudioVideo;Audio;Midi;
+Keywords=recording;multitrack;audio;midi;
