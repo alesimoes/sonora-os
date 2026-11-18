@@ -1,5 +1,5 @@
 # Saturator and exciter (ADR-0011 core stock set): an oversampled waveshaper.
-add_library(sonora_native_saturator STATIC src/saturator.cpp)
+add_library(sonora_native_saturator STATIC src/saturator.cpp src/saturator_response.cpp)
 target_include_directories(sonora_native_saturator PUBLIC include)
 target_link_libraries(sonora_native_saturator PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

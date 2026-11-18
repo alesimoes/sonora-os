@@ -23,6 +23,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_delay();
+// The analytic response the editor draws: the echoes over time (response.h, ADR-0272).
+const ResponseModel* delay_response() noexcept;
 
 namespace delay {
 enum : std::uint32_t {

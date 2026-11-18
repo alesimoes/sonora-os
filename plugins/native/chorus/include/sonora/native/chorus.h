@@ -17,8 +17,12 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_chorus();
+// The analytic response the editor draws: one period of the delay swing (response.h, ADR-0272).
+const ResponseModel* chorus_response() noexcept;
 
 namespace chorus {
+// The depth parameter's top, in ms: the shape the editor draws is depth over this.
+constexpr double kDepthMaxMs = 10.0;
 enum : std::uint32_t {
     kBypass = 0,
     kRate,

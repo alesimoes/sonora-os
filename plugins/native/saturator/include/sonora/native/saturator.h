@@ -43,6 +43,10 @@ namespace sonora::native {
 
 std::unique_ptr<Processor> make_saturator();
 
+// The analytic response the editor draws: the static transfer curve and the
+// harmonics 2 to 8 (response.h, ADR-0272).
+const ResponseModel* saturator_response() noexcept;
+
 namespace saturator {
 enum : std::uint32_t {
     kBypass = 0,

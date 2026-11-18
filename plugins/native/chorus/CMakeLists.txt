@@ -1,5 +1,5 @@
 # Chorus (ADR-0011 N0).
-add_library(sonora_native_chorus STATIC src/chorus.cpp)
+add_library(sonora_native_chorus STATIC src/chorus.cpp src/chorus_response.cpp)
 target_include_directories(sonora_native_chorus PUBLIC include)
 target_link_libraries(sonora_native_chorus PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

@@ -1,5 +1,5 @@
 # Tremolo and auto-pan (ADR-0011 N0, modulation family).
-add_library(sonora_native_tremolo STATIC src/tremolo.cpp)
+add_library(sonora_native_tremolo STATIC src/tremolo.cpp src/tremolo_response.cpp)
 target_include_directories(sonora_native_tremolo PUBLIC include)
 target_link_libraries(sonora_native_tremolo PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

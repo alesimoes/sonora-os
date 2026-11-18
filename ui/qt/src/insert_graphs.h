@@ -3,7 +3,8 @@
 // What an insert's graphs need from the catalog and from the engine
 // (ADR-0272, docs/design/response-graphs.md), with no Qt so it is tested
 // without a window:
-//   - which curve of a plugin is a frequency response or a transfer curve;
+//   - which curve of a plugin is a frequency response, a transfer curve (with
+//     harmonics beside it), an LFO shape or the decay of echoes;
 //   - the bands an EQ's response is made of, found by the parameter names
 //     the plugin gives them (<band>_freq, _gain, _q, _on or _bypass; the
 //     wire carries no node list, the parameters are the nodes);
@@ -22,11 +23,17 @@
 
 namespace sonora::ui {
 
-enum class GraphKind { None, Frequency, Transfer };
+enum class GraphKind { None, Frequency, Transfer, Shape, Decay };
 
 // The curve the panel draws as its main graph, null when the plugin
 // publishes none of a kind the views know.
 const api::PluginCurveInfo* graph_curve(const api::PluginInfo& plugin, GraphKind& kind);
+
+// The curve drawn beside the main one (ADR-0272, slice D): the harmonics bars
+// next to a transfer curve, the right channel's LFO or echoes next to the
+// left's. Null when the plugin declares none.
+const api::PluginCurveInfo* graph_aux_curve(const api::PluginInfo& plugin, GraphKind kind,
+                                            const api::PluginCurveInfo& main);
 
 // One draggable band. Pointers are into the catalog entry passed to
 // graph_bands() and are valid until the catalog is replaced.

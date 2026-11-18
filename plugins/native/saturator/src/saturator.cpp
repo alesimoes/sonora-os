@@ -8,12 +8,14 @@
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/oversampling.h"
 #include "sonora/native/processor_base.h"
+#include "saturator_curves.h"
 
 namespace sonora::native {
 
 namespace {
 
 using namespace saturator;
+using namespace saturator_curves;
 
 const char* const kShapes[] = {"soft", "warm", "hard"};
 const char* const kModes[] = {"saturate", "exciter"};
@@ -32,32 +34,6 @@ const ParamInfo kParams[kParamCount] = {
 };
 
 const Descriptor kDesc = {"org.sonora.saturator", "Sonora Saturator", "Distortion", 1, kParams, kParamCount, 1, 2, false};
-
-// The warm curve's constants, computed once at load (not per sample, and
-// not as function-local statics, whose guard is a check on every call).
-const double kWarmOffset = std::tanh(kWarmBias);
-const double kWarmInvSlope = 1.0 / (1.0 - kWarmOffset * kWarmOffset);
-
-// The curves, each with unit slope at the origin (the drive is divided out
-// after them, so a small signal passes at unity gain). Templates, so the
-// shape switch sits outside the per-sample loop.
-struct Soft {
-    static double f(double u) noexcept { return std::tanh(u); }
-};
-struct Warm {
-    // tanh around a bias: the offset's own tanh is taken off, and the slope
-    // there (1 - tanh^2 bias) divided out. Its mean is not zero for a loud
-    // input; the DC blocker takes it.
-    static double f(double u) noexcept { return (std::tanh(u + kWarmBias) - kWarmOffset) * kWarmInvSlope; }
-};
-struct Hard {
-    // The cubic soft clipper u - u^3/3, which meets its flat top (2/3) with
-    // matching value and zero slope at |u| = 1.
-    static double f(double u) noexcept {
-        const double c = u > 1.0 ? 1.0 : (u < -1.0 ? -1.0 : u);
-        return c - c * c * c * (1.0 / 3.0);
-    }
-};
 
 // A first-order high-pass at the oversampled rate with its pole at
 // exp(-2 pi fc / fs): y[n] = x[n] - x[n-1] + r y[n-1].
@@ -82,9 +58,32 @@ struct OnePole {
     void reset() noexcept { y = 0.0; }
 };
 
+// What the editor draws (ui_hints.h): the input and output levels (the live
+// dot on the transfer curve), the static transfer curve and the harmonics
+// bars; the host's control thread writes both from the ResponseModel
+// (ADR-0272), never process().
+const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {
+    {"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 6.0f},
+    {"harmonics", "Harmonics 2 to 8", "harmonic", "dB", 7, false, 2.0f, 8.0f, -90.0f, 0.0f},
+};
+const ParamHint kHints[] = {
+    {"drive", "Curve", Widget::Knob, "transfer"},
+    {"shape", "Curve", Widget::Choice, "transfer"},
+    {"mode", "Curve", Widget::Choice, nullptr},
+    {"focus", "Curve", Widget::Knob, nullptr},
+    {"tone", "Output", Widget::Knob, nullptr},
+    {"mix", "Output", Widget::Knob, "transfer"},
+    {"output", "Output", Widget::Knob, nullptr},
+    {"quality", "Output", Widget::Choice, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
+
 class Saturator final : public ProcessorBase {
 public:
-    Saturator() : ProcessorBase(kDesc) {}
+    Saturator() : ProcessorBase(kDesc) { publish_levels(0, 1); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return saturator_response(); }
 
 protected:
     bool on_prepare() override {

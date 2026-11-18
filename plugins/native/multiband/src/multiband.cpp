@@ -72,16 +72,58 @@ constexpr std::uint32_t kMaxCh = 2;
 // Partition of the linear-phase convolvers: the head runs directly, so the
 // FFT's own delay is hidden and the latency is the FIR's centre alone.
 constexpr std::uint32_t kPartition = 128;
-// 6 is about 60 dB of stopband: the transition is about 2.9 fs / taps wide.
-constexpr double kKaiserBeta = 6.0;
 
-std::uint32_t fir_taps(double sample_rate) { return sample_rate >= 88200.0 ? 4097u : 2049u; }
+// What the editor draws (ui_hints.h): the whole response, which the host's
+// control thread writes from the ResponseModel (ADR-0272, never process()),
+// and the levels and gain reduction: slot 0 the deepest band, 3 .. 6 each
+// band (the fixed slots of telemetry.h).
+const MeterDecl kMeters[] = {
+    kGainReductionMeter,
+    kInputMeter,
+    kOutputMeter,
+    {"b1_gr", "Band 1 reduction", "dB", MeterKind::Other, 0.0f, 24.0f},
+    {"b2_gr", "Band 2 reduction", "dB", MeterKind::Other, 0.0f, 24.0f},
+    {"b3_gr", "Band 3 reduction", "dB", MeterKind::Other, 0.0f, 24.0f},
+    {"b4_gr", "Band 4 reduction", "dB", MeterKind::Other, 0.0f, 24.0f},
+};
+const CurveDecl kCurves[] = {{"response", "Frequency response", "Hz", "dB", 128, true, 20.0f, 20000.0f, -24.0f, 24.0f}};
+#define SONORA_MB_HINTS(P, S)                          \
+    {P "_threshold", S, Widget::Knob, nullptr},        \
+    {P "_ratio", S, Widget::Knob, nullptr},            \
+    {P "_attack", S, Widget::Knob, nullptr},           \
+    {P "_release", S, Widget::Knob, nullptr},          \
+    {P "_makeup", S, Widget::Knob, "response"},        \
+    {P "_solo", S, Widget::Switch, "response"},        \
+    {P "_bypass", S, Widget::Switch, "response"},
+const ParamHint kHints[] = {
+    {"bands", "Crossovers", Widget::Choice, "response"},
+    {"phase", "Crossovers", Widget::Choice, "response"},
+    {"x1", "Crossovers", Widget::Knob, "response"},
+    {"x2", "Crossovers", Widget::Knob, "response"},
+    {"x3", "Crossovers", Widget::Knob, "response"},
+    {"lookahead", "Detector", Widget::Knob, nullptr},
+    {"knee", "Detector", Widget::Knob, nullptr},
+    {"sc_hpf_on", "Detector", Widget::Switch, nullptr},
+    {"sc_hpf_freq", "Detector", Widget::Knob, nullptr},
+    {"auto_makeup", "Output", Widget::Switch, "response"},
+    {"link", "Output", Widget::Knob, nullptr},
+    {"out_gain", "Output", Widget::Knob, "response"},
+    SONORA_MB_HINTS("b1", "Band 1")
+    SONORA_MB_HINTS("b2", "Band 2")
+    SONORA_MB_HINTS("b3", "Band 3")
+    SONORA_MB_HINTS("b4", "Band 4")
+};
+#undef SONORA_MB_HINTS
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, sizeof kMeters / sizeof kMeters[0], kCurves, 1};
 
 class Multiband final : public ProcessorBase, public BandMeters {
 public:
     Multiband() : ProcessorBase(kDesc) {
         for (auto& g : gr_) g.store(0.0f, std::memory_order_relaxed);
+        publish_levels(1, 2);
     }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return multiband_response(); }
 
     std::uint32_t band_count() const noexcept override { return nb_; }
     float band_gr_db(std::uint32_t band) const noexcept override {
@@ -89,6 +131,16 @@ public:
     }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override {
+        float deepest = 0.0f;
+        for (std::uint32_t b = 0; b < nb_; ++b) {
+            const float g = gr_[b].load(std::memory_order_relaxed);
+            t.meter(plugin::kMeterSlotBandGainReduction + b, g);
+            deepest = g > deepest ? g : deepest;
+        }
+        t.meter(plugin::kMeterSlotGainReduction, deepest);
+    }
+
     bool on_prepare() override {
         if (channels() > kMaxCh) return false;
         const double fs = sample_rate();

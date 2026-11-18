@@ -26,6 +26,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_phaser();
+// The analytic response the editor draws: one period of the sweep (response.h, ADR-0272).
+const ResponseModel* phaser_response() noexcept;
 
 namespace phaser {
 enum : std::uint32_t {

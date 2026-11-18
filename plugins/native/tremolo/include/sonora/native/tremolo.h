@@ -26,6 +26,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_tremolo();
+// The analytic response the editor draws: one period of the LFO (response.h, ADR-0272).
+const ResponseModel* tremolo_response() noexcept;
 
 namespace tremolo {
 enum : std::uint32_t {

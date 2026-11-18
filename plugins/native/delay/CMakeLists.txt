@@ -1,5 +1,5 @@
 # Delay (ADR-0011 N0).
-add_library(sonora_native_delay STATIC src/delay.cpp)
+add_library(sonora_native_delay STATIC src/delay.cpp src/delay_response.cpp)
 target_include_directories(sonora_native_delay PUBLIC include)
 target_link_libraries(sonora_native_delay PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

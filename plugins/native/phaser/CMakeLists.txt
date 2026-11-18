@@ -1,5 +1,5 @@
 # Phaser and flanger (ADR-0011 N0, modulation family).
-add_library(sonora_native_phaser STATIC src/phaser.cpp)
+add_library(sonora_native_phaser STATIC src/phaser.cpp src/phaser_response.cpp)
 target_include_directories(sonora_native_phaser PUBLIC include)
 target_link_libraries(sonora_native_phaser PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

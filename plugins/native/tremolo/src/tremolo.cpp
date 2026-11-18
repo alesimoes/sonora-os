@@ -6,6 +6,7 @@
 #include "sonora/dsp/lfo.h"
 #include "sonora/dsp/math.h"
 #include "sonora/native/processor_base.h"
+#include "tremolo_lfo.h"
 
 namespace sonora::native {
 
@@ -28,19 +29,34 @@ const ParamInfo kParams[kParamCount] = {
 const Descriptor kDesc = {"org.sonora.tremolo", "Sonora Tremolo", "Modulation", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr double kSqrt2 = 1.41421356237309504880;
-// tanh(4 x) / tanh(4): a square with a rise of about a tenth of a cycle.
-constexpr double kSoftNorm = 1.0 / 0.99932929973906704;  // tanh(4)
+using tremolo_lfo::lfo_at;
 
-double lfo_at(int shape, double phase) noexcept {
-    if (shape == 2) return std::tanh(4.0 * dsp::Lfo::shape_at(dsp::LfoShape::Sine, phase)) * kSoftNorm;
-    return dsp::Lfo::shape_at(shape == 1 ? dsp::LfoShape::Triangle : dsp::LfoShape::Sine, phase);
-}
+// What the editor draws (ui_hints.h): the LFO's phase, for the live dot on
+// the shape the host's control thread writes from the ResponseModel
+// (ADR-0272, never process()).
+const MeterDecl kMeters[] = {{"phase", "LFO phase", "cycle", MeterKind::Other, 0.0f, 1.0f}};
+const CurveDecl kCurves[] = {
+    {"shape", "LFO shape", "cycle", "mod", 128, false, 0.0f, 1.0f, -1.0f, 1.0f},
+    {"shape_r", "LFO shape, right", "cycle", "mod", 128, false, 0.0f, 1.0f, -1.0f, 1.0f},
+};
+const ParamHint kHints[] = {
+    {"mode", "Modulation", Widget::Choice, nullptr},
+    {"rate", "Modulation", Widget::Knob, nullptr},
+    {"depth", "Modulation", Widget::Knob, "shape"},
+    {"shape", "Modulation", Widget::Choice, "shape"},
+    {"spread", "Modulation", Widget::Knob, "shape"},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 1, kCurves, 2};
 
 class Tremolo final : public ProcessorBase {
 public:
-    Tremolo() : ProcessorBase(kDesc) {}
+    Tremolo() : ProcessorBase(kDesc) { publish_levels(kNoSlot, kNoSlot); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return tremolo_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override { t.meter(0, static_cast<float>(lfo_.phase())); }
+
     bool on_prepare() override { return true; }
     void on_reset() noexcept override { lfo_.reset(0.0); }
 

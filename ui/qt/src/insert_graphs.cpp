@@ -55,6 +55,30 @@ const api::PluginCurveInfo* graph_curve(const api::PluginInfo& plugin, GraphKind
             return &c;
         }
     }
+    // A cycle of an LFO (x in cycles, y the modulation) and the echoes of a
+    // delay (x in seconds, y in dB): the units the models publish them in.
+    for (const api::PluginCurveInfo& c : plugin.curves) {
+        if (!c.x_log && c.x_unit == "cycle" && c.y_unit == "mod") {
+            kind = GraphKind::Shape;
+            return &c;
+        }
+        if (!c.x_log && c.x_unit == "s" && c.y_unit == "dB") {
+            kind = GraphKind::Decay;
+            return &c;
+        }
+    }
+    return nullptr;
+}
+
+const api::PluginCurveInfo* graph_aux_curve(const api::PluginInfo& plugin, GraphKind kind,
+                                            const api::PluginCurveInfo& main) {
+    for (const api::PluginCurveInfo& c : plugin.curves) {
+        if (c.id == main.id) continue;
+        if (kind == GraphKind::Transfer && c.x_unit == "harmonic" && c.y_unit == "dB") return &c;
+        if ((kind == GraphKind::Shape || kind == GraphKind::Decay) && c.x_unit == main.x_unit &&
+            c.y_unit == main.y_unit)
+            return &c;
+    }
     return nullptr;
 }
 

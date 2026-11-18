@@ -43,11 +43,37 @@ constexpr double kMinDelaySamples = 2.0;  // Lagrange-3 reads need >= 1
 constexpr int kMaxStages = 12;
 constexpr int kControl = 4;
 
+// What the editor draws (ui_hints.h): the LFO's phase, for the live dot on
+// the shape the host's control thread writes from the ResponseModel
+// (ADR-0272, never process()).
+const MeterDecl kMeters[] = {{"phase", "LFO phase", "cycle", MeterKind::Other, 0.0f, 1.0f}};
+const CurveDecl kCurves[] = {
+    {"shape", "LFO shape", "cycle", "mod", 128, false, 0.0f, 1.0f, -1.0f, 1.0f},
+    {"shape_r", "LFO shape, right", "cycle", "mod", 128, false, 0.0f, 1.0f, -1.0f, 1.0f},
+};
+const ParamHint kHints[] = {
+    {"mode", "Sweep", Widget::Choice, nullptr},
+    {"rate", "Sweep", Widget::Knob, nullptr},
+    {"depth", "Sweep", Widget::Knob, "shape"},
+    {"freq", "Sweep", Widget::Knob, nullptr},
+    {"delay", "Sweep", Widget::Knob, nullptr},
+    {"stages", "Stages", Widget::Choice, nullptr},
+    {"spread", "Stages", Widget::Knob, "shape"},
+    {"feedback", "Stages", Widget::Knob, nullptr},
+    {"shape", "Sweep", Widget::Choice, "shape"},
+    {"mix", "Output", Widget::Knob, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 1, kCurves, 2};
+
 class Phaser final : public ProcessorBase {
 public:
-    Phaser() : ProcessorBase(kDesc) {}
+    Phaser() : ProcessorBase(kDesc) { publish_levels(kNoSlot, kNoSlot); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return phaser_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override { t.meter(0, static_cast<float>(lfo_.phase())); }
+
     bool on_prepare() override {
         const auto n = static_cast<std::uint32_t>(std::ceil(kMaxMs * 1e-3 * sample_rate())) + 4;
         for (auto& l : line_) l.prepare(n);

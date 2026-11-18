@@ -13,6 +13,7 @@
 
 #include "fake_response.h"
 #include "sonora/native/response_curves.h"
+#include "sonora/native/response_harmonics.h"
 
 static int failures = 0;
 #define CHECK(c)                                                              \
@@ -166,6 +167,75 @@ void spectrum_tap() {
     CHECK(std::fabs(x[3] - 0.5f * std::pow(10.0f, 6.0f / 20.0f)) < 1e-5f);
 }
 
+// Slice D: the kinds that publish two curves. Harmonics: the transfer curve
+// and the 7 bars; Shape and Decay: the left channel and the right. Slot 1 is
+// always written, so a stale curve is cleared when a model has none.
+class SliceDModel final : public ResponseModel {
+public:
+    explicit SliceDModel(ResponseKind k) : kind_(k) {}
+    ResponseKind kind() const noexcept override { return kind_; }
+    void transfer(const ParamSnapshot&, const float* in, float* out, uint32_t n) const noexcept override {
+        for (uint32_t i = 0; i < n; ++i) out[i] = 0.5f * in[i];
+    }
+    void harmonics(const ParamSnapshot&, float* db, uint32_t n) const noexcept override {
+        for (uint32_t i = 0; i < n; ++i) db[i] = -20.0f - 10.0f * float(i);
+    }
+    void shape(const ParamSnapshot&, int channel, float* y, uint32_t n) const noexcept override {
+        for (uint32_t i = 0; i < n; ++i) y[i] = channel == 0 ? 0.25f : -0.25f;
+    }
+    void decay(const ParamSnapshot&, int channel, float* db, uint32_t n) const noexcept override {
+        for (uint32_t i = 0; i < n; ++i) db[i] = channel == 0 ? -6.0f : -12.0f;
+    }
+
+private:
+    ResponseKind kind_;
+};
+
+void slice_d_curves() {
+    Values v;
+    plugin::TelemetrySnapshot s;
+    const long before = g_allocations.load();
+    {
+        const SliceDModel m(ResponseKind::Harmonics);
+        Telemetry t{Telemetry::Deferred{}};
+        CHECK(publish_response(m, v.snap(), 48000.0, -1, t));
+        CHECK(t.read(s) && s.curve_points[0] == kResponsePoints && s.curve_points[1] == kHarmonicsCount);
+        CHECK(s.curves[0][kResponsePoints - 1] == 0.0f && s.curves[1][0] == -20.0f && s.curves[1][6] == -80.0f);
+    }
+    {
+        const SliceDModel m(ResponseKind::Shape);
+        Telemetry t{Telemetry::Deferred{}};
+        CHECK(publish_response(m, v.snap(), 48000.0, -1, t));
+        CHECK(t.read(s) && s.curve_points[0] == kResponsePoints && s.curve_points[1] == kResponsePoints);
+        CHECK(s.curves[0][5] == 0.25f && s.curves[1][5] == -0.25f);
+    }
+    {
+        const SliceDModel m(ResponseKind::Decay);
+        Telemetry t{Telemetry::Deferred{}};
+        CHECK(publish_response(m, v.snap(), 48000.0, -1, t));
+        CHECK(t.read(s) && s.curve_points[0] == kResponsePoints && s.curve_points[1] == kResponsePoints);
+        CHECK(s.curves[0][0] == -6.0f && s.curves[1][127] == -12.0f);
+    }
+    CHECK(g_allocations.load() == before);
+    // The defaults draw nothing: silence floor harmonics, a flat shape, a floor decay.
+    const fake::FakeResponseModel plain(ResponseKind::Harmonics);
+    float h[kHarmonicsCount], y[4], d[4];
+    plain.harmonics(v.snap(), h, kHarmonicsCount);
+    plain.shape(v.snap(), 0, y, 4);
+    plain.decay(v.snap(), 1, d, 4);
+    CHECK(h[0] == -120.0f && y[3] == 0.0f && d[2] == -120.0f);
+    // A sine through a perfect line has no harmonics; through a clipper it has odd ones.
+    double amp[8];
+    sine_harmonic_amplitudes([](double x) { return x; }, 0.5, amp, 8);
+    CHECK(std::fabs(amp[0] - 0.5) < 1e-9 && amp[1] < 1e-9 && amp[2] < 1e-9);
+    sine_harmonic_amplitudes([](double x) { return std::fmax(-0.25, std::fmin(0.25, x)); }, 0.5, amp, 8);
+    CHECK(amp[2] > 1e-3 && amp[1] < 1e-9 && amp[3] < 1e-9);
+    float hd[3];
+    const double rest[3] = {0.01, 0.0, 1e-12};
+    harmonics_to_db(rest, 1.0, hd, 3);
+    CHECK(std::fabs(hd[0] + 40.0f) < 1e-3f && hd[1] == kHarmonicsFloorDb && hd[2] == kHarmonicsFloorDb);
+}
+
 }  // namespace
 
 int main() {
@@ -174,6 +244,7 @@ int main() {
     compressor();
     bad_snapshot();
     published_curves();
+    slice_d_curves();
     spectrum_tap();
     if (failures == 0) std::printf("native response: ok\n");
     return failures == 0 ? 0 : 1;

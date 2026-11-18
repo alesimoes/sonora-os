@@ -26,6 +26,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_multiband();
+// The analytic response the editor draws: the whole response and one band's (response.h, ADR-0272).
+const ResponseModel* multiband_response() noexcept;
 
 // The per-band gain reduction, in dB (positive: reduced), of the last block;
 // what the telemetry region will carry. Reached by dynamic_cast on the
@@ -66,6 +68,12 @@ enum : std::uint32_t {
     kPerBand,
 };
 constexpr std::uint32_t kMaxBands = 4;
+// The linear-phase kernels (shared with the editor's response): a Kaiser
+// window with beta 6 is about 60 dB of stopband, and the transition about
+// 2.9 fs / taps wide.
+constexpr double kKaiserBeta = 6.0;
+constexpr std::uint32_t kMaxFirTaps = 4097;
+constexpr std::uint32_t fir_taps(double sample_rate) { return sample_rate >= 88200.0 ? 4097u : 2049u; }
 constexpr std::uint32_t kParamCount = kBandBase + kMaxBands * kPerBand;
 constexpr std::uint32_t band_param(std::uint32_t band, std::uint32_t which) {
     return kBandBase + band * kPerBand + which;

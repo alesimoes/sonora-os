@@ -1,6 +1,6 @@
 # Multiband compressor (plugins.stock): 3 or 4 bands, minimum-phase
 # Linkwitz-Riley or linear-phase FIR crossovers (common/dsp/crossover.h).
-add_library(sonora_native_multiband STATIC src/multiband.cpp)
+add_library(sonora_native_multiband STATIC src/multiband.cpp src/multiband_response.cpp)
 target_include_directories(sonora_native_multiband PUBLIC include)
 target_link_libraries(sonora_native_multiband PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

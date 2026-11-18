@@ -19,7 +19,7 @@ const char* const kShapes[] = {"sine", "triangle"};
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
     {"rate", "Rate", Unit::Hertz, Taper::Log, 0.05f, 10.0f, 0.8f, 20.0f, true, false, false, "%.2f Hz", nullptr, 0},
-    {"depth", "Depth", Unit::Milliseconds, Taper::Linear, 0.0f, 10.0f, 2.5f, 20.0f, true, false, false, "%.2f ms", nullptr, 0},
+    {"depth", "Depth", Unit::Milliseconds, Taper::Linear, 0.0f, static_cast<float>(kDepthMaxMs), 2.5f, 20.0f, true, false, false, "%.2f ms", nullptr, 0},
     {"delay", "Delay", Unit::Milliseconds, Taper::Linear, 1.0f, 30.0f, 8.0f, 50.0f, true, false, false, "%.1f ms", nullptr, 0},
     {"voices", "Voices", Unit::None, Taper::Stepped, 1.0f, 4.0f, 2.0f, 0.0f, false, false, true, "%.0f", nullptr, 0},
     {"spread", "Stereo spread", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
@@ -31,13 +31,37 @@ const ParamInfo kParams[kParamCount] = {
 const Descriptor kDesc = {"org.sonora.chorus", "Sonora Chorus", "Modulation", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr double kMaxMs = 30.0 + 10.0 + 2.0;
+
+// What the editor draws (ui_hints.h): the LFO's phase, for the live dot on
+// the shape the host's control thread writes from the ResponseModel
+// (ADR-0272, never process()).
+const MeterDecl kMeters[] = {{"phase", "LFO phase", "cycle", MeterKind::Other, 0.0f, 1.0f}};
+const CurveDecl kCurves[] = {
+    {"shape", "LFO shape", "cycle", "mod", 128, false, 0.0f, 1.0f, -1.0f, 1.0f},
+    {"shape_r", "LFO shape, right", "cycle", "mod", 128, false, 0.0f, 1.0f, -1.0f, 1.0f},
+};
+const ParamHint kHints[] = {
+    {"rate", "Sweep", Widget::Knob, nullptr},
+    {"depth", "Sweep", Widget::Knob, "shape"},
+    {"delay", "Sweep", Widget::Knob, nullptr},
+    {"voices", "Voices", Widget::Knob, nullptr},
+    {"spread", "Voices", Widget::Knob, "shape"},
+    {"feedback", "Voices", Widget::Knob, nullptr},
+    {"shape", "Sweep", Widget::Choice, "shape"},
+    {"mix", "Output", Widget::Knob, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 1, kCurves, 2};
 constexpr double kMinDelaySamples = 2.0;  // Lagrange-3 reads need >= 1
 
 class Chorus final : public ProcessorBase {
 public:
-    Chorus() : ProcessorBase(kDesc) {}
+    Chorus() : ProcessorBase(kDesc) { publish_levels(kNoSlot, kNoSlot); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return chorus_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override { t.meter(0, static_cast<float>(lfo_.phase())); }
+
     bool on_prepare() override {
         const auto n = static_cast<std::uint32_t>(std::ceil(kMaxMs * 1e-3 * sample_rate())) + 4;
         for (auto& l : line_) l.prepare(n);
