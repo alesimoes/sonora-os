@@ -23,7 +23,7 @@ endif()
 if(EXISTS "${_sonora_pkg_dir}/lib")
   # Shell helpers the launcher and maintainer scripts source.
   install(DIRECTORY "${_sonora_pkg_dir}/lib/" DESTINATION share/sonora/lib
-          FILES_MATCHING PATTERN "*.sh")
+          USE_SOURCE_PERMISSIONS FILES_MATCHING PATTERN "*.sh")
 endif()
 if(EXISTS "${_sonora_pkg_dir}/org.sonora.Sonora.desktop")
   install(FILES "${_sonora_pkg_dir}/org.sonora.Sonora.desktop" DESTINATION share/applications)
@@ -68,7 +68,7 @@ if(SONORA_PACKAGE_HOMEPAGE)
 endif()
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Multitrack recording engine and interface")
 set(CPACK_PACKAGE_DESCRIPTION
-    "SonoraOS's recording engine, Qt interface, plug-in host, native LV2 plug-ins and key maps, for Debian and Ubuntu desktops.")
+    "SonoraOS's recording engine, Qt interface, plug-in host, native LV2 and\nVST3 plug-ins and key maps, for Debian and Ubuntu desktops.")
 set(CPACK_PACKAGE_INSTALL_DIRECTORY "sonora")
 set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
 set(CPACK_STRIP_FILES ON)
