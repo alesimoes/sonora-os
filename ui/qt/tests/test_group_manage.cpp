@@ -278,7 +278,7 @@ int qml_chips() {
 
     // A right-click opens that group's menu, with the new rows.
     click(view, named(tags0, QStringLiteral("groupChip0")), Qt::RightButton);
-    QQuickItem* menu = named(root, QStringLiteral("tagGroupMenu"));
+    QQuickItem* menu = named(view.contentItem(), QStringLiteral("tagGroupMenu"));
     CHECK(menu != nullptr && menu->isVisible());
     CHECK(menu->property("group").toInt() == 0);
     CHECK(named(menu, QStringLiteral("groupShowOnly")) != nullptr);
