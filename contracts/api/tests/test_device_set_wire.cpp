@@ -133,10 +133,10 @@ void state_block_interfaces() {
           state_block_bytes(kTracks, kBuses - 1) + sizeof(BusState));
     StateBlockMemory memory(kTracks, kBuses);
     StateWriter w;
-    CHECK(w.init(memory.data(), memory.size(), kTracks, 2, 10000000, kBuses));
+    CHECK(w.init(memory.data(), memory.bytes(), kTracks, 2, 10000000, kBuses));
     const InterfaceState* slots = state_interfaces(memory.data(), kTracks, kBuses);
     const auto* end = reinterpret_cast<const unsigned char*>(slots + kMaxInterfaces);
-    CHECK(end == static_cast<const unsigned char*>(memory.data()) + memory.size());
+    CHECK(end == static_cast<const unsigned char*>(memory.data()) + memory.bytes());
     for (uint32_t i = 0; i < kMaxInterfaces; ++i) CHECK(load_interface(slots[i]).display_index == 0);
 
     InterfaceFields f[2];
