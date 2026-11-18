@@ -53,20 +53,20 @@ Space plan has both an aux reverb and an aux delay.
 - [ ] The output begins with `Reference REF.wav` and then one line per
   estimate, each with `found` or the reason it was not found. Record that
   output verbatim in the run notes.
-- [ ] `decay_found` is yes. A no is a fail for this run: the reference has no
+- [ ] A line `decay: RT60 x s (T20)...` is printed, not `no free decay of 30 dB found`. The latter is a fail for this run: the reference has no
   clean decay, so the RT60 is the planner's default (1.8 s), not a measurement.
-- [ ] `rt60_s` (T20 x 3, median of the decays) is within **10 %** of the RT60
+- [ ] The `decay:` RT60 (T20 x 3, median of the decays) is within **10 %** of the RT60
   that an independent tool gives for the same file. The independent tool is
   REW or a Schroeder integration in another program; use the T20 value times 3.
   Record both numbers. The 10 % tolerance is the recommended default: real
   noise floors are not as clean as the synthetic 5 % test.
-- [ ] `predelay_ms`: the time from the start of the file to the first sample
+- [ ] The `pre-delay: x ms` value: the time from the start of the file to the first sample
   within 20 dB of the response's peak. Measure it by hand on the same file
   (zoom in an editor on the first onset, find the first sample within -20 dB
   of the peak). The planner's value must be within **2 ms** of the hand value.
-- [ ] `drr_db` and `reverb_wet_db` are reported, with `reverb_wet_db` equal to
-  minus `drr_db`, clamped to -40..0 dB. Record them.
-- [ ] `echo_found`: note yes or no. If yes, `echo_ms` must match the echo
+- [ ] The `pre-delay:` line also gives `direct-to-reverberant y dB`; the planned reverb wet level equals
+  minus that value, clamped to -40..0 dB. Record them.
+- [ ] Echo: note whether the output reports one. If yes, its delay must match the echo
   heard in the file within 5 ms.
 
 ## 3. Read the proposed plan
