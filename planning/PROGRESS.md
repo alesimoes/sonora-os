@@ -23,7 +23,7 @@
 | 2. DAW 2: editing and mixing in the Qt UI, on the laptop | `███████████████████▒` | 96% | 99 / 103 | 4 pts |
 | 3. DAW 3: recording workflow, playlists and comping | `███████████████████▒` | 96% | 30 / 31 | 1 pts |
 | 4. DAW 4: full mixer, processing graph and automation | `████████████████████` | 100% | 75 / 75 |  |
-| 5. DAW 5: plugin hosting and PDC | `███████████████▒▒▒▒░` | 77% | 146 / 189 | 32 pts |
+| 5. DAW 5: plugin hosting and PDC | `███████████████▒▒▒▒░` | 77% | 146 / 189 | 35 pts |
 | 6. DAW 6: MIDI and virtual instruments | `███▒▒▒░░░░░░░░░░░░░░` | 19% | 14 / 71 | 8 pts |
 | 7. DAW 7: tempo, time and pitch | `████████████████████` | 100% | 39 / 39 |  |
 | 8. DAW 8: interchange, import and export | `██████▒▒▒▒▒▒▒▒░░░░░░` | 30% | 11 / 36 | 14 pts |
@@ -74,7 +74,7 @@
 
 ## Optional (not counted above)
 
-Not needed to record and mix in a studio; 104 of 238 points done, 23 in progress. Video, surround and immersive (ADR-0025) and the items marked `optional` in the catalogue.
+Not needed to record and mix in a studio; 104 of 238 points done, 26 in progress. Video, surround and immersive (ADR-0025) and the items marked `optional` in the catalogue.
 
 | Item | Status | Size |
 |---|---|---|
@@ -90,7 +90,7 @@ Not needed to record and mix in a studio; 104 of 238 points done, 23 in progress
 | Tuner follows the session key (needs a session key field and a snap-to-key path) | done | S |
 | Plans as common/model operations: diff preview, one compound undo | done | M |
 | Tempo-synced reverb and delay from a reference: decay, pre-delay, wet level, excess check | done | L |
-| Apply reverb/delay processor settings as aux insert steps (unblocked by #817) and measure RT60 and pre-delay from the reference audio; listening check is a hardware run | todo | M |
+| Apply reverb/delay processor settings as aux insert steps (unblocked by #817) and measure RT60 and pre-delay from the reference audio; listening check is a hardware run | doing | M |
 | Gain staging, bus structure, parallel compression and saturation, mix-bus chain | done | L |
 | Mix-bus chain as plan steps: AddInsert on Aux and Master now that #817 landed; planners emit notes today | done | M |
 | sonora-assistant: intent and whole-mix reasoning over features, never audio; native fallback | todo | L |
@@ -152,6 +152,7 @@ Not needed to record and mix in a studio; 104 of 238 points done, 23 in progress
 | Vocal tuner: classical pitch detection and shifting, snapped to a key | Complete DAW / Native plugins (ADR-0011) | `feat/native.tuner` | 3 |
 | Measure class-E cost of NAM-class architectures before the first capture | Complete DAW / Amp & cab (ADR-0011) | `t-ampcab` | 1 |
 | First captures and IRs of owned or rented hardware, each with a card | Complete DAW / Amp & cab (ADR-0011) | `feat/ampcab.captures` | 3 |
+| Apply reverb/delay processor settings as aux insert steps (unblocked by #817) and measure RT60 and pre-delay from the reference audio; listening check is a hardware run | Complete DAW / AI mix assistant (ADR-0011) | `feat/mixassist.reverb_delay.rest` | 3 |
 | MIDI sequences at scale (ADR-0015): sequence files beside the session, canonical chunks shared by undo, a chunk table and Snapshot in parts, a 2^24-entry budget | Complete DAW / MIDI and virtual instruments | `m1c3-engine-saver` | 8 |
 | AAF import via libaaf | Complete DAW / Interchange, import and export | `feat/interchange.sessions.aaf_import` | 8 |
 | OMF import | Complete DAW / Interchange, import and export | `feat/interchange.sessions.omf` | 3 |
