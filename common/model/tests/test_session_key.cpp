@@ -196,7 +196,8 @@ int test_tuners_follow() {
     // The same key again changes nothing and is refused as such.
     CHECK(!session_key_operation(h.current(), SessionKey{}, op, why) && mentions(why, "no key"));
 
-    // A VST3 build of the tuner is not followed yet (ADR-0247 §3).
+    // An LV2 URI under the VST3 format is not a tuner (ADR-0294 matches the
+    // VST3 class id; test_key_follow_vst3.cpp covers those).
     CHECK(!follows_session_key(PluginRef{PluginFormat::Vst3, kTunerUri, "", ""}));
     CHECK(follows_session_key(PluginRef{PluginFormat::Lv2, kTunerMonoUri, "", ""}));
     return 0;
