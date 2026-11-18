@@ -486,13 +486,15 @@ void version_check() {
     // 98: track.combine_stereo and track.split_mono (ADR-0279).
     // 99: overlapping groups (ADR-0287).
     // 100: session.consolidate tracks= (ADR-0288).
-    CHECK(kProtocolVersion == 100);
+    // 101: devices.*, EventKind::DeviceSet, TrackMix input_unit (ADR-0289).
+    CHECK(kProtocolVersion == 101);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
     // counts (ADR-0012 amendment of 2026-11-15).
     // Layout 10: the aux returns and the Master's chain (ADR-0244).
-    CHECK(kStateLayoutVersion == 10);
+    // Layout 11: the device set's interfaces (ADR-0289).
+    CHECK(kStateLayoutVersion == 11);
     Hello engine;
     engine.protocol_version = kProtocolVersion;
     engine.state_layout_version = kStateLayoutVersion;

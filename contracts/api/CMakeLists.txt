@@ -9,6 +9,7 @@ add_library(sonora_api STATIC
   src/state_view.cpp
   src/automatch_wire.cpp
   src/audio_device.cpp
+  src/device_set_wire.cpp
   src/loop_preview.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
@@ -142,3 +143,9 @@ add_test(NAME api_plugin_graphs COMMAND test_api_plugin_graphs)
 add_executable(test_api_direct_hw_wire tests/test_direct_hw_wire.cpp)
 target_link_libraries(test_api_direct_hw_wire PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_direct_hw_wire COMMAND test_api_direct_hw_wire)
+
+# Two or more audio interfaces (ADR-0289, protocol 101): the DeviceSet event
+# round-trip and refusals, the commands, state layout 11's interfaces.
+add_executable(test_api_device_set tests/test_device_set_wire.cpp)
+target_link_libraries(test_api_device_set PRIVATE sonora_api)
+add_test(NAME api_device_set COMMAND test_api_device_set)
