@@ -39,6 +39,10 @@ namespace sonora::native {
 
 std::unique_ptr<Processor> make_reverb();
 
+// The analytic response the editor draws: the decay of the tail over time
+// from the three-band reverberation time (response.h, ADR-0272).
+const ResponseModel* reverb_response() noexcept;
+
 namespace reverb {
 enum : std::uint32_t {
     kBypass = 0,
