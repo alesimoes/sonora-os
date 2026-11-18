@@ -54,19 +54,20 @@ bool apply(Rig& r, const model::Operation& op) {
     return ok;
 }
 
-// Each track plays its own 1000-frame source as `regions` regions of
-// 400 / regions frames from 0.
-bool make_rig(Rig& r, const char* dir, int regions = 2) {
+// Each of `tracks` tracks plays its own 1000-frame source as two regions
+// of 200 frames from 0.
+bool make_rig(Rig& r, const char* dir, int tracks = kTracks) {
+    constexpr int regions = 2;
     r.cfg.dir = (fs::temp_directory_path() / dir).string();
     fs::remove_all(r.cfg.dir);
-    r.cfg.track_count = kTracks;
+    r.cfg.track_count = tracks;
     r.cfg.ring_seconds = 0.01;
     r.cfg.format = WavWriter::Format::Float32;
     r.session = std::make_unique<Session>(r.cfg);
     if (!r.session->create_dirs()) return false;
     r.doc = std::make_unique<model::Document>(engine_document(*r.session));
     const uint32_t rate = r.doc->current().settings.sample_rate;
-    for (int i = 0; i < kTracks; ++i) {
+    for (int i = 0; i < tracks; ++i) {
         const model::TrackEdit& t = *r.doc->current().edit->tracks[static_cast<std::size_t>(i)];
         r.tracks.push_back(t.id);
         r.playlists.push_back(t.active_playlist);
@@ -268,14 +269,15 @@ int test_refused_up_front() {
 
 int test_member_count_refused_whole() {
     Rig r;
-    // 3 x 100 regions: removing them alone is past one compound's 256.
-    CHECK(make_rig(r, "sonora_consolidate_batch_members", 100));
+    // Each track is an AddSource and a placement: 129 tracks are 258
+    // members, past one compound's 256.
+    CHECK(make_rig(r, "sonora_consolidate_batch_members", 129));
     std::vector<ConsolidateRequest> resolved;
     std::string err;
     CHECK(!consolidate_check_batch(r.doc->current(), all_tracks(r), r.cfg.dir, kPlenty, resolved,
                                    err));
     if (err.find("at most 256") == std::string::npos) std::fprintf(stderr, "  %s\n", err.c_str());
-    CHECK(err.find("on 3 tracks") != std::string::npos && err.find("at most 256") != std::string::npos);
+    CHECK(err.find("on 129 tracks") != std::string::npos && err.find("at most 256") != std::string::npos);
     return 0;
 }
 

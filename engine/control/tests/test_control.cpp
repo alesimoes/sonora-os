@@ -370,7 +370,8 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
-                                          api::kCapabilityStereoCombine};
+                                          api::kCapabilityStereoCombine,
+                                          api::kCapabilityConsolidateBatch};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
     CHECK(real.hello().capabilities == real_caps);
     // The fake's default still stands for an engine before ADR-0087, the
@@ -380,6 +381,7 @@ void same_commands_as_the_fake() {
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityStems),
                      api::kCapabilityRenderInsert);
     fake_caps.push_back(api::kCapabilityStereoCombine);
+    fake_caps.push_back(api::kCapabilityConsolidateBatch);
     if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
     CHECK(real.hello().capabilities == fake_caps);
     // app.quit is installed by install_session_commands but belongs to the
