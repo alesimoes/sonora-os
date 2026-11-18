@@ -8,6 +8,7 @@ add_library(sonora_control STATIC
   src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
+  src/engine_control_server_standing.cpp
   src/engine_control_strip_inserts.cpp
   src/bus_state_table.cpp
   src/engine_control_in_process.cpp
