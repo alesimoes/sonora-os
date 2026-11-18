@@ -47,7 +47,14 @@ write a multi-key binding or to hand typed digits to a command.
 6. Matcher: the router feeds each chord before `resolve`. `NotStarted`
    (resolve as usual), `Pending` (consumed), `Matched` (binding + argument),
    `Cancelled` (Escape is swallowed; any other chord is replayed as an
-   ordinary key, resolved and not fed again). No timeout.
+   ordinary key, resolved and not fed again). A chord that ends an open
+   sequence is first fed again, because it may begin another
+   (`Result::abandoned`): ". ." therefore opens a new recall. No timeout, so
+   the router keeps the pending text on the status line for as long as a
+   sequence is open. In the conflict check `<digits>` overlaps a literal
+   keypad-digit step (same sequence, or one a prefix of the other). The TUI
+   keeps its own KeyMap and does not use KeyRouter, so it gets no sequences
+   here (follow-up `ui.tui.key_sequences`).
 7. Fake: `ui/keymap/include/sonora/key_sequence_fake.h` installs recording
    no-op handlers for the three commands, until the UI slices implement them.
 

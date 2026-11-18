@@ -424,6 +424,11 @@ public:
 
     // Runs one tick now. The timer calls this; tests call it directly.
     void tick();
+    // A chord from the keyboard, as the event filter hands it in.
+    void routeChord(const KeyChord& chord) { report(router_.route(chord)); }
+    // How long a status message stays up; a test sets it to 0 to expire one
+    // at the next tick without waiting.
+    void setStatusHoldNs(int64_t ns) { status_hold_ns_ = ns; }
 
 signals:
     // The engine's SessionFolder (ADR-0018 §4): where the open session's
@@ -530,6 +535,8 @@ private:
     QString link_error_;
     QString status_;
     int64_t status_until_ns_ = 0;
+    // As at the tty: long enough to read, short enough not to be furniture.
+    int64_t status_hold_ns_ = 2'500'000'000;
     QStringList notices_;
     QString open_notice_;
     QString fatal_;

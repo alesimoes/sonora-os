@@ -134,6 +134,8 @@ public:
     // with the captured digits as the argument, a broken one is reported and
     // its last chord routed again as an ordinary key (Escape is swallowed).
     RouteResult route(const KeyChord& chord);
+    // A key sequence is open: the status must stay up until it ends.
+    bool sequencePending() const { return matcher_.pending(); }
     // The same entry point for a command that did not come from a key: a
     // click on an arm button goes exactly where its key would.
     RouteResult invoke(const std::string& command, const CommandContext& ctx);

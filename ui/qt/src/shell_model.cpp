@@ -24,9 +24,6 @@ namespace {
 // every fourth tick (15 Hz) costs a quarter of the text layout and still
 // moves the clock faster than anyone reads it.
 constexpr unsigned kStateEvery = 4;
-// How long a status message stays up, as at the tty: long enough to read,
-// short enough not to become furniture.
-constexpr int64_t kStatusNs = 2'500'000'000;
 
 QString clock_text(uint64_t frames, uint32_t rate) {
     if (rate == 0) return QStringLiteral("--:--:--.---");
@@ -317,7 +314,7 @@ bool ShellModel::eventFilter(QObject* watched, QEvent* event) {
             KeyChord chord;
             switch (chord_from_qt_key(qt_key_input(*k, xkb_scan_codes_), chord)) {
                 case QtKeyDecode::Chord:
-                    report(router_.route(chord));
+                    routeChord(chord);
                     break;
                 case QtKeyDecode::Unrecognised:
                     say(QStringLiteral("that key means nothing here"));
@@ -599,7 +596,7 @@ void ShellModel::report(const RouteResult& r) {
 }
 
 void ShellModel::say(const QString& message) {
-    status_until_ns_ = clock_.nsecsElapsed() + kStatusNs;
+    status_until_ns_ = clock_.nsecsElapsed() + status_hold_ns_;
     if (!message.isEmpty()) emit said(message);
     if (status_ == message) return;
     status_ = message;
@@ -733,7 +730,9 @@ void ShellModel::tick() {
     if (refresh) refreshState(false);
     if (refresh && plugin_sinks_.frame) plugin_sinks_.frame(frame_, alive);
     if (refresh && loudness_sink_) loudness_sink_(frame_, alive);
-    if (!status_.isEmpty() && t0 > status_until_ns_) {
+    // An open key sequence keeps its text up: it has no timeout, so the
+    // operator must be able to see it is open.
+    if (!status_.isEmpty() && t0 > status_until_ns_ && !router_.sequencePending()) {
         status_.clear();
         emit statusChanged();
     }

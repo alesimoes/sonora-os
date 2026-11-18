@@ -949,6 +949,12 @@ add_executable(test_ui_key_router_sequences tests/test_key_router_sequences.cpp)
 target_link_libraries(test_ui_key_router_sequences PRIVATE sonora_ui_qt)
 add_test(NAME ui_key_router_sequences COMMAND test_ui_key_router_sequences)
 
+# The status text of an open key sequence outlives the usual hold.
+add_executable(test_ui_shell_pending_sequence tests/test_shell_pending_sequence.cpp)
+target_link_libraries(test_ui_shell_pending_sequence PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_shell_pending_sequence COMMAND test_ui_shell_pending_sequence)
+set_tests_properties(ui_shell_pending_sequence PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Play of the Edit selection: its range sent with transport.play only to an
 # engine whose Hello announces it, on FakeEngine and across a reconnect.
 add_executable(test_ui_play_range tests/test_play_range.cpp)
