@@ -222,6 +222,9 @@ Item {
             readonly property var graphNodes: panelRoot.inserts !== null ? panelRoot.inserts.panelNodes : []
             readonly property var graphThr: panelRoot.inserts !== null ? panelRoot.inserts.panelThreshold : ({})
             readonly property var graph: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphData : ({})
+            readonly property string graphAux: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphAux : ""
+            readonly property var graphAuxCurve: graphAux !== "" && panelRoot.inserts.panelCurveData[graphAux] !== undefined
+                                                 ? panelRoot.inserts.panelCurveData[graphAux] : []
             readonly property var graphCurve: graphKind !== "none" && panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] !== undefined
                                               ? panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] : []
 
@@ -271,6 +274,18 @@ Item {
                     value: telemetry.graph.gr !== undefined ? telemetry.graph.gr : 0
                 }
             }
+            // Slice D (ADR-0272): harmonics beside a transfer curve, the LFO
+            // shape of a modulation plugin, a delay's echoes.
+            InsertShapeGraphs {
+                objectName: "shapeGraphs"
+                width: telemetry.width
+                kind: telemetry.graphKind
+                curve: telemetry.graphCurve
+                auxId: telemetry.graphAux
+                auxCurve: telemetry.graphAuxCurve
+                graph: telemetry.graph
+                tstate: telemetry.tstate
+            }
             Item {
                 visible: telemetry.graphKind === "transfer" && telemetry.graph.hasGr === true
                 width: telemetry.width
@@ -286,7 +301,7 @@ Item {
                 CurveView {
                     required property var modelData
                     objectName: "curve_" + modelData.id
-                    visible: telemetry.graphKind === "none" || modelData.id !== (panelRoot.inserts !== null ? panelRoot.inserts.panelGraphCurve : "")
+                    visible: telemetry.graphKind === "none" || (modelData.id !== (panelRoot.inserts !== null ? panelRoot.inserts.panelGraphCurve : "") && modelData.id !== telemetry.graphAux)
                     width: telemetry.width
                     title: modelData.name
                     xUnit: modelData.xUnit
@@ -315,7 +330,9 @@ Item {
                     valid: now.valid === true
                     // Three bars all saying "no data" are one line instead; the
                     // bars return with the first value.
+                    // The LFO's phase is the dot of the shape graph, not a bar.
                     visible: telemetry.anyValid && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
+                             && !(telemetry.graphKind === "shape" && modelData.id === "phase")
                     fraction: now.valid === true ? now.fraction : 0
                     valueText: now.valid === true ? now.text : ""
                 }

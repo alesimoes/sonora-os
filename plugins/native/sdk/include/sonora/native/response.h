@@ -23,7 +23,8 @@
 
 namespace sonora::native {
 
-// What the graph shows. Append-only; slice D adds the last three's methods.
+// What the graph shows. Append-only; harmonics(), shape() and decay() are the
+// last three's methods (slice D).
 enum class ResponseKind : std::uint8_t {
     None = 0,
     Frequency = 1,  // magnitude in dB over log frequency (EQ, filters)
@@ -32,6 +33,14 @@ enum class ResponseKind : std::uint8_t {
     Shape = 4,      // one LFO period (modulation)
     Decay = 5,      // energy over time (delay, reverb)
 };
+
+// The fixed axes of the slice D graphs, so a curve needs no descriptor to be
+// drawn (and the editor and the harness agree on them).
+inline constexpr float kHarmonicsRefDb = -12.0f;   // the sine harmonics() assumes, peak dBFS
+inline constexpr float kHarmonicsFloorDb = -90.0f;
+inline constexpr std::uint32_t kHarmonicsCount = 7;  // harmonics 2 .. 8
+inline constexpr float kDecaySeconds = 4.0f;
+inline constexpr float kDecayFloorDb = -60.0f;
 
 // A copy of a processor's parameter values in plain units, by table index.
 // A view: the caller owns `values` and keeps it alive for the call.
@@ -97,6 +106,30 @@ public:
                           std::uint32_t n) const noexcept {
         (void)p;
         for (std::uint32_t i = 0; i < n; ++i) out_db[i] = in_db[i];
+    }
+    // Harmonics: the level in dB of harmonics 2 .. n + 1 of a sine at the
+    // reference level (kHarmonicsRefDb), relative to the fundamental, at the
+    // output; a floor of kHarmonicsFloorDb. Alongside it, transfer() draws
+    // the static curve. The default is silence.
+    virtual void harmonics(const ParamSnapshot& p, float* db, std::uint32_t n) const noexcept {
+        (void)p;
+        for (std::uint32_t i = 0; i < n; ++i) db[i] = -120.0f;
+    }
+    // Shape: `n` points of one period of the modulation, -1 .. +1, scaled by
+    // the depth (so a depth of 0 is a flat line), `channel` 0 or 1 (stereo
+    // spread moves the right one). The default is flat.
+    virtual void shape(const ParamSnapshot& p, int channel, float* y, std::uint32_t n) const noexcept {
+        (void)p;
+        (void)channel;
+        for (std::uint32_t i = 0; i < n; ++i) y[i] = 0.0f;
+    }
+    // Decay: the level in dB (relative to the input) of what comes out
+    // `n` points evenly over 0 .. kDecaySeconds after an impulse, of
+    // `channel` 0 or 1, floored at kDecayFloorDb. The default is the floor.
+    virtual void decay(const ParamSnapshot& p, int channel, float* db, std::uint32_t n) const noexcept {
+        (void)p;
+        (void)channel;
+        for (std::uint32_t i = 0; i < n; ++i) db[i] = -120.0f;
     }
     // The drag handles, at most `max` (the host asks for at most
     // plugin::kMaxTelemetryNodes), written to `out`; returns how many.

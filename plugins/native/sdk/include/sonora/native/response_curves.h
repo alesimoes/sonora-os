@@ -8,7 +8,12 @@
 //
 // The axes are fixed so that a curve needs no descriptor to be drawn:
 // - Frequency: kResponsePoints log-spaced points, 20 Hz to 20 kHz, in dB;
-// - Transfer: kResponsePoints input levels evenly spaced, -60 to 0 dB.
+// - Transfer: kResponsePoints input levels evenly spaced, -60 to 0 dB;
+// - Harmonics: the transfer curve in slot 0 and the 7 harmonics (2..8) in
+//   slot 1;
+// - Shape: one period of the modulation, left channel in slot 0, right in
+//   slot 1;
+// - Decay: 0 to kDecaySeconds, left in slot 0, right in slot 1.
 // Stack arrays only; nothing allocates.
 #pragma once
 
@@ -46,10 +51,16 @@ inline void response_axis(float* x, std::uint32_t n, float lo, float hi, bool lo
 }
 
 // Fills `sum` and, when `band` >= 0, `band_curve` (kResponsePoints each)
-// for the model's kind. Returns false for a kind with no curve of its own
-// here (None, and the slice D kinds until they gain theirs).
+// for the model's kind (the second curve for the kinds that publish two:
+// `band_curve` is then the harmonics, the right channel, or the selected
+// band). Returns false for a kind with no curve (None).
+// `band_points` is how many of band_curve's values are valid (0: none).
 inline bool evaluate_response(const ResponseModel& model, const ParamSnapshot& p, double sample_rate,
-                              int band, float* sum, float* band_curve) noexcept {
+                              int band, float* sum, float* band_curve,
+                              std::uint32_t* band_points = nullptr) noexcept {
+    std::uint32_t second = 0;
+    if (band_points == nullptr) band_points = &second;
+    *band_points = 0;
     float x[kResponsePoints];
     switch (model.kind()) {
         case ResponseKind::Frequency:
@@ -57,10 +68,33 @@ inline bool evaluate_response(const ResponseModel& model, const ParamSnapshot& p
             model.frequency(p, sample_rate, x, sum, kResponsePoints, -1);
             if (band >= 0 && band_curve != nullptr)
                 model.frequency(p, sample_rate, x, band_curve, kResponsePoints, band);
+            *band_points = band >= 0 && band_curve != nullptr ? kResponsePoints : 0;
             return true;
         case ResponseKind::Transfer:
             response_axis(x, kResponsePoints, kTransferMinDb, kTransferMaxDb, false);
             model.transfer(p, x, sum, kResponsePoints);
+            return true;
+        case ResponseKind::Harmonics:
+            response_axis(x, kResponsePoints, kTransferMinDb, kTransferMaxDb, false);
+            model.transfer(p, x, sum, kResponsePoints);
+            if (band_curve != nullptr) {
+                model.harmonics(p, band_curve, kHarmonicsCount);
+                *band_points = kHarmonicsCount;
+            }
+            return true;
+        case ResponseKind::Shape:
+            model.shape(p, 0, sum, kResponsePoints);
+            if (band_curve != nullptr) {
+                model.shape(p, 1, band_curve, kResponsePoints);
+                *band_points = kResponsePoints;
+            }
+            return true;
+        case ResponseKind::Decay:
+            model.decay(p, 0, sum, kResponsePoints);
+            if (band_curve != nullptr) {
+                model.decay(p, 1, band_curve, kResponsePoints);
+                *band_points = kResponsePoints;
+            }
             return true;
         default:
             return false;
@@ -95,12 +129,12 @@ inline bool publish_response(const ResponseModel& model, const ParamSnapshot& p,
                              int band, Telemetry& telemetry) noexcept {
     float sum[kResponsePoints];
     float one[kResponsePoints];
-    if (!evaluate_response(model, p, sample_rate, band, sum, one)) return false;
+    std::uint32_t one_points = 0;
+    if (!evaluate_response(model, p, sample_rate, band, sum, one, &one_points)) return false;
     telemetry.host_curve(kCurveSum, sum, kResponsePoints);
-    if (model.kind() == ResponseKind::Frequency) {
-        // No selected band: clear slot 1 so a stale band curve is not shown.
-        telemetry.host_curve(kCurveBand, one, band >= 0 ? kResponsePoints : 0);
-    }
+    // Slot 1 is always written, so a stale band, harmonics or right-channel
+    // curve is cleared when there is none now.
+    telemetry.host_curve(kCurveBand, one, one_points);
     publish_nodes(model, p, telemetry);
     return true;
 }

@@ -19,6 +19,15 @@ target_link_libraries(native_response_match PRIVATE sonora_dsp_measure
   sonora_native_passiveeq sonora_native_gate sonora_native_deesser sonora_native_mixbus sonora_native_varimu)
 add_test(NAME native_response_match COMMAND native_response_match)
 
+# ADR-0272, slice D: the multiband's frequency response, the saturator's
+# transfer curve and harmonics, the modulation shapes and the delay's echoes,
+# each against what the processor measures (0.5 dB; shapes 0.02 of full scale).
+add_executable(native_response_shapes tests/test_response_shapes.cpp)
+target_link_libraries(native_response_shapes PRIVATE sonora_dsp_measure
+  sonora_native_multiband sonora_native_saturator sonora_native_chorus sonora_native_phaser
+  sonora_native_tremolo sonora_native_delay)
+add_test(NAME native_response_shapes COMMAND native_response_shapes)
+
 # Every processor's default reports 0 samples of latency, its higher-quality
 # modes report theirs, and a saved session keeps its settings (owner,
 # 2026-11-16). Links every processor, so it lives here with the other tests

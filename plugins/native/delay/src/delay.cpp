@@ -38,6 +38,30 @@ const ParamInfo kParams[kParamCount] = {
 const Descriptor kDesc = {"org.sonora.delay", "Sonora Delay", "Delay", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr std::uint32_t kControl = 16;
+
+// What the editor draws (ui_hints.h): the echoes of the left and the right
+// channel over time, which the host's control thread writes from the
+// ResponseModel (ADR-0272, never process()).
+const CurveDecl kCurves[] = {
+    {"decay", "Echoes, left", "s", "dB", 128, false, 0.0f, kDecaySeconds, kDecayFloorDb, 0.0f},
+    {"decay_r", "Echoes, right", "s", "dB", 128, false, 0.0f, kDecaySeconds, kDecayFloorDb, 0.0f},
+};
+const ParamHint kHints[] = {
+    {"sync", "Time", Widget::Switch, "decay"},
+    {"time_l", "Time", Widget::Knob, "decay"},
+    {"note_l", "Time", Widget::Choice, "decay"},
+    {"link", "Time", Widget::Switch, "decay"},
+    {"time_r", "Time", Widget::Knob, "decay"},
+    {"note_r", "Time", Widget::Choice, "decay"},
+    {"tempo", "Time", Widget::Knob, "decay"},
+    {"feedback", "Repeats", Widget::Knob, "decay"},
+    {"pingpong", "Repeats", Widget::Switch, "decay"},
+    {"hpf", "Repeats", Widget::Knob, nullptr},
+    {"lpf", "Repeats", Widget::Knob, nullptr},
+    {"mix", "Output", Widget::Knob, "decay"},
+};
+const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
 constexpr double kFadeSeconds = 0.030;
 
 // One channel's tap: the current delay, and while a change is under way,
@@ -56,7 +80,9 @@ struct Tap {
 
 class Delay final : public ProcessorBase {
 public:
-    Delay() : ProcessorBase(kDesc) {}
+    Delay() : ProcessorBase(kDesc) { publish_levels(0, 1); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return delay_response(); }
 
 protected:
     bool on_prepare() override {

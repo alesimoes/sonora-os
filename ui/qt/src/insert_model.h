@@ -90,10 +90,14 @@ class InsertModel : public QObject {
     // kneeAvailable} of the threshold.
     Q_PROPERTY(QString panelGraphKind READ panelGraphKind NOTIFY graphLayoutChanged)
     Q_PROPERTY(QString panelGraphCurve READ panelGraphCurve NOTIFY graphLayoutChanged)
+    // "shape" and "decay" are the modulation and delay graphs (slice D); the
+    // aux curve's id is the harmonics beside a transfer curve, or the right
+    // channel beside a shape or decay; empty when there is none.
+    Q_PROPERTY(QString panelGraphAux READ panelGraphAux NOTIFY graphLayoutChanged)
     Q_PROPERTY(QVariantList panelNodes READ panelNodes NOTIFY graphLayoutChanged)
     Q_PROPERTY(QVariantMap panelThreshold READ panelThreshold NOTIFY graphLayoutChanged)
     // {live, spectrumPre, spectrumPost, grHistory, hasGr, gr, hasLevel, in,
-    // out}: the latest frame's graph sections and the meters the views
+    // out, other: {meter id: value}} (the plugin's own meters, like an LFO's phase): the latest frame's graph sections and the meters the views
     // read. Spectrum values are dB full scale on kSpectrumBins log bins.
     Q_PROPERTY(QVariantMap panelGraphData READ panelGraphData NOTIFY telemetryChanged)
     // Whether an editor showing the graphs is on screen: the spectrum is
@@ -148,6 +152,7 @@ public:
     QString telemetryState() const { return telemetry_state_; }
     QString panelGraphKind() const { return graph_kind_; }
     QString panelGraphCurve() const { return graph_curve_; }
+    QString panelGraphAux() const { return graph_aux_; }
     QVariantList panelNodes() const { return graph_nodes_; }
     QVariantMap panelThreshold() const { return graph_threshold_; }
     QVariantMap panelGraphData() const { return graph_data_; }
@@ -290,7 +295,7 @@ private:
     QString telemetry_state_ = QStringLiteral("none");
     GraphWatch graph_watch_;
     bool graphs_visible_ = false;
-    QString graph_kind_ = QStringLiteral("none"), graph_curve_;
+    QString graph_kind_ = QStringLiteral("none"), graph_curve_, graph_aux_;
     QVariantList graph_nodes_;
     // The last frame's nodes, for graph_wire_insert_ only.
     std::vector<api::PluginGraphNode> graph_wire_nodes_;

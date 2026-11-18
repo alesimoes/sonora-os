@@ -80,7 +80,7 @@ GraphThreshold InsertModel::panel_threshold(const api::PluginInfo& plugin) const
 }
 
 void InsertModel::refreshGraphs() {
-    QString kind = QStringLiteral("none"), curve;
+    QString kind = QStringLiteral("none"), curve, aux;
     QVariantList nodes;
     QVariantMap threshold;
     const api::PluginInfo* p = panel_insert_ == kNoId ? nullptr : ctl_.plugin_of(panel_insert_);
@@ -88,7 +88,13 @@ void InsertModel::refreshGraphs() {
     const api::PluginCurveInfo* c = p != nullptr ? graph_curve(*p, k) : nullptr;
     if (c != nullptr) {
         curve = q(c->id);
-        kind = k == GraphKind::Frequency ? QStringLiteral("frequency") : QStringLiteral("transfer");
+        switch (k) {
+            case GraphKind::Frequency: kind = QStringLiteral("frequency"); break;
+            case GraphKind::Shape: kind = QStringLiteral("shape"); break;
+            case GraphKind::Decay: kind = QStringLiteral("decay"); break;
+            default: kind = QStringLiteral("transfer"); break;
+        }
+        if (const api::PluginCurveInfo* a = graph_aux_curve(*p, k, *c)) aux = q(a->id);
     }
     if (k == GraphKind::Frequency) {
         for (const GraphBand& b : panel_bands(*p, c->id)) {
@@ -121,10 +127,11 @@ void InsertModel::refreshGraphs() {
         threshold.insert(QStringLiteral("kneeAvailable"), t.knee != nullptr);
         if (t.knee != nullptr) threshold.insert(QStringLiteral("knee"), static_cast<qreal>(ctl_.value(panel_insert_, *t.knee)));
     }
-    const bool changed = kind != graph_kind_ || curve != graph_curve_ || nodes != graph_nodes_ ||
+    const bool changed = kind != graph_kind_ || curve != graph_curve_ || aux != graph_aux_ || nodes != graph_nodes_ ||
                          threshold != graph_threshold_;
     graph_kind_ = kind;
     graph_curve_ = curve;
+    graph_aux_ = aux;
     graph_nodes_ = nodes;
     graph_threshold_ = threshold;
     syncGraphWatch();
@@ -153,6 +160,7 @@ bool InsertModel::refreshGraphData(const api::PluginTelemetry* f, const api::Plu
         d.insert(QStringLiteral("spectrumPre"), floats(f->spectrum_pre));
         d.insert(QStringLiteral("spectrumPost"), floats(f->spectrum_post));
         d.insert(QStringLiteral("grHistory"), floats(f->gr_history));
+        QVariantMap other;
         for (std::size_t i = 0; i < p->meters.size() && i < f->meters.size(); ++i) {
             if ((f->meter_mask & (1u << i)) == 0) continue;
             const qreal v = static_cast<qreal>(f->meters[i]);
@@ -169,9 +177,10 @@ bool InsertModel::refreshGraphData(const api::PluginTelemetry* f, const api::Plu
                     d.insert(QStringLiteral("hasOut"), true);
                     d.insert(QStringLiteral("out"), v);
                     break;
-                case api::PluginMeterKind::Other: break;
+                case api::PluginMeterKind::Other: other.insert(q(p->meters[i].id), v); break;
             }
         }
+        d.insert(QStringLiteral("other"), other);
     }
     if (d == graph_data_) return false;
     graph_data_ = d;
