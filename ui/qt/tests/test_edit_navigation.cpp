@@ -133,7 +133,7 @@ int test_view_pages() {
     c.set_viewport(100, 400);
     std::string why;
     // Zoomed in so 6000 frames is far off screen (100 px of 12 frames each).
-    c.zoom_by(100.0, 0);
+    c.zoom_by(0.01, 0);
     CHECK(c.view().fpp < 100.0);
     c.set_insertion(5000);
     CHECK(c.view().x_of(6000) > 100);
