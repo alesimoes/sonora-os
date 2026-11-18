@@ -119,7 +119,18 @@ def wake(orch, run):
         orch.store.event(tid, "owner_wake", f"{run['name']}: already running")
         return "running"
     t = orch.store.get_task(tid) or {}
-    if t.get("state") in ("blocked", "merged", "closed", None):
+    if t.get("state") in ("merged", "closed"):
+        # Refusing is right (relaunching redoes finished work), but the lead
+        # that asked is waiting: hand it the next dispatch instead of idling.
+        orch.store.event(tid, "owner_wake", f"{run['name']}: task is "
+                         f"{t.get('state')}, ignored")
+        if t.get("track"):
+            orch._ensure_wake("lead", "pool_under_floor", t["track"],
+                              brief=f"Dispatch the next item for {t['track']}.",
+                              feature=t.get("feature_id"),
+                              body={"track": t["track"]})
+        return "done_ignored"
+    if t.get("state") in ("blocked", None):
         orch.store.event(tid, "owner_wake", f"{run['name']}: task is "
                          f"{t.get('state')}, not relaunched")
         return "not_relaunchable"
