@@ -91,7 +91,10 @@ echo "$changed" | grep -qE '^planning/(BACKLOG\.md|progress\.json)$' &&
   bad "planning/BACKLOG.md or progress.json edited; put the [x] line and follow-ups in the PR description"
 
 # 6. kProtocolVersion bumps are reserved.
-if git diff "$base"...HEAD -U0 | grep -qE '^[+-].*kProtocolVersion *='; then
+# Only the real definition counts: a plan, doc or test that merely names
+# "kProtocolVersion = N" must not trip it.
+if git diff "$base"...HEAD -U0 -- 'contracts/api/include' |
+    grep -qE '^[+-][[:space:]]*(inline )?constexpr[[:space:]]+(std::)?uint32_t[[:space:]]+kProtocolVersion[[:space:]]*='; then
   [ "${PRE_PR_ALLOW_PROTOCOL:-0}" = 1 ] || bad "kProtocolVersion changed; the coordinator reserves the next version (PRE_PR_ALLOW_PROTOCOL=1 if it did)"
   # A branch that guessed the next number collides with the feature that
   # holds it (plugins.host.editors assumed 70, reserved elsewhere).
