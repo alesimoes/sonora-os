@@ -1460,6 +1460,9 @@ private:
     // Per node index: 0, or armed for a claim, or claimed (graph_session.cpp).
     std::unique_ptr<std::atomic<uint32_t>[]> graph_arm_;
     std::unique_ptr<MixPass[]> graph_pass_;     // per node: the pass it was armed with
+    // per node: the block graph_pass_ points at. A late worker outlives
+    // process(), whose own AudioBlock is a stack local.
+    std::unique_ptr<backend::AudioBlock[]> graph_block_;
     // Nodes a worker abandoned at a deadline is still in, and what it
     // writes. A worker holds one node at a time, so `nodes` entries is ample.
     struct GraphFlight {
