@@ -15,8 +15,10 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
+#include "sonora/device_binding.h"
 #include "sonora/model/model.h"
 #include "sonora/plan_builder.h"
 
@@ -173,7 +175,17 @@ public:
     // plan and makes every unlinked chunk reusable (ADR-0009 §4.1).
     void after_deactivate();
 
+    // ADR-0289 §3-4 (S4). The interfaces a track's {input_unit, input}
+    // resolves against, applied by the next apply_mix() or show(); a track
+    // on a missing unit gets kUnboundInput and binds again under a map
+    // holding it. And their latencies, Interface order, for the next build.
+    void set_interfaces(InterfaceMap map) { interfaces_ = std::move(map); }
+    const InterfaceMap& interfaces() const { return interfaces_; }
+    void set_devices(std::vector<DeviceLatency> devices);
+
 private:
+    // The session input of an audio track's mix; `fallback` when it names none.
+    uint32_t input_of(const model::TrackMix& mix, uint32_t fallback) const;
     struct Dropped {
         PlaybackPlan* plan;
         uint64_t generation;   // the reader stops touching it from here
@@ -199,6 +211,8 @@ private:
 
     Session& session_;
     BuildLimits limits_;
+    InterfaceMap interfaces_;
+    std::vector<DeviceLatency> devices_;   // limits_.devices points here
     // By the path a source resolved to, not by its id: another document can
     // give the same id another file, and the same relative path names
     // another file in another folder (ADR-0018 §1).
