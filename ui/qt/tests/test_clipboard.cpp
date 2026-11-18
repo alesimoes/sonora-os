@@ -1082,12 +1082,13 @@ int test_several_tracks() {
     CHECK(lane(doc.snapshot(), 0).regions.size() == 3 && lane(doc.snapshot(), 2).regions.size() == 2);
     CHECK(c.undo(why));
 
-    // One track's commands say so on several, rather than edit the top one.
+    // Consolidate renders one track, so on several it says so, by name,
+    // rather than render the top one (the fades and trims have their own
+    // tests, test_edit_multitrack).
     c.select_range(0, kBar / 2, kBar + kBar / 2, 3);
     r0 = doc.revision();
-    CHECK(!c.fade_selection(why) && has(why, "on several tracks is not built yet"));
-    CHECK(!c.fade_to_start(why) && has(why, "on several tracks"));
-    CHECK(!c.trim_start_to_insertion(why) && has(why, "on several tracks"));
+    EditController::ConsolidateRequest req;
+    CHECK(!c.consolidate_request(req, why) && has(why, "one track at a time"));
     CHECK(doc.revision() == r0);
 
     // Select All: every track, from the start to the last region's end.

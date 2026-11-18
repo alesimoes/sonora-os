@@ -2,159 +2,93 @@
 //
 // The Fades dialog's side of the controller: what the selection would fade,
 // the same selection reshaped by the dialog's length, shape and alignment,
-// and the removal of what is there. The checks themselves stay in
-// fade_selection (edit_fades.cpp), so a key, a drag and the dialog refuse alike.
+// and the removal of what is there. Targets and refusals come from
+// edit_fade_plan.cpp, so a key, a drag and the dialog refuse alike.
 #include "edit_controller.h"
 
 #include <algorithm>
 
 #include "edit_controller_detail.h"
+#include "edit_fade_plan.h"
 
 namespace sonora::ui {
 
 using namespace model;
 using namespace edit_detail;
 
-namespace {
-const char* const kAskRange =
-    "select a time range across a region's start, its end, or the cut between two regions";
-}
-
 bool EditController::fade_target(FadeTarget& out, std::string& why) const {
     out = FadeTarget{};
-    if (refuse_several("Fades", why)) return false;
-    const TrackEdit* t = track(sel_.track);
-    if (t == nullptr) {
-        why = "select a track first";
-        return false;
-    }
-    if (!sel_.has_range()) {
-        why = kAskRange;
-        return false;
-    }
-    const Playlist& p = *active(t);
-    const Frames a = sel_.start, b = sel_.end;
-    std::vector<std::size_t> cuts;
-    for (std::size_t i = 0; i + 1 < p.regions.size(); ++i) {
-        const Frames cut = p.regions[i].end();
-        if (cut == p.regions[i + 1].position && cut >= a && cut <= b) cuts.push_back(i);
-    }
-    if (cuts.size() > 1) {
-        why = "the selection crosses " + std::to_string(cuts.size()) + " cuts; select across one";
-        return false;
-    }
-    if (cuts.size() == 1) {
-        const Region& l = p.regions[cuts[0]];
-        const Region& r = p.regions[cuts[0] + 1];
-        out.kind = FadeTarget::Kind::Crossfade;
-        out.left = l.id;
-        out.right = r.id;
-        out.edge = l.end();
-        out.length = b - a;
-        out.align = b == out.edge ? Align::Pre : a == out.edge ? Align::Post : Align::Centre;
-        out.shape = crossfade_shape_;
-        for (const Crossfade& x : p.crossfades) {
-            if (x.left != l.id || x.right != r.id) continue;
-            out.existing = true;
-            out.shape = x.shape;
-        }
-        return true;
-    }
-    std::vector<const Region*> under;
-    for (const Region& r : p.regions) {
-        if (r.position < b && r.end() > a) under.push_back(&r);
-    }
-    if (under.size() != 1) {
-        why = under.empty() ? "there is no region in the selection on " + t->name : kAskRange;
-        return false;
-    }
-    const Region& r = *under[0];
-    const bool start = a <= r.position, end = b >= r.end();
-    if (start == end) {
-        why = kAskRange;
-        return false;
-    }
-    out.kind = start ? FadeTarget::Kind::FadeIn : FadeTarget::Kind::FadeOut;
-    out.left = r.id;
-    out.edge = start ? r.position : r.end();
-    out.length = start ? b - r.position : r.end() - a;
-    const Fade& now = start ? r.fade_in : r.fade_out;
-    out.existing = now.length > 0;
-    out.shape = out.existing ? now.shape : fade_shape_;
+    std::vector<TrackFadeTarget> targets;
+    if (!collect_fade_targets(targets, why)) return false;
+    // The dialog shows one: the first, as the others follow the same settings.
+    out = targets.front().target;
     return true;
 }
 
+// The dialog's length and alignment turn each target's own length into the
+// one that is planned; a zero length keeps the selection's.
 bool EditController::apply_fades(const FadeSettings& s, std::string& why) {
-    FadeTarget target;
-    if (!fade_target(target, why)) return false;
-    const Selection before = sel_;
-    const Frames len = s.length > 0 ? s.length : target.length;
-    Frames a = target.edge, b = target.edge;
-    switch (target.kind) {
-        case FadeTarget::Kind::FadeIn:
-            b = a + len;
-            fade_shape_ = s.shape;
-            break;
-        case FadeTarget::Kind::FadeOut:
-            a = std::max<Frames>(0, b - len);
-            fade_shape_ = s.shape;
-            break;
-        case FadeTarget::Kind::Crossfade: {
+    std::vector<TrackFadeTarget> targets;
+    if (!collect_fade_targets(targets, why)) return false;
+    FadePlan plan;
+    note_replaced(targets, plan);
+    for (const TrackFadeTarget& t : targets) {
+        const FadeTarget& f = t.target;
+        Frames len = s.length > 0 ? s.length : f.length;
+        Align align = f.align;
+        if (f.kind == FadeTarget::Kind::Crossfade) {
             crossfade_shape_ = s.shape;
             // One frame cannot be centred on a cut: it goes after it.
-            const Align align = s.align == Align::Centre && len < 2 ? Align::Post : s.align;
-            if (align == Align::Pre) {
-                a = std::max<Frames>(0, target.edge - len);
-            } else if (align == Align::Post) {
-                b = target.edge + len;
-            } else {
-                a = std::max<Frames>(0, target.edge - len / 2);
-                b = a + len;
-            }
-            break;
+            align = s.align == Align::Centre && len < 2 ? Align::Post : s.align;
+            // Before the start of the session there is nothing to crossfade into.
+            if (align == Align::Pre) len = std::min(len, f.edge);
+        } else {
+            fade_shape_ = s.shape;
+            if (f.kind == FadeTarget::Kind::FadeOut) len = std::min(len, f.edge);
         }
-        case FadeTarget::Kind::None: break;
-    }
-    select_span(before.track, before.tracks, a, b);
-    if (!fade_selection(why) || !reshape_fade(target, s.shape, why)) {
-        sel_ = before;
+        std::string reason;
+        if (plan_fade_target(t, len, align, &s.shape, plan, reason)) continue;
+        why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was faded."
+                                 : reason;
         return false;
     }
-    return true;
-}
-
-// A fade that was already there keeps its curve when only its length moves
-// (set_region_fade); the dialog says what shape it wants, so it gets it.
-bool EditController::reshape_fade(const FadeTarget& t, FadeShape shape, std::string& why) {
-    if (t.kind == FadeTarget::Kind::Crossfade) return true;
-    const TrackEdit* tr = nullptr;
-    const Region* r = find_region(snapshot(), t.left, &tr);
-    if (r == nullptr) return true;
-    const bool in = t.kind == FadeTarget::Kind::FadeIn;
-    const Fade& now = in ? r->fade_in : r->fade_out;
-    if (now.length == 0 || now.shape == shape) return true;
-    return submit(SetFade{active(tr)->id, r->id, in ? FadeEnd::In : FadeEnd::Out,
-                          Fade{now.length, shape}},
-                  why);
+    return submit_fade_plan(plan, targets.size(), why);
 }
 
 bool EditController::remove_fades(std::string& why) {
-    FadeTarget target;
-    if (!fade_target(target, why)) return false;
-    const Playlist& p = *active(track(sel_.track));
-    if (target.kind == FadeTarget::Kind::Crossfade) {
-        if (!target.existing) {
-            why = "there is no crossfade at this cut";
+    std::vector<TrackFadeTarget> targets;
+    if (!collect_fade_targets(targets, why)) return false;
+    FadePlan plan;
+    std::size_t found = 0;
+    for (const TrackFadeTarget& t : targets) {
+        const FadeTarget& f = t.target;
+        if (!f.existing) continue;
+        ++found;
+        if (f.kind == FadeTarget::Kind::Crossfade) {
+            plan.members.push_back(RemoveCrossfade{t.playlist, f.left, f.right});
+            continue;
+        }
+        std::string reason;
+        const FadeEnd end = f.kind == FadeTarget::Kind::FadeIn ? FadeEnd::In : FadeEnd::Out;
+        if (!plan_region_fade(f.left, end, 0, nullptr, plan, reason)) {
+            why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was changed."
+                                     : reason;
             return false;
         }
-        return submit(RemoveCrossfade{p.id, target.left, target.right}, why);
     }
-    const bool in = target.kind == FadeTarget::Kind::FadeIn;
-    if (!target.existing) {
-        why = std::string("there is no fade-") + (in ? "in" : "out") + " here to remove";
+    if (found == 0) {
+        const FadeTarget& f = targets.front().target;
+        if (targets.size() > 1) {
+            why = "there is no fade or crossfade in the selection to remove";
+        } else if (f.kind == FadeTarget::Kind::Crossfade) {
+            why = "there is no crossfade at this cut";
+        } else {
+            why = std::string("there is no fade-") +
+                  (f.kind == FadeTarget::Kind::FadeIn ? "in" : "out") + " here to remove";
+        }
         return false;
     }
-    return set_region_fade(target.left, in ? FadeEnd::In : FadeEnd::Out, 0, why);
+    return submit_fade_plan(plan, 0, why);
 }
 
 }  // namespace sonora::ui

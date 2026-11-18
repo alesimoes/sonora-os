@@ -14,9 +14,11 @@
 // how the operator looks at the session, and live here. Regions, and mix,
 // live in the document, and change only through submit().
 //
-// A gesture that a mode does not support yet is refused by name. Shuffle
-// moves every later region when one changes length, and a Shuffle that
-// moved only one would be a mode that lies about what it did.
+// A gesture that cannot be done whole is refused by name, never half done:
+// on several selected tracks every track is planned first, and one that
+// refuses (a MIDI track, a grouped clip under Shuffle) leaves them all as
+// they were. Shuffle moves every later region when one changes length, and
+// a Shuffle that moved only one would be a mode that lies about what it did.
 #pragma once
 
 #include <algorithm>
@@ -165,6 +167,9 @@ enum class HitZone {
     Crossfade,    // the lower half of a cut between butted clips, Smart Tool: drag to crossfade
     TakeLane   // a take lane under the track: Hit::lane, and its region if one is there
 };
+
+struct TrackFadeTarget;
+struct FadePlan;
 
 // What the selection would fade: across one cut a crossfade, over a region's
 // start or end a fade. `edge` is the cut or the region's end that is faded;
@@ -948,7 +953,20 @@ private:
     bool press_crossfade(const Hit& h, double x);
     void move_crossfade(double x);
     bool release_crossfade(const Drag& d, std::string& why);
-    bool reshape_fade(const FadeTarget& t, model::FadeShape shape, std::string& why);
+    // Fades are planned into members first, across every selected track and
+    // cut (edit_fade_plan.cpp), then submitted as one undo step or not at all.
+    bool fade_tracks(std::vector<int>& out, std::string& why) const;
+    bool collect_fade_targets(std::vector<TrackFadeTarget>& out, std::string& why) const;
+    bool collect_track_fades(const model::TrackEdit& t, bool several,
+                             std::vector<TrackFadeTarget>& out, std::string& why) const;
+    bool plan_region_fade(model::Id region, model::FadeEnd end, model::Frames length,
+                          const model::FadeShape* shape, FadePlan& plan, std::string& why) const;
+    bool plan_crossfade(const TrackFadeTarget& t, model::Frames length, model::Align align,
+                        const model::FadeShape* shape, FadePlan& plan, std::string& why) const;
+    bool plan_fade_target(const TrackFadeTarget& t, model::Frames length, model::Align align,
+                          const model::FadeShape* shape, FadePlan& plan, std::string& why) const;
+    bool submit_fade_plan(FadePlan& plan, std::size_t targets, std::string& why);
+    bool fade_at_insertion(model::FadeEnd end, std::string& why);
     // The tracks and range a clipboard edit acts on.
     struct Span {
         int first = -1, count = 0;
@@ -956,9 +974,6 @@ private:
     };
     // The selection's tracks that exist: none without a selected track.
     int span() const;
-    // A command that acts on one track, refused by name on several rather
-    // than done on the top one only.
-    bool refuse_several(const char* gesture, std::string& why) const;
     // A selected region's bounds on its track, else the selected tracks'
     // time range. `nothing_was` finishes the refusal ("... Nothing was cut.").
     bool edit_range(Span& span, const char* nothing_was, std::string& why) const;
@@ -971,14 +986,20 @@ private:
     bool shift_time(bool insert, std::string& why);
     // Shuffle's trim, move and spot: one compound with the ripple
     // (edit_shuffle_ops.h). A grouped clip is refused: its group would not ripple.
-    bool submit_shuffle_trim(const model::TrimRegion& op, std::string& why);
+    bool plan_shuffle_trim(const model::TrimRegion& op, std::vector<model::Member>& out, int& at,
+                           std::string& why) const;
     bool submit_shuffle_move(const model::MoveRegion& op, std::string& why);
     // Trim / move through the mode: Shuffle ripples, the others send the one op.
     bool submit_trim(const model::TrimRegion& op, std::string& why);
+    // Several trims (one per selected track) as one undo step, or none.
+    bool submit_trims(const std::vector<model::TrimRegion>& ops, std::string& why);
+    // Trim to the insertion point on every selected track that has a region there.
+    bool trim_to_insertion(model::Edge edge, std::string& why);
     bool submit_place(const model::MoveRegion& op, std::string& why);
     // Shuffle moves regions, not the automation under them: names the tracks
     // whose lanes now sit out of step, as a held notice.
     void note_shuffle_automation(const char* gesture, int first, int count);
+    void note_shuffle_automation(const char* gesture, const std::vector<int>& tracks);
     // One gesture's members as one Compound labelled `gesture`, refused
     // unsent past the member limit.
     bool submit_compound(std::vector<model::Member> members, const char* gesture,

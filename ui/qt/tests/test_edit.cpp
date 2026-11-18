@@ -972,7 +972,12 @@ int test_fades() {
     OK(range(kBar + half, 2 * kBar, 0));
     OK(!c.fade_selection(why) && why.find("start or end") != std::string::npos);
     OK(range(2 * kBar, 4 * kBar + half, 0));
-    OK(!c.fade_selection(why) && why.find("covers 2 regions") != std::string::npos);
+    // Over A's end and B's start: both fade, as one step (batch fades).
+    const std::size_t batch_depth = doc.history().undo_depth();
+    OK(c.fade_selection(why) && doc.history().undo_depth() == batch_depth + 1);
+    OK(region(doc.snapshot(), 10)->fade_out.length == kBar && region(doc.snapshot(), 11)->fade_in.length == half);
+    OK(c.undo(why) && region(doc.snapshot(), 10)->fade_out.length == half &&
+       region(doc.snapshot(), 11)->fade_in.length == 0);
     OK(range(6 * kBar, 7 * kBar, 0));
     OK(!c.fade_selection(why) && why.find("no region") != std::string::npos);
     c.set_insertion(kBar);
@@ -1100,12 +1105,14 @@ int test_fades() {
     // Room enough: nothing to say.
     OK(range(2 * kBar - kBeat, 2 * kBar + kBeat, 0) && c.fade_selection(why) && why.empty());
     OK(c.undo(why));
-    // Two cuts in one range: batch fades are refused by name.
-    OK(doc.submit(SplitRegion{pl, a2, 2 * kBar + half, doc.reserve_id()}, why));
-    OK(range(2 * kBar - kBeat, 2 * kBar + half + kBeat, 0));
+    // Two cuts in one range: a crossfade at each, one undo step.
+    // The middle piece is a beat long, so each crossfade is half of it.
+    OK(doc.submit(SplitRegion{pl, a2, 2 * kBar + kBeat, doc.reserve_id()}, why));
+    OK(range(2 * kBar - kBeat, 2 * kBar + 2 * kBeat, 0));
     const uint64_t two_cuts = doc.snapshot().revision;
-    OK(!c.fade_selection(why) && why.find("crosses 2 cuts") != std::string::npos);
-    OK(doc.snapshot().revision == two_cuts);
+    OK(c.fade_selection(why) && doc.snapshot().revision == two_cuts + 1);
+    OK(active_playlist(doc.snapshot().edit->tracks[0].get())->crossfades.size() == 2);
+    OK(c.undo(why) && doc.snapshot().revision == two_cuts + 2);
 
     // --- the Smart Tool's fade corners: the top quarter at each end ---
     ModelDocument doc2(two_tracks());
