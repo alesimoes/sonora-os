@@ -944,6 +944,11 @@ target_compile_definitions(test_ui_keymaps PRIVATE
 add_test(NAME ui_keymaps COMMAND test_ui_keymaps)
 set_tests_properties(ui_keymaps PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Key sequences (ADR-0295) through the real router with a fake handler.
+add_executable(test_ui_key_router_sequences tests/test_key_router_sequences.cpp)
+target_link_libraries(test_ui_key_router_sequences PRIVATE sonora_ui_qt)
+add_test(NAME ui_key_router_sequences COMMAND test_ui_key_router_sequences)
+
 # Play of the Edit selection: its range sent with transport.play only to an
 # engine whose Hello announces it, on FakeEngine and across a reconnect.
 add_executable(test_ui_play_range tests/test_play_range.cpp)

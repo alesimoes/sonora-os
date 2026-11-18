@@ -57,7 +57,9 @@ bool check_sequence_conflicts(const std::vector<Binding>& singles,
 //   Matched     the chord completed `binding`; run it with `argument`.
 //   Cancelled   the open sequence ended without a match. If `replay`, the
 //               chord that ended it is handled as an ordinary key (resolved,
-//               not fed again); Escape is swallowed (`replay` false).
+//               not fed again); Escape is swallowed (`replay` false). A
+//               chord that ends one sequence and begins another is fed again
+//               and answers Pending or Matched with `abandoned` set.
 class SequenceMatcher {
 public:
     enum class State { NotStarted, Pending, Matched, Cancelled };
@@ -67,6 +69,9 @@ public:
         const SequenceBinding* binding = nullptr;  // Matched only
         std::string argument;                      // Matched only; digits as typed
         bool replay = false;                       // Cancelled only
+        // An open sequence was dropped by this chord, which then began
+        // another (Pending/Matched) or was replayed (Cancelled).
+        bool abandoned = false;
     };
 
     // The map must outlive the matcher; a new map means a new matcher.
@@ -74,6 +79,8 @@ public:
 
     Result feed(const KeyChord& chord);
     void cancel() { typed_.clear(); }
+    // The first sequence the open chords still fit, nullptr when none is open.
+    const SequenceBinding* pending_binding() const;
     bool pending() const { return !typed_.empty(); }
     // The digits captured so far in the open sequence ("12"), empty if none.
     std::string pending_digits() const;

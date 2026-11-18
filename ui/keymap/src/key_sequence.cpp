@@ -56,9 +56,17 @@ std::string where(const Binding& b) {
     return "\"" + b.spec + "\" on line " + std::to_string(b.line);
 }
 
+// Two steps that some chord could satisfy both of: equal, or <digits> against
+// a keypad digit (which <digits> would capture).
+bool steps_overlap(const KeyChord& a, const KeyChord& b) {
+    if (a == b) return true;
+    return (is_digits_step(a) && is_keypad_digit(b)) ||
+           (is_digits_step(b) && is_keypad_digit(a));
+}
+
 bool is_prefix(const std::vector<KeyChord>& shorter, const std::vector<KeyChord>& longer) {
     return shorter.size() <= longer.size() &&
-           std::equal(shorter.begin(), shorter.end(), longer.begin());
+           std::equal(shorter.begin(), shorter.end(), longer.begin(), steps_overlap);
 }
 
 enum class Fit { No, Prefix, Full };
@@ -166,7 +174,7 @@ bool check_sequence_conflicts(const std::vector<Binding>& singles,
         }
         for (std::size_t j = 0; j < i; ++j) {
             const SequenceBinding& earlier = sequences[j];
-            if (earlier.steps == s.steps) {
+            if (earlier.steps.size() == s.steps.size() && is_prefix(earlier.steps, s.steps)) {
                 error = key_at(origin, s.binding) + "is the same sequence as " +
                         where(earlier.binding);
                 return false;
@@ -208,11 +216,23 @@ SequenceMatcher::Result SequenceMatcher::feed(const KeyChord& chord) {
     }
     const bool was_pending = typed_.size() > 1;
     typed_.clear();
-    if (was_pending) {
-        r.state = State::Cancelled;
-        r.replay = true;
+    if (!was_pending) return r;
+    // The chord that broke the open sequence may begin another one.
+    Result again = feed(chord);
+    if (again.state == State::NotStarted) {
+        again.state = State::Cancelled;
+        again.replay = true;
     }
-    return r;
+    again.abandoned = true;
+    return again;
+}
+
+const SequenceBinding* SequenceMatcher::pending_binding() const {
+    std::string digits;
+    for (const SequenceBinding& s : map_->sequences()) {
+        if (fit(s.steps, typed_, digits) == Fit::Prefix) return &s;
+    }
+    return nullptr;
 }
 
 std::string SequenceMatcher::pending_digits() const {
