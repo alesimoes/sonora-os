@@ -312,6 +312,16 @@ function(_sonora_native_bundle name suffix channels uid display)
   if(NOT P_EXPERIMENTAL OR SONORA_INSTALL_EXPERIMENTAL)
     install(DIRECTORY ${lv2_bundle} DESTINATION lib/lv2)
     install(DIRECTORY ${vst3_bundle} DESTINATION lib/vst3)
+    # install(DIRECTORY) copies the .so as built; only install(TARGETS) honours
+    # CPACK_STRIP_FILES, and lintian rejects an unstripped binary in the .deb.
+    get_filename_component(_bundle_name ${vst3_bundle} NAME)
+    install(CODE "
+      if(CMAKE_INSTALL_DO_STRIP)
+        file(GLOB_RECURSE _so \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/lib/vst3/${_bundle_name}/*.so\")
+        foreach(f \${_so})
+          execute_process(COMMAND \"${CMAKE_STRIP}\" \"\${f}\")
+        endforeach()
+      endif()")
   endif()
 
   # For the host tests and the validators (plugins/host/CMakeLists.txt):

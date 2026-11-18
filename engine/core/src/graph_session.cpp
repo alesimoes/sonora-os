@@ -98,6 +98,7 @@ void Session::start_graph() {
     graph_arm_.reset(new std::atomic<uint32_t>[nodes]);
     for (std::size_t i = 0; i < nodes; ++i) graph_arm_[i].store(kArmIdle, std::memory_order_relaxed);
     graph_pass_.reset(new MixPass[nodes]());
+    graph_block_.reset(new backend::AudioBlock[nodes]());
     graph_flight_.reset(new GraphFlight[nodes]());
     graph_fence_node_.reset(new uint8_t[nodes]());
     graph_fence_buf_.reset(new uint8_t[nodes]());
@@ -217,7 +218,9 @@ void Session::graph_run(uint32_t ni) noexcept SONORA_RT {
 
 void Session::graph_arm(uint32_t ni) noexcept SONORA_RT {
     // Not in flight (it would be fenced), so no worker reads the copy now.
+    graph_block_[ni] = *pass_.block;
     graph_pass_[ni] = pass_;
+    graph_pass_[ni].block = &graph_block_[ni];
     // Release: a claimer that sees it armed sees the copy.
     graph_arm_[ni].store(kArmReady, std::memory_order_release);
 }
