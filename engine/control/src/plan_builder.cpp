@@ -604,6 +604,9 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     report.compensation_shortfall_frames = comp.shortfall_frames;
     report.clamped_edges = comp.clamped_edges;
     report.undelayed_edges = comp.undelayed_edges;
+    plan->devices = align_devices(limits.devices, limits.device_count, comp.compensation_frames,
+                                  limits.max_device_pad_frames);
+    report.devices = plan->devices;
     // ADR-0063 §1: after compensate(), which it leaves as it found it (delay
     // lines by stable id, edges in place). A plan it refuses keeps one serial
     // level, which is still a correct plan.

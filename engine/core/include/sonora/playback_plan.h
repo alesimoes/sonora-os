@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "sonora/device_alignment.h"
 #include "sonora/fade_curve.h"
 #include "sonora/rt.h"
 
@@ -311,6 +312,9 @@ struct PlaybackPlan {
     uint32_t compensation_frames = 0;
     uint32_t compensation_shortfall_frames = 0;
     uint32_t undelayed_edges = 0;
+    // The per-device pads around that compensation (ADR-0289 §3), which
+    // the session's DevicePad applies to its inputs and outputs.
+    DeviceAlignment devices;
     // The last InsertChain node, after which the hosts are woken once
     // (ADR-0012 §7.2 step 3); kNoNode when there is none.
     uint32_t last_insert_node = kNoNode;

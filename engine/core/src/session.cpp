@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "denormals.h"
+#include "sonora/device_pad.h"
 #include "path_sink.h"
 #include "sonora/chain_key.h"
 #include "sonora/frame_text.h"
@@ -218,6 +219,9 @@ Session::Session(SessionConfig cfg)
       session_name_(cfg_.name) {
     transport_ = std::make_unique<Transport>(cfg_.sample_rate);
     probe_ = std::make_unique<LatencyProbe>(cfg_.sample_rate);
+    device_pad_ = std::make_unique<DevicePad>(cfg_.playback.device_pad_inputs, cfg_.playback.device_pad_outputs,
+                                              cfg_.playback.max_device_pad_frames,
+                                              cfg_.playback.max_block_frames);
     click_ = std::make_unique<Click>(cfg_.sample_rate);
 
     const auto ring_frames =
@@ -1192,7 +1196,7 @@ void add_with_gain_line(const PlanAutoPoint* p, uint32_t n, const PlanSegment& s
 
 }  // namespace
 
-void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
+void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     // Per thread, and a backend may call from a new thread after a
     // reactivation, so it is checked every block.
     const FlushDenormals flush_denormals;
@@ -1204,6 +1208,8 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
     // ADR-0009 §4.1: the block count, then the plan, before anything reads
     // either. A new plan is told by its epoch, never its address.
     const PlaybackPlan* plan = plans_->acquire();
+    // Every reader below sees the inputs aligned across devices.
+    const backend::AudioBlock block = device_pad_->inputs(raw, plan->devices);
     step_meter_reset();
     if (plan->epoch != seen_epoch_) {
         seen_epoch_ = plan->epoch;
@@ -1629,6 +1635,7 @@ void Session::process(const backend::AudioBlock& block) noexcept SONORA_RT {
         auto_start_ + play_until_ >= loop_to_) {
         auto_wrapped_ = true;
     }
+    device_pad_->outputs(block, plan->devices);
     // Release is enough here, not at entry: a stop() whose load reads this
     // value reads it before the next callback's seq_cst entry in the single
     // total order, so that callback's transport load sees Stopped.
