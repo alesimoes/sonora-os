@@ -62,6 +62,7 @@
 #include <vector>
 
 #include "sonora/api/bounce.h"
+#include "sonora/api/consolidate_argument.h"
 #include "sonora/api/elastic.h"
 #include "sonora/api/engine_rate.h"
 #include "sonora/api/loop_preview.h"
@@ -322,6 +323,10 @@ public:
         int32_t target;
     };
     const std::vector<PlannedCall>& planned_log() const { return planned_log_; }
+    // Every session.consolidate accepted, as parsed. A tracks= request
+    // (ADR-0288) is accepted only with kCapabilityConsolidateBatch in
+    // Config::capabilities and is one entry, `extra` holding the rest.
+    const std::vector<ConsolidateArgument>& consolidate_log() const { return consolidate_log_; }
     // Every audio.elastic request accepted, as parsed (ADR-0136). The fake
     // stretches nothing: it checks the request against its document's region
     // with the engine's words, answers Ok and records it here.
@@ -588,6 +593,8 @@ private:
     void replay_editors();
     void check_render();
     bool consolidate_running_ = false;
+    bool consolidate_batch_enabled_ = false;
+    std::vector<ConsolidateArgument> consolidate_log_;
     uint32_t consolidate_age_ = 0;
     uint64_t consolidate_track_ = 0;
     std::string consolidate_event_;

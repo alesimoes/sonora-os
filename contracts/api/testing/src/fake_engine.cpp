@@ -509,6 +509,9 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
         hello_.implemented_commands.push_back(kCommandCombineStereo);
         hello_.implemented_commands.push_back(kCommandSplitMono);
     }
+    consolidate_batch_enabled_ =
+        std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                  std::string(kCapabilityConsolidateBatch)) != cfg_.capabilities.end();
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -2004,6 +2007,10 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     if (id == "session.consolidate") {
         ConsolidateArgument a;
         if (!parse_consolidate_argument(r.argument, a, why)) return false;
+        if (!a.extra.empty() && !consolidate_batch_enabled_) {
+            why = kConsolidateOneTrackRefusal;
+            return false;
+        }
         if (recording) {
             why = "stop recording before consolidating; nothing was consolidated";
             return false;
@@ -2017,6 +2024,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         consolidate_running_ = true;
         consolidate_age_ = 0;
         consolidate_track_ = a.track;
+        consolidate_log_.push_back(std::move(a));
         announce_consolidate(kConsolidateRunning, 500);
         return true;
     }
