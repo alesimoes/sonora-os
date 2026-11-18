@@ -139,11 +139,11 @@ int test_open_refusals() {
 }
 
 int test_drift_exact_to_the_frame() {
-    FakeDeviceSpec fast = unit("usb-b");
+    FakeDeviceSpec fast = unit("usb-b", 2, 2);
     fast.drift_ppb = 80000;   // +80 ppm
-    FakeDeviceSpec slow = unit("usb-c");
+    FakeDeviceSpec slow = unit("usb-c", 2, 2);
     slow.drift_ppb = -150000;
-    FakeDeviceSet set({unit("usb-a"), fast, slow}, kPeriod);
+    FakeDeviceSet set({unit("usb-a", 2, 2), fast, slow}, kPeriod);
     Master m;
     Follower fb, fc;
     std::string error;
