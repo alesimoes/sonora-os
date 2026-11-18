@@ -486,11 +486,25 @@ Item {
                             Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.borderSubtle }
                             Text {
                                 x: Theme.space3; y: Theme.space2
-                                width: parent.width - 2 * Theme.space3 - toMain.width - Theme.space1
+                                width: parent.width - 2 * Theme.space3 - toMain.width - makeMain.width - 2 * Theme.space1
                                 elide: Text.ElideRight
                                 text: takeHeader.modelData
                                 color: Theme.text
                                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
+                            }
+                            // Make this lane the track's active playlist; the old
+                            // main becomes a lane (ADR-0031 section 1). One undo
+                            // step, no range needed. While a take is open the
+                            // command refuses and the window holds why.
+                            SButton {
+                                id: makeMain
+                                objectName: "makeMain" + takeBlock.index + "_" + takeHeader.index
+                                x: toMain.x - width - Theme.space1
+                                y: Theme.space2 - 2
+                                implicitWidth: 64; implicitHeight: 18
+                                fontPx: Theme.textCaption
+                                text: "Make Main"
+                                onClicked: edit.shell.invokeWith("track.playlist_choose", takeBlock.index, takeHeader.modelData)
                             }
                             // Pro Tools' Copy Selection to Main Playlist. Dimmed
                             // until a range is selected here; a click then

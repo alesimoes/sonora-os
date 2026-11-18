@@ -1061,6 +1061,15 @@ target_compile_definitions(test_ui_comping_exit PRIVATE
 add_test(NAME ui_comping_exit COMMAND test_ui_comping_exit)
 set_tests_properties(ui_comping_exit PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Make Main on a take lane header (ADR-0049, update of 2026-11-18); a file of
+# its own, apart from the exit test.
+add_executable(test_ui_comping_make_main tests/test_comping_make_main.cpp)
+target_link_libraries(test_ui_comping_make_main PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_comping_make_main PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_comping_make_main COMMAND test_ui_comping_make_main)
+set_tests_properties(ui_comping_make_main PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Import Audio (ui.editing.import): the copy at the session rate, the one-step
 # placement, the refusals, the browser, on FakeEngine.
 add_executable(test_ui_import tests/test_import.cpp)
