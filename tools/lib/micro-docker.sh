@@ -65,7 +65,11 @@ micro_docker_setup() {
     own_volume sonora-ccache:/ccache "$owner"
   fi
   # shellcheck disable=SC2034  # RUN and RUN_WHERE are read by tools/micro-build.sh
-  RUN=(docker run --rm "${as_caller[@]}" -e LANG=C.UTF-8 -e SONORA_JOBS="$JOBS"
+  # memlock unlimited as build-plugins.sh and build-engine.sh give it: the
+  # plugin driver calls mlockall(MCL_FUTURE), and under docker's default
+  # 8 MiB limit every allocation past it throws bad_alloc (PR #939, the
+  # first plugins-image micro build to reach ctest).
+  RUN=(docker run --rm --ulimit memlock=-1:-1 "${as_caller[@]}" -e LANG=C.UTF-8 -e SONORA_JOBS="$JOBS"
     -e SONORA_MICRO_FILES=/src/.micro-build/files -e SONORA_MICRO_PLAN=/src/.micro-build/plan.json
     -e SONORA_MICRO_DIRECT="${SONORA_MICRO_DIRECT:-0}" -e SONORA_MICRO_BUILD_ONLY="${SONORA_MICRO_BUILD_ONLY:-0}"
     -e SONORA_MICRO_PLAN_ONLY="$PLAN_ONLY" -e SONORA_DSP_QUICK=1

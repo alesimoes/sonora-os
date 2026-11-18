@@ -128,3 +128,48 @@ no editor is open.
   two threads for TSan), `native_response` (model, published curves, tap,
   no allocation), `api_plugin_graphs` (wire), `plugin_graphs` (engine
   reader). Cross-links: ADR-0057, ADR-0011 §3.5 and §4.4.
+
+## Amendment 2026-11-17: the publish hook between host and bundle
+
+Slice A left `publish_response()` with no caller outside tests: a native
+runs inside `sonora-plugin-host` as a DPF bundle, and the bundle exports
+nothing but its format's entry points (lv2lint holds it to that), so the
+host cannot reach the bundle's `ResponseModel`. The hand-over now runs the
+way the telemetry block's does (`sonora_host_telemetry_take`, ADR-0057
+amendment 2026-11-07):
+
+- **Contract** (`contracts/plugin/include/sonora/plugin/response_hook.h`):
+  the host executable exports
+  `extern "C" void sonora_host_response_register(void* context, ResponsePublishFn publish)`,
+  with `typedef int32_t (*ResponsePublishFn)(void* context, int32_t band)`.
+  `publish` answers `kResponsePublished` (1), `kResponseUnchanged` (0) or
+  `kResponseNone` (-1: no model or no block; the host stops calling).
+- **Bundle** (`plugins/native/format`, `ResponsePublisher`): an instance
+  that took the insert's block and whose `Processor::response()` is not
+  null registers `ResponsePublisher::hook` from its constructor. A call
+  copies the Bridge's sanitised values (atomics, plain units, the
+  parameter-table indices the model reads), compares them bitwise with the
+  last published copy, and only on a change, a new band, a new sample rate
+  or the first call evaluates `publish_response()` into the block through a
+  `Telemetry` of its own (bound, never offered), so curves 0/1 and the
+  nodes have this one writer and the processor's Telemetry keeps the
+  meters (decision 2). Value copies are sized at construction; a call
+  allocates nothing and takes no lock.
+- **Host** (`plugins/host`): `Chain::add` opens a `ResponseOffer` around the
+  instantiation; the first registration wins (the first replica of a mono
+  plugin, the one that took the block), later ones and any outside the
+  window are refused. `Chain::control()` (the main loop's control pass,
+  woken by the control word and at least every 100 ms idle) calls every
+  hook after `Processor::control()`. The audio thread never calls it. The
+  values come from the bundle, not from a host-side copy (decision 1
+  allowed either): the host's are format-native (VST3 normalised), the
+  Bridge's are already in plain units. A change reaches the curve one
+  block plus at most one control pass after the host forwards it.
+- **Band:** `Chain::set_graph_band(i, band)` sets what curve 1 shows; until
+  a wire message carries the editor's selection it stays -1 (no curve 1).
+- **Not decided here:** the per-processor `response()` overrides (slice B
+  wires the natives to this hook); the band-selection message.
+- **Tests:** `native_format_response` (a fake bundle behind the Bridge: a
+  parameter change publishes, an unchanged table does not, no allocation)
+  and `plugin_host_response_hooks` (registration window, first wins, the
+  control pass, a `kResponseNone` hook dropped).

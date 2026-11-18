@@ -140,7 +140,11 @@ int scenario_server_crash_restart(const Args& a) {
         const bool down = until(
             [&] {
                 read_faults();
-                return last.find("restarts") != std::string::npos && (flags() & api::kInsertFaulted) != 0;
+                // The fault event can arrive before the state block that
+                // drops the last restart's Restarting flag; wait for both.
+                const uint32_t f = flags();
+                return last.find("restarts") != std::string::npos && (f & api::kInsertFaulted) != 0 &&
+                       (f & (api::kInsertRunning | api::kInsertRestarting)) == 0;
             },
             30000);
         bool answered = false;

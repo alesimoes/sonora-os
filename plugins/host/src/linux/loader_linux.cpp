@@ -158,6 +158,33 @@ std::atomic<void*> g_telemetry_offer{nullptr};
 TelemetryOffer::TelemetryOffer(void* block) { g_telemetry_offer.store(block); }
 TelemetryOffer::~TelemetryOffer() { g_telemetry_offer.store(nullptr); }
 
+namespace {
+// Main thread only, like the instantiation that registers into it.
+bool g_response_window = false;
+ResponseHook g_response_hook;
+}  // namespace
+
+ResponseOffer::ResponseOffer() {
+    g_response_window = true;
+    g_response_hook = ResponseHook{};
+}
+ResponseOffer::~ResponseOffer() {
+    g_response_window = false;
+    g_response_hook = ResponseHook{};
+}
+ResponseHook ResponseOffer::take() {
+    const ResponseHook h = g_response_hook;
+    g_response_hook = ResponseHook{};
+    return h;
+}
+
+namespace {
+void accept_response_hook(void* context, plugin::ResponsePublishFn publish) {
+    if (!g_response_window || publish == nullptr || !g_response_hook.empty()) return;
+    g_response_hook = ResponseHook{publish, context};
+}
+}  // namespace
+
 }  // namespace sonora::plugin_host
 
 // Called by a Sonora native plugin from its constructor, on the thread that
@@ -165,4 +192,12 @@ TelemetryOffer::~TelemetryOffer() { g_telemetry_offer.store(nullptr); }
 // from the plugin's library finds it (the target links with ENABLE_EXPORTS).
 extern "C" __attribute__((visibility("default"))) void* sonora_host_telemetry_take() {
     return sonora::plugin_host::g_telemetry_offer.exchange(nullptr);
+}
+
+// Called by a Sonora native plugin from its constructor, on the thread that
+// instantiates it (contracts/plugin response_hook.h). Exported like the
+// telemetry take above.
+extern "C" __attribute__((visibility("default"))) void sonora_host_response_register(
+    void* context, sonora::plugin::ResponsePublishFn publish) {
+    sonora::plugin_host::accept_response_hook(context, publish);
 }
