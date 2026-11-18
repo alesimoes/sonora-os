@@ -369,4 +369,3 @@ bool deserialize(std::string_view bytes, Loaded& out, LoadError& error,
 }
 
 }  // namespace sonora::model
-
