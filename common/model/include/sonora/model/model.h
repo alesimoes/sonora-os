@@ -987,6 +987,10 @@ struct MidiRouting {
 struct TrackMix {
     Id track = 0;
     std::vector<std::uint16_t> input;   // one capture channel per track channel
+    // The interface `input` counts channels on, by its boot-stable unit key
+    // (ADR-0289, session format 32). Empty: the clock master's, which is the
+    // one device every older session recorded from. Audio tracks only.
+    std::string input_unit;
     MonitorMode monitor = MonitorMode::Auto;
     float gain_db = 0.0f;
     float pan = 0.0f;

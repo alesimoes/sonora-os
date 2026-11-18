@@ -490,6 +490,13 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the device id as the list names it; "" for the default.
         {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
          true},
+        // --- two or more interfaces (ADR-0289, protocol 101, api/device_set.h) ---
+        // Only an engine announcing audio.device_set runs them; the outcome
+        // stands in the DeviceSet event. Argument: a unit key.
+        {"devices.list", CommandTarget::None, "List the audio interfaces again"},
+        {"devices.set_master", CommandTarget::None, "Make an interface the clock master", true},
+        {"devices.measure_latency", CommandTarget::None, "Measure an interface's round trip",
+         true},
         // --- the loop preview (ADR-0260, protocol 88, api/loop_preview.h) ---
         // Only an engine announcing the loop.preview capability runs them.
         // Argument: encode_loop_preview_argument().

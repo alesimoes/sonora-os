@@ -486,20 +486,22 @@ void version_check() {
     // 98: track.combine_stereo and track.split_mono (ADR-0279).
     // 99: overlapping groups (ADR-0287).
     // 100: session.consolidate tracks= (ADR-0288).
-    CHECK(kProtocolVersion == 100);
+    // 101: devices.*, EventKind::DeviceSet, TrackMix input_unit (ADR-0289).
+    CHECK(kProtocolVersion == 101);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
     // counts (ADR-0012 amendment of 2026-11-15).
     // Layout 10: the aux returns and the Master's chain (ADR-0244).
-    CHECK(kStateLayoutVersion == 10);
+    // Layout 11: the device set's interfaces (ADR-0289).
+    CHECK(kStateLayoutVersion == 11);
     Hello engine;
     engine.protocol_version = kProtocolVersion;
     engine.state_layout_version = kStateLayoutVersion;
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 100 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 101 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
@@ -511,12 +513,17 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 100"));
+                   "speaks version 101"));
     // A protocol 98 replica would refuse an overlapping SetGroup, or expand a
     // move through one group only (ADR-0287): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(98, kStateLayoutVersion),
                    "the engine speaks control protocol version 98 and this interface "
-                   "speaks version 100"));
+                   "speaks version 101"));
+    // A protocol 100 peer would refuse a DeviceSet event as an unknown kind
+    // (ADR-0289): it is refused at connect time.
+    CHECK(mentions(wire::version_mismatch(100, kStateLayoutVersion),
+                   "the engine speaks control protocol version 100 and this interface "
+                   "speaks version 101"));
     CHECK(wire::version_mismatch(kProtocolVersion, kStateLayoutVersion).empty());
 }
 

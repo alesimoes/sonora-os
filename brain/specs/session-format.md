@@ -369,7 +369,8 @@ not referenced by any region in any playlist is *unused*. It stays.
 
 - Array order is display order.
 - `channels` is 1 or 2 in Phase 2. `input` lists one capture channel index
-  per track channel, natural port order.
+  per track channel, natural port order, counted on the interface
+  `input_unit` names (version 32, ADR-0289; absent: the clock master).
 - `monitor`: `"auto"` (input while armed and stopped or punching, playback
   otherwise), `"input"`, `"off"`.
 - `gain_db`, `pan`, `mute`, `solo`, `solo_safe` are mix state. They are
@@ -1145,8 +1146,18 @@ than one group; a single group still names a track once. The writer is
 unchanged, so a file without overlap differs from its version 30 save only in
 `sonora_session`. Nothing is filled in: a file at 30 or lower that names a
 track in two groups is refused by the migration, and a build that reads up to
-30 refuses a version 31 file whole. The current fixture is
-`v31-current.sonora`; `v30-groups.sonora` is a version 30 file with groups.
+30 refuses a version 31 file whole. `v30-groups.sonora` is a version 30 file
+with groups.
+
+**v31→v32 (two or more audio interfaces, ADR-0289):** an audio track may carry
+`"input_unit"`, a string: the boot-stable unit key of the interface its
+`"input"` channels are counted on (channel indices stay that interface's own).
+Written only when it is not the clock master's; an empty string is refused.
+Nothing is filled in: a track without it records from the master, the one
+device every older session knew, so a version 31 file opens unchanged and
+resaves differing only in `sonora_session`. A file at 31 or lower that holds
+the key is refused by the migration, and a build that reads up to 31 refuses
+a version 32 file whole. The current fixture is `v32-current.sonora`.
 
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,

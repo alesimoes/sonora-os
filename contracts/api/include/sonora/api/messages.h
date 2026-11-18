@@ -322,7 +322,14 @@ namespace sonora::api {
 //   `frame` is the overall fraction, `insert` the track being rendered (the
 //   first for Done), Failed/Cancelled text names the track. No codec,
 //   window or session format change. A peer of 99 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 100;
+// 101 (ADR-0289, two or more audio interfaces; reserved by the coordinator): the commands devices.list, devices.set_master and
+//   devices.measure_latency, EventKind::DeviceSet (15), which an older
+//   decoder refuses as an unknown kind, and the capability
+//   "audio.device_set" (api/device_set.h); state layout 11's
+//   InterfaceState; the operation codec's TrackMix carries "input_unit"
+//   (window format 26, session format 32). A peer of another version is
+//   refused at Hello.
+constexpr uint32_t kProtocolVersion = 101;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -667,6 +674,10 @@ enum class EventKind : uint32_t {
     // stopped. One stands from the engine's start; a client that attaches
     // later is sent it. 12 is protocol 78's (#852).
     LtcSync = 14,
+    // The audio interfaces of the device set (ADR-0289, protocol 101):
+    // flags 0, `text` encode_device_set() (api/device_set.h). One stands
+    // from the engine's start; a client that attaches later is sent it.
+    DeviceSet = 15,
 };
 
 // EngineEvent::flags of a Consolidate.

@@ -60,6 +60,7 @@ set(SONORA_MODEL_SOURCES
   src/session_file_paths.cpp
   src/session_file_groups.cpp
   src/session_file_record_safe.cpp
+  src/session_file_input_unit.cpp
   src/session_key.cpp
   src/session_template.cpp
   src/tempo_edit.cpp
@@ -293,3 +294,8 @@ add_test(NAME model_stereo_pair COMMAND test_model_stereo_pair)
 add_executable(test_model_stereo_combine tests/test_stereo_combine.cpp)
 target_link_libraries(test_model_stereo_combine PRIVATE sonora_model_audited)
 add_test(NAME model_stereo_combine COMMAND test_model_stereo_combine)
+
+# A track's input interface (ADR-0289, session format 32).
+add_executable(test_model_input_unit tests/test_input_unit.cpp)
+target_link_libraries(test_model_input_unit PRIVATE sonora_model_audited)
+add_test(NAME model_input_unit COMMAND test_model_input_unit)

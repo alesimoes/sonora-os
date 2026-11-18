@@ -26,6 +26,8 @@
 #include <memory>
 #include <new>
 
+#include "sonora/api/state_interfaces.h"
+
 namespace sonora::api {
 
 // Bump on any change to the layout below, and to what a field means.
@@ -49,7 +51,9 @@ namespace sonora::api {
 // 10 (ADR-0244): a BusState per aux bus after the tracks (each return's
 //   post-fader peaks, latency and insert slots), the header's
 //   capacity_buses and bus_count, and the Master's insert slots.
-constexpr uint32_t kStateLayoutVersion = 10;
+// 11 (ADR-0289): kMaxInterfaces InterfaceState entries after the buses, one
+//   per audio interface of the device set (state_interfaces.h).
+constexpr uint32_t kStateLayoutVersion = 11;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -285,7 +289,8 @@ constexpr std::size_t state_header_bytes() {
 
 constexpr std::size_t state_block_bytes(uint32_t capacity_tracks, uint32_t capacity_buses = 0) {
     return state_header_bytes() + std::size_t{capacity_tracks} * sizeof(TrackState) +
-           std::size_t{capacity_buses} * sizeof(BusState);
+           std::size_t{capacity_buses} * sizeof(BusState) +
+           std::size_t{kMaxInterfaces} * sizeof(InterfaceState);
 }
 
 // Anonymous memory for a block, 64-byte aligned: the in-process home of
@@ -407,6 +412,10 @@ public:
                  const float* peaks, const float* bus_peaks = nullptr,
                  const float* post_peaks = nullptr, const MixBusFields* buses = nullptr);
 
+    // Layout 11: the device set's interfaces, `count` entries, the slots past
+    // it cleared. Words stored on their own, outside the seqlock. Never waits.
+    void publish_interfaces(const InterfaceFields* interfaces, uint32_t count);
+
     // Layout 8: the meters' loudness, `tracks` track_count entries, after
     // publish() on the same thread. A null `master` or `tracks` leaves what
     // was last written. Never loops, never waits.
@@ -434,6 +443,7 @@ private:
     StateHeader* header_ = nullptr;
     TrackState* tracks_ = nullptr;
     BusState* buses_ = nullptr;
+    InterfaceState* interfaces_ = nullptr;
     uint32_t capacity_buses_ = 0;
     uint32_t track_count_ = 0;
     uint64_t tick_ = 0;
@@ -465,6 +475,20 @@ inline const BusState* state_buses(const void* block, uint32_t capacity_tracks) 
     return reinterpret_cast<const BusState*>(static_cast<const unsigned char*>(block) +
                                              state_header_bytes() +
                                              std::size_t{capacity_tracks} * sizeof(TrackState));
+}
+
+// Where the kMaxInterfaces InterfaceState entries start (layout 11).
+inline InterfaceState* state_interfaces(void* block, uint32_t capacity_tracks,
+                                        uint32_t capacity_buses) {
+    return reinterpret_cast<InterfaceState*>(
+        reinterpret_cast<unsigned char*>(state_buses(block, capacity_tracks)) +
+        std::size_t{capacity_buses} * sizeof(BusState));
+}
+inline const InterfaceState* state_interfaces(const void* block, uint32_t capacity_tracks,
+                                              uint32_t capacity_buses) {
+    return reinterpret_cast<const InterfaceState*>(
+        reinterpret_cast<const unsigned char*>(state_buses(block, capacity_tracks)) +
+        std::size_t{capacity_buses} * sizeof(BusState));
 }
 
 }  // namespace sonora::api
