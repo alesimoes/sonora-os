@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "sonora/command.h"
+#include "sonora/key_sequence.h"
 #include "sonora/keymap.h"
 
 namespace sonora::ui {
@@ -30,6 +31,8 @@ struct RouteResult {
         Sent,            // queued to the engine as `seq`; the reply says more
         NotImplemented,  // in the catalog, implemented nowhere in this build
         FocusOff,        // a Commands Keyboard Focus key, and focus is off
+        Pending,         // a key sequence is open; `message` shows it ("Recall: 12_")
+        Cancelled,       // an open key sequence was abandoned (Escape)
     };
     Kind kind = Kind::Unbound;
     std::string command;
@@ -126,7 +129,13 @@ public:
     std::vector<std::string> setEngineCommands(std::vector<std::string> engine_implemented);
     const std::vector<std::string>& engineCommands() const { return engine_; }
 
+    // Every chord goes through the sequence matcher first (ADR-0295): an open
+    // sequence swallows its chords (Pending), a finished one runs its command
+    // with the captured digits as the argument, a broken one is reported and
+    // its last chord routed again as an ordinary key (Escape is swallowed).
     RouteResult route(const KeyChord& chord);
+    // A key sequence is open: the status must stay up until it ends.
+    bool sequencePending() const { return matcher_.pending(); }
     // The same entry point for a command that did not come from a key: a
     // click on an arm button goes exactly where its key would.
     RouteResult invoke(const std::string& command, const CommandContext& ctx);
@@ -151,6 +160,11 @@ public:
 
 private:
     void buildHelp();
+    RouteResult routeOrdinary(const KeyChord& chord);
+    RouteResult routeBinding(const Binding& b, const KeyChord& chord,
+                             const std::string& argument);
+    std::string pendingMessage() const;
+    std::string pendingLabel() const;
 
     KeyMap map_;
     KeyMap profile_;   // map_ before ensure_essentials() repaired it
@@ -168,6 +182,8 @@ private:
     std::function<void(int64_t)> located_;
     std::vector<std::string> caps_;
     bool commands_focus_ = true;
+    // After map_: it reads map_'s sequences; prepare() resets it.
+    SequenceMatcher matcher_;
 };
 
 }  // namespace sonora::ui

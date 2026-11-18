@@ -40,7 +40,8 @@ KeyRouter::KeyRouter(KeyMap map, std::vector<std::string> engine_implemented, Se
     : map_(std::move(map)),
       profile_(map_),
       engine_(std::move(engine_implemented)),
-      send_(std::move(send)) {
+      send_(std::move(send)),
+      matcher_(map_) {
     local_.install("focus.commands", [this](const CommandContext&) {
         setCommandsFocus(!commands_focus_);
         return true;
@@ -58,6 +59,7 @@ std::vector<std::string> KeyRouter::prepare(const std::vector<KeyChord>& device)
     device_ = device;
     prepared_ = true;
     map_ = profile_;
+    matcher_.cancel();
     const auto impl = [this](const std::string& id) { return implemented(id); };
     std::vector<std::string> notices = map_.ensure_essentials(device_, impl);
     buildHelp();
@@ -113,7 +115,62 @@ void KeyRouter::buildHelp() {
     }
 }
 
+namespace {
+
+std::string capitalised(std::string s) {
+    if (!s.empty() && s[0] >= 'a' && s[0] <= 'z') s[0] = static_cast<char>(s[0] - 'a' + 'A');
+    return s;
+}
+
+}  // namespace
+
+std::string KeyRouter::pendingLabel() const {
+    const SequenceBinding* open = matcher_.pending_binding();
+    return open == nullptr ? std::string("key sequence")
+                           : capitalised(short_name(open->binding.command));
+}
+
+// "Recall: 12_" for a sequence that takes digits, the chords as typed for one
+// that does not.
+std::string KeyRouter::pendingMessage() const {
+    const SequenceBinding* open = matcher_.pending_binding();
+    const bool digits = open != nullptr &&
+                        std::any_of(open->steps.begin(), open->steps.end(),
+                                    [](const KeyChord& c) { return is_digits_step(c); });
+    if (!digits) return matcher_.pending_text() + "_";
+    return pendingLabel() + ": " + matcher_.pending_digits() + "_";
+}
+
 RouteResult KeyRouter::route(const KeyChord& chord) {
+    const std::string was_open = matcher_.pending() ? pendingLabel() : std::string();
+    const SequenceMatcher::Result m = matcher_.feed(chord);
+    switch (m.state) {
+        case SequenceMatcher::State::Pending: {
+            RouteResult r;
+            r.kind = RouteResult::Kind::Pending;
+            r.message = pendingMessage();
+            return r;
+        }
+        case SequenceMatcher::State::Matched:
+            return routeBinding(m.binding->binding, chord, m.argument);
+        case SequenceMatcher::State::Cancelled: {
+            if (!m.replay) {
+                RouteResult r;
+                r.kind = RouteResult::Kind::Cancelled;
+                r.message = was_open + " cancelled";
+                return r;
+            }
+            RouteResult r = routeOrdinary(chord);
+            if (r.message.empty()) r.message = was_open + " cancelled";
+            return r;
+        }
+        case SequenceMatcher::State::NotStarted:
+            break;
+    }
+    return routeOrdinary(chord);
+}
+
+RouteResult KeyRouter::routeOrdinary(const KeyChord& chord) {
     const Binding* b = map_.resolve(chord);
     if (b == nullptr) {
         RouteResult r;
@@ -121,6 +178,14 @@ RouteResult KeyRouter::route(const KeyChord& chord) {
         r.message = KeyMap::chord_to_string(chord) + " is not bound";
         return r;
     }
+    return routeBinding(*b, chord, std::string());
+}
+
+RouteResult KeyRouter::routeBinding(const Binding& bound, const KeyChord& chord,
+                                    const std::string& argument) {
+    const Binding* b = &bound;
+    CommandContext given = b->ctx;
+    if (!argument.empty()) given.argument = argument;
     if (needs_commands_focus(*b) && !commands_focus_) {
         // Not silently nothing: the key is the profile's, and the operator
         // is told what it would do and how to make it do it.
@@ -135,7 +200,7 @@ RouteResult KeyRouter::route(const KeyChord& chord) {
                                     : toggle + " or the a-z button turns it on");
         return r;
     }
-    return invoke(b->command, b->ctx);
+    return invoke(b->command, given);
 }
 
 RouteResult KeyRouter::invoke(const std::string& command, const CommandContext& given) {

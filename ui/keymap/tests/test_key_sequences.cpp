@@ -151,9 +151,11 @@ void matcher_captures_digits() {
     // Leading zeros are kept as typed; the command reads "007" as 7.
     CHECK(feed_all(m, {"numpad_period", "numpad_0", "numpad_0", "numpad_7", "numpad_period"})
               .argument == "007");
-    // No digits at all is not a number: the second period cannot end it.
+    // No digits at all is not a number: the second period cannot end it,
     const auto empty = feed_all(m, {"numpad_period", "numpad_period"});
-    CHECK(empty.state == SequenceMatcher::State::Cancelled && empty.replay);
+    // The breaking period is re-fed and opens a new recall.
+    CHECK(empty.state == SequenceMatcher::State::Pending && empty.abandoned);
+    m.cancel();
 }
 
 void matcher_cancels() {
@@ -217,6 +219,27 @@ void commands_are_interface_domain() {
     CHECK(find_command("marker.recall") && find_command("marker.recall")->takes_argument);
 }
 
+void breaking_chord_may_begin_another_sequence() {
+    KeyMap map;
+    CHECK(load_error(std::string(kRecall) +
+                         ",\n\"numpad_enter numpad_enter\": {\"command\": \"edit.cursor_next_clip_boundary\"}",
+                     &map) == "");
+    SequenceMatcher m(map);
+    const auto r = feed_all(m, {"numpad_period", "numpad_1", "numpad_enter"});
+    CHECK(r.state == SequenceMatcher::State::Pending);
+    CHECK(r.abandoned);
+    CHECK(feed_all(m, {"numpad_enter"}).state == SequenceMatcher::State::Matched);
+}
+
+void digits_conflicts_with_a_literal_keypad_step() {
+    KeyMap map;
+    const std::string error = load_error(
+        std::string(kRecall) +
+            ",\n\"numpad_period numpad_1 numpad_period\": {\"command\": \"app.save\"}",
+        &map);
+    CHECK(contains(error, "same sequence"));
+}
+
 }  // namespace
 
 int main() {
@@ -224,6 +247,8 @@ int main() {
     load_errors();
     matcher_captures_digits();
     matcher_cancels();
+    breaking_chord_may_begin_another_sequence();
+    digits_conflicts_with_a_literal_keypad_step();
     digits_outside_a_sequence_are_ordinary();
     fake_dispatches_the_commands();
     commands_are_interface_domain();
