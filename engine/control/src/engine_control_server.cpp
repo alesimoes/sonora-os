@@ -19,7 +19,7 @@
 #include "sonora/plugin_telemetry.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
-#include "sonora/consolidate.h"
+#include "sonora/consolidate_batch.h"
 #include "sonora/elastic/elastic_commands.h"
 #include "sonora/elastic/library_stretcher.h"
 #include "sonora/factory_preset_reader.h"
@@ -653,50 +653,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     elastic::install_elastic_commands(registry_, elastic_, elastic::library_stretcher(),
                                       std::make_unique<elastic::PeakOnsetSource>(),
                                       std::move(elastic_deps));
-    // Consolidate (ADR-0031 §6): the render runs on a worker, never the
-    // audio thread; the edit is committed here, in tick().
-    registry_.install("session.consolidate",
-                      ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
-                          api::ConsolidateArgument a;
-                          if (!api::parse_consolidate_argument(ctx.argument, a, why)) return false;
-                          // ADR-0288: tracks= is refused whole until the batch job lands.
-                          if (!a.extra.empty()) {
-                              why = api::kConsolidateOneTrackRefusal;
-                              return false;
-                          }
-                          if (consolidate_job_.active()) {
-                              why = "a consolidate is already running; cancel it or wait for it";
-                              return false;
-                          }
-                          if (takes_in_flight()) {
-                              why = "stop recording before consolidating; nothing was consolidated";
-                              return false;
-                          }
-                          ConsolidateRequest rq;
-                          rq.track = a.track;
-                          rq.playlist = a.playlist;
-                          rq.start = a.start;
-                          rq.end = a.end;
-                          rq.name = a.name;
-                          const model::Snapshot now = document_->current();
-                          ConsolidateRequest resolved;
-                          if (!consolidate_check(now, rq, resolved, why)) return false;
-                          consolidate_dir_ = *session_.folder();
-                          consolidate_track_ = a.track;
-                          consolidate_said_ = 0;
-                          consolidate_job_.start(now, consolidate_dir_, std::move(resolved));
-                          announce_consolidate(api::kConsolidateRunning, 0, "");
-                          return true;
-                      }));
-    registry_.install("session.consolidate_cancel",
-                      ExplainingHandler([this](const CommandContext&, std::string& why) {
-                          if (!consolidate_job_.active()) {
-                              why = "no consolidate is running";
-                              return false;
-                          }
-                          consolidate_job_.cancel();
-                          return true;
-                      }));
+    install_consolidate_commands();
     // Render in place (plugins.graph.freeze, plugins.offline; ADR-0051): the
     // render rolls the live chain in real time, this thread starts it and
     // puts the file in the document (follow_render()).
@@ -2030,6 +1987,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
     hello.capabilities.push_back(api::kCapabilityBounceSource);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
+    hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
@@ -2967,6 +2925,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             reply(from, r.seq, DispatchResult::Failed, kSaveAsRefusal);
             return;
         }
+        // ADR-0288: a render's writes would compete with the take's.
+        if (takes && consolidate_job_.active()) {
+            reply(from, r.seq, DispatchResult::Failed, kConsolidateRecordRefusal);
+            return;
+        }
         // Play from a session just opened waits for its plug-ins, at most
         // the bound (the owner's decision of 2026-10-18); a second press, a
         // stop or a take withdraws it. Record never waits: capture is
@@ -3549,17 +3512,6 @@ void EngineControlServer::announce_bounce(api::BounceState state, uint32_t permi
     post_event(e);
 }
 
-void EngineControlServer::announce_consolidate(uint32_t state, uint32_t permille,
-                                               const std::string& text) {
-    api::EngineEvent e;
-    e.kind = api::EventKind::Consolidate;
-    e.insert = consolidate_track_;
-    e.frame = permille;
-    e.flags = state;
-    e.text = text;
-    post_event(e);
-}
-
 bool EngineControlServer::start_each_bounce(const model::Snapshot& now,
                                             const api::BounceOptions& o, const StemsPlan& plan,
                                             std::string& why) {
@@ -3606,48 +3558,6 @@ void EngineControlServer::follow_bounce() {
         return;
     }
     announce_bounce(api::BounceState::Done, 1000, r.bounced.frames, r.bounced.relative_path);
-}
-
-void EngineControlServer::follow_consolidate() {
-    if (!consolidate_job_.active()) return;
-    if (!consolidate_job_.finished()) {
-        // A step in a hundred: a long render is not a flood of events.
-        const uint32_t p = consolidate_job_.permille();
-        if (p >= consolidate_said_ + 10) {
-            consolidate_said_ = p;
-            announce_consolidate(api::kConsolidateRunning, p, "");
-        }
-        return;
-    }
-    ConsolidateJob::Result r = consolidate_job_.collect();
-    const std::string file = r.session_dir + "/" + r.rendered.relative_path;
-    if (r.cancelled) {
-        if (r.ok) std::remove(file.c_str());
-        announce_consolidate(api::kConsolidateCancelled, 0,
-                             "consolidate was cancelled; nothing was changed");
-        return;
-    }
-    if (!r.ok) {
-        announce_consolidate(api::kConsolidateFailed, 0, r.error);
-        return;
-    }
-    // Another session was opened, or this one moved, while it rendered: the
-    // file belongs to a folder the document no longer names.
-    if (*session_.folder() != r.session_dir) {
-        std::remove(file.c_str());
-        announce_consolidate(api::kConsolidateFailed, 0,
-                             "the session was closed while consolidating; nothing was changed");
-        return;
-    }
-    std::vector<model::ReplicationUpdate> updates;
-    std::string why;
-    if (!consolidate_commit(*document_, r.session_dir, r.request, r.rendered, updates, why)) {
-        announce_consolidate(api::kConsolidateFailed, 0, why);
-        return;
-    }
-    for (const auto& u : updates) send_update(u);
-    show_document(false);
-    announce_consolidate(api::kConsolidateDone, 1000, r.rendered.relative_path);
 }
 
 void EngineControlServer::announce_render(api::RenderState state, uint32_t permille,

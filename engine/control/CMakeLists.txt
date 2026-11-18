@@ -53,6 +53,8 @@ add_library(sonora_control STATIC
   src/render_in_place.cpp
   src/render_solo.cpp
   src/consolidate_job.cpp
+  src/consolidate_batch.cpp
+  src/consolidate_commands.cpp
   src/sample_edit.cpp
   src/sample_edit_parse.cpp
   src/sample_edit_pitch.cpp
@@ -180,6 +182,9 @@ if(UNIX)
   add_executable(test_consolidate tests/test_consolidate.cpp)
   target_link_libraries(test_consolidate PRIVATE sonora_control)
   add_test(NAME consolidate COMMAND test_consolidate)
+  add_executable(test_consolidate_batch tests/test_consolidate_batch.cpp)
+  target_link_libraries(test_consolidate_batch PRIVATE sonora_control Threads::Threads)
+  add_test(NAME consolidate_batch COMMAND test_consolidate_batch)
 endif()
 
 # Sample editing (ADR-0052): the processes, the copy that leaves the take alone,

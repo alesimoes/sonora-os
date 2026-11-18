@@ -177,6 +177,9 @@ public:
         // The document the server starts from (what --place put on the
         // timeline). Null: engine_document(session), empty tracks.
         std::shared_ptr<const model::Snapshot> initial_document;
+        // The consolidate job's render (tests make it fail or wait); null:
+        // render_range().
+        ConsolidateJob::RenderFn consolidate_render;
         // False: an armed track sends nothing to the monitor bus, whatever
         // its mode in the document (--no-input-monitoring).
         bool input_monitoring = true;
@@ -753,6 +756,7 @@ private:
     uint32_t consolidate_said_ = 0;
     void announce_consolidate(uint32_t state, uint32_t permille, const std::string& text);
     void follow_consolidate();
+    void install_consolidate_commands();   // consolidate_commands.cpp
     api::LatencySource latency_source_ = api::LatencySource::None;
     api::LatencyStatus latency_status_ = api::LatencyStatus::Idle;
     std::string latency_text_;
