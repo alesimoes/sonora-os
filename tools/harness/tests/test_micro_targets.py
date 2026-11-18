@@ -102,6 +102,18 @@ class Plan(unittest.TestCase):
                          "owned by sonora_base")
         self.assertIn("nothing", p["why"]["docs/a.md"])
 
+    def test_packaging_scripts_run_only_their_shell_tests(self):
+        for f in ("packaging/linux/postinst", "tools/test-install-script.sh",
+                  "tools/run-sonora.sh"):
+            p = mt.plan([f], TARGETS)
+            self.assertEqual((p["scope"], p["targets"]), ("targets", []), f)
+            self.assertEqual(p["_named"], ["packaging_test-install-script",
+                                           "packaging_test-launcher-limits"])
+
+    def test_other_tools_scripts_still_build_nothing(self):
+        scope, names = self.names(["tools/test-other.sh"])
+        self.assertEqual((scope, names), ("none", []))
+
     def test_windows_and_dot_slash_paths_are_normalised(self):
         _, names = self.names(["./common\\dsp\\src\\biquad.cpp"])
         self.assertIn("sonora_dsp", names)

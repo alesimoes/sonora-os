@@ -83,6 +83,8 @@ while IFS= read -r f; do
     common/*|contracts/*) rt=1 build=1 ;;
     plugins/host/*) host=1 build=1 ;;
     plugins/*|interchange/*|CMakeLists.txt|cmake/*|tools/*.cmake) build=1 ;;
+    # Script tests only (tools/micro_targets.py SCRIPT_TESTS): configure, run them.
+    packaging/linux/*|tools/lib-packaging-fakes.sh|tools/test-install-script.sh|tools/test-launcher-limits.sh|tools/run-sonora.sh) build=1 ;;
     *) ;;
   esac
 done <"$OUT/files"
