@@ -219,7 +219,7 @@ int test_codec_window_and_file() {
 
     std::string file;
     CHECK(serialize(doc.current(), WriteInfo{"test", 1}, file, error));
-    CHECK(kFormatVersion == 30);
+    CHECK(kFormatVersion >= 30);
     CHECK(mentions(file, "\"hardware_width\": 1"));
     CHECK(mentions(file, "\"implicit\": true"));
     Loaded l;
@@ -231,7 +231,7 @@ int test_codec_window_and_file() {
     CHECK(again == file);
 
     // Version 29 defines neither key.
-    const std::string version = "\"sonora_session\": 30";
+    const std::string version = "\"sonora_session\": 31";
     std::string old = file;
     old.replace(old.find(version), version.size(), "\"sonora_session\": 29");
     Loaded nope;

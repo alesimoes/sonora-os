@@ -26,7 +26,7 @@
 #include "sonora/ltc_sync_control.h"
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
-#include "sonora/model/groups.h"
+#include "sonora/group_arm.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
@@ -455,19 +455,8 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                              },
                              &record_ready_,
                              [this](std::size_t engine_track) {
-                                 // Positional: engine track i plays the
-                                 // document's display track i.
-                                 std::vector<std::size_t> peers;
                                  const model::Snapshot doc = document_->current();
-                                 const auto& tracks = doc.edit->tracks;
-                                 if (engine_track >= tracks.size()) return peers;
-                                 for (const model::Id id : model::group_peers(
-                                          *doc.edit, tracks[engine_track]->id, model::kGroupArm)) {
-                                     for (std::size_t i = 0; i < tracks.size(); ++i) {
-                                         if (tracks[i]->id == id) peers.push_back(i);
-                                     }
-                                 }
-                                 return peers;
+                                 return arm_peer_tracks(*doc.edit, engine_track);
                              },
                              [this]() { return document_->current().settings.transport.quick_punch; });
     if (!opts_.plugin_host.empty()) {

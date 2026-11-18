@@ -121,12 +121,12 @@ int test_session_file() {
     // Migration: a version 28 file has no key and opens with none; one that
     // claims a key is not a version 28 file.
     std::string old = plain;
-    old.replace(old.find("\"sonora_session\": 30"), 20, "\"sonora_session\": 28");
+    old.replace(old.find("\"sonora_session\": 31"), 20, "\"sonora_session\": 28");
     Loaded v28;
     CHECK(deserialize(old, v28, le));
     CHECK(v28.file_version == 28 && v28.repairs.empty() && !v28.snapshot.settings.key.set);
     std::string claims = file;
-    claims.replace(claims.find("\"sonora_session\": 30"), 20, "\"sonora_session\": 28");
+    claims.replace(claims.find("\"sonora_session\": 31"), 20, "\"sonora_session\": 28");
     CHECK(!deserialize(claims, nope, le));
     CHECK(mentions(le.text(), "version 28 does not define"));
     return 0;

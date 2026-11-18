@@ -19,6 +19,8 @@ bool v28_to_v29(json::Value& root, std::vector<Repair>& repairs, std::string& er
 // v29 -> v30 (ADR-0273): an output path may be mono, start on any output and
 // be implicit.
 bool v29_to_v30(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+// v30 -> v31 (ADR-0287): a track may be in more than one group.
+bool v30_to_v31(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 
 // A bus's "hardware", "hardware_width" and "implicit" read into `b`: the
 // refusal, or empty, with `where` the key it names (session_file_paths.cpp).

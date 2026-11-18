@@ -431,6 +431,24 @@
     }
   ],
   "buses": [],
+  "groups": [
+    {
+      "id": 60,
+      "name": "Keys+Bass",
+      "members": [4, 45],
+      "attrs": 15,
+      "relative": true,
+      "active": true
+    },
+    {
+      "id": 61,
+      "name": "Vox",
+      "members": [3, 49],
+      "attrs": 3,
+      "relative": false,
+      "active": true
+    }
+  ],
   "markers": [
     {
       "id": 40,

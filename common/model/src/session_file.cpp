@@ -708,7 +708,7 @@ const std::array<Migration, kFormatVersion - 1> kMigrations{
      v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
      v16_to_v17, v17_to_v18, v18_to_v19, v19_to_v20, carried, carried, v22_to_v23, v23_to_v24, v24_to_v25,
      v25_to_v26, v26_to_v27, detail::v27_to_v28, detail::v28_to_v29,
-     detail::v29_to_v30}};
+     detail::v29_to_v30, detail::v30_to_v31}};
 
 bool migrate(Value& root, std::int64_t from, std::vector<Repair>& repairs,
              std::string& error) {

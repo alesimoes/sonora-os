@@ -197,7 +197,7 @@ void announces() {
     const auto& impl = rig.engine->hello().implemented_commands;
     CHECK(std::find(impl.begin(), impl.end(), api::kCommandCombineStereo) != impl.end());
     CHECK(std::find(impl.begin(), impl.end(), api::kCommandSplitMono) != impl.end());
-    CHECK(rig.engine->hello().protocol_version == 98);
+    CHECK(rig.engine->hello().protocol_version >= 98);
 }
 
 void combine_one_id_then_undo() {

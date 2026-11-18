@@ -102,13 +102,12 @@ void MixModel::beginPeers(int track) {
     ride_peers_.clear();
     if (track < 0 || track >= session_.trackCount()) return;
     const model::EditState& edit = *session_.controller().snapshot().edit;
-    const model::Group* g = model::linking_group(edit, session_.trackId(track), model::kGroupVolume);
-    if (g == nullptr) return;
-    ride_group_ = *g;
-    for (const model::Id id : g->members) {
+    const model::Id leader = session_.trackId(track);
+    for (const model::Id id : model::group_peers(edit, leader, model::kGroupVolume)) {
         const int index = session_.trackIndex(id);
         if (index < 0 || index == track) continue;
-        RidePeer p{index, id, session_.stripGain(index), session_.stripGain(index), false};
+        RidePeer p{index, id, session_.stripGain(index), session_.stripGain(index), false,
+                   model::peer_volume_mode(edit, leader, id)};
         // A peer the engine does not have still follows the saved SetMix.
         if (live(index)) {
             sender_(static_cast<uint32_t>(index), api::ParamId::Gain, fader_linear_gain(p.from_db),
@@ -123,7 +122,7 @@ void MixModel::movePeers(float db) {
     for (RidePeer& p : ride_peers_) {
         if (!p.touched || session_.trackIndex(p.id) != p.index) continue;
         const float g = std::clamp(
-            model::group_follow_gain(ride_group_, p.from_db, ride_from_db_, db),
+            model::group_follow_gain(p.mode, p.from_db, ride_from_db_, db),
             std::min(kFaderSilenceDb, p.from_db), std::max(kFaderMaxDb, p.from_db));
         p.last_db = g;
         sender_(static_cast<uint32_t>(p.index), api::ParamId::Gain, fader_linear_gain(g),

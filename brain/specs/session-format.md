@@ -1138,7 +1138,15 @@ left out when 2, and `2` written is refused) and `"implicit": true` (made by
 RouteToHardware; `false` is refused), after `hardware`, only on a path. Paths
 may share outputs with each other and with the Master. Nothing is filled in:
 a file at 29 or lower that holds either key, or an odd `"hardware"`, is
-refused by the migration. The current fixture is `v30-current.sonora`.
+refused by the migration.
+
+**v30→v31 (overlapping groups, ADR-0287):** a track may be a member of more
+than one group; a single group still names a track once. The writer is
+unchanged, so a file without overlap differs from its version 30 save only in
+`sonora_session`. Nothing is filled in: a file at 30 or lower that names a
+track in two groups is refused by the migration, and a build that reads up to
+30 refuses a version 31 file whole. The current fixture is
+`v31-current.sonora`; `v30-groups.sonora` is a version 30 file with groups.
 
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,
