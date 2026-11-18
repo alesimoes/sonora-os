@@ -25,6 +25,7 @@
 #include "sonora/device_set_host.h"
 #include "sonora/fake_device_set.h"
 #include "sonora/model/history.h"
+#include "sonora/model/operations.h"
 #include "sonora/multi_device_backend.h"
 #include "sonora/session.h"
 

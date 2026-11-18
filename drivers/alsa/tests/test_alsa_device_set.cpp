@@ -8,6 +8,7 @@
 // gated on each other's progress; no assertion reads the clock.
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <memory>
@@ -133,10 +134,13 @@ bool wait_for(Pred pred) {
     return pred();
 }
 
+// Channel 2's tone through the 24-bit card format and back.
+bool near_tone(float v) { return std::fabs(v - sonora::alsa::fake_tone(2)) < 1e-5f; }
+
 class Master final : public ProcessCallback {
 public:
     void process(const AudioBlock& b) noexcept SONORA_RT override {
-        if (b.input_count > 2 && b.inputs[2][0] != sonora::alsa::fake_tone(2)) wrong_input.store(true);
+        if (b.input_count > 2 && !near_tone(b.inputs[2][0])) wrong_input.store(true);
         for (uint32_t c = 0; c < b.output_count; ++c) {
             for (uint32_t f = 0; f < b.nframes; ++f) b.outputs[c][f] = c == 0 ? 0.5f : 0.0f;
         }
@@ -149,7 +153,7 @@ public:
 class Follower final : public DeviceStream {
 public:
     void transfer(const AudioBlock& b) noexcept SONORA_RT override {
-        if (b.input_count > 2 && b.inputs[2][0] != sonora::alsa::fake_tone(2)) wrong_input.store(true);
+        if (b.input_count > 2 && !near_tone(b.inputs[2][0])) wrong_input.store(true);
         if (started_ && b.frame_time != next_) gaps.fetch_add(b.frame_time - next_);
         started_ = true;
         next_ = b.frame_time + b.nframes;
@@ -255,7 +259,8 @@ void refusals() {
         units[0].state->open_error = "Device or resource busy";
         auto set = make_set(units);
         CHECK(!set->open(two("serial-a@1-3:1.0", "serial-b@1-4:1.0"), master, {&follower}, why));
-        CHECK(why.find("Interface 2") != std::string::npos);
+        // Slow's key sorts first: the busy unit (serial-b) is Interface 3.
+        CHECK(why.find("Interface 3") != std::string::npos);
         CHECK(why.find("busy") != std::string::npos);
         units[0].state->open_error.clear();
     }

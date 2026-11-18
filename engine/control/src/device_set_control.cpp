@@ -74,7 +74,7 @@ void DeviceSetControl::follow(uint64_t now_ms) {
     }
     if (!changed && said_once_ && now_ms - last_report_ms_ < kReportMs) return;
     last_report_ms_ = now_ms;
-    if (report() != said_) announce();
+    if (!(report() == said_)) announce();
 }
 
 void DeviceSetControl::announce() {

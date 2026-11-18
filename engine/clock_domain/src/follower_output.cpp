@@ -10,18 +10,19 @@
 namespace sonora::clock_domain {
 
 namespace {
-// The input servo already follows the drift; this term only walks the
-// ring's mean back to its centre. 2e-7 per frame of error, at 128-frame
-// periods, is a time constant of about 40 000 periods: far below what an
-// ear hears as pitch, far above the mean's 64-period smoothing, so the loop
+// The input servo already follows the drift; this term only holds the
+// ring's mean where it settled. 1e-6 per frame of error, at 256-frame
+// periods, is a time constant of about 4 000 periods: far below what an ear
+// hears as pitch, far above the mean's 64-period smoothing, so the loop
 // cannot ring.
-constexpr double kTrimPerFrame = 2e-7;
+constexpr double kTrimPerFrame = 1e-6;
 constexpr double kMaxTrim = 100e-6;
 constexpr double kMeanWeight = 1.0 / 64.0;
 // Input ratio bound (servo) plus the trim, with room to spare.
 constexpr double kMaxRatio = 1.01;
-// Renders after the input locks before the output's centre is taken.
-constexpr uint32_t kSettlePeriods = 256;
+// Renders after the input locks before the output's centre is taken: the
+// servo's last corrections and the mean's smoothing are over by then.
+constexpr uint32_t kSettlePeriods = 1024;
 
 // Same as FollowerInput's: the two directions carry one latency.
 uint64_t prefill_of(const FollowerOutputConfig& c) {

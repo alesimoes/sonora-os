@@ -45,6 +45,10 @@ set_tests_properties(alsa_backend PROPERTIES TIMEOUT 120)
 if(ALSA_FOUND)
   add_executable(sonora-alsa-passthrough tests/alsa_passthrough.cpp)
   target_link_libraries(sonora-alsa-passthrough PRIVATE sonora_backend_alsa Threads::Threads)
+  # Measurement R1 of drivers.multi_interface: two real interfaces' drift
+  # and callback jitter through AlsaDeviceSet (tools/mi-measure.sh runs it).
+  add_executable(sonora-alsa-set-drift tests/alsa_set_drift.cpp)
+  target_link_libraries(sonora-alsa-set-drift PRIVATE sonora_backend_alsa Threads::Threads)
 endif()
 
 # The device set (ADR-0289, plan drivers.multi_interface S5) on fake cards:
