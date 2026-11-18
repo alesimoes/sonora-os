@@ -16,7 +16,9 @@ FollowerRing::FollowerRing(uint32_t channels, uint32_t max_period, uint32_t ring
       // One frame more: RingBuffer keeps one slot free, and the ring must
       // hold ring_periods whole periods.
       ring_(static_cast<std::size_t>(ring_periods) * max_period_ * channels_ + channels_),
-      capacity_frames_((ring_.capacity() - 1) / channels_),
+      // RingBuffer rounds up to a power of two; the ring is held to what was
+      // asked, so its latency and the centre recentre() aims at are ours.
+      capacity_frames_(static_cast<std::size_t>(ring_periods) * max_period_),
       events_(kEventSlots),
       scratch_(static_cast<std::size_t>(max_period_) * channels_, 0.0f),
       zeros_(static_cast<std::size_t>(max_period_) * channels_, 0.0f) {}
@@ -49,7 +51,7 @@ void FollowerRing::interleave(const backend::AudioBlock& block) noexcept {
 }
 
 void FollowerRing::write_frames(const float* interleaved, std::size_t frames) noexcept {
-    const std::size_t room = ring_.write_space() / channels_;
+    const std::size_t room = room_frames();
     const std::size_t fit = std::min(frames, room);
     if (fit > 0) ring_.write(interleaved, fit * channels_);
     written_ += fit;
@@ -64,7 +66,7 @@ void FollowerRing::fill_gap(uint64_t frames) noexcept {
     push_event(static_cast<int64_t>(frames));
     // Bounded by the ring: whatever does not fit is an overrun, counted
     // without looping over a gap of any length.
-    const uint64_t room = ring_.write_space() / channels_;
+    const uint64_t room = room_frames();
     uint64_t left = std::min<uint64_t>(frames, room);
     const uint64_t never = frames - left;
     while (left > 0) {
@@ -82,6 +84,12 @@ void FollowerRing::fill_gap(uint64_t frames) noexcept {
 void FollowerRing::push_event(int64_t frames) noexcept {
     const RingEvent e{written_, frames};
     if (events_.write(&e, 1) != 1) lost_events_.fetch_add(1, std::memory_order_acq_rel);
+}
+
+std::size_t FollowerRing::room_frames() const noexcept {
+    const std::size_t space = ring_.write_space() / channels_;
+    const std::size_t held = fill();
+    return std::min(space, held >= capacity_frames_ ? 0 : capacity_frames_ - held);
 }
 
 std::size_t FollowerRing::read(float* interleaved, std::size_t frames) noexcept {

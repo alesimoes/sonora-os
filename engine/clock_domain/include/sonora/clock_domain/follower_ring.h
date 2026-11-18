@@ -22,8 +22,8 @@ namespace sonora::clock_domain {
 // What the writer tells the reader about a hole: the ring index (frames the
 // writer had put in the ring before it) and the frames, + filled, - dropped.
 struct RingEvent {
-    uint64_t ring_index = 0;
-    int64_t frames = 0;
+    uint64_t ring_index;
+    int64_t frames;
 };
 
 class FollowerRing final : public backend::DeviceStream {
@@ -49,6 +49,7 @@ public:
     uint32_t lost_events() const noexcept { return lost_events_.load(std::memory_order_acquire); }
 
 private:
+    std::size_t room_frames() const noexcept SONORA_RT;
     void interleave(const backend::AudioBlock& block) noexcept SONORA_RT;
     // Writes whole frames; the rest is counted as an overrun.
     void write_frames(const float* interleaved, std::size_t frames) noexcept SONORA_RT;

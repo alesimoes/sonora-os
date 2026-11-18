@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The drift servo (ADR-0289 §2): a PI loop that holds a follower's fill at
-// its target by setting the resampler's ratio, bounded to +-max_ppm. The
-// gains come from one bandwidth, per master period, critically damped, so a
-// step of drift settles without ringing. Lock is counted in periods, never
-// wall time: the error must stay within the tolerance for lock_hold_periods
+// its target by setting the resampler's ratio, for a follower within
+// +-max_ppm of the master. The gains come from a bandwidth per master
+// period, critically damped, so a step of drift settles without ringing: a
+// wide one while locking, a narrow one once locked, so the frame clock's
+// one-frame steps barely move the ratio and the delay holds still. Lock is counted in periods, never
+// wall time: the error's mean must stay within the tolerance for lock_hold_periods
 // in a row, after at least lock_min_periods.
 #pragma once
 
@@ -27,12 +29,20 @@ enum class LockState : uint32_t {
 struct ServoConfig {
     // Loop bandwidth: the fraction of the error the proportional term takes
     // out per period. Time constant about 1 / bandwidth periods.
-    double bandwidth = 0.01;
+    double bandwidth = 0.02;
+    double locked_bandwidth = 0.004;
+    // The drift a follower may have and still lock.
     double max_ppm = 1000.0;
+    // The ratio may go this much past max_ppm, so a follower right at the
+    // edge can still bring a fill error back; the ratio's hard bound is
+    // max_ppm + headroom_ppm.
+    double headroom_ppm = 100.0;
     uint32_t lock_min_periods = 256;
     uint32_t lock_hold_periods = 128;
-    // Frames of fill error under which a period counts towards lock.
-    double lock_tolerance = 1.0;
+    // Frames of mean fill error under which a period counts towards lock.
+    // The frame clock is whole frames, so the error itself steps by one;
+    // lock reads its mean over about 32 periods.
+    double lock_tolerance = 0.25;
 };
 
 class DriftServo {
@@ -50,12 +60,16 @@ public:
     void gone() noexcept SONORA_RT { state_ = LockState::Gone; }
 
 private:
-    const double kp_;
-    const double ki_;
+    void set_gains(double bandwidth) noexcept SONORA_RT;
+
+    const double period_;
     const double bound_;
+    double kp_ = 0.0;
+    double ki_ = 0.0;
     const ServoConfig config_;
     double integral_ = 0.0;
     double ratio_ = 1.0;
+    double mean_error_ = 0.0;
     uint32_t periods_ = 0;
     uint32_t hold_ = 0;
     LockState state_ = LockState::Locking;

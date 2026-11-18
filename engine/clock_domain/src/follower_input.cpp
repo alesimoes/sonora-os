@@ -8,15 +8,15 @@ namespace sonora::clock_domain {
 
 namespace {
 constexpr std::size_t kMarkerSlots = 64;
-constexpr uint32_t kAfter = SincResampler::kTaps - SincResampler::kBefore - 1;
 
-double max_ratio(const ServoConfig& servo) { return 1.0 + servo.max_ppm * 1e-6 + 1e-6; }
+double max_ratio(const ServoConfig& servo) { return 1.0 + (servo.max_ppm + servo.headroom_ppm + 1.0) * 1e-6; }
 
-// Frames of silence the stream starts with: half the ring, plus the taps
-// the resampler reads ahead, so the fill sits at half while the follower's
-// first periods arrive.
+// Frames of silence the stream starts with. A follower's periods land up
+// to one period after its clock completes them, and each master read takes
+// a period plus the taps ahead of the read position; half the ring on top
+// of both swings the fill between 1.5 and 2.5 periods about half the ring.
 uint64_t prefill(const FollowerConfig& c) {
-    return static_cast<uint64_t>(c.ring_periods) * c.max_period / 2 + kAfter + 1;
+    return static_cast<uint64_t>(c.ring_periods) * c.max_period / 2 + c.max_period + SincResampler::kTaps;
 }
 }  // namespace
 
@@ -73,7 +73,7 @@ void FollowerInput::apply_clock_mode() noexcept {
 }
 
 void FollowerInput::drain_events(uint64_t master_frame) noexcept {
-    RingEvent e;
+    RingEvent e{};
     while (ring_.pop_event(e)) {
         // Ring frame k reaches the stream after the silence fed and owed,
         // less the ring frames recentre() threw away.
@@ -107,12 +107,13 @@ void FollowerInput::feed(uint64_t master_frame, uint32_t frames) noexcept {
 }
 
 void FollowerInput::recentre(uint64_t master_frame) noexcept {
-    // The follower's next period must fit; when it would not, the fill goes
-    // back to its mean after a read, so a burst of late periods costs one
+    // After a read the fill swings between one and two periods; past two and
+    // a half, the follower's next periods (two may land at once) would not
+    // fit. It goes back to its mean, so a burst of late periods costs one
     // marked jump instead of an overrun every period.
     const std::size_t cap = ring_.capacity_frames();
     const std::size_t fill = ring_.fill();
-    if (fill + max_period_ <= cap) return;
+    if (fill + max_period_ + max_period_ / 2 <= cap) return;
     const std::size_t centre = cap / 2 - max_period_ / 2;
     std::size_t drop = fill - centre;
     const uint64_t at = silence_ + pending_silence_ + ring_read_ - removed_;
@@ -134,9 +135,9 @@ void FollowerInput::servo(uint64_t device_frames) noexcept {
     // a pure rate error. Silence the master inserts and frames it drops move
     // the stream and the clock apart by a marked, exact amount, and the
     // servo must not take that back silently, so neither term appears.
-    // kBefore: the resampler starts kBefore frames into the stream.
-    const double error = static_cast<double>(device_frames) + SincResampler::kBefore -
-                         resampler_.consumed();
+    // Both ends at the period's start: DeviceSet::frames() is the clock as
+    // the period began. kBefore: the resampler starts that far in.
+    const double error = static_cast<double>(device_frames) + SincResampler::kBefore - period_start_;
     error_.store(error, std::memory_order_release);
     if (pinned_) return;
     resampler_.set_ratio(servo_.update(error));

@@ -23,13 +23,14 @@ enum class DiscontinuityCause : uint32_t {
     Recentre = 3,       // the master dropped frames to bring the fill back
 };
 
+// Trivial, no member initialisers: it crosses threads through a RingBuffer.
 struct Discontinuity {
     // Master frame at which the jump reaches the master's timeline, rounded
     // to the nearest frame.
-    uint64_t master_frame = 0;
+    uint64_t master_frame;
     // Positive: silence inserted; negative: frames removed.
-    int64_t frames = 0;
-    DiscontinuityCause cause = DiscontinuityCause::DeviceGap;
+    int64_t frames;
+    DiscontinuityCause cause;
 };
 
 }  // namespace sonora::clock_domain

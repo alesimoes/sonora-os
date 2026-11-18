@@ -28,11 +28,11 @@ void dropped_period() {
     for (uint32_t k = 4000; k < kPeriods; ++k) r->set.step();
 
     CHECK(r->set.xruns(1) == 1);
-    cd::Discontinuity d;
+    cd::Discontinuity d{};
     CHECK(r->follower().pop_marker(d));
     CHECK(d.cause == cd::DiscontinuityCause::DeviceGap);
     CHECK(d.frames == kPeriod);
-    cd::Discontinuity extra;
+    cd::Discontinuity extra{};
     CHECK(!r->follower().pop_marker(extra));
     CHECK(r->follower().underruns() == 0);
     CHECK(r->follower().overruns() == 0);
@@ -69,7 +69,7 @@ void stall_then_burst() {
 
     int64_t shift = 0;
     uint64_t first = UINT64_MAX, last = 0;
-    cd::Discontinuity d;
+    cd::Discontinuity d{};
     while (r->follower().pop_marker(d)) {
         CHECK(d.cause == cd::DiscontinuityCause::RingUnderrun || d.cause == cd::DiscontinuityCause::Recentre);
         std::printf("stall: %lld frames at master frame %llu (cause %u)\n", static_cast<long long>(d.frames),
