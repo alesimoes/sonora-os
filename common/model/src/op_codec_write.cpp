@@ -102,6 +102,7 @@ Value mix_value(const TrackMix& m) {
     v.set("track", id_value(m.track));
     Value& input = v.set("input", Value::array());
     for (const std::uint16_t c : m.input) input.push(integer(c));
+    if (!m.input_unit.empty()) v.set("input_unit", Value::string(m.input_unit));
     v.set("monitor", name_of(kMonitors, m.monitor));
     v.set("gain_db", Value::number_float(m.gain_db));
     v.set("pan", Value::number_float(m.pan));

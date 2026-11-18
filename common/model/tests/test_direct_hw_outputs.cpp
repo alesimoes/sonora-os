@@ -231,7 +231,7 @@ int test_codec_window_and_file() {
     CHECK(again == file);
 
     // Version 29 defines neither key.
-    const std::string version = "\"sonora_session\": 31";
+    const std::string version = "\"sonora_session\": 32";
     std::string old = file;
     old.replace(old.find(version), version.size(), "\"sonora_session\": 29");
     Loaded nope;

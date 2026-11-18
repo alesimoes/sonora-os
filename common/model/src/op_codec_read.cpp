@@ -200,13 +200,22 @@ bool read_midi_region_value(Reader& rd, const Value& v, const std::string& p, Mi
 }
 
 bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& m) {
-    if (!rd.keys(v, p,
-                 {"track", "input", "monitor", "gain_db", "pan", "mute", "solo", "solo_safe",
-                  "midi_input", "midi_output", "automation", "track_punch",
-                  "record_safe"}) ||
-        !rd.id(v, p, "track", m.track)) {
-        return false;
+    // Written only when set (ADR-0289), so a mix on the master reads as before.
+    const bool unit = v.is_object() && v.find("input_unit") != nullptr;
+    if (unit && !rd.text(v, p, "input_unit", m.input_unit)) return false;
+    if (unit && m.input_unit.empty()) {
+        return rd.fail(Reader::at(p, "input_unit"), "is written only when it names a unit");
     }
+    const bool keys_ok =
+        unit ? rd.keys(v, p,
+                       {"track", "input", "input_unit", "monitor", "gain_db", "pan", "mute", "solo",
+                        "solo_safe", "midi_input", "midi_output", "automation", "track_punch",
+                        "record_safe"})
+             : rd.keys(v, p,
+                       {"track", "input", "monitor", "gain_db", "pan", "mute", "solo", "solo_safe",
+                        "midi_input", "midi_output", "automation", "track_punch",
+                        "record_safe"});
+    if (!keys_ok || !rd.id(v, p, "track", m.track)) return false;
     const Value* input = nullptr;
     if (!rd.array(v, p, "input", input)) return false;
     for (const Value& e : input->items()) {

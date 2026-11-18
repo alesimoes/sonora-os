@@ -97,7 +97,13 @@ namespace sonora::model {
 //    it did; one that names a track in two groups is refused, as a reader of
 //    that version would. A build of 30 or older refuses a version 31 file
 //    whole, so it never mis-applies an overlap it cannot read.
-constexpr std::int64_t kFormatVersion = 31;
+// 32 (ADR-0289, two or more audio interfaces): an audio track may carry
+//    "input_unit", the boot-stable unit key of the interface its "input"
+//    channels are on, only when that is not the clock master. A version 31
+//    file opens unchanged, every track on the master as before; one that
+//    holds the key is refused. A build of 31 or older refuses a version 32
+//    file whole, so it never records a track from the wrong interface.
+constexpr std::int64_t kFormatVersion = 32;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

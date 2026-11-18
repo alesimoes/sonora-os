@@ -708,7 +708,7 @@ const std::array<Migration, kFormatVersion - 1> kMigrations{
      v9_to_v10, v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
      v16_to_v17, v17_to_v18, v18_to_v19, v19_to_v20, carried, carried, v22_to_v23, v23_to_v24, v24_to_v25,
      v25_to_v26, v26_to_v27, detail::v27_to_v28, detail::v28_to_v29,
-     detail::v29_to_v30, detail::v30_to_v31}};
+     detail::v29_to_v30, detail::v30_to_v31, detail::v31_to_v32}};
 
 bool migrate(Value& root, std::int64_t from, std::vector<Repair>& repairs,
              std::string& error) {
@@ -2020,7 +2020,7 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
                                "gain_db", "pan", "mute", "solo", "solo_safe", "track_punch",
                                "active_playlist", "inserts", "sends", "output", "automation",
                                "automation_mode", "playlists"},
-                              {"record_safe"});
+                              {"record_safe", "input_unit"});
         } else if (midi) {
             keys_ok = rd.keys(v, p,
                               {"id", "kind", "name", "colour", "midi_input", "midi_output",
@@ -2067,6 +2067,15 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
                                    "must be a capture channel index from 0 to 65535");
                 }
                 m.input.push_back(static_cast<std::uint16_t>(n));
+            }
+            // Written only when not the master's (ADR-0289), so a file has
+            // one way to say "the master".
+            if (v.find("input_unit") != nullptr) {
+                if (!rd.text(v, p, "input_unit", m.input_unit)) return false;
+                if (m.input_unit.empty()) {
+                    return rd.fail(*v.find("input_unit"), p + ".input_unit",
+                                   "is written only when it names a unit");
+                }
             }
         } else {
             if (!read_port(rd, v, p, "midi_input", m.midi.in_port, m.midi.in_channel)) {
@@ -2280,6 +2289,7 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
         if (audio) {
             Value& input = tv.set("input", Value::array());
             for (const std::uint16_t c : m.input) input.push(integer(c));
+            if (!m.input_unit.empty()) tv.set("input_unit", Value::string(m.input_unit));
         } else {
             tv.set("midi_input", port_value(m.midi.in_port, m.midi.in_channel));
             if (midi) tv.set("midi_output", port_value(m.midi.out_port, m.midi.out_channel));

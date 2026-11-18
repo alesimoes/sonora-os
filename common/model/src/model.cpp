@@ -239,7 +239,7 @@ bool TrackMix::operator==(const TrackMix& o) const {
            gain_db == o.gain_db && pan == o.pan && mute == o.mute &&
            solo == o.solo && solo_safe == o.solo_safe && midi == o.midi &&
            automation == o.automation && track_punch == o.track_punch &&
-           record_safe == o.record_safe;
+           record_safe == o.record_safe && input_unit == o.input_unit;
 }
 
 const Source* SourcePool::find(Id id) const {
@@ -1262,6 +1262,18 @@ std::string mix_problem(const TrackMix& m, TrackKind kind, std::uint16_t track_c
     if (kind != TrackKind::Audio && m.record_safe) {
         where = "record_safe";
         return "only an audio track records, so only one can be record-safe";
+    }
+    if (!m.input_unit.empty()) {
+        where = "input_unit";
+        if (kind != TrackKind::Audio) return "only an audio track records from an interface";
+        // backend::unit_key_problem()'s rule; common/model may not include
+        // contracts/backend.
+        if (m.input_unit.size() > 256) return "a unit key is at most 256 bytes";
+        if (m.input_unit.find_first_of(std::string("\t\n\r\0", 4)) != std::string::npos) {
+            return "a unit key holds no tab, newline or NUL";
+        }
+        if (!valid_text(m.input_unit)) return "is not valid UTF-8";
+        where.clear();
     }
     return {};
 }
