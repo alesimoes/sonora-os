@@ -119,9 +119,9 @@ void SessionModel::installClipCommands(CommandRegistry& /*local*/, const Install
         // Render Clip Gain is Consolidate of the selected region (ADR-0042 §4);
         // a range or no selection is not a clip to render.
         if (ctl_.selected_region(why) == nullptr) return false;
-        EditController::ConsolidateRequest req;
+        std::vector<EditController::ConsolidateRequest> req;
         if (!ctl_.consolidate_request(req, why)) return false;
-        return send_consolidate(send_command_, req, "the clip gain", why);
+        return send_consolidate(send_command_, req, false, "the clip gain", why);
     });
     simple("tempo.edit", [this](const CommandContext& ctx, Why& why) {
         if (ctx.argument.empty()) {

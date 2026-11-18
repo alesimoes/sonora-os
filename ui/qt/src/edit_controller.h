@@ -825,8 +825,8 @@ public:
     // active one, so what was active is a take lane, and the lanes open.
     // One undo step.
     bool comp_new(int track, std::string& why);
-    // Consolidate's request: the track and the range of the selection (the
-    // selected region's span, or the range on the selected track), for
+    // Consolidate's request: one per track, the selected region's span on its
+    // track, or the range on every selected track (ADR-0288), for
     // `session.consolidate`; refused with a reason when there is none.
     struct ConsolidateRequest {
         model::Id track = 0;
@@ -834,7 +834,7 @@ public:
         model::Frames start = 0, end = 0;
         std::string name;
     };
-    bool consolidate_request(ConsolidateRequest& out, std::string& why) const;
+    bool consolidate_request(std::vector<ConsolidateRequest>& out, std::string& why) const;
 
     // --- VCA masters and folders (ADR-0048) ---
     // A VCA of `count` tracks from `first` down (the selected tracks): one

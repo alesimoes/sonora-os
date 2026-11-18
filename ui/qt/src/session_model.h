@@ -735,6 +735,8 @@ public:
             send_command_(QStringLiteral("sample.edit"), QString::fromStdString(argument));
         });
     }
+    // Whether the engine takes Consolidate on several tracks (ADR-0288).
+    void setConsolidateBatch(std::function<bool()> probe) { consolidate_batch_ = std::move(probe); }
     // The engine's transport read when a command runs, the shell's
     // readTransport(), set by link_marker_locate(). None, or false from it,
     // and marker.add takes the last tick's onTransport() reading.
@@ -1145,6 +1147,7 @@ private:
     void runRateOpen();
     bool rate_retry_queued_ = false;
     SendCommand send_command_;
+    std::function<bool()> consolidate_batch_;
     ReadTransport read_transport_;
 
     TransportOverlay overlay_;
