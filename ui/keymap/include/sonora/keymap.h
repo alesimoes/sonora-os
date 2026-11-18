@@ -66,6 +66,17 @@ struct Binding {
     int line = 0;
 };
 
+// A binding whose key is a chord sequence (ADR-0295): "numpad_period <digits>
+// numpad_period". `steps` holds the chords in order; the one placeholder is a
+// step whose key is kDigitsStep. `binding` carries the command, context and
+// provenance exactly as a single-chord binding does; its `chord` is steps[0].
+// Kept apart from bindings() so nothing that reasons about single chords
+// (reachability, footers, coverage) ever mistakes a sequence for one.
+struct SequenceBinding {
+    std::vector<KeyChord> steps;
+    Binding binding;
+};
+
 // True when the binding names a command that acts on a track and gives it
 // no target. There is no track selection in this build, so such a key can
 // only fail: it must not count as a way to arm, nor be advertised as one.
@@ -82,6 +93,7 @@ public:
     const std::string& name() const { return name_; }
     const std::string& comment() const { return comment_; }
     const std::vector<Binding>& bindings() const { return bindings_; }
+    const std::vector<SequenceBinding>& sequences() const { return sequences_; }
 
     // Nullptr when nothing is bound to the chord. The caller decides whether
     // an unbound key is worth telling the operator about.
@@ -159,6 +171,7 @@ private:
     std::string name_;
     std::string comment_;
     std::vector<Binding> bindings_;
+    std::vector<SequenceBinding> sequences_;
 };
 
 // Reassembles the byte sequences a raw-mode terminal produces into chords.

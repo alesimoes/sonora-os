@@ -1,4 +1,4 @@
-add_library(sonora_keymap STATIC src/keymap.cpp)
+add_library(sonora_keymap STATIC src/keymap.cpp src/key_sequence.cpp)
 target_include_directories(sonora_keymap PUBLIC include)
 target_link_libraries(sonora_keymap PUBLIC sonora_api sonora_base PRIVATE sonora_json)
 
@@ -27,6 +27,11 @@ target_compile_definitions(test_keymap_coverage PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME keymap_coverage COMMAND test_keymap_coverage)
 
+# ADR-0295: chord sequences with a <digits> placeholder, and the matcher.
+add_executable(test_key_sequences tests/test_key_sequences.cpp)
+target_link_libraries(test_key_sequences PRIVATE sonora_keymap)
+add_test(NAME keymap_sequences COMMAND test_key_sequences)
+
 # ADR-0070: console chords from the console keymap. The implementation and its
 # test arrive in later tasks; the guards mean they never edit this file.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/console_keys.cpp")
@@ -53,7 +58,8 @@ endif()
 # the deferred hook.
 function(_sonora_keymap_portable_tests)
   if(TARGET sonora_portable_ui)
-    set(_t test_keymap test_keymap_locale test_keymap_coverage test_console_keys_contract)
+    set(_t test_keymap test_keymap_locale test_keymap_coverage test_key_sequences
+           test_console_keys_contract)
     if(TARGET test_console_keys)
       list(APPEND _t test_console_keys)
     endif()

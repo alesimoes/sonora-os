@@ -39,7 +39,8 @@ enum class CommandDomain {
     Interface,  // tool.*, zoom.*, edit.mode.*, focus.*, window.transport,
                 // window.undo_history, window.memory_locations, window.event_list, app.quit,
                 // track.height, track.hide, track.show_all, window.tracks_list,
-                // app.save_as_template, app.new_from_template
+                // app.save_as_template, app.new_from_template, marker.recall,
+                // edit.cursor_next_clip_boundary, edit.cursor_prev_clip_boundary
 };
 
 struct CommandSpec {
@@ -424,6 +425,21 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // argument, as edit.repeat's count does; rolling, it is named at
         // once, so the take is not interrupted by a dialog.
         {"marker.add", CommandTarget::None, "Add a marker, or a selection marker over a range"},
+        // Recall goes to the existing locator the way a click on the Memory
+        // Locations row does, so it is the interface's own (ADR-0295). The
+        // argument is the row's 1-based number as decimal text, typed on the
+        // keypad inside a key sequence ("numpad_period <digits> numpad_period").
+        {"marker.recall", CommandTarget::None, "Recall the memory location with this number", true,
+         CommandDomain::Interface},
+
+        // --- edit cursor navigation (ADR-0295) ---
+        // Moving the insertion point is how the operator looks at the session,
+        // not an edit of it: nothing is saved, nothing is undone.
+        {"edit.cursor_next_clip_boundary", CommandTarget::None,
+         "Move the edit cursor to the next clip start or end", false, CommandDomain::Interface},
+        {"edit.cursor_prev_clip_boundary", CommandTarget::None,
+         "Move the edit cursor to the previous clip start or end", false,
+         CommandDomain::Interface},
 
         // --- take lanes and comping (ADR-0031, ADR-0049) ---
         // Showing the lanes is how the operator looks at a track, so it is the
