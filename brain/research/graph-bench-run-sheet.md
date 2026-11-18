@@ -64,23 +64,23 @@ line (it prints the aligned track's latency) into the PR.
 ### 3b. UMC1820 rerun on the installed RT system
 
     tools/plugin-bench-hw.sh --buffer 128 --seconds 600 --warmup 60 --runs 3 \
-        --device UMC --out brain/research
+        --device UMC --host <path/to/sonora-plugin-host> --bundle <native-bundle-dir> \
+        --chain urn:sonora:native:<id1> --chain urn:sonora:native:<id2> \
+        --chain urn:sonora:native:<id3> --chain urn:sonora:native:<id4> \
+        --aligned urn:sonora:native:<lookahead-id> --out brain/research
 
 This writes `brain/research/plugin-benchmark-umc1820.md` (the name the script
-fixes). It refuses before starting if a precondition in section 2 fails, with
-exit 2 and a `REFUSED:` line; a refusal is not a result.
+fixes). The script runs the same real-host bench command as 3a with
+`--strict-time` and judges the whole RESULT line (section 6); `--device` only
+picks the capture card for the preflight. `--host`, `--bundle`, four `--chain`
+and `--aligned` are required (exit 2 otherwise). It refuses before starting if
+a precondition in section 2 fails, with exit 2 and a `REFUSED:` line; a
+refusal is not a result.
 
-**Known defect, found while writing this sheet.** As of this note the
-hardware branch of `tools/plugin-bench-hw.sh` passes `--backend alsa
---alsa-period N --device X` to `sonora-graph-bench`. The bench has no such
-options (`engine/core/bench/graph_bench.cpp` accepts only `--fake`, `--host`,
-`--bundle`, `--chain`, `--aligned`, `--callbacks`, `--quantum`, `--rate`,
-`--strict-time`, `--inject-overrun`). Every hardware run therefore exits 2 at
-once and the script records a FAIL. The script also passes no `--host`,
-`--bundle` or `--chain`, so even with the flags removed the real-host path is
-not reached. Until the script is fixed, use section 3a's command on the
-installed system, and do not record a `tools/plugin-bench-hw.sh` result as
-hardware evidence. The fix is a follow-up item (section 7); it is not done here.
+The earlier defect (the script passed `--backend alsa --alsa-period --device`
+and no `--host/--bundle/--chain`) is fixed; `--self-test` proves it with a stub
+bench that rejects those options. The hardware path is still unmeasured until
+the owner runs it.
 
 Do not point the laptop run and the UMC1820 run at the same report file: the
 script fixes one name, so use `--out` for any second run and copy results
@@ -111,11 +111,11 @@ For each run, one row:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 
 - **xruns / overruns** come from the card or the engine's control state. The
-  bench's `RESULT` line does not print them. `tools/plugin-bench-hw.sh` reads
-  them only through the `SONORA_XRUN_CMD` hook, which the default run does not
-  set; its report then says so ("xruns come from the bench's RESULT line
-  only"). On the laptop run, record `na` and say why. Do not write `0` for a
-  number you did not read.
+  bench's `RESULT` line ends `xruns=na overruns=na` (it has no card).
+  `tools/plugin-bench-hw.sh` fills the column only through the
+  `SONORA_XRUN_CMD` hook, which the default run does not set; the column then
+  reads `na`. On the laptop run, record `na` and say why. Do not write `0` for
+  a number you did not read.
 - **DSP load** is `p50_us / budget_us` and `p99_us / budget_us` as a
   percentage, computed from the RESULT line. Record both.
 - **p99 block time** is `p99_us` from the RESULT line.
@@ -149,8 +149,5 @@ machine and the failing row is recorded.
   ticks the item (ADR-0218 decision 5). The raw `.out` file stays out of git.
 - UMC1820: `tools/plugin-bench-hw.sh` writes `brain/research/plugin-benchmark-umc1820.md`.
   That file is committed in the rerun PR, with the verdict and the table.
-- Open follow-ups (BACKLOG lines, for the coordinator to add): fix the
-  hardware branch of `tools/plugin-bench-hw.sh` to the bench's real CLI and to
-  pass `--host/--bundle/--chain`; wire the control-state xrun counter so the
-  report has an xrun column from the card; correct the script's citation of
-  ADR-0135, which is not on main (ADR-0218 is the decision).
+- Closed by the script PR: the hardware-branch CLI, the `na` xrun column and the
+  ADR-0135 citation (ADR-0218/0293 now). Still open: the measurements.

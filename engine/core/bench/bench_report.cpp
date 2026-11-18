@@ -60,7 +60,8 @@ std::string result_line(const BenchCounts& c, const Percentiles& p, const Verdic
     char line[512];
     std::snprintf(line, sizeof line,
                   "RESULT callbacks=%llu p50_us=%.1f p99_us=%.1f max_us=%.1f budget_us=%.1f misses=%llu "
-                  "host_miss=%llu drops=%llu allocs=%llu lag=%lld align_err=%.3g comp=%u verdict=%s reasons=%s",
+                  "host_miss=%llu drops=%llu allocs=%llu lag=%lld align_err=%.3g comp=%u verdict=%s reasons=%s "
+                  "xruns=na overruns=na",
                   static_cast<unsigned long long>(c.callbacks), us(p.p50_ns), us(p.p99_ns), us(p.max_ns),
                   us(c.budget_ns), static_cast<unsigned long long>(c.misses),
                   static_cast<unsigned long long>(c.host_misses), static_cast<unsigned long long>(c.drops),

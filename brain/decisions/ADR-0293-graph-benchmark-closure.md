@@ -1,6 +1,6 @@
 # ADR-0293: Graph benchmark closure is a measurement, not a code change
 
-Status: proposed (engineer, 2026-11-18), for the architect's review.
+Status: accepted (architect, 2026-11-18; plan planning/plans/plugins.graph.benchmark.md).
 
 ## Context
 
@@ -42,8 +42,9 @@ hypothesis until a run exists.
    card count only when read from the control state; the bench's RESULT line
    does not carry them, and an unread counter is recorded as `na`, never `0`.
 5. The defect in the hardware branch, the missing xrun counter and the ADR-0135
-   citation are follow-up BACKLOG lines, not part of this change. No code
-   changes here.
+   citation were follow-up lines of the docs-only change. The code PR that
+   accepts this ADR fixes them (see Consequences); decision 5's "no code
+   changes here" is superseded by that PR.
 
 ## Rationale
 
@@ -60,6 +61,14 @@ hypothesis until a run exists.
   until the installed-system rerun exists.
 
 ## Consequences
+
+- Superseding decision 5: `tools/plugin-bench-hw.sh` now builds the bench's
+  real CLI (`--host/--bundle/--chain x4/--aligned/--quantum/--rate/--callbacks/
+  --strict-time`; `--device` only selects the preflight card), judges the whole
+  RESULT line by decision 4 and keeps every refusal. The RESULT line gains a
+  trailing `xruns=na overruns=na`; the script fills the report's xruns column
+  from `SONORA_XRUN_CMD` and writes `na` when it is unset. The ADR-0135
+  citation became ADR-0218/0293.
 
 - The item stays open after this PR. Its closure needs: a laptop run recorded
   in a PR body, the `tools/plugin-bench-hw.sh` hardware-branch fix merged, and
@@ -89,6 +98,4 @@ hypothesis until a run exists.
 - **Treat a laptop PASS as closing the item.** Rejected: the claim is about the
   installed RT system for OS packaging; the laptop run is a first measurement.
 
-## Index line for the coordinator
 
-`- [ADR-0293](decisions/ADR-0293-graph-benchmark-closure.md) — graph benchmark closure is a measurement, not a code change (proposed)`
