@@ -21,12 +21,14 @@ Rectangle {
     // The menu's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
     readonly property var groups: session !== null ? session.groupList : []
-    // Closed it takes no width, so the Edit toolbar still fits 1280 px; its
-    // opener then sits over the empty corner left of the rulers.
-    width: open ? 168 : 0
+    // Closed it shrinks to a rail just wide enough for its opener. The opener
+    // used to float over the Edit window's corner, on the Markers row and the
+    // first track header; the rail keeps it in a column of its own.
+    readonly property int railWidth: 14 + 2 * Theme.space1
+    width: open ? 168 : railWidth
     z: 2
     color: Theme.panel
-    clip: open
+    clip: true
 
     function membersHiddenNow(members) {
         if (views === null || members.length === 0) return false
@@ -79,7 +81,7 @@ Rectangle {
     SButton {
         objectName: "groupsListToggle"
         x: list.open ? parent.width - width - Theme.space1 : Theme.space1
-        y: list.open ? Theme.space1 : 112
+        y: Theme.space1
         implicitWidth: 14; implicitHeight: 18
         fontPx: Theme.textCaption
         text: list.open ? "◂" : "▸"
