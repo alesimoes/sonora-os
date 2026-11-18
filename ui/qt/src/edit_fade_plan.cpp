@@ -336,4 +336,3 @@ bool EditController::submit_fade_plan(FadePlan& plan, std::size_t targets, std::
 }
 
 }  // namespace sonora::ui
-
