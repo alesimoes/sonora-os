@@ -22,6 +22,16 @@ inline constexpr double kEdgePx = 8.0;  // the Smart Tool's trim zone at each en
 inline constexpr double kDragSlopPx = 3.0;
 inline constexpr double kFadeZonePx = 12.0;  // the Smart Tool's fade corners, in the lane's top quarter
 
+// "Gtr", "Gtr and Bass", "Gtr, Bass and Keys".
+inline std::string spoken_list(const std::vector<std::string>& names) {
+    std::string out;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        if (i > 0) out += i + 1 == names.size() ? " and " : ", ";
+        out += names[i];
+    }
+    return out;
+}
+
 inline const Playlist* active(const TrackEdit* t) { return active_playlist(t); }
 
 // "Gtr Volume", "Gtr Plugin threshold": a lane as a notice names it.
