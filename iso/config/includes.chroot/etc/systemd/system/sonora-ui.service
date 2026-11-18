@@ -1,6 +1,6 @@
 [Unit]
 Description=Sonora user interface (Qt on Wayland)
-ConditionKernelCommandLine=sonora.gui
+ConditionKernelCommandLine=!sonora.nogui
 BindsTo=sonora-compositor.service
 After=sonora-compositor.service
 # The engine is a sibling with its own restart policy. Wants=, never BindsTo=:
@@ -22,7 +22,8 @@ Environment=WAYLAND_DISPLAY=wayland-0
 Environment=QT_QPA_PLATFORM=wayland
 Environment=QT_WAYLAND_DISABLE_WINDOWDECORATION=1
 ExecStartPre=/usr/local/bin/sonora-wait-for-display
-# Stage 2: the real engine on $XDG_RUNTIME_DIR/sonora/engine.sock.
+# The real engine (sonora-engine.service) on $XDG_RUNTIME_DIR/sonora/engine.sock,
+# never --demo or --fake-engine: recording works from this screen.
 ExecStart=/usr/local/bin/sonora-ui --kiosk
 Restart=always
 RestartSec=1

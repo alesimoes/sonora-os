@@ -54,7 +54,11 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
     // A crossfade shortened to its handles still ran; what it became goes
     // on the status line, queued as paste's is.
     simple("edit.fade_selection", [this](const CommandContext&, Why& why) {
-        if (!ctl_.fade_selection(why)) return false;
+        if (!ctl_.fade_selection(why)) {
+            // Held too: "no length fits" must outlast the status line.
+            if (!why.empty()) emit heldNotice(q(why));
+            return false;
+        }
         if (!why.empty()) {
             QMetaObject::invokeMethod(
                 this, [this, said = q(why)]() { emit notice(said); }, Qt::QueuedConnection);
@@ -63,6 +67,10 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
         return true;
     });
     simple("nudge.forward", [this](const CommandContext&, Why& why) { return ctl_.nudge(1, why); });
+    simple("nudge.value.next", [this](const CommandContext&, Why&) {
+        cycleNudge();
+        return true;
+    });
     simple("nudge.back", [this](const CommandContext&, Why& why) { return ctl_.nudge(-1, why); });
 
     simple("track.select", [this](const CommandContext& ctx, Why& why) {
@@ -86,11 +94,22 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
     // Mix and edit groups (ADR-0041). New groups the selected tracks; the
     // others act on the track given or the selected one.
     simple("group.new", [this](const CommandContext& ctx, Why& why) {
-        const Selection& s = ctl_.selection();
-        return ctl_.group_tracks(s.track, s.tracks, ctx.argument,
+        const std::vector<int> picked = ctl_.selected_tracks();
+        if (ctx.argument.empty()) {
+            if (picked.size() < 2) {
+                why = picked.empty() ? "no track is selected; select two or more tracks to group"
+                                     : "select two or more tracks to group; a group of one links nothing";
+                emit heldNotice(q(why));
+                return false;
+            }
+            emit groupDialogRequested(q("Group " + std::to_string(ctl_.snapshot().edit->groups.size() + 1)),
+                                      static_cast<int>(picked.size()));
+            return true;
+        }
+        return ctl_.group_track_list(picked, ctx.argument,
                                  model::kGroupVolume | model::kGroupMute | model::kGroupSolo |
                                      model::kGroupArm,
-                                 why);
+                                 -1, why);
     });
     simple("group.dissolve", [this](const CommandContext& ctx, Why& why) {
         return ctl_.dissolve_group(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
@@ -110,6 +129,10 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
     // TrackMix::track_punch, saved with the session and no undo step.
     simple("track.toggle_track_punch", [this](const CommandContext& ctx, Why& why) {
         return ctl_.toggle_track_punch(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+    });
+    // TrackMix::record_safe, the same: the engine reads it when asked to arm.
+    simple("track.toggle_record_safe", [this](const CommandContext& ctx, Why& why) {
+        return ctl_.toggle_record_safe(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
     });
 
     simple("track.step_automation_mode", [this](const CommandContext& ctx, Why& why) {

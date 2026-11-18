@@ -49,9 +49,15 @@ if(TARGET sonora-plugin-host)
   list(LENGTH _bench_chain _bench_n)
   if(_bench_n EQUAL 8)
     add_dependencies(sonora-graph-bench sonora-plugin-host sonora_native_bundles)
+    # A bare $<$<BOOL:..>:--sanitized> expands to an empty argv entry when off,
+    # which the tool refuses as an unknown argument; add the flag in CMake.
+    set(_bench_sanitized)
+    if(SONORA_SANITIZED)
+      set(_bench_sanitized --sanitized)
+    endif()
     add_test(NAME plugin_client_bench_real
              COMMAND $<TARGET_FILE:sonora-graph-bench> --host $<TARGET_FILE:sonora-plugin-host>
-                     ${_bench_bundles} ${_bench_chain} --callbacks 20000)
+                     ${_bench_bundles} ${_bench_chain} --callbacks 20000 ${_bench_sanitized})
     # 77: a Debian plugin of the aligned chain is not installed.
     set_tests_properties(plugin_client_bench_real PROPERTIES LABELS timing RUN_SERIAL TRUE
                          SKIP_RETURN_CODE 77 TIMEOUT 300)

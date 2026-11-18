@@ -8,6 +8,7 @@
 
 #include <algorithm>
 
+#include "bounce_request.h"
 #include "shell_model.h"
 #include "sonora/api/stems.h"
 
@@ -20,23 +21,13 @@ inline bool ShellModel::stemsAvailable() const {
 
 inline void ShellModel::startStems(bool real_time, const QString& by, const QVariantList& track_ids,
                                    const QString& file, int bits, int rate, const QString& dither,
-                                   const QString& name) {
+                                   const QString& name, int kbps) {
     holdBounceRefusal(QString());
     api::StemsOptions o;
     o.by = by == QStringLiteral("output") ? api::StemsBy::Output : api::StemsBy::Track;
     for (const QVariant& id : track_ids) o.tracks.push_back(id.toULongLong());
     // Sent as asked: the engine refuses real time, in words the window holds.
-    o.base.mode = real_time ? api::BounceMode::RealTime : api::BounceMode::Offline;
-    o.base.format = bits == 32 ? api::BounceFormat::Float32
-                    : bits == 16 ? api::BounceFormat::Int16 : api::BounceFormat::Int24;
-    o.base.file = file == QStringLiteral("wav") ? api::BounceFile::Wav
-                  : file == QStringLiteral("aiff") ? api::BounceFile::Aiff
-                  : file == QStringLiteral("flac") ? api::BounceFile::Flac : api::BounceFile::Bwf;
-    o.base.sample_rate = rate > 0 ? static_cast<uint32_t>(rate) : 0;
-    o.base.dither = dither == QStringLiteral("none") ? api::BounceDither::None
-                    : dither == QStringLiteral("tpdf") ? api::BounceDither::Tpdf
-                    : dither == QStringLiteral("shaped") ? api::BounceDither::Shaped
-                                                         : api::BounceDither::Auto;
+    o.base = bounce_request(real_time, file, bits, rate, dither, kbps);
     o.base.name = name.trimmed().toStdString();
     CommandContext ctx;
     ctx.argument = api::format_stems_argument(o);

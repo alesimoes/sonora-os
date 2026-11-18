@@ -6,6 +6,7 @@
 #   lv2-examples     eg-amp, the LV2 reference gain plugin (ISC)
 #   x42-plugins      x42-dpl, a look-ahead peak limiter that reports latency (GPL-2+)
 #   lsp-plugins-lv2  the LSP limiter, a second latency-reporting plugin (LGPL-3+)
+# python3 runs tools/micro_targets.py in tools/micro-build-entrypoint.sh.
 # lilv-utils is for a person poking at the image (lv2ls, lv2info), not the tests.
 #
 # VST3, also Debian trixie main (licences: brain/research/plugin-host-vst3.md):
@@ -90,6 +91,7 @@ RUN ok=; A="-o Acquire::Retries=5 -o Acquire::http::Timeout=30"; \
       build-essential \
       cmake \
       pkg-config \
+      python3 \
       libjack-jackd2-dev \
       ca-certificates \
       liblilv-dev \

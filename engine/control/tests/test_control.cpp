@@ -29,6 +29,7 @@
 #include "sonora/api/conformance.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/fake_engine.h"
+#include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/closed_take.h"
 #include "sonora/engine_control_in_process.h"
@@ -334,12 +335,27 @@ bool until(api::EngineControl& e, api::Inbox& in, Pred pred) {
     }
 }
 
+// Set by engine/elastic/CMakeLists.txt when Rubber Band is found, so the
+// expectation follows the build, not a guess about the host.
+#ifdef SONORA_ELASTIC_BUILT
+constexpr bool kElasticBuilt = true;
+#else
+constexpr bool kElasticBuilt = false;
+#endif
+
 void same_commands_as_the_fake() {
     RealEngine real(fresh_dir("commands"), {});
     std::string error;
     CHECK(real.connect(error));
     std::vector<std::string> a = real.hello().implemented_commands;
     std::vector<std::string> b = api::testing::FakeEngine::engine_commands();
+    // audio.elastic is installed only where Rubber Band was found at build
+    // time (engine/elastic/CMakeLists.txt); the fake opts in by capability.
+    if (kElasticBuilt) b.push_back("audio.elastic");
+    // The fake announces the stereo pair of commands only with
+    // track.stereo_combine in its capabilities (ADR-0279).
+    b.push_back(api::kCommandCombineStereo);
+    b.push_back(api::kCommandSplitMono);
     std::sort(a.begin(), a.end());
     std::sort(b.begin(), b.end());
     if (a != b) {
@@ -350,16 +366,21 @@ void same_commands_as_the_fake() {
     }
     // An interface sends its selection as play's range only to an engine
     // announcing it (ADR-0007 §6); the fake announces what the engine does.
-    CHECK(real.hello().capabilities ==
-          (std::vector<std::string>{api::kCapabilityPlayRange, api::kCapabilityBounce,
-                                      api::kCapabilityRender, api::kCapabilityRenderInsert,
-                                      api::kCapabilityStems}));
+    std::vector<std::string> real_caps = {api::kCapabilityPlayRange, api::kCapabilityBounce,
+                                          api::kCapabilityRender, api::kCapabilityRenderInsert,
+                                          api::kCapabilityStems, api::kCapabilityPluginEditor,
+                                          api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
+                                          api::kCapabilityStereoCombine};
+    if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
+    CHECK(real.hello().capabilities == real_caps);
     // The fake's default still stands for an engine before ADR-0087, the
     // one the interface's tests of the hidden entry rely on; it opts in by
     // adding track.render.insert, as --fake-engine does.
     std::vector<std::string> fake_caps = api::testing::FakeEngine::Config{}.capabilities;
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityStems),
                      api::kCapabilityRenderInsert);
+    fake_caps.push_back(api::kCapabilityStereoCombine);
+    if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
     CHECK(real.hello().capabilities == fake_caps);
     // app.quit is installed by install_session_commands but belongs to the
     // interface (ADR-0007 §5): never announced, and refused if sent.
@@ -2029,12 +2050,13 @@ void housekeeping_and_early_events() {
     std::string error;
     CHECK(real.connect(error));
     api::Inbox in;
-    // The standing SessionFolder (ADR-0018 §4) and Latency (ADR-0019) are
-    // not what this is about.
+    // The standing SessionFolder (ADR-0018 §4), Latency (ADR-0019) and
+    // LtcSync (ADR-0124) are not what this is about.
     const auto said = [&]() {
         std::vector<api::EngineEvent> out;
         for (const auto& e : in.events) {
-            if (e.kind != api::EventKind::SessionFolder && e.kind != api::EventKind::Latency) {
+            if (e.kind != api::EventKind::SessionFolder && e.kind != api::EventKind::Latency &&
+                e.kind != api::EventKind::LtcSync) {
                 out.push_back(e);
             }
         }
@@ -2226,6 +2248,10 @@ void no_plugin_hosting_yet() {
               in.events[i].text.find("slot A) is not running") != std::string::npos);
     }
     CHECK(faults == 1);
+    // No host, so no editor: refused with the reason (ADR-0088), never a
+    // blank window.
+    CHECK(reply_to(real.send(api::to_request(api::OpenPluginEditor{{0, 0}})), r));
+    CHECK(r.result == DispatchResult::Failed && r.message.find("not hosting plug-ins") != std::string::npos);
 
     // Opened again and again, the session's fault stands once: neither the
     // last session's nor a copy per open is replayed to a later client, and
@@ -3704,6 +3730,46 @@ void a_bounce_reaches_the_interface() {
     const std::vector<api::EngineEvent> late = late_greeting(real, in);
     const auto held = bounce_events(late);
     CHECK(held.size() == 1 && held[0].flags == static_cast<uint32_t>(api::BounceState::Done));
+    // ADR-0263: a source is refused by name, real time takes the main mix
+    // only, and a track source renders one file, or a folder with each=1.
+    const std::string source_track = std::to_string(doc.current().edit->tracks[0]->id);
+    const api::CommandReply no_track = run("mix.bounce", "source=tracks:424242");
+    CHECK(no_track.result == DispatchResult::Failed &&
+          no_track.message.find("track 424242") != std::string::npos);
+    const api::CommandReply no_output = run("mix.bounce", "source=output:424242");
+    CHECK(no_output.result == DispatchResult::Failed &&
+          no_output.message.find("output 424242") != std::string::npos);
+    const api::CommandReply live =
+        run("mix.bounce", ("mode=realtime source=tracks:" + source_track).c_str());
+    CHECK(live.result == DispatchResult::Failed &&
+          live.message.find("real time records the live main mix only") != std::string::npos);
+    // A refused bounce sends no event, so waiting for one would never end
+    // (it held CI for two hours once): the wait is only for an accepted one,
+    // and it ends on any state that is not Running.
+    const auto bounced = [&](const std::string& arg) {
+        const size_t before = bounce_events(in.events).size();
+        const api::CommandReply started = run("mix.bounce", arg.c_str());
+        CHECK(started.result == DispatchResult::Ok);
+        if (started.result != DispatchResult::Ok) {
+            std::fprintf(stderr, "mix.bounce %s: %s\n", arg.c_str(), started.message.c_str());
+            return api::EngineEvent{};
+        }
+        until(real, in, [&]() {
+            const auto e = bounce_events(in.events);
+            return e.size() > before &&
+                   e.back().flags != static_cast<uint32_t>(api::BounceState::Running);
+        });
+        return bounce_events(in.events).back();
+    };
+    const api::EngineEvent solo =
+        bounced("format=float32 source=tracks:" + source_track + " name=Solo");
+    CHECK(solo.flags == static_cast<uint32_t>(api::BounceState::Done));
+    CHECK(solo.text == "Bounced Files/Solo_01.wav");
+    const api::EngineEvent each =
+        bounced("format=float32 each=1 source=tracks:" + source_track + " name=Each");
+    CHECK(each.flags == static_cast<uint32_t>(api::BounceState::Done));
+    CHECK(each.text == "Bounced Files/Each Stems");
+    CHECK(each.insert == 1);
     // Render in place (ADR-0051): each refusal says why, no render starts and
     // no Render event is sent. The rolling render is test_render_in_place's.
     const std::string track = "track=" + std::to_string(doc.current().edit->tracks[0]->id);

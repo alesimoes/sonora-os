@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// ADR-0288: a host socket is in the control thread's WaitSet only while the
+// ADR-0213: a host socket is in the control thread's WaitSet only while the
 // holder that drains it is serviced on the turn after a wake.
 //
 //   gesture        an editor gesture from a Ready host ends the sleep, and

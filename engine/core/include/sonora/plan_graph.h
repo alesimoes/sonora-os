@@ -81,7 +81,28 @@ struct MixLayout {
     // output of its pair or kNoHardware. A path's return feeds a PathOut
     // sink, aligned with the Master, and not the BusSum. Null: none.
     const uint16_t* bus_hardware = nullptr;
+    // Per engine bus, the path's width: 1 mono, 2 stereo (ADR-0273). Null:
+    // every path is stereo.
+    const uint8_t* bus_hardware_width = nullptr;
+    // The device outputs Main (the Master) plays on, left and right, or
+    // kNoMainOut. A path inside them is not a PathOut but a bus into the
+    // BusSum, as in Pro Tools: Out 1-2 is Main's pair, and Out 1 or Out 2 is
+    // its left or right side alone, so Main's inserts, fader and meter apply.
+    uint32_t main_out[2] = {0xFFFFFFFFu, 0xFFFFFFFFu};
+    // Insert chains on the returns and the Master (ADR-0244): one binding
+    // per engine bus, and one for the Master; an active one puts an
+    // InsertChain between AuxSum and AuxFader, or between BusSum and
+    // HardwareOut. Null: none.
+    const ChainBinding* bus_chains = nullptr;
+    const ChainBinding* master_chain = nullptr;
 };
+
+// Stable ids of a return's chain, over its bus key, and of the Master's.
+constexpr uint32_t kAuxChainIdTag = 0x07000000u;
+constexpr uint32_t kMasterChainStableId = 0xFFFF0003u;
+
+// MixLayout::main_out when Main's outputs are not known: every path is direct.
+constexpr uint32_t kNoMainOut = 0xFFFFFFFFu;
 
 // A bus that is not an output path (MixLayout::bus_hardware).
 constexpr uint16_t kNoHardware = 0xFFFF;
@@ -97,7 +118,8 @@ struct GraphSize {
 };
 
 // What layout_mix_graph() needs for `tracks` tracks: a track with an active
-// chain or a send is split, three nodes with a chain and two without.
+// chain or a send is split, three nodes with a chain and two without; an
+// active bus or Master chain is one node and one edge more.
 GraphSize mix_graph_size(uint32_t tracks, const ChainBinding* chains, const MixLayout& mix);
 
 // Stable id tags of an aux bus's nodes, over its key.

@@ -32,6 +32,7 @@
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/routing_ops.h"
 #include "timeline_document.h"
 
 using namespace sonora;
@@ -232,11 +233,22 @@ int an_input_the_interface_lacks_says_so() {
 
 // ADR-0060: an output path is an aux bus on a pair of the opened outputs,
 // made, moved, named and removed as undoable document edits.
+QString path_by(IoSetupModel& io, int first, int width) {
+    for (const QVariant& v : io.pairs()) {
+        const QVariantMap m = v.toMap();
+        if (m[QStringLiteral("pair")].toInt() == first && m[QStringLiteral("width")].toInt() == width) {
+            return m[QStringLiteral("by")].toString();
+        }
+    }
+    return QStringLiteral("(none)");
+}
+
 int output_paths_are_made_moved_named_and_removed() {
     Local l;
     l.outputs = 10;
     l.io.refresh();
-    CHECK(l.io.pairs().size() == 5);
+    // Every start a path of either width may take: 10 mono, 9 stereo.
+    CHECK(l.io.pairs().size() == 19);
     CHECK(l.io.pairs()[0].toMap()[QStringLiteral("by")].toString() == QStringLiteral("Master"));
     CHECK(l.io.paths().isEmpty());
 
@@ -246,8 +258,10 @@ int output_paths_are_made_moved_named_and_removed() {
     CHECK(p[QStringLiteral("name")].toString() == QStringLiteral("Vocal Cue"));
     CHECK(p[QStringLiteral("pair")].toInt() == 2);
     CHECK(p[QStringLiteral("connected")].toBool());
-    CHECK(p[QStringLiteral("pairText")].toString() == QStringLiteral("Out 3 + Out 4"));
-    CHECK(l.io.pairs()[1].toMap()[QStringLiteral("by")].toString() == QStringLiteral("Vocal Cue"));
+    CHECK(p[QStringLiteral("pairText")].toString() == QStringLiteral("Out 3-4"));
+    CHECK(l.io.buses().isEmpty());   // a path is not an aux bus
+    CHECK(path_by(l.io, 2, 2) == QStringLiteral("Vocal Cue"));
+    CHECK(p[QStringLiteral("width")].toInt() == 2 && p[QStringLiteral("widthText")].toString() == QStringLiteral("Stereo"));
     // Made in one step, so one undo takes the bus and its pair back.
     CHECK(l.doc.can_undo());
     CHECK(l.doc.snapshot().edit->buses[0].hardware == 2);
@@ -260,15 +274,12 @@ int output_paths_are_made_moved_named_and_removed() {
     l.io.refresh();
     CHECK(l.io.paths()[0].toMap()[QStringLiteral("strips")].toInt() == 1);
 
-    // Refused and held, with nothing changed: the Master's pair, a taken
-    // pair, a pair the interface lacks, one that starts on an even output.
-    CHECK(!l.io.addPath(QStringLiteral("Mon"), 0));
-    CHECK(l.io.refusal().contains(QStringLiteral("the Master plays on outputs 1 and 2")));
-    CHECK(!l.io.addPath(QStringLiteral("Again"), 2));
-    CHECK(l.io.refusal().contains(QStringLiteral("already carry the path")));
+    // Refused and held, with nothing changed: a pair or an output the
+    // interface lacks. (Overlaps and odd starts are no refusal, ADR-0273.)
     CHECK(!l.io.addPath(QStringLiteral("Far"), 10));
     CHECK(l.io.refusal().contains(QStringLiteral("there is no pair of outputs")));
-    CHECK(!l.io.addPath(QStringLiteral("Odd"), 3));
+    CHECK(!l.io.addPathWidth(QStringLiteral("Past"), 10, 1));
+    CHECK(l.io.refusal().contains(QStringLiteral("there is no output 11")));
     CHECK(l.doc.snapshot().edit->buses.size() == 1);
 
     // Moved, named; a bus of the same name is refused.
@@ -301,6 +312,70 @@ int output_paths_are_made_moved_named_and_removed() {
     CHECK(l.io.paths().isEmpty());
     CHECK(l.doc.snapshot().edit->tracks[0]->output == model::kMasterOutput);
     CHECK(l.doc.snapshot().edit->buses.empty());
+    return 0;
+}
+
+// ADR-0273: a path is mono or stereo, from any output, and may overlap
+// another path or the Master; I/O Setup shows its width and hides the
+// implicit paths an Out pick makes.
+int paths_have_a_width_and_may_overlap() {
+    Local l;
+    l.outputs = 10;
+    l.io.refresh();
+    CHECK(l.io.addPathWidth(QStringLiteral("Mono 8"), 7, 1));
+    CHECK(l.io.addPath(QStringLiteral("On Master"), 0));
+    CHECK(l.io.addPathWidth(QStringLiteral("Odd"), 3, 2));
+    CHECK(l.io.paths().size() == 3);
+    const QVariantMap mono = l.io.paths()[0].toMap();
+    CHECK(mono[QStringLiteral("width")].toInt() == 1);
+    CHECK(mono[QStringLiteral("widthText")].toString() == QStringLiteral("Mono"));
+    CHECK(mono[QStringLiteral("pairText")].toString() == QStringLiteral("Out 8"));
+    CHECK(l.io.paths()[2].toMap()[QStringLiteral("pair")].toInt() == 3);
+    CHECK(path_by(l.io, 0, 2).contains(QStringLiteral("Master")));
+    CHECK(path_by(l.io, 0, 2).contains(QStringLiteral("On Master")));
+    // Width changes in place; a stereo path cannot start on the last output.
+    CHECK(l.io.setPathWidth(0, 2));
+    CHECK(l.io.paths()[0].toMap()[QStringLiteral("width")].toInt() == 2);
+    CHECK(!l.io.setPathPair(0, 9));
+    CHECK(l.io.setPathWidth(0, 1));
+    CHECK(l.io.setPathPair(0, 9));
+    CHECK(!l.io.setPathWidth(0, 2));
+
+    // The implicit path an Out pick makes is not listed.
+    const model::Id track = l.doc.snapshot().edit->tracks[0]->id;
+    std::string why;
+    CHECK(l.doc.submit(model::RouteToHardware{track, 5, 1}, why));
+    l.io.refresh();
+    CHECK(l.doc.snapshot().edit->buses.size() == 4);
+    CHECK(l.io.paths().size() == 3);
+    return 0;
+}
+
+// The Master's pair is chosen in the Mix window: it rides SetMonitorBus, and
+// a pair the device lacks or a path plays on is refused and held, unchanged.
+int the_master_pair_is_chosen_and_refused_when_it_would_lie() {
+    Local l;
+    l.outputs = 10;
+    l.io.refresh();
+    CHECK(l.io.masterPair() == 0);
+    CHECK(l.io.setMasterPair(4));
+    CHECK(l.doc.snapshot().mix.bus.outputs == (std::array<std::uint16_t, 2>{{4, 5}}));
+    CHECK(l.io.masterPair() == 4);
+    CHECK(path_by(l.io, 4, 2) == QStringLiteral("Master"));
+    CHECK(path_by(l.io, 0, 2).isEmpty());
+
+    // The Master's own pair stays refused while an explicit path plays on it
+    // (SetMonitorBus); a path may still be put on the Master's pair.
+    CHECK(l.io.addPath(QStringLiteral("Cue"), 2));
+    CHECK(!l.io.setMasterPair(2));
+    CHECK(l.io.refusal().contains(QStringLiteral("carries the path")));
+    CHECK(!l.io.setMasterPair(10));
+    CHECK(l.io.refusal().contains(QStringLiteral("there is no pair of outputs")));
+    CHECK(!l.io.setMasterPair(3));
+    CHECK(l.doc.snapshot().mix.bus.outputs == (std::array<std::uint16_t, 2>{{4, 5}}));
+    l.outputs = 0;
+    CHECK(!l.io.setMasterPair(0));
+    CHECK(l.io.refusal().contains(QStringLiteral("not answering")));
     return 0;
 }
 
@@ -372,7 +447,8 @@ int a_new_session_is_written_once_the_engine_has_it() {
     CHECK(QFileInfo::exists(file));
     CHECK(r.session.sessionFile() == file);
     CHECK(!r.session.dirty());
-    CHECK(r.doc.snapshot().edit->tracks.size() == 4);
+    // Master only: the operator makes the tracks (session.empty_default).
+    CHECK(r.doc.snapshot().edit->tracks.empty());
     // The name is taken now.
     const QString again = r.session.newSession(QStringLiteral("Song"), false);
     CHECK(again.contains(QStringLiteral("already in")));
@@ -430,6 +506,8 @@ int main(int argc, char** argv) {
     if (a_pick_that_would_lie_is_refused_and_held() != 0) return 1;
     if (an_input_the_interface_lacks_says_so() != 0) return 1;
     if (output_paths_are_made_moved_named_and_removed() != 0) return 1;
+    if (paths_have_a_width_and_may_overlap() != 0) return 1;
+    if (the_master_pair_is_chosen_and_refused_when_it_would_lie() != 0) return 1;
     if (a_new_session_is_written_once_the_engine_has_it() != 0) return 1;
     if (a_new_session_is_refused_where_open_is() != 0) return 1;
     if (the_dialog_offers_only_what_this_system_runs_at() != 0) return 1;

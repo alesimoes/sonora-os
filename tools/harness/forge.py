@@ -11,7 +11,7 @@ import re
 import subprocess
 import tempfile
 
-from harness import branch_tip, forge_push, prepr, shell
+from harness import branch_tip, forge_push, prepr, runtime_files, shell
 
 
 class ForgeError(Exception):
@@ -155,6 +155,11 @@ class Forge:
     def changed_files(self, base, branch):
         """Paths `branch` changed since `base` (harness/branch_tip.py), or
         None when that cannot be told."""
+        raise NotImplementedError
+
+    def differs_from_main(self, branch, paths):
+        """Those of `paths` whose content on `branch` differs from
+        origin/main, or None when that cannot be told."""
         raise NotImplementedError
 
 
@@ -388,7 +393,7 @@ class GhForge(Forge):
                  worktree, timeout=300)
 
     def commit_all(self, worktree, message):
-        self._ok(["git", "add", "-A"], worktree, timeout=60)
+        runtime_files.stage_all(lambda a: self._ok(a, worktree, timeout=60))
         trailer = "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
         self._ok(["git", "commit", "-q", "-m", message, "-m", trailer],
                  worktree, timeout=60)
@@ -498,6 +503,9 @@ class GhForge(Forge):
 
     def changed_files(self, base, branch):
         return branch_tip.changed_files(self.run, self.root, base, branch)
+
+    def differs_from_main(self, branch, paths):
+        return branch_tip.differs_from_main(self.run, self.root, branch, paths)
 
     def pre_pr(self, worktree, env=None):
         script = os.path.join(worktree, "tools", "pre-pr.sh")

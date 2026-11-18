@@ -21,3 +21,6 @@ if(TARGET ampcab-tone-profile)
             ${_tone_ampcab}/tests/data/tiny.nam ${CMAKE_CURRENT_BINARY_DIR}/tone_command_fixture)
   set_tests_properties(analyze_tone_command PROPERTIES LABELS analyze)
 endif()
+
+# --check's fixture cases (ADR-0072 §3).
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/tone_check_tests.cmake")

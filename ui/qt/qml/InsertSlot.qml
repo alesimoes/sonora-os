@@ -36,7 +36,6 @@ Rectangle {
     color: !present ? Theme.sunken
            : info.faulted ? Theme.alarmSurface
            : !info.active ? Theme.panel
-           : info.bypass ? Theme.bypass
            : (area.containsMouse ? Theme.hover : Theme.raised)
     border.width: 1
     border.color: dropTarget ? Theme.accent
@@ -51,8 +50,18 @@ Rectangle {
         color: Theme.highlight
     }
 
+    // State at a glance: green runs, amber is bypassed, grey is inactive.
+    Rectangle {
+        id: stateDot
+        objectName: "insertDot_" + s.track + "_" + s.slot
+        visible: s.present && !s.info.faulted
+        anchors { left: parent.left; leftMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+        width: 6; height: 6; radius: 3
+        color: !s.info.active ? Theme.textTertiary : s.info.bypass ? Theme.caution : Theme.input
+    }
+
     Text {
-        anchors { fill: parent; leftMargin: Theme.space1
+        anchors { fill: parent; leftMargin: s.present && !s.info.faulted ? Theme.space1 + 10 : Theme.space1
                   rightMargin: Theme.space1 + (s.keyCapable ? keyButton.width + 2 : 0) }
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: s.present ? Text.AlignLeft : Text.AlignHCenter
@@ -60,13 +69,14 @@ Rectangle {
         // A DemiBold caption letter is up to about 6.5 px wide: the name, or
         // its short form (short_plugin_name) where the strip is too narrow.
         readonly property int chars: Math.floor(width / 6.5) - (s.present && s.info.faulted ? 2 : 0)
-        text: !s.present ? s.info.letter
+        // An empty slot is a blank well; its letter shows under the pointer.
+        text: !s.present ? (area.containsMouse ? s.info.letter : "")
               : (s.info.faulted ? "! " : "")
                 + (s.inserts !== null ? s.inserts.shortName(s.info.name, chars) : s.info.name)
         color: !s.present ? Theme.textTertiary
                : s.info.faulted ? Theme.alarm
                : !s.info.active ? Theme.textSecondary
-               : s.info.bypass ? Theme.textOnAccent
+               : s.info.bypass ? Theme.textSecondary
                : Theme.text
         font {
             family: Theme.fontFamily
@@ -94,6 +104,7 @@ Rectangle {
             s.dragHost.showHint(s.track, s.slot,
                                 s.info.name + (!s.info.active ? " (inactive)" : s.info.bypass ? " (bypassed)" : "")
                                 + (s.info.faulted ? "\n" + s.info.fault : "")
+                                + (s.info.touchesUnmapped > 0 ? "\n" + s.info.touchesNote : "")
                                 + (s.keyMissing ? "\nKey: (missing)"
                                    : s.keyName.length > 0 ? "\nKey: " + s.keyName : ""),
                                 p.x, p.y, s.info.faulted)

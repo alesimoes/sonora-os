@@ -58,3 +58,22 @@ and keeps third-party code out of every process that matters during a take.
 - Which Pro Tools versions it reads.
 - Availability of `.ptx` fixtures we may redistribute.
 - That its output maps onto `PtxDocument` without loss beyond the list above.
+
+## Amendment 2026-11-15: compiled and run against real sessions
+
+- **Licence resolved.** libptformat (github.com/zamaudio/ptformat) is LGPL-2.1
+  (COPYING.LESSER). The owner's open licence question is answered by the file; the
+  separate-process arrangement stays.
+- **Fixtures.** It publishes real sessions: `RegionTest.ptx` (Pro Tools 12, 44.1 kHz)
+  and `TestMXF.ptx` (48 kHz) are committed unmodified under
+  `interchange/ptx/tests/fixtures/` with their licence. Closes "availability of
+  fixtures".
+- **Verified.** Built with `SONORA_WITH_LIBPTFORMAT=ON` (the library has no build
+  system; its one source file was compiled into a static library in the
+  `sonora-build` image). `LibPtformatReader` decodes both files: sample rate, source
+  name and length, track placement. libptformat's own expected output prints region
+  positions at its 48 kHz target; we read at the session's rate, so the numbers are
+  those times 44100/48000 (950000 for 1034013).
+- **Still open.** Pro Tools versions beyond PT12 and PT5-8 samples are not tested;
+  Debian packaging of libptformat (none checked); plugins, automation and fades are
+  dropped as already listed.

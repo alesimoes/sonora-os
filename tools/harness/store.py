@@ -29,7 +29,7 @@ import tempfile
 import threading
 import time
 
-from . import store_guard
+from . import feature_stamps, store_guard
 
 # state -> states it may move to. "blocked" and "closed" (PR closed without
 # merge) are reachable from everywhere; merged and closed are terminal.
@@ -68,6 +68,7 @@ FEATURE_COLS = {
     "state": "planning", "pr": None, "adr_no": None, "protocol_no": None,
     "partial": 0, "created": None, "updated": None, "fixes": 0,
     "job_reds": "{}", "red_since": None, "principal_runs": 0,
+    "merged_at": None, "closed_at": None,
 }
 TASK_COLS = {
     "id": None, "kind": "work", "backlog_id": None, "feature_id": None,
@@ -78,6 +79,10 @@ TASK_COLS = {
     "priority": 0, "created": None, "updated": None, "note": "",
     "integrated": 0, "fix_kind": None, "escalated": None, "event": None, "start_from": None,
     "owner": None, "cause": None,
+    # When the task entered its current state: the place in the tester,
+    # fixer and integrator queues (scheduler.queue_key). `updated` moves on
+    # every field change, so it cannot hold a place in line.
+    "state_since": None,
 }
 RUN_COLS = {
     "id": None, "task_id": None, "role": None, "name": None, "state": None,
@@ -444,7 +449,8 @@ class Store:
                     for f in self._d["features"].values()):
                 raise StateError(f"PR {pr} already belongs to another "
                                  f"feature")
-            self._update("features", id, fields)
+            self._update("features", id, feature_stamps.with_end_stamp(
+                self._d["features"].get(id), fields, self.clock()))
 
     # -- tasks --------------------------------------------------------
     def add_task(self, id, track, agent, state="queued", kind="work",
@@ -470,7 +476,8 @@ class Store:
                 "state": state, "branch": branch or f"feat/{id}",
                 "depends_on": list(depends_on), "files": list(files),
                 "brief": brief, "priority": priority,
-                "wants": ",".join(wants), "created": now, "updated": now})
+                "wants": ",".join(wants), "created": now, "updated": now,
+                "state_since": now})
             self._dirty = True
             self.event(id, "task_added", state)
             self._mutated()
@@ -518,7 +525,8 @@ class Store:
             fields = {"state": new_state}
             if new_state != old:
                 fields.update(attempts=0, cur_name=None, not_before=0,
-                              owner=None, cause=None)
+                              owner=None, cause=None,
+                              state_since=self.clock())
             if note is not None:
                 fields["note"] = note
             self.set_task(id, **fields)

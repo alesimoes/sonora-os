@@ -18,6 +18,7 @@
 #include "scene_item.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
+#include "session_listing.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/render.h"
@@ -76,6 +77,11 @@ bool SessionModel::saveSessionAs(const QString& name, bool copy, std::string& wh
         return false;
     }
     const QString root = saveAsRoot();
+    bad = session_path_problem(root, wanted);
+    if (!bad.empty()) {
+        why = "cannot save as \"" + wanted.toStdString() + "\": " + bad;
+        return false;
+    }
     if (QFileInfo::exists(QDir(root).filePath(wanted))) {
         why = "a folder named \"" + wanted.toStdString() + "\" is already in " + root.toStdString() +
               "; choose another name";
@@ -311,6 +317,7 @@ bool SessionModel::writeSession(std::string& why, std::string caution) {
         }
         const QString name = unused_session_name(root, wanted);
         bad = session_name_problem(name);
+        if (bad.empty()) bad = session_path_problem(root, name);
         if (!bad.empty()) {
             why = "cannot save as \"" + name.toStdString() + "\", the first free name: " + bad;
             return false;
@@ -412,6 +419,7 @@ bool SessionModel::finishSave(bool ok, const std::string& message, Written w, st
     save_generation_ = w.generation;
     saved_bytes_ = std::move(w.bytes);
     file_ = w.file;
+    unhide_session(sessions_dir_, file_);
     // An edit made while the engine wrote is not in the file.
     const bool edited_since = doc_.revision() != w.revision;
     // The file is on disk under the new name and id; the document follows

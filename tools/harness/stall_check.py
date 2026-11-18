@@ -47,7 +47,7 @@ def _waiting_siblings(sv, t):
     docs sibling each, and the text named neither the sibling nor its note."""
     if t["state"] != "integrating" or not t.get("feature_id"):
         return []
-    return [s for s in siblings.live(sv.o.store.feature_tasks(t["feature_id"]))
+    return [s for s in siblings.pending(sv.o.store.feature_tasks(t["feature_id"]))
             if s["state"] not in DONE_STATES]
 
 
@@ -193,7 +193,7 @@ def stalled_prs(sv, now):
     for f in sv.o.store.features():
         if not f["pr"] or f["state"] != "pr_open":
             continue
-        ts = siblings.live(sv.o.store.feature_tasks(f["id"]))
+        ts = siblings.pending(sv.o.store.feature_tasks(f["id"]))
         if not ts or _feature_has_run(sv, f["id"], ts[0]["id"]):
             continue
         age = _waiting_since(sv, ts[0], now)

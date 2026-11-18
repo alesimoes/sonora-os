@@ -4,6 +4,7 @@
 // analog prototype of the whole curve, THD+N, and the common checks.
 #include <cmath>
 #include <complex>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -172,16 +173,24 @@ void thd(Suite& s) {
 
 }  // namespace
 
+// The previous default (standard quality), which the bars were set at; the
+// default itself is the zero-latency one and native_default_latency holds it.
+static std::unique_ptr<Processor> pinned_eq() {
+    auto p = make_eq();
+    p->set_param(native::eq::kMode, 1.0f);
+    return p;
+}
+
 // The golden configuration, shared with the host tests (sonora-dsp-measure
 // --host-fixture): the bundles are rendered through Sonora's hosts with it.
 measure::Config eq_golden_config() {
     return {{"bell1_freq", 120.0f}, {"bell1_gain", 6.0f}, {"bell2_freq", 900.0f},
             {"bell2_gain", -4.0f}, {"bell2_q", 3.0f}, {"high_shelf_gain", 4.0f},
-            {"hpf_on", 1.0f}, {"hpf_freq", 40.0f}};
+            {"hpf_on", 1.0f}, {"hpf_freq", 40.0f}, {"mode", 1.0f}};
 }
 
 int eq(const measure::Args& args) {
-    Suite s("eq", [] { return make_eq(); }, args);
+    Suite s("eq", pinned_eq, args);
     response(s, 1.0f, "analog matched (2x)", true);
     response(s, 0.0f, "zero latency (1x)", false);
     thd(s);

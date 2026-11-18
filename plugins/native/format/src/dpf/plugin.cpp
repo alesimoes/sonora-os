@@ -36,6 +36,8 @@
 #include "DistrhoPlugin.hpp"
 #include "sonora/native/format/bridge.h"
 #include "sonora/native/format/entry.h"
+#include "sonora/native/format/response_publisher.h"
+#include "sonora/plugin/response_hook.h"
 #include "sonora/native/telemetry.h"
 
 START_NAMESPACE_DISTRHO
@@ -106,6 +108,20 @@ void* take_host_telemetry_block() {
 #endif
 }
 
+// The response-publish hook (contracts/plugin response_hook.h, ADR-0272
+// amendment 2026-11-17), handed over the same way as the block: a Sonora
+// host exports the register function, any other host does not and the
+// curves stay unpublished. Control thread, while the host instantiates.
+void register_response_hook(sonora::native::format::ResponsePublisher& publisher) {
+#if defined(__linux__)
+    using sonora::plugin::ResponseRegisterFn;
+    const auto reg = reinterpret_cast<ResponseRegisterFn>(dlsym(RTLD_DEFAULT, sonora::plugin::kResponseRegisterSymbol));
+    if (reg != nullptr) reg(&publisher, &sonora::native::format::ResponsePublisher::hook);
+#else
+    (void)publisher;
+#endif
+}
+
 }  // namespace
 
 class SonoraPlugin final : public Plugin {
@@ -121,6 +137,9 @@ public:
         setLatency(bridge_.latency());
         telemetry_block_ = take_host_telemetry_block();
         bind_telemetry();
+        response_.set_block(telemetry_block_);
+        response_.set_sample_rate(getSampleRate());
+        if (response_.active()) register_response_hook(response_);
     }
 
 protected:
@@ -253,6 +272,8 @@ protected:
     void sampleRateChanged(double) override {
         bridge_.activate(getSampleRate(), getBufferSize());
         setLatency(bridge_.latency());
+        // The host's main thread, as are the hook's calls.
+        response_.set_sample_rate(getSampleRate());
     }
 
     void run(const float** inputs, float** outputs, uint32_t frames) override {
@@ -281,6 +302,8 @@ private:
 
     void* telemetry_block_ = nullptr;
     sonora::native::format::Bridge bridge_;
+    // After bridge_, which it reads.
+    sonora::native::format::ResponsePublisher response_{bridge_};
 
     DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SonoraPlugin)
 };

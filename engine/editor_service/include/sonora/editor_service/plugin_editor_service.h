@@ -29,7 +29,11 @@ enum class EditorState : std::uint8_t {
 
 struct EditorStatus {
     EditorState state = EditorState::Closed;
-    std::string reason;  // empty unless Failed
+    // Failed: the host's text. Closed: why the engine closed it (its host
+    // stopped or was replaced, the insert left the chain, another session
+    // opened; ADR-0088 amendment of 2026-11-15, item 3), empty when the
+    // operator closed it. Empty while Opening or Open.
+    std::string reason;
 };
 
 inline bool operator==(const EditorStatus& a, const EditorStatus& b) {
@@ -37,8 +41,8 @@ inline bool operator==(const EditorStatus& a, const EditorStatus& b) {
 }
 inline bool operator!=(const EditorStatus& a, const EditorStatus& b) { return !(a == b); }
 
-// Called on every state change and only on a change; the follow-up wire
-// turns each call into a PluginEditorState broadcast.
+// Called on every state change and only on a change; the engine turns each
+// call into a PluginEditor event (contracts/api plugin_editor.h).
 using EditorListener = std::function<void(TrackIndex, SlotIndex, const EditorStatus&)>;
 
 class PluginEditorService {
@@ -116,16 +120,21 @@ public:
 
     // The host running this track's chain stopped or crashed: every editor
     // it had, Opening or Open, reports Closed (ADR-0088 decision 5).
-    void host_stopped(TrackIndex track) {
+    void host_stopped(TrackIndex track, const std::string& why = "its plug-in host stopped") {
         for (auto& entry : editors_) {
             if (entry.first.first != track) continue;
             const EditorState s = entry.second.state;
-            if (s == EditorState::Opening || s == EditorState::Open) set(entry.first, EditorStatus{});
+            if (s == EditorState::Opening || s == EditorState::Open)
+                set(entry.first, EditorStatus{EditorState::Closed, why});
         }
     }
 
-    // The insert left the chain: its editor reports Closed.
-    void insert_removed(TrackIndex track, SlotIndex slot) { close(track, slot); }
+    // The insert left the chain: its editor reports Closed, saying so.
+    void insert_removed(TrackIndex track, SlotIndex slot) {
+        auto it = editors_.find(Key{track, slot});
+        if (it == editors_.end() || it->second.state == EditorState::Closed) return;
+        set(it->first, EditorStatus{EditorState::Closed, "the insert left the chain"});
+    }
 
     int windows_created() const { return windows_created_; }
     int raises() const { return raises_; }

@@ -23,6 +23,7 @@
 #include "sonora/api/messages.h"
 #include "sonora/api/render.h"
 #include "sonora/command.h"
+#include "sonora/model/key_follow.h"
 #include "sonora/model/render_in_place.h"
 #include "sonora/model/session_file.h"
 #include "sonora/model/session_template.h"
@@ -138,12 +139,35 @@ void SessionModel::installClipCommands(CommandRegistry& /*local*/, const Install
         emit tempoTrackChanged();
         return true;
     });
+    // The session key (ADR-0247): one operation sets it and moves every
+    // Sonora Tuner's Key and Scale, which reach the plugin as any parameter.
+    simple("session.key", [this](const CommandContext& ctx, Why& why) {
+        const SessionKey now = ctl_.snapshot().settings.key;
+        if (ctx.argument.empty()) {
+            emit sessionKeyRequested(q(now.set ? session_key_text(now) : std::string("none")));
+            return true;
+        }
+        SessionKey next;
+        if (!parse_session_key(ctx.argument, next, why)) return false;
+        if (next == now) return true;
+        Operation op;
+        if (!session_key_operation(ctl_.snapshot(), next, op, why)) return false;
+        return ctl_.document().submit(op, why);
+    });
     // --- clip groups and loops (ADR-0052) ---
     simple("clip.group", [this](const CommandContext&, Why& why) { return ctl_.group_clips(why); });
     simple("clip.ungroup", [this](const CommandContext&, Why& why) { return ctl_.ungroup_clip(why); });
     simple("clip.unloop", [this](const CommandContext&, Why& why) { return ctl_.unloop_clip(why); });
     simple("clip.loop", [this](const CommandContext& ctx, Why& why) {
         int count = ctl_.loop_count();
+        // The menu's "Loop Clip..." (ADR-0212) asks; the key sends no argument
+        // and loops silently with the last count.
+        if (ctx.argument == "ask") {
+            const model::Region* r = ctl_.selected_region(why);
+            if (r == nullptr) return false;
+            emit repeatRequested(count, q(r->name));
+            return true;
+        }
         if (!ctx.argument.empty() && !parse_repeat_count(ctx.argument, count)) {
             why = "\"" + ctx.argument +
                   "\" is not a number of repeats; type a whole number, 1 or more. Nothing was "

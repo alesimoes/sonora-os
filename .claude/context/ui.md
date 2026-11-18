@@ -32,3 +32,8 @@ Local CI context: `sonora-ui`. Agent: ui-engineer (look: visual-designer).
   (`sonora-ui --fake-engine --scene NAME --screenshot ...`); never commit it.
 - Do not own model/session logic; it lives in `common/model`.
 - Keep QML/C++ files under ~500 lines (`.claude/rules/code-structure.md`).
+- Bounce Source vs Stems (ADR-0263): with "mix.bounce.source" the window sends mix.bounce source=/each=; the old Export Stems block (mix.stems) shows only for an engine without it. A non-Main source renders offline only.
+- Dialog polish (ui.usability_pass_1): `KindBadge.qml` is the 16 px track-kind badge (tokens `kind*` in theme.h); Preferences has tabs Audio/Session/Display/Editing (`tab` property, resets to Audio on open); the Insert panel folds three "no data" meters into one line and keeps Remove (danger colour) apart from Editor.
+- The one top bar is `CompactToolbar.qml` (ADR-0250, 36 px / 14 px folded): new buttons are `ToolIconButton`
+  over an SVG in `ui/qt/icons` (the CMake glob picks it up). Alarms stay in the bar, never only in
+  `ToolbarOverflow`. Test: `ui_compact_toolbar`.

@@ -501,6 +501,25 @@ void count_binding_loops(QtMsgType, const QMessageLogContext&, const QString& ms
 
 }  // namespace
 
+// A strip whose host lost touches shows the badge (layout 9); a QML load
+// error on the strip would fail this and every other mixer test.
+int touches_lost_badge() {
+    Rig r(4);
+    CHECK(r.connect());
+    QQuickView view;
+    QQuickItem* root = show_mix(r, view, 1280, 720);
+    CHECK(root != nullptr);
+    QQuickItem* badge = named(root, QStringLiteral("touchesLost0"));
+    CHECK(badge != nullptr && !badge->isVisible());
+    EngineFrame f;
+    f.tracks.resize(4);
+    f.tracks[0].touches_lost = 7;
+    r.inserts.onFrame(f, true);
+    QTest::qWait(50);
+    CHECK(badge->isVisible() && badge->property("text").toString() == QStringLiteral("lost 7"));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
@@ -510,6 +529,7 @@ int main(int argc, char** argv) {
     if (header_at_1280() != 0) return 1;
     if (strip_visibility() != 0) return 1;
     if (stereo_balance_marks() != 0) return 1;
+    if (touches_lost_badge() != 0) return 1;
     // QML warns, and carries on with a binding that never settles.
     if (g_binding_loops != 0) {
         std::fprintf(stderr, "FAIL: %d \"Binding loop\" warnings\n", g_binding_loops);

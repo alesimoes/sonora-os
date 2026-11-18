@@ -130,7 +130,11 @@ bool add_key_edges(PlaybackPlan& plan, const std::vector<uint32_t>& keys, KeyEdg
     uint32_t wanted = 0;
     for (uint32_t ni = 0; ni < plan.node_count; ++ni) {
         PlanNode& node = plan.nodes[ni];
-        if (node.kind != NodeKind::InsertChain || node.track >= plan.track_count) continue;
+        // Only a track's chain is keyed (ADR-0244); a return's names a bus.
+        if (node.kind != NodeKind::InsertChain || node.strip != ChainStrip::Track ||
+            node.track >= plan.track_count) {
+            continue;
+        }
         const uint32_t t = plan.tracks[node.track].engine_track;
         if (t >= keys.size() || keys[t] == kUnkeyed) continue;
         // Keyed whatever happens to the bus: a key that is gone is a silent

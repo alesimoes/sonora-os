@@ -22,6 +22,8 @@
 - §3: a codec that is not in the build is refused when the bounce starts,
   with an error naming it. No fallback to another format.
 - §4: no wire change in this ADR; protocol stays.
+  Amended 2026-11-14: `file=opus|ogg` and an optional `bitrate=<kb/s>` on
+  `mix.bounce`, additive, still no protocol bump.
 
 ## Context
 
@@ -53,6 +55,9 @@ header takes no platform header (ADR-0008 §1); the real encoders, which do
 link a library, register from the module that builds them.
 
 ## §2 Licences
+
+Superseded for MP3 by ADR-0263 (owner, 2026-11-15): MP3 is accepted, LAME
+linked shared only. The AAC row below stands.
 
 | Codec | Library | Licence | Image |
 |---|---|---|---|
@@ -93,6 +98,18 @@ None in this ADR. The values `file=opus` and `file=ogg` of the existing
 encoders that use them; the protocol stays. An older engine refuses the
 unknown word by name when it parses the argument ("bounce file is bwf, wav,
 aiff or flac, not \"opus\""), which is the same named refusal as §3.
+
+Amendment, 2026-11-14 (coordinator, owner-delegated decision; item
+`interchange.audio.export`): `file=opus|ogg` lands in
+`contracts/api/include/sonora/api/bounce.h` with one more optional word,
+`bitrate=<6..512>` in kb/s for the stereo stream (absent or 0 = 128). No
+protocol bump: both are additive words an older engine refuses by name. A
+lossy file is encoded from the float render, so `format` and `dither` do not
+apply to it; `rate` is refused with a lossy file (Opus is always 48 kHz,
+Ogg Vorbis keeps the session's rate) and `bitrate` with a lossless one. The
+engine refuses a codec its build lacks when the bounce starts (§3); the
+Bounce window offers Opus and Ogg with a bitrate row (64, 96, 128, 192, 256)
+and hides depth, rate and dither for them.
 
 ## Consequences
 

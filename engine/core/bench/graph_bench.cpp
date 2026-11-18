@@ -41,6 +41,7 @@ struct Options {
     BenchConfig cfg;
     bool fake = false;
     bool strict_time = false;
+    bool sanitized = false;
     HostArgs host;
 };
 
@@ -70,6 +71,7 @@ bool parse(int argc, char** argv, Options& o) {
         const bool has_value = i + 1 < argc;
         if (k == "--fake") o.fake = true;
         else if (k == "--strict-time") o.strict_time = true;
+        else if (k == "--sanitized") o.sanitized = true;
         else if (k == "--callbacks" && has_value) o.cfg.callbacks = uint32_t(std::strtoul(argv[++i], nullptr, 10));
         else if (k == "--quantum" && has_value) o.cfg.quantum = uint32_t(std::strtoul(argv[++i], nullptr, 10));
         else if (k == "--rate" && has_value) o.cfg.rate = uint32_t(std::strtoul(argv[++i], nullptr, 10));
@@ -180,8 +182,9 @@ int main(int argc, char** argv) {
     c.lag = a.lag;
     c.align_error = a.error;
     // Bit for bit: both chains of the pair are the identity on this signal.
-    const Verdict v = verdict(c, o.strict_time, 0.0);
+    const Verdict v = verdict(c, o.strict_time, 0.0, o.sanitized);
     std::printf("heap counter: %s\n", heap_counter_scope());
+    if (o.sanitized) std::printf("alignment not judged (sanitizer build): lag %lld, error %.3g\n", static_cast<long long>(c.lag), c.align_error);
     if (v.exit_code != 0) std::printf("FAIL: %s\n", v.reasons.c_str());
     if (c.misses != 0)
         std::printf("%llu callbacks over the %.1f us budget%s\n", static_cast<unsigned long long>(c.misses),

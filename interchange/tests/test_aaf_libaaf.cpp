@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Registered only with SONORA_WITH_LIBAAF. The fixture, when present, is
-// tests/fixtures/minimal.aaf (generated for this project, CC0).
+// tests/fixtures/aaf/MC_Fades.aaf (libaaf test set, GPL-2.0-or-later).
 #include <cstdio>
 #include <memory>
 #include <filesystem>
@@ -22,9 +22,9 @@ int main() {
     CHECK(!reader->read("no-such-file.aaf", doc, error));
     CHECK(!error.empty());
 
-    const std::filesystem::path fx = std::filesystem::path(SONORA_AAF_FIXTURES) / "minimal.aaf";
+    const std::filesystem::path fx = std::filesystem::path(SONORA_AAF_FIXTURES) / "aaf" / "MC_Fades.aaf";
     if (!std::filesystem::exists(fx)) {
-        std::printf("fixture minimal.aaf absent: only the error path was checked\n");
+        std::printf("fixture MC_Fades.aaf absent: only the error path was checked\n");
         return failures ? 1 : 0;
     }
     AafDocument d;

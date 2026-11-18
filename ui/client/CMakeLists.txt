@@ -24,6 +24,15 @@ if(UNIX AND TARGET sonora-engine)
     SONORA_ENGINE_BIN="$<TARGET_FILE:sonora-engine>")
   add_dependencies(test_socket_engine sonora-engine)
   add_test(NAME client_socket_engine COMMAND test_socket_engine)
+
+  # engine.rate.switch end to end on drivers/fake (ADR-0270): the engine
+  # asked over its socket starts again at the rate, and answers Hello at it.
+  add_test(NAME client_engine_rate_switch
+    COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine_rate_switch.sh
+            $<TARGET_FILE:sonora-engine> $<TARGET_FILE:sonora-ctl>
+            ${CMAKE_CURRENT_BINARY_DIR}/rate_switch)
+  set_tests_properties(client_engine_rate_switch PROPERTIES
+    SKIP_RETURN_CODE 77)
 endif()
 
 # Smart Controls (ADR-0117) hooks in here so no other CMake file is edited.

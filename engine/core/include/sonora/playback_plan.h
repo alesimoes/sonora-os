@@ -37,9 +37,14 @@ enum class NodeKind : uint8_t {
     AuxSum = 6,
     AuxFader = 7,
     // A hardware output path's sink (ADR-0060): one input edge, the path's
-    // return, written to two device outputs at PlanNode::hardware_out.
+    // return, added into one or two device outputs at PlanNode::hardware_out.
     PathOut = 8,
 };
+
+// Whose chain an InsertChain node is (ADR-0244): a track's, with
+// PlanNode::track a plan track; an aux return's, with PlanNode::track an
+// engine bus; or the Master's.
+enum class ChainStrip : uint8_t { Track = 0, Bus = 1, Master = 2 };
 
 // Send slots per strip, A to J: model::kSendSlots (ADR-0022 §2). A send's
 // state is at strip * kStripSendSlots + slot, a track's strip its engine
@@ -165,14 +170,22 @@ struct PlanNode {
     // edge (its key bus is gone) hears a silent key.
     uint16_t key_channels = 0;
     // PathOut only: the device output the left side plays on; the right
-    // side plays on the next.
+    // side plays on the next. A mono path (hardware_width 1) plays the fold
+    // of both sides on hardware_out alone (ADR-0273).
     uint16_t hardware_out = 0;
+    uint8_t hardware_width = 2;
+    // AuxFader only: a mono path on one side of Main (MixLayout::main_out)
+    // folds its return, as a mono PathOut does, onto that side alone: 1
+    // left, 2 right, 0 no fold.
+    uint8_t main_side = 0;
     // The node's level (ADR-0063 §1): its longest path from a source. Every
     // input edge comes from a lower level, so the nodes of one level are
     // independent of each other. 0 until the builder's level pass sets it.
     uint16_t level = 0;
-    // The model track id, for the control thread; the audio thread never
-    // reads it.
+    // InsertChain only: whose chain it is (ADR-0244).
+    ChainStrip strip = ChainStrip::Track;
+    // The model track id (a bus's, or model::kMasterChain), for the control
+    // thread; the audio thread never reads it.
     uint64_t chain_id = 0;
 };
 
@@ -280,6 +293,10 @@ struct PlaybackPlan {
     std::atomic<uint32_t>* chunk_slots = nullptr;
     uint32_t chunk_slot_count = 0;
     uint32_t chunk_frames = 0;           // the chunk size the slots assume
+    // The engine tracks the document plays (ADR-0271). A plain TrackOut past
+    // it is idle capacity: silence, unmetered, at no per-frame cost. Every
+    // track unless a builder says otherwise.
+    uint32_t live_tracks = UINT32_MAX;
     uint64_t peak_chunk_demand = 0;      // max over window positions
     uint32_t monitor_out[2] = {0, 1};    // indices into AudioBlock::outputs
     // The tempo map's beats, sorted by frame, and the outputs the click is

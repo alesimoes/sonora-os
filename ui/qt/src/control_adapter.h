@@ -44,6 +44,7 @@ public:
     float take_peak(uint32_t index) override;
     float take_bus_peak(uint32_t side) override;
     float take_post_peak(uint32_t index, uint32_t side) override;
+    float take_aux_peak(uint32_t bus, uint32_t side) override;
     bool engine_alive(uint64_t now_ns) const override;
     uint64_t send_track_param(uint32_t track, api::ParamId param, float value,
                               api::Gesture gesture) override;
@@ -65,6 +66,23 @@ public:
     using FolderSink = std::function<void(const std::string& folder, bool untitled)>;
     void setFolderSink(FolderSink sink) { folder_sink_ = std::move(sink); }
     uint64_t submitModel(const api::ModelRequest& request);
+
+    // Preferences engine settings (ADR-0204): the set's seq, or 0 when the
+    // backend has no settings path. Each Report that arrives goes to the
+    // sink from poll(), the ones answering a set and the unasked ones alike.
+    uint64_t send_settings(const api::EngineSettingsSet& request) {
+        return engine_.send_settings(request);
+    }
+    using SettingsSink = std::function<void(const api::EngineSettingsReport& report)>;
+    void setSettingsSink(SettingsSink sink) { settings_sink_ = std::move(sink); }
+    // Each AudioDevices event (ADR-0248), from poll(), for the Preferences'
+    // device row; they are not among take_events()'s.
+    using DeviceSink = std::function<void(const api::EngineEvent& event)>;
+    void setDeviceSink(DeviceSink sink) { device_sink_ = std::move(sink); }
+    // Each LtcSync event (ADR-0124, protocol 96), raw, for the Sync window:
+    // api::read_ltc_sync_event() reads it there.
+    using LtcSink = std::function<void(const api::EngineEvent& event)>;
+    void setLtcSink(LtcSink sink) { ltc_sink_ = std::move(sink); }
 
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
@@ -93,6 +111,9 @@ private:
     EngineInfo info_;
     ModelSink model_sink_;
     FolderSink folder_sink_;
+    SettingsSink settings_sink_;
+    DeviceSink device_sink_;
+    LtcSink ltc_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

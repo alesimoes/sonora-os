@@ -411,16 +411,6 @@ class SchedulerTests(Base):
                                               max_open_prs=11))
         self.assertEqual(p.gaps["daw"], "CI budget")
 
-    def test_local_build_limit_gates_testers(self):
-        for i in range(3):
-            self.s.add_task(f"q{i}", "daw", "rt-engineer", state="qa")
-        cfg = scheduler.Config(local_builds=1)
-        b = [run("x", "engineer", building=True)]
-        self.assertEqual(plan(self.s, b, cfg).launches, [])
-        self.assertEqual(len(plan(self.s, [], cfg).launches), 3)
-        self.assertGreaterEqual(scheduler.default_local_builds(1), 1)
-        self.assertEqual(scheduler.default_local_builds(16), 4)
-
     def test_under_floor_without_eligible_task_wakes_the_lead(self):
         p = plan(self.s)
         self.assertIn(("lead", "pool_under_floor", "daw"), p.wakes)

@@ -35,6 +35,7 @@ import re
 import sys
 
 from micro_test_needs import needed_targets
+from micro_fixtures import read_fixtures, with_fixture_tests
 
 CLIENT = "client-sonora-micro"
 ROOT_BUILD_FILES = ("CMakeLists.txt", "CMakePresets.json")
@@ -283,7 +284,9 @@ def main(argv=None):
     elif out["scope"] == "targets" and not a.no_tests:
         listing = ctest_listing(a.build)
         out["targets"] = prune_apps(targets, out["targets"], listing)
-        out["tests"] = match_tests(listing, targets, out["targets"])
+        out["tests"] = with_fixture_tests(
+            match_tests(listing, targets, out["targets"]),
+            read_fixtures(a.build))
         out["targets"] = sorted(set(out["targets"]) | set(
             needed_targets(listing, targets, out["tests"])))
         out["ctest_regex"] = ctest_regex(out["tests"]) if out["tests"] else ""

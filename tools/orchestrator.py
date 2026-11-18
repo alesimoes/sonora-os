@@ -29,13 +29,14 @@ from harness import (autoadopt, closed, cli, cli_mailbox, console, daemonlock, d
                      routing, scheduler, selfupdate, shadow, status,
                      supervisor, supervisor_sys)
 from harness import (blockinfo, closures, feature_merge, feature_sync, findings, handoff,  # noqa: E402
-                     prepr, siblings,
+                     prepr, siblings, wt_holder,
                      leadwake, owner_infer, owner_route, pr_sync, prtext, triage, triage_pr, triage_sweep, wakes)
 from harness.tick_guard import Guard  # noqa: E402
 from harness.brokerhost import BrokerHost, NullBroker  # noqa: E402
 from harness.flow import Flow  # noqa: E402
 from harness.forge import ForgeConflict, ForgeError, GhForge, job_signatures  # noqa: E402
-from harness.store import PLANNER_ROLES, WORK_ROLES, Store  # noqa: E402
+from harness.store import PLANNER_ROLES, WORK_ROLES  # noqa: E402
+from harness.store_backup import BackedStore  # noqa: E402
 from harness.train import Train  # noqa: E402
 
 NAME_PREFIX = {"engineer": "eng", "tester": "tester", "fixer": "fixer",
@@ -67,7 +68,7 @@ class Orchestrator:
         self.clock = clock
         self.dry_run = dry_run
         self.fake_claude = fake_claude
-        self.store = Store(os.path.join(self.odir, "state.json"), clock)
+        self.store = BackedStore(os.path.join(self.odir, "state.json"), clock)
         self.worktrees = worktrees or launcher.GitWorktrees(self.root)
         self.forge = forge or GhForge(self.root)
         self.seed_fn = seed_fn or self._default_seed
@@ -85,6 +86,7 @@ class Orchestrator:
         self.dry_logged = set()
         self.last_gaps = {}
         self.last_holds = {}
+        self.last_why = {}   # task id -> why the scheduler did not launch it
         self.flow = Flow(self)
         self.train = Train(self)
         # The watchdog over runs, lock, queues, PRs and disk; the tests hand
@@ -92,9 +94,9 @@ class Orchestrator:
         self.supervisor = supervisor.Supervisor(
             self, sys_ or supervisor_sys.RealSys(clock=clock))
         # Live only: a dry run or a test (fake system) never probes Docker.
-        self.docker = docker_guard.Guard(
-            self.store, docker_guard.docker_up if (sys_ is None and not dry_run)
-            else (lambda: True))
+        self.docker = (docker_guard.for_host(self.store)
+                       if (sys_ is None and not dry_run)
+                       else docker_guard.Guard(self.store, lambda: True))
         self.attribution = ATTRIBUTION
         self.shadow = None
         self.updater = None   # enable_self_update(): a live daemon only
@@ -246,6 +248,7 @@ class Orchestrator:
         ) or scheduler.Plan()
         self.last_gaps = plan.gaps
         self.last_holds = plan.holds
+        self.last_why = plan.why
         if self.shadow:
             self.shadow.record(self.store.tasks(), plan.launches,
                                self.cfg.floors)
@@ -416,6 +419,9 @@ class Orchestrator:
                 self.cfg.max_turns, self.cfg.permission_mode,
                 agents_root=self.root, model=tier_model)
             proc = launcher.spawn(argv, env, wt, stream)
+        except wt_holder.BranchHeld as e:   # not the run's fault
+            wt_holder.on_held(self, t, e, now)
+            return None
         except Exception as e:  # launch failure counts like a dead run
             self.store.event(t["id"], "launch_failed", str(e))
             self._count_failure(t, f"launch failed: {e}", now)
@@ -806,14 +812,14 @@ class Orchestrator:
         fid = t["feature_id"]
         self.store.set_meta(f"ready:{fid}", json.dumps({
             k: data.get(k) for k in ("summary", "followups", "unverified",
-                                     "commit")}))
+                                     "commit", "open_parts")}))
         for x in self._feature_tasks(fid):
             self.store.set_task(x["id"], integrated=1)
         self._open_pending_prs(now)
 
     def _ready_features(self):
         for f in self.store.features():
-            ts = siblings.live(self._feature_tasks(f["id"]))
+            ts = siblings.pending(self._feature_tasks(f["id"]))
             if ts and not f["pr"] and all(
                     x["state"] == "integrating" and x["integrated"]
                     for x in ts):
@@ -933,15 +939,14 @@ class Orchestrator:
                         now, key=lambda f: f["id"], task=self._rep_task)
 
     def _rep_task(self, f):
-        """The task a feature's events are filed under (its first live)."""
-        ts = siblings.live(self._feature_tasks(f["id"]))
-        return ts[0]["id"] if ts else None
+        """The task a feature's events are filed under."""
+        return siblings.representative(self._feature_tasks(f["id"]))
 
     def _watch_pr(self, f, now):
         if not self.dry_run and pr_sync.sync_tasks(self.store, f):
             f = self.store.get_feature(f["id"])
-        # A closed first slice is not pr_open: #709 was never polled (#706).
-        ts = siblings.live(self._feature_tasks(f["id"]))
+        # A closed or merged first slice is not pr_open (#706, #801 review).
+        ts = siblings.pending(self._feature_tasks(f["id"]))
         if not f["pr"] or not ts:
             return True
         # A blocked train PR is still watched: someone may merge or close

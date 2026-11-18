@@ -162,7 +162,40 @@ bool Applier::split_midi(const SplitRegion& op) {
 }
 
 bool Applier::no_insert(Id insert) {
-    return fail("insert " + str(insert) + " is not on any track");
+    return fail("insert " + str(insert) + " is not on any track, aux bus or the Master");
+}
+
+bool Applier::insert_strip(Id id, StripInsertAt& at) {
+    at = StripInsertAt{};
+    if (id == kMasterOutput) {
+        at.kind = StripKind::Master;
+        return true;
+    }
+    const std::size_t b = bus_index(id);
+    if (b != kNone) {
+        at.kind = StripKind::Bus;
+        at.strip = b;
+        return true;
+    }
+    const std::size_t t = locate_track(*before_.edit, id);
+    if (t == kNone) return fail("track " + str(id) + " does not exist, nor an aux bus");
+    if (before_.edit->tracks[t]->kind == TrackKind::Midi) return no_audio(id);
+    at.kind = StripKind::Track;
+    at.strip = t;
+    return true;
+}
+
+std::string Applier::strip_name(const StripInsertAt& at) const {
+    switch (at.kind) {
+        case StripKind::Track: return "track " + str(before_.edit->tracks[at.strip]->id);
+        case StripKind::Bus: return "aux bus " + str(before_.edit->buses[at.strip].id);
+        case StripKind::Master: break;
+    }
+    return "the Master";
+}
+
+std::uint16_t Applier::strip_channels(const EditState& e, const StripInsertAt& at) {
+    return at.kind == StripKind::Track ? e.tracks[at.strip]->channels : std::uint16_t{2};
 }
 
 std::size_t Applier::bus_index(Id bus) const {
@@ -220,14 +253,19 @@ void Applier::set_bus_mix(MixState& mix, const BusMix& m) {
 }
 
 bool Applier::free_slot(const TrackEdit& t, std::uint8_t slot, Id moving) {
+    return free_slot(t.inserts, slot, moving, "track " + str(t.id));
+}
+
+bool Applier::free_slot(const std::vector<Insert>& v, std::uint8_t slot, Id moving,
+                        const std::string& strip) {
     if (slot >= kInsertSlots) {
         return fail("slot " + str(static_cast<std::uint64_t>(slot)) +
                     " is not one of the " + str(static_cast<std::uint64_t>(kInsertSlots)) +
                     " insert slots (A to J)");
     }
-    const Insert* there = in_slot(t.inserts, slot);
+    const Insert* there = in_slot(v, slot);
     if (there != nullptr && there->id != moving) {
-        return fail("slot " + slot_name(slot) + " on track " + str(t.id) +
+        return fail("slot " + slot_name(slot) + " on " + strip +
                     " already holds insert " + str(there->id) + " (" +
                     there->plugin.name + ")");
     }

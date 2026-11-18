@@ -21,3 +21,17 @@ endfunction()
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.19)
   cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR} CALL _sonora_smart_controls_qt)
 endif()
+
+# ADR-0243: same reason as ui/keymap: sonora_portable_ui does not collect this
+# directory, so the label-ui test was never built under MSVC.
+function(_sonora_smart_controls_portable)
+  if(TARGET sonora_portable_ui)
+    add_dependencies(sonora_portable_ui test_smart_controls)
+    if(TARGET test_ui_smart_controls)
+      add_dependencies(sonora_portable_ui test_ui_smart_controls)
+    endif()
+  endif()
+endfunction()
+if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.19)
+  cmake_language(DEFER DIRECTORY ${CMAKE_SOURCE_DIR} CALL _sonora_smart_controls_portable)
+endif()

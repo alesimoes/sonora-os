@@ -19,6 +19,10 @@
 
 #include "model_access.h"
 
+namespace sonora {
+class PeakFile;
+}
+
 namespace sonora::ui {
 
 struct PeakPair {
@@ -71,7 +75,13 @@ public:
 
 private:
     struct Entry;
-    std::shared_ptr<Entry> entry(model::Id source) const;
+    // What one ask saw of a source: not ready and no file while it is queued,
+    // failed or not a source at all.
+    struct Seen {
+        bool ready = false;
+        std::shared_ptr<const PeakFile> file;
+    };
+    Seen seen(model::Id source) const;
     void work();
 
     Locate locate_;

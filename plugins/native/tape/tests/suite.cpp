@@ -530,15 +530,23 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
+// The previous default (standard quality), which the bars were set at; the
+// default itself is the zero-latency one and native_default_latency holds it.
+static std::unique_ptr<Processor> pinned_tape() {
+    auto p = make_tape();
+    p->set_param(native::tape::kQuality, 1.0f);
+    return p;
+}
+
 measure::Config tape_golden_config() {
     // No quality: it reconfigures, so the golden renders at the default
     // (standard) and only the host fixture's reconfigure case moves it,
     // as through a real host it waits for the next activation.
-    return {{"drive", 6.0f}, {"speed", 1.0f}, {"eq", 0.0f}, {"bump", 60.0f}};
+    return {{"drive", 6.0f}, {"speed", 1.0f}, {"eq", 0.0f}, {"bump", 60.0f}, {"quality", 1.0f}};
 }
 
 int tape(const measure::Args& args) {
-    Suite s("tape", [] { return make_tape(); }, args);
+    Suite s("tape", pinned_tape, args);
     against_reference(s);
     response(s);
     distortion(s);
@@ -569,6 +577,9 @@ int tape(const measure::Args& args) {
         // samples by design, and a correlation on noise reads that as an offset.
         latency.push_back({n + ", motion on, wow 0, flutter 0, IEC", with(eqless, {{"motion", 1.0f}, {"wow", 0.0f}, {"flutter", 0.0f}, {"eq", 1.0f}})});
     }
+    latency.push_back({"off (default), motion off", {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}}});
+    latency.push_back({"off (default), motion on, wow 0, flutter 0",
+                       {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}, {"motion", 1.0f}, {"wow", 0.0f}, {"flutter", 0.0f}}});
     measure::check_latency(s, latency);
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

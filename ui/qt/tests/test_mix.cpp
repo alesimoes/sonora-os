@@ -783,6 +783,9 @@ int qml() {
     QQuickItem* cap = named(root, QStringLiteral("meterCaption0"));
     CHECK(cap != nullptr && cap->property("text").toString() == QStringLiteral("OUT"));
     CHECK(r.shell.meterPoint() == MeterPoint::Post);
+    // A mono track reads one bar after the fader too.
+    CHECK(r.session.trackChannels(0) == 1);
+    CHECK(named(root, QStringLiteral("mixMeterR0")) == nullptr);
     CHECK(!r.mixer.note().contains(QStringLiteral("input")));
     CHECK(named(root, QStringLiteral("auxMeterNoData0")) == nullptr ||
           named(root, QStringLiteral("auxMeterNoData0"))->property("text").toString() ==

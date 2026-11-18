@@ -46,6 +46,10 @@ struct BuildLimits {
 // only with a slot and a node state: without either the chain is laid out
 // unbound and passes its input through with latency 0 (layout_track_graph).
 // Until checklist 5's resolver nothing binds a slot; tests bind one here.
+// An aux return's chain and the Master's (ADR-0244) are asked for too, as
+// the TrackEdit model::bus_chain_track() and master_chain_track() make,
+// with `engine_track` engine_tracks + bus for a return and engine_tracks +
+// the bus count for the Master: past every real engine track.
 using ChainResolver = std::function<void(const model::TrackEdit& track, uint32_t engine_track,
                                          ChainBinding& binding)>;
 
@@ -111,6 +115,9 @@ struct PlanReport {
     // bus.
     std::vector<uint32_t> track_latency;
     std::vector<uint32_t> track_shortfall;
+    // The same for each engine bus's chain and the Master's (ADR-0244).
+    std::vector<uint32_t> bus_latency;
+    uint32_t master_latency = 0;
     // MIDI and instrument tracks, which this version plays nothing on
     // (ADR-0014 M-1): the engine says so rather than look broken.
     uint32_t silent_midi_tracks = 0;
