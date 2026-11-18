@@ -447,6 +447,8 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
                  EditState& edit, MixState& mix);
 bool read_markers(Reader& rd, const Value& root, MarkerList& out);
 bool carried(Value&, std::vector<Repair>&, std::string&);
+bool migrate(Value& root, std::int64_t from, std::vector<Repair>& repairs,
+             std::string& error);
 bool v22_to_v23(Value&, std::vector<Repair>&, std::string&);
 
 }  // namespace sonora::model::sfio
