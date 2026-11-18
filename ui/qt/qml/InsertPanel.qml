@@ -35,6 +35,16 @@ Item {
     readonly property var info: inserts !== null ? inserts.panelSlotInfo : ({})
     readonly property var editor: inserts !== null ? inserts.panelEditor : ({})
 
+    // The engine computes the spectrum only for an editor that is on screen:
+    // a hidden or minimised window stops it.
+    Binding {
+        target: panelRoot.inserts
+        property: "graphsVisible"
+        when: panelRoot.inserts !== null
+        value: panelRoot.visible && panelRoot.inserts !== null && panelRoot.inserts.panelOpen
+               && panelRoot.Window.visibility !== Window.Minimized && panelRoot.Window.visibility !== Window.Hidden
+    }
+
     // Behind the panel: a click closes it, the mixer stays visible.
     MouseArea {
         anchors.fill: parent
@@ -208,12 +218,75 @@ Item {
             readonly property bool anyValid: meters.some(m => (panelRoot.inserts.panelMeterValues[m.id] ?? ({})).valid === true)
             visible: meters.length > 0 || curves.length > 0
             height: visible ? implicitHeight : 0
+            readonly property string graphKind: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphKind : "none"
+            readonly property var graphNodes: panelRoot.inserts !== null ? panelRoot.inserts.panelNodes : []
+            readonly property var graphThr: panelRoot.inserts !== null ? panelRoot.inserts.panelThreshold : ({})
+            readonly property var graph: panelRoot.inserts !== null ? panelRoot.inserts.panelGraphData : ({})
+            readonly property var graphCurve: graphKind !== "none" && panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] !== undefined
+                                              ? panelRoot.inserts.panelCurveData[panelRoot.inserts.panelGraphCurve] : []
 
+            // The shared response graphs (ADR-0272): they replace the plain
+            // curve of the same plugin and the gain reduction bar.
+            FrequencyResponseView {
+                objectName: "frequencyResponse"
+                visible: telemetry.graphKind === "frequency"
+                width: telemetry.width
+                height: visible ? Math.max(160, Math.min(240, Math.round(width * 0.43))) : 0
+                curve: telemetry.graphCurve
+                nodes: telemetry.graphNodes
+                spectrumPre: telemetry.graph.spectrumPre !== undefined ? telemetry.graph.spectrumPre : []
+                spectrumPost: telemetry.graph.spectrumPost !== undefined ? telemetry.graph.spectrumPost : []
+                emptyText: telemetry.tstate === "stopped" ? "the plugin stopped publishing" : "waiting for the plugin"
+                onNodeMoved: (n, hz, db) => panelRoot.inserts.graphNodeMove(n, hz, db)
+                onNodeReleased: panelRoot.inserts.graphNodeEnd()
+                onNodeWheel: (n, steps) => panelRoot.inserts.graphNodeWheel(n, steps)
+                onNodeToggled: (n) => panelRoot.inserts.graphNodeToggle(n)
+                onNodeReset: (n) => panelRoot.inserts.graphNodeReset(n)
+            }
+            Row {
+                objectName: "dynamicsGraphs"
+                visible: telemetry.graphKind === "transfer"
+                spacing: 8
+                TransferCurveView {
+                    objectName: "transferCurve"
+                    curve: telemetry.graphCurve
+                    live: telemetry.graph.live === true
+                    hasLevel: telemetry.graph.hasIn === true && telemetry.graph.hasOut === true
+                    inDb: telemetry.graph.in !== undefined ? telemetry.graph.in : -60
+                    outDb: telemetry.graph.out !== undefined ? telemetry.graph.out : -60
+                    thresholdAvailable: telemetry.graphThr.available === true
+                    threshold: telemetry.graphThr.value !== undefined ? telemetry.graphThr.value : -20
+                    thresholdMin: telemetry.graphThr.min !== undefined ? telemetry.graphThr.min : -60
+                    thresholdMax: telemetry.graphThr.max !== undefined ? telemetry.graphThr.max : 0
+                    kneeAvailable: telemetry.graphThr.kneeAvailable === true
+                    knee: telemetry.graphThr.knee !== undefined ? telemetry.graphThr.knee : 0
+                    emptyText: telemetry.tstate === "stopped" ? "the plugin stopped publishing" : "waiting for the plugin"
+                    onThresholdMoved: (db, fine) => panelRoot.inserts.graphThresholdMove(db, fine)
+                    onThresholdReleased: panelRoot.inserts.graphNodeEnd()
+                }
+                GainReductionMeter {
+                    objectName: "grMeter"
+                    visible: telemetry.graph.hasGr === true
+                    valid: visible
+                    value: telemetry.graph.gr !== undefined ? telemetry.graph.gr : 0
+                }
+            }
+            Item {
+                visible: telemetry.graphKind === "transfer" && telemetry.graph.hasGr === true
+                width: telemetry.width
+                height: visible ? 72 : 0
+                GainReductionHistory {
+                    objectName: "grHistory"
+                    anchors.right: parent.right
+                    history: telemetry.graph.grHistory !== undefined ? telemetry.graph.grHistory : []
+                }
+            }
             Repeater {
                 model: telemetry.curves
                 CurveView {
                     required property var modelData
                     objectName: "curve_" + modelData.id
+                    visible: telemetry.graphKind === "none" || modelData.id !== (panelRoot.inserts !== null ? panelRoot.inserts.panelGraphCurve : "")
                     width: telemetry.width
                     title: modelData.name
                     xUnit: modelData.xUnit
@@ -242,7 +315,7 @@ Item {
                     valid: now.valid === true
                     // Three bars all saying "no data" are one line instead; the
                     // bars return with the first value.
-                    visible: telemetry.anyValid
+                    visible: telemetry.anyValid && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                     fraction: now.valid === true ? now.fraction : 0
                     valueText: now.valid === true ? now.text : ""
                 }

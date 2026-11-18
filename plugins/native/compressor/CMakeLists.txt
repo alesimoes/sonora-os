@@ -1,5 +1,5 @@
 # Compressor (ADR-0011 N0).
-add_library(sonora_native_compressor STATIC src/compressor.cpp)
+add_library(sonora_native_compressor STATIC src/compressor.cpp src/compressor_response.cpp)
 target_include_directories(sonora_native_compressor PUBLIC include)
 target_link_libraries(sonora_native_compressor PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

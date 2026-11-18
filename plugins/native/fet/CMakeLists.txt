@@ -2,7 +2,7 @@
 # limiter, held to the published circuit's figures and to ngspice on the
 # same reduced circuit with ngspice's own JFET and diode models
 # (tests/spice/; measure/spice_fet.h says what is behavioural).
-add_library(sonora_native_fet STATIC src/fet.cpp)
+add_library(sonora_native_fet STATIC src/fet.cpp src/fet_response.cpp)
 target_include_directories(sonora_native_fet PUBLIC include)
 target_link_libraries(sonora_native_fet PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

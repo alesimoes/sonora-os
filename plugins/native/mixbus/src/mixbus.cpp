@@ -60,11 +60,40 @@ const Descriptor kDesc = {"org.sonora.mixbus", "Sonora Mix Bus", "Dynamics", 1, 
 constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;
 
+// What an editor draws (ui_hints.h): sections, the gain-reduction and level
+// meters (ADR-0272 slots 0, 1, 2) and the static transfer curve, which the
+// host's control thread writes from the ResponseModel, never process().
+constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
+const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
+const ParamHint kHints[] = {
+    {"threshold", "Compressor", Widget::Knob, "transfer"},
+    {"ratio", "Compressor", Widget::Knob, "transfer"},
+    {"knee", "Compressor", Widget::Knob, "transfer"},
+    {"attack", "Timing", Widget::Knob, nullptr},
+    {"release", "Timing", Widget::Knob, nullptr},
+    {"auto_release", "Timing", Widget::Switch, nullptr},
+    {"sc_hpf_on", "Side-chain", Widget::Switch, nullptr},
+    {"sc_hpf_freq", "Side-chain", Widget::Knob, nullptr},
+    {"makeup", "Output", Widget::Knob, "transfer"},
+    {"mix", "Output", Widget::Knob, "transfer"},
+    {"width", "Output", Widget::Knob, nullptr},
+    {"colour", "Colour", Widget::Knob, nullptr},
+    {"sag", "Colour", Widget::Knob, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
+
 class MixBus final : public ProcessorBase {
 public:
-    MixBus() : ProcessorBase(kDesc) {}
+    MixBus() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return mixbus_response(); }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override {
+        t.meter(kMeterGr, static_cast<float>(gr_db_ > 0.0 ? gr_db_ : 0.0));
+    }
+
     bool on_prepare() override {
         update_filter(0, true);
         update_times();
@@ -153,6 +182,7 @@ protected:
                 const double automatic = fast > slow ? fast : slow;
                 const double red = manual + autow * (automatic - manual);
                 const double g = dsp::db_to_gain(makeup - red);
+                gr_db_ = red;
 
                 for (std::uint32_t c = 0; c < chs; ++c) {
                     const double dry = in[c][k];
@@ -240,6 +270,7 @@ private:
         slow_.set_times(kAutoSlowAttack, kAutoSlowRelease, sample_rate());
     }
 
+    double gr_db_ = 0.0;
     dsp::SvfRamp hpf_ramp_;
     dsp::SvfState hpf_[kMaxCh];
     dsp::BranchingSmoother det_, fast_, slow_;

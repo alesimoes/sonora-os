@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Mix window with an EQ's panel open and live: a section per band and the
-// magnitude response the bands make (ADR-0057). The curve is drawn from the
-// fake EQ's default settings with a bump per band, for the picture; the real
-// one is the plugin's own response, computed in the plugin.
+// The Mix window with an EQ's panel open and live: a section per band, the
+// magnitude response the bands make with a draggable node per band, and the
+// spectrum before and after it (ADR-0057, ADR-0272). The curve is drawn from
+// the fake EQ's default settings with a bump per band, and the spectrum is a
+// made-up pink-noise slope through that curve, for the picture; the real
+// ones are the plugin's own response and the engine's analysis.
 #include "telemetry_scene.h"
 
 namespace sonora::ui {
@@ -38,6 +40,15 @@ const ShotRegistrar registrar{[] {
             for (std::size_t i = 0; i < curve.size(); ++i)
                 curve[i] = response_db(20.0 * std::pow(1000.0, static_cast<double>(i) / 127.0));
             f.curves = {curve};
+            // 96 log bins, 20 Hz..20 kHz: pink noise sloping down 3 dB an
+            // octave, wobbling a little; the post spectrum has the curve in it.
+            for (std::size_t i = 0; i < 96; ++i) {
+                const double hz = 20.0 * std::pow(1000.0, (static_cast<double>(i) + 0.5) / 96.0);
+                const double pre = -26.0 - 3.0 * std::log2(hz / 100.0) +
+                                   2.0 * std::sin(t * 3.0 + static_cast<double>(i) * 0.7);
+                f.spectrum_pre.push_back(static_cast<float>(pre));
+                f.spectrum_post.push_back(static_cast<float>(pre + response_db(hz)));
+            }
             return f;
         });
     };

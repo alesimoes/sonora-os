@@ -1,7 +1,7 @@
 # Opto (ADR-0011 N2, slice 6): the optical cell of common/dsp as a
 # levelling amplifier, held to the published circuit's behaviour and to
 # ngspice on the same equations (tests/spice/).
-add_library(sonora_native_opto STATIC src/opto.cpp)
+add_library(sonora_native_opto STATIC src/opto.cpp src/opto_response.cpp)
 target_include_directories(sonora_native_opto PUBLIC include)
 target_link_libraries(sonora_native_opto PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

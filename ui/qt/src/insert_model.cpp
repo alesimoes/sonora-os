@@ -124,6 +124,8 @@ void InsertModel::onLinkReplaced() {
     // The new connection's engine is another run: its frames start afresh.
     ctl_.clear_telemetry();
     ctl_.compare_reset();
+    // ... and has watched nothing yet.
+    graph_watch_.link_replaced();
     refreshTelemetry();
     emit compareChanged();
     refresh();
@@ -352,6 +354,7 @@ void InsertModel::closePanel() {
     // across a close, so they cannot outlive the session they were taken in.
     ctl_.compare_reset();
     refreshTelemetry();
+    refreshGraphs();
     emit compareChanged();
     emit panelChanged();
 }
@@ -368,6 +371,7 @@ void InsertModel::refreshPanel() {
     const bool was_open = panel_insert_ != kNoId;
     locatePanel();
     if (panel_insert_ == kNoId) {
+        refreshGraphs();
         if (was_open) emit panelChanged();
         return;
     }
@@ -508,6 +512,7 @@ void InsertModel::refreshPanel() {
         emit panelValuesChanged();
     }
     refreshTelemetry();
+    refreshGraphs();
     if (title == panel_title_ && subtitle == panel_subtitle_ && params == panel_params_ &&
         note == panel_note_ && info == panel_slot_info_ && meters == panel_meters_ &&
         curves == panel_curves_ && was_open) {
@@ -536,6 +541,7 @@ void InsertModel::onTelemetry(const api::PluginTelemetry& t) {
 void InsertModel::refreshTelemetry() {
     QVariantMap meter_values, curve_data;
     QString state = QStringLiteral("none");
+    const api::PluginTelemetry* graph_frame = nullptr;
     const api::PluginInfo* p = panel_insert_ == kNoId ? nullptr : ctl_.plugin_of(panel_insert_);
     if (p != nullptr && (!p->meters.empty() || !p->curves.empty())) {
         const uint64_t now = now_ns_ ? now_ns_()
@@ -544,6 +550,7 @@ void InsertModel::refreshTelemetry() {
                                                                  .count());
         bool ever = false;
         const api::PluginTelemetry* f = ctl_.telemetry(panel_insert_, now, &ever);
+        graph_frame = f;
         state = f != nullptr ? QStringLiteral("live") : ever ? QStringLiteral("stopped") : QStringLiteral("waiting");
         for (std::size_t i = 0; i < p->meters.size(); ++i) {
             const api::PluginMeterInfo& info = p->meters[i];
@@ -569,7 +576,8 @@ void InsertModel::refreshTelemetry() {
             curve_data.insert(q(p->curves[i].id), points);
         }
     }
-    if (meter_values == meter_values_ && curve_data == curve_data_ && state == telemetry_state_) return;
+    const bool graph_moved = refreshGraphData(graph_frame, p);
+    if (!graph_moved && meter_values == meter_values_ && curve_data == curve_data_ && state == telemetry_state_) return;
     meter_values_ = meter_values;
     curve_data_ = curve_data;
     telemetry_state_ = state;

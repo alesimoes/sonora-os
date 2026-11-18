@@ -53,6 +53,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_varimu();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* varimu_response() noexcept;
 
 namespace varimu {
 enum : std::uint32_t {

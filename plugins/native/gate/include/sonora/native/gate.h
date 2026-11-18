@@ -25,6 +25,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_gate();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* gate_response() noexcept;
 
 namespace gate {
 enum : std::uint32_t {

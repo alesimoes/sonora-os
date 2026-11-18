@@ -19,6 +19,8 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_compressor();
+// The analytic response the editor draws (response.h, ADR-0272).
+const ResponseModel* compressor_response() noexcept;
 
 namespace compressor {
 enum : std::uint32_t {
