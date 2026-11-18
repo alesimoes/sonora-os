@@ -13,6 +13,7 @@
 
 #define PLAYBACK_TEST_COUNT_HEAP 1
 #include "playback_test.h"
+#include "sonora/device_alignment.h"
 #include "sonora/insert_chain_runner.h"
 #include "sonora/plan_graph.h"
 #include "sonora/session.h"
@@ -101,8 +102,12 @@ struct Rig {
     std::vector<float> out[kOutputs];
     float* out_ptrs[kOutputs];
     int64_t frame = 0;
+    // Frames by which each input's device delivers the signal late.
+    int64_t in_lag[8] = {};
+    std::vector<sonora::DeviceLatency> devices;
+    uint32_t pad_frames;
 
-    explicit Rig(int tracks) {
+    explicit Rig(int tracks, uint32_t pad = 0) : pad_frames(pad) {
         sonora::SessionConfig cfg;
         cfg.dir = "test_pdc_null_unused";
         cfg.track_count = tracks;
@@ -114,6 +119,9 @@ struct Rig {
         cfg.playback.max_delay_frames = 4096;
         cfg.playback.max_buses = 4;
         cfg.playback.max_param_stores = 64;
+        cfg.playback.device_pad_inputs = static_cast<uint32_t>(tracks);
+        cfg.playback.device_pad_outputs = kOutputs;
+        cfg.playback.max_device_pad_frames = pad;
         session = std::make_unique<Session>(cfg);
         session->set_insert_chains(&runner);
         in.assign(tracks, std::vector<float>(kMaxCallback, 0.0f));
@@ -159,14 +167,16 @@ struct Rig {
         }
         sonora::layout_mix_graph(*p, l.tracks.data(), mix);
         sonora::compensate(*p, session->max_delay_frames(), pool);
+        p->devices = sonora::align_devices(devices.data(), static_cast<uint32_t>(devices.size()),
+                                           p->compensation_frames, pad_frames);
         return p;
     }
 
     bool publish(PlaybackPlan* p) { return playback_test::publish_plan(*session, p); }
 
     void block() {
-        for (auto& v : in) {
-            for (uint32_t i = 0; i < kBlock; ++i) v[i] = signal(frame + i);
+        for (std::size_t c = 0; c < in.size(); ++c) {
+            for (uint32_t i = 0; i < kBlock; ++i) in[c][i] = signal(frame + i - in_lag[c]);
         }
         sonora::backend::AudioBlock b{};
         b.inputs = in_ptrs.data();
@@ -318,6 +328,107 @@ int test_output_path_waits_for_the_master_chain() {
     return 0;
 }
 
+// The owner's rule (plan drivers.multi_interface §0.3): tracks behind 3, 7
+// and 15 ms of plug-in latency at 48 kHz are delayed +12, +8 and +0 ms, so
+// the same signal on all three lands on the Master on the same sample.
+int test_3_7_15_ms_tracks_land_on_the_same_sample() {
+    Rig rig(3);
+    Session& s = *rig.session;
+    DelayLinePool pool(s.delay_lines());
+    Layout l;
+    l.tracks = {latent(0, 144), latent(1, 336), latent(2, 720)};
+    PlaybackPlan* p = rig.plan(l, pool);
+    CHECK(p->compensation_frames == 720 && p->compensation_shortfall_frames == 0);
+    uint32_t delay[3] = {9999, 9999, 9999};
+    for (uint32_t e = 0; e < p->edge_count; ++e) {
+        const sonora::PlanEdge& edge = p->edges[e];
+        if (p->nodes[edge.to_node].kind != sonora::NodeKind::BusSum) continue;
+        const uint32_t t = p->nodes[edge.from_node].track;
+        if (t < 3) delay[t] = edge.delay_frames;
+    }
+    CHECK(delay[0] == 576 && delay[1] == 384 && delay[2] == 0);
+    CHECK(rig.publish(p));
+    reset_heap_counts();
+    rig.settle();
+    const auto three = [](int64_t t) {
+        const float v = signal(t - 720);
+        return (v + v) + v;
+    };
+    CHECK(heard(rig, 0, three));
+    CHECK(heard(rig, 1, three));
+    CHECK(heap_untouched());
+    return 0;
+}
+
+// A plug-in that reports 0 and then a value (or any runtime change) is a new
+// plan: compensation is recomputed off the audio thread and the swap keeps
+// the mix aligned, with no allocation in process().
+int test_latency_reported_late_realigns() {
+    Rig rig(2);
+    Session& s = *rig.session;
+    s.tracks()[1]->set_gain(-1.0f);
+    DelayLinePool pool(s.delay_lines());
+    Layout l;
+    l.tracks = {latent(0, 0)};
+    PlaybackPlan* p = rig.plan(l, pool);
+    CHECK(p->compensation_frames == 0);
+    CHECK(rig.publish(p));
+    rig.settle();
+    CHECK(heard(rig, 0, silence));
+    l.tracks = {latent(0, 144)};
+    p = rig.plan(l, pool);
+    CHECK(p->compensation_frames == 144);
+    CHECK(rig.publish(p));
+    reset_heap_counts();
+    rig.settle();
+    CHECK(heard(rig, 0, silence));
+    CHECK(heap_untouched());
+    return 0;
+}
+
+// Two interfaces (ADR-0289 §3): input 0 and outputs 0-1 on Interface 1 (in
+// 40, out 30), input 1 and outputs 2-3 on Interface 2 (in 90, out 70).
+// Inputs are padded to 90 and outputs to 70 through the plan the session
+// adopted: an inverted copy across the two interfaces nulls, and the Master
+// on Interface 1 and a hardware path on Interface 2 are heard together.
+int test_two_interfaces_align_in_the_session() {
+    for (int inverted = 0; inverted < 2; ++inverted) {
+        Rig rig(2, 512);
+        Session& s = *rig.session;
+        rig.in_lag[0] = 40;
+        rig.in_lag[1] = 90;
+        rig.devices.resize(2);
+        rig.devices[0] = {40, 30, 0, 0, 1, 0, 2};
+        rig.devices[1] = {90, 70, 0, 1, 1, 2, 2};
+        DelayLinePool pool(s.delay_lines());
+        Layout l;
+        if (inverted) {
+            s.tracks()[1]->set_gain(-1.0f);
+        } else {
+            s.set_aux(0, 1.0f, 0.0f, false);
+            l.buses = 1;
+            l.order = {0};
+            l.track_out = {kNoBus, 0};
+            l.bus_hw = {2};
+        }
+        PlaybackPlan* p = rig.plan(l, pool);
+        CHECK(p->devices.input_pad[0] == 50 && p->devices.output_pad[0] == 40);
+        CHECK(p->devices.record_latency == 160);
+        CHECK(rig.publish(p));
+        reset_heap_counts();
+        rig.settle();
+        if (inverted) {
+            CHECK(heard(rig, 0, silence));
+        } else {
+            // Heard at +30 and +70: both at t - 160.
+            CHECK(heard(rig, 0, [](int64_t t) { return signal(t - 130); }));
+            CHECK(heard(rig, 2, [](int64_t t) { return signal(t - 90); }));
+        }
+        CHECK(heap_untouched());
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -326,6 +437,9 @@ int main() {
     if (test_direct_and_aux_paths_null()) return 1;
     if (test_bus_into_bus_nulls_against_a_direct_track()) return 1;
     if (test_output_path_waits_for_the_master_chain()) return 1;
+    if (test_3_7_15_ms_tracks_land_on_the_same_sample()) return 1;
+    if (test_latency_reported_late_realigns()) return 1;
+    if (test_two_interfaces_align_in_the_session()) return 1;
     std::printf("pdc_null: ok\n");
     return 0;
 }

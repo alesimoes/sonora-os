@@ -20,6 +20,8 @@ add_library(sonora_core STATIC
   src/click.cpp
   src/loop_preview_voice.cpp
   src/latency_probe.cpp
+  src/device_alignment.cpp
+  src/device_pad.cpp
   src/track.cpp
   src/disk_thread.cpp
   src/loop_take.cpp
@@ -123,6 +125,11 @@ add_test(NAME strip_chains COMMAND test_strip_chains)
 add_executable(test_pdc_null tests/test_pdc_null.cpp)
 target_link_libraries(test_pdc_null PRIVATE sonora_core)
 add_test(NAME pdc_null COMMAND test_pdc_null)
+# One alignment target across interfaces (ADR-0289 §3): the per-device
+# pads and two FakeDeviceSet interfaces stepped by periods.
+add_executable(test_device_alignment tests/test_device_alignment.cpp)
+target_link_libraries(test_device_alignment PRIVATE sonora_core sonora_backend_fake_devices)
+add_test(NAME device_alignment COMMAND test_device_alignment)
 # The runner's end() once per begun callback, a fenced last chain included;
 # one fader and chain per bus, one Master chain (ADR-0244).
 add_executable(test_chain_end tests/test_chain_end.cpp)

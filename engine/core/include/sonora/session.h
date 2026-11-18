@@ -32,6 +32,7 @@
 namespace sonora {
 
 class GraphWorkerPool;
+class DevicePad;
 
 // The playback path's fixed maxima and cache sizing (ADR-0009 §4.3, §4.5).
 // Everything here is allocated when the session is created; a plan that
@@ -62,6 +63,12 @@ struct PlaybackConfig {
     // early and is counted in undelayed_edges (test_sends).
     uint32_t max_delay_frames = 16384;
     uint32_t max_delayed_edges = 128;
+    // Per-device alignment (ADR-0289 §3): the input and output channels a
+    // DevicePad can delay, by up to max_device_pad_frames each. 0: one
+    // device, nothing allocated, every block passed through.
+    uint32_t device_pad_inputs = 0;
+    uint32_t device_pad_outputs = 0;
+    uint32_t max_device_pad_frames = 0;
     // Aux buses a plan may carry (ADR-0022 §8). Sizes the scratch buffers
     // and the send and return state; a plan with more is refused.
     uint32_t max_buses = 32;
@@ -1419,6 +1426,7 @@ private:
     // block reads it after.
     std::atomic<uint32_t> input_latency_{0};
     std::unique_ptr<LatencyProbe> probe_;
+    std::unique_ptr<DevicePad> device_pad_;
     std::unique_ptr<Click> click_;
     // Odd while process() runs; each callback adds one on entry and one on
     // exit. stop() waits, after storing Stopped, for the callback in flight

@@ -110,6 +110,30 @@ corrects drift today.
   points align to their latest input; parallel branches pad to the longest;
   a late side-chain key delays the main and adds to the track's latency.
 
+### 3.1 As built (S3)
+
+- `engine/core` `align_devices()` (control thread) turns per-device input,
+  output and domain latencies into an input pad and an output pad per
+  device: every input is delayed to the slowest input path, every output to
+  the slowest output path. One round trip then holds for every device:
+  `record_latency = input_path + output_path`, which is the L the control
+  thread hands `Session::set_input_latency()` (ADR-0019), so a take on any
+  interface is placed the same way. `target_frames` adds the plug-in
+  graph's `compensation_frames`.
+- The result rides in `PlaybackPlan::devices` (ADR-0009 swap); the
+  session's `DevicePad`, sized at construction (`PlaybackConfig::
+  device_pad_*`), delays its inputs before anything reads them and its
+  outputs after everything wrote them, so monitoring, recording, playback,
+  the latency probe and ADR-0060 paths all carry it. A changed pad lands at
+  the next block, crossfaded over 64 frames.
+- Padding inputs (rather than per-device record offsets) costs the faster
+  interface's input monitoring the difference in input latency; it keeps
+  monitoring aligned across interfaces, which is the rule above.
+- The plug-in graph's cases stay `compensate()`'s: summing points and
+  parallel branches take their latest input, a late side-chain key delays
+  the signal (ADR-0058, `test_key_edges`), a bypassed insert keeps its
+  reported latency because the host reports it whatever the bypass.
+
 ### 4. Identity, wire and state
 
 - A unit is named by its **boot-stable unit key** (`alsa_card_unit()`:
