@@ -79,6 +79,10 @@ public:
     // device row; they are not among take_events()'s.
     using DeviceSink = std::function<void(const api::EngineEvent& event)>;
     void setDeviceSink(DeviceSink sink) { device_sink_ = std::move(sink); }
+    // Each DeviceSet event (ADR-0289, protocol 102), raw, for the Interfaces
+    // panel: api::decode_device_set() reads its text there.
+    using InterfacesSink = std::function<void(const api::EngineEvent& event)>;
+    void setInterfacesSink(InterfacesSink sink) { interfaces_sink_ = std::move(sink); }
     // Each LtcSync event (ADR-0124, protocol 96), raw, for the Sync window:
     // api::read_ltc_sync_event() reads it there.
     using LtcSink = std::function<void(const api::EngineEvent& event)>;
@@ -113,6 +117,7 @@ private:
     FolderSink folder_sink_;
     SettingsSink settings_sink_;
     DeviceSink device_sink_;
+    InterfacesSink interfaces_sink_;
     LtcSink ltc_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;

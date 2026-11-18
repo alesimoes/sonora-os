@@ -17,6 +17,12 @@ Item {
     // The track row being picked for; -1 is closed.
     property int row: -1
     property Item target: null
+    // Read through `multiple` so a report that arrives later regroups the list.
+    readonly property var groups: {
+        if (typeof interfaces === "undefined") return [{ name: "", first: 0, count: io.inputs.length }]
+        const known = interfaces.multiple
+        return interfaces.inputGroups(io.inputs.length)
+    }
     readonly property var info: row >= 0 && row < io.tracks.length ? io.tracks[row] : null
 
     function open(item, trackRow) {
@@ -72,28 +78,47 @@ Item {
                 font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
                 text: "INPUT"
             }
-            Grid {
-                columns: 3
-                spacing: Theme.space1
-                Repeater {
-                    model: picker.io.inputs
-                    SButton {
-                        required property var modelData
-                        objectName: "ioPick" + (modelData.number - 1)
-                        width: 120
-                        implicitHeight: 22
-                        alignLeft: true
-                        bold: false
-                        // A number alone until I/O Setup gives the input a name.
-                        text: modelData.renamed ? modelData.number + "  " + modelData.name : modelData.name
-                        active: picker.info !== null && picker.info.input === modelData.number - 1
-                        // A stereo track cannot start where its pair would pass the last input.
-                        available: picker.info === null
-                                   || modelData.number - 1 + Math.max(1, picker.info.channels) <= picker.io.inputs.length
-                        onClicked: {
-                            const r = picker.row
-                            picker.row = -1
-                            picker.io.setTrackInput(r, modelData.number - 1)
+            // With two or more interfaces the inputs are listed under "Interface N"
+            // headings, numbered across them as the engine numbers them.
+            Repeater {
+                model: picker.groups
+                Column {
+                    id: group
+                    required property var modelData
+                    required property int index
+                    spacing: Theme.space1
+                    Text {
+                        objectName: "ioPickInterface" + group.index
+                        visible: group.modelData.name.length > 0
+                        text: group.modelData.name.toUpperCase()
+                        color: Theme.textTertiary
+                        font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
+                    }
+                    Grid {
+                        columns: 3
+                        spacing: Theme.space1
+                        Repeater {
+                            model: group.modelData.count
+                            SButton {
+                                required property int index
+                                readonly property var input: picker.io.inputs[group.modelData.first + index]
+                                objectName: "ioPick" + (input.number - 1)
+                                width: 120
+                                implicitHeight: 22
+                                alignLeft: true
+                                bold: false
+                                // A number alone until I/O Setup gives the input a name.
+                                text: input.renamed ? input.number + "  " + input.name : input.name
+                                active: picker.info !== null && picker.info.input === input.number - 1
+                                // A stereo track cannot start where its pair would pass the last input.
+                                available: picker.info === null
+                                           || input.number - 1 + Math.max(1, picker.info.channels) <= picker.io.inputs.length
+                                onClicked: {
+                                    const r = picker.row
+                                    picker.row = -1
+                                    picker.io.setTrackInput(r, input.number - 1)
+                                }
+                            }
                         }
                     }
                 }

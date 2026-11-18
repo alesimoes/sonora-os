@@ -7,6 +7,7 @@
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QStyleHints>
 #include <QTest>
 #include <cstdio>
 #include <memory>
@@ -165,6 +166,9 @@ int enablement_and_command() {
     r.select({3});
     CHECK(r.open_menu());
     CHECK(r.enabled("trackSplitMono") && !r.enabled("trackCombineStereo"));
+    // Qt reads two clicks closer than the double-click interval as a
+    // double click, which the button does not take as a click.
+    QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 1);
     click(r.view, named(r.root(), QStringLiteral("trackSplitMono")));
     CHECK(r.sent_command == "track.split_mono" && r.sent_argument == r.id_of(3));
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_model.h"
+#include "pdc_text.h"
 #include "plugin_groups.h"
 
 #include <QLocale>
@@ -147,6 +148,9 @@ void InsertModel::refresh() {
         strip.insert(QStringLiteral("slots"), cells);
         strip.insert(QStringLiteral("latency"), static_cast<qreal>(latency));
         strip.insert(QStringLiteral("latencyText"), latencyText(static_cast<qreal>(latency)));
+        const StripPdc pdc = strip_pdc(latency, ctl_.compensation(), ctl_.snapshot().settings.sample_rate);
+        strip.insert(QStringLiteral("pdcText"), QString::fromStdString(pdc.text));
+        strip.insert(QStringLiteral("pdcNote"), QString::fromStdString(pdc.note));
         const uint32_t lost = ctl_.track_touches_lost(t);
         strip.insert(QStringLiteral("touchesLost"), static_cast<qreal>(lost));
         strip.insert(QStringLiteral("touchesLostText"),

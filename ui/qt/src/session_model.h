@@ -399,6 +399,9 @@ public:
     // file's folder. `later_load`: another Open is in flight and shown, so
     // the window keeps naming it, and that one's refusal can only clear.
     void openWasRefused(const QString& why, bool later_load);
+    // The file shown before the last Open, empty when there was none or it
+    // was never saved: what Stop on the missing-interface dialog goes back to.
+    QString fileBeforeOpen() const { return before_open_.valid ? before_open_.file : QString(); }
 
     // The interface's editing commands, installed before KeyRouter::prepare().
     void installCommands(CommandRegistry& local);

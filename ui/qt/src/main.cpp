@@ -24,6 +24,7 @@
 #include <memory>
 
 #include "audio_device_controls.h"
+#include "interfaces_hookup.h"
 #include "control_adapter.h"
 #include "engine_wait.h"
 #include "key_router.h"
@@ -978,6 +979,9 @@ int main(int argc, char** argv) {
         [&model]() { return model.implemented(QStringLiteral("meters.reset")); });
     model.setLoudnessSink([&loudness](const EngineFrame& f, bool alive) { loudness.onFrame(f, alive); });
     QObject::connect(&session, &SessionModel::sessionOpened, &loudness, &LoudnessModel::sessionOpened);
+    // Setup > Interfaces (ADR-0289): two or more audio interfaces.
+    InterfacesModel interfaces;
+    wire_interfaces(interfaces, engine, session, model);
     session.setWindow(a.opt.window);
     if (!engine_notice.empty()) model.addNotice(QString::fromStdString(engine_notice));
     if (!keymap_dir_notice.empty()) model.addNotice(QString::fromStdString(keymap_dir_notice));
@@ -1027,6 +1031,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
+    view.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
     view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);

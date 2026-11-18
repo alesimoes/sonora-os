@@ -208,6 +208,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_vcas.cpp
   src/mix_groups.cpp
   src/send_model.h src/send_model.cpp
+  src/pdc_text.h src/pdc_text.cpp
   src/insert_model.h src/insert_model.cpp src/insert_model_editor.cpp src/insert_model_graphs.cpp
   src/loudness_model.h src/loudness_model.cpp
   src/step_sequencer_model.h src/step_sequencer_model.cpp
@@ -219,6 +220,14 @@ if(NOT TARGET sonora_ui_stems)
   # The portable build (ADR-0071) never reaches the root's ui/stems hook.
   add_subdirectory(${CMAKE_SOURCE_DIR}/ui/stems ${CMAKE_BINARY_DIR}/ui/stems)
 endif()
+# Two or more audio interfaces (ADR-0289): the panel's model, its words and the
+# hookup to the engine link and the session.
+sonora_ui_library(sonora_ui_interfaces QT SOURCES
+  src/interface_text.h src/interface_text.cpp
+  src/interfaces_model.h src/interfaces_model.cpp
+  src/interfaces_hookup.h src/interfaces_hookup.cpp
+)
+target_link_libraries(sonora_ui_interfaces PUBLIC sonora_ui_core sonora_ui_session sonora_ui_shell)
 sonora_ui_library(sonora_ui_stemsplit QT SOURCES
   src/stem_split_controller.h src/stem_split_controller.cpp
   src/stem_track_importer.h src/stem_track_importer.cpp
@@ -271,11 +280,12 @@ set(SONORA_UI_QML_FILES
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
   qml/NotificationToast.qml qml/NotificationCenter.qml qml/StatusChip.qml qml/NotificationIndicators.qml qml/NotificationLayer.qml
   qml/Hint.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml
+  qml/InterfacesPanel.qml qml/InterfacesNotices.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -643,6 +653,21 @@ add_executable(test_ui_audio_devices tests/test_audio_device_controls.cpp)
 target_link_libraries(test_ui_audio_devices PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_audio_devices COMMAND test_ui_audio_devices)
 set_tests_properties(ui_audio_devices PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Two or more audio interfaces (ADR-0289): the panel's model and the pickers'
+# headings, the missing-interface dialog and the lost banner, and the strip's
+# delay in frames and milliseconds.
+add_executable(test_ui_interfaces tests/test_interfaces_model.cpp)
+target_link_libraries(test_ui_interfaces PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_interfaces COMMAND test_ui_interfaces)
+set_tests_properties(ui_interfaces PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_interface_notices tests/test_interface_notices.cpp)
+target_link_libraries(test_ui_interface_notices PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_interface_notices COMMAND test_ui_interface_notices)
+set_tests_properties(ui_interface_notices PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_strip_pdc tests/test_strip_pdc.cpp)
+target_link_libraries(test_ui_strip_pdc PRIVATE sonora_ui_qt)
+add_test(NAME ui_strip_pdc COMMAND test_ui_strip_pdc)
 
 # The kiosk waits for the real engine and never runs on the fake; --demo and
 # --fake-engine still do. Against sonora-engine itself where it is built.
