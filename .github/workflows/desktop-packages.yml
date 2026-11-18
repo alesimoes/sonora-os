@@ -1,0 +1,132 @@
+name: Desktop packages
+
+# The desktop .deb and .tgz (ADR-0290, system.install.desktop_deb), built
+# from a full Release tree with CPack, installed and purged in throwaway
+# containers, checked by lintian. Called by nightly.yml and
+# release-packages.yml; never by a PR (ADR-0061: full builds are nightly).
+on:
+  workflow_call:
+    outputs:
+      artifact:
+        description: Name of the uploaded artefact (the .deb, the .tgz, SHA256SUMS)
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    name: Build the .deb and .tgz
+    # sonora-ui is Debian trixie with Qt 6.8 (the Qt the product ships) and
+    # CMake 3.31; cmake/SonoraPackaging.cmake needs >= 3.19 for
+    # CPACK_PRE_BUILD_SCRIPTS (the root project's minimum stays 3.16: only
+    # packaging needs the newer one).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # git describe gives the package version (cmake/SonoraPackaging.cmake).
+          fetch-depth: 0
+
+      - name: Get the sonora-ui image (pulled from GHCR)
+        uses: ./.github/actions/sonora-image
+        with:
+          name: sonora-ui
+          dockerfile: tools/Dockerfile.ui
+          context: .
+          rebuild: 'false'
+
+      # Root inside the container, so the TGZ's members are owned by 0:0 on
+      # every runner (CPack records the building user). The packaging tools
+      # are not in the image: lilv for the plug-in host, dpkg-dev for
+      # dpkg-shlibdeps, lintian, git for the version. Versions are whatever trixie carries that day.
+      - name: Start the package container
+        run: |
+          docker run -d --name pkg --user 0 -v "$PWD:/src" -w /src \
+            --entrypoint sleep sonora-ui:trixie infinity
+          docker exec pkg bash -c 'apt-get update -qq &&
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+              liblilv-dev dpkg-dev file lintian git >/dev/null'
+          docker exec pkg git config --global --add safe.directory /src
+          docker exec pkg cmake --version
+
+      - name: Configure
+        run: docker exec pkg cmake -S . -B build-pkg -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build every target (cpack installs them all)
+        run: docker exec pkg bash -c 'cmake --build build-pkg -j"$(nproc)"'
+
+      # SOURCE_DATE_EPOCH = the commit's time: same commit, same archive
+      # member times.
+      - name: Package
+        run: |
+          epoch=$(git log -1 --format=%ct)
+          docker exec -e SOURCE_DATE_EPOCH="$epoch" -w /src/build-pkg pkg \
+            cpack -B /src/dist
+          docker exec pkg bash -c 'cd /src/dist && rm -rf _CPack_Packages &&
+            sha256sum sonora_*.deb sonora_*.tar.gz > SHA256SUMS && cat SHA256SUMS &&
+            ls -l sonora_*'
+
+      - name: Package contents
+        run: |
+          docker exec pkg bash -c 'cd /src/dist && dpkg-deb --info sonora_*.deb &&
+            dpkg-deb --contents sonora_*.deb && tar -tvzf sonora_*.tar.gz | head -40'
+
+      # Errors fail the job; warnings are listed (first release, plan §12).
+      - name: lintian
+        run: |
+          docker exec pkg bash -c 'cd /src/dist && lintian --fail-on error \
+            --display-level ">=warning" sonora_*.deb'
+
+      - name: Stop the container
+        if: always()
+        run: docker rm -f pkg || true
+
+      - id: name
+        run: echo "artifact=sonora-desktop-packages" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonora-desktop-packages
+          path: |
+            dist/sonora_*.deb
+            dist/sonora_*.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  install:
+    name: "Install and purge: ${{ matrix.image }}"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Debian trixie is the target; Ubuntu 24.04 is best effort (plan §12):
+    # its failure is reported in the run, not a red workflow.
+    continue-on-error: ${{ matrix.best_effort }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:trixie
+            best_effort: false
+          - image: ubuntu:24.04
+            best_effort: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sonora-desktop-packages
+          path: dist
+      # Exit 77 is the script's "skipped" (no docker, no .deb): never a pass here.
+      - name: tools/test-deb-container.sh
+        env:
+          SONORA_DEB_IMAGES: ${{ matrix.image }}
+        run: |
+          set +e
+          tools/test-deb-container.sh dist/sonora_*.deb
+          rc=$?
+          [ "$rc" -ne 77 ] || { echo "::error::container test skipped"; exit 1; }
+          exit "$rc"
