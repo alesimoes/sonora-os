@@ -14,6 +14,18 @@ using playback_mix::monitor_of;
 using playback_mix::pan_of;
 using playback_mix::vca_factor;
 
+uint32_t PlaybackController::input_of(const model::TrackMix& mix, uint32_t fallback) const {
+    if (mix.input.empty()) return fallback;
+    return interfaces_.global_input(mix.input_unit, mix.input.front());
+}
+
+void PlaybackController::set_devices(std::vector<DeviceLatency> devices) {
+    devices_ = std::move(devices);
+    limits_.devices = devices_.empty() ? nullptr : devices_.data();
+    limits_.device_count = static_cast<uint32_t>(devices_.size());
+    limits_.max_device_pad_frames = session_.config().playback.max_device_pad_frames;
+}
+
 void PlaybackController::fill_track_mix(PlaybackPlan& plan, const model::Snapshot& snapshot) const {
     const auto& tracks = snapshot.edit->tracks;
     const auto& engine = session_.tracks();
@@ -54,7 +66,7 @@ void PlaybackController::fill_track_mix(PlaybackPlan& plan, const model::Snapsho
                                    : !input_monitoring_ && m.armed ? Track::Monitor::Off
                                                                    : monitor_of(x.monitor);
         m.monitor = static_cast<uint8_t>(mon);
-        if (audio && !x.input.empty()) m.input = x.input.front();
+        if (audio) m.input = input_of(x, static_cast<uint32_t>(e));
     }
     // Each track's sends at its new row, as apply_sends() would write them.
     // A slot no send holds stays at its zeroed default: no edge reads it.

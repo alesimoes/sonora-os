@@ -138,8 +138,8 @@ void PlaybackController::apply_mix(const model::Snapshot& snapshot) {
         t.set_punch_enabled(m->track_punch);
         t.set_automation(automation_of(m->automation));
         if (!(take && t.rec_armed())) {
-            t.set_input(tracks[i]->kind == model::TrackKind::Audio && !m->input.empty()
-                            ? m->input.front()
+            t.set_input(tracks[i]->kind == model::TrackKind::Audio
+                            ? input_of(*m, static_cast<uint32_t>(i))
                             : static_cast<uint32_t>(i));
         }
     }

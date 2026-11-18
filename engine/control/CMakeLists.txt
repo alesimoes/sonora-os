@@ -17,6 +17,8 @@ add_library(sonora_control STATIC
   src/key_edges.cpp
   src/playback_controller.cpp
   src/playback_controller_track_mix.cpp
+  src/device_binding.cpp
+  src/device_set_host.cpp
   src/closed_take.cpp
   src/orphan_offer.cpp
   src/plugin_hosting.cpp
@@ -77,7 +79,7 @@ target_include_directories(sonora_control PUBLIC include)
 # a session folder with (ADR-0015 update of 2026-10-25).
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
-  sonora_editor_service_hosted sonora_sync
+  sonora_editor_service_hosted sonora_sync sonora_clock_domain
   PRIVATE sonora_json)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
@@ -549,3 +551,12 @@ add_test(NAME direct_hw_server COMMAND test_direct_hw_server)
 add_executable(test_stereo_commands tests/test_stereo_commands.cpp)
 target_link_libraries(test_stereo_commands PRIVATE sonora_control Threads::Threads)
 add_test(NAME stereo_commands COMMAND test_stereo_commands)
+
+# drivers.multi_interface S4 (ADR-0289): tracks bound to interfaces by unit
+# key, and the session run over a FakeDeviceSet stepped by the test.
+add_executable(test_device_binding tests/test_device_binding.cpp)
+target_link_libraries(test_device_binding PRIVATE sonora_control)
+add_test(NAME device_binding COMMAND test_device_binding)
+add_executable(test_device_set_host tests/test_device_set_host.cpp)
+target_link_libraries(test_device_set_host PRIVATE sonora_control sonora_backend_fake_devices)
+add_test(NAME device_set_host COMMAND test_device_set_host)
