@@ -248,7 +248,13 @@ bool EditController::consolidate_request(ConsolidateRequest& out, std::string& w
         end = r->end();
         name = r->name;
     } else if (sel_.has_range()) {
-        if (refuse_several("Consolidate", why)) return false;
+        // One render is one engine job (a second is refused while it runs) and
+        // lands as its own edit, so several tracks could not be one undo step.
+        if (selected_tracks().size() > 1) {
+            why = "Consolidate renders one track at a time; the range covers " +
+                  std::to_string(selected_tracks().size()) + " tracks. Select one track. Nothing was consolidated.";
+            return false;
+        }
         start = sel_.start;
         end = sel_.end;
     } else {

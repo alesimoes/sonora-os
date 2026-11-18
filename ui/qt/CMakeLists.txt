@@ -83,6 +83,8 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/view_tool_gestures.cpp
   src/edit_separate.cpp
   src/edit_clipboard_ops.cpp
+  src/edit_shuffle_submit.cpp
+  src/edit_fade_plan.cpp
   src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_fade_dialog.cpp
@@ -504,6 +506,12 @@ target_compile_definitions(test_ui_fade_tool PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_fade_tool COMMAND test_ui_fade_tool)
 set_tests_properties(ui_fade_tool PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Fades, trim and consolidate on a selection of several tracks: one undo
+# step, or a refusal that names the track (ui.editing.commands).
+add_executable(test_ui_edit_multitrack tests/test_edit_multitrack.cpp)
+target_link_libraries(test_ui_edit_multitrack PRIVATE sonora_ui_session)
+add_test(NAME ui_edit_multitrack COMMAND test_ui_edit_multitrack)
 
 add_executable(test_ui_clip_gain tests/test_clip_gain.cpp)
 target_link_libraries(test_ui_clip_gain PRIVATE sonora_ui_session Qt6::Test)
