@@ -291,12 +291,10 @@ bool SessionModel::recallWindowConfig(int slot, std::string& why) {
 }
 
 bool SessionModel::recallMarker(int row) {
-    const auto& list = ctl_.markers().markers;
-    if (row < 0 || static_cast<std::size_t>(row) >= list.size()) {
-        return run(false, "that marker is no longer in the session");
-    }
+    if (row < 0) return run(false, "that marker is no longer in the session");
     std::string why;
-    return run(ctl_.recall_marker(list[static_cast<std::size_t>(row)].id, why), why);
+    const bool ok = ctl_.recall_marker_number(row + 1, why);
+    return run(ok, why);
 }
 
 bool SessionModel::removeMarker(int row) {

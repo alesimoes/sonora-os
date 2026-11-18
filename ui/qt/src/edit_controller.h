@@ -587,6 +587,15 @@ public:
     // to the grid: the marker is where it was put. The playhead follows,
     // to the marker's start, through the locator.
     bool recall_marker(model::Id marker, std::string& why);
+    // Recall by the number the Memory Locations window shows ("#", 1-based),
+    // as the keypad sequence does; "No memory location N" when there is none.
+    bool recall_marker_number(int number, std::string& why);
+    // Tab / Ctrl+Tab: the insertion point moves to the next / previous clip
+    // start or end on the selected tracks (all when none), a range collapsing
+    // to it; next starts from the range's end, previous from its start. At the
+    // last boundary nothing moves and `why` says so (edit_navigation.cpp).
+    bool go_next_clip_boundary(std::string& why);
+    bool go_prev_clip_boundary(std::string& why);
     // Counter entry: the insertion point moves to `frame` exactly (typed,
     // so never snapped to the grid), the view pages to it, and the playhead
     // follows through the locator, as a marker recall does.
@@ -1089,6 +1098,7 @@ private:
     int repeat_count_ = 1;
     int loop_count_ = 3;
     void apply_marker_view(model::Id marker);
+    bool go_to_clip_boundary(bool forward, std::string& why);
     void prune_marker_views();
     Locator locate_;
     MarkerViewStore* marker_views_ = nullptr;

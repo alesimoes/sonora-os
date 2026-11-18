@@ -1354,6 +1354,8 @@ Rectangle {
                     { name: "", label: "", command: "", on: false },
                     { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
                     { name: "editMemoryLocations", label: "Memory Locations", command: "window.memory_locations",on: true },
+                    { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
+                    { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },
                     { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
                     { name: "editLoops", label: "Loops", command: "window.loops", on: true },
                     { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
