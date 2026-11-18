@@ -151,9 +151,11 @@ void matcher_captures_digits() {
     // Leading zeros are kept as typed; the command reads "007" as 7.
     CHECK(feed_all(m, {"numpad_period", "numpad_0", "numpad_0", "numpad_7", "numpad_period"})
               .argument == "007");
-    // No digits at all is not a number: the second period cannot end it.
+    // No digits at all is not a number: the second period cannot end it,
     const auto empty = feed_all(m, {"numpad_period", "numpad_period"});
-    CHECK(empty.state == SequenceMatcher::State::Cancelled && empty.replay);
+    // The breaking period is re-fed and opens a new recall.
+    CHECK(empty.state == SequenceMatcher::State::Pending && empty.abandoned);
+    m.cancel();
 }
 
 void matcher_cancels() {
@@ -235,7 +237,7 @@ void digits_conflicts_with_a_literal_keypad_step() {
         std::string(kRecall) +
             ",\n\"numpad_period numpad_1 numpad_period\": {\"command\": \"app.save\"}",
         &map);
-    CHECK(contains(error, "starts the other"));
+    CHECK(contains(error, "same sequence"));
 }
 
 }  // namespace
