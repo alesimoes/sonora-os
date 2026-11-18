@@ -63,6 +63,8 @@
 //                        none of the last one's count or notices
 //   server_work_refused  the same through the server: the count in the
 //                        state block's InsertState, one Notice, no fault
+//   server_touch_counts  the same through the server: touches_lost and
+//                        touches_unmapped in the client's state block
 //   rescan_drops_stale   a catalog in which a plugin's record changed (a
 //                        rescan found it upgraded) drops the answer cached
 //                        for it; an unchanged record keeps it; the running
@@ -107,6 +109,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <atomic>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -2059,6 +2062,86 @@ int scenario_touch_faults(const Args& a) {
     return failures ? 1 : 0;
 }
 
+// The touch counts of a real host through the server: Fault messages handed
+// to the hosting on the control thread (from its housekeeping, the thread
+// that owns it) end in the client's state block, summed, on the right track
+// and slot.
+int scenario_server_touch_counts(const Args& a) {
+    namespace pc = plugin::control;
+    std::printf("server_touch_counts: lost and unmapped touches reach the client's state block\n");
+    std::filesystem::remove_all(kDir);
+    SessionConfig cfg;
+    cfg.dir = kDir;
+    cfg.track_count = 2;
+    cfg.ring_seconds = 0.5;
+    cfg.playback.max_param_stores = 16;
+    Session session(cfg);
+    session.create_dirs();
+    FakeBackend::Config bc;
+    bc.devices = {FakeBackend::onboard()};
+    bc.mode = FakeBackend::Mode::Thread;
+    FakeBackend audio(bc);
+    std::string error;
+    check(audio.open({"sonora", 2, 2, 48000, ""}, session, error) && audio.activate(error), "fake backend up");
+    session.disk().start();
+    History h(new_session(SessionSettings{}));
+    std::string e;
+    h.apply(track_op(100, 101, "A"), e);
+    h.apply(insert_op(100, 500, 0, kEgAmp), e);
+    h.apply(insert_op(100, 501, 1, kEgAmp), e);
+    const auto doc = std::make_shared<Snapshot>(h.current());
+    std::atomic<bool> injected{false};
+    EngineControlServer::Options opts;
+    opts.plugin_host = a.host;
+    opts.plugin_bundles = a.bundles;
+    opts.plugin_scan_at_start = false;
+    opts.initial_document = doc;
+    opts.housekeeping_period_ns = 1'000'000;
+    opts.housekeeping = [&](EngineControlServer& server) {
+        PluginHosting* hosting = server.plugin_hosting();
+        if (hosting == nullptr || injected.load() || !(hosting->insert_flags(501) & api::kInsertRunning)) return;
+        const auto send = [&](const pc::Fault& f) {
+            std::string bytes;
+            std::vector<model::Operation> ops;
+            pc::encode(f, bytes);
+            hosting->handle_host_message(100, bytes, *doc, ops);
+        };
+        send(pc::Fault{pc::FaultKind::EventsDropped, -1, 3, "touches not queued"});
+        send(pc::Fault{pc::FaultKind::EventsDropped, -1, 2, "touches not queued"});
+        send(pc::Fault{pc::FaultKind::ParamUnmapped, 1, 4, "no dense index"});
+        send(pc::Fault{pc::FaultKind::ParamUnmapped, 1, 1, "no dense index"});
+        injected.store(true);
+    };
+    {
+        InProcessEngine engine(session, &audio, opts);
+        check(engine.connect(error), "connected");
+        api::Inbox in;
+        const auto until = [&](const std::function<bool()>& pred, uint64_t ms) {
+            const uint64_t end = now_ms() + ms;
+            while (now_ms() < end) {
+                engine.poll(in);
+                if (pred()) return true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            engine.poll(in);
+            return pred();
+        };
+        check(until([&] { return engine.state().track(0).touches_lost > 0; }, 20000),
+              "the state block counts the lost touches");
+        const auto t = engine.state().track(0);
+        check(injected.load() && t.touches_lost == 5, "  summed: 5");
+        check(t.inserts[1].touches_unmapped == 5, "slot B's unmapped touches: 5");
+        check(t.inserts[0].touches_unmapped == 0, "  slot A's: 0");
+        check(engine.state().track(1).touches_lost == 0, "the other track's lost touches: 0");
+        engine.shutdown();
+        audio.deactivate();
+        engine.server().after_deactivate();
+        session.stop();
+    }
+    std::filesystem::remove_all(kDir);
+    return failures ? 1 : 0;
+}
+
 // Ids are per session: a session opened with an insert of the same id as
 // one that was refused in the last carries none of its count, and none of
 // its notices not yet taken; a refusal in the new one is said afresh.
@@ -2663,6 +2746,7 @@ int main(int argc, char** argv) {
     else if (a.scenario == "server_work_refused") rc = scenario_server_work_refused(a);
     else if (a.scenario == "work_refused_new_session") rc = scenario_work_refused_new_session(a);
     else if (a.scenario == "touch_faults") rc = scenario_touch_faults(a);
+    else if (a.scenario == "server_touch_counts") rc = scenario_server_touch_counts(a);
     else if (a.scenario == "play_waits") rc = scenario_play_waits(a);
     else if (a.scenario == "play_wait_bounded") rc = scenario_play_wait_bounded(a);
     else if (a.scenario == "play_no_hosting") rc = scenario_play_no_hosting(a);

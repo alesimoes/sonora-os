@@ -335,6 +335,11 @@ public:
     // standing events go through `out`, on the control thread, before
     // anything else does. `refuse` may be empty.
     ClientId attach(Outbound out, Refuse refuse, Queued queued = {});
+
+    // The hosting, or null before it is built. The control thread's alone
+    // (housekeeping, tests that inject a host's message): nothing else may
+    // call into it.
+    PluginHosting* plugin_hosting() { return hosting_.get(); }
     // The client is gone; nothing more is sent to it. Any thread.
     void detach(ClientId client);
     // One frame of a client's request (api/wire.h). Any thread; never
@@ -625,6 +630,9 @@ private:
     // The plugin side, for one backend activation; null until the period is
     // known, and when no host is configured. Released in after_deactivate().
     std::unique_ptr<PluginHosting> hosting_;
+    // The touch and refusal counts of the last turn, kept so a turn does not
+    // allocate (the control thread's).
+    std::vector<TrackPluginCounts> plugin_counts_;
     // Builds hosting_ when it can, once (the control thread).
     void start_hosting();
     // Its document operations (editor gestures) applied and sent.
