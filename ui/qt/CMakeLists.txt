@@ -780,6 +780,11 @@ add_executable(test_ui_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_ui_insert_key PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_key COMMAND test_ui_insert_key)
 
+# A new Sonora Tuner insert starts at the session key (ADR-0294).
+add_executable(test_ui_insert_tuner_seed tests/test_insert_tuner_seed.cpp)
+target_link_libraries(test_ui_insert_tuner_seed PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_insert_tuner_seed COMMAND test_ui_insert_tuner_seed)
+
 # A plug-in's own editor from the insert panel (ADR-0088) on FakeEngine: open,
 # raise, a failure's held banner with the generic controls offered, a host
 # that stopped, a closed editor, a new connection's replay; then the panel's
