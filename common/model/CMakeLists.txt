@@ -163,6 +163,11 @@ add_test(NAME model_record_safe COMMAND test_model_record_safe)
 add_executable(test_model_session_key tests/test_session_key.cpp)
 target_link_libraries(test_model_session_key PRIVATE sonora_model_audited)
 add_test(NAME model_session_key COMMAND test_model_session_key)
+# The tuner's key values per format, VST3 by the measured table (ADR-0294).
+add_executable(test_model_key_follow_vst3 tests/test_key_follow_vst3.cpp)
+target_include_directories(test_model_key_follow_vst3 PRIVATE src)
+target_link_libraries(test_model_key_follow_vst3 PRIVATE sonora_model_audited)
+add_test(NAME model_session_key_vst3 COMMAND test_model_key_follow_vst3)
 # Automation lanes and modes (ADR-0027).
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)

@@ -10,6 +10,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "sonora/model/operations.h"
 
@@ -26,8 +27,16 @@ inline constexpr const char* kTunerScaleParam = "scale";
 inline constexpr float kTunerScaleMajor = 1.0f;
 inline constexpr float kTunerScaleMinor = 2.0f;
 
-// Whether an insert of this plugin is set to the session key.
+// Whether an insert of this plugin is set to the session key: the LV2
+// tuner, stereo or mono, and its VST3 classes (ADR-0294).
 bool follows_session_key(const PluginRef& plugin);
+
+// The tuner's Key and Scale at `key`, in the plugin's format-native form
+// (ADR-0012 §5.2): LV2 "key"/"scale" as plain values, VST3 the ParamIDs in
+// decimal with normalised values. Empty when the plugin does not follow the
+// session key or the key is unset. The one source of these values, for the
+// key change and for a new insert (ADR-0294).
+std::vector<ParamValue> tuner_key_params(const PluginRef& plugin, const SessionKey& key);
 
 // The operation that sets the session key to `key`: a Compound labelled
 // "Session Key" of the SetSettings and, when `key` is set, one

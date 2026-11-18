@@ -732,3 +732,4 @@ if(_native)
     set_tests_properties(native_vst3_limiter_control_reconfigure PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
   endif()
 endif()
+include(tests/tuner_vst3_key_table.cmake)   # ADR-0294; its own file, this one is past 500 lines

@@ -56,6 +56,8 @@ the two: no key field in the session format (ADR-0066 §6, ADR-0192).
   and normalised, and the appliance loads the LV2 bundles. A follow-up.
 - A tuner inserted after the key is set starts at its own defaults until the
   key is set again. A follow-up seeds a new tuner from the session key.
+- Amended by ADR-0294: the VST3 tuner follows the key (measured ParamIDs),
+  and a new tuner is seeded from it through `tuner_key_params`.
 
 ## Alternatives
 - A "follow" parameter in the tuner, or the host overriding Key and Scale at
