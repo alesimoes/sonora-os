@@ -94,6 +94,8 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
   src/edit_markers.cpp
+  src/edit_navigation.h src/edit_navigation.cpp
+  src/clip_edges.h src/clip_edges.cpp
   src/edit_arrangement.cpp
   src/edit_names.cpp
   src/edit_vcas.cpp
@@ -1103,3 +1105,14 @@ target_compile_definitions(test_ui_open_dashboard_panel PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_open_dashboard_panel COMMAND test_ui_open_dashboard_panel)
 set_tests_properties(ui_open_dashboard_panel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Tab / Ctrl+Tab to the next / previous clip boundary and recall by number
+# (ADR-0295): the pure edge search, then the controller.
+add_executable(test_ui_clip_edges tests/test_clip_edges.cpp)
+target_link_libraries(test_ui_clip_edges PRIVATE sonora_ui_edit)
+add_test(NAME ui_clip_edges COMMAND test_ui_clip_edges)
+
+add_executable(test_ui_edit_navigation tests/test_edit_navigation.cpp)
+target_link_libraries(test_ui_edit_navigation PRIVATE sonora_ui_session sonora_session_files)
+add_test(NAME ui_edit_navigation COMMAND test_ui_edit_navigation)
+set_tests_properties(ui_edit_navigation PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

@@ -11,6 +11,7 @@
 #include <QVariantMap>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <memory>
 
@@ -105,6 +106,20 @@ void SessionModel::installCompingCommands(CommandRegistry& /*local*/, const Inst
         Frames at = 0;
         if (!parse_time(main_fmt_, ctx.argument, ctl_.snapshot().settings, at, why)) return false;
         return ctl_.spot_region(at, why);
+    });
+    simple("edit.cursor_next_clip_boundary",
+           [this](const CommandContext&, Why& why) { return ctl_.go_next_clip_boundary(why); });
+    simple("edit.cursor_prev_clip_boundary",
+           [this](const CommandContext&, Why& why) { return ctl_.go_prev_clip_boundary(why); });
+    // The keypad's recall: the argument is the number the window's "#" shows.
+    simple("marker.recall", [this](const CommandContext& ctx, Why& why) {
+        char* end = nullptr;
+        const long n = std::strtol(ctx.argument.c_str(), &end, 10);
+        if (ctx.argument.empty() || *end != '\0') {
+            why = "No memory location " + ctx.argument;
+            return false;
+        }
+        return ctl_.recall_marker_number(static_cast<int>(n), why);
     });
     // Pro Tools' New Memory Location: stopped, the window asks for the name
     // and sends it back as the argument; rolling, the marker is named and
