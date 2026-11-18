@@ -13,4 +13,4 @@ set_tests_properties(native_saturator PROPERTIES LABELS slow)
 
 # The LV2 and VST3 bundles, stereo and mono, through N1's format layer.
 sonora_native_plugin(saturator FACTORY make_saturator DISPLAY "Sonora Saturator" UID SNsa MONO_UID SMsa
-  LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion")
+  LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY)

@@ -60,7 +60,8 @@ const ParamHint kHints[] = {
     {"lpf", "Repeats", Widget::Knob, nullptr},
     {"mix", "Output", Widget::Knob, "decay"},
 };
-const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], nullptr, 0, kCurves, 2};
+const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
 constexpr double kFadeSeconds = 0.030;
 
 // One channel's tap: the current delay, and while a change is under way,
@@ -79,7 +80,7 @@ struct Tap {
 
 class Delay final : public ProcessorBase {
 public:
-    Delay() : ProcessorBase(kDesc) { publish_levels(kNoSlot, kNoSlot); }
+    Delay() : ProcessorBase(kDesc) { publish_levels(0, 1); }
     const UiHints* ui_hints() const noexcept override { return &kUi; }
     const ResponseModel* response() const noexcept override { return delay_response(); }
 
