@@ -10,6 +10,7 @@
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QSignalSpy>
 #include <QVariantMap>
 #include <cstdio>
@@ -27,6 +28,21 @@ using namespace sonora::ui;
 namespace {
 
 int failures = 0;
+
+// Delegates a Repeater makes hang off the visual tree, not the object tree,
+// which findChild() walks.
+QObject* find(QObject* root, const char* name) {
+    if (root->objectName() == QLatin1String(name)) return root;
+    for (QObject* c : root->children()) {
+        if (QObject* f = find(c, name)) return f;
+    }
+    if (auto* item = qobject_cast<QQuickItem*>(root)) {
+        for (QQuickItem* c : item->childItems()) {
+            if (QObject* f = find(c, name)) return f;
+        }
+    }
+    return nullptr;
+}
 
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -211,11 +227,11 @@ void notices_load() {
     if (o == nullptr) std::fprintf(stderr, "%s\n", qPrintable(comp.errorString()));
     CHECK(o != nullptr);
     if (o == nullptr) return;
-    QObject* dialog = o->findChild<QObject*>("missingInterfaceDialog");
+    QObject* dialog = find(o, "missingInterfaceDialog");
     CHECK(dialog != nullptr && dialog->property("visible").toBool());
-    CHECK(o->findChild<QObject*>("missingInterfaceSkip") != nullptr);
-    CHECK(o->findChild<QObject*>("missingInterfaceStop") != nullptr);
-    CHECK(o->findChild<QObject*>("interfaceLost0") != nullptr);
+    CHECK(find(o, "missingInterfaceSkip") != nullptr);
+    CHECK(find(o, "missingInterfaceStop") != nullptr);
+    CHECK(find(o, "interfaceLost0") != nullptr);
     delete o;
 }
 

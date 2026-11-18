@@ -11,6 +11,7 @@
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QVariantMap>
 #include <cstdio>
 #include <string>
@@ -28,6 +29,21 @@ using namespace sonora::ui;
 namespace {
 
 int failures = 0;
+
+// Delegates a Repeater makes hang off the visual tree, not the object tree,
+// which findChild() walks.
+QObject* find(QObject* root, const char* name) {
+    if (root->objectName() == QLatin1String(name)) return root;
+    for (QObject* c : root->children()) {
+        if (QObject* f = find(c, name)) return f;
+    }
+    if (auto* item = qobject_cast<QQuickItem*>(root)) {
+        for (QQuickItem* c : item->childItems()) {
+            if (QObject* f = find(c, name)) return f;
+        }
+    }
+    return nullptr;
+}
 
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -230,11 +246,11 @@ void panel_loads() {
     CHECK(o != nullptr);
     if (o == nullptr) return;
     CHECK(o->property("visible").toBool());
-    QObject* name = o->findChild<QObject*>("interfaceName1");
+    QObject* name = find(o, "interfaceName1");
     CHECK(name != nullptr && name->property("text").toString().startsWith("Interface 2"));
-    QObject* state = o->findChild<QObject*>("interfaceState0");
+    QObject* state = find(o, "interfaceState0");
     CHECK(state != nullptr && state->property("text").toString() == "Master");
-    CHECK(o->findChild<QObject*>("interfaceMeasure1") != nullptr);
+    CHECK(find(o, "interfaceMeasure1") != nullptr);
     delete o;
 }
 
