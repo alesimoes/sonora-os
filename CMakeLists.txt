@@ -150,6 +150,18 @@ endif()
 # (MSVC) job builds, so a new test target there needs no edit to ci.yml.
 sonora_define_portable_target()
 
+# Packaging shell tests (system.install.desktop_deb): pure, temp root, fake
+# id/usermod/ulimit, no sudo. Label packaging; the container test
+# (tools/test-deb-container.sh) is nightly only and not a ctest.
+if(UNIX)
+  foreach(_pt test-install-script test-launcher-limits)
+    add_test(NAME packaging_${_pt}
+             COMMAND bash ${CMAKE_SOURCE_DIR}/tools/${_pt}.sh)
+    set_tests_properties(packaging_${_pt} PROPERTIES
+      LABELS packaging SKIP_RETURN_CODE 77 TIMEOUT 120)
+  endforeach()
+endif()
+
 # ADR-0007 §7: every test carries its module's ctest label, so a squad runs
 # `ctest -L core` or `-L ui` for a quick loop. Appended, so labels a module
 # sets itself ("slow", "plugins") stay. Needs CMake 3.28 (the TESTS directory
