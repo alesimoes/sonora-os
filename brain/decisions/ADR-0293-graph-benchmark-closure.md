@@ -97,5 +97,3 @@ hypothesis until a run exists.
   counter is not a zero; the sheet records `na`.
 - **Treat a laptop PASS as closing the item.** Rejected: the claim is about the
   installed RT system for OS packaging; the laptop run is a first measurement.
-
-
