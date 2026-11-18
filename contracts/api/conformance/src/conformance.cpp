@@ -2893,6 +2893,13 @@ int check_inserts(Rig& rig) {
             EXPECT((shown.flags & kInsertActive) != 0, "a new insert is not active");
             EXPECT((shown.flags & kInsertBypassed) == 0, "a new insert shows bypassed");
 
+            // A real engine shows the slot while its plug-in host is still
+            // starting; a change is only accepted once the host is up, so the
+            // test waits for the state block's running flag (an event), not
+            // for the insert merely being present.
+            EXPECT(s.until(rig_, [&]() { return (v.track(0).inserts[2].flags & kInsertRunning) != 0; }),
+                   "the insert's host never showed running in the state block");
+
             // Parameters by stable key, inside the catalog's range.
             const PluginParam& q = usable->params[0];
             c.value = q.max;
