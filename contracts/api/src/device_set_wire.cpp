@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The DeviceSet event's text (ADR-0289, protocol 101). Its own file so
+// The DeviceSet event's text (ADR-0289, protocol 101; the
+// unassigned and lost lines since 102). Its own file so
 // wire.cpp does not grow; wire.cpp only asks device_set_event_problem().
 #include "sonora/api/device_set.h"
 
@@ -67,6 +68,114 @@ bool parse_interface(const std::vector<std::string>& f, InterfaceInfo& d) {
            parse_flag(f[7], d.latency_measured);
 }
 
+bool parse_u64(const std::string& s, uint64_t& out) {
+    if (s.empty() || s.size() > 20) return false;
+    uint64_t v = 0;
+    for (const char c : s) {
+        if (c < '0' || c > '9') return false;
+        const uint64_t d = static_cast<uint64_t>(c - '0');
+        if (v > (UINT64_MAX - d) / 10) return false;
+        v = v * 10 + d;
+    }
+    out = v;
+    return true;
+}
+
+constexpr const char* kUnassignedTag = "unassigned";
+constexpr const char* kLostTag = "lost";
+
+bool has_extras(const DeviceSetReport& r) {
+    if (!r.lost.empty()) return true;
+    for (const UnassignedTracks& u : r.unassigned) {
+        if (!u.unit_key.empty() && !u.tracks.empty()) return true;
+    }
+    return false;
+}
+
+void put_extras(std::string& out, const DeviceSetReport& r) {
+    if (!has_extras(r)) return;
+    out.push_back('\n');
+    std::size_t n = 0;
+    for (const UnassignedTracks& u : r.unassigned) {
+        // The decoder refuses an entry it could not show; never send one.
+        if (u.unit_key.empty() || u.tracks.empty()) continue;
+        if (n++ == kMaxInterfaces) break;
+        out += '\n';
+        out += kUnassignedTag;
+        put_number(out, u.display_index);
+        out.push_back('\t');
+        put_field(out, u.unit_key);
+        out.push_back('\t');
+        std::size_t t = 0;
+        for (const uint64_t id : u.tracks) {
+            if (t == kMaxUnassignedTracks) break;
+            if (t++ != 0) out.push_back(',');
+            out += std::to_string(id);
+        }
+    }
+    n = 0;
+    for (const InterfaceLoss& l : r.lost) {
+        if (n++ == kMaxInterfaces) break;
+        out += '\n';
+        out += kLostTag;
+        put_number(out, l.display_index);
+        out += l.master ? "\t1\t" : "\t0\t";
+        out += std::to_string(l.frame);
+    }
+}
+
+bool parse_unassigned(const std::vector<std::string>& f, UnassignedTracks& u) {
+    if (f.size() != 4 || f[2].empty() || f[3].empty()) return false;
+    if (!parse_u32(f[1], u.display_index)) return false;
+    u.unit_key = f[2];
+    const std::vector<std::string> ids = split(f[3], ',');
+    if (ids.size() > kMaxUnassignedTracks) return false;
+    for (const std::string& s : ids) {
+        uint64_t id = 0;
+        if (!parse_u64(s, id) || id == 0) return false;
+        u.tracks.push_back(id);
+    }
+    return true;
+}
+
+bool parse_loss(const std::vector<std::string>& f, InterfaceLoss& l) {
+    return f.size() == 4 && parse_u32(f[1], l.display_index) && l.display_index != 0 &&
+           parse_flag(f[2], l.master) && parse_u64(f[3], l.frame);
+}
+
+// The lines after the empty one; `first` is the index of the first of them.
+bool parse_extras(const std::vector<std::string>& lines, std::size_t first, DeviceSetReport& r,
+                  std::string& why) {
+    for (std::size_t i = first; i < lines.size(); ++i) {
+        const std::vector<std::string> f = split(lines[i], '\t');
+        if (f[0] == kUnassignedTag) {
+            UnassignedTracks u;
+            if (r.unassigned.size() == kMaxInterfaces || !parse_unassigned(f, u)) {
+                why = "device set line " + std::to_string(i) +
+                      " is not \"unassigned, index, key, track ids\" within the caps";
+                return false;
+            }
+            r.unassigned.push_back(std::move(u));
+        } else if (f[0] == kLostTag) {
+            InterfaceLoss l;
+            if (r.lost.size() == kMaxInterfaces || !parse_loss(f, l)) {
+                why = "device set line " + std::to_string(i) +
+                      " is not \"lost, index, master, frame\" within the caps";
+                return false;
+            }
+            r.lost.push_back(l);
+        } else {
+            why = "device set line " + std::to_string(i) + " has an unknown tag";
+            return false;
+        }
+    }
+    if (r.unassigned.empty() && r.lost.empty()) {
+        why = "a device set report with an empty line and nothing after it";
+        return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 std::string encode_device_set(const DeviceSetReport& r) {
@@ -85,24 +194,29 @@ std::string encode_device_set(const DeviceSetReport& r) {
         put_number(out, d.out_latency);
         out += d.latency_measured ? "\t1" : "\t0";
     }
+    put_extras(out, r);
     return out;
 }
 
 bool decode_device_set(const std::string& text, DeviceSetReport& out, std::string& why) {
     const std::vector<std::string> lines = split(text, '\n');
+    // Interface lines are never empty (the key is not), so the first empty
+    // line ends them.
+    std::size_t end = 1;
+    while (end < lines.size() && !lines[end].empty()) ++end;
     if (lines.front().find('\t') != std::string::npos) {
         why = "a device set report whose first line is not one refusal";
         return false;
     }
-    if (lines.size() - 1 > kMaxInterfaces) {
-        why = "a device set report of " + std::to_string(lines.size() - 1) +
+    if (end - 1 > kMaxInterfaces) {
+        why = "a device set report of " + std::to_string(end - 1) +
               " interfaces, over the cap of " + std::to_string(kMaxInterfaces);
         return false;
     }
     DeviceSetReport r;
     r.refused = lines.front();
     std::size_t masters = 0;
-    for (std::size_t i = 1; i < lines.size(); ++i) {
+    for (std::size_t i = 1; i < end; ++i) {
         InterfaceInfo d;
         if (!parse_interface(split(lines[i], '\t'), d)) {
             why = "interface line " + std::to_string(i) +
@@ -122,6 +236,7 @@ bool decode_device_set(const std::string& text, DeviceSetReport& out, std::strin
         why = "a device set report with " + std::to_string(masters) + " clock masters";
         return false;
     }
+    if (end < lines.size() && !parse_extras(lines, end + 1, r, why)) return false;
     out = std::move(r);
     why.clear();
     return true;

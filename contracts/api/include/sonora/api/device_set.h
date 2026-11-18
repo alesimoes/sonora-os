@@ -21,9 +21,18 @@
 // block's InterfaceState (state_interfaces.h), not here. A refusal is carried
 // in the event's `refused` so the interface holds it.
 //
+// Protocol 102 (ADR-0289 amendment, 2026-11-18) adds two bounded lists so the
+// interface can show them without parsing the notice text: `unassigned`, the
+// tracks whose interface is missing, grouped by unit, and `lost`, the
+// interfaces gone in this activation with the master frame they went at. Both
+// are runtime only: never in a session or window file. A 101 engine never
+// sends them, so an interface decoding its text sees both empty and keeps the
+// text-only notice in `refused`. Both empty encode exactly as 101 did.
+//
 // Not on the audio thread: everything here allocates.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -56,22 +65,61 @@ struct InterfaceInfo {
     }
 };
 
-struct DeviceSetReport {
-    std::string refused;   // the last command's refusal; empty after one that worked
-    std::vector<InterfaceInfo> interfaces;   // by display_index
+// Caps the decoder holds a report to; the encoder writes no more.
+inline constexpr std::size_t kMaxUnassignedTracks = 1024;   // per unit
 
-    bool operator==(const DeviceSetReport& o) const {
-        return refused == o.refused && interfaces == o.interfaces;
+// Tracks the session puts on a unit that is not in the set (the Skip of
+// ADR-0289 §4.1): they open with input none and bind again once it returns.
+struct UnassignedTracks {
+    // "Interface N" when the unit is in `interfaces` (present but short of
+    // the channel), else 0: a missing unit has no number, so the interface
+    // names it by its place in `unassigned`.
+    uint32_t display_index = 0;
+    std::string unit_key;
+    std::vector<uint64_t> tracks;   // model ids, in document order
+
+    bool operator==(const UnassignedTracks& o) const {
+        return display_index == o.display_index && unit_key == o.unit_key && tracks == o.tracks;
     }
 };
 
-// First line: the refusal. Then one tab-separated line per interface. A
-// control byte inside a field is written as a space.
+// One interface gone in this activation: the "Interface N lost at <time>"
+// banner, held until the set is opened again.
+struct InterfaceLoss {
+    uint32_t display_index = 0;
+    bool master = false;
+    // Master frame from which its inputs are silence; the master's own loss
+    // carries the last frame the session ran (DeviceSetHost's DeviceLoss).
+    uint64_t frame = 0;
+
+    bool operator==(const InterfaceLoss& o) const {
+        return display_index == o.display_index && master == o.master && frame == o.frame;
+    }
+};
+
+struct DeviceSetReport {
+    std::string refused;   // the last command's refusal; empty after one that worked
+    std::vector<InterfaceInfo> interfaces;   // by display_index
+    std::vector<UnassignedTracks> unassigned;   // at most kMaxInterfaces units
+    std::vector<InterfaceLoss> lost;             // at most kMaxInterfaces
+
+    bool operator==(const DeviceSetReport& o) const {
+        return refused == o.refused && interfaces == o.interfaces &&
+               unassigned == o.unassigned && lost == o.lost;
+    }
+};
+
+// First line: the refusal. Then one tab-separated line per interface. Then,
+// only when `unassigned` or `lost` holds anything, an empty line and one
+// line per entry: "unassigned\t<index>\t<key>\t<id>,<id>..." and
+// "lost\t<index>\t<master 0|1>\t<frame>". Entries past a cap are not
+// written. A control byte inside a field is written as a space.
 std::string encode_device_set(const DeviceSetReport& report);
 // False, with `why`, for text this version does not write: a line of the
 // wrong shape, a number that does not parse, more than kMaxInterfaces
 // interfaces, an empty key, display indexes that are not 1..N in order, or
-// more than one master.
+// more than one master; after the empty line, an unknown tag, an empty key
+// or track list, a zero track id, or more entries than the caps.
 bool decode_device_set(const std::string& text, DeviceSetReport& out, std::string& why);
 
 EngineEvent to_event(const DeviceSetReport& report);

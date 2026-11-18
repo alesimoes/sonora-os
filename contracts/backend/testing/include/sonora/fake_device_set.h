@@ -62,9 +62,9 @@ public:
     uint32_t device_count() const override { return count_; }
     uint32_t sample_rate() const override { return rate_; }
     uint32_t buffer_frames() const override { return started_ ? period_ : 0; }
-    uint64_t frames(uint32_t device) const noexcept override;
-    uint32_t xruns(uint32_t device) const noexcept override;
-    DeviceState state(uint32_t device) const noexcept override;
+    uint64_t frames(uint32_t device) const noexcept SONORA_RT override;
+    uint32_t xruns(uint32_t device) const noexcept SONORA_RT override;
+    DeviceState state(uint32_t device) const noexcept SONORA_RT override;
     bool fatal() const override { return fatal_.load(std::memory_order_acquire); }
     std::string fatal_reason() const override { return fatal_why_; }
 

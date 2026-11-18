@@ -47,11 +47,11 @@ public:
     void render(float* const* out, uint32_t nframes) noexcept SONORA_RT;
 
     // Input frames consumed, read position included: base + fraction.
-    uint64_t consumed_whole() const noexcept { return base_ + (pos_ >> 32); }
-    double consumed() const noexcept;
+    uint64_t consumed_whole() const noexcept SONORA_RT { return base_ + (pos_ >> 32); }
+    double consumed() const noexcept SONORA_RT;
     // The read position's fraction alone: exact however far the stream ran,
     // where consumed() rounds once the count passes 2^20 frames or so.
-    double consumed_fraction() const noexcept {
+    double consumed_fraction() const noexcept SONORA_RT {
         return static_cast<double>(pos_ & (kOne - 1)) / static_cast<double>(kOne);
     }
     // Input frames appended so far.
