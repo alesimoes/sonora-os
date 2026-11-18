@@ -939,6 +939,15 @@ target_compile_definitions(test_ui_play_range PRIVATE
 add_test(NAME ui_play_range COMMAND test_ui_play_range)
 set_tests_properties(ui_play_range PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The closed Groups list keeps its opener in a rail of its own.
+add_executable(test_ui_groups_list_rail tests/test_groups_list_rail.cpp)
+target_link_libraries(test_ui_groups_list_rail PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_groups_list_rail PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts"
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_groups_list_rail COMMAND test_ui_groups_list_rail)
+set_tests_properties(ui_groups_list_rail PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # ADR-0250: the compact toolbar over both windows.
 add_executable(test_ui_compact_toolbar tests/test_compact_toolbar.cpp)
 target_link_libraries(test_ui_compact_toolbar PRIVATE sonora_ui_qt Qt6::Test)
