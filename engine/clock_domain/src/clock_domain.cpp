@@ -13,6 +13,16 @@ ClockDomain::ClockDomain(const backend::DeviceSet& devices, const ClockDomainCon
         fc.servo = config.servo;
         followers_.push_back(std::make_unique<FollowerInput>(fc));
     }
+    for (std::size_t k = 0; k < followers_.size(); ++k) {
+        const uint32_t out = k < config.follower_out_channels.size() ? config.follower_out_channels[k] : 0;
+        if (out == 0) {
+            outputs_.push_back(nullptr);
+            continue;
+        }
+        outputs_.push_back(std::make_unique<FollowerOutput>(
+            FollowerOutputConfig{out, config.max_period, config.ring_periods}, *followers_[k]));
+        followers_[k]->attach_output(outputs_.back().get());
+    }
 }
 
 std::vector<backend::DeviceStream*> ClockDomain::streams() {
@@ -37,6 +47,13 @@ const float* ClockDomain::input(uint32_t follower, uint32_t channel) const noexc
     if (follower >= followers_.size()) return nullptr;
     const FollowerInput& f = *followers_[follower];
     return channel < f.channels() ? f.channel(channel) : nullptr;
+}
+
+void ClockDomain::push_output(uint32_t follower, const float* const* planes, uint32_t count,
+                              uint32_t nframes) noexcept {
+    if (follower >= outputs_.size() || !outputs_[follower]) return;
+    if (followers_[follower]->lock_state() == LockState::Gone) return;
+    outputs_[follower]->push(planes, count, nframes);
 }
 
 void ClockDomain::set_shared_clock(uint32_t follower, bool shared) noexcept {

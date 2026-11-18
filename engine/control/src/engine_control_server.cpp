@@ -24,6 +24,7 @@
 #include "sonora/elastic/library_stretcher.h"
 #include "sonora/factory_preset_reader.h"
 #include "sonora/ltc_sync_control.h"
+#include "sonora/device_set_control.h"
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
 #include "sonora/group_arm.h"
@@ -269,11 +270,6 @@ std::vector<model::Id> send_layout(const model::Snapshot& s) {
     }
     return ids;
 }
-
-// Notices replayed to a client that attaches later. A device notice comes
-// first and matters most; a flood after it is not worth a restarted
-// interface's screen.
-constexpr std::size_t kMaxStandingNotices = 32;
 
 static_assert(api::kInsertSlots == model::kInsertSlots,
               "the state block has a slot for every insert slot the model has");
@@ -789,6 +785,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_loop_preview_commands();
     install_rate_commands();
     install_ltc_sync();
+    install_device_set();
     install_graph_commands();
     install_stereo_commands();
     for (const auto& spec : command_catalog()) {
@@ -1430,101 +1427,6 @@ bool EngineControlServer::playback_busy() const {
            playback_->record_requested() || !held_records_.empty() || !held_plays_.empty();
 }
 
-void EngineControlServer::remember(const api::EngineEvent& event, const std::string& bytes) {
-    switch (event.kind) {
-        case api::EventKind::Notice:
-            if (notices_.size() < kMaxStandingNotices) notices_.push_back(bytes);
-            break;
-        case api::EventKind::PluginFault:
-            if (event.text.empty()) {
-                plugin_faults_.erase(event.insert);
-            } else {
-                plugin_faults_[event.insert] = bytes;
-            }
-            break;
-        case api::EventKind::InputsMissing:
-            inputs_missing_ = event.text.empty() ? std::string() : bytes;
-            break;
-        case api::EventKind::TakeFailed:
-            take_failed_ = event.text.empty() ? std::string() : bytes;
-            break;
-        case api::EventKind::Fatal: fatal_ = bytes; break;
-        case api::EventKind::RecoveryOffer:
-            recovery_offer_ = event.text.empty() ? std::string() : bytes;
-            break;
-        case api::EventKind::SessionFolder: session_folder_ = bytes; break;
-        case api::EventKind::Latency: latency_ = bytes; break;
-        case api::EventKind::Bounce: bounce_ = bytes; break;
-        case api::EventKind::Consolidate: consolidate_ = bytes; break;
-        case api::EventKind::Render: render_event_ = bytes; break;
-        // Standing editors are the editor service's (attach()).
-        case api::EventKind::PluginEditor: break;
-        case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
-        case api::EventKind::LtcSync: ltc_event_ = bytes; break;
-        // Not standing (ADR-0260): a client attaching later is sent none.
-        case api::EventKind::LoopPreviewEnded: break;
-    }
-}
-
-void EngineControlServer::install_ltc_sync() {
-    sync::LtcSyncFormat format;
-    format.sample_rate = session_.config().sample_rate;
-    format.inputs = static_cast<uint32_t>(session_.tracks().size());
-    format.outputs = opts_.output_count;
-    LtcSyncControl::Deps deps;
-    deps.post = [this](const api::EngineEvent& e) { post_event(e); };
-    deps.timecode = [this]() { return document_->current().settings.timecode; };
-    ltc_ = std::make_unique<LtcSyncControl>(*this, opts_.ltc_tap, format, std::move(deps));
-    ltc_->install(registry_);
-    // Off, from the start: an interface shows the Sync window's state
-    // without asking.
-    ltc_->announce();
-}
-
-void EngineControlServer::announce_folder() {
-    // Absolute, because a client builds the Save path from it, and Save
-    // takes only an absolute path: --dir and the tests may give a relative
-    // one.
-    std::error_code ec;
-    const std::filesystem::path absolute = std::filesystem::absolute(*session_.folder(), ec);
-    api::EngineEvent e;
-    e.kind = api::EventKind::SessionFolder;
-    e.text = ec ? *session_.folder() : absolute.lexically_normal().string();
-    e.frame = folder_->free_bytes();
-    e.flags = (folder_->untitled() ? api::kFolderUntitled : 0u) |
-              (folder_->read_only() ? api::kFolderReadOnly : 0u);
-    post_event(e);
-}
-
-void EngineControlServer::announce_latency() {
-    api::EngineEvent e;
-    e.kind = api::EventKind::Latency;
-    e.frame = session_.input_latency();
-    e.insert = opts_.latency_outputs;
-    e.flags = api::latency_flags(latency_source_, latency_status_);
-    e.text = latency_text_;
-    post_event(e);
-}
-
-bool EngineControlServer::latency_fixed(std::string& why) const {
-    if (session_.recording_take() != 0 || playback_->record_requested() ||
-        !held_records_.empty()) {
-        why = "the round trip cannot change during a take; stop the take first";
-        return true;
-    }
-    return false;
-}
-
-void EngineControlServer::keep_latency(uint32_t frames, api::LatencySource source) {
-    if (opts_.latency_file.empty()) return;
-    std::string why;
-    if (save_machine_latency(opts_.latency_file, opts_.latency_key, {frames, source}, why)) return;
-    api::EngineEvent e;
-    e.kind = api::EventKind::Notice;
-    e.text = "the round trip is in effect but not kept for the next start: " + why;
-    post_event(e);
-}
-
 void EngineControlServer::install_latency_commands() {
     registry_.install("latency.measure",
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
@@ -1988,6 +1890,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityBounceSource);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
+    if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
@@ -2015,7 +1918,7 @@ void EngineControlServer::greet(ClientId id) {
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
           &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
-          &ltc_event_}) {
+          &ltc_event_, &device_set_event_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);
@@ -3756,6 +3659,7 @@ void EngineControlServer::tick() {
     follow_latency();
     follow_reported_latency();
     if (ltc_) ltc_->follow(steady_ms_now());
+    if (device_set_) device_set_->follow(steady_ms_now());
     if (loop_preview_) {
         loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
     }

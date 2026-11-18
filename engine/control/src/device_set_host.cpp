@@ -27,7 +27,9 @@ bool DeviceSetHost::open(const InterfaceMap& map, uint32_t rate, uint32_t max_pe
         return false;
     }
     map_ = map;
+    rate_ = rate;
     max_period_ = max_period;
+    servo_ = servo;
     backend::DeviceSetConfig config;
     config.client_name = "sonora";
     config.required_rate = rate;
@@ -44,6 +46,7 @@ bool DeviceSetHost::open(const InterfaceMap& map, uint32_t rate, uint32_t max_pe
         device_[s] = next++;
         config.followers.push_back({slots[s].unit_key});
         dc.follower_channels.push_back(slots[s].inputs);
+        dc.follower_out_channels.push_back(slots[s].outputs);
     }
     domain_ = std::make_unique<clock_domain::ClockDomain>(set_, dc);
     // Every buffer the audio thread touches, before the first callback can run.
@@ -118,8 +121,55 @@ void DeviceSetHost::process(const backend::AudioBlock& block) noexcept {
                                    n,
                                    block.frame_time,
                                    block.callback_ns};
-    session_.process(flat);
+    if (downstream_ != nullptr) {
+        downstream_->process(flat);
+    } else {
+        session_.process(flat);
+    }
+    for (uint32_t s = 0; s < slots.size(); ++s) {
+        const uint32_t dev = device_of(s);
+        if (dev == 0 || slots[s].outputs == 0) continue;
+        domain_->push_output(dev - 1, outputs_.data() + slots[s].first_output, slots[s].outputs, n);
+    }
     last_frame_.store(block.frame_time + n, std::memory_order_release);
+}
+
+bool DeviceSetHost::set_master(const std::string& master_key, std::string& error) {
+    if (!open_) {
+        error = "no interfaces are open";
+        return false;
+    }
+    if (session_.transport().state() == TransportState::Recording) {
+        error = "the clock master cannot change while a take records";
+        return false;
+    }
+    if (map_.find(master_key) == nullptr) {
+        error = "that interface is not open";
+        return false;
+    }
+    std::vector<backend::DeviceInfo> present = set_.enumerate();
+    const InterfaceMap previous = map_;
+    const InterfaceMap next(present, master_key);
+    if (next.empty() || next.interfaces()[next.master()].unit_key != master_key) {
+        error = "that interface is not present";
+        return false;
+    }
+    if (open(next, rate_, max_period_, servo_, error)) return true;
+    std::string again;
+    open(previous, rate_, max_period_, servo_, again);
+    return false;
+}
+
+void DeviceSetHost::apply_clocks(const std::vector<DeviceClock>& by_interface) {
+    if (!open_ || !domain_) return;
+    const auto& slots = map_.interfaces();
+    if (by_interface.size() != slots.size()) return;
+    const DeviceClock& master = by_interface[map_.master()];
+    for (uint32_t s = 0; s < slots.size(); ++s) {
+        const uint32_t dev = device_of(s);
+        if (dev == 0) continue;
+        domain_->set_shared_clock(dev - 1, shares_clock(master, by_interface[s]));
+    }
 }
 
 std::vector<DeviceLatency> DeviceSetHost::latencies(
