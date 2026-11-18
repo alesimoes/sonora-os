@@ -226,7 +226,9 @@ bool EditController::comp_new(int index, std::string& why) {
     return true;
 }
 
-bool EditController::consolidate_request(ConsolidateRequest& out, std::string& why) const {
+bool EditController::consolidate_request(std::vector<ConsolidateRequest>& out,
+                                         std::string& why) const {
+    out.clear();
     const TrackEdit* t = track(sel_.track);
     if (t == nullptr) {
         why = "select a track, and a region or a range on it, to consolidate";
@@ -248,25 +250,26 @@ bool EditController::consolidate_request(ConsolidateRequest& out, std::string& w
         end = r->end();
         name = r->name;
     } else if (sel_.has_range()) {
-        // One render is one engine job (a second is refused while it runs) and
-        // lands as its own edit, so several tracks could not be one undo step.
-        if (selected_tracks().size() > 1) {
-            why = "Consolidate renders one track at a time; the range covers " +
-                  std::to_string(selected_tracks().size()) + " tracks. Select one track. Nothing was consolidated.";
-            return false;
+        // Every selected track over one range: the engine renders them as one
+        // job and lands them as one undo step. A MIDI track refuses the whole.
+        for (const int i : selected_tracks()) {
+            const TrackEdit* on = track(i);
+            if (on == nullptr) continue;
+            if (on->kind == TrackKind::Midi) {
+                out.clear();
+                why = on->name + " is a MIDI track; there is no audio to consolidate. Nothing was "
+                                 "consolidated.";
+                return false;
+            }
+            out.push_back({on->id, on->active_playlist, sel_.start, sel_.end, std::string()});
         }
-        start = sel_.start;
-        end = sel_.end;
+        return !out.empty();
     } else {
         why = "select a region, or drag a range on \"" + t->name + "\", to consolidate. Nothing was "
               "consolidated.";
         return false;
     }
-    out.track = t->id;
-    out.playlist = t->active_playlist;
-    out.start = start;
-    out.end = end;
-    out.name = name;
+    out.push_back({t->id, t->active_playlist, start, end, name});
     return true;
 }
 

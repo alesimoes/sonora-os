@@ -66,9 +66,10 @@ void SessionModel::installCompingCommands(CommandRegistry& /*local*/, const Inst
     // request is the selection, the answer arrives as Consolidate events, so a
     // failure is a held notice and the new region arrives as an ordinary edit.
     simple("edit.consolidate", [this](const CommandContext&, Why& why) {
-        EditController::ConsolidateRequest req;
+        std::vector<EditController::ConsolidateRequest> req;
         if (!ctl_.consolidate_request(req, why)) return false;
-        return send_consolidate(send_command_, req, "the consolidated file", why);
+        return send_consolidate(send_command_, req, consolidate_batch_ && consolidate_batch_(),
+                                "the consolidated file", why);
     });
     simple("edit.duplicate",
            [this](const CommandContext&, Why& why) { return ctl_.duplicate(why); });

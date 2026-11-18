@@ -7,6 +7,7 @@
 #include <memory>
 #include <string>
 
+#include "consolidate_send.h"
 #include "edit_controller.h"
 #include "timeline_document.h"
 
@@ -226,12 +227,16 @@ int test_trim_on_several_tracks() {
 
 int test_consolidate_on_several_tracks() {
     Rig r;
-    EditController::ConsolidateRequest req;
+    std::vector<EditController::ConsolidateRequest> req;
     r.c.select_range(0, kBar, 2 * kBar, 1);
-    CHECK(r.c.consolidate_request(req, r.why) && req.start == kBar);
+    CHECK(r.c.consolidate_request(req, r.why) && req.size() == 1 && req[0].start == kBar);
+    // ADR-0288: every track of the range, sent as one batch; an engine
+    // without the capability keeps the one-track refusal.
     r.c.select_range(0, kBar, 2 * kBar, 3);
-    CHECK(!r.c.consolidate_request(req, r.why) && r.has("one track at a time") &&
-          r.has("Nothing was consolidated"));
+    CHECK(r.c.consolidate_request(req, r.why) && req.size() == 3);
+    const auto send = [](const QString&, const QString&) {};
+    CHECK(!send_consolidate(send, req, false, "the consolidated file", r.why) &&
+          r.has("one track at a time") && r.has("Nothing was consolidated"));
     return 0;
 }
 
