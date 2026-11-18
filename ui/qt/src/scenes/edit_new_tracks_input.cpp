@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The New Tracks dialog with the Input chooser open on its stereo row
-// (ADR-0262): the shared InputPicker lists the pairs and Auto.
+// (ADR-0274): the shared InputPicker lists the pairs and Auto.
 #include <QQuickItem>
 #include <QVariantList>
 #include <QVariantMap>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The New Tracks dialog's rows, combination by combination, in the real QML
-// with the shared InputPicker (ADR-0262): count x Mono/Stereo x Audio/Aux
+// with the shared InputPicker (ADR-0274): count x Mono/Stereo x Audio/Aux
 // Input x input (auto or picked) x output (device, bus, Main) x name, each
 // made and read back from the model; the picker opens from the Input column
 // and its pick lands in the created track's input; what cannot be made says
