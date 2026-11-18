@@ -1,0 +1,5 @@
+# engine/clock_domain, follower interfaces brought to the clock master's
+# period: ring, resampler, drift servo (ADR-0289 §2; plan
+# drivers.multi_interface §10). It reads the DeviceSet it is given.
+engine/clock_domain -> common/base
+engine/clock_domain -> contracts/backend

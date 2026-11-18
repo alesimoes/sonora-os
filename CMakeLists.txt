@@ -262,6 +262,8 @@ add_subdirectory(ui/tui)
 # of 2026-11-15), on drivers/ltc, which drivers/support adds; before
 # engine/control, which links it.
 add_subdirectory(engine/sync)
+# Follower interfaces brought to the master's clock (ADR-0289).
+add_subdirectory(engine/clock_domain)
 add_subdirectory(engine/control)
 # The audio.elastic job and its stretcher adapter (ADR-0136), on sonora_control.
 if(EXISTS ${CMAKE_SOURCE_DIR}/engine/elastic/CMakeLists.txt)
@@ -317,6 +319,7 @@ sonora_label_module_tests(engine/plugin_client plugin_client)
 sonora_label_module_tests(engine/editor_service control)
 sonora_label_module_tests(engine/control control)
 sonora_label_module_tests(engine/sync drivers)
+sonora_label_module_tests(engine/clock_domain core)
 sonora_label_module_tests(engine/app app)
 sonora_label_module_tests(drivers/support drivers)
 sonora_label_module_tests(drivers/jack drivers)
