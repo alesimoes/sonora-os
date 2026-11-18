@@ -284,7 +284,8 @@ void runs_both_directions_and_losses() {
     CHECK(set->buffer_frames() == kPeriod);
     CHECK(wait_for([&] { return master.periods.load() >= 40 && follower.periods.load() >= 40; }));
     CHECK(set->state(0) == DeviceState::Running && set->state(1) == DeviceState::Running);
-    CHECK(set->frames(1) >= 40ull * kPeriod);
+    // The count moves after the period ran: waited on, not read once.
+    CHECK(wait_for([&] { return set->frames(1) >= 40ull * kPeriod; }));
     CHECK(set->frames(5) == 0 && set->state(5) == DeviceState::Closed);
     CHECK(!master.wrong_input.load() && !follower.wrong_input.load());
     CHECK(wait_for([&] { return master_card.cycles.load() > 45 && follower_card.cycles.load() > 45; }));

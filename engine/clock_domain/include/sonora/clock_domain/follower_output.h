@@ -7,8 +7,8 @@
 // The master's audio thread push()es each period into an SPSC ring of
 // interleaved frames. The follower's thread render()s its period out of the
 // ring through a resampler running at the inverse of the input servo's ratio
-// (the same two clocks, the other way round), trimmed by a slow term on the
-// outstanding frames so the ring holds its centre. A follower pinned to the
+// (the same two clocks, the other way round), which holds the ring where it
+// settled as long as the input holds its own. A follower pinned to the
 // master's clock (ADR-0125) runs at exactly 1: a copy, bit for bit.
 //
 // The stream's latency is the input's (same prefill, same resampler), so

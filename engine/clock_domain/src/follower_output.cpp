@@ -10,15 +10,13 @@
 namespace sonora::clock_domain {
 
 namespace {
-// The input servo already follows the drift; this term only holds the
-// ring's mean where it settled. 1e-6 per frame of error, at 256-frame
-// periods, is a time constant of about 4 000 periods: far below what an ear
-// hears as pitch, far above the mean's 64-period smoothing, so the loop
-// cannot ring.
-constexpr double kTrimPerFrame = 1e-6;
-constexpr double kMaxTrim = 100e-6;
+// No servo of its own: the input's ratio is held to the two clocks' true
+// ratio by the input's ring (its mean fill never moves), so the inverse of
+// it keeps this ring where it settled to within what the input's fill
+// wanders. A trim on this ring's own fill was tried and walked the delay by
+// frames: the callback phase makes that fill a poor measure.
 constexpr double kMeanWeight = 1.0 / 64.0;
-// Input ratio bound (servo) plus the trim, with room to spare.
+// The input servo's bound, with room to spare.
 constexpr double kMaxRatio = 1.01;
 // Renders after the input locks before the output's centre is taken: the
 // servo's last corrections and the mean's smoothing are over by then.
@@ -88,10 +86,7 @@ void FollowerOutput::steer() noexcept {
         return;
     }
     const double in = clock_.ratio();
-    const double base = in > 0.0 ? 1.0 / in : 1.0;
-    const double trim =
-        centred_ ? std::clamp((mean_error_ - centre_) * kTrimPerFrame, -kMaxTrim, kMaxTrim) : 0.0;
-    const double r = base * (1.0 + trim);
+    const double r = in > 0.0 ? 1.0 / in : 1.0;
     resampler_.set_ratio(r);
     ratio_.store(r, std::memory_order_release);
 }
@@ -104,8 +99,8 @@ void FollowerOutput::measure() noexcept {
     const double error = outstanding - static_cast<double>(latency_);
     mean_error_ += (error - mean_error_) * kMeanWeight;
     // Where the two callbacks fall against each other puts the mean anywhere
-    // within a period of the prefill; that offset is held from lock on, so
-    // the trim keeps the delay where it settled instead of walking it.
+    // within a period of the prefill; from lock on, a move off that is what
+    // a recentre puts back.
     const LockState state = clock_.lock_state();
     if (!centred_ && (state == LockState::Locked || state == LockState::Pinned) &&
         ++settling_ >= kSettlePeriods) {
