@@ -73,9 +73,10 @@ int test_walk_all_tracks() {
     std::vector<Frames> located;
     c.set_locator([&located](Frames f) { located.push_back(f); });
     std::string why;
+    c.select_tracks({0, 1, 2});
     c.set_insertion(0);
 
-    // No track selected: all of them look.
+    // Every track selected: all of them look.
     const Frames forward[] = {1000, 2000, 3000, 4000, 5000, 6000};
     for (const Frames f : forward) {
         CHECK(c.go_next_clip_boundary(why));

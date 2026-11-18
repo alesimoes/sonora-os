@@ -46,8 +46,8 @@ bool EditController::go_to_clip_boundary(bool forward, std::string& why) {
         why = "No further clip boundary";
         return false;
     }
-    // No track is selected on purpose: "all tracks when none" must hold on
-    // the next press too.
+    // The track selection is left as it is: moving the cursor must not narrow
+    // the tracks the next press looks at.
     locate_to(*edge);
     return true;
 }
