@@ -6,6 +6,7 @@
 // means (BACKLOG: keymap strtod under de_DE).
 
 #include "sonora/keymap.h"
+#include "sonora/key_sequence.h"
 
 #include "sonora/json/json.h"
 
@@ -727,7 +728,11 @@ bool KeyMap::load_string(const std::string& text, const std::string& origin,
         b.line = line;
 
         std::string why;
-        if (!parse_chord(spec, b.chord, why)) {
+        // A space makes the key a chord sequence (ADR-0295, key_sequence.cpp).
+        SequenceBinding seq;
+        const bool is_sequence = is_sequence_spec(spec);
+        if (is_sequence ? !parse_sequence(spec, seq.steps, why)
+                        : !parse_chord(spec, b.chord, why)) {
             error = at(origin, line) + "key \"" + spec + "\": " + why;
             return false;
         }
@@ -880,6 +885,17 @@ bool KeyMap::load_string(const std::string& text, const std::string& origin,
             b.ctx.target = static_cast<int>(target - 1);
         }
 
+        if (is_sequence) {
+            if (!check_sequence_argument(seq.steps, *cmd, has_argument, why)) {
+                error = at(origin, line) + "key \"" + spec + "\": " + why;
+                return false;
+            }
+            b.chord = seq.steps.front();
+            seq.binding = std::move(b);
+            map.sequences_.push_back(std::move(seq));
+            continue;
+        }
+
         for (const auto& existing : map.bindings_) {
             if (existing.chord == b.chord) {
                 error = at(origin, line) + "key \"" + spec +
@@ -892,6 +908,7 @@ bool KeyMap::load_string(const std::string& text, const std::string& origin,
         map.bindings_.push_back(std::move(b));
     }
 
+    if (!check_sequence_conflicts(map.bindings_, map.sequences_, origin, error)) return false;
     out = std::move(map);
     return true;
 }

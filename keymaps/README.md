@@ -60,6 +60,27 @@ The modifiers are written in the Windows/Linux spelling throughout:
 uses `cmd`, because Logic is a Mac application and that is what its
 documentation says.
 
+### Key sequences (ADR-0295)
+
+A key may be a sequence of chords separated by exactly one space:
+
+```json
+"numpad_period <digits> numpad_period": { "command": "marker.recall" }
+```
+
+`<digits>` is the one placeholder. It takes one or more keypad digits
+(`numpad_0`..`numpad_9`, no modifier) and hands them, as typed ("007" stays
+"007"), to the command as its argument, so the command must take one and the
+binding gives no `argument` of its own. A sequence of fixed chords with no
+placeholder is allowed too. A sequence ends on its last chord; Escape cancels
+it, and any other chord cancels it and is then handled as an ordinary key.
+There is no timeout.
+
+These are load errors, with file, line, key and reason: a single-chord key
+that is also the first chord of a sequence; two identical sequences; one
+sequence that starts another; `<digits>` first, last, twice, or followed by
+a keypad digit; a placeholder on a command without an argument.
+
 ## Loading fails loudly
 
 A profile that names a command the engine has never heard of, misspells a key,

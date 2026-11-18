@@ -693,7 +693,10 @@ void domains() {
                                id == "comp.toggle_lanes" || id == "comp.toggle_quick_swipe" ||
                                id == "app.save_as_template" || id == "app.new_from_template" ||
                                id == "session.import_audio" || id == "track.toggle_record_safe" ||
-                               id == "session.key" || id == "pitch.edit";
+                               id == "session.key" || id == "pitch.edit" ||
+                               id == "marker.recall" ||
+                               id == "edit.cursor_next_clip_boundary" ||
+                               id == "edit.cursor_prev_clip_boundary";
         if (interface != (spec.domain == CommandDomain::Interface)) {
             std::fprintf(stderr, "FAIL %s is in the wrong domain\n", spec.id);
             ++failures;
