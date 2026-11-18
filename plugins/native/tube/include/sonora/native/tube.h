@@ -63,6 +63,11 @@ namespace sonora::native {
 
 std::unique_ptr<Processor> make_tube();
 
+// The analytic response the editor draws: the static transfer curve and the
+// harmonics 2 to 8, from the triode stage's device law and circuit
+// (response.h, ADR-0272).
+const ResponseModel* tube_response() noexcept;
+
 namespace tube {
 enum : std::uint32_t {
     kBypass = 0,

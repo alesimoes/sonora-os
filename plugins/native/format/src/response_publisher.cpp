@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/native/format/response_publisher.h"
 
+#include <cmath>
 #include <cstring>
 
 #include "sonora/native/response_curves.h"
@@ -39,13 +40,16 @@ int32_t ResponsePublisher::publish(std::int32_t band) noexcept {
     if (model == nullptr || block_ == nullptr) return plugin::kResponseNone;
     for (std::uint32_t i = 0; i < count_; ++i) now_[i] = bridge_.value(i);
     // Bitwise, so a value that went NaN and back still counts as a change.
-    const bool same = published_ && band == last_band_ &&
+    const float loaded = host_tempo_.load(std::memory_order_relaxed);
+    const float tempo = model->follows_host_tempo() ? loaded : 0.0f;
+    const bool same = published_ && band == last_band_ && std::memcmp(&tempo, &last_tempo_, sizeof tempo) == 0 &&
                       std::memcmp(now_.get(), last_.get(), sizeof(float) * count_) == 0;
     if (same) return plugin::kResponseUnchanged;
-    const ParamSnapshot snap{now_.get(), count_};
+    const ParamSnapshot snap{now_.get(), count_, std::isfinite(tempo) && tempo > 0.0f ? double(tempo) : 0.0};
     if (!publish_response(*model, snap, sample_rate_, band, *writer_)) return plugin::kResponseNone;
     std::memcpy(last_.get(), now_.get(), sizeof(float) * count_);
     last_band_ = band;
+    last_tempo_ = tempo;
     published_ = true;
     return plugin::kResponsePublished;
 }

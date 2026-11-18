@@ -285,6 +285,7 @@ protected:
             transport.tempo_valid = true;
         }
 #endif
+        response_.set_host_tempo(transport.tempo_valid ? transport.tempo_bpm : 0.0);
 #if SONORA_SIDECHAIN_CHANNELS > 0
         bridge_.run(inputs, outputs, inputs + SONORA_CHANNELS, frames, transport);
 #else

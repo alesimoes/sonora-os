@@ -37,6 +37,11 @@ namespace sonora::native {
 
 std::unique_ptr<Processor> make_transformer();
 
+// The analytic response the editor draws: the static transfer curve and the
+// harmonics 2 to 8 of a 60 Hz sine, from the core the processor runs
+// (response.h, ADR-0272).
+const ResponseModel* transformer_response() noexcept;
+
 namespace transformer {
 enum : std::uint32_t {
     kBypass = 0,

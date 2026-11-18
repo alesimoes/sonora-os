@@ -43,6 +43,11 @@ namespace sonora::native {
 
 std::unique_ptr<Processor> make_tape();
 
+// The analytic response the editor draws: the static transfer curve and the
+// harmonics 2 to 8 of a 1 kHz sine, from the hysteresis the processor runs
+// (response.h, ADR-0272).
+const ResponseModel* tape_response() noexcept;
+
 namespace tape {
 enum : std::uint32_t {
     kBypass = 0,
@@ -58,6 +63,10 @@ enum : std::uint32_t {
     kParamCount,
 };
 constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
+// The field per unit of input after drive, in units of the model's a: 0 dBFS
+// at 0 dB drive reaches H = 2 a, where the Langevin curve is 20 % under
+// its tangent. Shared with the analytic response (tape_response.cpp).
+constexpr double kFieldScale = 2.0;
 // Frequencies of the two motion sines (Hz).
 constexpr double kWowHz = 0.6;
 constexpr double kFlutterHz = 9.0;

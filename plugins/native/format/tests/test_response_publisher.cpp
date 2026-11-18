@@ -135,6 +135,57 @@ void param_change_publishes() {
     // A new rate redraws even with the same values.
     pub.set_sample_rate(44100.0);
     CHECK(kHook(&pub, 0) == plugin::kResponsePublished);
+
+    // A tempo the model ignores redraws nothing.
+    pub.set_host_tempo(140.0);
+    CHECK(kHook(&pub, 0) == plugin::kResponseUnchanged);
+}
+
+// A model that follows the transport's tempo: it is handed the tempo, and
+// redraws when it moves (and not when it stays).
+class TempoEcho final : public ResponseModel {
+public:
+    ResponseKind kind() const noexcept override { return ResponseKind::Frequency; }
+    bool follows_host_tempo() const noexcept override { return true; }
+    void frequency(const ParamSnapshot& p, double, const float*, float* db, std::uint32_t n, int) const noexcept override {
+        for (std::uint32_t i = 0; i < n; ++i) db[i] = static_cast<float>(p.host_tempo_bpm);
+    }
+};
+
+class TempoToy final : public ProcessorBase {
+public:
+    TempoToy() : ProcessorBase(kDesc) {}
+    const ResponseModel* response() const noexcept override { return &model_; }
+
+protected:
+    bool on_prepare() override { return true; }
+    void on_reset() noexcept override {}
+    void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
+                std::uint32_t frames) noexcept override {
+        for (std::uint32_t c = 0; c < channels(); ++c)
+            for (std::uint32_t i = 0; i < frames; ++i) out[c][i] = in[c][i];
+    }
+
+private:
+    TempoEcho model_;
+};
+
+void host_tempo_reaches_the_model() {
+    Bridge bridge(std::make_unique<TempoToy>(), 2);
+    auto block = std::make_unique<plugin::TelemetryBlock>();
+    ResponsePublisher pub(bridge);
+    pub.set_block(block.get());
+    pub.set_sample_rate(48000.0);
+    plugin::TelemetrySnapshot s;
+    CHECK(kHook(&pub, -1) == plugin::kResponsePublished);
+    CHECK(block->read(s) && s.curves[0][0] == 0.0f);  // no host tempo: 0
+    pub.set_host_tempo(96.0);
+    CHECK(kHook(&pub, -1) == plugin::kResponsePublished);
+    CHECK(block->read(s) && s.curves[0][0] == 96.0f);
+    CHECK(kHook(&pub, -1) == plugin::kResponseUnchanged);
+    pub.set_host_tempo(0.0);  // the host stopped giving one
+    CHECK(kHook(&pub, -1) == plugin::kResponsePublished);
+    CHECK(block->read(s) && s.curves[0][0] == 0.0f);
 }
 
 void no_model_no_hook() {

@@ -9,6 +9,7 @@
 // registers hook() with the host.
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 
@@ -35,6 +36,11 @@ public:
     // The rate the frequency curves are drawn at. Not while publish() may run.
     void set_sample_rate(double rate) noexcept;
 
+    // The host transport's tempo (0: none), as the audio callback sees it;
+    // the delay's graph follows it when tempo sync is on. A relaxed atomic
+    // store, so the audio thread may call it every block.
+    void set_host_tempo(double bpm) noexcept { host_tempo_.store(static_cast<float>(bpm), std::memory_order_relaxed); }
+
     // True when there is a model and a block, i.e. worth registering.
     bool active() const noexcept;
     // The host's control thread (one caller at a time); see response_hook.h.
@@ -56,6 +62,8 @@ private:
     std::unique_ptr<Telemetry> writer_;
     void* block_ = nullptr;
     double sample_rate_ = 48000.0;
+    std::atomic<float> host_tempo_{0.0f};
+    float last_tempo_ = 0.0f;
     std::int32_t last_band_ = -1;
     bool published_ = false;
 };
