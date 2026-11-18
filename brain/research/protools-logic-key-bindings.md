@@ -489,7 +489,14 @@ Commands Keyboard Focus should also be able to express "T, then P".
    all. (`ctrl+7` rescues the Smart Tool specifically; the Snap-to-Grid pairs
    have no single-chord form in the guide.)
 
-2. **No two-step or prefix chords.** Logic's `T` then `P`. Pro Tools' Memory
+2. **Done for memory-location recall (ADR-0295, `ui.editing.navigation_keys`).**
+   Chord sequences now exist in the schema, and `protools.json` binds recall by
+   number as `numpad_period <digits> numpad_period` to `marker.recall`
+   (`"verified": false`). Still unbound: the Window Configuration keys
+   (Period + number + `*` stores; `*` is Record Toggle in Transport mode, so the
+   store sequence cannot be bound without a mode decision; Period + number + `+`
+   recalls the previous memory location), and Logic's `T` then `P`. Those are a
+   separate item. The original problem: Pro Tools' Memory
    Location and Window Configuration keypad sequences, e.g. "New/Replace
    Windows Configuration at Number — Period (.) + Window Configuration number
    (1-99) + Asterisk (*)" and "Go to Previous Memory Location — Period (.) +
