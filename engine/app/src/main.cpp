@@ -1290,12 +1290,16 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     }
     control.state_memory = state->writable_data();
     control.state_memory_bytes = state->bytes();
-    // The plugin host beside this binary, as the image installs it; without
-    // one the engine still records and plays, every insert shown faulted.
+    // The plugin host beside this binary (image, build tree) or in the
+    // package's lib/sonora (ADR-0290); without one the engine still records
+    // and plays, every insert shown faulted.
     if (control.plugin_host.empty()) {
-        const std::string dir = sonora::platform::executable_dir();
-        const std::string host = dir.empty() ? std::string() : dir + "/sonora-plugin-host";
-        if (!host.empty() && ::access(host.c_str(), X_OK) == 0) control.plugin_host = host;
+        for (const auto& host : sonora::plugin_host_candidates(sonora::platform::executable_dir())) {
+            if (::access(host.c_str(), X_OK) == 0) {
+                control.plugin_host = host;
+                break;
+            }
+        }
     }
     // The catalog cache (ADR-0012, amendment of 2026-10-19, change A and
     // Q2): resolved here and passed down; an empty --plugin-cache keeps

@@ -81,6 +81,10 @@ target_link_libraries(sonora-plugin-host PRIVATE sonora_plugin_sandbox sonora_vs
                       sonora_urid_map sonora_plugin_host_control sonora_plugin_probe_record PkgConfig::LILV)
 # sonora_host_telemetry_take (loader.h) must be visible to the plugin libraries.
 set_target_properties(sonora-plugin-host PROPERTIES ENABLE_EXPORTS ON)
+# A helper the engine starts, not a command: the desktop package keeps it
+# off PATH and the engine finds it at <exe>/../lib/sonora (ADR-0290). The
+# image stages its own copy beside the engine (tools/build-plugins.sh).
+install(TARGETS sonora-plugin-host RUNTIME DESTINATION lib/sonora)
 if(VST3SDK_INCLUDE_DIR)
   target_sources(sonora-plugin-host PRIVATE src/vst3_host.cpp src/vst3_host.h)
   target_include_directories(sonora-plugin-host SYSTEM PRIVATE ${VST3SDK_INCLUDE_DIR})

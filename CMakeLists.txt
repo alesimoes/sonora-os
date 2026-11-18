@@ -355,3 +355,6 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/tce/CMakeLists.txt)
   sonora_label_module_tests(ui/tce ui)
 endif()
+
+# The desktop .deb/.tgz (ADR-0290): only the full Linux build reaches here.
+include(${CMAKE_SOURCE_DIR}/cmake/SonoraPackaging.cmake)

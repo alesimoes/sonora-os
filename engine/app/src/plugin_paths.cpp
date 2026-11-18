@@ -15,6 +15,14 @@ std::string default_plugin_block_list(const std::string& config_dir) {
     return config_dir.empty() ? std::string() : config_dir + "/plugin-blocklist.json";
 }
 
+std::vector<std::string> plugin_host_candidates(const std::string& exe_dir) {
+    if (exe_dir.empty()) return {};
+    return {exe_dir + "/sonora-plugin-host",
+            (std::filesystem::path(exe_dir) / ".." / "lib" / "sonora" / "sonora-plugin-host")
+                .lexically_normal()
+                .string()};
+}
+
 std::string image_build_id(const std::string& os_release) {
     std::string build, image;
     std::istringstream in(os_release);
