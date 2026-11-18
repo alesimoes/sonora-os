@@ -31,6 +31,10 @@ add_executable(test_alsa_proc tests/test_alsa_proc.cpp)
 target_link_libraries(test_alsa_proc PRIVATE sonora_backend_alsa)
 add_test(NAME alsa_proc COMMAND test_alsa_proc)
 
+add_executable(test_alsa_holder tests/test_alsa_holder.cpp)
+target_link_libraries(test_alsa_holder PRIVATE sonora_backend_alsa)
+add_test(NAME alsa_holder COMMAND test_alsa_holder)
+
 # The backend and the conformance suite against the fake card.
 add_executable(test_alsa_backend tests/test_alsa_backend.cpp)
 target_include_directories(test_alsa_backend PRIVATE testing)

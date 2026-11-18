@@ -108,6 +108,9 @@ public:
     // second; never opens a stream another program holds.
     virtual std::vector<CardInfo> cards() = 0;
     virtual std::unique_ptr<Duplex> make_duplex() = 0;
+    // Text of a procfs file, empty when unreadable. Lets the open path name
+    // the program holding a busy card, and a fake answer for it in a test.
+    virtual std::string read_text(const std::string& /*path*/) { return {}; }
 };
 
 // libasound's System; nullptr in a build without libasound.

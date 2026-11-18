@@ -16,6 +16,7 @@
 
 #include "sonora/alsa_card.h"
 #include "sonora/alsa_device.h"
+#include "sonora/alsa_holder.h"
 #include "sonora/alsa_proc.h"
 
 namespace sonora::alsa {
@@ -86,6 +87,8 @@ uint8_t* first_frame(const snd_pcm_channel_area_t* areas, snd_pcm_uframes_t offs
 
 class AlsaDuplex final : public Duplex {
 public:
+    explicit AlsaDuplex(System& sys) : sys_(sys) {}
+
     bool open(const DuplexRequest& req, DuplexInfo& info, std::string& error) override {
         if (!configure(cap_, req.capture_pcm, SND_PCM_STREAM_CAPTURE, req.in_channels, req,
                        req.period_frames, error)) {
@@ -236,6 +239,10 @@ private:
             if (r == -EBUSY) {
                 error += " (another program holds the card, usually PipeWire; this backend"
                          " needs the card to itself)";
+                Holder h;
+                if (find_holder(sys_, name, dir == SND_PCM_STREAM_CAPTURE, h)) {
+                    error += holder_hint(h);
+                }
             }
             return false;
         }
@@ -304,6 +311,7 @@ private:
         return true;
     }
 
+    System& sys_;
     Stream cap_, play_;
     unsigned rate_ = 0;
     snd_pcm_uframes_t period_ = 0, buffer_ = 0, play_period_ = 0, play_buffer_ = 0;
@@ -369,7 +377,8 @@ public:
         return out;
     }
 
-    std::unique_ptr<Duplex> make_duplex() override { return std::make_unique<AlsaDuplex>(); }
+    std::unique_ptr<Duplex> make_duplex() override { return std::make_unique<AlsaDuplex>(*this); }
+    std::string read_text(const std::string& path) override { return read_file(path); }
 };
 
 }  // namespace
