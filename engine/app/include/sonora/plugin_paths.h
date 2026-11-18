@@ -51,4 +51,7 @@ std::vector<std::string> wine_server_wait_command(const char* path_env);
 // binary so /usr and /usr/local installs both work. Empty for empty dir.
 std::vector<std::string> plugin_host_candidates(const std::string& exe_dir);
 
+// The first candidate that is executable; empty when none is.
+std::string find_plugin_host(const std::string& exe_dir);
+
 }  // namespace sonora

@@ -5,6 +5,8 @@
 #include <sstream>
 #include <system_error>
 
+#include <unistd.h>
+
 namespace sonora {
 
 std::string default_plugin_cache(const std::string& cache_dir) {
@@ -21,6 +23,12 @@ std::vector<std::string> plugin_host_candidates(const std::string& exe_dir) {
             (std::filesystem::path(exe_dir) / ".." / "lib" / "sonora" / "sonora-plugin-host")
                 .lexically_normal()
                 .string()};
+}
+
+std::string find_plugin_host(const std::string& exe_dir) {
+    for (const auto& host : plugin_host_candidates(exe_dir))
+        if (::access(host.c_str(), X_OK) == 0) return host;
+    return {};
 }
 
 std::string image_build_id(const std::string& os_release) {
