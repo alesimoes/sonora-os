@@ -3076,9 +3076,9 @@ ADR-0011 "For the owner".
       dsp-engineer.
 - [ ] N2 slice 7: the mix bus processor (console-bus colour, bus
       compressor) on slices 2 to 6. dsp-engineer.
-- [ ] N2 slice 8: the tuner's DSP (YIN-family detection, PSOLA or phase
+- [x] N2 slice 8: the tuner's DSP (YIN-family detection, PSOLA or phase
       vocoder shifting, key and scale as parameters), evaluated on VocalSet
-      and vocadito (CC BY 4.0). dsp-engineer.
+      and vocadito (CC BY 4.0). dsp-engineer. Done: DSP in #383, #592, #734; follow-through in #993, #998; the listening run is the owner's (#1003).
 - [ ] N2 reverb follow-ups (slice 1 review): slow modulation of the line
       lengths against metallic ringing at long decays, measured as a
       spectral-flatness or modal-ringing figure first; an early-reflection
@@ -3227,8 +3227,8 @@ Harness follow-ups from the review of PR #725 (2026-11-13), for the coordinator'
 
 ## Follow-ups (chore 2026-11-15 evening)
 
-- [ ] native.ai_analysis.key_vst3: the VST3 build of the Sonora Tuner follows the session key (param ids, normalised values) (#845)
-- [ ] native.ai_analysis.key_seed: seed a newly inserted tuner from the session key (#845)
+- [x] native.ai_analysis.key_vst3: the VST3 build of the Sonora Tuner follows the session key (param ids, normalised values) (#845; done in #993)
+- [x] native.ai_analysis.key_seed: seed a newly inserted tuner from the session key (#845; done in #998)
 - [ ] native.ai_analysis.key_suggest: run `sonora-analyze key` on the selection and offer it in the Session Key dialog (#845)
 - [ ] ui: show the session key beside tempo/meter in the counter or transport (#845)
 - [ ] session.key sends whole SessionSettings: stale-snapshot overwrite, as tempo.edit does; send only the key (#845 review)
@@ -3358,4 +3358,65 @@ Open, from the PR bodies and reviews (the items stay `doing` until these close):
 - [ ] system.install.desktop_deb: `sonora` launcher `--backend` usage text (review of #979)
 - [ ] system.install.desktop_deb: confirm the release job of `desktop-packages.yml` has `contents: write` on the publish job only (the workflow top level is `contents: read`) (review of #979)
 - [ ] refactor (own PRs, never mixed with features): split `engine/app/src/main.cpp` (1471 lines), `engine/control/src/engine_control_server.cpp` (3756), `engine/core/src/session.cpp` (3412), `engine/control/src/plan_builder.cpp` (654) and `ui/qt/src/session_model.h` (1188) by domain
-- [ ] plugins.response-graphs slice D: multiband, saturator, modulation and delay editors show the live graphs, with screenshots (planning/plans/plugins.response-graphs.md; the host hook #939 and the insert-panel graphs #956 are on main)
+- [x] plugins.response-graphs slice D: multiband, saturator, modulation and delay editors show live graphs (#991); tape, tube, transformer and reverb graphs, delay host tempo, saturator tolerance (#1000)
+- [ ] plugins.response-graphs slice D2: the amp graph needs a contract first (#1000)
+
+## Follow-ups (chore 2026-11-18 evening)
+
+Merged since the last chore, each checked on origin/main:
+
+- [x] native.ai_analysis.key_vst3 (#993, ADR-0294) and key_seed (#998): the tuner follows and starts at the session key
+- [x] plugins.response-graphs slice D (#991, #1000); D2 (amp) is open above
+- [x] conformance: wait for the insert's running flag before the first parameter change (#995)
+- [x] plugins.host.editors follow-ups: PluginEditors over PluginHosting tests with the real host (#989 items 1-2); plugins.host.oop touch-count scenario through the server (#990); the open parts stay (display run, sandbox deny-list hardware)
+- [x] mixassist.reverb_delay.rest: already on main (#994); only the hardware listening run is left
+- [x] ui: New Tracks dialog re-land: per-row input chooser, sectioned outputs, inline refusals, keys (#1001)
+- [x] plugins.graph.benchmark (partial): hardware script fixed, honest xrun column (#1008); the laptop 18x4 and UMC1820 measurements are owner steps
+- [x] native.tuner: nothing implementable left (#1003); the hardware listening run is the owner's
+- [x] plan ui.comping.exit_test (#1005): machine scenario over the fake engine; the item stays `doing` until the signed human run
+
+Open, ui.editing.navigation_keys (ADR-0295; contract #1002, key sequences in the router #1006, clip boundaries and recall by number #1007): code is merged but the keys are not bound until slice U3 (PR in flight); not ticked.
+
+- [ ] ui.editing.navigation_keys: U3 binds the keypad recall and Tab / Ctrl+Tab in the key maps
+- [ ] ui.editing.navigation_keys: the transients half stays open
+
+Non-blocking, from the PR bodies and reviews:
+
+Plugins and graphs (#1000, #991):
+
+- [ ] tape model runs at standard quality while its default is 'off'
+- [ ] tube graph is valid only up to 1 V and is not marked in the UI (dashed or "approximate")
+- [ ] delay: float cast of a huge host tempo before the atomic store
+- [ ] delay: `host_tempo_` shares a cache line with another member
+- [ ] tape/transformer `transfer()`: the Langevin table is rebuilt per point; cache it
+- [ ] amp graph needs a contract (see D2)
+- [ ] `set_graph_band` is never called by the host: multiband and EQ band curves do not follow the selected band
+- [ ] multiband `linear_phase_lowpasses` has a 32 KB stack array
+- [ ] ADR-0147/0294: add the comment explaining the DPF offset
+- [ ] ADR-0128: a stale sentence about impulse responses
+- [ ] VST3 `OpenEditor` timing on heavy plugins (needs hardware)
+
+UI (#1001, #1006, #1007):
+
+- [ ] `InsertPanel.qml` (536 lines) and `NewTracksDialog.qml` (593) need splitting
+- [ ] `ChannelStrip.qml:68` warns "Unable to assign [undefined] to double"
+- [ ] keymaps/README Interface command list (U3 does it; skip if done)
+- [ ] ui.tui.key_sequences: TerminalView resolves with `KeyMap::resolve` and never feeds `SequenceMatcher`
+- [ ] an unrecognised key does not cancel an open sequence (`shell_model.cpp` eventFilter)
+- [ ] while a sequence is open, expire only non-sequence status text and re-show the pending text
+- [ ] cancel an open sequence on window focus loss or a modal
+- [ ] `test_shell_pending_sequence` also covers `setMap` and a Sent match
+- [ ] `shell_model.cpp` is 943 lines: split it
+- [ ] `marker.recall`: an overflowing argument wraps via `static_cast<int>`; check the range and refuse
+- [ ] tests for Tab with no track selected and `marker.recall` bad arguments
+- [ ] paste of large files is synchronous
+- [ ] 'NO DATA' state for the aux meter
+- [ ] native.ai_analysis.key_suggest for the session key needs a plan
+
+Tests and tools (#984, #1005):
+
+- [ ] isolate HOME in `tools/failed-take-quit.py` and `crash-recovery-kill.py`: the engine reads the owner's `~/.config/sonora/engine-settings.conf` (the leak #984 fixed in the fake_engine_* tests)
+- [ ] ui_comping_exit: hold the `edit.consolidate` no-range refusal via `setTrackRefusal` and turn the FINDING print at `test_comping_exit_scenario.cpp:296` into a CHECK
+- [ ] ui_comping_exit: Machine check rows 5.3 and 6.3 overclaim
+- [ ] ui_comping_exit: run `--repeat until-fail:3` and the held-notice removal experiment
+- [ ] ui_comping_exit: step 9 turns on when `comp.make_main` lands
