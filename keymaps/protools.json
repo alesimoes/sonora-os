@@ -120,6 +120,16 @@
     "ctrl+d": "edit.duplicate",
     "ctrl+e": "edit.separate_at_selection",
     "ctrl+h": "edit.heal_separation",
+    "tab": {
+      "command": "edit.cursor_next_clip_boundary",
+      "verified": false,
+      "comment": "Tab: move the edit cursor to the next clip start or end. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md. Tab to Transients is a separate, open item (ui.editing.tab_to_transient)."
+    },
+    "ctrl+tab": {
+      "command": "edit.cursor_prev_clip_boundary",
+      "verified": false,
+      "comment": "Ctrl+Tab: move the edit cursor to the previous clip start or end. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
     "ctrl+s": "app.save",
     "ctrl+shift+s": {
       "command": "app.save_as",
@@ -140,6 +150,11 @@
       "command": "marker.add",
       "verified": false,
       "comment": "New Memory Location, Enter on the numeric keypad. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "numpad_period <digits> numpad_period": {
+      "command": "marker.recall",
+      "verified": false,
+      "comment": "Go to Memory Location by number: keypad Period, the location's number on the keypad, Period again (the Memory Locations window's # column). Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md; the store sequence with * stays unbound (research note, section 4, item 2)."
     },
     "ctrl+alt+o": {
       "command": "window.loops",

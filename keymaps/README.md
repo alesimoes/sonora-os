@@ -259,7 +259,18 @@ stopped, it asks for the name in a dialog, rolling, it drops a named marker at
 the playhead at once) and `window.memory_locations`, the Memory Locations
 window (`ctrl+numpad_5` in `protools.json`, `"verified": false`). Both are on
 the Edit menu; `logic.json` binds neither until Logic's own keys are
-confirmed.
+confirmed. `marker.recall` takes the location's number as its argument, which
+a key sequence supplies: `numpad_period <digits> numpad_period` in
+`protools.json` (`"verified": false`). The digits are typed on the keypad and
+passed as written, "007" stays "007"; the number is the row of the Memory
+Locations window's "#" column, so a click and a key recall the same row. It has
+no Edit menu row, since the window recalls by click. Sequence grammar is under
+"Key sequences" above.
+`edit.cursor_next_clip_boundary` (`tab` in `protools.json`) and
+`edit.cursor_prev_clip_boundary` (`ctrl+tab`) move the edit cursor to the next or
+previous clip start or end on the selected tracks, nothing is edited or undone,
+and both are on the Edit menu as Next and Previous Clip Boundary. Both bindings
+are `"verified": false`; Tab to Transients is not built.
 `window.configurations`, `window.config_store` and `window.config_recall` are
 Window > Configuration (Logic: screensets): nine numbered slots of which of
 Edit and Mix is in front and which floating windows (Transport, Undo History,
@@ -267,10 +278,11 @@ Memory Locations, Latency) are open and where, kept per machine in
 `$XDG_CONFIG_HOME/sonora/window-layouts.json`, never in the session. The
 list is on the Setup menu; the other two take the slot as `argument`
 (`"argument": "2"`). No profile binds them: Pro Tools' keys are the
-Period + number + `*` keypad sequence (Avid's guide gives it for storing),
-a chord sequence this schema cannot spell (ADR-0004 does not ask
-for more than the workflow), and Logic's number keys are bound elsewhere
-here. Recalling an empty slot is refused and the reason is held in the list.
+Period + number + `*` keypad sequence, which Avid's guide gives for storing.
+That store sequence stays unbound on purpose: it is a separate item (the
+navigation work does not cover configurations), and `*` is Record Toggle in
+Transport mode, so binding it first needs a decision about that mode. Logic's
+number keys are bound elsewhere here. Recalling an empty slot is refused and the reason is held in the list.
 `edit.consolidate` (`alt+shift+3`, `ctrl+b` in Logic) sends the engine the selected
 region or range (`session.consolidate`, ADR-0031 §6.1) and the window holds the
 progress and any failure under it (ADR-0049 §5). A range over several tracks is
@@ -290,6 +302,7 @@ The window sends a command where its `CommandSpec::domain` says
 (`tool.*`, `zoom.*`, `edit.mode.*`, `focus.*`, `window.transport`,
 `window.undo_history`, `window.memory_locations`, `window.latency`,
 `window.preferences` (Setup > Preferences; no profile binds a key),
+`marker.recall`, `edit.cursor_next_clip_boundary`, `edit.cursor_prev_clip_boundary`,
 `window.configurations`, `window.config_store`, `window.config_recall`, `window.event_list`, `app.quit`,
 `app.save_as_template`, `app.new_from_template`, `session.import_audio`, `pitch.edit`) runs in the window
 and never reaches the engine, even if an engine lists it. The two template
