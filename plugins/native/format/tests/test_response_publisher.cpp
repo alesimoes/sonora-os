@@ -205,6 +205,7 @@ void no_model_no_hook() {
 int main() {
     param_change_publishes();
     no_model_no_hook();
+    host_tempo_reaches_the_model();
     if (failures == 0) std::printf("native_format_response: ok\n");
     return failures == 0 ? 0 : 1;
 }
