@@ -52,8 +52,10 @@ Verdict verdict(const BenchCounts& c, bool strict_time, double tolerance, bool s
 
 // "RESULT callbacks=... p50_us=... p99_us=... max_us=... budget_us=...
 // misses=... host_miss=... drops=... allocs=... lag=... align_err=...
-// comp=... verdict=PASS|FAIL reasons=...": one line, keys fixed, so a
-// script (and the smoke test) reads it.
+// comp=... verdict=PASS|FAIL reasons=... xruns=na overruns=na": one line,
+// keys fixed, so a script (and the smoke test) reads it. The bench has no
+// card, so the last two always read "na"; only the hardware script may put
+// a number there, from the control state (ADR-0293).
 std::string result_line(const BenchCounts& c, const Percentiles& p, const Verdict& v);
 
 }  // namespace sonora::bench
