@@ -4,6 +4,7 @@
 add_library(sonora_control STATIC
   src/automation_writer.cpp
   src/session_commands.cpp
+  src/group_arm.cpp
   src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
@@ -289,6 +290,11 @@ add_test(NAME loop_take_late COMMAND test_loop_take_late)
 add_executable(test_session_commands tests/test_session_commands.cpp)
 target_link_libraries(test_session_commands PRIVATE sonora_control)
 add_test(NAME session_commands COMMAND test_session_commands)
+
+add_executable(test_group_arm_overlap tests/test_group_arm_overlap.cpp)
+target_link_libraries(test_group_arm_overlap PRIVATE sonora_control)
+target_include_directories(test_group_arm_overlap PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+add_test(NAME group_arm_overlap COMMAND test_group_arm_overlap)
 
 add_executable(test_varispeed_control tests/test_varispeed_control.cpp)
 target_link_libraries(test_varispeed_control PRIVATE sonora_control)

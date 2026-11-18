@@ -646,9 +646,9 @@ struct RemoveFolder {
 // Mix and edit groups (ADR-0041). SetGroup makes the group `group` when no
 // group has that id (the id is then new, as a bus's is) and replaces its
 // name, members and settings when one does. Undoable, as a structure.
-// Refused: fewer than two members, a member that is not a track or is in
-// another group, no attribute, a name that is not UTF-8, more than
-// kMaxGroups groups.
+// Refused: fewer than two members, a member that is not a track or is
+// listed twice, no attribute, a name that is not UTF-8, more than
+// kMaxGroups groups. A member may be in other groups too (ADR-0287).
 struct SetGroup {
     Id group = 0;
     std::string name;

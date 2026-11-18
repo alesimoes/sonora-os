@@ -78,10 +78,14 @@ void EditController::click_track(int index, bool shift, bool ctrl) {
         select_tracks(std::move(run));
         return;
     }
-    // A group that links selection selects all its members (ADR-0041).
-    const Group* g = linking_group(*snapshot().edit, track(index)->id, kGroupSelection);
-    if (g != nullptr) {
-        select_tracks(group_positions(*snapshot().edit, *g));
+    // The groups that link selection select all their members, one hop
+    // (ADR-0041, ADR-0287).
+    const Id id = track(index)->id;
+    Group linked;
+    linked.members = group_peers(*snapshot().edit, id, kGroupSelection);
+    if (!linked.members.empty()) {
+        linked.members.push_back(id);
+        select_tracks(group_positions(*snapshot().edit, linked));
         return;
     }
     select_track(index);

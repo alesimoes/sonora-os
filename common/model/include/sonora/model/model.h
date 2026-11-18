@@ -760,9 +760,10 @@ inline constexpr std::uint8_t kGroupSelection = 16;
 inline constexpr std::uint8_t kGroupEdit = 32;
 inline constexpr std::uint8_t kGroupAllAttributes = 63;
 
-// A set of tracks that share the attributes in `attrs`. A track is in at
-// most one group. Structure, so undoable; a group's effect on the faders is
-// never stored: it is a SetMix per member (groups.h).
+// A set of tracks that share the attributes in `attrs`. A track may be in
+// several groups (ADR-0287; groups.h says how they combine). Structure, so
+// undoable; a group's effect on the faders is never stored: it is a SetMix
+// per member (groups.h).
 struct Group {
     Id id = 0;
     std::string name;

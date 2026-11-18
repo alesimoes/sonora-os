@@ -309,7 +309,12 @@ namespace sonora::api {
 //   track.combine_stereo (one or two track ids) and track.split_mono (one
 //   id), and the capability "track.stereo_combine". No codec, window or
 //   session format change. A peer of 97 or lower is refused at Hello.
-constexpr uint32_t kProtocolVersion = 98;
+// 99 (ADR-0287, overlapping groups): a SetGroup may name a track that is in
+//   another group, and a move reaches the members of every group linking it.
+//   The encoding does not change, but a peer of 98 or lower would refuse such
+//   a SetGroup mid-session or expand a move to one group only, so it is
+//   refused at Hello.
+constexpr uint32_t kProtocolVersion = 99;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

@@ -1709,8 +1709,11 @@ std::string group_problem(const EditState& e, std::string& where) {
     }
     std::unordered_set<Id> tracks;
     for (const auto& t : e.tracks) tracks.insert(t->id);
+    // A track may be in several groups (ADR-0287); only one group may not
+    // name it twice.
     std::unordered_set<Id> taken;
     for (std::size_t g = 0; g < e.groups.size(); ++g) {
+        taken.clear();
         const Group& grp = e.groups[g];
         where = "[" + std::to_string(g) + "]";
         if (!valid_text(grp.name)) return "the name is not valid UTF-8";
@@ -1721,7 +1724,7 @@ std::string group_problem(const EditState& e, std::string& where) {
         for (const Id m : grp.members) {
             if (tracks.count(m) == 0) return "track " + std::to_string(m) + " does not exist";
             if (!taken.insert(m).second) {
-                return "track " + std::to_string(m) + " is in two groups";
+                return "track " + std::to_string(m) + " is listed twice";
             }
         }
     }

@@ -92,7 +92,12 @@ namespace sonora::model {
 //    any output, and the bus may carry "hardware_width": 1 (omitted when 2)
 //    and "implicit": true, only when it is a path. An older file opens as it
 //    did; one that holds either key, or an odd "hardware", is refused.
-constexpr std::int64_t kFormatVersion = 30;
+// 31 (ADR-0287, overlapping groups): a track may be a member of more than one
+//    group. Nothing else is written differently. A version 30 file opens as
+//    it did; one that names a track in two groups is refused, as a reader of
+//    that version would. A build of 30 or older refuses a version 31 file
+//    whole, so it never mis-applies an overlap it cannot read.
+constexpr std::int64_t kFormatVersion = 31;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

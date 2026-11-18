@@ -58,6 +58,7 @@ set(SONORA_MODEL_SOURCES
   src/session_file.cpp
   src/session_file_key.cpp
   src/session_file_paths.cpp
+  src/session_file_groups.cpp
   src/session_file_record_safe.cpp
   src/session_key.cpp
   src/session_template.cpp
@@ -183,6 +184,16 @@ target_link_libraries(test_model_groups PRIVATE sonora_model_audited)
 target_compile_definitions(test_model_groups PRIVATE
   SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME model_groups COMMAND test_model_groups)
+
+add_executable(test_model_groups_overlap tests/test_groups_overlap.cpp)
+target_link_libraries(test_model_groups_overlap PRIVATE sonora_model_audited)
+add_test(NAME model_groups_overlap COMMAND test_model_groups_overlap)
+
+add_executable(test_model_groups_overlap_file tests/test_groups_overlap_file.cpp)
+target_link_libraries(test_model_groups_overlap_file PRIVATE sonora_model_audited)
+target_compile_definitions(test_model_groups_overlap_file PRIVATE
+  SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+add_test(NAME model_groups_overlap_file COMMAND test_model_groups_overlap_file)
 
 # Clip gain: SetRegionGain, the source-frame gain line, codec and undo window.
 add_executable(test_model_clip_gain tests/test_clip_gain.cpp)
