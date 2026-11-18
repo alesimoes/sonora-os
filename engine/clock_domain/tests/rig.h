@@ -94,10 +94,12 @@ struct Options {
     Signal signal = sine_1k;
     bool shared_clock = false;
     std::size_t capture_frames = 0;
+    uint64_t unplug_at = UINT64_MAX;
 };
 
 inline sonora::backend::FakeDeviceSpec spec(const char* key, int64_t drift,
-                                            std::vector<uint32_t> jitter) {
+                                            std::vector<uint32_t> jitter,
+                                            uint64_t unplug_at = UINT64_MAX) {
     sonora::backend::FakeDeviceSpec s;
     s.info.id.unit_key = key;
     s.info.in_channels = 1;
@@ -105,13 +107,14 @@ inline sonora::backend::FakeDeviceSpec spec(const char* key, int64_t drift,
     s.info.sample_rate = kRate;
     s.drift_ppb = drift;
     s.jitter = std::move(jitter);
+    s.unplug_at = unplug_at;
     return s;
 }
 
 // Built on the heap so the references between the parts stay put.
 struct Rig {
     explicit Rig(const Options& o)
-        : set({spec("unit-a", 0, {}), spec("unit-b", o.drift_ppb, o.jitter)}, o.period),
+        : set({spec("unit-a", 0, {}), spec("unit-b", o.drift_ppb, o.jitter, o.unplug_at)}, o.period),
           domain(set, config(o)),
           signal(domain.follower(0).stream(), o.signal, o.period),
           master(domain, o.capture_frames) {

@@ -30,6 +30,11 @@ void FollowerRing::transfer(const backend::AudioBlock& block) noexcept {
         if (block.outputs[c] != nullptr) std::fill(block.outputs[c], block.outputs[c] + block.nframes, 0.0f);
     }
     if (started_ && block.frame_time > next_time_) fill_gap(block.frame_time - next_time_);
+    // The contract's counter never decreases; one that does is a device
+    // restart, and re-seating next_time_ without a word would hide it.
+    if (started_ && block.frame_time < next_time_) {
+        push_event(-static_cast<int64_t>(next_time_ - block.frame_time), RingEventKind::ClockReset);
+    }
     started_ = true;
     next_time_ = block.frame_time + block.nframes;
     if (block.nframes > max_period_) {
@@ -81,8 +86,8 @@ void FollowerRing::fill_gap(uint64_t frames) noexcept {
     }
 }
 
-void FollowerRing::push_event(int64_t frames) noexcept {
-    const RingEvent e{written_, frames};
+void FollowerRing::push_event(int64_t frames, RingEventKind kind) noexcept {
+    const RingEvent e{written_, frames, kind};
     if (events_.write(&e, 1) != 1) lost_events_.fetch_add(1, std::memory_order_acq_rel);
 }
 

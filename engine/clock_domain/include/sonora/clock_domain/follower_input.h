@@ -52,7 +52,10 @@ public:
 
     // The master's audio thread, once per period. `master_frame`: the
     // master's frame_time; `device_frames`: DeviceSet::frames() of this
-    // follower. After it, channel(c) holds nframes frames.
+    // follower. After it, channel(c) holds nframes frames. A period longer
+    // than max_period is refused: the whole buffer is silence, counted.
+    // A device_frames that stops (a stalled clock) or goes back (a restart)
+    // unlocks the servo and re-seats its reference when the clock runs on.
     void pull(uint64_t master_frame, uint64_t device_frames, uint32_t nframes) noexcept SONORA_RT;
     // The follower is gone: silence from now on, no more markers.
     void gone() noexcept SONORA_RT;
@@ -67,6 +70,8 @@ public:
     // Fill error in frames at the last period (positive: fuller than target).
     double fill_error() const noexcept { return error_.load(std::memory_order_acquire); }
     uint32_t underruns() const noexcept { return underruns_.load(std::memory_order_acquire); }
+    // Periods refused for being longer than max_period.
+    uint32_t oversize_periods() const noexcept { return oversize_.load(std::memory_order_acquire); }
     uint32_t overruns() const noexcept { return ring_.overruns(); }
     std::size_t ring_fill() const noexcept { return ring_.fill(); }
     std::size_t ring_capacity() const noexcept { return ring_.capacity_frames(); }
@@ -85,7 +90,12 @@ private:
     void drain_events(uint64_t master_frame) noexcept SONORA_RT;
     void feed(uint64_t master_frame, uint32_t frames) noexcept SONORA_RT;
     void recentre(uint64_t master_frame) noexcept SONORA_RT;
-    void servo(uint64_t device_frames) noexcept SONORA_RT;
+    void servo(uint64_t master_frame, uint64_t device_frames) noexcept SONORA_RT;
+    // False while the follower's clock is stalled; notes a rewind.
+    bool track_clock(uint64_t device_frames) noexcept SONORA_RT;
+    // After a stall the ring is empty: owe the silence that centres it.
+    void refill(uint64_t master_frame) noexcept SONORA_RT;
+    void silence() noexcept SONORA_RT;
     uint64_t to_master(uint64_t master_frame, uint64_t stream_index) const noexcept SONORA_RT;
     void mark(uint64_t master_frame, int64_t frames, DiscontinuityCause cause) noexcept SONORA_RT;
 
@@ -106,6 +116,18 @@ private:
     uint64_t silence_ = 0;          // frames of silence fed, prefill included
     uint64_t removed_ = 0;          // ring frames dropped by recentre()
     double period_start_ = 0.0;     // resampler position at the period's start
+    uint64_t start_whole_ = 0;      // the same, whole frames
+    double start_frac_ = 0.0;       // and its fraction
+    // The servo's error reference: the follower's clock at the first period
+    // (a device may start its count anywhere), and the offset a stall or a
+    // restart re-seated it by.
+    uint64_t origin_ = 0;
+    uint64_t last_device_ = 0;
+    bool clock_seen_ = false;
+    bool stalled_ = false;
+    bool reseat_ = false;
+    double offset_ = 0.0;
+    double last_error_ = 0.0;
     uint32_t latency_;
     bool pinned_ = false;
     bool gone_ = false;
@@ -115,6 +137,12 @@ private:
     std::atomic<double> error_{0.0};
     std::atomic<uint32_t> underruns_{0};
     std::atomic<uint32_t> lost_markers_{0};
+    std::atomic<uint32_t> oversize_{0};
+
+    // Read by the control thread while the master's audio thread writes.
+    static_assert(std::atomic<bool>::is_always_lock_free, "shared_ must not lock");
+    static_assert(std::atomic<uint32_t>::is_always_lock_free, "the counters must not lock");
+    static_assert(std::atomic<double>::is_always_lock_free, "ratio_ and error_ must not lock");
 };
 
 }  // namespace sonora::clock_domain

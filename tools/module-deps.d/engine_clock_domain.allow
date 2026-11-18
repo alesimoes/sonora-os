@@ -3,3 +3,4 @@
 # drivers.multi_interface §10). It reads the DeviceSet it is given.
 engine/clock_domain -> common/base
 engine/clock_domain -> contracts/backend
+engine/clock_domain -> common/dsp

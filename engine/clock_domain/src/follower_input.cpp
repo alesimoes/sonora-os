@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sonora/dsp/denormals.h"
+
 namespace sonora::clock_domain {
 
 namespace {
@@ -36,25 +38,38 @@ FollowerInput::FollowerInput(const FollowerConfig& config)
 }
 
 void FollowerInput::pull(uint64_t master_frame, uint64_t device_frames, uint32_t nframes) noexcept {
-    const uint32_t n = std::min(nframes, max_period_);
-    if (gone_) {
-        std::fill(out_.begin(), out_.end(), 0.0f);
-        return;
+    if (gone_) return silence();
+    if (nframes > max_period_) {
+        // out_ holds max_period frames; the session never runs a period
+        // longer (ClockDomain::arm_refusal), and one that slips through is
+        // silence rather than a read past the buffer.
+        oversize_.fetch_add(1, std::memory_order_acq_rel);
+        return silence();
     }
+    // The taps multiply device data, which may decay into subnormals; the
+    // master's callback is not ours to trust (S4 binds it), so FTZ/DAZ is
+    // set here and the caller's mode put back.
+    const sonora::dsp::DenormalGuard denormals;
     apply_clock_mode();
     period_start_ = resampler_.consumed();
+    start_whole_ = resampler_.consumed_whole();
+    start_frac_ = resampler_.consumed_fraction();
     drain_events(master_frame);
-    feed(master_frame, resampler_.input_needed(n));
-    resampler_.render(out_ptr_.data(), n);
+    feed(master_frame, resampler_.input_needed(nframes));
+    resampler_.render(out_ptr_.data(), nframes);
     recentre(master_frame);
-    servo(device_frames);
+    servo(master_frame, device_frames);
     state_.store(static_cast<uint32_t>(servo_.state()), std::memory_order_release);
+}
+
+void FollowerInput::silence() noexcept {
+    std::fill(out_.begin(), out_.end(), 0.0f);
 }
 
 void FollowerInput::gone() noexcept {
     gone_ = true;
     servo_.gone();
-    std::fill(out_.begin(), out_.end(), 0.0f);
+    silence();
     state_.store(static_cast<uint32_t>(LockState::Gone), std::memory_order_release);
 }
 
@@ -78,6 +93,12 @@ void FollowerInput::drain_events(uint64_t master_frame) noexcept {
         // Ring frame k reaches the stream after the silence fed and owed,
         // less the ring frames recentre() threw away.
         const uint64_t at = silence_ + pending_silence_ + e.ring_index - removed_;
+        if (e.kind == RingEventKind::ClockReset) {
+            mark(to_master(master_frame, at), 0, DiscontinuityCause::ClockReset);
+            reseat_ = true;
+            if (!pinned_) servo_.resync();
+            continue;
+        }
         mark(to_master(master_frame, at), e.frames,
              e.frames > 0 ? DiscontinuityCause::DeviceGap : DiscontinuityCause::RingOverrun);
     }
@@ -130,14 +151,63 @@ void FollowerInput::recentre(uint64_t master_frame) noexcept {
     mark(to_master(master_frame, at), -static_cast<int64_t>(dropped), DiscontinuityCause::Recentre);
 }
 
-void FollowerInput::servo(uint64_t device_frames) noexcept {
+bool FollowerInput::track_clock(uint64_t device_frames) noexcept {
+    if (!clock_seen_) {
+        clock_seen_ = true;
+        origin_ = device_frames;
+        last_device_ = device_frames;
+        return true;
+    }
+    const bool stalled = device_frames == last_device_;
+    if (device_frames < last_device_) {
+        reseat_ = true;
+        if (!pinned_) servo_.resync();
+    }
+    last_device_ = device_frames;
+    if (stalled && !stalled_) {
+        // Held, not chased: the error grows by a period each stalled period
+        // and the ratio would sit at its bound for minutes after.
+        stalled_ = true;
+        if (!pinned_) servo_.resync();
+    }
+    return !stalled;
+}
+
+void FollowerInput::refill(uint64_t master_frame) noexcept {
+    const std::size_t centre = ring_.capacity_frames() / 2;
+    const std::size_t fill = ring_.fill();
+    if (fill >= centre) return;
+    const uint64_t owe = centre - fill;
+    const uint64_t at = silence_ + pending_silence_ + ring_read_ - removed_;
+    pending_silence_ += owe;
+    mark(to_master(master_frame, at), static_cast<int64_t>(owe), DiscontinuityCause::RingUnderrun);
+}
+
+void FollowerInput::servo(uint64_t master_frame, uint64_t device_frames) noexcept {
+    if (!track_clock(device_frames)) return;
+    if (stalled_) {
+        stalled_ = false;
+        refill(master_frame);
+        reseat_ = true;
+    }
     // The follower's frames less the stream frames the resampler consumed:
-    // a pure rate error. Silence the master inserts and frames it drops move
-    // the stream and the clock apart by a marked, exact amount, and the
-    // servo must not take that back silently, so neither term appears.
-    // Both ends at the period's start: DeviceSet::frames() is the clock as
-    // the period began. kBefore: the resampler starts that far in.
-    const double error = static_cast<double>(device_frames) + SincResampler::kBefore - period_start_;
+    // a pure rate error. Both ends at the period's start: DeviceSet::frames()
+    // is the clock as the period began. kBefore: the resampler starts that
+    // far in. Whole frames in integers, so a clock near 2^40 keeps the
+    // fraction.
+    const int64_t whole = static_cast<int64_t>(device_frames - origin_) + SincResampler::kBefore -
+                          static_cast<int64_t>(start_whole_);
+    const double raw = static_cast<double>(whole) - start_frac_;
+    if (reseat_) {
+        // The reference goes back to where the error was before the clock
+        // broke. Silence owed by refill() needs no term: each frame of it
+        // stands in for a ring frame the ring then keeps, so it moves the
+        // fill and not the error.
+        reseat_ = false;
+        offset_ = raw - last_error_;
+    }
+    const double error = raw - offset_;
+    last_error_ = error;
     error_.store(error, std::memory_order_release);
     if (pinned_) return;
     resampler_.set_ratio(servo_.update(error));

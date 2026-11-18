@@ -21,9 +21,14 @@ namespace sonora::clock_domain {
 
 // What the writer tells the reader about a hole: the ring index (frames the
 // writer had put in the ring before it) and the frames, + filled, - dropped.
+// A clock reset carries how far the counter went back; the ring's frames
+// around it are continuous.
+enum class RingEventKind : uint32_t { Hole = 0, ClockReset = 1 };
+
 struct RingEvent {
     uint64_t ring_index;
     int64_t frames;
+    RingEventKind kind;
 };
 
 class FollowerRing final : public backend::DeviceStream {
@@ -54,7 +59,7 @@ private:
     // Writes whole frames; the rest is counted as an overrun.
     void write_frames(const float* interleaved, std::size_t frames) noexcept SONORA_RT;
     void fill_gap(uint64_t frames) noexcept SONORA_RT;
-    void push_event(int64_t frames) noexcept SONORA_RT;
+    void push_event(int64_t frames, RingEventKind kind = RingEventKind::Hole) noexcept SONORA_RT;
 
     const uint32_t channels_;
     const uint32_t max_period_;
@@ -69,6 +74,10 @@ private:
     std::atomic<uint64_t> dropped_{0};
     std::atomic<uint32_t> overruns_{0};
     std::atomic<uint32_t> lost_events_{0};
+
+    // Read by the master's thread while the follower's writes them.
+    static_assert(std::atomic<uint64_t>::is_always_lock_free, "dropped_ must not lock");
+    static_assert(std::atomic<uint32_t>::is_always_lock_free, "the counters must not lock");
 };
 
 }  // namespace sonora::clock_domain

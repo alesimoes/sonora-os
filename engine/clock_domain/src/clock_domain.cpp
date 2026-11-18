@@ -4,7 +4,7 @@
 namespace sonora::clock_domain {
 
 ClockDomain::ClockDomain(const backend::DeviceSet& devices, const ClockDomainConfig& config)
-    : devices_(devices) {
+    : devices_(devices), max_period_(config.max_period) {
     for (const uint32_t channels : config.follower_channels) {
         FollowerConfig fc;
         fc.channels = channels;
@@ -43,7 +43,16 @@ void ClockDomain::set_shared_clock(uint32_t follower, bool shared) noexcept {
     if (follower < followers_.size()) followers_[follower]->set_shared_clock(shared);
 }
 
+std::string ClockDomain::open_refusal() const {
+    const uint32_t period = devices_.buffer_frames();
+    if (period <= max_period_) return {};
+    return "cannot run the interfaces: the clock master's period of " + std::to_string(period) +
+           " frames is longer than the " + std::to_string(max_period_) + " the clock domain was built for";
+}
+
 std::string ClockDomain::arm_refusal() const {
+    std::string why = open_refusal();
+    if (!why.empty()) return why;
     for (std::size_t k = 0; k < followers_.size(); ++k) {
         const LockState s = followers_[k]->lock_state();
         if (s == LockState::Locked || s == LockState::Pinned) continue;
