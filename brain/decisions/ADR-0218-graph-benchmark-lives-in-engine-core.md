@@ -53,6 +53,17 @@ kernel is an assumption until the researcher runs `--strict-time` on both;
 record the p99 and the plugin classes used. The in-tree plugin mix chosen
 for "4 plugins" (EQ, compressor, delay, reverb) is a default.
 
+## Closure (run sheet, 2026-11-18)
+
+The measurements are not in yet. The runbook is
+`brain/research/graph-bench-run-sheet.md`: laptop 18 x 4 at q128 with
+`--strict-time`, then the UMC1820 + RT kernel rerun (OS packaging). Until a
+run is recorded here, "18 x 4 at q128 fits" on either machine stays an
+assumption. Results go in the PR that runs them, and the verdict and commit
+are added to this section. `tools/plugin-bench-hw.sh` cannot yet perform the
+hardware pass (it passes flags the bench does not accept and no `--host` or
+`--chain`); the sheet records that and says to run the commands by hand.
+
 ## Alternatives rejected
 - Gate CI on the callback time: flakes on a shared runner, violates
   testing-and-flakes.
