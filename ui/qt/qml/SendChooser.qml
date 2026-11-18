@@ -66,8 +66,16 @@ Item {
                 readonly property string sectionName: modelData.section === "output" ? "Hardware outputs"
                                                       : modelData.section === "bus" ? "Buses"
                                                       : modelData.section === "main" ? "Main" : ""
+                // With two or more interfaces the hardware outputs are headed by
+                // the interface that owns them (numbers only).
+                readonly property string ifaceName: typeof interfaces !== "undefined" && modelData.hw >= 0
+                    && interfaces.multiple ? interfaces.outputInterface(modelData.hw) : ""
+                readonly property string prevIface: typeof interfaces !== "undefined" && index > 0
+                    && list.model[index - 1].hw >= 0 && interfaces.multiple
+                    ? interfaces.outputInterface(list.model[index - 1].hw) : ""
                 readonly property bool headed: sectionName.length > 0
-                    && (index === 0 || list.model[index - 1].section !== modelData.section)
+                    && (index === 0 || list.model[index - 1].section !== modelData.section
+                        || (modelData.hw >= 0 && ifaceName !== prevIface))
                 readonly property int headH: headed ? 20 : 0
                 height: headH + (modelData.refusal.length === 0 ? 20 : 34)
                 radius: Theme.radiusSmall
@@ -76,7 +84,7 @@ Item {
                     visible: parent.headed
                     objectName: "sendSection" + modelData.section
                     x: Theme.space2; y: 4
-                    text: parent.sectionName.toUpperCase()
+                    text: (parent.sectionName + (parent.ifaceName.length > 0 ? " \u00b7 " + parent.ifaceName : "")).toUpperCase()
                     color: Theme.textTertiary
                     font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
                 }

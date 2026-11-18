@@ -68,9 +68,13 @@ Item {
             objectName: strip.isBus ? "masterDelay" : "delay" + strip.track
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
             height: 12
-            text: strip.insertInfo !== null ? strip.insertInfo.latencyText : ""
+            width: Math.min(implicitWidth, parent.width)
+            elide: Text.ElideRight
+            // Frames and milliseconds; the words, with the session's alignment, on hover.
+            text: strip.insertInfo !== null ? strip.insertInfo.pdcText : ""
             color: strip.insertInfo !== null && strip.insertInfo.latency > 0 ? Theme.textSecondary : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
+            Hint { text: strip.insertInfo !== null ? strip.insertInfo.pdcNote : "" }
         }
         // Touches the strip's plug-in host lost; absent while none were.
         Text {

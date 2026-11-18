@@ -274,6 +274,29 @@ Rectangle {
         }
     }
 
+    // --- the Interfaces panel (Setup > Interfaces…): two or more audio interfaces ---
+    Loader {
+        id: interfacesLoader
+        objectName: "interfacesLoader"
+        x: root.width - width - Theme.space6
+        y: body.y + Theme.space6
+        z: 8
+        active: typeof interfaces !== "undefined"
+        sourceComponent: InterfacesPanel {
+            objectName: "interfacesPanel"
+            ifaces: interfaces
+            mover: interfacesLoader
+        }
+    }
+    // The missing-interface dialog and the lost-interface banners.
+    Loader {
+        objectName: "interfacesNoticesLoader"
+        anchors.fill: parent
+        z: 60
+        active: typeof interfaces !== "undefined"
+        sourceComponent: InterfacesNotices { ifaces: interfaces }
+    }
+
     // --- the Bounce window (File > Bounce Mix…), floating over either window ---
     Loader {
         id: bounceLoader
@@ -2107,6 +2130,19 @@ Rectangle {
                 onClicked: {
                     setupMenu.visible = false
                     syncLoader.item.sync.toggleOpen()
+                }
+            }
+            SButton {
+                objectName: "setupInterfaces"
+                width: setupColumn.width
+                implicitHeight: 26
+                bold: false
+                fontPx: Theme.textBody
+                text: "Interfaces…"
+                visible: interfacesLoader.active
+                onClicked: {
+                    setupMenu.visible = false
+                    interfacesLoader.item.ifaces.toggleOpen()
                 }
             }
             SButton {
