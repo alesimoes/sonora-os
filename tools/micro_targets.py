@@ -48,6 +48,12 @@ SCRIPT_TESTS = (
       "tools/test-install-script.sh", "tools/test-launcher-limits.sh",
       "tools/run-sonora.sh"),
      ("packaging_test-install-script", "packaging_test-launcher-limits")),
+    # The profiles are data no target owns; these tests load them through
+    # SONORA_KEYMAP_DIR (ui/keymap and ui/qt CMakeLists), so a keymaps-only
+    # change must still run them rather than reach main unchecked.
+    (("keymaps/",),
+     ("keymap", "keymap_coverage", "keymap_sequences", "ui_keys",
+      "ui_keymaps")),
 )
 
 

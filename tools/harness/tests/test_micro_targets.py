@@ -110,6 +110,15 @@ class Plan(unittest.TestCase):
             self.assertEqual(p["_named"], ["packaging_test-install-script",
                                            "packaging_test-launcher-limits"])
 
+    def test_keymaps_only_change_selects_the_keymap_tests(self):
+        for f in ("keymaps/protools.json", "keymaps/logic.json"):
+            p = mt.plan([f], TARGETS)
+            self.assertEqual(p["scope"], "targets", f)
+            self.assertEqual(p["_named"], ["keymap", "keymap_coverage",
+                                           "keymap_sequences", "ui_keymaps",
+                                           "ui_keys"])
+            self.assertNotIn("no target", p["why"][f])
+
     def test_other_tools_scripts_still_build_nothing(self):
         scope, names = self.names(["tools/test-other.sh"])
         self.assertEqual((scope, names), ("none", []))
