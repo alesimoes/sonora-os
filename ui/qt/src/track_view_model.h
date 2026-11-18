@@ -11,12 +11,14 @@
 // not on screen cannot show them. The refusal is held until dismissed.
 #pragma once
 
+#include <QList>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <vector>
 
 #include "sonora/command.h"
 #include "track_row_geometry.h"
@@ -66,11 +68,16 @@ public:
     bool hide(int index, std::string& why);
     bool show(int index);
     bool showAll(std::string& why);
+    // Shows `keep` and hides every other track (Pro Tools' Show Only). Tracks
+    // only: buses and aux keep their state. An armed track stays visible;
+    // `armed_kept` names them so the operator is told, not left guessing.
+    bool showOnly(const std::vector<int>& keep, std::string& armed_kept);
 
     // For the window: the same, with a refusal held in `notice`.
     Q_INVOKABLE bool setHeightHeld(int index, const QString& preset);
     Q_INVOKABLE bool setHiddenHeld(int index, bool hidden);
     Q_INVOKABLE bool showAllHeld();
+    Q_INVOKABLE bool showOnlyHeld(const QList<int>& keep);
     Q_INVOKABLE void dismissNotice();
     // False for a name other than io, inserts, sends or fader: refused, not guessed.
     Q_INVOKABLE bool toggleHeaderView(const QString& name);

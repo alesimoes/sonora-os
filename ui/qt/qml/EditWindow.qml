@@ -38,6 +38,9 @@ Item {
     signal trackMenuRequested(real x, real y)
     // A track's playlist selector was clicked: the window draws its menu.
     signal playlistMenuRequested(int track, real x, real y)
+    // A group chip in a track header: select its members, or open its menu.
+    signal groupClicked(int group)
+    signal groupMenuRequested(int group, Item at)
 
     // A track's top in the track area, before the scroll: its lanes, when
     // disclosed, make the rows below it start lower.

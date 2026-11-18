@@ -61,6 +61,9 @@ class SessionModel : public QObject {
     // so it moves with it (ADR-0023, update of 2026-11-02).
     Q_PROPERTY(QList<int> trackColours READ trackColours NOTIFY contentChanged)
     Q_PROPERTY(QVariantList groupList READ groupList NOTIFY contentChanged)
+    // One entry per track: the groups it is in, {group, name, colour, active},
+    // in group order (ADR-0287: a track may be in several).
+    Q_PROPERTY(QVariantList trackGroupTags READ trackGroupTags NOTIFY contentChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -639,6 +642,13 @@ public:
     Q_INVOKABLE bool deleteGroup(int group);
     Q_INVOKABLE bool colourGroup(int group, int colour);
     Q_INVOKABLE bool selectGroup(int group);
+    QVariantList trackGroupTags() const;
+    Q_INVOKABLE QVariantList groupsOfTrack(int track) const;
+    // The Edit Group dialog's OK: `group`'s members become `members`
+    // (indices) and its name `name` (empty keeps it), one undo step. Fewer
+    // than two members is refused and held; the dialog offers Dissolve.
+    Q_INVOKABLE bool editGroup(int group, const QString& name, const QList<int>& members);
+    Q_INVOKABLE bool setGroupMembers(int group, const QList<int>& members);
     Q_INVOKABLE QList<int> groupMembers(int group) const;
     // A new aux bus fed by the group: sends, or the members' outputs.
     Q_INVOKABLE bool routeGroup(int group, bool asReturn);

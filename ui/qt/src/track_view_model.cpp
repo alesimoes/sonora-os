@@ -2,6 +2,7 @@
 #include "track_view_model.h"
 
 #include <QVariantMap>
+#include <algorithm>
 
 namespace sonora::ui {
 
@@ -194,6 +195,32 @@ bool TrackViewModel::showAll(std::string& why) {
     }
     touched();
     return true;
+}
+
+bool TrackViewModel::showOnly(const std::vector<int>& keep, std::string& armed_kept) {
+    checkSession();
+    armed_kept.clear();
+    for (int i = 0; i < src_.count(); ++i) {
+        TrackView v = view(i);
+        const bool kept = std::find(keep.begin(), keep.end(), i) != keep.end();
+        if (!kept && armed(i)) {
+            armed_kept += (armed_kept.empty() ? "" : ", ") + src_.name(i);
+            continue;
+        }
+        if (v.hidden == !kept) continue;
+        v.hidden = !kept;
+        write(i, v);
+    }
+    return true;
+}
+
+bool TrackViewModel::showOnlyHeld(const QList<int>& keep) {
+    std::string armed_kept;
+    const bool ok = showOnly(std::vector<int>(keep.begin(), keep.end()), armed_kept);
+    if (!armed_kept.empty()) {
+        hold(armed_kept + " is record-armed and stays visible; disarm it to hide it.");
+    }
+    return ok;
 }
 
 bool TrackViewModel::setHeightHeld(int index, const QString& preset) {

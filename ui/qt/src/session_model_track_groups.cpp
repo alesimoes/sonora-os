@@ -51,6 +51,50 @@ bool SessionModel::dropTracks(int track, int before) {
     return ok;
 }
 
+namespace {
+
+int group_colour(const EditController& c, int group) {
+    for (const int i : c.group_members(group)) {
+        return c.snapshot().edit->tracks[static_cast<std::size_t>(i)]->colour;
+    }
+    return 0;
+}
+
+}  // namespace
+
+QVariantList SessionModel::groupsOfTrack(int track) const {
+    QVariantList out;
+    const auto& groups = ctl_.snapshot().edit->groups;
+    for (const int g : ctl_.groups_of_track(track)) {
+        const Group& group = groups[static_cast<std::size_t>(g)];
+        QVariantMap tag;
+        tag[QStringLiteral("group")] = g;
+        tag[QStringLiteral("name")] = QString::fromStdString(group.name);
+        tag[QStringLiteral("colour")] = group_colour(ctl_, g);
+        tag[QStringLiteral("active")] = group.active;
+        out << tag;
+    }
+    return out;
+}
+
+QVariantList SessionModel::trackGroupTags() const {
+    QVariantList out;
+    const int n = static_cast<int>(ctl_.snapshot().edit->tracks.size());
+    for (int i = 0; i < n; ++i) out << QVariant(groupsOfTrack(i));
+    return out;
+}
+
+bool SessionModel::editGroup(int group, const QString& name, const QList<int>& members) {
+    std::string why;
+    return held(ctl_.edit_group(group, name.toStdString(),
+                                std::vector<int>(members.begin(), members.end()), why),
+                why);
+}
+
+bool SessionModel::setGroupMembers(int group, const QList<int>& members) {
+    return editGroup(group, QString(), members);
+}
+
 QVariantList SessionModel::groupList() const {
     QVariantList out;
     const EditState& e = *ctl_.snapshot().edit;

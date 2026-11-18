@@ -88,13 +88,6 @@ bool EditController::group_track_list(const std::vector<int>& indices, const std
     SetGroup op;
     for (const int i : indices) {
         const TrackEdit& t = *track(i);
-        const int g = group_index(i);
-        if (g >= 0) {
-            why = "\"" + t.name + "\" is already in group \"" +
-                  groups[static_cast<std::size_t>(g)].name +
-                  "\"; a track is in one group at most. Dissolve that group first. Nothing was grouped.";
-            return false;
-        }
         op.members.push_back(t.id);
     }
     std::string name = name_in;

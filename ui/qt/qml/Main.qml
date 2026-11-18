@@ -77,6 +77,16 @@ Rectangle {
             onMembersHidden: (members, hidden) => {
                 for (const m of members) mixWindow.setStripHidden("t" + m, hidden)
             }
+            onEditGroupRequested: (g) => editGroupDialog.show(g)
+        }
+        // One menu for the group tags of both windows; the Groups list keeps its own rows.
+        GroupMenu {
+            id: tagMenu
+            objectName: "tagGroupMenu"
+            list: groupsList
+            // Where no inline rename exists, the dialog's name field renames.
+            onRenameRequested: (g, at) => editGroupDialog.show(g)
+            onEditRequested: (g) => editGroupDialog.show(g)
         }
         EditWindow {
             objectName: "editWindow"
@@ -91,6 +101,8 @@ Rectangle {
             transport: root.transport
             onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
             onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
+            onGroupClicked: (g) => groupsList.selectMembers(g)
+            onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
         }
         MixWindow {
             id: mixWindow
@@ -104,6 +116,8 @@ Rectangle {
             io: root.io
             mixer: root.mixer
             loudness: root.loudness
+            onGroupClicked: (g) => groupsList.selectMembers(g)
+            onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
         }
 
         // Over the windows, not instead of them: says why the meters are empty.
@@ -1799,6 +1813,7 @@ Rectangle {
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
     FadesDialog { id: fadesDialog; shell: root.shell; session: root.session }
     NewGroupDialog { id: newGroupDialog; shell: root.shell; session: root.session }
+    EditGroupDialog { id: editGroupDialog; objectName: "editGroupDialogHost"; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
     SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
