@@ -57,3 +57,20 @@ follow-up line to correct it.
 - The backlog line `ui.comping.exit_test` stays open until the human run is
   recorded. A PR that merges this ADR and the checklist is a partial item and
   says so in its title.
+
+## Update (2026-11-18): a machine scenario beside the human run
+
+`ui/qt/tests/test_comping_exit_scenario.cpp` (ctest `ui_comping_exit`) now runs
+the checklist's scenario in order in the real window, by the keys of
+`keymaps/protools.json`, over a recording adapter. The decision stands: the
+human run stays the exit test and nothing in the scenario ticks a box. The
+scenario covers what a machine can see (keys reach the commands, refusals are
+held, each copy and undo is one step); it cannot cover the audio, the real
+engine making one playlist per loop pass (the test builds the three takes with
+model operations and asserts the transport commands sent), or whether an
+engineer finds each control unaided. The checklist has a "Machine check"
+column saying which step the scenario covers, and the how-to's key for the
+lanes is corrected (`ctrl+alt+l` is Loop Clip under the Pro Tools keys;
+the lanes are `ctrl+alt+shift+t`; `ctrl+alt+l` is the lanes key under Logic).
+
+Finding of the scenario: `edit.consolidate` with no range is refused on the 2.5 s status line only, not as a held notice (checklist 6.1 expects one). A follow-up for the ui-engineer; the scenario prints it until fixed.
