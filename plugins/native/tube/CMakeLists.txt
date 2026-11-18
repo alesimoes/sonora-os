@@ -1,6 +1,6 @@
 # Tube drive (ADR-0011 N2): the triode stage of common/dsp as a processor,
 # held to ngspice on the same netlist (tests/spice/).
-add_library(sonora_native_tube STATIC src/tube.cpp)
+add_library(sonora_native_tube STATIC src/tube.cpp src/tube_response.cpp)
 target_include_directories(sonora_native_tube PUBLIC include)
 target_link_libraries(sonora_native_tube PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 
@@ -50,4 +50,4 @@ endif()
 
 # The LV2 and VST3 bundles, stereo and mono, through N1's format layer.
 sonora_native_plugin(tube FACTORY make_tube DISPLAY "Sonora Tube Drive" UID SNtb MONO_UID SMtb
-  LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion")
+  LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY)

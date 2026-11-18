@@ -47,6 +47,11 @@ inline constexpr float kDecayFloorDb = -60.0f;
 struct ParamSnapshot {
     const float* values = nullptr;
     std::uint32_t count = 0;
+    // The host transport's tempo in BPM when it gave one, else 0: the models
+    // of a tempo-synced processor (the delay) use it as the processor does,
+    // before their own tempo parameter. Not a parameter, so it is not in
+    // `values`.
+    double host_tempo_bpm = 0.0;
     // A value out of range or not finite reads `fallback`, so a model never
     // computes on garbage from a short or scribbled copy.
     float get(std::uint32_t index, float fallback) const noexcept {
@@ -83,6 +88,10 @@ public:
     // True when process() feeds the spectrum tap (Telemetry::spectrum_pre
     // and spectrum_post); only the EQs do (ADR-0272 §5).
     virtual bool spectrum() const noexcept { return false; }
+    // True when the curves depend on ParamSnapshot::host_tempo_bpm, so the
+    // publisher redraws when the host's tempo moves (and only then: a heavy
+    // model is not recomputed for a tempo it ignores).
+    virtual bool follows_host_tempo() const noexcept { return false; }
     // How many bands frequency() can show one of; 0 for a single curve.
     virtual std::uint32_t bands(const ParamSnapshot& p) const noexcept {
         (void)p;

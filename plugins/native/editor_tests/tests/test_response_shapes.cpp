@@ -7,12 +7,16 @@
 //     below its threshold, against frequency() for the whole response and for
 //     one band, in minimum-phase and linear-phase mode, within 0.5 dB;
 //   - saturator (Harmonics): the peak out for the peak in, and harmonics 2 to 8
-//     of a -12 dBFS sine, against transfer() and harmonics(), within 0.5 dB;
+//     of a -12 dBFS sine, against transfer() and harmonics(), within 0.5 dB
+//     (1 dB at the flat top of the hard curve from 18 dB of drive: the
+//     oversampler's Gibbs ripple);
 //   - tremolo, chorus, phaser (Shape): the LFO the processor runs, recovered
 //     from the gain (tremolo) or the delay of a ramp (chorus, flanger), against
 //     shape(), within 0.02 of full scale;
 //   - delay (Decay): the peak of each echo of a short burst against decay(),
-//     within 0.5 dB, plain and ping-pong.
+//     within 0.5 dB, plain and ping-pong, and with tempo sync on the host's
+//     tempo (ParamSnapshot::host_tempo_bpm) against the transport the
+//     processor was rendered with.
 // The report prints a point only when it fails, or with --verbose.
 #include <algorithm>
 #include <cmath>
@@ -135,8 +139,20 @@ double amplitude_at(const std::vector<float>& x, std::size_t from, std::size_t c
     return 2.0 * std::sqrt(re * re + im * im) / double(count);
 }
 
+// The one place the flat top overshoots enough to need more than the 0.5 dB:
+// the hard curve driven well past its knee (measured 0.9 dB at 24 dB drive).
+bool hard_and_driven(const std::vector<Setting>& settings) {
+    float shape = 0.0f, drive = 12.0f;
+    for (const Setting& s : settings) {
+        if (std::strcmp(s.id, "shape") == 0) shape = s.value;
+        if (std::strcmp(s.id, "drive") == 0) drive = s.value;
+    }
+    return shape == 2.0f && drive >= 18.0f;
+}
+
 void saturator_case(const char* name, const std::vector<Setting>& settings) {
     constexpr double fs = 48000.0;
+    const bool flat_top_allowed = hard_and_driven(settings);
     // 750 Hz: 64 samples a cycle, so 40 cycles are a whole number of samples
     // and the DFT bins fall on the harmonics.
     constexpr double f0 = 750.0;
@@ -158,8 +174,9 @@ void saturator_case(const char* name, const std::vector<Setting>& settings) {
         // A flat-topped output (the hard curve driven well past its knee) is
         // band-limited by the oversampler's filter, which overshoots the flat
         // top by the Gibbs ripple (0.9 dB measured at 24 dB drive, 0 dBFS in);
-        // the graph shows the curve, not the ripple, so that point has 1 dB.
-        const bool flat_top = level >= -0.5 && measured > model_db;
+        // the graph shows the curve, not the ripple, so that point has 1 dB,
+        // for the hard curve only, from 18 dB of drive.
+        const bool flat_top = flat_top_allowed && level >= -0.5 && measured > model_db;
         check((std::string(name) + " transfer").c_str(), level, model_db, measured, flat_top ? 1.0 : kToleranceDb);
     }
 
@@ -292,7 +309,7 @@ Chans burst(double fs, double seconds) {
     return in;
 }
 
-void delay_case(const char* name, const std::vector<Setting>& settings) {
+void delay_case(const char* name, const std::vector<Setting>& settings, double host_bpm = 0.0) {
     constexpr double fs = 48000.0;
     std::vector<Setting> all = {{"sync", 0}, {"link", 0}};
     all.insert(all.end(), settings.begin(), settings.end());
@@ -300,9 +317,12 @@ void delay_case(const char* name, const std::vector<Setting>& settings) {
     const Chans in = burst(fs, 4.2);
     double peak_in = 0.0;
     for (float s : in[0]) peak_in = std::fmax(peak_in, std::fabs(s));
-    const Chans out = render(*p, in);
+    RenderOptions opt;
+    opt.transport.tempo_bpm = host_bpm;
+    opt.transport.tempo_valid = host_bpm > 0.0;
+    const Chans out = render(*p, in, {}, opt);
     const std::vector<float> v = values_of(*p);
-    const ParamSnapshot snap{v.data(), static_cast<std::uint32_t>(v.size())};
+    const ParamSnapshot snap{v.data(), static_cast<std::uint32_t>(v.size()), host_bpm};
     constexpr std::uint32_t kN = kResponsePoints;
     for (int ch = 0; ch < 2; ++ch) {
         float db[kN];
@@ -324,6 +344,11 @@ void delay_cases() {
     delay_case("delay linked", {{"link", 1}, {"time_l", 420}, {"feedback", 60}, {"mix", 30}});
     delay_case("delay ping-pong", {{"time_l", 350}, {"time_r", 250}, {"feedback", 55}, {"mix", 45}, {"pingpong", 1}});
     delay_case("delay no feedback", {{"time_l", 200}, {"time_r", 700}, {"feedback", 0}, {"mix", 70}});
+    // Tempo sync: 1/8 (index 8) left and 1/4 dotted (13) right. The Tempo
+    // parameter says 140 and the host says 90: the graph must draw 90, as the
+    // processor plays it; with no host tempo, the parameter.
+    delay_case("delay sync host tempo", {{"sync", 1}, {"note_l", 8}, {"note_r", 13}, {"tempo", 140}, {"feedback", 45}, {"mix", 50}}, 90.0);
+    delay_case("delay sync no host tempo", {{"sync", 1}, {"note_l", 8}, {"note_r", 13}, {"tempo", 140}, {"feedback", 45}, {"mix", 50}});
 }
 
 }  // namespace

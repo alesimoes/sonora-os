@@ -28,6 +28,14 @@ target_link_libraries(native_response_shapes PRIVATE sonora_dsp_measure
   sonora_native_tremolo sonora_native_delay)
 add_test(NAME native_response_shapes COMMAND native_response_shapes)
 
+# ADR-0272, slice D2: the transfer curve and harmonics of the tape, the tube
+# and the transformer, and the reverb's decay, each against what the processor
+# measures. Under SONORA_DSP_QUICK=1 the run is a few seconds in Release.
+add_executable(native_response_nonlinear tests/test_response_nonlinear.cpp)
+target_link_libraries(native_response_nonlinear PRIVATE sonora_dsp_measure
+  sonora_native_tape sonora_native_tube sonora_native_transformer sonora_native_reverb)
+add_test(NAME native_response_nonlinear COMMAND native_response_nonlinear)
+
 # Every processor's default reports 0 samples of latency, its higher-quality
 # modes report theirs, and a saved session keeps its settings (owner,
 # 2026-11-16). Links every processor, so it lives here with the other tests

@@ -50,6 +50,12 @@
 //   it exactly (the default: the sound of slice 5, to the bit). Sag is the
 //   supply's source resistance, 0 % a stiff rail. The stage has no latency.
 //
+// - The editor's graph (ADR-0272): the transfer curve and harmonics 2 to 8 of
+//   a -12 dBFS, 1 kHz sine, from the stage's mid-band static solution
+//   (tube_response.cpp). It leaves out grid current and its bias shift: up
+//   to 1 V at the stage it matches the processor within 0.2 dB (transfer)
+//   and 0.6 dB (harmonics); at 2 V the processor compresses 2.3 dB more.
+//
 // Not yet (ADR-0011 N2, planning/BACKLOG.md): the bias as a parameter,
 // flicker noise and heater hum (slice 5 follow-ups), a transformer
 // checked against a SPICE core model.
@@ -62,6 +68,11 @@
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_tube();
+
+// The analytic response the editor draws: the static transfer curve and the
+// harmonics 2 to 8, from the triode stage's device law and circuit
+// (response.h, ADR-0272).
+const ResponseModel* tube_response() noexcept;
 
 namespace tube {
 enum : std::uint32_t {

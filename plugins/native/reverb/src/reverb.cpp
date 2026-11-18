@@ -66,9 +66,36 @@ struct Tap {
     }
 };
 
+// What the editor draws (ui_hints.h): the decay of the tail over time, left
+// and right, which the host's control thread writes from the ResponseModel
+// (ADR-0272), never process().
+const CurveDecl kCurves[] = {
+    {"decay", "Decay, left", "s", "dB", 128, false, 0.0f, kDecaySeconds, kDecayFloorDb, 0.0f},
+    {"decay_r", "Decay, right", "s", "dB", 128, false, 0.0f, kDecaySeconds, kDecayFloorDb, 0.0f},
+};
+const ParamHint kHints[] = {
+    {"predelay", "Space", Widget::Knob, "decay"},
+    {"decay", "Space", Widget::Knob, "decay"},
+    {"size", "Space", Widget::Knob, nullptr},
+    {"diffusion", "Space", Widget::Knob, nullptr},
+    {"low_ratio", "Colour", Widget::Knob, "decay"},
+    {"low_freq", "Colour", Widget::Knob, "decay"},
+    {"high_ratio", "Colour", Widget::Knob, "decay"},
+    {"high_freq", "Colour", Widget::Knob, "decay"},
+    {"low_cut", "Output", Widget::Knob, nullptr},
+    {"high_cut", "Output", Widget::Knob, nullptr},
+    {"width", "Output", Widget::Knob, nullptr},
+    {"freeze", "Space", Widget::Switch, "decay"},
+    {"mix", "Output", Widget::Knob, nullptr},
+};
+const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
+
 class Reverb final : public ProcessorBase {
 public:
-    Reverb() : ProcessorBase(kDesc) {}
+    Reverb() : ProcessorBase(kDesc) { publish_levels(0, 1); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return reverb_response(); }
 
 protected:
     bool on_prepare() override {

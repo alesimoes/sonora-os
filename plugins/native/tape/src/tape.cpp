@@ -37,10 +37,6 @@ const ParamInfo kParams[kParamCount] = {
 
 const Descriptor kDesc = {"org.sonora.tape", "Sonora Tape", "Distortion", 1, kParams, kParamCount, 1, 2, false};
 
-// The field per unit of input after drive, in units of the model's a: 0 dBFS
-// at 0 dB drive reaches H = 2 a, where the Langevin curve is 20 % under
-// its tangent.
-constexpr double kFieldScale = 2.0;
 // The delay that holds the motion's swing: both sines at their maxima
 // (peak speed deviation / (2 pi f), in seconds), and a margin for the
 // interpolator.
@@ -55,9 +51,33 @@ constexpr std::uint32_t kMotionMargin = 3;
 // native-tape-n2.md, "CPU class B").
 constexpr std::uint32_t kSubsteps[] = {1, 4, 4, 4};
 
+// What the editor draws (ui_hints.h): the input and output levels (the live
+// dot on the transfer curve), the static transfer curve and the harmonics
+// bars; the host's control thread writes both from the ResponseModel
+// (ADR-0272), never process().
+const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {
+    {"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 6.0f},
+    {"harmonics", "Harmonics 2 to 8", "harmonic", "dB", 7, false, 2.0f, 8.0f, -90.0f, 0.0f},
+};
+const ParamHint kHints[] = {
+    {"drive", "Record", Widget::Knob, "transfer"},
+    {"output", "Output", Widget::Knob, "transfer"},
+    {"speed", "Record", Widget::Choice, "transfer"},
+    {"eq", "Record", Widget::Choice, "transfer"},
+    {"bump", "Playback", Widget::Knob, nullptr},
+    {"motion", "Motion", Widget::Switch, nullptr},
+    {"wow", "Motion", Widget::Knob, nullptr},
+    {"flutter", "Motion", Widget::Knob, nullptr},
+    {"quality", "Output", Widget::Choice, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
+
 class Tape final : public ProcessorBase {
 public:
-    Tape() : ProcessorBase(kDesc) {}
+    Tape() : ProcessorBase(kDesc) { publish_levels(0, 1); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return tape_response(); }
 
 protected:
     bool on_prepare() override {

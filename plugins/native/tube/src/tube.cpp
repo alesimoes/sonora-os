@@ -56,9 +56,34 @@ constexpr double kHumFloor = 1e-3;
 
 const Descriptor kDesc = {"org.sonora.tube", "Sonora Tube Drive", "Distortion", 1, kParams, kParamCount, 1, 2, false};
 
+// What the editor draws (ui_hints.h): the input and output levels (the live
+// dot on the transfer curve), the static transfer curve and the harmonics
+// bars; the host's control thread writes both from the ResponseModel
+// (ADR-0272), never process().
+const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
+const CurveDecl kCurves[] = {
+    {"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 6.0f},
+    {"harmonics", "Harmonics 2 to 8", "harmonic", "dB", 7, false, 2.0f, 8.0f, -90.0f, 0.0f},
+};
+const ParamHint kHints[] = {
+    {"drive", "Stage", Widget::Knob, "transfer"},
+    {"output", "Output", Widget::Knob, "transfer"},
+    {"mix", "Output", Widget::Knob, "transfer"},
+    {"auto_level", "Output", Widget::Switch, "transfer"},
+    {"quality", "Output", Widget::Choice, nullptr},
+    {"noise", "Noise and hum", Widget::Knob, nullptr},
+    {"hum", "Noise and hum", Widget::Knob, nullptr},
+    {"mains", "Noise and hum", Widget::Choice, nullptr},
+    {"transformer", "Output stage", Widget::Knob, nullptr},
+    {"sag", "Output stage", Widget::Knob, nullptr},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
+
 class Tube final : public ProcessorBase {
 public:
-    Tube() : ProcessorBase(kDesc) {}
+    Tube() : ProcessorBase(kDesc) { publish_levels(0, 1); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    const ResponseModel* response() const noexcept override { return tube_response(); }
 
 protected:
     bool on_prepare() override {

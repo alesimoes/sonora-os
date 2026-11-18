@@ -499,6 +499,15 @@ target_compile_definitions(test_ui_new_tracks PRIVATE
 add_test(NAME ui_new_tracks COMMAND test_ui_new_tracks)
 set_tests_properties(ui_new_tracks PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The New Tracks rows combination by combination, with the shared input
+# picker, the Out chooser's sections, the inline refusals and the keys.
+add_executable(test_ui_new_tracks_rows tests/test_new_tracks_rows.cpp)
+target_link_libraries(test_ui_new_tracks_rows PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_new_tracks_rows PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_new_tracks_rows COMMAND test_ui_new_tracks_rows)
+set_tests_properties(ui_new_tracks_rows PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The playlist selector (ADR-0026): new, duplicate, choose, rename, delete
 # unused, a take's armed track refused a switch, then the real QML.
 add_executable(test_ui_playlists tests/test_playlists.cpp)
@@ -779,6 +788,11 @@ set_tests_properties(ui_aux_inserts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 add_executable(test_ui_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_ui_insert_key PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_key COMMAND test_ui_insert_key)
+
+# A new Sonora Tuner insert starts at the session key (ADR-0294).
+add_executable(test_ui_insert_tuner_seed tests/test_insert_tuner_seed.cpp)
+target_link_libraries(test_ui_insert_tuner_seed PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_insert_tuner_seed COMMAND test_ui_insert_tuner_seed)
 
 # A plug-in's own editor from the insert panel (ADR-0088) on FakeEngine: open,
 # raise, a failure's held banner with the generic controls offered, a host

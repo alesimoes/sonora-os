@@ -10,10 +10,11 @@
 // n (T_L + T_R) with feedback^(2 n - 1).
 //
 // What the graph does not show: the high-pass and low-pass in the feedback
-// loop (they shape each repeat's tone, not its level at the passband), and
-// the host's tempo, which a ParamSnapshot does not carry: with tempo sync
-// on, the graph uses the Tempo parameter, as the processor does when the
-// host gives none. A pure function of a copy of the parameter values.
+// loop (they shape each repeat's tone, not its level at the passband).
+// With tempo sync on, the times follow the host's tempo when the snapshot
+// carries it (ParamSnapshot::host_tempo_bpm) and the Tempo parameter when
+// not, as the processor does. A pure function of a copy of the parameter
+// values and the tempo.
 #include <algorithm>
 #include <cmath>
 
@@ -32,7 +33,10 @@ constexpr std::uint32_t kMaxRepeats = 4096;
 double seconds_of(const ParamSnapshot& p, bool right) noexcept {
     const bool use_right = right && p.get(kLink, 0.0f) < 0.5f;
     if (p.get(kSync, 1.0f) >= 0.5f) {
-        const double bpm = std::fmax(kMinTempoBpm, p.get(kTempo, 120.0f));
+        // The host's tempo when it gave one, else the parameter: what
+        // process() does (delay.cpp target()).
+        const double host = p.host_tempo_bpm;
+        const double bpm = std::fmax(kMinTempoBpm, host > 0.0 && std::isfinite(host) ? host : double(p.get(kTempo, 120.0f)));
         const long idx = std::lround(p.get(use_right ? kNoteR : kNoteL, 11.0f));
         const std::uint32_t i = idx < 0 ? 0u : (static_cast<std::uint32_t>(idx) >= kNoteCount ? kNoteCount - 1 : static_cast<std::uint32_t>(idx));
         return kNoteBeats[i] * 60.0 / bpm;
@@ -50,6 +54,7 @@ void put(float* db, std::uint32_t n, double t, double level_db) noexcept {
 class DelayResponse final : public ResponseModel {
 public:
     ResponseKind kind() const noexcept override { return ResponseKind::Decay; }
+    bool follows_host_tempo() const noexcept override { return true; }
 
     void decay(const ParamSnapshot& p, int channel, float* db, std::uint32_t n) const noexcept override {
         for (std::uint32_t i = 0; i < n; ++i) db[i] = kDecayFloorDb;
