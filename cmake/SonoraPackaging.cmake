@@ -91,9 +91,14 @@ foreach(_s postinst prerm postrm)
 endforeach()
 if(_sonora_scripts)
   set(CPACK_DEBIAN_PACKAGE_CONTROL_EXTRA "${_sonora_scripts}")
+  # dpkg wants maintainer scripts 0755 whatever their mode in git.
   set(CPACK_DEBIAN_PACKAGE_CONTROL_STRICT_PERMISSION ON)
 else()
   message(STATUS "packaging: no maintainer scripts in packaging/linux yet; the .deb has none")
 endif()
+
+# install.sh at the TGZ's root (needs CMake 3.19 for pre-build scripts).
+set(CPACK_SONORA_INSTALL_SH "${_sonora_pkg_dir}/install.sh")
+set(CPACK_PRE_BUILD_SCRIPTS "${CMAKE_SOURCE_DIR}/cmake/SonoraTgzExtras.cmake")
 
 include(CPack)
