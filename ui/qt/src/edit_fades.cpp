@@ -49,7 +49,7 @@ bool EditController::fade_at_insertion(FadeEnd end, std::string& why) {
                                                  : r->end() - sel_.insertion;
         std::string reason;
         if (!plan_region_fade(r->id, end, length, nullptr, plan, reason)) {
-            why = several ? t->name + ": " + reason + ". Nothing was faded on any track." : reason;
+            why = several ? t->name + ": " + reason + ". Nothing was faded." : reason;
             return false;
         }
         ++done;
@@ -70,10 +70,11 @@ bool EditController::fade_selection(std::string& why) {
     std::vector<TrackFadeTarget> targets;
     if (!collect_fade_targets(targets, why)) return false;
     FadePlan plan;
+    note_replaced(targets, plan);
     for (const TrackFadeTarget& t : targets) {
         std::string reason;
         if (plan_fade_target(t, t.target.length, t.target.align, nullptr, plan, reason)) continue;
-        why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was faded on any track."
+        why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was faded."
                                  : reason;
         return false;
     }

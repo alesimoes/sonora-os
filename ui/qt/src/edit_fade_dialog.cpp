@@ -31,6 +31,7 @@ bool EditController::apply_fades(const FadeSettings& s, std::string& why) {
     std::vector<TrackFadeTarget> targets;
     if (!collect_fade_targets(targets, why)) return false;
     FadePlan plan;
+    note_replaced(targets, plan);
     for (const TrackFadeTarget& t : targets) {
         const FadeTarget& f = t.target;
         Frames len = s.length > 0 ? s.length : f.length;
@@ -47,7 +48,7 @@ bool EditController::apply_fades(const FadeSettings& s, std::string& why) {
         }
         std::string reason;
         if (plan_fade_target(t, len, align, &s.shape, plan, reason)) continue;
-        why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was faded on any track."
+        why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was faded."
                                  : reason;
         return false;
     }
@@ -70,7 +71,7 @@ bool EditController::remove_fades(std::string& why) {
         std::string reason;
         const FadeEnd end = f.kind == FadeTarget::Kind::FadeIn ? FadeEnd::In : FadeEnd::Out;
         if (!plan_region_fade(f.left, end, 0, nullptr, plan, reason)) {
-            why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was changed on any track."
+            why = targets.size() > 1 ? t.track + ": " + reason + ". Nothing was changed."
                                      : reason;
             return false;
         }

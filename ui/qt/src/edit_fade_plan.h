@@ -5,6 +5,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "edit_controller.h"
@@ -23,6 +24,18 @@ struct FadePlan {
     std::vector<model::Member> members;
     std::string note;         // a crossfade shortened to its handles
     model::Frames from = 0, to = 0;   // the range to show afterwards
+    // Crossfades this plan sets again (left, right): they are not in the way
+    // of the ones planned beside them.
+    std::vector<std::pair<model::Id, model::Id>> replacing;
 };
+
+// The crossfades the targets would set again, for FadePlan::replacing.
+inline void note_replaced(const std::vector<TrackFadeTarget>& targets, FadePlan& plan) {
+    for (const TrackFadeTarget& t : targets) {
+        if (t.target.kind == FadeTarget::Kind::Crossfade && t.target.existing) {
+            plan.replacing.emplace_back(t.target.left, t.target.right);
+        }
+    }
+}
 
 }  // namespace sonora::ui

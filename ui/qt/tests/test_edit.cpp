@@ -1106,8 +1106,9 @@ int test_fades() {
     OK(range(2 * kBar - kBeat, 2 * kBar + kBeat, 0) && c.fade_selection(why) && why.empty());
     OK(c.undo(why));
     // Two cuts in one range: a crossfade at each, one undo step.
-    OK(doc.submit(SplitRegion{pl, a2, 2 * kBar + half, doc.reserve_id()}, why));
-    OK(range(2 * kBar - kBeat, 2 * kBar + half + kBeat, 0));
+    // The middle piece is a beat long, so each crossfade is half of it.
+    OK(doc.submit(SplitRegion{pl, a2, 2 * kBar + kBeat, doc.reserve_id()}, why));
+    OK(range(2 * kBar - kBeat, 2 * kBar + 2 * kBeat, 0));
     const uint64_t two_cuts = doc.snapshot().revision;
     OK(c.fade_selection(why) && doc.snapshot().revision == two_cuts + 1);
     OK(active_playlist(doc.snapshot().edit->tracks[0].get())->crossfades.size() == 2);

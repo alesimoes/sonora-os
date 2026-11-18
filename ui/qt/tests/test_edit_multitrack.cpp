@@ -111,7 +111,7 @@ int test_fade_to_start_end() {
 int test_refused_track_refuses_all() {
     Rig r;
     // Track 1's region has a long fade-out, so a fade-in of a bar cannot fit.
-    CHECK(r.doc.submit(SetFade{r.playlist(1), 20, FadeEnd::Out, Fade{kBar + kBar / 2, FadeShape::Linear}},
+    CHECK(r.doc.submit(SetFade{r.playlist(1), 20, FadeEnd::Out, Fade{kBar + kBar * 3 / 4, FadeShape::Linear}},
                        r.why));
     const uint64_t rev = r.doc.snapshot().revision;
     r.c.select_range(0, 2 * kBar, 2 * kBar, 3);
@@ -147,8 +147,9 @@ int test_fading_a_selection() {
 int test_batch_over_cuts_and_regions() {
     Rig r;
     // A cut at 2 bars on tracks 0 and 1: one crossfade each, one undo step.
-    CHECK(r.doc.submit(SplitRegion{r.playlist(0), 10, 2 * kBar, 50}, r.why));
-    CHECK(r.doc.submit(SplitRegion{r.playlist(1), 20, 2 * kBar, 51}, r.why));
+    const Id right0 = r.doc.reserve_id();
+    CHECK(r.doc.submit(SplitRegion{r.playlist(0), 10, 2 * kBar, right0}, r.why));
+    CHECK(r.doc.submit(SplitRegion{r.playlist(1), 20, 2 * kBar, r.doc.reserve_id()}, r.why));
     const std::size_t base = r.depth();
     r.c.select_range(0, 2 * kBar - kBeat, 2 * kBar + kBeat, 2);
     CHECK(r.c.fade_selection(r.why) && r.depth() == base + 1);
@@ -157,7 +158,7 @@ int test_batch_over_cuts_and_regions() {
     CHECK(crossfades_on(r.doc, 0) == 0 && crossfades_on(r.doc, 1) == 0);
 
     // Two cuts on one track: both get a crossfade, not a refusal.
-    CHECK(r.doc.submit(SplitRegion{r.playlist(0), 50, 2 * kBar + kBar / 2, 52}, r.why));
+    CHECK(r.doc.submit(SplitRegion{r.playlist(0), right0, 2 * kBar + kBar / 2, r.doc.reserve_id()}, r.why));
     const std::size_t two = r.depth();
     r.c.select_range(0, 2 * kBar - kBeat, 2 * kBar + kBar / 2 + kBeat, 1);
     CHECK(r.c.fade_selection(r.why) && r.depth() == two + 1);
@@ -166,12 +167,13 @@ int test_batch_over_cuts_and_regions() {
 
     // A range over two regions' ends and starts fades each of them.
     Rig q;
-    CHECK(q.doc.submit(PlaceRegion{q.playlist(0), make_region(60, "B", 4 * kBar, kBar)}, q.why));
+    const Id bid = q.doc.reserve_id();
+    CHECK(q.doc.submit(PlaceRegion{q.playlist(0), make_region(bid, "B", 4 * kBar, kBar)}, q.why));
     const std::size_t d = q.depth();
     q.c.select_range(0, 2 * kBar + kBar / 2, 4 * kBar + kBar / 2, 1);
     CHECK(q.c.fade_selection(q.why) && q.depth() == d + 1);
-    CHECK(q.region(10)->fade_out.length == kBar / 2 && q.region(60)->fade_in.length == kBar / 2);
-    CHECK(q.undo() && q.region(10)->fade_out.length == 0 && q.region(60)->fade_in.length == 0);
+    CHECK(q.region(10)->fade_out.length == kBar / 2 && q.region(bid)->fade_in.length == kBar / 2);
+    CHECK(q.undo() && q.region(10)->fade_out.length == 0 && q.region(bid)->fade_in.length == 0);
     return 0;
 }
 

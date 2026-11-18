@@ -157,7 +157,7 @@ bool EditController::collect_fade_targets(std::vector<TrackFadeTarget>& out,
         const std::size_t before = out.size();
         std::string reason;
         if (!collect_track_fades(*t, several, out, reason)) {
-            why = several ? t->name + ": " + reason + ". Nothing was faded on any track." : reason;
+            why = several ? t->name + ": " + reason + ". Nothing was faded." : reason;
             return false;
         }
         if (out.size() == before) none = reason;
@@ -255,7 +255,16 @@ bool EditController::plan_crossfade(const TrackFadeTarget& tt, Frames length, Al
     // shortened, as the model refuses a missing handle. A fade kept
     // under a crossfade at the other end counts too: clearing that
     // crossfade brings it back, over this one.
-    const RegionFades lf = region_fades(p, l), rf = region_fades(p, r);
+    Playlist rest = p;
+    rest.crossfades.erase(std::remove_if(rest.crossfades.begin(), rest.crossfades.end(),
+                                         [&](const Crossfade& c) {
+                                             return std::find(plan.replacing.begin(),
+                                                              plan.replacing.end(),
+                                                              std::make_pair(c.left, c.right)) !=
+                                                    plan.replacing.end();
+                                         }),
+                          rest.crossfades.end());
+    const RegionFades lf = region_fades(rest, l), rf = region_fades(rest, r);
     const bool left = before > l.length - taken_at_start(l, lf);
     if (left || after > r.length - taken_at_end(r, rf)) {
         const Region& n = left ? l : r;
@@ -321,8 +330,10 @@ bool EditController::submit_fade_plan(FadePlan& plan, std::size_t targets, std::
             sel_.end = plan.to;
         }
     }
-    if (!plan.note.empty()) why = plan.note;
+    // A gesture that redraws the selection also says what it did, or nothing.
+    if (targets > 0 || !plan.note.empty()) why = plan.note;
     return true;
 }
 
 }  // namespace sonora::ui
+
