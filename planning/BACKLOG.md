@@ -751,7 +751,7 @@ Against `common/model` and `FakeEngine` now; wired to M4 when it lands.
        edit commands, undo/redo; edit modes, Smart Tool, grid and nudge;
        zoom; fades; clip gain; markers.
        - [x] Fades and crossfades (`feature/ui-fades`): keys, Smart Tool
-             corners, Clear; still open: a Fades dialog, batch fades.
+             corners, Clear; the Fades dialog (#913) and batch fades on several tracks (#957) landed later.
        - [x] A crossfade made in the Edit window drops the fades at its
              cut, as Pro Tools does: SetFade 0 for each, then the
              SetCrossfade, as one "Crossfade" `Compound`, one undo step
@@ -3329,3 +3329,33 @@ Open, from the PR bodies:
 - [ ] interchange/ptx/README says libptformat decodes Pro Tools 5 to 7 era files; the ADR matrix says 5 to 8; align (#932)
 - [ ] logic.loop_browser: real-engine stretch end to end, sha256 re-download of loop content, plan file planning/plans/logic.loop_browser.rest.md absent (#930, #933)
 - [ ] logic.loop_browser: refusal notice prefixes the text (verbatim substring) (#930)
+
+## Follow-ups (chore 2026-11-18)
+
+Done on 2026-11-17/18 (from the PR bodies; each checked on origin/main):
+
+- [x] ui.editing waveform, selection, modes, smart tool, commands: the five items of `ui.editing.rest-5` are on main: peak files #471, linked selection #705, Shuffle ripple #693, Zoomer/Scrubber #697 #814, edit commands and batch fades on several selected tracks #957 (`refuse_several` and "batch fades are not built" no longer in ui/qt/src)
+- [x] contracts: overlapping groups, ADR-0287, protocol 99, session 31 (#958)
+- [x] ui.groups.manage: select, hide, show, Show Only, Rename, Edit Group and overlapping groups in Edit and Mix (#964); not included: a per-group colour change (see Open)
+- [x] contract: session.consolidate takes several tracks, ADR-0288, protocol 100 (#963); Consolidate on several tracks as one undo step, one flat Compound, at most 256 members (#966)
+- [x] edit.combine_stereo: shared stereo_pair rule (#941, protocol 98), Combine to Stereo / Split to Mono in engine, import and UI, ADR-0279 (#943)
+- [x] import: stereo-pair fold for ptx and aaf, any L/R marker (#916), ptx (#904), aaf (#911)
+- [x] contracts: two or more audio interfaces, DeviceSet, ADR-0289, protocol 101, session 32 (#965); amendment: RT marks, unassigned/lost lists, protocol 102 (#973)
+- [x] drivers.multi_interface S2: clock domain, follower ring, sinc resampler, drift servo (#968, hardened #970); S3: one alignment target, device pads and PDC fold (#971); S4: tracks bound to interfaces, DeviceGone per device, arm gated on lock (#972); S5: ALSA device set, follower outputs, ADR-0125 pin, `--backend multi` (#975); S6 ui.multi_interface: Interfaces panel, grouped pickers, notices, strip delay in ms (#974)
+- [x] system.install.desktop_deb: .deb and install.sh for Debian/Ubuntu desktops, ADR-0290 (#979; plan #978)
+
+Open, from the PR bodies and reviews (the items stay `doing` until these close):
+
+- [ ] ui.groups.manage: a per-group colour change needs a contract change (an owner-engineer amendment to ADR-0287); the Edit Groups list colours are not the whole job (#964)
+- [ ] drivers.multi_interface: `devices.measure_latency` and `interfaces.json` (the contract names them; not built yet) (#975)
+- [ ] drivers.multi_interface: a StateView reader for per-interface live state (#975, #974)
+- [ ] drivers.multi_interface: the libasound ClockMixer that applies the ADR-0125 pin on real cards (the fake covers it today) (#975)
+- [ ] drivers.multi_interface: hardware verification with two UMC1820, by the owner (#975; waits on the owner)
+- [ ] system.install.desktop_deb: first nightly run of `desktop-packages.yml` (not confirmed green yet) (#979)
+- [ ] system.install.desktop_deb: real Maintainer and homepage in the package control file (#979)
+- [ ] system.install.desktop_deb: signing and an apt repository decision (the artefact is unsigned today; waits on the owner) (#979)
+- [ ] system.install.desktop_deb: owner QA on a real Debian/Ubuntu desktop (install, launch, remove) (#979; waits on the owner)
+- [ ] system.install.desktop_deb: `sonora` launcher `--backend` usage text (review of #979)
+- [ ] system.install.desktop_deb: confirm the release job of `desktop-packages.yml` has `contents: write` on the publish job only (the workflow top level is `contents: read`) (review of #979)
+- [ ] refactor (own PRs, never mixed with features): split `engine/app/src/main.cpp` (1471 lines), `engine/control/src/engine_control_server.cpp` (3756), `engine/core/src/session.cpp` (3412), `engine/control/src/plan_builder.cpp` (654) and `ui/qt/src/session_model.h` (1188) by domain
+- [ ] plugins.response-graphs slice D: multiband, saturator, modulation and delay editors show the live graphs, with screenshots (planning/plans/plugins.response-graphs.md; the host hook #939 and the insert-panel graphs #956 are on main)
