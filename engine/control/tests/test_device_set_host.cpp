@@ -88,7 +88,9 @@ std::unique_ptr<Session> make_session() {
     sonora::SessionConfig cfg;
     cfg.dir = kDir;
     cfg.track_count = 2;
-    cfg.ring_seconds = 0.5;
+    // The test steps faster than real time: the ring holds a whole take, so
+    // the disk thread never has to keep up with the stepping.
+    cfg.ring_seconds = 10.0;
     cfg.playback.chunk_frames = 256;
     cfg.playback.window_seconds = 0.02;
     cfg.playback.pool_chunks = 64;
@@ -198,6 +200,7 @@ int test_follower_unplugged_mid_take() {
     CHECK(t_allocations.load() == 0);
     CHECK(r.host.poll().empty());
     CHECK(r.session->transport().state() == sonora::TransportState::Recording);
+    const uint64_t end = r.set.frames(0);
     CHECK(r.session->stop(&why));
     const std::vector<Session::ClosedTake> closed = r.session->closed_takes();
     CHECK(closed.size() == 1 && closed[0].files.size() == 2);
@@ -210,7 +213,15 @@ int test_follower_unplugged_mid_take() {
     // Both files run to the stop: the take is whole, the follower's silent
     // from the period it was lost.
     CHECK(follower_track.size() == master_track.size());
-    const std::size_t lost = static_cast<std::size_t>(loss.frame - r.origin);
+    // The take's last frame is the last master period run; its first is
+    // where the session started capturing, at most a period after origin.
+    CHECK(master_track.size() <= end - r.origin && master_track.size() + kPeriod >= end - r.origin);
+    const uint64_t first = end - master_track.size();
+    std::fprintf(stderr, "  take %zu frames from %llu, follower lost at %llu\n",
+                 master_track.size(), static_cast<unsigned long long>(first),
+                 static_cast<unsigned long long>(loss.frame));
+    CHECK(loss.frame > first);
+    const std::size_t lost = static_cast<std::size_t>(loss.frame - first);
     CHECK(lost < follower_track.size() && follower_track.size() - lost >= 100 * kPeriod);
     std::size_t heard = 0;
     for (std::size_t j = 0; j < lost; ++j) heard += follower_track[j] > 0.5f ? 1 : 0;
@@ -246,7 +257,10 @@ int test_master_unplugged_keeps_the_take() {
     CHECK(closed.size() == 1 && closed[0].files.size() == 2);
     for (const auto& f : closed[0].files) {
         CHECK(f.failure.empty());
-        CHECK(f.frames == kUnplug - r.origin);
+        std::fprintf(stderr, "  %s: %llu frames, %llu run since the take started\n",
+                     f.path.c_str(), static_cast<unsigned long long>(f.frames),
+                     static_cast<unsigned long long>(kUnplug - r.origin));
+        CHECK(f.frames <= kUnplug - r.origin && f.frames + kPeriod >= kUnplug - r.origin);
     }
     return 0;
 }
