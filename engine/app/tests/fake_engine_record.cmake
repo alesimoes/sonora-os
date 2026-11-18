@@ -6,10 +6,11 @@
 # recorded. The engine refuses to start without unlimited memlock; where the
 # limit cannot be raised (a developer's shell, a CI runner) that refusal is
 # printed and ctest's SKIP_REGULAR_EXPRESSION turns it into a skip.
+# --settings-file "": the defaults, never the user's engine-settings.conf.
 file(REMOVE_RECURSE "${DIR}")
 execute_process(
   COMMAND "${ENGINE}" --backend fake --dir "${DIR}" --tracks auto --arm-all
-          --record 1
+          --record 1 --settings-file ""
   RESULT_VARIABLE rc
   OUTPUT_VARIABLE out
   ERROR_VARIABLE err
