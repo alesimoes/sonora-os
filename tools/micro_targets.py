@@ -40,6 +40,15 @@ from micro_fixtures import read_fixtures, with_fixture_tests
 CLIENT = "client-sonora-micro"
 ROOT_BUILD_FILES = ("CMakeLists.txt", "CMakePresets.json")
 ROOT_BUILD_DIRS = ("cmake/",)
+# Script tests no target owns (their command is `bash tools/x.sh`, so no
+# artifact names them): the paths each one exercises -> its ctest name.
+# Only these tests run for these paths, nothing is built for them.
+SCRIPT_TESTS = (
+    (("packaging/linux/", "tools/lib-packaging-fakes.sh",
+      "tools/test-install-script.sh", "tools/test-launcher-limits.sh",
+      "tools/run-sonora.sh"),
+     ("packaging_test-install-script", "packaging_test-launcher-limits")),
+)
 
 
 def write_query(build):
@@ -125,6 +134,13 @@ def is_root_build_file(path):
         or (path.startswith("tools/") and path.endswith(".cmake"))
 
 
+def script_tests(path):
+    for prefixes, tests in SCRIPT_TESTS:
+        if path.startswith(prefixes):
+            return tests
+    return ()
+
+
 def dependents_closure(seed_ids, targets, direct=False):
     rev = {}
     for t in targets:
@@ -143,7 +159,7 @@ def dependents_closure(seed_ids, targets, direct=False):
 
 
 def plan(files, targets, direct=False):
-    why, seed = {}, set()
+    why, seed, named = {}, set(), set()
     scope = "none"
     for f in files:
         f = norm(f, "")
@@ -154,6 +170,11 @@ def plan(files, targets, direct=False):
             scope = "all"
             continue
         own = owners(f, targets)
+        if script_tests(f):
+            named |= set(script_tests(f))
+            why[f] = "script tests: " + ", ".join(script_tests(f))
+            if not own:
+                continue
         if own:
             seed |= {t["id"] for t in own}
             why[f] = "owned by " + ", ".join(sorted(t["name"] for t in own))
@@ -163,14 +184,15 @@ def plan(files, targets, direct=False):
         return {"scope": "all", "targets": sorted(t["name"] for t in targets
                                                   if buildable(t)),
                 "tests": None, "why": why}
-    if not seed:
+    if not seed and not named:
         return {"scope": "none", "targets": [], "tests": [], "why": why}
     ids = dependents_closure(seed, targets, direct)
     by_id = {t["id"]: t for t in targets}
     chosen = [by_id[i] for i in ids if i in by_id and buildable(by_id[i])]
     return {"scope": "targets",
             "targets": sorted(t["name"] for t in chosen),
-            "tests": None, "why": why, "_ids": sorted(ids)}
+            "tests": None, "why": why, "_ids": sorted(ids),
+            "_named": sorted(named)}
 
 
 def buildable(t):
@@ -279,13 +301,15 @@ def main(argv=None):
     targets, _ = read_codemodel(a.build)
     out = plan(files, targets, a.direct)
     out.pop("_ids", None)
+    named = out.pop("_named", [])
     if out["scope"] == "all":
         out["tests"] = None if a.no_tests else "all"
     elif out["scope"] == "targets" and not a.no_tests:
         listing = ctest_listing(a.build)
         out["targets"] = prune_apps(targets, out["targets"], listing)
         out["tests"] = with_fixture_tests(
-            match_tests(listing, targets, out["targets"]),
+            sorted(set(match_tests(listing, targets, out["targets"]))
+                   | set(named)),
             read_fixtures(a.build))
         out["targets"] = sorted(set(out["targets"]) | set(
             needed_targets(listing, targets, out["tests"])))

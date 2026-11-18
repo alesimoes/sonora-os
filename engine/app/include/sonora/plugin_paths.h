@@ -45,4 +45,13 @@ std::vector<std::string> wine_prefix_command(const char* path_env);
 // (wineboot exits before that); empty when wineserver is not on PATH.
 std::vector<std::string> wine_server_wait_command(const char* path_env);
 
+// Where sonora-plugin-host may be, in order, for an engine in `exe_dir`:
+// beside it (the image and the build tree), then `../lib/sonora` (the
+// desktop package, ADR-0290: a helper, not on PATH). Relative to the
+// binary so /usr and /usr/local installs both work. Empty for empty dir.
+std::vector<std::string> plugin_host_candidates(const std::string& exe_dir);
+
+// The first candidate that is executable; empty when none is.
+std::string find_plugin_host(const std::string& exe_dir);
+
 }  // namespace sonora

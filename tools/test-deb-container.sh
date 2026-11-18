@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Installs the .deb in throwaway containers (debian:trixie, ubuntu:24.04),
+# checks the result, purges it, checks again. Nightly only, not a ctest.
+#
+#   tools/test-deb-container.sh dist/sonora_1.0_amd64.deb
+#
+# SONORA_DEB_IMAGES="ubuntu:24.04" picks the images (default both), so CI
+# can run one image per job and let the Ubuntu one fail without blocking.
+#
+# Exit 77 (skip) when docker or the .deb is missing; 1 on a failed check.
+set -euo pipefail
+
+deb="${1:-}"
+if ! command -v docker >/dev/null || ! docker info >/dev/null 2>&1; then
+  echo "test-deb-container: docker is not available; skipped"
+  exit 77
+fi
+if [[ -z "$deb" || ! -f "$deb" ]]; then
+  echo "test-deb-container: no .deb at '${deb}'; skipped (pass the path as the argument)"
+  exit 77
+fi
+deb="$(readlink -f "$deb")"
+
+# Runs inside the container as root.
+inner="$(mktemp)"
+trap 'rm -f "$inner"' EXIT
+cat > "$inner" <<'INNER'
+set -eu
+fail=0
+bad() { echo "FAIL: $*" >&2; fail=1; }
+LIM=/etc/security/limits.d/95-sonora-audio.conf
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+useradd -m tester
+# As `sudo apt install` does: postinst reads SUDO_USER.
+SUDO_USER=tester apt-get install -y -qq ./sonora.deb
+
+test -x /usr/bin/sonora || bad "launcher missing"
+test -x /usr/bin/sonora-engine || bad "engine missing"
+id -nG tester | tr ' ' '\n' | grep -qx audio || bad "tester not in audio"
+cmp -s "$LIM" /usr/share/sonora/audio-stack/limits-audio.conf || bad "limits file differs from the shipped source"
+# The engine has no --version flag: a missing shared library is the failure
+# an install must not leave. (Lintian runs in the CI build job, `--fail-on error`.)
+if ldd /usr/bin/sonora-engine | grep -q "not found"; then
+  ldd /usr/bin/sonora-engine | grep "not found" >&2
+  bad "sonora-engine has unresolved libraries"
+fi
+apt-get purge -y -qq sonora
+test ! -e "$LIM" || bad "limits file survived purge"
+test -d /home/tester || bad "purge touched /home/tester"
+id -nG tester | tr ' ' '\n' | grep -qx audio || bad "purge removed the group membership"
+exit "$fail"
+INNER
+
+rc=0
+for image in ${SONORA_DEB_IMAGES:-debian:trixie ubuntu:24.04}; do
+  echo "== $image"
+  if docker run --rm -v "$deb:/sonora.deb:ro" -v "$inner:/inner.sh:ro" "$image" \
+      bash -c 'cp /sonora.deb /root/sonora.deb && cd /root && bash /inner.sh'; then
+    echo "== $image: ok"
+  else
+    echo "== $image: FAILED" >&2
+    rc=1
+  fi
+done
+exit "$rc"

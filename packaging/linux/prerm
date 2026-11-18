@@ -1,0 +1,14 @@
+#!/bin/sh
+# dpkg prerm: nothing to stop. The engine runs in the user's session, never as
+# a system service on a desktop install, and group membership is never undone.
+set -e
+
+case "$1" in
+    remove|upgrade|deconfigure|failed-upgrade) ;;
+    *)
+        echo "prerm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

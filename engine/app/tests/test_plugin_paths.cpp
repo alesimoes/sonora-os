@@ -29,6 +29,15 @@ int main() {
     CHECK(default_plugin_block_list("/home/op/.config/sonora") == "/home/op/.config/sonora/plugin-blocklist.json");
     CHECK(default_plugin_block_list("").empty());
 
+    // ADR-0290: beside the engine first, then the package's lib/sonora.
+    {
+        const auto c = plugin_host_candidates("/usr/local/bin");
+        CHECK(c.size() == 2);
+        CHECK(c.size() == 2 && c[0] == "/usr/local/bin/sonora-plugin-host");
+        CHECK(c.size() == 2 && c[1] == "/usr/local/lib/sonora/sonora-plugin-host");
+        CHECK(plugin_host_candidates("").empty());
+    }
+
     CHECK(image_build_id("PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nBUILD_ID=\"20261019.1\"\n") == "20261019.1");
     CHECK(image_build_id("IMAGE_VERSION=7\nID=sonora\n") == "7");
     // BUILD_ID wins over IMAGE_VERSION, wherever it comes.

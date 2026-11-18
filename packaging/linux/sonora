@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# The installed Sonora launcher: checks the machine can record, starts the
+# engine headless and the interface, stops the engine when the UI closes.
+# Binaries are found relative to this file (<prefix>/bin), never under /usr,
+# so install.sh --prefix /usr/local works.
+#
+#   sonora                  # engine + Qt UI
+#   sonora --no-memlock     # skip the real-time check (not for recording)
+#   sonora --backend fake   # no audio server
+#   sonora -- --demo        # anything after -- goes to the UI
+set -euo pipefail
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+BIN="$(dirname "$SELF")"
+PREFIX="$(dirname "$BIN")"
+LIB="${SONORA_RTCHECK_LIB:-$PREFIX/share/sonora/lib/rtcheck.sh}"
+# Run from the source tree, the check sits next to this file.
+[[ -f "$LIB" ]] || LIB="$BIN/lib/rtcheck.sh"
+ENGINE="${SONORA_ENGINE:-$BIN/sonora-engine}"
+UI="${SONORA_UI:-$BIN/sonora-ui}"
+
+backend=auto
+no_memlock=0
+ui_args=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --backend) [[ $# -ge 2 ]] || { echo "sonora: --backend needs a value (see --help)" >&2; exit 2; }; backend="$2"; shift 2 ;;
+    --no-memlock) no_memlock=1; shift ;;
+    --) shift; ui_args=("$@"); break ;;
+    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "sonora: unknown option $1 (see --help)" >&2; exit 2 ;;
+  esac
+done
+
+# shellcheck source=packaging/linux/lib/rtcheck.sh
+source "$LIB"
+
+if (( no_memlock )); then
+  echo "sonora: --no-memlock: running without the real-time check." \
+       "Not for recording: xruns are possible." >&2
+else
+  rtcheck_enforce strict || exit 78
+fi
+
+if [[ "$backend" == auto ]]; then
+  if command -v pw-cli >/dev/null && pw-cli info 0 >/dev/null 2>&1; then
+    backend=jack
+  else
+    backend=fake
+    echo "sonora: no PipeWire server answers; using the fake backend" >&2
+  fi
+fi
+
+export SONORA_KEYMAP_DIR="${SONORA_KEYMAP_DIR:-$PREFIX/share/sonora/keymaps}"
+runtime="${XDG_RUNTIME_DIR:-/tmp/sonora-$(id -u)}"
+sock="$runtime/sonora/engine.sock"
+
+engine_cmd=("$ENGINE" --backend "$backend" --headless --sessions "$HOME/Sessions"
+            --control-socket "$sock")
+if (( no_memlock )); then engine_cmd+=(--no-memlock); fi
+if [[ "$backend" == jack ]] && command -v pw-jack >/dev/null; then
+  engine_cmd=(pw-jack "${engine_cmd[@]}")
+fi
+
+logs="$(mktemp -d "${TMPDIR:-/tmp}/sonora-run.XXXXXX")"
+"${engine_cmd[@]}" >"$logs/engine.out" 2>"$logs/engine.err" &
+engine_pid=$!
+stop_engine() {
+  if kill -0 "$engine_pid" 2>/dev/null; then
+    kill -TERM "$engine_pid" 2>/dev/null || true
+    wait "$engine_pid" 2>/dev/null || true
+  fi
+}
+trap stop_engine EXIT INT TERM
+
+for _ in $(seq 1 150); do
+  [[ -S "$sock" ]] && break
+  if ! kill -0 "$engine_pid" 2>/dev/null; then
+    echo "sonora: the engine exited before listening:" >&2
+    cat "$logs/engine.out" "$logs/engine.err" >&2
+    exit 1
+  fi
+  sleep 0.2
+done
+[[ -S "$sock" ]] || { echo "sonora: the engine never opened $sock" >&2; exit 1; }
+
+set +e
+"$UI" --engine-socket "$sock" "${ui_args[@]}"
+ui_rc=$?
+set -e
+stop_engine
+trap - EXIT INT TERM
+exit "$ui_rc"
