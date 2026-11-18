@@ -3870,6 +3870,10 @@ void consolidate_command_renders_off_the_control_thread() {
     junk.command = "session.consolidate";
     junk.argument = "track=1";
     CHECK(replied(real.send(junk), DispatchResult::Failed));
+    // ADR-0288: no session.consolidate_batch yet, so tracks= is refused
+    // whole; the first track alone is never consolidated.
+    junk.argument = "tracks=" + std::to_string(track) + ",999999 start=0 end=" + std::to_string(kFrames);
+    CHECK(replied(real.send(junk), DispatchResult::Failed));
     CHECK(replied(consolidate(static_cast<int64_t>(kFrames) + 10, static_cast<int64_t>(kFrames) + 20),
                   DispatchResult::Failed));
     CHECK(last_state() == -1);

@@ -485,7 +485,8 @@ void version_check() {
     // 97: sync.ltc.set and EventKind::LtcSync (ADR-0124).
     // 98: track.combine_stereo and track.split_mono (ADR-0279).
     // 99: overlapping groups (ADR-0287).
-    CHECK(kProtocolVersion == 99);
+    // 100: session.consolidate tracks= (ADR-0288).
+    CHECK(kProtocolVersion == 100);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -545,6 +546,49 @@ void bounce_event() {
 // Protocol 63: a Consolidate event carries the track in `insert`, the
 // progress in `frame` (thousandths), the state in `flags`; a state this
 // version does not define is refused.
+// Protocol 100 (ADR-0288): tracks= puts the first track in track/playlist
+// and the rest in extra; a one-track argument keeps extra empty and its form.
+void consolidate_batch_argument() {
+    std::string error;
+    ConsolidateArgument a;
+    a.track = 3;
+    a.start = 10;
+    a.end = 20;
+    a.name = "Verse";
+    a.extra = {{5, 9}, {7, 0}};
+    const std::string text = format_consolidate_argument(a);
+    CHECK(text == "tracks=3,5:9,7 start=10 end=20 name=Verse");
+    ConsolidateArgument b;
+    CHECK(parse_consolidate_argument(text, b, error));
+    CHECK(b.track == 3 && b.playlist == 0 && b.start == 10 && b.end == 20 && b.name == "Verse" &&
+          b.extra.size() == 2 && b.extra[0].track == 5 && b.extra[0].playlist == 9 &&
+          b.extra[1].track == 7 && b.extra[1].playlist == 0);
+    CHECK(parse_consolidate_argument("start=0 tracks=4:2,6 end=5", b, error) && b.track == 4 &&
+          b.playlist == 2 && b.extra.size() == 1);
+    CHECK(parse_consolidate_argument("track=4 start=0 end=5", b, error) && b.extra.empty());
+    a.extra.clear();
+    a.playlist = 8;
+    CHECK(format_consolidate_argument(a) == "track=3 start=10 end=20 playlist=8 name=Verse");
+
+    for (const char* bad : {"tracks=3 start=0 end=5", "tracks=3,3 start=0 end=5",
+                            "tracks=3,0 start=0 end=5", "tracks=3,x start=0 end=5",
+                            "tracks=3,4: start=0 end=5", "tracks=3,,4 start=0 end=5",
+                            "tracks= start=0 end=5", "tracks=3,4 track=3 start=0 end=5",
+                            "tracks=3,4 playlist=2 start=0 end=5",
+                            "tracks=3,4 tracks=5,6 start=0 end=5", "tracks=3,4 start=5 end=5",
+                            "tracks=3:1,3:2 start=0 end=5"}) {
+        error.clear();
+        CHECK(!parse_consolidate_argument(bad, b, error) && !error.empty());
+    }
+    std::string many = "tracks=1";
+    for (std::size_t i = 2; i <= kConsolidateMaxTracks; ++i) many += "," + std::to_string(i);
+    CHECK(parse_consolidate_argument(many + " start=0 end=5", b, error) &&
+          b.extra.size() == kConsolidateMaxTracks - 1);
+    many += "," + std::to_string(kConsolidateMaxTracks + 1);
+    error.clear();
+    CHECK(!parse_consolidate_argument(many + " start=0 end=5", b, error) && !error.empty());
+}
+
 void consolidate_event() {
     EngineEvent e;
     e.kind = EventKind::Consolidate;
@@ -583,6 +627,7 @@ void consolidate_event() {
         error.clear();
         CHECK(!parse_consolidate_argument(bad, b, error) && !error.empty());
     }
+    consolidate_batch_argument();
 }
 
 // Protocol 56: a Render event carries the fraction in `frame`, the track in

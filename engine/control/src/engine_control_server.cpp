@@ -659,6 +659,11 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::ConsolidateArgument a;
                           if (!api::parse_consolidate_argument(ctx.argument, a, why)) return false;
+                          // ADR-0288: tracks= is refused whole until the batch job lands.
+                          if (!a.extra.empty()) {
+                              why = api::kConsolidateOneTrackRefusal;
+                              return false;
+                          }
                           if (consolidate_job_.active()) {
                               why = "a consolidate is already running; cancel it or wait for it";
                               return false;
