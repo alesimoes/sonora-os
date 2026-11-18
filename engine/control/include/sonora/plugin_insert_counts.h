@@ -47,6 +47,11 @@ std::vector<TrackPluginCounts> gather_plugin_counts(const PluginCounts* counts,
                                                     const model::Snapshot& doc,
                                                     std::size_t track_count);
 
+// The same into a buffer the caller keeps between turns: once it has met the
+// track count, a turn allocates nothing.
+void gather_plugin_counts_into(std::vector<TrackPluginCounts>& out, const PluginCounts* counts,
+                               const model::Snapshot& doc, std::size_t track_count);
+
 // Hands every entry to the publisher's setters.
 void publish_plugin_counts(const std::vector<TrackPluginCounts>& counts, StatePublisher& out);
 
