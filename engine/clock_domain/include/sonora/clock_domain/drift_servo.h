@@ -43,6 +43,12 @@ struct ServoConfig {
     // The frame clock is whole frames, so the error itself steps by one;
     // lock reads its mean over about 32 periods.
     double lock_tolerance = 0.25;
+    // A locked follower whose mean error passes this many frames, or whose
+    // ratio sits at the bound for unlock_bound_periods in a row, is not
+    // following the master any more: it goes back to Locking, so can_arm
+    // never says Locked about a follower the servo has lost.
+    double unlock_error = 4.0;
+    uint32_t unlock_bound_periods = 64;
 };
 
 class DriftServo {
@@ -57,10 +63,14 @@ public:
     void pin() noexcept SONORA_RT;
     // The shared clock is gone: lock again from the ratio held.
     void release() noexcept SONORA_RT;
+    // The follower's clock stalled or restarted: lock again from the ratio
+    // held, the integral kept, the error's history dropped.
+    void resync() noexcept SONORA_RT { release(); }
     void gone() noexcept SONORA_RT { state_ = LockState::Gone; }
 
 private:
     void set_gains(double bandwidth) noexcept SONORA_RT;
+    void track_lock(double error) noexcept SONORA_RT;
 
     const double period_;
     const double bound_;
@@ -72,6 +82,7 @@ private:
     double mean_error_ = 0.0;
     uint32_t periods_ = 0;
     uint32_t hold_ = 0;
+    uint32_t at_bound_ = 0;
     LockState state_ = LockState::Locking;
 };
 

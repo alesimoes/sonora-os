@@ -21,6 +21,9 @@ enum class DiscontinuityCause : uint32_t {
     RingOverrun = 1,    // the ring was full when the follower wrote; dropped
     RingUnderrun = 2,   // the ring was empty when the master read; silence
     Recentre = 3,       // the master dropped frames to bring the fill back
+    // The follower's frame counter went backwards (a device restart). The
+    // audio is not shifted, so `frames` is 0; the servo locks again.
+    ClockReset = 4,
 };
 
 // Trivial, no member initialisers: it crosses threads through a RingBuffer.

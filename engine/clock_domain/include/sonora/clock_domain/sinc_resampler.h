@@ -49,6 +49,11 @@ public:
     // Input frames consumed, read position included: base + fraction.
     uint64_t consumed_whole() const noexcept { return base_ + (pos_ >> 32); }
     double consumed() const noexcept;
+    // The read position's fraction alone: exact however far the stream ran,
+    // where consumed() rounds once the count passes 2^20 frames or so.
+    double consumed_fraction() const noexcept {
+        return static_cast<double>(pos_ & (kOne - 1)) / static_cast<double>(kOne);
+    }
     // Input frames appended so far.
     uint64_t appended() const noexcept { return base_ + len_; }
     uint32_t channels() const noexcept { return channels_; }

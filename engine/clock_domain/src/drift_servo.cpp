@@ -25,17 +25,25 @@ double DriftServo::update(double error) noexcept {
     // Clamped integral: a follower past the bound must not wind up a ratio
     // that takes seconds to come back once it is in range again.
     integral_ = std::clamp(integral_ + ki_ * error, -bound_, bound_);
-    ratio_ = 1.0 + std::clamp(kp_ * error + integral_, -bound_, bound_);
-    if (state_ == LockState::Locking) {
-        ++periods_;
-        mean_error_ += (error - mean_error_) / 32.0;
-        hold_ = std::fabs(mean_error_) <= config_.lock_tolerance ? hold_ + 1 : 0;
-        if (periods_ >= config_.lock_min_periods && hold_ >= config_.lock_hold_periods) {
-            state_ = LockState::Locked;
-            set_gains(config_.locked_bandwidth);
-        }
-    }
+    const double offset = std::clamp(kp_ * error + integral_, -bound_, bound_);
+    ratio_ = 1.0 + offset;
+    at_bound_ = std::fabs(offset) >= bound_ ? at_bound_ + 1 : 0;
+    track_lock(error);
     return ratio_;
+}
+
+void DriftServo::track_lock(double error) noexcept {
+    mean_error_ += (error - mean_error_) / 32.0;
+    if (state_ == LockState::Locked) {
+        if (std::fabs(mean_error_) > config_.unlock_error || at_bound_ >= config_.unlock_bound_periods) release();
+        return;
+    }
+    ++periods_;
+    hold_ = std::fabs(mean_error_) <= config_.lock_tolerance ? hold_ + 1 : 0;
+    if (periods_ >= config_.lock_min_periods && hold_ >= config_.lock_hold_periods) {
+        state_ = LockState::Locked;
+        set_gains(config_.locked_bandwidth);
+    }
 }
 
 void DriftServo::pin() noexcept {
@@ -48,6 +56,7 @@ void DriftServo::release() noexcept {
     mean_error_ = 0.0;
     periods_ = 0;
     hold_ = 0;
+    at_bound_ = 0;
     state_ = LockState::Locking;
     set_gains(config_.bandwidth);
 }

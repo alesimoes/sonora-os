@@ -37,9 +37,16 @@ public:
     std::vector<backend::DeviceStream*> streams();
 
     // The master's audio thread, once per period, before anything reads
-    // input().
+    // input(). A period longer than max_period is refused: every follower
+    // is silent for it (FollowerInput::oversize_periods counts it).
     void process(uint64_t master_frame, uint32_t nframes) noexcept SONORA_RT;
-    const float* input(uint32_t follower, uint32_t channel) const noexcept;
+    // Backs min(nframes, max_period) frames; max_period is the most the
+    // session reads, since a longer period is refused at open.
+    const float* input(uint32_t follower, uint32_t channel) const noexcept SONORA_RT;
+
+    // Control thread, after DeviceSet::activate(): empty when the master's
+    // period fits max_period, else why the domain cannot run. Allocates.
+    std::string open_refusal() const;
 
     uint32_t follower_count() const noexcept { return static_cast<uint32_t>(followers_.size()); }
     FollowerInput& follower(uint32_t k) noexcept { return *followers_[k]; }
@@ -50,11 +57,13 @@ public:
     void set_shared_clock(uint32_t follower, bool shared) noexcept;
 
     // Control thread. Empty when every follower is Locked or Pinned; else
-    // the refusal the operator sees, naming the interface. Allocates.
+    // the refusal the operator sees, naming the interface; open_refusal()
+    // first. Allocates.
     std::string arm_refusal() const;
 
 private:
     const backend::DeviceSet& devices_;
+    const uint32_t max_period_;
     std::vector<std::unique_ptr<FollowerInput>> followers_;
 };
 
