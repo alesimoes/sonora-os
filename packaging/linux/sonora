@@ -14,6 +14,8 @@ SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 BIN="$(dirname "$SELF")"
 PREFIX="$(dirname "$BIN")"
 LIB="${SONORA_RTCHECK_LIB:-$PREFIX/share/sonora/lib/rtcheck.sh}"
+# Run from the source tree, the check sits next to this file.
+[[ -f "$LIB" ]] || LIB="$BIN/lib/rtcheck.sh"
 ENGINE="${SONORA_ENGINE:-$BIN/sonora-engine}"
 UI="${SONORA_UI:-$BIN/sonora-ui}"
 

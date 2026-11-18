@@ -94,8 +94,16 @@ if [[ -n "${SONORA_ENGINE_ARGS:-}" ]]; then
   read -r -a extra <<<"$SONORA_ENGINE_ARGS"
   engine_cmd+=("${extra[@]}")
 fi
-if [[ "$(ulimit -l)" != unlimited ]]; then
-  echo "run-sonora: locked memory is limited to $(ulimit -l) KiB here; running the" \
+# Dev use warns and carries on; the installed launcher (packaging/linux/sonora)
+# refuses with the same text. Only the memlock shortfall changes the engine's
+# flags, as before.
+# shellcheck source=packaging/linux/lib/rtcheck.sh
+source "$ROOT/packaging/linux/lib/rtcheck.sh"
+if ! rtcheck_scan; then
+  rtcheck_message >&2
+fi
+if ! rtcheck_memlock_ok; then
+  echo "run-sonora: locked memory is limited to $(rtcheck_probe memlock) KiB here; running the" \
        "engine with --no-memlock (xruns are possible; never so on the appliance)"
   engine_cmd+=(--no-memlock)
 fi
