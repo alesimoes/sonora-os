@@ -189,7 +189,7 @@ int session_model_and_ride() {
     CHECK(r.session.createGroup(QStringLiteral("Kick Bass"), QStringLiteral("mix"),
                                 {QStringLiteral("volume")}, -1));
     r.settle();
-    CHECK(groups_of(r.doc).size() == 2);
+    CHECK(r.session.controller().snapshot().edit->groups.size() == 2);
     const QVariantList tags = r.session.groupsOfTrack(0);
     CHECK(tags.size() == 2 && r.session.groupsOfTrack(3).size() == 1 && r.session.groupsOfTrack(9).isEmpty());
     CHECK(tags[0].toMap()["name"].toString() == QStringLiteral("Drums"));
