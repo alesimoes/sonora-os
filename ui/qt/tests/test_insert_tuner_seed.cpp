@@ -37,9 +37,9 @@ struct Rig {
         c.plugins = api::testing::fake_catalog();
         api::PluginInfo t;
         t.format = api::PluginFormat::Lv2;
-        t.id = model::kTunerUri;
-        t.name = "Sonora Tuner";
-        t.inputs = t.outputs = 2;
+        t.id = model::kTunerMonoUri;
+        t.name = "Sonora Tuner (mono)";
+        t.inputs = t.outputs = 1;
         c.plugins.push_back(t);
         tuner = static_cast<int>(c.plugins.size()) - 1;
         inserts.set_catalog(c);
@@ -64,7 +64,7 @@ int tuner_starts_on_the_key() {
     std::string why;
     CHECK(r.inserts.add(0, 0, r.tuner, why));
     model::PluginRef ref;
-    ref.id = model::kTunerUri;
+    ref.id = model::kTunerMonoUri;
     const auto want = model::tuner_key_params(ref, r.doc.snapshot().settings.key);
     CHECK(!want.empty());
     CHECK(r.params(0) == want);
