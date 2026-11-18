@@ -28,6 +28,7 @@
 #include "sonora/clock_domain/clock_domain.h"
 #include "sonora/device_alignment.h"
 #include "sonora/device_binding.h"
+#include "sonora/device_clock_pin.h"
 #include "sonora/process_callback.h"
 #include "sonora/rt.h"
 #include "sonora/session_commands.h"
@@ -68,6 +69,23 @@ public:
     bool open(const InterfaceMap& map, uint32_t rate, uint32_t max_period,
               const clock_domain::ServoConfig& servo, std::string& error);
     void close() noexcept;
+    // Control thread: opens the set again with `master_key` as the clock
+    // master, at the rate and period of the last open(). Refused while a
+    // take records, or for a unit not present; on refusal the set that ran
+    // is opened again as it was.
+    bool set_master(const std::string& master_key, std::string& error);
+    bool is_open() const { return open_; }
+
+    // Before open(): what the flat block goes to each period. Default: the
+    // session itself; the engine passes the callback that wraps it (the
+    // LTC tap), exactly what a single device's backend would call.
+    void set_downstream(backend::ProcessCallback* downstream) { downstream_ = downstream; }
+
+    // Control thread, any time after open(): each interface's clock as
+    // ADR-0125 reports it, Interface order. A follower on the same locked
+    // external source as the master is pinned (ratio 1, a copy); any other
+    // is resampled. A list of the wrong length changes nothing.
+    void apply_clocks(const std::vector<DeviceClock>& by_interface);
 
     void process(const backend::AudioBlock& block) noexcept SONORA_RT override;
 
@@ -112,15 +130,18 @@ private:
     Session& session_;
     InterfaceMap map_;
     std::unique_ptr<clock_domain::ClockDomain> domain_;
+    backend::ProcessCallback* downstream_ = nullptr;
+    uint32_t rate_ = 0;
     uint32_t max_period_ = 0;
+    clock_domain::ServoConfig servo_;
     bool open_ = false;
 
     // Sized by open(); the audio thread only writes through them.
     uint32_t device_[kMaxAlignedDevices] = {};
     std::vector<const float*> inputs_;
     std::vector<float*> outputs_;
-    // Followers' outputs: written by the session, not yet carried to the
-    // follower (S5's output path).
+    // Followers' outputs: written by the session, then pushed to each
+    // follower's FollowerOutput, which its device thread plays.
     std::vector<float> scratch_;
 
     std::atomic<uint64_t> lost_at_[kMaxAlignedDevices];

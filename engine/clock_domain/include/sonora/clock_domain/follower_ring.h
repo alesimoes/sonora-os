@@ -19,6 +19,8 @@
 
 namespace sonora::clock_domain {
 
+class FollowerOutput;
+
 // What the writer tells the reader about a hole: the ring index (frames the
 // writer had put in the ring before it) and the frames, + filled, - dropped.
 // A clock reset carries how far the counter went back; the ring's frames
@@ -36,6 +38,10 @@ public:
     // `max_period`: the longest period the follower will deliver; a longer
     // one is dropped as an overrun. Capacity: `ring_periods` x max_period.
     FollowerRing(uint32_t channels, uint32_t max_period, uint32_t ring_periods);
+
+    // Control thread, before the stream is handed to DeviceSet::open: where
+    // the follower's outputs come from. Without one they are silence.
+    void set_output(FollowerOutput* output) noexcept { output_ = output; }
 
     // The follower's real-time thread.
     void transfer(const backend::AudioBlock& block) noexcept SONORA_RT override;
@@ -68,6 +74,7 @@ private:
     RingBuffer<RingEvent> events_;
     std::vector<float> scratch_;   // max_period x channels, interleaved
     std::vector<float> zeros_;     // same size, never written
+    FollowerOutput* output_ = nullptr;
     uint64_t next_time_ = 0;       // writer-owned
     bool started_ = false;         // writer-owned
     uint64_t written_ = 0;         // writer-owned: frames put in the ring
