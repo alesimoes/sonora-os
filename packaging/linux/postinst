@@ -1,0 +1,27 @@
+#!/bin/sh
+# dpkg postinst: real-time limits file and audio group for the installing user.
+# Idempotent: reinstall and upgrade change nothing that is already right.
+set -e
+
+SONORA_SHARE=${SONORA_SHARE:-${SONORA_ROOT:-}/usr/share/sonora}
+SONORA_LIB=${SONORA_LIB:-$SONORA_SHARE/lib}
+# shellcheck source=packaging/linux/lib/limits.sh
+. "$SONORA_LIB/limits.sh"
+# shellcheck source=packaging/linux/lib/groups.sh
+. "$SONORA_LIB/groups.sh"
+
+case "$1" in
+    configure)
+        # A missing limits source must not leave the package half-configured.
+        sonora_limits_install "$SONORA_SHARE/audio-stack/limits-audio.conf" || true
+        sonora_groups_setup
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

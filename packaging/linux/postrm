@@ -1,0 +1,32 @@
+#!/bin/sh
+# dpkg postrm. On purge the shared lib is already gone with the package files,
+# so the removal logic is inlined here, mirroring sonora_limits_remove in
+# lib/limits.sh. Group membership and home directories are never touched.
+set -e
+
+limits="${SONORA_ROOT:-}/etc/security/limits.d/95-sonora-audio.conf"
+stamp="${SONORA_ROOT:-}/var/lib/sonora/limits.sha256"
+
+purge_limits() {
+    if [ -e "$limits" ]; then
+        sum=$(${SONORA_SHA256:-sha256sum} "$limits" | cut -d' ' -f1)
+        if [ "$sum" = "$(cat "$stamp" 2>/dev/null || true)" ]; then
+            rm -f "$limits"
+        else
+            echo "sonora: $limits was edited locally; leaving it in place"
+        fi
+    fi
+    rm -f "$stamp"
+    rmdir "$(dirname "$stamp")" 2>/dev/null || true
+}
+
+case "$1" in
+    purge) purge_limits ;;
+    remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear) ;;
+    *)
+        echo "postrm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0
