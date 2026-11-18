@@ -13,11 +13,12 @@ uint32_t saturate(uint64_t n) { return static_cast<uint32_t>(std::min<uint64_t>(
 
 }  // namespace
 
-std::vector<TrackPluginCounts> gather_plugin_counts(const PluginCounts* counts,
-                                                    const model::Snapshot& doc,
-                                                    std::size_t track_count) {
-    std::vector<TrackPluginCounts> out(track_count);
-    if (counts == nullptr || !doc.edit) return out;
+void gather_plugin_counts_into(std::vector<TrackPluginCounts>& out, const PluginCounts* counts,
+                               const model::Snapshot& doc, std::size_t track_count) {
+    // assign() keeps the capacity: no allocation once the buffer has met the
+    // track count.
+    out.assign(track_count, TrackPluginCounts{});
+    if (counts == nullptr || !doc.edit) return;
     const auto& tracks = doc.edit->tracks;
     for (std::size_t t = 0; t < track_count && t < tracks.size(); ++t) {
         TrackPluginCounts& c = out[t];
@@ -28,6 +29,13 @@ std::vector<TrackPluginCounts> gather_plugin_counts(const PluginCounts* counts,
             c.touches_unmapped[in.slot] = saturate(counts->param_unmapped(in.id));
         }
     }
+}
+
+std::vector<TrackPluginCounts> gather_plugin_counts(const PluginCounts* counts,
+                                                    const model::Snapshot& doc,
+                                                    std::size_t track_count) {
+    std::vector<TrackPluginCounts> out;
+    gather_plugin_counts_into(out, counts, doc, track_count);
     return out;
 }
 

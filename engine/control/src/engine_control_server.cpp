@@ -1036,7 +1036,8 @@ void EngineControlServer::show_inserts(bool new_session) {
             publisher_->set_insert_flags(static_cast<uint32_t>(t), k, flags[k]);
         }
     }
-    publish_plugin_counts(gather_plugin_counts(hosting_.get(), doc, session_.tracks().size()), *publisher_);
+    gather_plugin_counts_into(plugin_counts_, hosting_.get(), doc, session_.tracks().size());
+    publish_plugin_counts(plugin_counts_, *publisher_);
     publish_strip_inserts(doc, kNoHosting, in_chain, say);
     std::vector<uint64_t> gone;
     for (const auto& [insert, bytes] : plugin_faults_) {

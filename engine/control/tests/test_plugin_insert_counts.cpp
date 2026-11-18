@@ -101,6 +101,15 @@ void gathers_by_slot_and_track() {
     CHECK(gather_plugin_counts(&f, doc, 3)[0].touches_unmapped[2] == UINT32_MAX);
     const std::vector<TrackPluginCounts> none = gather_plugin_counts(nullptr, doc, 2);
     CHECK(none.size() == 2 && none[0].touches_lost == 0 && none[0].touches_unmapped[2] == 0);
+    // The buffer a turn keeps: refilled in place (same storage), nothing of
+    // the last turn left in it.
+    std::vector<TrackPluginCounts> kept;
+    gather_plugin_counts_into(kept, &f, doc, 3);
+    const TrackPluginCounts* storage = kept.data();
+    CHECK(kept[0].touches_lost == 5);
+    f.lost[100] = 0;
+    gather_plugin_counts_into(kept, nullptr, doc, 2);
+    CHECK(kept.data() == storage && kept.size() == 2 && kept[0].touches_lost == 0 && kept[0].touches_unmapped[2] == 0);
 }
 
 void reaches_a_reader() {
