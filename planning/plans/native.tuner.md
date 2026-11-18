@@ -5,6 +5,27 @@ Written by: architect   Dispatched by: lead   Architect sign-off: architect 2026
 Covers: BACKLOG `native.ai_analysis.key_vst3` and `native.ai_analysis.key_seed` (#845),
 and reconciles the stale line "N2 slice 8: the tuner's DSP" and progress item `native.tuner`.
 
+## 0. Remaining work, re-checked 2026-11-18 on origin/main (architect)
+
+Nothing implementable is left. Evidence:
+- Slice A landed as #993 (`17ce6b0b6`): `key_follow.h`, `tuner_vst3.h`, ADR-0294
+  (indexed), `test_key_follow_vst3.cpp`, and `native_tuner_vst3_key_table`
+  (plugins/host) which checks the table against the built bundles. R1 is
+  measured: Key/Scale ParamIDs are 2 and 3, not the plan's assumed 1 and 2.
+- Slice B landed as #998 (`8e582d69f`): add and replace seed the tuner from the
+  session key.
+- DSP: #383, #592, #734 (ADR-0077, ADR-0181). The BACKLOG line "N2 slice 8" is stale.
+- Only bookkeeping remains, and it is the coordinator's (no implementer edits it):
+  tick `native.ai_analysis.key_vst3` and `native.ai_analysis.key_seed` (#993, #998)
+  and the stale "N2 slice 8" line.
+
+Gated on the owner or hardware (not engineering):
+1. Listening run of the tuner on real voices (progress `native.tuner` stays
+   "doing, hardware run left"); owner/host.
+2. QA scenario 2 (VST3 tuner in a host on Windows), if not yet run; the
+   appliance installs LV2 only.
+No follow-up task is planned. `native.ai_analysis.key_suggest` is a separate item.
+
 ## 1. Goal and user experience  (architect)
 
 State on origin/main (checked 2026-11-18):
@@ -176,8 +197,8 @@ Waits on the owner: nothing blocking. The owner's listening run of `native.tuner
 on real voices stays owner/host work, independent of this plan.
 
 ## 13. Done =
-- [ ] contract PR (slice A) merged, ADR-0294 indexed
-- [ ] slice B merged
+- [x] contract PR (slice A) merged, ADR-0294 indexed
+- [x] slice B merged
 - [ ] tests of section 7 pass (commands and output in each PR)
 - [ ] QA scenarios of section 8 done (VST3 scenario reported unverified if not run)
 - [ ] quality checks of section 9 reported
