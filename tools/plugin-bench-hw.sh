@@ -18,7 +18,8 @@
 #
 # Test hooks: SONORA_BENCH (bench binary), SONORA_BENCH_ARGS (words replacing
 # the bench's host arguments), SONORA_XRUN_CMD (prints the xrun and overrun
-# count of the control state; unset means the column reads na),
+# count of the control state as one line "<xruns> <overruns>"; unset means
+# the column reads na; a failing or malformed hook fails the run),
 # SONORA_CAPTURE_CHANNELS (channel count override).
 set -uo pipefail
 
@@ -39,7 +40,7 @@ CHAINS=()
 SELF_TEST=0
 PREFLIGHT_HW=1
 
-usage() { sed -n '2,21p' "$0"; }
+usage() { sed -n '2,22p' "$0"; }
 refuse() { echo "REFUSED: $*" >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
@@ -76,7 +77,8 @@ for a in "$@"; do
   case "$a" in --backend|--alsa-period|--device) echo "unknown option $a" >&2; exit 2 ;; esac
 done
 sleep 2
-echo "RESULT callbacks=750 p50_us=10.0 p99_us=20.0 max_us=30.0 budget_us=2666.7 misses=0 host_miss=0 drops=0 allocs=0 lag=${STUB_LAG:-0} align_err=0 comp=2048 verdict=PASS reasons=none xruns=na overruns=na"
+tail=" xruns=na overruns=na"; [ -z "$STUB_NOXR" ] || tail=""
+echo "RESULT callbacks=${STUB_CB:-750} p50_us=10.0 p99_us=20.0 max_us=30.0 budget_us=2666.7 misses=0 host_miss=0 drops=0 allocs=0 lag=${STUB_LAG:-0} align_err=0 comp=2048 verdict=PASS reasons=none$tail"
 STUB
   chmod +x "$T/stub-bench"
   export SONORA_BENCH="$T/stub-bench" STUB_ARGS_FILE="$T/args"
@@ -99,10 +101,22 @@ STUB
   STUB_LAG=5 SONORA_BENCH_NO_PREFLIGHT=1 "$0" "${common[@]}" "${real[@]}" >"$T/lag.log" 2>&1
   expect_rc "lag=5" 1 $? "$T/lag.log"
   echo "self-test 4/6: an injected xrun must FAIL at once"
-  printf '#!/bin/sh\necho 1\n' >"$T/xr"; chmod +x "$T/xr"
+  printf '#!/bin/sh\necho 1 0\n' >"$T/xr"; chmod +x "$T/xr"
   SONORA_BENCH_NO_PREFLIGHT=1 SONORA_XRUN_CMD="$T/xr" "$0" "${common[@]}" "${real[@]}" >"$T/fail.log" 2>&1
   expect_rc "injected xrun" 1 $? "$T/fail.log"
   grep -q 'first xrun' "$T/fail.log" || { echo "FAIL: no early-abort line in the FAIL run" >&2; fails=1; }
+  echo "self-test 4b/6: a failing, malformed or one-field hook must FAIL; 0 0 passes"
+  for h in 'exit 3' 'echo abc' 'echo "0 3x"' 'echo 0' 'echo' 'echo 0 0'; do
+    printf '#!/bin/sh\n%s\n' "$h" >"$T/hk"; chmod +x "$T/hk"
+    SONORA_BENCH_NO_PREFLIGHT=1 SONORA_XRUN_CMD="$T/hk" "$0" "${common[@]}" "${real[@]}" >"$T/hk.log" 2>&1
+    want=1; [ "$h" = 'echo 0 0' ] && want=0
+    expect_rc "hook '$h'" "$want" $? "$T/hk.log"
+  done
+  echo "self-test 4c/6: a RESULT without xruns= or with the wrong callbacks must FAIL"
+  STUB_NOXR=1 SONORA_BENCH_NO_PREFLIGHT=1 "$0" "${common[@]}" "${real[@]}" >"$T/nx.log" 2>&1
+  expect_rc "RESULT without xruns" 1 $? "$T/nx.log"
+  STUB_CB=1 SONORA_BENCH_NO_PREFLIGHT=1 "$0" "${common[@]}" "${real[@]}" >"$T/cb.log" 2>&1
+  expect_rc "RESULT with wrong callbacks" 1 $? "$T/cb.log"
   echo "self-test 5/6: a missing --chain must be refused (exit 2)"
   SONORA_BENCH_NO_PREFLIGHT=1 "$0" "${common[@]}" --host /h/host --bundle /b --chain u1 --chain u2 --chain u3 --aligned u5 >"$T/chain.log" 2>&1
   expect_rc "missing --chain" 2 $? "$T/chain.log"
@@ -179,7 +193,27 @@ ABORT=""
 LIMIT_US=$((BUFFER * 1000000 / RATE))
 
 field() { sed -n "s/.* $1=\\([^ ]*\\).*/\\1/p" <<<"$2"; }
-xruns_now() { [ -n "${SONORA_XRUN_CMD:-}" ] && $SONORA_XRUN_CMD 2>/dev/null | head -1; }
+# The hook prints one line "<xruns> <overruns>" (two whole numbers). Unset: XR
+# is na. Set: a failing hook, empty output, or anything but that format fails
+# the run closed (ADR-0293 decision 4); it is never read as zero. Sets XR for
+# the report and HOOK_PROBLEM, and returns 0 only when both counters were
+# read and are zero.
+read_hook() {
+  HOOK_PROBLEM=""
+  if [ -z "${SONORA_XRUN_CMD:-}" ]; then XR=na; return 0; fi
+  local out rc
+  # shellcheck disable=SC2086
+  out="$($SONORA_XRUN_CMD 2>/dev/null)"; rc=$?
+  out="${out%%$'\n'*}"
+  XR="${out:-?}"
+  if [ "$rc" != 0 ]; then HOOK_PROBLEM="xrun hook failed (exit $rc)"; return 1; fi
+  if ! [[ "$out" =~ ^[0-9]+\ [0-9]+$ ]]; then
+    HOOK_PROBLEM="xrun hook printed '$out', want '<xruns> <overruns>'"
+    return 1
+  fi
+  [ "$out" = "0 0" ] || { HOOK_PROBLEM="first xrun/overrun in the control state: xruns overruns = $out"; return 1; }
+  return 0
+}
 nonzero() { case "${1:-0}" in 0|"") return 1 ;; *[!0-9]*) return 1 ;; *) return 0 ;; esac; }
 
 for run in $(seq 1 "$RUNS"); do
@@ -190,9 +224,8 @@ for run in $(seq 1 "$RUNS"); do
   echo "run $run/$RUNS: pid $BPID, quantum $BUFFER, $CALLBACKS callbacks"
   XR=""
   while kill -0 "$BPID" 2>/dev/null; do
-    XR="$(xruns_now)"
-    if nonzero "$XR"; then
-      ABORT="first xrun/overrun in the control state during run $run: count=$XR"
+    if ! read_hook; then
+      ABORT="$HOOK_PROBLEM (during run $run)"
       echo "FAIL: $ABORT; stopping the bench"
       kill "$BPID" 2>/dev/null
       break
@@ -203,8 +236,7 @@ for run in $(seq 1 "$RUNS"); do
   RC=$?
   trap - EXIT
   if [ -n "$ABORT" ]; then ROWS+=("| $run | - | - | - | - | $XR | aborted |"); FAILED=1; break; fi
-  XR="$(xruns_now)"
-  nonzero "$XR" && ABORT="first xrun/overrun in the control state after run $run: count=$XR"
+  read_hook || ABORT="$HOOK_PROBLEM (after run $run)"
   RES="$(grep '^RESULT' "$OUTF" | tail -1)"
   MAX="$(field max_us "$RES")"; P99="$(field p99_us "$RES")"; MISS="$(field misses "$RES")"
   DROPS="$(field drops "$RES")"; LAG="$(field lag "$RES")"; COMP="$(field comp "$RES")"
@@ -216,6 +248,9 @@ for run in $(seq 1 "$RUNS"); do
   { [ "${MISS:-x}" = 0 ] && [ "${DROPS:-x}" = 0 ] && [ "${ALLOCS:-x}" = 0 ] && [ "${HMISS:-x}" = 0 ]; } || OK=0
   [ "${LAG:-x}" = 0 ] || OK=0
   nonzero "$COMP" || OK=0
+  # Fail closed on a RESULT that is not the full contract or not the run asked for.
+  [ "$(field callbacks "$RES")" = "$CALLBACKS" ] || OK=0
+  { [ "$(field xruns "$RES")" = na ] && [ "$(field overruns "$RES")" = na ]; } || OK=0
   case "$(field reasons "$RES")" in *align_err*|*no_alignment_window*) OK=0 ;; esac
   case "${AERR:-x}" in x|*[!0-9.e+-]*) OK=0 ;; esac
   [ -z "$ABORT" ] || OK=0

@@ -113,7 +113,7 @@ For each run, one row:
 - **xruns / overruns** come from the card or the engine's control state. The
   bench's `RESULT` line ends `xruns=na overruns=na` (it has no card).
   `tools/plugin-bench-hw.sh` fills the column only through the
-  `SONORA_XRUN_CMD` hook, which the default run does not set; the column then
+  `SONORA_XRUN_CMD` hook (one line `<xruns> <overruns>`; a failing or malformed hook fails the run), which the default run does not set; the column then
   reads `na`. On the laptop run, record `na` and say why. Do not write `0` for
   a number you did not read.
 - **DSP load** is `p50_us / budget_us` and `p99_us / budget_us` as a
