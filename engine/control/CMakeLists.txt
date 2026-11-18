@@ -465,6 +465,26 @@ if(TARGET sonora-plugin-host)
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>
                    --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
   list(APPEND _ph_tests control_process_with_host)
+  # PluginEditors over PluginHosting (ADR-0088 follow-ups): LV2 and a deaf
+  # host need no display; the VST3 editor class runs on a private Xvfb.
+  add_executable(test_plugin_editors_hosting tests/test_plugin_editors_hosting.cpp)
+  target_link_libraries(test_plugin_editors_hosting PRIVATE sonora_control sonora_backend_fake)
+  add_dependencies(test_plugin_editors_hosting sonora-plugin-host sonora_test_lv2)
+  set(_pe $<TARGET_FILE:test_plugin_editors_hosting> --host $<TARGET_FILE:sonora-plugin-host>
+          --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
+  foreach(scenario lv2_failed deaf_host)
+    add_test(NAME plugin_editors_hosting_${scenario} COMMAND ${_pe} --scenario ${scenario})
+    list(APPEND _ph_tests plugin_editors_hosting_${scenario})
+  endforeach()
+  if(TARGET sonora_test_vst3 AND SONORA_XVFB_RUN)
+    add_dependencies(test_plugin_editors_hosting sonora_test_vst3)
+    foreach(scenario open_raise_close swap_closes host_crash)
+      add_test(NAME plugin_editors_hosting_${scenario}
+               COMMAND ${SONORA_XVFB_RUN} -a -s "-screen 0 1280x800x24 -nolisten tcp"
+                       ${_pe} --bundle ${CMAKE_BINARY_DIR}/vst3/sonora-test.vst3 --scenario ${scenario})
+      list(APPEND _ph_tests plugin_editors_hosting_${scenario})
+    endforeach()
+  endif()
   # native.editors (ADR-0057): the real host, a Sonora EQ and its descriptor.
   get_property(_eq_mono_uri GLOBAL PROPERTY SONORA_NATIVE_eq-mono_LV2_URI)
   if(_eq_mono_uri)
