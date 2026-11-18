@@ -435,6 +435,9 @@ jobs:
           SONORA_SYSTEMD_IMAGE_BUILT: "1"
         run: tools/test-display-fallback.sh
 
+      - name: sonora-wait-for-audio holds for the card
+        run: tools/test-wait-for-audio.sh
+
       # The shipped rc.xml under headless labwc 0.8.3, against a run with
       # labwc's defaults: no compositor chord or desktop menu, clicks reach the UI.
       - name: labwc kiosk bindings (keys, desktop menu, client clicks)
