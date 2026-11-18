@@ -1,4 +1,4 @@
-# ADR-0213 - A host socket is watched only while its holder is serviced every turn
+# ADR-0287 - A host socket is watched only while its holder is serviced every turn
 
 - Status: Accepted
 - Date: 2026-11-14

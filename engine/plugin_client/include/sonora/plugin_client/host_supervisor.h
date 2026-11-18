@@ -228,7 +228,7 @@ public:
     // with no host or no pidfd, and then only running() tells.
     int exit_handle() const;
     bool wants_write() const { return link_.wants_write(); }
-    // Its entries for the control thread's WaitSet (M3 on #78, ADR-0213):
+    // Its entries for the control thread's WaitSet (M3 on #78, ADR-0287):
     // the exit handle while the process runs; the open socket Readable, so
     // an editor gesture ends the sleep instead of waiting for the next
     // 50 ms turn; and the socket Writable while frames wait on it. Only what
@@ -272,7 +272,7 @@ private:
     plugin::control::Link link_;
     bool ctl_closed_ = false;
     // SIGKILL sent (signal_kill, a fault, a grace passed): watch() stops
-    // listing the socket for reading (ADR-0213).
+    // listing the socket for reading (ADR-0287).
     bool kill_signalled_ = false;
     bool hello_ = false;
     bool loaded_seen_ = false;

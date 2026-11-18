@@ -108,7 +108,7 @@ else()
                  "wake_all (ADR-0012 Unverified 10) runs in tools/build-rtsan.sh")
 endif()
 
-# ADR-0213: what the control thread's WaitSet lists for each host socket.
+# ADR-0287: what the control thread's WaitSet lists for each host socket.
 # The binary is its own scripted host, so it needs no plugin and no lilv;
 # Linux only (pidfd, sealed memfd regions, /proc/self/exe).
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
