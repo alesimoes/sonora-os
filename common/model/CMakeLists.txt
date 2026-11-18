@@ -56,6 +56,14 @@ set(SONORA_MODEL_SOURCES
   src/render_in_place.cpp
   src/replication.cpp
   src/session_file.cpp
+  src/session_file_bundle.cpp
+  src/session_file_migrate_early.cpp
+  src/session_file_migrate.cpp
+  src/session_file_write.cpp
+  src/session_file_read_basics.cpp
+  src/session_file_read_regions.cpp
+  src/session_file_read_mix.cpp
+  src/session_file_read_tracks.cpp
   src/session_file_key.cpp
   src/session_file_paths.cpp
   src/session_file_groups.cpp
