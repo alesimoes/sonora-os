@@ -76,6 +76,21 @@ jobs:
           docker exec pkg bash -c 'cd /src/dist && dpkg-deb --info sonora_*.deb &&
             dpkg-deb --contents sonora_*.deb && tar -tvzf sonora_*.tar.gz | head -40'
 
+      # install.sh runs from the unpacked tarball: it must sit at the top
+      # beside usr/, with its helpers under usr/share/sonora/lib, and a real
+      # staged install must work from there.
+      - name: Tarball layout and install.sh
+        run: |
+          docker exec pkg bash -euc 'cd /src/dist && d=$(mktemp -d) &&
+            tar -xzf sonora_*.tar.gz -C "$d" && cd "$d"/sonora_* &&
+            test -x install.sh && test -d usr/bin && test -d usr/share/sonora/lib &&
+            test -f usr/share/sonora/lib/limits.sh &&
+            test -f usr/share/sonora/audio-stack/limits-audio.conf &&
+            SONORA_ROOT="$d/root" ./install.sh --prefix /usr/local &&
+            test -x "$d/root/usr/local/bin/sonora-engine" &&
+            SONORA_ROOT="$d/root" ./install.sh --prefix /usr/local --uninstall &&
+            test ! -e "$d/root/usr/local/bin/sonora-engine"'
+
       # Errors fail the job; warnings are listed (first release, plan §12).
       - name: lintian
         run: |

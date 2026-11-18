@@ -14,7 +14,8 @@ case "$1" in
     configure)
         # A missing limits source must not leave the package half-configured.
         sonora_limits_install "$SONORA_SHARE/audio-stack/limits-audio.conf" || true
-        sonora_groups_setup
+        # First configure only: an upgrade must not re-add a user who left the group.
+        if [ -z "${2:-}" ]; then sonora_groups_setup; fi
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)
         ;;

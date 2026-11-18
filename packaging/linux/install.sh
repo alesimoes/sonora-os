@@ -1,15 +1,17 @@
 #!/bin/sh
-# Tarball installer: copies the unpacked tree (bin/ lib/ share/) under a
+# Tarball installer: copies the unpacked usr/ tree (bin lib share, next to
+# this script, as CPack lays it out) under a
 # prefix, then runs the same limits and group steps as the .deb postinst.
 # It never installs distribution packages; it prints the command instead.
 #
 #   install.sh [--prefix DIR] [--uninstall [--purge]]
 #
 # Hooks: SONORA_ROOT (stage everything under a fake root), plus those of
-# lib/limits.sh and lib/groups.sh.
+# usr/share/sonora/lib/limits.sh and groups.sh.
 set -e
 
 here=$(cd "$(dirname "$0")" && pwd)
+src="$here/usr"
 prefix=/usr/local
 action=install
 purge=0
@@ -32,10 +34,11 @@ case "$prefix" in /*) ;; *) echo "install.sh: --prefix must be absolute" >&2; ex
 dest="${SONORA_ROOT:-}$prefix"
 manifest="$dest/share/sonora/install-manifest"
 
+[ -d "$src" ] || { echo "install.sh: $src not found; run it from the unpacked tarball, next to usr/" >&2; exit 1; }
 # shellcheck source=packaging/linux/lib/limits.sh
-. "$here/lib/limits.sh"
+. "$src/share/sonora/lib/limits.sh"
 # shellcheck source=packaging/linux/lib/groups.sh
-. "$here/lib/groups.sh"
+. "$src/share/sonora/lib/groups.sh"
 
 print_deps_hint() {
     echo "sonora: runtime dependencies are not installed by this script. Install them with one of:"
@@ -48,23 +51,15 @@ copy_tree() {
     mkdir -p "$dest/share/sonora"
     : > "$manifest.new"
     for top in bin lib share; do
-        [ -d "$here/$top" ] || continue
-        (cd "$here" && find "$top" -type f -o -type l) | while IFS= read -r f; do
-            # The installer's own lib/ ships beside it, not under the prefix.
-            case "$f" in lib/limits.sh|lib/groups.sh) continue ;; esac
+        [ -d "$src/$top" ] || continue
+        (cd "$src" && find "$top" -type f -o -type l) | while IFS= read -r f; do
             mkdir -p "$dest/$(dirname "$f")"
-            if ! cmp -s "$here/$f" "$dest/$f" 2>/dev/null; then
+            if ! cmp -s "$src/$f" "$dest/$f" 2>/dev/null; then
                 rm -f "$dest/$f"
-                cp -P "$here/$f" "$dest/$f"
+                cp -P "$src/$f" "$dest/$f"
             fi
             printf '%s\n' "$f" >> "$manifest.new"
         done
-    done
-    # The lib is installed too, so the installed tree can uninstall itself.
-    mkdir -p "$dest/share/sonora/lib"
-    for f in limits.sh groups.sh; do
-        cmp -s "$here/lib/$f" "$dest/share/sonora/lib/$f" || cp "$here/lib/$f" "$dest/share/sonora/lib/$f"
-        printf '%s\n' "share/sonora/lib/$f" >> "$manifest.new"
     done
     sort -u "$manifest.new" > "$manifest.tmp" && rm -f "$manifest.new"
     if cmp -s "$manifest.tmp" "$manifest"; then rm -f "$manifest.tmp"; else mv -f "$manifest.tmp" "$manifest"; fi

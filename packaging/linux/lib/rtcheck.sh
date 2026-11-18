@@ -36,13 +36,9 @@ rtcheck_scan() {
   user="$(rtcheck_probe user)"
   limits_file="${SONORA_LIMITS_FILE:-$RTCHECK_LIMITS_FILE_DEFAULT}"
 
-  local group_missing=0
-  case " $groups " in
-    *" audio "*) ;;
-    *) group_missing=1
-       RTCHECK_PROBLEMS+=("user $user is not in the group audio")
-       RTCHECK_FIX+=("sudo usermod -aG audio $user") ;;
-  esac
+  # Only the effective limits decide: Arch's realtime-privileges or Ubuntu's
+  # own limits.d/audio.conf give the same limits without our file or group.
+  # The group and the file are hints, added to the fix only when a limit fails.
   if [[ "$memlock" != unlimited ]]; then
     RTCHECK_PROBLEMS+=("locked memory (ulimit -l) is $memlock, not unlimited")
   fi
@@ -51,16 +47,20 @@ rtcheck_scan() {
   elif [[ ! "$rtprio" =~ ^[0-9]+$ ]] || (( rtprio < RTCHECK_MIN_RTPRIO )); then
     RTCHECK_PROBLEMS+=("real-time priority (ulimit -r) is $rtprio, need $RTCHECK_MIN_RTPRIO or more")
   fi
-  if [[ ! -f "$limits_file" ]]; then
-    RTCHECK_PROBLEMS+=("$limits_file is missing")
-    RTCHECK_FIX+=("sudo dpkg-reconfigure sonora   (or: sudo ./install.sh)")
-  fi
-  # The limits come from the file through PAM at login, so after any fix
-  # the session must be new.
   if (( ${#RTCHECK_PROBLEMS[@]} > 0 )); then
+    case " $groups " in
+      *" audio "*) ;;
+      *) RTCHECK_PROBLEMS+=("user $user is not in the group audio")
+         RTCHECK_FIX+=("sudo usermod -aG audio $user") ;;
+    esac
+    if [[ ! -f "$limits_file" ]]; then
+      RTCHECK_PROBLEMS+=("$limits_file is missing")
+      RTCHECK_FIX+=("sudo dpkg-reconfigure sonora   (or: sudo ./install.sh)")
+    fi
+    # The limits come from the file through PAM at login, so after any fix
+    # the session must be new.
     RTCHECK_FIX+=("then log out and back in (or reboot) so the limits take effect")
   fi
-  : "$group_missing"
   (( ${#RTCHECK_PROBLEMS[@]} == 0 ))
 }
 

@@ -30,9 +30,16 @@ reset_users() {
   printf 'alice 1000 alice users\nbob 1001 bob users\nroot 0 root\n' > "$T/users"
   : > "$T/loginctl"; : > "$T/usermod.log"
 }
-run() { # run ROOT SCRIPT ARG -> output in $T/out
-  SONORA_ROOT="$1" sh "$PK/$2" "$3" > "$T/out" 2>&1
+run() { # run ROOT SCRIPT ARG [OLDVERSION] -> output in $T/out
+  SONORA_ROOT="$1" sh "$PK/$2" "$3" ${4:+"$4"} > "$T/out" 2>&1
 }
+
+# --- an upgrade (configure with an old version) leaves group membership alone
+reset_users
+R="$(stage_root r0)"
+SUDO_USER=alice run "$R" postinst configure 1.0
+check "upgrade: no usermod" test ! -s "$T/usermod.log"
+check "upgrade: limits file still installed" test -f "$R/$LIMITS_REL"
 
 # --- postinst twice is a no-op, file is byte-equal to the source
 reset_users
@@ -123,11 +130,12 @@ check "postrm rejects unknown action" rejects_bogus "$PK/postrm"
 # --- install.sh from an unpacked tarball tree
 reset_users
 TB="$T/tarball"
-mkdir -p "$TB/lib" "$TB/bin" "$TB/share/sonora/audio-stack"
+# The real CPack layout: install.sh at the top, beside usr/ (cmake/SonoraPackaging.cmake).
+mkdir -p "$TB/usr/bin" "$TB/usr/lib/sonora" "$TB/usr/share/sonora/lib" "$TB/usr/share/sonora/audio-stack"
 cp "$PK/install.sh" "$TB/"
-cp "$PK/lib/limits.sh" "$PK/lib/groups.sh" "$TB/lib/"
-cp "$ROOT/audio-stack/limits-audio.conf" "$TB/share/sonora/audio-stack/"
-printf '#!/bin/sh\n' > "$TB/bin/sonora"; chmod +x "$TB/bin/sonora"
+cp "$PK/lib/limits.sh" "$PK/lib/groups.sh" "$TB/usr/share/sonora/lib/"
+cp "$ROOT/audio-stack/limits-audio.conf" "$TB/usr/share/sonora/audio-stack/"
+printf '#!/bin/sh\n' > "$TB/usr/bin/sonora"; chmod +x "$TB/usr/bin/sonora"
 IR="$T/iroot"; mkdir -p "$IR"
 SUDO_USER=alice SONORA_ROOT="$IR" sh "$TB/install.sh" --prefix /opt/s > "$T/out" 2>&1
 check "install.sh copies the launcher" test -x "$IR/opt/s/bin/sonora"

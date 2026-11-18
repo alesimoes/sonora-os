@@ -96,6 +96,21 @@ check "low rtprio: named" contains "$T/out" "real-time priority (ulimit -r) is 1
 FAKE_RTPRIO=unlimited launch --backend fake
 check "unlimited rtprio passes" test "$rc" -eq 0
 
+# --- effective limits decide; group and file are hints, not conditions
+rm -f "$T/limits.conf"
+FAKE_GROUPS="tester" launch --backend fake
+check "limits ok, not in audio, no file: passes" test "$rc" -eq 0
+check "limits ok, not in audio: no refusal text" lacks "$T/out" "cannot record"
+FAKE_RTPRIO=10 FAKE_GROUPS="tester audio" launch --backend fake
+check "limits low, in audio: 78" test "$rc" -eq 78
+check "limits low: file hint" contains "$T/out" "$T/limits.conf is missing"
+check "limits low, in audio: no group hint" lacks "$T/out" "usermod -aG audio"
+FAKE_RTPRIO=10 FAKE_GROUPS="tester" launch --backend fake
+check "limits low, not in audio: group hint" contains "$T/out" "  sudo usermod -aG audio tester"
+launch --backend
+check "--backend without a value: exit 2" test "$rc" -eq 2
+check "--backend without a value: no unbound variable" lacks "$T/out" "unbound"
+
 # --- --no-memlock: warns, runs the engine with the flag
 FAKE_MEMLOCK=8192 launch --no-memlock --backend fake
 check "--no-memlock: exit 0" test "$rc" -eq 0
