@@ -113,7 +113,9 @@ Rectangle {
     readonly property int groupIndex: isBus || mixer === null || track >= mixer.trackGroups.length
                                       ? -1 : mixer.trackGroups[track]
     readonly property bool groupSuspended: groupIndex >= 0 && mixer.groupSuspended[groupIndex] === true
-    readonly property color groupColour: Theme.paletteColour((groupIndex * 5 + 3) % 16)
+    // Every group this strip is in (ADR-0287), for the chips.
+    readonly property var groupTags: isBus || track < 0 || track >= session.trackGroupTags.length
+                                     ? [] : session.trackGroupTags[track]
     // Another track's solo silences this one; a console shows that, so does
     // this. SessionModel applies the engine's rule, solo safe included.
     // The Master's output pair (IoSetupModel, SetMonitorBus): a click takes
@@ -121,6 +123,9 @@ Rectangle {
     property IoSetupModel io: null
     // The input button was clicked: the window draws the input list under it.
     signal inputPickRequested(Item at, int row)
+    // A group chip: its members are selected / its menu is asked for.
+    signal groupClicked(int group)
+    signal groupMenuRequested(int group, Item at)
     // A drag of the name strip, at `x` in the strip's parent: the Mix window
     // draws the drop line and moves the tracks on release.
     signal nameDragged(real x)
@@ -296,33 +301,18 @@ Rectangle {
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
 
-        // The group tag: the group's colour and name; a click selects the
-        // track, whose group the buttons above the strips then act on.
-        Rectangle {
+        // The group chips: one per group the track is in, at most two and a
+        // "+N". A click selects that group's members, a right-click opens its menu.
+        GroupTags {
             // Takes no height on a strip in no group, so an ungrouped mix keeps its fader.
-            visible: !strip.isBus && strip.groupIndex >= 0
+            visible: strip.groupTags.length > 0
             objectName: strip.isBus ? "" : "groupTag" + strip.track
             anchors.horizontalCenter: parent.horizontalCenter
-            width: parent.width - 2 * Theme.space2
-            height: 12
-            radius: Theme.radiusSmall
-            color: strip.groupIndex >= 0 ? strip.groupColour : "transparent"
-            opacity: strip.groupSuspended ? 0.4 : 1.0
-            Text {
-                anchors.fill: parent
-                anchors.leftMargin: 2; anchors.rightMargin: 2
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-                text: strip.groupIndex < 0 ? "" : mixer.groupNames[strip.groupIndex]
-                color: Theme.textOnAccent
-                font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
-            }
-            MouseArea {
-                anchors.fill: parent
-                enabled: strip.groupIndex >= 0
-                onClicked: strip.session.selectTrack(strip.track)
-            }
+            height: visible ? chipHeight : 0
+            groups: strip.groupTags
+            chipWidth: Math.floor((parent.width - 2 * Theme.space2 - 4) / 3)
+            onGroupClicked: (g) => strip.groupClicked(g)
+            onMenuRequested: (g, at) => strip.groupMenuRequested(g, at)
         }
 
         // Pan: a bar filled from the centre toward the side it leans. A

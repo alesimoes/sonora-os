@@ -265,7 +265,7 @@ set(SONORA_UI_QML_FILES
   qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/StripSections.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
@@ -573,6 +573,13 @@ set_tests_properties(ui_track_selection PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=
 add_executable(test_ui_group_list tests/test_group_list.cpp)
 target_link_libraries(test_ui_group_list PRIVATE sonora_ui_qt)
 add_test(NAME ui_group_list COMMAND test_ui_group_list)
+# Managing groups from Edit and Mix (ADR-0287): Edit Group, Show Only, the
+# chips on strips and headers, a ride on a track in two groups.
+add_executable(test_ui_group_manage tests/test_group_manage.cpp)
+target_include_directories(test_ui_group_manage PRIVATE src)
+target_link_libraries(test_ui_group_manage PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_group_manage COMMAND test_ui_group_manage)
+set_tests_properties(ui_group_manage PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Window configurations (ui.workflow.windows): the numbered slots, their file,
 # Store and Recall in the real QML, and an empty slot refused and held.
 add_executable(test_ui_window_layouts tests/test_window_layouts.cpp)

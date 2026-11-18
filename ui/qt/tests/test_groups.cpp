@@ -85,8 +85,9 @@ int controller() {
     CHECK(c.group_index(0) == 0 && c.group_index(1) == 0 && c.group_index(2) == -1);
     CHECK(c.undo(why) && doc.snapshot().edit->groups.empty());
     CHECK(c.redo(why) && doc.snapshot().edit->groups.size() == 1);
-    // One group per track; names are unique.
-    CHECK(!c.group_tracks(1, 2, "", kMixAttrs, why) && why.find("already in group \"Group 1\"") != std::string::npos);
+    // A track may be in two groups (ADR-0287), refused only by name; names are unique.
+    CHECK(c.group_tracks(1, 2, "", kMixAttrs, why) && doc.snapshot().edit->groups.size() == 2);
+    CHECK(c.undo(why) && doc.snapshot().edit->groups.size() == 1);
     CHECK(!c.group_tracks(2, 2, "Group 1", kMixAttrs, why) && why.find("already named") != std::string::npos);
 
     // Relative: the same dB on the other member; a track outside is untouched.
@@ -334,8 +335,8 @@ int qml() {
     QQuickItem* tag1 = named(root, QStringLiteral("groupTag1"));
     QQuickItem* tag0 = named(root, QStringLiteral("groupTag0"));
     CHECK(tag1 != nullptr && tag0 != nullptr);
-    CHECK(tag1->property("color").value<QColor>().alpha() > 0);
-    CHECK(tag0->property("color").value<QColor>().alpha() == 0);
+    CHECK(tag1->property("groups").toList().size() == 1 && tag1->isVisible());
+    CHECK(!tag0->isVisible());
     // The buttons act on the selected track's group.
     r.session.selectTrack(1);
     QQuickItem* suspend = named(root, QStringLiteral("groupSuspend"));

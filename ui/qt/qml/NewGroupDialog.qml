@@ -4,7 +4,7 @@
 // or Edit/Mix, the attributes the group links, and a colour the members
 // take. Asked for by group.new without an argument on two or more selected
 // tracks; OK makes the group of the selected tracks as one undo step. A
-// refusal (a track already in a group, a taken name) keeps the dialog open
+// refusal (a taken name, a single track) keeps the dialog open
 // and says why inside it.
 import QtQuick
 import Sonora

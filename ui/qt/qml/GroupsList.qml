@@ -18,6 +18,8 @@ Rectangle {
     property bool open: true
     // Hide in the Mix window too: the shell forwards it to the Mix window.
     signal membersHidden(var members, bool hidden)
+    // The menu's Edit Group...: the shell opens the dialog.
+    signal editGroupRequested(int group)
     readonly property var groups: session !== null ? session.groupList : []
     // Closed it takes no width, so the Edit toolbar still fits 1280 px; its
     // opener then sits over the empty corner left of the rulers.
@@ -35,10 +37,39 @@ Rectangle {
         }
         return true
     }
+    // Hides or shows `members` in the Edit and Mix windows. A track the views
+    // refuse to hide (record-armed) stays shown in both.
     function setHidden(members, hidden) {
-        if (views !== null)
+        let applied = members
+        if (views !== null) {
             for (const m of members) views.setHiddenHeld(m, hidden)
-        membersHidden(members, hidden)
+            const rows = views.rows
+            applied = members.filter(m => rows[m] !== undefined && rows[m].hidden === hidden)
+        }
+        membersHidden(applied, hidden)
+    }
+    // Show Only: the members shown, every other track hidden. Tracks only:
+    // buses, aux and VCA strips keep their state. Armed tracks stay visible.
+    function showOnly(members) {
+        const others = []
+        const n = session !== null ? session.trackNames.length : 0
+        for (let i = 0; i < n; ++i) if (members.indexOf(i) < 0) others.push(i)
+        if (views !== null) views.showOnlyHeld(members)
+        const rows = views !== null ? views.rows : null
+        membersHidden(members, false)
+        membersHidden(rows === null ? others : others.filter(i => rows[i] !== undefined && rows[i].hidden === true), true)
+    }
+    // Select Members; hidden members stay hidden and the status line says how many.
+    function selectMembers(group) {
+        const members = groups[group].members
+        session.selectGroup(group)
+        let hidden = 0
+        if (views !== null) {
+            const rows = views.rows
+            for (const m of members) if (rows[m] !== undefined && rows[m].hidden === true) ++hidden
+        }
+        if (hidden > 0 && shell !== null)
+            shell.say(hidden + " of " + members.length + " members hidden")
     }
 
     Rectangle {
@@ -102,7 +133,7 @@ Rectangle {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: (mouse) => {
                         if (mouse.button === Qt.RightButton) groupMenu.show(row.index, row)
-                        else list.session.selectGroup(row.index)
+                        else list.selectMembers(row.index)
                     }
                     onDoubleClicked: rename.begin(row.index, row.modelData.name, row)
                 }
@@ -197,5 +228,6 @@ Rectangle {
         id: groupMenu
         list: list
         onRenameRequested: (g, at) => rename.begin(g, list.groups[g].name, at)
+        onEditRequested: (g) => list.editGroupRequested(g)
     }
 }

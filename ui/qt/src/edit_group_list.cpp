@@ -67,6 +67,55 @@ std::vector<int> EditController::group_members(int group) const {
     return group_positions(*snapshot().edit, groups[static_cast<std::size_t>(group)]);
 }
 
+std::vector<int> EditController::groups_of_track(int index) const {
+    std::vector<int> out;
+    const TrackEdit* t = track(index);
+    if (t == nullptr) return out;
+    const auto& groups = snapshot().edit->groups;
+    for (std::size_t g = 0; g < groups.size(); ++g) {
+        const auto& m = groups[g].members;
+        if (std::find(m.begin(), m.end(), t->id) != m.end()) out.push_back(static_cast<int>(g));
+    }
+    return out;
+}
+
+bool EditController::edit_group(int group, const std::string& name_in,
+                                const std::vector<int>& tracks, std::string& why) {
+    const auto& groups = snapshot().edit->groups;
+    if (no_group(group, groups.size(), why)) return false;
+    SetGroup op = as_set(groups[static_cast<std::size_t>(group)]);
+    std::vector<int> sorted = tracks;
+    std::sort(sorted.begin(), sorted.end());
+    sorted.erase(std::unique(sorted.begin(), sorted.end()), sorted.end());
+    op.members.clear();
+    for (const int i : sorted) {
+        if (track(i) == nullptr) {
+            why = "there is no track " + std::to_string(i + 1);
+            return false;
+        }
+        op.members.push_back(track(i)->id);
+    }
+    if (op.members.size() < 2) {
+        why = "a group needs two or more tracks; dissolve \"" + op.name + "\" instead";
+        return false;
+    }
+    const std::string name = trimmed(name_in);
+    if (!name.empty() && name != op.name) {
+        for (std::size_t g = 0; g < groups.size(); ++g) {
+            if (static_cast<int>(g) != group && groups[g].name == name) {
+                why = "another group is already named \"" + name + "\"";
+                return false;
+            }
+        }
+        op.name = name;
+    }
+    if (op.members == groups[static_cast<std::size_t>(group)].members &&
+        op.name == groups[static_cast<std::size_t>(group)].name) {
+        return true;
+    }
+    return submit(op, why);
+}
+
 bool EditController::set_group_active(int group, bool active, std::string& why) {
     const auto& groups = snapshot().edit->groups;
     if (no_group(group, groups.size(), why)) return false;

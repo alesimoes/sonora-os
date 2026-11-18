@@ -861,8 +861,8 @@ public:
     // --- mix and edit groups (ADR-0041) ---
     // Group `count` tracks from `first` down (the selected tracks): one
     // SetGroup, one undo step. `name` empty takes "Group N". `attrs` is
-    // model::kGroup* bits; a track already in a group is refused by name,
-    // since a track is in one group at most.
+    // model::kGroup* bits; a track already in another group joins this one
+    // too (ADR-0287).
     bool group_tracks(int first, int count, const std::string& name, std::uint8_t attrs,
                       std::string& why);
     // The same for any set of tracks; `colour` (below model::kColours, or
@@ -876,6 +876,13 @@ public:
     bool remove_group(int group, std::string& why);
     bool colour_group(int group, int colour, std::string& why);
     std::vector<int> group_members(int group) const;
+    // Every group `track` is in, as indices in snapshot().edit->groups.
+    std::vector<int> groups_of_track(int track) const;
+    // Group `group`'s members become `tracks` (indices; two or more) and, when
+    // `name` is not empty, its name: one SetGroup, one undo step. A taken name
+    // or fewer than two members is refused by name of the cause.
+    bool edit_group(int group, const std::string& name, const std::vector<int>& tracks,
+                    std::string& why);
     // A new aux bus ("Bus N") fed by every member: a send in each member's
     // first free slot (`as_return` false), or each member's output routed
     // to it, a submix (true). One undo step; refused whole, by name, when a

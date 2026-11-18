@@ -41,6 +41,9 @@ Rectangle {
     property MixModel mixer: null
     // The master's loudness (LoudnessModel); null where it is not wired.
     property LoudnessModel loudness: null
+    // A group chip on a strip: select its members, or open its menu.
+    signal groupClicked(int group)
+    signal groupMenuRequested(int group, Item at)
     readonly property int auxCount: sends !== null ? sends.auxes.length : 0
     // VCA masters and folders (ADR-0048): the strips' places along the
     // window, a closed folder being one card and its tracks none.
@@ -396,6 +399,8 @@ Rectangle {
                 x: mix.column(slot) * strips.stripWidth
                 width: strips.stripWidth - 2
                 height: strips.contentHeight
+                onGroupClicked: (g) => mix.groupClicked(g)
+                onGroupMenuRequested: (g, at) => mix.groupMenuRequested(g, at)
                 channels: mix.session.trackChannels(index)
                 shell: mix.shell
                 session: mix.session

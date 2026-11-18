@@ -236,7 +236,20 @@ Rectangle {
             }
         }
     }
+    // The groups the track is in (ADR-0287): the same chips as a Mix strip, at
+    // the right end of the controls row, and only where they do not cover it.
+    GroupTags {
+        objectName: "headerGroupTags" + header.index
+        chipWidth: 22
+        visible: header.roomy && groups.length > 0
+                 && controlsRow.x + controlsRow.implicitWidth + Theme.space1 <= x
+        x: header.width - width - Theme.space3; y: header.controlsY + 4
+        groups: header.owner.session.trackGroupTags[header.index] || []
+        onGroupClicked: (g) => header.owner.groupClicked(g)
+        onMenuRequested: (g, at) => header.owner.groupMenuRequested(g, at)
+    }
     Row {
+        id: controlsRow
         x: Theme.space3
         y: header.controlsY
         spacing: Theme.space1

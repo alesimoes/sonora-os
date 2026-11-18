@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A Groups list row's menu: Select Members, Show/Hide, Rename, the members'
-// colour, Create Send (a send from every member to a new aux bus), Route to
-// New Aux (every member's output to a new aux bus: a submix) and Delete.
+// A group's menu, in the Edit and the Mix window: Select Members, Show/Hide,
+// Show Only, Rename, Edit Group, the members' colour, Create Send (a send from every member to a new aux bus), Route to
+// New Aux (every member's output to a new aux bus: a submix) and Dissolve.
 // Drawn over the whole window so it is never cut off by the narrow list.
 import QtQuick
 import Sonora
@@ -12,6 +12,7 @@ Item {
     required property Item list
     property int group: -1
     signal renameRequested(int group, Item at)
+    signal editRequested(int group)
     parent: list.Window.window !== null ? list.Window.window.contentItem : list
     anchors.fill: parent
     visible: false
@@ -49,10 +50,12 @@ Item {
                 model: menu.row === null ? [] : [
                     { name: "groupSelect", label: "Select Members" },
                     { name: "groupShowHide", label: menu.list.membersHiddenNow(menu.row.members) ? "Show Members" : "Hide Members" },
+                    { name: "groupShowOnly", label: "Show Only" },
                     { name: "groupRename", label: "Rename…" },
+                    { name: "groupEdit", label: "Edit Group…" },
                     { name: "groupSend", label: "Create Send to New Aux" },
                     { name: "groupSubmix", label: "Route Outputs to New Aux" },
-                    { name: "groupDelete", label: "Delete Group" }
+                    { name: "groupDelete", label: "Dissolve Group" }
                 ]
                 SButton {
                     required property var modelData
@@ -68,7 +71,9 @@ Item {
                         const at = menu.anchorRow
                         menu.close()
                         switch (modelData.name) {
-                        case "groupSelect": s.selectGroup(g); break
+                        case "groupSelect": menu.list.selectMembers(g); break
+                        case "groupShowOnly": menu.list.showOnly(menu.list.groups[g].members); break
+                        case "groupEdit": menu.editRequested(g); break
                         case "groupShowHide":
                             menu.list.setHidden(menu.list.groups[g].members,
                                                 !menu.list.membersHiddenNow(menu.list.groups[g].members))
