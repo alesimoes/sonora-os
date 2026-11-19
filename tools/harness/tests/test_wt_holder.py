@@ -184,6 +184,7 @@ class Daemon(support.DaemonCase):
         """on_held with `git worktree list` naming the holder as kind."""
         o = self.make(floors={"daw": 1})
         path = os.path.join(self.tmp, "tv-int").replace("\\", "/")
+        os.makedirs(path, exist_ok=True)    # a live agent's checkout exists
         main = path if kind == "main" else self.tmp.replace("\\", "/")
         lock = "locked claude agent\n" if kind == "locked" else ""
         listing = (f"worktree {main}\nHEAD 1\nbranch refs/heads/main\n\n" +
