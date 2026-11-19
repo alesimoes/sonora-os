@@ -21,7 +21,7 @@ import os
 import re
 import subprocess
 
-from . import proctree
+from . import proctree, wt_orphan
 
 _HELD = re.compile(r"'(?P<branch>[^']+)' is already (?:used by worktree|"
                    r"checked out) at '?(?P<path>[^'\r\n]+?)'?\s*$", re.M)
@@ -101,7 +101,7 @@ def kind_of(root, path, git=run_git):
         if i == 0:
             return MAIN
         if any(x == "locked" or x.startswith("locked ") for x in lines):
-            return LOCKED
+            return wt_orphan.ORPHAN if wt_orphan.missing(path) else LOCKED
         return None
     return None
 
@@ -165,6 +165,15 @@ def on_held(o, t, e, now, git=run_git):
     """The launch of t failed on BranchHeld e. Returns what was done:
     'freed', 'waiting' or 'blocked'."""
     why = _why(o, e, git)
+    if why == wt_orphan.ORPHAN:
+        ok, err = wt_orphan.release(o.root, e.path, git)
+        if ok:
+            o.store.event(t["id"], "worktree_freed",
+                          f"{e.path} held {e.branch}: {why}; unlocked and "
+                          "pruned, relaunching")
+            o.store.set_task(t["id"], not_before=now)
+            return "freed"
+        why = f"git worktree unlock/prune failed: {err[:200]}"
     if why is None:
         ok, err = remove(o.root, e.path, git)
         if ok:
