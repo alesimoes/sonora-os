@@ -30,7 +30,8 @@ Owner, 2026-11-06: "No task leaves without a complete plan." Rules live in
 9. **Pre-adopt review** (coordinator, skill `pre-adopt-review`).
 10. **Orchestrator adopts** the PR; GitHub CI runs its micro build (the
     targets the diff reaches, their tests; skill `run-micro-build` to run the
-    same by hand); the checks pass, the orchestrator merges. Nobody else merges.
+    same by hand); the checks pass, the orchestrator merges (the coordinator may queue it with
+    `tools/enqueue-pr.sh`). Nobody else merges.
 11. **Nightly full build** on main (`.github/workflows/nightly.yml`); a red
     one opens a `main-red-<sha>` task (harness/nightly.py) and is routed below.
 
