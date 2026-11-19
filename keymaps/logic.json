@@ -91,6 +91,11 @@
       "verified": false,
       "comment": "Logic's Show Event List key is E; not yet checked against Apple's guide in brain/research/protools-logic-key-bindings.md. The Sonora window lists a lane's automation points, not Logic's MIDI events."
     },
+    "ctrl+alt+shift+u": {
+      "command": "window.groups_list",
+      "origin": "sonora",
+      "comment": "Ours. Shows or hides the Edit window's Groups list (Pro Tools keeps it in the left column, opened by a corner arrow); this reaches it at any window width."
+    },
     "ctrl+alt+t": {
       "command": "automation.thin",
       "origin": "sonora",

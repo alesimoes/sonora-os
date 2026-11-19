@@ -119,6 +119,12 @@ void SessionModel::setMemoryLocationsOpen(bool on) {
     emit memoryLocationsOpenChanged();
 }
 
+void SessionModel::setGroupsListOpen(bool on) {
+    if (on == groups_list_open_) return;
+    groups_list_open_ = on;
+    emit groupsListOpenChanged();
+}
+
 void SessionModel::setEventListOpen(bool on) {
     if (on == event_list_open_) return;
     event_list_open_ = on;

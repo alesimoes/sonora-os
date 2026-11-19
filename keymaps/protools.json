@@ -156,6 +156,11 @@
       "verified": false,
       "comment": "Go to Memory Location by number: keypad Period, the location's number on the keypad, Period again (the Memory Locations window's # column). Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md; the store sequence with * stays unbound (research note, section 4, item 2)."
     },
+    "ctrl+alt+shift+u": {
+      "command": "window.groups_list",
+      "origin": "sonora",
+      "comment": "Ours. Shows or hides the Edit window's Groups list (Pro Tools keeps it in the left column, opened by a corner arrow); this reaches it at any window width."
+    },
     "ctrl+alt+o": {
       "command": "window.loops",
       "origin": "sonora",

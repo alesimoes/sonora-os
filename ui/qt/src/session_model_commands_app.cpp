@@ -38,6 +38,10 @@ void SessionModel::installWindowCommands(CommandRegistry& local, const InstallSi
         setMemoryLocationsOpen(!memory_locations_open_);
         return true;
     });
+    local.install("window.groups_list", [this](const CommandContext&) {
+        setGroupsListOpen(!groups_list_open_);
+        return true;
+    });
     local.install("window.event_list", [this](const CommandContext&) {
         setEventListOpen(!event_list_open_);
         return true;

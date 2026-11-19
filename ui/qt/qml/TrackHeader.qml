@@ -132,7 +132,8 @@ Rectangle {
         y: header.roomy ? 2 : Theme.space2
         // Gives way first: the buttons after it keep their labels. From
         // Medium height it has the row to itself, up to the playlist menu.
-        width: Math.max(0, (header.roomy ? playlistSelector.x : inButton.x) - Theme.space1 - x)
+        width: Math.max(0, (header.roomy ? (headerGroups.visible ? headerGroups.x : playlistSelector.x)
+                                         : inButton.x) - Theme.space1 - x)
         elide: Text.ElideRight
         text: header.modelData
         color: header.selected ? Theme.textOnAccent : Theme.textSecondary
@@ -236,14 +237,17 @@ Rectangle {
             }
         }
     }
-    // The groups the track is in (ADR-0287): the same chips as a Mix strip, at
-    // the right end of the controls row, and only where they do not cover it.
+    // The groups the track is in (ADR-0287): the same chips as a Mix strip, on
+    // the name row left of the playlist menu. The name gives way to them, so
+    // they always have room; they used to sit at the right end of the controls
+    // row, where they were hidden or crowded the buttons at this width.
     GroupTags {
+        id: headerGroups
         objectName: "headerGroupTags" + header.index
         chipWidth: 22
         visible: header.roomy && groups.length > 0
-                 && controlsRow.x + controlsRow.implicitWidth + Theme.space1 <= x
-        x: header.width - width - Theme.space3; y: header.controlsY + 4
+        x: playlistSelector.x - Theme.space1 - width
+        y: playlistSelector.y + (playlistSelector.height - height) / 2
         groups: header.owner.session.trackGroupTags[header.index] || []
         onGroupClicked: (g) => header.owner.groupClicked(g)
         onMenuRequested: (g, at) => header.owner.groupMenuRequested(g, at)
