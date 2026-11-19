@@ -1051,6 +1051,16 @@ target_compile_definitions(test_ui_comping PRIVATE
 add_test(NAME ui_comping COMMAND test_ui_comping)
 set_tests_properties(ui_comping PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The comping exit test as a machine can run it (ui.comping.exit_test): the
+# checklist's scenario in the real window, by the Pro Tools keys, on a
+# recording adapter. The listening and the human run stay open.
+add_executable(test_ui_comping_exit tests/test_comping_exit_scenario.cpp)
+target_link_libraries(test_ui_comping_exit PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_comping_exit PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_comping_exit COMMAND test_ui_comping_exit)
+set_tests_properties(ui_comping_exit PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Import Audio (ui.editing.import): the copy at the session rate, the one-step
 # placement, the refusals, the browser, on FakeEngine.
 add_executable(test_ui_import tests/test_import.cpp)
