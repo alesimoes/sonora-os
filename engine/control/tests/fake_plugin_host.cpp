@@ -19,7 +19,9 @@
 //                                           hang, sleep, garbage, liar (a
 //                                           state of another plugin), term
 //                                           (ends by SIGTERM), blocked)
-// behaviours: ok, refuse, crash, hang, sleep (then ok after `ms`), wine (a
+// behaviours: ok, refuse, crash, hang, sleep (then ok after `ms`), unreadable
+// (answers, exits 0, and removes the file its answer went to, so the engine
+// cannot read it back, as when the engine has no descriptor left), wine (a
 // plugin under Wine: hangs, as the first Wine start does while it creates
 // its prefix, unless $WINEPREFIX/system.reg exists; then ok).
 // --fake-wineboot stands in for `wineboot --init` (ADR-0017 Y4): after
@@ -343,5 +345,11 @@ int main(int argc, char** argv) {
     r.outcome = pr::Outcome::Ok;
     r.replicas = r.audio_in == channels ? 1 : channels;
     std::printf("%s\n", pr::encode(r).c_str());
+    if (found->behaviour == "unreadable") {
+        std::fflush(stdout);
+        char path[4096] = {};
+        const ssize_t n = ::readlink("/proc/self/fd/1", path, sizeof(path) - 1);
+        if (n > 0) ::unlink(path);
+    }
     return 0;
 }
