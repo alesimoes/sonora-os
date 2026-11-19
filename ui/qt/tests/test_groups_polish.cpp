@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <string>
 
+#include "edit_controller.h"
 #include "key_router.h"
 #include "peak_source.h"
 #include "qt_keys.h"
@@ -29,6 +30,9 @@ using namespace sonora;
 using namespace sonora::ui;
 
 namespace {
+
+constexpr std::uint8_t kMixAttrs =
+    model::kGroupVolume | model::kGroupMute | model::kGroupSolo | model::kGroupArm;
 
 int failures = 0;
 
@@ -169,7 +173,7 @@ void check_header_with_group() {
     const QRectF headerBefore = sceneRect(header);
     std::string why;
     OK(r.session.controller().group_track_list({0, 1}, "Drums",
-                                               {"volume", "mute", "solo", "record", "selection"}, -1, why));
+                                               kMixAttrs, -1, why));
     r.model.tick();
     r.view.grabWindow();
     QQuickItem* chips = r.item("headerGroupTags0");
