@@ -742,6 +742,34 @@ void test_timeout() {
     check(scanned(s) && s.probes_started() == 0, "and not run again at the next boot (item 4)");
 }
 
+// The owner's mono bass (2026-11-19): a probe that answered, whose answer
+// the engine could not read back (no descriptor left: EMFILE), was blocked
+// as "exited with code 0 without an answer" and cached so for good. The
+// refusal names the read's failure, and stands for this run only.
+void test_unreadable_answer() {
+    std::printf("unreadable_answer\n");
+    Fixture fx("unreadable");
+    const std::string a = fx.bundle("a.lv2");
+    fx.set_world({"plugin urn:u " + a + " lv2 1 1 unreadable"});
+    {
+        PluginScanner s(fx.config());
+        check(scanned(s), "the scan completes");
+        // What an insert's chain start reads (the refusal the owner saw).
+        const pr::Record* u = s.catalog()->find("urn:u", 2);
+        check(u && u->outcome == pr::Outcome::Blocked && u->reason.find("without an answer") == std::string::npos,
+              "not called a probe that gave no answer: " + (u ? u->reason : std::string("(none)")));
+        check(u && u->reason.find("could not be read") != std::string::npos &&
+                  u->reason.find("No such file") != std::string::npos,
+              "the refusal names the read's failure and its cause");
+    }
+    fx.set_world({"plugin urn:u " + a + " lv2 1 1 ok"});
+    fx.clear_log();
+    PluginScanner s(fx.config());
+    check(scanned(s) && !fx.log_lines("--probe urn:u").empty(), "not cached: the next start probes it again");
+    const api::PluginInfo* u = entry(s, "urn:u");
+    check(u && u->usable, "and it loads");
+}
+
 void test_kept_on_busy_lock() {
     std::printf("kept_on_busy_lock\n");
     Fixture fx("lock");
@@ -1243,6 +1271,7 @@ int main(int argc, char** argv) {
     test_dedup();
     test_shutdown();
     test_timeout();
+    test_unreadable_answer();
     test_kept_on_busy_lock();
     test_priority();
     test_version();

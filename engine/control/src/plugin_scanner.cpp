@@ -7,9 +7,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cerrno>
 #include <cmath>
 #include <csignal>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -58,6 +60,24 @@ std::string read_file(const std::string& path) {
     std::ostringstream ss;
     ss << f.rdbuf();
     return ss.str();
+}
+
+// The same, saying why a file could not be opened: an engine out of
+// descriptors (EMFILE) cannot read a probe's answer, and that is not the
+// plugin's fault (owner, 2026-11-19).
+bool read_file_checked(const std::string& path, std::string& out, std::string& error) {
+    errno = 0;
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) {
+        error = std::strerror(errno ? errno : EIO);
+        return false;
+    }
+    char buf[4096];
+    for (std::size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out.append(buf, n);
+    const bool failed = std::ferror(f) != 0;
+    std::fclose(f);
+    if (failed) error = "a read error";
+    return !failed;
 }
 
 std::vector<std::string> lines_of(const std::string& text) {
@@ -841,12 +861,22 @@ struct PluginScanner::Worker {
     void finish_probe(Job& j, bool timed_out) {
         pr::Record r;
         std::string why;
-        const std::string out = read_file(j.out_path);
+        std::string out;
+        std::string unread;
+        const bool read = read_file_checked(j.out_path, out, unread);
         std::remove(j.out_path.c_str());
         if (!timed_out && (s.stop_.load(std::memory_order_acquire) || stopped_by_signal(*j.child))) {
             // Never cached: refused for this run only, and its bundle left
             // unsettled, so the next start enumerates and probes it again.
             store(j.key, blocked(j.key, "its probe " + ended(*j.child) + " before it answered"), std::string());
+            settling.erase(j.bundle);
+            return;
+        }
+        if (!timed_out && !read) {
+            // The engine's failure, not the plugin's: refused for this run
+            // with the cause, never cached, so the next start probes it again.
+            notice("the plug-in scan could not read " + j.key.first + "'s answer: " + unread);
+            store(j.key, blocked(j.key, "its probe's answer could not be read (" + unread + ")"), std::string());
             settling.erase(j.bundle);
             return;
         }
