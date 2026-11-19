@@ -160,7 +160,10 @@ int check() {
     const qreal fader0 = none[4].height();
     QQuickItem* bus = named(root, QStringLiteral("busFaderZone"));
     CHECK(bus != nullptr);
-    const qreal bus0 = bus->height();
+    QQuickItem* masterOut = named(root, QStringLiteral("masterOutput"));
+    CHECK(masterOut != nullptr);
+    auto masterY = [&]() { return masterOut->mapToItem(bus->parentItem(), QPointF(0, 0)).y(); };
+    const qreal masterY0 = masterY();
 
     CHECK(r.session.controller().select_tracks({0, 1}));
     CHECK(r.session.createGroup(QStringLiteral("Bass"), QStringLiteral("mix"),
@@ -174,8 +177,9 @@ int check() {
     CHECK(measure(root, 2, g2));
     // Grouped and ungrouped strips line up, the Master's fader zone too.
     CHECK(same(g0, g2));
-    // The Master gives up the same row: its fader is shorter by the same amount.
-    CHECK(bus0 - bus->height() == fader0 - g2[4].height());
+    // The Master has the row too: its output moves down by what a strip's does.
+    CHECK(masterY() - masterY0 == g2[3].y() - none[3].y());
+    CHECK(g2[3].y() > none[3].y());
     // The row costs the same chip height on every strip.
     CHECK(g2[4].height() < fader0);
 
@@ -186,7 +190,7 @@ int check() {
     CHECK(measure(root, 0, m0));
     CHECK(same(m0, none));
     CHECK(m0[4].height() == fader0);
-    CHECK(bus->height() == bus0);
+    CHECK(masterY() == masterY0);
     return 0;
 }
 

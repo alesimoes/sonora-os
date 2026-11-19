@@ -336,7 +336,7 @@ int qml() {
     QQuickItem* tag0 = named(root, QStringLiteral("groupTag0"));
     CHECK(tag1 != nullptr && tag0 != nullptr);
     CHECK(tag1->property("groups").toList().size() == 1 && tag1->isVisible());
-    CHECK(!tag0->isVisible());
+    CHECK(tag0->property("groups").toList().isEmpty());
     // The buttons act on the selected track's group.
     r.session.selectTrack(1);
     QQuickItem* suspend = named(root, QStringLiteral("groupSuspend"));
