@@ -6,6 +6,7 @@
 #   tools/build-slot.sh COMMAND [ARG...]   queue, run when it is our turn
 #   tools/build-slot.sh --jobs              the -j a build should use
 #   tools/build-slot.sh --list              who holds the lock, who waits
+#   tools/build-slot.sh --free              exit 0 when a call would start at once
 #
 # SONORA_HEAVY_PRIORITY orders the queue: 0 first (a PR's batch), 1 main,
 # 2 anything else (default); first come first served within a priority.
@@ -25,8 +26,19 @@
 # ticket nobody touched for 5 minutes is dropped. A command started from
 # inside the lock (SONORA_HEAVY_HELD) runs at once, so a script may wrap its
 # own steps and the scripts it calls may wrap them again. After
-# SONORA_HEAVY_WAIT seconds (default 4 h) the command runs anyway, with a
-# warning: a stuck queue must not stop work for good.
+# SONORA_HEAVY_WAIT seconds (default 4 h) without the lock the call gives up
+# with exit 75 (try again): it used to run anyway, with no slot and no owner
+# file, which broke the one-build rule it exists for (owner, 2026-11-18).
+#
+# A Linux holder's pid is alive only while it names the same process: a pid
+# created after the owner file's start= is a recycled number, and its slot is
+# reaped as dead (the container rule below still holds it).
+#
+# Under an agent's tool call (CLAUDECODE set, or SONORA_HEAVY_HANDOFF=1) a
+# busy lock is not waited for in the foreground: the call's time limit
+# killed the wait before the build began (2026-11-17: 17 of 49 waits). The
+# command is queued detached instead (tools/build-job.sh) and the call exits
+# 75; tools/build-wait.sh collects it. SONORA_HEAVY_HANDOFF=0 always waits.
 #
 # A `docker run` command gets a container name (sonora-heavy-PID-TIME unless
 # it has its own --name), recorded in the owner file. Its slot stays held
@@ -116,7 +128,15 @@ if [[ "${1:-}" == --list ]]; then
   exit 0
 fi
 
-usage() { echo "usage: build-slot.sh [--detach] COMMAND [ARG...] | --jobs | --list" >&2; exit 2; }
+# A slot is free and nobody queues for one (holders are not reaped here).
+if [[ "${1:-}" == --free ]]; then
+  busy=0
+  for d in "$DIR"/slot-* "$DIR"/wait/*; do [[ -e "$d" ]] && busy=$((busy + 1)); done
+  ((busy < $(slots))) && exit 0
+  exit 1
+fi
+
+usage() { echo "usage: build-slot.sh [--detach] COMMAND [ARG...] | --jobs | --list | --free" >&2; exit 2; }
 if [[ "${1:-}" == --detach ]]; then
   shift
   [[ $# -gt 0 ]] || usage
@@ -201,9 +221,53 @@ alive() {  # a pid of another kind of shell cannot be probed: assume alive
   k="$(sed -n 's/^kind=//p' "$1" 2>/dev/null)"
   pid="$(sed -n 's/^pid=//p' "$1" 2>/dev/null)"
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-  if [[ "$k" == "$KIND" ]] && ! kill -0 "$pid" 2>/dev/null; then
+  if [[ "$k" == "$KIND" ]] && { ! kill -0 "$pid" 2>/dev/null || recycled "$1" "$pid"; }; then
     container_running "$1"
   fi
+}
+
+# When a Linux process was created, in epoch seconds; fails when unknown.
+proc_started() {
+  local s ticks btime hz f=()
+  [[ "$KIND" == linux ]] || return 1
+  s="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1
+  read -r -a f <<<"${s##*) }"   # f[0] is field 3 (state), so field 22 is f[19]
+  ticks="${f[19]:-}"
+  btime="$(sed -n 's/^btime //p' /proc/stat 2>/dev/null)"
+  hz="$(getconf CLK_TCK 2>/dev/null || echo 100)"
+  [[ "$ticks" =~ ^[0-9]+$ && "$btime" =~ ^[0-9]+$ && "$hz" =~ ^[1-9][0-9]*$ ]] || return 1
+  echo $((btime + ticks / hz))
+}
+
+# The live pid was created after the entry's start=: another process got the
+# number. Unknown either way is not recycled (one-second slack: whole seconds).
+recycled() {
+  local start t
+  start="$(sed -n 's/^start=//p' "$1" 2>/dev/null)"
+  [[ "$start" =~ ^[0-9]+$ ]] || return 1
+  t="$(proc_started "$2")" || return 1
+  ((t > start + 1))
+}
+
+# Whether this call hands a busy lock's wait to a detached job.
+handoff_on() {
+  local h="${SONORA_HEAVY_HANDOFF:-}"
+  if [[ -z "$h" ]]; then h=0; [[ -z "${CLAUDECODE:-}" ]] || h=1; fi
+  [[ "$h" != 0 ]]
+}
+
+# Queue the command detached and exit 75: the caller collects it with
+# tools/build-wait.sh. build-job.sh's own refusal (3: a job already runs in
+# this checkout) passes through.
+hand_off() {
+  local rc=0
+  rm -f "$ticket"
+  ticket=""
+  SONORA_HEAVY_HANDOFF=0 "$(dirname "${BASH_SOURCE[0]}")/build-job.sh" start "$@" || rc=$?
+  ((rc == 0)) || exit "$rc"
+  echo "build-slot.sh: the heavy lock is busy, so the command was queued detached (a tool time limit can no longer kill its wait)." >&2
+  echo "build-slot.sh: exit 75: collect it with tools/build-wait.sh; 75 from it again means still queued or running, call it again." >&2
+  exit 75
 }
 
 # A directory with no owner file yet is a claim between mkdir and the write;
@@ -289,14 +353,16 @@ describe "$@" >"$ticket"
 start=$SECONDS
 announced=0
 reap
-until may_go && take "$@"; do
+if handoff_on && ! { may_go && take "$@"; }; then hand_off "$@"; fi
+until [[ -n "$held" ]] || { may_go && take "$@"; }; do
   if ((announced == 0)); then
     echo "waiting for the heavy lock (priority $PRIO): $("$0" --list | tr '\n' ';')" >&2
     announced=1
   fi
   if ((SECONDS - start >= WAIT)); then
-    echo "warning: no heavy lock after ${WAIT}s; running anyway" >&2
-    break
+    echo "build-slot.sh: no heavy lock after ${WAIT}s; not running without it. Exit 75: try again later." >&2
+    echo "build-slot.sh: holders and waiters: $("$0" --list | tr '\n' ';')" >&2
+    exit 75
   fi
   sleep "$POLL"
   # A ticket another reaper removed is written again whole: an empty one
@@ -308,7 +374,7 @@ rm -f "$ticket"
 [[ -z "$WAIT_FILE" ]] || echo "$((SECONDS - start))" >"$WAIT_FILE"
 
 export SONORA_HEAVY_HELD=1
-[[ -z "$held" ]] || export SONORA_HEAVY_SLOT_DIR="$held"
+export SONORA_HEAVY_SLOT_DIR="$held"
 rc=0
 running=1
 "${cmd[@]}" || rc=$?

@@ -11,7 +11,7 @@ JOB="$ROOT/tools/build-job.sh"
 WAIT="$ROOT/tools/build-wait.sh"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-export SONORA_HEAVY_DIR="$T/lock" SONORA_HEAVY_POLL=0.2 SONORA_BUILD_JOBS_DIR="$T/jobs" SONORA_BUILD_WAIT_POLL=0.2
+export SONORA_HEAVY_DIR="$T/lock" SONORA_HEAVY_POLL=0.2 SONORA_BUILD_JOBS_DIR="$T/jobs" SONORA_BUILD_WAIT_POLL=0.2 SONORA_HEAVY_HANDOFF=0
 unset SONORA_HEAVY_HELD SONORA_HEAVY_PRIORITY SONORA_HEAVY_SLOT_DIR
 fail=0
 bad() { echo "FAIL: $*" >&2; fail=1; }
@@ -94,6 +94,48 @@ grep -q '^container=sonora-heavy-' "$T/owner" || bad "nested docker run not reco
 "$SLOT" bash -c 'printf "pid=1\nkind=x\n" >"$1"/slot-0/owner' _ "$T/lock"
 [[ -d "$T/lock/slot-0" ]] || bad "a holder removed a slot it no longer owned"
 rm -rf "$T/lock/slot-0"
+
+# Under a tool call a busy lock is handed off: the call queues the command
+# detached and exits 75 at once (a tool time limit killed 17 of 49 waits on
+# 2026-11-17); build-wait.sh then collects the command's own status. The
+# detached runner waits for the lock itself, never hands off again.
+live_owner() {
+  mkdir -p "$T/lock/slot-0"
+  printf 'pid=%s\nkind=%s\nstart=%s\n' "$$" "$(case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) echo win ;; *) echo linux ;; esac)" "$(date +%s)" >"$T/lock/slot-0/owner"
+}
+live_owner
+rc=0
+out="$(CLAUDECODE=1 SONORA_HEAVY_HANDOFF="" "$SLOT" bash -c 'echo handed; exit 6' 2>&1)" || rc=$?
+id="$(job_id "$out")"
+[[ "$rc" -eq 75 && -n "$id" && "$out" == *"tools/build-wait.sh"* ]] || bad "hand-off: rc $rc, $out"
+! grep -qx handed <<<"$out" || bad "hand-off ran the command in the foreground: $out"
+rc=0
+w="$("$WAIT" "$id" --max 1)" || rc=$?
+[[ "$rc" -eq 75 && "$w" == *"waiting for the heavy lock"* ]] || bad "handed-off job not queued: rc $rc, $w"
+rm -rf "$T/lock/slot-0"
+rc=0
+w="$("$WAIT" "$id" --max 30)" || rc=$?
+[[ "$rc" -eq 6 && "$w" == *handed* ]] || bad "handed-off job result: rc $rc, $w"
+
+# A free lock is not handed off: the command runs in the call.
+rc=0
+out="$(SONORA_HEAVY_HANDOFF=1 "$SLOT" bash -c 'echo here; exit 5' 2>&1)" || rc=$?
+[[ "$rc" -eq 5 && "$out" == here ]] || bad "free lock under hand-off: rc $rc, $out"
+
+# SONORA_HEAVY_HANDOFF=0 waits in the foreground even under CLAUDECODE.
+live_owner
+rc=0
+out="$(CLAUDECODE=1 SONORA_HEAVY_WAIT=1 "$SLOT" echo ran 2>&1)" || rc=$?
+[[ "$rc" -eq 75 && "$out" == *"not running without it"* && "$out" != *"build-job: started"* ]] ||
+  bad "HANDOFF=0 did not wait: rc $rc, $out"
+rm -rf "$T/lock/slot-0"
+
+# A job that ended with 75 (no lock within the cap) is reported as 70, never
+# as wait's own 75, which would have its caller poll it for ever.
+id="$(job_id "$("$SLOT" --detach bash -c 'exit 75')")"
+rc=0
+w="$("$WAIT" "$id" --max 30 2>&1)" || rc=$?
+[[ "$rc" -eq 70 && "$w" == *"start it again"* ]] || bad "job ended 75: rc $rc, $w"
 
 [[ "$fail" -eq 0 ]] || exit 1
 echo "ok: detached jobs queue for the lock, outlive their caller, report through a bounded wait, cancel their container"

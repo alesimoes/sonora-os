@@ -14,7 +14,8 @@
 # tools/build-slot.sh --detach is `start`; tools/build-wait.sh is `wait`.
 # `wait` exits with the command's status once it ended, and 75 when it is
 # still queued or running after S seconds: call it again, nothing is lost.
-# 70: the job's runner died without a result (killed); start it again.
+# 70: the job's runner died without a result (killed), or the job itself
+# ended with 75 (no heavy lock within the wait cap); start it again.
 # One unfinished job per checkout at a time: a second `start` names the
 # running one and exits 3 (never two builds of one tree).
 #
@@ -107,8 +108,9 @@ cmd_start() {
   printf '%s' "$PWD" >"$d/cwd"
   bash_exe="$BASH"
   if command -v cygpath >/dev/null 2>&1; then bash_exe="$(cygpath -w "$BASH")"; fi
-  # The job must not think it runs inside its caller's lock.
-  if ! env -u SONORA_HEAVY_HELD -u SONORA_HEAVY_SLOT_DIR "$py" "$ROOT/tools/harness/detach.py" \
+  # The job must not think it runs inside its caller's lock, and it waits
+  # for the lock itself: handing off again would loop.
+  if ! env -u SONORA_HEAVY_HELD -u SONORA_HEAVY_SLOT_DIR SONORA_HEAVY_HANDOFF=0 "$py" "$ROOT/tools/harness/detach.py" \
       --cwd "$PWD" --out "$d/runner.out" -- "$bash_exe" "$ROOT/tools/build-job.sh" run "$d" >/dev/null; then
     echo "build-job: could not start the runner" >&2
     exit 1
@@ -201,6 +203,20 @@ report() {  # DIR STATE: one status line, and the log's tail when it ended
   esac
 }
 
+# A finished job's status for `wait`. 75 is wait's own "not finished, call
+# again"; a job that ended with 75 (build-slot.sh gave up on the lock) would
+# be polled for ever, so it is reported as 70: start it again.
+done_rc() {
+  local rc
+  rc="$(cat "$1/rc")"
+  if [[ "$rc" == 75 ]]; then
+    echo "build-job: ${1##*/} ended with 75 (no heavy lock in time); start it again (exit 70)" >&2
+    echo 70
+    return
+  fi
+  echo "$rc"
+}
+
 cmd_wait() {
   local id="" max="${SONORA_BUILD_WAIT_MAX:-540}" tail_n=40 d st start=$SECONDS
   while (($#)); do
@@ -216,7 +232,7 @@ cmd_wait() {
   while :; do
     st="$(state "$d")"
     case "$st" in
-      done) report "$d" "done" "$tail_n"; exit "$(cat "$d/rc")" ;;
+      done) report "$d" "done" "$tail_n"; exit "$(done_rc "$d")" ;;
       lost) report "$d" lost; exit 70 ;;
     esac
     if ((SECONDS - start >= max)); then

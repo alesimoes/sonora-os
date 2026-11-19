@@ -19,6 +19,8 @@
 # On a Linux host without Docker (or SONORA_BUILD_MODE=native) the same
 # entrypoint runs on the host itself, tree build-micro-native
 # (tools/lib/build-mode.sh, tools/lib/micro-native.sh); GitHub runs the image.
+# Exit: 0 passed, 1 failed, 2 usage; 75 queued detached because the lock was
+# busy under an agent's tool call (collect with tools/build-wait.sh).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -102,6 +104,28 @@ if ((!build)); then
   exit 0
 fi
 ((DRY)) && { cat "$OUT/files"; exit 0; }
+
+# Under an agent's tool call a busy lock is not waited for here: the call's
+# time limit killed the wait before the build began (2026-11-17). The whole
+# micro build, both stages, is queued detached instead; exit 75, collect it
+# with tools/build-wait.sh. Past this point every lock call waits (a slot lost
+# between the look and the claim waits in the foreground, as before).
+handoff_wanted() {
+  local h="${SONORA_HEAVY_HANDOFF:-}"
+  if [[ -z "$h" ]]; then h=0; [[ -z "${CLAUDECODE:-}" ]] || h=1; fi
+  [[ "$h" != 0 && -z "${SONORA_HEAVY_HELD:-}" ]]
+}
+queue_detached() {
+  local args=(--files-from "$OUT/files.queued" --image "$IMAGE") rc=0
+  cp "$OUT/files" "$OUT/files.queued"
+  if ((PLAN_ONLY)); then args+=(--rtsan-only); elif [[ "$RTSAN" == 1 ]]; then args+=(--rtsan); else args+=(--no-rtsan); fi
+  "$ROOT/tools/build-slot.sh" --detach "$ROOT/tools/micro-build.sh" "${args[@]}" || rc=$?
+  ((rc == 0)) || exit "$rc"
+  echo "micro-build: the heavy lock is busy; queued detached. Exit 75: collect it with tools/build-wait.sh (75 again = call again)."
+  exit 75
+}
+if handoff_wanted && ! "$ROOT/tools/build-slot.sh" --free; then queue_detached; fi
+export SONORA_HEAVY_HANDOFF=0
 
 # --- stage 1: build and test the affected targets -------------------------------------
 # Each phase's wall time, so a slow run says where its minutes went (the lock

@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 
-from harness import shell
+from harness import lock_path, shell
 
 
 def holds_build_slot(root, worktree):
@@ -26,11 +26,9 @@ def holds_build_slot(root, worktree):
 
 
 def _posix(path):
-    """Both C:/x/y and /c/x/y (the shell's $PWD) become c:/x/y."""
-    p = path.replace("\\", "/")
-    m = re.match(r"^/([a-zA-Z])/(.*)$", p)
-    p = f"{m.group(1)}:/{m.group(2)}" if m else p
-    return p.lower() if re.match(r"^[a-zA-Z]:/", p) else p
+    """Both C:/x/y and /c/x/y (the shell's $PWD) become c:/x/y; a posix path
+    is resolved through symlinks, as build-slot.sh records the real $PWD."""
+    return lock_path.norm(path)
 
 
 # Task worktrees live under the daemon checkout; their builds are theirs,
