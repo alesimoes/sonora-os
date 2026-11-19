@@ -47,6 +47,8 @@ Architecture:
 
 ## Run it on a desktop (Linux or WSL)
 
+Short version of build, run, update and package: [`.help`](.help).
+
 Build natively (`cmake -S . -B build && cmake --build build -j`; the Qt UI
 needs Qt 6.7 or later), then:
 

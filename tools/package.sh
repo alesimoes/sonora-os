@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Make the desktop packages (.deb and .tar.gz, ADR-0290) from this checkout,
+# the way .github/workflows/desktop-packages.yml makes them in CI: a full
+# Release tree and CPack (cmake/SonoraPackaging.cmake). The files land in
+# dist/ with a SHA256SUMS.
+#
+#   tools/package.sh                # configure, build every target, cpack
+#   tools/package.sh --with-deps    # also AAF/.ptx import and the VST3 host
+#   SONORA_BUILD=/path tools/package.sh   # another build directory
+#
+# --with-deps links libaaf and libptformat from SONORA_DEPS (default
+# ~/.local/opt/sonora-deps), which are not Debian packages: the .deb then
+# works only where they are installed too. Without it the package matches the
+# nightly's. CI builds on Debian trixie (Qt 6.8); on another distro the
+# package's dependency list is that distro's, so install it only there.
+# A full build: it queues for the machine's one build slot and takes a while.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD="${SONORA_BUILD:-$ROOT/build-pkg}"
+DEPS="${SONORA_DEPS:-$HOME/.local/opt/sonora-deps}"
+VST3="${SONORA_VST3SDK_INCLUDE:-/usr/include/vst3sdk}"
+DIST="$ROOT/dist"
+
+with_deps=0
+case "${1:-}" in
+  --with-deps) with_deps=1 ;;
+  "") ;;
+  -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "package: unknown option $1 (see --help)" >&2; exit 2 ;;
+esac
+
+# CPack's DEB generator needs dpkg-shlibdeps (dpkg-dev); the plug-in host
+# needs lilv headers; CPACK_PRE_BUILD_SCRIPTS needs CMake 3.19.
+missing=()
+command -v dpkg-shlibdeps >/dev/null || missing+=("dpkg-dev")
+command -v cmake >/dev/null || missing+=("cmake")
+command -v git >/dev/null || missing+=("git")
+pkg-config --exists lilv-0 2>/dev/null || missing+=("liblilv-dev")
+if [[ ${#missing[@]} -gt 0 ]]; then
+  echo "package: missing: ${missing[*]}" >&2
+  echo "package: sudo apt install ${missing[*]}" >&2
+  exit 1
+fi
+cmake_ver="$(cmake --version | sed -n '1s/[^0-9]*\([0-9.]*\).*/\1/p')"
+[[ "$(printf '%s\n3.19\n' "$cmake_ver" | sort -V | head -1)" == "3.19" ]] || {
+  echo "package: cmake $cmake_ver is older than 3.19 (CPACK_PRE_BUILD_SCRIPTS)" >&2
+  exit 1
+}
+
+flags=(-DCMAKE_BUILD_TYPE=Release)
+if [[ $with_deps -eq 1 ]]; then
+  for lib in libaaf.so libptformat.so; do
+    [[ -e "$DEPS/lib/$lib" ]] || { echo "package: $DEPS/lib/$lib is missing (set SONORA_DEPS)" >&2; exit 1; }
+  done
+  [[ -d "$VST3" ]] || { echo "package: $VST3 is missing (apt libvst3sdk-dev)" >&2; exit 1; }
+  flags+=(-DSONORA_WITH_LIBAAF=ON -DSONORA_WITH_LIBPTFORMAT=ON
+          -DCMAKE_PREFIX_PATH="$DEPS" -DVST3SDK_INCLUDE_DIR="$VST3")
+fi
+
+slot() { "$ROOT/tools/build-slot.sh" "$@"; }
+
+slot cmake -S "$ROOT" -B "$BUILD" "${flags[@]}"
+slot cmake --build "$BUILD" -j"$(nproc)"
+
+# Same commit, same archive member times (as in CI).
+SOURCE_DATE_EPOCH="$(git -C "$ROOT" log -1 --format=%ct)"
+export SOURCE_DATE_EPOCH
+mkdir -p "$DIST"
+(cd "$BUILD" && cpack -B "$DIST")
+rm -rf "$DIST/_CPack_Packages"
+(cd "$DIST" && sha256sum sonora_*.deb sonora_*.tar.gz > SHA256SUMS && cat SHA256SUMS)
+dpkg-deb --info "$DIST"/sonora_*.deb | head -20
+echo "package: done, files in $DIST. Install: sudo apt install $DIST/sonora_*.deb"
