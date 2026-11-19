@@ -141,3 +141,12 @@ Not storing the view keeps the session file one thing: what plays.
 - The lane range as `Selection`: every edit command would need to know it.
 - Quick Swipe always on: it changes the audio at every join (ADR-0031).
 - Rendering Consolidate in the window: it has no files (ADR-0031 §6.1).
+
+## Update 2026-11-18: Make Main
+
+Every take lane header carries "Make Main" beside "To Main". It is the
+playlist selector's choose (`track.playlist_choose`, argument the lane's
+name), not a new command: a lane is a non-active playlist (ADR-0031 section
+1), so making it active turns the former main into a lane. It needs no range
+(unlike To Main), is one undo step ("Choose Playlist"), and while a take is
+open it is refused with the same held track notice as the selector.
