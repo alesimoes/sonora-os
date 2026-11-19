@@ -193,7 +193,7 @@
             {"id": "ui.comping.loop_takes", "title": "Loop record into takes", "size": "M", "phase": 3, "status": "done", "branch": "t3-punch-loop-ui", "evidence": "PR #657: merged on main as #657 (orchestrator state, 2026-11-13)"},
             {"id": "ui.comping.lanes", "title": "Take lanes and swipe comping (Quick Swipe, take folders)", "size": "L", "phase": 3, "status": "done", "evidence": "PR #327, #438 (Quick Swipe), #687 (lane UI, take-folder view); MIDI comping out of v1 (owner 2026-11-04)", "ref": "PT-RG: Playlists, Quick Swipe; LP-UG: Comp your audio recordings"},
             {"id": "ui.comping.consolidate", "title": "Comp to a new playlist, consolidate", "size": "S", "phase": 3, "status": "done", "evidence": "PR #729: ADR-0176; consolidate and comp-to-playlist verified already on main (session.consolidate via #533), no source change"},
-            {"id": "ui.comping.exit_test", "title": "Exit: a Pro Tools engineer comps a vocal without documentation", "size": "S", "phase": 3, "status": "doing", "branch": "feat/ui.comping.exit_test", "evidence": "this PR: machine scenario merged (#1009); Make Main (slice A) built on local branch ui-comping-make-main, no PR yet; the signed human run is a line in planning/FINAL-ACCEPTANCE.md"}
+            {"id": "ui.comping.exit_test", "title": "Exit: a Pro Tools engineer comps a vocal without documentation", "size": "S", "phase": 3, "status": "doing", "branch": "feat/ui.comping.exit_test", "evidence": "PR #1018: machine scenario merged (#1009); Make Main (slice A) built on local branch ui-comping-make-main, no PR yet; the signed human run is a line in planning/FINAL-ACCEPTANCE.md"}
           ]
         },
         {
