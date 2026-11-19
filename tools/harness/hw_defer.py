@@ -66,11 +66,20 @@ def _sim_agent(o, t):
     return sib[0]["agent"] if sib else SIM_AGENT
 
 
+def _sim_track(o, t):
+    """Wakes carry no track; the feature they serve does."""
+    if t.get("track"):
+        return t["track"]
+    f = o.store.get_feature(t.get("feature_id")) if t.get("feature_id") \
+        else None
+    return (f or {}).get("track")
+
+
 def _queue_sim(o, t, why):
     tid = _sim_task_id(t)
     if o.store.get_task(tid) is not None:
         return tid
-    o.store.add_task(tid, t["track"], _sim_agent(o, t),
+    o.store.add_task(tid, _sim_track(o, t), _sim_agent(o, t),
                      feature_id=t.get("feature_id"),
                      brief=f"{WRITE_SIM}\n\nWhat was left: {why}")
     o.store.event(tid, "simulation_queued", t["id"])
