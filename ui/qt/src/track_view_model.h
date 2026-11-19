@@ -34,6 +34,8 @@ struct TrackViewSource {
     std::function<std::uint64_t(int)> track_id;
     std::function<std::string(int)> name;
     std::function<bool(int)> armed;
+    // The tracks selected, ascending; left empty a command acts on its target.
+    std::function<std::vector<int>()> selected;
 };
 
 class TrackViewModel : public QObject, public RowPolicy {
@@ -66,6 +68,9 @@ public:
     // False, with the reason in `why`, when nothing changed.
     bool setHeight(int index, const std::string& preset, std::string& why);
     bool hide(int index, std::string& why);
+    // Hides every track of `rows` that is not armed. An armed one stays and
+    // `why` names them; true when at least one was hidden.
+    bool hideTracks(const std::vector<int>& rows, std::string& why);
     bool show(int index);
     bool showAll(std::string& why);
     // Shows `keep` and hides every other track (Pro Tools' Show Only). Tracks

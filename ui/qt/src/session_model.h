@@ -106,6 +106,10 @@ class SessionModel : public QObject {
     Q_PROPERTY(bool latencyOpen READ latencyOpen NOTIFY latencyOpenChanged)
     // File > Bounce Mix: the Bounce window (ui.mixer.bounce).
     Q_PROPERTY(bool bounceOpen READ bounceOpen NOTIFY bounceOpenChanged)
+    // The source window.bounce asked the window to open on ("tracks", from the
+    // Track menu), or empty. Emitted at every such request, also when the
+    // window is already open and only has to change its source.
+    Q_PROPERTY(QString bounceStartSource READ bounceStartSource NOTIFY bounceStartSourceChanged)
     Q_PROPERTY(bool stepSequencerOpen READ stepSequencerOpen NOTIFY stepSequencerOpenChanged)
     // Edit > Loops (window.loops, ADR-0163): the loop browser.
     Q_PROPERTY(bool loopsOpen READ loopsOpen NOTIFY loopsOpenChanged)
@@ -490,6 +494,7 @@ public:
     bool latencyOpen() const { return latency_open_; }
     bool tempoTrackShown() const { return tempo_track_; }
     bool bounceOpen() const { return bounce_open_; }
+    QString bounceStartSource() const { return bounce_start_source_; }
     Q_INVOKABLE void setBounceOpen(bool on);
     bool stepSequencerOpen() const { return step_sequencer_open_; }
     void setStepSequencerOpen(bool on);
@@ -882,6 +887,7 @@ signals:
     void memoryLocationsOpenChanged();
     void latencyOpenChanged();
     void bounceOpenChanged();
+    void bounceStartSourceChanged();
     void stepSequencerOpenChanged();
     void loopsOpenChanged();
     void preferencesChanged();
@@ -1099,6 +1105,7 @@ private:
     int seen_event_lane_ = 0;
     bool latency_open_ = false;
     bool bounce_open_ = false;
+    QString bounce_start_source_;
     bool step_sequencer_open_ = false;
     bool loops_open_ = false;
     bool prefs_open_ = false;

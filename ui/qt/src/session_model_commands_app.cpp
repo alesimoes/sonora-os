@@ -50,10 +50,19 @@ void SessionModel::installWindowCommands(CommandRegistry& local, const InstallSi
         setLatencyOpen(!latency_open_);
         return true;
     });
-    local.install("window.bounce", [this](const CommandContext&) {
-        setBounceOpen(!bounce_open_);
+    // The argument "tracks" (Track > Bounce Tracks) opens it on the Tracks
+    // source with the selected tracks ticked, and keeps it open; with none
+    // it is the toggle.
+    local.install("window.bounce", ExplainingHandler([this](const CommandContext& ctx, Why& why) {
+        if (!ctx.argument.empty() && ctx.argument != "tracks") {
+            why = "\"" + ctx.argument + "\" is not a bounce source; use tracks, or none for the mix.";
+            return false;
+        }
+        bounce_start_source_ = q(ctx.argument);
+        emit bounceStartSourceChanged();
+        setBounceOpen(ctx.argument.empty() ? !bounce_open_ : true);
         return true;
-    });
+    }));
     local.install("window.loops", [this](const CommandContext&) {
         setLoopsOpen(!loops_open_);
         return true;

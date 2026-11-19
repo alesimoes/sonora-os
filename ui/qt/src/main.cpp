@@ -904,7 +904,8 @@ int main(int argc, char** argv) {
          [&model](int i) {
              const QList<bool> armed = model.armed();
              return model.engineAlive() && i >= 0 && i < armed.size() && armed[i];
-         }});
+         },
+         [&session]() { return session.controller().selected_tracks(); }});
     track_views.installCommands(router.local());
     session.controller().set_row_policy(&track_views);
     QObject::connect(&track_views, &TrackViewModel::changed, &session, &SessionModel::documentUpdated);

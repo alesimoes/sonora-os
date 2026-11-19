@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Track menu (ADR-0023), on the selected track: each item sends the
-// command its key sends. "Process Selection With" asks the host to open its
+// The Track menu (ADR-0023), on the selected tracks: each item sends the
+// command its key sends, and the ones that can act on several tracks do (one
+// rule, track_selection_targets.h). The first line says how many. "Process Selection With" asks the host to open its
 // insert list (processWithRequested).
 import QtQuick
 import Sonora
@@ -42,38 +43,57 @@ Rectangle {
                 // ADR-0279: offered only by an engine announcing track.stereo_combine;
                 // reading the selection too, since the fold follows it.
                 const nSel = session.selectedTracks.length
+                const multi = nSel > 1
+                const one = !multi
                 const fold = nSel > 0 ? session.stereoFold : ""
                 const foldItems = !shell.stereoCombineAvailable ? [] : [
                     { name: "trackCombineStereo", label: "Combine to Stereo", command: "track.combine_stereo", fold: "combine", on: fold === "combine" },
                     { name: "trackSplitMono", label: "Split to Mono", command: "track.split_mono", fold: "split", on: fold === "split" }
                 ]
+                const names = session.trackNames
+                const header = multi ? nSel + " tracks selected"
+                                     : (sel >= 0 && sel < names.length ? names[sel] : "No track selected")
+                const hidden = typeof trackViews !== "undefined" && trackViews !== null ? trackViews.hiddenCount : 0
+                const bounceOn = sel >= 0 && shell.bounceSourceAvailable
+                const notes = (multi ? [{ name: "trackMultiNote", note: true, label: "Rename, Move, Freeze, Commit and Process work on one track at a time.", command: "", on: false }] : [])
+                    .concat(sel >= 0 && !shell.bounceSourceAvailable
+                            ? [{ name: "trackBounceNote", note: true, label: "This engine bounces the mix only.", command: "", on: false }] : [])
                 return [
+                    { name: "trackMenuHeader", note: true, compact: true, label: header, command: "", on: false },
                     { name: "trackNew", label: "New…", command: "track.new", on: true },
                     { name: "trackDuplicate", label: "Duplicate", command: "track.duplicate", on: sel >= 0 },
                 ].concat(foldItems, [
                     { name: "trackDelete", label: "Delete", command: "track.delete", on: sel >= 0 },
                     { name: "", label: "", command: "", on: false },
-                    { name: "trackRename", label: "Rename…", command: "track.rename", on: sel >= 0 },
+                    { name: "trackRename", label: "Rename…", command: "track.rename", needsOne: true, on: sel >= 0 && one },
                     { name: "trackColourItem", label: "Colour…", command: "track.colour", on: sel >= 0 },
                     { name: "", label: "", command: "", on: false },
-                    { name: "trackGroup", label: "Group…", command: "group.new", on: session.selectedTracks.length > 1 },
+                    { name: "trackGroup", label: "Group…", command: "group.new", on: multi },
+                    { name: "trackHide", label: "Hide", command: "track.hide", on: sel >= 0 },
+                    { name: "trackShowAll", label: "Show All Tracks", command: "track.show_all", on: hidden > 0 },
                     { name: "", label: "", command: "", on: false },
-                    { name: "trackMoveUp", label: "Move Up", command: "track.move_up", on: sel > 0 },
-                    { name: "trackMoveDown", label: "Move Down", command: "track.move_down", on: sel >= 0 && sel < n - 1 },
+                    { name: "trackMute", label: "Mute", command: "track.toggle_mute", on: sel >= 0 },
+                    { name: "trackSolo", label: "Solo", command: "track.toggle_solo", on: sel >= 0 },
+                    { name: "trackArm", label: "Record Arm", command: "track.toggle_arm", arm: true, on: sel >= 0 },
                     { name: "", label: "", command: "", on: false },
-                    { name: "trackFreeze", label: "Freeze", command: "track.freeze", render: "freeze", on: render && sel >= 0 && !frozen },
-                    { name: "trackCommit", label: "Commit", command: "track.commit", render: "commit", on: render && sel >= 0 && !frozen },
-                    { name: "trackUnfreeze", label: "Unfreeze", command: "track.unfreeze", render: "unfreeze", on: render && frozen },
-                    { name: "trackProcess", label: "Process Selection", command: "track.process_selection", render: "process", on: render && sel >= 0 && !frozen },
+                    { name: "trackMoveUp", label: "Move Up", command: "track.move_up", needsOne: true, on: sel > 0 && one },
+                    { name: "trackMoveDown", label: "Move Down", command: "track.move_down", needsOne: true, on: sel >= 0 && sel < n - 1 && one },
+                    { name: "", label: "", command: "", on: false },
+                    { name: "trackBounceTracks", label: "Bounce Tracks…", command: "window.bounce", argument: "tracks", on: bounceOn },
+                    { name: "", label: "", command: "", on: false },
+                    { name: "trackFreeze", label: "Freeze", command: "track.freeze", render: "freeze", needsOne: true, on: render && sel >= 0 && !frozen && one },
+                    { name: "trackCommit", label: "Commit", command: "track.commit", render: "commit", needsOne: true, on: render && sel >= 0 && !frozen && one },
+                    { name: "trackUnfreeze", label: "Unfreeze", command: "track.unfreeze", render: "unfreeze", needsOne: true, on: render && frozen && one },
+                    { name: "trackProcess", label: "Process Selection", command: "track.process_selection", render: "process", needsOne: true, on: render && sel >= 0 && !frozen && one },
                     // ADR-0087: one chosen insert, offered only by an engine that renders it.
-                    { name: "trackProcessWith", label: "Process Selection With ▸", command: "track.process_selection", render: "with",
-                      on: render && shell.renderInsertAvailable && sel >= 0 && !frozen && session.rangeOnSelectedTrack }
-                ])
+                    { name: "trackProcessWith", label: "Process Selection With ▸", command: "track.process_selection", render: "with", needsOne: true,
+                      on: render && shell.renderInsertAvailable && sel >= 0 && !frozen && session.rangeOnSelectedTrack && one }
+                ], notes)
             }
             Item {
                 required property var modelData
                 width: trackColumn.width
-                height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
+                height: modelData.command.length > 0 ? 26 : (modelData.note === true ? (modelData.compact === true ? 24 : 40) : 7)
                 Text {
                     visible: modelData.note === true
                     // Only a note carries the name: the entry's own button has it otherwise.
@@ -102,6 +122,8 @@ Rectangle {
                     available: modelData.on
                     text: modelData.label
                     onClicked: {
+                        // Dimmed for the count or the engine: a click says nothing.
+                        if (!modelData.on && (modelData.needsOne === true || modelData.name === "trackBounceTracks")) return
                         if (modelData.render === "with") {
                             menu.processWithRequested(menu.x + menu.width, menu.y + parent.y)
                             return
@@ -110,6 +132,10 @@ Rectangle {
                         if (modelData.fold) { session.foldStereo(modelData.fold); return }
                         // A render names the track and its range from the selection.
                         if (modelData.render) session.renderInPlace(modelData.render)
+                        else if (modelData.argument) shell.invokeWith(modelData.command, -1, modelData.argument)
+                        // Every selected track takes the opposite of the first one's state.
+                        else if (modelData.arm && session.selectedTracks.length > 1)
+                            shell.armClick(session.selectedTrack, Qt.ShiftModifier, session.selectedTracks)
                         else shell.invoke(modelData.command, -1)
                     }
                 }

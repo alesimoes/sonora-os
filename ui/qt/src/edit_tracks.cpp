@@ -37,19 +37,37 @@ bool EditController::delete_track(int index, std::string& why) {
 }
 
 bool EditController::delete_tracks(int first, int count, std::string& why) {
-    const TrackEdit* t = track(first);
-    if (t == nullptr) {
+    if (track(first) == nullptr) {
         why = no_track(first);
         return false;
     }
     const int n0 = static_cast<int>(snapshot().edit->tracks.size());
     count = std::clamp(count, 1, n0 - first);
+    std::vector<int> rows;
+    for (int i = 0; i < count; ++i) rows.push_back(first + i);
+    return delete_track_rows(std::move(rows), why);
+}
+
+bool EditController::delete_track_rows(std::vector<int> rows, std::string& why) {
+    std::sort(rows.begin(), rows.end());
+    rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+    if (rows.empty() || track(rows.front()) == nullptr) {
+        why = no_track(rows.empty() ? -1 : rows.front());
+        return false;
+    }
     std::vector<Member> members;
-    for (int i = 0; i < count; ++i) members.push_back(RemoveTrack{track(first + i)->id});
+    for (const int r : rows) {
+        if (track(r) == nullptr) {
+            why = no_track(r);
+            return false;
+        }
+        members.push_back(RemoveTrack{track(r)->id});
+    }
     // One track stays the plain RemoveTrack step; several are one compound,
     // one undo, as one Delete on a selection is one gesture.
-    const bool ok = count == 1 ? submit(RemoveTrack{t->id}, why)
-                               : submit(Compound{std::move(members), "Delete Tracks"}, why);
+    const bool ok = members.size() == 1
+                        ? submit(to_operation(members.front()), why)
+                        : submit(Compound{std::move(members), "Delete Tracks"}, why);
     if (!ok) return false;
     // The track that took its row, or the one above at the bottom; the
     // insertion point stays where it was.
@@ -57,14 +75,21 @@ bool EditController::delete_tracks(int first, int count, std::string& why) {
     sel_.region = kNoId;
     sel_.start = sel_.end = sel_.insertion;
     sel_.tracks = 1;
-    sel_.track = n > 0 ? std::min(first, n - 1) : -1;
+    sel_.picked.clear();
+    sel_.track = n > 0 ? std::min(rows.front(), n - 1) : -1;
     return true;
 }
 
 TracksAtRisk EditController::delete_risk(int first, int count) const {
+    std::vector<int> rows;
+    for (int i = std::max(first, 0); i < first + count; ++i) rows.push_back(i);
+    return delete_risk_rows(rows);
+}
+
+TracksAtRisk EditController::delete_risk_rows(const std::vector<int>& rows) const {
     TracksAtRisk risk;
-    const int n = static_cast<int>(snapshot().edit->tracks.size());
-    for (int i = std::max(first, 0); i < std::min(first + count, n); ++i) {
+    for (const int i : rows) {
+        if (track(i) == nullptr) continue;
         ++risk.tracks;
         for (const auto& p : track(i)->playlists) risk.clips += static_cast<int>(p->regions.size());
     }
