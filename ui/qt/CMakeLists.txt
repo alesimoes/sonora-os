@@ -1167,3 +1167,10 @@ add_executable(test_ui_edit_navigation tests/test_edit_navigation.cpp)
 target_link_libraries(test_ui_edit_navigation PRIVATE sonora_ui_session sonora_session_files)
 add_test(NAME ui_edit_navigation COMMAND test_ui_edit_navigation)
 set_tests_properties(ui_edit_navigation PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Mix strips keep one geometry when some tracks are in a group.
+add_executable(test_ui_mix_group_align tests/test_mix_group_align.cpp)
+target_link_libraries(test_ui_mix_group_align PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_group_align COMMAND test_ui_mix_group_align)
+set_tests_properties(ui_mix_group_align PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
