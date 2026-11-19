@@ -1097,8 +1097,11 @@ int automation_gestures() {
         q.settle();
         CHECK(q.sent.size() == 2 && q.sent[0].gesture == Gesture::Touch &&
               q.sent[1].gesture == Gesture::Move && near(q.sent[1].value, 0.8));
-        CHECK(near(q.session.stripPan(0), 0.8));
+        // Held, the document is not touched; the release saves where it stopped.
+        CHECK(near(q.session.stripPan(0), 1.0));
         q.mixer.endPan(0);
+        q.settle();
+        CHECK(near(q.session.stripPan(0), 0.8));
     }
     {
         // A held track removed past the document's end still gets its

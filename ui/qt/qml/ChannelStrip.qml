@@ -72,6 +72,19 @@ Rectangle {
                                      track < mixer.trimLanes.length && mixer.trimLanes[track] === true
     readonly property real capValue: trimMode ? shownTrim : shownGain
     property real pan: 0
+    // The pan under the hand: the document is not edited while it is held,
+    // so the strip shows what the hand set, from the signal, not from a list.
+    property bool panHeld: false
+    property real heldPan: 0
+    readonly property real shownPan: panHeld ? heldPan : pan
+    Connections {
+        target: strip.mixer
+        function onPanHeld(track, held, value) {
+            if (track !== strip.track) return
+            strip.panHeld = held
+            strip.heldPan = value
+        }
+    }
     property bool hasPan: true
     // Two channels or more: the one value is a balance between left and
     // right (as the engine's pan_gains treats it), drawn with end marks.
@@ -332,8 +345,8 @@ Rectangle {
                 border.color: Theme.borderSubtle
                 Rectangle {
                     readonly property real c: panTrack.width / 2
-                    x: strip.pan < 0 ? c + strip.pan * c : c
-                    width: Math.max(2, Math.abs(strip.pan) * c)
+                    x: strip.shownPan < 0 ? c + strip.shownPan * c : c
+                    width: Math.max(2, Math.abs(strip.shownPan) * c)
                     height: parent.height
                     radius: Theme.radiusSmall
                     color: Theme.accent
@@ -361,7 +374,7 @@ Rectangle {
                 width: Math.min(parent.width, 44)
                 height: 16
                 shell: strip.shell
-                text: strip.session.panText(strip.pan)
+                text: strip.session.panText(strip.shownPan)
                 textColour: Theme.textSecondary
                 fontPx: Theme.textCaption
                 editable: strip.mixer !== null
@@ -392,9 +405,7 @@ Rectangle {
                     if (dx === 0) return
                     const fine = (w.modifiers & Qt.ControlModifier) !== 0
                     if (strip.mixer !== null) {
-                        strip.mixer.beginPan(strip.track)
-                        strip.mixer.panDrag(strip.track, dx, width, fine)
-                        strip.mixer.endPan(strip.track)
+                        strip.mixer.wheelPan(strip.track, dx, width, fine)
                     } else {
                         strip.session.panDrag(strip.track, dx, width)
                     }
@@ -579,9 +590,7 @@ Rectangle {
                 if (dy === 0) return
                 const fine = (w.modifiers & Qt.ControlModifier) !== 0
                 if (strip.mixer !== null) {
-                    strip.mixer.beginRide(strip.track)
-                    strip.mixer.ride(strip.track, dy, faderArea.travel, fine)
-                    strip.mixer.endRide(strip.track)
+                    strip.mixer.wheelRide(strip.track, dy, faderArea.travel, fine)
                 } else {
                     strip.session.faderDrag(strip.track, dy, faderArea.travel, fine)
                 }
