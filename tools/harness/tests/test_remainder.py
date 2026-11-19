@@ -210,10 +210,13 @@ class Remainder(support.DaemonCase):
         self.merged(o)
         self.propose(o)
         w = self.plan_wake(o)
-        o._on_agent_blocked(w, "planner", {
-            "summary": "Only the hardware power-pull run remains.",
-            "needs_owner": "Run the power-pull protocol on the UMC1820 "
-                           "hardware unit."}, o.clock())
+        # A park made before 2026-11-18 (since then hw_defer defers a
+        # hardware block instead), built directly as the store holds it.
+        o.store.set_task(w["id"], state="blocked", cause="hardware",
+                         note="Only the hardware power-pull run remains.\n"
+                              "Parked hardware run: Run the power-pull "
+                              "protocol on the UMC1820 hardware unit.")
+        o.flow.on_wake_blocked(o.store.get_task(w["id"]))
         # what the coordinator does with a stale blocked remainder
         o.store.set_feature(REST, state="closed")
 

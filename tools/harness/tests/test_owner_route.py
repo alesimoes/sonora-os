@@ -89,7 +89,7 @@ class Daemon(support.DaemonCase):
         with open(os.path.join(o.odir, "status.json")) as f:
             return json.load(f)
 
-    def test_status_lists_only_real_rulings_and_parks_hardware(self):
+    def test_status_lists_only_real_rulings_and_defers_hardware(self):
         o = self.make()
         self.blocked(o, "hw", HW["crash"])
         self.blocked(o, "dock", NOT_OWNER["docker"][0])
@@ -100,14 +100,14 @@ class Daemon(support.DaemonCase):
         self.assertEqual([w["task"] for w in st["waits_on_owner"]], ["lic"])
         groups = {g["cause"]: [i["task"] for i in g["items"]]
                   for g in st["blocked"]}
-        self.assertEqual(groups["hardware"], ["hw"])
+        # Owner 2026-11-18: a hardware block is deferred (simulate, final
+        # acceptance), never left blocked or parked.
+        self.assertNotIn("hardware", groups)
+        self.assertEqual(o.store.get_task("hw")["state"], "building")
         self.assertEqual(groups["infra"], ["dock"])
         self.assertEqual(groups["plan"], ["bnc"])
-        label = next(g["label"] for g in st["blocked"]
-                     if g["cause"] == "hardware")
-        self.assertEqual(label, "validação em hardware, estacionado")
 
-    def test_agent_hardware_ask_is_parked_with_the_ask_kept(self):
+    def test_agent_hardware_ask_is_deferred_with_the_ask_kept(self):
         o = self.make()
         o.store.add_task("w", None, "architect", kind="wake")
         o._on_agent_blocked(o.store.get_task("w"), "planner", {
@@ -115,8 +115,9 @@ class Daemon(support.DaemonCase):
             "needs_owner": HW["crash"]}, o.clock())
         t = o.store.get_task("w")
         self.assertEqual((t["state"], t["owner"], t["cause"]),
-                         ("blocked", None, "hardware"))
+                         ("closed", None, None))
         self.assertIn("UMC1820", t["note"])
+        self.assertEqual(o.store.get_task("w.simulation")["state"], "queued")
 
     def test_agent_docker_ask_is_infra_not_the_owner(self):
         o = self.make()

@@ -73,8 +73,8 @@ def build(store, cfg, now, runs, gaps, mode, stop, stop_now, usage_pause_until,
     for f in store.features():
         mine = [t for t in tasks if t["feature_id"] == f["id"]
                 and t["kind"] == "work"]
-        why = next((t["note"] for t in mine
-                    if t["state"] == "blocked" and t["note"]), None)
+        anyk = [t for t in tasks if t["feature_id"] == f["id"]]
+        why = blocked_note(mine) or blocked_note(anyk)
         feats.append({
             # dashboard fields: name, state, pr, tasks[].{name,state}
             "name": f["id"], "id": f["id"], "track": f["track"],
@@ -93,7 +93,7 @@ def build(store, cfg, now, runs, gaps, mode, stop, stop_now, usage_pause_until,
                          "cause": blockinfo.cause_of(t)
                          if t["state"] == "blocked" else None,
                          "note": (t["note"] or "")[:200]}
-                        for t in siblings.holding(mine, DONE_STATES)]})
+                        for t in held_by(mine, anyk)]})
     owner = blockinfo.owner_items(tasks, by_feat)
     return {
         "updated": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now)),
@@ -134,3 +134,22 @@ def build(store, cfg, now, runs, gaps, mode, stop, stop_now, usage_pause_until,
                                and t["state"] == "qa"],
         "reservations": store.reservations(),
     }
+
+
+def blocked_note(ts):
+    """The first blocked task's note: the feature's blocked_reason."""
+    return next((t["note"] for t in ts
+                 if t["state"] == "blocked" and t["note"]), None)
+
+
+def held_by(work, every):
+    """The slices holding the feature; its blocked wakes when no work task
+    is blocked (a wake-held feature showed no reason at all)."""
+    held = siblings.holding(work, DONE_STATES)
+    return held if blocked_note(work) else held + blocked_wakes(every)
+
+
+def blocked_wakes(ts):
+    """Blocked wake (architect, lead) tasks of a feature: they hold it too,
+    and the work-only view showed such a feature blocked for no reason."""
+    return [t for t in ts if t["kind"] == "wake" and t["state"] == "blocked"]

@@ -21,7 +21,9 @@ from .status import write_atomic
 LOG = "supervisor.log"
 OUTER_ALERTS = "supervisor-alerts.json"   # written by tools/supervisor.py
 # Checks whose alerts show in the console only, never as a desktop toast.
-QUIET_CHECKS = ("stall",)
+# "lock": the heavy-lock holder toasts (owner 2026-11-18) only interrupted
+# the owner; lock_reap and the console alert still act on them.
+QUIET_CHECKS = ("stall", "lock")
 
 
 @dataclass
