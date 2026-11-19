@@ -304,11 +304,13 @@ Rectangle {
         // The group chips: one per group the track is in, at most two and a
         // "+N". A click selects that group's members, a right-click opens its menu.
         GroupTags {
-            // Takes no height on a strip in no group, so an ungrouped mix keeps its fader.
-            visible: strip.groupTags.length > 0
+            // The row is on every strip once any strip is in a group, so every
+            // fader starts at one height; with no group anywhere it is absent
+            // and the mix keeps its fader.
+            visible: strip.session.anyGroupTagged
             objectName: strip.isBus ? "" : "groupTag" + strip.track
             anchors.horizontalCenter: parent.horizontalCenter
-            height: visible ? chipHeight : 0
+            height: chipHeight
             groups: strip.groupTags
             chipWidth: Math.floor((parent.width - 2 * Theme.space2 - 4) / 3)
             onGroupClicked: (g) => strip.groupClicked(g)

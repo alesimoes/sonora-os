@@ -64,6 +64,8 @@ class SessionModel : public QObject {
     // One entry per track: the groups it is in, {group, name, colour, active},
     // in group order (ADR-0287: a track may be in several).
     Q_PROPERTY(QVariantList trackGroupTags READ trackGroupTags NOTIFY contentChanged)
+    // Some track is in a group: the Mix strips reserve the chip row together.
+    Q_PROPERTY(bool anyGroupTagged READ anyGroupTagged NOTIFY contentChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -655,6 +657,7 @@ public:
     Q_INVOKABLE bool colourGroup(int group, int colour);
     Q_INVOKABLE bool selectGroup(int group);
     QVariantList trackGroupTags() const;
+    bool anyGroupTagged() const;
     Q_INVOKABLE QVariantList groupsOfTrack(int track) const;
     // The Edit Group dialog's OK: `group`'s members become `members`
     // (indices) and its name `name` (empty keeps it), one undo step. Fewer

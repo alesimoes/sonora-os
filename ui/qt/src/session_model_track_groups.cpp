@@ -84,6 +84,14 @@ QVariantList SessionModel::trackGroupTags() const {
     return out;
 }
 
+bool SessionModel::anyGroupTagged() const {
+    const int n = static_cast<int>(ctl_.snapshot().edit->tracks.size());
+    for (int i = 0; i < n; ++i) {
+        if (!groupsOfTrack(i).isEmpty()) return true;
+    }
+    return false;
+}
+
 bool SessionModel::editGroup(int group, const QString& name, const QList<int>& members) {
     std::string why;
     return held(ctl_.edit_group(group, name.toStdString(),
