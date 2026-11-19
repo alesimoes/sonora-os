@@ -754,11 +754,12 @@ void test_unreadable_answer() {
     {
         PluginScanner s(fx.config());
         check(scanned(s), "the scan completes");
-        const api::PluginInfo* u = entry(s, "urn:u");
-        check(u && !u->usable && u->refusal.find("without an answer") == std::string::npos,
-              "not called a probe that gave no answer: " + (u ? u->refusal : std::string("(none)")));
-        check(u && u->refusal.find("could not be read") != std::string::npos &&
-                  u->refusal.find("No such file") != std::string::npos,
+        // What an insert's chain start reads (the refusal the owner saw).
+        const pr::Record* u = s.catalog()->find("urn:u", 2);
+        check(u && u->outcome == pr::Outcome::Blocked && u->reason.find("without an answer") == std::string::npos,
+              "not called a probe that gave no answer: " + (u ? u->reason : std::string("(none)")));
+        check(u && u->reason.find("could not be read") != std::string::npos &&
+                  u->reason.find("No such file") != std::string::npos,
               "the refusal names the read's failure and its cause");
     }
     fx.set_world({"plugin urn:u " + a + " lv2 1 1 ok"});
