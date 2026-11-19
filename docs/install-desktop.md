@@ -32,6 +32,17 @@ The binaries find their keymaps and plugin host relative to where they are
 installed, so any prefix works. `install.sh --help` lists the options that
 exist in your version.
 
+## Option 3: build the package from a checkout
+
+`tools/package.sh` makes the same `.deb` and `.tar.gz` CI makes, from your
+clone, into `dist/` (with `SHA256SUMS`). `--with-deps` also turns on AAF/.ptx
+import and the VST3 host; those libraries are not Debian packages, so that
+`.deb` works only where they are installed too. CI builds on Debian trixie; on
+another distro the dependency list in the `.deb` is that distro's.
+
+    tools/package.sh
+    sudo apt install ./dist/sonora_*.deb
+
 ## Log out and log in again
 
 Installing adds your user to the `audio` group and installs a limits file that

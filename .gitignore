@@ -15,6 +15,7 @@ build-asan/
 build-rtsan/
 # Kernel, initrd and serial logs extracted by the QEMU boot test.
 build-qemu/
+build-pkg/
 # Disk images, kernel and serial logs from the USB writer test.
 build-usb/
 # Session, logs and reader output from the BWF interop test.

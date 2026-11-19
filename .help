@@ -1,0 +1,52 @@
+SONORA - how to build, run, update and package (Linux desktop)
+
+All commands run from the repository root. Builds go through tools/build-slot.sh,
+the machine's one build lock, so a second build waits for the first.
+
+BUILD   tools/build.sh
+  Configures build/ with every optional library on (AAF and .ptx import, the
+  VST3 host, ONNX) and compiles. The first build is complete and slow; the next
+  ones are incremental. It stops with a message when ~/.local/opt/sonora-deps
+  (libaaf, libptformat) or /usr/include/vst3sdk (apt libvst3sdk-dev) is
+  missing, and it checks the three options are ON in build/CMakeCache.txt.
+    tools/build.sh --configure      only configure and check the cache
+    SONORA_BUILD=/path tools/build.sh    another build directory
+    SONORA_DEPS=/path tools/build.sh     where libaaf/libptformat live
+  Needs Qt 6.7 or later for the interface.
+
+RUN     tools/run-sonora.sh
+  Starts the engine and the Qt interface (two processes) from build/.
+    tools/run-sonora.sh --backend fake   no audio server: 18 synthetic inputs
+    tools/run-sonora.sh --ui tui         the terminal interface instead
+    tools/run-sonora.sh -- --demo        options after -- go to the interface
+    tools/run-sonora.sh --max-tracks 256 engine track capacity (default 128)
+  With PipeWire running the engine records through it (JACK API, via pw-jack).
+  Where the locked-memory limit is low it runs with --no-memlock and says so:
+  fine to try the DAW, not to judge xruns. `tools/run-sonora.sh --help`.
+
+UPDATE  tools/update.sh
+  Fetches origin/main, fast-forwards main and rebuilds what changed.
+    tools/update.sh 995 996     also merges those open PRs' heads into the
+                                local branch local/try (never main, never pushed)
+    tools/update.sh --no-build  only update the sources
+  It refuses when tracked files have uncommitted changes. If your local main
+  has commits that were merged into origin/main by squash, align it with:
+    git fetch origin && git reset --hard origin/main
+  (this drops your local commits: do it only after the PR is merged).
+
+PACKAGE tools/package.sh
+  Makes the .deb and the .tar.gz CI makes (ADR-0290) into dist/, with a
+  SHA256SUMS. Full Release build in build-pkg/, so it takes a while.
+    tools/package.sh              same as the nightly's package
+    tools/package.sh --with-deps  also AAF/.ptx import and the VST3 host; those
+                                  libraries are not Debian packages, so that
+                                  .deb works only where they are installed too
+  Needs dpkg-dev, liblilv-dev, cmake 3.19 or later and git. CI builds on Debian
+  trixie; on another distro the .deb's dependency list is that distro's.
+
+INSTALL sudo apt install ./dist/sonora_*.deb
+  Then log out and log in once (audio group and real-time limits). The
+  tarball has install.sh. See docs/install-desktop.md.
+
+Every script has --help. Container builds (tools/build-engine.sh, build-ui.sh,
+build-iso.sh) are for Debian trixie, not for this host.
