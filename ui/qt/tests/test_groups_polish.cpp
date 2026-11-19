@@ -3,8 +3,8 @@
 // Groups polish in the real QML on the offscreen platform: the Create Group
 // dialog keeps its colour swatches and link buttons inside its bounds; the
 // Groups list opens and folds by window.groups_list at a narrow window; and a
-// track header has the same geometry with or without group chips, the chips
-// clear of the meter and the controls. Geometry only; no wall clock.
+// track header keeps its controls where they were with or without group chips, the chips
+// clear of the name, playlist menu and meter. Geometry only; no wall clock.
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -181,14 +181,21 @@ void check_header_with_group() {
     OK(sceneRect(header) == headerBefore);
     for (int i = 0; i < 8; ++i) {
         QQuickItem* it = r.item(names[i]);
-        if (it != nullptr) OK(relRect(header, it) == before[i]);
+        // The name's width gives way to the chips; its place and height do not.
+        if (it != nullptr) {
+            const QRectF now = relRect(header, it), was = before[i];
+            OK(now.topLeft() == was.topLeft() && now.height() == was.height());
+            if (i != 1) OK(now.width() == was.width());
+        }
     }
     if (chips == nullptr || !chips->isVisible()) return;
     const QRectF c = relRect(header, chips);
     OK(QRectF(0, 0, header->width(), header->height()).contains(c));
-    for (const char* n : {"editMeter0", "editSolo0", "editAutoMode0"}) {
+    for (const char* n : {"editMeter0", "kindBadge0", "playlistSelector0", "editSolo0", "editAutoMode0"}) {
         OK(!c.intersects(relRect(header, r.item(n))));
     }
+    const QRectF name = relRect(header, r.item("trackName0"));
+    OK(name.right() <= c.left());
 }
 
 }  // namespace
