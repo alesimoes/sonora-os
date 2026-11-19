@@ -97,6 +97,8 @@ class SessionModel : public QObject {
     // The Event List window: the points of one automation lane of the
     // selected track, in time order (Logic's Event List, Pro Tools' lane
     // breakpoints), each editable by value and time.
+    // The Edit window's Groups list, open or folded to its rail; window.groups_list flips it.
+    Q_PROPERTY(bool groupsListOpen READ groupsListOpen WRITE setGroupsListOpen NOTIFY groupsListOpenChanged)
     Q_PROPERTY(bool eventListOpen READ eventListOpen NOTIFY eventListOpenChanged)
     Q_PROPERTY(QVariantList eventList READ eventList NOTIFY eventListChanged)
     Q_PROPERTY(QString eventListTitle READ eventListTitle NOTIFY eventListChanged)
@@ -471,6 +473,8 @@ public:
     QVariantList markers() const;
     bool memoryLocationsOpen() const { return memory_locations_open_; }
     void setMemoryLocationsOpen(bool on);
+    bool groupsListOpen() const { return groups_list_open_; }
+    void setGroupsListOpen(bool on);
     bool eventListOpen() const { return event_list_open_; }
     void setEventListOpen(bool on);
     QVariantList eventList() const;
@@ -872,6 +876,7 @@ signals:
     void repairsChanged();
     void undoHistoryOpenChanged();
     void markersChanged();
+    void groupsListOpenChanged();
     void eventListOpenChanged();
     void eventListChanged();
     void memoryLocationsOpenChanged();
@@ -1089,6 +1094,7 @@ private:
     QString window_ = QStringLiteral("edit");
     bool undo_history_open_ = false;
     bool memory_locations_open_ = false;
+    bool groups_list_open_ = false;
     bool event_list_open_ = false;
     int seen_event_lane_ = 0;
     bool latency_open_ = false;

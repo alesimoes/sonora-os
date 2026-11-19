@@ -148,7 +148,7 @@ Item {
                         required property var modelData
                         objectName: "newGroupAttr_" + modelData[0]
                         text: modelData[1]
-                        implicitWidth: 62
+                        implicitWidth: 58
                         fontPx: Theme.textCaption
                         available: dialog.linkable(modelData[0])
                         enabled: available
@@ -157,33 +157,43 @@ Item {
                     }
                 }
             }
-            Row {
-                spacing: 2
+            Item {
+                id: colourRow
+                objectName: "newGroupColourRow"
+                width: parent.width
+                height: colourFlow.height
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                    y: 4
                     width: 70 + Theme.space2 - 2
                     text: "Colour"
                     color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody }
                 }
-                SButton {
-                    objectName: "newGroupColourKeep"
-                    text: "Keep"
-                    implicitWidth: 44; fontPx: Theme.textCaption
-                    active: dialog.colour < 0
-                    onClicked: dialog.colour = -1
-                }
-                Repeater {
-                    model: 16
-                    Rectangle {
-                        required property int index
-                        objectName: "newGroupColour" + index
-                        width: 16; height: 22
-                        radius: Theme.radiusSmall
-                        color: Theme.paletteColour(index)
-                        border.color: Theme.text
-                        border.width: dialog.colour === index ? 2 : 0
-                        MouseArea { anchors.fill: parent; onClicked: dialog.colour = parent.index }
+                // Wraps inside the dialog: 16 swatches and Keep are wider than its column.
+                Flow {
+                    id: colourFlow
+                    x: 70 + Theme.space2 - 2
+                    width: parent.width - x
+                    spacing: 2
+                    SButton {
+                        objectName: "newGroupColourKeep"
+                        text: "Keep"
+                        implicitWidth: 44; fontPx: Theme.textCaption
+                        active: dialog.colour < 0
+                        onClicked: dialog.colour = -1
+                    }
+                    Repeater {
+                        model: 16
+                        Rectangle {
+                            required property int index
+                            objectName: "newGroupColour" + index
+                            width: 16; height: 22
+                            radius: Theme.radiusSmall
+                            color: Theme.paletteColour(index)
+                            border.color: Theme.text
+                            border.width: dialog.colour === index ? 2 : 0
+                            MouseArea { anchors.fill: parent; onClicked: dialog.colour = parent.index }
+                        }
                     }
                 }
             }

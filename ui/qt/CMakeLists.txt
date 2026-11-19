@@ -966,6 +966,16 @@ target_compile_definitions(test_ui_play_range PRIVATE
 add_test(NAME ui_play_range COMMAND test_ui_play_range)
 set_tests_properties(ui_play_range PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Groups polish: dialog swatches inside, the list by command at a narrow window,
+# a header with and without group chips.
+add_executable(test_ui_groups_polish tests/test_groups_polish.cpp)
+target_link_libraries(test_ui_groups_polish PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_groups_polish PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts"
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_groups_polish COMMAND test_ui_groups_polish)
+set_tests_properties(ui_groups_polish PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The closed Groups list keeps its opener in a rail of its own.
 add_executable(test_ui_groups_list_rail tests/test_groups_list_rail.cpp)
 target_link_libraries(test_ui_groups_list_rail PRIVATE sonora_ui_qt Qt6::Test)

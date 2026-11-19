@@ -243,7 +243,9 @@ Rectangle {
         chipWidth: 22
         visible: header.roomy && groups.length > 0
                  && controlsRow.x + controlsRow.implicitWidth + Theme.space1 <= x
-        x: header.width - width - Theme.space3; y: header.controlsY + 4
+        // Left of the meter, never over it, and centred on the controls row's
+        // 20 px: the row itself does not move with or without chips.
+        x: editMeter.x - width - Theme.space1; y: header.controlsY + (20 - height) / 2
         groups: header.owner.session.trackGroupTags[header.index] || []
         onGroupClicked: (g) => header.owner.groupClicked(g)
         onMenuRequested: (g, at) => header.owner.groupMenuRequested(g, at)
@@ -400,6 +402,7 @@ Rectangle {
         }
     }
     Meter {
+        id: editMeter
         objectName: "editMeter" + header.index
         source: owner.shell
         channel: header.index

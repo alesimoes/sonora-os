@@ -30,6 +30,21 @@ Rectangle {
     color: Theme.panel
     clip: true
 
+    // The window.groups_list command and the opener share one state in the
+    // session, so a key reaches the list at any window width.
+    onOpenChanged: {
+        if (session !== null && session.groupsListOpen !== open) session.groupsListOpen = open
+    }
+    onSessionChanged: {
+        if (session !== null) session.groupsListOpen = open
+    }
+    Connections {
+        target: list.session
+        function onGroupsListOpenChanged() {
+            if (list.session.groupsListOpen !== list.open) list.open = list.session.groupsListOpen
+        }
+    }
+
     function membersHiddenNow(members) {
         if (views === null || members.length === 0) return false
         const rows = views.rows
@@ -86,6 +101,19 @@ Rectangle {
         fontPx: Theme.textCaption
         text: list.open ? "◂" : "▸"
         onClicked: list.open = !list.open
+    }
+    // Folded, the rail says what it holds, so the list can be found.
+    Text {
+        objectName: "groupsRailLabel"
+        visible: !list.open
+        x: list.railWidth / 2 - width / 2 + 1
+        y: 30
+        width: 12
+        text: "G\nr\no\nu\np\ns"
+        horizontalAlignment: Text.AlignHCenter
+        lineHeight: 0.9
+        color: Theme.textTertiary
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
     }
     Text {
         visible: list.open

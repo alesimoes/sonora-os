@@ -39,6 +39,7 @@ enum class CommandDomain {
     Interface,  // tool.*, zoom.*, edit.mode.*, focus.*, window.transport,
                 // window.undo_history, window.memory_locations, window.event_list, app.quit,
                 // track.height, track.hide, track.show_all, window.tracks_list,
+                // window.groups_list,
                 // app.save_as_template, app.new_from_template, marker.recall,
                 // edit.cursor_next_clip_boundary, edit.cursor_prev_clip_boundary
 };
@@ -566,6 +567,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"track.show_all", CommandTarget::None, "Show every hidden track again",
          false, CommandDomain::Interface},
         {"window.tracks_list", CommandTarget::None, "Show or hide the Tracks list window",
+         false, CommandDomain::Interface},
+        // The Edit window's Groups list (Pro Tools' left column), shown or
+        // folded to its rail at any window width.
+        {"window.groups_list", CommandTarget::None, "Show or hide the Groups list",
          false, CommandDomain::Interface},
         // Setup > Latency: measures and sets the round trip through the
         // latency.* commands.
