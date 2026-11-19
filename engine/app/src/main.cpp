@@ -842,6 +842,16 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     }
 
+    {
+        std::string why;
+        const long files = sonora::platform::raise_open_file_limit(why);
+        if (!why.empty()) {
+            std::fprintf(stderr, "sonora: open-file limit left at %ld: %s\n", files, why.c_str());
+        } else if (files > 0) {
+            std::fprintf(stderr, "sonora: open-file limit %ld\n", files);
+        }
+    }
+
     if (max_tracks < 1 || max_tracks > kTrackCeiling || cfg.initial_tracks < 0 ||
         cfg.initial_tracks > kTrackCeiling) {
         std::fprintf(stderr, "sonora: --tracks and --max-tracks take 1 to %d\n", kTrackCeiling);

@@ -5,6 +5,7 @@
 // MSVC job builds it with the rest of the neutral modules.
 #include <csignal>
 #include <cstdio>
+#include <string>
 
 #include "sonora/platform/process_setup.h"
 
@@ -23,6 +24,14 @@ int main() {
     CHECK(p::default_session_root("/home/ann") == "/home/ann/Sessions");
     // No home setting: the working directory, never an absolute "/Sessions".
     CHECK(p::default_session_root(nullptr) == "./Sessions");
+
+    // Never fatal, and idempotent: a second call finds the limit raised.
+    {
+        std::string why;
+        const long first = p::raise_open_file_limit(why);
+        const long second = p::raise_open_file_limit(why);
+        CHECK(first == second);
+    }
 
     p::install_quit_handlers();
     for (const int sig : {SIGINT, SIGTERM}) {

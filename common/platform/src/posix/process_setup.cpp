@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cerrno>
+#include <climits>
 #include <csignal>
 #include <cstdio>
 #include <cstring>
@@ -64,6 +65,23 @@ long locked_kb() {
     }
     std::fclose(f);
     return kb;
+}
+
+long raise_open_file_limit(std::string& why) {
+    why.clear();
+    rlimit lim{};
+    if (::getrlimit(RLIMIT_NOFILE, &lim) != 0) {
+        why = std::string("getrlimit(RLIMIT_NOFILE): ") + std::strerror(errno);
+        return -1;
+    }
+    if (lim.rlim_max == RLIM_INFINITY) lim.rlim_max = static_cast<rlim_t>(LONG_MAX);
+    if (lim.rlim_cur >= lim.rlim_max) return static_cast<long>(lim.rlim_max);
+    rlimit raised{lim.rlim_max, lim.rlim_max};
+    if (::setrlimit(RLIMIT_NOFILE, &raised) != 0) {
+        why = std::string("setrlimit(RLIMIT_NOFILE): ") + std::strerror(errno);
+        return static_cast<long>(lim.rlim_cur);
+    }
+    return static_cast<long>(raised.rlim_cur);
 }
 
 void install_quit_handlers() {

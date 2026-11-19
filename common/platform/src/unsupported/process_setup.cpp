@@ -26,6 +26,11 @@ bool lock_memory(std::string& why) {
 
 long locked_kb() { return -1; }
 
+long raise_open_file_limit(std::string& why) {
+    why.clear();
+    return -1;
+}
+
 void install_quit_handlers() {
     std::signal(SIGINT, on_quit_signal);
     std::signal(SIGTERM, on_quit_signal);

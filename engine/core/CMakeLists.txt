@@ -90,6 +90,12 @@ add_test(NAME plan_exchange COMMAND test_plan_exchange)
 add_executable(test_disk_reader tests/test_disk_reader.cpp)
 target_link_libraries(test_disk_reader PRIVATE sonora_core)
 add_test(NAME disk_reader COMMAND test_disk_reader)
+# Counts its own descriptors in /proc/self/fd under a lowered RLIMIT_NOFILE.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  add_executable(test_disk_reader_files tests/test_disk_reader_files.cpp)
+  target_link_libraries(test_disk_reader_files PRIVATE sonora_core)
+  add_test(NAME disk_reader_files COMMAND test_disk_reader_files)
+endif()
 
 # ADR-0271: the pool sized for 128 tracks lets a loop change and a locate
 # with an edit pending land.
