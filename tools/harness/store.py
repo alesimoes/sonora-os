@@ -627,6 +627,18 @@ class Store:
             self.event(task_id, "reserved", f"{kind}={n}")
         return n
 
+    def release(self, kind, task_id):
+        """Drop task_id's reservation of kind (a plan that needs no such
+        number). Returns the number released, or None."""
+        with self.tx():
+            for r in list(self._d["reservations"]):
+                if r["kind"] == kind and r["task_id"] == task_id:
+                    self._d["reservations"].remove(r)
+                    self._mutated()
+                    self.event(task_id, "released", f"{kind}={r['number']}")
+                    return r["number"]
+        return None
+
     def reservations(self):
         with self._lock:
             return sorted((dict(r) for r in self._d["reservations"]),

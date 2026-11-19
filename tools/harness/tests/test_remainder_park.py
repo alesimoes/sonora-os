@@ -42,10 +42,13 @@ class Case(support.DaemonCase):
         wid = f"wake-architect-{event}-{fid}-46"
         o.store.add_task(wid, None, "architect", kind="wake", feature_id=fid)
         o.store.set_task(wid, event=event)
-        o._on_agent_blocked(o.store.get_task(wid), "planner", {
-            "summary": note,
-            "needs_owner": "Run the output check on the UMC1820 hardware "
-                           "unit."}, o.clock())
+        # A park made before 2026-11-18: since then the daemon defers a
+        # hardware block instead (hw_defer), so the legacy state is built
+        # directly; flow.tick (no triage sweep) still has to handle it.
+        o.store.set_task(wid, state="blocked", cause="hardware",
+                         note=f"{note}\nParked hardware run: Run the output "
+                              "check on the UMC1820 hardware unit.")
+        o.flow.on_wake_blocked(o.store.get_task(wid))
         return wid
 
 

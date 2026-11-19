@@ -28,7 +28,7 @@ from harness import (autoadopt, closed, cli, cli_mailbox, console, daemonlock, d
                      heartbeat, launcher, nightly, nightly_watch, numbers, ownerchat,
                      routing, scheduler, selfupdate, shadow, status,
                      supervisor, supervisor_sys)
-from harness import (blockinfo, closures, feature_merge, feature_sync, findings, handoff,  # noqa: E402
+from harness import (blockinfo, closures, hw_defer, feature_merge, feature_sync, findings, handoff,  # noqa: E402
                      prepr, siblings, wt_holder,
                      leadwake, owner_infer, owner_route, pr_sync, prtext, triage, triage_pr, triage_sweep, wakes)
 from harness.tick_guard import Guard  # noqa: E402
@@ -737,6 +737,9 @@ class Orchestrator:
             return
         owner, hint, why = owner_route.route(
             data.get("needs_owner") or owner_infer.owner_from(why), why)
+        if hint == owner_route.HARDWARE:
+            hw_defer.defer(self, t, why, now)
+            return
         if not owner and triage.handle(self, t, kind, why, data, now):
             return
         self._block(t, why, owner=owner,

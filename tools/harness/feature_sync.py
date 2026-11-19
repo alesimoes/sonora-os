@@ -72,8 +72,16 @@ def _from_pr(o, f, ts):
         o._close_feature(f, f"PR #{f['pr']} closed without merge")
 
 
+def feature_tasks_any(o, fid):
+    """Work tasks, or every task (wakes too) when it has none: a feature
+    whose only task was a wake closed from the console stayed blocked for
+    ever, holding up what depends on it (same family as #560)."""
+    return o.store.feature_tasks(fid) or [
+        t for t in o.store.tasks() if t["feature_id"] == fid]
+
+
 def sync_one(f, o, now):
-    ts = o.store.feature_tasks(f["id"])
+    ts = feature_tasks_any(o, f["id"])
     if not ts or f["state"] not in LIVE + WORKING:
         return True
     if _from_tasks(o, f, ts):

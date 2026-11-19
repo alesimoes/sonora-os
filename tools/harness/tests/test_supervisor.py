@@ -215,7 +215,8 @@ class Lock(Case):
         self.assertIn("lock:waits:605", al)
         self.assertIn("lock:holds:606", al)
         self.assertEqual(self.sys.killed, [])
-        self.assertEqual(len(self.sys.notes), 2)
+        # Owner 2026-11-18: lock alerts are console-only, no desktop toast.
+        self.assertEqual(len(self.sys.notes), 0)
 
     def test_pid_of_another_host_kind_is_never_reaped(self):
         self.sys.entries = [entry("waits", 607, kind="other", cwd="/y",

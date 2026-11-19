@@ -11,7 +11,7 @@ import json
 import os
 import re
 
-from . import (catalogue, dispatch, hold_check, plan_numbers, plangate, plans,
+from . import (adr_release, catalogue, dispatch, hold_check, plan_numbers, plangate, plans,
                pool_prompt, proposal, queueimport, remainder, remainder_park,
                replan, routing, siblings)
 from .forge import ForgeError
@@ -308,6 +308,8 @@ class Flow:
                                  self.o.seed_fn)
         except ForgeError as e:
             return False, [f"could not reserve a version number: {e}"]
+        if adr_release.apply(self.store, self.owner(fid), plan) is not None:
+            self.store.event(None, "adr_released", f"{fid}: plan needs no ADR")
         res = self.reserved_for(fid)
         errs = plans.validate_plan(
             plan, {"feature": fid, "track": f["track"], "adr": res["adr"],

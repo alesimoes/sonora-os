@@ -13,7 +13,7 @@ A block whose note asks for the owner is marked `owner` (owner_infer).
 
 A janitor wake blocked by "containers running" is closed: the next merge
 wakes the janitor again, a retry of the old one would only pile up."""
-from . import blockinfo, owner_infer, owner_route, triage
+from . import blockinfo, hw_defer, owner_infer, triage
 
 SWEEP_EVERY_S = 3600.0
 ROLE = "engineer"
@@ -66,8 +66,13 @@ def sweep_one(o, t, features, now):
         return True
     # A real owner ruling or a parked hardware run: nothing to triage. A
     # false owner ask (owner_route) is swept like any other block.
-    if blockinfo.waits_on_owner(t) or blockinfo.superseded(t, features) \
-            or blockinfo.cause_of(t) == owner_route.HARDWARE:
+    if blockinfo.superseded(t, features):
+        return False
+    if hw_defer.is_hardware(t):
+        # Owner 2026-11-18: never blocked on hardware; simulate and defer.
+        hw_defer.defer(o, t, why, now)
+        return True
+    if blockinfo.waits_on_owner(t):
         return False
     if _is_busy_janitor_wake(t):
         close_wake(o, t, "janitor: containers running; next merge wakes it")
@@ -85,16 +90,22 @@ def sweep_one(o, t, features, now):
 def sweep(o, now):
     """Returns the number of tasks triage dealt with."""
     features = {f["id"]: f for f in o.store.features()}
-    n = 0
+    dealt = []
     for t in o.store.tasks():
         if t["state"] != "blocked":
             continue
         if o.guard.step("triage_sweep_one", sweep_one, o, t, features, now,
                         key=t["id"], task=t["id"]):
-            n += 1
-    if n:
-        o.log(f"triage sweep dealt with {n} blocked task(s)")
-    return n
+            dealt.append(t["id"])
+    if dealt:
+        o.log(sweep_line(dealt))
+    return len(dealt)
+
+
+def sweep_line(ids):
+    """The log line names the tasks: a bare count could not be traced."""
+    return (f"triage sweep dealt with {len(ids)} blocked task(s): "
+            + ", ".join(ids))
 
 
 def tick(o, now):
