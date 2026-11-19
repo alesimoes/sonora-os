@@ -31,9 +31,6 @@ using namespace sonora::ui;
 
 namespace {
 
-constexpr std::uint8_t kMixAttrs =
-    model::kGroupVolume | model::kGroupMute | model::kGroupSolo | model::kGroupArm;
-
 int failures = 0;
 
 #define OK(cond)                                                                    \
@@ -171,10 +168,11 @@ void check_header_with_group() {
         if (it != nullptr) before[i] = relRect(header, it);
     }
     const QRectF headerBefore = sceneRect(header);
-    std::string why;
-    OK(r.session.controller().group_track_list({0, 1}, "Drums",
-                                               kMixAttrs, -1, why));
-    r.model.tick();
+    // The dialog's own path, so the session announces the change to the QML.
+    OK(r.session.controller().select_tracks({0, 1}));
+    OK(r.session.createGroup(QStringLiteral("Drums"), QStringLiteral("mix"),
+                             {QStringLiteral("volume"), QStringLiteral("mute")}, -1));
+    for (int i = 0; i < 8; ++i) r.model.tick();
     r.view.grabWindow();
     QQuickItem* chips = r.item("headerGroupTags0");
     OK(chips != nullptr && chips->isVisible());
