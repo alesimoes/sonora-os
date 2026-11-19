@@ -117,8 +117,8 @@ reserves ADR numbers and the next protocol version when it launches an agent.
 Commit to the branch at the end of every stage, PR or not, so a stopped agent
 loses nothing. One PR per BACKLOG item, follow-ups included. Model per task by grade, not per agent (owner, 2026-11-06, supersedes the Sonnet-only rule): junior haiku, pleno sonnet, senior opus, principal fable as last resort; the table is in `.claude/rules/agents-and-models.md`. Only a blocking finding sends a PR back; non-blocking ones become
 BACKLOG lines, batched into one follow-ups PR per track. A re-review is a
-fresh agent that checks only the fix's diff. A PR enters the merge queue the moment it is opened:
-`tools/enqueue-pr.sh PR...` (one detached merge-when-green per PR, a lock
+fresh agent that checks only the fix's diff. A PR enters the merge queue the moment it is opened; only the coordinator
+runs `tools/enqueue-pr.sh PR...` (agents never do; one detached merge-when-green per PR, a lock
 refuses duplicates, it gives up after 4 h); a blocking finding runs
 `tools/enqueue-pr.sh --cancel PR`. The `integrator` is for conflicts.
 Agents never wait for CI, never background anything, and stop what they
