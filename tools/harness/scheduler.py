@@ -353,7 +353,9 @@ def plan(tasks, runs, cfg, now, stop=False, usage_pause_until=0.0,
         progress = True
         while seats > 0 and progress:
             progress = False
-            for track in sorted(queues):
+            # A task with no track (older hw_defer rows) is served last
+            # instead of making sorted() raise and losing the whole tick.
+            for track in sorted(queues, key=lambda k: (k is None, k or "")):
                 if seats <= 0:
                     break
                 if working_eng.get(track, 0) >= cfg.floors.get(track, 0):
