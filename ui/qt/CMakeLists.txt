@@ -102,6 +102,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_groups.cpp
   src/edit_group_list.cpp
   src/edit_track_selection.cpp
+  src/edit_tracks_multi.cpp
   src/edit_clip_gain.cpp
   src/edit_tempo.cpp
   src/edit_clip_groups.cpp
@@ -156,6 +157,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/window_layouts.h src/window_layouts.cpp
   src/track_views.h src/track_views.cpp src/track_row_geometry.h
   src/track_view_model.h src/track_view_model.cpp
+  src/track_selection_targets.h src/track_selection_targets.cpp
   src/preferences.h src/preferences.cpp
   src/audio_device_controls.h src/audio_device_controls.cpp
   src/automatch_preference.h src/automatch_preference.cpp
@@ -1079,6 +1081,15 @@ target_compile_definitions(test_ui_comping_make_main PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_comping_make_main COMMAND test_ui_comping_make_main)
 set_tests_properties(ui_comping_make_main PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Track menu on a selection (plan ui.track_context_menu): the menu itself,
+# and the commands it sends; a header and a rig of their own.
+foreach(_t track_menu_multi track_selection_commands)
+  add_executable(test_ui_${_t} tests/test_${_t}.cpp)
+  target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)
+  add_test(NAME ui_${_t} COMMAND test_ui_${_t})
+  set_tests_properties(ui_${_t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endforeach()
 
 # Import Audio (ui.editing.import): the copy at the session rate, the one-step
 # placement, the refusals, the browser, on FakeEngine.

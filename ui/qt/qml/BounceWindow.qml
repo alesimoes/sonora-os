@@ -161,6 +161,18 @@ Rectangle {
         tracksOn = session.selectedTracks
         each = false
         refreshSource()
+        applyStartSource()
+    }
+    // Track > Bounce Tracks: the Tracks source with the selected tracks ticked,
+    // only on an engine that has sources (else the menu item is off).
+    function applyStartSource() {
+        if (session.bounceStartSource !== "tracks" || !sourced) return
+        tracksOn = session.selectedTracks
+        setSource("tracks")
+    }
+    Connections {
+        target: win.session
+        function onBounceStartSourceChanged() { if (win.visible) win.applyStartSource() }
     }
 
     MouseArea { anchors.fill: parent }

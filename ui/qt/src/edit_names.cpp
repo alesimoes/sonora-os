@@ -82,15 +82,25 @@ bool EditController::set_track_colour(int index, int count, int colour, std::str
         why = no_track(index);
         return false;
     }
+    std::vector<int> rows;
+    const int n = static_cast<int>(snapshot().edit->tracks.size());
+    for (int i = index; i < std::min(index + std::max(count, 1), n); ++i) rows.push_back(i);
+    return set_tracks_colour(rows, colour, why);
+}
+
+bool EditController::set_tracks_colour(const std::vector<int>& rows, int colour, std::string& why) {
+    if (rows.empty() || track(rows.front()) == nullptr) {
+        why = no_track(rows.empty() ? -1 : rows.front());
+        return false;
+    }
     if (colour < 0 || colour >= kColours) {
         why = "the palette has colours 1 to " + std::to_string(kColours);
         return false;
     }
-    const auto& tracks = snapshot().edit->tracks;
-    const int last = std::min(index + std::max(count, 1), static_cast<int>(tracks.size()));
     std::vector<Member> members;
-    for (int i = index; i < last; ++i) {
-        const TrackEdit& t = *tracks[static_cast<std::size_t>(i)];
+    for (const int i : rows) {
+        if (track(i) == nullptr) continue;
+        const TrackEdit& t = *track(i);
         if (t.colour != colour) members.push_back(SetTrackColour{t.id, static_cast<std::uint8_t>(colour)});
     }
     if (members.empty()) return true;

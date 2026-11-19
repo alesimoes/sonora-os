@@ -25,6 +25,7 @@
 #include "sonora/model/render_in_place.h"
 #include "sonora/model/session_file.h"
 #include "sonora/model/session_template.h"
+#include "track_selection_targets.h"
 #include "transport_model.h"
 #include "session_model_support.h"
 
@@ -85,11 +86,17 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
            [this](const CommandContext&, Why& why) { return ctl_.select_next_track(1, why); });
     simple("track.select_previous",
            [this](const CommandContext&, Why& why) { return ctl_.select_next_track(-1, why); });
+    // Mute and Solo on a selection: every selected track takes the opposite of
+    // the first one's state (track_selection_targets.h).
     simple("track.toggle_mute", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_mute(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+        const int row = commandRow(ctx);
+        const std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        return rows.size() < 2 ? ctl_.toggle_mute(row, why) : ctl_.spread_mute(row, rows, why);
     });
     simple("track.toggle_solo", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_solo(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+        const int row = commandRow(ctx);
+        const std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        return rows.size() < 2 ? ctl_.toggle_solo(row, why) : ctl_.spread_solo(row, rows, why);
     });
     // Mix and edit groups (ADR-0041). New groups the selected tracks; the
     // others act on the track given or the selected one.

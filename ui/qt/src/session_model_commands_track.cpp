@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "session_model.h"
+#include "track_selection_targets.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -57,29 +58,37 @@ void SessionModel::installTrackMenuCommands(CommandRegistry& /*local*/, const In
         }
         return makeTracks(ctx.argument, why);
     });
-    simple("track.duplicate", [this, order, row](const CommandContext& ctx, Why& why) {
-        const int i = row(ctx);
+    // What a command on tracks acts on: the one rule (track_selection_targets.h).
+    const auto rows_of = [this, row](const CommandContext& ctx) {
+        std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        if (rows.empty()) rows.push_back(row(ctx));
+        return rows;
+    };
+    simple("track.duplicate", [this, order, rows_of](const CommandContext& ctx, Why& why) {
+        const std::vector<int> rows = rows_of(ctx);
         std::vector<model::Id> after = order();
-        if (i >= 0 && i < static_cast<int>(after.size())) {
-            after.insert(after.begin() + i + 1, model::Id{0});
+        const int n = static_cast<int>(after.size());
+        const int last = *std::max_element(rows.begin(), rows.end());
+        if (last >= 0 && last < n) {
+            after.insert(after.begin() + last + 1, rows.size(), model::Id{0});
         }
-        return trackCommand([&](Why& w) { return ctl_.duplicate_track(i, w); }, after, why);
+        return trackCommand([&](Why& w) { return ctl_.duplicate_tracks(rows, w); }, after, why);
     });
-    simple("track.delete", [this, order, row](const CommandContext& ctx, Why& why) {
-        const int i = row(ctx);
+    simple("track.delete", [this, order, rows_of](const CommandContext& ctx, Why& why) {
         // A selection of several tracks, asked on one of them, goes whole.
-        const Selection& sel = ctl_.selection();
-        const int count = i == sel.track ? std::max(sel.tracks, 1) : 1;
-        const TracksAtRisk risk = ctl_.delete_risk(i, count);
+        const std::vector<int> rows = rows_of(ctx);
+        const TracksAtRisk risk = ctl_.delete_risk_rows(rows);
         // Clips go with the track: ask once, in the window, before any goes.
         if (risk.clips > 0 && ctx.argument != "confirmed") {
-            emit deleteTracksRequested(i, q(delete_tracks_prompt(risk)));
+            emit deleteTracksRequested(rows.front(), q(delete_tracks_prompt(risk)));
             return true;
         }
         std::vector<model::Id> after = order();
         const int n = static_cast<int>(after.size());
-        if (i >= 0 && i < n) after.erase(after.begin() + i, after.begin() + std::min(i + count, n));
-        return trackCommand([&](Why& w) { return ctl_.delete_tracks(i, count, w); }, after, why);
+        for (auto it = rows.rbegin(); it != rows.rend(); ++it) {
+            if (*it >= 0 && *it < n) after.erase(after.begin() + *it);
+        }
+        return trackCommand([&](Why& w) { return ctl_.delete_track_rows(rows, w); }, after, why);
     });
     for (const int delta : {-1, 1}) {
         simple(delta < 0 ? "track.move_up" : "track.move_down",
@@ -209,11 +218,11 @@ void SessionModel::installNameCommands(CommandRegistry& /*local*/, const Install
             why = bad_colour(ctx.argument, false);
             return false;
         }
-        // A key or the palette with no track named colours every selected
-        // track, as Pro Tools' palette does.
-        const auto& sel = ctl_.selection();
-        const int count = !ctx.has_target() && sel.track == i ? sel.tracks : 1;
-        return ctl_.set_track_colour(i, count, colour, why);
+        // Every selected track, as Pro Tools' palette does; a track outside
+        // the selection alone (track_selection_targets.h).
+        std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        if (rows.empty()) rows.push_back(i);
+        return ctl_.set_tracks_colour(rows, colour, why);
     });
     simple("region.colour", [this, palette_number, bad_colour](const CommandContext& ctx,
                                                                 Why& why) {

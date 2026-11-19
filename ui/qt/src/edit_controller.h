@@ -670,6 +670,14 @@ public:
     // on any of their playlists. The Track > Delete confirm asks when
     // clips > 0 (ADR-0274).
     TracksAtRisk delete_risk(int first, int count) const;
+    // The same for picked tracks, which need not be one run (the Track menu
+    // acts on every selected track): one compound, one undo step.
+    bool delete_track_rows(std::vector<int> rows, std::string& why);
+    TracksAtRisk delete_risk_rows(const std::vector<int>& rows) const;
+    // A copy of each picked track (as duplicate_track makes it), all placed
+    // after the last picked one in the order they were picked from: one
+    // compound, one undo step. The copies are selected.
+    bool duplicate_tracks(std::vector<int> rows, std::string& why);
     // One row up (delta -1) or down (+1); the selection goes with it.
     bool move_track(int track, int delta, std::string& why);
 
@@ -681,6 +689,8 @@ public:
     // tracks from `track` down, as one step: Pro Tools colours every
     // selected track at once.
     bool set_track_colour(int track, int count, int colour, std::string& why);
+    // The same on the picked tracks, which need not be one run.
+    bool set_tracks_colour(const std::vector<int>& rows, int colour, std::string& why);
     // The region Rename and Colour act on: the one selected, or why there
     // is none. Never the one under the insertion point, which the operator
     // did not pick.
@@ -913,6 +923,10 @@ public:
     bool set_pan(int track, float pan, std::string& why);
     bool toggle_mute(int track, std::string& why);
     bool toggle_solo(int track, std::string& why);
+    // Pro Tools' rule for a mute or solo asked on several tracks: every one is
+    // set to the opposite of `reference`'s state, never flipped one by one.
+    bool spread_mute(int reference, const std::vector<int>& rows, std::string& why);
+    bool spread_solo(int reference, const std::vector<int>& rows, std::string& why);
     // Solo safe (TrackMix::solo_safe): another track's solo never silences
     // this one. Its own solo and mute are left as they are.
     bool toggle_solo_safe(int track, std::string& why);

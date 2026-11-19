@@ -4,6 +4,8 @@
 #include <QVariantMap>
 #include <algorithm>
 
+#include "track_selection_targets.h"
+
 namespace sonora::ui {
 
 namespace {
@@ -34,14 +36,18 @@ void TrackViewModel::installCommands(CommandRegistry& local) {
                       return setHeight(c.target, c.argument, why);
                   }));
     local.install("track.hide", ExplainingHandler([this](const CommandContext& c, std::string& why) {
-                      if (!c.has_target()) {
+                      std::vector<int> rows =
+                          targets_for(c, src_.selected ? src_.selected() : std::vector<int>{});
+                      if (rows.empty()) {
                           why = "select the track to hide first";
                           return false;
                       }
-                      const bool ok = hide(c.target, why);
+                      const bool ok = hideTracks(rows, why);
                       // A track kept on screen because it is armed is a refusal
                       // the operator must see, not a status line that fades.
-                      if (!ok && !why.empty()) hold(why);
+                      if (!why.empty()) hold(why);
+                      // The rest were hidden: the notice is held, the command still ran.
+                      if (ok) why.clear();
                       return ok;
                   }));
     local.install("track.show_all",
@@ -175,6 +181,34 @@ bool TrackViewModel::hide(int index, std::string& why) {
     v.hidden = true;
     write(index, v);
     return true;
+}
+
+bool TrackViewModel::hideTracks(const std::vector<int>& rows, std::string& why) {
+    if (rows.size() == 1) return hide(rows.front(), why);
+    std::string kept;
+    int kept_count = 0, hidden = 0;
+    for (const int i : rows) {
+        std::string ignored;
+        if (!valid(i, ignored)) continue;
+        if (armed(i)) {
+            kept += (kept.empty() ? "" : ", ") + src_.name(i);
+            ++kept_count;
+            continue;
+        }
+        TrackView v = view(i);
+        v.hidden = true;
+        write(i, v);
+        ++hidden;
+    }
+    if (kept_count == 0) {
+        if (hidden == 0) why = "that track does not exist";
+        return hidden > 0;
+    }
+    why = kept + (kept_count == 1 ? " is" : " are") + " record-armed and stay" +
+          (kept_count == 1 ? "s" : "") + " visible; disarm " + (kept_count == 1 ? "it" : "them") +
+          " to hide " + (kept_count == 1 ? "it." : "them.") +
+          (hidden == 0 ? " Nothing was hidden." : "");
+    return hidden > 0;
 }
 
 bool TrackViewModel::show(int index) {
