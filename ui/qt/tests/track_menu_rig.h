@@ -85,11 +85,11 @@ struct TrackMenuRig {
     }
 
     TrackViewSource source() {
-        return {[this] { return session.controller().snapshot().settings.session_id; },
-                [this] { return static_cast<int>(session.controller().snapshot().edit->tracks.size()); },
+        return {[this] { return doc.snapshot().settings.session_id; },
+                [this] { return static_cast<int>(doc.snapshot().edit->tracks.size()); },
                 [this](int i) -> std::uint64_t { return track_id(i); },
                 [this](int i) -> std::string {
-                    return session.controller().snapshot().edit->tracks[static_cast<std::size_t>(i)]->name;
+                    return doc.snapshot().edit->tracks[static_cast<std::size_t>(i)]->name;
                 },
                 [this](int i) {
                     return i >= 0 && static_cast<std::size_t>(i) < engine.armed.size() &&
@@ -99,16 +99,16 @@ struct TrackMenuRig {
     }
 
     std::uint64_t track_id(int i) const {
-        return session.controller().snapshot().edit->tracks[static_cast<std::size_t>(i)]->id;
+        return doc.snapshot().edit->tracks[static_cast<std::size_t>(i)]->id;
     }
     const model::TrackMix& mix(int i) const {
-        return *session.controller().snapshot().mix.find(track_id(i));
+        return *doc.snapshot().mix.find(track_id(i));
     }
     int track_count() const {
-        return static_cast<int>(session.controller().snapshot().edit->tracks.size());
+        return static_cast<int>(doc.snapshot().edit->tracks.size());
     }
     const model::TrackEdit& track(int i) const {
-        return *session.controller().snapshot().edit->tracks[static_cast<std::size_t>(i)];
+        return *doc.snapshot().edit->tracks[static_cast<std::size_t>(i)];
     }
 
     // Plain click on the first, Ctrl-click on the others: a selection that
