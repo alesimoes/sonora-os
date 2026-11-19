@@ -27,6 +27,11 @@ on Linux. `MSYS2_ARG_CONV_EXCL` stops Git Bash rewriting `/mnt`, and
         shellcheck tools/*.sh iso/auto/config iso/config/hooks/normal/*.hook.chroot &&
         echo SHELLCHECK_OK'
 
+The builds above take the heavy lock (`tools/build-slot.sh`). Never wrap
+them in `timeout`: under a tool call a busy lock queues the command detached
+and exits 75; collect it with `tools/build-wait.sh` (75 = call again, 70 =
+start it again; `.claude/rules/build-lock-and-machine.md`).
+
 Timings were measured on the owner's Windows host with Docker Desktop and
 QEMU/WHPX (2026-10-12). Use them to choose; do not quote them as results.
 

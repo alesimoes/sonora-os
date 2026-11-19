@@ -20,20 +20,33 @@ def probe_pid(entry, host_kind):
     return pid if isinstance(pid, int) and pid > 1 else None
 
 
-def entry_alive(entry, host_kind, pid_alive, container_running):
+def entry_alive(entry, host_kind, pid_alive, container_running, created=None):
     """True alive, False dead, None cannot tell (never reaped).
 
     container_running(name) -> True, False, or None when docker did not
-    answer (a hung docker is a loaded machine, not a free one)."""
+    answer (a hung docker is a loaded machine, not a free one).
+    created(pid) -> the process's creation time, None when unknown: a pid
+    created after the entry was written is another process that got the
+    number (pid reuse), so the entry's writer is dead."""
     pid = probe_pid(entry, host_kind)
     if pid is None:
         return None
-    if pid_alive(pid):
+    if pid_alive(pid) and not recycled(pid, entry.get("start"), created):
         return True
     c = entry.get("container")
     if c and container_running(c) is not False:
         return True
     return False
+
+
+def recycled(pid, start, created):
+    """The live pid was created after the entry's start (one-second slack
+    for whole seconds). Unknown either way is not recycled: an entry is
+    never reaped on a guess."""
+    if created is None or start is None:
+        return False
+    t = created(pid)
+    return t is not None and t > start + 1
 
 
 def is_holder(pid, start, created):

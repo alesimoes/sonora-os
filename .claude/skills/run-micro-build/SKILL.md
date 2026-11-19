@@ -25,6 +25,13 @@ description: Build what a branch changes and run its tests the way the PR gate d
    is lost). Any other exit is the build's own. `tools/build-job.sh cancel`
    stops it (its container too). One job per checkout at a time.
    `micro-build: phase NAME N s` lines say where the time went.
+   When the lock is busy, `tools/micro-build.sh` and `tools/build-slot.sh`
+   do this for you under an agent's tool call (CLAUDECODE): they queue the
+   whole run detached and exit 75 at once; collect it with
+   `tools/build-wait.sh`. Never wrap them in `timeout`: a timeout kills the
+   wait for the lock before the build starts and loses the place in the queue
+   (2026-11-17: 17 of 49 waits killed). `tools/build-wait.sh` exit 70 = the
+   job was killed or gave up on the lock: start it again.
 6. Waiting in the queue is normal (`tools/build-slot.sh --list`); do not start
    a second run, bypass the lock or lower the checks. The full build is the
    nightly on main (`.github/workflows/nightly.yml`), never something to run

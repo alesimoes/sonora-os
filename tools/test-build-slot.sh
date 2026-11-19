@@ -7,7 +7,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SLOT="$ROOT/tools/build-slot.sh"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
-export SONORA_HEAVY_DIR="$T/lock" SONORA_HEAVY_POLL=0.2
+# SONORA_HEAVY_HANDOFF=0: these runs wait in the foreground even when the
+# test itself runs under an agent's tool call (tools/test-build-job.sh covers
+# the hand-off).
+export SONORA_HEAVY_DIR="$T/lock" SONORA_HEAVY_POLL=0.2 SONORA_HEAVY_HANDOFF=0
 unset SONORA_HEAVY_HELD SONORA_HEAVY_PRIORITY
 fail=0
 bad() { echo "FAIL: $*" >&2; fail=1; }
@@ -53,12 +56,33 @@ printf 'pid=%s\nkind=%s\n' "$(bash -c 'echo $$')" "$(case "$(uname -s)" in MINGW
 out="$("$SLOT" echo ran 2>&1)"
 [[ "$out" == ran ]] || bad "stale lock not reaped: $out"
 
-# A live owner is respected; the wait cap then runs the command anyway.
+# A live owner is respected; at the wait cap the command does not run
+# without the lock (it used to run anyway, breaking mutual exclusion): exit
+# 75, try again, and no ticket is left behind.
 mkdir -p "$T/lock/slot-0"
-printf 'pid=%s\nkind=%s\n' "$$" "$(case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) echo win ;; *) echo linux ;; esac)" >"$T/lock/slot-0/owner"
-out="$(SONORA_HEAVY_WAIT=1 "$SLOT" echo ran 2>&1)"
-{ grep -q 'running anyway' <<<"$out" && grep -q '^ran$' <<<"$out"; } || bad "wait cap: $out"
+printf 'pid=%s\nkind=%s\nstart=%s\n' "$$" "$(case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) echo win ;; *) echo linux ;; esac)" "$(date +%s)" >"$T/lock/slot-0/owner"
+rc=0
+out="$(SONORA_HEAVY_WAIT=1 "$SLOT" echo ran 2>&1)" || rc=$?
+[[ "$rc" -eq 75 ]] || bad "wait cap: rc $rc, want 75: $out"
+grep -q '^ran$' <<<"$out" && bad "wait cap ran the command without the lock: $out"
+grep -q 'not running without it' <<<"$out" || bad "wait cap message: $out"
+[[ -z "$(ls -A "$T/lock/wait" 2>/dev/null)" ]] || bad "wait cap left a ticket"
+[[ -f "$T/lock/slot-0/owner" ]] || bad "wait cap touched the live holder"
+
+# --free: busy while a slot is held, free once it is not.
+"$SLOT" --free && bad "--free said free while the slot is held"
 rm -rf "$T/lock/slot-0"
+"$SLOT" --free || bad "--free said busy with no holder"
+
+# A recycled pid (Linux): the owner's pid is alive but that process was
+# created after the owner file was written, so the holder is dead and reaped.
+if [[ "$(uname -s)" == Linux ]]; then
+  mkdir -p "$T/lock/slot-0"
+  printf 'pid=%s\nkind=linux\nstart=1000\n' "$$" >"$T/lock/slot-0/owner"
+  out="$(SONORA_HEAVY_WAIT=5 "$SLOT" echo ran 2>&1)"
+  [[ "$out" == ran ]] || bad "recycled pid kept a dead slot: $out"
+  rm -rf "$T/lock/slot-0"
+fi
 
 # A script that wraps itself and calls another wrapped script does not wait
 # for itself.
@@ -127,8 +151,16 @@ dead="$(bash -c 'echo $$')"
 mkdir -p "$T/lock/slot-0"
 printf 'pid=%s\nkind=%s\ncontainer=orphan1\n' "$dead" "$kind" >"$T/lock/slot-0/owner"
 touch "$T/running-orphan1"
-out="$(PATH="$T/bin:$PATH" SONORA_HEAVY_WAIT=1 "$SLOT" echo ran 2>&1)"
-grep -q 'running anyway' <<<"$out" || bad "a dead client's running container lost its slot: $out"
+rc=0
+out="$(PATH="$T/bin:$PATH" SONORA_HEAVY_WAIT=1 "$SLOT" echo ran 2>&1)" || rc=$?
+[[ "$rc" -eq 75 ]] || bad "a dead client's running container lost its slot: rc $rc, $out"
+# The same with a recycled pid: the container still holds the slot.
+if [[ "$kind" == linux ]]; then
+  printf 'pid=%s\nkind=linux\nstart=1000\ncontainer=orphan1\n' "$$" >"$T/lock/slot-0/owner"
+  rc=0
+  out="$(PATH="$T/bin:$PATH" SONORA_HEAVY_WAIT=1 "$SLOT" echo ran 2>&1)" || rc=$?
+  [[ "$rc" -eq 75 ]] || bad "a recycled pid's running container lost its slot: rc $rc, $out"
+fi
 rm -f "$T/running-orphan1"
 out="$(PATH="$T/bin:$PATH" "$SLOT" echo ran 2>&1)"
 [[ "$out" == ran ]] || bad "slot of an ended container not reaped: $out"

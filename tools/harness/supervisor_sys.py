@@ -7,13 +7,12 @@ same files): a holder is slot-N/owner, a waiter is wait/<prio>-<ns>-<pid>,
 both `key=value` per line as describe() in build-slot.sh writes them.
 """
 import os
-import re
 import shutil
 import subprocess
 import sys
 import time
 
-from . import docker_heal, launcher, lock_probe, supervisor_dash
+from . import docker_heal, launcher, lock_path, lock_probe, supervisor_dash
 
 HOST_KIND = "win" if os.name == "nt" else "linux"
 
@@ -44,13 +43,9 @@ def _kv(path):
 
 
 def posix(path):
-    """C:\\x, C:/x and /c/x compare equal; case-folded on Windows."""
-    p = (path or "").replace("\\", "/")
-    m = re.match(r"^/([a-zA-Z])/(.*)$", p)
-    if m:
-        p = f"{m.group(1)}:/{m.group(2)}"
-    p = p.rstrip("/")
-    return p.lower() if re.match(r"^[a-zA-Z]:/", p) else p
+    """C:\\x, C:/x and /c/x compare equal; case-folded on Windows; a posix
+    path is resolved through symlinks (lock_path.norm)."""
+    return lock_path.norm(path)
 
 
 def under(path, root):
@@ -137,7 +132,7 @@ class RealSys:
     def entry_alive(self, entry):
         """A lock entry's liveness (lock_probe.entry_alive)."""
         return lock_probe.entry_alive(entry, HOST_KIND, launcher.pid_alive,
-                                      self.container_running)
+                                      self.container_running, process_created)
 
     def kill_entry(self, entry):
         return lock_probe.kill_entry(entry, HOST_KIND, launcher.kill_tree,

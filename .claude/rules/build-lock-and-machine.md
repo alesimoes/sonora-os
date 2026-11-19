@@ -21,3 +21,10 @@
   ends by itself), collected with `tools/build-wait.sh` (bounded; exit 75 =
   call again). Why: UI slices bounced three times on a build that was only
   slow (2026-11-13).
+- Never wrap `tools/build-slot.sh` or `tools/micro-build.sh` in `timeout`.
+  Under a tool call they no longer wait on a busy lock: they queue the work
+  detached and exit 75; you collect it with `tools/build-wait.sh` (75 = call
+  again, 70 = start it again). Why: `timeout 590` killed 17 of 49 lock waits
+  in one night before any build started (2026-11-17).
+- Without the lock nothing runs: after the wait cap `build-slot.sh` exits 75
+  (try again later), it never runs the command unlocked.
