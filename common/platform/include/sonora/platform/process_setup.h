@@ -22,6 +22,13 @@ namespace sonora::platform {
 // no implementation refuses too, and says so in `why`.
 bool lock_memory(std::string& why);
 
+// Raises the soft limit on open files to the hard one (RLIMIT_NOFILE on
+// Linux), since the 1024 soft default is below what a session of hundreds
+// of takes, its plug-ins and the probes need together. Never fatal: returns
+// the soft limit in force afterwards, -1 when the platform cannot tell, and
+// `why` says what failed if it could not raise it.
+long raise_open_file_limit(std::string& why);
+
 // Bytes the process holds locked, in kB; -1 if it cannot be read or the
 // platform cannot tell.
 long locked_kb();

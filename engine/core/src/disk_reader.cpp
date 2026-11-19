@@ -21,7 +21,9 @@ DiskReader::DiskReader(const ReaderConfig& cfg, PlanExchange& exchange,
       pool_(new float[static_cast<std::size_t>(cfg.pool_chunks) * cfg.chunk_frames]),
       sources_(new Source[cfg.max_sources]),
       max_sources_(cfg.max_sources),
-      buffers_(cfg.pool_chunks) {
+      max_open_files_(cfg.max_open_files > 0 ? cfg.max_open_files : 1),
+      buffers_(cfg.pool_chunks),
+      reachable_(cfg.max_sources, 0) {
     // Every page written once here, so the audio thread never faults one in
     // (ADR-0009 §4.3); mlockall(MCL_FUTURE) keeps them.
     std::memset(pool_.get(), 0,
@@ -79,11 +81,13 @@ bool DiskReader::add_source(const std::string& path, uint32_t& slot, std::string
                 " sources)";
         return false;
     }
+    WavReader header;
+    if (!header.open(path, error)) return false;
     Source& s = sources_[n];
-    if (!s.file.open(path, error)) return false;
-    s.channels = s.file.channels();
-    s.frames = s.file.frames();
-    s.time_reference = s.file.time_reference();
+    s.path = path;
+    s.channels = header.channels();
+    s.frames = header.frames();
+    s.time_reference = header.time_reference();
     slot = n;
     // The entry is complete before the reader can see it.
     source_count_.store(n + 1, std::memory_order_release);
@@ -170,8 +174,10 @@ void DiskReader::adopt(const Request& req) {
     for (PlaybackPlan* p : old) {
         if (p && p != req.playing && p != req.pending) detach(p);
     }
+    const bool changed = playing_ != req.playing || pending_ != req.pending;
     playing_ = req.playing;
     pending_ = req.pending;
+    if (changed) close_unreachable();
     adopted_.store(req.generation, std::memory_order_release);
 }
 
@@ -431,7 +437,8 @@ void DiskReader::read_run(uint32_t source, uint64_t first_chunk, uint32_t count,
     const std::size_t frames = static_cast<std::size_t>(count) * chunk_frames_;
     read_scratch_.assign(frames * src.channels, 0.0f);
     const auto t0 = std::chrono::steady_clock::now();
-    const int64_t n = src.file.read(static_cast<int64_t>(first_chunk) * chunk_frames_,
+    WavReader* const file = open_source(source);
+    const int64_t n = file == nullptr ? -1 : file->read(static_cast<int64_t>(first_chunk) * chunk_frames_,
                                     static_cast<int64_t>(frames), read_scratch_.data());
     const auto us = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
                                               std::chrono::steady_clock::now() - t0)
@@ -482,6 +489,59 @@ bool DiskReader::window_resident(const PlaybackPlan* plan, int64_t from, int64_t
         if (plan->chunk_slots[slot].load(std::memory_order_relaxed) == kNoChunk) all = false;
     });
     return all;
+}
+
+WavReader* DiskReader::open_source(uint32_t source) {
+    Source& src = sources_[source];
+    src.last_read = ++read_clock_;
+    if (src.file.is_open()) return &src.file;
+    if (open_count_ >= max_open_files_) {
+        const uint32_t n = source_count_.load(std::memory_order_acquire);
+        Source* oldest = nullptr;
+        for (uint32_t i = 0; i < n; ++i) {
+            Source& s = sources_[i];
+            if (s.file.is_open() && (oldest == nullptr || s.last_read < oldest->last_read)) {
+                oldest = &s;
+            }
+        }
+        if (oldest != nullptr) close_source(*oldest);
+    }
+    std::string error;
+    if (!src.file.open(src.path, error)) return nullptr;
+    // Replaced under its name since add_source(): its chunks would be
+    // laid out for other channels, so it reads as an error.
+    if (src.file.channels() != src.channels) {
+        src.file.close();
+        return nullptr;
+    }
+    ++open_count_;
+    open_files_.store(open_count_, std::memory_order_relaxed);
+    return &src.file;
+}
+
+void DiskReader::close_source(Source& s) {
+    if (!s.file.is_open()) return;
+    s.file.close();
+    --open_count_;
+    open_files_.store(open_count_, std::memory_order_relaxed);
+}
+
+void DiskReader::close_unreachable() {
+    if (open_count_ == 0) return;
+    const uint32_t n = source_count_.load(std::memory_order_acquire);
+    std::fill(reachable_.begin(), reachable_.begin() + n, uint8_t{0});
+    for (const PlaybackPlan* p : {playing_, pending_}) {
+        if (p == nullptr) continue;
+        for (uint32_t i = 0; i < p->segment_count; ++i) {
+            const PlanSegment& seg = p->segments[i];
+            for (uint32_t c = 0; c < seg.channels && c < 2; ++c) {
+                if (seg.source_slot[c] < n) reachable_[seg.source_slot[c]] = 1;
+            }
+        }
+    }
+    for (uint32_t i = 0; i < n; ++i) {
+        if (!reachable_[i]) close_source(sources_[i]);
+    }
 }
 
 void DiskReader::pass(const Request& req) {

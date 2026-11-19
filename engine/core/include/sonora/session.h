@@ -47,7 +47,10 @@ struct PlaybackConfig {
     // the old start, which the pending plan's share covers when no edit is
     // pending; with one, the change waits for the swap.
     uint32_t pool_chunks = 0;
-    uint32_t max_sources = 1024;
+    // Every take file a run registers; an entry holds no descriptor (the
+    // reader opens a bounded few), so this is memory only. 1024 was within
+    // reach of one owner session of hundreds of takes.
+    uint32_t max_sources = 16384;
     uint32_t max_segments = 65536;          // per plan
     uint32_t max_chunk_slots = 1u << 20;    // per plan
     // A larger block is mixed in pieces of this size.

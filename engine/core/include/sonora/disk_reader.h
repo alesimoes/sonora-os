@@ -46,6 +46,11 @@ struct ReaderConfig {
     int64_t window_frames = 4 * 48000;
     uint32_t pool_chunks = 64;
     uint32_t max_sources = 1024;
+    // Most source files held open at once. A source is opened when the
+    // reader first reads it, the least recently read one is closed to make
+    // room, and one no live plan names is closed when the plans change, so
+    // the descriptors the reader holds do not grow with the session.
+    uint32_t max_open_files = 64;
     // Most chunks of one source read in one call.
     uint32_t max_coalesce = 16;
     // How often the thread looks again when nothing woke it.
@@ -90,8 +95,9 @@ public:
     void run_pass();
 
     // --- control thread ---
-    // Opens a source and appends it to the table plans index; `slot` is its
-    // index. The table is append-only and fixed in size.
+    // Reads a source's header and appends it to the table plans index;
+    // `slot` is its index. The table is append-only and fixed in size. The
+    // file is not held open: the reader opens it when it reads it.
     bool add_source(const std::string& path, uint32_t& slot, std::string& error);
     uint32_t source_count() const { return source_count_.load(std::memory_order_acquire); }
     int64_t source_frames(uint32_t slot) const { return sources_[slot].frames; }
@@ -166,6 +172,8 @@ public:
     // Passes finished: a test running blocks faster than real time waits on
     // it to give the reader the turns real time would.
     uint64_t passes() const { return passes_.load(std::memory_order_acquire); }
+    // Source files the reader holds open now; at most max_open_files.
+    uint32_t open_files() const { return open_files_.load(std::memory_order_relaxed); }
 
 private:
     // Only a test defines it, to reach set_hold_hook().
@@ -182,8 +190,13 @@ private:
     HoldHook hold_ = nullptr;
     void* hold_context_ = nullptr;
 
+    // Everything but `file` and `last_read` is written once, by
+    // add_source(), before source_count_ publishes the entry; those two are
+    // the reader thread's.
     struct Source {
+        std::string path;
         WavReader file;
+        uint64_t last_read = 0;
         uint16_t channels = 0;
         int64_t frames = 0;
         uint64_t time_reference = 0;
@@ -240,6 +253,12 @@ private:
     void read_run(uint32_t source, uint64_t first_chunk, uint32_t count,
                   const Wanted* wanted, std::size_t wanted_count, int64_t playhead);
     void reclaim_aged_after_deactivate();
+    // The open file of `source`, opened now (closing the least recently
+    // read one if max_open_files are open), or null if it cannot be.
+    WavReader* open_source(uint32_t source);
+    void close_source(Source& s);
+    // Closes every open source neither the playing nor the pending plan names.
+    void close_unreachable();
 
     static uint64_t key_of(uint32_t source, uint16_t channel, uint64_t chunk) {
         return (static_cast<uint64_t>(source) << 44) | (static_cast<uint64_t>(channel) << 32) |
@@ -257,6 +276,7 @@ private:
     std::unique_ptr<float[]> pool_;
     std::unique_ptr<Source[]> sources_;
     const uint32_t max_sources_;
+    const uint32_t max_open_files_;
     std::atomic<uint32_t> source_count_{0};
 
     // Reader-thread state.
@@ -265,6 +285,9 @@ private:
     std::deque<uint32_t> cached_;   // unlink order; stale entries skipped
     std::unordered_map<uint64_t, uint32_t> by_key_;
     std::vector<float> read_scratch_;
+    std::vector<uint8_t> reachable_;   // per source, sized max_sources
+    uint32_t open_count_ = 0;
+    uint64_t read_clock_ = 0;
     PlaybackPlan* playing_ = nullptr;
     PlaybackPlan* pending_ = nullptr;
     // The playhead's window, a locate target's, two held loop starts.
@@ -293,6 +316,7 @@ private:
     std::atomic<uint64_t> read_errors_{0};
     std::atomic<uint64_t> max_read_us_{0};
     std::atomic<uint32_t> linked_{0};
+    std::atomic<uint32_t> open_files_{0};
 };
 
 // The audio thread's read of a slot: seq_cst, see above.
