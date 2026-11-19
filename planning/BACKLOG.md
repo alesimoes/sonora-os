@@ -3377,7 +3377,7 @@ Merged since the last chore, each checked on origin/main:
 
 Open, ui.editing.navigation_keys (ADR-0295; contract #1002, key sequences in the router #1006, clip boundaries and recall by number #1007): code is merged but the keys are not bound until slice U3 (PR in flight); not ticked.
 
-- [ ] ui.editing.navigation_keys: U3 binds the keypad recall and Tab / Ctrl+Tab in the key maps
+- [x] ui.editing.navigation_keys U3: keypad recall and Tab / Ctrl+Tab bound in the protools key map, keymaps README (#1011)
 - [ ] ui.editing.navigation_keys: the transients half stays open
 
 Non-blocking, from the PR bodies and reviews:
@@ -3420,3 +3420,36 @@ Tests and tools (#984, #1005):
 - [ ] ui_comping_exit: Machine check rows 5.3 and 6.3 overclaim
 - [ ] ui_comping_exit: run `--repeat until-fail:3` and the held-notice removal experiment
 - [ ] ui_comping_exit: step 9 turns on when `comp.make_main` lands
+
+## Follow-ups (chore 2026-11-18 night)
+
+Merged since the evening chore, each checked on origin/main (main at 5b61ac5cc):
+
+- [x] harness: no more stalls on blocked tasks; hardware and human checks become a simulation plus a line in `planning/FINAL-ACCEPTANCE.md`; ADR release; quiet lock toast (#1014)
+- [x] docs: who merges (coordinator through `tools/enqueue-pr.sh`, orchestrator after its gate, agents never) (#1015)
+- [x] harness: locks hardening, realpath of lock paths, queue hand-off exit 75, no "running anyway", pid reuse (#1016)
+- [x] harness: a locked worktree whose checkout is missing (Windows leftover) no longer blocks a launch (#1017)
+- [x] ui.comping.exit_test machine scenario over the fake engine (#1009); the item stays `doing`, see below
+
+New owner rule (2026-11-18): nothing waits for the owner. Hardware and human checks run as a simulation, merge, and the real run is a line in `planning/FINAL-ACCEPTANCE.md`, done at the end. The integration branches (`int-*`, `integ-*`) were all discarded: every PR landed by squash.
+
+Real work still missing, each checked against origin/main (nothing below is on main):
+
+- [ ] ui.comping slice A, Make Main: built on the local branch `ui-comping-make-main` (827736ea3: button on the take lane header, ADR-0049 amendment, `test_comping_make_main.cpp`, 4 files +210); not pushed, no PR. Rebase on main (conflict only in `ui/qt/CMakeLists.txt`) and open the PR
+- [ ] ui_comping_exit: step 9 turns on when `comp.make_main` lands (follows the line above)
+- [ ] ui.comping slice B: record-path punch (high risk, plan #997)
+- [ ] six hardware run sheets are docs only (mixassist.aux_inserts, ampcab.budget, plugins.formats.yabridge, plugins.host.scan_worker.rest, interchange.sessions.ptx.rest2, mixassist.aux_inserts.rest): each becomes a simulated test in the software and one line in FINAL-ACCEPTANCE.md
+- [ ] the eight tasks that were blocked on hardware or listening are re-run under the new rule (software side against a simulation, real check in FINAL-ACCEPTANCE.md): ampcab.budget.rest, interchange.sessions.aaf_import.rest3, mixassist.aux_inserts.rest2, plugins.host.oop.rest (sandbox deny-list), plugins.formats.yabridge.rest, plugins.host.scan_worker.rest2, plugins.graph.benchmark.rest3 (laptop 18x4, UMC1820), logic.loop_browser.rest3
+- [ ] drivers.sync.ltc.rest (hardware part: decode/lock on a UMC1820 input, generated LTC read by an external reader, input-to-tick latency) and system.usb.windows: the plans were refused over a reserved ADR number, fixed by #1014; relaunch, simulate, list in FINAL-ACCEPTANCE.md
+- [ ] devenv.wsl.wsl-hw-checklist was blocked by a permission guard on the symlinked path; relaunch from the real path
+- [ ] multi-interface ALSA follow-ups (ADR-0289, the open lines above) and ui.windows_nightly_tests are the next planned items
+
+Harness follow-ups (from the reviews of #1014 to #1017):
+
+- [ ] `tools/test-micro-build-native.sh` must unset `SONORA_HEAVY_HELD` and `SONORA_HEAVY_SLOT_DIR` before it runs, and run in the CI Harness job
+- [ ] `tools/micro-build.sh` `queue_detached` writes `files.queued` (line 120) before build-job accepts the job; write it only after it accepts
+- [ ] `git fetch: bad object refs/remotes/origin/feat/logic.stem_split.rest` makes launches fail (`launch_failed`); repair the ref and make the launcher survive a bad ref
+- [ ] the daemon's stdout log has no rotation
+- [ ] owner decisions with a recommended default are taken automatically: `owner_infer.py` only routes asks to `waits_on_owner`; make it pick the default and record it
+- [ ] the remainder-parking code (`tools/harness/remainder.py`) is nearly unused since #1014: remove it, in a refactor PR of its own
+- [ ] BUG: the daemon's `plan` tick step raises `TypeError: '<' not supported between instances of 'str' and 'NoneType'` (events.jsonl `step_error`, about every 20 minutes, before and after #1014); find the comparison and fix it with a regression test first

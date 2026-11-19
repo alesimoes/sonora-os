@@ -393,28 +393,26 @@ end of its run. Keep it short: what is true now, not a diary.
 
 ## In flight
 
+Updated 2026-11-18 (night). The live list is `planning/AGENT-QUEUE.md` and
+`planning/BACKLOG.md`; main was at 5b61ac5cc.
+
 | Item | Owner | State |
 |---|---|---|
-| Compound operations (ADR-0009 update, #70) | rt-engineer, ui-engineer review | #75 open |
-| Control server's plugin chains (ADR-0012 checklist 5, #64) | plugin-engineer + rt-engineer | #72 (supervisor never blocks), #78 (supervisor speaks HostControl), #77 (#68 review follow-ups) open |
-| FET peak limiter, N2 slice 6b | dsp | #74 open |
-| Punch points inside a block, monitor ramp (`engine.transport.punch`) | rt-engineer | next Track 1 item |
+| ui.comping slice A: Make Main on the take lane header (ADR-0049 amendment) | ui-engineer | done on local branch `ui-comping-make-main` (827736ea3), no PR yet; conflicts only in `ui/qt/CMakeLists.txt` |
+| ui.comping slice B: record-path punch (high risk) | rt-engineer | planned (#997) |
+| plugins.response-graphs D2: amp graph | architect, then dsp-engineer | needs a contract |
+| drivers.multi_interface (ADR-0289), ui.windows_nightly_tests | plan first | next planned items |
+| Hardware and human checks | daemon | simulated, listed in `planning/FINAL-ACCEPTANCE.md` |
 
 ## Blocked
 
-| Item | Blocked on |
-|---|---|
-| Hardware validation | No audio interface has been attached. The target is a Behringer UMC1820; every figure in this repository comes from a container or from QEMU. |
+Nothing waits for the owner (owner rule, 2026-11-18). A hardware or human
+check is done by simulation, and the real run is a line in
+`planning/FINAL-ACCEPTANCE.md` for the end of the project. Every figure in
+this repository still comes from a container, QEMU or a fake backend: no
+real interface has run a take.
 
 ## Next decision needed from the owner
 
-None blocking. ADR-0013 (post-fader meters, protocol 4) waits on review
-before the bus and post-fader meters can land. Decided 2026-10-18: ADR-0009's
-compound operations (#70) and ADR-0012's chain amendment (#64) accepted.
-Decided 2026-10-13: the Complete DAW comes before OS packaging,
-and ADR-0007 §10's early-scope limit is lifted for it (dated amendment in
-that ADR). Decided 2026-10-12: Phase 2 playback starts with a fixed
-2-channel monitor bus; the full mixer comes later on the same graph
-(`planning/ROADMAP.md`, Phase 2; `brain/specs/session-format.md`).
-ADR-0009 (timeline snapshots, residency-gated plan swap) accepted by the
-engine owner 2026-10-13, merged with the Phase 2 specs (#11).
+None. A decision with a recommended default is taken and recorded
+(`CLAUDE.md`, "Working in sessions").
