@@ -118,39 +118,6 @@ QQuickItem* show_mix(Rig& r, QQuickView& view, int w, int h) {
     return root;
 }
 
-QQuickItem* named(QQuickItem* item, const QString& name) {
-    if (item->objectName() == name) return item;
-    for (QQuickItem* c : item->childItems()) {
-        if (QQuickItem* f = named(c, name)) return f;
-    }
-    return nullptr;
-}
-
-// The Mix window of `r`, its root item sized `w` x `h`; null if it did not
-// load.
-QQuickItem* show_mix(Rig& r, QQuickView& view, int w, int h) {
-    // The offscreen screen is smaller than the reference, and a window is
-    // clamped to it, so the root item is sized instead: layout is its own.
-    view.setResizeMode(QQuickView::SizeViewToRootObject);
-    view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&r.shell)},
-                               {QStringLiteral("session"), QVariant::fromValue(&r.session)},
-                               {QStringLiteral("inserts"), QVariant::fromValue(&r.inserts)},
-                               {QStringLiteral("sends"), QVariant::fromValue(&r.sends)},
-                               {QStringLiteral("mixer"), QVariant::fromValue(&r.mixer)}});
-    view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
-    for (const auto& e : view.errors()) std::fprintf(stderr, "%s\n", qPrintable(e.toString()));
-    if (view.status() != QQuickView::Ready) return nullptr;
-    r.session.setWindow(QStringLiteral("mix"));
-    view.show();
-    if (!QTest::qWaitForWindowExposed(&view)) return nullptr;
-    r.settle();
-    QTest::qWait(50);
-    QQuickItem* root = view.rootObject();
-    root->setSize(QSizeF(w, h));
-    QTest::qWait(50);
-    return root;
-}
-
 const char* const kRows[] = {"autoMode", "inserts", "sends", "output", "faderZone"};
 
 QQuickItem* row(QQuickItem* root, const char* kind, int track) {
