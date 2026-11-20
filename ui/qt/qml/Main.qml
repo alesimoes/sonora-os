@@ -99,7 +99,7 @@ Rectangle {
             inserts: root.inserts
             mixer: root.mixer
             transport: root.transport
-            onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
+            onTrackMenuRequested: (x, y, track) => trackMenu.show(x, y, track)
             onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A group's menu, in the Edit and the Mix window: Select Members, Show/Hide,
-// Show Only, Rename, Edit Group, the members' colour, Create Send (a send from every member to a new aux bus), Route to
+// A group's menu, in the Edit and the Mix window: Edit Group (first), Select Members, Show/Hide,
+// Show Only, Rename, the members' colour, Create Send (a send from every member to a new aux bus), Route to
 // New Aux (every member's output to a new aux bus: a submix) and Dissolve.
 // Drawn over the whole window so it is never cut off by the narrow list.
 import QtQuick
@@ -48,11 +48,11 @@ Item {
             spacing: 2
             Repeater {
                 model: menu.row === null ? [] : [
+                    { name: "groupEdit", label: "Edit Group…" },
                     { name: "groupSelect", label: "Select Members" },
                     { name: "groupShowHide", label: menu.list.membersHiddenNow(menu.row.members) ? "Show Members" : "Hide Members" },
                     { name: "groupShowOnly", label: "Show Only" },
                     { name: "groupRename", label: "Rename…" },
-                    { name: "groupEdit", label: "Edit Group…" },
                     { name: "groupSend", label: "Create Send to New Aux" },
                     { name: "groupSubmix", label: "Route Outputs to New Aux" },
                     { name: "groupDelete", label: "Dissolve Group" }
