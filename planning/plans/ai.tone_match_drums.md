@@ -26,8 +26,11 @@ name, operator confirms):
    drums play (default: the window suggests the 20 s with most detected
    kick/snare onsets and least other-instrument energy).
 2. Isolation "Drums in a mix" (default on): local classical isolation
-   (§5 S5d). No network, ever. ML drum-level stems only when a model with a
-   registered licence is installed; none is planned (research §1).
+   (§5 S5d). No network, ever. ML stems (drums stem from htdemucs / Open-Unmix,
+   and a drum-piece separator with CC BY-NC weights) are real candidates since
+   the owner's personal-use decision (2026-11-20, `ai.neural_models` §1.2):
+   offline ONNX Runtime in `sonora-analyze`, per-machine asset, NC label in
+   the report and the window. HPSS stays the fallback when no model is installed.
 3. No recording step: the source is the **owner's recorded kick/snare
    track** (region selected on the timeline, default the whole clip under the
    playhead's 20 s). Drums are not re-playable like a DI.
@@ -135,7 +138,13 @@ nothing reachable from `Session::process()`.
 - S5d `isolation`: Percussive HPSS stem -> class band (kick LPF 150 Hz +
   2-6 kHz click band kept on onset coincidence; snare BPF 150 Hz-10 kHz) ->
   onsets classified by low/high energy ratio; only hits passing the class
-  test are used. `--isolate ml` exits 1 "drum stem model not installed".
+  test are used. `--isolate ml` uses the `StemSeparator` ORT backend
+  (`ai.neural_models` G2) when it is on main and a model is installed, and
+  exits 1 "drum stem model not installed" otherwise (never a silent
+  fallback, ADR-0066). The MVP (PR-B') order is unchanged: HPSS first; the
+  `ml` slice S5d-ml (S, med, sonnet) joins PR-B' only if G2 has merged, else
+  it is a follow-up PR. The result JSON and window show "NC model: <name>"
+  when an NC model took part.
 - Searching on the owner's track region (not a DI): the owner's hits go
   through the chain, the reference hits are the target.
 - RT: none; applied plugins keep their CPU classes.
@@ -210,7 +219,7 @@ PR titles: "analyze: tonematch kick/snare classes (ADR-0311)";
 | Question | Recommended default |
 |---|---|
 | Process recorded audio or replace with samples? | process the owner's recording only; replacement out (ADR-0311), idea `ai.drum_replace` |
-| Drum-level ML separation | none shipped; LarsNet weights believed CC BY-NC -> not in image; researcher verifies |
+| Drum-level ML separation | allowed for personal use (2026-11-20): htdemucs drums stem first; LarsNet weights are CC BY-NC (verified, research §2) but its repo has no licence: no code from it enters the repo; we need an ONNX file without its code, or run it as an external tool. Weights are a per-machine asset, never in git or a public image. Researcher: is an export or paper-based reimplementation possible |
 | Kick vs snare classification wrong in a dense mix | hit strip shows used hits; operator can exclude hits by click |
 | Body f0 differs (drum tuning) | not faked by pitch tools; reported as residual |
 | Room/overheads in reference | out; window says so |

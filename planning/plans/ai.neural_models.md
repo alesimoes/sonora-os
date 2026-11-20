@@ -29,6 +29,49 @@ of ADR-0011 §3.3). It plays in real time inside class E, beside the
 physical original, so the owner can A/B "the circuit model" against "the
 network that learned it". Nothing to download; the weights ship in git.
 
+### 1.2 Licence decision for personal use (owner, 2026-11-20)
+
+Owner: "Nada meu é comercial, então podemos usar." Weights and datasets with
+non-commercial terms (CC BY-NC, CC BY-NC-SA, research-only) are allowed for
+the owner's own machine. Facts: `brain/research/2026-11-20-open-models-licences.md`
+(read its "Decisão do dono" first).
+
+Rules:
+1. NC weights are a **per-machine asset**: an ADR-0066 manifest entry with
+   `sha256`, a model card in `brain/models/` stating the licence and the label
+   "personal / non-commercial use". Never committed to git, never fetched by
+   the image build of a public or distributed image, never uploaded.
+   Only `cleared` weights are fetched by the image build.
+2. The UI and every report (`--out` JSON, window footer) show the label
+   "NC model" and the model name whenever an NC model took part in a result.
+3. Code with no licence (all rights reserved) does not enter the repo, not
+   even to read and port. It runs, if at all, as an external tool outside the
+   tree. Applies to the LarsNet repo: its CC BY-NC weights may be used only if
+   we obtain an ONNX file without using its code (open question for the
+   researcher: is there a published export or an architecture description we
+   can reimplement from the paper); otherwise as an external tool.
+4. NC datasets (MUSDB18, MedleyDB...) may train or evaluate personal models;
+   the resulting weights are NC-labelled, kept out of git (> 2 MB rule) and
+   out of any distributed image. A card's `training.datasets[].licence` may
+   carry an NC value; `validate_card` then requires the NC label.
+5. Embeddings and codecs (MERT, EnCodec) are now permitted, but the technical
+   recommendation stands: only adopt one when a measurement shows it beats the
+   hand-built descriptor (research §4); permission is not a reason.
+
+**Proposed amendment to ADR-0066 (accepted, not edited here).** Today
+`weights_status` is `cleared` or `conditional`, and `conditional` models are
+refused unless `allow_conditional_models` (ADR-0066 manifest table). An NC
+model would fit `conditional` with a `training_data_note`, but then nothing
+distinguishes "uncertain" from "known NC, owner accepted". Proposal, for the
+architect to number when the contract PR (S1) is written: add the value
+`non_commercial` to `weights_status`, with a mandatory `licence` text, loaded
+only when the operator config has `allow_non_commercial_models` (a second
+switch, default false), and a result field `non_commercial_models_used:
+[names]` that drives rule 2. Schema 1 refuses unknown fields, so this is a
+schema bump to 2 or a documented extension of the enum: decide in S1. Also an
+audit command `sonora-analyze models --licences` that lists every manifest
+entry that is not `cleared`, for the trigger in §12.
+
 ### 1.1 Catalogue: what gains from a network, and what does not
 
 Decision (ADR-0321): two inference paths only, never a third.
@@ -41,8 +84,8 @@ Decision (ADR-0321): two inference paths only, never a third.
 | 1 | Self-capture of our tube stage (WaveNet feather 3 026 w, or LSTM 1x16; nano 842 w fallback) | Amp (`ampcab`), G1 | RT, `common/dsp/neural` | 15-70 KB `.nam` JSON | class E: p99.9 <= 250 us, max <= 500 us incl. 200 ms IR (ADR-0152). Measured on loaded host: nano 59/162/247 us, feather AVX2 89 p50 | Synthetic: our sweeps/noise/DI-like signals rendered through `tube` at fixed settings; ~10 min audio, generated | **Do first** |
 | 2 | Chain-parameter predictor (reference features -> chain params), one trainer, three heads: guitar, snare/kick, vocal | `ai.tone_match_predictor` (ADR-0310), drums (ADR-0311), vocal_glue | Offline, ORT | MLP 3-4 layers, 50-300 k params, < 1.5 MB | < 20 ms per query on one core (assumed; measure) | Synthetic: random chain settings rendered by the tone-match render engine (ADR-0309 method b) on our own/free source clips; 50-200 k pairs | **Second**; warm start of the CMA-ES search, never replaces it |
 | 3 | Owner hardware captures (amps/pedals owned or rented) | `ampcab.captures` (doing) | RT | as P1 | class E | Owner's reamp recordings (ADR-0011 capture rig) | Same pipeline as P1; waits on hardware |
-| 4 | Pitch/notes estimator (vocal f0 curve, guitar notes) | vocal_glue, tuner analysis | Offline, ORT | basic-pitch class < 1 MB (to verify) | non-RT; < 0.2x real time (assumed) | Pretrained only if cleared (basic-pitch Apache-2.0 code/weights per its model card; training data to clear). Own training: synthetic from our own synth renders | Third; YIN classical stays default (ADR-0066 §1) |
-| 5 | Source separation (vocal/drums/bass/other) | ADR-0165 backend; tone match on full mixes | Offline, ORT | 80-300 MB (htdemucs class) | minutes per song on CPU (assumed) | We cannot train a competitive one: free multitrack sets (MUSDB18) are non-commercial; Demucs v4 weights' licence is disputed | **Deferred** behind a researcher clearance; HPSS stays the shipped backend |
+| 4 | Pitch/notes estimator (vocal f0 curve, guitar notes) | vocal_glue, tuner analysis | Offline, ORT | basic-pitch class < 1 MB (to verify) | non-RT; < 0.2x real time (assumed) | Pretrained only if cleared (basic-pitch Apache-2.0 code/weights per its model card; training data to clear). Own training: synthetic from our own synth renders | Third; YIN classical stays default (ADR-0066 §1). Pretrained pitch models are fine for personal use too (§1.2) |
+| 5 | Source separation (vocal/drums/bass/other) | ADR-0165 backend; tone match on full mixes | Offline, ORT | 80-300 MB (htdemucs class) | minutes per song on CPU (assumed) | Not trained by us. Pretrained weights, personal use (owner 2026-11-20, §1.2): htdemucs, Open-Unmix `umxhq`/`umxl`, a CC BY-NC drum-piece separator | **Real candidate, second group (G2)**: offline ORT in `sonora-analyze`, per-machine asset, NC label; HPSS stays the fallback with no model installed |
 | 6 | Mix balance / master predictors | `ai.mix_balance`, `ai.master` (ADR-0315..0320) | Offline, ORT | MLP < 1 MB | non-RT | No licensed corpus of (stems, finished mix) pairs; synthetic only from owner sessions with consent | **Last**; classical target curves + search first; a predictor only after P2 proves the trainer |
 
 Not a network (decided): EQ, dynamics, reverb, delay, tape/transformer/
@@ -206,17 +249,29 @@ neural model - tube drive self-capture end to end (ai.neural_models,
 ADR-0322)".
 
 Following groups (one feature PR each, in this order):
-1. **G2 predictor** `ai.tone_match_predictor` (ADR-0310, generalised to
+1. **G2 separation backend** (moved up from G5, owner 2026-11-20, §1.2):
+   an ONNX Runtime `StemSeparator` backend (ADR-0165) in `sonora-analyze`
+   for htdemucs / Open-Unmix, vocal/drums/bass/other, offline, per-machine
+   weights through the ADR-0066 manifest with the NC label; HPSS is used when
+   no model is installed. It needs no training, only the ORT path ADR-0066
+   already decides, so it can start right after G1's contract (PR-A) and in
+   parallel with PR-B. A drum-piece (kick/snare/hat) separator is a second
+   slice of this group, behind the open question of how to run it without
+   its unlicensed code (§1.2 rule 4).
+2. **G3 predictor** `ai.tone_match_predictor` (ADR-0310, generalised to
    guitar/drums/vocal heads): starts when ai.tone_match_plugin's render
    engine (ADR-0309 method b) is on main; reuses `training/` and adds the
    ORT parity test. Pleno slices, contract S high/opus.
-2. **G3 owner captures** (`ampcab.captures`): same pipeline, waits on
+3. **G4 owner captures** (`ampcab.captures`): same pipeline, waits on
    hardware.
-3. **G4 pitch/notes** offline model: researcher clearance first.
-4. **G5 separation**: only after a cleared licence; else stays HPSS.
-5. **G6 mix/master predictors**: after G2 shows the trainer pays off.
+4. **G5 pitch/notes** offline model: personal use allowed (§1.2); the researcher still confirms the model card.
+5. (G5 in the old numbering, separation, is now G2.)
+6. **G6 mix/master predictors**: after G3 shows the trainer pays off.
 
 Reorder requested in the other plans (lead/architect to apply when they land):
+- ai.tone_match_drums, ai.vocal_glue, ai.tone_match_plugin: ML isolation
+  (G2) becomes the preferred isolation when a model is installed; HPSS is
+  the fallback. Applied in those plans (2026-11-20 amendment).
 - ai.tone_match_plugin: expose the method-b render engine as a batch API
   (`render(settings[], clip) -> features[]`) the generator can call; the
   predictor (ADR-0310) moves from "later follow-up" to the next group.
@@ -234,7 +289,8 @@ Reorder requested in the other plans (lead/architect to apply when they land):
 | A self-capture "only copies our own plugin" | Accepted: it proves the whole pipeline with known truth and gives a cheaper-CPU variant; real value comes with G3 hardware captures |
 | GPU nondeterminism breaks reproducibility | Reproducible = same data sha + config + seed give a model passing the same gates; shipped weights are pinned by sha256, never re-trained in CI |
 | Predictor quality vs synthetic data | Gate on evaluations saved; a predictor that saves < 30% is not shipped, search alone stays |
-| Separation weights non-commercial / disputed (htdemucs) | Not shipped until the researcher clears weights and training data; HPSS stays |
+| Separation weights non-commercial / disputed (htdemucs) | Allowed for the owner's personal use (§1.2): per-machine asset, never in git or a public image; HPSS stays the fallback |
+| **RISK: NC weights if Sonora is ever distributed or sold** | Trigger: the owner (or anyone) distributes the image or the source with models, sells Sonora, offers it as a service, or hands a build to another person. Before that: remove every `non_commercial` manifest entry and its card from the image build, run the audit command of §1.2, replace each with a `cleared` model or HPSS/classical. Features that depended on an NC model fall back, they do not disappear silently (the UI says which). The owner decides; the architect re-opens this plan at that point |
 | Pretrained offline models with uncleared training data (basic-pitch, beat-this precedent) | `weights_status: conditional`, off unless `allow_conditional_models` (ADR-0066) |
 | ORT image size and version | Already decided: Debian `libonnxruntime-dev` 1.21, only `sonora-analyze` (ADR-0066). No own offline engine: it would duplicate ORT for no gain |
 | Training stack drift (PyTorch versions) | Pinned lock with hashes; container image digest recorded in the card |

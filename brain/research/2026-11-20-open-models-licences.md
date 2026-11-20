@@ -1,5 +1,44 @@
 # Open models and libraries for the neural plugins: licences, cost, C++ (2026-11-20)
 
+## Decisão do dono (2026-11-20)
+
+Owner: "Nada meu é comercial, então podemos usar." Weights and datasets with
+non-commercial terms (CC BY-NC, CC BY-NC-SA, research-only) are allowed for the
+owner's personal use. The facts verified below are unchanged; only the verdicts
+in section 7 that said "not use because NC" change. Applied in the plans
+`ai.neural_models` (§1.2 and risks), `ai.tone_match_drums`, `ai.vocal_glue`,
+`ai.tone_match_plugin`, `ai.mix_balance`.
+
+Rules that follow:
+
+1. NC weights are a per-machine asset: ADR-0066 manifest entry, sha256, a model
+   card in `brain/models/` that states the licence and the label
+   "personal / non-commercial use". Never committed to git, never in a public
+   or distributed image; the image build fetches only `cleared` weights.
+2. Code with no licence at all (all rights reserved, e.g. the LarsNet repo) does
+   not enter the repo, not even as a reference to copy from. It may run only as
+   an external tool outside the tree if a result is needed. Its NC weights may
+   be used through an ONNX export we make ourselves only if the export needs
+   none of its code (otherwise: external tool).
+3. UI and reports show the label "NC model" whenever an NC model took part.
+4. Trigger to review: the day the owner distributes, sells, or hands the image
+   to anyone else (see `ai.neural_models` risk "NC weights"), every NC asset is
+   removed or replaced by a cleared one before that.
+5. Updated verdicts (section 7 stays as written; read it with this table):
+
+| Item | Was | Now (personal use) |
+|---|---|---|
+| Demucs / htdemucs weights | offline, user's own | real candidate, offline, ONNX Runtime in `sonora-analyze` |
+| Open-Unmix `umxhq`, `umxl` | conditional / not use | real candidate (`umxl` is NC-SA: label, no redistribution) |
+| LarsNet weights (CC BY-NC) | not use | candidate for drum pieces; code not usable (no licence), needs our own ONNX export path or external tool: open question |
+| MERT, EnCodec weights | not use | permitted; use only if it beats a hand-built descriptor (technical recommendation unchanged) |
+| MUSDB18, MedleyDB, IDMT, ENST | not use | allowed to train or evaluate personal models; result is NC-labelled |
+| HPSS | baseline | stays the fallback when no model is installed |
+
+Not changed by this decision: GPL code stays a reference only if we cannot
+comply with GPL for the tree; unlicensed code stays out; no artist or brand
+names; no audio leaves the machine.
+
 Question: which open models, runtimes and datasets can ship in a GPL, possibly
 commercial, distribution. Code licence and weights licence are separate columns
 because they differ often.

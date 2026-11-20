@@ -88,7 +88,9 @@ the leader is never cut for masking, only others yield).
 Targets: genre curves are 8-band means and band-dynamics ranges stored in
 `plugins/analyze/data/mix_targets.json` with a provenance manifest; built
 only from our own measurements of CC0/CC-BY multitracks and our own
-recordings (NC datasets excluded, research note). Until measured, the
+recordings. NC datasets (MUSDB18, MedleyDB) may be measured for the owner's
+personal use (2026-11-20, `ai.neural_models` §1.2), but a table derived from
+them is a per-machine asset labelled NC, never the committed file. Until measured, the
 initial table is "Flat + pink-tilt family" (-3 dB/oct-ish slopes, labelled
 "provisional") so nothing ships pretending to be data it is not.
 Reference mode: target = reference's 8-band spectrum and band dynamics
@@ -254,7 +256,7 @@ PR titles: "analyze: mixbalance - balance the mix with visible eq/multiband
 | Boundary with ai.master | tracks + mix bus only, no LUFS/limiter, loudness preserved +-0.5 LU |
 | Which track leads | operator star; default loudest vocal-classified track, else none |
 | Genre curves without data | provisional Flat/tilt family labelled provisional; measured curves follow-up |
-| NC datasets (MUSDB18, MedleyDB) | excluded; researcher confirms licences |
+| NC datasets (MUSDB18, MedleyDB) | allowed for personal use (2026-11-20): derived curves are NC-labelled, per-machine, not committed; the committed table stays CC0/CC-BY/own; the proposal shows the NC label when such a table was used. Review trigger in `ai.neural_models` §12 |
 | Insert after existing chain or replace | append only; never removes or edits the operator's plugins |
 | CPU growth | max one multiband per track + one on bus; proposal reports added CPU class |
 | Too many changes | cost penalises inserts; tracks within tolerance get nothing |
