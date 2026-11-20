@@ -112,6 +112,12 @@ void controls_follow_the_report() {
 
     // A good value clears the last refusal.
     CHECK(m.set("backups", "5") && m.refusal().isEmpty() && m.backups() == "5");
+    // The autosave copies kept (ADR-0303) are shown as the Report holds them
+    // and sent whole like the others.
+    CHECK(m.autosaveKeep() == "5");
+    CHECK(m.set("autosavekeep", "none") && m.settings().autosave_keep == 0 &&
+          m.autosaveKeep() == "none");
+    CHECK(!m.set("autosavekeep", "many"));
 }
 
 void pending_is_said() {

@@ -92,6 +92,13 @@ bool SessionModel::setPreference(const QString& what, const QString& value) {
     } else if (what == QLatin1String("loopfolder")) {
         next.loop_folder = value.trimmed().toStdString();
         known = true;
+    } else if (what == QLatin1String("reopenlast") || what == QLatin1String("restoreautosave")) {
+        bool& field = what == QLatin1String("reopenlast") ? next.reopen_last
+                                                          : next.restore_autosave;
+        if (value == QLatin1String("on") || value == QLatin1String("off")) {
+            field = value == QLatin1String("on");
+            known = true;
+        }
     } else if (what == QLatin1String("click") || what == QLatin1String("countoff")) {
         bool& field = what == QLatin1String("click") ? next.click_at_start
                                                      : next.count_off_at_start;

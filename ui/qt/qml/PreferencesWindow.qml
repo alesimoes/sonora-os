@@ -319,6 +319,22 @@ Rectangle {
                 current: win.session.prefCountOff ? "on" : "off"
             }
 
+            // At launch (ADR-0303): back to the last session, as of its newer
+            // autosave, with "Revert to saved" in the status bar.
+            Overline { text: "AT LAUNCH" }
+            Choice {
+                objectName: "prefReopenLast"
+                label: "Reopen last"; what: "reopenlast"
+                options: ["on", "off"]
+                current: win.session.prefReopenLast ? "on" : "off"
+            }
+            Choice {
+                objectName: "prefRestoreAutosave"
+                label: "Use autosave"; what: "restoreautosave"
+                options: ["on", "off"]
+                current: win.session.prefRestoreAutosave ? "on" : "off"
+            }
+
             // The engine's settings (ADR-0204), as its last Report holds them.
             Overline {
                 text: "ENGINE SETTINGS"
@@ -332,6 +348,11 @@ Rectangle {
                 EngineValue {
                     label: "Autosave every"; what: "autosave"
                     value: win.engineValues ? win.engineValues.autosave : ""
+                }
+                EngineValue {
+                    objectName: "prefAutosaveKeep"
+                    label: "Autosave copies kept"; what: "autosavekeep"
+                    value: win.engineValues ? win.engineValues.autosaveKeep : ""
                 }
                 EngineValue {
                     label: "Backups kept"; what: "backups"

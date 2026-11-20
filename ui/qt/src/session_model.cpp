@@ -77,6 +77,8 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       saved_revision_(doc.revision()),
       ctl_(doc) {
     ctl_.set_marker_views(&marker_views_, {});
+    // ADR-0303: the engine says when a Load opened its autosave.
+    doc_.on_restored = [this](uint64_t at_ms) { noteRestored(at_ms); };
     connect(this, &SessionModel::sessionOpened, this, &SessionModel::dismissInputOffer);
     // Paste across sessions (ADR-0142): the clipboard remembers where its audio came from.
     const auto folder = [this] { return engine_folder_.toStdString(); };

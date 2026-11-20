@@ -14,7 +14,7 @@
 namespace sonora::ui {
 namespace {
 
-constexpr int kVersion = 4;   // 1 is still read: its missing keys keep the defaults
+constexpr int kVersion = 5;   // 1 is still read: its missing keys keep the defaults
 
 template <typename E, std::size_t N>
 bool pick(const QJsonObject& o, const char* key, const E (&all)[N], const char* (*name)(E), E& out,
@@ -80,7 +80,8 @@ bool load_preferences(const QString& file, Preferences& out, std::string& why) {
         why = file.toStdString() + ": " + reason;
         return false;
     }
-    for (const char* key : {"click_at_start", "count_off_at_start"}) {
+    for (const char* key : {"click_at_start", "count_off_at_start", "reopen_last",
+                            "restore_autosave"}) {
         const QJsonValue v = o.value(QString::fromLatin1(key));
         if (!v.isUndefined() && !v.isBool()) {
             why = file.toStdString() + ": " + key + " must be true or false";
@@ -96,6 +97,8 @@ bool load_preferences(const QString& file, Preferences& out, std::string& why) {
     p.click_at_start = o.value(QStringLiteral("click_at_start")).toBool(p.click_at_start);
     p.count_off_at_start =
         o.value(QStringLiteral("count_off_at_start")).toBool(p.count_off_at_start);
+    p.reopen_last = o.value(QStringLiteral("reopen_last")).toBool(p.reopen_last);
+    p.restore_autosave = o.value(QStringLiteral("restore_autosave")).toBool(p.restore_autosave);
     out = p;
     return true;
 }
@@ -113,6 +116,8 @@ bool save_preferences(const QString& file, const Preferences& prefs, std::string
     o[QStringLiteral("nudge")] = QString::fromLatin1(nudge_value_name(prefs.nudge));
     o[QStringLiteral("click_at_start")] = prefs.click_at_start;
     o[QStringLiteral("count_off_at_start")] = prefs.count_off_at_start;
+    o[QStringLiteral("reopen_last")] = prefs.reopen_last;
+    o[QStringLiteral("restore_autosave")] = prefs.restore_autosave;
     o[QStringLiteral("loop_folder")] = QString::fromStdString(prefs.loop_folder);
     QSaveFile f(file);
     if (!f.open(QIODevice::WriteOnly) ||
@@ -174,6 +179,8 @@ bool EngineSettingsControls::set(const QString& what, const QString& value) {
         next.record_folder = record_folder_of(value);
     } else if (what == QLatin1String("autosave")) {
         ok = parse_count(value, "off", next.autosave_interval_s);
+    } else if (what == QLatin1String("autosavekeep")) {
+        ok = parse_count(value, "none", next.autosave_keep);
     } else if (what == QLatin1String("backups")) {
         ok = parse_count(value, "none", next.backup_count);
     } else if (what == QLatin1String("automatch")) {
@@ -223,6 +230,10 @@ void EngineSettingsControls::refuse(QString why) {
 QString EngineSettingsControls::autosave() const {
     return eng_.autosave_interval_s == 0 ? QStringLiteral("off")
                                          : QStringLiteral("%1 s").arg(eng_.autosave_interval_s);
+}
+
+QString EngineSettingsControls::autosaveKeep() const {
+    return eng_.autosave_keep == 0 ? QStringLiteral("none") : QString::number(eng_.autosave_keep);
 }
 
 QString EngineSettingsControls::backups() const {
