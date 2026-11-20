@@ -58,6 +58,7 @@ struct Checker {
         for (const auto& r : shape) refuse(id, "card: " + r);
         if (!shape.empty()) return;
         for (const auto& r : validate_card(card, deny)) refuse(id, "card: " + r);
+        for (const auto& r : check_shippable(card)) refuse(id, "card: " + r);
         if (card.id != id) refuse(id, "card id is " + card.id);
         named_files.insert(card.file.name);
         manifest_fields(id, e, card);

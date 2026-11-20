@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+#include "sonora/ampcab/card_training.h"
+
 namespace sonora::ampcab {
 
 // ADR-0011 §4.6 bounds, in decimal megabytes (the smaller reading of "MB").
@@ -30,7 +32,10 @@ enum class Ownership { owned, rented };
 // What was captured. Only hardware is allowed; `plugin` is parsed so that a
 // card claiming it is refused by name, never mistaken for a typo (ADR-0011
 // §4.6: capturing a commercial amp plugin is black-box cloning).
-enum class CaptureSource { hardware, plugin };
+// `trained_by_sonora` is a network we trained on renders of our OWN
+// processor (ADR-0321); unit.type then names that processor and unit.serial
+// its version, and the card must carry a `training` block.
+enum class CaptureSource { hardware, plugin, trained_by_sonora };
 
 struct CaptureUnit {
     std::string type;    // the real unit, for provenance; not a shipped name
@@ -85,6 +90,7 @@ struct CaptureCard {
     IrDetails ir;
     CaptureDetails capture;
     CardFile file;
+    Training training;  // ADR-0321; optional, required for trained_by_sonora
 };
 
 bool operator==(const CaptureCard& a, const CaptureCard& b);

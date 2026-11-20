@@ -13,6 +13,7 @@
 
 #include "sonora/json/json.h"
 #include "sonora/sha256.h"
+#include "card_training_io.h"
 
 namespace sonora::ampcab {
 namespace {
@@ -327,7 +328,9 @@ std::vector<std::string> parse_card(std::string_view md, CaptureCard& out) {
         top, "kind", {{"capture", CardKind::capture}, {"ir", CardKind::ir}},
         out.kind, r);
     read_enum(top, "source",
-              {{"hardware", CaptureSource::hardware}, {"plugin", CaptureSource::plugin}},
+              {{"hardware", CaptureSource::hardware},
+               {"plugin", CaptureSource::plugin},
+               {"trained_by_sonora", CaptureSource::trained_by_sonora}},
               out.source, r);
     read_unit(top, out.unit, r);
     read_settings(top, out.settings, r);
@@ -341,6 +344,8 @@ std::vector<std::string> parse_card(std::string_view md, CaptureCard& out) {
         top.get("capture", false);
     }
     read_file(top, out.file, r);
+    if (const Value* t = top.get("training", false))
+        detail::read_training(*t, out.training, r);
     top.no_unknown_keys();
     return r;
 }
@@ -366,9 +371,11 @@ std::vector<std::string> validate_card(const CaptureCard& c,
     Refusals r;
     if (!valid_id(c.id)) r.push_back("id \"" + c.id + "\" must match ^[a-z0-9-]+$");
     require_text("name", c.name, r);
-    if (c.source != CaptureSource::hardware)
+    if (c.source == CaptureSource::plugin)
         r.push_back("source is a plugin: only hardware we own or rent is captured "
                     "(ADR-0011 §4.6)");
+    if (c.source == CaptureSource::trained_by_sonora && c.kind == CardKind::ir)
+        r.push_back("source trained_by_sonora is a neural capture, not an ir");
     require_text("unit.type", c.unit.type, r);
     require_text("unit.serial", c.unit.serial, r);
     if (c.unit.ownership == Ownership::rented && !c.unit.rental_terms_allow_recording)
@@ -401,6 +408,7 @@ std::vector<std::string> validate_card(const CaptureCard& c,
     if (c.file.size > kMaxCaptureFileBytes)
         r.push_back("file.size " + std::to_string(c.file.size) + " B is over the " +
                     std::to_string(kMaxCaptureFileBytes) + " B bound per file");
+    detail::validate_training(c, r);
     deny_names(c, deny, r);
     return r;
 }
