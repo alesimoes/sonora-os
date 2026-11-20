@@ -152,10 +152,10 @@ int test_scroll_to_frame_and_pan() {
     c.set_viewport(1000, 400);
     c.scroll_to_frame(-5);
     CHECK(c.view().scroll == 0);
-    c.scroll_to_frame(7000);
-    CHECK(c.view().scroll == 7000);
+    c.scroll_to_frame(70000);
+    CHECK(c.view().scroll == 70000);
     c.scroll_by(-10, 0);
-    CHECK(c.view().scroll == 7000 - 10 * c.view().fpp);
+    CHECK(c.view().scroll == 70000 - 10 * c.view().fpp);
     c.scroll_by(-1e9, 0);
     CHECK(c.view().scroll == 0);
     return 0;

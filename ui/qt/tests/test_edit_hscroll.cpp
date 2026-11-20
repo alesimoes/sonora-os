@@ -249,6 +249,20 @@ int bar_and_pan() {
     QTest::qWait(20);
     CHECK(std::fabs(s.viewStartFrames() - 80 * fpp) < 2 * fpp);
 
+    // The same pan at another zoom: zoomed out, 80 px are more frames.
+    s.scrollToFrame(0);
+    for (int i = 0; i < 4; ++i) wheel(view, scene_centre(timeline), QPoint(0, -120), Qt::ControlModifier);
+    s.scrollToFrame(0);
+    QTest::qWait(20);
+    const double fppOut = s.viewSpanFrames() / timeline->width();
+    CHECK(fppOut > fpp * 1.5);
+    const QPoint z0 = scene_centre(timeline).toPoint();
+    QTest::mousePress(&view, Qt::MiddleButton, Qt::NoModifier, z0);
+    for (int i = 1; i <= 10; ++i) QTest::mouseMove(&view, z0 - QPoint(i * 8, 0));
+    QTest::mouseRelease(&view, Qt::MiddleButton, Qt::NoModifier, z0 - QPoint(80, 0));
+    QTest::qWait(20);
+    CHECK(std::fabs(s.viewStartFrames() - 80 * fppOut) < 2 * fppOut);
+
     // (6) A left press on the timeline still reaches the session: it
     // selects the track under it.
     const int rowH = static_cast<int>(s.trackHeight());
