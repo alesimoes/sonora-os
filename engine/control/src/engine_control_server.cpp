@@ -33,6 +33,7 @@
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
 #include "sonora/playback_controller.h"
+#include "sonora/revision_kind.h"
 #include "sonora/plugin_block_list.h"
 #include "sonora/plugin_editors.h"
 #include "sonora/plugin_hosting.h"
@@ -941,6 +942,7 @@ void EngineControlServer::show_document(bool mix_changed) {
     if (mix_changed) apply_mix();
     std::string why;
     if (playback_->show(doc, why)) {
+        unplayable_said_.clear();
         if (hosting_) hosting_->built(playback_->last_built_epoch());
         // Once per change in the count, not per edit: the operator needs to
         // know MIDI is silent, not to be told so at every nudge.
@@ -959,7 +961,10 @@ void EngineControlServer::show_document(bool mix_changed) {
         }
     } else {
         // What plays does not change; the operator must know the edit is
-        // not what is heard.
+        // not what is heard, once per fault: every edit while it lasts
+        // fails the same way, and 250 moves of a fader were 250 notices.
+        if (why == unplayable_said_) return;
+        unplayable_said_ = why;
         api::EngineEvent e;
         e.kind = api::EventKind::Notice;
         e.text = "playback: the session as edited cannot be played: " + why;
@@ -1374,6 +1379,7 @@ void EngineControlServer::drop_pass() {
         // The trim fader is the open session's, not a stored value.
         t->set_trim(1.0f);
     }
+    trim_rides_.clear();
     session_.forget_latches();
 }
 
@@ -2548,6 +2554,7 @@ void EngineControlServer::forget(ClientId id) {
     // stays where it is.
     for (auto it = riders_.begin(); it != riders_.end();) {
         if (it->second == id) {
+            // Gain and pan both.
             playback_->apply_gain(document_->current(), it->first);
             // Nor a touch it never released, which would hold the track off
             // its lanes for good.
@@ -2555,6 +2562,17 @@ void EngineControlServer::forget(ClientId id) {
             playback_->touch(document_->current(), it->first, kAutoPan, false);
             playback_->touch(document_->current(), it->first, kAutoTrim, false);
             it = riders_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (auto it = trim_rides_.begin(); it != trim_rides_.end();) {
+        if (it->second.rider == id) {
+            if (!playback_->tracks_moving() && it->first < session_.tracks().size()) {
+                session_.tracks()[it->first]->set_trim(it->second.before);
+            }
+            playback_->touch(document_->current(), it->first, kAutoTrim, false);
+            it = trim_rides_.erase(it);
         } else {
             ++it;
         }
@@ -2962,6 +2980,10 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             if (pan) {
                 t.set_pan(c.value);
             } else if (trim) {
+                // No document holds a trim (ADR-0027): what a rider that
+                // leaves without releasing gets back is the trim before it.
+                if (trim_rides_.count(c.track) == 0) trim_rides_[c.track] = {from, t.trim()};
+                if (c.gesture == api::Gesture::Release) trim_rides_.erase(c.track);
                 t.set_trim(c.value);
             } else {
                 t.set_gain(c.value);
@@ -3016,6 +3038,8 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         // of track order or of the track set counts too: engine track i
         // plays the document's track i in display order.
         bool mix_changed = false;
+        // ADR-0296: an Apply that changes only values the atomics carry.
+        bool mix_only_edit = false;
         const std::vector<model::Id> order_before = track_order(document_->current());
         const std::vector<model::Id> sends_before = send_layout(document_->current());
         const model::MixState mix_before = document_->current().mix;
@@ -3025,6 +3049,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 model::Operation op;
                 if (!model::decode_operation(m.op, op, why)) break;
                 if (scanner_) as_scanned(op, *scanner_->catalog());
+                mix_only_edit = mix_only(op);
                 // Asked of each member of a compound with the state the
                 // members before it made (ADR-0009 update 2026-10-14).
                 bool no_host = false;
@@ -3155,6 +3180,9 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             if (hosting_) hosting_->show(document_->current(), m.action == api::ModelAction::Load);
             if (m.action == api::ModelAction::Load) {
                 plugin_graphs_.clear();
+                // The new session's faults are said again, even one the
+                // last session had.
+                unplayable_said_.clear();
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
                 if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 // The last session's offer is not this one's, nor its bounce:
@@ -3194,7 +3222,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 withdraw_orphans();
                 offer_orphans();
             }
-            show_document(mix_changed);
+            if (!mix_only_edit) {
+                show_document(mix_changed);
+            } else if (mix_changed) {
+                apply_mix();
+            }
             show_inserts(m.action == api::ModelAction::Load);
             warn_midi_budget();
         }
