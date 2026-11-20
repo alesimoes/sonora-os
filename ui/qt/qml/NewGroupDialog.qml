@@ -16,7 +16,7 @@ Item {
     property string kind: "both"
     property int tracks: 0
     property int colour: -1
-    property var attrs: ["volume", "mute", "solo", "record", "selection"]
+    property var attrs: ["volume", "mute", "solo", "selection"]
     property string problem: ""
     visible: false
     anchors.fill: parent
@@ -24,7 +24,7 @@ Item {
 
     readonly property var kinds: [["edit", "Edit"], ["mix", "Mix"], ["both", "Edit/Mix"]]
     readonly property var attributes: [["volume", "Volume"], ["mute", "Mute"], ["solo", "Solo"],
-                                       ["record", "Record"], ["selection", "Selection"]]
+                                       ["selection", "Selection"]]
 
     function show(name, tracks) {
         dialog.tracks = tracks
