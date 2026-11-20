@@ -197,8 +197,12 @@ int one_at_a_time() {
     CHECK(!h->isVisible() && !s->isVisible() && !d->isVisible() && g->height() == 0);
     g->setProperty("kind", k("transfer"));
     g->setProperty("auxId", k("harmonics"));
+    // No data, no graph: the frame takes no room until the plugin publishes.
     QCoreApplication::processEvents();
-    CHECK(h->isVisible() && !s->isVisible() && !d->isVisible() && g->height() == 120);
+    CHECK(h->height() == 0 && g->height() == 0);
+    g->setProperty("auxCurve", values(7, -30.0));
+    QCoreApplication::processEvents();
+    CHECK(h->isVisible() && !s->isVisible() && !d->isVisible() && g->height() > 120);
     // A transfer curve with no harmonics beside it (a compressor) shows none.
     g->setProperty("auxId", k(""));
     QCoreApplication::processEvents();
@@ -210,6 +214,7 @@ int one_at_a_time() {
     other.insert(k("phase"), 0.75);
     data.insert(k("other"), other);
     g->setProperty("graph", data);
+    g->setProperty("curve", values(128, 0.0));
     QCoreApplication::processEvents();
     CHECK(s->isVisible() && !h->isVisible() && !d->isVisible());
     CHECK(s->property("hasPhase").toBool() && std::abs(s->property("phase").toDouble() - 0.75) < 1e-9);

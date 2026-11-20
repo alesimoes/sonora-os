@@ -80,6 +80,7 @@ Column {
             TransferCurveView {
                 objectName: "transferCurve"
                 visible: telemetry.graphKind === "transfer"
+                height: visible ? implicitHeight : 0
                 curve: telemetry.graphCurve
                 live: telemetry.graph.live === true
                 hasLevel: telemetry.graph.hasIn === true && telemetry.graph.hasOut === true
@@ -98,6 +99,7 @@ Column {
             GainReductionMeter {
                 objectName: "grMeter"
                 visible: telemetry.graph.hasGr === true
+                height: visible ? implicitHeight : 0
                 valid: visible
                 value: telemetry.graph.gr !== undefined ? telemetry.graph.gr : 0
             }
@@ -124,6 +126,7 @@ Column {
         GainReductionHistory {
             objectName: "grHistory"
             anchors.right: parent.right
+            height: visible ? implicitHeight : 0
             history: telemetry.graph.grHistory !== undefined ? telemetry.graph.grHistory : []
         }
     }
