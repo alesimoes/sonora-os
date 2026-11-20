@@ -19,6 +19,7 @@
 #include "sonora/model/routing_ops.h"
 #include "sonora/model/model.h"
 #include "sonora/model/op_variant.h"
+#include "sonora/model/relink_source.h"
 
 namespace sonora::model {
 
@@ -668,7 +669,7 @@ struct RemoveGroup {
 // and an assignment cheap to compile; a new operation joins the family of
 // its domain, and a family that outgrows about a dozen is split.
 using SessionOp = std::variant<AddSource, SetMonitorBus, SetSettings, AddMarker, MoveMarker,
-                               RemoveMarker>;
+                               RemoveMarker, RelinkSource>;
 using TrackOp = std::variant<AddTrack, RemoveTrack, DuplicateTrack, SetTrackName, SetTrackColour,
                              ReorderTracks>;
 // What moves, cuts or records audio regions on a playlist.

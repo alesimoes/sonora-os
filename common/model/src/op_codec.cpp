@@ -143,6 +143,7 @@ namespace {
 // By flat index: family by family, in the order operations.h lists them.
 const char* const kNames[] = {
     "AddSource", "SetMonitorBus", "SetSettings", "AddMarker", "MoveMarker", "RemoveMarker",
+    "RelinkSource",
     "AddTrack", "RemoveTrack", "DuplicateTrack", "SetTrackName", "SetTrackColour", "ReorderTracks",
     "PlaceRegion", "RecordTake", "RecordLoopTake", "MoveRegion", "TrimRegion", "SplitRegion",
     "RemoveRegion", "ShiftRegions",

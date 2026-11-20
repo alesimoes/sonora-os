@@ -147,6 +147,10 @@ add_test(NAME model_output_paths COMMAND test_model_output_paths)
 add_executable(test_model_direct_hw_outputs tests/test_direct_hw_outputs.cpp)
 target_link_libraries(test_model_direct_hw_outputs PRIVATE sonora_model_audited)
 add_test(NAME model_direct_hw_outputs COMMAND test_model_direct_hw_outputs)
+# Relink a missing source (ADR-0301).
+add_executable(test_model_relink_source tests/test_relink_source.cpp)
+target_link_libraries(test_model_relink_source PRIVATE sonora_model_audited)
+add_test(NAME model_relink_source COMMAND test_model_relink_source)
 # Aux and Master inserts (ADR-0244).
 add_executable(test_model_strip_inserts tests/test_strip_inserts.cpp)
 target_link_libraries(test_model_strip_inserts PRIVATE sonora_model_audited)
