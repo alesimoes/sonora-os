@@ -9,7 +9,8 @@ target_include_directories(sonora_assistant_contract INTERFACE include)
 target_link_libraries(sonora_assistant_contract INTERFACE sonora_model)
 
 add_library(sonora_assistant_core STATIC
-    src/core/request_builder.cpp src/core/reply_parser.cpp src/core/assistant_core.cpp)
+    src/core/request_builder.cpp src/core/reply_parser.cpp src/core/assistant_core.cpp
+    src/core/feature_bundle_json.cpp)
 target_include_directories(sonora_assistant_core PUBLIC src/core)
 target_link_libraries(sonora_assistant_core PUBLIC sonora_assistant_contract
                       PRIVATE sonora_json)
@@ -17,6 +18,14 @@ target_link_libraries(sonora_assistant_core PUBLIC sonora_assistant_contract
 add_executable(assistant_core_test tests/test_core_assistant.cpp)
 target_link_libraries(assistant_core_test PRIVATE sonora_assistant_core)
 add_test(NAME assistant_core COMMAND assistant_core_test)
+
+# The bundle's JSON, pinned to the golden file engine/control emits against
+# (ADR-0307 section 2).
+add_executable(assistant_bundle_json_test tests/test_bundle_json.cpp)
+target_link_libraries(assistant_bundle_json_test PRIVATE sonora_assistant_core)
+target_compile_definitions(assistant_bundle_json_test PRIVATE
+                           BUNDLE_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/bundle.json")
+add_test(NAME assistant_bundle_json COMMAND assistant_bundle_json_test)
 
 add_executable(assistant_contract_test tests/test_contract.cpp)
 target_link_libraries(assistant_contract_test PRIVATE sonora_assistant_contract)

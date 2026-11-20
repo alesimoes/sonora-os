@@ -512,6 +512,13 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     consolidate_batch_enabled_ =
         std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                   std::string(kCapabilityConsolidateBatch)) != cfg_.capabilities.end();
+    mix_assist_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                    std::string(kCapabilityMixAssist)) != cfg_.capabilities.end();
+    if (mix_assist_enabled_) {
+        for (const char* id : {kCommandProposeMixPlan, kCommandMixFeatures, kCommandApplyMixPlan}) {
+            hello_.implemented_commands.push_back(id);
+        }
+    }
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -1641,6 +1648,14 @@ void FakeEngine::handle(const std::string& bytes) {
             const bool ok = cfg_.stereo_combine_refusal.empty() && !r.argument.empty();
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed,
                   ok ? "" : cfg_.stereo_combine_refusal);
+            return;
+        }
+        if (mix_assist_enabled_ &&
+            (r.command == kCommandProposeMixPlan || r.command == kCommandMixFeatures ||
+             r.command == kCommandApplyMixPlan)) {
+            std::string text;
+            const bool ok = mix_assist_command(r, text);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
             return;
         }
         if (rate_switch_enabled_ && r.command == kCommandSwitchRate) {

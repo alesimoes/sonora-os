@@ -16,6 +16,11 @@
 # The opt-in Claude layer (ADR-0155): its replies become model::Plans. One
 # module, like interchange; it never reaches engine/*, drivers/* or audio.
 assistant -> common/model
+# ADR-0307: the bundle's JSON codec (the core already parsed replies with it),
+# and the interface runs the Claude layer on a worker thread; the engine
+# never links assistant/.
+assistant -> common/json
+ui/qt -> assistant
 common/audiofile -> common/platform
 common/dsp -> common/base
 common/groove -> common/model
