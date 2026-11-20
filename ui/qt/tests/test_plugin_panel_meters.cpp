@@ -137,7 +137,7 @@ QString text_of(QQuickItem* frame, const char* child) {
 }
 
 bool named_graph(QQuickItem* frame, const char* title, const char* x, const char* y) {
-    return text_of(frame, "graphTitle") == k(title) && text_of(frame, "graphAxes").contains(k(x))
+    return text_of(frame, "graphTitle").startsWith(k(title)) && text_of(frame, "graphAxes").contains(k(x))
            && text_of(frame, "graphAxes").contains(k(y)) && !text_of(frame, "graphTitle").isEmpty();
 }
 

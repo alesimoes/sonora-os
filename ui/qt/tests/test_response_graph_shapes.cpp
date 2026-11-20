@@ -204,7 +204,6 @@ int one_at_a_time() {
     QCoreApplication::processEvents();
     CHECK(h->isVisible());
     CHECK(!s->isVisible() && !d->isVisible());
-    std::fprintf(stderr, "harmonics frame height %f, graphs %f, view %f\n", named(g, k("harmonicsFrame"))->height(), g->height(), h->height());
     CHECK(g->height() > 120);
     // A transfer curve with no harmonics beside it (a compressor) shows none.
     g->setProperty("auxId", k(""));
