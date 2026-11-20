@@ -141,6 +141,13 @@ bool named_graph(QQuickItem* frame, const char* title, const char* x, const char
            && text_of(frame, "graphAxes").contains(k(y)) && !text_of(frame, "graphTitle").isEmpty();
 }
 
+QQuickItem* first_prefixed(QQuickItem* item, const QString& prefix) {
+    if (item->objectName().startsWith(prefix)) return item;
+    for (QQuickItem* c : item->childItems())
+        if (QQuickItem* f = first_prefixed(c, prefix)) return f;
+    return nullptr;
+}
+
 double scene_y(QQuickItem* i) { return i->mapToScene(QPointF(0, 0)).y(); }
 
 int panel() {
@@ -186,12 +193,7 @@ int panel() {
     CHECK(!named(root, k("insertPanelNoData"))->isVisible());
     // Running with data: the graphs lead.
     QQuickItem* tele = named(root, k("insertPanelTelemetry"));
-    QQuickItem* param = named(root, k("param_threshold"));
-    if (param == nullptr) {
-        // Any control cell of the plug-in will do.
-        for (QQuickItem* c : root->findChildren<QQuickItem*>())
-            if (c->objectName().startsWith(k("param_"))) { param = c; break; }
-    }
+    QQuickItem* param = first_prefixed(root, k("param_"));
     CHECK(tele != nullptr && param != nullptr);
     CHECK(scene_y(tele) < scene_y(param));
     CHECK(param->isEnabled());
