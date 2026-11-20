@@ -427,13 +427,13 @@ int strip_visibility() {
     CHECK(count() == 2);
     CHECK(r.session.openSessionFile(saved, true, why));
     r.settle();
-    CHECK(opened.size() == 1 && count() <= 1 && aux()->isVisible());
+    CHECK(opened.size() == 1 && count() <= 1 && mix->property("hiddenIds").toMap().isEmpty());
     call("setStripHidden", QStringLiteral("a0"), true);
     const QDir sessions(r.dir.path());
     CHECK(sessions.mkpath(QStringLiteral("Untitled 2/Audio Files")));
     CHECK(r.session.openRecording(sessions.filePath(QStringLiteral("Untitled 2")), true));
     r.settle();
-    CHECK(opened.size() == 2 && count() <= 1 && aux()->isVisible());
+    CHECK(opened.size() == 2 && count() <= 1 && mix->property("hiddenIds").toMap().isEmpty());
     return 0;
 }
 
