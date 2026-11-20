@@ -31,7 +31,6 @@
 #include <QTest>
 #include <cmath>
 #include <cstdio>
-#include <memory>
 #include <string>
 
 #include "control_adapter.h"
@@ -78,6 +77,7 @@ struct Rig {
     InsertModel inserts{doc, session};
     SendModel sends{doc, session};
     MixModel mixer;
+    test::TrackViewsWiring views{session, shell};
     QTemporaryDir dir;
 
     static api::testing::FakeEngine::Config config(int tracks) {
@@ -128,9 +128,7 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
 // load.
 QQuickItem* show_mix(Rig& r, QQuickView& view, int w, int h) {
     // The track strips follow the view model the Edit rows read (ADR-0297).
-    static std::unique_ptr<test::TrackViewsWiring> wiring;
-    wiring = std::make_unique<test::TrackViewsWiring>(r.session, r.shell);
-    wiring->expose(view);
+    r.views.expose(view);
     // The offscreen screen is smaller than the reference, and a window is
     // clamped to it, so the root item is sized instead: layout is its own.
     view.setResizeMode(QQuickView::SizeViewToRootObject);
