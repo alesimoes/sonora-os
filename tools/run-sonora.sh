@@ -108,15 +108,13 @@ if ! rtcheck_memlock_ok; then
   engine_cmd+=(--no-memlock)
 fi
 
-runtime="${XDG_RUNTIME_DIR:-}"
-if [[ -n "$runtime" ]]; then
-  sock="$runtime/sonora/engine.sock"
-else
-  sock="/tmp/sonora-$(id -u)/engine.sock"
-fi
+# Its own engine on a private socket, never the default one: another engine
+# may be listening there with a session someone has open, and the interface
+# started here (--demo included) must not reach it.
+logs="$(mktemp -d "${TMPDIR:-/tmp}/sonora-run.XXXXXX")"
+sock="$logs/engine.sock"
 engine_cmd+=(--control-socket "$sock")
 
-logs="$(mktemp -d "${TMPDIR:-/tmp}/sonora-run.XXXXXX")"
 echo "run-sonora: engine ($backend) -> ${dir:-a new Untitled folder in $HOME/Sessions}; logs in $logs"
 "${engine_cmd[@]}" >"$logs/engine.out" 2>"$logs/engine.err" &
 engine_pid=$!
@@ -143,7 +141,10 @@ done
 echo "run-sonora: engine listening on $sock (pid $engine_pid)"
 
 if [[ "$ui" == qt ]]; then
-  ui_cmd=("$UI" --engine-socket "$sock" "${ui_args[@]}")
+  # --demo loads onto the engine started above, which is throwaway.
+  qt_args=()
+  for a in "${ui_args[@]}"; do [[ "$a" == --demo ]] && a=--demo-on-engine; qt_args+=("$a"); done
+  ui_cmd=("$UI" --engine-socket "$sock" "${qt_args[@]}")
 else
   ui_cmd=("$UI" --control-socket "$sock" "${ui_args[@]}")
 fi

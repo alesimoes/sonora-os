@@ -16,6 +16,10 @@ namespace sonora::ui {
 
 EngineChoice choose_engine(const EngineChoiceInput& in) {
     if (in.fake_engine) return EngineChoice::Fake;
+    // A demo is a Load of synthetic regions: sent to a live engine it
+    // replaces the session someone has open (2026-11-20, the owner's session).
+    // So it never reaches one unless asked for by name.
+    if (in.demo && !in.demo_on_engine) return EngineChoice::Fake;
     // A demo asked for on the appliance is still a demo; anything else
     // there waits for the engine, however long it takes to come.
     if (in.kiosk && !in.demo) return EngineChoice::WaitForSocket;

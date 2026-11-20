@@ -205,7 +205,7 @@ if [[ "$MODE" == screenshot ]]; then
   # The interface attaches to this build's engine; at 3 s that engine is
   # killed and the newer one takes the socket; at 8 s the screen is read.
   engine
-  shoot_on_engine "$base-refusal-reconnect.png" 8 "$UI" --kiosk --demo --window edit \
+  shoot_on_engine "$base-refusal-reconnect.png" 8 "$UI" --kiosk --demo-on-engine --window edit \
     --keymap keymaps/protools.json --engine-socket "$sock" &
   cage_job=$!
   sleep 3

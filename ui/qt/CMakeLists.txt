@@ -695,6 +695,17 @@ endif()
 add_test(NAME ui_engine_wait COMMAND test_ui_engine_wait)
 set_tests_properties(ui_engine_wait PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# --demo never writes to a live engine (a Load replaces its session). The
+# engine and sonora-ui are run, not linked.
+if(UNIX AND TARGET sonora-engine)
+  add_executable(test_ui_demo_never_live tests/test_demo_never_live.cpp)
+  target_link_libraries(test_ui_demo_never_live PRIVATE sonora_ui_core sonora_client sonora_platform)
+  target_compile_definitions(test_ui_demo_never_live PRIVATE
+    SONORA_UI_BIN="$<TARGET_FILE:sonora-ui>" SONORA_ENGINE_BIN="$<TARGET_FILE:sonora-engine>")
+  add_dependencies(test_ui_demo_never_live sonora-ui sonora-engine)
+  add_test(NAME ui_demo_never_live COMMAND test_ui_demo_never_live)
+endif()
+
 add_executable(test_ui_preferences_automatch tests/test_preferences_automatch.cpp)
 target_link_libraries(test_ui_preferences_automatch PRIVATE sonora_ui_session Qt6::Test)
 add_test(NAME ui_preferences_automatch COMMAND test_ui_preferences_automatch)

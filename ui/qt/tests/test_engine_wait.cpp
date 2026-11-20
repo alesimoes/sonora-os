@@ -41,11 +41,13 @@ int failures = 0;
         }                                                                        \
     } while (0)
 
-EngineChoice choose(bool fake_engine, bool demo, bool kiosk, bool live) {
+EngineChoice choose(bool fake_engine, bool demo, bool kiosk, bool live,
+                  bool demo_on_engine = false) {
     EngineChoiceInput in;
     in.fake_engine = fake_engine;
     in.demo = demo;
     in.kiosk = kiosk;
+    in.demo_on_engine = demo_on_engine;
     in.endpoint_live = live;
     return choose_engine(in);
 }
@@ -57,7 +59,12 @@ void the_choice() {
     // --demo with no engine is the fake, on the kiosk as on a desktop.
     CHECK(choose(false, true, false, false) == EngineChoice::Fake);
     CHECK(choose(false, true, true, false) == EngineChoice::Fake);
-    CHECK(choose(false, true, false, true) == EngineChoice::Socket);
+    // --demo never reaches a live engine: its Load would replace the session
+    // open there. Only --demo-on-engine, by name, does.
+    CHECK(choose(false, true, false, true) == EngineChoice::Fake);
+    CHECK(choose(false, true, true, true) == EngineChoice::Fake);
+    CHECK(choose(false, true, false, true, true) == EngineChoice::Socket);
+    CHECK(choose(true, true, false, true, true) == EngineChoice::Fake);
     // --fake-engine wins over everything.
     CHECK(choose(true, false, true, true) == EngineChoice::Fake);
     CHECK(choose(true, false, false, true) == EngineChoice::Fake);
