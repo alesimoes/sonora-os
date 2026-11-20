@@ -17,7 +17,6 @@ Item {
     // Forced by a test; the real source is the mouse.
     property bool hot: area.containsMouse
     readonly property string iconName: on ? iconOn : iconOff
-    readonly property bool iconLoaded: glyph.loaded
     signal clicked()
 
     implicitWidth: 18

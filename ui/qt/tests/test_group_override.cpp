@@ -12,9 +12,11 @@
 #include <cstdio>
 
 #include "fader_taper.h"
+#include "edit_controller.h"
 #include "group_modifier.h"
 #include "mix_hold_rig.h"
 #include "register_types.h"
+#include "timeline_document.h"
 
 using namespace sonora;
 using namespace sonora::ui;
@@ -74,15 +76,35 @@ int alone_mute_and_solo() {
     r.settle();
     CHECK(r.session.solos()[1] && !r.session.solos()[0] && !r.session.solos()[2]);
     CHECK(!r.session.soloSafes()[1] && !r.session.soloSafes()[0]);
-    // One undo step each: the track alone goes back.
-    std::string why;
-    CHECK(r.session.controller().undo(why));
-    r.settle();
-    CHECK(!r.session.solos()[1] && r.session.mutes()[0]);
     // Plain: the group follows, as before.
+    std::string why;
     CHECK(r.session.controller().toggle_mute(1, why));
     r.settle();
     CHECK(r.session.mutes()[1] && r.session.mutes()[2] && r.session.mutes()[0] == r.session.mutes()[1]);
+    return 0;
+}
+
+// One SetMix, so one undo step: the track alone goes back. On the controller
+// over a local document, where an undo is immediate.
+int alone_is_one_undo_step() {
+    ModelDocument doc(make_empty_session(4, 48000));
+    EditController c(doc);
+    std::string why;
+    CHECK(c.group_tracks(0, 3, "Kit", kLinks, why));
+    const auto muted = [&](int i) {
+        const model::TrackMix* m = c.snapshot().mix.find(c.snapshot().edit->tracks[i]->id);
+        return m != nullptr && m->mute;
+    };
+    const std::uint64_t rev = doc.revision();
+    CHECK(c.toggle_mute(0, why, GroupScope::Alone));
+    CHECK(doc.revision() == rev + 1 && muted(0) && !muted(1) && !muted(2));
+    CHECK(c.undo(why));
+    CHECK(!muted(0));
+    // Linked: all three, still one step.
+    CHECK(c.toggle_mute(0, why));
+    CHECK(muted(0) && muted(1) && muted(2));
+    CHECK(c.undo(why));
+    CHECK(!muted(0) && !muted(1) && !muted(2));
     return 0;
 }
 
@@ -268,6 +290,7 @@ int main(int argc, char** argv) {
     // The chord before Ctrl alone: the Ctrl+Shift cases run first.
     if (chord_reading() != 0) return 1;
     if (alone_mute_and_solo() != 0) return 1;
+    if (alone_is_one_undo_step() != 0) return 1;
     if (ctrl_alone_still_solo_safe() != 0) return 1;
     if (overlap_moves_only_the_pressed_track() != 0) return 1;
     if (alone_ride_touches_one_track() != 0) return 1;

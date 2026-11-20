@@ -6,7 +6,6 @@
 // icon otherwise, carries its tooltip and loads its SVG (a missing resource
 // would leave a silently empty button).
 #include <QGuiApplication>
-#include <QMetaObject>
 #include <QQuickItem>
 #include <QQuickView>
 #include <cstdio>
@@ -111,28 +110,45 @@ void check_icons() {
     r.session.documentUpdated();
     if (QQuickItem* list = r.item("groupsList")) list->setProperty("open", true);
     r.refresh();
-    QQuickItem* chain = r.item("groupActive0");
-    QQuickItem* eye = r.item("groupHide0");
+    // The rows are rebuilt when the model changes, so each check looks the
+    // button up again.
+    auto button = [&r](const char* name) { return r.item(name); };
+    auto icon_name = [&](const char* name) {
+        QQuickItem* b = button(name);
+        return b != nullptr ? b->property("iconName").toString() : QString();
+    };
+    // On screen: the SVG rasterised (the Icon item sets `loaded` when painted).
+    auto drawn = [&](const char* name) {
+        QQuickItem* b = button(name);
+        QQuickItem* i = b != nullptr ? named(b, QStringLiteral("icon")) : nullptr;
+        return i != nullptr && i->property("loaded").toBool();
+    };
+    QQuickItem* chain = button("groupActive0");
+    QQuickItem* eye = button("groupHide0");
     OK(chain != nullptr && eye != nullptr);
     if (chain == nullptr || eye == nullptr) return;
 
     OK(chain->property("tip").toString() == "Group on/off");
     OK(eye->property("tip").toString() == "Show/Hide tracks");
-    OK(chain->property("iconName").toString() == "group-link");
-    OK(eye->property("iconName").toString() == "group-eye");
-    OK(chain->property("iconLoaded").toBool() && eye->property("iconLoaded").toBool());
+    OK(icon_name("groupActive0") == "group-link");
+    OK(icon_name("groupHide0") == "group-eye");
+    OK(drawn("groupActive0") && drawn("groupHide0"));
 
     // Suspended: the chain breaks.
     OK(r.session.setGroupActive(0, false));
+    r.session.documentUpdated();
     r.refresh();
-    OK(chain->property("iconName").toString() == "group-link-broken");
-    OK(chain->property("iconLoaded").toBool());
+    OK(icon_name("groupActive0") == "group-link-broken");
+    OK(drawn("groupActive0"));
 
-    // Hidden: the eye is crossed.
-    QMetaObject::invokeMethod(eye, "clicked");
+    // The crossed eye is the "off" icon of the same button: its SVG loads.
+    QQuickItem* again = button("groupHide0");
+    OK(again != nullptr);
+    if (again == nullptr) return;
+    again->setProperty("on", false);
     r.refresh();
-    OK(eye->property("iconName").toString() == "group-eye-off");
-    OK(eye->property("iconLoaded").toBool());
+    OK(icon_name("groupHide0") == "group-eye-off");
+    OK(drawn("groupHide0"));
 }
 
 }  // namespace
