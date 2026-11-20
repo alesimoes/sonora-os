@@ -73,6 +73,10 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor graphBand6 READ graphBand6 CONSTANT)
     Q_PROPERTY(QColor graphBand7 READ graphBand7 CONSTANT)
     Q_PROPERTY(int insertSlotHeight READ insertSlotHeight CONSTANT)
+    Q_PROPERTY(int insertCellMin READ insertCellMin CONSTANT)
+    Q_PROPERTY(int insertCellMax READ insertCellMax CONSTANT)
+    Q_PROPERTY(int insertPanelMinWidth READ insertPanelMinWidth CONSTANT)
+    Q_PROPERTY(int insertPanelMaxWidth READ insertPanelMaxWidth CONSTANT)
     Q_PROPERTY(int stripNarrow READ stripNarrow CONSTANT)
     Q_PROPERTY(int stripRegular READ stripRegular CONSTANT)
     Q_PROPERTY(int stripWide READ stripWide CONSTANT)
@@ -166,6 +170,10 @@ public:
     QColor kindMidi() const { return QColor::fromRgba(theme::kKindMidi); }
     int kindBadgeSize() const { return theme::kKindBadgeSize; }
     int insertSlotHeight() const { return theme::kInsertSlotHeight; }
+    int insertCellMin() const { return theme::kInsertCellMin; }
+    int insertCellMax() const { return theme::kInsertCellMax; }
+    int insertPanelMinWidth() const { return theme::kInsertPanelMinWidth; }
+    int insertPanelMaxWidth() const { return theme::kInsertPanelMaxWidth; }
     int stripNarrow() const { return theme::kStripNarrow; }
     int stripRegular() const { return theme::kStripRegular; }
     int stripWide() const { return theme::kStripWide; }

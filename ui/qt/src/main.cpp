@@ -27,6 +27,7 @@
 #include "interfaces_hookup.h"
 #include "control_adapter.h"
 #include "engine_wait.h"
+#include "panel_settings_qt.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
 #include "measure.h"
@@ -770,6 +771,8 @@ int main(int argc, char** argv) {
         },
         [&engine]() { return engine.info().track_count; }, fake == nullptr);
     InsertModel inserts(document, session);
+    QSettingsPanelSettings panel_settings;
+    inserts.setPanelSettings(&panel_settings);
     SendModel sends(document, session);
     device_changed = [&sends]() { sends.deviceChanged(); };
     sends.setLiveSender([&engine](bool aux, model::Id id, float linear) {

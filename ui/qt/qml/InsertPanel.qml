@@ -57,17 +57,42 @@ Item {
     Rectangle {
         id: panel
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: Theme.space3 }
-        width: Math.min(456, parent.width - 2 * Theme.space6)
+        // Dragged by its left edge, remembered, never wider than the window leaves.
+        width: Math.min(panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth,
+                        parent.width - 2 * Theme.space6)
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
         MouseArea { anchors.fill: parent }  // a click inside does not close it
 
-        // A soft edge toward the mixer.
-        Rectangle {
+        // The edge toward the mixer: a soft shadow, and the handle that sets
+        // the panel's width (ADR-0304).
+        Item {
+            id: edge
+            objectName: "insertPanelResize"
             anchors { right: parent.left; top: parent.top; bottom: parent.bottom }
-            width: 3
-            color: Theme.shadow
+            width: 10
+            Rectangle {
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: 3
+                color: grab.containsMouse || grab.pressed ? Theme.accent : Theme.shadow
+            }
+            MouseArea {
+                id: grab
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.SizeHorCursor
+                property real startX: 0
+                property real startWidth: 0
+                onPressed: (m) => {
+                    startX = mapToItem(panelRoot, m.x, 0).x
+                    startWidth = panel.width
+                }
+                onPositionChanged: (m) => {
+                    if (pressed && panelRoot.inserts !== null)
+                        panelRoot.inserts.setPanelWidth(Math.round(startWidth + startX - mapToItem(panelRoot, m.x, 0).x))
+                }
+            }
         }
 
         Column {
@@ -208,6 +233,7 @@ Item {
 
         Flickable {
             id: flick
+            objectName: "insertPanelFlick"
             anchors { left: parent.left; right: parent.right; top: rule.bottom; bottom: parent.bottom
                       margins: Theme.space4; topMargin: Theme.space3 }
             clip: true
@@ -235,9 +261,6 @@ Item {
                     enabled: panelRoot.info.faulted !== true
                     opacity: enabled ? 1 : 0.45
                     spacing: Theme.space2
-                    // As many knob cells as fit, sharing the width evenly.
-                    readonly property int columns: Math.max(1, Math.floor(width / 84))
-                    readonly property real cell: Math.floor(width / columns)
                     Text {
                         visible: text.length > 0
                         width: parent.width
@@ -248,153 +271,10 @@ Item {
                     }
                     Repeater {
                         model: panelRoot.inserts !== null ? panelRoot.inserts.panelSections : []
-                        Column {
-                            id: section
-                            required property var modelData
-                            objectName: "section_" + modelData.name
+                        InsertParamSection {
+                            inserts: panelRoot.inserts
+                            popupParent: panel
                             width: params.width
-                            spacing: 0
-                            Text {
-                                visible: section.modelData.name.length > 0
-                                width: parent.width
-                                height: visible ? implicitHeight + Theme.space1 : 0
-                                text: section.modelData.name.toUpperCase()
-                                color: Theme.textSecondary
-                                font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.Bold; letterSpacing: 0.6 }
-                            }
-                            Rectangle {
-                                visible: section.modelData.name.length > 0
-                                width: parent.width
-                                height: visible ? 1 : 0
-                                color: Theme.borderSubtle
-                            }
-                            Flow {
-                                id: grid
-                                width: params.width
-                                spacing: 0
-                                Repeater {
-                                    model: section.modelData.params
-                                    Item {
-                                        id: paramCell
-                                        required property var modelData
-                                        objectName: "param_" + modelData.key
-                                        readonly property string control: modelData.control
-                                        readonly property bool row: control === "choices"
-                                        readonly property var now: panelRoot.inserts !== null
-                                                                   && panelRoot.inserts.panelValues[modelData.key] !== undefined
-                                                                   ? panelRoot.inserts.panelValues[modelData.key]
-                                                                   : ({ text: "", position: 0, step: -1 })
-                                        width: row ? grid.width : params.cell
-                                        height: row ? 36 : 108
-
-                                        Text {
-                                            id: cellName
-                                            visible: !paramCell.row
-                                            anchors { top: parent.top; topMargin: Theme.space1; horizontalCenter: parent.horizontalCenter }
-                                            width: parent.width - Theme.space1
-                                            horizontalAlignment: Text.AlignHCenter
-                                            elide: Text.ElideRight
-                                            text: paramCell.modelData.name
-                                            color: Theme.textSecondary
-                                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                                        }
-
-                                        Knob {
-                                            objectName: "knob_" + paramCell.modelData.key
-                                            visible: paramCell.control === "knob"
-                                            anchors { top: cellName.bottom; topMargin: 6; horizontalCenter: parent.horizontalCenter }
-                                            position: paramCell.now.position
-                                            origin: paramCell.modelData.origin
-                                            defaultPosition: paramCell.modelData.defaultPosition
-                                            laneActive: paramCell.modelData.automated === true
-                                            onBegin: panelRoot.inserts.paramBegin()
-                                            onMoved: (p) => panelRoot.inserts.paramPosition(paramCell.modelData.key, p)
-                                            onEnd: panelRoot.inserts.paramEnd()
-                                            onReset: panelRoot.inserts.paramReset(paramCell.modelData.key)
-                                        }
-
-                                        Fader {
-                                            objectName: "fader_" + paramCell.modelData.key
-                                            visible: paramCell.control === "fader"
-                                            anchors { top: cellName.bottom; topMargin: 0; horizontalCenter: parent.horizontalCenter }
-                                            travel: 56
-                                            position: paramCell.now.position
-                                            origin: paramCell.modelData.origin
-                                            defaultPosition: paramCell.modelData.defaultPosition
-                                            onBegin: panelRoot.inserts.paramBegin()
-                                            onMoved: (p) => panelRoot.inserts.paramPosition(paramCell.modelData.key, p)
-                                            onEnd: panelRoot.inserts.paramEnd()
-                                            onReset: panelRoot.inserts.paramReset(paramCell.modelData.key)
-                                        }
-
-                                        // A switch: lit when on, a click flips it.
-                                        SButton {
-                                            objectName: "toggle_" + paramCell.modelData.key
-                                            visible: paramCell.control === "toggle"
-                                            anchors { verticalCenter: parent.verticalCenter; verticalCenterOffset: 4
-                                                      horizontalCenter: parent.horizontalCenter }
-                                            implicitWidth: Math.max(52, implicitHeight)
-                                            implicitHeight: 26
-                                            text: paramCell.now.text
-                                            active: paramCell.now.step === 1
-                                            onClicked: (m) => {
-                                                if (m.modifiers & Qt.AltModifier)
-                                                    panelRoot.inserts.paramReset(paramCell.modelData.key)
-                                                else
-                                                    panelRoot.inserts.paramStep(paramCell.modelData.key, paramCell.now.step === 1 ? 0 : 1)
-                                            }
-                                        }
-
-                                        // The value, with its unit, under a knob or a fader.
-                                        Text {
-                                            visible: paramCell.control === "knob" || paramCell.control === "fader"
-                                            anchors { bottom: parent.bottom; bottomMargin: Theme.space1; horizontalCenter: parent.horizontalCenter }
-                                            width: parent.width - Theme.space1
-                                            horizontalAlignment: Text.AlignHCenter
-                                            elide: Text.ElideRight
-                                            text: paramCell.now.text
-                                            color: Theme.text
-                                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                                        }
-
-                                        // A few choices: all of them in view, one lit.
-                                        Text {
-                                            id: rowName
-                                            visible: paramCell.row
-                                            anchors { left: parent.left; leftMargin: Theme.space1; verticalCenter: parent.verticalCenter }
-                                            width: 104
-                                            elide: Text.ElideRight
-                                            text: paramCell.modelData.name
-                                            color: Theme.textSecondary
-                                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                                        }
-                                        Flow {
-                                            visible: paramCell.row
-                                            anchors { left: rowName.right; leftMargin: Theme.space2; right: parent.right
-                                                      verticalCenter: parent.verticalCenter }
-                                            spacing: 2
-                                            Repeater {
-                                                model: paramCell.row ? paramCell.modelData.labels : []
-                                                SButton {
-                                                    required property int index
-                                                    required property string modelData
-                                                    objectName: "choice_" + paramCell.modelData.key + "_" + index
-                                                    text: modelData
-                                                    implicitHeight: 24
-                                                    fontPx: Theme.textCaption
-                                                    active: paramCell.now.step === index
-                                                    onClicked: (m) => {
-                                                        if (m.modifiers & Qt.AltModifier)
-                                                            panelRoot.inserts.paramReset(paramCell.modelData.key)
-                                                        else
-                                                            panelRoot.inserts.paramStep(paramCell.modelData.key, index)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
                 }

@@ -183,6 +183,11 @@ constexpr int kRegionNameBand = 14;
 constexpr int kMarkerFlagWidth = 9;
 constexpr int kMarkerHitSlop = 3;
 constexpr int kInsertSlotHeight = 16;
+// The generic Insert panel (ADR-0304; panel_layout.h has the same widths).
+constexpr int kInsertCellMin = 88;    // one control cell: a 64 px knob and its margin
+constexpr int kInsertCellMax = 132;   // a cell grows to fit its readout, no further
+constexpr int kInsertPanelMinWidth = 360;
+constexpr int kInsertPanelMaxWidth = 720;
 constexpr int kKindBadgeSize = 16;
 // Mixer strip widths (ui-design.md, "Mixer strip anatomy"): fixed, never the
 // window divided by the strip count. The master is always Wide.

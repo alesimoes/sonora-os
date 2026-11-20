@@ -24,6 +24,7 @@
 #include "insert_editor_controller.h"
 #include "insert_graphs.h"
 #include "insert_key_controller.h"
+#include "panel_layout.h"
 
 namespace sonora::ui {
 
@@ -109,11 +110,25 @@ class InsertModel : public QObject {
     // ("closed", "opening", "open", "failed"), banner ("none", "opening",
     // "open", "unsupported", "closed"), text, offerGeneric}.
     Q_PROPERTY(QVariantMap panelEditor READ panelEditor NOTIFY editorChanged)
+    // The panel's width (clamped to the Theme's min and max, remembered) and a
+    // counter that moves whenever a section is folded or opened, so a binding
+    // on sectionCollapsed() re-reads it (ADR-0304).
+    Q_PROPERTY(int panelWidth READ panelWidth NOTIFY layoutChanged)
+    Q_PROPERTY(int layoutRevision READ layoutRevision NOTIFY layoutChanged)
 
 public:
     InsertModel(TimelineDocument& doc, SessionModel& session, QObject* parent = nullptr);
 
     InsertController& controller() { return ctl_; }
+
+    // Where the panel's width and folded sections are remembered; memory
+    // only until the application hands in the QSettings one. Not owned.
+    void setPanelSettings(PanelSettings* settings) { settings_ = settings != nullptr ? settings : &memory_settings_; }
+    int panelWidth() const { return clamp_panel_width(settings_->width()); }
+    int layoutRevision() const { return layout_revision_; }
+    Q_INVOKABLE void setPanelWidth(int width);
+    Q_INVOKABLE bool sectionCollapsed(const QString& section) const;
+    Q_INVOKABLE void setSectionCollapsed(const QString& section, bool collapsed);
 
     // From ShellModel's tick.
     void onCatalog(const api::PluginCatalog& c);
@@ -246,6 +261,7 @@ signals:
     void editorChanged();
     void graphLayoutChanged();
     void graphsVisibleChanged();
+    void layoutChanged();
 
 private:
     void refresh();
@@ -302,6 +318,11 @@ private:
     model::Id graph_wire_insert_ = kNoId;
     QVariantMap graph_threshold_, graph_data_;
     std::function<uint64_t()> now_ns_;
+    // The panel's insert's catalog id: the kind its folded sections are kept under.
+    QString panel_kind_;
+    MemoryPanelSettings memory_settings_;
+    PanelSettings* settings_ = &memory_settings_;
+    int layout_revision_ = 0;
 };
 
 }  // namespace sonora::ui
