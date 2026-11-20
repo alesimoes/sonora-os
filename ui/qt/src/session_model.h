@@ -887,6 +887,10 @@ public:
 
     // Pixel geometry the timeline item draws, for the scene builders.
     void buildTimeline(Scene& out) const;
+    // The sources the engine cannot open (ADR-0301): their clips are drawn
+    // hatched. Not owned; `changed` redraws the content.
+    void setMissingSources(const std::set<model::Id>* ids) { missing_sources_ = ids; }
+    void missingSourcesChanged();
     void buildOverlay(std::vector<SceneRect>& out) const;
     void buildRuler(TimeFormat fmt, double height, Scene& out) const;
     void buildMarkerRuler(double height, Scene& out) const;
@@ -1093,6 +1097,7 @@ private:
     QString record_folder_;
     QString templates_dir_;
     QString engine_folder_;
+    const std::set<model::Id>* missing_sources_ = nullptr;
     bool engine_untitled_ = false;
     // What the saves of this window have hashed, so serialize() hashes only
     // what changed since (ADR-0015 §3).

@@ -95,6 +95,9 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             // The Interfaces panel's (interfaces_sink_), likewise.
             case api::EventKind::DeviceSet: continue;
             case api::EventKind::LtcSync: o.kind = EngineEventKind::LtcSync; break;
+            // The missing-media model's (missing_media_sink_): a standing
+            // set, not a one-off line for the status text.
+            case api::EventKind::MissingMedia: continue;
         }
         o.track = e.track;
         o.take = e.frame;
@@ -121,6 +124,11 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
     if (ltc_sink_) {
         for (const api::EngineEvent& e : inbox_.events) {
             if (e.kind == api::EventKind::LtcSync) ltc_sink_(e);
+        }
+    }
+    if (missing_media_sink_) {
+        for (const api::EngineEvent& e : inbox_.events) {
+            if (e.kind == api::EventKind::MissingMedia) missing_media_sink_(e);
         }
     }
     if (settings_sink_) {

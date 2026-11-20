@@ -21,6 +21,9 @@ Item {
     // Where the toasts stand on: the top of the footer.
     property real bottomEdge: height
     readonly property real indicatorsWidth: indicators.width
+    // The missing-audio model (ADR-0301); the app sets it, a test that loads
+    // this file without it has no such entries.
+    readonly property QtObject missing: typeof missingMedia !== "undefined" ? missingMedia : null
 
     NotificationFeed {
         id: feed
@@ -43,6 +46,8 @@ Item {
         else if (key === "routingRefusal") session.dismissRoutingRefusal()
         else if (key === "consolidate" && !shell.consolidateRunning) shell.dismissConsolidate()
         else if (key === "render" && !shell.renderRunning) shell.dismissRender()
+        // Dismissing a missing-file warning is Skip: its silence stays listed.
+        else if (key === "missing-media" && missing) missing.skipText(missing.notices[index])
     }
     function repairText(r) {
         return "Repaired to open: " + r.path + "  " + r.was + " → " + r.now + "  (" + r.why + ")"
@@ -67,9 +72,21 @@ Item {
         feed.setSource("render", one(shell.renderRunning ? "" : shell.renderNotice),
                        NotificationFeed.Warning, true)
     }
+    // Held while the file is missing: skipped ones stay listed, dimmed, with
+    // no toast of their own and no part in the bell's count.
+    function syncMissing() {
+        if (!missing) return
+        feed.setSource("missing-media", missing.notices, NotificationFeed.Warning)
+        feed.setSource("missing-media-skipped", missing.skippedNotices, NotificationFeed.Info, true)
+    }
     Component.onCompleted: {
         syncNotices(); syncRepairs(); syncTrackRefusal(); syncRoutingRefusal()
-        syncConsolidate(); syncRender()
+        syncConsolidate(); syncRender(); syncMissing()
+    }
+    Connections {
+        target: layer.missing
+        ignoreUnknownSignals: true
+        function onChanged() { layer.syncMissing() }
     }
     Connections {
         target: layer.shell
@@ -112,6 +129,13 @@ Item {
         x: layer.width - width - Theme.space4
         y: layer.toolbar.y + layer.toolbar.height + Theme.space1
         feed: feed
+        onLocateRequested: (text) => { if (layer.missing) layer.missing.locateText(text) }
+        onSkipRequested: (text) => { if (layer.missing) layer.missing.skipText(text) }
+    }
+    Loader {
+        anchors.fill: parent
+        active: layer.missing !== null
+        sourceComponent: MissingMediaDialog { model: layer.missing }
     }
 
     // --- the toast stack: bottom right, the newest lowest ---

@@ -114,7 +114,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
   src/take_folder_view.h src/take_folder_view.cpp
-  src/timeline_scene.h src/timeline_scene.cpp
+  src/timeline_scene.h src/timeline_scene.cpp src/missing_hatch.h src/missing_hatch.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
 if(NOT TARGET sonora_ui_edit_tools)
@@ -1257,3 +1257,6 @@ target_compile_definitions(test_ui_group_icons PRIVATE
 add_test(NAME ui_group_icons COMMAND test_ui_group_icons)
 set_tests_properties(ui_group_icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# Missing audio files (ADR-0301): notice entries with Locate and Skip.
+include(missing_media.cmake)

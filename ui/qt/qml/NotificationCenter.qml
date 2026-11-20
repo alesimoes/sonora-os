@@ -8,6 +8,9 @@ import Sonora
 Rectangle {
     id: center
     required property NotificationFeed feed
+    // A missing-file entry's buttons (ADR-0301); the layer owns the model.
+    signal locateRequested(string text)
+    signal skipRequested(string text)
 
     width: 400
     height: Math.min(420, header.height + list.contentHeight + 3 * Theme.space2)
@@ -98,6 +101,24 @@ Rectangle {
                 id: buttons
                 anchors { right: parent.right; rightMargin: Theme.space2; top: parent.top; topMargin: Theme.space1 }
                 spacing: Theme.space1
+                SButton {
+                    objectName: "locateMissing"
+                    visible: row.modelData.active && row.modelData.key === "missing-media"
+                    text: "Locate..."
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    bold: false
+                    onClicked: center.locateRequested(row.modelData.text)
+                }
+                SButton {
+                    objectName: "skipMissing"
+                    visible: row.modelData.active && row.modelData.key === "missing-media"
+                    text: "Skip"
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    bold: false
+                    onClicked: center.skipRequested(row.modelData.text)
+                }
                 SButton {
                     objectName: "copyNotification"
                     text: "Copy"

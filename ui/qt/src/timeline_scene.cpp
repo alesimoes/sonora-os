@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "missing_hatch.h"
 #include "sample_scene.h"
 #include "sonora/model/comping.h"
 #include "theme.h"
@@ -211,6 +212,10 @@ void draw_region(const Region& r, Frames pos, Frames len, Frames offset, const R
     if (r.clip_group != 0) {
         add(out.rects, cx0, y + h - 3, cx1 - cx0, 3,
             with_alpha(r.loop != 0 ? theme::kClipLoop : theme::kClipGroup, alpha));
+    }
+    if (region_is_missing(r, v.missing_sources)) {
+        // The label's width as drawn below: about 0.55 em a character.
+        draw_missing_hatch(cx0, cx1, y, h, band, static_cast<double>(r.name.size()) * theme::kTextCaption * 0.55, out);
     }
     if (selected && !ghost) outline(out.rects, cx0, y, cx1 - cx0, h, 1.5, theme::kRegionSelectedOutline);
     if (origin != nullptr && x0 >= 0) add(out.rects, x0, y, 3, h, theme::kAccent);
