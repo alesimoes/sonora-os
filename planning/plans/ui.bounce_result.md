@@ -143,7 +143,7 @@ Own small PR first (M / high). Contents:
   `mix.bounce.dropouts`. Parse/format in `api/`, the fake engine, a round trip.
 - The fake audio backend gets a hook "inject an xrun / late block at frame N",
   used by section 7.
-- Reserved numbers: ADR-0304 (real-time bounce dropout report and result
+- Reserved numbers: ADR-0306 (real-time bounce dropout report and result
   panel; the ADR travels with the contract PR and records policy, position
   model and what is unverified). Protocol: ASK THE COORDINATOR; recommended
   default is no bump if the additive words fit the parser (unknown words are
@@ -215,7 +215,7 @@ running engine (isolated XDG_RUNTIME_DIR).
 RT audit mandatory (slice B); RTSan on touched core tests; ASan/TSan nightly.
 bounce.cpp split first; BounceWindow.qml under ~500 lines. Reviewer focus: path
 validation in `revealPath` (no shell, no traversal), the SPSC ring, no leftover
-discard path inconsistent with the policy. Docs: ADR-0304 and its
+discard path inconsistent with the policy. Docs: ADR-0306 and its
 `brain/INDEX.md` line (with the contract PR), the dialog's help text.
 
 ## 10. Code standards
@@ -223,12 +223,12 @@ discard path inconsistent with the policy. Docs: ADR-0304 and its
 block is event-driven), `gates-and-checks.md`, `design-faceplates.md`.
 
 ## 11. Dependencies and order
-(1) contract PR (ADR-0304, wire words, fake backend hook); (2) slices B and A in
+(1) contract PR (ADR-0306, wire words, fake backend hook); (2) slices B and A in
 parallel from it; (3) integrator merges both into one feature branch; (4) one
 PR. `ui.bounce_range`'s UI lands before this PR's UI (same QML file).
 | Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
 |---|---|---|---|---|---|---|---|
-| Contract + ADR-0304 + fake hook | rt-engineer | M | high | opus | bounce-result-contract | origin/main | bounce.h, api bounce words, fake engine, fake backend, ADR |
+| Contract + ADR-0306 + fake hook | rt-engineer | M | high | opus | bounce-result-contract | origin/main | bounce.h, api bounce words, fake engine, fake backend, ADR |
 | B1 split bounce.cpp (refactor commit) | refactor-engineer | M | high | opus | bounce-result-engine | contract | bounce.cpp -> bounce_realtime.cpp |
 | B2 dropout record, collector, policy | rt-engineer | L | high | opus | bounce-result-engine | B1 | session.cpp (process counters), bounce_dropouts.*, plugin_insert_counts |
 | B3 engine tests | tester | M | med | sonnet | bounce-result-engine | B2 | engine/control/tests/test_bounce_dropouts.cpp |
@@ -236,7 +236,7 @@ PR. `ui.bounce_range`'s UI lands before this PR's UI (same QML file).
 | A2 `revealPath` and clipboard (C++) | ui-engineer | S | med | sonnet | bounce-result-ui | contract | ui/qt/src shell |
 | A3 UI tests | tester | M | med | sonnet | bounce-result-ui | A1, A2 | ui/qt/tests |
 Integrator: the rt-engineer of B2.
-Single PR title: "ui.bounce_result: a bounce result you can open, and real-time dropouts reported (ADR-0304)". The contract PR is the only separate one.
+Single PR title: "ui.bounce_result: a bounce result you can open, and real-time dropouts reported (ADR-0306)". The contract PR is the only separate one.
 
 ## 12. Risks and open questions
 | Question | Recommended default |
