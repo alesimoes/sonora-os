@@ -26,5 +26,7 @@ int run_tone_command(const std::vector<std::string>& args, const std::atomic<boo
 int run_vocal_balance_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Beats, onsets and a global tempo of one file (ADR-0114).
 int run_beat_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Match a reference tone with native chain parameters (ADR-0309).
+int run_tonematch_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
