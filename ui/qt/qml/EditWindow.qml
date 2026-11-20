@@ -352,7 +352,8 @@ Item {
     // --- tracks ---------------------------------------------------------------
     Item {
         id: tracks
-        anchors { left: parent.left; right: parent.right; top: rulers.bottom; bottom: samplePanel.top }
+        anchors { left: parent.left; right: parent.right; top: rulers.bottom
+                  bottom: hBar.visible ? hBar.top : samplePanel.top }
         clip: true
 
         // A new session starts with no tracks (session.empty_default); say
@@ -560,6 +561,24 @@ Item {
                                                    (w.modifiers & Qt.ControlModifier) !== 0)
             }
         }
+    }
+
+    // Where the view sits in the session (ADR-0300), under the timeline only:
+    // the header column does not scroll sideways.
+    EditHScrollBar {
+        id: hBar
+        session: edit.session
+        x: Theme.trackHeaderWidth
+        width: parent.width - Theme.trackHeaderWidth
+        anchors.bottom: samplePanel.top
+    }
+    // Middle button over the lanes or the headers pans the timeline with the
+    // hand, sideways only (the wheel keeps vertical).
+    MiddleDragPan {
+        objectName: "editPanLayer"
+        anchors.fill: tracks
+        z: 3
+        onMoved: (dx, dy) => edit.session.panBy(-dx, 0)
     }
 
     // Show/Hide Tracks (ADR-0106), floating over the timeline. A context

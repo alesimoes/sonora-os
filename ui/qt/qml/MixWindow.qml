@@ -359,6 +359,15 @@ Rectangle {
     // The least height a strip is laid out in; a shorter window scrolls.
     readonly property real stripMinHeight: 520
 
+    // Middle button: press and drag anywhere over the strips and they follow
+    // the hand, sideways and, in a window shorter than a strip, up and down.
+    MiddleDragPan {
+        objectName: "mixPanLayer"
+        anchors.fill: strips
+        z: 5
+        onMoved: (dx, dy) => strips.scrollBy(-dx, -dy)
+    }
+
     Flickable {
         id: strips
         objectName: "mixStrips"
@@ -420,17 +429,6 @@ Rectangle {
                 strips.scrollBy(dx, dy)
             }
         }
-        // Middle button: press and drag to pan the view.
-        DragHandler {
-            acceptedButtons: Qt.MiddleButton
-            target: null
-            property real startX: 0
-            property real startY: 0
-            onActiveChanged: { startX = strips.contentX; startY = strips.contentY }
-            onTranslationChanged: if (active) strips.scrollBy(startX - translation.x - strips.contentX,
-                                                              startY - translation.y - strips.contentY)
-        }
-
         Repeater {
             id: stripRepeater
             model: mix.session.trackNames

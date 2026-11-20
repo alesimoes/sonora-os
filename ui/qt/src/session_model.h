@@ -160,6 +160,11 @@ class SessionModel : public QObject {
     Q_PROPERTY(QString selectionEnd READ selectionEnd NOTIFY selectionChanged)
     Q_PROPERTY(QString selectionLength READ selectionLength NOTIFY selectionChanged)
     Q_PROPERTY(qreal scrollY READ scrollY NOTIFY viewChanged)
+    // The Edit timeline's horizontal view, in frames, for the scroll bar
+    // (ADR-0300): it follows zoom because it is not in pixels.
+    Q_PROPERTY(qreal viewStartFrames READ viewStartFrames NOTIFY hscrollChanged)
+    Q_PROPERTY(qreal viewSpanFrames READ viewSpanFrames NOTIFY hscrollChanged)
+    Q_PROPERTY(qreal viewContentFrames READ viewContentFrames NOTIFY hscrollChanged)
     Q_PROPERTY(qreal trackHeight READ trackHeight NOTIFY viewChanged)
     Q_PROPERTY(QString zoomText READ zoomText NOTIFY viewChanged)
     // ADR-0096: the timeline shows samples (the Pencil draws on them, the
@@ -582,6 +587,9 @@ public:
     QString selectionEnd() const;
     QString selectionLength() const;
     qreal scrollY() const { return ctl_.view().scroll_y; }
+    qreal viewStartFrames() const { return ctl_.view().scroll; }
+    qreal viewSpanFrames() const { return ctl_.view().width * ctl_.view().fpp; }
+    qreal viewContentFrames() const;
     qreal trackHeight() const { return ctl_.view().track_height; }
     QString zoomText() const;
     bool sampleView() const { return ctl_.sample_zoom(); }
@@ -629,6 +637,11 @@ public:
     // scrolls time, Ctrl zooms about the pointer.
     Q_INVOKABLE void wheel(qreal x, qreal dx, qreal dy, bool shift, bool ctrl);
     Q_INVOKABLE void rulerClick(qreal x);
+    // The scroll bar and the middle-button pan (ADR-0300). `scrollToFrame`
+    // puts `frame` at the left edge (never before 0, no upper limit, as the
+    // wheel has none); `panBy` moves the view by pixels like a wheel step.
+    Q_INVOKABLE void scrollToFrame(qreal frame);
+    Q_INVOKABLE void panBy(qreal dxPx, qreal dyPx);
     // Editing on the Tempo and Meter rulers (ADR-0140; ConductorRulerEdit.qml,
     // ui/conductor/qt). Each returns "" or the refusal, which the ruler shows
     // beside itself; each edit is one Undo Tempo step, refused during a take.
@@ -886,6 +899,7 @@ signals:
     void renderWhatChanged();
     void selectionChanged();
     void viewChanged();
+    void hscrollChanged();
     void rowsChanged();
     void mixChanged();
     void counterChanged();
