@@ -154,12 +154,12 @@ Rectangle {
                     }
                     onDoubleClicked: rename.begin(row.index, row.modelData.name, row)
                 }
-                SButton {
+                GroupIconButton {
                     objectName: "groupActive" + row.index
                     x: Theme.space1; anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: 18; implicitHeight: 18; fontPx: Theme.textCaption
-                    text: row.modelData.active ? "●" : "○"
-                    active: row.modelData.active
+                    iconOn: "group-link"; iconOff: "group-link-broken"
+                    tip: "Group on/off"
+                    on: row.modelData.active
                     onClicked: list.session.setGroupActive(row.index, !row.modelData.active)
                 }
                 Rectangle {
@@ -181,13 +181,13 @@ Rectangle {
                     color: Theme.textTertiary
                     font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
                 }
-                SButton {
+                GroupIconButton {
                     id: eye
                     objectName: "groupHide" + row.index
                     anchors { right: more.left; rightMargin: 2; verticalCenter: parent.verticalCenter }
-                    implicitWidth: 18; implicitHeight: 18; fontPx: Theme.textCaption
-                    text: row.hidden ? "–" : "◉"
-                    active: row.hidden
+                    iconOn: "group-eye"; iconOff: "group-eye-off"
+                    tip: "Show/Hide tracks"
+                    on: !row.hidden
                     onClicked: list.setHidden(row.modelData.members, !row.hidden)
                 }
                 SButton {
