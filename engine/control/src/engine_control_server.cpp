@@ -1926,7 +1926,7 @@ void EngineControlServer::greet(ClientId id) {
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
           &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
-          &ltc_event_, &device_set_event_}) {
+          &ltc_event_, &device_set_event_, &missing_media_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);

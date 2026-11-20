@@ -14,9 +14,12 @@ namespace sonora::api {
 
 namespace {
 
-bool has_control_byte(const std::string& s) {
+// A tab is a field separator, but the path is the last field and may hold
+// one; a line break never fits either.
+bool has_control_byte(const std::string& s, bool tab_allowed) {
     for (const char c : s) {
         const auto u = static_cast<unsigned char>(c);
+        if (tab_allowed && c == '\t') continue;
         if (u < 0x20 || u == 0x7F) return true;
     }
     return false;
@@ -40,7 +43,7 @@ std::string source_problem(const MissingSource& s) {
     if (s.path.front() == '/') return "a missing source with an absolute path";
     if (s.path.size() > kMissingMediaMaxPath) return "a missing source path past its limit";
     if (s.reason.size() > kMissingMediaMaxReason) return "a missing source reason past its limit";
-    if (has_control_byte(s.path) || has_control_byte(s.reason)) {
+    if (has_control_byte(s.path, true) || has_control_byte(s.reason, false)) {
         return "a missing source with a control byte";
     }
     return {};

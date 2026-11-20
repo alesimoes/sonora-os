@@ -59,6 +59,10 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
         case api::EventKind::LtcSync: ltc_event_ = bytes; break;
         case api::EventKind::DeviceSet: device_set_event_ = bytes; break;
+        // A standing set (ADR-0301): the latest replaces it, empty clears.
+        case api::EventKind::MissingMedia:
+            missing_media_ = event.text.empty() ? std::string() : bytes;
+            break;
         // Not standing (ADR-0260): a client attaching later is sent none.
         case api::EventKind::LoopPreviewEnded: break;
     }

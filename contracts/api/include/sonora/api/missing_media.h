@@ -65,7 +65,8 @@ struct MissingMedia {
 std::string encode_missing_media(const MissingMedia& m);
 // False, with `why`, for text this version does not write: a field missing
 // or not a number, an id of 0, ids out of order or listed twice, an empty or
-// absolute path, a control byte, a field past its limit.
+// absolute path, a control byte (a tab only in the path), a field past its
+// limit.
 bool decode_missing_media(const std::string& text, MissingMedia& out, std::string& why);
 
 // The reply to a RelinkSource while a take records, in the words both
