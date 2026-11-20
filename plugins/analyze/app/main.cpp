@@ -14,6 +14,8 @@
 //                  (app/cmd_beat.cpp, or a stub: exit 1; ADR-0114)
 //   sonora-analyze tonematch <ref.wav> --region S:E --di di.wav ...
 //                  (app/cmd_tonematch.cpp, or a stub: exit 1; ADR-0309)
+//   sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...
+//                  (app/cmd_mixbalance.cpp, or a stub: exit 1; ADR-0315)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -76,7 +78,8 @@ int usage() {
                "       sonora-analyze timbre ...\n"
                "       sonora-analyze tone ...\n"
                "       sonora-analyze beat <file.wav> [--out report.json]\n"
-               "       sonora-analyze tonematch <ref.wav> --region S:E --di di.wav ...\n",
+               "       sonora-analyze tonematch <ref.wav> --region S:E --di di.wav ...\n"
+               "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n",
                stderr);
     return 2;
 }
@@ -222,6 +225,7 @@ const Command kCommands[] = {
     {"vocal-balance", sonora::analyze::app::run_vocal_balance_command},
     {"beat", sonora::analyze::app::run_beat_command},
     {"tonematch", sonora::analyze::app::run_tonematch_command},
+    {"mixbalance", sonora::analyze::app::run_mixbalance_command},
 };
 
 }  // namespace
