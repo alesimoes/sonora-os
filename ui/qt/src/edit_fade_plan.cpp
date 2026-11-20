@@ -100,30 +100,37 @@ bool EditController::collect_track_fades(const TrackEdit& t, bool several,
         if (r.position < b && r.end() > a) under.push_back(&r);
     }
     if (under.empty()) {
-        why = "there is no region in the selection on " + t.name;
+        why = "there is no region in the selection on " + t.name +
+              "; select from inside a region to its end (or across its start), or a cut";
         return true;
     }
     const std::size_t before = out.size();
     for (const Region* r : under) {
+        // The part of the range outside the region is clipped, not an error:
+        // reaching past the end of the audio asks for the end's fade.
         const bool has_start = a <= r->position, has_end = b >= r->end();
-        if (has_start == has_end) {
+        const bool past_start = a < r->position, past_end = b > r->end();
+        const bool one_side = has_start && has_end && past_start != past_end;
+        if (has_start == has_end && !one_side) {
             // Whole or neither end: with one region alone that is the
             // operator's mistake and is named; among several it is just a
             // region this selection has nothing to fade on.
             if (under.size() > 1 || several) continue;
-            why = has_start ? "the selection covers the whole of " + named(*r) +
-                                  "; select across its start for a fade-in or its end for a "
-                                  "fade-out"
+            why = has_start ? "the selection covers the whole of " + named(*r) + " on " + t.name +
+                                  "; start it inside the region for a fade-out, end it inside "
+                                  "for a fade-in, or select across one edge"
                             : "a fade needs the selection to include " + named(*r) +
-                                  "'s start or end, or a cut between two regions";
+                                  "'s start or end on " + t.name + ", or a cut between two regions";
             return false;
         }
+        const bool fade_in = one_side ? past_start : has_start;
         FadeTarget f;
-        f.kind = has_start ? FadeTarget::Kind::FadeIn : FadeTarget::Kind::FadeOut;
+        f.kind = fade_in ? FadeTarget::Kind::FadeIn : FadeTarget::Kind::FadeOut;
         f.left = r->id;
-        f.edge = has_start ? r->position : r->end();
-        f.length = has_start ? b - r->position : r->end() - a;
-        const Fade& now = has_start ? r->fade_in : r->fade_out;
+        f.edge = fade_in ? r->position : r->end();
+        f.length = fade_in ? std::min(b, r->end()) - r->position
+                           : r->end() - std::max(a, r->position);
+        const Fade& now = fade_in ? r->fade_in : r->fade_out;
         f.existing = now.length > 0;
         f.shape = f.existing ? now.shape : fade_shape_;
         add(f);
