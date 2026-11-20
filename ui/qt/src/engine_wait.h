@@ -38,6 +38,10 @@ struct EngineChoiceInput {
     bool fake_engine = false;    // --fake-engine
     bool demo = false;           // --demo
     bool kiosk = false;          // --kiosk
+    // --demo-on-engine: the demo may be loaded onto the engine at the
+    // endpoint, which must be a throwaway one (the Load replaces its session
+    // and every client sees it).
+    bool demo_on_engine = false;
     bool endpoint_live = false;  // something accepts connections at the endpoint now
 };
 

@@ -84,6 +84,7 @@ struct Options {
     double engine_dies_after_s = -1;
     bool no_meters = false;
     bool demo = false;
+    bool demo_on_engine = false;
     QString window = QStringLiteral("edit");
     QString sessions_dir;
     QString engine_socket;
@@ -330,6 +331,11 @@ bool parse(QGuiApplication& app, Options& o) {
                                   QStringLiteral("Open a demo session of synthetic regions, arm "
                                                  "tracks 1-8 and start a take, through the same "
                                                  "commands their keys send."));
+    const QCommandLineOption demo_on_engine(
+        {QStringLiteral("demo-on-engine")},
+        QStringLiteral("Implies --demo, and loads the demo onto the engine at --engine-socket "
+                       "(required) instead of the built-in fake. That Load REPLACES the engine's "
+                       "session: use it only on a throwaway engine."));
     const QCommandLineOption window({QStringLiteral("window")},
                                     QStringLiteral("Window to open on: edit (default) or mix."),
                                     QStringLiteral("name"));
@@ -355,7 +361,7 @@ bool parse(QGuiApplication& app, Options& o) {
                        "may hold, in MiB (default 512)."),
         QStringLiteral("mib"));
     p.addOptions({keymap, tracks, hz, kiosk, capture, measure, label, shot, after, dies, nometers, demo,
-                  window, sessions, socket, fake, open, max_snapshot});
+                  demo_on_engine, window, sessions, socket, fake, open, max_snapshot});
     p.process(app);
 
     o.keymap = p.value(keymap);
@@ -373,7 +379,13 @@ bool parse(QGuiApplication& app, Options& o) {
     if (p.isSet(after)) o.after_s = p.value(after).toDouble();
     if (p.isSet(dies)) o.engine_dies_after_s = p.value(dies).toDouble();
     o.no_meters = p.isSet(nometers);
-    o.demo = p.isSet(demo);
+    o.demo_on_engine = p.isSet(demo_on_engine);
+    o.demo = p.isSet(demo) || o.demo_on_engine;
+    if (o.demo_on_engine && !p.isSet(socket)) {
+        std::fprintf(stderr, "sonora-ui: --demo-on-engine needs --engine-socket, the throwaway "
+                             "engine to load the demo onto; it never picks the default one\n");
+        return false;
+    }
     if (p.isSet(window)) o.window = p.value(window);
     o.sessions_dir = p.value(sessions);
     o.engine_socket = p.value(socket);
@@ -512,7 +524,7 @@ int main(int argc, char** argv) {
     client::SocketEngine* socket = nullptr;
     std::string engine_notice;
     const EngineChoice choice = choose_engine(
-        {a.opt.fake_engine, a.opt.demo, a.opt.kiosk,
+        {a.opt.fake_engine, a.opt.demo, a.opt.kiosk, a.opt.demo_on_engine,
          !endpoint.empty() && platform::endpoint_live(endpoint)});
     if (choice == EngineChoice::WaitForSocket) {
         std::unique_ptr<client::SocketEngine> s;
@@ -561,9 +573,12 @@ int main(int argc, char** argv) {
         fake = f.get();
         backend = std::move(f);
         if (!a.opt.fake_engine) {
-            engine_notice = "No engine is running" +
-                            (endpoint.empty() ? std::string() : " at " + endpoint) +
-                            ": this is the built-in fake engine, with synthetic inputs.";
+            engine_notice = a.opt.demo ? "--demo runs on the built-in fake engine, never on the "
+                                         "engine at " + endpoint + "; synthetic inputs."
+                                       : "No engine is running" +
+                                             (endpoint.empty() ? std::string() : " at " + endpoint) +
+                                             ": this is the built-in fake engine, with synthetic "
+                                             "inputs.";
             std::fprintf(stderr, "sonora-ui: %s\n", engine_notice.c_str());
         }
     }
