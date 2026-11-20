@@ -42,7 +42,9 @@ bool EditController::fade_at_insertion(FadeEnd end, std::string& why) {
         const Region* r = several ? region_at(index, sel_.insertion) : target_region(at);
         if (r == nullptr || sel_.insertion <= r->position) {
             if (several) continue;
-            why = "the insertion point is not inside a region on the selected track";
+            why = "the insertion point is not inside a region on " +
+                  (t != nullptr ? t->name : std::string("the selected track")) +
+                  "; put it between a region's start and end, or select a range for F";
             return false;
         }
         const Frames length = end == FadeEnd::In ? sel_.insertion - r->position
