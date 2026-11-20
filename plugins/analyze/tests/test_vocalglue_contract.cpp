@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "sonora/analyze/tone_search_fakes.h"
 #include "sonora/analyze/vocal_glue.h"
 #include "sonora/analyze/vocal_glue_fakes.h"
 #include "sonora/analyze/vocal_glue_report.h"
