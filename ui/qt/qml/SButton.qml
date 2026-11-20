@@ -29,6 +29,8 @@ Rectangle {
     property bool alignLeft: false
     // Where a label too long for the button loses its middle or its end.
     property int elideMode: Text.ElideRight
+    // A tooltip under the button while the pointer is over it; none when empty.
+    property string tip
     signal clicked(var mouse)
 
     implicitWidth: Math.max(implicitHeight, label.implicitWidth + 2 * Theme.space2)
@@ -69,4 +71,5 @@ Rectangle {
         hoverEnabled: true
         onClicked: (mouse) => b.clicked(mouse)
     }
+    Tip { text: b.tip; shown: area.containsMouse }
 }

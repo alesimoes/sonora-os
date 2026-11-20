@@ -25,6 +25,7 @@
 
 #include "edit_controller.h"
 #include "engine_adapter.h"
+#include "group_scope.h"
 #include "peak_source.h"
 #include "preferences.h"
 #include "session_files.h"
@@ -840,12 +841,22 @@ public:
     Q_INVOKABLE QString gainText(qreal db) const;
     Q_INVOKABLE QString panText(qreal pan) const;
     // track -1 is the monitor bus.
+    // The two readings QML makes of a pointer event: the group override
+    // (Ctrl+Shift) and fine adjust (Ctrl alone: the override is not a fine move).
+    Q_INVOKABLE bool overridesGroup(int modifiers) const { return overrideGroup(modifiers); }
+    Q_INVOKABLE bool fineAdjust(int modifiers) const {
+        return (modifiers & Qt::ControlModifier) != 0 && !overrideGroup(modifiers);
+    }
     // `modifiers` (Qt::KeyboardModifiers): Ctrl+Shift moves this track alone.
     Q_INVOKABLE void faderDrag(int track, qreal dy, qreal travel, bool fine, int modifiers = 0);
     Q_INVOKABLE void resetGain(int track, int modifiers = 0);
     Q_INVOKABLE void setGain(int track, qreal db, int modifiers = 0);
     Q_INVOKABLE void panDrag(int track, qreal dx, qreal width, int modifiers = 0);
     Q_INVOKABLE void resetPan(int track, int modifiers = 0);
+    // The track menu's "This Track Only" entries: "mute" or "solo" on one
+    // track, its group untouched; and whether the track is in a group that is on.
+    Q_INVOKABLE bool toggleAlone(const QString& what, int track);
+    Q_INVOKABLE bool inActiveGroup(int track) const;
     // A strip's gain and pan in the document, by display track (-1: the
     // monitor bus's gain); 0 for a track that has no mix entry.
     float stripGain(int track) const;

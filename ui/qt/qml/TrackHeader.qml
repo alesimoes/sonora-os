@@ -16,6 +16,8 @@ Rectangle {
     // Medium and taller: the name has a row of its own and the chips another.
     // Small keeps the single top row, the name giving way to the buttons.
     readonly property bool roomy: height >= 60
+    // In a group: the buttons say how to move this track alone.
+    readonly property bool grouped: (owner.session.trackGroupTags[index] || []).length > 0
     // Large and taller: the bands the track list's Header chips switch on.
     readonly property bool large: height >= 96
     readonly property int views: owner.headerViews
@@ -269,6 +271,7 @@ Rectangle {
         RecordArmButton {
             implicitWidth: 24; implicitHeight: 20
             objectName: "arm" + header.index
+            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
             armed: header.armed
             safe: owner.session.recordSafes[header.index] === true
             padlockName: "editRecordSafe" + header.index
@@ -289,6 +292,7 @@ Rectangle {
             safe: owner.session.soloSafes[header.index] === true
             padlockName: "editSoloSafe" + header.index
             objectName: "editSolo" + header.index
+            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
             onClicked: (m) => {
                 if (owner.mixer === null || !owner.mixer.soloClick(header.index, m.modifiers))
                     owner.shell.invoke("track.toggle_solo", header.index)
@@ -297,6 +301,7 @@ Rectangle {
         SButton {
             text: "M"; implicitWidth: 24; implicitHeight: 20
             objectName: "editMute" + header.index
+            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
             active: owner.session.mutes[header.index] === true
             activeColour: Theme.mute
             onClicked: owner.shell.invoke("track.toggle_mute", header.index)
@@ -354,18 +359,18 @@ Rectangle {
             property bool riding: false
             onPressed: (m) => {
                 lastX = m.x
-                if (m.modifiers & Qt.AltModifier) owner.session.resetGain(header.index)
+                if (m.modifiers & Qt.AltModifier) owner.session.resetGain(header.index, m.modifiers)
                 else if (owner.mixer !== null) {
                     riding = true
-                    owner.mixer.beginRide(header.index)
+                    owner.mixer.beginRide(header.index, m.modifiers)
                 }
             }
             onPositionChanged: (m) => {
                 if (!pressed || (m.modifiers & Qt.AltModifier)) return
-                const fine = (m.modifiers & Qt.ControlModifier) !== 0
+                const fine = owner.session.fineAdjust(m.modifiers)
                 // Right is louder: the Mix fader's drag, turned on its side.
                 if (riding) owner.mixer.ride(header.index, lastX - m.x, width, fine)
-                else owner.session.faderDrag(header.index, lastX - m.x, width, fine)
+                else owner.session.faderDrag(header.index, lastX - m.x, width, fine, m.modifiers)
                 lastX = m.x
             }
             function finish() {

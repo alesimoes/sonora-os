@@ -104,6 +104,24 @@ void SessionModel::resetPan(int track, int modifiers) {
     run(ctl_.set_pan(track, 0.0f, why, scopeFor(modifiers)), why);
 }
 
+bool SessionModel::toggleAlone(const QString& what, int track) {
+    std::string why;
+    if (what == QLatin1String("mute")) return run(ctl_.toggle_mute(track, why, GroupScope::Alone), why);
+    if (what == QLatin1String("solo")) return run(ctl_.toggle_solo(track, why, GroupScope::Alone), why);
+    why = "only mute and solo toggle one track alone here, not " + what.toStdString();
+    return run(false, why);
+}
+
+bool SessionModel::inActiveGroup(int track) const {
+    const model::Id id = trackId(track);
+    if (id == kNoId) return false;
+    for (const model::Group& g : ctl_.snapshot().edit->groups) {
+        if (!g.active) continue;
+        if (std::find(g.members.begin(), g.members.end(), id) != g.members.end()) return true;
+    }
+    return false;
+}
+
 // --- scene ---
 
 void SessionModel::buildTimeline(Scene& out) const {
