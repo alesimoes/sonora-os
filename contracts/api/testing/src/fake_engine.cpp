@@ -1527,11 +1527,13 @@ void FakeEngine::script_peak(uint32_t track, float peak) {
     if (track < scripted_.size()) scripted_[track] = peak;
 }
 
-void FakeEngine::reply(uint64_t seq, DispatchResult result, std::string message) {
+void FakeEngine::reply(uint64_t seq, DispatchResult result, std::string message,
+                       uint64_t restored_from_autosave_at) {
     CommandReply r;
     r.seq = seq;
     r.result = result;
     r.message = std::move(message);
+    r.restored_from_autosave_at = restored_from_autosave_at;
     std::string bytes;
     wire::encode(r, bytes);
     queue(outbound_, bytes);
@@ -1718,7 +1720,11 @@ void FakeEngine::handle(const std::string& bytes) {
         // The real engine's rule: faders are written from the document only
         // when an update changed what they hold, so an unrelated edit leaves
         // a ride where it is.
-        bool mix_changed = m.action == ModelAction::Resync || m.action == ModelAction::Load;
+        // DiscardAutosave opens the saved file again: a Load in all but name.
+        const bool opens =
+            m.action == ModelAction::Load || m.action == ModelAction::DiscardAutosave;
+        uint64_t restored_at = 0;
+        bool mix_changed = m.action == ModelAction::Resync || opens;
         std::vector<model::Id> order_before;
         for (const auto& t : document_->current().edit->tracks) order_before.push_back(t->id);
         const model::MixState mix_before = document_->current().mix;
@@ -1774,15 +1780,24 @@ void FakeEngine::handle(const std::string& bytes) {
                 ok = document_->snapshot(u, why, wire::kMaxModelBytes);
                 break;
             case ModelAction::Load:
+            case ModelAction::DiscardAutosave: {
                 // Accepted, its Snapshot always encodes, and a failure there
                 // is only the backstop's Notice.
-                ok = load(m.op, why);
+                std::string plain;
+                if (m.action == ModelAction::DiscardAutosave) {
+                    ok = discard_autosave(why);
+                } else {
+                    ok = restore_op(m.op, plain, restored_at, why) && load(plain, why);
+                }
+                if (ok) note_opened();
+                if (!ok) restored_at = 0;
                 load_parts_.reset();
                 load_refused_.clear();
                 if (ok && !document_->snapshot(u, snapshot_failed, wire::kMaxModelBytes)) {
                     snapshot_failed = "the engine could not send its document: " + snapshot_failed;
                 }
                 break;
+            }
             case ModelAction::LoadPart: {
                 if (!load_parts_) {
                     load_parts_ = std::make_unique<model::LoadParts>(cfg_.midi_max_entries);
@@ -1810,7 +1825,8 @@ void FakeEngine::handle(const std::string& bytes) {
                 reply(m.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
                 return;
         }
-        reply(m.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why);
+        reply(m.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? "" : why,
+              restored_at);
         if (!ok) return;
         if (snapshot_failed.empty()) {
             broadcast(u);
@@ -1825,7 +1841,7 @@ void FakeEngine::handle(const std::string& bytes) {
         // The arm goes with its track, as the engine's does once the plan
         // that moves them plays (ADR-0023 §4); another session's tracks
         // are not these.
-        if (m.action != ModelAction::Load && m.action != ModelAction::Resync) {
+        if (!opens && m.action != ModelAction::Resync) {
             carry_arms(order_before, order_after);
         }
         const model::MixState& mix_after = document_->current().mix;
@@ -1833,7 +1849,7 @@ void FakeEngine::handle(const std::string& bytes) {
             !(mix_after.tracks == mix_before.tracks) || order_after != order_before) {
             apply_mix();
         }
-        if (m.action == ModelAction::Load) {
+        if (opens) {
             // Another session, other hosts: nothing scripted for the old
             // inserts belongs to it, even where an id is the same.
             editor_moved_.clear();
@@ -1845,8 +1861,8 @@ void FakeEngine::handle(const std::string& bytes) {
             withdraw_recovered();
             offer_recovered();
         }
-        if (m.action != ModelAction::Resync) refresh_faults(m.action == ModelAction::Load);
-        if (m.action != ModelAction::Resync) follow_editors(m.action == ModelAction::Load);
+        if (m.action != ModelAction::Resync) refresh_faults(opens);
+        if (m.action != ModelAction::Resync) follow_editors(opens);
     }
 }
 

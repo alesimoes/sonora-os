@@ -66,7 +66,8 @@ int round_trip() {
     CHECK(wire::decode(bytes, back, error));
     CHECK(back.refusal == SettingsRefusal::RecordFolder && back.reason == report.reason);
     CHECK(back.settings.record_folder == "/srv/rec");
-    CHECK(kLastSettingsRefusal == 7);
+    // AutosaveKeep (8) came after it in 105 (ADR-0303).
+    CHECK(static_cast<uint32_t>(SettingsRefusal::RecordFolder) == 7 && kLastSettingsRefusal == 8);
     return 0;
 }
 

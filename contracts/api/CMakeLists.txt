@@ -12,6 +12,7 @@ add_library(sonora_api STATIC
   src/device_set_wire.cpp
   src/loop_preview.cpp
   src/missing_media_wire.cpp
+  src/autosave_restore_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -159,3 +160,8 @@ add_test(NAME api_device_set_extras COMMAND test_api_device_set_extras)
 add_executable(test_api_missing_media tests/test_missing_media_wire.cpp)
 target_link_libraries(test_api_missing_media PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_missing_media COMMAND test_api_missing_media)
+
+# Restore from autosave (ADR-0303, protocol 105).
+add_executable(test_api_autosave_restore tests/test_autosave_restore_wire.cpp)
+target_link_libraries(test_api_autosave_restore PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_autosave_restore COMMAND test_api_autosave_restore)

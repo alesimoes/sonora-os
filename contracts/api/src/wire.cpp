@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "sonora/api/audio_device.h"
+#include "sonora/api/autosave_restore.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/device_set.h"
 #include "sonora/api/loop_preview.h"
@@ -173,7 +174,7 @@ private:
 constexpr uint32_t kLastDispatchResult = static_cast<uint32_t>(DispatchResult::Failed);
 constexpr uint32_t kLastParam = static_cast<uint32_t>(ParamId::VolumeTrim);
 constexpr uint32_t kLastGesture = static_cast<uint32_t>(Gesture::Release);
-constexpr uint32_t kLastAction = static_cast<uint32_t>(ModelAction::SaveAs);
+constexpr uint32_t kLastAction = static_cast<uint32_t>(ModelAction::DiscardAutosave);
 constexpr uint32_t kLastEvent = static_cast<uint32_t>(EventKind::MissingMedia);
 constexpr uint32_t kEventFlags = kFolderUntitled | kFolderReadOnly;
 constexpr uint32_t kLastUpdate = static_cast<uint32_t>(ModelUpdateKind::SnapshotPart);
@@ -233,6 +234,7 @@ void encode(const CommandReply& m, std::string& out) {
     w.u64(m.seq);
     w.u32(static_cast<uint32_t>(m.result));
     w.str(m.message);
+    w.u64(m.restored_from_autosave_at);
 }
 
 void encode(const EngineEvent& m, std::string& out) {
@@ -444,7 +446,8 @@ bool decode(std::string_view bytes, CommandReply& out, std::string& error) {
     Reader r(bytes, error);
     CommandReply m;
     if (!r.type(Type::CommandReply) || !r.u64(m.seq) ||
-        !r.enumeration(m.result, kLastDispatchResult) || !r.str(m.message) || !r.done()) {
+        !r.enumeration(m.result, kLastDispatchResult) || !r.str(m.message) ||
+        !r.u64(m.restored_from_autosave_at) || !r.done()) {
         return false;
     }
     out = std::move(m);
@@ -792,6 +795,13 @@ bool decode_load(std::string_view op, std::string& file, std::string_view& load,
     }
     if (end > kMaxSavePath) {
         error = "a session open whose path is over " + std::to_string(kMaxSavePath) + " bytes";
+        return false;
+    }
+    const std::string_view restore = kLoadRestoreAutosavePrefix;
+    if (op.compare(0, restore.size(), restore) == 0) {
+        // Never opened as a plain Load: the file would open without the
+        // restore its sender asked for (ADR-0303).
+        error = "a restore from autosave that this engine does not perform";
         return false;
     }
     file.assign(op.data(), end);

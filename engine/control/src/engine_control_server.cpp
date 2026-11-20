@@ -3150,6 +3150,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 // Answered by finish_save_as() once the saver is done.
                 if (!save_as(from, m, why)) reply(from, m.seq, DispatchResult::Failed, why);
                 return;
+            case api::ModelAction::DiscardAutosave:
+                // ADR-0303's engine slice (session_restore.*) carries it out.
+                reply(from, m.seq, DispatchResult::NotImplemented,
+                      "this engine cannot revert to the saved file yet");
+                return;
         }
         reply(from, m.seq, ok ? DispatchResult::Ok : refusal, ok ? "" : why);
         if (ok) {
