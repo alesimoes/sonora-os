@@ -278,7 +278,7 @@ set(SONORA_UI_QML_FILES
   qml/Main.qml qml/TrackMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/StripSections.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
-  qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
+  qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
@@ -815,6 +815,13 @@ add_executable(test_ui_response_graphs tests/test_response_graphs.cpp)
 target_link_libraries(test_ui_response_graphs PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_response_graphs COMMAND test_ui_response_graphs)
 set_tests_properties(ui_response_graphs PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The insert panel's graphs: none drawn without data, controls first when the
+# plug-in is not running, every graph named with its axes.
+add_executable(test_ui_plugin_panel_meters tests/test_plugin_panel_meters.cpp)
+target_link_libraries(test_ui_plugin_panel_meters PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_plugin_panel_meters COMMAND test_ui_plugin_panel_meters)
+set_tests_properties(ui_plugin_panel_meters PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Slice D of the same graphs: harmonics, LFO shape and echoes.
 add_executable(test_ui_response_graph_shapes tests/test_response_graph_shapes.cpp)

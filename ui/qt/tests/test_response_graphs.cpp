@@ -421,7 +421,8 @@ int qml() {
     QCoreApplication::processEvents();
     QQuickItem* root = view.rootObject();
     QQuickItem* fr = named(root, k("frequencyResponse"));
-    CHECK(fr != nullptr && fr->isVisible() && fr->height() >= 160);
+    // No frame yet: the graph takes no room (the panel says it is waiting).
+    CHECK(fr != nullptr && !fr->isVisible() && fr->height() == 0);
     CHECK(r.inserts.graphsVisible());   // the panel is on screen, so it is watched
     CHECK(node_item(fr, 2) != nullptr && !node_item(fr, 2)->isVisible());
 

@@ -989,7 +989,7 @@ int qml() {
     // The shared transfer graph replaces the plain curve of the same plugin (ADR-0272).
     QQuickItem* transfer = named(root, QStringLiteral("transferCurve"));
     CHECK(curve != nullptr && !curve->isVisible() && curve->property("points").toList().isEmpty());
-    CHECK(transfer != nullptr && transfer->isVisible());
+    CHECK(transfer != nullptr && !transfer->isVisible() && transfer->height() == 0);   // no data, no plot
     api::PluginTelemetry frame;
     frame.sequence = 1;
     frame.meter_mask = 0b111;
@@ -1000,6 +1000,7 @@ int qml() {
     QTest::qWait(30);
     // The dynamics graph carries the gain reduction in its own meter (ADR-0272).
     QQuickItem* gr_meter = named(root, QStringLiteral("grMeter"));
+    CHECK(transfer->isVisible());
     CHECK(!gr_bar->isVisible() && !no_data->isVisible());
     CHECK(gr_meter != nullptr && gr_meter->isVisible() && gr_meter->property("valid").toBool() &&
           std::fabs(gr_meter->property("value").toReal() - 9.0) < 1e-3);
