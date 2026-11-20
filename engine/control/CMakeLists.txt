@@ -14,6 +14,7 @@ add_library(sonora_control STATIC
   src/engine_control_in_process.cpp
   src/control_socket_server.cpp
   src/plan_builder.cpp
+  src/plan_builder_regions.cpp
   src/bus_order.cpp
   src/key_edges.cpp
   src/playback_controller.cpp
