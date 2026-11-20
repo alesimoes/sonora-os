@@ -907,6 +907,14 @@ lie:
    every missing file on screen. Refusing to open would be worse, because
    it would also stop the operator recording. A file shorter than `length`
    is reported the same way, and the regions past its end play silence.
+   As built (ADR-0301): the plan builder leaves out every region of a
+   source whose file does not open, the engine sends the standing
+   `MissingMedia` set (path as stored, the reader's reason, clip count),
+   and retries each such file at every plan build, so one copied back plays
+   at the next edit. The stored `path` is never rewritten except by an
+   explicit `RelinkSource`, which copies a file chosen outside the folder
+   into `Audio Files/` first. Bounce and stem export refuse while a region
+   they render is silent; recording is never refused for it.
 5. Every MIDI sequence file (version 6) is read once, however many regions
    share it, and checked against the region's `data`: size, SHA-256, a
    strict decode, counts. One that is missing or damaged does not stop the
