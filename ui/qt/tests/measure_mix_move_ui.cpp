@@ -106,7 +106,7 @@ bool hold(HoldRig& r, QQuickView& view, QQuickItem* area, bool horizontal, Resul
     return true;
 }
 
-int run(int tracks) {
+int run(int tracks, bool& failed) {
     HoldRig r(tracks);
     CHECK(r.connect());
     QQuickView view;
@@ -136,11 +136,14 @@ int run(int tracks) {
                     "at release %d\n",
                     tracks, is_pan ? "pan" : "fader", res.worst_allocs, res.p50_ms,
                     res.requests_held, res.requests_release);
-        CHECK(res.requests_held == 0);
-        CHECK(res.worst_allocs <= kAllocBudget);
-        CHECK(res.requests_release <= 1);
+        // Every size is measured before the verdict, so one run shows them all.
+        if (res.requests_held != 0 || res.worst_allocs > kAllocBudget || res.requests_release > 1) {
+            std::fprintf(stderr, "FAIL %d tracks %s: over budget (%llu allocs, %d held requests)\n",
+                         tracks, is_pan ? "pan" : "fader", kAllocBudget, res.requests_held);
+            failed = true;
+        }
     }
-    return 0;
+    return failed ? 1 : 0;
 }
 
 }  // namespace
@@ -148,9 +151,11 @@ int run(int tracks) {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
+    bool failed = false;
     for (const int n : {8, 32, 100}) {
-        if (run(n) != 0) return 1;
+        if (run(n, failed) != 0 && !failed) return 1;
     }
+    if (failed) return 1;
     std::printf("ui mix move: all checks passed\n");
     return 0;
 }

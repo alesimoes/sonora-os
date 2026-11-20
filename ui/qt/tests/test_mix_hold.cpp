@@ -130,7 +130,10 @@ int group_follows_live() {
     std::string why;
     CHECK(r.session.controller().group_tracks(0, 3, "Kit", kVolume, why));
     r.settle();
+    // Track 1 starts apart: suspended, so the edit does not move its group.
+    CHECK(r.session.controller().toggle_group_suspend(0, why));
     CHECK(r.session.controller().set_gain(1, -6.0f, why));
+    CHECK(r.session.controller().toggle_group_suspend(0, why));
     r.settle();
     const uint64_t rev = r.doc.revision();
     const int req = r.requests;
