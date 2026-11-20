@@ -26,7 +26,10 @@ Flow (Tone Match window, opened from a guitar track's insert menu):
    the window suggests the loudest harmonic-dominant 20 s, operator confirms).
 2. Isolation toggle "Guitar in a mix": default **on = HPSS harmonic stem
    (local, on main, no network)**; when `logic.stem_split.rest` lands, the
-   ML "Other" stem replaces it automatically if installed. Never a network call.
+   ML "Other" stem replaces it automatically if installed (backend: `ai.neural_models`
+   G2, htdemucs / Open-Unmix via ONNX Runtime; NC weights allowed for the
+   owner's personal use, 2026-11-20; the report and window show the NC label).
+   Never a network call.
 3. "Play 20 s": the operator plays (DI is recorded to a temp take on the
    track's input, the normal record path; it is a real take, kept).
 4. "Match": `sonora-analyze tonematch` runs offline; a progress bar and a
@@ -246,7 +249,7 @@ native chain parameters (ADR-0309)"; "ui: Tone Match window (ai.tone_match_plugi
 | Search time too long | cap 400 evals; QUICK mode 60; report "stopped at budget" |
 | Metric does not match the ear | tolerances in ADR-0309 are starting values, tuned from FINAL-ACCEPTANCE results |
 | Reference name | echoed verbatim, never parsed or stored beyond the report |
-| Models (later ML stem, predictor) | manifest with sha256, licence and provenance (ADR-0066); never downloaded |
+| Models (later ML stem, predictor) | manifest with sha256, licence and provenance (ADR-0066); never downloaded. NC weights: per-machine asset, never in git or a public image (`ai.neural_models` §1.2) |
 | Real-time continuous matching | out of scope |
 | DI kept? | yes, it is a normal take on the track |
 

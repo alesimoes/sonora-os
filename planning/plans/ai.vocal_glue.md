@@ -129,7 +129,10 @@ never modified (hash before/after).
   parameter search (CMA-ES as Tone Match, <= 300 evaluations, deterministic
   seed) that fits chain parameters to the metric.
 - Machine learning proper, optional and later: ML vocal/instrumental
-  separation for the reference file (ADR-0165 backend, HPSS until then),
+  separation for the reference file (ADR-0165 backend; htdemucs / Open-Unmix
+  via ONNX Runtime are real candidates for personal use since 2026-11-20,
+  `ai.neural_models` §1.2 and G2; HPSS when no model is installed; the
+  result shows the NC label when an NC model was used),
   a parameter predictor warm start (follow-up `ai.vocal_glue_predictor`,
   same pattern as `ai.tone_match_predictor`). The MVP ships with **no
   learned model**.
@@ -271,8 +274,10 @@ Grouped by context, 3 PRs (after Tone Match PR-B, whose renderer it reuses):
 3. **PR-C UI** (D + S6 + docs): starts from PR-A with fakes in parallel,
    lands after PR-B.
 Follow-ups (own items): `ai.vocal_glue_predictor` (ADR-0314), RT
-harmoniser only if owner asks after hearing (1), ML separation when
-`logic.stem_split.rest` lands.
+harmoniser only if owner asks after hearing (1), ML separation of the reference
+vocal when `ai.neural_models` G2 lands (moved up 2026-11-20: it no longer
+waits on a licence). The MVP order (harmony first, then Seat) is unchanged:
+the lead vocal is the owner's own track, only the reference needs a stem.
 
 | Slice | Agent | Diff | Risk | Tier | Sub-branch | Starts from | Files |
 |---|---|---|---|---|---|---|---|
@@ -300,7 +305,7 @@ layer (ai.vocal_glue)"; "ui: Vocal Glue window (ai.vocal_glue)".
 | Rubber Band licence | assumed GPL-compatible (already in tree); researcher confirms COPYING |
 | Render time | 2 voices < 60 s on 4 min (assumption, measured by researcher); progress + cancel |
 | Bed render cost | analysed region only (default 30 s around the densest vocal section), not the whole song |
-| Reference vocal in a mix | HPSS isolation until ML stem lands; region required |
+| Reference vocal in a mix | HPSS isolation until the G2 ML stem is installed (personal-use NC weights allowed, labelled); region required |
 | Touching other tracks | complementary cuts on at most 3 tracks, <= 3 dB, each a separate checkbox, default on |
 | Ducking | default off; proposed only if masking loss > 4 dB after EQ |
 | Neural voices / cloning | out; recorded in ADR-0313 |
