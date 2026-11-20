@@ -29,6 +29,7 @@ add_library(sonora_core STATIC
   src/plan_graph.cpp
   src/plan_exchange.cpp
   src/disk_reader.cpp
+  src/disk_reader_files.cpp
   $<TARGET_OBJECTS:sonora_core_chain_runner>
 )
 target_include_directories(sonora_core PUBLIC include)

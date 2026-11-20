@@ -17,6 +17,7 @@ add_library(sonora_control STATIC
   src/bus_order.cpp
   src/key_edges.cpp
   src/playback_controller.cpp
+  src/playback_controller_mix.cpp
   src/playback_controller_track_mix.cpp
   src/revision_kind.cpp
   src/device_binding.cpp
