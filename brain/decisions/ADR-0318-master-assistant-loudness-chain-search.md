@@ -105,8 +105,8 @@ the loudness owner for the Bounce window. In this slice it refuses with
 
 No model or dataset ships with this pass. If a target curve or a training
 set for ADR-0319 is ever derived from non-commercial (NC) material, it
-follows the licence amendment of `planning/plans/ai.neural_models.md`
-§1.2: personal use on the owner's machine only, labelled NC, never
+follows the licence amendment (PR #1075, `planning/plans/ai.neural_models.md`
+§1.2 once merged): personal use on the owner's machine only, labelled NC, never
 committed or shipped.
 
 ## Consequences
