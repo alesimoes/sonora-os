@@ -75,6 +75,7 @@
 #pragma once
 
 #include <QObject>
+#include <QTimer>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -99,7 +100,9 @@ class MixModel : public QObject {
     // bus, kNoRide (-2) for none. Its cap and readout show rideGain.
     Q_PROPERTY(int rideTrack READ rideTrack NOTIFY rideChanged)
     // rideGain is the trim's dB in a trim ride (rideTrim).
-    Q_PROPERTY(qreal rideGain READ rideGain NOTIFY rideChanged)
+    // Per step, apart from rideChanged (begin and end): only the ridden
+    // strip reads it, so a step does not wake every strip's bindings.
+    Q_PROPERTY(qreal rideGain READ rideGain NOTIFY rideGainChanged)
     Q_PROPERTY(bool rideTrim READ rideTrim NOTIFY rideChanged)
     // Per track: the trim the strip shows in a trim mode (dB, 0 elsewhere),
     // and whether that is the trim lane playing rather than the trim fader.
@@ -249,6 +252,18 @@ public:
     // The track is in Trim or Write/Trim: its fader is the trim fader.
     Q_INVOKABLE bool trimMode(int track) const;
 
+    // The wheel: a burst of notches over one control is one hold, released
+    // kWheelHoldMs after the last notch, so it commits one SetMix.
+    static constexpr int kWheelHoldMs = 250;
+    Q_INVOKABLE void wheelPan(int track, qreal dx, qreal width, bool fine);
+    Q_INVOKABLE void wheelRide(int track, qreal dy, qreal travel, bool fine);
+    // Ends a wheel hold whose last notch is kWheelHoldMs old by the clock
+    // (the timer calls this; tests move the clock and call it).
+    void wheelTick();
+    // Escape: puts a held pan or fader back to its press value, sends its
+    // Release and commits nothing. False when nothing was held.
+    bool cancelHold();
+
     // --- typed values: the readouts are fields (Return sets, Escape leaves) ---
     // False, with the reason on the status line, for text that is not one.
     Q_INVOKABLE bool setGainText(int track, const QString& text);
@@ -272,6 +287,10 @@ public:
 
 signals:
     void rideChanged();
+    void rideGainChanged();
+    // A pan is held (or let go) on `track`, `value` is what its strip shows.
+    // Carries the value so no strip re-reads the whole pan list per move.
+    void panHeld(int track, bool held, qreal value);
     void groupsChanged();
     void viewsChanged();
     void meterPointChanged();
@@ -326,6 +345,11 @@ private:
     // The same for a pan hold: false, with a Release to the touched index.
     bool panStillHolds();
     void dropPan(const std::string& why);
+    // Ends the wheel hold, if any, with the release a mouse lift would.
+    void endWheel();
+    void cancelRide();
+    // True when a wheel notch on `track` of `kind` may start or extend its hold.
+    bool wheelClaim(int track, int kind);
 
     SessionModel& session_;
     GainSender sender_;
@@ -363,6 +387,14 @@ private:
     model::Id pan_id_ = 0;
     uint64_t pan_generation_ = 0;
     float pan_value_ = 0.0f;      // the held pan's last value sent
+    float pan_from_ = 0.0f;       // the pan when the hand landed
+    bool pan_wrote_ = false;      // a move was made where a lane writes it
+    int pan_cancelled_ = kNoRide; // Escape took this track's hold; the press goes on
+    // The wheel's hold: which control, and when the last notch came.
+    int wheel_kind_ = 0;          // 0 none, 1 pan, 2 fader
+    int wheel_track_ = kNoRide;
+    uint64_t wheel_last_ns_ = 0;
+    QTimer wheel_timer_;
     uint64_t live_steps_ = 0;
     bool meter_post_ = true;
     bool show_io_ = true;

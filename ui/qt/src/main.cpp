@@ -1062,6 +1062,7 @@ int main(int argc, char** argv) {
     const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
+    model.setHoldCancel([&mixer]() { return mixer.cancelHold(); });
     // One line, for the boot-time check (ADR-0010 migration, stage 1).
     QObject::connect(&view, &QQuickWindow::frameSwapped, &view,
                      [&since_start]() {

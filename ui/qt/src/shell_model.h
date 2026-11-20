@@ -425,7 +425,16 @@ public:
     // Runs one tick now. The timer calls this; tests call it directly.
     void tick();
     // A chord from the keyboard, as the event filter hands it in.
-    void routeChord(const KeyChord& chord) { report(router_.route(chord)); }
+    void routeChord(const KeyChord& chord) {
+        // Escape under a held pan or fader puts the control back; it is not
+        // the profile's key then (the engine heard the hold, nothing is saved).
+        if (hold_cancel_ && chord.key == "escape" && chord.mods == kModNone && hold_cancel_()) {
+            return;
+        }
+        report(router_.route(chord));
+    }
+    // True when Escape ended a hold the hand had on a control.
+    void setHoldCancel(std::function<bool()> cancel) { hold_cancel_ = std::move(cancel); }
     // How long a status message stays up; a test sets it to 0 to expire one
     // at the next tick without waiting.
     void setStatusHoldNs(int64_t ns) { status_hold_ns_ = ns; }
@@ -512,6 +521,7 @@ private:
     Clock now_ns_;
     bool xkb_scan_codes_ = false;
     bool text_entry_ = false;
+    std::function<bool()> hold_cancel_;
     bool seen_focus_ = true;
     QStringList keymap_notices_;      // profile_notices_, then essentials_notices_
     QStringList profile_notices_;     // a refused profile, a choice not remembered

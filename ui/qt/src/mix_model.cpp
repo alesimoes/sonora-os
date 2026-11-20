@@ -5,6 +5,7 @@
 #include <QStringList>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <utility>
 
 #include "automation_edit.h"
@@ -20,6 +21,10 @@ MixModel::MixModel(SessionModel& session, GainSender sender, EngineTracks engine
       sender_(std::move(sender)),
       engine_tracks_(std::move(engine_tracks)),
       audible_(audible) {
+    // begin and end change what the strips show beyond the gain.
+    connect(this, &MixModel::rideChanged, this, &MixModel::rideGainChanged);
+    wheel_timer_.setSingleShot(true);
+    connect(&wheel_timer_, &QTimer::timeout, this, &MixModel::wheelTick);
     // Every change to the document reaches the windows through
     // contentChanged (SessionModel::sync), a whole new document included.
     connect(&session_, &SessionModel::contentChanged, this, &MixModel::documentChanged);
@@ -36,6 +41,9 @@ void MixModel::sessionOpened() {
 }
 
 namespace {
+
+// Closer than the readout can show is where the ride began.
+constexpr float kSameDb = 0.005f;
 
 bool is_trim(const QString& mode) {
     return mode == QLatin1String("Trim") || mode == QLatin1String("Write/Trim");
@@ -107,32 +115,6 @@ void MixModel::documentChanged() {
     if (pan_track_ != kNoRide) panStillHolds();
     // A mode or a trim lane may have changed what the strips show.
     emit trimsChanged();
-}
-
-bool MixModel::panStillHolds() {
-    if (session_.sessionGeneration() != pan_generation_) {
-        dropPan("The session was replaced while a pan was held");
-        return false;
-    }
-    if (session_.trackIndex(pan_id_) != pan_track_) {
-        dropPan("The track whose pan was held moved or is gone");
-        return false;
-    }
-    return true;
-}
-
-void MixModel::dropPan(const std::string& why) {
-    // The Touch went to an engine index; that index gets its Release, or
-    // the track stays touched and the engine keeps writing the held value.
-    const int index = pan_track_;
-    const float held = pan_value_;
-    pan_track_ = kNoRide;
-    pan_id_ = 0;
-    if (live(index)) {
-        const float value = index < session_.trackCount() ? session_.stripPan(index) : held;
-        sender_(static_cast<uint32_t>(index), api::ParamId::Pan, value, api::Gesture::Release);
-    }
-    if (!why.empty()) session_.reportEdit(false, why);
 }
 
 bool MixModel::rideStillHolds() {
@@ -302,7 +284,7 @@ void MixModel::ride(int track, qreal dy, qreal travel, bool fine) {
         session_.setGain(track, db);
     }
     // The strip under the hand shows rideGain; trims need not change per step.
-    emit rideChanged();
+    emit rideGainChanged();
 }
 
 void MixModel::endRide(int track) {
@@ -341,7 +323,8 @@ void MixModel::endRide(int track) {
         glide_from_db_ = db;
         glide_start_ns_ = nowNs();
     }
-    if (sent && !wrote) {
+    // A ride that ended where it began changes nothing to save.
+    if (sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
         std::string why;
         const bool ok = session_.controller().set_gain(track, db, why);
         session_.reportEdit(ok, why);
@@ -372,45 +355,6 @@ bool MixModel::setPanText(int track, const QString& text) {
     std::string why;
     if (!parse_pan_text(text.toStdString(), pan, why)) return session_.reportEdit(false, why);
     return session_.reportEdit(session_.controller().set_pan(track, pan, why), why);
-}
-
-void MixModel::beginPan(int track) {
-    if (!live(track) || track >= session_.trackCount()) return;
-    if (pan_track_ != kNoRide) dropPan("A second pan press arrived while one was held");
-    pan_track_ = track;
-    pan_id_ = session_.trackId(track);
-    pan_generation_ = session_.sessionGeneration();
-    pan_value_ = session_.stripPan(track);
-    sender_(static_cast<uint32_t>(track), api::ParamId::Pan, pan_value_, api::Gesture::Touch);
-}
-
-void MixModel::endPan(int track) {
-    if (pan_track_ == kNoRide || track != pan_track_ || !panStillHolds()) return;
-    pan_track_ = kNoRide;
-    pan_id_ = 0;
-    if (!live(track) || track >= session_.trackCount()) return;
-    sender_(static_cast<uint32_t>(track), api::ParamId::Pan, session_.stripPan(track),
-            api::Gesture::Release);
-}
-
-void MixModel::panDrag(int track, qreal dx, qreal width, bool fine) {
-    const qreal w = fine ? width * 10.0 : width;
-    // The step the document will take, told to the engine as a Move so a
-    // lane in Write or Touch records it; the SetMix below saves it.
-    // A step the clamp turns into none (hard over, pushed further) is no
-    // Move: a lane in Write would record the same value again.
-    // In a written ride the pan keeps its static as the gain does: the hand's
-    // value lives in pan_value_ and the document is not stepped.
-    const bool written = track == pan_track_ && pan_track_ != kNoRide && writes(track);
-    if (track == pan_track_ && pan_track_ != kNoRide && w > 0 && live(track)) {
-        const float now = written ? pan_value_ : session_.stripPan(track);
-        const float next = pan_drag(now, static_cast<float>(dx), static_cast<float>(w));
-        if (next != now) {
-            pan_value_ = next;
-            sender_(static_cast<uint32_t>(track), api::ParamId::Pan, next, api::Gesture::Move);
-        }
-    }
-    if (!written) session_.panDrag(track, dx, w);
 }
 
 uint64_t MixModel::nowNs() const {

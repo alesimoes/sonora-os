@@ -211,6 +211,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
   src/mix_vcas.cpp
   src/mix_groups.cpp
+  src/mix_hold.cpp
   src/send_model.h src/send_model.cpp
   src/pdc_text.h src/pdc_text.cpp
   src/insert_model.h src/insert_model.cpp src/insert_model_editor.cpp src/insert_model_graphs.cpp
@@ -1045,6 +1046,18 @@ target_link_libraries(test_ui_track_click PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_track_click COMMAND test_ui_track_click)
 set_tests_properties(ui_track_click PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# A held pan or fader (ui.mix_move_latency A): Touch/Move/Release only, one
+# SetMix at release, Escape, the wheel burst; then what a held move costs.
+add_executable(test_ui_mix_hold tests/test_mix_hold.cpp)
+target_link_libraries(test_ui_mix_hold PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_hold COMMAND test_ui_mix_hold)
+set_tests_properties(ui_mix_hold PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(measure_mix_move_ui tests/measure_mix_move_ui.cpp)
+target_link_libraries(measure_mix_move_ui PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_move_cost COMMAND measure_mix_move_ui)
+set_tests_properties(ui_mix_move_cost PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     RUN_SERIAL TRUE FAIL_REGULAR_EXPRESSION "Binding loop")
 
 add_executable(test_ui_mix_scroll tests/test_mix_scroll.cpp)
 target_link_libraries(test_ui_mix_scroll PRIVATE sonora_ui_qt Qt6::Test)
