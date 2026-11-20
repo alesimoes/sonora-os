@@ -157,6 +157,11 @@ std::vector<int> edit_set(Rig& r) {
     return out;
 }
 using Set = std::vector<int>;
+QVariant ints(std::initializer_list<int> v) {
+    QVariantList l;
+    for (const int i : v) l.append(i);
+    return l;
+}
 Set all_tracks() {
     Set s;
     for (int t = 0; t < kTracks; ++t) s.push_back(t);
@@ -216,9 +221,9 @@ int shared_visibility() {
     QQuickItem* editList = item(r, QStringLiteral("groupsList"));
     QQuickItem* mixList = item(r, QStringLiteral("mixGroupsList"));
     CHECK(editList != nullptr && mixList != nullptr && editList != mixList);
-    CHECK(QMetaObject::invokeMethod(editList, "showOnly", Q_ARG(QVariant, QVariantList{0, 1})));
+    CHECK(QMetaObject::invokeMethod(editList, "showOnly", Q_ARG(QVariant, ints({0, 1}))));
     CHECK(both_show(r, Set{0, 1}));
-    CHECK(QMetaObject::invokeMethod(mixList, "showOnly", Q_ARG(QVariant, QVariantList{1, 2})));
+    CHECK(QMetaObject::invokeMethod(mixList, "showOnly", Q_ARG(QVariant, ints({1, 2}))));
     CHECK(both_show(r, Set{1, 2}));
 
     // Show All, from the Edit window's Track menu command.
@@ -227,10 +232,10 @@ int shared_visibility() {
     CHECK(both_show(r, all_tracks()));
 
     // The Mix list's eye hides the members in both windows.
-    CHECK(QMetaObject::invokeMethod(mixList, "setHidden", Q_ARG(QVariant, QVariantList{0, 1}),
+    CHECK(QMetaObject::invokeMethod(mixList, "setHidden", Q_ARG(QVariant, ints({0, 1})),
                                     Q_ARG(QVariant, true)));
     CHECK(both_show(r, Set{2, 3, 4, 5, 6, 7, 8, 9}));
-    CHECK(QMetaObject::invokeMethod(editList, "setHidden", Q_ARG(QVariant, QVariantList{0, 1}),
+    CHECK(QMetaObject::invokeMethod(editList, "setHidden", Q_ARG(QVariant, ints({0, 1})),
                                     Q_ARG(QVariant, false)));
     CHECK(both_show(r, all_tracks()));
     std::printf("  hide, show only, show all, groups list: ok\n");

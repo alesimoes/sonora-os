@@ -724,85 +724,10 @@ Rectangle {
         z: 27
         onClicked: stripsPopup.visible = false
     }
-    Rectangle {
+    StripsPopup {
         id: stripsPopup
-        objectName: "stripsPopup"
-        visible: false
-        z: 28
-        width: 200
-        height: Math.min(mix.height - 40, popupColumn.implicitHeight + 2 * Theme.space1)
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        function toggle() {
-            const p = stripsButton.mapToItem(mix, 0, stripsButton.height)
-            x = Math.max(Theme.space2, Math.min(p.x, mix.width - width - Theme.space2))
-            y = p.y + 2
-            visible = !visible
-        }
-        readonly property var rows: {
-            const out = []
-            const names = mix.session.trackNames
-            for (let i = 0; i < names.length; ++i) out.push({ key: "t" + i, label: names[i], kind: "t" })
-            const aux = mix.sends !== null ? mix.sends.auxes : []
-            for (let a = 0; a < aux.length; ++a) {
-                if (aux[a].implicit !== true) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
-            }
-            for (let v = 0; v < mix.vcaList.length; ++v) out.push({ key: "v" + v, label: mix.vcaList[v].name, kind: "v" })
-            return out
-        }
-        Flickable {
-            anchors { fill: parent; margins: Theme.space1 }
-            clip: true
-            contentHeight: popupColumn.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: popupColumn
-                width: parent.width
-                spacing: 2
-                Repeater {
-                    model: [{ k: "t", label: "All audio" }, { k: "a", label: "All aux buses" }, { k: "v", label: "All VCAs" }]
-                    SButton {
-                        required property var modelData
-                        objectName: "stripsKind_" + modelData.k
-                        width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
-                        alignLeft: true
-                        text: modelData.label
-                        readonly property bool allHidden: {
-                            const mine = stripsPopup.rows.filter(r => r.kind === modelData.k)
-                            return mine.length > 0 && mine.every(r => mix.isHidden(r.key))
-                        }
-                        active: allHidden
-                        onClicked: mix.setKindHidden(modelData.k, !allHidden)
-                    }
-                }
-                SButton {
-                    objectName: "stripsShowAll"
-                    width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
-                    text: "Show all"
-                    available: mix.hiddenCount > 0
-                    onClicked: mix.showAll()
-                }
-                Repeater {
-                    model: stripsPopup.rows
-                    SButton {
-                        required property var modelData
-                        objectName: "stripsRow_" + modelData.key
-                        width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
-                        alignLeft: true
-                        text: (mix.isHidden(modelData.key) ? "Hidden  " : "Shown   ") + modelData.label
-                        active: mix.isHidden(modelData.key)
-                        activeColour: Theme.caution
-                        onClicked: mix.setStripHidden(modelData.key, !mix.isHidden(modelData.key))
-                    }
-                }
-                Text {
-                    text: "Master is always shown"
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-                }
-            }
-        }
+        host: mix
+        opener: stripsButton
     }
 
     // --- the slot menu: right-click on a slot ---------------------------------
