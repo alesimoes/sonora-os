@@ -40,6 +40,12 @@ struct Encoder {
         v.set("marker", id_value(o.marker));
         return v;
     }
+    Value operator()(const RelinkSource& o) const {
+        Value v = with_kind("RelinkSource");
+        v.set("source", id_value(o.source));
+        v.set("path", Value::string(o.path));
+        return v;
+    }
 };
 
 }  // namespace
@@ -78,6 +84,13 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, SessionOp& out,
         RemoveMarker o;
         if (!rd.keys(v, "", {"op", "marker"}) || !rd.id(v, "", "marker", o.marker)) return false;
         out = o;
+    } else if (kind == "RelinkSource") {
+        RelinkSource o;
+        if (!rd.keys(v, "", {"op", "source", "path"}) || !rd.id(v, "", "source", o.source) ||
+            !rd.text(v, "", "path", o.path)) {
+            return false;
+        }
+        out = std::move(o);
     } else {
         known = false;
         return false;

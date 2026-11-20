@@ -11,6 +11,7 @@ add_library(sonora_api STATIC
   src/audio_device.cpp
   src/device_set_wire.cpp
   src/loop_preview.cpp
+  src/missing_media_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -152,3 +153,9 @@ add_test(NAME api_device_set COMMAND test_api_device_set)
 add_executable(test_api_device_set_extras tests/test_device_set_extras.cpp)
 target_link_libraries(test_api_device_set_extras PRIVATE sonora_api)
 add_test(NAME api_device_set_extras COMMAND test_api_device_set_extras)
+
+# Missing media (ADR-0301, protocol 104): the standing MissingMedia event's
+# round trip and refusals, and the fake's set and its RelinkSource.
+add_executable(test_api_missing_media tests/test_missing_media_wire.cpp)
+target_link_libraries(test_api_missing_media PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_missing_media COMMAND test_api_missing_media)

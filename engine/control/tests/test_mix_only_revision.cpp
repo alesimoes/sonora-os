@@ -61,7 +61,7 @@ int test_allow_list_table() {
     const std::vector<std::pair<Row, bool>> rows = {
         ROW(AddSource, false), ROW(SetMonitorBus, false), ROW(SetSettings, false),
         ROW(AddMarker, false), ROW(MoveMarker, false), ROW(RemoveMarker, false),
-        ROW(AddTrack, false), ROW(RemoveTrack, false), ROW(DuplicateTrack, false),
+        ROW(RelinkSource, false), ROW(AddTrack, false), ROW(RemoveTrack, false), ROW(DuplicateTrack, false),
         ROW(SetTrackName, false), ROW(SetTrackColour, false), ROW(ReorderTracks, false),
         ROW(PlaceRegion, false), ROW(RecordTake, false), ROW(RecordLoopTake, false),
         ROW(MoveRegion, false), ROW(TrimRegion, false), ROW(SplitRegion, false),

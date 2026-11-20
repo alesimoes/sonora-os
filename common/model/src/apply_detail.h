@@ -114,6 +114,7 @@ public:
     bool operator()(const SetMix& op);
     bool operator()(const SetMonitorBus& op);
     bool operator()(const SetSettings& op);
+    bool operator()(const RelinkSource& op);
 
     // --- undoable ---
 

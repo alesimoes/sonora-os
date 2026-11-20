@@ -4,6 +4,8 @@
 // sources, the monitor bus, the session settings and markers.
 #include "apply_detail.h"
 
+#include <algorithm>
+
 namespace sonora::model::apply_detail {
 
 bool Applier::operator()(const AddSource& op) {
@@ -92,6 +94,25 @@ bool Applier::operator()(const RemoveMarker& op) {
         }
         return fail("marker " + str(op.marker) + " does not exist");
     });
+}
+
+bool Applier::operator()(const RelinkSource& op) {
+    const std::vector<Source>& sources = before_.sources->sources;
+    const auto it = std::find_if(sources.begin(), sources.end(),
+                                 [&](const Source& s) { return s.id == op.source; });
+    if (it == sources.end()) return fail("source " + str(op.source) + " does not exist");
+    after_ = before_;
+    if (it->path == op.path) return true;
+    Source moved = *it;
+    moved.path = op.path;
+    const std::string why = detail::source_problem(moved);
+    if (!why.empty()) return fail("source " + str(op.source) + ": " + why);
+    const std::string taken = path_taken(op.path);
+    if (!taken.empty()) return fail("source " + str(op.source) + ": " + taken);
+    auto pool = std::make_shared<SourcePool>(*before_.sources);
+    pool->sources[static_cast<std::size_t>(it - sources.begin())] = std::move(moved);
+    after_.sources = std::move(pool);
+    return true;
 }
 
 }  // namespace sonora::model::apply_detail

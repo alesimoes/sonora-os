@@ -335,7 +335,13 @@ namespace sonora::api {
 //   api/device_set.h. A 101 engine never writes them; with both lists empty
 //   the text is 101's byte for byte. Runtime only: no state layout, session
 //   or window format change. A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 102;
+// 104 (ADR-0301, missing media; reserved by the coordinator, 103 is another
+//   branch's): EventKind::MissingMedia (16), which an older decoder refuses
+//   as an unknown kind (api/missing_media.h), and the operation
+//   RelinkSource, which an older op codec refuses as an unknown kind. No
+//   state layout, session or window format change. A peer of another
+//   version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 104;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -684,6 +690,12 @@ enum class EventKind : uint32_t {
     // flags 0, `text` encode_device_set() (api/device_set.h). One stands
     // from the engine's start; a client that attaches later is sent it.
     DeviceSet = 15,
+    // Audio sources the engine cannot open, whose clips play silence
+    // (api/missing_media.h, ADR-0301, protocol 104): `text`
+    // encode_missing_media(), `frame` how many in all, flags 0. A standing
+    // set, replaced whole when it changes; empty clears it. A client that
+    // attaches later is sent the set that stands.
+    MissingMedia = 16,
 };
 
 // EngineEvent::flags of a Consolidate.

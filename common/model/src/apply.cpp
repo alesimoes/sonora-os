@@ -74,7 +74,7 @@ namespace {
 
 // Mix, plug-in values, sources and settings are outside edit undo.
 bool leaf_is_undoable(MemberRef m) {
-    return !(m.holds<AddSource>() || m.holds<SetMix>() || m.holds<SetMonitorBus>() ||
+    return !(m.holds<AddSource>() || m.holds<RelinkSource>() || m.holds<SetMix>() || m.holds<SetMonitorBus>() ||
              m.holds<SetSettings>() || m.holds<SetInsertBypass>() ||
              m.holds<SetInsertParams>() || m.holds<SetInsertState>() ||
              m.holds<AddMidiSource>() || m.holds<SetMidiRouting>() ||

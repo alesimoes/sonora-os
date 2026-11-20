@@ -59,6 +59,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "sonora/api/bounce.h"
@@ -67,6 +68,7 @@
 #include "sonora/api/engine_rate.h"
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/ltc_sync.h"
+#include "sonora/api/missing_media.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/render.h"
@@ -84,6 +86,7 @@ struct ReplicationUpdate;
 struct EditState;
 struct Snapshot;
 class MemberRef;
+class Operation;
 using Id = std::uint64_t;
 }
 
@@ -339,6 +342,16 @@ public:
     void finish_loop_preview();
     // The preview sounding now; empty when none.
     const std::string& loop_preview_playing() const { return loop_preview_; }
+    // Missing media (ADR-0301): the standing set, posted now and sent to a
+    // client that attaches later while it is not empty; an empty set clears
+    // it. The fake opens no file, so a test says what is missing.
+    void set_missing(const MissingMedia& missing);
+    const MissingMedia& missing() const { return missing_; }
+    // Every RelinkSource the fake applied, in order: source id and path.
+    // Refused while a take records, with missing_media_relink_recording().
+    const std::vector<std::pair<model::Id, std::string>>& relink_log() const {
+        return relink_log_;
+    }
     // The engine's own document, read-only: what a test checks a mix field
     // the state block does not carry (solo, solo safe) against, rather than
     // the interface's replica of it.
@@ -614,6 +627,12 @@ private:
     // stopped. The event stands from connect().
     LtcSyncReport ltc_;
     bool ltc_command(const CommandRequest& r, std::string& why);
+    // Missing media (fake_engine_missing.cpp, ADR-0301).
+    MissingMedia missing_;
+    std::vector<std::pair<model::Id, std::string>> relink_log_;
+    void replay_missing();
+    std::string relink_refusal(const model::MemberRef& member) const;
+    void note_relinks(const model::Operation& op);
 };
 
 }  // namespace sonora::api::testing

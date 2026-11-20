@@ -961,6 +961,9 @@ private:
     std::unique_ptr<DeviceSetControl> device_set_;
     std::string device_set_event_;
     void install_device_set();
+
+    // The standing MissingMedia set as sent (ADR-0301); empty when none.
+    std::string missing_media_;
 };
 
 }  // namespace sonora

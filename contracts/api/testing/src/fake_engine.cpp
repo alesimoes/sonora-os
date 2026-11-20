@@ -580,6 +580,7 @@ bool FakeEngine::connect(std::string& error) {
     if (!folder_.empty()) announce_folder();
     announce_latency();
     post_event(ltc_sync_event(ltc_));
+    replay_missing();
     if (!bounce_event_.empty()) queue(outbound_, bounce_event_);
     if (!consolidate_event_.empty()) queue(outbound_, consolidate_event_);
     if (!render_event_.empty()) queue(outbound_, render_event_);
@@ -1744,6 +1745,9 @@ void FakeEngine::handle(const std::string& bytes) {
                             at.settings.transport, set->settings.transport);
                         if (!refusal.empty()) return refusal;
                     }
+                    if (std::string refusal = relink_refusal(member); !refusal.empty()) {
+                        return refusal;
+                    }
                     if (std::string refusal = structure_refusal(at, member); !refusal.empty()) {
                         return refusal;
                     }
@@ -1755,6 +1759,7 @@ void FakeEngine::handle(const std::string& bytes) {
                     return insert_refusal(at, cfg_.plugins, member);
                 };
                 ok = document_->apply(op, u, why, check);
+                if (ok) note_relinks(op);
                 break;
             }
             case ModelAction::Undo:

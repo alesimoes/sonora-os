@@ -301,6 +301,12 @@
   "op": "RemoveMarker",
   "marker": 20
 }
+=== RelinkSource 79
+{
+  "op": "RelinkSource",
+  "source": 1,
+  "path": "Audio Files/Kick_01.wav"
+}
 === SetTrackName 62
 {
   "op": "SetTrackName",
