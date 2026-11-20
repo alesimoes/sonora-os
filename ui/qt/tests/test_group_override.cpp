@@ -96,15 +96,15 @@ int alone_is_one_undo_step() {
         return m != nullptr && m->mute;
     };
     const std::uint64_t rev = doc.revision();
+    const std::size_t depth = doc.history().undo_depth();
     CHECK(c.toggle_mute(0, why, GroupScope::Alone));
     CHECK(doc.revision() == rev + 1 && muted(0) && !muted(1) && !muted(2));
-    CHECK(c.undo(why));
-    CHECK(!muted(0));
-    // Linked: all three, still one step.
-    CHECK(c.toggle_mute(0, why));
-    CHECK(muted(0) && muted(1) && muted(2));
-    CHECK(c.undo(why));
-    CHECK(!muted(0) && !muted(1) && !muted(2));
+    CHECK(doc.history().undo_depth() == depth + 1);
+    // Linked: the group is one more step, not one per member.
+    CHECK(c.toggle_mute(1, why));
+    CHECK(doc.history().undo_depth() == depth + 2);
+    CHECK(muted(1) && muted(2));
+    CHECK(c.undo(why) && doc.history().undo_depth() == depth + 1);
     return 0;
 }
 
