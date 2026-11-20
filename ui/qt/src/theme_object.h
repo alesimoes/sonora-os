@@ -38,6 +38,9 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor automationTrim READ automationTrim CONSTANT)
     Q_PROPERTY(QColor input READ input CONSTANT)
     Q_PROPERTY(QColor caution READ caution CONSTANT)
+    Q_PROPERTY(QColor toneWithin READ toneWithin CONSTANT)
+    Q_PROPERTY(QColor toneClose READ toneClose CONSTANT)
+    Q_PROPERTY(QColor toneBeyond READ toneBeyond CONSTANT)
     Q_PROPERTY(QColor kindAudio READ kindAudio CONSTANT)
     Q_PROPERTY(QColor kindAux READ kindAux CONSTANT)
     Q_PROPERTY(QColor kindBus READ kindBus CONSTANT)
@@ -135,6 +138,9 @@ public:
     QColor automationTrim() const { return QColor::fromRgba(theme::kAutomationTrim); }
     QColor input() const { return QColor::fromRgba(theme::kInput); }
     QColor caution() const { return QColor::fromRgba(theme::kCaution); }
+    QColor toneWithin() const { return QColor::fromRgba(theme::kToneWithin); }
+    QColor toneClose() const { return QColor::fromRgba(theme::kToneClose); }
+    QColor toneBeyond() const { return QColor::fromRgba(theme::kToneBeyond); }
     QColor alarm() const { return QColor::fromRgba(theme::kAlarm); }
     QColor alarmSurface() const { return QColor::fromRgba(theme::kAlarmSurface); }
     QColor playhead() const { return QColor::fromRgba(theme::kPlayhead); }

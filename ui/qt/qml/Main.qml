@@ -25,6 +25,9 @@ Rectangle {
     // Split into stems (ADR-0223); null where it is not wired, and then the
     // playlist menu does not offer it.
     property var stemSplit: null
+    // The Tone Match window's controller (ADR-0309); null where it is not
+    // wired, and then the insert menu does not open it.
+    property var toneMatch: null
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
@@ -113,6 +116,7 @@ Rectangle {
             io: root.io
             mixer: root.mixer
             loudness: root.loudness
+            onToneMatchRequested: (track) => { if (toneMatchLoader.item) toneMatchLoader.item.show(track) }
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -1644,6 +1648,19 @@ Rectangle {
         sourceComponent: StemSplitDialog {
             shell: root.shell
             controller: root.stemSplit
+        }
+    }
+
+    // --- Tone Match (ADR-0309) ---------------------------------------------------
+    Loader {
+        id: toneMatchLoader
+        objectName: "toneMatchLoader"
+        anchors.fill: parent
+        z: 12
+        active: root.toneMatch !== null
+        sourceComponent: ToneMatchWindow {
+            controller: root.toneMatch
+            onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
         }
     }
 

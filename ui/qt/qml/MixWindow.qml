@@ -43,6 +43,8 @@ Rectangle {
     property LoudnessModel loudness: null
     // A group chip on a strip: select its members, or open its menu.
     signal groupClicked(int group)
+    // "Tone Match..." in a track's insert menu (ADR-0309): the display track.
+    signal toneMatchRequested(int track)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
@@ -772,6 +774,7 @@ Rectangle {
                     { label: slotMenu.info.active ? "Make inactive" : "Make active", act: "active", show: true },
                     { label: "Retry the chain", act: "retry", show: slotMenu.info.faulted === true },
                     { label: "Replace plugin", act: "replace", show: true },
+                    { label: "Tone Match...", act: "tonematch", show: slotMenu.track < mix.session.trackCount },
                     { label: "Remove", act: "remove", show: true }
                 ]
                 SButton {
@@ -792,6 +795,7 @@ Rectangle {
                         case "active": mix.inserts.setActive(t, s, !slotMenu.info.active); break
                         case "retry": mix.shell.invoke("plugin.retry", t); break
                         case "replace": mix.inserts.openBrowser(t, s); break
+                        case "tonematch": mix.toneMatchRequested(t); break
                         case "remove": mix.inserts.remove(t, s); break
                         }
                     }
