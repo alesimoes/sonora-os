@@ -19,6 +19,7 @@
 //                                           hang, sleep, garbage, liar (a
 //                                           state of another plugin), term
 //                                           (ends by SIGTERM), blocked)
+//   listunreadable bundles|plugins          (that --list answers, then removes its output file)
 // behaviours: ok, refuse, crash, hang, sleep (then ok after `ms`), unreadable
 // (answers, exits 0, and removes the file its answer went to, so the engine
 // cannot read it back, as when the engine has no descriptor left), wine (a
@@ -78,6 +79,9 @@ struct World {
     bool wineboot_late = false;
     uint32_t wineserver_ms = 0;
     bool wineserver_creates = true;
+    // "bundles" or "plugins": that --list answers, exits 0 and removes the
+    // file the answer went to.
+    std::string list_unreadable;
 };
 
 std::string prefix_marker() {
@@ -116,6 +120,8 @@ World read_world() {
             std::getline(in, reason);
             while (!reason.empty() && reason.front() == ' ') reason.erase(0, 1);
             w.listfail.emplace_back(b, reason);
+        } else if (kind == "listunreadable") {
+            in >> w.list_unreadable;
         } else if (kind == "bridged") {
             std::string b;
             in >> b;
@@ -159,6 +165,15 @@ void log_run(int argc, char** argv) {
         std::fputs(line.c_str(), f);
         std::fclose(f);
     }
+}
+
+// What an engine with no descriptor left sees: the answer was written, and
+// the file it went to cannot be opened.
+void unlink_stdout() {
+    std::fflush(stdout);
+    char path[4096] = {};
+    const ssize_t n = ::readlink("/proc/self/fd/1", path, sizeof(path) - 1);
+    if (n > 0) ::unlink(path);
 }
 
 std::string esc(const std::string& s) {
@@ -286,6 +301,7 @@ int main(int argc, char** argv) {
                 if (!only_given || given.count(b))
                     std::printf("{\"bundle\":\"%s\",\"format\":\"vst3\",\"usable\":false,\"reason\":\"%s\"}\n",
                                 esc(b).c_str(), esc(why).c_str());
+        if (w.list_unreadable == (bundles_only ? "bundles" : "plugins")) unlink_stdout();
         return 0;
     }
     if (probe.empty()) return 2;
@@ -346,10 +362,7 @@ int main(int argc, char** argv) {
     r.replicas = r.audio_in == channels ? 1 : channels;
     std::printf("%s\n", pr::encode(r).c_str());
     if (found->behaviour == "unreadable") {
-        std::fflush(stdout);
-        char path[4096] = {};
-        const ssize_t n = ::readlink("/proc/self/fd/1", path, sizeof(path) - 1);
-        if (n > 0) ::unlink(path);
+        unlink_stdout();
     }
     return 0;
 }

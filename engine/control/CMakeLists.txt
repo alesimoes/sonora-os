@@ -30,6 +30,8 @@ add_library(sonora_control STATIC
   src/plugin_hosting_state.cpp
   src/plugin_insert_counts.cpp
   src/plugin_scanner.cpp
+  src/plugin_scan_files.cpp
+  src/descriptor_hints.cpp
   src/plugin_catalog_cache.cpp
   src/plugin_block_list.cpp
   src/factory_preset_reader.cpp
@@ -44,6 +46,7 @@ add_library(sonora_control STATIC
   src/rate_switch_commands.cpp
   src/stereo_commands.cpp
   src/plugin_graph_commands.cpp
+  src/plugin_retry_command.cpp
   src/plugin_graphs.cpp
   src/switchable_backend.cpp
   src/output_names.cpp
@@ -366,6 +369,14 @@ if(UNIX)
   # where it flaked beside the other tests (2026-11-07).
   set_tests_properties(plugin_scanner PROPERTIES RUN_SERIAL TRUE)
   set_property(TEST plugin_scanner APPEND PROPERTY LABELS timing)
+  # What a failed read of a child's answer is, and a cache that recorded one
+  # as a plug-in's fault (2026-11-19); plugin.retry's forget.
+  add_executable(test_plugin_scan_stale tests/test_plugin_scan_stale.cpp)
+  target_link_libraries(test_plugin_scan_stale PRIVATE sonora_control Threads::Threads)
+  add_dependencies(test_plugin_scan_stale fake_plugin_host)
+  add_test(NAME plugin_scanner_stale COMMAND test_plugin_scan_stale --host $<TARGET_FILE:fake_plugin_host>)
+  set_tests_properties(plugin_scanner_stale PROPERTIES RUN_SERIAL TRUE)
+  set_property(TEST plugin_scanner_stale APPEND PROPERTY LABELS timing)
   # The catalog through the control server: item 6's resolution, the
   # catalog sent, plugin.rescan refused during a take.
   # native.editors: the descriptor hints of a Sonora bundle into the catalog,

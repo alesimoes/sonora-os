@@ -178,6 +178,10 @@ public:
     const std::shared_ptr<const Catalog>& catalog() const { return catalog_; }
     // A chain-start probe (PluginHosting): ahead of the scan.
     void probe(const std::string& host_id, uint16_t channels);
+    // plugin.retry: the scan's record of one plug-in at one channel count is
+    // forgotten (the operator's own block is not), so the next probe of it
+    // runs. The catalog stops having it at the worker's next publish.
+    void forget(const std::string& host_id, uint16_t channels);
     // plugin.rescan: the same walk, and blocked plugins probed again. A
     // request while a scan runs joins it.
     void rescan();
@@ -217,6 +221,7 @@ private:
     // The control thread's own.
     std::shared_ptr<const Catalog> catalog_;
     std::vector<Key> want_probes_;
+    std::vector<Key> want_forgets_;
     std::set<Key> asked_;
     bool want_rescan_ = false;
     struct BlockChange {
@@ -230,6 +235,7 @@ private:
     // Under exchange_mu_.
     std::mutex exchange_mu_;
     std::vector<Key> in_probes_;
+    std::vector<Key> in_forgets_;
     bool in_rescan_ = false;
     std::vector<BlockChange> in_blocks_;
     // Not under the lock: a lost try_lock still delivers it.

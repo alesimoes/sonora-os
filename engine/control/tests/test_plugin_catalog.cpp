@@ -176,6 +176,8 @@ void test_resolution() {
     Client c(engine);
     const auto& names = engine.hello().implemented_commands;
     check(std::find(names.begin(), names.end(), "plugin.rescan") != names.end(), "plugin.rescan is announced");
+    check(std::find(names.begin(), names.end(), "plugin.retry") != names.end(),
+          "plugin.retry is announced, so the panel's Retry is not greyed");
     check(c.until([&] { return c.replica.synced() && !c.in.catalogs.empty(); }), "a catalog after the Snapshot");
     const model::Id track = c.replica.current().edit->tracks.at(0)->id;
 

@@ -810,6 +810,8 @@ private:
     void install_rate_commands();
     // plugin.graph.watch and .unwatch (plugin_graph_commands.cpp, ADR-0272).
     void install_graph_commands();
+    // plugin.retry (plugin_retry_command.cpp, ADR-0012 section 5.3).
+    void install_retry_command();
     // track.combine_stereo and track.split_mono (stereo_commands.cpp,
     // ADR-0279): the planner's Compound applied as one undo step through
     // the same member checks as a client's edit; a refusal is a held Notice.
