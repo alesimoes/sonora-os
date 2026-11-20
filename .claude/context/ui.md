@@ -37,3 +37,4 @@ Local CI context: `sonora-ui`. Agent: ui-engineer (look: visual-designer).
 - The one top bar is `CompactToolbar.qml` (ADR-0250, 36 px / 14 px folded): new buttons are `ToolIconButton`
   over an SVG in `ui/qt/icons` (the CMake glob picks it up). Alarms stay in the bar, never only in
   `ToolbarOverflow`. Test: `ui_compact_toolbar`.
+- Insert panel (ADR-0304): a cell never has a constant height (`InsertParamCell` takes it from its content); a choice is segments or a drop-down by `choose_choice_style` in C++, never a wrapped button grid. Test: `ui_insert_panel_layout` (add a catalog shape there for a new control kind).
