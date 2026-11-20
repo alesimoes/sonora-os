@@ -54,6 +54,10 @@
    on a USB stick is measured (plan section 4, unverified).
 5. **Old clients.** A Load without the prefix behaves exactly as before; the
    engine answers DiscardAutosave NotImplemented until its slice lands.
+   *Update (engine slice, `engine/control/src/session_restore.cpp`,
+   `autosave_rotation.cpp`):* DiscardAutosave, the restore Load, the
+   rotated copies and a last autosave at clean stop or last detach are
+   built; the slice is in session-format.md "Autosave", "As built".
 6. **Fake.** `FakeEngine::set_autosave(file, bytes, saved_at_ms)` scripts
    the pair; a restore Load opens those bytes and replies the time;
    DiscardAutosave opens the Load's file bytes again.
