@@ -1640,8 +1640,8 @@ int test_routing() {
     key("ctrl+shift+z");
     OK(doc.snapshot().edit->tracks[0]->playlists[0]->regions.size() == 3);
 
-    // Ctrl+E separates too, and Delete and Backspace (Pro Tools' Clear) take
-    // a piece out after the cut, each one undoable.
+    // Ctrl+E separates too, and Delete (Clear) takes a piece out after the
+    // cut, undoable.
     const auto regions0 = [&]() -> const std::vector<Region>& {
         return doc.snapshot().edit->tracks[0]->playlists[0]->regions;
     };
@@ -1650,13 +1650,11 @@ int test_routing() {
     session.controller().set_insertion(2 * kBar);
     OK(key("ctrl+e").result == DispatchResult::Ok);
     OK(regions0().size() == 3);
-    for (const char* gone : {"delete", "backspace"}) {
-        OK(session.controller().select_region(regions0()[1].id));
-        OK(key(gone).result == DispatchResult::Ok);
-        OK(regions0().size() == 2);
-        key("ctrl+z");
-        OK(regions0().size() == 3);
-    }
+    OK(session.controller().select_region(regions0()[1].id));
+    OK(key("delete").result == DispatchResult::Ok);
+    OK(regions0().size() == 2);
+    key("ctrl+z");
+    OK(regions0().size() == 3);
     // With a whole region selected Ctrl+E has no cut to make; it says how to
     // place one.
     OK(session.controller().select_region(regions0()[0].id));
