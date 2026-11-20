@@ -57,17 +57,42 @@ Item {
     Rectangle {
         id: panel
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: Theme.space3 }
-        width: Math.min(456, parent.width - 2 * Theme.space6)
+        // Dragged by its left edge, remembered, never wider than the window leaves.
+        width: Math.min(panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth,
+                        parent.width - 2 * Theme.space6)
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
         MouseArea { anchors.fill: parent }  // a click inside does not close it
 
-        // A soft edge toward the mixer.
-        Rectangle {
+        // The edge toward the mixer: a soft shadow, and the handle that sets
+        // the panel's width (ADR-0304).
+        Item {
+            id: edge
+            objectName: "insertPanelResize"
             anchors { right: parent.left; top: parent.top; bottom: parent.bottom }
-            width: 3
-            color: Theme.shadow
+            width: 10
+            Rectangle {
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                width: 3
+                color: grab.containsMouse || grab.pressed ? Theme.accent : Theme.shadow
+            }
+            MouseArea {
+                id: grab
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.SizeHorCursor
+                property real startX: 0
+                property real startWidth: 0
+                onPressed: (m) => {
+                    startX = mapToItem(panelRoot, m.x, 0).x
+                    startWidth = panel.width
+                }
+                onPositionChanged: (m) => {
+                    if (pressed && panelRoot.inserts !== null)
+                        panelRoot.inserts.setPanelWidth(Math.round(startWidth + startX - mapToItem(panelRoot, m.x, 0).x))
+                }
+            }
         }
 
         Column {
@@ -208,6 +233,7 @@ Item {
 
         Flickable {
             id: flick
+            objectName: "insertPanelFlick"
             anchors { left: parent.left; right: parent.right; top: rule.bottom; bottom: parent.bottom
                       margins: Theme.space4; topMargin: Theme.space3 }
             clip: true
@@ -246,8 +272,8 @@ Item {
                     Repeater {
                         model: panelRoot.inserts !== null ? panelRoot.inserts.panelSections : []
                         InsertParamSection {
-                            required property var modelData
                             inserts: panelRoot.inserts
+                            popupParent: panel
                             width: params.width
                         }
                     }

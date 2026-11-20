@@ -381,6 +381,7 @@ void InsertModel::refreshPanel() {
     }
     const SlotView v = ctl_.slot(panel_track_, panel_slot_);
     const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
+    panel_kind_ = p != nullptr ? q(p->id) : QString();
 
     QString title = q(v.name);
     QString subtitle = QStringLiteral("%1 · Insert %2")
@@ -454,6 +455,7 @@ void InsertModel::refreshPanel() {
             }
             int steps = 0;
             QStringList labels;
+            std::vector<std::string> label_text;
             if (step >= 0) {
                 steps = static_cast<int>(each.steps >= 2 ? each.steps : 2);
                 // A knob shows its step's text as its value; only a row
@@ -461,7 +463,8 @@ void InsertModel::refreshPanel() {
                 for (int i = 0; (control_text == QLatin1String("toggle") || control_text == QLatin1String("choices")) &&
                                 i < steps;
                      ++i) {
-                    labels << q(param_text(*p, each, param_step_value(each, i)));
+                    label_text.push_back(param_text(*p, each, param_step_value(each, i)));
+                    labels << q(label_text.back());
                 }
             }
             QVariantMap m;
@@ -470,6 +473,8 @@ void InsertModel::refreshPanel() {
             m.insert(QStringLiteral("control"), control_text);
             m.insert(QStringLiteral("steps"), steps);
             m.insert(QStringLiteral("labels"), labels);
+            m.insert(QStringLiteral("choiceStyle"),
+                     QString::fromLatin1(choice_style_name(choose_choice_style(label_text, steps))));
             m.insert(QStringLiteral("origin"), param_origin(each));
             m.insert(QStringLiteral("defaultPosition"), param_position(each, each.default_value));
             m.insert(QStringLiteral("section"), q(each.section));
