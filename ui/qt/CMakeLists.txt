@@ -539,6 +539,11 @@ add_executable(test_ui_edit_multitrack tests/test_edit_multitrack.cpp)
 target_link_libraries(test_ui_edit_multitrack PRIVATE sonora_ui_session)
 add_test(NAME ui_edit_multitrack COMMAND test_ui_edit_multitrack)
 
+# F and D/G when the selection or the insertion point reaches past the audio.
+add_executable(test_ui_edit_fade_past_end tests/test_edit_fade_past_end.cpp)
+target_link_libraries(test_ui_edit_fade_past_end PRIVATE sonora_ui_session)
+add_test(NAME ui_edit_fade_past_end COMMAND test_ui_edit_fade_past_end)
+
 add_executable(test_ui_clip_gain tests/test_clip_gain.cpp)
 target_link_libraries(test_ui_clip_gain PRIVATE sonora_ui_session Qt6::Test)
 target_compile_definitions(test_ui_clip_gain PRIVATE
