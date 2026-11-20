@@ -442,7 +442,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "session.consolidate", "session.consolidate_cancel",
         "sample.edit", "plugin.editor.open", "plugin.editor.close",
         "audio.device.list", "audio.device.select", "sync.ltc.set",
-        "plugin.graph.watch", "plugin.graph.unwatch",
+        "plugin.graph.watch", "plugin.graph.unwatch", "plugin.retry",
     };
     return ids;
 }
