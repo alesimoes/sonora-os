@@ -17,37 +17,39 @@ Item {
     property bool hasData: false
     default property alias content: holder.data
 
+    // Stacked by hand, not by a Column: a positioner sizes itself on the next
+    // frame, and a frame that has just got data must already have its height.
     visible: hasData
-    height: visible ? column.implicitHeight : 0
+    height: visible ? titleText.height + holder.height + axesText.height + 2 * spacing : 0
     implicitWidth: holder.childrenRect.width
+    readonly property int spacing: 2
 
     Accessible.role: Accessible.Grouping
     Accessible.name: title + ", x: " + xAxis + ", y: " + yAxis
 
-    Column {
-        id: column
+    Text {
+        id: titleText
+        objectName: "graphTitle"
         width: parent.width
-        spacing: 2
-        Text {
-            objectName: "graphTitle"
-            width: parent.width
-            elide: Text.ElideRight
-            text: frame.title
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.Bold; letterSpacing: 0.6 }
-        }
-        Item {
-            id: holder
-            width: parent.width
-            height: childrenRect.height
-        }
-        Text {
-            objectName: "graphAxes"
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "x: " + frame.xAxis + "   y: " + frame.yAxis + (frame.note.length > 0 ? "   " + frame.note : "")
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-        }
+        elide: Text.ElideRight
+        text: frame.title
+        color: Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.Bold; letterSpacing: 0.6 }
+    }
+    Item {
+        id: holder
+        y: titleText.height + frame.spacing
+        width: parent.width
+        height: childrenRect.height
+    }
+    Text {
+        id: axesText
+        objectName: "graphAxes"
+        y: holder.y + holder.height + frame.spacing
+        width: parent.width
+        wrapMode: Text.Wrap
+        text: "x: " + frame.xAxis + "   y: " + frame.yAxis + (frame.note.length > 0 ? "   " + frame.note : "")
+        color: Theme.textTertiary
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
     }
 }
