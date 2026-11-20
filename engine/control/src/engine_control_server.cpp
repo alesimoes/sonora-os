@@ -788,6 +788,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_ltc_sync();
     install_device_set();
     install_graph_commands();
+    install_retry_command();
     install_stereo_commands();
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {

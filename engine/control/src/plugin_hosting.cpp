@@ -790,6 +790,29 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
     recompute_faults(doc);
 }
 
+bool PluginHosting::retry(const model::Snapshot& doc, std::size_t strip, std::string& why) {
+    const auto all = strips(doc);
+    const auto chain = strip < all.size() ? chains_.find(all[strip]->id) : chains_.end();
+    if (chain == chains_.end()) {
+        why = "this track has no plug-in chain to start again";
+        return false;
+    }
+    const model::TrackEdit& t = *all[strip];
+    Chain& c = *chain->second;
+    for (const model::Insert& in : t.inserts) {
+        const auto p = in.active ? probes_.find({host_id(in.plugin), t.channels}) : probes_.end();
+        if (p != probes_.end() && p->second->state == Probe::State::Refused) scanner_.forget(p->second->id, t.channels);
+    }
+    c.host_refused.clear();
+    c.start_failed.clear();
+    c.failed_spec.clear();
+    if (c.running && c.running->down()) {
+        close_gestures(c, doc, deferred_ops_);
+        drop_chain(c);
+    }
+    return true;
+}
+
 uint64_t PluginHosting::post_epoch(const Chain& c) const {
     if (c.store == kNone || c.store_epoch == 0) return 0;
     // The store changes only with a swap, which starts store_epoch again,

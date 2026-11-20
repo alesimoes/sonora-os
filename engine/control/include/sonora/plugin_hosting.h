@@ -131,6 +131,12 @@ public:
     // the document no longer describes, and posts changed values (bypass,
     // params) to running chains. Never waits.
     void show(const model::Snapshot& doc, bool opened);
+    // plugin.retry (ADR-0012 §5.3): the strip's chain is started again. The
+    // scan forgets what it recorded of each of its refused plug-ins and
+    // probes them again, a refusal a host reported is lifted, and a chain
+    // left down is dropped; the next show() builds it. False, with `why`,
+    // when the strip has no chain. A plug-in the operator blocked stays so.
+    bool retry(const model::Snapshot& doc, std::size_t strip, std::string& why);
 
     struct PollResult {
         // A chain became Ready, went silent, or its latency moved: build a

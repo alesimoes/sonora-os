@@ -26,6 +26,7 @@
 #include "sonora/plugin/protocol.h"
 #include "sonora/plugin_block_list.h"
 #include "sonora/plugin_catalog_cache.h"
+#include "sonora/plugin_scan_files.h"
 
 namespace sonora {
 
@@ -62,24 +63,6 @@ std::string read_file(const std::string& path) {
     return ss.str();
 }
 
-// The same, saying why a file could not be opened: an engine out of
-// descriptors (EMFILE) cannot read a probe's answer, and that is not the
-// plugin's fault (owner, 2026-11-19).
-bool read_file_checked(const std::string& path, std::string& out, std::string& error) {
-    errno = 0;
-    std::FILE* f = std::fopen(path.c_str(), "rb");
-    if (!f) {
-        error = std::strerror(errno ? errno : EIO);
-        return false;
-    }
-    char buf[4096];
-    for (std::size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0;) out.append(buf, n);
-    const bool failed = std::ferror(f) != 0;
-    std::fclose(f);
-    if (failed) error = "a read error";
-    return !failed;
-}
-
 std::vector<std::string> lines_of(const std::string& text) {
     std::vector<std::string> out;
     std::size_t start = 0;
@@ -114,133 +97,6 @@ uint16_t catalog_channels(uint32_t in, uint32_t out) {
     if (in == out && (in == 1 || in == 2)) return 2;
     if (in == out && in > 0) return uint16_t(std::min<uint32_t>(in, 64));
     return uint16_t(std::max<uint32_t>(1, std::min<uint32_t>(std::max(in, out), 64)));
-}
-
-namespace {
-
-bool hint_text(const json::Value* v, std::string& out, std::size_t cap) {
-    if (v == nullptr || !v->is_string() || v->text().size() > cap) return false;
-    out = v->text();
-    return true;
-}
-
-bool hint_float(const json::Value* v, float& out) {
-    return v != nullptr && v->is_number() && v->to_float(out) && std::isfinite(out);
-}
-
-}  // namespace
-
-bool apply_descriptor_hints(api::PluginInfo& info, const std::string& text) {
-    json::Value root;
-    json::Error err;
-    if (!json::parse(text, root, err) || !root.is_object()) return false;
-    std::vector<api::PluginMeterInfo> meters;
-    std::vector<api::PluginCurveInfo> curves;
-    if (const json::Value* list = root.find("meters")) {
-        if (!list->is_array() || list->items().size() > api::wire::kMaxPluginMeters) return false;
-        for (const json::Value& o : list->items()) {
-            api::PluginMeterInfo m;
-            m.slot = uint32_t(meters.size());
-            std::string kind;
-            if (!o.is_object() || !hint_text(o.find("id"), m.id, api::wire::kMaxParamKeyBytes) ||
-                !hint_text(o.find("name"), m.name, 256) || !hint_text(o.find("unit"), m.unit, 32) ||
-                !hint_text(o.find("kind"), kind, 32) || !hint_float(o.find("min"), m.min) ||
-                !hint_float(o.find("max"), m.max) || m.min > m.max) {
-                return false;
-            }
-            if (kind == "gain_reduction") m.kind = uint32_t(api::PluginMeterKind::GainReduction);
-            else if (kind == "input") m.kind = uint32_t(api::PluginMeterKind::InputLevel);
-            else if (kind == "output") m.kind = uint32_t(api::PluginMeterKind::OutputLevel);
-            else if (kind == "other") m.kind = uint32_t(api::PluginMeterKind::Other);
-            else return false;
-            for (const auto& each : meters)
-                if (each.id == m.id) return false;
-            meters.push_back(std::move(m));
-        }
-    }
-    if (const json::Value* list = root.find("curves")) {
-        if (!list->is_array() || list->items().size() > api::wire::kMaxPluginCurves) return false;
-        for (const json::Value& o : list->items()) {
-            api::PluginCurveInfo c;
-            c.slot = uint32_t(curves.size());
-            const json::Value* points = o.is_object() ? o.find("points") : nullptr;
-            const json::Value* x_log = o.is_object() ? o.find("x_log") : nullptr;
-            std::int64_t n = 0;
-            if (!o.is_object() || !hint_text(o.find("id"), c.id, api::wire::kMaxParamKeyBytes) ||
-                !hint_text(o.find("name"), c.name, 256) || !hint_text(o.find("x_unit"), c.x_unit, 32) ||
-                !hint_text(o.find("y_unit"), c.y_unit, 32) || points == nullptr || !points->to_int64(n) ||
-                n < 2 || n > int64_t(api::wire::kMaxCurvePoints) || x_log == nullptr || !x_log->is_bool() ||
-                !hint_float(o.find("x_min"), c.x_min) || !hint_float(o.find("x_max"), c.x_max) ||
-                !hint_float(o.find("y_min"), c.y_min) || !hint_float(o.find("y_max"), c.y_max)) {
-                return false;
-            }
-            c.points = uint32_t(n);
-            c.x_log = x_log->as_bool();
-            if (!(c.x_min < c.x_max && c.y_min <= c.y_max) || (c.x_log && c.x_min <= 0.0f)) return false;
-            for (const auto& each : curves)
-                if (each.id == c.id) return false;
-            curves.push_back(std::move(c));
-        }
-    }
-    // Parameters: by the table's id (an LV2 port symbol is that id), else by
-    // name (a VST3 key is a number). All checked before any is set.
-    struct Hint {
-        std::size_t param;
-        std::string section, curve_source;
-        uint32_t widget = 0;
-    };
-    std::vector<Hint> hints;
-    if (const json::Value* list = root.find("params")) {
-        if (!list->is_array()) return false;
-        for (const json::Value& o : list->items()) {
-            if (!o.is_object()) return false;
-            const json::Value* section = o.find("section");
-            const json::Value* widget = o.find("widget");
-            const json::Value* source = o.find("curve_source");
-            if (section == nullptr && widget == nullptr && source == nullptr) continue;
-            std::string id, name;
-            hint_text(o.find("id"), id, 256);
-            hint_text(o.find("name"), name, 256);
-            std::size_t at = info.params.size();
-            for (std::size_t i = 0; i < info.params.size() && at == info.params.size(); ++i)
-                if (!id.empty() && info.params[i].key == id) at = i;
-            for (std::size_t i = 0; i < info.params.size() && at == info.params.size(); ++i)
-                if (!name.empty() && info.params[i].name == name) at = i;
-            if (at == info.params.size()) continue;  // a parameter this catalog did not keep
-            const api::PluginParam& q = info.params[at];
-            Hint h;
-            h.param = at;
-            if (section != nullptr && !hint_text(section, h.section, api::wire::kMaxParamSectionBytes)) return false;
-            if (widget != nullptr) {
-                std::string w;
-                if (!hint_text(widget, w, 16)) return false;
-                if (w == "knob") h.widget = uint32_t(api::PluginWidget::Knob);
-                else if (w == "fader") h.widget = uint32_t(api::PluginWidget::Fader);
-                else if (w == "switch") h.widget = uint32_t(api::PluginWidget::Switch);
-                else if (w == "choice") h.widget = uint32_t(api::PluginWidget::Choice);
-                else return false;
-                // What the decoder would refuse: the format reported another shape.
-                if (h.widget == uint32_t(api::PluginWidget::Switch) && q.steps != 2) h.widget = 0;
-                if (h.widget == uint32_t(api::PluginWidget::Choice) && q.steps < 2) h.widget = 0;
-            }
-            if (source != nullptr) {
-                if (!hint_text(source, h.curve_source, api::wire::kMaxParamKeyBytes)) return false;
-                bool found = false;
-                for (const auto& c : curves) found = found || c.id == h.curve_source;
-                if (!found) return false;
-            }
-            hints.push_back(std::move(h));
-        }
-    }
-    info.meters = std::move(meters);
-    info.curves = std::move(curves);
-    for (Hint& h : hints) {
-        api::PluginParam& q = info.params[h.param];
-        q.section = std::move(h.section);
-        q.widget = h.widget;
-        q.curve_source = std::move(h.curve_source);
-    }
-    return true;
 }
 
 namespace {
@@ -442,7 +298,14 @@ struct PluginScanner::Worker {
             disabled = "the plug-in scan is disabled: " + cfg.host_path + " --version did not answer";
             return;
         }
-        const std::vector<std::string> l = lines_of(read_file(out));
+        std::string answer, unread;
+        if (!read_file_checked(out, answer, unread)) {
+            std::remove(out.c_str());
+            disabled = "the plug-in scan is disabled: " + cfg.host_path + " --version's answer could not be read (" +
+                       unread + ")";
+            return;
+        }
+        const std::vector<std::string> l = lines_of(answer);
         std::remove(out.c_str());
         host_line = l.empty() ? std::string() : l.front();
         uint32_t v = 0;
@@ -558,6 +421,13 @@ struct PluginScanner::Worker {
                 notice(why + "; it is discarded and every plug-in is scanned again");
                 dirty = true;
                 break;
+        }
+        // Entries an older engine cached for answers it could not read.
+        if (const std::size_t n = drop_unreadable_answers(cache)) {
+            notice(std::to_string(n) + (n == 1 ? " plug-in was" : " plug-ins were") +
+                   " cached as refused only because the engine could not read the probe's answer; " +
+                   (n == 1 ? "it is" : "they are") + " probed again");
+            dirty = true;
         }
         // A cached bundle whose files changed since is dropped, so no chain
         // starts from what it used to be (the scan probes it). One bundle
@@ -901,8 +771,16 @@ struct PluginScanner::Worker {
     }
 
     void finish_bundles(Job& j, bool failed) {
-        const std::string out = read_file(j.out_path);
+        std::string out, unread;
+        const bool read = read_file_checked(j.out_path, out, unread);
         std::remove(j.out_path.c_str());
+        if (!failed && !read) {
+            // The engine's failure: no bundle is taken as gone for an empty
+            // list nobody could read, and nothing is cached from it.
+            notice("the plug-in scan could not read the list of installed bundles: " + unread);
+            end_scan();
+            return;
+        }
         if (failed) {
             notice("the plug-in scan could not list the installed bundles: " + cfg.host_path + " --list " +
                    (j.child->running() ? std::string("did not answer") : ended(*j.child)));
@@ -968,9 +846,18 @@ struct PluginScanner::Worker {
     }
 
     void finish_list(Job& j, bool failed) {
-        const std::string out = read_file(j.out_path);
+        std::string out, unread;
+        const bool read = read_file_checked(j.out_path, out, unread);
         std::remove(j.out_path.c_str());
         const std::set<std::string>& changed = j.kind == Job::Kind::ListLv2 ? changed_lv2 : changed_vst3;
+        if (!failed && !read) {
+            // Left unsettled, like a listing that failed: the next scan
+            // enumerates these bundles again, and nothing is cached.
+            for (const std::string& bundle : changed) settling.erase(bundle);
+            notice("the plug-in scan could not read the " + std::string(j.kind == Job::Kind::ListLv2 ? "LV2" : "VST3") +
+                   " bundles' list: " + unread);
+            return;
+        }
         std::map<std::string, uint32_t> found;
         for (const std::string& line : lines_of(out)) {
             json::Value v;
@@ -1312,7 +1199,7 @@ struct PluginScanner::Worker {
     }
 
     void take_inbox() {
-        std::vector<Key> probes;
+        std::vector<Key> probes, forgets;
         bool want_rescan = false;
         std::vector<std::shared_ptr<const Catalog>> retired;
         std::vector<BlockChange> blocks;
@@ -1320,6 +1207,7 @@ struct PluginScanner::Worker {
             std::lock_guard<std::mutex> l(s.exchange_mu_);
             retired.swap(s.retired_);
             probes.swap(s.in_probes_);
+            forgets.swap(s.in_forgets_);
             blocks.swap(s.in_blocks_);
             want_rescan = s.in_rescan_;
             s.in_rescan_ = false;
@@ -1341,7 +1229,21 @@ struct PluginScanner::Worker {
         }
         // Before the probes asked with them, which then see the list.
         if (!blocks.empty()) apply_blocks(blocks);
+        for (const Key& k : forgets) forget(k);
         for (const Key& k : probes) enqueue_chain(k);
+    }
+
+    // The operator's retry: the record is gone, so the chain's next ask
+    // probes it (the new answer goes back under the bundle that had it).
+    void forget(const Key& k) {
+        if (block_list.has(k.first)) return;  // the operator's to lift, not a retry's
+        std::string bundle;
+        if (!forget_probe_record(cache, run_only, k.first, k.second, bundle)) return;
+        if (!bundle.empty()) chain_bundles[k] = bundle;
+        probed_this_scan.erase(k);
+        dirty = true;
+        publish_wanted = true;
+        urgent = true;
     }
 
     void shutdown() {
@@ -1414,9 +1316,11 @@ bool PluginScanner::exchange(bool recording) {
         if (was != recording) sleep_cv_.notify_one();
         return false;
     }
-    const bool wake = !want_probes_.empty() || want_rescan_ || !want_blocks_.empty() || recording != was;
+    const bool wake = !want_probes_.empty() || !want_forgets_.empty() || want_rescan_ || !want_blocks_.empty() || recording != was;
     in_probes_.insert(in_probes_.end(), want_probes_.begin(), want_probes_.end());
     want_probes_.clear();
+    in_forgets_.insert(in_forgets_.end(), want_forgets_.begin(), want_forgets_.end());
+    want_forgets_.clear();
     in_blocks_.insert(in_blocks_.end(), want_blocks_.begin(), want_blocks_.end());
     want_blocks_.clear();
     in_rescan_ = in_rescan_ || want_rescan_;
@@ -1441,6 +1345,12 @@ void PluginScanner::probe(const std::string& host_id, uint16_t channels) {
     const Key k{host_id, channels};
     if (catalog_->find(host_id, channels) || !asked_.insert(k).second) return;
     want_probes_.push_back(k);
+}
+
+void PluginScanner::forget(const std::string& host_id, uint16_t channels) {
+    const Key k{host_id, channels};
+    asked_.erase(k);
+    want_forgets_.push_back(k);
 }
 
 void PluginScanner::rescan() { want_rescan_ = true; }
