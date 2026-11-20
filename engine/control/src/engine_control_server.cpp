@@ -573,6 +573,12 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::BounceOptions o;
                           if (!api::parse_bounce_argument(ctx.argument, o, why)) return false;
+                          // Not honoured until the range slice lands, so not
+                          // announced either (ADR-0302): refused as an older engine does.
+                          if (o.preroll != 0) {
+                              why = "mix.bounce: unknown word \"preroll\"";
+                              return false;
+                          }
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;

@@ -1983,6 +1983,13 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
                   (o.source.kind != BounceSourceKind::Main ? "source" : "each") + "\"";
             return false;
         }
+        // As an engine without ADR-0302 does: the word is unknown to it.
+        if (o.preroll != 0 && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                        std::string(kCapabilityBounceRange)) ==
+                                  cfg_.capabilities.end()) {
+            why = "mix.bounce: unknown word \"preroll\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;
@@ -1999,6 +2006,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         bounce_age_ = 0;
         stems_folder_.clear();
         bounce_file_ = o.file;
+        last_bounce_ = o;
         // each=1 runs the stems plan (ADR-0263): a folder, one file per id.
         if (o.each) {
             stems_folder_ = stems_folder(o.name.empty() ? std::string("Untitled") : o.name);

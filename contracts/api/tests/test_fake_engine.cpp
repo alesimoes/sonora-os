@@ -637,6 +637,28 @@ void bounce_events() {
     CHECK(run("mix.stems", "").result == DispatchResult::Ok);
     CHECK(run("mix.bounce_cancel", "").result == DispatchResult::Ok);
     CHECK((states() == std::vector<uint32_t>{cancelled}));
+
+    // ADR-0302: by default the fake stands for today's engine, which refuses
+    // the warm-up by name; one that announces mix.bounce.range records it.
+    const CommandReply old = run("mix.bounce", "preroll=96000");
+    CHECK(old.result == DispatchResult::Failed && old.message.find("preroll") != std::string::npos);
+    FakeEngine::Config range_cfg = cfg;
+    range_cfg.capabilities.push_back(kCapabilityBounceRange);
+    FakeEngine ranged(range_cfg);
+    CHECK(ranged.connect(error));
+    CHECK(ranged.hello().capabilities.back() == kCapabilityBounceRange);
+    CommandRequest r;
+    r.command = "mix.bounce";
+    r.argument = "start=480000 end=960000 preroll=96000";
+    const uint64_t seq = ranged.send(r);
+    in.clear();
+    ranged.poll(in);
+    bool accepted = false;
+    for (const CommandReply& c : in.replies) {
+        accepted = accepted || (c.seq == seq && c.result == DispatchResult::Ok);
+    }
+    CHECK(accepted);
+    CHECK(ranged.last_bounce().preroll == 96000 && ranged.last_bounce().start == 480000);
 }
 
 // ADR-0057: a scripted plugin frame reaches the client through the codec,

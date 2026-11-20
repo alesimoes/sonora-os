@@ -36,6 +36,12 @@
 // absent: 320) or vbr=0|2 (LAME V0/V2) instead, and source= / each=
 // (bounce_source.h). An MP3 keeps the session's rate, so rate= is refused
 // with it too; an engine built without LAME refuses mp3 by name.
+// ADR-0302: preroll=<frames> is an additive word with no protocol bump, like
+// opus/ogg: the engine plays that many frames before `start` (clamped at frame
+// 0) to warm plug-ins, automation and the reader, and writes none of them.
+// Absent or 0 is the old behaviour and is left out of the argument. An engine
+// that reads it advertises kCapabilityBounceRange; an older one refuses it by
+// name, so a client sends it only when the capability is there.
 #pragma once
 
 #include <cstdint>
@@ -59,6 +65,8 @@ enum class BounceDither : uint32_t { Auto = 0, None = 1, Tpdf = 2, Shaped = 3 };
 enum class BounceState : uint32_t { Running = 0, Done = 1, Failed = 2, Cancelled = 3 };
 
 inline constexpr const char* kCapabilityBounce = "mix.bounce";
+// ADR-0302: the engine honours preroll= (and bounces [start, end) as before).
+inline constexpr const char* kCapabilityBounceRange = "mix.bounce.range";
 // What a lossy file is encoded at when the argument names no bitrate.
 inline constexpr uint32_t kBounceDefaultKbps = 128;
 inline constexpr uint32_t kBounceMinKbps = 6;
@@ -98,6 +106,8 @@ struct BounceOptions {
     // [start, end) in timeline frames; end 0 is the end of the last region.
     uint64_t start = 0;
     uint64_t end = 0;
+    // ADR-0302: frames rendered before `start` and discarded; 0: none.
+    uint64_t preroll = 0;
     BounceFormat format = BounceFormat::Int24;
     BounceFile file = BounceFile::Bwf;
     // 0: the session's rate; else the file is converted to it.
@@ -121,6 +131,8 @@ struct BounceOptions {
 inline std::string format_bounce_argument(const BounceOptions& o) {
     std::string s = std::string("mode=") + (o.mode == BounceMode::RealTime ? "realtime" : "offline");
     s += " start=" + std::to_string(o.start) + " end=" + std::to_string(o.end);
+    // Left out at 0, so an engine without kCapabilityBounceRange still reads it.
+    if (o.preroll != 0) s += " preroll=" + std::to_string(o.preroll);
     static const char* const dithers[] = {"auto", "none", "tpdf", "shaped"};
     s += std::string(" file=") + bounce_file_word(o.file);
     s += std::string(" format=") + (o.format == BounceFormat::Float32 ? "float32"
@@ -165,14 +177,14 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
             if (v == "offline") o.mode = BounceMode::Offline;
             else if (v == "realtime") o.mode = BounceMode::RealTime;
             else { why = "bounce mode is offline or realtime, not \"" + v + "\""; return false; }
-        } else if (key == "start" || key == "end") {
+        } else if (key == "start" || key == "end" || key == "preroll") {
             const unsigned long long n = std::strtoull(v.c_str(), &endp, 10);
             // 18 digits: far past any session, and strtoull cannot overflow.
             if (v.empty() || v.size() > 18 || *endp != '\0' || v[0] == '-' || v[0] == '+') {
                 why = "bounce " + key + " is a frame number, not \"" + v + "\"";
                 return false;
             }
-            (key == "start" ? o.start : o.end) = n;
+            (key == "start" ? o.start : key == "end" ? o.end : o.preroll) = n;
         } else if (key == "format") {
             if (v == "int24") o.format = BounceFormat::Int24;
             else if (v == "float32") o.format = BounceFormat::Float32;
