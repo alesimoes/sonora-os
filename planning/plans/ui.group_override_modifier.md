@@ -11,7 +11,7 @@ Context: owner request 2026-11-20. Builds on `planning/plans/ui.groups.manage.md
    pan, send level/mute, insert bypass. Release the keys: the group follows
    again. The group on/off button (`setGroupActive`, suspend) stays and still
    switches the whole group off.
-2. The groups bar, the group chips and the Edit Group / New Group dialogs no
+2. [REVERSED by the owner, 2026-11-20: Record stays a group attribute, in the dialogs, default masks and summaries; slice D was reverted] The groups bar, the group chips and the Edit Group / New Group dialogs no
    longer offer Record (arm) as a group attribute.
 3. Each group row in `GroupsList.qml` has two readable icons: an eye (open =
    tracks shown, closed/crossed = hidden) and a chain link (linked = group
@@ -105,7 +105,7 @@ Modifier read: Control and Shift both set, one helper `overrideGroup(modifiers)`
   single-track, a test proves a grouped track's send and bypass never touch
   peers; scope plumbing only if a follow path is found.
 - `TrackMenu.qml`: "This Track Only" entries (section 3).
-- Groups bar, Record removal. `NewGroupDialog.qml` l.19 and l.27 drop
+- [Owner kept Record in groups, 2026-11-20: this bullet is void, slice D reverted.] Groups bar, Record removal. `NewGroupDialog.qml` l.19 and l.27 drop
   `"record"`; `EditGroupDialog.qml` shows Record only when the group already
   carries arm (so it can be cleared, never set); default masks in
   `mix_groups.cpp` l.66, `session_model_track_groups.cpp` l.21 and l.133,

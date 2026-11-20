@@ -253,30 +253,20 @@ int track_menu_entries_follow_the_group() {
     return 0;
 }
 
-int new_group_has_no_record() {
+
+// Record stays a group attribute (owner, 2026-11-20): a new group links it and
+// the override still arms one track of an arm-linked group.
+int record_stays_a_group_attribute() {
     HoldRig r(4);
     CHECK(r.connect());
     CHECK(r.session.controller().select_tracks({0, 1}));
     CHECK(r.session.createGroup("Kit", "both", {"volume", "mute", "solo", "record", "selection"}, -1));
     r.settle();
     const auto& g = r.session.controller().snapshot().edit->groups;
-    CHECK(g.size() == 1 && (g[0].attrs & model::kGroupArm) == 0);
-    CHECK((g[0].attrs & model::kGroupVolume) != 0 && (g[0].attrs & model::kGroupSolo) != 0);
-    // It cannot be set from the interface either.
-    CHECK(!r.mixer.toggleGroupAttribute(0, "arm"));
-    CHECK((r.session.controller().snapshot().edit->groups[0].attrs & model::kGroupArm) == 0);
-    return 0;
-}
-
-int legacy_arm_link_loads_and_clears() {
-    HoldRig r(4);
-    CHECK(kit(r, kLinks | model::kGroupArm));
-    CHECK((r.session.controller().snapshot().edit->groups[0].attrs & model::kGroupArm) != 0);
+    CHECK(g.size() == 1 && (g[0].attrs & model::kGroupArm) != 0);
     CHECK(r.mixer.groupSummaries()[0].contains(QStringLiteral("Arm")));
     CHECK(r.mixer.toggleGroupAttribute(0, "arm"));   // cleared
-    r.settle();
-    CHECK((r.session.controller().snapshot().edit->groups[0].attrs & model::kGroupArm) == 0);
-    CHECK(!r.mixer.toggleGroupAttribute(0, "arm"));  // and not set again
+    CHECK(r.mixer.toggleGroupAttribute(0, "arm"));   // and set again
     return 0;
 }
 
@@ -298,8 +288,7 @@ int main(int argc, char** argv) {
     if (plain_set_gain_scope() != 0) return 1;
     if (arm_chord_is_not_record_safe() != 0) return 1;
     if (track_menu_entries_follow_the_group() != 0) return 1;
-    if (new_group_has_no_record() != 0) return 1;
-    if (legacy_arm_link_loads_and_clears() != 0) return 1;
+    if (record_stays_a_group_attribute() != 0) return 1;
     std::printf("ui group override: all checks passed\n");
     return 0;
 }

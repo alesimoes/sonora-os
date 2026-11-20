@@ -123,7 +123,7 @@ void check_dialog_bounds() {
         OK(sw != nullptr && inside(panel, sw));
     }
     for (const char* n : {"newGroupColourKeep", "newGroupAttr_volume", "newGroupAttr_mute",
-                          "newGroupAttr_solo", "newGroupAttr_selection"}) {
+                          "newGroupAttr_solo", "newGroupAttr_record", "newGroupAttr_selection"}) {
         QQuickItem* it = r.item(n);
         OK(it != nullptr && inside(panel, it));
     }
