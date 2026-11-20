@@ -177,6 +177,14 @@
       "comment": "Not listed in Avid's Shortcuts Guide; macOS convention."
     },
     "ctrl+b": "edit.clear",
+    "delete": {
+      "command": "edit.clear",
+      "comment": "Pro Tools: Delete and Backspace both do Edit > Clear, as Ctrl+B does (Shortcuts Guide, Edit menu). It was missing, so Delete after a Separate did nothing."
+    },
+    "backspace": {
+      "command": "edit.clear",
+      "comment": "Same as delete."
+    },
     "ctrl+f": "edit.fades",
     "ctrl+alt+w": {
       "command": "automation.write_selection",

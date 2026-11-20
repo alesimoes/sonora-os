@@ -39,6 +39,14 @@ bool EditController::separate(std::string& why) {
                                           doc_.reserve_id()});
         }
     }
+    if (members.empty() && sel_.region != kNoId) {
+        // A selected region's cut points are its own edges, so Separate has
+        // nothing to cut; say how to place the cut rather than "no region".
+        why = t->name + ": the whole region is selected, so there is no cut inside it; click "
+                        "in the upper half of the region where the cut goes (or drag a range), "
+                        "then Separate";
+        return false;
+    }
     if (members.empty()) {
         why = tracks == 1 ? "no region to separate at the insertion point on " + t->name
                           : "no region to separate at the insertion point on any of the " +
