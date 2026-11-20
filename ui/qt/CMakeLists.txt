@@ -1092,6 +1092,12 @@ add_test(NAME ui_edit_hscroll COMMAND test_ui_edit_hscroll)
 set_tests_properties(ui_edit_hscroll PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
 
+add_executable(test_ui_mix_pan tests/test_mix_pan.cpp)
+target_link_libraries(test_ui_mix_pan PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_pan COMMAND test_ui_mix_pan)
+set_tests_properties(ui_mix_pan PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
 add_executable(test_ui_mix_scroll tests/test_mix_scroll.cpp)
 target_link_libraries(test_ui_mix_scroll PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_scroll COMMAND test_ui_mix_scroll)
