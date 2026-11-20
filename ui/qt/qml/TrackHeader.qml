@@ -74,7 +74,7 @@ Rectangle {
                 owner.session.selectTrack(header.index)
             if (mouse.button === Qt.RightButton) {
                 const p = mapToItem(null, mouse.x, mouse.y)
-                owner.trackMenuRequested(p.x, p.y)
+                owner.trackMenuRequested(p.x, p.y, header.index)
             }
         }
         // Pro Tools: a double-click on the name renames the track.
@@ -287,6 +287,7 @@ Rectangle {
         }
         SButton {
             text: "M"; implicitWidth: 24; implicitHeight: 20
+            objectName: "editMute" + header.index
             active: owner.session.mutes[header.index] === true
             activeColour: Theme.mute
             onClicked: owner.shell.invoke("track.toggle_mute", header.index)

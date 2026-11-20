@@ -283,6 +283,13 @@ int qml_chips() {
     CHECK(menu->property("group").toInt() == 0);
     CHECK(named(menu, QStringLiteral("groupShowOnly")) != nullptr);
     CHECK(named(menu, QStringLiteral("groupEdit")) != nullptr);
+    // Edit Group is the top line, so it is the quickest to reach.
+    QQuickItem* edit_row = named(menu, QStringLiteral("groupEdit"));
+    for (const char* other : {"groupSelect", "groupShowHide", "groupShowOnly", "groupRename", "groupSend",
+                              "groupSubmix", "groupDelete"}) {
+        QQuickItem* o = named(menu, QString::fromLatin1(other));
+        CHECK(o != nullptr && edit_row->mapToScene(QPointF(0, 0)).y() < o->mapToScene(QPointF(0, 0)).y());
+    }
 
     // Edit Group dialog: 'also in' names the other groups, nothing is locked,
     // and one ticked track turns OK into Dissolve.

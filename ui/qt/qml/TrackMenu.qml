@@ -18,11 +18,19 @@ Rectangle {
     signal processWithRequested(real x, real y)
     visible: false
     z: 10
-    function show(px, py) {
+    // The track whose name was right-clicked: the reference state of Mute, Solo
+    // and Record Arm (every selected track is set to the opposite of its state).
+    // -1 from the toolbar button: the first selected track is the reference.
+    property int clickedTrack: -1
+    function show(px, py) { showOn(px, py, -1) }
+    function showOn(px, py, track) {
+        clickedTrack = track
         x = Math.min(px, hostWidth - width - Theme.space2)
         y = Math.min(py + Theme.space1, hostHeight - height - Theme.space2)
         visible = true
     }
+    readonly property int reference: clickedTrack >= 0 && session.selectedTracks.indexOf(clickedTrack) >= 0
+                                     ? clickedTrack : session.selectedTrack
     width: 220
     height: trackColumn.implicitHeight + 2 * Theme.space1
     radius: Theme.radius
@@ -72,9 +80,9 @@ Rectangle {
                     { name: "trackHide", label: "Hide", command: "track.hide", on: sel >= 0 },
                     { name: "trackShowAll", label: "Show All Tracks", command: "track.show_all", on: hidden > 0 },
                     { name: "", label: "", command: "", on: false },
-                    { name: "trackMute", label: "Mute", command: "track.toggle_mute", on: sel >= 0 },
-                    { name: "trackSolo", label: "Solo", command: "track.toggle_solo", on: sel >= 0 },
-                    { name: "trackArm", label: "Record Arm", command: "track.toggle_arm", arm: true, on: sel >= 0 },
+                    { name: "trackMute", label: "Mute", command: "track.toggle_mute", reference: true, on: sel >= 0 },
+                    { name: "trackSolo", label: "Solo", command: "track.toggle_solo", reference: true, on: sel >= 0 },
+                    { name: "trackArm", label: "Record Arm", command: "track.toggle_arm", arm: true, reference: true, on: sel >= 0 },
                     { name: "", label: "", command: "", on: false },
                     { name: "trackMoveUp", label: "Move Up", command: "track.move_up", needsOne: true, on: sel > 0 && one },
                     { name: "trackMoveDown", label: "Move Down", command: "track.move_down", needsOne: true, on: sel >= 0 && sel < n - 1 && one },
@@ -133,10 +141,10 @@ Rectangle {
                         // A render names the track and its range from the selection.
                         if (modelData.render) session.renderInPlace(modelData.render)
                         else if (modelData.argument) shell.invokeWith(modelData.command, -1, modelData.argument)
-                        // Every selected track takes the opposite of the first one's state.
+                        // Every selected track takes the opposite of the clicked one's state.
                         else if (modelData.arm && session.selectedTracks.length > 1)
-                            shell.armClick(session.selectedTrack, Qt.ShiftModifier, session.selectedTracks)
-                        else shell.invoke(modelData.command, -1)
+                            shell.armClick(menu.reference, Qt.ShiftModifier, session.selectedTracks)
+                        else shell.invoke(modelData.command, modelData.reference === true ? menu.reference : -1)
                     }
                 }
             }

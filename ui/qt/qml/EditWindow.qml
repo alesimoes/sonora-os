@@ -35,7 +35,7 @@ Item {
     // test view) gets null, and the ruler's Option-drag is then inert.
     readonly property var rollMaths: typeof rollDrag !== "undefined" ? rollDrag : null
     // A track header was right-clicked: the window draws the Track menu there.
-    signal trackMenuRequested(real x, real y)
+    signal trackMenuRequested(real x, real y, int track)
     // A track's playlist selector was clicked: the window draws its menu.
     signal playlistMenuRequested(int track, real x, real y)
     // A group chip in a track header: select its members, or open its menu.

@@ -1097,7 +1097,7 @@ set_tests_properties(ui_comping_make_main PROPERTIES ENVIRONMENT "QT_QPA_PLATFOR
 
 # The Track menu on a selection (plan ui.track_context_menu): the menu itself,
 # and the commands it sends; a header and a rig of their own.
-foreach(_t track_menu_multi track_selection_commands)
+foreach(_t track_menu_multi track_selection_commands track_selection_controls)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)
   add_test(NAME ui_${_t} COMMAND test_ui_${_t})
