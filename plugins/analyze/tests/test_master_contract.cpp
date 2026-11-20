@@ -201,6 +201,8 @@ void test_fakes() {
         req.excerpt.right[i] = 0.9f * x;
     }
     req.seed = sample_chain();
+    // +20 dB lifts the 0.1 peak to 1.0, past the -2 dB ceiling, so the clip engages.
+    req.seed.steps[1].params[0].value = 20.0;
     FakeMasterRenderer renderer;
     FakeMasterMeasurer measurer;
     std::string error;
