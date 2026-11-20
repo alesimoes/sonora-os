@@ -28,5 +28,7 @@ int run_vocal_balance_command(const std::vector<std::string>& args, const std::a
 int run_beat_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Match a reference tone with native chain parameters (ADR-0309).
 int run_tonematch_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Balance a mix with visible eq/multiband settings (ADR-0315).
+int run_mixbalance_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
