@@ -26,7 +26,7 @@ const ShotRegistrar registrar{[] {
         when_open(c0, [](ShotContext& c) {
             EditController& e = c.session.controller();
             constexpr std::uint8_t kBoth = model::kGroupVolume | model::kGroupMute |
-                                           model::kGroupSolo |
+                                           model::kGroupSolo | model::kGroupArm |
                                            model::kGroupEdit | model::kGroupSelection;
             std::string why;
             if (c.session.trackCount() < 13) return;

@@ -114,7 +114,8 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
             return true;
         }
         return ctl_.group_track_list(picked, ctx.argument,
-                                 model::kGroupVolume | model::kGroupMute | model::kGroupSolo,
+                                 model::kGroupVolume | model::kGroupMute | model::kGroupSolo |
+                                     model::kGroupArm,
                                  -1, why);
     });
     simple("group.dissolve", [this](const CommandContext& ctx, Why& why) {

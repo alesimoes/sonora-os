@@ -63,7 +63,7 @@ bool MixModel::groupSelected(const QString& name) {
     return session_.reportEdit(
         c.group_track_list(
             c.selected_tracks(), name.toStdString(),
-            model::kGroupVolume | model::kGroupMute | model::kGroupSolo, -1, why),
+            model::kGroupVolume | model::kGroupMute | model::kGroupSolo | model::kGroupArm, -1, why),
         why);
 }
 
@@ -83,14 +83,6 @@ bool MixModel::setGroupRelative(int track, bool relative) {
                                why);
 }
 
-bool MixModel::groupLinksArm(int track) const {
-    const EditController& c = session_.controller();
-    const int g = c.group_index(track);
-    const auto& groups = c.snapshot().edit->groups;
-    return g >= 0 && g < static_cast<int>(groups.size()) &&
-           (groups[static_cast<std::size_t>(g)].attrs & model::kGroupArm) != 0;
-}
-
 bool MixModel::toggleGroupAttribute(int track, const QString& attribute) {
     static const std::pair<const char*, std::uint8_t> kinds[] = {{"volume", model::kGroupVolume},
                                                                   {"mute", model::kGroupMute},
@@ -99,12 +91,6 @@ bool MixModel::toggleGroupAttribute(int track, const QString& attribute) {
     for (const auto& k : kinds) {
         if (attribute != QLatin1String(k.first)) continue;
         std::string why;
-        if (k.second == model::kGroupArm && !groupLinksArm(track)) {
-            // A saved session may still link arm and keeps behaving as saved;
-            // the interface only clears it, never sets it (use the group
-            // override instead).
-            return session_.reportEdit(false, "groups no longer link Record; a group that has it can only clear it");
-        }
         return session_.reportEdit(session_.controller().toggle_group_attribute(track, k.second, why),
                                    why);
     }

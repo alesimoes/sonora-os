@@ -130,6 +130,7 @@ bool SessionModel::createGroup(const QString& name, const QString& kind, const Q
     static const std::pair<const char*, std::uint8_t> kAttrs[] = {{"volume", kGroupVolume},
                                                                    {"mute", kGroupMute},
                                                                    {"solo", kGroupSolo},
+                                                                   {"record", kGroupArm},
                                                                    {"selection", kGroupSelection}};
     std::uint8_t bits = 0;
     const bool mix = kind != QLatin1String("edit");

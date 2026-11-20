@@ -239,7 +239,7 @@ public:
     Q_INVOKABLE bool dissolveGroup(int track);
     Q_INVOKABLE bool suspendGroup(int track);
     Q_INVOKABLE bool setGroupRelative(int track, bool relative);
-    // `attribute`: "volume", "mute", "solo" or "arm" (arm only to clear a legacy link).
+    // `attribute`: "volume", "mute", "solo" or "arm".
     Q_INVOKABLE bool toggleGroupAttribute(int track, const QString& attribute);
 
     // --- a fader ride: press, moves, release ---
@@ -314,8 +314,6 @@ private:
     bool vcaResult(bool ok, const std::string& why);
     // The other members of `track`'s Volume group, set up as a ride begins.
     void beginPeers(int track);
-    // A saved group may still link arm (kGroupArm stays in the format).
-    bool groupLinksArm(int track) const;
     void movePeers(float db);
     // Each peer's Release: at its last ridden value, or (`to_document`) at
     // what the document holds, for a ride that was dropped.
