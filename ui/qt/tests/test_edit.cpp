@@ -1640,6 +1640,29 @@ int test_routing() {
     key("ctrl+shift+z");
     OK(doc.snapshot().edit->tracks[0]->playlists[0]->regions.size() == 3);
 
+    // Ctrl+E separates too, and Delete (Clear) takes a piece out after the
+    // cut, undoable.
+    const auto regions0 = [&]() -> const std::vector<Region>& {
+        return doc.snapshot().edit->tracks[0]->playlists[0]->regions;
+    };
+    key("ctrl+z");
+    OK(regions0().size() == 2);
+    session.controller().set_insertion(2 * kBar);
+    OK(key("ctrl+e").result == DispatchResult::Ok);
+    OK(regions0().size() == 3);
+    OK(session.controller().select_region(regions0()[1].id));
+    OK(key("delete").result == DispatchResult::Ok);
+    OK(regions0().size() == 2);
+    key("ctrl+z");
+    OK(regions0().size() == 3);
+    // With a whole region selected Ctrl+E has no cut to make; it says how to
+    // place one.
+    OK(session.controller().select_region(regions0()[0].id));
+    const RouteResult whole = key("ctrl+e");
+    OK(whole.result == DispatchResult::Failed);
+    OK(whole.message.find("upper half") != std::string::npos);
+    session.controller().set_insertion(2 * kBar);
+
     // Shift+S solos the selected track (track 1 by default), Shift+M mutes.
     key("shift+s");
     OK(session.solos().at(0) && !session.solos().at(1));

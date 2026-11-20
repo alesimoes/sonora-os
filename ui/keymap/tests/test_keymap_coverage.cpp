@@ -84,6 +84,7 @@ const Doc kDocumented[] = {
     {"protools.json", "ctrl+e", "edit.separate_at_selection"},
     {"protools.json", "ctrl+h", "edit.heal_separation"},
     {"protools.json", "ctrl+b", "edit.clear"},
+    {"protools.json", "delete", "edit.clear"},
     {"protools.json", "ctrl+f", "edit.fades"},
     {"protools.json", "alt+r", "edit.repeat"},
     {"protools.json", "alt+shift+3", "edit.consolidate"},
