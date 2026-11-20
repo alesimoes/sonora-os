@@ -15,11 +15,40 @@ const model::Playlist* active_playlist(const model::TrackEdit& t) {
     return nullptr;
 }
 
+// A source's slot, asked of the registry once per build.
+SlotOutcome lookup(SourceLookup& sources, const model::Source& src, uint32_t& slot,
+                   std::string& error) {
+    if (const auto it = sources.slot_of.find(src.id); it != sources.slot_of.end()) {
+        slot = it->second;
+        return SlotOutcome::Ready;
+    }
+    if (sources.missing.count(src.id) != 0) return SlotOutcome::Missing;
+    std::string why;
+    const SlotOutcome got = sources.slot(src, slot, why);
+    switch (got) {
+        case SlotOutcome::Ready: sources.slot_of.emplace(src.id, slot); break;
+        case SlotOutcome::Missing: {
+            MissingRef& m = sources.missing[src.id];
+            m.source = src.id;
+            m.path = src.path;
+            m.reason = why;
+            break;
+        }
+        case SlotOutcome::Refused: error = why; break;
+    }
+    return got;
+}
+
+void count_clip(SourceLookup& sources, model::Id source, model::Id track) {
+    MissingRef& m = sources.missing[source];
+    ++m.clips;
+    if (m.tracks.empty() || m.tracks.back() != track) m.tracks.push_back(track);
+}
+
 }  // namespace
 
 bool flatten_track(const model::Snapshot& snapshot, const model::TrackEdit& t,
-                   const std::string& where, const SourceSlot& source_slot,
-                   std::unordered_map<model::Id, uint32_t>& slot_of,
+                   const std::string& where, SourceLookup& sources,
                    std::vector<PlanAutoPoint>& gain_points, std::vector<PlanSegment>& segs,
                    std::string& error) {
     const model::Playlist* pl = active_playlist(t);
@@ -48,6 +77,7 @@ bool flatten_track(const model::Snapshot& snapshot, const model::TrackEdit& t,
                     " source channels for a " + str(t.channels) + "-channel track";
             return false;
         }
+        bool silent = false;
         for (uint16_t c = 0; c < t.channels; ++c) {
             const model::Source* src = snapshot.sources->find(r.channels[c].source);
             if (!src) {
@@ -55,18 +85,27 @@ bool flatten_track(const model::Snapshot& snapshot, const model::TrackEdit& t,
                         str(r.channels[c].source) + " is not in the pool";
                 return false;
             }
-            auto it = slot_of.find(src->id);
-            if (it == slot_of.end()) {
-                uint32_t slot = 0;
-                if (!source_slot(*src, slot, error)) return false;
-                it = slot_of.emplace(src->id, slot).first;
+            uint32_t slot = 0;
+            switch (lookup(sources, *src, slot, error)) {
+                case SlotOutcome::Refused: return false;
+                case SlotOutcome::Missing:
+                    // Counted once per region, even when both its channels
+                    // name the file.
+                    if (!silent || r.channels[0].source != src->id) count_clip(sources, src->id, t.id);
+                    silent = true;
+                    break;
+                case SlotOutcome::Ready:
+                    s.source_slot[c] = slot;
+                    s.source_channel[c] = r.channels[c].channel;
+                    break;
             }
-            s.source_slot[c] = it->second;
-            s.source_channel[c] = r.channels[c].channel;
         }
         index[r.id] = segs.size();
         segs.push_back(s);
-        kept.push_back(!r.mute);
+        // Left out as a muted region is (ADR-0301): its crossfade partner
+        // still takes the crossfade's shape, so it fades over the span alone
+        // and nothing else moves.
+        kept.push_back(!r.mute && !silent);
     }
     for (const model::Crossfade& x : pl->crossfades) {
         const auto l = index.find(x.left);

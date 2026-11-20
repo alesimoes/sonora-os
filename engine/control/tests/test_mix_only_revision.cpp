@@ -305,12 +305,13 @@ std::size_t unplayable(Rig& rig) {
 }
 
 int test_notice_once_per_fault() {
-    Rig rig(temp("sonora_test_mix_only_notice"), 2, 4);
+    // Room for the two sources the rig places and no more.
+    Rig rig(temp("sonora_test_mix_only_notice"), 2, 4, [](sonora::model::Snapshot&) {}, 2);
     CHECK(rig.ok);
     CHECK(rig.sync());
     CHECK(unplayable(rig) == 0);
-    // A source whose file is not there: every plan that names it fails to
-    // open it, as every plan did with the engine out of descriptors.
+    // A third source: the full source table refuses every plan that names
+    // it (a missing file no longer refuses a plan, ADR-0301).
     const model::Id track = rig.start.edit->tracks[1]->id;
     const model::Id playlist = rig.start.edit->tracks[1]->active_playlist;
     model::Id next = rig.start.next_id;

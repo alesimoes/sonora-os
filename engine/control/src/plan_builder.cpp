@@ -170,7 +170,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     std::vector<std::vector<PlanSegment>> per_track(limits.engine_tracks);
     std::vector<uint16_t> track_channels(limits.engine_tracks,
                                          static_cast<uint16_t>(limits.channels_per_track));
-    std::unordered_map<model::Id, uint32_t> slot_of;
+    plan_regions::SourceLookup sources(source_slot);
     // Every region's clip gain line, back to back; a segment names its run by
     // offset, rebased onto the plan's auto_points when they are laid out.
     std::vector<PlanAutoPoint> gain_points;
@@ -191,11 +191,12 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
             return false;
         }
         track_channels[ti] = t.channels;
-        if (!plan_regions::flatten_track(snapshot, t, where, source_slot, slot_of, gain_points,
-                                         per_track[ti], error)) {
+        if (!plan_regions::flatten_track(snapshot, t, where, sources, gain_points, per_track[ti],
+                                         error)) {
             return false;
         }
     }
+    for (auto& [id, m] : sources.missing) report.missing.push_back(std::move(m));
 
     // Chunk slots: per segment and channel, one per source chunk it spans.
     const uint32_t chunk = limits.chunk_frames;

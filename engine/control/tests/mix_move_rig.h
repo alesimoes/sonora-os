@@ -88,8 +88,10 @@ struct Rig {
     sonora::model::Snapshot start;   // the document the server began with
     bool ok = false;
 
-    static sonora::SessionConfig config(const fs::path& d, int tracks) {
+    // `max_sources` 0: the session's default source table.
+    static sonora::SessionConfig config(const fs::path& d, int tracks, uint32_t max_sources = 0) {
         sonora::SessionConfig cfg;
+        if (max_sources != 0) cfg.playback.max_sources = max_sources;
         cfg.dir = d.string();
         cfg.track_count = static_cast<std::size_t>(tracks);
         cfg.sample_rate = kRate;
@@ -109,8 +111,8 @@ struct Rig {
 
     // `edit` turns the cut document into the one the server starts from.
     template <typename Edit>
-    Rig(const fs::path& d, int tracks, int regions, Edit edit)
-        : dir(d), session(config(d, tracks)), audio(fake()) {
+    Rig(const fs::path& d, int tracks, int regions, Edit edit, uint32_t max_sources = 0)
+        : dir(d), session(config(d, tracks, max_sources)), audio(fake()) {
         std::string error;
         const auto fail = [&error](const char* what) {
             std::fprintf(stderr, "rig: %s: %s\n", what, error.c_str());

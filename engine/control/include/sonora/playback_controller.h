@@ -195,7 +195,12 @@ private:
     void reclaim();
     // Whether a roll asked for at `generation` may start now.
     bool may_roll(uint64_t generation) const;
-    bool registered(const model::Source& source, uint32_t& slot, std::string& error);
+    // ADR-0301: Missing for a file that is not there or does not open, asked
+    // again at every build (one header read each), so a file put back plays
+    // at the next show(); Refused only for the full source table. A slot
+    // given stays the file's for the run, so a registered file deleted since
+    // is Missing too: its chunks could never become resident.
+    SlotOutcome registered(const model::Source& source, uint32_t& slot, std::string& error);
     // ADR-0023 §4. Whether a mix of `snapshot`'s may go to the atomics now:
     // they hold its track order and no plan moving tracks is pending.
     bool atoms_follow(const model::Snapshot& snapshot) const;

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <thread>
 
+#include "sonora/missing_source.h"
 #include "sonora/model/operations.h"
 #include "sonora/session.h"
 
@@ -54,20 +55,34 @@ PlaybackController::~PlaybackController() {
     for (const Dropped& d : cancelled_) destroy_plan(d.plan);
 }
 
-bool PlaybackController::registered(const model::Source& source, uint32_t& slot,
-                                    std::string& error) {
+SlotOutcome PlaybackController::registered(const model::Source& source, uint32_t& slot,
+                                           std::string& error) {
     std::string path = *session_.folder() + "/" + source.path;
     const auto it = slots_.find(path);
     if (it != slots_.end()) {
+        if (!missing_source::present(path)) {
+            error = missing_source::kNotFound;
+            return SlotOutcome::Missing;
+        }
         slot = it->second;
-        return true;
+        return SlotOutcome::Ready;
+    }
+    DiskReader& reader = session_.reader();
+    if (reader.source_count() >= reader.max_sources()) {
+        error = "the session's source table is full (" + std::to_string(reader.max_sources()) +
+                " sources)";
+        return SlotOutcome::Refused;
     }
     // The engine's table is append-only, so a slot, once given, is the
     // file's for the run. A file is not rewritten under its name: a take
     // number is never reused in a folder (Session::next_free_take()).
-    if (!session_.reader().add_source(path, slot, error)) return false;
+    std::string why;
+    if (!reader.add_source(path, slot, why)) {
+        error = missing_source::reason(path, why);
+        return SlotOutcome::Missing;
+    }
     slots_.emplace(std::move(path), slot);
-    return true;
+    return SlotOutcome::Ready;
 }
 
 void PlaybackController::folder_renamed(const std::string& from, const std::string& to) {

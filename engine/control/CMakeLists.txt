@@ -8,6 +8,7 @@ add_library(sonora_control STATIC
   src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
+  src/engine_control_server_missing.cpp
   src/engine_control_server_standing.cpp
   src/engine_control_strip_inserts.cpp
   src/bus_state_table.cpp
@@ -70,6 +71,7 @@ add_library(sonora_control STATIC
   src/sample_edit.cpp
   src/sample_edit_parse.cpp
   src/sample_edit_pitch.cpp
+  src/missing_source.cpp
   src/mix_planner.cpp
   src/mix_planner_inserts.cpp
   src/space_measure.cpp
@@ -414,6 +416,12 @@ endif()
 
 # ADR-0296: mix-only revisions build no plan; what is heard equals a full
 # build; a rider that leaves is put back; one notice per unplayable fault.
+add_executable(test_missing_source_plan tests/test_missing_source_plan.cpp)
+target_link_libraries(test_missing_source_plan PRIVATE sonora_control)
+add_test(NAME missing_source_plan COMMAND test_missing_source_plan)
+add_executable(test_missing_media_server tests/test_missing_media_server.cpp)
+target_link_libraries(test_missing_media_server PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME missing_media_server COMMAND test_missing_media_server)
 add_executable(test_mix_only_revision tests/test_mix_only_revision.cpp)
 target_link_libraries(test_mix_only_revision PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME mix_only_revision COMMAND test_mix_only_revision)

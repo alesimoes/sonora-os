@@ -103,6 +103,7 @@ public:
     // is opened under `to` from now on. A file open now stays open.
     void folder_renamed(const std::string& from, const std::string& to);
     uint32_t source_count() const { return source_count_.load(std::memory_order_acquire); }
+    uint32_t max_sources() const { return max_sources_; }
     int64_t source_frames(uint32_t slot) const { return sources_[slot].frames; }
     uint16_t source_channels(uint32_t slot) const { return sources_[slot].channels; }
     uint64_t source_time_reference(uint32_t slot) const { return sources_[slot].time_reference; }
