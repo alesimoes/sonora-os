@@ -903,7 +903,7 @@ set_tests_properties(ui_session_open PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=off
 
 # Opening Sonora restores the last session as of its autosave (ADR-0303).
 add_executable(test_ui_session_restore tests/test_session_restore.cpp)
-target_link_libraries(test_ui_session_restore PRIVATE sonora_ui_session sonora_session_files)
+target_link_libraries(test_ui_session_restore PRIVATE sonora_ui_session sonora_session_files Qt6::Test)
 add_test(NAME ui_session_restore COMMAND test_ui_session_restore)
 set_tests_properties(ui_session_restore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
