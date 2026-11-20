@@ -373,8 +373,8 @@ int geometry(Scene& s, const std::string& label) {
 int every_catalog_every_width() {
     Scene s;
     CHECK(s.open());
-    const std::vector<std::pair<int, const char*>> slots = {{0, "delay"}, {1, "wide"}};
-    for (const auto& slot : slots)
+    const std::vector<std::pair<int, const char*>> under_test = {{0, "delay"}, {1, "wide"}};
+    for (const auto& slot : under_test)
         for (int width : {360, 456, 720}) {
             s.show_panel(slot.first, width);
             const std::string label = std::string(slot.second) + " at " + std::to_string(width);
