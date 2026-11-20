@@ -183,18 +183,14 @@ struct Rig {
         return bytes;
     }
 
-    CommandReply add_track() {
-        const sonora::model::Snapshot& doc = engine.document();
-        sonora::model::Id next = doc.next_id;
-        sonora::model::AddTrack add;
-        add.track = next++;
-        add.playlist = next++;
-        add.name = "Autosaved";
-        add.playlist_name = "Autosaved.01";
+    // The default document fills the engine's tracks, so the edit the
+    // autosave holds and the file does not is a removal.
+    CommandReply remove_track() {
         ModelRequest m;
         m.action = ModelAction::Apply;
         std::string error;
-        CHECK(sonora::model::encode_operation(add, m.op, error));
+        const sonora::model::RemoveTrack remove{engine.document().edit->tracks.back()->id};
+        CHECK(sonora::model::encode_operation(remove, m.op, error));
         return reply_to(engine.submit(m));
     }
 
@@ -222,10 +218,10 @@ void the_fake_restores_and_reverts() {
     const std::string saved = rig.serialized();
     std::ofstream(rig.file, std::ios::binary) << saved;
     const std::size_t saved_tracks = rig.tracks();
-    CHECK(rig.add_track().result == DispatchResult::Ok);
+    CHECK(rig.remove_track().result == DispatchResult::Ok);
     const std::string autosaved = rig.serialized();
     const std::size_t autosaved_tracks = rig.tracks();
-    CHECK(autosaved_tracks == saved_tracks + 1);
+    CHECK(autosaved_tracks + 1 == saved_tracks);
 
     // An old client's Load: the file's bytes, reply 0, though an autosave
     // stands for the file.
