@@ -60,14 +60,13 @@ QObject* find(QObject* root, const char* name) {
 
 void write(const QString& path, const char* bytes) {
     QFile f(path);
-    f.open(QIODevice::WriteOnly);
-    f.write(bytes);
+    if (f.open(QIODevice::WriteOnly)) f.write(bytes);
+    else std::fprintf(stderr, "cannot write %s\n", qPrintable(path));
 }
 
 QByteArray read(const QString& path) {
     QFile f(path);
-    f.open(QIODevice::ReadOnly);
-    return f.readAll();
+    return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("<unreadable>");
 }
 
 struct Rig {
@@ -315,7 +314,7 @@ void the_browser_lists_folders_then_wav_files() {
 }
 
 void clips_of_a_missing_source_are_hatched() {
-    const model::Snapshot snap = model::make_demo_session(1, 48000);
+    const model::Snapshot snap = make_demo_session(1, 48000);
     const model::Region& region = snap.edit->tracks.front()->playlists.front()->regions.front();
     const model::Id source = region.channels.front().source;
     ModelDocument doc(snap);
