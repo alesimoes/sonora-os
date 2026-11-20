@@ -163,6 +163,7 @@ void SessionModel::sync() {
         seen_revision_ = s.revision;
         content = true;
         emit contentChanged();
+        emit hscrollChanged();
         emit mixChanged();
         emit markersChanged();
         emit eventListChanged();
@@ -207,6 +208,7 @@ void SessionModel::sync() {
         seen_view_valid_ = true;
         content = overlay = true;
         emit viewChanged();
+        emit hscrollChanged();
         emit rowsChanged();
     }
     {

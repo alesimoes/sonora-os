@@ -191,6 +191,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_state.cpp
   src/implicit_solo.h src/implicit_solo.cpp
   src/session_model_gestures.cpp
+  src/session_model_hscroll.cpp
   src/session_model_save.cpp
   src/session_model_open.cpp
   src/session_model_templates.cpp
@@ -1084,6 +1085,12 @@ target_link_libraries(measure_mix_move_ui PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_move_cost COMMAND measure_mix_move_ui)
 set_tests_properties(ui_mix_move_cost PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      RUN_SERIAL TRUE FAIL_REGULAR_EXPRESSION "Binding loop")
+
+add_executable(test_ui_edit_hscroll tests/test_edit_hscroll.cpp)
+target_link_libraries(test_ui_edit_hscroll PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_edit_hscroll COMMAND test_ui_edit_hscroll)
+set_tests_properties(ui_edit_hscroll PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
 
 add_executable(test_ui_mix_scroll tests/test_mix_scroll.cpp)
 target_link_libraries(test_ui_mix_scroll PRIVATE sonora_ui_qt Qt6::Test)
