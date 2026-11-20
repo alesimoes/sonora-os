@@ -67,7 +67,7 @@ Rectangle {
     readonly property bool trimMode: automationMode === "Trim" || automationMode === "Write/Trim"
     readonly property real shownTrim: mixer === null ? 0
         : mixer.rideTrack === track ? mixer.rideGain
-        : track < mixer.trims.length ? mixer.trims[track] : 0
+        : track >= 0 && track < mixer.trims.length ? mixer.trims[track] : 0
     readonly property bool trimLane: trimMode && mixer !== null && mixer.rideTrack !== track &&
                                      track < mixer.trimLanes.length && mixer.trimLanes[track] === true
     readonly property real capValue: trimMode ? shownTrim : shownGain

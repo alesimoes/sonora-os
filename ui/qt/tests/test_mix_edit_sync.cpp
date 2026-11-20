@@ -91,6 +91,7 @@ struct Rig {
             if (doc.receive(u, r)) session.documentUpdated();
         });
         session.installCommands(router.local());
+        views.model.installCommands(router.local());
         router.setSelection([this]() { return session.selectedTrackForCommands(); });
         router.prepare({});
     }

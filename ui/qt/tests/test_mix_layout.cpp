@@ -167,6 +167,10 @@ int layout(int tracks) {
     QQuickView view;
     QQuickItem* root = show_mix(r, view, 1920, 1080);
     CHECK(root != nullptr);
+    // The Groups list is open at this width and takes its column from the
+    // strips (ADR-0297); these checks are about the strips' own widths.
+    r.session.setGroupsListOpen(false);
+    QTest::qWait(20);
 
     QQuickItem* flick = named(root, QStringLiteral("mixStrips"));
     CHECK(flick != nullptr);
