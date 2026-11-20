@@ -347,6 +347,19 @@ public:
     // it. The fake opens no file, so a test says what is missing.
     void set_missing(const MissingMedia& missing);
     const MissingMedia& missing() const { return missing_; }
+    // Restore from autosave (ADR-0303): an autosave of `file` newer than it,
+    // `bytes` as a Load carries them, written at `saved_at_ms` (Unix ms). A
+    // Load of `file` with restore opens these bytes and replies saved_at_ms;
+    // without one scripted the file's bytes open and the reply says 0. The
+    // fake reads no file: the pair (the Load's bytes, these) stands in for
+    // the saved file and its autosave on disk.
+    void set_autosave(const std::string& file, std::string bytes, uint64_t saved_at_ms);
+    // DiscardAutosave requests the fake carried out; each set the session
+    // file's autosave aside and reopened the file's bytes.
+    uint32_t autosaves_discarded() const { return autosaves_discarded_; }
+    // The session's saved file, as a restore Load or a Load of a file left
+    // it; empty for a new or untitled session.
+    const std::string& saved_file() const { return saved_file_; }
     // Every RelinkSource the fake applied, in order: source id and path.
     // Refused while a take records, with missing_media_relink_recording().
     const std::vector<std::pair<model::Id, std::string>>& relink_log() const {
@@ -387,7 +400,8 @@ private:
     void handle(const std::string& bytes);
     bool command(const CommandRequest& r, std::string& why);
     bool elastic(const CommandRequest& r, std::string& why);
-    void reply(uint64_t seq, DispatchResult result, std::string message);
+    void reply(uint64_t seq, DispatchResult result, std::string message,
+               uint64_t restored_from_autosave_at = 0);
     void broadcast(const ModelUpdate& u);
     // A model update, a Snapshot as its header, parts and window.
     void broadcast(const model::ReplicationUpdate& u);
@@ -633,6 +647,24 @@ private:
     void replay_missing();
     std::string relink_refusal(const model::MemberRef& member) const;
     void note_relinks(const model::Operation& op);
+    // Restore from autosave (fake_engine_autosave.cpp, ADR-0303).
+    struct ScriptedAutosave {
+        std::string bytes;
+        uint64_t saved_at_ms = 0;
+    };
+    std::map<std::string, ScriptedAutosave> autosaves_;   // by session file
+    std::string saved_file_;
+    std::string saved_bytes_;
+    std::string opening_file_;   // what the Load in hand would leave saved
+    std::string opening_bytes_;
+    uint32_t autosaves_discarded_ = 0;
+    // A Load's op as load() takes it: the restore prefix resolved to the
+    // bytes that open, `restored_at` the autosave's time or 0.
+    bool restore_op(const std::string& op, std::string& plain, uint64_t& restored_at,
+                    std::string& why);
+    // After a Load or DiscardAutosave opened: the saved file it left.
+    void note_opened();
+    bool discard_autosave(std::string& why);
 };
 
 }  // namespace sonora::api::testing

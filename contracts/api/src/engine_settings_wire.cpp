@@ -31,6 +31,7 @@ void put_settings(std::string& out, const EngineSettings& s) {
     put_str(out, s.device_id);
     put(out, s.buffer_frames, 4);
     put_str(out, s.record_folder);
+    put(out, s.autosave_keep, 4);
 }
 
 class Reader {
@@ -69,7 +70,8 @@ public:
     bool settings(EngineSettings& s) {
         return u32(s.autosave_interval_s) && u32(s.backup_count) && u32(s.automatch_ms) &&
                str(s.device_id, kMaxDeviceIdBytes, "an audio device id") && u32(s.buffer_frames) &&
-               str(s.record_folder, kMaxRecordFolderBytes, "a record folder");
+               str(s.record_folder, kMaxRecordFolderBytes, "a record folder") &&
+               u32(s.autosave_keep);
     }
     bool done() {
         if (pos_ != in_.size()) return fail(std::to_string(in_.size() - pos_) + " bytes left over");

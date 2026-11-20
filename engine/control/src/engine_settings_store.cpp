@@ -31,6 +31,7 @@ constexpr const char* kAutomatch = "automatch_ms";
 constexpr const char* kDevice = "device";
 constexpr const char* kBuffer = "buffer_frames";
 constexpr const char* kRecordFolder = "record_folder";
+constexpr const char* kAutosaveKeep = "autosave_keep";
 
 // Digits only: a sign, a space or a suffix is a typo the operator should
 // hear about, not a number strtoul would half-read.
@@ -101,6 +102,7 @@ bool parse_line(const std::string& line, api::EngineSettings& s, std::string& wh
                       : key == kBackups   ? &s.backup_count
                       : key == kAutomatch ? &s.automatch_ms
                       : key == kBuffer    ? &s.buffer_frames
+                      : key == kAutosaveKeep ? &s.autosave_keep
                                           : nullptr;
     if (field == nullptr) return true;
     if (!parse_u32(value, *field)) {
@@ -155,7 +157,8 @@ bool save_engine_settings(const std::string& path, const api::EngineSettings& se
          << kAutomatch << '=' << settings.automatch_ms << '\n'
          << kDevice << '=' << settings.device_id << '\n'
          << kBuffer << '=' << settings.buffer_frames << '\n'
-         << kRecordFolder << '=' << settings.record_folder << '\n';
+         << kRecordFolder << '=' << settings.record_folder << '\n'
+         << kAutosaveKeep << '=' << settings.autosave_keep << '\n';
     const std::string bytes = text.str();
 
     const fs::path target(path);
@@ -220,6 +223,7 @@ api::EngineSettingsReport EngineSettingsFile::set(const api::EngineSettingsSet& 
         // record folder at the next new session, which is "at once" too).
         running_.autosave_interval_s = held_.autosave_interval_s;
         running_.backup_count = held_.backup_count;
+        running_.autosave_keep = held_.autosave_keep;
         if (folder_changed) {
             running_.record_folder = held_.record_folder;
         } else if (held_.record_folder != running_.record_folder && !folder_overridden_) {

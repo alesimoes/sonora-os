@@ -746,6 +746,24 @@ named after the folder (`<folder>.autosave.sonora`), with the file's
 generation plus one; `--autosave-seconds S`, 0 for never. The interface
 offers it at open in a held notice.
 
+*Amended by ADR-0303 (protocol 105, contract; the engine and interface
+slices follow):* restore is applied by the engine, at the interface's
+request, and is still never silent. A Load whose path carries
+`kLoadRestoreAutosavePrefix` (`api/autosave_restore.h`) compares the saved
+file with its autosave: not newer (lower or equal `save_generation` and
+revision, or none), the file opens and the reply's
+`restored_from_autosave_at` is 0; newer, the autosave's document opens, the
+saved file stays the session file, the document is dirty against it,
+autosaves go on to the autosave file, and Save writes the saved file as
+always. The reply's time (Unix ms of the autosave) is what the interface
+shows in its status line, "Restored from autosave HH:MM", beside "Revert to
+saved", which sends `DiscardAutosave`: the saved file opens again and the
+autosave is set aside under a rotated name, never deleted. No autosave or
+restore path writes the saved file. `autosave_keep` (engine settings,
+default 5, 0 to 100) is how many rotated autosave copies
+`<name>.autosave.<yyyymmdd-hhmmss>.sonora` the folder keeps besides the plain
+newest one. A Load without the prefix behaves as before.
+
 ### Size
 
 About 400 bytes per region in canonical form. 18 tracks with 500 regions

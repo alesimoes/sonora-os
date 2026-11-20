@@ -205,7 +205,7 @@ void round_trips() {
         CHECK(!wire::decode_save_as(std::string("/a/B/B.sonora\0{}", 16), file, flags, session, error));
         CHECK(!wire::decode_save_as(wire::encode_save("/a/B/B.sonora", "{}"), file, flags, session, error));
         // An action past the last this protocol has is refused.
-        m.action = static_cast<ModelAction>(static_cast<uint32_t>(ModelAction::SaveAs) + 1);
+        m.action = static_cast<ModelAction>(static_cast<uint32_t>(ModelAction::DiscardAutosave) + 1);
         wire::encode(m, bytes);
         CHECK(!wire::decode(bytes, back, error));
     }
@@ -494,7 +494,8 @@ void version_check() {
     // 101: devices.*, EventKind::DeviceSet, TrackMix input_unit (ADR-0289).
     // 102: DeviceSet unassigned and lost lines (ADR-0289 amendment).
     // 104: EventKind::MissingMedia and RelinkSource (ADR-0301).
-    CHECK(kProtocolVersion == 104);
+    // 105: Load restore_autosave, DiscardAutosave, autosave_keep (ADR-0303).
+    CHECK(kProtocolVersion == 105);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -508,7 +509,7 @@ void version_check() {
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 104 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 105 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a

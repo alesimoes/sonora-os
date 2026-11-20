@@ -23,6 +23,7 @@ namespace sonora::api {
 // value the Preferences window accepts is one a start-up flag accepts too.
 inline constexpr uint32_t kMaxAutosaveIntervalS = 86400;   // 0: autosave off
 inline constexpr uint32_t kMaxBackupCount = 1000;          // 0: no backups
+inline constexpr uint32_t kMaxAutosaveKeep = 100;          // 0: no rotated autosaves
 inline constexpr uint32_t kMinAutomatchMs = 10;            // SessionConfig::kMinTouchReturnMs
 inline constexpr uint32_t kMaxAutomatchMs = 5000;          // SessionConfig::kMaxTouchReturnMs
 inline constexpr uint32_t kMinBufferFrames = 16;           // 0: the backend's default
@@ -44,11 +45,15 @@ struct EngineSettings {
     // An open session keeps the folder it has, and no take is ever moved.
     // Empty: the engine's sessions folder, as before 76.
     std::string record_folder;
+    // Protocol 105 (ADR-0303): rotated autosave copies kept in "Session File
+    // Backups/" besides the plain newest one; 0 keeps only the plain one.
+    uint32_t autosave_keep = 5;
 
     bool operator==(const EngineSettings& o) const {
         return autosave_interval_s == o.autosave_interval_s && backup_count == o.backup_count &&
                automatch_ms == o.automatch_ms && device_id == o.device_id &&
-               buffer_frames == o.buffer_frames && record_folder == o.record_folder;
+               buffer_frames == o.buffer_frames && record_folder == o.record_folder &&
+               autosave_keep == o.autosave_keep;
     }
     bool operator!=(const EngineSettings& o) const { return !(*this == o); }
 };
@@ -68,9 +73,11 @@ enum class SettingsRefusal : uint32_t {
     // Protocol 76: not an absolute folder, or (the engine's own check, on its
     // control thread) one it cannot make or write in.
     RecordFolder = 7,
+    // Protocol 105: the autosave copies kept are outside 0 to kMaxAutosaveKeep.
+    AutosaveKeep = 8,
 };
 inline constexpr uint32_t kLastSettingsRefusal =
-    static_cast<uint32_t>(SettingsRefusal::RecordFolder);
+    static_cast<uint32_t>(SettingsRefusal::AutosaveKeep);
 
 // "/..." on Linux; "C:\...", "C:/..." or "\\server\..." for the
 // Windows port (ADR-0008). Checked by text so this header needs no
@@ -158,6 +165,11 @@ inline SettingsRefusal validate(const EngineSettings& s, std::string& reason) {
                      "\" is not an absolute folder; give its whole path";
             return SettingsRefusal::RecordFolder;
         }
+    }
+    if (s.autosave_keep > kMaxAutosaveKeep) {
+        reason = "autosave copies kept " + std::to_string(s.autosave_keep) +
+                 " is outside 0 (none) to " + std::to_string(kMaxAutosaveKeep);
+        return SettingsRefusal::AutosaveKeep;
     }
     return SettingsRefusal::None;
 }

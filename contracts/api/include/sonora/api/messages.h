@@ -341,7 +341,15 @@ namespace sonora::api {
 //   RelinkSource, which an older op codec refuses as an unknown kind. No
 //   state layout, session or window format change. A peer of another
 //   version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 104;
+// 105 (ADR-0303, restore from autosave; reserved by the coordinator): a
+//   Load whose path starts with kLoadRestoreAutosavePrefix opens the saved
+//   file with restore (api/autosave_restore.h); CommandReply carries
+//   `restored_from_autosave_at`; ModelAction::DiscardAutosave (9), which an
+//   older decoder refuses by range; EngineSettings carries `autosave_keep`
+//   and SettingsRefusal::AutosaveKeep (8). A Load without the prefix is
+//   104's byte for byte. No state layout, session or window format change.
+//   A peer of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 105;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -535,6 +543,13 @@ enum class ModelAction : uint32_t {
     // active one or holding it, and for kSaveAsNoAudio without kSaveAsCopy:
     // a session the operator goes on with never points outside its folder.
     SaveAs = 8,
+    // "Revert to saved" after a restore from autosave (ADR-0303, protocol
+    // 105): `op` is empty. The engine loads its session file again, without
+    // the autosave, and sets the autosave aside under the rotated name of
+    // session-format.md "Autosave" (never deleted); every replica gets a
+    // Snapshot, as for Load. Refused when the session has no saved file or
+    // while a take is open or closing.
+    DiscardAutosave = 9,
 };
 
 // ModelAction::SaveAs's flags.
@@ -585,6 +600,10 @@ struct CommandReply {
     uint64_t seq = 0;
     DispatchResult result = DispatchResult::Ok;
     std::string message;   // the reason when result is not Ok; may be empty
+    // A Load with restore (ADR-0303, protocol 105) that opened the autosave:
+    // when that autosave was written, Unix milliseconds. 0 for every other
+    // reply, and for a restore Load that opened the file.
+    uint64_t restored_from_autosave_at = 0;
 };
 
 // Append-only enum.
