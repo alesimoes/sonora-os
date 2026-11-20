@@ -84,9 +84,10 @@ int alone_mute_and_solo() {
     return 0;
 }
 
-// One SetMix, so one undo step: the track alone goes back. On the controller
-// over a local document, where an undo is immediate.
-int alone_is_one_undo_step() {
+// Alone is one SetMix (one revision) on one track; Linked is one revision for
+// the whole group. The mix is not in the undo history of the document, so the
+// revision is what counts a gesture here.
+int alone_is_one_revision() {
     ModelDocument doc(make_empty_session(4, 48000));
     EditController c(doc);
     std::string why;
@@ -96,15 +97,12 @@ int alone_is_one_undo_step() {
         return m != nullptr && m->mute;
     };
     const std::uint64_t rev = doc.revision();
-    const std::size_t depth = doc.history().undo_depth();
     CHECK(c.toggle_mute(0, why, GroupScope::Alone));
     CHECK(doc.revision() == rev + 1 && muted(0) && !muted(1) && !muted(2));
-    CHECK(doc.history().undo_depth() == depth + 1);
-    // Linked: the group is one more step, not one per member.
+    // Linked: the group is one revision, not one per member.
+    const std::uint64_t before = doc.revision();
     CHECK(c.toggle_mute(1, why));
-    CHECK(doc.history().undo_depth() == depth + 2);
-    CHECK(muted(1) && muted(2));
-    CHECK(c.undo(why) && doc.history().undo_depth() == depth + 1);
+    CHECK(doc.revision() == before + 1 && muted(1) && muted(2));
     return 0;
 }
 
@@ -290,7 +288,7 @@ int main(int argc, char** argv) {
     // The chord before Ctrl alone: the Ctrl+Shift cases run first.
     if (chord_reading() != 0) return 1;
     if (alone_mute_and_solo() != 0) return 1;
-    if (alone_is_one_undo_step() != 0) return 1;
+    if (alone_is_one_revision() != 0) return 1;
     if (ctrl_alone_still_solo_safe() != 0) return 1;
     if (overlap_moves_only_the_pressed_track() != 0) return 1;
     if (alone_ride_touches_one_track() != 0) return 1;
