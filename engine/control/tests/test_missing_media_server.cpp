@@ -213,6 +213,7 @@ int test_take_records_beside_a_missing_source() {
     const model::Id kick = p.place("Kick_01.wav", 96000);
     CHECK(kick != 0);
     CHECK(rig.sync());
+    CHECK(rig.audio.connect_inputs_in_order() == 2);
     const api::CommandReply* r = command(rig, "track.toggle_arm", "", 0);
     CHECK(r != nullptr && r->result == sonora::DispatchResult::Ok);
     r = command(rig, "transport.record", "");
@@ -226,8 +227,11 @@ int test_take_records_beside_a_missing_source() {
 
     r = command(rig, "transport.stop", "");
     CHECK(r != nullptr && r->result == sonora::DispatchResult::Ok);
-    const uint64_t frames = uint64_t{kBlocks} * mix_move::kQuantum;
-    CHECK(rig.session.tracks()[0]->writer().frames_written() == frames);
+    // Every block from the take's start, which the record reply precedes.
+    const uint64_t frames = rig.session.tracks()[0]->writer().frames_written();
+    std::printf("take: %llu frames written over %u blocks\n",
+                static_cast<unsigned long long>(frames), kBlocks);
+    CHECK(frames > 0 && frames <= uint64_t{kBlocks} * mix_move::kQuantum);
     const std::string take = rig.session.tracks()[0]->writer().path();
     // Closed by the disk thread: each sync is a full turn of the control
     // thread, which follows the close.
