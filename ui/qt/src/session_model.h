@@ -25,7 +25,7 @@
 
 #include "edit_controller.h"
 #include "engine_adapter.h"
-#include "group_scope.h"
+#include "group_modifier.h"
 #include "peak_source.h"
 #include "preferences.h"
 #include "session_files.h"

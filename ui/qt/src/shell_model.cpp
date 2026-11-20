@@ -9,7 +9,7 @@
 #include <chrono>
 
 #include "bounce_request.h"
-#include "group_scope.h"
+#include "group_modifier.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/render.h"
 

@@ -12,7 +12,7 @@
 #include <cstdio>
 
 #include "fader_taper.h"
-#include "group_scope.h"
+#include "group_modifier.h"
 #include "mix_hold_rig.h"
 #include "register_types.h"
 

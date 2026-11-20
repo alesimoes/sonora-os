@@ -86,7 +86,7 @@
 #include <string>
 #include <vector>
 
-#include "group_scope.h"
+#include "group_modifier.h"
 #include "sonora/api/messages.h"
 #include "sonora/model/groups.h"
 #include "sonora/model/model.h"
