@@ -1,7 +1,7 @@
 # Toolbar icons
 
 Icon set for the compact single toolbar (`planning/plans/ui.compact_toolbar.md`,
-ADR-0250). 32 SVGs, one file per control.
+ADR-0250). 36 SVGs, one file per control (the four `group-*` ones are the groups list's eye and chain, ui.group_override_modifier: original, GPL-3.0-or-later).
 
 ## Licence
 

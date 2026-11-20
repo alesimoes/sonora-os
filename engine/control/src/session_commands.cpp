@@ -296,8 +296,9 @@ void install_session_commands(CommandRegistry& reg, Session& session, int& take,
         // The group follows the track that was pressed. A peer that may not
         // record (a MIDI track) is left as it is rather than refusing the
         // press, and a peer is armed only if the take is not running, which
-        // was checked above.
-        if (arm_peers) {
+        // was checked above. "alone" is the operator's group override
+        // modifier (ui.group_override_modifier): this track, not its group.
+        if (arm_peers && ctx.argument != "alone") {
             for (const std::size_t peer : arm_peers(idx)) {
                 if (peer >= session.tracks().size() || peer == idx) continue;
                 std::string ignored;

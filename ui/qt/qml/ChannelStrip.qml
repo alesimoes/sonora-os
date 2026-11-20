@@ -390,10 +390,10 @@ Rectangle {
                 onPressed: (m) => {
                     lastX = m.x
                     if (m.modifiers & Qt.AltModifier) {
-                        strip.session.resetPan(strip.track)
+                        strip.session.resetPan(strip.track, m.modifiers)
                     } else if (strip.mixer !== null) {
                         holding = true
-                        strip.mixer.beginPan(strip.track)
+                        strip.mixer.beginPan(strip.track, m.modifiers)
                     }
                 }
                 function finish() {
@@ -404,11 +404,11 @@ Rectangle {
                 onWheel: (w) => {
                     const dx = w.angleDelta.y / 120 * 4
                     if (dx === 0) return
-                    const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                    const fine = strip.session.fineAdjust(w.modifiers)
                     if (strip.mixer !== null) {
-                        strip.mixer.wheelPan(strip.track, dx, width, fine)
+                        strip.mixer.wheelPan(strip.track, dx, width, fine, w.modifiers)
                     } else {
-                        strip.session.panDrag(strip.track, dx, width)
+                        strip.session.panDrag(strip.track, dx, width, w.modifiers)
                     }
                 }
                 onReleased: finish()
@@ -419,9 +419,9 @@ Rectangle {
                     if (!pressed || (m.modifiers & Qt.AltModifier)) return
                     if (strip.mixer !== null) {
                         strip.mixer.panDrag(strip.track, m.x - lastX, width,
-                                            (m.modifiers & Qt.ControlModifier) !== 0)
+                                            strip.session.fineAdjust(m.modifiers), m.modifiers)
                     } else {
-                        strip.session.panDrag(strip.track, m.x - lastX, width)
+                        strip.session.panDrag(strip.track, m.x - lastX, width, m.modifiers)
                     }
                     lastX = m.x
                 }
@@ -435,6 +435,7 @@ Rectangle {
             visible: !strip.isBus
             RecordArmButton {
                 objectName: strip.isBus ? "" : "stripArm" + strip.track
+                tip: strip.groupIndex >= 0 ? "Ctrl+Shift: this track only" : ""
                 implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
                 armed: strip.armed
                 safe: !strip.isBus && strip.session.recordSafes[strip.track] === true
@@ -451,6 +452,7 @@ Rectangle {
             }
             SoloButton {
                 objectName: "solo" + strip.track
+                tip: strip.groupIndex >= 0 ? "Ctrl+Shift: this track only" : ""
                 implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
                 soloed: strip.soloed
                 implicit: strip.implicitlySoloed
@@ -463,6 +465,7 @@ Rectangle {
             }
             SButton {
                 objectName: "mute" + strip.track
+                tip: strip.groupIndex >= 0 ? "Ctrl+Shift: this track only" : ""
                 text: "M"; implicitWidth: strip.stateButton; implicitHeight: 18; fontPx: Theme.textCaption
                 active: strip.muted; activeColour: Theme.mute
                 // Outlined in the mute colour when another track's solo
@@ -572,28 +575,28 @@ Rectangle {
                 lastY = m.y
                 if (m.modifiers & Qt.AltModifier) {
                     if (strip.trimMode && strip.mixer !== null) strip.mixer.resetTrim(strip.track)
-                    else strip.session.resetGain(strip.track)
+                    else strip.session.resetGain(strip.track, m.modifiers)
                 } else if (strip.mixer !== null) {
                     riding = true
-                    strip.mixer.beginRide(strip.track)
+                    strip.mixer.beginRide(strip.track, m.modifiers)
                 }
             }
             onPositionChanged: (m) => {
                 if (!pressed || (m.modifiers & Qt.AltModifier)) return
-                const fine = (m.modifiers & Qt.ControlModifier) !== 0
+                const fine = strip.session.fineAdjust(m.modifiers)
                 if (riding) strip.mixer.ride(strip.track, m.y - lastY, faderArea.travel, fine)
-                else strip.session.faderDrag(strip.track, m.y - lastY, faderArea.travel, fine)
+                else strip.session.faderDrag(strip.track, m.y - lastY, faderArea.travel, fine, m.modifiers)
                 lastY = m.y
             }
             // The wheel over the fader moves the fader and never the window.
             onWheel: (w) => {
                 const dy = -w.angleDelta.y / 120 * 4
                 if (dy === 0) return
-                const fine = (w.modifiers & Qt.ControlModifier) !== 0
+                const fine = strip.session.fineAdjust(w.modifiers)
                 if (strip.mixer !== null) {
-                    strip.mixer.wheelRide(strip.track, dy, faderArea.travel, fine)
+                    strip.mixer.wheelRide(strip.track, dy, faderArea.travel, fine, w.modifiers)
                 } else {
-                    strip.session.faderDrag(strip.track, dy, faderArea.travel, fine)
+                    strip.session.faderDrag(strip.track, dy, faderArea.travel, fine, w.modifiers)
                 }
             }
             function finish() {

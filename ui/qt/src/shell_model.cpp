@@ -9,6 +9,7 @@
 #include <chrono>
 
 #include "bounce_request.h"
+#include "group_modifier.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/render.h"
 
@@ -338,6 +339,12 @@ void ShellModel::invoke(const QString& command, int target) {
 
 void ShellModel::armClick(int track, int modifiers, const QList<int>& selected) {
     static const QString toggle = QStringLiteral("track.toggle_arm");
+    // Ctrl+Shift: this track only, before Ctrl alone so it is not record safe.
+    // The engine expands the group inside the command; "alone" skips that.
+    if (overrideGroup(modifiers)) {
+        invokeWith(toggle, track, QStringLiteral("alone"));
+        return;
+    }
     // Pro Tools' Command-click: Record Safe, as Ctrl-click on S is solo safe.
     if ((modifiers & Qt::ControlModifier) != 0) {
         invoke(QStringLiteral("track.toggle_record_safe"), track);

@@ -86,6 +86,7 @@
 #include <string>
 #include <vector>
 
+#include "group_modifier.h"
 #include "sonora/api/messages.h"
 #include "sonora/model/groups.h"
 #include "sonora/model/model.h"
@@ -242,7 +243,9 @@ public:
     Q_INVOKABLE bool toggleGroupAttribute(int track, const QString& attribute);
 
     // --- a fader ride: press, moves, release ---
-    Q_INVOKABLE void beginRide(int track);
+    // `modifiers`: Ctrl+Shift latches the hold to this track alone, from the
+    // press to the release, whatever the keys do in between (same for a pan).
+    Q_INVOKABLE void beginRide(int track, int modifiers = 0);
     // `dy` pixels down on a fader with `travel` pixels; `fine` is Ctrl.
     Q_INVOKABLE void ride(int track, qreal dy, qreal travel, bool fine);
     Q_INVOKABLE void endRide(int track);
@@ -255,8 +258,8 @@ public:
     // The wheel: a burst of notches over one control is one hold, released
     // kWheelHoldMs after the last notch, so it commits one SetMix.
     static constexpr int kWheelHoldMs = 250;
-    Q_INVOKABLE void wheelPan(int track, qreal dx, qreal width, bool fine);
-    Q_INVOKABLE void wheelRide(int track, qreal dy, qreal travel, bool fine);
+    Q_INVOKABLE void wheelPan(int track, qreal dx, qreal width, bool fine, int modifiers = 0);
+    Q_INVOKABLE void wheelRide(int track, qreal dy, qreal travel, bool fine, int modifiers = 0);
     // Ends a wheel hold whose last notch is kWheelHoldMs old by the clock
     // (the timer calls this; tests move the clock and call it).
     void wheelTick();
@@ -270,9 +273,9 @@ public:
     Q_INVOKABLE bool setPanText(int track, const QString& text);
     // Ctrl-drag is a tenth of the motion, as on the fader. The hand landing
     // and lifting are the pan's touch and release (see a fader ride).
-    Q_INVOKABLE void beginPan(int track);
+    Q_INVOKABLE void beginPan(int track, int modifiers = 0);
     Q_INVOKABLE void endPan(int track);
-    Q_INVOKABLE void panDrag(int track, qreal dx, qreal width, bool fine);
+    Q_INVOKABLE void panDrag(int track, qreal dx, qreal width, bool fine, int modifiers = 0);
 
     // --- the strip's automation mode selector (ADR-0027) ---
     // One SetMix: "Off", "Read", "Touch", "Latch", "Write", "Trim" or
@@ -349,12 +352,14 @@ private:
     void endWheel();
     void cancelRide();
     // True when a wheel notch on `track` of `kind` may start or extend its hold.
-    bool wheelClaim(int track, int kind);
+    bool wheelClaim(int track, int kind, int modifiers);
 
     SessionModel& session_;
     GainSender sender_;
     EngineTracks engine_tracks_;
     bool audible_;
+    GroupScope ride_scope_ = GroupScope::Linked;   // latched at the press
+    GroupScope pan_scope_ = GroupScope::Linked;
     int ride_track_ = kNoRide;
     model::Id ride_id_ = 0;       // the ridden track; 0 for the bus
     uint64_t ride_generation_ = 0;

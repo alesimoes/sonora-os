@@ -58,6 +58,14 @@ Rectangle {
                     { name: "trackCombineStereo", label: "Combine to Stereo", command: "track.combine_stereo", fold: "combine", on: fold === "combine" },
                     { name: "trackSplitMono", label: "Split to Mono", command: "track.split_mono", fold: "split", on: fold === "split" }
                 ]
+                // Dependency on the group tags: the entries follow a group made or switched off.
+                const tagged = session.trackGroupTags.length
+                // A track in a group that is on can be changed alone, as Ctrl+Shift does on a strip.
+                const aloneItems = sel >= 0 && tagged >= 0 && session.inActiveGroup(menu.reference) ? [
+                    { name: "trackMuteAlone", label: "Mute This Track Only", command: "track.toggle_mute", alone: "mute", reference: true, on: true },
+                    { name: "trackSoloAlone", label: "Solo This Track Only", command: "track.toggle_solo", alone: "solo", reference: true, on: true },
+                    { name: "trackArmAlone", label: "Record Arm This Track Only", command: "track.toggle_arm", alone: "arm", reference: true, on: true }
+                ] : []
                 const names = session.trackNames
                 const header = multi ? nSel + " tracks selected"
                                      : (sel >= 0 && sel < names.length ? names[sel] : "No track selected")
@@ -83,6 +91,7 @@ Rectangle {
                     { name: "trackMute", label: "Mute", command: "track.toggle_mute", reference: true, on: sel >= 0 },
                     { name: "trackSolo", label: "Solo", command: "track.toggle_solo", reference: true, on: sel >= 0 },
                     { name: "trackArm", label: "Record Arm", command: "track.toggle_arm", arm: true, reference: true, on: sel >= 0 },
+                    ...aloneItems,
                     { name: "", label: "", command: "", on: false },
                     { name: "trackMoveUp", label: "Move Up", command: "track.move_up", needsOne: true, on: sel > 0 && one },
                     { name: "trackMoveDown", label: "Move Down", command: "track.move_down", needsOne: true, on: sel >= 0 && sel < n - 1 && one },
@@ -138,6 +147,11 @@ Rectangle {
                         }
                         menu.visible = false
                         if (modelData.fold) { session.foldStereo(modelData.fold); return }
+                        if (modelData.alone === "arm") {
+                            shell.armClick(menu.reference, Qt.ControlModifier | Qt.ShiftModifier, [])
+                            return
+                        }
+                        if (modelData.alone) { session.toggleAlone(modelData.alone, menu.reference); return }
                         // A render names the track and its range from the selection.
                         if (modelData.render) session.renderInPlace(modelData.render)
                         else if (modelData.argument) shell.invokeWith(modelData.command, -1, modelData.argument)

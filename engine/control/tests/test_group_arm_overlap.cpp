@@ -102,10 +102,68 @@ int test_arm_union() {
     return 0;
 }
 
+// ui.group_override_modifier slice A: argument "alone" arms the pressed track
+// only; without it the whole group follows; a suspended group never expands.
+int test_arm_alone() {
+    History h{new_session(settings())};
+    Ids ids(h.current());
+    Id t[6] = {};
+    for (int i = 0; i < 6; ++i) {
+        AddTrack a = add_track(ids, "T" + std::to_string(i + 1));
+        t[i] = a.track;
+        CHECK_APPLY(h, a);
+    }
+    CHECK_APPLY(h, arm_group(h.current().next_id, {t[0], t[1], t[2]}));
+    SetGroup off = arm_group(h.current().next_id, {t[3], t[4], t[5]});
+    off.active = false;
+    CHECK_APPLY(h, off);
+    const EditState& e = *h.current().edit;
+
+    Dir dir("sonora_test_group_arm_alone");
+    sonora::SessionConfig cfg;
+    cfg.dir = dir.path.string();
+    cfg.track_count = 6;
+    cfg.ring_seconds = 0.25;
+    sonora::Session s(cfg);
+    CHECK(s.create_dirs());
+    CommandRegistry reg;
+    int take = 1;
+    bool quit = false;
+    sonora::install_session_commands(
+        reg, s, take, quit, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        [&](std::size_t engine_track) { return sonora::arm_peer_tracks(e, engine_track); });
+
+    CommandContext alone;
+    alone.target = 1;
+    alone.argument = "alone";
+    CHECK(reg.dispatch("track.toggle_arm", alone) == DispatchResult::Ok);
+    CHECK(s.tracks()[1]->rec_armed());
+    CHECK(!s.tracks()[0]->rec_armed() && !s.tracks()[2]->rec_armed());
+    CHECK(reg.dispatch("track.toggle_arm", alone) == DispatchResult::Ok);
+    for (const auto& tr : s.tracks()) CHECK(!tr->rec_armed());
+
+    CommandContext grouped;
+    grouped.target = 1;
+    CHECK(reg.dispatch("track.toggle_arm", grouped) == DispatchResult::Ok);
+    for (int i : {0, 1, 2}) CHECK(s.tracks()[static_cast<std::size_t>(i)]->rec_armed());
+    CHECK(reg.dispatch("track.toggle_arm", grouped) == DispatchResult::Ok);
+
+    CommandContext suspended;
+    suspended.target = 4;
+    CHECK(reg.dispatch("track.toggle_arm", suspended) == DispatchResult::Ok);
+    CHECK(s.tracks()[4]->rec_armed());
+    CHECK(!s.tracks()[3]->rec_armed() && !s.tracks()[5]->rec_armed());
+    suspended.argument = "alone";
+    CHECK(reg.dispatch("track.toggle_arm", suspended) == DispatchResult::Ok);
+    for (const auto& tr : s.tracks()) CHECK(!tr->rec_armed());
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     if (test_arm_union() != 0) return 1;
+    if (test_arm_alone() != 0) return 1;
     std::printf("group_arm_overlap: passed\n");
     return 0;
 }

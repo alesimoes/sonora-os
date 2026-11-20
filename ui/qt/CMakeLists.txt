@@ -275,7 +275,7 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/TrackMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/WindowEdges.qml
+  qml/Main.qml qml/TrackMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/StripScrollBar.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/StripSections.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
@@ -1212,4 +1212,21 @@ add_executable(test_ui_mix_group_align tests/test_mix_group_align.cpp)
 target_link_libraries(test_ui_mix_group_align PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_group_align COMMAND test_ui_mix_group_align)
 set_tests_properties(ui_mix_group_align PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# The group override (ui.group_override_modifier): Ctrl+Shift moves one track
+# alone, latched at the press; Record leaves the group UI; the row icons.
+add_executable(test_ui_group_override tests/test_group_override.cpp)
+target_include_directories(test_ui_group_override PRIVATE src)
+target_link_libraries(test_ui_group_override PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_group_override COMMAND test_ui_group_override)
+set_tests_properties(ui_group_override PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(test_ui_group_icons tests/test_group_icons.cpp)
+target_link_libraries(test_ui_group_icons PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_group_icons PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts"
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_group_icons COMMAND test_ui_group_icons)
+set_tests_properties(ui_group_icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
