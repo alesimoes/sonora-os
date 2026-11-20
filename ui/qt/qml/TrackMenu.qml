@@ -22,8 +22,9 @@ Rectangle {
     // and Record Arm (every selected track is set to the opposite of its state).
     // -1 from the toolbar button: the first selected track is the reference.
     property int clickedTrack: -1
-    function show(px, py, track) {
-        clickedTrack = track === undefined ? -1 : track
+    function show(px, py) { showOn(px, py, -1) }
+    function showOn(px, py, track) {
+        clickedTrack = track
         x = Math.min(px, hostWidth - width - Theme.space2)
         y = Math.min(py + Theme.space1, hostHeight - height - Theme.space2)
         visible = true

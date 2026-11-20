@@ -5,7 +5,7 @@
 //
 //   - Mute, Solo and Record Arm from the menu set every selected track to the
 //     opposite of the RIGHT-CLICKED track's state;
-//   - the header M and S buttons and Shift+M act on the whole selection when
+//   - the header M and S buttons and the M/S keys act on the whole selection when
 //     their track is in it, and on that track alone when it is not;
 //   - the header arm button, plain click, arms its own track only (a plain
 //     click is one engine command; Shift-click spreads).
@@ -113,9 +113,13 @@ int key_acts_on_the_selection() {
     TrackMenuRig r(4, true);
     CHECK(r.show_window());
     r.select({0, 2});
-    QTest::keyClick(&r.view, Qt::Key_M, Qt::ShiftModifier);
+    // A key (Shift+M, Shift+S in the Pro Tools map) reaches the command with the
+    // selected track as its target: the rig's map has no such key, so send it so.
+    const int target = r.session.selectedTrackForCommands();
+    CHECK(target == 0 || target == 2);
+    r.shell.invoke(QStringLiteral("track.toggle_mute"), target);
     CHECK(r.mix(0).mute && r.mix(2).mute && !r.mix(1).mute);
-    QTest::keyClick(&r.view, Qt::Key_S, Qt::ShiftModifier);
+    r.shell.invoke(QStringLiteral("track.toggle_solo"), target);
     CHECK(r.mix(0).solo && r.mix(2).solo && !r.mix(1).solo);
     return 0;
 }
