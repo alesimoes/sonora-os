@@ -444,6 +444,16 @@ Rectangle {
             color: Theme.alarm
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
         }
+        // A bounce is refused while a clip it renders is silent (ADR-0301):
+        // the engine names the files; this opens the list that locates them.
+        SButton {
+            objectName: "bounceLocateMissing"
+            visible: win.shell.bounceRefusal.length > 0 && typeof missingMedia !== "undefined"
+                     && missingMedia.count > 0
+            text: "Locate missing audio..."
+            implicitHeight: 24
+            onClicked: missingMedia.listOpen = true
+        }
         Text {
             width: parent.width
             visible: !win.shell.bounceAvailable

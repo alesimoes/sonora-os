@@ -124,8 +124,14 @@ bool SessionModel::inActiveGroup(int track) const {
 
 // --- scene ---
 
+void SessionModel::missingSourcesChanged() {
+    for (SceneItem* item : items_) item->markContentDirty();
+}
+
 void SessionModel::buildTimeline(Scene& out) const {
-    build_timeline_scene(ctl_.snapshot(), ctl_.view(), ctl_.selection(), ctl_.drag(),
+    ViewState view = ctl_.view();
+    view.missing_sources = missing_sources_;
+    build_timeline_scene(ctl_.snapshot(), view, ctl_.selection(), ctl_.drag(),
                          ctl_.grid_lines(), ctl_.grid(), peaks_, out, ctl_.lane_selection(),
                          ctl_.sample_source());
 }

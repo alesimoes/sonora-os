@@ -238,6 +238,11 @@ void TerminalView::tick(uint64_t /*now_ns*/) {
             case api::EventKind::LtcSync:
                 // Set and watched from the Qt interface's Sync window.
                 break;
+            case api::EventKind::MissingMedia:
+                // A standing set: the Qt interface lists the files and
+                // relinks them; here the operator is told that some play silence.
+                if (e.frame != 0) notices_.push_back("missing audio: " + std::to_string(e.frame) + " file(s) play silence");
+                break;
             // The loop preview is the Qt interface's Loops panel's.
             case api::EventKind::LoopPreviewEnded: break;
         }

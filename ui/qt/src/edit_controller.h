@@ -65,6 +65,10 @@ struct ViewState {
     double height = 0.0;
     double track_height = 72.0;
     float wave_scale = 1.0f;  // vertical zoom of the waveforms
+    // Sources the engine cannot open (ADR-0301): their clips are drawn
+    // hatched with the name struck, as they play silence. Not owned; null
+    // when none is known.
+    const std::set<model::Id>* missing_sources = nullptr;
     // Automation lanes (ADR-0027) disclosed under a track make its row
     // taller; "lane" elsewhere in this file is a track's row. `tops[i]` is
     // track i's top in row pixels and `tops[n]` the end of the last; empty

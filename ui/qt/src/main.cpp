@@ -33,6 +33,7 @@
 #include "measure.h"
 #include "peak_source.h"
 #include "ltc_sync_model.h"
+#include "missing_media_model.h"
 #include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
@@ -998,6 +999,21 @@ int main(int argc, char** argv) {
         [&model]() { return model.implemented(QStringLiteral("meters.reset")); });
     model.setLoudnessSink([&loudness](const EngineFrame& f, bool alive) { loudness.onFrame(f, alive); });
     QObject::connect(&session, &SessionModel::sessionOpened, &loudness, &LoudnessModel::sessionOpened);
+    // Missing audio files (ADR-0301): the engine's standing set, the Notifications
+    // entries with Locate and Skip, and the hatched clips in the Edit window.
+    MissingMediaModel missing_media(MissingMediaModel::Hooks{
+        [&document](const sonora::model::Operation& op, std::string& why) {
+            return document.submit(op, why);
+        },
+        [&session] { return session.engineFolder(); },
+        [&model] { return model.recording(); }});
+    engine.setMissingMediaSink(
+        [&missing_media](const api::EngineEvent& e) { missing_media.on_event(e); });
+    session.setMissingSources(&missing_media.sourceIds());
+    QObject::connect(&missing_media, &MissingMediaModel::sourcesChanged, &session,
+                     [&session] { session.missingSourcesChanged(); });
+    QObject::connect(&session, &SessionModel::sessionOpened, &missing_media,
+                     &MissingMediaModel::reset);
     // Setup > Interfaces (ADR-0289): two or more audio interfaces.
     InterfacesModel interfaces;
     wire_interfaces(interfaces, engine, session, model);
@@ -1052,6 +1068,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
     view.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
     view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
+    view.rootContext()->setContextProperty(QStringLiteral("missingMedia"), &missing_media);
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
