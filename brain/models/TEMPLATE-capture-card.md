@@ -12,7 +12,9 @@ papers, not on the card.
 
 The block below is the machine part. It must be exactly one block, opened by
 a line that reads ` ```card-json ` and closed by a line of three backticks.
-Unknown keys are refused, so do not add fields.
+Unknown keys are refused, so do not add fields. A capture we trained
+(`"source": "trained_by_sonora"`) adds the `training` block of ADR-0321
+(see `TEMPLATE-model-card.md`).
 
 ```card-json
 {

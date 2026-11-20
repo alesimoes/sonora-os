@@ -11,6 +11,7 @@
 
 #include "sonora/ampcab/capture_card.h"
 #include "sonora/json/json.h"
+#include "card_training_io.h"
 
 namespace sonora::ampcab {
 namespace {
@@ -33,6 +34,14 @@ Value settings_value(const std::string& s) {
     return Value::string(s);
 }
 
+const char* source_name(CaptureSource s) {
+    switch (s) {
+        case CaptureSource::plugin: return "plugin";
+        case CaptureSource::trained_by_sonora: return "trained_by_sonora";
+        default: return "hardware";
+    }
+}
+
 }  // namespace
 
 bool operator==(const CaptureCard& a, const CaptureCard& b) {
@@ -53,7 +62,8 @@ bool operator==(const CaptureCard& a, const CaptureCard& b) {
            a.third_party.licence_path == b.third_party.licence_path &&
            ir(a.ir) == ir(b.ir) && cap(a.capture) == cap(b.capture) &&
            a.file.name == b.file.name && a.file.sha256 == b.file.sha256 &&
-           a.file.size == b.file.size;
+           a.file.size == b.file.size &&
+           detail::training_equal(a.training, b.training);
 }
 
 std::string format_card(const CaptureCard& c) {
@@ -61,8 +71,7 @@ std::string format_card(const CaptureCard& c) {
     root.set("id", Value::string(c.id));
     root.set("name", Value::string(c.name));
     root.set("kind", Value::string(c.kind == CardKind::ir ? "ir" : "capture"));
-    root.set("source", Value::string(c.source == CaptureSource::hardware ? "hardware"
-                                                                         : "plugin"));
+    root.set("source", Value::string(source_name(c.source)));
     Value unit = Value::object();
     unit.set("type", Value::string(c.unit.type));
     unit.set("serial", Value::string(c.unit.serial));
@@ -108,6 +117,7 @@ std::string format_card(const CaptureCard& c) {
     file.set("sha256", Value::string(c.file.sha256));
     file.set("size", Value::integer(static_cast<std::int64_t>(c.file.size)));
     root.set("file", std::move(file));
+    if (c.training.present) root.set("training", detail::training_value(c.training));
 
     std::string text, error;
     if (!json::write(root, text, error)) text = "{}\n";  // only non-finite numbers fail
