@@ -34,7 +34,8 @@ int EditController::group_index(int index) const {
     return -1;
 }
 
-bool EditController::submit_mix(const TrackMix& m, std::string& why) {
+bool EditController::submit_mix(const TrackMix& m, GroupScope scope, std::string& why) {
+    if (scope == GroupScope::Alone) return submit(SetMix{m}, why);
     std::vector<TrackMix> followers = group_follow(snapshot(), m);
     if (followers.empty()) return submit(SetMix{m}, why);
     // The fader's own range, not the model's wider one: a relative move

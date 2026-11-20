@@ -235,7 +235,7 @@ void MixModel::resetTrim(int track) {
     emit trimsChanged();
 }
 
-void MixModel::beginRide(int track) {
+void MixModel::beginRide(int track, int modifiers) {
     if (track < -1 || track >= session_.trackCount()) return;
     if (ride_track_ != kNoRide) dropRide("A second fader press arrived while one was held");
     const bool trim = trimMode(track);
@@ -248,6 +248,7 @@ void MixModel::beginRide(int track) {
         return;
     }
     ride_track_ = track;
+    ride_scope_ = scopeFor(modifiers);
     ride_trim_ = trim;
     ride_id_ = track < 0 ? 0 : session_.trackId(track);
     ride_generation_ = session_.sessionGeneration();
@@ -263,7 +264,7 @@ void MixModel::beginRide(int track) {
     if (live(track)) {
         sendLive(track, ride_db_, api::Gesture::Touch);
         ride_touched_ = true;
-        if (!trim) beginPeers(track);
+        if (!trim && ride_scope_ == GroupScope::Linked) beginPeers(track);
     }
     emit rideChanged();
     if (trim) emit trimsChanged();
@@ -281,7 +282,7 @@ void MixModel::ride(int track, qreal dy, qreal travel, bool fine) {
         ride_sent_live_ = true;
         ride_wrote_ = ride_wrote_ || (!ride_trim_ && writes(track));
     } else {
-        session_.setGain(track, db);
+        session_.setGain(track, db, scopeModifiers(ride_scope_));
     }
     // The strip under the hand shows rideGain; trims need not change per step.
     emit rideGainChanged();
@@ -326,7 +327,7 @@ void MixModel::endRide(int track) {
     // A ride that ended where it began changes nothing to save.
     if (sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
         std::string why;
-        const bool ok = session_.controller().set_gain(track, db, why);
+        const bool ok = session_.controller().set_gain(track, db, why, ride_scope_);
         session_.reportEdit(ok, why);
         // The engine is where the ride left it; the document refused that,
         // so the engine goes back to what the document holds, which is what
@@ -410,6 +411,12 @@ void MixModel::setAll(bool solo, bool on) {
 }
 
 bool MixModel::soloClick(int track, int modifiers) {
+    // Before Ctrl alone, so the override never also toggles solo safe.
+    if (overrideGroup(modifiers)) {
+        std::string why;
+        session_.reportEdit(session_.controller().toggle_solo(track, why, GroupScope::Alone), why);
+        return true;
+    }
     if (modifiers & Qt::ControlModifier) {
         std::string why;
         session_.reportEdit(session_.controller().toggle_solo_safe(track, why), why);
@@ -425,6 +432,11 @@ bool MixModel::soloClick(int track, int modifiers) {
 }
 
 bool MixModel::muteClick(int track, int modifiers) {
+    if (overrideGroup(modifiers)) {
+        std::string why;
+        session_.reportEdit(session_.controller().toggle_mute(track, why, GroupScope::Alone), why);
+        return true;
+    }
     if (modifiers & Qt::AltModifier) {
         const QList<bool> mutes = session_.mutes();
         if (track < 0 || track >= mutes.size()) return true;

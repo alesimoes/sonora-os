@@ -840,11 +840,12 @@ public:
     Q_INVOKABLE QString gainText(qreal db) const;
     Q_INVOKABLE QString panText(qreal pan) const;
     // track -1 is the monitor bus.
-    Q_INVOKABLE void faderDrag(int track, qreal dy, qreal travel, bool fine);
-    Q_INVOKABLE void resetGain(int track);
-    Q_INVOKABLE void setGain(int track, qreal db);
-    Q_INVOKABLE void panDrag(int track, qreal dx, qreal width);
-    Q_INVOKABLE void resetPan(int track);
+    // `modifiers` (Qt::KeyboardModifiers): Ctrl+Shift moves this track alone.
+    Q_INVOKABLE void faderDrag(int track, qreal dy, qreal travel, bool fine, int modifiers = 0);
+    Q_INVOKABLE void resetGain(int track, int modifiers = 0);
+    Q_INVOKABLE void setGain(int track, qreal db, int modifiers = 0);
+    Q_INVOKABLE void panDrag(int track, qreal dx, qreal width, int modifiers = 0);
+    Q_INVOKABLE void resetPan(int track, int modifiers = 0);
     // A strip's gain and pan in the document, by display track (-1: the
     // monitor bus's gain); 0 for a track that has no mix entry.
     float stripGain(int track) const;

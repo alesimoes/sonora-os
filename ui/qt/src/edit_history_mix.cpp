@@ -88,13 +88,15 @@ bool fader_gain(float db, float& gain, std::string& why) {
 }
 }  // namespace
 
-bool EditController::set_gain(int index, float db, std::string& why) {
+bool EditController::set_gain(int index, float db, std::string& why, GroupScope scope) {
     TrackMix m;
     if (!mix_target(snapshot(), index, m, why) || !fader_gain(db, m.gain_db, why)) return false;
-    return submit_mix(m, why);
+    return submit_mix(m, scope, why);
 }
 
-bool EditController::set_pan(int index, float pan, std::string& why) {
+// A pan is not group-linked (ADR-0041); the scope is taken so every gesture
+// carries it the same way.
+bool EditController::set_pan(int index, float pan, std::string& why, GroupScope) {
     TrackMix m;
     if (!mix_target(snapshot(), index, m, why)) return false;
     if (!std::isfinite(pan)) {
@@ -105,18 +107,18 @@ bool EditController::set_pan(int index, float pan, std::string& why) {
     return submit(SetMix{m}, why);
 }
 
-bool EditController::toggle_mute(int index, std::string& why) {
+bool EditController::toggle_mute(int index, std::string& why, GroupScope scope) {
     TrackMix m;
     if (!mix_target(snapshot(), index, m, why)) return false;
     m.mute = !m.mute;
-    return submit_mix(m, why);
+    return submit_mix(m, scope, why);
 }
 
-bool EditController::toggle_solo(int index, std::string& why) {
+bool EditController::toggle_solo(int index, std::string& why, GroupScope scope) {
     TrackMix m;
     if (!mix_target(snapshot(), index, m, why)) return false;
     m.solo = !m.solo;
-    return submit_mix(m, why);
+    return submit_mix(m, scope, why);
 }
 
 bool EditController::toggle_solo_safe(int index, std::string& why) {

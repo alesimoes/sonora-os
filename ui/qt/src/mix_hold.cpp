@@ -25,10 +25,11 @@ namespace {
 enum WheelKind { kWheelNone = 0, kWheelPan = 1, kWheelFader = 2 };
 }
 
-void MixModel::beginPan(int track) {
+void MixModel::beginPan(int track, int modifiers) {
     if (!live(track) || track >= session_.trackCount()) return;
     if (pan_track_ != kNoRide) dropPan("A second pan press arrived while one was held");
     pan_track_ = track;
+    pan_scope_ = scopeFor(modifiers);
     pan_cancelled_ = kNoRide;
     pan_id_ = session_.trackId(track);
     pan_generation_ = session_.sessionGeneration();
@@ -50,7 +51,7 @@ void MixModel::endPan(int track) {
     emit panHeld(track, false, value);
     if (wrote || std::fabs(value - pan_from_) < 0.001f) return;
     std::string why;
-    const bool ok = session_.controller().set_pan(track, value, why);
+    const bool ok = session_.controller().set_pan(track, value, why, pan_scope_);
     session_.reportEdit(ok, why);
     // The document refused it, so the engine goes back to what the document
     // holds, which is what the strip now shows.
@@ -60,12 +61,12 @@ void MixModel::endPan(int track) {
     }
 }
 
-void MixModel::panDrag(int track, qreal dx, qreal width, bool fine) {
+void MixModel::panDrag(int track, qreal dx, qreal width, bool fine, int modifiers) {
     const qreal w = fine ? width * 10.0 : width;
     if (track == pan_cancelled_) return;
     if (track != pan_track_ || pan_track_ == kNoRide) {
         // No hand on it: a keyboard or surface nudge is a SetMix of its own.
-        session_.panDrag(track, dx, w);
+        session_.panDrag(track, dx, w, modifiers);
         return;
     }
     if (w <= 0 || !panStillHolds()) return;
@@ -112,13 +113,13 @@ void MixModel::dropPan(const std::string& why) {
 
 // --- the wheel ---
 
-bool MixModel::wheelClaim(int track, int kind) {
+bool MixModel::wheelClaim(int track, int kind, int modifiers) {
     if (wheel_kind_ != kWheelNone && (wheel_kind_ != kind || wheel_track_ != track)) endWheel();
     if (wheel_kind_ == kWheelNone) {
         // A mouse hold on the strip is not the wheel's to take over.
         if (pan_track_ != kNoRide || ride_track_ != kNoRide) return false;
-        if (kind == kWheelPan) beginPan(track);
-        else beginRide(track);
+        if (kind == kWheelPan) beginPan(track, modifiers);
+        else beginRide(track, modifiers);
         const bool held = kind == kWheelPan ? pan_track_ == track : ride_track_ == track;
         if (!held) return true;   // no live path: the step is a SetMix, as a keyboard nudge is
         wheel_kind_ = kind;
@@ -129,15 +130,15 @@ bool MixModel::wheelClaim(int track, int kind) {
     return true;
 }
 
-void MixModel::wheelPan(int track, qreal dx, qreal width, bool fine) {
-    if (!wheelClaim(track, kWheelPan)) return;
-    panDrag(track, dx, width, fine);
+void MixModel::wheelPan(int track, qreal dx, qreal width, bool fine, int modifiers) {
+    if (!wheelClaim(track, kWheelPan, modifiers)) return;
+    panDrag(track, dx, width, fine, modifiers);
 }
 
-void MixModel::wheelRide(int track, qreal dy, qreal travel, bool fine) {
-    if (!wheelClaim(track, kWheelFader)) return;
+void MixModel::wheelRide(int track, qreal dy, qreal travel, bool fine, int modifiers) {
+    if (!wheelClaim(track, kWheelFader, modifiers)) return;
     if (ride_track_ == track) ride(track, dy, travel, fine);
-    else session_.faderDrag(track, dy, travel, fine);
+    else session_.faderDrag(track, dy, travel, fine, modifiers);
 }
 
 void MixModel::endWheel() {
@@ -209,7 +210,7 @@ void MixModel::cancelRide() {
             sender_(static_cast<uint32_t>(p.index), api::ParamId::Gain, g, api::Gesture::Release);
         }
     } else if (ride_db_ != from) {
-        session_.setGain(track, from);   // every step was a SetMix
+        session_.setGain(track, from, scopeModifiers(ride_scope_));   // every step was a SetMix
     }
     const bool trim = ride_trim_;
     ride_track_ = kNoRide;

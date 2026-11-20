@@ -48,9 +48,10 @@ QString SessionModel::gainText(qreal db) const { return q(sonora::ui::gain_text(
 
 QString SessionModel::panText(qreal pan) const { return q(sonora::ui::pan_text(static_cast<float>(pan))); }
 
-void SessionModel::faderDrag(int track, qreal dy, qreal travel, bool fine) {
+void SessionModel::faderDrag(int track, qreal dy, qreal travel, bool fine, int modifiers) {
     const float now = stripGain(track);
-    setGain(track, fader_drag(now, static_cast<float>(dy), static_cast<float>(travel), fine));
+    setGain(track, fader_drag(now, static_cast<float>(dy), static_cast<float>(travel), fine),
+            modifiers);
 }
 
 float SessionModel::stripGain(int track) const {
@@ -79,27 +80,28 @@ float SessionModel::stripPan(int track) const {
     return m != nullptr ? m->pan : 0.0f;
 }
 
-void SessionModel::resetGain(int track) { setGain(track, 0.0); }
+void SessionModel::resetGain(int track, int modifiers) { setGain(track, 0.0, modifiers); }
 
-void SessionModel::setGain(int track, qreal db) {
+void SessionModel::setGain(int track, qreal db, int modifiers) {
     std::string why;
     run(track < 0 ? ctl_.set_bus_gain(static_cast<float>(db), why)
-                  : ctl_.set_gain(track, static_cast<float>(db), why),
+                  : ctl_.set_gain(track, static_cast<float>(db), why, scopeFor(modifiers)),
         why);
 }
 
-void SessionModel::panDrag(int track, qreal dx, qreal width) {
+void SessionModel::panDrag(int track, qreal dx, qreal width, int modifiers) {
     const model::TrackMix* m = strip_mix(ctl_.snapshot(), track);
     if (m == nullptr || width <= 0) return;
     const float now = m->pan;
     std::string why;
-    run(ctl_.set_pan(track, pan_drag(now, static_cast<float>(dx), static_cast<float>(width)), why),
+    run(ctl_.set_pan(track, pan_drag(now, static_cast<float>(dx), static_cast<float>(width)), why,
+                     scopeFor(modifiers)),
         why);
 }
 
-void SessionModel::resetPan(int track) {
+void SessionModel::resetPan(int track, int modifiers) {
     std::string why;
-    run(ctl_.set_pan(track, 0.0f, why), why);
+    run(ctl_.set_pan(track, 0.0f, why, scopeFor(modifiers)), why);
 }
 
 // --- scene ---

@@ -33,6 +33,7 @@
 #include "automation_edit.h"
 #include "sonora/model/arrangement.h"
 #include "edit_clipboard.h"
+#include "group_scope.h"
 #include "hw_outputs.h"
 #include "nudge_controller.h"
 #include "peak_source.h"
@@ -919,10 +920,11 @@ public:
     int group_index(int track) const;
 
     // --- mix: not undoable, but still operations ---
-    bool set_gain(int track, float db, std::string& why);
-    bool set_pan(int track, float pan, std::string& why);
-    bool toggle_mute(int track, std::string& why);
-    bool toggle_solo(int track, std::string& why);
+    // `scope` Alone changes the track and none of its group (Ctrl+Shift).
+    bool set_gain(int track, float db, std::string& why, GroupScope scope = GroupScope::Linked);
+    bool set_pan(int track, float pan, std::string& why, GroupScope scope = GroupScope::Linked);
+    bool toggle_mute(int track, std::string& why, GroupScope scope = GroupScope::Linked);
+    bool toggle_solo(int track, std::string& why, GroupScope scope = GroupScope::Linked);
     // Pro Tools' rule for a mute or solo asked on several tracks: every one is
     // set to the opposite of `reference`'s state, never flipped one by one.
     bool spread_mute(int reference, const std::vector<int>& rows, std::string& why);
@@ -967,7 +969,8 @@ private:
     const model::TrackEdit* track(int index) const;
     // `m` as one SetMix, or with the members `m`'s group links as one
     // Compound of SetMix: one revision, so the group moves together.
-    bool submit_mix(const model::TrackMix& m, std::string& why);
+    // Alone is the one SetMix, whatever the group links.
+    bool submit_mix(const model::TrackMix& m, GroupScope scope, std::string& why);
     // The region a command acts on: the selected one, else the one under
     // the insertion point on the selected track.
     const model::Region* target_region(int& track_index) const;
