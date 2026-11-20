@@ -162,7 +162,10 @@ int bounce_window_over_the_fake_engine() {
     CHECK(QTest::qWaitFor([&]() { return item->isVisible(); }));
     click(view, item);
     CHECK(session.bounceOpen() && win->isVisible());
-    CHECK(text_of(win, "bounceTargetValue") == QStringLiteral("-16 LUFS"));
+    // Owner's default (2026-11-20): normalise on, -12 LUFS.
+    CHECK(win->property("normalise").toBool());
+    CHECK(text_of(win, "bounceTargetValue") == QStringLiteral("-12 LUFS"));
+    CHECK(text_of(win, "bounceNormaliseHint").contains(QStringLiteral("never raises peaks past -1 dBFS")));
 
     // The choices are the argument: real time, 32-bit float, normalise to
     // -14 LUFS, a name.
@@ -179,9 +182,8 @@ int bounce_window_over_the_fake_engine() {
     click(view, named(win, QStringLiteral("bounceInt16")));
     click(view, named(win, QStringLiteral("bounceRate_44100")));
     click(view, named(win, QStringLiteral("bounceDither_shaped")));
-    click(view, named(win, QStringLiteral("bounceNormalise")));
-    click(view, named(win, QStringLiteral("bounceTargetUp")));
-    click(view, named(win, QStringLiteral("bounceTargetUp")));
+    click(view, named(win, QStringLiteral("bounceTargetDown")));
+    click(view, named(win, QStringLiteral("bounceTargetDown")));
     CHECK(text_of(win, "bounceTargetValue") == QStringLiteral("-14 LUFS"));
     named(win, QStringLiteral("bounceName"))->setProperty("text", QStringLiteral("Take 2"));
     click(view, named(win, QStringLiteral("bounceStart")));

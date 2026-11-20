@@ -3,8 +3,8 @@
 // File > Bounce Mix (ui.mixer.bounce): the mix, as playback plays it, written
 // to one stereo file in the session's Bounced Files folder. Offline renders
 // as fast as the disk allows and runs no plug-in inserts; Real time plays the
-// session and records the master, inserts included. Loudness normalise is off
-// until asked. How it ended is a held notice in the footer, kept until it is
+// session and records the master, inserts included. Loudness normalise opens on at -12 LUFS
+// (owner, 2026-11-20; the wire default stays -16). How it ended is a held notice in the footer, kept until it is
 // put away here; a refusal stays in the window until the next action.
 import QtQuick
 import Sonora
@@ -31,8 +31,8 @@ Rectangle {
     // mp3Vbr (0 or 2) when it is not -1. 320 CBR is the default.
     property int mp3Kbps: 320
     property int mp3Vbr: -1
-    property bool normalise: false
-    property int targetLufs: -16
+    property bool normalise: true
+    property int targetLufs: -12
 
     // Bounce Source (ADR-0263): main, output (bus ids, decimal strings) or
     // tracks (indices, the selected ones pre-ticked); `each` is one file per
@@ -332,7 +332,7 @@ Rectangle {
             SButton {
                 objectName: "bounceTargetDown"
                 text: "−"; implicitWidth: 24; implicitHeight: 24
-                available: win.normalise && win.targetLufs > -30
+                available: win.normalise && !win.eachOn && win.targetLufs > -30
                 onClicked: if (win.targetLufs > -30) win.targetLufs -= 1
             }
             Rectangle {
@@ -340,7 +340,7 @@ Rectangle {
                 radius: Theme.radiusSmall
                 color: Theme.sunken
                 border.color: Theme.borderSubtle
-                opacity: win.normalise ? 1.0 : 0.45
+                opacity: win.normalise && !win.eachOn ? 1.0 : 0.45
                 Text {
                     objectName: "bounceTargetValue"
                     anchors.centerIn: parent
@@ -352,14 +352,17 @@ Rectangle {
             SButton {
                 objectName: "bounceTargetUp"
                 text: "+"; implicitWidth: 24; implicitHeight: 24
-                available: win.normalise && win.targetLufs < -6
+                available: win.normalise && !win.eachOn && win.targetLufs < -6
                 onClicked: if (win.targetLufs < -6) win.targetLufs += 1
             }
         }
         Text {
+            objectName: "bounceNormaliseHint"
             width: parent.width
             wrapMode: Text.Wrap
-            text: "Off by default. On, one gain brings the whole file to the target, and never past -1 dBFS."
+            text: win.eachOn
+                  ? "Does not apply to one file each: stems are never normalised."
+                  : "Normalise applies one gain to reach the target and never raises peaks past -1 dBFS: a mix without a limiter may end below -12 LUFS."
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }

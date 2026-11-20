@@ -208,6 +208,9 @@ int source_rows_and_arguments() {
     press(win, "bounceEach");
     CHECK(text_of(win, "bounceSourceHelp").startsWith(QStringLiteral("3 files, one per track")));
     CHECK(!named(win, QStringLiteral("bounceNormalise"))->property("available").toBool());
+    CHECK(!named(win, QStringLiteral("bounceNormalise"))->property("active").toBool());
+    CHECK(!named(win, QStringLiteral("bounceTargetUp"))->property("available").toBool());
+    CHECK(text_of(win, "bounceNormaliseHint").startsWith(QStringLiteral("Does not apply")));
     press(win, "bounceStart");
     o = r.parsed(err);
     CHECK(o.each && o.source.ids.size() == 3 && !o.normalise);
