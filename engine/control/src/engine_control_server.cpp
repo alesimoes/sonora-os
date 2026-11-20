@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/engine_control_server.h"
+#include "sonora/missing_source.h"
 
 #include <algorithm>
 #include <chrono>
@@ -593,8 +594,12 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                                     "real time records the live main mix only";
                               return false;
                           }
-                          if (o.each) return start_each_bounce(now, o, plan, why);
                           const model::Snapshot render = bounce_source_snapshot(now, plan);
+                          // ADR-0301: no deliverable with a silent hole in it.
+                          why = missing_source::render_refusal(render, *session_.folder(), o.start,
+                                                               o.end, "bounce");
+                          if (!why.empty()) return false;
+                          if (o.each) return start_each_bounce(now, o, plan, why);
                           if (!bounce_check(render, o, why)) return false;
                           bounce_said_ = 0;
                           if (!bounce_job_.start(session_, *playback_, render, *session_.folder(),
@@ -945,6 +950,7 @@ void EngineControlServer::show_document(bool mix_changed) {
     if (playback_->show(doc, why)) {
         unplayable_said_.clear();
         if (hosting_) hosting_->built(playback_->last_built_epoch());
+        say_missing_media();
         // Once per change in the count, not per edit: the operator needs to
         // know MIDI is silent, not to be told so at every nudge.
         const uint32_t silent = playback_->last_report().silent_midi_tracks;
@@ -3049,6 +3055,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             case api::ModelAction::Apply: {
                 model::Operation op;
                 if (!model::decode_operation(m.op, op, why)) break;
+                if (!relinks_into_folder(op, why)) break;
                 if (scanner_) as_scanned(op, *scanner_->catalog());
                 mix_only_edit = mix_only(op);
                 // Asked of each member of a compound with the state the
@@ -3072,6 +3079,9 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                                " aux buses, and this session has them all (limit: max_buses)";
                     }
                     if (std::string refusal = structure_refusal(at, member); !refusal.empty()) {
+                        return refusal;
+                    }
+                    if (std::string refusal = relink_refusal(member); !refusal.empty()) {
                         return refusal;
                     }
                     if (std::string refusal =

@@ -1,7 +1,7 @@
 # ADR-0301: A missing source plays silence for its clips; the session says which
 
-- Status: Accepted (contract, slice S1). The engine slice (S2) amends the
-  Status when it lands; the UI slice (S3) follows it.
+- Status: Accepted (contract, slice S1; engine, slice S2). The UI slice
+  (S3) follows it.
 - Date: 2026-11-20
 - Plan: `planning/plans/engine.missing_source_plays_silence.md`
 - Composes with: ADR-0009 (undo covers the edit, not the pool), ADR-0018
@@ -58,6 +58,32 @@ edit-undoable**, as AddSource is not, and it is its own inverse: the
 interface's Undo of a Locate sends RelinkSource with the previous path,
 which the engine applies like any other. The UI slice owns that step; QA's
 "Undo returns to silent" holds through it.
+
+## Engine (slice S2, as built)
+
+- `PlaybackController::registered()` answers `SlotOutcome::Ready`,
+  `Missing` (reason: "not found", "not readable", or the WAV reader's own
+  words) or `Refused` (the full source table, still a refusal of the plan).
+  A file is retried at every build; a file registered earlier and deleted
+  since is Missing too, since its chunks could never become resident and a
+  roll would wait on them for good.
+- `build_plan()` leaves a region out as it leaves out a muted one when any
+  of its channels' sources is Missing; a crossfade partner keeps the
+  crossfade's extent and shape and plays its half alone.
+  `PlanReport::missing` lists each source once (clips, tracks).
+- The server sends `MissingMedia` when the report's set changes
+  (`engine_control_server_missing.cpp`).
+- A RelinkSource with an absolute path is rewritten before it is applied:
+  inside the folder, relative; outside, copied durably into
+  `Audio Files/` (a free name), and relinked to the copy. Refused while a
+  take records or closes, before any copy.
+- `mix.bounce` (every format, lossy too) and `mix.stems` refuse while a
+  region their range and audible tracks reach has a source that does not
+  open, naming each file (`missing_source::render_refusal`).
+- Runtime loss: a file deleted under a playing plan fails its reads
+  (`DiskReader::read_errors()`), its chunk slots stay unlinked and the
+  audio thread plays them as silence, counted as misses; the next build
+  leaves its clips out. Nothing was added under `Session::process()`.
 
 ## Alternatives rejected
 

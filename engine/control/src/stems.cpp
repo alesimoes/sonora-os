@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/stems.h"
+#include "sonora/missing_source.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -157,6 +158,10 @@ bool stems_check_plan(const model::Snapshot& snapshot, const std::string& sessio
                 "to the mix; normalise the mix bounce instead";
         return false;
     }
+    // ADR-0301: a stem with a silent hole would not sum to the mix.
+    error = missing_source::render_refusal(snapshot, session_dir, base.start, base.end,
+                                           "stem export");
+    if (!error.empty()) return false;
     api::BounceOptions offline = base;
     offline.mode = api::BounceMode::Offline;
     if (!bounce_check(snapshot, offline, error)) return false;

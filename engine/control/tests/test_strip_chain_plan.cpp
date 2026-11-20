@@ -93,7 +93,7 @@ sonora::BuildLimits limits() {
 
 const sonora::SourceSlot kNoSources = [](const Source&, uint32_t&, std::string& e) {
     e = "no source expected";
-    return false;
+    return sonora::SlotOutcome::Refused;
 };
 
 struct Asked {

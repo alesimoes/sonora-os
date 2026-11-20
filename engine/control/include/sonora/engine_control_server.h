@@ -73,6 +73,7 @@
 #include <vector>
 
 #include "sonora/api/messages.h"
+#include "sonora/api/missing_media.h"
 #include "sonora/api/render.h"
 #include "sonora/api/state_block.h"
 #include "sonora/api/telemetry_throttle.h"
@@ -964,6 +965,15 @@ private:
 
     // The standing MissingMedia set as sent (ADR-0301); empty when none.
     std::string missing_media_;
+    // The set that event carries; compared with each build's report, so it
+    // is sent once per change (engine_control_server_missing.cpp).
+    api::MissingMedia missing_said_;
+    void say_missing_media();
+    // A RelinkSource while a take records, in the contract's words.
+    std::string relink_refusal(model::MemberRef member) const;
+    // Every RelinkSource of `op` given a path inside the session folder,
+    // copying a file chosen outside it in first (ADR-0301, ADR-0018).
+    bool relinks_into_folder(model::Operation& op, std::string& why);
 };
 
 }  // namespace sonora

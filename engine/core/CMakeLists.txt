@@ -29,6 +29,7 @@ add_library(sonora_core STATIC
   src/plan_graph.cpp
   src/plan_exchange.cpp
   src/disk_reader.cpp
+  src/disk_reader_files.cpp
   $<TARGET_OBJECTS:sonora_core_chain_runner>
 )
 target_include_directories(sonora_core PUBLIC include)
@@ -90,6 +91,9 @@ add_test(NAME plan_exchange COMMAND test_plan_exchange)
 add_executable(test_disk_reader tests/test_disk_reader.cpp)
 target_link_libraries(test_disk_reader PRIVATE sonora_core)
 add_test(NAME disk_reader COMMAND test_disk_reader)
+add_executable(test_disk_reader_lost tests/test_disk_reader_lost.cpp)
+target_link_libraries(test_disk_reader_lost PRIVATE sonora_core)
+add_test(NAME disk_reader_lost COMMAND test_disk_reader_lost)
 # Counts its own descriptors in /proc/self/fd under a lowered RLIMIT_NOFILE.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   add_executable(test_disk_reader_files tests/test_disk_reader_files.cpp)

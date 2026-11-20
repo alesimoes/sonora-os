@@ -1391,7 +1391,7 @@ int test_build_with_sends() {
     limits.max_buses = 2;
     const sonora::SourceSlot no_sources = [](const Source&, uint32_t&, std::string& e) {
         e = "no source expected";
-        return false;
+        return sonora::SlotOutcome::Refused;
     };
     PlaybackPlan* plan = nullptr;
     sonora::PlanReport report;
@@ -1448,7 +1448,7 @@ int test_build_with_outputs() {
     limits.max_buses = 2;
     const sonora::SourceSlot no_sources = [](const Source&, uint32_t&, std::string& e) {
         e = "no source expected";
-        return false;
+        return sonora::SlotOutcome::Refused;
     };
     PlaybackPlan* plan = nullptr;
     sonora::PlanReport report;
@@ -1679,7 +1679,7 @@ int test_automation_reaches_the_plan() {
     limits.pool_chunks = 128;
     const sonora::SourceSlot slot = [](const Source&, uint32_t& out, std::string&) {
         out = 0;
-        return true;
+        return sonora::SlotOutcome::Ready;
     };
     PlaybackPlan* plan = nullptr;
     sonora::PlanReport report;
@@ -1894,7 +1894,7 @@ int test_midi_tracks_build_silent() {
     limits.pool_chunks = 128;
     const sonora::SourceSlot no_sources = [](const Source&, uint32_t&, std::string& e) {
         e = "no source expected";
-        return false;
+        return sonora::SlotOutcome::Refused;
     };
     PlaybackPlan* plan = nullptr;
     sonora::PlanReport report;
@@ -1998,7 +1998,7 @@ int test_build_with_chains() {
     sonora::PlanContinuity continuity(limits.delay_lines);
     const sonora::SourceSlot no_sources = [](const Source&, uint32_t&, std::string& e) {
         e = "no source expected";
-        return false;
+        return sonora::SlotOutcome::Refused;
     };
     PlaybackPlan* plan = nullptr;
     sonora::PlanReport report;
@@ -2136,7 +2136,7 @@ int test_build_resolves_plugin_lanes() {
     sonora::PlanContinuity continuity(limits.delay_lines);
     const sonora::SourceSlot no_sources = [](const Source&, uint32_t&, std::string& e) {
         e = "no source expected";
-        return false;
+        return sonora::SlotOutcome::Refused;
     };
     PlaybackPlan* plan = nullptr;
     sonora::PlanReport report;

@@ -96,10 +96,25 @@ struct PlanContinuity {
     uint32_t next_bus_key = 1;
 };
 
+// What registering a model source gave (ADR-0301). Missing: its file is not
+// there or does not open, `error` the reader's reason; its clips play
+// silence and the build goes on. Refused: a limit (the source table is
+// full), which refuses the plan as before.
+enum class SlotOutcome { Ready, Missing, Refused };
+
 // The engine source-table slot of a model source, registering it on first
-// sight. False, with `error`, if its file cannot be opened.
-using SourceSlot = std::function<bool(const model::Source& source, uint32_t& slot,
-                                      std::string& error)>;
+// sight; `error` says why for anything but Ready.
+using SourceSlot = std::function<SlotOutcome(const model::Source& source, uint32_t& slot,
+                                             std::string& error)>;
+
+// A source a plan plays silence for (ADR-0301).
+struct MissingRef {
+    model::Id source = 0;
+    std::string path;     // as the document stores it
+    std::string reason;   // the reader's words
+    uint32_t clips = 0;   // regions of active playlists left out for it
+    std::vector<model::Id> tracks;   // the tracks holding them, display order, each once
+};
 
 struct PlanReport {
     // Max over window positions of the chunks the plan needs resident
@@ -132,6 +147,9 @@ struct PlanReport {
     // Chains keyed by an aux bus the document no longer has (ADR-0058): they
     // hear a silent key, and stay keyed.
     uint32_t missing_keys = 0;
+    // Sources whose clips the plan leaves out, by id ascending (ADR-0301):
+    // a gap in a lane is silence, so the audio thread meets nothing new.
+    std::vector<MissingRef> missing;
 };
 
 // On success `out` is a plan with `epoch`, fully written, ready to hand to

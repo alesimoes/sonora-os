@@ -329,7 +329,7 @@ int measure_plan_build() {
     limits.pool_chunks = 4096;
     const sonora::SourceSlot slot = [&s](const Source& src, uint32_t& out, std::string&) {
         out = static_cast<uint32_t>(src.id - s.sources->sources.front().id);
-        return true;
+        return sonora::SlotOutcome::Ready;
     };
     Stats build;
     sonora::PlanReport report;
