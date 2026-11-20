@@ -18,6 +18,7 @@ add_library(sonora_control STATIC
   src/key_edges.cpp
   src/playback_controller.cpp
   src/playback_controller_track_mix.cpp
+  src/revision_kind.cpp
   src/device_binding.cpp
   src/device_set_host.cpp
   src/device_set_control.cpp
@@ -397,6 +398,18 @@ if(UNIX)
   add_executable(measure_plugin_scan tests/measure_plugin_scan.cpp)
   target_link_libraries(measure_plugin_scan PRIVATE sonora_control)
 endif()
+
+# ADR-0296: mix-only revisions build no plan; what is heard equals a full
+# build; a rider that leaves is put back; one notice per unplayable fault.
+add_executable(test_mix_only_revision tests/test_mix_only_revision.cpp)
+target_link_libraries(test_mix_only_revision PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME mix_only_revision COMMAND test_mix_only_revision)
+# Its bench at 100 x 200, gated on plan and allocation counts (it replaces
+# operator new to count them); the drain time is printed only.
+add_executable(measure_mix_move tests/measure_mix_move.cpp)
+target_link_libraries(measure_mix_move PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME mix_move_bench COMMAND measure_mix_move)
+set_tests_properties(mix_move_bench PROPERTIES RUN_SERIAL TRUE LABELS perf)
 
 add_executable(test_playback_control tests/test_playback_control.cpp)
 target_link_libraries(test_playback_control PRIVATE sonora_control)

@@ -198,7 +198,7 @@ void PlaybackController::apply_gain(const model::Snapshot& snapshot, std::size_t
     const model::TrackMix* m = snapshot.mix.find(tracks[track]->id);
     if (!m) return;
     session_.tracks()[track]->set_mix_gain(gain_of_db(m->gain_db));
-    session_.tracks()[track]->set_mix_pan(m->pan);
+    session_.tracks()[track]->set_mix_pan(pan_of(m->pan));
 }
 
 PlaybackController::Ride PlaybackController::ride_send(const model::Snapshot& snapshot,
