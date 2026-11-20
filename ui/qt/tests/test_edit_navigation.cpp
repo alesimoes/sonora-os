@@ -145,6 +145,22 @@ int test_view_pages() {
     return 0;
 }
 
+// What the scroll bar and the middle-button pan drive (ADR-0300).
+int test_scroll_to_frame_and_pan() {
+    ModelDocument doc(three_tracks());
+    EditController c(doc);
+    c.set_viewport(1000, 400);
+    c.scroll_to_frame(-5);
+    CHECK(c.view().scroll == 0);
+    c.scroll_to_frame(7000);
+    CHECK(c.view().scroll == 7000);
+    c.scroll_by(-10, 0);
+    CHECK(c.view().scroll == 7000 - 10 * c.view().fpp);
+    c.scroll_by(-1e9, 0);
+    CHECK(c.view().scroll == 0);
+    return 0;
+}
+
 int test_recall_by_number() {
     ModelDocument doc(three_tracks());
     EditController c(doc);
@@ -182,6 +198,7 @@ int main() {
     failed += test_walk_all_tracks();
     failed += test_selected_tracks_and_range();
     failed += test_view_pages();
+    failed += test_scroll_to_frame_and_pan();
     failed += test_recall_by_number();
     if (failed == 0) std::printf("ui_edit_navigation: ok\n");
     return failed == 0 ? 0 : 1;
