@@ -74,9 +74,6 @@ Rectangle {
             session: root.session
             shell: root.shell
             views: typeof trackViews !== "undefined" ? trackViews : null
-            onMembersHidden: (members, hidden) => {
-                for (const m of members) mixWindow.setStripHidden("t" + m, hidden)
-            }
             onEditGroupRequested: (g) => editGroupDialog.show(g)
         }
         // One menu for the group tags of both windows; the Groups list keeps its own rows.
@@ -118,6 +115,7 @@ Rectangle {
             loudness: root.loudness
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
+            onEditGroupRequested: (g) => editGroupDialog.show(g)
         }
 
         // Over the windows, not instead of them: says why the meters are empty.

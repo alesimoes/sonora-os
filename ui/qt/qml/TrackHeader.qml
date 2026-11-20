@@ -99,6 +99,15 @@ Rectangle {
             }
         }
     }
+    // The group's colour, on the leading edge of the name row beside the
+    // track's own colour; the name keeps its own colour (ADR-0297).
+    Rectangle {
+        objectName: "headerGroupBar" + header.index
+        visible: headerGroups.barColour >= 0
+        x: 3; y: 1
+        width: 4; height: 22
+        color: headerGroups.barColour >= 0 ? Theme.paletteColour(headerGroups.barColour) : "transparent"
+    }
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 1; color: Theme.borderSubtle

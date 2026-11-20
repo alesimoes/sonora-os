@@ -47,6 +47,7 @@
 #include "sonora/model/operations.h"
 #include "theme.h"
 #include "timeline_document.h"
+#include "track_views_wiring.h"
 
 using namespace sonora;
 using namespace sonora::ui;
@@ -76,6 +77,7 @@ struct Rig {
     InsertModel inserts{doc, session};
     SendModel sends{doc, session};
     MixModel mixer;
+    test::TrackViewsWiring views{session, shell};
     QTemporaryDir dir;
 
     static api::testing::FakeEngine::Config config(int tracks) {
@@ -125,6 +127,8 @@ QQuickItem* named(QQuickItem* item, const QString& name) {
 // The Mix window of `r`, its root item sized `w` x `h`; null if it did not
 // load.
 QQuickItem* show_mix(Rig& r, QQuickView& view, int w, int h) {
+    // The track strips follow the view model the Edit rows read (ADR-0297).
+    r.views.expose(view);
     // The offscreen screen is smaller than the reference, and a window is
     // clamped to it, so the root item is sized instead: layout is its own.
     view.setResizeMode(QQuickView::SizeViewToRootObject);
@@ -161,6 +165,10 @@ int layout(int tracks) {
     QQuickView view;
     QQuickItem* root = show_mix(r, view, 1920, 1080);
     CHECK(root != nullptr);
+    // The Groups list is open at this width and takes its column from the
+    // strips (ADR-0297); these checks are about the strips' own widths.
+    r.session.setGroupsListOpen(false);
+    QTest::qWait(20);
 
     QQuickItem* flick = named(root, QStringLiteral("mixStrips"));
     CHECK(flick != nullptr);
@@ -411,19 +419,21 @@ int strip_visibility() {
     const QByteArray bytes = f.readAll();
     CHECK(!bytes.isEmpty() && !bytes.contains("hiddenIds") && !bytes.contains("stripsHidden"));
 
-    // Another session opening, a file or an unsaved recording, shows them all.
+    // Another session opening, a file or an unsaved recording, shows the
+    // buses again. The tracks are the view model's (ADR-0297): kept per
+    // session, as the Edit rows keep them, so only the one hidden above stays.
     QSignalSpy opened(&r.session, &SessionModel::sessionOpened);
-    call("setStripHidden", QStringLiteral("t2"), true);
+    call("setStripHidden", QStringLiteral("a0"), true);
     CHECK(count() == 2);
     CHECK(r.session.openSessionFile(saved, true, why));
     r.settle();
-    CHECK(opened.size() == 1 && count() == 0 && strip(2)->isVisible());
-    call("setStripHidden", QStringLiteral("t2"), true);
+    CHECK(opened.size() == 1 && count() <= 1 && mix->property("hiddenIds").toMap().isEmpty());
+    call("setStripHidden", QStringLiteral("a0"), true);
     const QDir sessions(r.dir.path());
     CHECK(sessions.mkpath(QStringLiteral("Untitled 2/Audio Files")));
     CHECK(r.session.openRecording(sessions.filePath(QStringLiteral("Untitled 2")), true));
     r.settle();
-    CHECK(opened.size() == 2 && count() == 0);
+    CHECK(opened.size() == 2 && count() <= 1 && mix->property("hiddenIds").toMap().isEmpty());
     return 0;
 }
 

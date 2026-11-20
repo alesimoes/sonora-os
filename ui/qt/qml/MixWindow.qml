@@ -44,6 +44,8 @@ Rectangle {
     // A group chip on a strip: select its members, or open its menu.
     signal groupClicked(int group)
     signal groupMenuRequested(int group, Item at)
+    // The Groups list's Edit Group...: the shell opens the dialog.
+    signal editGroupRequested(int group)
     readonly property int auxCount: sends !== null ? sends.auxes.length : 0
     // VCA masters and folders (ADR-0048): the strips' places along the
     // window, a closed folder being one card and its tracks none.
@@ -65,22 +67,40 @@ Rectangle {
     }
     color: Theme.window
 
-    // Which strips the Mix window draws (ADR-0130): view state of this
-    // window, not of the session. A hidden strip stays in its model, so it
-    // plays, meters and counts in groups, VCAs and solo; only its card goes,
-    // and the cards after it close up. Keys: "t3" track, "a0" aux bus,
-    // "v1" VCA. The master is pinned and has no key.
+    // Which strips the Mix window draws (ADR-0130, ADR-0297). A track's strip
+    // follows the Edit window's rows: TrackViewModel is the one place that
+    // says a track is hidden, so Hide, Show Only and Show All act on both
+    // windows at once. This window keeps only what the Edit window has no row
+    // for, in `hiddenIds`: "a0" aux bus, "v1" VCA. The master is pinned and
+    // has no key. A hidden strip stays in its model, so it plays, meters and
+    // counts in groups, VCAs and solo; only its card goes, and the cards
+    // after it close up.
+    property var views: typeof trackViews !== "undefined" ? trackViews : null
     property var hiddenIds: ({})
+    // One flag per track, from the view model; re-read when its views change.
+    readonly property var trackHidden: {
+        const out = []
+        if (views === null) return out
+        for (const r of views.rows) out.push(r.hidden === true)
+        return out
+    }
     // A bus an Out pick made (ADR-0273) has no strip: it is the device
     // output, not a bus the operator made, so its card is never drawn.
     function isImplicitAux(i) {
         return sends !== null && i < sends.auxes.length && sends.auxes[i].implicit === true
     }
     function isHidden(key) {
+        if (key[0] === "t") return trackHidden[parseInt(key.substring(1))] === true
         return hiddenIds[key] === true || (key[0] === "a" && isImplicitAux(parseInt(key.substring(1))))
     }
+    // A track key goes to the view model (a refusal, an armed track, is held
+    // there); a bus or VCA key is this window's own.
     function setStripHidden(key, hidden) {
         if (!/^[tav][0-9]+$/.test(key) || isHidden(key) === hidden) return
+        if (key[0] === "t") {
+            if (views !== null) views.setHiddenHeld(parseInt(key.substring(1)), hidden)
+            return
+        }
         const h = Object.assign({}, hiddenIds)
         if (hidden) h[key] = true; else delete h[key]
         hiddenIds = h
@@ -89,7 +109,11 @@ Rectangle {
         const n = kind === "t" ? session.trackCount : kind === "a" ? auxCount : vcaCount
         for (let i = 0; i < n; ++i) setStripHidden(kind + i, hidden)
     }
-    function showAll() { hiddenIds = ({}) }
+    function showAllLocal() { hiddenIds = ({}) }
+    function showAll() {
+        showAllLocal()
+        if (views !== null && views.hiddenCount > 0) views.showAllHeld()
+    }
     // A strip name dragged to `x` along the strips lands before the first
     // shown track strip whose middle is right of it, or after the last.
     property int dropBefore: -1
@@ -113,18 +137,19 @@ Rectangle {
     // The places of the cards that are hidden and would have been drawn.
     readonly property var hiddenSlots: {
         const out = []
+        for (let i = 0; i < trackHidden.length; ++i) {
+            if (trackHidden[i] && slotOf(i) >= 0) out.push(slotOf(i))
+        }
         for (const k of Object.keys(hiddenIds)) {
             const i = parseInt(k.substring(1))
-            const slot = k[0] === "t" ? slotOf(i)
-                       : k[0] === "a" ? slotCount + i : slotCount + auxCount + i
-            if (slot >= 0) out.push(slot)
+            out.push(k[0] === "a" ? slotCount + i : slotCount + auxCount + i)
         }
         for (let a = 0; a < auxCount; ++a) {
             if (isImplicitAux(a) && hiddenIds["a" + a] !== true) out.push(slotCount + a)
         }
         return out
     }
-    readonly property int hiddenCount: Object.keys(hiddenIds).length
+    readonly property int hiddenCount: Object.keys(hiddenIds).length + trackHidden.filter(h => h).length
     // The column of the card at `slot`: the hidden cards before it close up.
     function column(slot) {
         let n = 0
@@ -134,18 +159,30 @@ Rectangle {
     // Indices shift when a strip is added or removed: nothing stays hidden
     // under another strip's name.
     readonly property int trackTotal: session.trackCount
-    onTrackTotalChanged: showAll()
-    onAuxCountChanged: showAll()
-    onVcaCountChanged: showAll()
+    onTrackTotalChanged: showAllLocal()
+    onAuxCountChanged: showAllLocal()
+    onVcaCountChanged: showAllLocal()
     Connections {
         target: mix.session
-        function onSessionOpened() { mix.showAll() }
+        function onSessionOpened() { mix.showAllLocal() }
     }
 
+    // The Groups list of the Edit window, again: one instance per window, the
+    // session holds the state (open or folded, groups, hidden tracks).
+    GroupsList {
+        id: mixGroups
+        objectName: "mixGroupsList"
+        open: mix.width >= 1600
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        session: mix.session
+        shell: mix.shell
+        views: mix.views
+        onEditGroupRequested: (g) => mix.editGroupRequested(g)
+    }
     Text {
         id: note
         objectName: "mixNote"
-        anchors { left: parent.left; right: groupControls.left; top: parent.top; margins: Theme.space3; leftMargin: Theme.space4 }
+        anchors { left: mixGroups.right; right: groupControls.left; top: parent.top; margins: Theme.space3; leftMargin: Theme.space4 }
         elide: Text.ElideRight
         text: (mix.inserts !== null && mix.inserts.pluginsDisabled
                ? "This engine hosts no plugins yet: inserts are kept with the session and do not run. "
@@ -166,6 +203,12 @@ Rectangle {
         readonly property int sel: mix.session.selectedTrack
         readonly property int group: mix.mixer !== null && sel >= 0 && sel < mix.mixer.trackGroups.length
                                      ? mix.mixer.trackGroups[sel] : -1
+        SButton {
+            objectName: "mixGroupsToggle"
+            text: "Groups"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
+            active: mix.session.groupsListOpen
+            onClicked: mix.session.groupsListOpen = !mix.session.groupsListOpen
+        }
         SButton {
             objectName: "groupNew"
             text: "Group"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
@@ -320,7 +363,7 @@ Rectangle {
         id: strips
         objectName: "mixStrips"
         anchors {
-            left: parent.left; right: vBar.visible ? vBar.left : (loudnessPanel.visible ? loudnessPanel.left : bus.left)
+            left: mixGroups.right; right: vBar.visible ? vBar.left : (loudnessPanel.visible ? loudnessPanel.left : bus.left)
             top: note.bottom; bottom: hBar.top
             leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space2
             bottomMargin: Theme.space1
@@ -497,7 +540,7 @@ Rectangle {
     StripScrollBar {
         id: hBar
         flick: strips
-        anchors { left: parent.left; right: strips.right; bottom: parent.bottom
+        anchors { left: mixGroups.right; right: strips.right; bottom: parent.bottom
                   leftMargin: Theme.space3; bottomMargin: Theme.space1 }
         height: 12
     }
@@ -681,85 +724,10 @@ Rectangle {
         z: 27
         onClicked: stripsPopup.visible = false
     }
-    Rectangle {
+    StripsPopup {
         id: stripsPopup
-        objectName: "stripsPopup"
-        visible: false
-        z: 28
-        width: 200
-        height: Math.min(mix.height - 40, popupColumn.implicitHeight + 2 * Theme.space1)
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        function toggle() {
-            const p = stripsButton.mapToItem(mix, 0, stripsButton.height)
-            x = Math.max(Theme.space2, Math.min(p.x, mix.width - width - Theme.space2))
-            y = p.y + 2
-            visible = !visible
-        }
-        readonly property var rows: {
-            const out = []
-            const names = mix.session.trackNames
-            for (let i = 0; i < names.length; ++i) out.push({ key: "t" + i, label: names[i], kind: "t" })
-            const aux = mix.sends !== null ? mix.sends.auxes : []
-            for (let a = 0; a < aux.length; ++a) {
-                if (aux[a].implicit !== true) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
-            }
-            for (let v = 0; v < mix.vcaList.length; ++v) out.push({ key: "v" + v, label: mix.vcaList[v].name, kind: "v" })
-            return out
-        }
-        Flickable {
-            anchors { fill: parent; margins: Theme.space1 }
-            clip: true
-            contentHeight: popupColumn.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-            Column {
-                id: popupColumn
-                width: parent.width
-                spacing: 2
-                Repeater {
-                    model: [{ k: "t", label: "All audio" }, { k: "a", label: "All aux buses" }, { k: "v", label: "All VCAs" }]
-                    SButton {
-                        required property var modelData
-                        objectName: "stripsKind_" + modelData.k
-                        width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
-                        alignLeft: true
-                        text: modelData.label
-                        readonly property bool allHidden: {
-                            const mine = stripsPopup.rows.filter(r => r.kind === modelData.k)
-                            return mine.length > 0 && mine.every(r => mix.isHidden(r.key))
-                        }
-                        active: allHidden
-                        onClicked: mix.setKindHidden(modelData.k, !allHidden)
-                    }
-                }
-                SButton {
-                    objectName: "stripsShowAll"
-                    width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
-                    text: "Show all"
-                    available: mix.hiddenCount > 0
-                    onClicked: mix.showAll()
-                }
-                Repeater {
-                    model: stripsPopup.rows
-                    SButton {
-                        required property var modelData
-                        objectName: "stripsRow_" + modelData.key
-                        width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
-                        alignLeft: true
-                        text: (mix.isHidden(modelData.key) ? "Hidden  " : "Shown   ") + modelData.label
-                        active: mix.isHidden(modelData.key)
-                        activeColour: Theme.caution
-                        onClicked: mix.setStripHidden(modelData.key, !mix.isHidden(modelData.key))
-                    }
-                }
-                Text {
-                    text: "Master is always shown"
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-                }
-            }
-        }
+        host: mix
+        opener: stripsButton
     }
 
     // --- the slot menu: right-click on a slot ---------------------------------

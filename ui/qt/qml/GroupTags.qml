@@ -26,6 +26,14 @@ Item {
     width: implicitWidth
     height: chipHeight
 
+    // The one palette colour a track wears on its name plate (ADR-0297): the
+    // first group in list order that is switched on, else the first group at
+    // all; -1 when the track is in none. Both windows draw it from here.
+    readonly property int barColour: {
+        for (const g of groups) if (g.active === true) return g.colour
+        return groups.length > 0 ? groups[0].colour : -1
+    }
+
     function initials(name) { return name.length > 3 ? name.substring(0, 3) : name }
 
     Row {

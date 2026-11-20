@@ -67,7 +67,7 @@ Rectangle {
     readonly property bool trimMode: automationMode === "Trim" || automationMode === "Write/Trim"
     readonly property real shownTrim: mixer === null ? 0
         : mixer.rideTrack === track ? mixer.rideGain
-        : track < mixer.trims.length ? mixer.trims[track] : 0
+        : track >= 0 && track < mixer.trims.length ? mixer.trims[track] : 0
     readonly property bool trimLane: trimMode && mixer !== null && mixer.rideTrack !== track &&
                                      track < mixer.trimLanes.length && mixer.trimLanes[track] === true
     readonly property real capValue: trimMode ? shownTrim : shownGain
@@ -317,6 +317,7 @@ Rectangle {
         // The group chips: one per group the track is in, at most two and a
         // "+N". A click selects that group's members, a right-click opens its menu.
         GroupTags {
+            id: stripTags
             // The row is on every strip once any strip is in a group, so every
             // fader starts at one height; with no group anywhere it is absent
             // and the mix keeps its fader.
@@ -679,6 +680,14 @@ Rectangle {
         // As the Edit window's name plate: the accent, so a selected strip
         // is seen across a row of thirty.
         color: strip.selected ? Theme.accent : Theme.raised
+        // The group's colour along the top edge; the name keeps its colour (ADR-0297).
+        Rectangle {
+            objectName: strip.isBus ? "" : "stripGroupBar" + strip.track
+            visible: stripTags.barColour >= 0
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: 4
+            color: stripTags.barColour >= 0 ? Theme.paletteColour(stripTags.barColour) : "transparent"
+        }
         Text {
             anchors.fill: parent
             anchors.margins: 2

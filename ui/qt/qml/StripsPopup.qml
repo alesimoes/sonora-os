@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Mix window's Strips menu: every strip listed, hidden or not (ADR-0130).
+// A track's row hides it in the Edit window too (ADR-0297): the window routes
+// the key to the view model; a bus or VCA is the Mix window's own.
+import QtQuick
+import Sonora
+
+Rectangle {
+    id: stripsPopup
+    // The Mix window, and the button the list opens under.
+    required property var host
+    required property Item opener
+    objectName: "stripsPopup"
+    visible: false
+    z: 28
+    width: 200
+    height: Math.min(host.height - 40, popupColumn.implicitHeight + 2 * Theme.space1)
+    radius: Theme.radius
+    color: Theme.panel
+    border.color: Theme.borderStrong
+    function toggle() {
+        const p = opener.mapToItem(host, 0, opener.height)
+        x = Math.max(Theme.space2, Math.min(p.x, host.width - width - Theme.space2))
+        y = p.y + 2
+        visible = !visible
+    }
+    readonly property var rows: {
+        const out = []
+        const names = host.session.trackNames
+        for (let i = 0; i < names.length; ++i) out.push({ key: "t" + i, label: names[i], kind: "t" })
+        const aux = host.sends !== null ? host.sends.auxes : []
+        for (let a = 0; a < aux.length; ++a) {
+            if (aux[a].implicit !== true) out.push({ key: "a" + a, label: aux[a].name, kind: "a" })
+        }
+        for (let v = 0; v < host.vcaList.length; ++v) out.push({ key: "v" + v, label: host.vcaList[v].name, kind: "v" })
+        return out
+    }
+    Flickable {
+        anchors { fill: parent; margins: Theme.space1 }
+        clip: true
+        contentHeight: popupColumn.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        Column {
+            id: popupColumn
+            width: parent.width
+            spacing: 2
+            Repeater {
+                model: [{ k: "t", label: "All audio" }, { k: "a", label: "All aux buses" }, { k: "v", label: "All VCAs" }]
+                SButton {
+                    required property var modelData
+                    objectName: "stripsKind_" + modelData.k
+                    width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
+                    alignLeft: true
+                    text: modelData.label
+                    readonly property bool allHidden: {
+                        const mine = stripsPopup.rows.filter(r => r.kind === modelData.k)
+                        return mine.length > 0 && mine.every(r => host.isHidden(r.key))
+                    }
+                    active: allHidden
+                    onClicked: host.setKindHidden(modelData.k, !allHidden)
+                }
+            }
+            SButton {
+                objectName: "stripsShowAll"
+                width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
+                text: "Show all"
+                available: host.hiddenCount > 0
+                onClicked: host.showAll()
+            }
+            Repeater {
+                model: stripsPopup.rows
+                SButton {
+                    required property var modelData
+                    objectName: "stripsRow_" + modelData.key
+                    width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
+                    alignLeft: true
+                    text: (host.isHidden(modelData.key) ? "Hidden  " : "Shown   ") + modelData.label
+                    active: host.isHidden(modelData.key)
+                    activeColour: Theme.caution
+                    onClicked: host.setStripHidden(modelData.key, !host.isHidden(modelData.key))
+                }
+            }
+            Text {
+                text: "Master is always shown"
+                color: Theme.textTertiary
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            }
+        }
+    }
+}

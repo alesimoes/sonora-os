@@ -16,8 +16,6 @@ Rectangle {
     // TrackViewModel (Show/Hide Tracks); null where it is not wired.
     property var views: null
     property bool open: true
-    // Hide in the Mix window too: the shell forwards it to the Mix window.
-    signal membersHidden(var members, bool hidden)
     // The menu's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
     readonly property var groups: session !== null ? session.groupList : []
@@ -54,27 +52,16 @@ Rectangle {
         }
         return true
     }
-    // Hides or shows `members` in the Edit and Mix windows. A track the views
-    // refuse to hide (record-armed) stays shown in both.
+    // Hides or shows `members` in the Edit and Mix windows, which both read
+    // the view model. A track it refuses to hide (record-armed) stays shown.
     function setHidden(members, hidden) {
-        let applied = members
-        if (views !== null) {
-            for (const m of members) views.setHiddenHeld(m, hidden)
-            const rows = views.rows
-            applied = members.filter(m => rows[m] !== undefined && rows[m].hidden === hidden)
-        }
-        membersHidden(applied, hidden)
+        if (views === null) return
+        for (const m of members) views.setHiddenHeld(m, hidden)
     }
     // Show Only: the members shown, every other track hidden. Tracks only:
     // buses, aux and VCA strips keep their state. Armed tracks stay visible.
     function showOnly(members) {
-        const others = []
-        const n = session !== null ? session.trackNames.length : 0
-        for (let i = 0; i < n; ++i) if (members.indexOf(i) < 0) others.push(i)
         if (views !== null) views.showOnlyHeld(members)
-        const rows = views !== null ? views.rows : null
-        membersHidden(members, false)
-        membersHidden(rows === null ? others : others.filter(i => rows[i] !== undefined && rows[i].hidden === true), true)
     }
     // Select Members; hidden members stay hidden and the status line says how many.
     function selectMembers(group) {
