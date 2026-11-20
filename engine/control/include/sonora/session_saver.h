@@ -37,6 +37,7 @@
 #include <thread>
 #include <vector>
 
+#include "sonora/autosave_rotation.h"
 #include "sonora/model/model.h"
 #include "sonora/session_files/session_folder.h"
 
@@ -84,6 +85,9 @@ public:
         bool media = true;
         // SaveAs: a Save Copy In, after which the session stays where it is.
         bool copy = false;
+        // Autosave: the bytes the session was restored from (ADR-0303); the
+        // autosave holding them is this saver's to replace, not to set aside.
+        std::string adopt;
     };
     struct Done {
         Kind kind = Kind::Save;
@@ -128,6 +132,8 @@ public:
     // The rotated backups each later save keeps (Preferences, ADR-0204
     // section 4): a job already handed over keeps the count it was taken with.
     void set_backups(std::size_t backups);
+    // The rotated autosave copies kept (ADR-0303 §4, AutosaveRotation).
+    void set_autosave_keep(std::size_t keep);
     std::vector<Done> take_done();
     // Waits until every job handed over is written, unpaced, and drops a
     // deferred cleanup: a Load calls it before the session leaves its
@@ -145,6 +151,8 @@ public:
     std::size_t pending() const;
     // Autosaves written, for the tests.
     uint64_t autosaves() const { return autosaves_.load(std::memory_order_acquire); }
+    // Rotated autosave copies written, for the tests.
+    uint64_t autosave_copies() const { return autosave_copies_.load(std::memory_order_acquire); }
 
 private:
     void run();
@@ -152,11 +160,14 @@ private:
     // True when it waited.
     bool pace(std::unique_lock<std::mutex>& lock);
     void clean(Done& out);
+    // After an autosave of `session_file` lands: a rotated copy, maybe.
+    void rotate_autosave(const std::string& session_file, bool take_open, std::string& caution);
 
     Checkpoints checkpoints_;
     Ready ready_;
     std::chrono::milliseconds poll_;
     session_files::SessionFolder folder_;   // the saver thread's alone
+    AutosaveRotation rotation_;             // the saver thread's alone
 
     mutable std::mutex mutex_;
     std::condition_variable wake_;
@@ -173,11 +184,13 @@ private:
     bool clean_pending_ = false;
     // Handed to folder_ as each job is taken, on the saver thread.
     std::size_t backups_ = 0;
+    std::size_t autosave_keep_ = 5;
     std::thread thread_;
 
     std::atomic<uint64_t> paced_{0};
     std::atomic<uint64_t> cleanups_{0};
     std::atomic<uint64_t> autosaves_{0};
+    std::atomic<uint64_t> autosave_copies_{0};
 };
 
 }  // namespace sonora

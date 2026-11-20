@@ -256,6 +256,12 @@ public:
         // never, as the tests and --dir runs have it; engine/app's
         // --autosave-seconds sets it, 60 by default.
         uint64_t autosave_period_ms = 0;
+        // A last autosave of uncovered edits as the server stops (ADR-0303,
+        // plan ui.autosave_restore 1.4); a test turns it off to stand for a
+        // killed process.
+        bool final_autosave = true;
+        // Rotated autosave copies kept (EngineSettings::autosave_keep).
+        std::size_t autosave_keep = 5;
         // The rotated backups each save keeps (SessionFolder::set_backups);
         // engine/app's --backups.
         std::size_t backups = session_files::kDefaultBackups;
@@ -501,7 +507,9 @@ private:
     std::shared_ptr<SnapshotJob> snapshot_job();
     void encode_loop();
     void encode(SnapshotJob& job);
-    void reply(ClientId to, uint64_t seq, DispatchResult result, const std::string& message);
+    // `restored_at_ms`: CommandReply::restored_from_autosave_at (ADR-0303).
+    void reply(ClientId to, uint64_t seq, DispatchResult result, const std::string& message,
+               uint64_t restored_at_ms = 0);
     void remember(const api::EngineEvent& event, const std::string& bytes);
     void send_update(const model::ReplicationUpdate& update);
     // The document changed: its plan to the controller, and its mix to the
@@ -916,6 +924,27 @@ private:
     bool autosave_in_flight_ = false;   // one at a time
     bool autosave_failed_said_ = false; // a failure is said once, until one succeeds
     bool save_as_in_flight_ = false;
+    // Restore from autosave (ADR-0303), in session_restore.cpp.
+    // DiscardAutosave ("Revert to saved") turned into a Load of the saved
+    // file, read from disk; that Load then sets the autosave aside.
+    bool discard_as_load(api::ModelRequest& m, std::string& why);
+    // A restore Load: `next` loads the autosave of `file` when it is newer
+    // and loads; false (and `next` untouched) otherwise, so the file opens.
+    bool load_restoring(model::Document& next, const std::string& file);
+    // After a Load that opened: the autosave set aside for a discard, and
+    // the restored session made dirty against its file.
+    void finish_restoring_load(bool discarding);
+    // The edits no autosave holds yet, handed to the saver as the server
+    // stops or the last interface leaves (Options::final_autosave).
+    void final_autosave();
+    bool discard_pending_ = false;
+    bool restoring_ = false;
+    // The Load just handled opened the autosave: its time, Unix ms, for the
+    // reply; 0 otherwise.
+    uint64_t restored_at_ms_ = 0;
+    // The bytes the session was restored from, handed to the saver with the
+    // next autosave so it replaces that file instead of setting it aside.
+    std::string adopt_autosave_;
     // Results to their clients, and the saver told what the transport does.
     void follow_saver();
     std::atomic<uint64_t> snapshots_encoded_{0};

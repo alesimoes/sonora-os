@@ -299,6 +299,12 @@ std::string autosave_file_of(const std::string& session_file) {
     return (folder / kBackupsDir / (stem + suffix)).generic_string();
 }
 
+std::string backup_stamp(long long seconds) { return utc_stamp(seconds); }
+
+void SessionFolder::adopt_autosave(const std::string& session_file, const std::string& bytes) {
+    autosaves_written_[fs::path(autosave_file_of(session_file)).string()] = std::hash<std::string>{}(bytes);
+}
+
 bool rotated_backup_name(const std::string& name, const std::string& stem) {
     // "<stem>." + "yyyymmdd-hhmmss" + optional "-<n>" + ".sonora"
     const std::size_t at = stem.size() + 1;
