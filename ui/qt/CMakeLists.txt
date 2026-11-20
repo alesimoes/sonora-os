@@ -1202,3 +1202,20 @@ target_link_libraries(test_ui_mix_group_align PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_group_align COMMAND test_ui_mix_group_align)
 set_tests_properties(ui_mix_group_align PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# The group override (ui.group_override_modifier): Ctrl+Shift moves one track
+# alone, latched at the press; Record leaves the group UI; the row icons.
+add_executable(test_ui_group_override tests/test_group_override.cpp)
+target_include_directories(test_ui_group_override PRIVATE src)
+target_link_libraries(test_ui_group_override PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_group_override COMMAND test_ui_group_override)
+set_tests_properties(ui_group_override PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(test_ui_group_icons tests/test_group_icons.cpp)
+target_link_libraries(test_ui_group_icons PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_group_icons PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts"
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_group_icons COMMAND test_ui_group_icons)
+set_tests_properties(ui_group_icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
