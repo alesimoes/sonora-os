@@ -40,6 +40,7 @@ add_library(sonora_analyze STATIC
   src/mastering_plan.cpp
   src/mastering_rules.cpp
   src/mastering_rules_data.cpp
+  src/master_planner.cpp
   src/mix_analysis.cpp
   src/reverb_measure.cpp)
 target_include_directories(sonora_analyze PUBLIC include)
@@ -63,7 +64,7 @@ endif()
 # The subcommands (app/commands.h): a pass's real command file replaces its
 # stub by existing; fragments do not add app/cmd_*.cpp.
 set(_sonora_analyze_app app/main.cpp)
-foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural)
+foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural master)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app/cmd_${_cmd}.cpp")
     list(APPEND _sonora_analyze_app app/cmd_${_cmd}.cpp)
   else()
@@ -119,6 +120,11 @@ add_executable(test_analyze_mixbalance_contract tests/test_mixbalance_contract.c
 target_link_libraries(test_analyze_mixbalance_contract PRIVATE sonora_analyze)
 add_test(NAME analyze_mixbalance_contract COMMAND test_analyze_mixbalance_contract)
 set_tests_properties(analyze_mixbalance_contract PROPERTIES LABELS analyze)
+# The master assistant contract (ADR-0318): target, diagnosis, report, cost, fakes.
+add_executable(test_analyze_master_contract tests/test_master_contract.cpp)
+target_link_libraries(test_analyze_master_contract PRIVATE sonora_analyze)
+add_test(NAME analyze_master_contract COMMAND test_analyze_master_contract)
+set_tests_properties(analyze_master_contract PROPERTIES LABELS analyze)
 
 # The command line: exit code and message together (ctest alone can check one
 # or the other). `sh` is fine here: the module is Linux-only.
@@ -135,7 +141,7 @@ endfunction()
 sonora_analyze_cli_test(analyze_cli_usage 2 "usage: sonora-analyze mastering" frobnicate)
 sonora_analyze_cli_test(analyze_cli_mastering_usage 2 "usage: sonora-analyze mastering" mastering)
 # Only while the stub is the one built; the pass's own tests replace these.
-foreach(_cmd key timbre tone beat tonematch mixbalance)
+foreach(_cmd key timbre tone beat tonematch mixbalance master)
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app/cmd_${_cmd}.cpp")
     sonora_analyze_cli_test(analyze_cli_${_cmd}_stub 1 "${_cmd}: not implemented" ${_cmd})
   endif()

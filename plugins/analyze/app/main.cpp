@@ -18,6 +18,8 @@
 //                  (app/cmd_mixbalance.cpp, or a stub: exit 1; ADR-0315)
 //   sonora-analyze tonematch-neural <ref.wav> --region S:E --di di.wav --session DIR ...
 //                  (app/cmd_tonematch_neural.cpp, or a stub: exit 1; ADR-0323)
+//   sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N] ...
+//                  (app/cmd_master.cpp, or a stub: exit 1; ADR-0318)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -82,7 +84,9 @@ int usage() {
                "       sonora-analyze beat <file.wav> [--out report.json]\n"
                "       sonora-analyze tonematch <ref.wav> --region S:E --di di.wav ...\n"
                "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n"
-               "       sonora-analyze tonematch-neural <ref.wav> --region S:E --di di.wav --session DIR ...\n",
+               "       sonora-analyze tonematch-neural <ref.wav> --region S:E --di di.wav --session DIR ...\n"
+               "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n"
+               "       sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N] ...\n",
                stderr);
     return 2;
 }
@@ -230,6 +234,7 @@ const Command kCommands[] = {
     {"tonematch", sonora::analyze::app::run_tonematch_command},
     {"mixbalance", sonora::analyze::app::run_mixbalance_command},
     {"tonematch-neural", sonora::analyze::app::run_tonematch_neural_command},
+    {"master", sonora::analyze::app::run_master_command},
 };
 
 }  // namespace
