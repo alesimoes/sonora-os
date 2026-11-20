@@ -99,6 +99,9 @@ public:
     // `slot` is its index. The table is append-only and fixed in size. The
     // file is not held open: the reader opens it when it reads it.
     bool add_source(const std::string& path, uint32_t& slot, std::string& error);
+    // The session folder was renamed (ADR-0018 §3): a source under `from`
+    // is opened under `to` from now on. A file open now stays open.
+    void folder_renamed(const std::string& from, const std::string& to);
     uint32_t source_count() const { return source_count_.load(std::memory_order_acquire); }
     int64_t source_frames(uint32_t slot) const { return sources_[slot].frames; }
     uint16_t source_channels(uint32_t slot) const { return sources_[slot].channels; }
@@ -303,6 +306,11 @@ private:
     uint64_t deactivate_requests_ = 0;
     uint64_t deactivate_done_ = 0;
     std::condition_variable done_cv_;
+    // Folder renames the reader has not yet applied to its sources' paths,
+    // which only the reader thread reads once published.
+    std::vector<std::pair<std::string, std::string>> renames_;
+    std::atomic<bool> renamed_{false};
+    void apply_renames();
 
     std::thread thread_;
     std::atomic<bool> running_{false};

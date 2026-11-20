@@ -89,6 +89,9 @@ void PlaybackController::folder_renamed(const std::string& from, const std::stri
         }
     }
     slots_ = std::move(moved);
+    // The reader opens a source by name when it reads it (#1033); under the
+    // old folder name every source it had closed would fail to open.
+    session_.reader().folder_renamed(from, to);
 }
 
 uint64_t PlaybackController::serve() {

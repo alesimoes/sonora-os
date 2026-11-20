@@ -7,6 +7,8 @@
 // The owner's session reached RLIMIT_NOFILE (1024) with one descriptor per
 // take file and refused playback with EMFILE.
 #include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <sys/resource.h>
 
 #include <cstdio>
@@ -157,11 +159,48 @@ int test_source_dropped_by_an_edit_is_closed() {
     return 0;
 }
 
+// An untitled session named by its first Save: its folder is renamed under
+// the reader (ADR-0018 §3). A source not open at the rename (never read yet,
+// or closed since) is opened under the folder's new name;
+// with the old one every read of it failed and its regions played silence.
+int test_source_reopened_after_the_folder_is_renamed() {
+    const std::string from = "test_disk_reader_files_untitled";
+    const std::string to = "test_disk_reader_files_named";
+    CHECK(::mkdir(from.c_str(), 0700) == 0);
+    const std::string file = "/" + source_path(0);
+    CHECK(write_source(from + file, 3, 1, kSegment));
+    PlanExchange x;
+    Transport t(48000);
+    DiskReader r(config(), x, t);
+    std::string error;
+    uint32_t slot = 0;
+    // A take that closed and was never played back before the Save.
+    CHECK(r.add_source(from + file, slot, error));
+    CHECK(r.open_files() == 0);
+
+    CHECK(std::rename(from.c_str(), to.c_str()) == 0);
+    r.folder_renamed(from, to);
+    PlaybackPlan* after = plan_of(x, 1);
+    const uint64_t gen = r.serve(after, nullptr);
+    r.run_pass();
+    std::printf("after the rename: %llu read errors, resident %d\n",
+                static_cast<unsigned long long>(r.read_errors()), r.resident() == gen ? 1 : 0);
+    const bool ok = r.read_errors() == 0 && r.resident() == gen;
+    r.serve(nullptr, nullptr);
+    r.run_pass();
+    sonora::destroy_plan(after);
+    std::remove((to + file).c_str());
+    ::rmdir(to.c_str());
+    CHECK(ok);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     if (test_more_sources_than_the_process_may_open()) return 1;
     if (test_source_dropped_by_an_edit_is_closed()) return 1;
+    if (test_source_reopened_after_the_folder_is_renamed()) return 1;
     std::printf("disk_reader_files: ok\n");
     return 0;
 }

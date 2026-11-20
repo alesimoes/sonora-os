@@ -94,6 +94,31 @@ bool DiskReader::add_source(const std::string& path, uint32_t& slot, std::string
     return true;
 }
 
+void DiskReader::folder_renamed(const std::string& from, const std::string& to) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        renames_.emplace_back(from + "/", to + "/");
+        renamed_.store(true, std::memory_order_release);
+    }
+    cv_.notify_all();
+}
+
+void DiskReader::apply_renames() {
+    std::vector<std::pair<std::string, std::string>> renames;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        renames.swap(renames_);
+        renamed_.store(false, std::memory_order_relaxed);
+    }
+    const uint32_t n = source_count_.load(std::memory_order_acquire);
+    for (const auto& [from, to] : renames) {
+        for (uint32_t i = 0; i < n; ++i) {
+            std::string& path = sources_[i].path;
+            if (path.compare(0, from.size(), from) == 0) path = to + path.substr(from.size());
+        }
+    }
+}
+
 uint64_t DiskReader::serve(PlaybackPlan* playing, PlaybackPlan* pending,
                            int64_t locate_target, uint64_t locate_serial) {
     uint64_t gen;
@@ -495,6 +520,7 @@ WavReader* DiskReader::open_source(uint32_t source) {
     Source& src = sources_[source];
     src.last_read = ++read_clock_;
     if (src.file.is_open()) return &src.file;
+    if (renamed_.load(std::memory_order_acquire)) apply_renames();
     if (open_count_ >= max_open_files_) {
         const uint32_t n = source_count_.load(std::memory_order_acquire);
         Source* oldest = nullptr;
