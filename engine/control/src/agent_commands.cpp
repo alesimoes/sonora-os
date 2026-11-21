@@ -20,6 +20,7 @@
 #include "sonora/api/agent_control.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_server.h"
+#include "sonora/plugin_scanner.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/session_file.h"
 #include "sonora/session.h"
@@ -49,6 +50,7 @@ public:
         std::function<const model::Snapshot&()> document;
         std::function<bool(const model::Operation&, std::string&)> apply;
         std::function<bool()> recording;
+        std::function<bool(const model::PluginRef&, api::PluginInfo&)> plugin_info;
         std::function<bool(const std::string&, const std::string&, std::string&)> run;
         std::function<void(const api::EngineEvent&)> post;
         std::function<std::string()> session_dir;
@@ -61,6 +63,9 @@ public:
         return d_.apply(op, why);
     }
     bool recording() const override { return d_.recording(); }
+    bool plugin_info(const model::PluginRef& ref, api::PluginInfo& out) const override {
+        return d_.plugin_info(ref, out);
+    }
     bool run_command(const std::string& id, const std::string& argument,
                      std::string& message) override {
         return d_.run(id, argument, message);
@@ -103,6 +108,16 @@ void EngineControlServer::install_agent_commands() {
         return agent_handle(request, why);
     };
     d.recording = [this]() { return takes_in_flight(); };
+    d.plugin_info = [this](const model::PluginRef& ref, api::PluginInfo& out) {
+        if (!scanner_) return false;
+        // Held for the lookup: the scanner may publish a new catalogue.
+        const std::shared_ptr<const PluginScanner::Catalog> c = scanner_->catalog();
+        const api::PluginInfo* p =
+            c ? c->find_plugin(static_cast<api::PluginFormat>(ref.format), ref.id) : nullptr;
+        if (p == nullptr) return false;
+        out = *p;
+        return true;
+    };
     d.run = [this](const std::string& id, const std::string& argument, std::string& message) {
         return agent_run(id, argument, message);
     };

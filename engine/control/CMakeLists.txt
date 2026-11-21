@@ -106,6 +106,7 @@ add_library(sonora_control STATIC
   src/agent_session.cpp
   src/agent_session_stage.cpp
   src/agent_session_hold.cpp
+  src/agent_param_limits.cpp
   src/agent_session_measure.cpp
   src/agent_measure.cpp
   src/agent_files.cpp
@@ -728,6 +729,9 @@ add_test(NAME agent_files COMMAND test_agent_files)
 add_executable(test_agent_hold tests/test_agent_hold.cpp)
 target_link_libraries(test_agent_hold PRIVATE sonora_control)
 add_test(NAME agent_hold COMMAND test_agent_hold)
+add_executable(test_agent_params tests/test_agent_params.cpp)
+target_link_libraries(test_agent_params PRIVATE sonora_control)
+add_test(NAME agent_params COMMAND test_agent_params)
 # Renders offline on a worker as an offline bounce does: serial, as bounce.
 add_executable(test_agent_measure tests/test_agent_measure.cpp)
 target_link_libraries(test_agent_measure PRIVATE sonora_control Threads::Threads)
