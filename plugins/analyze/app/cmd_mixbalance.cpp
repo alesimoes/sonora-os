@@ -283,6 +283,7 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
         const std::string name = fs::path(o.reference).filename().string();
         if (!reference_target(ref48, name, req.target, error)) return fail(error);
         report.target = "reference";
+        report.target_provisional = false;  // the operator's own mix is data, not a placeholder
         report.reference = name;
     } else {
         std::string path;

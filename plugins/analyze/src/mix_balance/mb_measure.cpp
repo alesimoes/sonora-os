@@ -91,29 +91,23 @@ LevelTable level_table(const Spectrogram& s) {
     LevelTable t;
     t.frames = s.frames;
     t.db.resize(s.erb.size());
-    for (std::size_t i = 0; i < s.erb.size(); ++i)
+    float peak = -400.0f;
+    for (std::size_t i = 0; i < s.erb.size(); ++i) {
         t.db[i] = static_cast<float>(10.0 * std::log10(std::max(double(s.erb[i]), 1e-20)));
+        peak = std::max(peak, t.db[i]);
+    }
+    t.floor_db = static_cast<float>(std::max(double(peak) - kMaskActiveDb, kMaskFloorMinDb));
     return t;
 }
 
-std::array<float, kMaskingBands> active_floor_db(const Spectrogram& bus) {
-    std::array<float, kMaskingBands> floor_db{};
-    for (int k = 0; k < kMaskingBands; ++k) {
-        double top = 0.0;
-        for (std::size_t t = 0; t < bus.frames; ++t) top = std::max(top, double(bus.erb[t * kMaskingBands + std::size_t(k)]));
-        floor_db[std::size_t(k)] = static_cast<float>(std::max(db10(top * kMaskActiveRel), kMaskFloorMinDb));
-    }
-    return floor_db;
-}
-
-CellStats cell_stats(const LevelTable& a, const LevelTable& b, int k, float floor_db, float da, float db) {
+CellStats cell_stats(const LevelTable& a, const LevelTable& b, int k, float da, float db) {
     CellStats c;
     const std::size_t n = std::min(a.frames, b.frames);
     for (std::size_t t = 0; t < n; ++t) {
-        const float la = a.db[t * kMaskingBands + std::size_t(k)] + da;
-        const float lb = b.db[t * kMaskingBands + std::size_t(k)] + db;
-        if (la < floor_db || lb < floor_db) continue;
-        const double gap = double(la) - double(lb);
+        const float ra = a.db[t * kMaskingBands + std::size_t(k)];
+        const float rb = b.db[t * kMaskingBands + std::size_t(k)];
+        if (ra < a.floor_db || rb < b.floor_db) continue;
+        const double gap = double(ra + da) - double(rb + db);
         ++c.both;
         c.gap_sum += gap;
         if (std::fabs(gap) < kMaskingWindowDb) {
@@ -124,17 +118,15 @@ CellStats cell_stats(const LevelTable& a, const LevelTable& b, int k, float floo
     return c;
 }
 
-void masking_cells(const std::vector<std::string>& ids, const std::vector<Spectrogram>& tracks, const Spectrogram& bus,
-                   std::vector<MaskingCell>& out) {
+void masking_cells(const std::vector<std::string>& ids, const std::vector<Spectrogram>& tracks, std::vector<MaskingCell>& out) {
     out.clear();
-    const auto floor_db = active_floor_db(bus);
     std::vector<LevelTable> tables;
     tables.reserve(tracks.size());
     for (const auto& s : tracks) tables.push_back(level_table(s));
     for (std::size_t a = 0; a < tracks.size(); ++a)
         for (std::size_t b = a + 1; b < tracks.size(); ++b)
             for (int k = 0; k < kMaskingBands; ++k) {
-                const CellStats c = cell_stats(tables[a], tables[b], k, floor_db[std::size_t(k)], 0.0f, 0.0f);
+                const CellStats c = cell_stats(tables[a], tables[b], k, 0.0f, 0.0f);
                 if (c.both < kMinCoActive || c.contested == 0) continue;
                 const double fraction = double(c.contested) / double(c.both);
                 if (fraction < kMinCellFraction) continue;

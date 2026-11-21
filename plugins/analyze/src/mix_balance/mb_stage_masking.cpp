@@ -26,8 +26,8 @@ std::vector<Cell> contested_cells(const MixModel& m, std::size_t x, const std::v
     for (std::size_t i = 0; i < m.track_count(); ++i) {
         if (i == x) continue;
         for (int k = 0; k < kMaskingBands; ++k) {
-            const CellStats s = cell_stats(m.track(i).levels, m.track(x).levels, k, m.floor_db()[std::size_t(k)],
-                                           float(gains[i][std::size_t(k)]), float(gains[x][std::size_t(k)]));
+            const CellStats s = cell_stats(m.track(i).levels, m.track(x).levels, k, float(gains[i][std::size_t(k)]),
+                                           float(gains[x][std::size_t(k)]));
             if (s.both < kMinCoActive || s.contested == 0 || s.gap_sum < 0.0) continue;
             if (double(s.contested) / double(s.both) < kCandidateFraction) continue;
             const double db0 = s.inside / double(s.contested);
@@ -57,16 +57,18 @@ bool wants_high_pass(const MixModel& m, std::size_t x, const std::vector<Cell>& 
 class CellCost {
 public:
     CellCost(const MixModel& m, std::size_t x, const std::vector<Cell>& cells, const std::vector<ErbGains>& gains,
-             const MixTolerances& tol, const MixLimits& lim)
-        : m_(m), x_(x), cells_(cells), gains_(gains), tol_(tol), lim_(lim) {}
+             const MixTolerances& tol, const MixLimits& lim, double margin)
+        : m_(m), x_(x), cells_(cells), gains_(gains), tol_(tol), lim_(lim), margin_(margin) {}
 
     double operator()(const EqSettings& eq) const {
         const ErbGains g = eq_gain_at_erb_db(eq);
         double cost = 0.0;
         for (const Cell& c : cells_) {
+            // Judged at a share of the cut (StageContext::cut_margin): the render
+            // must clear the cell, not the model.
             const CellStats s = cell_stats(m_.track(c.masker).levels, m_.track(x_).levels, c.band,
-                                           m_.floor_db()[std::size_t(c.band)], float(gains_[c.masker][std::size_t(c.band)]),
-                                           float(g[std::size_t(c.band)]));
+                                           float(gains_[c.masker][std::size_t(c.band)]),
+                                           float(margin_ * g[std::size_t(c.band)]));
             // x louder on average than its masker is no longer the maskee.
             const double now = s.contested > 0 && s.gap_sum >= 0.0 ? s.inside / double(s.contested) : 0.0;
             const double goal = std::max(c.db0 - tol_.masking_improve_db, kMaskingClearedDb);
@@ -88,6 +90,7 @@ private:
     const std::vector<ErbGains>& gains_;
     const MixTolerances& tol_;
     const MixLimits& lim_;
+    double margin_;
 };
 
 // Bells at the worst cells' bands, at least two ERB bands apart: a bell of Q 1
@@ -149,7 +152,7 @@ void run_masking_stage(StageContext& c, const std::string& leader, std::vector<T
         }
         const std::vector<int> bands = pick_bands(cells, std::min(kMaxCutsPerTrack, c.lim.track_eq_bands));
         if (!bands.empty()) {
-            const CellCost cost(m, x, cells, gains, c.tol, c.lim);
+            const CellCost cost(m, x, cells, gains, c.tol, c.lim, c.cut_margin);
             const double before = cost(plan.eq);
             std::vector<double> x0(2 * bands.size());
             for (std::size_t i = 0; i < bands.size(); ++i) {

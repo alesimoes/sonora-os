@@ -2,8 +2,12 @@
 #include "mb_searcher.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
 
 #include "mb_candidate.h"
 #include "mb_extractor.h"
@@ -53,6 +57,13 @@ double real_gain_reduction_db(const MonoBuffer& without, const MonoBuffer& with)
     return worst;
 }
 
+std::vector<ErbGains> gains_of(const Candidate& c) {
+    std::vector<ErbGains> gains(c.tracks.size());
+    for (std::size_t i = 0; i < c.tracks.size(); ++i)
+        if (c.tracks[i].eq.any()) gains[i] = eq_gain_at_erb_db(c.tracks[i].eq);
+    return gains;
+}
+
 struct Verified {
     Candidate cand;
     MixFeatures after;
@@ -83,6 +94,9 @@ private:
                     const MixBandArray& bias_dyn, Candidate& c);
     void update_bias(const MixModel& model, const Candidate& c, const MixFeatures& after, MixBandArray& bias_spec,
                      MixBandArray& bias_dyn) const;
+    void calibrate_offset(MixModel& model, const Candidate& c);
+    bool probe_multiband(const MixModel& model, const Candidate& start, Verified& best, std::string& error);
+    void note(const char* fmt, ...) const;
     void report(const Verified& best) { progress_.on_evaluation(evals_ + renders_, kProgressBudget, best.cost, best.residuals); }
 
     const MixSearchRequest& req_;
@@ -95,7 +109,40 @@ private:
     int renders_ = 0;
     bool cancelled_ = false;
     bool budget_hit_ = false;
+    double real_gr_db_ = 0.0;  // the last real multiband reduction measured
+    bool real_gr_valid_ = false;
+    bool trace_ = std::getenv("SONORA_MIXBALANCE_TRACE") != nullptr;  // developer aid: decisions to stderr
 };
+
+void Run::note(const char* fmt, ...) const {
+    if (!trace_) return;
+    va_list ap;
+    va_start(ap, fmt);
+    std::fputs("mixbalance trace: ", stderr);
+    std::vfprintf(stderr, fmt, ap);
+    std::fputc('\n', stderr);
+    va_end(ap);
+}
+
+// The model's detector offset that makes its deepest predicted reduction match
+// the one the real multiband applied.
+void Run::calibrate_offset(MixModel& model, const Candidate& c) {
+    const BusBase base = model.base(gains_of(c));
+    const ErbGains bus_gain = eq_gain_at_erb_db(c.bus_eq);
+    double best_off = model.detector_offset(), best_err = 1e9;
+    for (double off = 0.0; off <= 14.0; off += 0.5) {
+        model.set_detector_offset(off);
+        const Prediction p = model.predict(base, bus_gain, &c.bus_mb);
+        double peak = 0.0;
+        for (double g : p.peak_gr_db) peak = std::max(peak, g);
+        if (std::fabs(peak - real_gr_db_) < best_err) {
+            best_err = std::fabs(peak - real_gr_db_);
+            best_off = off;
+        }
+    }
+    model.set_detector_offset(best_off);
+    note("detector offset %.1f dB (real reduction %.2f dB, model off by %.2f dB)", best_off, real_gr_db_, best_err);
+}
 
 bool Run::render_measure(const Candidate& c, MonoBuffer& bus, MixFeatures& f, std::string& error) {
     const MixBalanceProposal p = build_proposal(c, req_.tracks, req_.leader);
@@ -123,8 +170,11 @@ bool Run::adjust(Candidate& c, const MixFeatures& f, const MonoBuffer& bus, std:
     if (!renderer_.render(p, req_.tracks, tracks, without, error)) return false;
     ++renders_;
     const double gr = real_gain_reduction_db(without, bus);
+    real_gr_db_ = gr;
+    real_gr_valid_ = true;
     const double drop = before_.crest_valid && f.crest_valid ? before_.crest_db - f.crest_db : 0.0;
     const double excess = std::max(gr / req_.limits.multiband_max_gr_db, drop / req_.tolerances.crest_max_reduction_db);
+    note("real multiband reduction %.2f dB, crest drop %.2f dB, excess %.2f", gr, drop, excess);
     if (excess <= 1.0) return false;
     const double scale = 0.95 / excess;
     for (auto& b : c.bus_mb.band) b.ratio = 1.0 + (b.ratio - 1.0) * scale;
@@ -148,15 +198,14 @@ bool Run::verify(Candidate& c, Verified& v, std::string& error) {
     v.after = f;
     v.residuals = mix_residuals(req_.target, req_.tolerances, req_.leader, before_, f);
     v.cost = residual_cost(v.residuals);
+    note("verified: cost %.3f, bus eq %s, multiband %s, trim %.1f dB", v.cost, c.bus_eq.any() ? "yes" : "no",
+         c.bus_mb.any() ? "yes" : "no", c.bus_eq.output_db);
     return true;
 }
 
 void Run::update_bias(const MixModel& model, const Candidate& c, const MixFeatures& after, MixBandArray& bias_spec,
                       MixBandArray& bias_dyn) const {
-    std::vector<ErbGains> gains(c.tracks.size());
-    for (std::size_t i = 0; i < c.tracks.size(); ++i)
-        if (c.tracks[i].eq.any()) gains[i] = eq_gain_at_erb_db(c.tracks[i].eq);
-    const Prediction p = model.predict(model.base(gains), eq_gain_at_erb_db(c.bus_eq), c.bus_mb.any() ? &c.bus_mb : nullptr);
+    const Prediction p = model.predict(model.base(gains_of(c)), eq_gain_at_erb_db(c.bus_eq), c.bus_mb.any() ? &c.bus_mb : nullptr);
     for (std::size_t b = 0; b < kMixBands; ++b) {
         if (p.spectrum.valid && after.bus_spectrum.valid) bias_spec[b] = after.bus_spectrum.db[b] - p.spectrum.db[b];
         if (p.dynamics.valid && after.bus_dynamics.valid) bias_dyn[b] = after.bus_dynamics.db[b] - p.dynamics.db[b];
@@ -173,6 +222,40 @@ void Run::bus_stages(StageContext& ctx, const MixModel& model, const std::vector
     const ErbGains bus_gain = eq_gain_at_erb_db(c.bus_eq);
     MultibandSettings mb;
     if (!ctx.stop() && run_multiband_stage(ctx, base, bus_gain, req_.target, bias_spec, bias_dyn, mb)) c.bus_mb = mb;
+}
+
+// The surrogate has not brought the band dynamics in: try the multiband on the
+// real render, ratio and threshold on a small grid around where the bands'
+// levels lie, and keep what the render measures best. Each try is verified like
+// any candidate (loudness trim, reduction and crest ceilings).
+bool Run::probe_multiband(const MixModel& model, const Candidate& start, Verified& best, std::string& error) {
+    std::array<bool, 4> active{};
+    bool any = false;
+    for (std::size_t i = 0; i < 4; ++i)
+        for (std::size_t b = 2 * i; b < 2 * i + 2; ++b)
+            if (best.after.bus_dynamics.valid &&
+                best.after.bus_dynamics.db[b] - req_.target.curve.dynamics_db[b] > 0.5 * req_.tolerances.dynamics_db) {
+                active[i] = true;
+                any = true;
+            }
+    if (!any) return true;
+    Candidate base = start;
+    base.bus_mb = MultibandSettings{};
+    base.bus_eq.output_db = 0.0;
+    const auto range = model.group_level_range(model.base(gains_of(base)), eq_gain_at_erb_db(base.bus_eq));
+    for (double ratio : {2.5, 1.8})
+        for (double shift : {-3.0, 0.0, 3.0}) {
+            if (stop()) return true;
+            Candidate c = base;
+            for (std::size_t i = 0; i < 4; ++i)
+                if (active[i]) c.bus_mb.band[i] = BandComp{range[i][0] + shift, ratio};
+            round_multiband(c.bus_mb);
+            Verified w;
+            if (!verify(c, w, error)) return false;
+            note("probe ratio %.1f, threshold at P10%+.0f dB: cost %.3f", ratio, shift, w.cost);
+            if (w.cost + kMinGain < best.cost) best = w;
+        }
+    return true;
 }
 
 bool Run::go(MixSearchResult& out, std::string& error) {
@@ -216,6 +299,8 @@ bool Run::go(MixSearchResult& out, std::string& error) {
     cand.tracks = plans;
     if (!stop()) bus_stages(ctx, model, gains, bias_spec, bias_dyn, cand);
     evals_ = ctx.evals;
+    note("first candidate: %zu tracks cut, bus eq %s, multiband %s", plans.size() - std::size_t(std::count_if(plans.begin(), plans.end(), [](const TrackPlan& t) { return !t.eq.any(); })),
+         cand.bus_eq.any() ? "yes" : "no", cand.bus_mb.any() ? "yes" : "no");
 
     bool converged = false;
     if (!cand.empty() && !cancelled_) {
@@ -225,13 +310,25 @@ bool Run::go(MixSearchResult& out, std::string& error) {
         report(best);
         Verified last = v;
         for (int round = 0; round < kRefineRounds && !stop(); ++round) {
-            if (core_green(last.residuals, "band_balance") && core_green(last.residuals, "band_dynamics")) {
+            const bool masking_ok = core_green(last.residuals, "masking");
+            if (masking_ok && core_green(last.residuals, "band_balance") && core_green(last.residuals, "band_dynamics")) {
                 converged = true;
                 break;
             }
-            update_bias(model, last.cand, last.after, bias_spec, bias_dyn);
             Candidate next = last.cand;
-            bus_stages(ctx, model, gains, bias_spec, bias_dyn, next);
+            std::vector<ErbGains> next_gains = gains_of(next);
+            if (!masking_ok) {
+                // A cell the render still shows contested: judge the cuts less
+                // generously and choose them again.
+                ctx.cut_margin = std::max(0.4, ctx.cut_margin - 0.2);
+                std::vector<TrackPlan> again(n);
+                next_gains.assign(n, ErbGains{});
+                run_masking_stage(ctx, req_.leader, again, next_gains);
+                next.tracks = again;
+            }
+            update_bias(model, last.cand, last.after, bias_spec, bias_dyn);
+            if (real_gr_valid_ && last.cand.bus_mb.any()) calibrate_offset(model, last.cand);
+            bus_stages(ctx, model, next_gains, bias_spec, bias_dyn, next);
             evals_ = ctx.evals;
             Verified w;
             if (!verify(next, w, error)) return false;
@@ -240,6 +337,10 @@ bool Run::go(MixSearchResult& out, std::string& error) {
             report(best);
             if (!better && round > 0) break;
             last = w;
+        }
+        if (!cancelled_ && !stop() && !core_green(best.residuals, "band_dynamics")) {
+            if (!probe_multiband(model, best.cand.empty() ? last.cand : best.cand, best, error)) return false;
+            report(best);
         }
     } else if (cand.empty()) {
         converged = true;  // nothing needed, or nothing helped

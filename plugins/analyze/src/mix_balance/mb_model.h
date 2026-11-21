@@ -23,9 +23,11 @@
 
 namespace sonora::analyze::mixbalance {
 
-// A peak detector reads a band's level a little above its 400 ms RMS (a sine
-// by 3 dB, noise by more); the closed loop in the searcher corrects the rest.
-constexpr double kDetectorOffsetDb = 3.0;
+// A peak detector reads a band's level above its 400 ms RMS: a sine by 3 dB,
+// noise by 6 to 9 (a 200 ms release holds near the recent maximum). The start
+// is the middle; the searcher fits it to the gain reduction the real multiband
+// applied (MixModel::set_detector_offset).
+constexpr double kDetectorOffsetDb = 6.0;
 
 struct TrackModel {
     std::string id;
@@ -56,12 +58,14 @@ public:
 
     std::size_t track_count() const { return tracks_.size(); }
     const TrackModel& track(std::size_t i) const { return tracks_[i]; }
-    const std::array<float, kMaskingBands>& floor_db() const { return floor_db_; }
     std::size_t windows() const { return use_.size(); }
 
     // `gains[i]` is track i's eq at the ERB centres (all zero = untouched).
     BusBase base(const std::vector<ErbGains>& gains) const;
     Prediction predict(const BusBase& base, const ErbGains& bus_gain_db, const MultibandSettings* mb) const;
+
+    void set_detector_offset(double db) { detector_offset_db_ = db; }
+    double detector_offset() const { return detector_offset_db_; }
 
     // The bus's own figures as the model reads them with nothing changed.
     Prediction baseline() const;
@@ -77,7 +81,7 @@ private:
     ErbGains bus_lt_{};
     std::vector<double> bus_win_;
     std::vector<char> use_;
-    std::array<float, kMaskingBands> floor_db_{};
+    double detector_offset_db_ = kDetectorOffsetDb;
     std::array<std::array<double, kMixBands>, kMaskingBands> split_{};
 };
 

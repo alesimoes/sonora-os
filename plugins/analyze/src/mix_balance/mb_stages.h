@@ -38,6 +38,10 @@ struct StageContext {
     StopFn stop;
     std::uint64_t seed = 0;
     int evals = 0;  // surrogate evaluations spent, added up by the stages
+    // A cut is judged at this share of its depth at a band's centre: a partial
+    // elsewhere in the band gets less of a bell. The searcher lowers it for a
+    // second pass when the render shows a cell still contested.
+    double cut_margin = 0.75;
 };
 
 // A cell a cut is meant to clear.

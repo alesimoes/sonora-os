@@ -87,12 +87,40 @@ bool run_bus_eq_stage(StageContext& c, const BusBase& base, const MixBandArray& 
     };
     auto cost_u = [&](const std::vector<double>& u) { return cost(decode_bus_eq(u, c.lim)); };
 
-    const std::vector<double> starts[2] = {{0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5},
-                                           {0.5, 0.2, 0.5, 0.3, 0.4, 0.5, 0.6, 0.4, 0.5, 0.7}};
+    // A graphic-eq guess: the correction each band needs, shifted so it fits
+    // inside the limit (only the shape matters, the output trim restores the
+    // level), laid on the four bands (low shelf: sub and low; bell 1: low-mid;
+    // bell 2: mid and upper-mid; high shelf: presence and above). CMA-ES
+    // refines it; from the middle alone it settles on one cut, since boosting
+    // the rest takes three coordinated moves none of which pays alone.
+    MixBandArray need{};
+    double lo = 1e9, hi = -1e9;
+    for (std::size_t b = 0; b < kMixBands; ++b) {
+        need[b] = -dev[b];
+        lo = std::min(lo, need[b]);
+        hi = std::max(hi, need[b]);
+    }
+    const double shift = -0.5 * (lo + hi), lim = c.lim.bus_eq_db;
+    auto fit = [&](std::initializer_list<std::size_t> bands) {
+        double m = 0.0;
+        for (std::size_t b : bands) m += need[b] + shift;
+        m /= double(bands.size());
+        return 0.5 * (std::min(lim, std::max(-lim, m)) / lim + 1.0);
+    };
+    auto inv_log = [](double v, double a, double b) { return std::log(v / a) / std::log(b / a); };
+    const std::vector<double> guess = {fit({0, 1}), inv_log(150.0, 40.0, 400.0), fit({2}),  inv_log(250.0, 100.0, 1200.0),
+                                       inv_log(1.0, 0.5, 3.0), fit({3, 4}), inv_log(1300.0, 600.0, 8000.0),
+                                       inv_log(0.7, 0.5, 3.0), fit({5, 6, 7}), inv_log(3500.0, 2500.0, 16000.0)};
+    const std::vector<double> centre(10, 0.5);
+    struct Start {
+        const std::vector<double>& x;
+        double sigma;
+    };
     Minimum best;
     best.cost = 1e18;
-    for (int r = 0; r < 2; ++r) {
-        const Minimum m = minimise(starts[r], r == 0 ? 0.3 : 0.35, 500, c.seed + std::uint64_t(r), c.stop, cost_u);
+    int run = 0;
+    for (const Start& s : {Start{guess, 0.15}, Start{guess, 0.3}, Start{centre, 0.3}}) {
+        const Minimum m = minimise(s.x, s.sigma, 400, c.seed + std::uint64_t(run++), c.stop, cost_u);
         c.evals += m.evals;
         if (m.cost < best.cost) best = m;
         if (m.stopped) break;

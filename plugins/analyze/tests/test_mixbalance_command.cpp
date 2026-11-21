@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -110,7 +111,8 @@ int main() {
         check(!r.proposal.empty(), "the heavy mix gets a proposal");
     }
     // ...and the balanced mix against its own recording has nothing to do.
-    const std::string balanced_manifest = write_session(dir, balanced);
+    std::filesystem::create_directories(dir + "/balanced");
+    const std::string balanced_manifest = write_session(dir + "/balanced", balanced);
     check(run({"--tracks", balanced_manifest, "--reference", dir + "/ref.wav", "--out", out}, go) == 0, "the balanced run succeeds");
     if (report_of(out, r)) {
         check(r.proposal.empty(), "nothing is proposed");

@@ -27,7 +27,7 @@ namespace sonora::analyze::mixbalance {
 
 constexpr double kGateRel = 1e-5;         // 50 dB under the loudest window
 constexpr double kFloorRel = 1e-8;        // a band 80 dB under the total is floored there
-constexpr double kMaskActiveRel = 1e-3;   // active: within 30 dB of the bus's loudest frame in the band
+constexpr double kMaskActiveDb = 30.0;    // active: within 30 dB of the track's own loudest band-frame
 constexpr double kMaskFloorMinDb = -80.0; // and above this absolute level (E, not full scale)
 constexpr std::size_t kMinWindows = 8;
 constexpr int kMinCoActive = 8;
@@ -45,12 +45,16 @@ MixBandSet band_crest_of(const Spectrogram& s);
 
 // ---- masking -----------------------------------------------------------------
 
+// A track's ERB band levels in dB. `floor_db` is the level under which a
+// band-frame does not count as the track playing: 30 dB under its own loudest
+// one, so the Hann skirt of a partial in the next band is not a second
+// instrument.
 struct LevelTable {
     std::size_t frames = 0;
     std::vector<float> db;  // frames x kMaskingBands
+    float floor_db = float(kMaskFloorMinDb);
 };
 LevelTable level_table(const Spectrogram& s);
-std::array<float, kMaskingBands> active_floor_db(const Spectrogram& bus);
 
 struct CellStats {
     int both = 0;
@@ -60,12 +64,12 @@ struct CellStats {
 };
 
 // Band `k` of tracks a and b with `da`, `db` dB added to them (an eq's gain
-// there); activity is judged on the adjusted levels.
-CellStats cell_stats(const LevelTable& a, const LevelTable& b, int k, float floor_db, float da, float db);
+// there). Activity is judged on the levels as recorded, so a cut cannot clear
+// a cell by pushing a track under its floor; the gap is the adjusted one.
+CellStats cell_stats(const LevelTable& a, const LevelTable& b, int k, float da, float db);
 
 // The contested cells of every pair, masker = the louder of the two on
 // average over the frames both are active.
-void masking_cells(const std::vector<std::string>& ids, const std::vector<Spectrogram>& tracks, const Spectrogram& bus,
-                   std::vector<MaskingCell>& out);
+void masking_cells(const std::vector<std::string>& ids, const std::vector<Spectrogram>& tracks, std::vector<MaskingCell>& out);
 
 }  // namespace sonora::analyze::mixbalance

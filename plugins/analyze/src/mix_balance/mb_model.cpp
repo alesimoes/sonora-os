@@ -42,7 +42,6 @@ bool MixModel::build(const std::vector<MixTrackInput>& inputs, const Spectrogram
     std::vector<double> frame_total(bus.total.begin(), bus.total.end());
     const std::vector<char> frame_use = gate_windows(frame_total);
     bus_lt_ = mean_erb(bus, frame_use);
-    floor_db_ = active_floor_db(bus);
     for (const auto& in : inputs) {
         TrackModel t;
         t.id = in.track_id;
@@ -96,7 +95,7 @@ std::array<std::array<double, 2>, 4> MixModel::group_level_range(const BusBase& 
         for (std::size_t w = 0; w < use_.size(); ++w)
             if (use_[w])
                 level.push_back(db10((e[w * kMixBands + 2 * i] + e[w * kMixBands + 2 * i + 1]) * kEnergyToMeanSquare) +
-                                kDetectorOffsetDb);
+                                detector_offset_db_);
         range[i] = {percentile(level, 0.10), percentile(level, 0.95)};
     }
     return range;
@@ -126,7 +125,7 @@ Prediction MixModel::predict(const BusBase& base, const ErbGains& bus_gain_db, c
             for (std::size_t i = 0; i < 4; ++i) {
                 double& lo = e[w * kMixBands + 2 * i];
                 double& hi = e[w * kMixBands + 2 * i + 1];
-                const double level = db10((lo + hi) * kEnergyToMeanSquare) + kDetectorOffsetDb;
+                const double level = db10((lo + hi) * kEnergyToMeanSquare) + detector_offset_db_;
                 const double gr = comp_gain_reduction_db(level, mb->band[i]);
                 if (use_[w]) p.peak_gr_db[i] = std::max(p.peak_gr_db[i], gr);
                 const double f = db_to_power(-gr);

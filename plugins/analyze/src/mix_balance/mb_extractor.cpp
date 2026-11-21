@@ -83,7 +83,7 @@ bool NativeMixFeatureExtractor::extract(const std::vector<MixTrackInput>& inputs
             shape_of(specs[i], t.spectrum, t.dynamics);
         out.tracks.push_back(std::move(t));
     }
-    masking_cells(ids, specs, bus_spec, out.masking);
+    masking_cells(ids, specs, out.masking);
     return true;
 }
 
