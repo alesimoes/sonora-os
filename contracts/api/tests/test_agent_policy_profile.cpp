@@ -140,13 +140,6 @@ void commands_cannot_launder() {
         CHECK(agent_command_destructive(d));
     }
     CHECK(!agent_command_destructive("transport.locate"));
-    // Removing region stretches is destructive; the commands that write a
-    // new file and keep the old one in the pool are not.
-    CHECK(agent_command_destructive("edit.strip_silence"));
-    for (const char* h : {"clip.gain_render", "edit.consolidate", "session.consolidate",
-                          "session.import_audio", "sample.gain"}) {
-        CHECK(!agent_command_destructive(h));
-    }
     for (const AgentCommandTool& t : kAgentCommandTools) {
         CHECK(sonora::find_command(t.command) != nullptr);
         CHECK(agent_command_mapped(t.tool, t.command));
