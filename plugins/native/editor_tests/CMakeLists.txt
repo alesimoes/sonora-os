@@ -49,7 +49,7 @@ target_link_libraries(test_native_default_latency PRIVATE
   sonora_native_mixbus sonora_native_multiband sonora_native_opto sonora_native_passiveeq
   sonora_native_phaser sonora_native_reverb sonora_native_saturator sonora_native_tape
   sonora_native_transformer sonora_native_transient sonora_native_tremolo sonora_native_tube
-  sonora_native_tuner sonora_native_utility sonora_native_varimu sonora_native_vocal_balance)
+  sonora_native_tonaltrim sonora_native_tuner sonora_native_utility sonora_native_varimu sonora_native_vocal_balance)
 target_compile_definitions(test_native_default_latency PRIVATE
   SONORA_ANY_QUALITY_JSON="${CMAKE_CURRENT_SOURCE_DIR}/../measure/tests/time_bars_quality.json")
 add_test(NAME native_default_latency COMMAND test_native_default_latency)

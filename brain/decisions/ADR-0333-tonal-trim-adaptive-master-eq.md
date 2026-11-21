@@ -148,3 +148,50 @@ real-time and offline bounce are bit-identical for any block size.
   it. Nothing is installed in slice A (no processor yet); slice B must
   either bring High to class C (a 256-sample hop in High is the plan's
   fallback, §12) or gate High off, and re-measure on an idle machine.
+
+## 7. Amendment (slice B, 2026-11-21): the processor, and the CPU decision
+
+The SDK processor (`plugins/native/tonaltrim`, `sonora::native::make_tonaltrim`,
+id `org.sonora.tonaltrim`, state version 1) wraps `TonalTrimCore`:
+
+- Parameters (append-only ids): `bypass`, `depth` (0-100 %, 50), `range`
+  (0.5-3 dB, 3), `speed` (0.5-4x, 1), `tonal` (Tonal/Peaks, 0-100 %, 50),
+  `low` / `high` (Hz limits, 30 / 16000), `stereo` (Linked | Mid/Side,
+  declicked: the core rebuilds its deciders), `match` (level-matched A/B).
+  50 ms smoothing; the core takes values at the next hop boundary.
+- PDC: `latency()` is the core's exact figure, 256 samples Live at 44.1 and
+  48 kHz, 512 at 96 kHz; the harness measures it equal to the reported one in
+  Linked and M/S at 44.1, 48 and 96 kHz, and bypass is the input delayed by it.
+  The owner's rule that a processor reports 0 at its defaults (2026-11-16)
+  cannot hold for a linear-phase FIR; `test_native_default_latency` lists
+  Tonal Trim next to the tuner and the amp as inherent, and checks 256.
+- A/B: `bypass` is the base's latency-compensated crossfade. `match` scales
+  the wet path by the ratio of the dry and wet 3 s mean powers (one-pole per
+  sample, gain recomputed on an absolute 64-sample grid, so it never depends
+  on the host block), within +/-4 dB. Mean power, not K-weighting; not
+  compared with BS.1770 here.
+- Quality: only Live is offered. A `quality` parameter with High as its
+  second choice is appended when a run on an idle machine shows High inside
+  class C (below). Nothing about a saved session changes then.
+
+CPU decision (ADR-0011 3.5). Class C is p99.9 <= 150 us and max <= 300 us per
+128-sample stereo block. No measurement taken so far is valid evidence for
+either quality: the machine was never idle while the slices were built
+(`uptime` load average 20-47 on 16 threads during slice B, 17 in slice A), so
+p99.9 and max are scheduler noise. Slice B on i7-11800H, Release -O3, 48 kHz,
+60 s of pink noise plus a tone, load average 30-33:
+`bench_native_tonaltrim` printed means of Live linked 166 us, Live M/S 227 us,
+High linked 458 us, High M/S 502 us (p99.9 6.2-10.4 ms, max 12-21 ms: noise).
+Slice A measured Live linked 121 us, High linked 255-338 us at load 17.
+The decision is the conservative one, until a quiet-machine run proves it:
+
+- High is not offered (no `quality` parameter). Its hop-256 fallback was not
+  tried; the means above say 2048 points per 2.67 ms hop is about 2-3x over
+  the class even when the noise is discounted.
+- Live is not proven either (linked mean 121-166 us against a 150 us p99.9;
+  M/S 153-254 us), so the bundle is marked `EXPERIMENTAL` in its CMake call:
+  built, tested, golden-checked, and not installed (ADR-0011 3.5). Removing
+  that one word is the whole change once `bench_native_tonaltrim`
+  (or `sonora-dsp-measure --processor tonaltrim --cpu`) prints p99.9 <= 150 us
+  linked on an idle machine (load average under 2); if M/S stays over, M/S
+  needs its own cost reduction (one analysis FFT for M and S) before it ships.
