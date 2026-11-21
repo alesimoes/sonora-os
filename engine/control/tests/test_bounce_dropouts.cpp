@@ -20,6 +20,7 @@
 
 #include "sonora/bounce.h"
 #include "sonora/bounce_dropouts.h"
+#include "sonora/closed_take.h"
 #include "sonora/dropout_ring.h"
 #include "sonora/master_tap.h"
 #include "sonora/model/operations.h"
