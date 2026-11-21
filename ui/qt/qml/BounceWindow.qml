@@ -130,7 +130,8 @@ Rectangle {
         refreshSource()
     }
     function sourceSummary() {
-        const where = "in the Bounced Files folder"
+        const where = "in " + (shell.bounceFilesFolder.length > 0 ? shell.bounceFilesFolder
+                                                                   : "the Bounced Files folder")
         if (sourceKind === "main") return "One file: the main mix, " + where + "."
         if (sourceKind === "output") {
             const names = outputs.filter(o => outputsOn.indexOf(o.id) >= 0).map(o => o.name)
@@ -193,6 +194,7 @@ Rectangle {
     // ticked buses and the "one file each" choice are not carried over.
     onVisibleChanged: if (visible) {
         stemsOff = []
+        shell.bounceStopOnDropout = false
         sourceKind = "main"
         outputsOn = []
         tracksOn = session.selectedTracks
@@ -298,6 +300,7 @@ Rectangle {
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
+        BounceDropoutOption { owner: win }
         Text {
             objectName: "bounceInsertWarning"
             visible: text.length > 0
@@ -458,17 +461,9 @@ Rectangle {
             }
         }
 
-        // How the last one ended: also a held notice in the footer.
-        Text {
-            objectName: "bounceResult"
-            width: parent.width
-            visible: text.length > 0
-            wrapMode: Text.Wrap
-            text: win.shell.bounceResult
-            color: win.shell.bounceState === 2 ? Theme.caution
-                 : win.shell.bounceState === 1 ? Theme.input : Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
+        // How the last one ended (also a held notice in the footer): its path,
+        // Open folder, Copy, and a dropout list (ADR-0306).
+        BounceResult { owner: win }
         Text {
             objectName: "bounceRefusal"
             width: parent.width

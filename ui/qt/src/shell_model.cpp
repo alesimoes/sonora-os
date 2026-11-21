@@ -511,7 +511,7 @@ void ShellModel::startBounce(bool real_time, const QString& file, int bits, int 
     o.name = name.trimmed().toStdString();
     apply_bounce_range(o, start, end, preroll, bounceRangeAvailable());
     CommandContext ctx;
-    ctx.argument = api::format_bounce_argument(o);
+    ctx.argument = bounceArgument(o, real_time);
     const RouteResult r = router_.invoke("mix.bounce", ctx);
     report(r);
     // Refused before it left (not implemented, say): held as an engine's is.
@@ -528,6 +528,9 @@ void ShellModel::cancelBounce() {
 
 void ShellModel::dismissBounce() {
     setBounceNotice(QString());
+    if (bounce_state_ != 0) bounce_outcome_ = BounceOutcome();
+    bounce_open_note_.clear();
+    bounce_copied_ = false;
     if (bounce_state_ != 0) {
         bounce_state_ = -1;
         bounce_progress_ = 0.0;
@@ -774,6 +777,7 @@ void ShellModel::takeEvents() {
                 showRecoveryOffer(text, static_cast<int>(e.take));
                 break;
             case EngineEventKind::SessionFolder:
+                setSessionRoot(text);
                 emit sessionFolder(text, (e.flags & api::kFolderUntitled) != 0);
                 break;
             case EngineEventKind::Latency:
@@ -803,29 +807,18 @@ void ShellModel::takeEvents() {
             case EngineEventKind::Bounce: {
                 const auto state = static_cast<api::BounceState>(e.flags);
                 bounce_state_ = static_cast<int>(e.flags);
+                const bool wrote = state == api::BounceState::Done ||
+                                   state == api::BounceState::FinishedWithDropouts;
                 bounce_progress_ = state == api::BounceState::Running
                                        ? std::min<qreal>(1.0, static_cast<qreal>(e.take) / 1000.0)
-                                       : (state == api::BounceState::Done ? 1.0 : 0.0);
+                                       : (wrote ? 1.0 : 0.0);
+                bounce_outcome_ = BounceOutcome::from_event(state, e.text, bounce_is_stems_, e.insert,
+                                                            engine_.info().sample_rate);
+                bounce_open_note_.clear();
+                bounce_copied_ = false;
                 // One notice stands at a time: the last bounce's is replaced
                 // by the next one's and held until put away.
-                switch (state) {
-                    case api::BounceState::Running: setBounceNotice(QString()); break;
-                    case api::BounceState::Done:
-                        setBounceNotice(bounce_is_stems_
-                                            ? QStringLiteral("Stems written to folder ") + text +
-                                                  QStringLiteral(" (") + QString::number(e.insert) +
-                                                  QStringLiteral(" files)")
-                                            : QStringLiteral("Bounced to ") + text);
-                        break;
-                    case api::BounceState::Failed:
-                        setBounceNotice((bounce_is_stems_ ? QStringLiteral("Stems failed: ")
-                                                          : QStringLiteral("Bounce failed: ")) + text);
-                        break;
-                    case api::BounceState::Cancelled:
-                        setBounceNotice((bounce_is_stems_ ? QStringLiteral("Stems stopped: ")
-                                                          : QStringLiteral("Bounce stopped: ")) + text);
-                        break;
-                }
+                setBounceNotice(bounce_outcome_.notice());
                 emit bounceChanged();
                 break;
             }
