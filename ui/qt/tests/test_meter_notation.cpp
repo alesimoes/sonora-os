@@ -146,9 +146,9 @@ struct Rig {
         settle();
         sends.newBus();
         settle();
-        if (!inserts.controller().add(0, 0, meter_plugin_index(), why)) { std::fprintf(stderr, "  rig: insert %s\n", why.c_str()); return false; }
+        if (!inserts.controller().add(kStereo, 0, meter_plugin_index(), why)) { std::fprintf(stderr, "  rig: insert %s\n", why.c_str()); return false; }
         settle();
-        meters_insert = inserts.controller().slot(0, 0).insert;
+        meters_insert = inserts.controller().slot(kStereo, 0).insert;
         std::fprintf(stderr, "  rig: channels %d %d insert %llu\n", session.trackChannels(0),
                      session.trackChannels(kStereo), static_cast<unsigned long long>(meters_insert));
         return session.trackChannels(0) == 1 && session.trackChannels(kStereo) == 2 && meters_insert != kNoId;
@@ -348,7 +348,7 @@ int strips_and_panel() {
     }
 
     // The plug-in panel's input and output, from the fake's channel hints.
-    r.inserts.openPanel(0, 0);
+    r.inserts.openPanel(Rig::kStereo, 0);
     QCoreApplication::processEvents();
     api::PluginTelemetry t = frame_for(r.meters_insert, 1);
     t.meter_mask = 0b1111;
