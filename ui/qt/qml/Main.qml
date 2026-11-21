@@ -118,8 +118,8 @@ Rectangle {
             io: root.io
             mixer: root.mixer
             loudness: root.loudness
-            onToneMatchRequested: (track) => { if (toneMatchLoader.item) toneMatchLoader.item.show(track) }
-            onMixBalanceRequested: { if (mixBalanceLoader.item) mixBalanceLoader.item.show() }
+            onToneMatchRequested: (track) => aiWindows.showToneMatch(track)
+            onMixBalanceRequested: aiWindows.showMixBalance()
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -1670,30 +1670,14 @@ Rectangle {
         }
     }
 
-    // --- Tone Match (ADR-0309) ---------------------------------------------------
-    Loader {
-        id: toneMatchLoader
-        objectName: "toneMatchLoader"
+    // --- Tone Match (ADR-0309) and Mix Balance (ADR-0315) ---------------------------
+    AiWindows {
+        id: aiWindows
         anchors.fill: parent
         z: 12
-        active: root.toneMatch !== null
-        sourceComponent: ToneMatchWindow {
-            controller: root.toneMatch
-            onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
-        }
-    }
-
-    // --- Mix Balance (ADR-0315) ---------------------------------------------------
-    Loader {
-        id: mixBalanceLoader
-        objectName: "mixBalanceLoader"
-        anchors.fill: parent
-        z: 12
-        active: root.mixBalance !== null
-        sourceComponent: MixBalanceWindow {
-            controller: root.mixBalance
-            onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
-        }
+        toneMatch: root.toneMatch
+        mixBalance: root.mixBalance
+        onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
 
     // --- Rename Playlist -----------------------------------------------------------

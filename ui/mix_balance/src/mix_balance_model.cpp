@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "sonora/analyze/mix_balance_target.h"
+#include "sonora/ui_mix_balance/mix_balance_cells.h"
 
 namespace sonora::ui_mix_balance {
 
