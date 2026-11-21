@@ -83,18 +83,19 @@ void test_rows_and_determinism(const std::string& dir) {
     check(lines.size() == 5, "a header and four rows");
     sonora::json::Value h, r;
     sonora::json::Error e;
-    check(lines.size() == 5 && sonora::json::parse(lines[0], h, e) && sonora::json::parse(lines[1], r, e), "lines parse");
-    const auto* dims = h.find("dims");
-    const auto* feats = h.find("features");
+    const bool parsed = lines.size() == 5 && sonora::json::parse(lines[0], h, e) && sonora::json::parse(lines[1], r, e);
+    check(parsed, "lines parse");
+    const auto* dims = parsed ? h.find("dims") : nullptr;
+    const auto* feats = parsed ? h.find("features") : nullptr;
     check(dims && feats && !dims->items().empty(), "the header names the columns");
+    if (!dims || !feats || !r.find("u") || !r.find("f")) return;
     std::size_t width = 0;
-    if (feats)
-        for (const auto& f : feats->items()) {
-            const std::string& s = f.text();
-            width += std::stoul(s.substr(s.rfind('[') + 1)) + 1;  // the values, then the validity flag
-        }
-    check(r.find("u") && r.find("u")->items().size() == dims->items().size(), "a row has one u per dim");
-    check(r.find("f") && r.find("f")->items().size() == width, "a row has the header's feature width");
+    for (const auto& f : feats->items()) {
+        const std::string& s = f.text();
+        width += std::stoul(s.substr(s.rfind('[') + 1)) + 1;  // the values, then the validity flag
+    }
+    check(r.find("u")->items().size() == dims->items().size(), "a row has one u per dim");
+    check(r.find("f")->items().size() == width, "a row has the header's feature width");
     for (const auto& x : r.find("u")->items()) {
         float v = -1.0f;
         check(x.to_float(v) && v >= 0.0f && v <= 1.0f, "u is in [0, 1]");

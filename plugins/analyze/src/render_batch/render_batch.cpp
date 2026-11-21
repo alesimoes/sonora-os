@@ -162,9 +162,48 @@ Value row_json(std::int64_t index, const std::vector<double>& u, const FeatureSe
     return row;
 }
 
+// One JSON line. json::write is pretty-printed (several lines), and a rows
+// file is read line by line; the values here are ASCII ids, ints and floats.
+bool compact(const Value& v, std::string& out, std::string& error) {
+    switch (v.type()) {
+    case Value::Type::Number: out += v.text(); return true;
+    case Value::Type::String:
+        out += '"';
+        for (char c : v.text()) {
+            if (c == '"' || c == '\\') out += '\\';
+            if (static_cast<unsigned char>(c) < 0x20) return error = "render-batch: control character in a name", false;
+            out += c;
+        }
+        out += '"';
+        return true;
+    case Value::Type::Array:
+        out += '[';
+        for (std::size_t i = 0; i < v.items().size(); ++i) {
+            if (i) out += ',';
+            if (!compact(v.items()[i], out, error)) return false;
+        }
+        out += ']';
+        return true;
+    case Value::Type::Object: {
+        out += '{';
+        bool first = true;
+        for (const auto& [k, m] : v.members()) {
+            if (!first) out += ',';
+            first = false;
+            if (!compact(Value::string(k), out, error)) return false;
+            out += ':';
+            if (!compact(m, out, error)) return false;
+        }
+        out += '}';
+        return true;
+    }
+    default: return error = "render-batch: unexpected value in a row", false;
+    }
+}
+
 bool emit(const Sink& sink, const Value& v, std::string& error) {
     std::string line;
-    if (!json::write(v, line, error)) return false;
+    if (!compact(v, line, error)) return false;
     if (!sink.write_line(line)) return error = "render-batch: cannot write the output", false;
     return true;
 }
