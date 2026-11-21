@@ -11,7 +11,7 @@ namespace sonora::ui_agent {
 
 std::string AgentPanelModel::budget_text() const {
     const api::AgentBudget b = api::agent_budget(job_profile_);
-    return "Changes " + std::to_string(staged_) + " of " + std::to_string(b.ops) + ", steps " +
+    return "Changes " + std::to_string(shown_ops()) + " of " + std::to_string(b.ops) + ", steps " +
            std::to_string(steps_) + " of " + std::to_string(b.calls);
 }
 

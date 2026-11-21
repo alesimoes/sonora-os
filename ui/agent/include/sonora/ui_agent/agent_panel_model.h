@@ -71,6 +71,7 @@ public:
 
 private:
     bool job_open() const;
+    uint32_t shown_ops() const;
     void on_state(const api::EngineEvent& e);
     void on_audit(const api::EngineEvent& e);
     void request_diff();
@@ -91,6 +92,7 @@ private:
     api::AgentState state_ = api::AgentState::Idle;
     uint32_t staged_ = 0;
     uint32_t steps_ = 0;
+    uint32_t staged_rows_ = 0;
     bool stop_requested_ = false;
     std::string notice_;
     std::string result_;
