@@ -21,6 +21,8 @@
 
 #include <memory>
 
+#include "sonora/dsp/crossover.h"
+
 #include "sonora/native/processor.h"
 
 namespace sonora::native {
@@ -77,6 +79,14 @@ constexpr std::uint32_t fir_taps(double sample_rate) { return sample_rate >= 882
 constexpr std::uint32_t kParamCount = kBandBase + kMaxBands * kPerBand;
 constexpr std::uint32_t band_param(std::uint32_t band, std::uint32_t which) {
     return kBandBase + band * kPerBand + which;
+}
+// A band is never narrower than a third of an octave (ADR-0308, the
+// banded panel): the plug-in orders what the editor or a preset wrote, so
+// the crossovers cannot cross whatever sets them. Called where the
+// parameters are read (prepare, the response model), never in process().
+constexpr double kMinCrossoverRatio = 1.2599210498948732;  // 2^(1/3)
+inline void order_crossovers(double* hz, std::uint32_t count, double sample_rate) noexcept {
+    dsp::order_crossovers(hz, count, sample_rate, kMinCrossoverRatio);
 }
 }  // namespace multiband
 

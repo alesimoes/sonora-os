@@ -479,6 +479,74 @@ void latency_minimum(Suite& s) {
     }
 }
 
+// ---- the band layout and the crossover order --------------------------------
+
+// What the banded panel reads (ADR-0308): the names per band count, the
+// parameters it points at, and that all of them exist in the plug-in.
+void band_declaration(Suite& s) {
+    auto p = s.make();
+    const UiHints* ui = p->ui_hints();
+    const BandLayoutDecl* l = ui ? ui->bands : nullptr;
+    s.check("declares a band layout", l ? 1.0 : 0.0, 1.0, l != nullptr, "bool");
+    if (!l) return;
+    auto has_param = [&](const char* id) {
+        const Descriptor& d = p->descriptor();
+        for (std::uint32_t i = 0; i < d.param_count; ++i) {
+            if (std::string(d.params[i].id) == id) return true;
+        }
+        return false;
+    };
+    auto has_meter = [&](const char* id) {
+        for (std::uint32_t i = 0; i < ui->meter_count; ++i) {
+            if (std::string(ui->meters[i].id) == id) return true;
+        }
+        return false;
+    };
+    bool refs = has_param(l->count_param);
+    for (std::uint32_t i = 0; i + 1 < l->band_count; ++i) refs = refs && has_param(l->crossovers[i]);
+    for (std::uint32_t i = 0; i < l->band_count; ++i) refs = refs && has_param(std::string(l->prefixes[i]).append("_threshold").c_str()) && has_meter(l->gr_meters[i]);
+    s.check("layout names only parameters and meters the plug-in has", refs ? 1.0 : 0.0, 1.0, refs, "bool");
+    s.check("layout: 4 bands, first choice is 3 bands", l->band_count * 10 + l->count_base, 43.0,
+            l->band_count == 4 && l->count_base == 3, "");
+    const bool names = l->names_count == 2 && l->names[0].count == 3 && l->names[1].count == 4 &&
+                       std::string(l->names[0].names[0]) == "LOW" && std::string(l->names[0].names[1]) == "MID" &&
+                       std::string(l->names[0].names[2]) == "HIGH" && std::string(l->names[1].names[1]) == "LOW-MID" &&
+                       std::string(l->names[1].names[2]) == "HIGH-MID" && std::string(l->names[1].names[3]) == "HIGH";
+    s.check("layout names: LOW/MID/HIGH and LOW/LOW-MID/HIGH-MID/HIGH", names ? 1.0 : 0.0, 1.0, names, "bool");
+}
+
+// A crossover set under its neighbour, or closer than a third of an octave,
+// is read as the nearest legal setting: the render equals the legal one's.
+double render_diff(Suite& s, const Config& a, const Config& b) {
+    const double fs = 48000.0;
+    auto pa = make_prepared(s, fs, cat(cat(flat(), kMin), a));
+    auto pb = make_prepared(s, fs, cat(cat(flat(), kMin), b));
+    const Chans in = measure::noise(fs, -20.0, 0.1, 5u);
+    const Chans ya = measure::render(*pa, in);
+    const Chans yb = measure::render(*pb, in);
+    double worst = 0.0;
+    for (std::size_t c = 0; c < 2; ++c) {
+        for (std::size_t i = 0; i < ya[c].size(); ++i) worst = std::fmax(worst, std::fabs(ya[c][i] - yb[c][i]));
+    }
+    return worst;
+}
+
+void crossover_clamp(Suite& s) {
+    const float third = static_cast<float>(multiband::kMinCrossoverRatio);
+    double d = render_diff(s, {{"x1", 1000.0f}, {"x2", 500.0f}, {"x3", 8000.0f}},
+                           {{"x1", 1000.0f}, {"x2", 1000.0f * third}, {"x3", 8000.0f}});
+    s.check("x2 set below x1 reads as x1 + 1/3 octave", d, 0.0, d == 0.0, "abs");
+    d = render_diff(s, {{"x1", 1000.0f}, {"x2", 1100.0f}, {"x3", 8000.0f}},
+                    {{"x1", 1000.0f}, {"x2", 1000.0f * third}, {"x3", 8000.0f}});
+    s.check("x2 closer than 1/3 octave to x1 is pushed out to it", d, 0.0, d == 0.0, "abs");
+    d = render_diff(s, {{"x1", 200.0f}, {"x2", 2000.0f}, {"x3", 1500.0f}},
+                    {{"x1", 200.0f}, {"x2", 2000.0f}, {"x3", 2000.0f * third}});
+    s.check("x3 set below x2 reads as x2 + 1/3 octave", d, 0.0, d == 0.0, "abs");
+    d = render_diff(s, {{"x1", 1000.0f}, {"x2", 1000.0f * third * 1.05f}},
+                    {{"x1", 1000.0f}, {"x2", 1000.0f * third}});
+    s.check("a legal setting is not moved", d, 0.0, d > 0.0, "abs", "must differ");
+}
+
 }  // namespace
 
 // The golden configuration, shared with the host tests (sonora-dsp-measure
@@ -505,6 +573,8 @@ int multiband(const measure::Args& args) {
     band_controls(s);
     aliasing_info(s);
     latency_minimum(s);
+    band_declaration(s);
+    crossover_clamp(s);
     const Config golden = multiband_golden_config();
     // 100 Hz sits in band 1: its threshold, ratio, timing, make-up and solo
     // all change the gain the zipper tone gets.

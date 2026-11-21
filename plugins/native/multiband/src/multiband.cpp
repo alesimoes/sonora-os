@@ -114,7 +114,20 @@ const ParamHint kHints[] = {
     SONORA_MB_HINTS("b4", "Band 4")
 };
 #undef SONORA_MB_HINTS
-const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, sizeof kMeters / sizeof kMeters[0], kCurves, 1};
+
+// The banded panel (ADR-0308): the editor names each band by range and puts
+// the crossovers between them. The param ids and names above stay as the
+// fallback text for a host that does not read the layout.
+const char* const kCrossovers[] = {"x1", "x2", "x3"};
+const char* const kPrefixes[] = {"b1", "b2", "b3", "b4"};
+const char* const kGrMeters[] = {"b1_gr", "b2_gr", "b3_gr", "b4_gr"};
+const char* const kNames3[] = {"LOW", "MID", "HIGH"};
+const char* const kNames4[] = {"LOW", "LOW-MID", "HIGH-MID", "HIGH"};
+const BandNamesDecl kBandNames[] = {{3, kNames3}, {4, kNames4}};
+const BandLayoutDecl kBandLayout = {"bands", 3, kCrossovers, kPrefixes, kGrMeters, kMaxBands,
+                                    kBandNames, 2, "response"};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, sizeof kMeters / sizeof kMeters[0], kCurves, 1,
+                     &kBandLayout};
 
 class Multiband final : public ProcessorBase, public BandMeters {
 public:
@@ -148,7 +161,7 @@ protected:
         linear_ = value(kPhase) >= 0.5f;
         look_ = static_cast<std::uint32_t>(std::lround(value(kLookahead) * 1e-3 * fs));
         double hz[kMaxBands - 1] = {value(kX1), value(kX2), value(kX3)};
-        dsp::order_crossovers(hz, nb_ - 1, fs);
+        order_crossovers(hz, nb_ - 1, fs);
 
         const std::size_t frames = max_frames();
         bands_.assign(static_cast<std::size_t>(kMaxBands) * kMaxCh * frames, 0.0f);
