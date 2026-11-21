@@ -186,6 +186,20 @@ std::string read_all(const std::string& p) {
     return ss.str();
 }
 
+// Through the pipeline, not a hand-built report: ducking is refused up front
+// for a track target and for a bus target alike, and nothing is written.
+void test_ducking_refused() {
+    const Fixture f = build("seat_duck");
+    const std::string out = (fs::path(vgtest::temp_dir("seat_duck_out")) / "r.json").string();
+    std::atomic<bool> no{false};
+    for (const char* target : {"Gtr", "Instruments"}) {
+        const int rc = app::run_vocalglue_command(
+            {"seat", "--session", f.dir, "--track", "Vox", "--out", out, "--ducking", "--duck-bus", target, "--budget", "8"}, no);
+        check(rc == 1, std::string("--ducking on '") + target + "' is refused: " + std::to_string(rc));
+        check(!fs::exists(out), std::string("no report for '") + target + "'");
+    }
+}
+
 void test_command() {
     const Fixture f = build("seat_command");
     const std::string out_dir = vgtest::temp_dir("seat_command_out");
@@ -244,6 +258,7 @@ void test_usage() {
 int main() {
     test_render();
     test_refusals();
+    test_ducking_refused();
     test_command();
     test_usage();
     if (failures()) std::fprintf(stderr, "%d check(s) failed\n", failures());

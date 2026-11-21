@@ -251,18 +251,19 @@ void add_ducking(Builder& b, const TrackEdit& vocal, Slots& send_slots, const Pr
             b.note("Light ducking", "no track '" + s.target_id + "' in the session: not placed");
         return;
     }
-    AddBus key;
-    key.bus = b.next++;
-    key.name = vocal.name + " Key";
-    const std::size_t key_step = b.add(key, "Add the key aux for ducking",
-                                       "The vocal feeds this aux at unity; the compressor on '" + target->name + "' listens to it");
+    // The slot is taken before anything is added, so a refusal leaves no orphan key aux.
     AddSend send;
     send.strip = vocal.id;
-    send.send = b.next++;
     if (!send_slots.take(send.slot)) {
         b.note("Ducking key send", vocal.name + " has no free send slot: ducking is not placed");
         return;
     }
+    AddBus key;
+    key.bus = b.next++;
+    key.name = vocal.name + " Key";
+    send.send = b.next++;
+    const std::size_t key_step = b.add(key, "Add the key aux for ducking",
+                                       "The vocal feeds this aux at unity; the compressor on '" + target->name + "' listens to it");
     send.bus = key.bus;
     send.mix.level_db = 0.0f;
     send.mix.mute = false;

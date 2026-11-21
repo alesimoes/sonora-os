@@ -137,7 +137,7 @@ What the contract left open, decided where it is implemented
   plan: inserts after the track's own, an aux bus + its insert + the vocal's
   send per send, one `eq` per cut, and for ducking a key aux, the vocal's
   unity send, the compressor on the named track and `SetInsertKey`.
-  **Ducking target is a track (found in PR-B).** The merged model keys an
+  **`--ducking` is refused until ADR-0058 is amended (found in PR-B).** The planner can place a keyed compressor on a track only, but the search measures ducking on the whole bed, so no CLI target is what was measured; the command refuses `--ducking` up front (exit 1, nothing written). The planner keeps its track path for a report that carries one. Details: The merged model keys an
   insert only on a track's chain (`SetInsertKey` locates a track, ADR-0058),
   never on an aux bus's. `--duck-bus BUS` therefore takes the name or id of
   the bed track to duck; naming an aux bus is said in the plan's notes and

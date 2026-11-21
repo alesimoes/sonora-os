@@ -6,7 +6,7 @@
 //   level        vocal 8 LU under the bed -> +2 LU +-1, and the proposal, rendered
 //                again by a fresh renderer, agrees (independent loudness);
 //   sibilance    bursts with a hot one (> 6 dB) -> the de-esser brings it to <= 6 dB;
-//   tonal        a vocal with a planted -5 dB dip at 3 kHz -> tone within 2 dB RMS;
+//   tonal        a vocal with a planted -10 dB dip at 3 kHz -> tone within 2 dB RMS;
 //   masking      the same dip against a bed that falls like music -> masking loss
 //                within 4 dB, which only the inverse EQ reaches;
 //   cuts         a bed track with a planted +6 dB bump at 3 kHz -> a complementary

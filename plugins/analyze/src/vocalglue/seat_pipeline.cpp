@@ -141,6 +141,13 @@ bool reference_target(const SeatOptions& o, SeatTarget& target, std::string& err
 
 int run_seat(const SeatOptions& o, const std::atomic<bool>& cancel) {
     std::string error;
+    // Refused up front, before any render: the planner can only place a keyed
+    // compressor on a track (ADR-0058: SetInsertKey locates a track), while the
+    // search measures ducking on the whole bed, so no target (a bus the model
+    // cannot key, a track the search did not duck) would be what was measured.
+    if (o.ducking)
+        return fail("seat: --ducking is not available yet: the model keys an insert on a track only (ADR-0058) and the "
+                    "search measures ducking on the whole bed; see ADR-0312");
     SessionBedRenderer renderer;
     if (!renderer.load(o.session, error)) return fail(error);
     model::Id vid = 0;
@@ -148,13 +155,6 @@ int run_seat(const SeatOptions& o, const std::atomic<bool>& cancel) {
     const double rate = renderer.sample_rate();
 
     SeatSearchExtras extras;
-    if (o.ducking) {
-        model::Id bus = 0;
-        if (o.duck_bus.empty() || !renderer.find_bus(o.duck_bus, bus))
-            return fail("seat: ducking needs --duck-bus naming an aux bus of the session");
-        extras.ducking = true;
-        extras.duck_bus = std::to_string(bus);
-    }
     if (!reference_target(o, extras.target, error)) return fail(error);
 
     // The analysed region: given, else the densest 30 s of the vocal.
