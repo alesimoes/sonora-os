@@ -44,6 +44,7 @@ inline model::Snapshot session() {
     vox.name = "Vox";
     vox.playlist = 2;
     vox.playlist_name = "Vox";
+    vox.mix.input = {0};   // one capture channel per track channel
     must(vox);
     model::AddTrack gtr;
     gtr.track = 3;
@@ -51,6 +52,7 @@ inline model::Snapshot session() {
     gtr.playlist = 4;
     gtr.playlist_name = "Gtr";
     gtr.mix.gain_db = -3.0f;
+    gtr.mix.input = {1};
     must(gtr);
     must(model::AddBus{5, "Verb", model::BusMix{}});
     model::AddSend send;

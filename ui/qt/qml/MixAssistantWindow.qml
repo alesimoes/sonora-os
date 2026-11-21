@@ -43,13 +43,13 @@ Rectangle {
     component GroupHeading: Item {
         id: heading
         property string label
-        property string right
+        property string trailing
         width: parent.width
         height: 16
         Overline { anchors.verticalCenter: parent.verticalCenter; text: heading.label }
         Text {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: heading.right
+            text: heading.trailing
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textOverline }
         }
@@ -198,7 +198,7 @@ Rectangle {
                 visible: win.assistant.nativeSteps.length > 0 || win.assistant.nativeNote.length > 0
                 GroupHeading {
                     label: "NATIVE"
-                    right: win.assistant.nativeSteps.length + (win.assistant.nativeSteps.length === 1 ? " step" : " steps")
+                    trailing: win.assistant.nativeSteps.length + (win.assistant.nativeSteps.length === 1 ? " step" : " steps")
                     x: Theme.space2
                     width: parent.width - 2 * Theme.space2
                 }
@@ -263,7 +263,7 @@ Rectangle {
                 visible: win.assistant.claudeGroup
                 GroupHeading {
                     label: "CLAUDE"
-                    right: win.assistant.claudePending ? "asking..." : win.assistant.claudeSteps.length + (win.assistant.claudeSteps.length === 1 ? " step" : " steps")
+                    trailing: win.assistant.claudePending ? "asking..." : win.assistant.claudeSteps.length + (win.assistant.claudeSteps.length === 1 ? " step" : " steps")
                     x: Theme.space2
                     width: parent.width - 2 * Theme.space2
                 }
