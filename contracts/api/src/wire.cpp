@@ -485,7 +485,7 @@ bool decode(std::string_view bytes, EngineEvent& out, std::string& error) {
             return false;
         }
     } else if (m.kind == EventKind::Bounce) {
-        if (m.flags > static_cast<uint32_t>(BounceState::Cancelled)) {
+        if (m.flags > kLastBounceState) {
             error = "a bounce event in state " + std::to_string(m.flags) +
                     " this version does not define";
             return false;
@@ -497,7 +497,7 @@ bool decode(std::string_view bytes, EngineEvent& out, std::string& error) {
             return false;
         }
     } else if (m.kind == EventKind::Bounce) {
-        if (m.flags > static_cast<uint32_t>(BounceState::Cancelled)) {
+        if (m.flags > kLastBounceState) {
             error = "a bounce event in state " + std::to_string(m.flags) +
                     " this version does not define";
             return false;

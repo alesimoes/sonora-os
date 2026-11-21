@@ -1990,6 +1990,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
             why = "mix.bounce: unknown word \"preroll\"";
             return false;
         }
+        if (o.stop_on_dropout && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                           std::string(kCapabilityBounceDropouts)) ==
+                                     cfg_.capabilities.end()) {
+            why = "mix.bounce: unknown word \"stop_on_dropout\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;
@@ -2374,7 +2380,8 @@ void FakeEngine::announce_bounce(uint32_t state, uint32_t permille, const std::s
     e.frame = permille;
     e.flags = state;
     e.text = text;
-    if (state == static_cast<uint32_t>(BounceState::Done)) {
+    if (state == static_cast<uint32_t>(BounceState::Done) ||
+        state == static_cast<uint32_t>(BounceState::FinishedWithDropouts)) {
         e.insert = stems_folder_.empty() ? 48000 : stems_files_;
     }
     bounce_event_.clear();
@@ -2387,8 +2394,20 @@ void FakeEngine::check_bounce() {
     if (bounce_age_++ < 1) return;
     bounce_running_ = false;
     const std::string ext = bounce_file_ == BounceFile::Bwf ? "wav" : bounce_file_word(bounce_file_);
-    announce_bounce(static_cast<uint32_t>(BounceState::Done), 1000,
-                    stems_folder_.empty() ? "Bounced Files/Bounce_01." + ext : stems_folder_);
+    const bool reports = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                   std::string(kCapabilityBounceDropouts)) !=
+                         cfg_.capabilities.end();
+    if (!stems_folder_.empty() || !reports) {
+        announce_bounce(static_cast<uint32_t>(BounceState::Done), 1000,
+                        stems_folder_.empty() ? "Bounced Files/Bounce_01." + ext : stems_folder_);
+        return;
+    }
+    const std::string rel = "Bounced Files/Bounce_01." + ext;
+    std::string text;
+    const BounceState state =
+        bounce_finish(rel, std::string(kFakeSessionDir) + "/" + rel, bounce_dropout_count_,
+                      bounce_dropouts_, last_bounce_.stop_on_dropout, text);
+    announce_bounce(static_cast<uint32_t>(state), state == BounceState::Failed ? 0 : 1000, text);
 }
 
 // The server holds the last Consolidate event for a client that attaches

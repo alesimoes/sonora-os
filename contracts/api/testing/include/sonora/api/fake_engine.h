@@ -63,6 +63,7 @@
 #include <vector>
 
 #include "sonora/api/bounce.h"
+#include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/elastic.h"
 #include "sonora/api/engine_rate.h"
@@ -385,6 +386,15 @@ public:
     const std::string& saved_file() const { return saved_file_; }
     // The options of the last mix.bounce it accepted (preroll included, ADR-0302).
     const BounceOptions& last_bounce() const { return last_bounce_; }
+    // ADR-0306, with Config::capabilities holding kCapabilityBounceDropouts:
+    // the dropouts the next mix.bounce meets, `count` exact and `at` the
+    // positions kept. Its end is then what bounce_finish() says, the path
+    // under kFakeSessionDir; stems ignore it.
+    void set_bounce_dropouts(uint32_t count, std::vector<BounceDropout> at) {
+        bounce_dropout_count_ = count;
+        bounce_dropouts_ = std::move(at);
+    }
+    static constexpr const char* kFakeSessionDir = "/fake/Sessions/Untitled";
     // Every RelinkSource the fake applied, in order: source id and path.
     // Refused while a take records, with missing_media_relink_recording().
     const std::vector<std::pair<model::Id, std::string>>& relink_log() const {
@@ -595,6 +605,8 @@ private:
     uint64_t stems_files_ = 0;
     BounceFile bounce_file_ = BounceFile::Bwf;
     BounceOptions last_bounce_;
+    uint32_t bounce_dropout_count_ = 0;
+    std::vector<BounceDropout> bounce_dropouts_;
     void announce_bounce(uint32_t state, uint32_t permille, const std::string& text);
     void check_bounce();
     bool render_running_ = false;

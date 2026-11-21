@@ -22,8 +22,10 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "sonora/api/bounce.h"
+#include "sonora/api/bounce_report.h"
 #include "sonora/model/model.h"
 
 namespace sonora {
@@ -46,6 +48,11 @@ struct BounceResult {
     double integrated_lufs = -200.0;   // of the file as written
     double peak_dbfs = -200.0;         // sample peak of the file as written
     double gain_db = 0.0;              // the normalise gain applied, 0 when off
+    // ADR-0306, real time only: the exact count and the first
+    // api::kBounceMaxDropouts positions, filled by the worker, never process().
+    uint32_t dropout_count = 0;
+    std::vector<api::BounceDropout> dropouts;
+    std::string absolute_path;
 };
 
 inline constexpr const char* kBouncedDir = "Bounced Files";
