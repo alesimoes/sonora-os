@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/insert.replace.schema.json",
+  "title": "insert.replace",
+  "description": "Another plug-in in the same slot of an insert, which keeps its slot and active state; one undo step. Values and state are the new plug-in's defaults unless given.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "ReplaceInsert"
+  ],
+  "type": "object",
+  "properties": {
+    "insert": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "plugin": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "params": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "state": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A plug-in state id the engine issued; never a path or a digest."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "insert",
+    "plugin",
+    "reason"
+  ],
+  "additionalProperties": false
+}

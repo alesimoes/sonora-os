@@ -194,6 +194,16 @@
       "tool": "track.move_up"
     },
     {
+      "id": "ReplaceInsert",
+      "source": "op",
+      "tool": "insert.replace"
+    },
+    {
+      "id": "RouteToHardware",
+      "source": "op",
+      "tool": "route.set_hardware"
+    },
+    {
       "id": "SetActivePlaylist",
       "source": "op",
       "tool": "track.playlist_choose"
@@ -229,14 +239,29 @@
       "tool": "group.set"
     },
     {
+      "id": "SetInsertActive",
+      "source": "op",
+      "tool": "insert.active"
+    },
+    {
       "id": "SetInsertBypass",
       "source": "op",
       "tool": "insert.bypass"
     },
     {
+      "id": "SetInsertKey",
+      "source": "op",
+      "tool": "insert.key"
+    },
+    {
       "id": "SetInsertParams",
       "source": "op",
       "tool": "insert.set_params"
+    },
+    {
+      "id": "SetInsertState",
+      "source": "op",
+      "tool": "insert.state"
     },
     {
       "id": "SetMidiRouting",
@@ -248,6 +273,11 @@
       "id": "SetMix",
       "source": "op",
       "tool": "strip.set"
+    },
+    {
+      "id": "SetMonitorBus",
+      "source": "op",
+      "tool": "monitor.set"
     },
     {
       "id": "SetOutput",
