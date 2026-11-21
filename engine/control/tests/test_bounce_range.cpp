@@ -235,12 +235,7 @@ int empty_ranges_are_refused_and_leave_no_file() {
     o.start = static_cast<uint64_t>(2 * kLength + kGap);   // from the extent, end 0
     o.end = 0;
     CHECK(!bounce(r, o, res, err));
-    std::size_t files = 0;
-    for (const auto& e : fs::directory_iterator(r.dir + "/Bounced Files")) {
-        (void)e;
-        ++files;
-    }
-    CHECK(files == 0);
+    CHECK(!fs::exists(r.dir + "/Bounced Files") || fs::is_empty(r.dir + "/Bounced Files"));
     return 0;
 }
 
@@ -279,7 +274,6 @@ int stems_of_a_range_have_its_length_and_stamp() {
     CHECK(make_rig(r, "bounce_range_t5"));
     api::StemsOptions so;
     so.base = float_options();
-    so.base.name = "Cut";
     so.base.start = kRate;
     so.base.end = 3 * kRate;
     so.base.preroll = kRate / 2;
@@ -288,6 +282,7 @@ int stems_of_a_range_have_its_length_and_stamp() {
     CHECK_SAYS(stems_offline(r.doc->current(), r.dir, so, BounceHooks{}, out, err), err);
     CHECK(out.frames == 2 * kRate);
     CHECK(!out.files.empty());
+    CHECK(out.folder == "Bounced Files/Song Stems");
     for (const std::string& f : out.files) {
         CHECK(f.find(" 00m01s000-00m03s000.wav") != std::string::npos);
         WavReader rd;

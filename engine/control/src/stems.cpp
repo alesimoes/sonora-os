@@ -257,10 +257,13 @@ bool stems_render_plan(const model::Snapshot& snapshot, const std::string& sessi
     for (std::size_t k = 0; k < plan.stems.size(); ++k) {
         if (cancelled()) return fail("the stem export was cancelled");
         const Stem& stem = plan.stems[k];
-        // ADR-0302: a range's stems carry its stamp, as its bounce does.
+        // ADR-0302: a range's stems carry its stamp, as its bounce does,
+        // unless the operator named the export.
         const std::string file =
             stem_file_stem(k, stem.name) +
-            bounce_detail::range_stamp(base.start, base.end, pass.end, snapshot.settings.sample_rate);
+            (base.name.empty() ? bounce_detail::range_stamp(base.start, base.end, pass.end,
+                                                            snapshot.settings.sample_rate)
+                               : std::string());
         // Rendered beside the folder under a name of the bounce's own
         // choosing, then moved in: the bounce picks only names in
         // Bounced Files itself.
