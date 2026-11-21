@@ -191,5 +191,14 @@ grep -q '^kill sonora-heavy-' "$T/docker.log" || bad "container not killed with 
 ! ls "$T"/running-* >/dev/null 2>&1 || bad "container left running: $(ls "$T"/running-*)"
 [[ ! -d "$T/lock/slot-0" ]] || bad "lock not released by the stopped holder"
 
+# Headless: the command sees the offscreen platform and no display, even
+# when the caller has a desktop; SONORA_ALLOW_REAL_DISPLAY=1 keeps it.
+# shellcheck disable=SC2016  # expanded by the inner shell
+seen='echo "${QT_QPA_PLATFORM:-}|${DISPLAY:-}|${WAYLAND_DISPLAY:-}"'
+got="$(QT_QPA_PLATFORM=xcb DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 "$SLOT" bash -c "$seen")"
+[[ "$got" == "offscreen||" ]] || bad "headless env not forced: $got"
+got="$(SONORA_ALLOW_REAL_DISPLAY=1 QT_QPA_PLATFORM=xcb DISPLAY=:0 WAYLAND_DISPLAY=wayland-0 "$SLOT" bash -c "$seen")"
+[[ "$got" == "xcb|:0|wayland-0" ]] || bad "opt-out not honoured: $got"
+
 [[ "$fail" -eq 0 ]] || exit 1
 echo "ok: heavy lock has capacity 1, orders by priority, reaps dead owners, holds for a running container"
