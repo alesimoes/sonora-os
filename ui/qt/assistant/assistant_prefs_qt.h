@@ -22,7 +22,4 @@ private:
     mutable QSettings store_{QStringLiteral("Sonora"), QStringLiteral("sonora-ui")};
 };
 
-// $SONORA_ASSISTANT_KEY_FILE, else $XDG_CONFIG_HOME/sonora/assistant.key.
-QString default_assistant_key_file();
-
 }  // namespace sonora::ui

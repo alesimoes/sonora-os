@@ -31,7 +31,6 @@ target_link_libraries(sonora_ui_assistant PUBLIC
 if(TARGET sonora_assistant_net)
   # The key file and the one network transport, where the platform has them.
   target_compile_definitions(sonora_ui_assistant PRIVATE SONORA_UI_ASSISTANT_NET)
-  target_include_directories(sonora_ui_assistant PRIVATE ${CMAKE_SOURCE_DIR}/assistant/src/net)
   target_link_libraries(sonora_ui_assistant PUBLIC sonora_assistant_net)
 endif()
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_assistant)

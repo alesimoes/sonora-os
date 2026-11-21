@@ -136,11 +136,16 @@ void features_that_do_not_read_are_refused_by_name() {
     CHECK(j.transport.calls() == 0);
 }
 
-void a_build_with_no_transport_fails_loudly() {
+void a_build_with_no_transport_says_it_has_no_tls() {
     Job j;
     j.job.transport = {};
     const ClaudeAnswer a = run_claude_job(j.job);
-    CHECK(a.why == assistant::Unavailable::ApiError);
+    CHECK(a.why == assistant::Unavailable::NoTls && a.steps.empty());
+    CHECK(std::string(assistant::unavailable_text(a.why)) == "Claude: this build has no TLS");
+    // The transport's own refusal reads the same, and nothing was sent.
+    Job k;
+    k.transport.fail(assistant::TransportStatus::NoTls);
+    CHECK(run_claude_job(k.job).why == assistant::Unavailable::NoTls);
 }
 
 void the_intent_is_cut_on_a_character() {
@@ -261,7 +266,7 @@ int main(int argc, char** argv) {
     a_refused_reply_keeps_its_reason();
     a_timeout_is_an_api_error();
     features_that_do_not_read_are_refused_by_name();
-    a_build_with_no_transport_fails_loudly();
+    a_build_with_no_transport_says_it_has_no_tls();
     the_intent_is_cut_on_a_character();
     the_runner_with_the_switch_off_reads_nothing();
     the_runner_answers_on_the_interface_thread();

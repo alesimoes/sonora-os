@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "assistant_hookup.h"
 
-#include <QDir>
-#include <QFileInfo>
 #include <QQmlContext>
 #include <algorithm>
 
@@ -21,7 +19,8 @@ namespace {
 
 std::unique_ptr<assistant::KeyStore> make_key_store() {
 #ifdef SONORA_UI_ASSISTANT_NET
-    return std::make_unique<assistant::FileKeyStore>(default_assistant_key_file().toStdString());
+    // $XDG_CONFIG_HOME/sonora/assistant.key, made owner-only by the store.
+    return std::make_unique<assistant::FileKeyStore>(assistant::default_key_path());
 #else
     // No file store where there is no network code (the portable build): a key
     // held for this run only, never written anywhere.
@@ -32,11 +31,9 @@ std::unique_ptr<assistant::KeyStore> make_key_store() {
 TransportFactory make_transport_factory() {
 #ifdef SONORA_UI_ASSISTANT_NET
     return []() -> std::unique_ptr<assistant::HttpTransport> {
-        assistant::TransportConfig cfg;
-        // Fixed (ADR-0307 §6): no setting, no other provider.
-        cfg.url = "https://api.anthropic.com/v1/messages";
-        cfg.timeout_ms = 30000;
-        return std::make_unique<assistant::SocketTransport>(std::move(cfg));
+        // The endpoint, the 30 s deadline and the certificate check are the
+        // transport's own defaults (ADR-0307 §6): no setting, no other provider.
+        return std::make_unique<assistant::SocketTransport>(assistant::TransportConfig{});
     };
 #else
     return {};
@@ -77,10 +74,6 @@ AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellMod
           runner_, features_),
       page_(
           AssistantSettingsModel::Hooks{
-              []() {
-                  const QString file = default_assistant_key_file();
-                  QDir().mkpath(QFileInfo(file).absolutePath());
-              },
               [this]() { return window_.intent().toStdString(); }},
           runner_, features_) {
     shell_.setReplyHook(api::kCommandProposeMixPlan,

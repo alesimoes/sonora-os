@@ -43,8 +43,6 @@ class AssistantSettingsModel : public QObject {
 
 public:
     struct Hooks {
-        // Makes the folder the key file is written in; called before a save.
-        std::function<void()> prepare_key_store;
         // What the operator has typed in the Mix Assistant's field now.
         std::function<std::string()> intent;
     };

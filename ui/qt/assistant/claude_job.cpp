@@ -26,6 +26,7 @@ public:
 // Builds the real transport on the first request, so a switch that stays off
 // never constructs one, and reads a timeout as the API failing to answer
 // (mix-assistant-window.md section 14), which the core would read as offline.
+// A build with no network code at all says so (NoTls) instead of pretending.
 class LazyTransport final : public assistant::HttpTransport {
 public:
     explicit LazyTransport(const TransportFactory& factory) : factory_(factory) {}
@@ -34,12 +35,8 @@ public:
                                     assistant::Response& out) override {
         if (!inner_ && factory_) inner_ = factory_();
         if (!inner_) {
-            // TODO(claude.assistant): a build without TLS has no transport to
-            // construct; ADR-0307 §6 wants its own reason ("this build has no
-            // TLS"), which needs a value in assistant::Unavailable. Until it
-            // exists this is the generic API error line, never a silent skip.
             out = assistant::Response{};
-            return assistant::TransportStatus::Failed;
+            return assistant::TransportStatus::NoTls;
         }
         const assistant::TransportStatus s = inner_->post(request, key, out);
         if (s != assistant::TransportStatus::Timeout) return s;

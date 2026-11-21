@@ -70,7 +70,6 @@ bool AssistantSettingsModel::replaceKey(const QString& key) {
         emit changed();
         return false;
     }
-    if (hooks_.prepare_key_store) hooks_.prepare_key_store();
     std::string error;
     if (!runner_.keys().save(trimmed, error)) {
         // The reason names the path, never the key (KeyStore's contract).

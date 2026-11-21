@@ -53,10 +53,9 @@ struct Rig {
         ++asked;
         return ++next_seq;
     }};
-    int prepared = 0;
     std::string intent = "vocal forward";
     AssistantSettingsModel page{
-        AssistantSettingsModel::Hooks{[this]() { ++prepared; }, [this]() { return intent; }},
+        AssistantSettingsModel::Hooks{[this]() { return intent; }},
         runner, features};
 
     void engine_says(bool ok, const std::string& text) {
@@ -94,7 +93,7 @@ void on_without_a_key_says_so_under_the_field() {
 void the_key_is_shown_masked_and_never_back() {
     Rig r;
     CHECK(r.page.replaceKey(QString("  ") + kKey + "\n"));
-    CHECK(r.page.hasKey() && r.prepared == 1);
+    CHECK(r.page.hasKey());
     CHECK(r.page.keyText() == "sk-...cdef");
     CHECK(!r.page.keyText().contains(QLatin1String(kKey)));
     std::string stored;
