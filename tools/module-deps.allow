@@ -109,6 +109,8 @@ plugins/analyze -> common/audiofile
 plugins/analyze -> common/dsp
 plugins/analyze -> common/json
 plugins/analyze -> common/model
+# Vocal Glue harmony (ADR-0313 §4): the offline PitchShifter seam, injected.
+plugins/analyze -> common/pitch
 plugins/analyze -> plugins/native
 plugins/native -> common/audiofile   # off-thread WAV loading only: cab IR file (#331), tuner eval (ADR-0077)
 plugins/native -> common/base

@@ -34,5 +34,7 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
 int run_tonematch_neural_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Master Assistant: loudness target and spectral balance on the Master (ADR-0318).
 int run_master_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Seat a vocal in the mix and render a harmony layer (ADR-0312/0313).
+int run_vocalglue_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
