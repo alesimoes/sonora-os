@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Loopback tests of the real transport and key file (ADR-0155 §5, §6).
+// Loopback tests of the real TLS transport (ADR-0155 §6, ADR-0307 §6):
+// a self-signed server must be refused before a byte of the request goes
+// out, a trusted one gets the key as a header only, http is never spoken.
+// Nothing leaves 127.0.0.1.
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 #include <atomic>
@@ -13,8 +15,8 @@
 #include <string>
 #include <thread>
 
-#include "../src/net/file_key_store.h"
 #include "../src/net/socket_transport.h"
+#include "tls_test_server.h"
 
 #define CHECK(c)                                                    \
     do {                                                            \
@@ -27,16 +29,28 @@
 using namespace sonora::assistant;
 
 namespace {
-const std::string kKey = "sk-test-SECRET-1234567890";
 
-// Listens on an ephemeral loopback port; reply == nullptr means accept and stay silent.
-struct Server {
-    int fd = -1;
-    int port = 0;
-    std::string seen;
+const std::string kKey = "sk-test-SECRET-1234567890";
+const char* const kReply = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\npong";
+
+std::string tmp(const char* what) {
+    return "/tmp/sonora_net_test_" + std::to_string(::getpid()) + "_" + what;
+}
+
+TransportConfig config(const std::string& url, std::string& logs, int timeout_ms = 3000) {
+    TransportConfig c;
+    c.url = url;
+    c.timeout_ms = timeout_ms;
+    c.log = [&logs](const std::string& m) { logs += m + "\n"; };
+    return c;
+}
+
+// A plain TCP listener that accepts and stays silent until destroyed.
+struct Silent {
+    int fd = -1, port = 0;
+    std::atomic<bool> accepted{false}, stop{false};
     std::thread th;
-    std::atomic<bool> stop{false};
-    explicit Server(const char* reply) {
+    Silent() {
         fd = ::socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in a{};
         a.sin_family = AF_INET;
@@ -46,92 +60,120 @@ struct Server {
         ::getsockname(fd, reinterpret_cast<sockaddr*>(&a), &l);
         port = ntohs(a.sin_port);
         ::listen(fd, 1);
-        th = std::thread([this, reply] {
+        th = std::thread([this] {
             int c = ::accept(fd, nullptr, nullptr);
             if (c < 0) return;
-            if (reply) {
-                char b[8192];
-                ssize_t n = ::recv(c, b, sizeof b, 0);
-                if (n > 0) seen.assign(b, static_cast<std::size_t>(n));
-                ::send(c, reply, std::char_traits<char>::length(reply), 0);
-                ::close(c);
-            } else {
-                while (!stop) ::usleep(1000);
-                ::close(c);
-            }
+            accepted = true;
+            while (!stop) ::usleep(1000);
+            ::close(c);
         });
     }
-    ~Server() {
+    ~Silent() {
         stop = true;
         ::shutdown(fd, SHUT_RDWR);
         ::close(fd);
         if (th.joinable()) th.join();
     }
-    std::string url() const { return "http://127.0.0.1:" + std::to_string(port) + "/v1/messages"; }
 };
+
+void self_signed_is_refused_before_sending(std::string& logs) {
+    tls_test::SelfSigned id("localhost", tmp("selfsigned.pem"));
+    tls_test::Server s(id, kReply);
+    // No ca_file: the system CA bundle, exactly what the product uses.
+    SocketTransport t(config(s.url("localhost"), logs));
+    Response r;
+    CHECK(t.post(Request{"{\"a\":1}"}, kKey, r) == TransportStatus::Failed);
+    CHECK(r.http_status == 0 && r.body.empty());
+    CHECK(!s.handshake_ok);
+    CHECK(s.seen.empty());   // not one byte of the request, so not the key
+    CHECK(logs.find("certificate refused") != std::string::npos);
+}
+
+void trusted_server_gets_key_as_header_only(std::string& logs) {
+    tls_test::SelfSigned id("localhost", tmp("trusted.pem"));
+    tls_test::Server s(id, kReply);
+    TransportConfig c = config(s.url("localhost"), logs);
+    c.ca_file = id.pem_path;
+    SocketTransport t(c);
+    Response r;
+    CHECK(t.post(Request{"{\"a\":1}"}, kKey, r) == TransportStatus::Ok);
+    CHECK(r.http_status == 200 && r.body == "pong");
+    CHECK(s.seen.find("x-api-key: " + kKey + "\r\n") != std::string::npos);
+    CHECK(s.seen.find("anthropic-version: 2023-06-01\r\n") != std::string::npos);
+    CHECK(s.seen.substr(s.seen.find("\r\n\r\n")) == "\r\n\r\n{\"a\":1}");
+}
+
+void host_name_mismatch_is_refused(std::string& logs) {
+    // The chain is trusted, the name is not the one asked for.
+    tls_test::SelfSigned id("elsewhere.invalid", tmp("mismatch.pem"));
+    tls_test::Server s(id, kReply);
+    TransportConfig c = config(s.url("localhost"), logs);
+    c.ca_file = id.pem_path;
+    SocketTransport t(c);
+    Response r;
+    CHECK(t.post(Request{"{}"}, kKey, r) == TransportStatus::Failed);
+    CHECK(s.seen.empty());
+}
+
+void clear_text_is_never_spoken(std::string& logs) {
+    Silent plain;
+    SocketTransport t(config("http://127.0.0.1:" + std::to_string(plain.port) + "/", logs));
+    Response r;
+    CHECK(t.post(Request{"{}"}, kKey, r) == TransportStatus::Failed);
+    CHECK(!plain.accepted);   // refused before connecting
+    SocketTransport ftp(config("ftp://x/", logs));
+    CHECK(ftp.post(Request{"{}"}, kKey, r) == TransportStatus::Failed);
+}
+
+void silent_server_times_out_once(std::string& logs) {
+    Silent s;
+    SocketTransport t(config("https://127.0.0.1:" + std::to_string(s.port) + "/", logs, 300));
+    Response r;
+    auto t0 = std::chrono::steady_clock::now();
+    CHECK(t.post(Request{"{}"}, kKey, r) == TransportStatus::Timeout);
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                  std::chrono::steady_clock::now() - t0)
+                  .count();
+    CHECK(ms < 3000);   // bounded by the deadline, no retry
+}
+
+void nothing_listening_is_offline(std::string& logs) {
+    int port;
+    {
+        Silent s;
+        port = s.port;
+    }
+    SocketTransport t(config("https://127.0.0.1:" + std::to_string(port) + "/", logs, 1000));
+    Response r;
+    CHECK(t.post(Request{"{}"}, kKey, r) == TransportStatus::Offline);
+}
+
+void key_with_line_break_is_refused(std::string& logs) {
+    Silent s;
+    SocketTransport t(config("https://127.0.0.1:" + std::to_string(s.port) + "/", logs));
+    Response r;
+    CHECK(t.post(Request{"{}"}, "sk-a\r\nX-Evil: 1", r) == TransportStatus::Failed);
+    CHECK(!s.accepted);
+}
+
 }  // namespace
 
 int main() {
+    CHECK(tls_available());
+    CHECK(std::string(TransportConfig{}.url) == "https://api.anthropic.com/v1/messages");
+    CHECK(TransportConfig{}.timeout_ms == 30000);
+    CHECK(TransportConfig{}.ca_file.empty());
     std::string logs;
-    auto log = [&](const std::string& m) { logs += m + "\n"; };
-
-    {  // a reply comes back; the key is a header, never in the body
-        Server s("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\npong");
-        SocketTransport t({s.url(), 2000, "x-api-key", log});
-        Response r;
-        CHECK(t.post(Request{"{\"a\":1}"}, kKey, r) == TransportStatus::Ok);
-        CHECK(r.http_status == 200 && r.body == "pong");
-        CHECK(s.seen.find("x-api-key: " + kKey) != std::string::npos);
-        CHECK(s.seen.substr(s.seen.find("\r\n\r\n")).find(kKey) == std::string::npos);
-    }
-    {  // a server that never answers: Timeout within bounds, no retry
-        Server s(nullptr);
-        SocketTransport t({s.url(), 300, "x-api-key", log});
-        Response r;
-        auto t0 = std::chrono::steady_clock::now();
-        CHECK(t.post(Request{"{}"}, kKey, r) == TransportStatus::Timeout);
-        auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-                      std::chrono::steady_clock::now() - t0)
-                      .count();
-        CHECK(ms < 3000);
-    }
-    {  // nothing listening: Offline
-        int port;
-        {
-            Server s("x");
-            port = s.port;
-        }
-        SocketTransport t({"http://127.0.0.1:" + std::to_string(port) + "/", 1000, "x-api-key", log});
-        Response r;
-        CHECK(t.post(Request{"{}"}, kKey, r) == TransportStatus::Offline);
-    }
-    {  // a bad url fails without sending
-        SocketTransport t({"ftp://x/", 500, "x-api-key", log});
-        Response r;
-        CHECK(t.post(Request{"{}"}, kKey, r) == TransportStatus::Failed);
-    }
+    self_signed_is_refused_before_sending(logs);
+    trusted_server_gets_key_as_header_only(logs);
+    host_name_mismatch_is_refused(logs);
+    clear_text_is_never_spoken(logs);
+    silent_server_times_out_once(logs);
+    nothing_listening_is_offline(logs);
+    key_with_line_break_is_refused(logs);
+    CHECK(!logs.empty());
     CHECK(logs.find(kKey) == std::string::npos);
     CHECK(logs.find("SECRET") == std::string::npos);
-
-    {  // key file: 0600, round trip, wide mode refused, empty refused, clear
-        std::string path = "/tmp/sonora_key_test_" + std::to_string(::getpid());
-        FileKeyStore ks(path);
-        std::string err, got;
-        CHECK(!ks.has_key());
-        CHECK(!ks.save("", err));
-        CHECK(ks.save(kKey, err));
-        struct stat st {};
-        CHECK(::stat(path.c_str(), &st) == 0);
-        CHECK((st.st_mode & 0777) == 0600);
-        CHECK(ks.load(got) && got == kKey);
-        ::chmod(path.c_str(), 0644);
-        CHECK(!ks.load(got) && got.empty());
-        ::chmod(path.c_str(), 0600);
-        CHECK(ks.has_key());
-        ks.clear();
-        CHECK(!ks.has_key());
-        CHECK(::stat((path + ".tmp").c_str(), &st) != 0);
-    }
-    std::puts("assistant net: ok");
+    std::puts("assistant net tls: ok");
     return 0;
 }

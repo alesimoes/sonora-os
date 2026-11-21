@@ -25,13 +25,14 @@ KNOWN="${SONORA_DEPS_KNOWN:-$SELF/module-deps.known}"
 # Drop-in allow files, same format: a feature adds its edges in its own file
 # while module-deps.allow is held by another one.
 ALLOW_D="${SONORA_DEPS_ALLOW_D:-$SELF/module-deps.d}"
-TOPS=(common contracts engine drivers ui plugins interchange)
+TOPS=(common contracts engine drivers ui plugins interchange assistant)
 
 # A module is its first two path components; plugins/native/* is one group
 # because its processors share an SDK by design.
 AWK_MODOF='function modof(p,   a) {
     if (p ~ /^plugins\/native\//) return "plugins/native"
     if (p ~ /^interchange(\/|$)/) return "interchange"
+    if (p ~ /^assistant(\/|$)/) return "assistant"
     split(p, a, "/"); return a[1] "/" a[2]
 }'
 
@@ -62,6 +63,15 @@ scan() {
             else if (h ~ /^(lilv|lv2|vst3sdk|pluginterfaces|aaf|libaaf|ptformat)\// \
                      && m != "plugins/host" && m != "plugins/native" && m !~ /^interchange/)
                 print "vendor: " f " includes <" h "> (plugin SDKs and interchange libraries stay in plugins/host and interchange)"
+            # Network code lives in assistant/src/net only (ADR-0307 section 5).
+            # Local IPC needs sys/socket.h for AF_UNIX: the platform edge and
+            # the plug-in sandbox may; any tests/ directory may, for loopback.
+            if (h ~ /^(openssl|curl)\// || h ~ /^(netdb\.h|arpa\/inet\.h|netinet\/)/) {
+                if (f !~ /^assistant\/src\/net\// && f !~ /^assistant\/tests\//)
+                    print "vendor: " f " includes <" h "> (network code stays in assistant/src/net)"
+            } else if (h == "sys/socket.h" && f !~ /^assistant\/src\/net\// \
+                       && f !~ /\/tests\// && m != "common/platform" && m != "plugins/host")
+                print "vendor: " f " includes <" h "> (network code stays in assistant/src/net)"
             if ((h in owner) && owner[h] != m) print m " -> " owner[h]
         }'
 }
@@ -124,6 +134,18 @@ selftest() {
     check > /dev/null || { echo "selftest: known edge rejected"; return 1; }
     printf '#include <jack/jack.h>\n' >> "$t/ui/keymap/src/a.cpp"
     if check > /dev/null; then echo "selftest: jack outside drivers/jack accepted"; return 1; fi
+    printf '#include "sonora/api.h"\n#include "sonora/ring.h"\n' > "$t/ui/keymap/src/a.cpp"
+    : > "$t/known"
+    mkdir -p "$t/assistant/src/net" "$t/assistant/src/core"
+    printf '#include <openssl/ssl.h>\n#include <sys/socket.h>\n' > "$t/assistant/src/net/n.cpp"
+    check > /dev/null || { echo "selftest: TLS in assistant/src/net rejected"; return 1; }
+    printf '#include <openssl/ssl.h>\n' > "$t/assistant/src/core/c.cpp"
+    if check > /dev/null; then echo "selftest: TLS outside assistant/src/net accepted"; return 1; fi
+    printf '#include <sys/socket.h>\n' > "$t/assistant/src/core/c.cpp"
+    if check > /dev/null; then echo "selftest: socket in assistant/src/core accepted"; return 1; fi
+    printf '#include <netdb.h>\n' > "$t/engine/core/src.cpp"
+    rm -f "$t/assistant/src/core/c.cpp"
+    if check > /dev/null; then echo "selftest: netdb.h in engine accepted"; return 1; fi
     echo "check-deps selftest: ok"
 }
 

@@ -12,6 +12,11 @@
 
 namespace sonora::assistant {
 
+// $XDG_CONFIG_HOME/sonora/assistant.key, or ~/.config/sonora/assistant.key
+// when XDG_CONFIG_HOME is unset or relative (ADR-0307 §5). Empty when
+// neither variable gives an absolute directory.
+std::string default_key_path();
+
 class FileKeyStore final : public KeyStore {
 public:
     explicit FileKeyStore(std::string path) : path_(std::move(path)) {}

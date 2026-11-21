@@ -23,6 +23,7 @@ Unavailable AssistantCore::ask_claude(const FeatureBundle& bundle, const model::
     case TransportStatus::Offline:
     case TransportStatus::Timeout: return Unavailable::Offline;
     case TransportStatus::Failed: return Unavailable::ApiError;
+    case TransportStatus::NoTls: return Unavailable::NoTls;
     }
     if (resp.http_status == 401 || resp.http_status == 403) return Unavailable::BadKey;
     if (resp.http_status < 200 || resp.http_status >= 300) {
