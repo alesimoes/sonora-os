@@ -116,7 +116,7 @@ Rectangle {
             io: root.io
             mixer: root.mixer
             loudness: root.loudness
-            onToneMatchRequested: (track) => { if (toneMatchLoader.item) toneMatchLoader.item.show(track) }
+            onToneMatchRequested: (track) => toneMatchHost.showGuitar(track)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -1667,17 +1667,12 @@ Rectangle {
         }
     }
 
-    // --- Tone Match (ADR-0309) ---------------------------------------------------
-    Loader {
-        id: toneMatchLoader
-        objectName: "toneMatchLoader"
+    ToneMatchHost {
+        id: toneMatchHost
+        objectName: "toneMatchHost"
         anchors.fill: parent
-        z: 12
-        active: root.toneMatch !== null
-        sourceComponent: ToneMatchWindow {
-            controller: root.toneMatch
-            onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
-        }
+        guitar: root.toneMatch
+        onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
 
     // --- Rename Playlist -----------------------------------------------------------

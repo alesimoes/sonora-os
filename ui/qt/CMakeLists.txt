@@ -292,6 +292,7 @@ set(SONORA_UI_QML_FILES
   qml/Hint.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml
   qml/InterfacesPanel.qml qml/InterfacesNotices.qml
   qml/ToneMatchWindow.qml qml/ToneMatchReference.qml qml/ToneMatchMeterRow.qml qml/ChainStepCard.qml
+  qml/InsertSlotMenu.qml qml/ToneMatchHost.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
