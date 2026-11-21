@@ -2,7 +2,9 @@ name: Release desktop packages
 
 # On a v* tag: the desktop .deb and .tgz (ADR-0290) built and tested by
 # desktop-packages.yml, then attached to the tag's GitHub release with their
-# SHA256SUMS. Unsigned: signing and an apt repository wait on the owner.
+# SHA256SUMS, and sonora-setup-<version>-windows-x64.exe with its .sha256
+# (ADR-0342; signed only when the SONORA_SIGNTOOL_COMMAND secret exists).
+# The Linux packages are unsigned: signing and an apt repository wait on the owner.
 # workflow_dispatch builds and tests them without releasing.
 on:
   push:
@@ -20,6 +22,12 @@ concurrency:
 jobs:
   packages:
     uses: ./.github/workflows/desktop-packages.yml
+    with:
+      # Sonora Setup for Windows (ADR-0342), attached by release-windows below.
+      windows: true
+    secrets:
+      # Optional: unset, the setup is unsigned. Never stored in the repo.
+      SONORA_SIGNTOOL_COMMAND: ${{ secrets.SONORA_SIGNTOOL_COMMAND }}
 
   release:
     name: Attach to the release
@@ -49,3 +57,33 @@ jobs:
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
             dist/sonora_*.deb dist/sonora_*.tar.gz dist/SHA256SUMS
+
+  # Same pattern as the Linux attach: check the sidecar, create the release
+  # if the tag has none yet, replace same-named assets on a re-run. After
+  # the Linux attach, so the two never race on creating the release.
+  release-windows:
+    name: Attach the Windows setup to the release
+    needs: [packages, release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.packages.outputs.windows_artifact }}
+          path: dist
+      - name: Check the checksum
+        run: cd dist && sha256sum -c sonora-setup-*-windows-x64.exe.sha256
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$TAG" --notes "Desktop packages for $TAG (unsigned). Checksums in SHA256SUMS."
+          fi
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
+            dist/sonora-setup-*-windows-x64.exe dist/sonora-setup-*-windows-x64.exe.sha256
