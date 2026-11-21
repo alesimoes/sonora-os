@@ -55,7 +55,7 @@ Layout layout_of(const ParamSnapshot& p, double fs) noexcept {
     l.linear = p.get(kPhase, 0.0f) >= 0.5f;
     const double raw[kMaxBands - 1] = {p.get(kX1, 150.0f), p.get(kX2, 1000.0f), p.get(kX3, 5000.0f)};
     for (std::uint32_t i = 0; i + 1 < l.bands; ++i) l.hz[i] = raw[i];
-    dsp::order_crossovers(l.hz, l.bands - 1, fs);
+    order_crossovers(l.hz, l.bands - 1, fs);
     const double knee = p.get(kKnee, 6.0f);
     const double auto_on = p.get(kAutoMakeup, 0.0f) >= 0.5f ? 1.0 : 0.0;
     double any_solo = 0.0;
