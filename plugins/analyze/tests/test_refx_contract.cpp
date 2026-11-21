@@ -75,14 +75,14 @@ void test_refusals() {
     RefxReport out;
     const std::vector<std::pair<std::string, std::string>> bad = {
         {"\"sonora.refx/1\"", "\"sonora.refx/2\""},
-        {"\"format\"", "\"path\":\"x\",\"format\""},
-        {"\"role\":\"vocal\"", "\"role\":\"singer\""},
-        {"\"kind\":\"reverb\"", "\"kind\":\"phaser\""},
-        {"\"grade\":\"matched\"", "\"grade\":\"exact\""},
-        {"\"method\":\"search\"", "\"method\":\"magic\""},
+        {"\"format\"", "\"path\": \"x\", \"format\""},
+        {"\"role\": \"vocal\"", "\"role\": \"singer\""},
+        {"\"kind\": \"reverb\"", "\"kind\": \"phaser\""},
+        {"\"grade\": \"matched\"", "\"grade\": \"exact\""},
+        {"\"method\": \"search\"", "\"method\": \"magic\""},
         {std::string(64, 'a'), std::string(63, 'a') + "G"},
-        {"\"confidence\":0.75", "\"confidence\":1.5"},
-        {"\"plugin_id\":\"space\"", "\"plugin_id\":\"\""},
+        {"\"confidence\": 0.75", "\"confidence\": 1.5"},
+        {"\"plugin_id\": \"space\"", "\"plugin_id\": \"\""},
     };
     for (const auto& b : bad) {
         const std::string mutated = replace(text, b.first, b.second);
