@@ -16,7 +16,7 @@ permissions:
 jobs:
   boot:
     name: Boot the real ISO in QEMU
-    # The ISO build (about 30-50 runner minutes) plus up to three boots.
+    # The ISO build (about 30-50 runner minutes) plus up to three boots and the install test.
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
@@ -65,6 +65,19 @@ jobs:
           rc=0
           tools/test-boot-qemu.sh --gui-broken || rc=$?
           cp "$SONORA_QEMU_DIR/serial.log" "$BOOT_LOGS/serial-gui-broken.log" || true
+          exit "$rc"
+
+      # Phase 6 exit (system.install.exit): install to a virtual disk, restart
+      # WITHOUT the stick, engine up, a session recorded before survives; then
+      # the installed layout (swap, data partition, engine refuses without it).
+      # Image files under SONORA_QEMU_DIR only; no real device is touched.
+      - name: Install to a virtual disk, boot without the stick
+        if: ${{ always() && steps.kvm.outputs.present == 'true' }}
+        timeout-minutes: 40
+        run: |
+          rc=0
+          tools/test-install-layout-qemu.sh || rc=$?
+          cp "$SONORA_QEMU_DIR"/install/*.serial.log "$BOOT_LOGS/" || true
           exit "$rc"
 
       - uses: actions/upload-artifact@v4
