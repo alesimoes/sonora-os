@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_model.h"
+#include "band_view.h"
+#include "insert_panel_lists.h"
 #include "pdc_text.h"
 #include "plugin_groups.h"
 
@@ -357,6 +359,7 @@ void InsertModel::closePanel() {
     // A/B belongs to the panel being open: the two sets are not kept
     // across a close, so they cannot outlive the session they were taken in.
     ctl_.compare_reset();
+    refreshBands({});
     refreshTelemetry();
     refreshGraphs();
     emit compareChanged();
@@ -375,6 +378,7 @@ void InsertModel::refreshPanel() {
     const bool was_open = panel_insert_ != kNoId;
     locatePanel();
     if (panel_insert_ == kNoId) {
+        refreshBands({});
         refreshGraphs();
         if (was_open) emit panelChanged();
         return;
@@ -398,40 +402,9 @@ void InsertModel::refreshPanel() {
     QString note;
     int past_cap = 0;
     if (p != nullptr) {
-        for (const api::PluginMeterInfo& each : p->meters) {
-            QVariantMap m;
-            m.insert(QStringLiteral("id"), q(each.id));
-            m.insert(QStringLiteral("name"), q(each.name));
-            m.insert(QStringLiteral("unit"), q(each.unit));
-            const char* kind = "other";
-            switch (static_cast<api::PluginMeterKind>(each.kind)) {
-                case api::PluginMeterKind::GainReduction: kind = "gain_reduction"; break;
-                case api::PluginMeterKind::InputLevel: kind = "input"; break;
-                case api::PluginMeterKind::OutputLevel: kind = "output"; break;
-                case api::PluginMeterKind::Other: break;
-            }
-            m.insert(QStringLiteral("kind"), QLatin1String(kind));
-            m.insert(QStringLiteral("min"), static_cast<qreal>(each.min));
-            m.insert(QStringLiteral("max"), static_cast<qreal>(each.max));
-            // api::MeterChannel as its number (0 unspecified, 1 mono, 2 left,
-            // 3 right): the panel groups level meters by it (ADR-0298).
-            m.insert(QStringLiteral("channel"), static_cast<int>(each.channel));
-            meters << m;
-        }
-        for (const api::PluginCurveInfo& each : p->curves) {
-            QVariantMap m;
-            m.insert(QStringLiteral("id"), q(each.id));
-            m.insert(QStringLiteral("name"), q(each.name));
-            m.insert(QStringLiteral("xUnit"), q(each.x_unit));
-            m.insert(QStringLiteral("yUnit"), q(each.y_unit));
-            m.insert(QStringLiteral("xLog"), each.x_log);
-            m.insert(QStringLiteral("xMin"), static_cast<qreal>(each.x_min));
-            m.insert(QStringLiteral("xMax"), static_cast<qreal>(each.x_max));
-            m.insert(QStringLiteral("yMin"), static_cast<qreal>(each.y_min));
-            m.insert(QStringLiteral("yMax"), static_cast<qreal>(each.y_max));
-            m.insert(QStringLiteral("points"), static_cast<int>(each.points));
-            curves << m;
-        }
+        const bool banded = band_layout_usable(*p);
+        meters = panel_meter_list(*p, banded);
+        curves = panel_curve_list(*p, banded);
     }
     if (p == nullptr) {
         note = q(v.name) + QStringLiteral(" is not in this engine's catalog, so its parameters are "
@@ -523,6 +496,7 @@ void InsertModel::refreshPanel() {
         panel_values_ = values;
         emit panelValuesChanged();
     }
+    refreshBands(params);
     refreshTelemetry();
     refreshGraphs();
     if (title == panel_title_ && subtitle == panel_subtitle_ && params == panel_params_ &&

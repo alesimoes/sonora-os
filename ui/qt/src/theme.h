@@ -158,6 +158,21 @@ constexpr uint32_t kGraphStale = kCaution;
 // Band 1..8: curve, node ring and number; never the only mark of a band.
 constexpr uint32_t kGraphBands[8] = {0xff7ec8f2, 0xff4cc38a, 0xffb8dc64, 0xffe8b04b, 0xfff08a5d, 0xffff7a90, 0xffd9a2f0, 0xff9d9df5};
 
+// The four bands of a multiband panel, low to high (docs/design/
+// multiband-faceplate.md section 2): orange, yellow-green, sky blue, violet.
+// Colour is never the only cue (the name is always beside it) and none is
+// the accent's teal or the solo's yellow. Modern is the saturated set the
+// dark theme draws; classic and light are its muted and light-theme
+// variants for when a theme switch exists. The same hue marks a band's
+// strip region, column header, knob arcs and gain-reduction bar.
+constexpr uint32_t kBandColours[4] = {0xfff28e2b, 0xff9bcb3b, 0xff4cb5e8, 0xffb58cf2};
+constexpr uint32_t kBandColoursClassic[4] = {0xffd98a3f, 0xff8db04a, 0xff5aa6cc, 0xffa08ad0};
+constexpr uint32_t kBandColoursLight[4] = {0xffc2650a, 0xff5e8c0f, 0xff1479b0, 0xff7a4fc8};
+// A region's fill, and a soloed band's, are the band colour at these alphas.
+constexpr float kBandFillAlpha = 0.22f;
+constexpr float kBandFillSoloAlpha = 0.36f;
+constexpr float kBandDimAlpha = 0.45f;
+
 // --- spacing: a 4 px grid ---
 constexpr int kSpace1 = 4;
 constexpr int kSpace2 = 8;
@@ -198,6 +213,16 @@ constexpr int kInsertCellMax = 132;   // a cell grows to fit its readout, no fur
 constexpr int kInsertPanelMinWidth = 360;
 constexpr int kInsertPanelMaxWidth = 720;
 constexpr int kKindBadgeSize = 16;
+// The banded panel (multiband-faceplate.md section 3), in dp.
+constexpr int kBandStripHeight = 120;   // names row 16, plot 88, axis row 16
+constexpr int kBandPlotHeight = 88;
+constexpr int kBandHandleHit = 24;      // the pointer area of a crossover handle
+constexpr int kBandHeaderHeight = 40;
+constexpr int kBandColumnMin = 144;
+constexpr int kBandColumnMax = 220;
+constexpr int kBandKnobSize = 40;
+constexpr int kBandGrWidth = 10;
+constexpr int kBandGrHeight = 252;
 // Mixer strip widths (ui-design.md, "Mixer strip anatomy"): fixed, never the
 // window divided by the strip count. The master is always Wide.
 constexpr int kStripNarrow = 64;

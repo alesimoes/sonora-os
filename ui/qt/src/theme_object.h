@@ -10,6 +10,7 @@
 #include <QColor>
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 
 #include "theme.h"
 
@@ -76,6 +77,27 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor graphBand5 READ graphBand5 CONSTANT)
     Q_PROPERTY(QColor graphBand6 READ graphBand6 CONSTANT)
     Q_PROPERTY(QColor graphBand7 READ graphBand7 CONSTANT)
+    // Band 1..4 colours of the banded panel, low to high: the dark theme's
+    // (bandLow..bandHigh) and the classic and light variants as lists.
+    Q_PROPERTY(QColor bandLow READ bandLow CONSTANT)
+    Q_PROPERTY(QColor bandLowMid READ bandLowMid CONSTANT)
+    Q_PROPERTY(QColor bandHighMid READ bandHighMid CONSTANT)
+    Q_PROPERTY(QColor bandHigh READ bandHigh CONSTANT)
+    Q_PROPERTY(QVariantList bandColours READ bandColours CONSTANT)
+    Q_PROPERTY(QVariantList bandColoursClassic READ bandColoursClassic CONSTANT)
+    Q_PROPERTY(QVariantList bandColoursLight READ bandColoursLight CONSTANT)
+    Q_PROPERTY(qreal bandFillAlpha READ bandFillAlpha CONSTANT)
+    Q_PROPERTY(qreal bandFillSoloAlpha READ bandFillSoloAlpha CONSTANT)
+    Q_PROPERTY(qreal bandDimAlpha READ bandDimAlpha CONSTANT)
+    Q_PROPERTY(int bandStripHeight READ bandStripHeight CONSTANT)
+    Q_PROPERTY(int bandPlotHeight READ bandPlotHeight CONSTANT)
+    Q_PROPERTY(int bandHandleHit READ bandHandleHit CONSTANT)
+    Q_PROPERTY(int bandHeaderHeight READ bandHeaderHeight CONSTANT)
+    Q_PROPERTY(int bandColumnMin READ bandColumnMin CONSTANT)
+    Q_PROPERTY(int bandColumnMax READ bandColumnMax CONSTANT)
+    Q_PROPERTY(int bandKnobSize READ bandKnobSize CONSTANT)
+    Q_PROPERTY(int bandGrWidth READ bandGrWidth CONSTANT)
+    Q_PROPERTY(int bandGrHeight READ bandGrHeight CONSTANT)
     Q_PROPERTY(int insertSlotHeight READ insertSlotHeight CONSTANT)
     Q_PROPERTY(int insertCellMin READ insertCellMin CONSTANT)
     Q_PROPERTY(int insertCellMax READ insertCellMax CONSTANT)
@@ -177,6 +199,25 @@ public:
     QColor kindMaster() const { return QColor::fromRgba(theme::kKindMaster); }
     QColor kindMidi() const { return QColor::fromRgba(theme::kKindMidi); }
     int kindBadgeSize() const { return theme::kKindBadgeSize; }
+    QColor bandLow() const { return QColor::fromRgba(theme::kBandColours[0]); }
+    QColor bandLowMid() const { return QColor::fromRgba(theme::kBandColours[1]); }
+    QColor bandHighMid() const { return QColor::fromRgba(theme::kBandColours[2]); }
+    QColor bandHigh() const { return QColor::fromRgba(theme::kBandColours[3]); }
+    QVariantList bandColours() const { return colours(theme::kBandColours); }
+    QVariantList bandColoursClassic() const { return colours(theme::kBandColoursClassic); }
+    QVariantList bandColoursLight() const { return colours(theme::kBandColoursLight); }
+    qreal bandFillAlpha() const { return theme::kBandFillAlpha; }
+    qreal bandFillSoloAlpha() const { return theme::kBandFillSoloAlpha; }
+    qreal bandDimAlpha() const { return theme::kBandDimAlpha; }
+    int bandStripHeight() const { return theme::kBandStripHeight; }
+    int bandPlotHeight() const { return theme::kBandPlotHeight; }
+    int bandHandleHit() const { return theme::kBandHandleHit; }
+    int bandHeaderHeight() const { return theme::kBandHeaderHeight; }
+    int bandColumnMin() const { return theme::kBandColumnMin; }
+    int bandColumnMax() const { return theme::kBandColumnMax; }
+    int bandKnobSize() const { return theme::kBandKnobSize; }
+    int bandGrWidth() const { return theme::kBandGrWidth; }
+    int bandGrHeight() const { return theme::kBandGrHeight; }
     int insertSlotHeight() const { return theme::kInsertSlotHeight; }
     int insertCellMin() const { return theme::kInsertCellMin; }
     int insertCellMax() const { return theme::kInsertCellMax; }
@@ -226,6 +267,13 @@ public:
                    : QString();
     }
     int paletteSize() const { return theme::kRegionPaletteSize; }
+
+private:
+    static QVariantList colours(const uint32_t (&four)[4]) {
+        QVariantList out;
+        for (uint32_t c : four) out << QColor::fromRgba(c);
+        return out;
+    }
 };
 
 }  // namespace sonora::ui
