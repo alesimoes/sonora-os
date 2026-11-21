@@ -205,6 +205,7 @@ struct Rig {
     static api::testing::FakeEngine::Config config(bool dropouts) {
         api::testing::FakeEngine::Config c;
         c.tracks = kTracks;
+        c.folder = api::testing::FakeEngine::kFakeSessionDir;
         c.capabilities = {api::kCapabilityBounce, api::kCapabilityBounceSource, api::kCapabilityBounceRange};
         if (dropouts) c.capabilities.push_back(api::kCapabilityBounceDropouts);
         return c;
