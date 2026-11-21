@@ -1,0 +1,20 @@
+# Sonora user guide
+
+Short pages for the engineer at the desk. Each one says what a feature is,
+how to use it, what its limits are and what it does not do. Every statement
+was checked against the code or the ADR it names; a feature that is only a
+contract, or only a command, says so.
+
+| Page | Covers |
+|---|---|
+| [Insert panel](insert-panel.md) | cells that grow with their content, drop-downs, a panel you can widen (ADR-0304) |
+| [Missing audio files](missing-files.md) | a missing file plays silence; Locate and Skip (ADR-0301) |
+| [Autosave and Revert to saved](autosave-and-restore.md) | quiet autosave, five copies, coming back to the last session (ADR-0303) |
+| [Bounce Mix](bounce.md) | -12 LUFS by default; Selection, Loop and Custom ranges (ADR-0302) |
+| [Keys, groups and scrolling](keys-groups-scrolling.md) | Pro Tools keys, fades, Ctrl+Shift on groups, middle-button pan (ADR-0299, ADR-0300) |
+| [Mix Assistant and the Claude option](mix-assistant.md) | native suggestions, and the opt-in Claude layer (ADR-0307, ADR-0155) |
+| [Tone Match](tone-match.md) | match a guitar chain to a reference, and what it cannot do (ADR-0309) |
+| [Command-line analysis](command-line-analysis.md) | `sonora-analyze vocalglue harmony`, `master`, `mixbalance` |
+| [Model licences](model-licences.md) | the "NC model" label, personal use only (ADR-0321) |
+
+No page names a brand, a product or an artist (ADR-0011).
