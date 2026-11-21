@@ -58,7 +58,11 @@ struct MasterSearchRequest {
     LoudnessTarget target;
     SpectralTarget curve;
     MasterTolerances tolerances;
-    StereoBuffer excerpt;      // loudest 30 s + quietest 10 s above -40 LUFS
+    StereoBuffer excerpt;      // the loudest 30 s
+    // The quietest 10 s above -40 LUFS, rendered apart so the chain's gain
+    // reduction on quiet material is measured on its own. Empty: none (a
+    // song no longer than the excerpt). Additive to the PR-A contract (PR-B).
+    StereoBuffer quiet;
     MasterDiagnosis input;     // of the whole mix, untreated
     ChainProposal seed;        // from the ADR-0046 rules
     int budget = kMasterSearchBudget;
