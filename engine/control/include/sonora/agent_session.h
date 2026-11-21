@@ -50,6 +50,8 @@ public:
     virtual const model::Snapshot& document() const = 0;
     // An interface's Apply: every engine check, the replicas told. False, `why`.
     virtual bool apply_edit(const model::Operation& op, std::string& why) = 0;
+    // The catalogue's descriptor of `ref`; false when it is not known.
+    virtual bool plugin_info(const model::PluginRef& ref, api::PluginInfo& out) const = 0;
     // A take open, asked for or still closing.
     virtual bool recording() const = 0;
     // agent.command: the catalogue command as the key router runs it.
@@ -127,6 +129,8 @@ private:
     bool finish_commit(std::string& text);
     bool check_member(const std::string& tool, const model::Operation& op,
                       const std::string& kind, std::string& why) const;
+    bool check_params(const model::Snapshot& at, const model::Operation& op,
+                      std::string& why) const;
     bool session_matches(const std::string& session, std::string& text) const;
     void audit(api::AgentVerdict verdict, const std::string& tool, const std::string& reason,
                const std::string& op);

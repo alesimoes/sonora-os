@@ -5,6 +5,7 @@
 // it is, held while a take is in flight.
 #include <utility>
 
+#include "sonora/agent_param_limits.h"
 #include "sonora/agent_session.h"
 #include "sonora/model/op_codec.h"
 
@@ -67,6 +68,34 @@ bool AgentSession::check_member(const std::string& tool, const model::Operation&
     return true;
 }
 
+// ADR-0338 §3 on the copy as staged so far, so an insert added earlier in
+// the same apply is found.
+bool AgentSession::check_params(const model::Snapshot& at, const model::Operation& op,
+                                std::string& why) const {
+    api::PluginInfo info;
+    if (const auto* add = model::get_if<model::AddInsert>(&op)) {
+        InsertOwner owner = InsertOwner::Track;
+        if (add->track == model::kMasterOutput) owner = InsertOwner::Master;
+        for (const model::Bus& b : at.edit->buses) {
+            if (b.id == add->track) owner = InsertOwner::Return;
+        }
+        model::SetInsertParams values;
+        values.insert = add->insert;
+        values.params = add->params;
+        const bool known = host_.plugin_info(add->plugin, info);
+        return check_agent_params(profile_, values, owner, add->plugin.format,
+                                  known ? &info : nullptr, why);
+    }
+    const auto* set = model::get_if<model::SetInsertParams>(&op);
+    if (set == nullptr) return true;
+    InsertOwner owner = InsertOwner::Unknown;
+    const model::Insert* in = find_agent_insert(at, set->insert, owner);
+    if (in == nullptr) return true;   // apply() refuses the unknown insert
+    const bool known = host_.plugin_info(in->plugin, info);
+    return check_agent_params(profile_, *set, owner, in->plugin.format, known ? &info : nullptr,
+                              why);
+}
+
 bool AgentSession::apply(const std::string& arg, std::string& text) {
     api::AgentApply a;
     if (!api::decode_agent_apply(arg, a, text) || !session_matches(a.session, text)) return false;
@@ -84,7 +113,8 @@ bool AgentSession::apply(const std::string& arg, std::string& text) {
         model::Operation op;
         std::string why;
         const bool ok = model::decode_operation(bytes, op, why) &&
-                        check_member(a.tool, op, model::operation_name(op), why);
+                        check_member(a.tool, op, model::operation_name(op), why) &&
+                        check_params(work, op, why);
         model::Snapshot next;
         model::Member m;
         if (!ok || !model::apply(work, op, next, why) || !model::to_member(op, m)) {

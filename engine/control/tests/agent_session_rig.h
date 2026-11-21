@@ -48,6 +48,11 @@ public:
         return h_.apply(op, why);
     }
     bool recording() const override { return recording_now; }
+    bool plugin_info(const model::PluginRef& ref, PluginInfo& out) const override {
+        if (ref.id != plugin.id) return false;
+        out = plugin;
+        return true;
+    }
     bool run_command(const std::string& id, const std::string&, std::string& message) override {
         ran.push_back(id);
         message = "ran " + id;
@@ -81,6 +86,7 @@ public:
         bool ok;
         std::string text;
     };
+    PluginInfo plugin;   // the one plug-in the catalogue knows
     bool recording_now = false;
     bool measure_ok_start = true;
     bool measure_ready = true;
