@@ -232,7 +232,7 @@ class CollidingProvider final : public ssp::ToolProvider {
 public:
     std::vector<ssp::ToolSpec> tools() const override {
         const Value schema = parse_or_null(R"({"type":"object"})");
-        return {ssp::ToolSpec{"a.b_c", "", schema}, ssp::ToolSpec{"a_b.c", "", schema}};
+        return {testing::spec("a.b_c", "", schema), testing::spec("a_b.c", "", schema)};
     }
     std::vector<ssp::ResourceSpec> resources() const override { return {}; }
     ssp::ToolResult call(const std::string&, const Value&, const ssp::CallContext&) override {

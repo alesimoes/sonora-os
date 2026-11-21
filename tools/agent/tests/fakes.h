@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../bridge/engine_link.h"
@@ -31,6 +32,14 @@ inline json::Value parse_or_null(const std::string& text) {
     return v;
 }
 
+inline ssp::ToolSpec spec(std::string name, std::string description, json::Value schema) {
+    ssp::ToolSpec s;
+    s.name = std::move(name);
+    s.description = std::move(description);
+    s.input_schema = std::move(schema);
+    return s;
+}
+
 class FakeProvider final : public ssp::ToolProvider {
 public:
     std::vector<std::string> calls;  // tool names that reached the provider
@@ -43,10 +52,10 @@ public:
             R"("strip":{"type":"string","minLength":1},)"
             R"("gain_db":{"type":"number","minimum":-60,"maximum":6}}})";
         return {
-            ssp::ToolSpec{"session.read", "Read the staged session",
-                          parse_or_null(R"({"type":"object","additionalProperties":false})")},
-            ssp::ToolSpec{"strip.set", "Set a strip's gain",
-                          parse_or_null(write_schema)},
+            testing::spec("session.read", "Read the staged session",
+                          parse_or_null(R"({"type":"object","additionalProperties":false})")),
+            testing::spec("strip.set", "Set a strip's gain",
+                          parse_or_null(write_schema)),
         };
     }
     std::vector<ssp::ResourceSpec> resources() const override {
