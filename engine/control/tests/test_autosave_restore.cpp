@@ -49,7 +49,7 @@ constexpr int kTracks = 2;
 fs::path fresh_dir(const char* what) {
     static int n = 0;
     fs::path p = fs::temp_directory_path() /
-                 ("sonora_test_autosave_restore_" + std::string(what) + "_" + std::to_string(++n));
+                 ("sonora_test_restore_" + std::string(what) + "_" + std::to_string(++n));
     std::error_code ec;
     fs::remove_all(p, ec);
     fs::create_directories(p, ec);
@@ -180,13 +180,13 @@ public:
         const api::CommandReply* r = submit(api::ModelAction::Apply, op);
         return r != nullptr && r->result == DispatchResult::Ok;
     }
-    // The name the replica holds once it has caught up with the engine.
-    std::string name() {
-        wait_for([&]() {
+    // Whether the replica comes to hold `name`: the Load's Snapshot may
+    // arrive after the one sent at connect, so the wait is on the name.
+    bool shows(const std::string& name) {
+        return wait_for([&]() {
             pump();
-            return replica_.synced();
+            return replica_.synced() && replica_.current().settings.name == name;
         });
-        return replica_.synced() ? replica_.current().settings.name : std::string("(not synced)");
     }
     const std::vector<api::EngineEvent>& events() {
         pump();
@@ -292,11 +292,11 @@ void rotation_keeps_autosave_keep_copies() {
     };
     autosave_as("one", 0, false);
     CHECK(count_rotated(backups, "Song.autosave") == 1);
-    autosave_as("one", 400, false);   // same bytes
-    CHECK(count_rotated(backups, "Song.autosave") == 1);
     autosave_as("two", 100, false);   // too soon
     CHECK(count_rotated(backups, "Song.autosave") == 1);
     autosave_as("two", 300, false);
+    CHECK(count_rotated(backups, "Song.autosave") == 2);
+    autosave_as("two", 400, false);   // same bytes
     CHECK(count_rotated(backups, "Song.autosave") == 2);
     autosave_as("three", 400, false);
     CHECK(rotation.copies_written() == 3);
@@ -335,14 +335,17 @@ void a_killed_engine_comes_back_from_its_autosave() {
         CHECK(b.ok());
         const api::CommandReply* r = b.load(file, saved, true);
         CHECK(r != nullptr && r->result == DispatchResult::Ok && r->restored_from_autosave_at != 0);
-        CHECK(b.name() == "Edited, never saved");
+        CHECK(b.shows("Edited, never saved"));
         // The autosave restored from is this run's to replace: no
         // "earlier run" copy, and a successful autosave posts nothing.
         CHECK(b.rename(start, "Edited again"));
         CHECK(wait_for([&]() { return read(autosave).find("Edited again") != std::string::npos; }));
-        CHECK(b.server().autosaves() >= 1);
+        CHECK(wait_for([&]() { return b.server().autosaves() >= 1; }));
         for (const std::string& name : names_in(backups)) CHECK(name.find("recovered") == std::string::npos);
-        for (const api::EngineEvent& e : b.events()) CHECK(e.text.find("utosave") == std::string::npos);
+        for (const api::EngineEvent& e : b.events()) {
+            if (e.text.find("utosave") != std::string::npos) std::fprintf(stderr, "  event: %s\n", e.text.c_str());
+            CHECK(e.text.find("utosave") == std::string::npos);
+        }
         CHECK(count_rotated(backups, "Song.autosave") >= 1);
         CHECK(count_rotated(backups, "Song") == 0);
         CHECK(read(file) == saved);
@@ -350,7 +353,7 @@ void a_killed_engine_comes_back_from_its_autosave() {
         // "Revert to saved": the file's document again, the autosave aside.
         r = b.submit(api::ModelAction::DiscardAutosave, std::string());
         CHECK(r != nullptr && r->result == DispatchResult::Ok && r->restored_from_autosave_at == 0);
-        CHECK(wait_for([&]() { return b.name() == "Saved"; }));
+        CHECK(b.shows("Saved"));
         CHECK(!fs::exists(autosave));
         bool kept = false;
         for (const std::string& name : names_in(backups)) {
@@ -382,7 +385,7 @@ void a_kill_during_the_autosave_write_restores_the_one_before() {
         CHECK(b.ok());
         const api::CommandReply* r = b.load(file, saved, true);
         CHECK(r != nullptr && r->result == DispatchResult::Ok && r->restored_from_autosave_at != 0);
-        CHECK(b.name() == "Previous autosave");
+        CHECK(b.shows("Previous autosave"));
         // A Save covers the autosave: the next restore finds it not newer.
         r = b.submit(api::ModelAction::Save, api::wire::encode_save(file.string(), session_bytes(start, "Previous autosave", 6)));
         CHECK(r != nullptr && r->result == DispatchResult::Ok);
@@ -407,7 +410,7 @@ void a_restore_load_with_an_older_autosave_opens_the_file() {
         Run b(dir, options(start, 0, true));
         const api::CommandReply* r = b.load(file, saved, true);
         CHECK(r != nullptr && r->result == DispatchResult::Ok && r->restored_from_autosave_at == 0);
-        CHECK(b.name() == "Saved");
+        CHECK(b.shows("Saved"));
         // Revert with nothing newer still opens the file.
         r = b.submit(api::ModelAction::DiscardAutosave, std::string());
         CHECK(r != nullptr && r->result == DispatchResult::Ok);
