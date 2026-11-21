@@ -338,6 +338,7 @@ class Adoption(FlowCase):
             fake_claude=support.FAKE, clock=self.clock, forge=self.forge,
             worktrees=support.DirWorktrees(self.tmp),
             seed_fn=lambda k: 10)
+        support.pin_ample_disk(o2)
         self.orchs.append(o2)
         return o2
 

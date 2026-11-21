@@ -173,6 +173,7 @@ class Shadow(support.DaemonCase):
             fake_claude=support.FAKE, clock=self.clock,
             forge=support.FakeForge(), worktrees=support.DirWorktrees(self.tmp),
             seed_fn=lambda k: 10, shadow_agents=path)
+        support.pin_ample_disk(o)
         self.orchs.append(o)
         self.assertTrue(o.dry_run)       # --shadow implies dry run
         for tid in ("a", "b"):
