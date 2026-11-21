@@ -366,7 +366,8 @@ std::string encode_agent_commit_reply(const AgentCommitReply& v) {
     return join({{"revision", std::to_string(v.revision)},
                  {"changes", std::to_string(v.changes)},
                  {"label", v.label},
-                 {"held", v.held ? "1" : "0"}});
+                 {"held", v.held ? "1" : "0"},
+                 {"review", v.review ? "1" : "0"}});
 }
 
 bool decode_agent_commit_reply(const std::string& text, AgentCommitReply& out, std::string& why) {
@@ -375,11 +376,18 @@ bool decode_agent_commit_reply(const std::string& text, AgentCommitReply& out, s
     Keys k(f, why);
     AgentCommitReply v;
     uint32_t held = 0;
-    if (!k.only({"revision", "changes", "label", "held"}) || !k.u64("revision", v.revision) ||
-        !k.u32("changes", v.changes) || !k.one("label", v.label) || !k.u32("held", held, 1)) {
+    uint32_t review = 0;
+    if (!k.only({"revision", "changes", "label", "held", "review"}) ||
+        !k.u64("revision", v.revision) || !k.u32("changes", v.changes) ||
+        !k.one("label", v.label) || !k.u32("held", held, 1) || !k.u32("review", review, 1)) {
+        return false;
+    }
+    if (held == 1 && review == 1) {
+        why = "a commit reply is held or awaiting review, not both";
         return false;
     }
     v.held = held == 1;
+    v.review = review == 1;
     out = std::move(v);
     return true;
 }

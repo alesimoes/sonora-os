@@ -22,6 +22,18 @@
 //   Command "agent.commit"   encode_agent_commit(). Ok: encode_agent_commit_reply(),
 //                            one Compound labelled agent_commit_label(n).
 //   Command "agent.rollback" encode_agent_session(): discards the copy.
+//   Command "agent.approve"  encode_agent_session(), the operator's: applies a
+//                            Review job's commit. Ok: encode_agent_commit_reply().
+//   Command "agent.reject"   encode_agent_session(), the operator's: discards a
+//                            Review job; the document is untouched.
+//
+// Review mode (ADR-0338 §9): agent.commit in a Review job applies nothing;
+// it answers review=1, the state goes AwaitingReview and the interface shows
+// the ADR-0045 diff. Only agent.approve applies the Compound; agent.reject
+// or agent.rollback discards it. The engine refuses approve and reject from
+// the client holding agent rights (kAgentOperatorOnly), so the agent never
+// approves itself; while awaiting review it refuses apply, measure and
+// commit (kAgentAwaitingReview). Auto mode commits at once, as one undo.
 //
 // Every refusal's text starts with one of the kAgent* words, so the server
 // can tell the model what to do next. Ops are opaque bytes: the contract
@@ -47,6 +59,8 @@ inline constexpr const char* kCommandAgentMeasure = "agent.measure";
 inline constexpr const char* kCommandAgentNote = "agent.note";
 inline constexpr const char* kCommandAgentCommit = "agent.commit";
 inline constexpr const char* kCommandAgentRollback = "agent.rollback";
+inline constexpr const char* kCommandAgentApprove = "agent.approve";
+inline constexpr const char* kCommandAgentReject = "agent.reject";
 
 // Sonora puts the per-launch token in the server's environment under this
 // name; agent.begin without it is refused, so no other local process can
@@ -62,6 +76,8 @@ inline constexpr const char* kAgentBudget = "agent: job budget spent";
 inline constexpr const char* kAgentToken = "agent: no agent rights";
 inline constexpr const char* kAgentBusy = "agent: another agent session is open";
 inline constexpr const char* kAgentNoSession = "agent: no such agent session";
+inline constexpr const char* kAgentAwaitingReview = "agent: waiting for the operator's review";
+inline constexpr const char* kAgentOperatorOnly = "agent: only the operator approves or rejects";
 inline constexpr const char* kAgentUnmeasured = "agent: measure after the last change before commit";
 
 enum class AgentMode : uint32_t { Auto = 0, Review = 1 };
@@ -76,8 +92,9 @@ enum class AgentState : uint32_t {
     Stale = 3,           // the rebase failed; the agent must re-read
     Done = 4,            // committed
     RolledBack = 5,      // discarded, nothing applied
+    AwaitingReview = 6,  // a Review job's commit waits for approve or reject
 };
-inline constexpr uint32_t kLastAgentState = static_cast<uint32_t>(AgentState::RolledBack);
+inline constexpr uint32_t kLastAgentState = static_cast<uint32_t>(AgentState::AwaitingReview);
 
 // EventKind::AgentAudit flags. Append-only.
 enum class AgentVerdict : uint32_t { Staged = 0, Refused = 1, Note = 2, Committed = 3, RolledBack = 4 };
@@ -168,9 +185,10 @@ struct AgentCommitReply {
     uint32_t changes = 0;
     std::string label;
     bool held = false;       // recording: applied when transport stops
+    bool review = false;     // Review job: applied only on agent.approve
     bool operator==(const AgentCommitReply& o) const {
         return revision == o.revision && changes == o.changes && label == o.label &&
-               held == o.held;
+               held == o.held && review == o.review;
     }
 };
 

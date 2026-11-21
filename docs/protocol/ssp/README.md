@@ -58,6 +58,13 @@ carries a one-line `reason`, kept in the audit.
    the answer starts `agent: session changed, read it again`.
 5. `agent.rollback` discards the copy.
 
+A job begun with `mode: "review"` does not apply on `agent.commit`: the
+answer says the changes await the operator's review, the operator sees
+the diff in Sonora and approves or rejects it there. Until then the agent
+may only read, diff, note or roll back (other calls answer `agent: waiting
+for the operator's review`). Approve and reject are the operator's; no ssp
+tool can call them.
+
 While Sonora records, a job cannot begin, and a commit waits until the
 transport stops.
 

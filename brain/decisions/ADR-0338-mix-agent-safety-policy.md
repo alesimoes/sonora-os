@@ -61,6 +61,14 @@ toggle.
    under the user state directory.
 9. **Auto-apply by default** (owner, 2026-11-21). One toast "Mix agent
    applied N changes - Undo". Review mode shows the ADR-0045 diff.
+   On the wire (ADR-0337, protocol 110): `agent.commit` in a Review job
+   applies nothing, answers `review=1` and puts the session in
+   `AgentState::AwaitingReview`; the operator's `agent.approve` applies the
+   one Compound (held while recording, like any commit), `agent.reject`
+   discards it and leaves the document untouched. The engine refuses both
+   from the client holding agent rights (`kAgentOperatorOnly`), and while
+   awaiting review refuses the agent's apply, measure and commit
+   (`kAgentAwaitingReview`). Auto commits at once.
 
 ## Amendments
 

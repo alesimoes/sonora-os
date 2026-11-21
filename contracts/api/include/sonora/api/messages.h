@@ -376,7 +376,8 @@ namespace sonora::api {
 //   state layout, session or window format change. A peer of another
 //   version is refused at Hello.
 // 110 (ADR-0337, the agent session; reserved by the coordinator): commands
-//   agent.begin/read/apply/diff/measure/note/commit/rollback beside the
+//   agent.begin/read/apply/diff/measure/note/commit/rollback and the
+//   operator's agent.approve/reject (Review mode) beside the
 //   capability agent.control (api/agent_control.h, limits in
 //   api/agent_policy.h, ADR-0338), and EventKind::AgentAudit (17) and
 //   AgentState (18), which a 109 decoder refuses by range. No message

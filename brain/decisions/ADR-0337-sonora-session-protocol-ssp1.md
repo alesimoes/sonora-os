@@ -24,7 +24,7 @@ encoded by `model/op_codec.h`, on a scratch copy the engine holds (the
 labelled "Mix agent applied N changes" through the same `History::apply()`
 the interface uses: no second write path. Engine wire: capability
 `agent.control`, commands `agent.begin/read/apply/diff/measure/note/
-commit/rollback`, events `AgentAudit` (17) and `AgentState` (18),
+commit/rollback` and the operator's `agent.approve/reject` (Review mode), events `AgentAudit` (17) and `AgentState` (18),
 refusal words `kAgentStale`, `kAgentRecording`, `kAgentPolicy`,
 `kAgentBudget` and four more, a per-launch token. Protocol 109 -> 110.
 Contract: `contracts/api/include/sonora/api/agent_control.h`; fake
@@ -74,7 +74,16 @@ reverses.
 6. **Events.** `AgentAudit` (not standing): session, sequence, verdict
    (Staged, Refused, Note, Committed, RolledBack), tool, reason, operation
    text. `AgentState` (standing): Idle, Running, HeldRecording, Stale,
-   Done, RolledBack, with the staged count.
+   Done, RolledBack, AwaitingReview, with the staged count. Both enums
+   are append-only; the events are new kinds a 109 decoder already
+   refuses by range.
+   **Review mode.** A job begun in Review mode does not apply on
+   `agent.commit`: the reply says `review=1` and the state is
+   `AwaitingReview`. The operator's commands `agent.approve` (apply as in
+   Commit above) and `agent.reject` (discard, document untouched) end it;
+   the engine refuses them from the client holding agent rights
+   (`kAgentOperatorOnly`) and, while awaiting review, refuses the agent's
+   apply, measure and commit (`kAgentAwaitingReview`). ADR-0338 §9.
 7. **Token.** Sonora puts a per-launch token of at least 32 bytes in the
    server's environment (`SONORA_AGENT_TOKEN`); `agent.begin` without it
    is refused `kAgentToken`. One agent session per engine (`kAgentBusy`).

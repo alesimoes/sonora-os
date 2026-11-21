@@ -548,6 +548,8 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"agent.note", CommandTarget::None, "Record the mix agent's reason", true},
         {"agent.commit", CommandTarget::None, "Apply the mix agent's changes as one undo", true},
         {"agent.rollback", CommandTarget::None, "Discard the mix agent's changes", true},
+        {"agent.approve", CommandTarget::None, "Apply the mix agent's reviewed changes", true},
+        {"agent.reject", CommandTarget::None, "Discard the mix agent's reviewed changes", true},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter

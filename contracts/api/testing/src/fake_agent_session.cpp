@@ -50,7 +50,17 @@ FakeAgentSession::FakeAgentSession(model::History& live, Config config)
     : live_(live), cfg_(std::move(config)) {}
 
 bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
+    if (r.command == kCommandAgentApprove || r.command == kCommandAgentReject) {
+        text = kAgentOperatorOnly;
+        return false;
+    }
     if (r.command == kCommandAgentBegin) return begin(r.argument, text);
+    if (awaiting_review_ &&
+        (r.command == kCommandAgentApply || r.command == kCommandAgentCommit ||
+         r.command == kCommandAgentMeasure)) {
+        text = kAgentAwaitingReview;
+        return false;
+    }
     if (r.command == kCommandAgentApply) return apply(r.argument, text);
     if (r.command == kCommandAgentCommit) return commit(r.argument, text);
     if (r.command == kCommandAgentNote) {
@@ -95,6 +105,31 @@ bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
     return false;
 }
 
+bool FakeAgentSession::operator_command(const CommandRequest& r, std::string& text) {
+    std::string session;
+    if (!decode_agent_session(r.argument, session, text) || !session_matches(session, text)) {
+        return false;
+    }
+    if (!awaiting_review_) {
+        text = std::string(kAgentNoSession) + ": nothing awaits review";
+        return false;
+    }
+    if (r.command == kCommandAgentApprove) {
+        awaiting_review_ = false;
+        return commit_now(text);
+    }
+    if (r.command == kCommandAgentReject) {
+        awaiting_review_ = false;
+        audit(AgentVerdict::RolledBack, "agent.reject", "", "");
+        set_state(AgentState::RolledBack, "");
+        close();
+        text.clear();
+        return true;
+    }
+    text = "agent: unknown command " + r.command;
+    return false;
+}
+
 bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     AgentBegin b;
     if (!decode_agent_begin(arg, b, text)) return false;
@@ -113,6 +148,8 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     open_ = true;
     ++number_;
     job_ = b.job;
+    mode_ = b.mode;
+    awaiting_review_ = false;
     base_ = live_.current();
     staged_ = base_;
     members_.clear();
@@ -219,6 +256,20 @@ bool FakeAgentSession::commit(const std::string& arg, std::string& text) {
     }
     if (!check_agent_commit(job_, measured_, text)) return false;
     summary_ = c.summary;
+    if (mode_ == AgentMode::Review) {
+        awaiting_review_ = true;
+        set_state(AgentState::AwaitingReview, summary_);
+        AgentCommitReply reply;
+        reply.changes = static_cast<uint32_t>(members_.size());
+        reply.label = agent_commit_label(reply.changes);
+        reply.review = true;
+        text = encode_agent_commit_reply(reply);
+        return true;
+    }
+    return commit_now(text);
+}
+
+bool FakeAgentSession::commit_now(std::string& text) {
     if (recording_) {
         held_ = true;
         set_state(AgentState::HeldRecording, kAgentRecording);
@@ -292,6 +343,7 @@ void FakeAgentSession::set_state(AgentState s, const std::string& text) {
 
 void FakeAgentSession::close() {
     open_ = false;
+    awaiting_review_ = false;
     members_.clear();
     diff_.clear();
     created_.clear();

@@ -39,6 +39,10 @@ public:
     // Any agent.* command. True: `text` is the reply's message. False:
     // `text` is the refusal, starting with a kAgent* word.
     bool command(const CommandRequest& r, std::string& text);
+    // The operator's agent.approve and agent.reject (the interface's
+    // client). command() refuses both with kAgentOperatorOnly, as the
+    // engine does for the client holding agent rights.
+    bool operator_command(const CommandRequest& r, std::string& text);
 
     // Transport: begin is refused while recording, and a commit asked while
     // recording is held and applied when this goes false.
@@ -54,6 +58,7 @@ private:
     bool apply(const std::string& arg, std::string& text);
     bool commit(const std::string& arg, std::string& text);
     bool finish_commit(std::string& text);
+    bool commit_now(std::string& text);
     bool session_matches(const std::string& session, std::string& text) const;
     bool check_member(const std::string& tool, const model::Operation& op,
                       const std::string& kind, std::string& why) const;
@@ -68,6 +73,8 @@ private:
     bool recording_ = false;
     bool held_ = false;
     bool measured_ = false;
+    bool awaiting_review_ = false;
+    AgentMode mode_ = AgentMode::Auto;
     uint64_t number_ = 0;
     uint64_t seq_ = 0;
     AgentJob job_ = AgentJob::General;

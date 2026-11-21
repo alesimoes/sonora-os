@@ -66,9 +66,10 @@ struct Job {
     FakeAgentSession& fake;
     std::string session;
     uint64_t base = 0;
+    AgentMode mode = AgentMode::Auto;
 
     bool begin(AgentJob job, std::string& text) {
-        AgentBegin b{kToken, "mix this session", AgentMode::Auto, job};
+        AgentBegin b{kToken, "mix this session", mode, job};
         if (!fake.command(agent_request(kCommandAgentBegin, encode_agent_begin(b)), text)) {
             return false;
         }
@@ -89,6 +90,9 @@ struct Job {
     bool commit(std::string& text) {
         AgentCommit c{session, base, "done"};
         return fake.command(agent_request(kCommandAgentCommit, encode_agent_commit(c)), text);
+    }
+    bool operator_says(const char* command, std::string& text) {
+        return fake.operator_command(agent_request(command, encode_agent_session(session)), text);
     }
 };
 
@@ -282,6 +286,65 @@ void budget_refuses_past_the_job() {
           mentions(text, kAgentBudget));
 }
 
+// ADR-0338 §9: a Review job's commit applies nothing until the operator
+// approves; the agent can neither approve itself nor keep staging.
+void review_commit_waits_for_approve() {
+    model::Id kick = 0;
+    model::History live = operator_session(kick);
+    FakeAgentSession fake(live, config());
+    Job job{fake};
+    job.mode = AgentMode::Review;
+    std::string text;
+    CHECK(job.begin(AgentJob::General, text));
+    CHECK(job.apply("bus.add", model::Operation(verb_bus(live.current().next_id)), text));
+    const std::size_t depth = live.undo_depth();
+    const uint64_t revision = live.current().revision;
+    CHECK(job.commit(text));
+    AgentCommitReply r;
+    std::string why;
+    CHECK(decode_agent_commit_reply(text, r, why) && r.review && !r.held && r.revision == 0 &&
+          r.changes == 1);
+    CHECK(fake.state() == AgentState::AwaitingReview);
+    CHECK(live.undo_depth() == depth && live.current().revision == revision);
+    CHECK(!job.simple(kCommandAgentApprove, text) && text == kAgentOperatorOnly);
+    CHECK(!job.apply("bus.add", model::Operation(verb_bus(live.current().next_id + 1)), text) &&
+          text == kAgentAwaitingReview);
+    CHECK(!job.commit(text) && text == kAgentAwaitingReview);
+    CHECK(job.simple(kCommandAgentDiff, text) && mentions(text, "diff\t"));
+    CHECK(live.undo_depth() == depth);
+    CHECK(job.operator_says(kCommandAgentApprove, text));
+    CHECK(decode_agent_commit_reply(text, r, why) && !r.review && r.changes == 1 &&
+          r.revision == live.current().revision);
+    CHECK(live.undo_depth() == depth + 1 && live.undo_label() == "Mix agent applied 1 change");
+    CHECK(fake.state() == AgentState::Done);
+    CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentNoSession));
+}
+
+void review_reject_leaves_the_document() {
+    model::Id kick = 0;
+    model::History live = operator_session(kick);
+    const model::Snapshot before = live.current();
+    FakeAgentSession fake(live, config());
+    Job job{fake};
+    job.mode = AgentMode::Review;
+    std::string text;
+    CHECK(!job.operator_says(kCommandAgentReject, text));
+    CHECK(job.begin(AgentJob::General, text));
+    CHECK(!job.operator_says(kCommandAgentReject, text) && mentions(text, "nothing awaits"));
+    CHECK(job.apply("bus.add", model::Operation(verb_bus(live.current().next_id)), text));
+    CHECK(job.commit(text) && fake.state() == AgentState::AwaitingReview);
+    CHECK(!job.simple(kCommandAgentReject, text) && text == kAgentOperatorOnly);
+    CHECK(job.operator_says(kCommandAgentReject, text));
+    CHECK(fake.state() == AgentState::RolledBack);
+    CHECK(live.undo_depth() == 1 && model::same_document(live.current(), before));
+    CHECK(!job.simple(kCommandAgentDiff, text) && text == kAgentNoSession);
+    // The next job in Auto mode commits at once again.
+    Job next{fake};
+    CHECK(next.begin(AgentJob::General, text));
+    CHECK(next.apply("bus.add", model::Operation(verb_bus(live.current().next_id)), text));
+    CHECK(next.commit(text) && fake.state() == AgentState::Done && live.undo_depth() == 2);
+}
+
 }  // namespace
 
 int main() {
@@ -291,6 +354,8 @@ int main() {
     operator_edit_rebases_or_is_stale();
     recording_holds();
     budget_refuses_past_the_job();
+    review_commit_waits_for_approve();
+    review_reject_leaves_the_document();
     if (failures != 0) return 1;
     std::puts("api_agent_fake_session: ok");
     return 0;

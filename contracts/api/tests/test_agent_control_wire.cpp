@@ -88,6 +88,12 @@ void texts_round_trip() {
     CHECK(decode_agent_commit(encode_agent_commit(c), c2, why) && c2 == c);
     AgentCommitReply cr{42, 47, agent_commit_label(47), false}, cr2;
     CHECK(decode_agent_commit_reply(encode_agent_commit_reply(cr), cr2, why) && cr2 == cr);
+    AgentCommitReply review{0, 3, agent_commit_label(3), false, true};
+    CHECK(decode_agent_commit_reply(encode_agent_commit_reply(review), cr2, why) && cr2 == review);
+    CHECK(!decode_agent_commit_reply("revision\t0\nchanges\t3\nlabel\tx\nheld\t1\nreview\t1", cr2,
+                                     why) &&
+          mentions(why, "not both"));
+    CHECK(!decode_agent_commit_reply("revision\t0\nchanges\t3\nlabel\tx\nheld\t0", cr2, why));
     std::string s;
     CHECK(decode_agent_session(encode_agent_session("agent:3"), s, why) && s == "agent:3");
     CHECK(!decode_agent_session("session\t", s, why));
@@ -111,6 +117,11 @@ void events_cross_the_wire() {
     wire::encode(st, bytes);
     CHECK(wire::decode(bytes, back, why) && back.kind == EventKind::AgentState &&
           back.flags == static_cast<uint32_t>(AgentState::HeldRecording) && back.frame == 12);
+    st = agent_state_event(3, AgentState::AwaitingReview, 12, "two returns");
+    wire::encode(st, bytes);
+    CHECK(wire::decode(bytes, back, why) &&
+          back.flags == static_cast<uint32_t>(AgentState::AwaitingReview));
+    CHECK(static_cast<uint32_t>(AgentState::AwaitingReview) == 6);
     st.flags = kLastAgentState + 1;
     wire::encode(st, bytes);
     CHECK(!wire::decode(bytes, back, why));
