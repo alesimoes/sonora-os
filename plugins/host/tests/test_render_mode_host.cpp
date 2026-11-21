@@ -161,7 +161,7 @@ int case_slow() {
 // heard from block N + 1, on every run, whatever work() costs (2 ms here).
 int case_worker() {
     RenderHost host(g_host, bundles());
-    if (!ready(host, {{{kWorker}}})) return 1;
+    if (!ready(host, {{{kWorker, 1, 1.f}}})) return 1;
     float in[kBlock], out[kBlock];
     std::fill(in, in + kBlock, 1.f);
     bool warm = true;
@@ -182,7 +182,7 @@ int case_worker() {
 // waiting side's limit ends it and the region names the instance.
 int case_hang() {
     RenderHost host(g_host, bundles());
-    if (!ready(host, {{{kSleep}, {kWorker}}})) return 1;
+    if (!ready(host, {{{kSleep}, {kWorker, 1, 1.f}}})) return 1;
     float in[kBlock], out[kBlock];
     ramp(0, in);
     check(host.render(in, out, kBlockLimitNs) == Outcome::Done, "a block before the hang completes");
