@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "sonora/platform/process.h"
+#include "sonora/plugin_client/host_supervisor.h"
 #include "sonora/render_host_process.h"
 
 #include <algorithm>

@@ -17,6 +17,8 @@
 #include <string>
 #include <vector>
 
+#include "sonora/platform/process.h"
+#include "sonora/plugin_client/host_supervisor.h"
 #include "sonora/render_host.h"
 
 namespace sonora::render_test {

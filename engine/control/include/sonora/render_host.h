@@ -18,9 +18,15 @@
 #include <string>
 
 #include "sonora/plugin/protocol.h"
-#include "sonora/plugin_client/host_supervisor.h"
 
 namespace sonora {
+
+// Forward-declared: host_supervisor.h holds unique_ptrs to the platform's
+// ChildProcess, which only TUs that also see sonora/platform/process.h can
+// instantiate; the bounce headers include this one widely.
+namespace plugin_client {
+struct ChainSpec;
+}  // namespace plugin_client
 
 class RenderHost {
 public:
