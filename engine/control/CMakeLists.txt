@@ -96,6 +96,10 @@ add_library(sonora_control STATIC
   src/mix_assist_plan.cpp
   src/mix_assist_service.cpp
   src/mix_assist_commands.cpp
+  src/agent_session.cpp
+  src/agent_session_stage.cpp
+  src/agent_files.cpp
+  src/agent_commands.cpp
   src/feature_extract.cpp
   src/space_measure.cpp
   src/server_client.cpp
@@ -691,3 +695,13 @@ add_test(NAME device_set_host COMMAND test_device_set_host)
 add_executable(test_device_set_runtime tests/test_device_set_runtime.cpp)
 target_link_libraries(test_device_set_runtime PRIVATE sonora_control sonora_backend_fake_devices)
 add_test(NAME device_set_runtime COMMAND test_device_set_runtime)
+
+# The mix agent's engine session (ADR-0337, ADR-0338, ADR-0341): the
+# operator-only gate, the profile grant, one undo per job, the recording
+# hold; the agent's trash and take-source guard.
+add_executable(test_agent_session tests/test_agent_session.cpp)
+target_link_libraries(test_agent_session PRIVATE sonora_control)
+add_test(NAME agent_session COMMAND test_agent_session)
+add_executable(test_agent_files tests/test_agent_files.cpp)
+target_link_libraries(test_agent_files PRIVATE sonora_control)
+add_test(NAME agent_files COMMAND test_agent_files)

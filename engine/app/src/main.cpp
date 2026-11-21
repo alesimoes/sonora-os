@@ -24,6 +24,7 @@
 
 #include <unistd.h>
 
+#include "sonora/api/agent_control.h"
 #include "sonora/active_folder.h"
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/state_block.h"
@@ -554,6 +555,13 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     sonora::EngineControlServer::Options control;
     // session-format.md, "Autosave": every 60 s while there are edits.
     control.autosave_period_ms = 60000;
+    // ADR-0341 section 1: whoever launches the engine and the agent's tool
+    // server issues the per-launch token and says, beside it, whether it
+    // grants the Full profile. The wire never carries a grant.
+    if (const char* token = std::getenv(sonora::api::kAgentTokenEnv)) control.agent.token = token;
+    if (const char* grant = std::getenv("SONORA_AGENT_GRANT")) {
+        control.agent.full = std::string(grant) == "full";
+    }
     bool plugin_cache_given = false;
     bool plugin_block_list_given = false;
     bool latency_file_given = false;

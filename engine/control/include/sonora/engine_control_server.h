@@ -72,6 +72,7 @@
 #include <thread>
 #include <vector>
 
+#include "sonora/agent_session.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/missing_media.h"
 #include "sonora/api/render.h"
@@ -317,6 +318,9 @@ public:
         // Combine to Stereo / Split to Mono (ADR-0279). Null: the model's
         // planner (model::ModelStereoPlanner).
         std::shared_ptr<const model::StereoPlanner> stereo_planner;
+        // The mix agent's per-launch token and whether it grants the Full
+        // profile (ADR-0341 section 1). No token: no agent.control.
+        AgentGrant agent;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -827,6 +831,24 @@ private:
     bool undo_mix_assist(model::ReplicationUpdate& u, bool& ok, std::string& why);
     std::unique_ptr<MixAnalysisRunner> mix_analysis_;
     std::unique_ptr<MixAssistService> mix_assist_;
+    // The mix agent's session (agent_commands.cpp, ADR-0337/0338/0341).
+    // Its edits and commands go through handle() as the pseudo client
+    // kAgentClient, whose reply is captured into agent_reply_ instead of
+    // sent, so they meet every check an interface's meet.
+    void install_agent_commands();
+    bool take_agent(ClientId from, const api::CommandRequest& r);
+    bool agent_handle(const std::string& request, std::string& message);
+    bool agent_run(const std::string& id, const std::string& argument, std::string& message);
+    bool agent_save(const std::string& id, const std::string& argument, std::string& message);
+    static constexpr ClientId kAgentClient = 0;
+    struct AgentReply {
+        bool active = false;
+        bool got = false;
+        DispatchResult result = DispatchResult::Ok;
+        std::string message;
+    } agent_reply_;
+    std::unique_ptr<AgentHost> agent_link_;
+    std::unique_ptr<AgentSession> agent_;
     // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
     // Options::switch_rate is given.
     void install_rate_commands();
