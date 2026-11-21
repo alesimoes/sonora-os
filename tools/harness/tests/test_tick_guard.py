@@ -103,13 +103,24 @@ class Daemon(support.DaemonCase):
         o.store.add_task("a", "daw", "rt-engineer", files=["a/**"])
         o.store.add_task("b", "daw", "rt-engineer", files=["b/**"])
         real = o._on_result
+        bad = []
 
+        # Only a's first result is bad. A result that stays bad leaves "a"
+        # unfinished, so it is relaunched every tick and raises a new
+        # step_error per run: how many exist when "b" reaches qa is a race
+        # between two fake processes, not something to assert on.
         def on_result(r, data, now):
-            if r["task_id"] == "a":
+            if r["task_id"] == "a" and not bad:
+                bad.append(r["id"])
                 raise AttributeError("'str' object has no attribute 'get'")
             return real(r, data, now)
         o._on_result = on_result
-        self.assertTrue(self.pump(o, lambda: state(o, "b") == "qa"))
+        # Wait on events, which only grow: the tasks keep moving past qa
+        # between two checks, so a state test can miss its moment.
+        self.assertTrue(self.pump(o, lambda: any(
+            "->qa" in e["detail"] for e in o.store.events("b", "state"))))
+        self.assertTrue(self.pump(o, lambda: any(
+            "->qa" in e["detail"] for e in o.store.events("a", "state"))))
         self.assertEqual(len(o.store.events("a", "step_error")), 1)
         self.assertEqual(o.store.events(None, "tick_error"), [])
         self.assertTrue(os.path.exists(o._p("status.json")))
