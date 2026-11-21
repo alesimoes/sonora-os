@@ -49,7 +49,7 @@ const char* const kKnown[] = {"$schema", "$id", "title", "description", "type", 
                               "required", "additionalProperties", "enum", "const", "minimum",
                               "maximum", "minLength", "maxLength", "items", "minItems",
                               "maxItems", "x-ssp-kind", "x-ssp-op", "x-ssp-limit",
-                              "x-ssp-command", "x-ssp-effects",
+                              "x-ssp-command", "x-ssp-effects", "x-ssp-runs",
                               "annotations"};
 
 // A keyword this checker would ignore would pass anything: refuse it.
@@ -166,6 +166,12 @@ void check_ops(const std::string& tool, const Value& schema) {
         CHECK(cmd == nullptr || cmd->text() == tool);
         return;
     }
+    if (kind->text() == "file") {
+        // A session, file or bounce tool (slice T3f): the one command it
+        // runs is named, so its destructiveness is the id's, as for "command".
+        CHECK(ops == nullptr && schema.find("x-ssp-runs") != nullptr);
+        return;
+    }
     if (kind->text() != "write") {
         CHECK(ops == nullptr);
         return;
@@ -174,7 +180,11 @@ void check_ops(const std::string& tool, const Value& schema) {
     if (ops == nullptr) return;
     for (const Value& op : ops->items()) {
         std::string why;
-        if (!check_agent_op(AgentProfile::Careful, op.text(), tool, why)) {
+        // ADR-0341: a write the Careful allow-list refuses is a Full-profile
+        // tool (session.relink, session.settings); never one no profile runs.
+        std::string careful_why;
+        if (!check_agent_op(AgentProfile::Careful, op.text(), tool, careful_why) &&
+            !check_agent_op(AgentProfile::Full, op.text(), tool, why)) {
             std::fprintf(stderr, "%s: %s\n", tool.c_str(), why.c_str());
             ++failures;
         }
@@ -231,6 +241,11 @@ void check_annotations(const std::string& tool, const Value& schema) {
         // The id decides, as agent.command's check does (ADR-0341 section 5).
         const Value* cmd = schema.find("x-ssp-command");
         CHECK(cmd != nullptr && destructive == agent_command_destructive(cmd->text()));
+        return;
+    }
+    if (kind->text() == "file") {
+        const Value* runs = schema.find("x-ssp-runs");
+        CHECK(runs != nullptr && destructive == agent_command_destructive(runs->text()));
         return;
     }
     const bool removal = tool.size() > 7 && tool.compare(tool.size() - 7, 7, ".remove") == 0;

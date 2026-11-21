@@ -16,8 +16,14 @@ target_link_libraries(sonora_agent_tools_core PUBLIC sonora_json sonora_api)
 add_library(sonora_agent_tools_socket STATIC bridge/socket_engine_link.cpp)
 target_link_libraries(sonora_agent_tools_socket PUBLIC sonora_agent_tools_core PRIVATE sonora_platform)
 
+# Slice T3f: session, file, import and bounce tools. Their edits are op_codec
+# bytes, so this library, unlike the core, needs the model.
+add_library(sonora_agent_tools_write STATIC ssp/write_session.cpp)
+target_link_libraries(sonora_agent_tools_write PUBLIC sonora_agent_tools_core sonora_model)
+
 add_executable(sonora-agent-tools main.cpp)
-target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_agent_tools_socket)
+target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_agent_tools_socket
+                      sonora_agent_tools_write)
 
 set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
@@ -34,6 +40,11 @@ target_link_libraries(agent_conformance_test PRIVATE sonora_agent_tools_core son
                       sonora_model)
 target_compile_definitions(agent_conformance_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_conformance COMMAND agent_conformance_test)
+
+add_executable(agent_write_session_test tests/test_write_session.cpp)
+target_link_libraries(agent_write_session_test PRIVATE sonora_agent_tools_write sonora_api_fake)
+target_compile_definitions(agent_write_session_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_write_session COMMAND agent_write_session_test)
 
 # The control-socket client against a listener in the test: hello, version
 # gate, request and reply by sequence.

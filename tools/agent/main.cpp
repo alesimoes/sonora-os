@@ -34,6 +34,7 @@
 #include "ssp/about_provider.h"
 #include "ssp/schema_catalog.h"
 #include "ssp/session_provider.h"
+#include "ssp/write_session.h"
 
 namespace {
 
@@ -129,7 +130,8 @@ int main(int argc, char** argv) {
     ssp::AboutProvider about;
     ssp::SessionProvider session_tools(catalog, session, opts.mode);
     ssp::CommandProvider command_tools(catalog, session);
-    ssp::Registry registry({&about, &session_tools, &command_tools}, gate);
+    ssp::SessionWriteProvider write_session_tools(catalog, session);
+    ssp::Registry registry({&about, &session_tools, &command_tools, &write_session_tools}, gate);
     if (!registry.valid(why)) {
         std::cerr << "sonora-agent-tools: " << why << '\n';
         return 2;

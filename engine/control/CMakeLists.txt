@@ -100,6 +100,7 @@ add_library(sonora_control STATIC
   src/agent_session_stage.cpp
   src/agent_files.cpp
   src/agent_commands.cpp
+  src/agent_import.cpp
   src/feature_extract.cpp
   src/space_measure.cpp
   src/server_client.cpp
@@ -115,7 +116,7 @@ target_include_directories(sonora_control PUBLIC include)
 # reached only through engine/core's PluginChainRunner. common/json reads
 # the probes' answers. common/session_files is what the saver thread writes
 # a session folder with (ADR-0015 update of 2026-10-25).
-target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
+target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform sonora_audiofile
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
   sonora_editor_service_hosted sonora_sync sonora_clock_domain
   PRIVATE sonora_json)
@@ -705,3 +706,7 @@ add_test(NAME agent_session COMMAND test_agent_session)
 add_executable(test_agent_files tests/test_agent_files.cpp)
 target_link_libraries(test_agent_files PRIVATE sonora_control)
 add_test(NAME agent_files COMMAND test_agent_files)
+# T3f: the agent's import converts into a free name and applies one edit.
+add_executable(test_agent_import tests/test_agent_import.cpp)
+target_link_libraries(test_agent_import PRIVATE sonora_control)
+add_test(NAME agent_import COMMAND test_agent_import)

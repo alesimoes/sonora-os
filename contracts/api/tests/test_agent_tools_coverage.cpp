@@ -163,10 +163,6 @@ constexpr Pending kPending[] = {
     {"SetInsertState", "T3c"},
     {"SetMonitorBus", "T3c"},
     {"RouteToHardware", "T3c"},
-    {"SetSettings", "T3f"},
-    {"RelinkSource", "T3f"},
-    {"ModelAction::Load", "T3f"},
-    {"ModelAction::DiscardAutosave", "T3f"},
 };
 
 bool load(const fs::path& p, Value& out) {

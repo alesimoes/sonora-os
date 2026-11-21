@@ -1,0 +1,8 @@
+{
+  "mode": "offline",
+  "file": "wav",
+  "format": "int24",
+  "normalise_lufs": -14,
+  "name": "Mix v2",
+  "reason": "deliver the mix"
+}
