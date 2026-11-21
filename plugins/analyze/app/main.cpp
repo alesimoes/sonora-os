@@ -22,6 +22,8 @@
 //                  (app/cmd_master.cpp, or a stub: exit 1; ADR-0318)
 //   sonora-analyze vocalglue seat|harmony ...
 //                  (app/cmd_vocalglue.cpp, or a stub: exit 1; ADR-0312/0313)
+//   sonora-analyze tonematch-drum <ref.wav> --class kick|snare --region S:E --track owner.wav --session DIR ...
+//                  (app/cmd_tonematch_drum.cpp, or a stub: exit 1; ADR-0325)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -88,7 +90,9 @@ int usage() {
                "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n"
                "       sonora-analyze tonematch-neural <ref.wav> --region S:E --di di.wav --session DIR ...\n"
                "       sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N] ...\n"
-               "       sonora-analyze vocalglue seat|harmony ...\n",
+               "       sonora-analyze vocalglue seat|harmony ...\n"
+               "       sonora-analyze tonematch-drum <ref.wav> --class kick|snare --region S:E --track owner.wav "
+               "--session DIR ...\n",
                stderr);
     return 2;
 }
@@ -238,6 +242,7 @@ const Command kCommands[] = {
     {"tonematch-neural", sonora::analyze::app::run_tonematch_neural_command},
     {"master", sonora::analyze::app::run_master_command},
     {"vocalglue", sonora::analyze::app::run_vocalglue_command},
+    {"tonematch-drum", sonora::analyze::app::run_tonematch_drum_command},
 };
 
 }  // namespace

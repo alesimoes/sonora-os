@@ -186,12 +186,16 @@ const char* fit_phase_name(FitPhase p) noexcept {
     case FitPhase::WarmStart: return "warm_start";
     case FitPhase::Fitting: return "fitting";
     case FitPhase::Verifying: return "verifying";
+    case FitPhase::Shape: return "shape";
+    case FitPhase::Timbre: return "timbre";
+    case FitPhase::Voice: return "voice";
     }
     return "baseline";
 }
 
 bool parse_fit_phase(std::string_view s, FitPhase& out) noexcept {
-    for (FitPhase p : {FitPhase::Baseline, FitPhase::WarmStart, FitPhase::Fitting, FitPhase::Verifying})
+    for (FitPhase p : {FitPhase::Baseline, FitPhase::WarmStart, FitPhase::Fitting, FitPhase::Verifying,
+                       FitPhase::Shape, FitPhase::Timbre, FitPhase::Voice})
         if (s == fit_phase_name(p)) {
             out = p;
             return true;

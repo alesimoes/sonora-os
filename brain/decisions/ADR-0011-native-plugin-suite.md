@@ -1419,3 +1419,12 @@ Owner: "the default latency of every plugin should be 0, no latency."
    aliases more than eco on hot material (figures in
    `native_default_latency`'s output), so their -90 dBc bars are held at
    eco, standard and high, and off is reported, not barred.
+
+## Amendment 4, 2026-11-20: real-time neural DSP for the drum Timbre stage
+
+[ADR-0327](ADR-0327-realtime-neural-drum-timbre.md) amends the §4.2 row
+"Real time, fixed-architecture neural DSP": it now covers the amp captures,
+the Tone Match `.nam` models (ADR-0323) and the Tone Match Drum Timbre stage,
+under the same §4.3 rules and class E. The drum Voice is a fixed trigger and
+buffer player, not a network, and stays inert until the owner's veto window
+closes.
