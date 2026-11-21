@@ -295,7 +295,7 @@ Item {
 }
 )").arg(owned ? QStringLiteral("false") : QStringLiteral("true"),
             owned ? QStringLiteral("true") : QStringLiteral("false"), line)
-                     .toUtf8(), QUrl());
+                     .toUtf8(), QUrl(QStringLiteral("qrc:/sonora/qml/BounceLoudnessStub.qml")));
     QObject* o = comp.create();
     if (o == nullptr) std::fprintf(stderr, "%s\n", qPrintable(comp.errorString()));
     return o;

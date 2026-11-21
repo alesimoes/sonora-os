@@ -784,7 +784,7 @@ Rectangle {
                     { label: "Replace plugin", act: "replace", show: true },
                     { label: "Tone Match...", act: "tonematch", show: slotMenu.track < mix.session.trackCount },
                     { label: "Master Assistant...", act: "master",
-                      show: slotMenu.track === mix.inserts.strips.length - 1 },
+                      show: !!mix.inserts && slotMenu.track === mix.inserts.strips.length - 1 },
                     { label: "Remove", act: "remove", show: true }
                 ]
                 SButton {
