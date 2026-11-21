@@ -69,9 +69,12 @@ public:
     // mono tonematch render and the stereo Master Assistant render (eq,
     // multiband, imager, mastering). `channels` is one vector per channel,
     // all of one length, rendered in place at `rate`; latency is compensated
-    // as in render(). `tap` may be null.
+    // as in render(). `tap` may be null. `key`, when given, is the side-chain
+    // every stage receives (Vocal Glue's ducking compressor, keyed by the
+    // vocal); null: no side-chain.
     bool render_planar(const ChainProposal& chain, std::vector<std::vector<float>>& channels, double rate,
-                       std::string& error, Tap* tap = nullptr);
+                       std::string& error, Tap* tap = nullptr,
+                       const std::vector<std::vector<float>>* key = nullptr);
 
     // How many times a stage had to be prepared (a test reads it to see the
     // reuse working).
@@ -81,7 +84,8 @@ private:
     struct Stage;
     bool configure(Stage& st, const ProposalStep& step, double rate, std::uint32_t channels, std::string& error);
     bool load_resource(Stage& st, const ProposalStep& step, std::string& error);
-    bool run(Stage& st, std::vector<std::vector<float>>& signal, std::string& error);
+    bool run(Stage& st, std::vector<std::vector<float>>& signal, const std::vector<std::vector<float>>* key,
+             std::string& error);
 
     RenderResolvers resolvers_;
     std::vector<std::unique_ptr<Stage>> stages_;

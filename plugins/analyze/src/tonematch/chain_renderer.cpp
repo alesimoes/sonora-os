@@ -8,11 +8,16 @@
 #include "sonora/ampcab/nam_file.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/cab.h"
+#include "sonora/native/compressor.h"
+#include "sonora/native/deesser.h"
+#include "sonora/native/delay.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/imager.h"
 #include "sonora/native/mastering.h"
 #include "sonora/native/multiband.h"
+#include "sonora/native/reverb.h"
 #include "sonora/native/saturator.h"
+#include "sonora/native/vocal_balance.h"
 #include "sonora/wav_reader.h"
 
 namespace sonora::analyze::tonematch {
@@ -122,7 +127,8 @@ bool NativeChainRenderer::configure(Stage& st, const ProposalStep& step, double 
     return true;
 }
 
-bool NativeChainRenderer::run(Stage& st, std::vector<std::vector<float>>& signal, std::string& error) {
+bool NativeChainRenderer::run(Stage& st, std::vector<std::vector<float>>& signal,
+                              const std::vector<std::vector<float>>* key, std::string& error) {
     const std::size_t n = signal[0].size();
     const std::size_t lat = st.proc->latency();
     const std::uint32_t nch = static_cast<std::uint32_t>(signal.size());
@@ -130,6 +136,15 @@ bool NativeChainRenderer::run(Stage& st, std::vector<std::vector<float>>& signal
     std::vector<std::vector<float>> in(nch, std::vector<float>(n + lat, 0.0f));
     std::vector<std::vector<float>> out(nch, std::vector<float>(n + lat, 0.0f));
     for (std::uint32_t c = 0; c < nch; ++c) std::copy(signal[c].begin(), signal[c].end(), in[c].begin());
+    // The key (ducking's side-chain) is padded like the input, so both stay aligned.
+    std::vector<std::vector<float>> kin;
+    std::vector<const float*> kp;
+    if (key && !key->empty()) {
+        kin.assign(key->size(), std::vector<float>(n + lat, 0.0f));
+        for (std::size_t c = 0; c < key->size(); ++c)
+            std::copy((*key)[c].begin(), (*key)[c].begin() + static_cast<std::ptrdiff_t>(std::min(n, (*key)[c].size())), kin[c].begin());
+        kp.resize(kin.size());
+    }
     std::vector<const float*> ip(nch);
     std::vector<float*> op(nch);
     for (std::size_t off = 0; off < n + lat; off += kRenderBlock) {
@@ -138,7 +153,9 @@ bool NativeChainRenderer::run(Stage& st, std::vector<std::vector<float>>& signal
             ip[c] = in[c].data() + off;
             op[c] = out[c].data() + off;
         }
-        const native::AudioBuffers io{ip.data(), op.data(), nullptr, nch, 0, frames};
+        for (std::size_t c = 0; c < kin.size(); ++c) kp[c] = kin[c].data() + off;
+        const native::AudioBuffers io{ip.data(), op.data(), kp.empty() ? nullptr : kp.data(), nch,
+                                      static_cast<std::uint32_t>(kp.size()), frames};
         st.proc->process(io, nullptr, 0, native::Transport{});
     }
     for (std::uint32_t c = 0; c < nch; ++c) {
@@ -170,6 +187,12 @@ namespace {
 std::unique_ptr<native::Processor> make_processor(const std::string& plugin, native::Cab*& cab, native::Amp*& amp) {
     if (plugin == "eq") return native::make_eq();
     if (plugin == "saturator") return native::make_saturator();
+    // Vocal Glue's chain (ADR-0312 §3): the same natives the host runs.
+    if (plugin == "compressor") return native::make_compressor();
+    if (plugin == "deesser") return native::make_deesser();
+    if (plugin == "vocal_balance") return native::make_vocal_balance();
+    if (plugin == "reverb") return native::make_reverb();
+    if (plugin == "delay") return native::make_delay();
     if (plugin == "multiband") return native::make_multiband();
     if (plugin == "imager") return native::make_imager();
     if (plugin == "mastering") return native::make_mastering();
@@ -189,7 +212,8 @@ std::unique_ptr<native::Processor> make_processor(const std::string& plugin, nat
 }  // namespace
 
 bool NativeChainRenderer::render_planar(const ChainProposal& chain, std::vector<std::vector<float>>& channels,
-                                        double rate, std::string& error, Tap* tap) {
+                                        double rate, std::string& error, Tap* tap,
+                                        const std::vector<std::vector<float>>* key) {
     if (channels.empty() || channels[0].empty()) {
         error = "tonematch: empty audio";
         return false;
@@ -226,7 +250,7 @@ bool NativeChainRenderer::render_planar(const ChainProposal& chain, std::vector<
             tap->signal = channels;
             tap->taken = true;
         }
-        if (!configure(st, step, rate, nch, error) || !run(st, channels, error)) return false;
+        if (!configure(st, step, rate, nch, error) || !run(st, channels, key, error)) return false;
         ++pos;
     }
     stages_.resize(pos);

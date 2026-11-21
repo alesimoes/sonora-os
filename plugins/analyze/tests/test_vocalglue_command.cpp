@@ -89,7 +89,7 @@ int main() {
     check(run({"harmony", "--vocal", vocal, "--mix", mix, "--spec", spec}) == 2, "harmony without --out-dir is usage");
     check(run({"harmony", "--vocal", vocal, "--mix", mix, "--detect-key", "--spec", spec}) == 2, "--detect-key takes no spec");
     check(run({"harmony", "--vocal", vocal, "--mix", mix, "--bogus", "1"}) == 2, "an unknown option is usage");
-    check(run({"seat"}) == 1, "seat is not implemented yet and says so");
+    check(run({"seat"}) == 2, "seat without --session and --track is usage (it runs in test_vocalglue_seat_session)");
 
     // Failures with a message, nothing written.
     check(run({"harmony", "--vocal", dir + "/none.wav", "--mix", mix, "--detect-key"}) == 1, "a missing vocal fails");
