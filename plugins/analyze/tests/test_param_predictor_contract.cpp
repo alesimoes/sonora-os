@@ -34,9 +34,12 @@ constexpr double kTrueDrive = 22.0;
 SearchRequest known_answer_request() {
     SearchRequest req;
     req.profile = guitar_profile();
-    req.seed = saturator_only_seed(6.0);
+    req.seed = saturator_only_seed(0.0);
     req.budget = kSearchBudgetQuick;
-    for (int i = 0; i < 4800; ++i) req.di.samples.push_back(float(0.5 * std::sin(0.05 * i)));
+    // Decaying plucks: their crest falls steadily with drive, so the drive
+    // is findable from the crest alone (a steady sine's crest barely moves).
+    for (int i = 0; i < 4800; ++i)
+        req.di.samples.push_back(float(0.5 * std::exp(-double(i % 1200) / 150.0) * std::sin(0.05 * i)));
     FakeChainRenderer renderer;
     FakeFeatureExtractor extractor;
     MonoBuffer out;
