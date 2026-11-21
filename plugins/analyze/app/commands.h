@@ -38,5 +38,9 @@ int run_master_command(const std::vector<std::string>& args, const std::atomic<b
 int run_vocalglue_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Fit Tone Match Drum (Shape, Timbre, Voice) to a kick or snare reference (ADR-0325, ADR-0326); `tonematch-drum`.
 int run_tonematch_drum_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Offline source separation, a model or the classical fallback (ADR-0328); `separate`.
+int run_separate_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Model manifest audit: `models --licences` (ADR-0328).
+int run_models_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app

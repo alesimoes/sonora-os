@@ -1,0 +1,3 @@
+# ai.neural_models G2 (ADR-0328): the classical separation fallback in
+# `sonora-analyze separate` is common/stems HPSS.
+plugins/analyze -> common/stems
