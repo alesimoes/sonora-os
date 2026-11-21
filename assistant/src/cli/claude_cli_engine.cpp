@@ -15,6 +15,8 @@ struct ThreadJobRunner::Worker {
     std::atomic<bool> done{false};
 };
 
+ThreadJobRunner::ThreadJobRunner() = default;
+
 ThreadJobRunner::~ThreadJobRunner() {
     std::vector<std::unique_ptr<Worker>> workers;
     {

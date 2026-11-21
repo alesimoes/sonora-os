@@ -38,7 +38,7 @@ public:
 // on the next post). Requests are rare and long; a pool buys nothing.
 class ThreadJobRunner final : public JobRunner {
 public:
-    ThreadJobRunner() = default;
+    ThreadJobRunner();
     ThreadJobRunner(const ThreadJobRunner&) = delete;
     ThreadJobRunner& operator=(const ThreadJobRunner&) = delete;
     ~ThreadJobRunner() override;
