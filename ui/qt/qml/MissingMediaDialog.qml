@@ -15,13 +15,15 @@ import Sonora
 Item {
     id: dlg
     required property QtObject model
-    readonly property bool picking: model.locating > 0
+    readonly property bool picking: model !== null && model.locating > 0
     objectName: "missingMediaDialog"
     anchors.fill: parent
-    visible: model.listOpen
+    // A null model (the engine's list is gone) must not leave an empty,
+    // clickable overlay over the whole window: hidden, never a default-visible item.
+    visible: model !== null && model.listOpen
     onVisibleChanged: if (visible) list.forceActiveFocus()
 
-    MouseArea { anchors.fill: parent; onClicked: dlg.model.listOpen = false }
+    MouseArea { anchors.fill: parent; onClicked: if (dlg.model) dlg.model.listOpen = false }
 
     Rectangle {
         id: box
@@ -48,7 +50,7 @@ Item {
                 width: parent.width
                 visible: text.length > 0
                 wrapMode: Text.Wrap
-                text: dlg.model.refusal
+                text: dlg.model ? dlg.model.refusal : ""
                 color: Theme.alarm
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
             }
@@ -56,7 +58,7 @@ Item {
                 width: parent.width
                 visible: !dlg.picking
                 wrapMode: Text.Wrap
-                text: dlg.model.count === 0 ? "Nothing is missing."
+                text: !dlg.model || dlg.model.count === 0 ? "Nothing is missing."
                       : "These files cannot be opened. Their clips play silence; everything else plays as edited."
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
@@ -70,7 +72,7 @@ Item {
                 visible: !dlg.picking
                 clip: true
                 spacing: Theme.space1
-                model: dlg.model.entries
+                model: dlg.model ? dlg.model.entries : []
                 currentIndex: 0
                 keyNavigationEnabled: true
                 Keys.onReturnPressed: if (currentItem) dlg.model.beginLocate(currentItem.entry.sourceId)
@@ -132,7 +134,7 @@ Item {
                     width: parent.width - 60
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideMiddle
-                    text: dlg.model.browseFolder
+                    text: dlg.model ? dlg.model.browseFolder : ""
                     color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
@@ -144,7 +146,7 @@ Item {
                 height: 230
                 visible: dlg.picking
                 clip: true
-                model: dlg.model.browseEntries
+                model: dlg.model ? dlg.model.browseEntries : []
                 currentIndex: 0
                 keyNavigationEnabled: true
                 onVisibleChanged: if (visible) forceActiveFocus()
@@ -178,16 +180,16 @@ Item {
                 spacing: Theme.space2
                 SButton {
                     objectName: "missingUndoLocate"
-                    visible: dlg.model.canUndoLocate && !dlg.picking
-                    text: dlg.model.undoText
+                    visible: dlg.model !== null && dlg.model.canUndoLocate && !dlg.picking
+                    text: dlg.model ? dlg.model.undoText : ""
                     implicitHeight: 24
-                    onClicked: dlg.model.undoLocate()
+                    onClicked: if (dlg.model) dlg.model.undoLocate()
                 }
                 SButton {
                     objectName: "missingClose"
                     text: dlg.picking ? "Back" : "Close"
                     implicitHeight: 24
-                    onClicked: dlg.picking ? dlg.model.cancelLocate() : dlg.model.listOpen = false
+                    onClicked: { if (!dlg.model) return; if (dlg.picking) dlg.model.cancelLocate(); else dlg.model.listOpen = false }
                 }
             }
         }
