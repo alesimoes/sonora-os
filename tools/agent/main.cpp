@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// sonora-agent-tools: the ssp/1 tool server (ai.agent_protocol §3.3).
+// Talks MCP on stdin/stdout, logs on stderr, opens no network socket (only
+// the engine's local control socket) and exits on stdin EOF.
+//
+//   sonora-agent-tools --schemas DIR [--jsonl] [--mode auto|review]
+//                      [--profile full|careful] [--endpoint PATH]
+//
+// The per-launch token comes from SONORA_AGENT_TOKEN, never from the
+// command line (visible to every local process) and never in a log.
+// --profile full asks the engine for Full; the engine grants it only when
+// its launch configuration says so, otherwise the job runs careful.
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+#include "bridge/agent_session.h"
+#include "bridge/engine_gate.h"
+#include "bridge/socket_engine_link.h"
+#include "mcp/server.h"
+#include "policy/session_policy.h"
+#include "ssp/about_provider.h"
+#include "ssp/schema_catalog.h"
+#include "ssp/session_provider.h"
+
+namespace {
+
+using namespace sonora::agent;
+
+struct Options {
+    mcp::Framing framing = mcp::Framing::Mcp;
+    sonora::api::AgentMode mode = sonora::api::AgentMode::Auto;
+    bool want_full = true;
+    std::string schemas;
+    std::string endpoint;
+};
+
+bool parse_args(int argc, char** argv, Options& o) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        const bool has_value = i + 1 < argc;
+        if (a == "--jsonl") {
+            o.framing = mcp::Framing::Jsonl;
+        } else if (a == "--mode" && has_value) {
+            const std::string m = argv[++i];
+            if (m == "auto") o.mode = sonora::api::AgentMode::Auto;
+            else if (m == "review") o.mode = sonora::api::AgentMode::Review;
+            else return false;
+        } else if (a == "--profile" && has_value) {
+            const std::string p = argv[++i];
+            if (p == "full") o.want_full = true;
+            else if (p == "careful") o.want_full = false;
+            else return false;
+        } else if (a == "--schemas" && has_value) {
+            o.schemas = argv[++i];
+        } else if (a == "--endpoint" && has_value) {
+            o.endpoint = argv[++i];
+        } else {
+            return false;
+        }
+    }
+    return !o.schemas.empty();
+}
+
+std::string token_from_env() {
+    const char* t = std::getenv(sonora::api::kAgentTokenEnv);
+    return t ? std::string(t) : std::string();
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    Options opts;
+    if (!parse_args(argc, argv, opts)) {
+        std::cerr << "usage: sonora-agent-tools --schemas DIR [--jsonl] [--mode auto|review]"
+                     " [--profile full|careful] [--endpoint PATH]\n";
+        return 2;
+    }
+    std::ios::sync_with_stdio(false);
+
+    ssp::SchemaCatalog catalog;
+    std::string why;
+    if (!catalog.load(opts.schemas, why)) {
+        std::cerr << "sonora-agent-tools: " << why << '\n';
+        return 2;
+    }
+
+    const policy::SteadyClock clock;
+    policy::SessionPolicy session_policy(clock);
+    bridge::SocketEngineLink::Options link_opts;
+    link_opts.endpoint = opts.endpoint;
+    bridge::SocketEngineLink engine(link_opts);
+    bridge::EngineGate gate(engine, session_policy);
+    bridge::AgentSession session(engine, token_from_env(), opts.want_full, session_policy);
+
+    ssp::AboutProvider about;
+    ssp::SessionProvider session_tools(catalog, session, opts.mode);
+    ssp::CommandProvider command_tools(catalog, session);
+    ssp::Registry registry({&about, &session_tools, &command_tools}, gate);
+    if (!registry.valid(why)) {
+        std::cerr << "sonora-agent-tools: " << why << '\n';
+        return 2;
+    }
+    mcp::Server server(registry, opts.framing);
+    return server.run(std::cin, std::cout, std::cerr);
+}
