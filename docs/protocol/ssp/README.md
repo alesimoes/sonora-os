@@ -53,9 +53,20 @@ Sonora can take on a session (command catalogue ids, model operation
 kinds, engine wire requests), each either exposed by an ssp `tool` or
 `excluded` with a reason class (`out_of_scope_midi`,
 `out_of_scope_owner`, `view_only`, `system`, `engine_only`) and a `why`.
-`complete` stays `false` until the coverage test enumerates the catalogue
-against the table; from then a new engine command without a row fails
-the build.
+The coverage test (`agent_tools_coverage_test`) enumerates the
+catalogue, the model's operation kinds and the engine's request types and
+fails on one with no row, on a row for something that is gone, and on a
+catalogue id that is neither destructive nor explicitly harmless.
+`complete` stays `false` while hand-written tools of the later slices are
+missing (the test names them); the last slice sets it `true`.
+
+Every catalogue command without a hand-written tool has a generated one,
+`x-ssp-kind: command`: `target` for a track command, `argument` when the
+command reads one, `reason`, and `x-ssp-effects`, the model operations the
+engine makes when it runs the command. The files are written by
+`gen_ssp_command_tools <this directory>` and the test fails when they
+differ. A generated tool's `destructiveHint` is the policy's
+(`kAgentDestructiveCommands`), taken from the command id.
 
 ## Tools
 

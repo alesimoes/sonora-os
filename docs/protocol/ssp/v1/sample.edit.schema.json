@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/sample.edit.schema.json",
+  "title": "sample.edit",
+  "description": "Apply a sample edit to a region's range (VERB REGION FROM TO CHANNEL [PARAM]).",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "sample.edit",
+  "x-ssp-effects": [
+    "SetRegionSources"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "argument": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "The command's argument, as its description says; omitted when it has a default."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

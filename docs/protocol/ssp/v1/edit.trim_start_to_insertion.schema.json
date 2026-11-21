@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/edit.trim_start_to_insertion.schema.json",
+  "title": "edit.trim_start_to_insertion",
+  "description": "Trim the region start to the insertion point.",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "edit.trim_start_to_insertion",
+  "x-ssp-effects": [
+    "TrimRegion"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}
