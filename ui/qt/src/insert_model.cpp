@@ -413,6 +413,9 @@ void InsertModel::refreshPanel() {
             m.insert(QStringLiteral("kind"), QLatin1String(kind));
             m.insert(QStringLiteral("min"), static_cast<qreal>(each.min));
             m.insert(QStringLiteral("max"), static_cast<qreal>(each.max));
+            // api::MeterChannel as its number (0 unspecified, 1 mono, 2 left,
+            // 3 right): the panel groups level meters by it (ADR-0298).
+            m.insert(QStringLiteral("channel"), static_cast<int>(each.channel));
             meters << m;
         }
         for (const api::PluginCurveInfo& each : p->curves) {

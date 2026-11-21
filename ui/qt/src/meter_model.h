@@ -85,6 +85,15 @@ constexpr int kMeterMaxRects = 6 + kScaleMarkCount;
 // scale marks sit at the right edge.
 int meter_rects(const MeterBallistics& m, float w, float h, MeterRect* out);
 
+// The colour of the bar at `db`: green, amber from kAmberFromDb, red from
+// kRedFromDb (0xAARRGGBB). QML draws its ticks and swatches from this, so no
+// colour or threshold is written twice.
+uint32_t meter_zone_argb(float db);
+
+// Where `db` sits on a bar of height h, in item coordinates (0 at the top):
+// the same y the bar's own marks are drawn at.
+float meter_y_of_db(float db, float h);
+
 // Exposed for tests: the band the over indicator occupies at height h.
 float meter_over_band(float h);
 

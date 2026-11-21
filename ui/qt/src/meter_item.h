@@ -30,6 +30,12 @@ class MeterItem : public QQuickItem {
     Q_PROPERTY(int side READ side WRITE setSide NOTIFY sideChanged)
     // 0 or more reads that aux return's `side` instead of a track (ADR-0244).
     Q_PROPERTY(int auxBus READ auxBus WRITE setAuxBus NOTIFY auxBusChanged)
+    // Level mode (plug-in meters): a dB value from telemetry instead of a
+    // shell source, pushed through the same ballistics. `levelValid` false
+    // draws "no data"; `levelDt` is the seconds each new value stands for.
+    Q_PROPERTY(qreal levelDb READ levelDb WRITE setLevelDb NOTIFY levelDbChanged)
+    Q_PROPERTY(bool levelValid READ levelValid WRITE setLevelValid NOTIFY levelValidChanged)
+    Q_PROPERTY(qreal levelDt READ levelDt WRITE setLevelDt NOTIFY levelDtChanged)
     Q_PROPERTY(sonora::ui::ShellModel* source READ source WRITE setSource NOTIFY sourceChanged)
 
 public:
@@ -49,6 +55,15 @@ public:
     ShellModel* source() const { return source_; }
     void setSource(ShellModel* s);
 
+    qreal levelDb() const { return level_db_; }
+    void setLevelDb(qreal db);
+    bool levelValid() const { return level_valid_; }
+    void setLevelValid(bool v);
+    qreal levelDt() const { return level_dt_; }
+    void setLevelDt(qreal dt);
+    // One level sample with an explicit dt (tests drive the ballistics here).
+    Q_INVOKABLE void feedDb(qreal db, qreal dt_s);
+
     // From the shell's tick, on the GUI thread.
     void feed(float peak, float dt_s);
     void setNoData();
@@ -62,6 +77,9 @@ signals:
     void sourceChanged();
     void sideChanged();
     void auxBusChanged();
+    void levelDbChanged();
+    void levelValidChanged();
+    void levelDtChanged();
 
 protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData*) override;
@@ -71,6 +89,9 @@ protected:
 private:
     void attach();
 
+    qreal level_db_ = -200.0;
+    bool level_valid_ = false;
+    qreal level_dt_ = 1.0 / 30.0;
     int channel_ = -1;
     int bus_side_ = -1;
     int side_ = -1;

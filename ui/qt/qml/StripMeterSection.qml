@@ -15,33 +15,22 @@ Item {
     required property real travel
     readonly property real metersTop: capH / 2 - 4
 
-    Row {
+    LevelMeter {
         id: meters
         anchors { right: parent.right; rightMargin: Theme.space1 + 1 }
         y: section.metersTop
         height: section.travel + 8
-        spacing: 2
-        Meter {
-            objectName: strip.isBus ? "busMeterL" : "mixMeter" + strip.track
-            source: strip.shell
-            channel: strip.isBus ? -1 : strip.track
-            busSide: strip.isBus ? 0 : -1
-            side: strip.stereoMeter ? 0 : -1
-            width: strip.isBus || strip.stereoMeter ? 8 : 10
-            height: parent.height
-        }
-        Loader {
-            active: strip.isBus || strip.stereoMeter
-            width: 8
-            height: parent.height
-            sourceComponent: Meter {
-                objectName: strip.isBus ? "busMeterR" : "mixMeterR" + strip.track
-                channel: strip.isBus ? -1 : strip.track
-                busSide: strip.isBus ? 1 : -1
-                side: strip.isBus ? -1 : 1
-                source: strip.shell
-            }
-        }
+        width: implicitWidth
+        source: strip.shell
+        channel: strip.isBus ? -1 : strip.track
+        bus: strip.isBus
+        channels: strip.isBus || strip.stereoMeter ? 2 : 1
+        barWidth: 8
+        monoWidth: 10
+        showTicks: strip.width >= 90
+        showLabels: strip.width >= 56
+        leftName: strip.isBus ? "busMeterL" : "mixMeter" + strip.track
+        rightName: strip.isBus ? "busMeterR" : "mixMeterR" + strip.track
     }
     // What the meter reads, over it: IN or OUT for a track, or for the bus,
     // that there is nothing to read.

@@ -98,6 +98,15 @@ void MeterBallistics::set_no_data() {
 
 float meter_over_band(float h) { return std::max(2.0f, std::min(8.0f, h * 0.025f)); }
 
+uint32_t meter_zone_argb(float db) {
+    return db >= kRedFromDb ? kRed : db >= kAmberFromDb ? kAmber : kGreen;
+}
+
+float meter_y_of_db(float db, float h) {
+    const float top = meter_over_band(h) + 1.0f;
+    return top + std::max(0.0f, h - top) * (1.0f - dbfs_to_fraction(db));
+}
+
 int meter_rects(const MeterBallistics& m, float w, float h, MeterRect* out) {
     int n = 0;
     const auto add = [&](float x, float y, float rw, float rh, uint32_t argb) {

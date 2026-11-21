@@ -322,28 +322,20 @@ Rectangle {
 
     // The return's left and right after its fader (state layout 10); with
     // the engine gone the meters say so themselves.
-    Row {
+    LevelMeter {
         id: auxMeters
         anchors { right: faderArea.right; rightMargin: 1 }
         y: faderArea.y + faderArea.capH / 2 - 4
         height: faderArea.travel + 8
-        spacing: 2
-        Meter {
-            objectName: "auxMeterL" + aux.bus
-            source: aux.shell
-            auxBus: aux.bus
-            side: 0
-            width: 6
-            height: parent.height
-        }
-        Meter {
-            objectName: "auxMeterR" + aux.bus
-            source: aux.shell
-            auxBus: aux.bus
-            side: 1
-            width: 6
-            height: parent.height
-        }
+        width: implicitWidth
+        source: aux.shell
+        auxBus: aux.bus
+        channels: 2
+        barWidth: 6
+        showTicks: aux.width >= 90
+        showLabels: aux.width >= 56
+        leftName: "auxMeterL" + aux.bus
+        rightName: "auxMeterR" + aux.bus
     }
 
     Rectangle {
