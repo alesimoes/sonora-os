@@ -1,5 +1,4 @@
-<!-- D1 draft (agent-proto/d1). Depends on unmerged slices: T1-B (server),
-COV (coverage test), T2/T3a-f (tools), E1 (engine), U1 (panel), CONF.
+<!-- D1 draft (agent-proto/d1). Depends on unmerged slices: C3 (destructive approval), T2/T3a-f (tools), U1 (panel), CONF. T1-B, COV and E1 are merged into agent-proto/feature.
 Verify each statement marked in the developer reference before PR-B. -->
 # Mix Agent: let Claude work in your session
 
@@ -66,10 +65,10 @@ request waits in Sonora for you to approve or reject it.
 
 These hold in both profiles and in both modes.
 
-- **One undo per job.** A whole job is one undo step (Review: one step after
-  you approve). A very large job may be split into several internal steps that
-  Sonora groups as one undo; if that grouping is not available, a job is
-  committed in parts, one undo each.
+- **Undo steps.** Sonora cannot group several commits as one undo. A change
+  of up to 256 operations is one undo step (Review: one step after you
+  approve). A larger job in the Full profile is committed in parts of at most
+  256 operations, one undo each, so undoing a big job takes several steps.
 - **Audit trail.** Every call the agent makes, and what Sonora answered, is
   recorded in the audit. Nothing the agent does is hidden from you.
 - **Token.** Only a process that Sonora launched with its token can open an

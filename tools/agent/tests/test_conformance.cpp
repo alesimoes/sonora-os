@@ -57,23 +57,6 @@ FakeAgentSession::Config config(bool full_allowed) {
     return c;
 }
 
-bool add_command_schemas(ssp::SchemaCatalog& catalog) {
-    // The command tools are slice T3's schemas; two stand in for them.
-    std::string why;
-    for (const char* id : {"transport.play", "bounce.mix"}) {
-        Value doc;
-        sonora::json::Error e;
-        const std::string text =
-            std::string(R"({"title":")") + id +
-            R"(","x-ssp-kind":"command","annotations":{"readOnlyHint":false,)"
-            R"("destructiveHint":false,"idempotentHint":false,"openWorldHint":false},)"
-            R"("type":"object","properties":{"reason":{"type":"string","minLength":1}},)"
-            R"("required":["reason"],"additionalProperties":false})";
-        if (!sonora::json::parse(text, doc, e) || !catalog.add_schema(doc, why)) return false;
-    }
-    return true;
-}
-
 struct Rig {
     model::History live{model::new_session(model::SessionSettings{})};
     FakeAgentSession fake;
@@ -94,7 +77,7 @@ struct Rig {
     Rig(mcp::Framing f, bool full_allowed, const std::string& token = kToken)
         : fake(live, config(full_allowed)), session(link, token, true, policy), framing(f) {
         std::string why;
-        if (!catalog.load(SSP_SCHEMA_DIR, why) || !add_command_schemas(catalog))
+        if (!catalog.load(SSP_SCHEMA_DIR, why))
             std::fprintf(stderr, "schemas: %s\n", why.c_str());
         session_tools = std::make_unique<ssp::SessionProvider>(catalog, session, api::AgentMode::Auto);
         command_tools = std::make_unique<ssp::CommandProvider>(catalog, session);
@@ -176,7 +159,7 @@ int test_full_runs_commands(mcp::Framing f) {
     CHECK(rig.fake.ran().size() == 1 && rig.fake.ran()[0].command == "transport.play");
     CHECK(rig.fake.ran()[0].reason == "listen");
     // A composite tool runs its own catalogue id, from the contract's table.
-    CHECK(ok(rig.call("bounce.mix", R"({"reason":"print"})")));
+    CHECK(ok(rig.call("mix.bounce", R"({"reason":"print"})")));
     CHECK(rig.fake.ran().size() == 2 && rig.fake.ran()[1].command == "mix.bounce");
 
     const Value m = rig.call("measure.render", R"({"scope":"master"})");
@@ -217,7 +200,7 @@ int test_engine_words_reach_the_model(mcp::Framing f) {
 int test_review_mode(mcp::Framing f) {
     Rig rig(f, true);
     CHECK(ok(rig.call("agent.begin", R"({"intent":"x","mode":"review","job":"general"})")));
-    const Value bounce = rig.call("bounce.mix", R"({"reason":"print"})");
+    const Value bounce = rig.call("mix.bounce", R"({"reason":"print"})");
     CHECK(!ok(bounce) && word(bounce) == api::kAgentDestructive);
     const Value c = rig.call("agent.commit", R"({"summary":"s"})");
     CHECK(ok(c) && c.find("data")->find("review")->as_bool());

@@ -128,7 +128,7 @@ says `full`.
 | Transport, record, save, bounce, import | run at once, outside the undo step | refused |
 | Destructive tools | run and audited; in review mode they wait for the operator | refused |
 
-In every profile: the token, the audit, one undo step per job, refuse
+In every profile: the token, the audit, one undo step per commit (a Full job is capped at 256 operations per commit, R-3), refuse
 never clamp, MIDI and forged takes refused, and the recording hold. While
 Sonora records, writes and commits wait, and the only command that runs
 is `transport.stop`, which keeps the take as the operator's Stop does.

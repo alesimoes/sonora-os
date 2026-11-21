@@ -107,7 +107,11 @@ bool SchemaCatalog::add_schema(const Value& doc, std::string& error) {
             if (op.is_string()) spec.ops.push_back(op.text());
     spec.limits = limited_fields(doc);
     if (const Value* a = doc.find("annotations"); a && a->is_object()) spec.annotations = *a;
-    if (kind == "command") spec.command = default_command(id);
+    if (kind == "command") {
+        // A generated schema names its catalogue id itself (ADR-0341).
+        const std::string own = text_of(doc, "x-ssp-command");
+        spec.command = own.empty() ? default_command(id) : own;
+    }
     specs_.push_back(std::move(spec));
     return true;
 }
@@ -122,8 +126,13 @@ bool SchemaCatalog::apply_coverage(const Value& coverage, std::string& error) {
         if (!e.is_object() || text_of(e, "source") != "command") continue;
         const std::string tool = text_of(e, "tool");
         if (tool.empty()) continue;
-        for (ToolSpec& spec : specs_)
-            if (spec.name == tool) spec.command = text_of(e, "id");
+        for (ToolSpec& spec : specs_) {
+            // Rows with an agent.* id are the session's own wire commands
+            // (agent.begin, agent.measure, ...): their tools have providers
+            // of their own and never run a catalogue command.
+            const std::string id = text_of(e, "id");
+            if (spec.name == tool && id.compare(0, 6, "agent.") != 0) spec.command = id;
+        }
     }
     return true;
 }

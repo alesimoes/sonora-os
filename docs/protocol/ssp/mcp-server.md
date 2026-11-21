@@ -1,7 +1,4 @@
-<!-- D1 draft (agent-proto/d1). Depends on unmerged slices: T1-B (server
-`tools/agent/`), COV (coverage test, `complete` flag), T2/T3a-f (tools),
-E1 (engine profiles, `agent.command`, recording hold), U1 (panel token and
-approvals), CONF (conformance). Statements marked [pending] are not yet on main. -->
+<!-- D1 draft (agent-proto/d1). Depends on unmerged slices: C3 (destructive approval), T2/T3a-f (tools), U1 (panel token and approvals), CONF (conformance). T1-B, COV and E1 are merged into agent-proto/feature, not yet on main. Statements marked [pending] are not yet on feature. -->
 # Sonora Session Protocol: MCP server reference
 
 Developer reference for `sonora-agent-tools`, the MCP server that carries
@@ -19,10 +16,10 @@ troubleshooting: [clients.md](clients.md).
 | Contract, protocol 111 (C2) | `contracts/api/include/sonora/api/agent_control.h`, `agent_policy.h`, `messages.h` | on main (f05f88d49) |
 | Fake agent session | `contracts/api/testing/include/sonora/api/fake_agent_session.h` | on main |
 | Schemas and examples (seeded) | `docs/protocol/ssp/v1/` | on main; `coverage.json` seeded, `complete: false` |
-| Server `sonora-agent-tools` | `tools/agent/` | [pending] T1-B |
-| Coverage test and generated schemas | `tools/agent/tests/test_coverage.cpp` | [pending] COV |
+| Server `sonora-agent-tools` | `tools/agent/` | merged into `agent-proto/feature` (T1-B, CFG); not yet on main |
+| Coverage test and generated command schemas | `contracts/api/tests/test_agent_tools_coverage.cpp`, `gen_ssp_command_tools.cpp` | merged into `agent-proto/feature` (COV); `coverage.json` `complete: false`, 15 ids pending |
 | Read and write tools | `tools/agent/ssp/` | [pending] T2, T3a-f |
-| Engine session, profiles, `agent.command`, recording hold, grouped undo | `engine/src/agent`, `common/agent_policy` | [pending] E1 |
+| Engine session, profiles, `agent.command`, recording hold | `engine/control/src/agent_*.cpp` | merged into `agent-proto/feature` (E1); not yet on main |
 | Panel: profile chooser, approvals | `ui/agent` | [pending] U1 |
 
 Until the pending rows merge, the tool list below is the planned surface, not
@@ -81,10 +78,10 @@ Policy functions (`agent_policy.h`) take the profile:
 `EditMidi`, `SetMidiRouting`, `Compound`, `RecordTake`, `RecordLoopTake`,
 `AddSource`. The last three are made only by a real recording or import.
 
-4096 ops exceed `kMaxCompoundMembers` (256). A commit above 256 becomes several
-compounds that History groups as one undo. If E1 finds History cannot group
-them, the Full ceiling falls back to 256 per commit and the agent commits in
-parts, one undo each. [pending] E1 decides which applies.
+4096 ops exceed `kMaxCompoundMembers` (256). R-3 result (E1): History cannot
+group several compounds as one undo, so a Full job is capped at 256 operations
+per commit and a larger change is committed in parts, one undo each. A Full job
+is therefore not always one undo step.
 
 ## `agent.command` (protocol 111)
 
@@ -171,6 +168,8 @@ Do not reuse a removed id, and do not change the meaning of a field within
 
 ## Token
 
+- Engine launch variable `SONORA_AGENT_GRANT=full` (E1's name) grants the Full
+  profile to the launch, set beside the token; the wire never carries it.
 - Environment variable `SONORA_AGENT_TOKEN` (`kAgentTokenEnv`), at least 32 bytes
   (`kAgentTokenMinBytes`). `agent.begin` without it is refused.
 - Issued per launch by the engine, which also records whether the launch grants
@@ -225,7 +224,7 @@ The coordinator records AP-6 to AP-8 in `planning/FINAL-ACCEPTANCE.md`.
 - R-2: the token cost of a full tool list in `system/init` is unmeasured. If it is
   too large, an `ssp://tools/<area>` discovery resource is added (ADR-0341
   amendment).
-- R-3: whether History groups several compounds as one undo (E1 decides).
+- R-3 (answered by E1): History cannot group several commits as one undo; a Full job is capped at 256 operations per commit, one undo each.
 - How the manual launch token is shown to the operator (U1).
 - Whether `sonora-agent-tools` is on `PATH` in the image (T1-B and packaging).
 - The exact text the server prints when the engine is older than protocol 111

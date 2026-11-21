@@ -128,6 +128,23 @@ int test_catalog_loads_the_published_schemas() {
     return 0;
 }
 
+// The schemas generated from the command catalogue (x-ssp-kind "command",
+// ADR-0341) load as tools that run their own catalogue id.
+int test_generated_command_schemas() {
+    ssp::SchemaCatalog catalog;
+    std::string why;
+    CHECK(catalog.load(SSP_SCHEMA_DIR, why));
+    const std::vector<ssp::ToolSpec> commands = catalog.commands();
+    CHECK(commands.size() >= 150);
+    for (const ssp::ToolSpec& c : commands)
+        CHECK((c.kind == "command" || c.kind == "action") && !c.command.empty());
+    const ssp::ToolSpec* cut = catalog.find("edit.cut");
+    CHECK(cut && cut->command == "edit.cut" && cut->annotations.find("destructiveHint") &&
+          cut->annotations.find("destructiveHint")->as_bool());
+    CHECK(cut->input_schema.find("x-ssp-command") == nullptr);
+    return 0;
+}
+
 // The catalogue command a tool runs: coverage.json's command row first,
 // else a composite tool's kAgentCommandTools row, else the id itself.
 int test_command_tools() {
@@ -162,6 +179,7 @@ int main() {
     failed += test_unsupported_keywords_are_refused();
     failed += test_catalog_loads_the_published_schemas();
     failed += test_command_tools();
+    failed += test_generated_command_schemas();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

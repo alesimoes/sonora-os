@@ -12,7 +12,7 @@ Server reference: [mcp-server.md](mcp-server.md). User view:
 0338, 0341.
 
 Three kinds of statement are kept apart below: what the MCP or the client's own
-documentation says, what the server code does (T1-B sub-branch, not yet on
+documentation says, what the server code does (on `agent-proto/feature`, not yet on
 main), and what was measured. Nothing in this file was measured against a
 running Sonora engine: no engine with `agent.control` exists on main yet.
 
@@ -21,9 +21,9 @@ running Sonora engine: no engine with `agent.control` exists on main yet.
 | Piece | State |
 |---|---|
 | ADR-0332, 0337, 0338, 0341, contract C2 (protocol 111) | on main |
-| Server binary `sonora-agent-tools`, MCP and `--jsonl` framing, `--schemas`, `--mode`, `--profile` | [pending] T1-B (branch `agent-proto/t1b`) |
+| Server binary `sonora-agent-tools`, MCP and `--jsonl` framing, `--schemas`, `--mode`, `--profile`, `--print-mcp-config` | merged into `agent-proto/feature` (T1-B, CFG); not yet on main |
 | Tools beyond `ssp://about` (the 200+ read and write tools) | [pending] T2, T3a-f |
-| Engine side: token issue, profile grant, `agent.command`, recording hold, grouped undo | [pending] E1 |
+| Engine side: token issue, profile grant (`SONORA_AGENT_GRANT`), `agent.command`, recording hold | merged into `agent-proto/feature` (E1); not yet on main. Grouped undo: not possible (R-3), 256 ops per commit |
 | Destructive commands wait for approval in every mode and profile | [pending] C3 (owner decision; below is the target behaviour) |
 | Panel: copy a ready config, approvals | [pending] U1 |
 | Getting the token and the command path | open (section 4) |
@@ -101,7 +101,7 @@ server and engine come from one build.
 Cancellation: the client sends `notifications/cancelled` with a `requestId`.
 The server then sends no reply for that request. It does not interrupt a
 command already handed to the engine (the T1-B context is `NeverCancelled`);
-cancel stops waiting, not the work. An applied job is still one undo step.
+cancel stops waiting, not the work. An applied job is one undo step per commit (a Full job is capped at 256 operations per commit, R-3).
 
 Environment and arguments:
 
@@ -123,10 +123,11 @@ engine's record next to the token, the wire carries none. Without a grant the
 job is `careful`: a third-party client such as katana gets Careful by default.
 Careful is the ADR-0338 allow-list (mix only: buses, auxes, sends, inserts,
 levels; 12 dB per strip per job; no transport, record, save, bounce, import or
-delete). Open point for E1: when a client asks `--profile full` and the token
-does not grant it, T1-B's header says the job runs careful, while
-mcp-server.md says the request is refused `kAgentPolicy`. Until E1 decides,
-configure `--profile careful` explicitly for third-party clients.
+delete). With `--profile full` (the default) the server asks the engine for
+Full; if the engine refuses it the job runs as Careful. Pass
+`--profile careful` to never ask. The grant is the engine's launch variable
+`SONORA_AGENT_GRANT=full`, set beside `SONORA_AGENT_TOKEN` when the engine
+starts; without it the engine refuses Full (`kAgentPolicy`).
 
 Review and Auto:
 
@@ -142,8 +143,9 @@ Review and Auto:
   them outright.
 - Recording hold: while Sonora records, no job begins and writes and commits
   wait (`kAgentRecording`); only `transport.stop` runs.
-- One undo per job; the whole job is one step, even when internally it is
-  several compounds (E1 decides the grouping, R-3).
+- R-3 result (E1): History cannot group several commits as one undo, so a
+  job is **not** always one undo step. A Full job is capped at 256 operations
+  per commit and a larger change is committed in parts, one undo each.
 
 ## 2. Claude
 
