@@ -104,6 +104,26 @@ void test_stdin_argv_env_and_cwd() {
     CHECK(!fs::exists(cwd));  // removed after the child was reaped
 }
 
+// A descriptor the host opened without O_CLOEXEC must not reach the child.
+void test_host_fds_not_inherited() {
+    int p[2];
+    CHECK(::pipe(p) == 0);  // deliberately inheritable
+    const fs::path dir = g_root / "fds";
+    write_stub(dir, "for n in $LEAK_A $LEAK_B; do if [ -e /proc/$$/fd/$n ]; then echo open; "
+                    "else echo closed; fi; done\n");
+    SteadyClock clock;
+    PosixProcessLauncher launcher(clock);
+    ProcessSpec s = spec_for(dir);
+    s.env.push_back("LEAK_A=" + std::to_string(p[0]));
+    s.env.push_back("LEAK_B=" + std::to_string(p[1]));
+    const std::atomic<bool> no{false};
+    const ProcessOutcome o = launcher.run(s, no);
+    ::close(p[0]);
+    ::close(p[1]);
+    CHECK(o.end == ProcessEnd::Exited && o.exit_code == 0);
+    CHECK(o.out == "closed\nclosed\n");
+}
+
 void test_not_found_and_pre_cancelled() {
     SteadyClock clock;
     PosixProcessLauncher launcher(clock);
@@ -224,6 +244,7 @@ int main() {
     CHECK(::mkdtemp(tmpl) != nullptr);
     g_root = tmpl;
     test_stdin_argv_env_and_cwd();
+    test_host_fds_not_inherited();
     test_not_found_and_pre_cancelled();
     test_output_cap();
     test_stdin_closed_early();

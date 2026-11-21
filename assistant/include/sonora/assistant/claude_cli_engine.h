@@ -17,6 +17,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "sonora/assistant/claude_engine.h"
@@ -62,7 +63,8 @@ public:
                         std::vector<std::string> inherited_env);
     ClaudeCodeCliEngine(const ClaudeCodeCliEngine&) = delete;
     ClaudeCodeCliEngine& operator=(const ClaudeCodeCliEngine&) = delete;
-    // Cancels every running job and waits until each has called `done`.
+    // Cancels every running job and waits until each has called `done`; a
+    // `done` may destroy the engine (that job is not waited for).
     ~ClaudeCodeCliEngine() override;
 
     // Blocks the caller for up to two short child runs: call it on a worker.
@@ -82,8 +84,13 @@ private:
 
     std::mutex mutex_;
     std::condition_variable idle_;
-    std::map<ClaudeJobId, std::shared_ptr<std::atomic<bool>>> jobs_;
+    struct Job {
+        std::shared_ptr<std::atomic<bool>> cancel;
+        std::thread::id in_done;  // the thread running its `done`, once it does
+    };
+    std::map<ClaudeJobId, Job> jobs_;
     ClaudeJobId last_id_ = kNoClaudeJob;
+    const std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
 };
 
 // The pure halves, public so tests pin them without a launcher.

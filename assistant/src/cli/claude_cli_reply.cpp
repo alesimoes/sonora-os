@@ -113,35 +113,50 @@ bool sonora_tool(const std::string& name) {
 }
 
 // system/init lists the tools the model may call; with `--tools ""` and our
-// strict MCP config only ours may appear (ADR-0332 §2). Anything else means
-// the restriction did not hold, so the reply is not trusted.
-bool init_offers_foreign_tool(const json::Value& ev) {
+// strict MCP config only ours may appear (ADR-0332 §2). Fails closed: a
+// missing or malformed list counts as foreign when tools were enabled, since
+// a CLI that renamed the field might also have ignored `--tools ""`.
+bool init_offers_foreign_tool(const json::Value& ev, bool tools_enabled) {
     const json::Value* tools = ev.find("tools");
-    if (!tools || !tools->is_array()) return false;
+    if (!tools || !tools->is_array()) return tools_enabled;
     for (const json::Value& t : tools->items())
         if (!t.is_string() || !sonora_tool(t.text())) return true;
     return false;
 }
 
-void report_progress(const json::Value& ev,
+// False when the event calls a tool outside Sonora's: the run did something
+// we never allowed, so nothing it produced is trusted.
+bool report_progress(const json::Value& ev,
                      const std::function<void(const ClaudeProgress&)>& progress) {
-    if (!progress) return;
     const json::Value* message = ev.find("message");
     const json::Value* content = message ? message->find("content") : nullptr;
-    if (!content || !content->is_array()) return;
+    if (!content || !content->is_array()) return true;
     for (const json::Value& block : content->items()) {
         if (!block.is_object()) continue;
         const std::string kind = string_member(block, "type");
         std::string text;
-        if (kind == "text") text = first_line(string_member(block, "text"), kMaxProgressBytes);
-        else if (kind == "tool_use") text = "calling " + first_line(string_member(block, "name"), 64);
-        if (!text.empty()) progress(ClaudeProgress{text, -1});
+        if (kind == "text") {
+            text = first_line(string_member(block, "text"), kMaxProgressBytes);
+        } else if (kind == "tool_use") {
+            const std::string name = string_member(block, "name");
+            if (!sonora_tool(name)) return false;
+            text = "calling " + first_line(name, 64);
+        }
+        if (progress && !text.empty()) progress(ClaudeProgress{text, -1});
     }
+    return true;
+}
+
+ClaudeResult foreign_tool() {
+    return failure(Unavailable::EngineError,
+                   "Claude Code offered a tool outside Sonora's; request refused");
 }
 
 ClaudeResult from_stream(const std::string& out, const ClaudeRequest& request,
                          const std::string& err,
                          const std::function<void(const ClaudeProgress&)>& progress) {
+    const bool tools_enabled = !request.mcp_config.empty();
+    bool saw_init = false;
     std::size_t i = 0;
     while (i < out.size()) {
         std::size_t end = out.find('\n', i);
@@ -153,12 +168,12 @@ ClaudeResult from_stream(const std::string& out, const ClaudeRequest& request,
         json::Error perr;
         if (!json::parse(line, ev, perr)) return failure(Unavailable::BadReply);
         if (is_type(ev, "system") && string_member(ev, "subtype") == "init") {
-            if (init_offers_foreign_tool(ev))
-                return failure(Unavailable::EngineError,
-                               "Claude Code offered a tool outside Sonora's; request refused");
+            saw_init = true;
+            if (init_offers_foreign_tool(ev, tools_enabled)) return foreign_tool();
         } else if (is_type(ev, "assistant")) {
-            report_progress(ev, progress);
+            if (!report_progress(ev, progress)) return foreign_tool();
         } else if (is_type(ev, "result")) {
+            if (tools_enabled && !saw_init) return foreign_tool();
             return from_result_event(ev, request, err);
         }
     }

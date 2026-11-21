@@ -19,6 +19,7 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -119,9 +120,18 @@ std::vector<char*> c_strings(std::vector<std::string>& v) {
     ::_exit(127);
 }
 
+// close_range where the kernel has it, else a loop bounded before fork.
+void close_fds_from(int first, int max_fd) {
+#ifdef SYS_close_range
+    if (::syscall(SYS_close_range, static_cast<unsigned>(first), ~0U, 0U) == 0) return;
+#endif
+    for (int fd = first; fd < max_fd; ++fd) ::close(fd);
+}
+
 // Runs in the forked child: async-signal-safe calls only.
 [[noreturn]] void exec_child(const char* path, char* const* argv, char* const* envp,
-                             const char* cwd, int in_fd, int out_fd, int err_fd, int report_fd) {
+                             const char* cwd, int in_fd, int out_fd, int err_fd, int report_fd,
+                             int max_fd) {
     sigset_t none;
     sigemptyset(&none);
     ::sigprocmask(SIG_SETMASK, &none, nullptr);
@@ -132,6 +142,14 @@ std::vector<char*> c_strings(std::vector<std::string>& v) {
     if (::dup2(in_fd, STDIN_FILENO) < 0 || ::dup2(out_fd, STDOUT_FILENO) < 0 ||
         ::dup2(err_fd, STDERR_FILENO) < 0)
         child_fail(report_fd);
+    // Nothing of the host's (session files, sockets, other children's pipes)
+    // may leak into the CLI: keep 0-2 and the exec report, moved to 3.
+    if (report_fd != 3) {
+        if (::dup2(report_fd, 3) < 0) child_fail(report_fd);
+        report_fd = 3;
+    }
+    ::fcntl(report_fd, F_SETFD, FD_CLOEXEC);
+    close_fds_from(4, max_fd);
     if (cwd && ::chdir(cwd) != 0) child_fail(report_fd);
     ::execve(path, argv, envp);
     child_fail(report_fd);
@@ -247,13 +265,16 @@ ProcessOutcome PosixProcessLauncher::run(const ProcessSpec& spec, const std::ato
         !make_pipe(rep_r, rep_w))
         return outcome;
 
+    // Bounded so the fallback loop stays short under a huge RLIMIT_NOFILE.
+    const long open_max = ::sysconf(_SC_OPEN_MAX);
+    const int max_fd = open_max > 0 && open_max < 65536 ? static_cast<int>(open_max) : 65536;
     SigpipeGuard sigpipe;
     const pid_t pid = ::fork();
     if (pid < 0) return outcome;
     if (pid == 0)
         exec_child(path.c_str(), argv.data(), envp.data(),
                    cwd.path.empty() ? nullptr : cwd.path.c_str(), in_r.fd, out_w.fd, err_w.fd,
-                   rep_w.fd);
+                   rep_w.fd, max_fd);
     ::setpgid(pid, pid);  // races the child's own call; either one suffices
     in_r.reset();
     out_w.reset();

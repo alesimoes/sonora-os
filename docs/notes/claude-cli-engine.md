@@ -34,7 +34,9 @@ called from a worker. Nothing here is reachable from the audio thread.
 | `cancel(job)` | `Cancelled` |
 | output past 1 MiB, not JSON, no `result`, or refused by `accept` | `BadReply` |
 | any other non-zero exit or `is_error` | `EngineError`, first stderr line in `detail` |
-| `system/init` offers a tool outside `mcp__sonora__*` (stream-json) | `EngineError` |
+| `system/init` offers a tool outside `mcp__sonora__*`, or an `assistant` event calls one | `EngineError` |
+| tools enabled (`mcp_config` set) and no `system/init`, or init without a `tools` array | `EngineError` (fails closed) |
+| tools enabled with `stream == false` | `EngineError` before anything is spawned: only stream-json shows tool events |
 
 The login and plan wording is matched on text; the exact strings are a RUN
 item of `planning/FINAL-ACCEPTANCE.md` (needs the owner's account).
@@ -44,7 +46,8 @@ item of `planning/FINAL-ACCEPTANCE.md` (needs the owner's account).
 The prompt goes to the child's stdin only, never argv. Nothing writes the
 prompt, the reply or the CLI's output to a log; they reach only the caller's
 callbacks. The child runs in an empty temporary directory removed after it is
-reaped, in its own process group (so its helpers are stopped with it).
+reaped, in its own process group (so its helpers are stopped with it). Every
+descriptor of the host above stderr is closed in the child before exec.
 
 ## Tests
 

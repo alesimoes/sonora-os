@@ -52,8 +52,14 @@ ClaudeCodeCliEngine::ClaudeCodeCliEngine(ProcessLauncher& launcher, JobRunner& r
 
 ClaudeCodeCliEngine::~ClaudeCodeCliEngine() {
     std::unique_lock<std::mutex> lock(mutex_);
-    for (auto& job : jobs_) job.second->store(true);
-    idle_.wait(lock, [this] { return jobs_.empty(); });
+    for (auto& job : jobs_) job.second.cancel->store(true);
+    const std::thread::id self = std::this_thread::get_id();
+    idle_.wait(lock, [this, self] {
+        for (const auto& job : jobs_)
+            if (job.second.in_done != self) return false;
+        return true;
+    });
+    alive_->store(false);
 }
 
 EngineStatus ClaudeCodeCliEngine::probe() {
@@ -78,6 +84,14 @@ ClaudeJobId ClaudeCodeCliEngine::start(const ClaudeRequest& request, ProgressFn 
                                        DoneFn done) {
     ProcessSpec spec;
     std::string error;
+    // Tool calls are only checked in stream-json's events (system/init,
+    // tool_use); a single json document hides them, so tools need streaming.
+    if (!request.mcp_config.empty() && !request.stream) {
+        if (done)
+            done(kNoClaudeJob, ClaudeResult{Unavailable::EngineError, {},
+                                            "a request with tools must use stream-json"});
+        return kNoClaudeJob;
+    }
     if (!build_claude_process(request, inherited_env_, spec, error)) {
         if (done) done(kNoClaudeJob, ClaudeResult{Unavailable::EngineError, {}, error});
         return kNoClaudeJob;
@@ -87,7 +101,7 @@ ClaudeJobId ClaudeCodeCliEngine::start(const ClaudeRequest& request, ProgressFn 
     {
         std::lock_guard<std::mutex> lock(mutex_);
         id = ++last_id_;
-        jobs_.emplace(id, cancel);
+        jobs_.emplace(id, Job{cancel, {}});
     }
     runner_.post([this, id, spec = std::move(spec), request, progress = std::move(progress),
                   done = std::move(done), cancel] {
@@ -99,7 +113,7 @@ ClaudeJobId ClaudeCodeCliEngine::start(const ClaudeRequest& request, ProgressFn 
 void ClaudeCodeCliEngine::cancel(ClaudeJobId job) {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto it = jobs_.find(job);
-    if (it != jobs_.end()) it->second->store(true);
+    if (it != jobs_.end()) it->second.cancel->store(true);
 }
 
 void ClaudeCodeCliEngine::run_job(ClaudeJobId id, const ProcessSpec& spec,
@@ -119,14 +133,22 @@ void ClaudeCodeCliEngine::run_job(ClaudeJobId id, const ProcessSpec& spec,
         if (cancel->load() && result.status == Unavailable::None)
             result = ClaudeResult{Unavailable::Cancelled, {}, {}};
     }
+    // `done` may destroy the engine (a caller dropping its assistant on the
+    // last answer). The destructor does not wait for a job whose `done` runs
+    // on its own thread, and `alive` says whether `this` still exists after.
+    const std::shared_ptr<std::atomic<bool>> alive = alive_;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        jobs_.at(id).in_done = std::this_thread::get_id();
+    }
     if (done) done(id, result);
-    finish_job(id);
+    if (alive->load()) finish_job(id);
 }
 
 void ClaudeCodeCliEngine::finish_job(ClaudeJobId id) {
     std::lock_guard<std::mutex> lock(mutex_);
     jobs_.erase(id);
-    if (jobs_.empty()) idle_.notify_all();
+    idle_.notify_all();
 }
 
 }  // namespace sonora::assistant

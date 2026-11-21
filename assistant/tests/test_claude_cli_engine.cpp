@@ -263,6 +263,59 @@ void test_stream() {
     CHECK(outcome_status(exited(0, init_ok + talk), true) == Unavailable::BadReply);
 }
 
+Unavailable tools_status(const std::string& out, bool stream = true) {
+    Rig rig;
+    rig.launcher.push(exited(0, out));
+    ClaudeRequest r = request(stream);
+    r.mcp_config = "{\"mcpServers\":{\"sonora\":{\"command\":\"sonora-tools\"}}}";
+    const ClaudeJobId id = rig.start(r);
+    CHECK(rig.done.calls == 1);
+    if (id == kNoClaudeJob) CHECK(rig.launcher.specs().empty());
+    return rig.done.result.status;
+}
+
+// The tool check fails closed (ADR-0332 §2): anything short of proof that
+// only Sonora's tools were offered and called refuses the reply.
+void test_tool_check_fails_closed() {
+    const std::string result =
+        "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"result\":\"\","
+        "\"structured_output\":{\"ops\":[]}}\n";
+    const std::string init_ours =
+        "{\"type\":\"system\",\"subtype\":\"init\",\"tools\":[\"mcp__sonora__measure\"]}\n";
+    const std::string call_ours =
+        "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\","
+        "\"name\":\"mcp__sonora__measure\"}]}}\n";
+    const std::string call_bash =
+        "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\","
+        "\"name\":\"Bash\"}]}}\n";
+
+    CHECK(tools_status(result) == Unavailable::EngineError);  // no init at all
+    CHECK(tools_status("{\"type\":\"system\",\"subtype\":\"init\"}\n" + result) ==
+          Unavailable::EngineError);  // init without tools
+    CHECK(tools_status("{\"type\":\"system\",\"subtype\":\"init\",\"tools\":\"all\"}\n" + result) ==
+          Unavailable::EngineError);
+    CHECK(tools_status(init_ours + call_bash + result) == Unavailable::EngineError);
+    CHECK(outcome_status(exited(0, call_bash + result), true) == Unavailable::EngineError);
+    CHECK(tools_status(kOkDoc, false) == Unavailable::EngineError);  // tools need stream-json
+    CHECK(tools_status(init_ours + call_ours + result) == Unavailable::None);
+}
+
+// A `done` that destroys the engine must not wait on its own job.
+void test_done_destroys_engine() {
+    FakeProcessLauncher launcher;
+    ManualRunner runner;
+    launcher.push(exited(0, kOkDoc));
+    auto* engine = new ClaudeCodeCliEngine(launcher, runner, kEnv);
+    int calls = 0;
+    engine->start(request(), nullptr, [&](ClaudeJobId, const ClaudeResult& r) {
+        ++calls;
+        CHECK(r.status == Unavailable::None);
+        delete engine;
+    });
+    runner.run_all();
+    CHECK(calls == 1);
+}
+
 void test_cancel_queued_job() {
     Rig rig;
     rig.launcher.push(exited(0, kOkDoc));
@@ -331,6 +384,8 @@ int main() {
     test_result_text_without_schema();
     test_refusals();
     test_stream();
+    test_tool_check_fails_closed();
+    test_done_destroys_engine();
     test_cancel_queued_job();
     test_cancel_running_job();
     test_unsafe_request_starts_nothing();
