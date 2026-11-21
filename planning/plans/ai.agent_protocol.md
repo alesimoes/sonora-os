@@ -466,8 +466,10 @@ Excluded, each with its reason class in the coverage table:
    argument, reason}: the engine runs the same handler the key router
    uses, audits it and applies the profile. They act at once (staging a
    locate means nothing) and are not part of the undo step. Review mode
-   runs them too, except destructive ones, which Review queues for the
-   operator's approval.
+   runs them too. A destructive one is held for the operator's approval in
+   every mode and profile, Full + Auto included (owner, 2026-11-21): reply
+   `kAgentDestructive`, state `AwaitingReview`, operator `agent.approve`
+   runs it once, `agent.reject` discards it; the job stays open.
 5. **MCP tool names**: the ssp id keeps its dots (`send.add`; schema file
    names unchanged); the MCP `name` is the id with `.` replaced by `_`
    (`send_add`), because the Messages API tool-name pattern is assumed to
@@ -478,8 +480,8 @@ Excluded, each with its reason class in the coverage table:
    Destructive = deletes tracks, playlists, regions, markers, sessions or
    files; overwrites on bounce/export/save-as; closes or discards unsaved
    work; `sample.*` edits that rewrite audio. Destructive tools are
-   exposed in `full`, and in Review mode always staged or queued for
-   approval, whatever the profile.
+   exposed in `full`, and always held for the operator's approval, in
+   every mode and profile (owner, 2026-11-21).
 
 ### 14.3 Safety rails become a policy profile (decided; default taken)
 
@@ -502,7 +504,7 @@ sent in `agent.begin`):
 | Fader change cap | none (the model's own ranges still refuse) | 12 dB per strip per job, -60..+6, master -6..0 |
 | `kAgentRanges` mix limits | not applied | applied as in ADR-0338 |
 | Budget per job | 4096 staged ops, 5000 calls, 200 renders, 4 h | 256 ops, 200 calls, 30 renders, 20 min |
-| Destructive tools | allowed, audited; Review stages them | refused `kAgentPolicy` |
+| Destructive tools | held for the operator's approval in every mode, audited | refused `kAgentPolicy` |
 | Transport/record/file | allowed; recording hold applies | refused |
 
 A client gets `careful` unless the token Sonora issued says `full` (the
@@ -532,8 +534,8 @@ C2 (small PR, branch `contract-ssp-full-pr`, from main after #1152):
 - `agent_control.h`: `AgentBegin.profile` (default Careful, so 110
   semantics hold); `kCommandAgentCommand = "agent.command"` with
   `AgentCommand {session, tool, command, argument, reason}` and its reply;
-  `AgentVerdict::Ran`; refusal word `kAgentDestructive` ("agent:
-  destructive, needs approval in review mode").
+  `AgentVerdict::Ran`; hold word `kAgentDestructive` ("agent:
+  destructive, held for the operator's approval"), in every mode.
 - `messages.h`: protocol 111 history line; a peer of 110 gets no
   `agent.command` and no `profile = Full` (Hello gate).
 - `docs/protocol/ssp/v1/coverage.json` and `coverage.schema.json`; the
@@ -599,7 +601,7 @@ integrate -> PR-B.
 | Agent transport while the operator plays | runs; the operator's Stop and the kill switch win |
 | Owner's profile | `full` (owner 2026-11-21) |
 | New engine command with no tool | coverage test fails the PR that adds it |
-| Destructive in Auto with `full` | runs, audited; undoable where the op is; file deletion moves to the session's trash folder, never unlinks (T3f) |
+| Destructive in Auto with `full` | held for the operator's approval (owner, 2026-11-21, supersedes "runs, audited"); once approved, undoable where the op is; file deletion moves to the session's trash folder, never unlinks (T3f) |
 
 FINAL-ACCEPTANCE (owner's logged-in Claude), added to AP-1..AP-5:
 AP-6 `claude -p --mcp-config <sonora.json> "list what you can do"`:
@@ -607,7 +609,7 @@ AP-6 `claude -p --mcp-config <sonora.json> "list what you can do"`:
 count logged. AP-7 "record 8 bars on track 3, then comp the best take":
 take recorded and intact, comp one undo. AP-8 "bounce the mix to a WAV
 and save the session as v2": file present, session saved, nothing
-overwritten without approval in Review.
+overwritten without the operator's approval, in Auto as in Review.
 
 Acceptance of the amendment: `agent_tools_coverage_test` green (every
 catalogue id, op kind and agent wire request exposed or excluded with a

@@ -2,8 +2,8 @@
 // ADR-0341's policy profiles: Careful is ADR-0338's tables unchanged; Full
 // admits every operation outside kAgentNeverOps with no mix ranges and the
 // larger budget; agent.command runs only in Full, never the appliance's
-// commands, only Stop while recording, and a destructive one waits for the
-// operator in Review. The fake agent session obeys the profile it was
+// commands, only Stop while recording, and a destructive one is held for the
+// operator's approval in every mode and profile (owner, 2026-11-21). The fake agent session obeys the profile it was
 // begun with, and its commit is held while recording in both profiles.
 #include <cmath>
 #include <cstdio>
@@ -123,8 +123,13 @@ void commands_by_profile() {
           mentions(why, kAgentRecording));
     CHECK(check_agent_command(kFull, autom, kAgentStopCommand, kAgentStopCommand, true, why));
     CHECK(!check_agent_command(kCareful, autom, kAgentStopCommand, kAgentStopCommand, true, why));
-    // Destructive: runs in Auto, waits for the operator in Review.
-    CHECK(check_agent_command(kFull, autom, "app.save_as", "app.save_as", false, why));
+    // Destructive: held for the operator in Auto as in Review.
+    CHECK(!check_agent_command(kFull, autom, "app.save_as", "app.save_as", false, why) &&
+          mentions(why, kAgentDestructive) && mentions(why, "app.save_as"));
+    for (const char* d : kAgentDestructiveCommands) {
+        CHECK(!check_agent_command(kFull, autom, d, d, false, why) &&
+              mentions(why, kAgentDestructive));
+    }
     CHECK(!check_agent_command(kFull, review, "app.save_as", "app.save_as", false, why) &&
           mentions(why, kAgentDestructive) && mentions(why, "app.save_as"));
     CHECK(check_agent_command(kFull, review, play, play, false, why));
@@ -207,6 +212,9 @@ struct Job {
         AgentCommit c{session, base, "done"};
         return fake.command(agent_request(kCommandAgentCommit, encode_agent_commit(c)), text);
     }
+    bool operator_says(const char* command, std::string& text) {
+        return fake.operator_command(agent_request(command, encode_agent_session(session)), text);
+    }
 };
 
 model::AddTrack new_track(const model::History& live) {
@@ -249,7 +257,11 @@ void fake_follows_the_profile() {
           last.verdict == AgentVerdict::Ran && last.op == "transport.play");
     CHECK(!full.run("app.quit", text) && mentions(text, "any profile"));
     CHECK(!full.run("transport.rewind", text) && mentions(text, "unknown command"));
-    CHECK(full.run("app.save_as", text));
+    // A destructive command is held even in Full + Auto; reject discards it.
+    CHECK(!full.run("app.save_as", text) && mentions(text, kAgentDestructive));
+    CHECK(fake.state() == AgentState::AwaitingReview && fake.ran().size() == 1);
+    CHECK(full.operator_says(kCommandAgentReject, text));
+    CHECK(fake.state() == AgentState::Running && fake.ran().size() == 1);
 
     // The recording hold in Full: only Stop runs, and the commit waits.
     fake.set_recording(true);
@@ -270,12 +282,55 @@ void review_queues_destructive_commands() {
     std::string text;
     CHECK(job.begin(kFull, AgentMode::Review, text));
     CHECK(!job.run("app.save_as", text) && mentions(text, kAgentDestructive));
+    CHECK(fake.state() == AgentState::AwaitingReview);
+    CHECK(job.operator_says(kCommandAgentReject, text) && fake.state() == AgentState::Running);
     CHECK(job.run("transport.play", text));
-    // A destructive id under a harmless tool is refused, never run.
+    // A destructive id under a harmless tool is refused, never run or held.
     CHECK(!job.run_as("transport.play", "track.delete", text) && mentions(text, kAgentPolicy));
+    CHECK(fake.state() == AgentState::Running);
     CHECK(!job.run_as("session.save_as", "app.save_as", text) &&
           mentions(text, kAgentDestructive));
+    CHECK(job.operator_says(kCommandAgentReject, text));
     CHECK(fake.ran().size() == 1);
+}
+
+// Owner, 2026-11-21: Full + Auto holds every destructive command for the
+// operator. Approve runs it exactly once; the agent cannot approve it; the
+// job goes on running non-destructive commands at once afterwards.
+void auto_holds_destructive_until_approved() {
+    model::History live(model::new_session(model::SessionSettings{}));
+    FakeAgentSession fake(live, config());
+    Job job{fake};
+    std::string text, why;
+    CHECK(job.begin(kFull, AgentMode::Auto, text));
+    CHECK(job.run("transport.play", text) && fake.ran().size() == 1);
+    CHECK(!job.run("track.delete", text) && mentions(text, kAgentDestructive) &&
+          mentions(text, "track.delete"));
+    CHECK(fake.state() == AgentState::AwaitingReview);
+    AgentAudit held;
+    CHECK(agent_audit_from_event(fake.events()[fake.events().size() - 2], held, why) &&
+          held.verdict == AgentVerdict::Staged && held.op == "track.delete");
+    CHECK(fake.ran().size() == 1);
+    // Nothing else runs while it waits, and the agent cannot approve it.
+    CHECK(!job.run("transport.stop", text) && text == kAgentAwaitingReview);
+    CHECK(!job.run("app.save_as", text) && text == kAgentAwaitingReview);
+    CHECK(!job.commit(text) && text == kAgentAwaitingReview);
+    CHECK(!job.fake.command(agent_request(kCommandAgentApprove, encode_agent_session(job.session)),
+                            text) &&
+          text == kAgentOperatorOnly);
+    CHECK(fake.ran().size() == 1);
+    CHECK(job.operator_says(kCommandAgentApprove, text));
+    AgentCommandReply r;
+    CHECK(decode_agent_command_reply(text, r, why) && r.message == "deleted");
+    CHECK(fake.ran().size() == 2 && fake.ran()[1].command == "track.delete");
+    AgentAudit ran;
+    CHECK(agent_audit_from_event(fake.events()[fake.events().size() - 2], ran, why) &&
+          ran.verdict == AgentVerdict::Ran && ran.op == "track.delete");
+    CHECK(fake.state() == AgentState::Running);
+    CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentNoSession));
+    CHECK(fake.ran().size() == 2);
+    CHECK(job.run("transport.stop", text) && fake.ran().size() == 3);
+    CHECK(job.commit(text) && fake.state() == AgentState::Done);
 }
 
 // A default configuration grants no Full: the token's grant is never assumed.
@@ -314,6 +369,7 @@ int main() {
     default_config_refuses_full();
     fake_follows_the_profile();
     review_queues_destructive_commands();
+    auto_holds_destructive_until_approved();
     token_may_withhold_full();
     if (failures != 0) return 1;
     std::puts("api_agent_policy_profile: ok");
