@@ -18,13 +18,19 @@ add_test(NAME plugin_protocol COMMAND test_plugin_protocol)
 # HostControl, wire version 1 (ADR-0012 §4): the engine <-> host socket's
 # messages, frames, the OS-free Link, the state blob and its file name. No
 # OS calls (ADR-0008): the socket pair is common/platform's ControlChannel.
-add_library(sonora_plugin_host_control STATIC src/host_control.cpp
-            include/sonora/plugin/host_control.h)
+add_library(sonora_plugin_host_control STATIC src/host_control.cpp src/render_mode.cpp
+            include/sonora/plugin/host_control.h include/sonora/plugin/render_mode.h)
 target_link_libraries(sonora_plugin_host_control PUBLIC sonora_plugin_protocol sonora_sha256)
 
 add_executable(test_plugin_host_control tests/test_host_control.cpp)
 target_link_libraries(test_plugin_host_control PRIVATE sonora_plugin_host_control)
 add_test(NAME plugin_host_control_unit COMMAND test_plugin_host_control)
+
+# Render mode, wire 6 (ADR-0305): SetRenderMode, its ordering, an old-wire
+# host's refusal, and a fake host that honours it (fake_render_host.h).
+add_executable(test_plugin_render_mode tests/test_render_mode.cpp)
+target_link_libraries(test_plugin_render_mode PRIVATE sonora_plugin_host_control)
+add_test(NAME plugin_render_mode COMMAND test_plugin_render_mode)
 
 # The probe record, record version 3 (ADR-0012, amendment of 2026-10-19,
 # item 2; ADR-0017 Y2; ADR-0029 presets): what `sonora-plugin-host --probe` prints and the engine's plugin

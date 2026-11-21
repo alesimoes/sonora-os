@@ -2,7 +2,7 @@
 #pragma once
 
 // ============================================================================
-//  HostControl, wire version 5 (ADR-0012 §4, §5.5; checklist item 1;
+//  HostControl, wire version 6 (ADR-0012 §4, §5.5; checklist item 1;
 //  ADR-0029 §6 for the plugin files a state names).
 //
 //  Owned jointly by plugin-engineer and rt-engineer (ADR-0007 §4.3, §6), like
@@ -82,6 +82,8 @@
 //     ever sends. The engine refuses a Hello whose versions are not its own
 //     (kill, reported as an install fault naming the binary), which can only
 //     happen if the binary changed since the start-up `--version` check.
+//  3b. Wire 6: the engine may send ONE SetRenderMode (render_mode.h) after
+//     EngineHello and before Load; anywhere else it is a protocol error.
 //  4. The host waits for Load, loads and validates the chain, and answers
 //     Loaded or Refused (below). Exactly one Load per host (ADR-0012 §2: one
 //     chain per host); a second one is a protocol error.
@@ -90,7 +92,7 @@
 //  so either side can name a mismatch whatever changed after them.
 //
 // The start-up check (ADR-0012 §5.5): `sonora-plugin-host --version` prints
-// format_host_version_line, "sonora-plugin-host layout 1 clock 1 wire 5",
+// format_host_version_line, "sonora-plugin-host layout 1 clock 1 wire 6",
 // and the engine parses it with parse_host_version_line, which requires all
 // three; a mismatch disables plugin hosting for the run, loudly.
 //
@@ -313,7 +315,9 @@ namespace sonora::plugin::control {
 // 5: ParamDesc.stepped, so a lane on a toggle, a choice or an
 // integer holds between its points instead of interpolating (ADR-0027 §5,
 // #250 review).
-inline constexpr uint32_t kHostWireVersion = 5;
+// 6: SetRenderMode, the offline bounce's logical-clock render mode
+// (ADR-0305, render_mode.h).
+inline constexpr uint32_t kHostWireVersion = 6;
 
 // --- caps (untrusted input is checked against these before anything is held)
 inline constexpr std::size_t kMaxIdBytes = 1024;            // LV2 URI; VST3 is 32 hex digits
@@ -405,6 +409,7 @@ enum class Type : uint8_t {
     CloseEditor = 6,
     Reconfigure = 7,
     Shutdown = 8,
+    SetRenderMode = 9,  // wire 6, render_mode.h
     // host -> engine
     Hello = 64,
     Loaded = 65,
@@ -424,7 +429,7 @@ enum class Type : uint8_t {
 
 // True for the types the engine sends; the host refuses any other.
 constexpr bool engine_to_host(Type t) {
-    return static_cast<uint8_t>(t) >= 1 && static_cast<uint8_t>(t) <= 8;
+    return static_cast<uint8_t>(t) >= 1 && static_cast<uint8_t>(t) <= 9;
 }
 // True for the types the host sends; the engine refuses any other.
 constexpr bool host_to_engine(Type t) {
