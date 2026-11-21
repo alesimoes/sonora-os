@@ -17,7 +17,7 @@ both are in [ADR-0009](../decisions/ADR-0009-timeline-snapshots-and-plan-swap.md
   Plugin Files/                  files LV2 states name, <sha256>/<basename> (version 17, ADR-0029)
   MIDI Files/                    MIDI takes and imported SMFs (version 5, ADR-0014)
   MIDI Sequences/                each MIDI region's events, content-addressed (version 6, ADR-0015)
-  assets/tonematch/              Tone Match models, <sha256>.nam + <sha256>.card.json (ADR-0323)
+  assets/tonematch/              Tone Match assets, <sha256>.nam + .card.json (ADR-0323), .voice.json + .wav (ADR-0325)
 ```
 
 `assets/tonematch/` holds the fitted models a Tone Match plugin state names
@@ -34,6 +34,16 @@ held notices, each model a plugin state names that is missing or corrupt
 (the plugin passes audio through without it; recording is never refused),
 and says once when the session holds a model whose card is not
 `distributable` (personal, non-commercial: allowed, not for distribution).
+
+Tone Match Drum (ADR-0325 §2, slice D2b) shares the folder and every rule
+above. Its Timbre model is a `.nam` with its card; its Voice, reserved
+until the Voice player lands, is `<sha256>.voice.json` plus its one-shot
+render `<sha256>.wav`, each named after the SHA-256 of its own bytes. Both
+are copied and hash-checked like a model; at open a missing or corrupt
+Voice file is named in a held notice (the Voice stage stays off). The NC
+mark also reads the drum card's `tonematch_drum.separators`: a separator
+whose licence is non-commercial or `unclear` marks the session, whatever
+the label says. No format version changed.
 
 The folder is the unit. It is what goes on the persistence partition, what
 gets copied to another machine, and what `sonora-convert` reads and writes

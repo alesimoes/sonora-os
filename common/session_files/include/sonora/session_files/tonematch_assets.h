@@ -6,7 +6,11 @@
 //
 //   <sha256>.nam         the model, sha256(bytes) == its name
 //   <sha256>.card.json   its card, named after the model it describes
+//   <sha256>.voice.json  a drum Voice, and <sha256>.wav its render (ADR-0325
+//                        §2, slice D2b: reserved, copied and checked only)
 //
+// (the kinds: tonematch_asset_kinds.h). Guitar and drum Tone Match share
+// the folder and this code: one copy, one check, one NC mark.
 // and travel with the session: Save As, Save Copy In and New from Template
 // copy them like the plugin states, so a session never points at a model it
 // does not hold. At open the engine checks every model its plugin states
@@ -29,6 +33,7 @@
 #include <vector>
 
 #include "sonora/model/model.h"
+#include "sonora/session_files/tonematch_asset_kinds.h"
 
 namespace sonora::session_files {
 
@@ -62,8 +67,8 @@ struct ToneMatchCopyReport {
 
 // Copies "<from>/assets/tonematch/" into "<to>/assets/tonematch/": only
 // regular files with a content-address name, never through a symlink, each
-// model's bytes hashed as they are copied and refused unless they match its
-// name. A file already at the destination with its right bytes is not
+// model's, Voice's and render's bytes hashed as they are copied and refused
+// unless they match its name. A file already at the destination with its right bytes is not
 // rewritten; a card there with other bytes is kept and the source's refused.
 // Each file goes through "<name>.tmp", fdatasync and rename, and the
 // directories are synced once at the end, so a kill mid-copy leaves at most
@@ -85,25 +90,37 @@ enum class ToneMatchAssetFault { Missing, Corrupt };
 struct ToneMatchAssetIssue {
     std::string sha256;
     ToneMatchAssetFault fault = ToneMatchAssetFault::Missing;
+    std::string file;  // "<sha>.nam", "<sha>.voice.json" or "<sha>.wav"
 };
+
+// The content-addressed files `files` names ("<sha><suffix>", cards
+// ignored) that "<folder>/assets/tonematch/" does not hold with the bytes
+// their name hashes, in name order.
+std::vector<ToneMatchAssetIssue> check_tonematch_asset_files(const std::string& folder,
+                                                             const std::set<std::string>& files);
 
 // The models `shas` names that "<folder>/assets/tonematch/" does not hold
 // with the bytes their name hashes, in sha order.
 std::vector<ToneMatchAssetIssue> check_tonematch_assets(const std::string& folder,
                                                         const std::set<std::string>& shas);
 
+// Every asset file (model, Voice, render) the document's plugin states
+// name, read from "<folder>/Plugin State/".
+std::set<std::string> tonematch_files_named(const std::string& folder, const model::Snapshot& document);
+
 // Every model the document's plugin states name, read from
 // "<folder>/Plugin State/". A state file that cannot be read names nothing
 // here: its own loss is the plugin host's notice.
 std::set<std::string> tonematch_models_named(const std::string& folder, const model::Snapshot& document);
 
-// The card's licence label is personal_non_commercial for any model in
-// "<folder>/assets/tonematch/". Unclear means excluded (ADR-0011 §4.6), as
+// The card of any model in "<folder>/assets/tonematch/" marks it
+// non-commercial (tonematch_card_non_commercial(): its label, or a drum
+// separator's licence). Unclear means excluded (ADR-0011 §4.6), as
 // the plugin half reads it: a model without a readable card counts as NC.
 bool session_has_nc_asset(const std::string& folder);
 
 // What the operator is told when `document` opens in `folder`: one line per
-// missing or corrupt model its plugin states name (the plugin passes audio
+// missing or corrupt asset its plugin states name, by its file (the plugin passes audio
 // through without it), and one line when the session holds a
 // personal-non-commercial model (use is allowed; distribution is not).
 std::vector<std::string> tonematch_open_notices(const std::string& folder, const model::Snapshot& document);
