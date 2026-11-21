@@ -151,4 +151,3 @@ What the contract left open, decided where it is implemented
   `seat_ab.json` with both loudnesses and gains.
 - **Options added to the CLI:** `--at A:B`, `--ab-dir D`, `--ducking --duck-bus
   BUS`, `--budget N` (4..300; default 300, 40 under `SONORA_DSP_QUICK`).
-
