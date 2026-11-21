@@ -1095,7 +1095,8 @@ int main(int argc, char** argv) {
 #ifdef SONORA_UI_TONE_MATCH
     // Tone Match (ADR-0309): the insert menu opens it; the analyzer runs as a
     // separate process, polled from the interface thread.
-    const auto tone_match = sonora::ui::attach_tone_match(view.rootObject(), inserts.controller());
+    const auto tone_match = sonora::ui::attach_tone_match(
+        view.rootObject(), inserts.controller(), [&session] { return session.engineFolder().toStdString(); });
 #endif
 #ifdef SONORA_UI_MIX_BALANCE
     // Mix Balance (ADR-0315): the Mix window opens it; the analyzer runs as a

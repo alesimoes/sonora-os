@@ -10,6 +10,7 @@
 #include <sstream>
 
 #include "sonora/platform/process.h"
+#include "sonora/ui_tone_match/runner_support.h"
 
 namespace sonora::ui_tone_match {
 
@@ -46,24 +47,6 @@ bool parse_progress_line(const std::string& line, int& evaluation, int& budget) 
 
 namespace {
 
-std::string read_file(const std::string& path) {
-    std::ifstream in(path, std::ios::binary);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    return ss.str();
-}
-
-std::string first_line(const std::string& text) {
-    std::istringstream in(text);
-    std::string line;
-    while (std::getline(in, line))
-        if (!line.empty() && line.find_first_not_of(" \t\r") != std::string::npos) {
-            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-            return line;
-        }
-    return {};
-}
-
 bool last_progress(const std::string& text, int& evaluation, int& budget) {
     std::istringstream in(text);
     std::string line;
@@ -79,35 +62,13 @@ bool last_progress(const std::string& text, int& evaluation, int& budget) {
     return any;
 }
 
-std::string unique_path(const char* tag, const char* ext) {
-    static std::atomic<unsigned> counter{0};
-    const auto tick = std::chrono::steady_clock::now().time_since_epoch().count();
-    std::error_code ec;
-    const fs::path dir = fs::temp_directory_path(ec);
-    return (dir / (std::string("sonora-tonematch-") + tag + "-" + std::to_string(tick) + "-" +
-                   std::to_string(counter++) + ext))
-        .string();
-}
-
-std::string resolve_exe(const std::string& given) {
-    if (!given.empty()) return given;
-    if (const char* env = std::getenv("SONORA_ANALYZE_EXE"); env && *env) return env;
-    const std::string dir = platform::executable_dir();
-    if (dir.empty()) return {};
-#ifdef _WIN32
-    return (fs::path(dir) / "sonora-analyze.exe").string();
-#else
-    return (fs::path(dir) / "sonora-analyze").string();
-#endif
-}
-
 class ProcessRunner final : public ToneMatchRunner {
 public:
     explicit ProcessRunner(std::string exe)
         : exe_(std::move(exe)),
-          report_(unique_path("report", ".json")),
-          err_(unique_path("err", ".txt")),
-          out_(unique_path("out", ".txt")) {}
+          report_(scratch_path("report", ".json")),
+          err_(scratch_path("err", ".txt")),
+          out_(scratch_path("out", ".txt")) {}
 
     ~ProcessRunner() override {
         child_.reset();  // ends a child still running before its files go
@@ -159,7 +120,7 @@ public:
 private:
     void read_progress() {
         int e = 0, b = 0;
-        if (!last_progress(read_file(err_), e, b)) return;
+        if (!last_progress(read_whole_file(err_), e, b)) return;
         progress_.known = true;
         progress_.evaluation = e;
         progress_.budget = b;
@@ -181,7 +142,7 @@ private:
         if (code == 0) return report_outcome();
         if (code == 1 || code == 2) {
             o.kind = RunOutcome::Kind::Failed;
-            o.message = first_line(read_file(err_));
+            o.message = first_text_line(read_whole_file(err_));
             if (o.message.empty()) o.message = code == 2 ? "the analyzer was called wrongly" : "the pass failed";
             return o;
         }
@@ -191,7 +152,7 @@ private:
 
     RunOutcome report_outcome() {
         RunOutcome o;
-        const std::string text = read_file(report_);
+        const std::string text = read_whole_file(report_);
         if (text.empty()) {
             o.kind = RunOutcome::Kind::Interrupted;
             return o;
@@ -215,7 +176,7 @@ private:
 }  // namespace
 
 std::unique_ptr<ToneMatchRunner> make_process_runner(const std::string& exe, std::string& why) {
-    const std::string path = resolve_exe(exe);
+    const std::string path = resolve_analyzer(exe);
     std::error_code ec;
     if (path.empty() || !fs::exists(path, ec)) {
         why = "the analyzer (sonora-analyze) was not found" + (path.empty() ? std::string() : ": " + path);

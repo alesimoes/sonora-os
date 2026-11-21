@@ -2,9 +2,11 @@
 //
 // The reference block of the Tone Match window (docs/design/tone-match.md
 // 2.2): the reference file, its waveform with the two region handles, the
-// class and isolation choices, the DI take, Match and Stop, and the status
-// line. It draws the controller's view and sends its gestures back; what is
-// enabled, and every sentence, is decided by ToneMatchModel.
+// class and isolation choices, the DI take, and the native chain search's
+// Match and Stop. It draws the controller's view and sends its gestures back;
+// what is enabled, and every sentence, is decided by ToneMatchModel. The
+// neural flow's mode, budget and Match are in ToneMatchModeBlock, and the one
+// status line is the window's.
 import QtQuick
 import Sonora
 
@@ -275,8 +277,10 @@ Column {
     }
 
     Item {
+        // The DI belongs to Isolated stem and Mix; Paired capture has a dry file instead.
+        visible: block.tm.neural.view.showDi || block.en.stop
         width: parent.width
-        height: 32
+        height: visible ? 32 : 0
         Text {
             objectName: "toneDiText"
             anchors { left: parent.left; right: diRow.left; verticalCenter: parent.verticalCenter; rightMargin: Theme.space2 }
@@ -308,10 +312,10 @@ Column {
             SButton {
                 objectName: "toneMatch"
                 height: 32
-                width: 96
-                text: "Match"
-                active: block.en.match
-                available: block.en.match
+                width: 128
+                text: "Native chain only"
+                active: false
+                available: block.en.match && !block.tm.neural.running
                 onClicked: if (available) block.tm.match()
             }
             SButton {
@@ -323,15 +327,5 @@ Column {
                 onClicked: block.tm.stop()
             }
         }
-    }
-
-    Text {
-        objectName: "toneStatus"
-        width: parent.width
-        height: 16
-        text: block.v.status
-        elide: Text.ElideRight
-        color: block.v.held ? Theme.caution : Theme.textSecondary
-        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
     }
 }
