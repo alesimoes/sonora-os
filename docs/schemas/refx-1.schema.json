@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sonora.refx/1",
+  "title": "Reference FX report (ADR-0339)",
+  "description": "Numbers only: the reference is named by sha256; no field carries a path or audio.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "reference", "separation", "stems", "chain", "search", "unreached"],
+  "properties": {
+    "format": {"const": "sonora.refx/1"},
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "duration_s", "sample_rate", "tempo_bpm"],
+      "properties": {
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "duration_s": {"type": "number", "exclusiveMinimum": 0},
+        "sample_rate": {"type": "number", "exclusiveMinimum": 0},
+        "tempo_bpm": {"type": "number", "minimum": 0}
+      }
+    },
+    "separation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "non_commercial", "stems"],
+      "properties": {
+        "model": {"type": "string"},
+        "non_commercial": {"type": "boolean"},
+        "stems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "leak_db", "confidence"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "leak_db": {"type": "number", "maximum": 0},
+              "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+            }
+          }
+        }
+      }
+    },
+    "stems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "effects"],
+        "properties": {
+          "role": {"$ref": "#/$defs/role"},
+          "effects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "params", "grade", "reason", "method"],
+              "properties": {
+                "kind": {"enum": ["reverb", "delay", "modulation", "width", "dynamics", "saturation", "eq", "density"]},
+                "params": {"$ref": "#/$defs/params"},
+                "grade": {"enum": ["matched", "approximate", "not_reached"]},
+                "reason": {"type": "string"},
+                "method": {"enum": ["dsp", "net", "search"]}
+              }
+            }
+          }
+        }
+      }
+    },
+    "chain": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "plugin_id", "params"],
+        "properties": {
+          "role": {"$ref": "#/$defs/role"},
+          "plugin_id": {"type": "string", "minLength": 1},
+          "params": {"$ref": "#/$defs/params"}
+        }
+      }
+    },
+    "search": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["distance", "iterations", "time_s", "seed"],
+      "properties": {
+        "distance": {"type": "number", "minimum": 0},
+        "iterations": {"type": "integer", "minimum": 0},
+        "time_s": {"type": "number", "minimum": 0},
+        "seed": {"type": "integer"}
+      }
+    },
+    "unreached": {"type": "array", "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "role": {"enum": ["drums", "kick", "snare", "toms", "cymbals", "bass", "vocal", "guitar", "keys", "other"]},
+    "params": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "value"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "value": {"type": "number"}
+        }
+      }
+    }
+  }
+}
