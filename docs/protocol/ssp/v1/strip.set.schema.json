@@ -4,6 +4,12 @@
   "title": "strip.set",
   "description": "A strip's fader, pan, mute, solo.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetMix"
   ],

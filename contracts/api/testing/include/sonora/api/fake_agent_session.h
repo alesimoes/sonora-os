@@ -14,6 +14,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -30,8 +31,18 @@ class FakeAgentSession {
 public:
     struct Config {
         std::string token;   // what agent.begin must present
-        AgentBudget budget;
+        AgentBudget budget;   // a Careful job's
+        AgentBudget full_budget = agent_budget(AgentProfile::Full);
         AgentMeasure measure;   // what agent.measure answers
+        // Whether the token grants the Full profile (ADR-0341: the panel's
+        // token does, a third-party client's does not).
+        bool full_allowed = true;
+        // agent.command's script: catalogue id -> the handler's reply
+        // message. An id not here is refused as the engine refuses an
+        // unknown command.
+        std::map<std::string, std::string> commands;
+        // Catalogue ids whose tool is destructive (destructiveHint).
+        std::set<std::string> destructive;
     };
 
     FakeAgentSession(model::History& live, Config config);
@@ -52,9 +63,14 @@ public:
     const std::vector<EngineEvent>& events() const { return events_; }
     const AgentUsage& usage() const { return usage_; }
     std::size_t staged_count() const { return members_.size(); }
+    AgentProfile profile() const { return profile_; }
+    // Every agent.command that ran, in order.
+    const std::vector<AgentCommand>& ran() const { return ran_; }
 
 private:
     bool begin(const std::string& arg, std::string& text);
+    bool run_command(const std::string& arg, std::string& text);
+    const AgentBudget& budget() const;
     bool apply(const std::string& arg, std::string& text);
     bool commit(const std::string& arg, std::string& text);
     bool finish_commit(std::string& text);
@@ -75,6 +91,8 @@ private:
     bool measured_ = false;
     bool awaiting_review_ = false;
     AgentMode mode_ = AgentMode::Auto;
+    AgentProfile profile_ = AgentProfile::Careful;
+    std::vector<AgentCommand> ran_;
     uint64_t number_ = 0;
     uint64_t seq_ = 0;
     AgentJob job_ = AgentJob::General;

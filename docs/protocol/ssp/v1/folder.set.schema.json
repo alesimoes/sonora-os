@@ -4,6 +4,12 @@
   "title": "folder.set",
   "description": "Create or change a folder of strips.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetFolder"
   ],

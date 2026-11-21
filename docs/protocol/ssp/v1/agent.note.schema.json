@@ -4,6 +4,12 @@
   "title": "agent.note",
   "description": "A one-line reason for the audit.",
   "x-ssp-kind": "session",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {
     "text": {

@@ -4,6 +4,12 @@
   "title": "strip.colour",
   "description": "Colour a strip this agent session created.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetTrackColour"
   ],

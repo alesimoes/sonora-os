@@ -48,7 +48,7 @@ bool through_wire(const DeviceSetReport& r, DeviceSetReport& back, std::string& 
 }
 
 void commands() {
-    CHECK(kProtocolVersion == 110);
+    CHECK(kProtocolVersion == 111);
     CHECK(static_cast<uint32_t>(EventKind::DeviceSet) == 15);
     const sonora::CommandSpec* list = sonora::find_command(kCommandListDevices);
     CHECK(list != nullptr && !list->takes_argument && sonora::is_engine_command(list->id));

@@ -4,6 +4,12 @@
   "title": "route.set_output",
   "description": "A strip's output: the Master or an aux bus. Never hardware.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetOutput"
   ],

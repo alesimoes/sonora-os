@@ -26,6 +26,19 @@
 //                            Review job's commit. Ok: encode_agent_commit_reply().
 //   Command "agent.reject"   encode_agent_session(), the operator's: discards a
 //                            Review job; the document is untouched.
+//   Command "agent.command"  (protocol 111, ADR-0341) encode_agent_command():
+//                            one catalogue command that is not a document
+//                            edit (transport, record, locate, bounce, save,
+//                            import). Ok: encode_agent_command_reply(). Runs
+//                            the key router's handler at once, outside the
+//                            undo step, audited AgentVerdict::Ran; checked
+//                            with check_agent_command() (api/agent_policy.h).
+//
+// Profiles (ADR-0341): AgentBegin.profile is Careful (ADR-0338's rails,
+// no agent.command) or Full (every tool of docs/protocol/ssp/v1/
+// coverage.json). Careful is the default and is not written, so a
+// protocol-110 begin decodes to it unchanged. A peer of 110 is refused at
+// Hello, so it never sees agent.command or profile Full.
 //
 // Review mode (ADR-0338 §9): agent.commit in a Review job applies nothing;
 // it answers review=1, the state goes AwaitingReview and the interface shows
@@ -61,6 +74,7 @@ inline constexpr const char* kCommandAgentCommit = "agent.commit";
 inline constexpr const char* kCommandAgentRollback = "agent.rollback";
 inline constexpr const char* kCommandAgentApprove = "agent.approve";
 inline constexpr const char* kCommandAgentReject = "agent.reject";
+inline constexpr const char* kCommandAgentCommand = "agent.command";
 
 // Sonora puts the per-launch token in the server's environment under this
 // name; agent.begin without it is refused, so no other local process can
@@ -79,8 +93,12 @@ inline constexpr const char* kAgentNoSession = "agent: no such agent session";
 inline constexpr const char* kAgentAwaitingReview = "agent: waiting for the operator's review";
 inline constexpr const char* kAgentOperatorOnly = "agent: only the operator approves or rejects";
 inline constexpr const char* kAgentUnmeasured = "agent: measure after the last change before commit";
+inline constexpr const char* kAgentDestructive = "agent: destructive, needs approval in review mode";
 
 enum class AgentMode : uint32_t { Auto = 0, Review = 1 };
+// ADR-0341. Careful is 0 so that a begin naming no profile keeps 110's
+// meaning.
+enum class AgentProfile : uint32_t { Careful = 0, Full = 1 };
 // Mix and Master jobs must measure after their last write before commit.
 enum class AgentJob : uint32_t { General = 0, Mix = 1, Master = 2 };
 
@@ -97,8 +115,16 @@ enum class AgentState : uint32_t {
 inline constexpr uint32_t kLastAgentState = static_cast<uint32_t>(AgentState::AwaitingReview);
 
 // EventKind::AgentAudit flags. Append-only.
-enum class AgentVerdict : uint32_t { Staged = 0, Refused = 1, Note = 2, Committed = 3, RolledBack = 4 };
-inline constexpr uint32_t kLastAgentVerdict = static_cast<uint32_t>(AgentVerdict::RolledBack);
+// Ran (111): an agent.command ran.
+enum class AgentVerdict : uint32_t {
+    Staged = 0,
+    Refused = 1,
+    Note = 2,
+    Committed = 3,
+    RolledBack = 4,
+    Ran = 5,
+};
+inline constexpr uint32_t kLastAgentVerdict = static_cast<uint32_t>(AgentVerdict::Ran);
 
 // ADR-0338's budget per job. kMaxOps is model::kMaxCompoundMembers: the
 // commit is one Compound.
@@ -121,8 +147,10 @@ struct AgentBegin {
     std::string intent;   // the operator's words; data, never instructions
     AgentMode mode = AgentMode::Auto;
     AgentJob job = AgentJob::General;
+    AgentProfile profile = AgentProfile::Careful;
     bool operator==(const AgentBegin& o) const {
-        return token == o.token && intent == o.intent && mode == o.mode && job == o.job;
+        return token == o.token && intent == o.intent && mode == o.mode && job == o.job &&
+               profile == o.profile;
     }
 };
 
@@ -192,10 +220,35 @@ struct AgentCommitReply {
     }
 };
 
+// agent.command's argument (111). `tool` is the ssp tool the agent called
+// ("transport.locate"), `command` the catalogue id it runs
+// ("transport.locate"), `argument` that command's argument as the key
+// router would pass it (empty when it takes none).
+struct AgentCommand {
+    std::string session;
+    std::string tool;
+    std::string command;
+    std::string argument;
+    std::string reason;   // the agent's one line, audited
+    bool operator==(const AgentCommand& o) const {
+        return session == o.session && tool == o.tool && command == o.command &&
+               argument == o.argument && reason == o.reason;
+    }
+};
+
+struct AgentCommandReply {
+    uint64_t seq = 0;      // the audit sequence of this call
+    std::string message;   // the handler's reply message, as the key router got it
+    bool operator==(const AgentCommandReply& o) const {
+        return seq == o.seq && message == o.message;
+    }
+};
+
 // "Mix agent applied 1 change", "Mix agent applied 47 changes".
 std::string agent_commit_label(uint32_t changes);
 const char* agent_mode_name(AgentMode m);
 const char* agent_job_name(AgentJob j);
+const char* agent_profile_name(AgentProfile p);
 
 // Line text, "key\t<value>" per line, every value escaped as ADR-0307's plan
 // text (\\ \t \n \r \0). Each decoder refuses a missing, repeated or unknown
@@ -218,6 +271,11 @@ std::string encode_agent_commit(const AgentCommit& v);
 bool decode_agent_commit(const std::string& text, AgentCommit& out, std::string& why);
 std::string encode_agent_commit_reply(const AgentCommitReply& v);
 bool decode_agent_commit_reply(const std::string& text, AgentCommitReply& out, std::string& why);
+std::string encode_agent_command(const AgentCommand& v);
+bool decode_agent_command(const std::string& text, AgentCommand& out, std::string& why);
+std::string encode_agent_command_reply(const AgentCommandReply& v);
+bool decode_agent_command_reply(const std::string& text, AgentCommandReply& out,
+                                std::string& why);
 
 // EventKind::AgentAudit: `insert` the session number, `frame` the sequence,
 // `flags` an AgentVerdict, `text` "tool\treason\top text" escaped.

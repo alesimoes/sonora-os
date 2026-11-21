@@ -4,6 +4,12 @@
   "title": "analyze.run",
   "description": "Run an analyzer; returns a report id.",
   "x-ssp-kind": "action",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {
     "family": {

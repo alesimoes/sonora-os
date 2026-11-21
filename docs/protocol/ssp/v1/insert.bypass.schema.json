@@ -4,6 +4,12 @@
   "title": "insert.bypass",
   "description": "Bypass or engage an insert.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetInsertBypass"
   ],

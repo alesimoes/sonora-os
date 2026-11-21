@@ -4,6 +4,12 @@
   "title": "agent.commit",
   "description": "Apply everything as one undo step.",
   "x-ssp-kind": "session",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {
     "summary": {

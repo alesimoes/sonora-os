@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The mix agent's safety policy as data (ADR-0338): which model operations
-// an ssp/1 tool may stage, the value ranges, and the budget per job. The
-// tool server and the engine both check every call against these tables
-// with the pure functions below; neither trusts the model.
+// The mix agent's safety policy as data (ADR-0338, profiles ADR-0341):
+// which model operations an ssp/1 tool may stage, the value ranges, and the
+// budget per job. The tool server and the engine both check every call
+// against these tables with the pure functions below; neither trusts the
+// model.
+//
+// Two profiles. Careful is ADR-0338 byte for byte: the allow-list, the mix
+// ranges, the small budget, no transport, file or destructive command.
+// Full exposes every action of the session (docs/protocol/ssp/v1/
+// coverage.json) with no mix ranges and a larger budget. Both keep the
+// token, the audit, one undo per job, refuse-never-clamp, kAgentNeverOps
+// and the recording hold.
 //
 // A value outside its range is refused, never clamped: a clamped value hides
 // the model's mistake. The refusal starts with kAgentPolicy and names the
@@ -60,7 +68,8 @@ inline constexpr AgentOpRule kAgentAllowedOps[] = {
     {"SetTrackColour", "strip.colour", AgentReach::AgentCreated},
 };
 
-// Named so the refusal says why; anything in neither list is refused too.
+// Refused in Careful, named so the refusal says why; anything in neither
+// list is refused there too.
 inline constexpr const char* kAgentForbiddenOps[] = {
     "AddTrack", "RemoveTrack", "DuplicateTrack", "ReorderTracks",
     "AddSource", "RelinkSource", "SetSettings", "SetMonitorBus", "RouteToHardware",
@@ -71,6 +80,26 @@ inline constexpr const char* kAgentForbiddenOps[] = {
     "AddMidiSource", "PlaceMidiRegion", "EditMidi", "SetMidiRouting",
     "Compound",
 };
+
+// Refused in every profile: MIDI is out of scope (owner), a nested
+// Compound would hide members from the checks, and a take or a source is
+// made only by a real recording or an import (transport.record,
+// session.import_audio), never forged.
+inline constexpr const char* kAgentNeverOps[] = {
+    "AddMidiSource", "PlaceMidiRegion", "EditMidi", "SetMidiRouting", "Compound",
+    "RecordTake", "RecordLoopTake", "AddSource",
+};
+
+// Catalogue ids agent.command refuses in every profile: they stop the
+// agent's own engine or change the appliance, not the session.
+inline constexpr const char* kAgentNeverCommands[] = {
+    "app.quit", "engine.rate.switch", "audio.device.select", "audio.device.list",
+    "devices.set_master",
+};
+
+// The one command agent.command runs while recording: it keeps the take
+// exactly as the operator's Stop does.
+inline constexpr const char* kAgentStopCommand = "transport.stop";
 
 enum class AgentLimit : uint32_t {
     TrackFader = 0,        // dB
@@ -112,12 +141,22 @@ const AgentOpRule* find_agent_op(const std::string& op);
 const AgentRange* find_agent_range(const std::string& name);
 const AgentRange& agent_range(AgentLimit limit);
 
-// True when `op` is on the allow-list and `tool` is the tool that stages
-// it. False, `why` starting with kAgentPolicy, otherwise.
-bool check_agent_op(const std::string& op, const std::string& tool, std::string& why);
-// True for a finite value inside the range, bounds included; never clamps.
-// "agent: refused by policy: track_fader -70 dB is outside -60..6 dB".
-bool check_agent_value(AgentLimit limit, double value, std::string& why);
+// Careful: true when `op` is on the allow-list and `tool` is the tool that
+// stages it. Full: true for any op not in kAgentNeverOps (the engine's
+// model still validates it). False, `why` starting with kAgentPolicy,
+// otherwise.
+bool check_agent_op(AgentProfile profile, const std::string& op, const std::string& tool,
+                    std::string& why);
+// Careful: true for a finite value inside the range, bounds included;
+// never clamps. "agent: refused by policy: track_fader -70 dB is outside
+// -60..6 dB". Full: the mix ranges do not apply and only a non-finite
+// value is refused; the model's own ranges still refuse at apply.
+bool check_agent_value(AgentProfile profile, AgentLimit limit, double value, std::string& why);
+
+// The budget per job: Careful is AgentBudget's defaults (ADR-0338); Full
+// 4096 ops, 5000 calls, 200 renders, 4 h (ADR-0341). Full's ops exceed one
+// Compound: its commit is several Compounds grouped as one undo step.
+AgentBudget agent_budget(AgentProfile profile);
 
 // What a job has spent; the server and the engine each keep one.
 struct AgentUsage {
@@ -126,10 +165,23 @@ struct AgentUsage {
     uint32_t renders = 0;
     uint32_t seconds = 0;
 };
-// Whether one more call staging `ops` members (or one more render) fits.
-// False, `why` starting with kAgentBudget and naming the limit, otherwise.
+// Whether one more call staging `ops` members (or one more render) fits
+// the profile's budget. False, `why` starting with kAgentBudget and naming
+// the limit, otherwise.
+bool check_agent_budget(AgentProfile profile, const AgentUsage& used, uint32_t ops, bool render,
+                        std::string& why);
+// The same against an explicit budget (a test's, or one the engine lowered).
 bool check_agent_budget(const AgentBudget& budget, const AgentUsage& used, uint32_t ops,
                         bool render, std::string& why);
+
+// Whether agent.command may run `command` now. Refused, in this order:
+// in Careful, every command (kAgentPolicy); kAgentNeverCommands in any
+// profile (kAgentPolicy); while recording, anything but kAgentStopCommand
+// (kAgentRecording); in Review, a destructive command, which the engine
+// queues for the operator (kAgentDestructive). `destructive` is the tool's
+// destructiveHint.
+bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& command,
+                         bool destructive, bool recording, std::string& why);
 
 // The commit gate: Mix and Master jobs must have measured after their last
 // write. Recording is not a refusal here: the commit is held (AgentState).

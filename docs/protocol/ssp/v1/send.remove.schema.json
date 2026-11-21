@@ -4,6 +4,12 @@
   "title": "send.remove",
   "description": "Remove a send this agent session added.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "RemoveSend"
   ],

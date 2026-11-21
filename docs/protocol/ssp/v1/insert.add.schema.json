@@ -4,6 +4,12 @@
   "title": "insert.add",
   "description": "Insert a catalogue plugin in a slot.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "AddInsert"
   ],

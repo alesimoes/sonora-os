@@ -9,12 +9,14 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "sonora/api/agent_policy.h"
 #include "sonora/json/json.h"
+#include "sonora/command.h"
 
 static int failures = 0;
 #define CHECK(cond)                                                              \
@@ -46,7 +48,8 @@ bool load(const fs::path& p, Value& out) {
 const char* const kKnown[] = {"$schema", "$id", "title", "description", "type", "properties",
                               "required", "additionalProperties", "enum", "const", "minimum",
                               "maximum", "minLength", "maxLength", "items", "minItems",
-                              "maxItems", "x-ssp-kind", "x-ssp-op", "x-ssp-limit"};
+                              "maxItems", "x-ssp-kind", "x-ssp-op", "x-ssp-limit",
+                              "annotations"};
 
 // A keyword this checker would ignore would pass anything: refuse it.
 bool keywords_known(const Value& s, const std::string& where) {
@@ -162,7 +165,7 @@ void check_ops(const std::string& tool, const Value& schema) {
     if (ops == nullptr) return;
     for (const Value& op : ops->items()) {
         std::string why;
-        if (!check_agent_op(op.text(), tool, why)) {
+        if (!check_agent_op(AgentProfile::Careful, op.text(), tool, why)) {
             std::fprintf(stderr, "%s: %s\n", tool.c_str(), why.c_str());
             ++failures;
         }
@@ -182,12 +185,95 @@ int out_of_range_refusals(const Value& schema, const Value& example) {
         if (lim == nullptr || v == nullptr) continue;
         const AgentRange* r = find_agent_range(lim->text());
         std::string why;
-        if (r != nullptr && !check_agent_value(r->limit, number(*v), why) &&
+        if (r != nullptr && !check_agent_value(AgentProfile::Careful, r->limit, number(*v), why) &&
             why.find(r->name) != std::string::npos) {
             ++refused;
         }
     }
     return refused;
+}
+
+bool hint(const Value& a, const char* key, bool& out) {
+    const Value* v = a.find(key);
+    if (v == nullptr || !v->is_bool()) return false;
+    out = v->as_bool();
+    return true;
+}
+
+// ADR-0341: every tool carries MCP annotations; a read is read-only, a
+// write never is, a removal is destructive, nothing reaches outside Sonora.
+void check_annotations(const std::string& tool, const Value& schema) {
+    const Value* a = schema.find("annotations");
+    const Value* kind = schema.find("x-ssp-kind");
+    bool ro = false, destructive = false, idempotent = false, open_world = true;
+    const bool ok = a != nullptr && a->is_object() && a->members().size() == 4 &&
+                    hint(*a, "readOnlyHint", ro) && hint(*a, "destructiveHint", destructive) &&
+                    hint(*a, "idempotentHint", idempotent) &&
+                    hint(*a, "openWorldHint", open_world);
+    if (!ok || kind == nullptr) {
+        std::fprintf(stderr, "%s: annotations missing or malformed\n", tool.c_str());
+        ++failures;
+        return;
+    }
+    CHECK(!open_world);
+    if (kind->text() == "read") CHECK(ro && !destructive);
+    if (kind->text() == "write") CHECK(!ro);
+    const bool removal = tool.size() > 7 && tool.compare(tool.size() - 7, 7, ".remove") == 0;
+    CHECK(destructive == removal);
+}
+
+bool listed(const std::string& id, const char* const* begin, const char* const* end) {
+    return std::any_of(begin, end, [&](const char* x) { return id == x; });
+}
+
+// ADR-0341's coverage table: schema-valid, sorted, each entry exposed or
+// excluded with a reason, every tool a schema that stages the op, and the
+// never lists excluded.
+void check_coverage(const fs::path& dir) {
+    Value schema, table;
+    CHECK(load(dir / "coverage.schema.json", schema));
+    CHECK(load(dir / "coverage.json", table));
+    CHECK(keywords_known(schema, "coverage"));
+    if (!valid(schema, table)) {
+        std::fprintf(stderr, "coverage.json does not match coverage.schema.json\n");
+        ++failures;
+        return;
+    }
+    std::string previous;
+    std::size_t never_ops = 0, never_commands = 0;
+    for (const Value& e : table.find("entries")->items()) {
+        const std::string id = e.find("id")->text();
+        const std::string source = e.find("source")->text();
+        const Value* tool = e.find("tool");
+        const Value* excluded = e.find("excluded");
+        if (!(previous < id)) std::fprintf(stderr, "coverage: %s out of order\n", id.c_str());
+        CHECK(previous < id);
+        previous = id;
+        CHECK((tool == nullptr) != (excluded == nullptr));
+        CHECK(excluded == nullptr || e.find("why") != nullptr);
+        if (source == "command") CHECK(sonora::find_command(id) != nullptr);
+        if (listed(id, std::begin(kAgentNeverOps), std::end(kAgentNeverOps))) {
+            CHECK(source == "op" && excluded != nullptr);
+            ++never_ops;
+        }
+        if (listed(id, std::begin(kAgentNeverCommands), std::end(kAgentNeverCommands))) {
+            CHECK(excluded != nullptr && excluded->text() == "system");
+            ++never_commands;
+        }
+        if (tool == nullptr) continue;
+        Value ts;
+        if (!load(dir / (tool->text() + ".schema.json"), ts)) {
+            ++failures;
+            continue;
+        }
+        if (source == "op") {
+            const Value* ops = ts.find("x-ssp-op");
+            CHECK(ops != nullptr && std::any_of(ops->items().begin(), ops->items().end(),
+                                                [&](const Value& o) { return o.text() == id; }));
+        }
+    }
+    CHECK(never_ops == std::size(kAgentNeverOps));
+    CHECK(never_commands == std::size(kAgentNeverCommands));
 }
 
 void check_limits(const Value& s) {
@@ -211,7 +297,8 @@ int main(int argc, char** argv) {
     std::vector<fs::path> schemas;
     for (const auto& e : fs::directory_iterator(dir)) {
         const std::string n = e.path().filename().string();
-        if (n.size() > 12 && n.compare(n.size() - 12, 12, ".schema.json") == 0) {
+        if (n.size() > 12 && n.compare(n.size() - 12, 12, ".schema.json") == 0 &&
+            n != "coverage.schema.json") {
             schemas.push_back(e.path());
         }
     }
@@ -236,7 +323,10 @@ int main(int argc, char** argv) {
             ++failures;
         }
         check_limits(schema);
-        if (name.compare(0, 9, "resource.") != 0) check_ops(name, schema);
+        if (name.compare(0, 9, "resource.") != 0) {
+            check_ops(name, schema);
+            check_annotations(name, schema);
+        }
         const fs::path oor = dir / "examples" / (name + ".out_of_range.json");
         if (fs::exists(oor)) {
             Value v;
@@ -248,6 +338,7 @@ int main(int argc, char** argv) {
         bus_add_seen = bus_add_seen || name == "bus.add";
     }
     CHECK(begin_seen && bus_add_seen);
+    check_coverage(dir);
     if (failures != 0) return 1;
     std::printf("api_ssp_schemas: ok (%zu schemas)\n", schemas.size());
     return 0;

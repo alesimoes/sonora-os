@@ -1,0 +1,214 @@
+{
+  "protocol": "ssp/1",
+  "complete": false,
+  "entries": [
+    {
+      "id": "AddBus",
+      "source": "op",
+      "tool": "bus.add"
+    },
+    {
+      "id": "AddInsert",
+      "source": "op",
+      "tool": "insert.add"
+    },
+    {
+      "id": "AddMidiSource",
+      "source": "op",
+      "excluded": "out_of_scope_midi",
+      "why": "MIDI is out of scope (owner)."
+    },
+    {
+      "id": "AddSend",
+      "source": "op",
+      "tool": "send.add"
+    },
+    {
+      "id": "AddSource",
+      "source": "op",
+      "excluded": "engine_only",
+      "why": "Made by a real recording or an import (transport.record, session.import_audio), never forged."
+    },
+    {
+      "id": "Compound",
+      "source": "op",
+      "excluded": "engine_only",
+      "why": "The agent's commit is the Compound; a nested one would hide members from the checks."
+    },
+    {
+      "id": "EditMidi",
+      "source": "op",
+      "excluded": "out_of_scope_midi",
+      "why": "MIDI is out of scope (owner)."
+    },
+    {
+      "id": "MoveInsert",
+      "source": "op",
+      "tool": "insert.move"
+    },
+    {
+      "id": "PlaceMidiRegion",
+      "source": "op",
+      "excluded": "out_of_scope_midi",
+      "why": "MIDI is out of scope (owner)."
+    },
+    {
+      "id": "RecordLoopTake",
+      "source": "op",
+      "excluded": "engine_only",
+      "why": "Made by a real recording or an import (transport.record, session.import_audio), never forged."
+    },
+    {
+      "id": "RecordTake",
+      "source": "op",
+      "excluded": "engine_only",
+      "why": "Made by a real recording or an import (transport.record, session.import_audio), never forged."
+    },
+    {
+      "id": "RemoveBus",
+      "source": "op",
+      "tool": "bus.remove"
+    },
+    {
+      "id": "RemoveInsert",
+      "source": "op",
+      "tool": "insert.remove"
+    },
+    {
+      "id": "RemoveSend",
+      "source": "op",
+      "tool": "send.remove"
+    },
+    {
+      "id": "SetBusMix",
+      "source": "op",
+      "tool": "bus.set"
+    },
+    {
+      "id": "SetBusPath",
+      "source": "op",
+      "tool": "bus.set"
+    },
+    {
+      "id": "SetFolder",
+      "source": "op",
+      "tool": "folder.set"
+    },
+    {
+      "id": "SetGroup",
+      "source": "op",
+      "tool": "group.set"
+    },
+    {
+      "id": "SetInsertBypass",
+      "source": "op",
+      "tool": "insert.bypass"
+    },
+    {
+      "id": "SetInsertParams",
+      "source": "op",
+      "tool": "insert.set_params"
+    },
+    {
+      "id": "SetMidiRouting",
+      "source": "op",
+      "excluded": "out_of_scope_midi",
+      "why": "MIDI is out of scope (owner)."
+    },
+    {
+      "id": "SetMix",
+      "source": "op",
+      "tool": "strip.set"
+    },
+    {
+      "id": "SetOutput",
+      "source": "op",
+      "tool": "route.set_output"
+    },
+    {
+      "id": "SetSendMix",
+      "source": "op",
+      "tool": "send.set"
+    },
+    {
+      "id": "SetTrackColour",
+      "source": "op",
+      "tool": "strip.colour"
+    },
+    {
+      "id": "SetTrackName",
+      "source": "op",
+      "tool": "strip.rename"
+    },
+    {
+      "id": "SetVca",
+      "source": "op",
+      "tool": "vca.set"
+    },
+    {
+      "id": "SetVcaMix",
+      "source": "op",
+      "tool": "vca.set"
+    },
+    {
+      "id": "aaf.export",
+      "source": "guard",
+      "excluded": "out_of_scope_owner",
+      "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
+    },
+    {
+      "id": "app.quit",
+      "source": "command",
+      "excluded": "system",
+      "why": "Would stop the agent's own engine."
+    },
+    {
+      "id": "audio.device.list",
+      "source": "command",
+      "excluded": "system",
+      "why": "Appliance state: the device is read-only to the agent."
+    },
+    {
+      "id": "audio.device.select",
+      "source": "command",
+      "excluded": "system",
+      "why": "Appliance state: the device is read-only to the agent."
+    },
+    {
+      "id": "binaural",
+      "source": "guard",
+      "excluded": "out_of_scope_owner",
+      "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
+    },
+    {
+      "id": "devices.set_master",
+      "source": "command",
+      "excluded": "system",
+      "why": "Appliance state: the clock master is read-only to the agent."
+    },
+    {
+      "id": "engine.rate.switch",
+      "source": "command",
+      "excluded": "system",
+      "why": "Appliance state: the sample rate is read-only to the agent."
+    },
+    {
+      "id": "surround",
+      "source": "guard",
+      "excluded": "out_of_scope_owner",
+      "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
+    },
+    {
+      "id": "video",
+      "source": "guard",
+      "excluded": "out_of_scope_owner",
+      "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
+    },
+    {
+      "id": "window.step_sequencer",
+      "source": "command",
+      "excluded": "out_of_scope_midi",
+      "why": "MIDI is out of scope (owner)."
+    }
+  ]
+}

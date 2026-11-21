@@ -1,183 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The agent session's argument and reply text, and its two events
-// (ADR-0337, protocol 110). Apart from wire.cpp, which only asks
-// agent_event_problem().
+// (ADR-0337, protocol 110; the profile, 111). Apart from wire.cpp, which
+// only asks agent_event_problem().
 #include "sonora/api/agent_control.h"
 
-#include <cerrno>
-#include <cmath>
-#include <initializer_list>
-#include <cstdio>
-#include <cstdlib>
 #include <utility>
+
+#include "agent_text.h"
 
 namespace sonora::api {
 
-namespace {
-
-using Fields = std::vector<std::pair<std::string, std::string>>;
-
-std::string escape(const std::string& s) {
-    std::string o;
-    o.reserve(s.size());
-    for (const char c : s) {
-        switch (c) {
-            case '\\': o += "\\\\"; break;
-            case '\t': o += "\\t"; break;
-            case '\n': o += "\\n"; break;
-            case '\r': o += "\\r"; break;
-            case '\0': o += "\\0"; break;
-            default: o += c;
-        }
-    }
-    return o;
-}
-
-bool unescape(const std::string& s, std::string& out) {
-    out.clear();
-    for (std::size_t i = 0; i < s.size(); ++i) {
-        if (s[i] != '\\') {
-            out += s[i];
-            continue;
-        }
-        if (++i == s.size()) return false;
-        switch (s[i]) {
-            case '\\': out += '\\'; break;
-            case 't': out += '\t'; break;
-            case 'n': out += '\n'; break;
-            case 'r': out += '\r'; break;
-            case '0': out += '\0'; break;
-            default: return false;
-        }
-    }
-    return true;
-}
-
-std::string join(const Fields& f) {
-    std::string s;
-    for (const auto& kv : f) {
-        if (!s.empty()) s += '\n';
-        s += kv.first + '\t' + escape(kv.second);
-    }
-    return s;
-}
-
-bool split(const std::string& text, Fields& out, std::string& why) {
-    out.clear();
-    std::size_t pos = 0;
-    while (pos < text.size()) {
-        std::size_t nl = text.find('\n', pos);
-        if (nl == std::string::npos) nl = text.size();
-        const std::string line = text.substr(pos, nl - pos);
-        pos = nl + 1;
-        const std::size_t tab = line.find('\t');
-        if (tab == std::string::npos) {
-            why = "agent: \"" + line + "\" is not key<tab>value";
-            return false;
-        }
-        std::string v;
-        if (!unescape(line.substr(tab + 1), v)) {
-            why = "agent: a bad escape in " + line.substr(0, tab);
-            return false;
-        }
-        if (v.size() > (std::size_t{1} << 20)) {
-            why = "agent: " + line.substr(0, tab) + " is too long";
-            return false;
-        }
-        out.emplace_back(line.substr(0, tab), std::move(v));
-    }
-    return true;
-}
-
-// Reads the keys of one message: each `single` key once, `repeated` any
-// number of times, nothing else.
-class Keys {
-public:
-    Keys(const Fields& f, std::string& why) : f_(f), why_(why) {}
-
-    bool only(std::initializer_list<const char*> known) {
-        for (const auto& kv : f_) {
-            bool ok = false;
-            for (const char* k : known) ok = ok || kv.first == k;
-            if (!ok) return fail("unknown key \"" + kv.first + "\"");
-        }
-        return true;
-    }
-    bool one(const char* key, std::string& out, std::size_t cap = kMaxAgentTextBytes) {
-        int n = 0;
-        for (const auto& kv : f_) {
-            if (kv.first == key) {
-                ++n;
-                out = kv.second;
-            }
-        }
-        if (n != 1) return fail(std::string(n == 0 ? "missing " : "repeated ") + key);
-        if (out.size() > cap) return fail(std::string(key) + " over its cap");
-        return true;
-    }
-    bool u64(const char* key, uint64_t& out) {
-        std::string v;
-        if (!one(key, v)) return false;
-        if (v.empty() || v.size() > 19 || v.find_first_not_of("0123456789") != std::string::npos) {
-            return fail(std::string(key) + " is a number, not \"" + v + "\"");
-        }
-        out = std::strtoull(v.c_str(), nullptr, 10);
-        return true;
-    }
-    bool u32(const char* key, uint32_t& out, uint32_t max = UINT32_MAX) {
-        uint64_t n = 0;
-        if (!u64(key, n)) return false;
-        if (n > max) return fail(std::string(key) + " out of range");
-        out = static_cast<uint32_t>(n);
-        return true;
-    }
-    bool real(const char* key, double& out) {
-        std::string v;
-        if (!one(key, v)) return false;
-        char* end = nullptr;
-        errno = 0;
-        out = std::strtod(v.c_str(), &end);
-        if (v.empty() || *end != '\0' || errno != 0 || !std::isfinite(out)) {
-            return fail(std::string(key) + " is a finite number, not \"" + v + "\"");
-        }
-        return true;
-    }
-    std::vector<std::string> all(const char* key) const {
-        std::vector<std::string> out;
-        for (const auto& kv : f_) {
-            if (kv.first == key) out.push_back(kv.second);
-        }
-        return out;
-    }
-    bool fail(const std::string& what) {
-        why_ = "agent: " + what;
-        return false;
-    }
-
-private:
-    const Fields& f_;
-    std::string& why_;
-};
-
-std::string real_text(double v) {
-    char buf[40];
-    std::snprintf(buf, sizeof buf, "%.17g", v);
-    return buf;
-}
-
-bool word(const std::string& v, const char* a, const char* b, const char* c, uint32_t& out) {
-    const char* names[] = {a, b, c};
-    for (uint32_t i = 0; i < 3; ++i) {
-        if (names[i] != nullptr && v == names[i]) {
-            out = i;
-            return true;
-        }
-    }
-    return false;
-}
-
-}  // namespace
+using namespace agent_text;
 
 std::string agent_commit_label(uint32_t changes) {
     return "Mix agent applied " + std::to_string(changes) +
@@ -194,11 +28,20 @@ const char* agent_job_name(AgentJob j) {
     }
 }
 
+const char* agent_profile_name(AgentProfile p) {
+    return p == AgentProfile::Full ? "full" : "careful";
+}
+
+// Careful is not written, so a Careful begin is byte for byte a 110 begin.
 std::string encode_agent_begin(const AgentBegin& v) {
-    return join({{"token", v.token},
-                 {"intent", v.intent},
-                 {"mode", agent_mode_name(v.mode)},
-                 {"job", agent_job_name(v.job)}});
+    Fields f{{"token", v.token},
+             {"intent", v.intent},
+             {"mode", agent_mode_name(v.mode)},
+             {"job", agent_job_name(v.job)}};
+    if (v.profile != AgentProfile::Careful) {
+        f.emplace_back("profile", agent_profile_name(v.profile));
+    }
+    return join(f);
 }
 
 bool decode_agent_begin(const std::string& text, AgentBegin& out, std::string& why) {
@@ -207,15 +50,21 @@ bool decode_agent_begin(const std::string& text, AgentBegin& out, std::string& w
     Keys k(f, why);
     AgentBegin v;
     std::string mode, job;
-    if (!k.only({"token", "intent", "mode", "job"}) || !k.one("token", v.token) ||
+    if (!k.only({"token", "intent", "mode", "job", "profile"}) || !k.one("token", v.token) ||
         !k.one("intent", v.intent) || !k.one("mode", mode) || !k.one("job", job)) {
         return false;
     }
-    uint32_t m = 0, j = 0;
+    uint32_t m = 0, j = 0, p = 0;
     if (!word(mode, "auto", "review", nullptr, m)) return k.fail("mode is auto or review");
     if (!word(job, "general", "mix", "master", j)) return k.fail("job is general, mix or master");
+    const std::vector<std::string> profile = k.all("profile");
+    if (profile.size() > 1) return k.fail("repeated profile");
+    if (!profile.empty() && !word(profile[0], "careful", "full", nullptr, p)) {
+        return k.fail("profile is careful or full");
+    }
     v.mode = static_cast<AgentMode>(m);
     v.job = static_cast<AgentJob>(j);
+    v.profile = static_cast<AgentProfile>(p);
     out = std::move(v);
     return true;
 }

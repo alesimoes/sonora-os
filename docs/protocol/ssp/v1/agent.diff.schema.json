@@ -4,6 +4,12 @@
   "title": "agent.diff",
   "description": "The staged changes, one line each.",
   "x-ssp-kind": "session",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {},
   "required": [],

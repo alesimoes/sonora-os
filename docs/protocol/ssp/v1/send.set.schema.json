@@ -4,6 +4,12 @@
   "title": "send.set",
   "description": "A send's level, pan, mute.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetSendMix"
   ],

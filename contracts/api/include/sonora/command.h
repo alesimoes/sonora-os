@@ -550,6 +550,8 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"agent.rollback", CommandTarget::None, "Discard the mix agent's changes", true},
         {"agent.approve", CommandTarget::None, "Apply the mix agent's reviewed changes", true},
         {"agent.reject", CommandTarget::None, "Discard the mix agent's reviewed changes", true},
+        // Protocol 111 (ADR-0341): a non-document command the agent runs.
+        {"agent.command", CommandTarget::None, "Run a command for the mix agent", true},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter

@@ -4,6 +4,12 @@
   "title": "bus.add",
   "description": "Create an aux bus or a bus return (agent buses are allowed).",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "AddBus"
   ],

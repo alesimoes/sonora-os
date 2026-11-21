@@ -4,6 +4,12 @@
   "title": "measure.render",
   "description": "Render the staged copy offline; loudness, true peak, crest, balance.",
   "x-ssp-kind": "action",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {
     "scope": {

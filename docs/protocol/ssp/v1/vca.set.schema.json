@@ -4,6 +4,12 @@
   "title": "vca.set",
   "description": "Create or change a VCA and its fader.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetVca",
     "SetVcaMix"

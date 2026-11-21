@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 
 namespace sonora::api {
 
@@ -16,8 +17,6 @@ std::string number(double v) {
     std::snprintf(buf, sizeof buf, "%.6g", v);
     return buf;
 }
-
-}  // namespace
 
 const AgentOpRule* find_agent_op(const std::string& op) {
     for (const AgentOpRule& r : kAgentAllowedOps) {
@@ -40,7 +39,22 @@ const AgentRange& agent_range(AgentLimit limit) {
     return kAgentRanges[0];
 }
 
-bool check_agent_op(const std::string& op, const std::string& tool, std::string& why) {
+bool listed(const std::string& id, const char* const* begin, const char* const* end) {
+    for (const char* const* p = begin; p != end; ++p) {
+        if (id == *p) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+bool check_agent_op(AgentProfile profile, const std::string& op, const std::string& tool,
+                    std::string& why) {
+    if (listed(op, std::begin(kAgentNeverOps), std::end(kAgentNeverOps))) {
+        why = std::string(kAgentPolicy) + ": " + op + " is not an agent operation in any profile";
+        return false;
+    }
+    if (profile == AgentProfile::Full) return true;
     for (const char* f : kAgentForbiddenOps) {
         if (op == f) {
             why = std::string(kAgentPolicy) + ": " + op + " is not an ssp/1 operation";
@@ -66,13 +80,53 @@ bool check_agent_op(const std::string& op, const std::string& tool, std::string&
     return true;
 }
 
-bool check_agent_value(AgentLimit limit, double value, std::string& why) {
+bool check_agent_value(AgentProfile profile, AgentLimit limit, double value, std::string& why) {
     const AgentRange& r = agent_range(limit);
+    if (profile == AgentProfile::Full && std::isfinite(value)) return true;
     if (std::isfinite(value) && value >= r.min && value <= r.max) return true;
     why = std::string(kAgentPolicy) + ": " + r.name + " " +
           (std::isfinite(value) ? number(value) : std::string("non-finite")) + " " + r.unit +
           " is outside " + number(r.min) + ".." + number(r.max) + " " + r.unit;
     return false;
+}
+
+AgentBudget agent_budget(AgentProfile profile) {
+    AgentBudget b;
+    if (profile == AgentProfile::Full) {
+        b.ops = 4096;
+        b.calls = 5000;
+        b.renders = 200;
+        b.seconds = 4 * 3600;
+    }
+    return b;
+}
+
+bool check_agent_budget(AgentProfile profile, const AgentUsage& used, uint32_t ops, bool render,
+                        std::string& why) {
+    return check_agent_budget(agent_budget(profile), used, ops, render, why);
+}
+
+bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& command,
+                         bool destructive, bool recording, std::string& why) {
+    if (profile == AgentProfile::Careful) {
+        why = std::string(kAgentPolicy) + ": " + command +
+              " needs the full profile; careful runs no command";
+        return false;
+    }
+    if (listed(command, std::begin(kAgentNeverCommands), std::end(kAgentNeverCommands))) {
+        why = std::string(kAgentPolicy) + ": " + command +
+              " is not an agent command in any profile";
+        return false;
+    }
+    if (recording && command != kAgentStopCommand) {
+        why = std::string(kAgentRecording) + ": only " + kAgentStopCommand + " runs";
+        return false;
+    }
+    if (destructive && mode == AgentMode::Review) {
+        why = std::string(kAgentDestructive) + ": " + command;
+        return false;
+    }
+    return true;
 }
 
 bool check_agent_budget(const AgentBudget& budget, const AgentUsage& used, uint32_t ops,
