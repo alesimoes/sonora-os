@@ -4,6 +4,7 @@
 add_library(sonora_api_fake STATIC src/fake_engine.cpp src/fake_engine_editors.cpp
             src/fake_engine_devices.cpp src/fake_engine_loop_preview.cpp
             src/fake_engine_rate.cpp src/fake_engine_missing.cpp
-            src/fake_engine_autosave.cpp src/fake_engine_mix_assist.cpp)
+            src/fake_engine_autosave.cpp src/fake_engine_mix_assist.cpp
+            src/fake_band_plugin.cpp)
 target_include_directories(sonora_api_fake PUBLIC include)
 target_link_libraries(sonora_api_fake PUBLIC sonora_api PRIVATE sonora_model)

@@ -98,6 +98,12 @@ namespace sonora::api::testing {
 // plugin the scan refused.
 std::vector<PluginInfo> fake_catalog();
 
+// A four-band dynamics processor that declares the banded panel (ADR-0308):
+// a 3/4 band-count choice, three crossovers, b1..b4 parameters and gain
+// reduction meters, and range names. Not in fake_catalog(), so the catalogs
+// interfaces were tested against stay as they were; script it in.
+PluginInfo fake_band_plugin();
+
 // Device names for `outputs` outputs, as a rack interface reports them
 // (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
 // then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.

@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "sonora/api/engine_settings.h"
+#include "sonora/api/plugin_band_layout.h"
 #include "sonora/command.h"
 
 namespace sonora::api {
@@ -355,7 +356,12 @@ namespace sonora::api {
 //   plan or the feature bundle in CommandReply::message. No message layout,
 //   state layout, session or window format change. A peer of another
 //   version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 106;
+// 107 (ADR-0308, the banded panel layout hint; reserved by the
+//   coordinator): every PluginCatalog entry ends with PluginInfo::layout
+//   (api/plugin_band_layout.h), so a 106 catalog decoder runs short and a
+//   107 one reads past a 106 entry. No state layout, session or window
+//   format change. A peer of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 107;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -949,6 +955,9 @@ struct PluginInfo {
     // Empty for a plugin that publishes nothing, a third-party one included.
     std::vector<PluginMeterInfo> meters;
     std::vector<PluginCurveInfo> curves;
+    // ADR-0308 (protocol 107): how an editor arranges the panel; kind None
+    // is the generic panel, what every entry was before.
+    PluginBandLayout layout;
 };
 
 // The most telemetry messages per second per insert the engine sends

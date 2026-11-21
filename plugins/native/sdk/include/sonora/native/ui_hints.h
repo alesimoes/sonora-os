@@ -46,6 +46,25 @@ struct CurveDecl {
     float x_min, x_max, y_min, y_max;
 };
 
+// The banded panel (ADR-0308), written into descriptor.json as "layout" with
+// kind "bands". Every list is lowest band first; gr_meters may be null.
+struct BandNamesDecl {
+    std::uint32_t count;       // the bands active when these names apply
+    const char* const* names;  // `count` of them
+};
+
+struct BandLayoutDecl {
+    const char* count_param;        // the band-count choice's ParamInfo::id, or null
+    std::uint32_t count_base;       // bands active at its first choice
+    const char* const* crossovers;  // band_count - 1 ParamInfo ids
+    const char* const* prefixes;    // band_count id prefixes ("b1")
+    const char* const* gr_meters;   // band_count MeterDecl ids, or null
+    std::uint32_t band_count;
+    const BandNamesDecl* names;
+    std::uint32_t names_count;
+    const char* curve;  // CurveDecl id behind the strip, or null
+};
+
 struct UiHints {
     const ParamHint* params;
     std::uint32_t param_count;
@@ -53,6 +72,7 @@ struct UiHints {
     std::uint32_t meter_count;
     const CurveDecl* curves;
     std::uint32_t curve_count;
+    const BandLayoutDecl* bands = nullptr;  // null: the generic panel
 };
 
 // The meters most processors share, so their ids and ranges agree: put them

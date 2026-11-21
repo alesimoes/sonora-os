@@ -5,6 +5,7 @@ add_library(sonora_api STATIC
   src/wire.cpp
   src/engine_settings_wire.cpp
   src/plugin_telemetry_wire.cpp
+  src/plugin_band_layout.cpp
   src/state_block.cpp
   src/state_view.cpp
   src/automatch_wire.cpp
@@ -171,3 +172,9 @@ add_test(NAME api_autosave_restore COMMAND test_api_autosave_restore)
 add_executable(test_api_mix_assist tests/test_mix_assist_wire.cpp)
 target_link_libraries(test_api_mix_assist PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_mix_assist COMMAND test_api_mix_assist)
+
+# The banded panel layout hint on the wire, and the fake banded plug-in
+# (ADR-0308, protocol 107).
+add_executable(test_api_band_layout tests/test_band_layout_wire.cpp)
+target_link_libraries(test_api_band_layout PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_band_layout COMMAND test_api_band_layout)

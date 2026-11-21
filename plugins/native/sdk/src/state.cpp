@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include <vector>
+#include <string>
 
 #include "sonora/json/json.h"
 
@@ -58,6 +59,31 @@ const char* meter_kind_name(MeterKind k) {
         case MeterKind::OutputLevel: return "output";
     }
     return "other";
+}
+
+Value text_array(const char* const* items, std::uint32_t n) {
+    Value a = Value::array();
+    for (std::uint32_t i = 0; i < n; ++i) a.push(Value::string(items[i]));
+    return a;
+}
+
+Value band_layout_json(const BandLayoutDecl& b) {
+    Value o = Value::object();
+    o.set("kind", Value::string("bands"));
+    if (b.count_param != nullptr) {
+        o.set("count_param", Value::string(b.count_param));
+        o.set("count_base", Value::integer(b.count_base));
+    }
+    o.set("crossovers", text_array(b.crossovers, b.band_count > 0 ? b.band_count - 1 : 0));
+    o.set("prefix", text_array(b.prefixes, b.band_count));
+    if (b.gr_meters != nullptr) o.set("gr_meters", text_array(b.gr_meters, b.band_count));
+    Value names = Value::object();
+    for (std::uint32_t i = 0; i < b.names_count; ++i) {
+        names.set(std::to_string(b.names[i].count), text_array(b.names[i].names, b.names[i].count));
+    }
+    o.set("names", std::move(names));
+    if (b.curve != nullptr) o.set("curve", Value::string(b.curve));
+    return o;
 }
 
 std::string written(const Value& v) {
@@ -156,6 +182,7 @@ std::string descriptor_json(const Descriptor& d, const FormatSymbol* symbols,
         }
         root.set("curves", std::move(curves));
     }
+    if (ui != nullptr && ui->bands != nullptr) root.set("layout", band_layout_json(*ui->bands));
     if (files != nullptr && files->slot_count() > 0) {
         Value slots = Value::array();
         for (std::uint32_t i = 0; i < files->slot_count(); ++i) {

@@ -496,7 +496,7 @@ void version_check() {
     // 104: EventKind::MissingMedia and RelinkSource (ADR-0301).
     // 105: Load restore_autosave, DiscardAutosave, autosave_keep (ADR-0303).
     // 106: mix.plan.propose, mix.features, mix.plan.apply (ADR-0307).
-    CHECK(kProtocolVersion == 106);
+    CHECK(kProtocolVersion == 107);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
