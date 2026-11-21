@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The InsertChainRunner the engine installs: each InsertChain node runs
+// The ChainRunner the engine installs: each InsertChain node runs
 // through engine/plugin_client's PluginClient, so a plan's chains reach the
 // out-of-process hosts (ADR-0012 §7.2, checklist 4).
 //
@@ -37,7 +37,7 @@
 #include <atomic>
 #include <cstdint>
 
-#include "sonora/insert_chain_runner.h"
+#include "sonora/chain_runner.h"
 #include "sonora/plugin_client/plugin_client.h"
 
 namespace sonora {
@@ -47,7 +47,7 @@ static_assert(kNoChannelSlot == plugin_client::kNoSlot,
 static_assert(kNoParamStore == plugin_client::kNoStore,
               "a plan's chain without a store is plugin_client's kNoStore");
 
-class PluginChainRunner final : public InsertChainRunner {
+class PluginChainRunner final : public ChainRunner {
 public:
     // `client` outlives the runner, and the runner every callback that can
     // have loaded it (Session::set_insert_chains).

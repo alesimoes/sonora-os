@@ -17,7 +17,7 @@
 #include "sonora/dsp/meter.h"
 #include "sonora/fade_curve.h"
 #include "sonora/graph_schedule.h"
-#include "sonora/insert_chain_runner.h"
+#include "sonora/chain_runner.h"
 #include "sonora/latency_probe.h"
 #include "sonora/loop_preview_voice.h"
 #include "sonora/master_tap.h"
@@ -288,6 +288,11 @@ public:
     // PlaybackConfig::graph_workers asks for cannot start (ADR-0063 §6: a
     // session never falls back to serial behind the operator's back).
     explicit Session(SessionConfig cfg);
+    // With the chain runner injected at construction, as set_insert_chains()
+    // right after would: the offline bounce builds its session around a
+    // render runner (ADR-0305), the live engine keeps installing its own
+    // later. Not owned; same lifetime rule as set_insert_chains().
+    Session(SessionConfig cfg, ChainRunner* chains);
     ~Session();
 
     bool create_dirs();
@@ -695,7 +700,7 @@ public:
     // so replace or clear it while the backend is active only if the old
     // one is kept until a callback has passed. The release store publishes
     // whatever the runner set up before the call.
-    void set_insert_chains(InsertChainRunner* runner) {
+    void set_insert_chains(ChainRunner* runner) {
         chains_.store(runner, std::memory_order_release);
     }
     // Real-time bounce (ui.mixer.bounce): while set, every rolled frame the
@@ -1187,15 +1192,15 @@ private:
     // The last period's start and size, to carry an unstamped period's.
     uint64_t last_callback_ns_ = 0;
     uint32_t last_nframes_ = 0;
-    std::atomic<InsertChainRunner*> chains_{nullptr};
+    std::atomic<ChainRunner*> chains_{nullptr};
     std::atomic<MasterTap*> master_tap_{nullptr};
     std::atomic<LoopPreviewVoice*> loop_preview_{nullptr};
     std::atomic<TrackTap*> track_tap_{nullptr};
     // This callback's runner, when its chains run: loaded once per callback.
-    InsertChainRunner* runner_ = nullptr;
+    ChainRunner* runner_ = nullptr;
     // The runner loaded this callback whether or not it runs the chains:
     // its skip() fades a node not run.
-    InsertChainRunner* skip_runner_ = nullptr;
+    ChainRunner* skip_runner_ = nullptr;
     bool plan_valid_ = true;
     std::unique_ptr<uint32_t[]> cursor_;     // per plan track
     // The frame each plan track's cursor is good for: the end of what it
