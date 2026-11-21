@@ -78,6 +78,13 @@ inline analyze::MixBalanceReport report(bool with_proposal = true) {
     r.after.bus_spectrum.db = {0, 0, 1, 0, 0, 0, 0, 0};
     r.before.masking = {{"2", "3", 20, 0.34, 3.0}, {"1", "3", 24, 0.21, 2.0}};
     r.after.masking = {{"2", "3", 20, 0.12, 0.4}, {"1", "3", 24, 0.21, 2.0}};
+    // The parser refuses a masking cell that names a track the features do not list.
+    for (const char* id : {"1", "2", "3"}) {
+        analyze::TrackFeatures t;
+        t.track_id = id;
+        r.before.tracks.push_back(t);
+        r.after.tracks.push_back(t);
+    }
     r.proposal.leader = "1";
     if (with_proposal) {
         r.proposal.bus.steps.push_back(eq_step({{"bell2_on", 1}, {"bell2_freq", 220}, {"bell2_gain", -3.0}, {"bell2_q", 1.4}}));
