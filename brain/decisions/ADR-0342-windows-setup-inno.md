@@ -72,8 +72,9 @@ a DAW and cannot record would break it.
   in the repo. Buying a certificate is an owner decision and does not block
   this item.
 - **D8 Licences.** The wizard licence page is `LICENSE` (GPL-3.0);
-  `THIRD-PARTY-NOTICES.txt` lists the VST3 SDK under its GPLv3 option (Qt is
-  not shipped). No model weights of any kind, so ADR-0328's non-commercial
+  `THIRD-PARTY-NOTICES.txt` lists DPF (ISC; the plugins use DPF's own VST3
+  files, no part of Steinberg's VST3 SDK is used or shipped) and the statically
+  linked C runtime (Qt is not shipped). No model weights of any kind, so ADR-0328's non-commercial
   weights cannot ship through this installer.
 - **Out of scope.** Native engine and UI, ASIO and WASAPI, AAX, LV2 on
   Windows, `.sonora` file associations (added with the native app), MSIX and
@@ -123,8 +124,9 @@ the product rule that losing user data is the worst outcome.
   installed pinned in the job. Settled by the first nightly log.
 - Plugin build under `/MT` with every dependency: settled by slice B's CI
   build; fall back per D6 if it fails.
-- VST3 SDK licence option as vendored in-tree: the researcher confirms
-  against the SDK files before THIRD-PARTY-NOTICES is final.
+- VST3 SDK licence option: moot, the repo vendors DPF (ISC) and no VST3 SDK
+  (see `plugins/native/format/third_party/dpf/LICENSING.md`); the MSVC runtime
+  and Inno Setup stub wording in the notices stay unreviewed.
 - Whether common Windows hosts scan the per-user VST3 path: needs a check in
   two or three hosts on the owner's Windows laptop.
 - Physical stick write and SmartScreen pass: owner FINAL-ACCEPTANCE line.
