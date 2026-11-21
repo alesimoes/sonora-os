@@ -42,6 +42,36 @@ Rectangle {
     property int mp3Vbr: -1
     property bool normalise: true
     property int targetLufs: -12
+    // Loudness ownership (ADR-0318 section 1): with a Master Assistant chain as
+    // the last Master insert, Normalise opens off and disabled; Override turns it
+    // on for this opening only. `assistant` null: today's block, unchanged.
+    property var assistant: null
+    property bool loudOverride: false
+    property string loudNotice: ""
+    property var loud: ({ owned: false })
+    readonly property bool loudOwned: loud.owned === true && !loudOverride
+    onTargetLufsChanged: if (loudOverride) refreshLoudness()
+    function refreshLoudness() {
+        const was = loud.owned === true
+        loud = assistant ? assistant.bounceLoudness(loudOverride, targetLufs) : ({ owned: false })
+        if (was && loud.owned !== true && visible) {
+            loudOverride = false
+            normalise = true
+            loudNotice = assistant.ownerLostNotice()
+        }
+    }
+    function resetLoudness() {
+        loudOverride = false
+        loudNotice = ""
+        loud = ({ owned: false })
+        refreshLoudness()
+        normalise = loud.owned !== true
+    }
+    function setOverride(on) {
+        loudOverride = on
+        normalise = on
+        refreshLoudness()
+    }
 
     // Bounce Source (ADR-0263): main, output (bus ids, decimal strings) or
     // tracks (indices, the selected ones pre-ticked); `each` is one file per
@@ -156,7 +186,7 @@ Rectangle {
 
     Connections {
         target: win.session
-        function onContentChanged() { if (win.visible) { win.refreshSource(); win.refreshRange() } }
+        function onContentChanged() { if (win.visible) { win.refreshSource(); win.refreshRange(); win.refreshLoudness() } }
         function onSelectionChanged() { if (win.visible) win.refreshRange() }
     }
 
@@ -199,6 +229,7 @@ Rectangle {
         each = false
         resetRange()
         refreshSource()
+        resetLoudness()
         applyStartSource()
     }
     // Track > Bounce Tracks: the Tracks source with the selected tracks ticked,

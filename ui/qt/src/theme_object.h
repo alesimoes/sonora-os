@@ -103,6 +103,7 @@ class ThemeObject : public QObject {
     Q_PROPERTY(int textSmall READ textSmall CONSTANT)
     Q_PROPERTY(int textBody READ textBody CONSTANT)
     Q_PROPERTY(int textTitle READ textTitle CONSTANT)
+    Q_PROPERTY(int textReadout READ textReadout CONSTANT)
     Q_PROPERTY(int textCounter READ textCounter CONSTANT)
     Q_PROPERTY(int textDisplay READ textDisplay CONSTANT)
     Q_PROPERTY(int transportHeight READ transportHeight CONSTANT)
@@ -204,6 +205,7 @@ public:
     int textSmall() const { return theme::kTextSmall; }
     int textBody() const { return theme::kTextBody; }
     int textTitle() const { return theme::kTextTitle; }
+    int textReadout() const { return theme::kTextReadout; }
     int textCounter() const { return theme::kTextCounter; }
     int textDisplay() const { return theme::kTextDisplay; }
     int transportHeight() const { return theme::kTransportHeight; }

@@ -1,0 +1,9 @@
+# ai.master PR-C (ADR-0318): the Master Assistant window's Qt-free half runs
+# the analyzer as a process, applies the MasterAssistantPlanner's plan as one
+# Compound, and reuses ui/tone_match's reference probe and parameter cells (no
+# fork). ui/qt hosts the window.
+ui/master_assistant -> common/model
+ui/master_assistant -> common/platform
+ui/master_assistant -> plugins/analyze
+ui/master_assistant -> ui/tone_match
+ui/qt -> ui/master_assistant
