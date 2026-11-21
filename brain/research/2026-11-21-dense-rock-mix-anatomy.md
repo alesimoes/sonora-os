@@ -134,7 +134,7 @@ VERIFIED (one modern-metal breakdown, https://www.soundonsound.com/techniques/ma
 - Other sources: kick layering is subtle, cut the acoustic layer below about 110 Hz when a
   synthetic sub is added, a kick may need "click" in a dense arrangement, keep kick/snare
   layers mono; full replacement is common in the most extreme styles.
-  https://www.nailthemix.com/drum-mixing-faqs (via search snippet; page not opened), 
+  https://www.nailthemix.com/drum-mixing-faqs (via search snippet; page not opened),
   https://musicradar.com/how-to/how-to-layer-acoustic-and-electronic-kick-drums-for-a-perfect-hybrid-sound
   (snippet), https://www.izotope.com/en/learn/layering-drums-benefits-pitfalls-and-techniques
   (snippet). Align and phase-sum samples against the raw drums first
