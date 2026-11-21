@@ -42,7 +42,7 @@ void say(const char* name, const SearchRun& r, const MixTarget& t) {
 
 std::string proposal_text(const MixBalanceProposal& p) {
     std::string text, err;
-    json::write(mix_balance_proposal_json(p), text, err);
+    sonora::json::write(mix_balance_proposal_json(p), text, err);
     return text;
 }
 

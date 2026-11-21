@@ -295,11 +295,11 @@ void test_golden(const std::string& dir, bool write) {
         const std::string path = dir + "/" + c.name + ".json";
         std::string text, err;
         if (write) {
-            json::write(mix_features_json(got), text, err);
+            sonora::json::write(mix_features_json(got), text, err);
             std::ofstream(path, std::ios::binary | std::ios::trunc) << text << "\n";
             continue;
         }
-        json::Value root;
+        sonora::json::Value root;
         MixFeatures want;
         check(tonematch_json::parse_root(read_file(path), root, "golden", err) && parse_mix_features(root, want, err),
               std::string("golden parses: ") + path + ": " + err);
