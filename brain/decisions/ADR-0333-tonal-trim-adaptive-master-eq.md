@@ -139,3 +139,12 @@ real-time and offline bounce are bit-identical for any block size.
   the lowest band's bias depends on what the input holds under 30 Hz.
 - CPU is measured on the development machine only (figures in the PR), not
   on the target machine of ADR-0011 §3.5.
+- CPU against class C (ADR-0011 §3.5) is NOT met on the figures taken so
+  far. i7-11800H, Release, 48 kHz, 128-sample stereo blocks, 60 s, machine
+  under load (load average 17 on 16 threads, so p99.9 and max are
+  scheduler noise, only the means are usable): mean per block Live linked
+  121 us, Live M/S 153-254 us, High linked 255-338 us, High M/S 392-455 us.
+  Class C asks p99.9 <= 150 us, so High (and probably Live M/S) is over
+  it. Nothing is installed in slice A (no processor yet); slice B must
+  either bring High to class C (a 256-sample hop in High is the plan's
+  fallback, §12) or gate High off, and re-measure on an idle machine.
