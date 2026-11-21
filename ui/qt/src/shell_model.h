@@ -27,6 +27,7 @@
 #include <string>
 #include <vector>
 
+#include "bounce_outcome.h"
 #include "engine_adapter.h"
 #include "hw_outputs.h"
 #include "meter_feed.h"
@@ -365,6 +366,62 @@ public:
                                      qlonglong end = 0, qlonglong preroll = 0);
     Q_INVOKABLE void cancelBounce();
     Q_INVOKABLE void dismissBounce();
+    // The result of the last bounce (ADR-0306, shell_model_bounce_result.cpp).
+    // `bounceResultKind` is "" before one ends, else ok, relative, dropouts,
+    // stopped, failed, cancelled, stems or unreadable (bounce_outcome.h): a
+    // file with dropouts is never "ok". `bounceResultPath` is the file's
+    // absolute path (stems: the folder's), `bounceResultFolder` the folder to
+    // open, both empty when not known. `bounceDropouts` lists {text, time,
+    // word, why, frame}; `bounceDropoutNote` says when the list is cut.
+    // `bounceStopOnDropout` is sent only for a real-time bounce, and only to an
+    // engine that announced "mix.bounce.dropouts". `bounceOpenNote` holds what
+    // the last Open or Copy had to say, until the next action.
+    Q_PROPERTY(QString bounceResultKind READ bounceResultKind NOTIFY bounceChanged)
+    Q_PROPERTY(QString bounceResultTitle READ bounceResultTitle NOTIFY bounceChanged)
+    Q_PROPERTY(QString bounceResultPath READ bounceResultPath NOTIFY bounceChanged)
+    Q_PROPERTY(QString bounceResultFolder READ bounceResultFolder NOTIFY bounceChanged)
+    Q_PROPERTY(int bounceDropoutCount READ bounceDropoutCount NOTIFY bounceChanged)
+    Q_PROPERTY(QVariantList bounceDropouts READ bounceDropouts NOTIFY bounceChanged)
+    Q_PROPERTY(QString bounceDropoutNote READ bounceDropoutNote NOTIFY bounceChanged)
+    Q_PROPERTY(bool bounceDropoutsAvailable READ bounceDropoutsAvailable NOTIFY bounceChanged)
+    Q_PROPERTY(bool bounceStopOnDropout READ bounceStopOnDropout WRITE setBounceStopOnDropout
+                   NOTIFY bounceChanged)
+    Q_PROPERTY(bool bounceCanAgain READ bounceCanAgain NOTIFY bounceChanged)
+    Q_PROPERTY(QString bounceOpenNote READ bounceOpenNote NOTIFY bounceChanged)
+    Q_PROPERTY(bool bounceCopied READ bounceCopied NOTIFY bounceChanged)
+    // Where the bounced files go, for the window's sentence: the session's
+    // Bounced Files folder with HOME shortened to ~, empty until the engine
+    // has announced the session folder.
+    Q_PROPERTY(QString bounceFilesFolder READ bounceFilesFolder NOTIFY bounceChanged)
+    QString bounceFilesFolder() const;
+    QString bounceResultKind() const { return bounce_outcome_.kindWord(); }
+    QString bounceResultTitle() const { return bounce_outcome_.title(); }
+    QString bounceResultPath() const;
+    QString bounceResultFolder() const;
+    int bounceDropoutCount() const { return bounce_outcome_.dropoutCount(); }
+    QVariantList bounceDropouts() const { return bounce_outcome_.dropouts(); }
+    QString bounceDropoutNote() const { return bounce_outcome_.listNote(); }
+    bool bounceDropoutsAvailable() const;
+    bool bounceStopOnDropout() const { return bounce_stop_on_dropout_; }
+    void setBounceStopOnDropout(bool on);
+    bool bounceCanAgain() const;
+    QString bounceOpenNote() const { return bounce_open_note_; }
+    bool bounceCopied() const { return bounce_copied_; }
+    // Re-submits the last bounce's options and name.
+    Q_INVOKABLE void bounceAgain();
+    // Show a folder, or select a file in the file manager. Both check the path
+    // against the session folder first and never run the file; false with
+    // `bounceOpenNote` set when refused or when no file manager is there.
+    Q_INVOKABLE bool revealPath(const QString& folder);
+    Q_INVOKABLE bool revealFile(const QString& file);
+    Q_INVOKABLE void copyToClipboard(const QString& text);
+    // Seams for a test and for an appliance: the desktop's answers.
+    void setFileManager(std::function<bool(const QString&)> open_folder,
+                        std::function<bool(const QString&)> show_file) {
+        open_folder_ = std::move(open_folder);
+        show_file_ = std::move(show_file);
+    }
+    void setSessionRoot(const QString& folder);
     bool renderAvailable() const;
     bool renderInsertAvailable() const;
     bool stereoCombineAvailable() const;
@@ -483,6 +540,8 @@ private:
     void holdConsolidate(const QString& text, bool failed, bool running);
     void holdBounceRefusal(const QString& why);
     void setBounceNotice(const QString& text);
+    std::string bounceArgument(api::BounceOptions& o, bool real_time);
+    void holdOpenNote(const QString& note, bool copied = false);
     void holdRecordRefusal(const QString& why);
     static bool isRecordCommand(const std::string& c);
     static bool clearsRecordRefusal(const std::string& c);
@@ -578,6 +637,14 @@ private:
     qreal bounce_progress_ = 0.0;
     QString bounce_notice_;    // the held notice standing in notices_, if any
     QString bounce_refusal_;
+    BounceOutcome bounce_outcome_;
+    QString session_root_;       // the engine's SessionFolder, what a revealed path must lie in
+    QString bounce_open_note_;
+    bool bounce_copied_ = false;
+    bool bounce_stop_on_dropout_ = false;
+    std::string last_bounce_argument_;   // what Bounce again sends
+    std::function<bool(const QString&)> open_folder_;
+    std::function<bool(const QString&)> show_file_;
     int render_state_ = -1;   // -1 before any render, else an api::RenderState
     qreal render_progress_ = 0.0;
     QString render_notice_;

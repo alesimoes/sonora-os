@@ -44,7 +44,7 @@ inline void ShellModel::startBounceFrom(bool real_time, const QString& file, int
         return;
     }
     CommandContext ctx;
-    ctx.argument = api::format_bounce_argument(o);
+    ctx.argument = bounceArgument(o, real_time);
     const RouteResult r = router_.invoke("mix.bounce", ctx);
     report(r);
     if (r.kind == RouteResult::Kind::Sent) {
