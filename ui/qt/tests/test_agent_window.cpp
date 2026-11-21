@@ -121,7 +121,7 @@ void the_window_shows_the_status_and_hides_full_unless_granted() {
     if (status) CHECK(status->property("text").toString().contains("Waiting for your review"));
     r.panel.approve(false);
     CHECK(!find(o, "agentReviewBox")->property("visible").toBool());
-    CHECK(find(o, "agentResult")->property("text").toString() == "Mix agent applied 1 change");
+    CHECK(find(o, "agentResult")->property("text").toString() == "Mix agent applied 1 change: done");
     delete o;
 }
 

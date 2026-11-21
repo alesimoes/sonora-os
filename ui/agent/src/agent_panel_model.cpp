@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/ui_agent/agent_panel_model.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "sonora/api/agent_policy.h"
@@ -24,6 +25,9 @@ bool starts_with(const std::string& s, const char* prefix) {
 
 }  // namespace
 
+// A staged call raises no state event, so the audit's Staged rows count too.
+uint32_t AgentPanelModel::shown_ops() const { return std::max(staged_, staged_rows_); }
+
 bool AgentPanelModel::job_open() const {
     return state_ == api::AgentState::Running || state_ == api::AgentState::HeldRecording ||
            state_ == api::AgentState::Stale || state_ == api::AgentState::AwaitingReview;
@@ -39,7 +43,7 @@ void AgentPanelModel::open() {
     profile_ = api::AgentProfile::Careful;
     session_ = 0;
     state_ = api::AgentState::Idle;
-    staged_ = steps_ = 0;
+    staged_ = steps_ = staged_rows_ = 0;
     stop_requested_ = false;
     notice_.clear();
     result_.clear();
@@ -80,7 +84,7 @@ void AgentPanelModel::begin_session(uint64_t number) {
     session_ = number;
     job_review_ = review_;
     job_profile_ = profile_;
-    staged_ = steps_ = 0;
+    staged_ = steps_ = staged_rows_ = 0;
     stop_requested_ = false;
     notice_.clear();
     result_.clear();
@@ -117,7 +121,9 @@ void AgentPanelModel::on_state(const api::EngineEvent& e) {
         case api::AgentState::Stale: notice_ = plain_refusal(api::kAgentStale); break;
         case api::AgentState::AwaitingReview: request_diff(); break;
         case api::AgentState::Done:
-            result_ = e.text.empty() ? api::agent_commit_label(staged_) : e.text;
+            // The event's text is the agent's own summary: the label is ours.
+            result_ = api::agent_commit_label(shown_ops());
+            if (!e.text.empty()) result_ += ": " + e.text;
             diff_.clear();
             destructive_.clear();
             break;
@@ -144,6 +150,7 @@ void AgentPanelModel::on_audit(const api::EngineEvent& e) {
     row.refused = a.verdict == api::AgentVerdict::Refused;
     row.text = row.refused ? plain_refusal(a.op) : a.op;
     if (a.verdict != api::AgentVerdict::Note) ++steps_;
+    if (a.verdict == api::AgentVerdict::Staged) ++staged_rows_;
     if (row.refused) {
         if (starts_with(a.op, api::kAgentDestructive)) {
             destructive_.push_back(a.tool + (a.reason.empty() ? "" : ": " + a.reason));
