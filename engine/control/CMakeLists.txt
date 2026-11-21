@@ -87,6 +87,9 @@ add_library(sonora_control STATIC
   src/sample_edit_pitch.cpp
   src/missing_source.cpp
   src/mix_planner.cpp
+  src/mix_planner_common.cpp
+  src/mix_planner_parallel.cpp
+  src/mix_planner_space.cpp
   src/mix_planner_inserts.cpp
   src/mix_space.cpp
   src/mix_analysis_runner.cpp
