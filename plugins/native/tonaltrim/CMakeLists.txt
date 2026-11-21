@@ -39,3 +39,13 @@ sonora_native_quality_test(tonaltrim)
 
 sonora_native_plugin(tonaltrim FACTORY make_tonaltrim DISPLAY "Sonora Tonal Trim" UID SNtt MONO_UID SMtt
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" EXPERIMENTAL)
+
+# Slice C: the target sources (JSON shape, Master Assistant report,
+# reference spectrum, factory tilts). Offline code, kept apart from the
+# audio-thread core; the processor copies the finished 24 values into Params.
+add_library(sonora_native_tonaltrim_target STATIC src/target.cpp)
+target_include_directories(sonora_native_tonaltrim_target PUBLIC include)
+target_link_libraries(sonora_native_tonaltrim_target PUBLIC sonora_native_tonaltrim_core sonora_json)
+add_executable(test_native_tonaltrim_target tests/test_target.cpp)
+target_link_libraries(test_native_tonaltrim_target PRIVATE sonora_native_tonaltrim_target)
+add_test(NAME native_tonaltrim_target COMMAND test_native_tonaltrim_target)
