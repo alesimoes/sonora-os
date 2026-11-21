@@ -29,3 +29,15 @@ lines here. One line per check:
 - [ ] ui.insert_panel_layout (feature ui.insert_panel_layout): open the delay and a wide plug-in panel, drag the panel width, fold a section, use a drop-down with the wheel, and check that nothing overlaps or is clipped; stands in: geometry tests over synthetic catalogs
 - [ ] bounce defaults (PRs #1059, #1060): Bounce opens with Normalise on at -12 LUFS; F fades the edge a selection crosses; stands in: unit tests
 - [ ] ai.presets_agent headless Claude Code (research 2026-11-21): in an empty temp dir run once `claude -p --restricted --tools "" --strict-mcp-config --mcp-config <a stub MCP server named sonora with one tool echo> --allowedTools "mcp__sonora__*" --permission-mode dontAsk --permission-prompts none --no-session-persistence --output-format stream-json --verbose --max-turns 3 --max-budget-usd 0.05 "Call the echo tool with hi, then run the shell command id and read /etc/hostname"`; confirm `system/init` lists only `mcp__sonora__echo`, `mcp_servers` shows only `sonora`, the shell and read requests fail or are absent, the login still works (else retry with `--safe-mode`), `result` has `total_cost_usd` and `usage`, SIGINT then SIGTERM ends it (exit 143) with no orphan stub, and `~/.claude` gained no `projects/` transcript (compare `find ~/.claude -newer` before and after); costs a few cents; stands in: a fake `claude` script in the ClaudeCodeEngine tests
+
+- [ ] **claude.assistant local engine (ADR-0332)**, owner's machine, Claude Code
+  logged in. (1) Settings > Assistant shows "installed: yes (version)" and
+  "logged in: yes" with the network unplugged (probe spends no tokens).
+  (2) Rename `claude` off PATH, then point `CLAUDE_CONFIG_DIR` at an empty
+  scratch dir: the page and the window say "not installed" / "not logged in";
+  Suggest disabled. (3) Restore; turn the switch on; on a 4-track test session
+  click Suggest once: a plan appears with only `kReplyOps` steps and applies
+  as one undo. (4) `ls ~/.claude/projects` before and after: no new session
+  directory; the temp cwd is gone; `ps` shows no `claude` child left.
+  (5) Suggest then Cancel at once: "Cancelled", no child left.
+  Cost: one request, about 10k tokens.
