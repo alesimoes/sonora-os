@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/folder.set.schema.json",
   "title": "folder.set",
-  "description": "Create or change a folder of strips.",
+  "description": "Create or change a folder of tracks. Give folder (fld:N) to change one, leave it out to make a new one. folder.move moves tracks between folders.",
   "x-ssp-kind": "write",
   "annotations": {
     "readOnlyHint": false,
