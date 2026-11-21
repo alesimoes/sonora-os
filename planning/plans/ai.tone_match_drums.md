@@ -8,6 +8,8 @@ Binds: ADR-0309, ADR-0011 (§3.3 no brands/captures of records), ADR-0004,
 ADR-0066 (models: manifest, licence, no silent fallback), ADR-0072, ADR-0165,
 ADR-0061. Owner order (2026-11-20): guitar, then snare + kick, then vocal.
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): exposed as ssp `plan.propose(tonematch-drum)` / `analyze.run(tonematch-drum)` (ai.agent_protocol T4); the window flow is unchanged.
+
 ## 0. On main today / what the guitar plan gives us
 
 - Guitar plan delivers `sonora-analyze tonematch`, `ToneFeatures`,

@@ -375,7 +375,14 @@ namespace sonora::api {
 //   stop_on_dropout=1; capability mix.bounce.dropouts. No message layout,
 //   state layout, session or window format change. A peer of another
 //   version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 109;
+// 110 (ADR-0337, the agent session; reserved by the coordinator): commands
+//   agent.begin/read/apply/diff/measure/note/commit/rollback beside the
+//   capability agent.control (api/agent_control.h, limits in
+//   api/agent_policy.h, ADR-0338), and EventKind::AgentAudit (17) and
+//   AgentState (18), which a 109 decoder refuses by range. No message
+//   layout, state layout, session or window format change. A peer of
+//   another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 110;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -741,6 +748,15 @@ enum class EventKind : uint32_t {
     // set, replaced whole when it changes; empty clears it. A client that
     // attaches later is sent the set that stands.
     MissingMedia = 16,
+    // The mix agent staged, refused or committed something (ADR-0337,
+    // api/agent_control.h, protocol 110): `insert` the agent session,
+    // `frame` the sequence, `flags` an AgentVerdict, `text` tool, reason
+    // and operation. Not standing: the interface keeps the audit list.
+    AgentAudit = 17,
+    // The agent session's state: `insert` the session, `frame` the staged
+    // count, `flags` an AgentState, `text` the summary or held refusal. The
+    // latest stands; a client that attaches later is sent it.
+    AgentState = 18,
 };
 
 // EngineEvent::flags of a Consolidate.

@@ -19,6 +19,8 @@ Depends on plans: `ai.tone_match_neural`, `ai.tone_match_drums_neural`,
 `ai.vocal_glue`, `ai.mix_balance` (+ amendment), `ai.master`,
 `claude.assistant`, `ai.neural_models` §1.2.
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): ADR-0331's tool server *is* `sonora-agent-tools` speaking ssp/1; its tools `analyze`, `evaluate`, `list_presets`, `propose_preset` become ssp `analyze.run` and `presets.*`; saving to the library stays a UI action; "applying without review" leaves the out-of-scope list (agent mode applies, one undo).
+
 ## 0. Decisions in one paragraph
 
 (A) A **preset** is a small versioned JSON document (`sonora.preset/1`) that

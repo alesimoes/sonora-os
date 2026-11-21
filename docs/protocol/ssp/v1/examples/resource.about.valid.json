@@ -1,0 +1,7 @@
+{
+  "protocol": "ssp/1",
+  "engine_protocol": 110,
+  "tools": [
+    "session.read"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/analysis.get.schema.json",
+  "title": "analysis.get",
+  "description": "A report an action tool produced.",
+  "x-ssp-kind": "read",
+  "type": "object",
+  "properties": {
+    "report": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    }
+  },
+  "required": [
+    "report"
+  ],
+  "additionalProperties": false
+}

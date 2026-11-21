@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/group.set.schema.json",
+  "title": "group.set",
+  "description": "Create or change a mix group.",
+  "x-ssp-kind": "write",
+  "x-ssp-op": [
+    "SetGroup"
+  ],
+  "type": "object",
+  "properties": {
+    "group": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+      },
+      "maxItems": 256
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "name",
+    "members",
+    "reason"
+  ],
+  "additionalProperties": false
+}

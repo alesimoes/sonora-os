@@ -13,6 +13,8 @@ ADR-0309, ADR-0321, ADR-0061, ADR-0008 §1.
 Owner, 2026-11-20: "the guitar Tone Match is not an MVP: it must be a final
 product, with a neural network, reproducing EXACTLY the tone of a guitar".
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): exposed as ssp `plan.propose(tonematch-neural)` / `analyze.run(tonematch-neural)` (ai.agent_protocol T4); the window flow is unchanged.
+
 ## 0. What changes, in one paragraph
 
 The product is a native plugin, **Tone Match**, whose core is a neural amp

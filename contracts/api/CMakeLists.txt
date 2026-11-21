@@ -16,6 +16,8 @@ add_library(sonora_api STATIC
   src/missing_media_wire.cpp
   src/autosave_restore_wire.cpp
   src/mix_assist_wire.cpp
+  src/agent_control_wire.cpp
+  src/agent_policy.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -195,3 +197,21 @@ add_test(NAME api_band_layout COMMAND test_api_band_layout)
 add_executable(test_api_meter_channel tests/test_meter_channel_wire.cpp)
 target_link_libraries(test_api_meter_channel PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_meter_channel COMMAND test_api_meter_channel)
+
+# The agent session's wire and ADR-0338's policy tables (ADR-0337, protocol 110).
+add_executable(test_api_agent_control_wire tests/test_agent_control_wire.cpp)
+target_link_libraries(test_api_agent_control_wire PRIVATE sonora_api)
+add_test(NAME api_agent_control_wire COMMAND test_api_agent_control_wire)
+
+# The agent session's fake: staging, refusals, one-undo commit, rebase or
+# kAgentStale, recording hold (ADR-0337, ADR-0338).
+add_executable(test_api_agent_fake_session tests/test_agent_fake_session.cpp)
+target_link_libraries(test_api_agent_fake_session PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_agent_fake_session COMMAND test_api_agent_fake_session)
+
+# ssp/1's public schemas against their examples and the policy (ADR-0337).
+# Test only: the schemas are JSON, read with common/json.
+add_executable(test_api_ssp_schemas tests/test_ssp_schemas.cpp)
+target_link_libraries(test_api_ssp_schemas PRIVATE sonora_api sonora_json)
+add_test(NAME api_ssp_schemas
+         COMMAND test_api_ssp_schemas ${PROJECT_SOURCE_DIR}/docs/protocol/ssp/v1)

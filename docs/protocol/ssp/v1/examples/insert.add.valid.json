@@ -1,0 +1,6 @@
+{
+  "strip": "bus:9",
+  "plugin": "plg:hpf",
+  "slot": 0,
+  "reason": "60 Hz high-pass on the return"
+}

@@ -11,6 +11,8 @@ Family: `ai.tone_match_plugin` (#1067), `ai.tone_match_drums` (#1068),
 `ai.vocal_glue` (#1069). Distinct from `claude.assistant` (#1065: text,
 gain/pan/send, optional Claude) and from `ai.master` (parallel plan).
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): exposed as ssp `plan.propose(mixbalance)` / `analyze.run(mixbalance)` (ai.agent_protocol T4); the window flow is unchanged.
+
 ## 0. On main today
 
 - `plugins/analyze`: `mix_analysis.cpp` (Welch long-term spectrum of the

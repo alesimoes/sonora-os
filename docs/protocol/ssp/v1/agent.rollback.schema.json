@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/agent.rollback.schema.json",
+  "title": "agent.rollback",
+  "description": "Discard the staged copy.",
+  "x-ssp-kind": "session",
+  "type": "object",
+  "properties": {},
+  "required": [],
+  "additionalProperties": false
+}

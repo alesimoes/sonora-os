@@ -9,6 +9,8 @@ assistant), §4.5 (optional Claude layer, N7) and the rejected alternative
 "Claude inside the plugins": no audio leaves the machine, Claude proposes
 over features and never applies. Contract already accepted: ADR-0155.
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): the one-shot Suggest keeps `kReplyOps` (ADR-0307); "never applies" becomes "applies in agent mode, one undo, auto by default" (ADR-0338); the "Let the agent do it" button opens the Mix Agent.
+
 ## 0. What is on main and what is missing
 
 On main (module `assistant/`, label `assistant`, edge `assistant -> common/model`):

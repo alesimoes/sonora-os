@@ -537,6 +537,17 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"mix.features", CommandTarget::None, "Describe the session's mix as measurements"},
         {"mix.plan.apply", CommandTarget::None, "Apply a mix plan's checked steps as one undo",
          true},
+        // --- the mix agent's session (ADR-0337, protocol 110,
+        // api/agent_control.h). Only an engine announcing agent.control
+        // runs them, for a client holding the per-launch token. ---
+        {"agent.begin", CommandTarget::None, "Open the mix agent's session", true},
+        {"agent.read", CommandTarget::None, "Read the mix agent's staged session", true},
+        {"agent.apply", CommandTarget::None, "Stage a mix agent change", true},
+        {"agent.diff", CommandTarget::None, "List the mix agent's staged changes", true},
+        {"agent.measure", CommandTarget::None, "Measure the mix agent's staged session", true},
+        {"agent.note", CommandTarget::None, "Record the mix agent's reason", true},
+        {"agent.commit", CommandTarget::None, "Apply the mix agent's changes as one undo", true},
+        {"agent.rollback", CommandTarget::None, "Discard the mix agent's changes", true},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter
