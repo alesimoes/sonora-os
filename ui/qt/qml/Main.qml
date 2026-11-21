@@ -290,6 +290,21 @@ Rectangle {
             mover: interfacesLoader
         }
     }
+    // --- the Mix Assistant (Setup > Mix Assistant…): native steps, optional Claude ---
+    Loader {
+        id: assistantLoader
+        objectName: "assistantLoader"
+        x: root.width - width - Theme.space6
+        y: body.y + Theme.space6
+        z: 8
+        active: typeof mixAssistant !== "undefined"
+        sourceComponent: MixAssistantWindow {
+            objectName: "mixAssistantWindow"
+            assistant: mixAssistant
+            shell: root.shell
+            mover: assistantLoader
+        }
+    }
     // The missing-interface dialog and the lost-interface banners.
     Loader {
         objectName: "interfacesNoticesLoader"
@@ -2010,6 +2025,7 @@ Rectangle {
         io: root.io
         syncLoader: syncLoader
         interfacesLoader: interfacesLoader
+        assistantLoader: assistantLoader
     }
 
     // --- Repeat: the number of copies ------------------------------------------

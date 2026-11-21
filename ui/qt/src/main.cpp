@@ -23,6 +23,7 @@
 #include <cstring>
 #include <memory>
 
+#include "assistant_hookup.h"
 #include "audio_device_controls.h"
 #include "interfaces_hookup.h"
 #include "control_adapter.h"
@@ -1010,6 +1011,9 @@ int main(int argc, char** argv) {
     // Setup > Interfaces (ADR-0289): two or more audio interfaces.
     InterfacesModel interfaces;
     wire_interfaces(interfaces, engine, session, model);
+    // Setup > Mix Assistant and Settings > Assistant (ADR-0307): native plans, and
+    // Claude only when the operator turned it on and stored a key.
+    AssistantUi assistant_ui(engine, session, model);
     session.setWindow(a.opt.window);
     if (!engine_notice.empty()) model.addNotice(QString::fromStdString(engine_notice));
     if (!keymap_dir_notice.empty()) model.addNotice(QString::fromStdString(keymap_dir_notice));
@@ -1062,6 +1066,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
     view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
     view.rootContext()->setContextProperty(QStringLiteral("missingMedia"), &missing_media);
+    assistant_ui.expose(view.rootContext());
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
     view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));

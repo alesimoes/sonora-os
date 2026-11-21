@@ -1270,3 +1270,6 @@ set_tests_properties(ui_group_icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 # Missing audio files (ADR-0301): notice entries with Locate and Skip.
 include(missing_media.cmake)
 include(tone_match.cmake)
+
+# The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
+include(assistant.cmake)

@@ -14,6 +14,7 @@ Item {
     property var io: null
     required property var syncLoader
     required property var interfacesLoader
+    required property var assistantLoader
     visible: false
     z: 10
 
@@ -79,6 +80,19 @@ Item {
                 onClicked: {
                     menu.visible = false
                     menu.interfacesLoader.item.ifaces.toggleOpen()
+                }
+            }
+            SButton {
+                objectName: "setupMixAssistant"
+                width: setupColumn.width
+                implicitHeight: 26
+                bold: false
+                fontPx: Theme.textBody
+                text: "Mix Assistant…"
+                visible: menu.assistantLoader.active
+                onClicked: {
+                    menu.visible = false
+                    menu.assistantLoader.item.assistant.toggleOpen()
                 }
             }
             SButton {

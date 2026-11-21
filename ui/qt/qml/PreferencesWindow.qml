@@ -181,11 +181,12 @@ Rectangle {
         Row {
             spacing: Theme.space1
             Repeater {
-                model: [["audio", "Audio"], ["session", "Session"], ["display", "Display"], ["editing", "Editing"]]
+                model: [["audio", "Audio"], ["session", "Session"], ["display", "Display"], ["editing", "Editing"], ["assistant", "Assistant"]]
                 SButton {
                     required property var modelData
                     objectName: "prefTab_" + modelData[0]
-                    text: modelData[1]; implicitWidth: 96; implicitHeight: 26
+                    // Five tabs of 80 fit the 416 px inside the window; four at 96 did.
+                    text: modelData[1]; implicitWidth: 80; implicitHeight: 26
                     active: win.tab === modelData[0]
                     onClicked: win.tab = modelData[0]
                 }
@@ -449,6 +450,17 @@ Rectangle {
                 current: win.session.prefNudge
             }
 
+        }
+        // Absent where the app does not provide the assistant (a scene, a test).
+        Loader {
+            objectName: "prefTab_assistant_page"
+            width: parent.width
+            visible: win.tab === "assistant"
+            active: typeof assistantSettings !== "undefined"
+            sourceComponent: AssistantPage {
+                assistant: assistantSettings
+                shell: win.shell
+            }
         }
         Text {
             objectName: "prefEnginePending"
