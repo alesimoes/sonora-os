@@ -26,8 +26,7 @@ Rectangle {
     // Bounce sends. The title repeats it so the range is visible without
     // reading down. tailChoice -1 follows the range (see bounce_range.h).
     property string rangeKind: "whole"
-    property string customStart: ""
-    property string customEnd: ""
+    property string customStart: ""; property string customEnd: ""
     property int tailChoice: -1
     property string tailText: "3"
     property string prerollText: "2"
