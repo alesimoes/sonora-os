@@ -870,6 +870,10 @@ add_executable(test_ui_multiband_panel tests/test_multiband_panel.cpp)
 target_link_libraries(test_ui_multiband_panel PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_multiband_panel COMMAND test_ui_multiband_panel)
 set_tests_properties(ui_multiband_panel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_multiband_scene tests/test_multiband_scene.cpp)
+target_link_libraries(test_ui_multiband_scene PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_multiband_scene COMMAND test_ui_multiband_scene)
+set_tests_properties(ui_multiband_scene PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Slice D of the same graphs: harmonics, LFO shape and echoes.
 add_executable(test_ui_response_graph_shapes tests/test_response_graph_shapes.cpp)
