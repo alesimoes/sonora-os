@@ -339,7 +339,8 @@ public:
     // shaped; `kbps` the Opus/Ogg bitrate, 0 for 128 (bounce_request.h).
     Q_INVOKABLE void startBounce(bool real_time, const QString& file, int bits, int rate,
                                  const QString& dither, bool normalise, qreal target_lufs,
-                                 const QString& name, int kbps = 0);
+                                 const QString& name, int kbps = 0, qlonglong start = 0,
+                                 qlonglong end = 0, qlonglong preroll = 0);
     // Export Stems (ADR-0085): the same window's second section; defined in
     // shell_model_stems.h. `by` is "track" or "output"; `track_ids` empty = all.
     bool stemsAvailable() const;
@@ -352,10 +353,16 @@ public:
     // the window's source rows.
     Q_PROPERTY(bool bounceSourceAvailable READ bounceSourceAvailable NOTIFY bounceChanged)
     bool bounceSourceAvailable() const;
+    // ADR-0302: the engine honours mix.bounce's preroll= ("mix.bounce.range");
+    // `start`, `end` and `preroll` (frames) of both startBounce functions are
+    // the RANGE block's, 0 for the whole session.
+    Q_PROPERTY(bool bounceRangeAvailable READ bounceRangeAvailable NOTIFY bounceChanged)
+    bool bounceRangeAvailable() const;
     Q_INVOKABLE void startBounceFrom(bool real_time, const QString& file, int bits, int rate,
                                      const QString& dither, bool normalise, qreal target_lufs,
                                      const QString& name, int kbps, int vbr, const QString& source,
-                                     const QVariantList& ids, bool each);
+                                     const QVariantList& ids, bool each, qlonglong start = 0,
+                                     qlonglong end = 0, qlonglong preroll = 0);
     Q_INVOKABLE void cancelBounce();
     Q_INVOKABLE void dismissBounce();
     bool renderAvailable() const;

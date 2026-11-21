@@ -186,7 +186,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands_edit.cpp
   src/session_model_commands_app.cpp
   src/session_model_panels.cpp
-  src/session_model_bounce.cpp
+  src/session_model_bounce.cpp src/session_model_bounce_range.cpp src/bounce_range.h src/bounce_range.cpp
   src/edit_arrangement_session.cpp
   src/session_model_state.cpp
   src/implicit_solo.h src/implicit_solo.cpp
@@ -283,7 +283,7 @@ set(SONORA_UI_QML_FILES
   qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/StripSections.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
@@ -659,6 +659,12 @@ add_executable(test_ui_bounce_source tests/test_bounce_source.cpp)
 target_link_libraries(test_ui_bounce_source PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_bounce_source COMMAND test_ui_bounce_source)
 set_tests_properties(ui_bounce_source PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Bounce RANGE (ADR-0302): the plan of each choice, the dialog's default and
+# refusals, start/end/preroll on the wire, the warm-up gated by the capability.
+add_executable(test_ui_bounce_range tests/test_bounce_range.cpp)
+target_link_libraries(test_ui_bounce_range PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_bounce_range COMMAND test_ui_bounce_range)
+set_tests_properties(ui_bounce_range PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Setup > Preferences: the window, the file it keeps, a bad file refused.
 add_executable(test_ui_preferences tests/test_preferences.cpp)
 target_link_libraries(test_ui_preferences PRIVATE sonora_ui_qt Qt6::Test)

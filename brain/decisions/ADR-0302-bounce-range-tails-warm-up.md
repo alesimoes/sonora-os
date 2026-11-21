@@ -60,3 +60,23 @@
   accepts and records the word (`FakeEngine::last_bounce()`).
 - Missing sources (ADR-0301) refuse a bounce only for clips overlapping
   `[start - preroll, end)`; that check belongs to the engine slice.
+
+## Update: the interface slice (RANGE block of Bounce Mix)
+
+- `BounceRangeBlock.qml` chooses Whole session, Selection (the Edit
+  selection), Loop range or Custom (two times typed in the main counter's
+  format); the plan is `ui/qt/src/bounce_range.*`, pure, asked of the session
+  through `SessionModel::bounceRange`. Selection and Loop are greyed with "No
+  selection" / "No loop range"; the dialog opens on Selection when the Edit
+  selection is a range, else on Whole session, and resets that on every open.
+- The tail is `end` extended by the length field (3 s). Deviation from the
+  plan's "on by default": for the whole session it follows the range and is
+  off, because end 0 already means "to the last region" and the argument of a
+  plain bounce stays what it was; it is on for a part of the session, and the
+  button turns it on for the whole one too.
+- The warm-up (2 s) is sent only when the engine announces
+  `mix.bounce.range`; the row is hidden otherwise. An empty or invalid range
+  keeps OK off and the reason is written in the dialog; the engine's sentence
+  for an empty range is kept word for word.
+- The name stamp shown is computed from the start and end as sent (tail
+  included), in `00m12s300` form; the engine writes the file name.

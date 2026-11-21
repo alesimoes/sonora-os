@@ -766,6 +766,18 @@ public:
     // Names, "<plug-in> on <strip>", of the active inserts on what a source
     // reaches: `kind` main, output or tracks, `ids` the ids it names.
     Q_INVOKABLE QStringList bounceActiveInserts(const QString& kind, const QVariantList& ids) const;
+    // The RANGE block (ADR-0302, session_model_bounce_range.cpp): `kind` whole,
+    // selection, loop or custom; `tail` -1 follows the range, 0 off, 1 on; the
+    // texts are the fields. Returns bounce_range.h's plan as a map (ok, why,
+    // start, end, preroll, startText, endText, lengthText, stamp, label, ...).
+    Q_INVOKABLE QVariantMap bounceRange(const QString& kind, const QString& custom_start,
+                                        const QString& custom_end, int tail,
+                                        const QString& tail_text,
+                                        const QString& preroll_text) const;
+    // "selection" when the Edit selection is a range, else "whole".
+    Q_INVOKABLE QString bounceRangeDefault() const;
+    // What a Custom field accepts in the session's counter format.
+    Q_INVOKABLE QString bounceRangeHint() const;
     Q_INVOKABLE bool setPreRollText(const QString& text);
     Q_INVOKABLE bool setPostRollText(const QString& text);
     // How an engine command with an argument leaves this model: the shell's

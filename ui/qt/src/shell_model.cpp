@@ -501,13 +501,15 @@ void ShellModel::setBounceNotice(const QString& text) {
 
 void ShellModel::startBounce(bool real_time, const QString& file, int bits, int rate,
                              const QString& dither, bool normalise, qreal target_lufs,
-                             const QString& name, int kbps) {
+                             const QString& name, int kbps, qlonglong start, qlonglong end,
+                             qlonglong preroll) {
     holdBounceRefusal(QString());
     if (!bounceRunning()) bounce_is_stems_ = false;
     api::BounceOptions o = bounce_request(real_time, file, bits, rate, dither, kbps);
     o.normalise = normalise;
     o.target_lufs = static_cast<double>(target_lufs);
     o.name = name.trimmed().toStdString();
+    apply_bounce_range(o, start, end, preroll, bounceRangeAvailable());
     CommandContext ctx;
     ctx.argument = api::format_bounce_argument(o);
     const RouteResult r = router_.invoke("mix.bounce", ctx);

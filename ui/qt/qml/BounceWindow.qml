@@ -21,9 +21,18 @@ Rectangle {
     property string dither: "auto"
     property int kbps: 128
     property alias nameInput: nameInput
-    // The bounce renders the whole session (the RANGE section says so); the
-    // title repeats it so the range is visible without reading down.
-    readonly property string rangeLabel: "whole session"
+    // RANGE (ADR-0302): whole, selection, loop or custom; `range` is the plan
+    // SessionModel::bounceRange() makes of them and the fields below, and what
+    // Bounce sends. The title repeats it so the range is visible without
+    // reading down. tailChoice -1 follows the range (see bounce_range.h).
+    property string rangeKind: "whole"
+    property string customStart: ""; property string customEnd: ""
+    property int tailChoice: -1
+    property string tailText: "3"
+    property string prerollText: "2"
+    property var range: session.bounceRange(rangeKind, customStart, customEnd, tailChoice,
+                                            tailText, prerollText)
+    readonly property string rangeLabel: range.label
     // Opus and Ogg Vorbis (ADR-0182) are encoded from the float render: they
     // have a bitrate, and no depth, rate or dither to choose.
     readonly property bool lossy: file === "opus" || file === "ogg" || file === "mp3"
@@ -49,6 +58,33 @@ Rectangle {
     readonly property bool realTimeAllowed: sourceKind === "main"
     readonly property bool legacyStems: shell.stemsAvailable && !shell.bounceSourceAvailable
 
+    function refreshRange() {
+        range = session.bounceRange(rangeKind, customStart, customEnd, tailChoice, tailText,
+                                    prerollText)
+    }
+    function setRangeKind(kind) {
+        rangeKind = kind
+        refreshRange()
+        // A Custom range starts from the one it replaces, to be edited.
+        if (kind === "custom" && customStart === "" && customEnd === "" && range.ok) {
+            customStart = range.startText
+            customEnd = range.endText
+            refreshRange()
+        }
+    }
+    function setTail(on) {
+        tailChoice = on ? 1 : 0
+        refreshRange()
+    }
+    function resetRange() {
+        customStart = ""
+        customEnd = ""
+        tailChoice = -1
+        tailText = "3"
+        prerollText = "2"
+        rangeKind = session.bounceRangeDefault()
+        refreshRange()
+    }
     function sourceIds() {
         if (sourceKind === "output") return outputsOn
         const ids = []
@@ -120,7 +156,8 @@ Rectangle {
 
     Connections {
         target: win.session
-        function onContentChanged() { if (win.visible) win.refreshSource() }
+        function onContentChanged() { if (win.visible) { win.refreshSource(); win.refreshRange() } }
+        function onSelectionChanged() { if (win.visible) win.refreshRange() }
     }
 
     property string stemsBy: "track"
@@ -160,6 +197,7 @@ Rectangle {
         outputsOn = []
         tracksOn = session.selectedTracks
         each = false
+        resetRange()
         refreshSource()
         applyStartSource()
     }
@@ -224,14 +262,7 @@ Rectangle {
 
         BounceSourceBlock { owner: win }
 
-        Overline { text: "RANGE" }
-        Text {
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "The whole session, from the start to the end of the last region."
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
+        BounceRangeBlock { owner: win }
 
         Overline { text: "RENDER" }
         Row {
@@ -394,6 +425,7 @@ Rectangle {
                 text: win.realTime ? "Bounce in real time" : "Bounce"
                 implicitWidth: win.realTime ? 160 : 96
                 available: win.shell.bounceAvailable && !win.shell.bounceRunning && win.sourceReady()
+                           && win.range.ok
                 onClicked: {
                     if (win.sourced) {
                         win.shell.startBounceFrom(win.realTime, win.file, win.bits, win.rate,
@@ -401,11 +433,13 @@ Rectangle {
                                                   win.targetLufs, nameInput.text,
                                                   win.file === "mp3" ? win.mp3Kbps : win.kbps,
                                                   win.file === "mp3" ? win.mp3Vbr : -1,
-                                                  win.sourceKind, win.sourceIds(), win.each)
+                                                  win.sourceKind, win.sourceIds(), win.each,
+                                                  win.range.start, win.range.end, win.range.preroll)
                     } else {
                         win.shell.startBounce(win.realTime, win.file, win.bits, win.rate,
                                               win.dither, win.normalise, win.targetLufs,
-                                              nameInput.text, win.kbps)
+                                              nameInput.text, win.kbps, win.range.start,
+                                              win.range.end, win.range.preroll)
                     }
                     nameInput.focus = false
                 }
