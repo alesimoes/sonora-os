@@ -1402,6 +1402,8 @@ private:
     std::size_t meter_reset_next_ = ~std::size_t{0};  // audio thread; past the last meter: idle
     void step_meter_reset() noexcept SONORA_RT;
     std::atomic<uint64_t> misses_{0};
+    // misses_ at the block's start, or at its last dropout mark (ADR-0306).
+    uint64_t block_misses_ = 0;
     std::atomic<uint64_t> locates_dropped_{0};
     std::atomic<uint64_t> chain_bypassed_{0};
     std::atomic<uint64_t> invalid_plan_blocks_{0};

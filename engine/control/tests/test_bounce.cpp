@@ -459,9 +459,9 @@ int normalise_refuses_a_mix_with_an_infinite_sample() {
 }
 
 // The disk reader is held once the roll starts: blocks past the resident
-// chunks are silence in the live master. The bounce says so rather than keep
-// a file with a hole.
-int real_time_bounce_refuses_a_roll_the_disk_missed() {
+// chunks are silence in the live master. ADR-0306: the bounce keeps the file
+// and reports the hole as disk dropouts, so it is never called OK.
+int real_time_bounce_reports_a_roll_the_disk_missed() {
     Rig r;
     CHECK(make_rig(r, "bounce_t6", 480000));   // 10 s: far past what stays resident
     g_hold_reader = false;
@@ -505,13 +505,10 @@ int real_time_bounce_refuses_a_roll_the_disk_missed() {
     }
     g_hold_reader = false;
     CHECK(ended && !cancelled);
-    CHECK_BOUNCE(err.find("did not keep up") != std::string::npos, err);
-    std::size_t files = 0;
-    for (const auto& e : fs::directory_iterator(r.dir + "/Bounced Files")) {
-        (void)e;
-        ++files;
-    }
-    CHECK(files == 0);
+    CHECK_BOUNCE(err.empty(), err);
+    CHECK(res.dropout_count != 0 && !res.dropouts.empty());
+    CHECK(res.dropouts.front().kind == api::BounceDropoutKind::Disk);
+    CHECK(fs::exists(res.absolute_path));
     return 0;
 }
 
@@ -654,7 +651,7 @@ int main() {
     rc |= normalise_refuses_a_mix_with_an_infinite_sample();
     rc |= cancel_and_an_empty_range_leave_no_file();
     rc |= real_time_bounce_records_the_master();
-    rc |= real_time_bounce_refuses_a_roll_the_disk_missed();
+    rc |= real_time_bounce_reports_a_roll_the_disk_missed();
     rc |= job_runs_offline_and_cancels();
     rc |= an_active_insert_refuses_an_offline_bounce();
     rc |= real_time_is_refused_with_a_take_or_a_roll();

@@ -69,6 +69,7 @@ add_library(sonora_control STATIC
   src/bounce.cpp
   src/bounce_range.cpp
   src/bounce_realtime.cpp
+  src/bounce_dropouts.cpp
   src/bounce_sink.cpp
   src/bounce_lossy.cpp
   src/bounce_job.cpp
@@ -250,6 +251,11 @@ if(UNIX)
   # Bounce of a range (ADR-0302): a cut of the whole bounce whatever the
   # warm-up, the tail, the name stamp, stems, missing sources, and the tap
   # that records from the start. Serial for its real-time roll, as bounce.
+  # ADR-0306: a real-time bounce reports its dropouts.
+  add_executable(test_bounce_dropouts tests/test_bounce_dropouts.cpp)
+  target_link_libraries(test_bounce_dropouts PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_dropouts COMMAND test_bounce_dropouts)
+
   add_executable(test_bounce_range tests/test_bounce_range.cpp)
   target_link_libraries(test_bounce_range PRIVATE sonora_control Threads::Threads)
   target_include_directories(test_bounce_range PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

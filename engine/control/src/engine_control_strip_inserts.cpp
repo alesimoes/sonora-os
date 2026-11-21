@@ -66,6 +66,20 @@ void EngineControlServer::publish_strip_inserts(
                                 *publisher_);
 }
 
+uint64_t EngineControlServer::plugin_refused_total() const {
+    if (!hosting_) return 0;
+    const model::Snapshot doc = document_->current();
+    uint64_t total = 0;
+    const auto add = [&total](const std::vector<TrackPluginCounts>& all) {
+        for (const TrackPluginCounts& c : all) {
+            for (uint32_t k = 0; k < api::kInsertSlots; ++k) total += c.work_refused[k];
+        }
+    };
+    add(gather_plugin_counts(hosting_.get(), doc, session_.tracks().size()));
+    add(gather_strip_plugin_counts(hosting_.get(), doc, publisher_->buses().max_buses()));
+    return total;
+}
+
 void EngineControlServer::publish_strip_latency(const PlanReport& report) {
     BusStateTable& table = publisher_->buses();
     for (uint32_t b = 0; b < table.max_buses(); ++b) {

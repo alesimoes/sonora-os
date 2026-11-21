@@ -7,6 +7,7 @@
 #include <string>
 
 #include "sonora/api/audio_device.h"
+#include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/device_set.h"
 #include "sonora/api/elastic.h"
@@ -54,6 +55,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
     hello.capabilities.push_back(api::kCapabilityBounceSource);
+    hello.capabilities.push_back(api::kCapabilityBounceDropouts);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
     if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);

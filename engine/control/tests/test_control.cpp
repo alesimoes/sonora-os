@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "sonora/active_folder.h"
+#include "sonora/api/bounce_report.h"
 #include "sonora/api/conformance.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/fake_engine.h"
@@ -3736,8 +3737,14 @@ void a_bounce_reaches_the_interface() {
     }));
     const auto ev = bounce_events(in.events);
     CHECK(ev.front().flags == static_cast<uint32_t>(api::BounceState::Running));
-    CHECK(ev.back().text == "Bounced Files/Take 1_01.wav" && ev.back().insert == static_cast<uint64_t>(kFrames));
-    CHECK(fs::exists(dir / ev.back().text));
+    // ADR-0306: the first line is the relative path, the second the absolute one.
+    api::BounceReport done;
+    std::string done_why;
+    CHECK(api::parse_bounce_report(ev.back().text, done, done_why));
+    CHECK(done.line == "Bounced Files/Take 1_01.wav" && ev.back().insert == static_cast<uint64_t>(kFrames));
+    CHECK(done.dropout_count == 0 && done.dropouts.empty());
+    CHECK(done.absolute_path == fs::absolute(dir / done.line).lexically_normal().string());
+    CHECK(fs::exists(dir / done.line));
 
     const std::vector<api::EngineEvent> late = late_greeting(real, in);
     const auto held = bounce_events(late);

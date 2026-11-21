@@ -24,7 +24,7 @@ bool BounceJob::start(Session& session, PlaybackController& playback,
     permille_.store(0, std::memory_order_relaxed);
     real_time_ended_ = false;
     if (opts.mode == api::BounceMode::RealTime) {
-        real_time_ = std::make_unique<RealTimeBounce>(session, playback);
+        real_time_ = std::make_unique<RealTimeBounce>(session, playback, sources_);
         if (!real_time_->start(snapshot, session_dir, opts, error)) {
             real_time_.reset();
             return false;

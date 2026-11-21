@@ -752,6 +752,9 @@ private:
     BounceJob bounce_job_;
     std::string bounce_;
     uint32_t bounce_said_ = 0;
+    // Every block the plug-in hosts refused so far, tracks and strips: a
+    // real-time bounce's dropout source (ADR-0306). Control thread.
+    uint64_t plugin_refused_total() const;
     void announce_bounce(api::BounceState state, uint32_t permille, uint64_t frames,
                          const std::string& text);
     void follow_bounce();

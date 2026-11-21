@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "sonora/bounce.h"
 
@@ -41,6 +42,9 @@ public:
     bool start(Session& session, PlaybackController& playback, const model::Snapshot& snapshot,
                const std::string& session_dir, const api::BounceOptions& opts,
                std::string& error);
+    // The counters a real-time bounce reads for its dropouts (ADR-0306);
+    // set once, before start().
+    void set_dropout_sources(BounceDropoutSources sources) { sources_ = std::move(sources); }
     void cancel();
     // The fraction rendered, in thousandths.
     uint32_t permille() const;
@@ -53,6 +57,7 @@ public:
 
 private:
     std::unique_ptr<RealTimeBounce> real_time_;
+    BounceDropoutSources sources_;
     std::thread worker_;
     std::atomic<bool> cancel_{false};
     std::atomic<bool> finished_{false};

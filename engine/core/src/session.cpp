@@ -1244,6 +1244,8 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         }
     }
     ++callbacks_;
+    // The disk misses of this block are the ones after this (ADR-0306).
+    block_misses_ = misses_.load(std::memory_order_relaxed);
 
     const uint32_t nframes = block.nframes;
     const Transport::Word word = transport_->load_word();
@@ -2147,6 +2149,13 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
         }
         if (rolling) {
             if (MasterTap* tap = master_tap_.load(std::memory_order_acquire)) {
+                // ADR-0306: a chunk the disk did not serve is silence in
+                // the file; the bounce names where. Once per block.
+                const uint64_t misses = misses_.load(std::memory_order_relaxed);
+                if (misses != block_misses_) {
+                    block_misses_ = misses;
+                    tap->mark(from, kDropoutDisk);
+                }
                 tap->push(L, R, n, from);
             }
         }
