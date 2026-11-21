@@ -90,8 +90,8 @@ ADR-0155 to say so.
 5. Reproducible: fixed seed; each preset stores how it was made (tool calls,
    seeds, analyzer versions, model id), so re-running the recipe without
    Claude reproduces the same parameters.
-6. Off by default: Settings > Assistant "Preset agent (uses your local Claude
-   Code login; sends measurements, never audio)". If `claude` is not on PATH
+6. Off by default: Settings > Assistant "Preset agent (runs your own
+   Claude Code, signed in by you; sends measurements, never audio)". If `claude` is not on PATH
    or not logged in, the window says so and offers the API-key engine if that
    is configured, else nothing.
 
@@ -145,12 +145,38 @@ into a new session.
 - `assistant/include/sonora/assistant/agent_engine.h`: `AgentEngine`
   interface: `start(AgentJob) -> job id`, progress callback, `cancel`,
   results = `vector<CandidatePreset>` (Preset + verdict + notes + report).
-  Implementations: `ClaudeCodeEngine` (spawns `claude -p ... --output-format
-  stream-json --strict-mcp-config --mcp-config <ours> --allowedTools
-  mcp__sonora__* --bare`, built-in tools disabled, cwd an empty temp dir),
-  `ApiEngine` (ADR-0155 transport + tool-use loop), `ScriptedEngine` (fake).
+  Implementations: `ClaudeCodeEngine` (spawns the `claude` command line below),
+  `ApiEngine` (ADR-0155 transport + tool-use loop; only if the owner ever configures a key), `ScriptedEngine` (fake).
   Spawning lives behind a `ProcessLauncher` seam in an edge module
   (ADR-0008 §1).
+  **Command line (verified against the docs and `claude --help` 2.1.328,
+  see the research note; NOT run against a model).** `--bare` is NOT used: it
+  never reads the owner's login (OAuth/keychain), only `ANTHROPIC_API_KEY`, and
+  it leaves Bash/Read/Edit on. Instead:
+  `claude -p --restricted --tools "" --strict-mcp-config --mcp-config
+  '{"mcpServers":{"sonora":{...}}}' --allowedTools "mcp__sonora__*"
+  --permission-mode dontAsk --permission-prompts none --disable-slash-commands
+  --no-session-persistence --output-format stream-json --verbose --max-turns N
+  --max-budget-usd X --system-prompt <ours>`, prompt on stdin (cap 10 MB), cwd
+  an empty temp dir, environment scrubbed of `ANTHROPIC_API_KEY`,
+  `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_*`, `ANTHROPIC_PROFILE`, with
+  `CLAUDE_CODE_SKIP_PROMPT_HISTORY=1`; never set `CLAUDE_CONFIG_DIR` (the login
+  lives under it). The server key is `sonora`, so tools are `mcp__sonora__*`
+  (the binary is `sonora-agent-tools`; the key, not the binary, names the
+  prefix). Defence in depth, because the flags are not yet proven by a run:
+  the engine reads `system/init` and aborts the job if `tools` holds anything
+  but `mcp__sonora__*` or `mcp_servers` is not exactly `sonora` connected, and
+  kills the process on any `tool_use` of another name. Needs `claude` >= 2.1.259
+  (`--permission-prompts`; `--restricted` needs 2.1.248): checked with
+  `claude --version`, else "update Claude Code". If `--restricted` turns out
+  to block the login, fallback is `--safe-mode` (auth works) with the same
+  rest; measured in FINAL-ACCEPTANCE. Cancel: close stdin, SIGINT, 5 s,
+  SIGTERM (exit 143, no result recorded), 5 s, SIGKILL; `sonora-agent-tools`
+  exits on stdin EOF so no orphan. Progress from `assistant`/`user` events,
+  cost and tokens from the final `result` (`total_cost_usd`, `usage`,
+  `modelUsage`, `num_turns`, `permission_denials`; estimates, not billing),
+  failure from the `result` `subtype` and a non-zero exit.
+
 - `tools/agent/` -> binary `sonora-agent-tools` (MCP over stdio). Tool
   allow-list (ADR-0331 is the full schema):
   `list_references`, `separate(ref, stem)`, `analyze(family, ref|stem,
@@ -277,8 +303,9 @@ library and picker", "agent: local Claude Code preset agent (guitar)".
 ## 12. Risks and open questions
 | Question | Recommended default |
 |---|---|
-| Engine: Claude Code CLI vs API key | Claude Code headless under the owner's login (b); API engine (a) as fallback behind the same tools |
-| Claude Code built-ins (Bash, Read, Write, WebFetch) | disabled: `--bare`, `--strict-mcp-config`, allow-list only `mcp__sonora__*`, empty cwd; **assumption** to verify by test with a fake prompt asking for Bash (researcher, F3) |
+| Engine: Claude Code CLI vs API key | Owner decision 2026-11-21: `claude -p` (b) now, no API key; the Agent SDK is left for later (research note, section "Future: Agent SDK"). The API engine (a) stays a code path behind the same tools, off unless the owner configures a key |
+| Claude Code built-ins (Bash, Read, Write, WebFetch) | disabled by `--restricted --tools ""` + `--strict-mcp-config` + allow-list `mcp__sonora__*` + `dontAsk`, empty cwd, plus the `system/init` check (section 3.2). **NOT `--bare`** (it drops the login and keeps Bash). Documented, not yet run: FINAL-ACCEPTANCE line |
+| Anthropic terms for subscription login | the owner runs his own unmodified `claude` signed in by himself; Sonora never reads or stores the credential. Anthropic's docs say third-party developers may not offer claude.ai login or route requests through subscription credentials: **owner decision** before shipping (default: ship the ApiEngine as the primary public path and the Claude Code engine as an opt-in the owner takes responsibility for); also the UI must not say "Claude Code" as a product name, only plain-text "runs Claude Code" |
 | Send file names? | No; opaque handles; opt-in checkbox |
 | Where user presets live | `~/.config/sonora/presets/<family>/`, never in repo or session (session keeps only applied state) |
 | Shipped dataset licences | Guitar-TECHS / E-GMD CC BY 4.0 with attribution; **verify licence pages** before F1a (researcher) |
