@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/engine_control_server.h"
 #include "sonora/missing_source.h"
+#include "sonora/mix_assist_service.h"
 
 #include <algorithm>
 #include <chrono>
@@ -791,6 +792,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_latency_commands();
     install_audio_device_commands();
     install_loop_preview_commands();
+    install_mix_assist_commands();
     install_rate_commands();
     install_ltc_sync();
     install_device_set();
@@ -1881,78 +1883,6 @@ void EngineControlServer::send(const std::string& bytes) {
     for (auto& [id, client] : clients_) send_to(client, bytes);
 }
 
-void EngineControlServer::greet(ClientId id) {
-    Client& client = clients_[id];
-    api::Hello hello;
-    hello.protocol_version = opts_.protocol_version;
-    hello.state_layout_version = opts_.state_layout_version;
-    hello.sample_rate = session_.config().sample_rate;
-    hello.buffer_frames = audio_ != nullptr ? audio_->buffer_frames() : 0;
-    hello.track_count = static_cast<uint32_t>(session_.tracks().size());
-    for (const auto& t : session_.tracks()) hello.track_names.push_back(t->name());
-    hello.implemented_commands = implemented_;
-    // The capture channels the engine started with; track_count is the
-    // capacity (ADR-0271).
-    hello.input_count = static_cast<uint32_t>(session_.config().document_tracks());
-    hello.output_count = opts_.output_count;
-    hello.output_names = opts_.output_names;
-    hello.output_names.resize(opts_.output_count);
-    // session_commands' transport.play reads the range; a server wired
-    // without it must not claim it.
-    if (std::find(implemented_.begin(), implemented_.end(), "transport.play") !=
-        implemented_.end()) {
-        hello.capabilities.push_back(api::kCapabilityPlayRange);
-    }
-    hello.capabilities.push_back(api::kCapabilityBounce);
-    hello.capabilities.push_back(api::kCapabilityRender);
-    hello.capabilities.push_back(api::kCapabilityRenderInsert);
-    hello.capabilities.push_back(api::kCapabilityStems);
-    hello.capabilities.push_back(api::kCapabilityPluginEditor);
-    hello.capabilities.push_back(api::kCapabilityPluginGraphs);
-    hello.capabilities.push_back(api::kCapabilityBounceSource);
-    hello.capabilities.push_back(api::kCapabilityStereoCombine);
-    hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
-    if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);
-    if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
-    if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
-    if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
-    if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
-    std::string bytes;
-    api::wire::encode(hello, bytes);
-    send_to(client, bytes);
-
-    // A replica starts from the whole document and its undo window, so a
-    // reconnecting interface undoes and redoes in step with the engine.
-    send_snapshot({id});
-    send_catalog(client);
-    for (const std::string& e : notices_) send_to(client, e);
-    for (const auto& [insert, e] : plugin_faults_) send_to(client, e);
-    if (hosting_) {
-        for (const auto& [insert, text] : hosting_->held_notices()) {
-            api::EngineEvent e;
-            e.kind = api::EventKind::Notice;
-            e.text = text;
-            std::string encoded;
-            api::wire::encode(e, encoded);
-            send_to(client, encoded);
-        }
-    }
-    for (const std::string* e :
-         {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
-          &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
-          &ltc_event_, &device_set_event_, &missing_media_}) {
-        if (!e->empty()) send_to(client, *e);
-    }
-    send_settings_report(client);
-    if (editors_) {
-        for (const api::EngineEvent& e : editors_->standing()) {
-            std::string encoded;
-            api::wire::encode(e, encoded);
-            send_to(client, encoded);
-        }
-    }
-}
-
 void EngineControlServer::send_catalog(Client& client) {
     std::string bytes, why;
     if (!scanner_) {
@@ -2839,6 +2769,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                   r.command + " is the interface's own command; the engine does not run it");
             return;
         }
+        if (take_mix_assist(from, r)) return;
         CommandContext ctx;
         ctx.target = r.target;
         ctx.argument = r.argument;
@@ -3125,6 +3056,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 const bool undo = m.action == api::ModelAction::Undo;
                 why = step_refusal(undo);
                 if (!why.empty()) break;
+                if (undo && undo_mix_assist(u, ok, why)) break;
                 ok = undo ? document_->undo(u, why) : document_->redo(u, why);
                 break;
             }
@@ -3220,6 +3152,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 unplayable_said_.clear();
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
                 if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
+                if (mix_assist_) mix_assist_->reset();
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();

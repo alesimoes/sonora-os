@@ -10,6 +10,7 @@ add_library(sonora_control STATIC
   src/engine_control_server.cpp
   src/engine_control_server_missing.cpp
   src/engine_control_server_standing.cpp
+  src/engine_control_server_greet.cpp
   src/engine_control_strip_inserts.cpp
   src/bus_state_table.cpp
   src/engine_control_in_process.cpp
@@ -82,6 +83,11 @@ add_library(sonora_control STATIC
   src/missing_source.cpp
   src/mix_planner.cpp
   src/mix_planner_inserts.cpp
+  src/mix_analysis_runner.cpp
+  src/mix_assist_plan.cpp
+  src/mix_assist_service.cpp
+  src/mix_assist_commands.cpp
+  src/feature_extract.cpp
   src/space_measure.cpp
   src/server_client.cpp
   src/ltc_sync_control.cpp
@@ -601,6 +607,20 @@ add_executable(test_mix_planner_inserts tests/test_mix_planner_inserts.cpp)
 target_include_directories(test_mix_planner_inserts PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_mix_planner_inserts PRIVATE sonora_control)
 add_test(NAME mix_planner_inserts COMMAND test_mix_planner_inserts)
+# The Mix Assistant's engine half (ADR-0307): the service on a History, the
+# bundle against the assistant's golden file, the commands through the server.
+add_executable(test_mix_assist_service tests/test_mix_assist_service.cpp)
+target_include_directories(test_mix_assist_service PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_mix_assist_service PRIVATE sonora_control)
+add_test(NAME mix_assist_service COMMAND test_mix_assist_service)
+add_executable(test_feature_extract tests/test_feature_extract.cpp)
+target_link_libraries(test_feature_extract PRIVATE sonora_control sonora_json)
+target_compile_definitions(test_feature_extract PRIVATE
+                           BUNDLE_GOLDEN="${CMAKE_SOURCE_DIR}/assistant/tests/data/bundle.json")
+add_test(NAME feature_extract COMMAND test_feature_extract)
+add_executable(test_mix_assist_commands tests/test_mix_assist_commands.cpp)
+target_link_libraries(test_mix_assist_commands PRIVATE sonora_control Threads::Threads)
+add_test(NAME mix_assist_commands COMMAND test_mix_assist_commands)
 
 # GetState deadlines and the one-copying-save-at-a-time queue (ADR-0151
 # sections 1 and 4) on a fake clock: no host, no sleep.

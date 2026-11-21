@@ -32,6 +32,7 @@
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/wire.h"
 #include "sonora/closed_take.h"
+#include "sonora/api/mix_assist.h"
 #include "sonora/engine_control_in_process.h"
 #include "sonora/fake_backend.h"
 #include "sonora/machine_latency.h"
@@ -356,6 +357,10 @@ void same_commands_as_the_fake() {
     // track.stereo_combine in its capabilities (ADR-0279).
     b.push_back(api::kCommandCombineStereo);
     b.push_back(api::kCommandSplitMono);
+    // And the Mix Assistant's three only with mix.assist (ADR-0307).
+    b.push_back(api::kCommandProposeMixPlan);
+    b.push_back(api::kCommandMixFeatures);
+    b.push_back(api::kCommandApplyMixPlan);
     std::sort(a.begin(), a.end());
     std::sort(b.begin(), b.end());
     if (a != b) {
@@ -373,6 +378,7 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityStereoCombine,
                                           api::kCapabilityConsolidateBatch};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
+    real_caps.push_back(api::kCapabilityMixAssist);
     CHECK(real.hello().capabilities == real_caps);
     // The fake's default still stands for an engine before ADR-0087, the
     // one the interface's tests of the hidden entry rely on; it opts in by
@@ -383,6 +389,7 @@ void same_commands_as_the_fake() {
     fake_caps.push_back(api::kCapabilityStereoCombine);
     fake_caps.push_back(api::kCapabilityConsolidateBatch);
     if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
+    fake_caps.push_back(api::kCapabilityMixAssist);
     CHECK(real.hello().capabilities == fake_caps);
     // app.quit is installed by install_session_commands but belongs to the
     // interface (ADR-0007 §5): never announced, and refused if sent.
