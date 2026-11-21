@@ -7,6 +7,7 @@
 
 using namespace sonora::ui_mix_balance;
 using namespace sonora::ui_mix_balance::test;
+namespace ui_tone_match = sonora::ui_tone_match;
 
 namespace {
 
