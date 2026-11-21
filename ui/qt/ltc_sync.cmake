@@ -2,9 +2,9 @@
 # model over api/ltc_sync.h, its QML and its test, hooked in here so the
 # shared lists stay untouched. Included at the end of CMakeLists.txt.
 sonora_ui_library(sonora_ui_ltc_sync QT SOURCES
-  src/ltc_sync_model.h src/ltc_sync_model.cpp qml/SyncWindow.qml)
+  src/ltc_sync_model.h src/ltc_sync_model.cpp src/ltc_sync_hookup.h src/ltc_sync_hookup.cpp qml/SyncWindow.qml)
 set_source_files_properties(qml/SyncWindow.qml PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_ltc_sync PUBLIC sonora_api)
+target_link_libraries(sonora_ui_ltc_sync PUBLIC sonora_api sonora_ui_core)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_ltc_sync)
 qt_add_resources(sonora_ui_qml sonora_qml_ltc_sync PREFIX /sonora FILES qml/SyncWindow.qml)
 

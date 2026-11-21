@@ -32,6 +32,7 @@
 #include "keymap_profiles.h"
 #include "measure.h"
 #include "peak_source.h"
+#include "ltc_sync_hookup.h"
 #include "ltc_sync_model.h"
 #include "missing_media_model.h"
 #include "preferences.h"
@@ -742,19 +743,7 @@ int main(int argc, char** argv) {
     // generate. The engine's LtcSync event is the authority; the window's
     // picks go out as sync.ltc.set.
     LtcSyncModel ltc_sync;
-    {
-        const EngineInfo& info = engine.info();
-        const bool implements = std::find(info.implemented_commands.begin(),
-                                          info.implemented_commands.end(),
-                                          api::kLtcSyncCommand) != info.implemented_commands.end();
-        ltc_sync.set_engine(implements, info.input_count, info.output_count);
-    }
-    ltc_sync.set_sender([&engine](const std::string& argument) {
-        CommandContext ctx;
-        ctx.argument = argument;
-        return engine.send(api::kLtcSyncCommand, ctx);
-    });
-    engine.setLtcSink([&ltc_sync](const api::EngineEvent& e) { ltc_sync.on_event(e); });
+    wire_ltc_sync(ltc_sync, engine);
     engine.setModelSink([&document, &session](const std::vector<api::ModelUpdate>& updates,
                                               const std::vector<api::CommandReply>& replies) {
         if (document.receive(updates, replies)) session.documentUpdated();
