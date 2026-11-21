@@ -92,7 +92,7 @@ file name per voice (no directory part, so it can only point inside
   available) when pkg-config finds it. `common/pitch` has only the fake, which
   moves nothing, so a build without Rubber Band refuses `harmony` instead of
   writing copies. The ISO's package list does not name it yet: adding
-  `librubberband3` to the image is a separate packaging step.
+  `librubberband3` to the image is a separate packaging step (done: see the package list).
 - **Key from audio:** the mix (chroma, ADR-0066) and the singer's own
   pitch-class histogram vote; the rule is in `key_scale.h`. `harmony
   --detect-key` prints the estimate (and `needs_confirmation`) so a window

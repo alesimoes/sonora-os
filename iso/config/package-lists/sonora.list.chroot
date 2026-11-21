@@ -119,3 +119,10 @@ libogg0
 # MP3 export (ADR-0263 §2): LAME, LGPL-2.0-or-later, linked shared only;
 # its copyright file ships in /usr/share/doc/libmp3lame0
 libmp3lame0
+
+# Pitch shifting for the Vocal Glue harmony layer and the pitch tools
+# (ADR-0313): Rubber Band 4.0 (R3 engine), GPL-2.0-or-later, linked shared
+# only, compatible with this GPL-3.0-or-later program; its copyright file
+# ships in /usr/share/doc/librubberband3. Without it `sonora-analyze harmony`
+# refuses rather than writing copies.
+librubberband3
