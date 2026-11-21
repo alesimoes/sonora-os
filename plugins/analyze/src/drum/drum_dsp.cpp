@@ -16,9 +16,14 @@ struct Biquad {
     double b0, b1, b2, a1, a2;
 };
 
-Biquad rbj_bandpass(double f0, double q, double rate) {
-    const double w = 2.0 * kPi * f0 / rate, al = std::sin(w) / (2.0 * q), a0 = 1.0 + al;
-    return {al / a0, 0.0, -al / a0, -2.0 * std::cos(w) / a0, (1.0 - al) / a0};
+// A single band-pass biquad of this width (Q clamped to 0.3) sits 20 dB down
+// at a 60 Hz kick body, so the band is a high-pass and a low-pass in series,
+// each flat (Butterworth) in its own pass band.
+Biquad rbj_pass(double f, double rate, bool high) {
+    const double w = 2.0 * kPi * f / rate, c = std::cos(w), al = std::sin(w) / (2.0 * 0.70710678118654752), a0 = 1.0 + al;
+    const double b1 = high ? -(1.0 + c) : (1.0 - c);
+    const double b0 = (high ? (1.0 + c) : (1.0 - c)) * 0.5;
+    return {b0 / a0, b1 / a0, b0 / a0, -2.0 * c / a0, (1.0 - al) / a0};
 }
 
 void run(const Biquad& c, std::vector<double>& x) {
@@ -35,26 +40,35 @@ void run(const Biquad& c, std::vector<double>& x) {
 
 std::vector<float> bandpass_zero_phase(const std::vector<float>& x, double lo_hz, double hi_hz, double rate) {
     hi_hz = std::min(hi_hz, 0.45 * rate);
-    const double f0 = std::sqrt(lo_hz * hi_hz), q = std::max(0.3, f0 / (hi_hz - lo_hz));
-    const Biquad c = rbj_bandpass(f0, q, rate);
+    const Biquad hp = rbj_pass(lo_hz, rate, true), lp = rbj_pass(hi_hz, rate, false);
     std::vector<double> y(x.begin(), x.end());
-    run(c, y);
-    std::reverse(y.begin(), y.end());
-    run(c, y);
-    std::reverse(y.begin(), y.end());
+    for (int pass = 0; pass < 2; ++pass) {
+        run(hp, y);
+        run(lp, y);
+        std::reverse(y.begin(), y.end());
+    }
+    return std::vector<float>(y.begin(), y.end());
+}
+
+std::vector<float> causal_highpass(const std::vector<float>& x, double hz, double rate) {
+    const Biquad hp = rbj_pass(hz, rate, true);
+    std::vector<double> y(x.begin(), x.end());
+    run(hp, y);
     return std::vector<float>(y.begin(), y.end());
 }
 
 std::vector<double> hit_power_spectrum(const std::vector<float>& x, std::size_t begin, std::size_t len,
-                                       double flat_ms, std::size_t fft_size, double rate) {
+                                       double flat_ms, std::size_t fft_size, double rate, double fade_in_ms) {
     sonora::dsp::Fft fft;
     fft.prepare(static_cast<std::uint32_t>(fft_size));
     std::vector<std::complex<double>> buf(fft_size);
     len = std::min(len, fft_size);
     const std::size_t flat = std::min(len, static_cast<std::size_t>(flat_ms * 1e-3 * rate));
+    const std::size_t ramp = static_cast<std::size_t>(fade_in_ms * 1e-3 * rate);
     for (std::size_t i = 0; i < len; ++i) {
         const double v = begin + i < x.size() ? double(x[begin + i]) : 0.0;
         double w = 1.0;
+        if (i < ramp) w = 0.5 * (1.0 - std::cos(kPi * double(i) / double(ramp)));
         if (i >= flat) w = 0.5 * (1.0 + std::cos(kPi * double(i - flat) / double(std::max<std::size_t>(len - flat, 1))));
         buf[i] = v * w;
     }

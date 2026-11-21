@@ -42,6 +42,13 @@ inline double hp_noise(Rng& rng, double& prev) {
     return y;
 }
 
+// The last 100 ms of a hit fade out: a voice cut off while still sounding is a
+// step, and a step is an onset to any detector (it fired at 0.6 s on the kick).
+inline double hit_fade(std::size_t i, std::size_t n) {
+    const std::size_t fade = static_cast<std::size_t>(0.1 * kSynthRate);
+    return i + fade >= n ? double(n - i) / double(fade) : 1.0;
+}
+
 inline void add_kick(std::vector<float>& out, std::size_t at, double amp, const KickVoice& v, Rng& rng) {
     double phase = 0.0, prev = 0.0;
     const std::size_t n = static_cast<std::size_t>(0.6 * kSynthRate);
@@ -51,7 +58,7 @@ inline void add_kick(std::vector<float>& out, std::size_t at, double amp, const 
         const double body = std::sin(phase) * std::exp(-t / v.decay_s);
         const double sub = v.sub * std::sin(2.0 * kDrumPi * 45.0 * t) * std::exp(-t / (1.2 * v.decay_s));
         const double click = v.click * hp_noise(rng, prev) * std::exp(-t / 0.003);
-        out[at + i] += static_cast<float>(amp * (0.8 * body + sub + click));
+        out[at + i] += static_cast<float>(hit_fade(i, n) * amp * (0.8 * body + sub + click));
     }
 }
 
@@ -64,7 +71,7 @@ inline void add_snare(std::vector<float>& out, std::size_t at, double amp, const
         const double ring = v.ring * (std::sin(2.0 * kDrumPi * 1.7 * v.body_hz * t) + 0.6 * std::sin(2.0 * kDrumPi * 2.6 * v.body_hz * t)) *
                             std::exp(-t / v.ring_decay_s);
         const double wires = v.wires * hp_noise(rng, prev) * std::exp(-t / v.wires_decay_s);
-        out[at + i] += static_cast<float>(amp * (0.7 * body + 0.3 * ring + wires));
+        out[at + i] += static_cast<float>(hit_fade(i, n) * amp * (0.7 * body + 0.3 * ring + wires));
     }
 }
 

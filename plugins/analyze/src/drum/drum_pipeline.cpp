@@ -43,8 +43,9 @@ bool run_tonematch_drum(const DrumPipelineInput& in, ChainRenderer& renderer, To
     }
     const bool mix = in.mode == tmn::Mode::Mix;
     DrumPipelineOutput o;
+    const MonoBuffer& hit_source = mix && !in.reference_mix.samples.empty() ? in.reference_mix : in.reference;
     if (!hits_of("your track", in.owner, in.owner_start_s, in.cls, false, o.owner_hits, error) ||
-        !hits_of("the reference", in.reference, in.reference_start_s, in.cls, mix, o.reference_hits, error))
+        !hits_of("the reference", hit_source, in.reference_start_s, in.cls, mix, o.reference_hits, error))
         return false;
 
     const InstrumentProfile profile = in.cls == InstrumentClass::Snare ? snare_profile() : kick_profile();
@@ -60,7 +61,8 @@ bool run_tonematch_drum(const DrumPipelineInput& in, ChainRenderer& renderer, To
     req.profile = profile;
     req.reference = o.reference_features;
     req.di = reel.audio;
-    req.seed = drum_seed_chain(in.cls);
+    const FeatureSet owner_before = measure_hits(reel.audio.samples, reel.onsets, in.cls);
+    req.seed = drum_seed_chain(in.cls, &o.reference_features, &owner_before);
     req.budget = in.budget;
     req.rng_seed = in.rng_seed;
     DrumFeatureExtractor extractor(in.cls, reel.onsets);

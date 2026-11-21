@@ -34,6 +34,29 @@ The region is 5 to 30 seconds. The report is JSON, to the file or stdout. Exit
 0 means a report was written (a red result is still a result), 1 the pass
 failed, 2 usage, 130 cancelled. `SONORA_DSP_QUICK=1` shortens the search.
 
+## Drums (command line)
+
+    sonora-analyze tonematch-drum <ref.wav> --class kick|snare --region S:E
+                   --track owner.wav --session DIR [--track-region S:E]
+                   [--mode auto|isolated|mix] [--isolate none|hpss|ml]
+                   [--budget fast|best] [--good-enough on|off] [--out report.json]
+
+It finds the clean hits of the reference region and of your own track (a hit
+is clean when nothing else sounds within 400 ms for a kick, 300 ms for a
+snare; the eight cleanest are used, at least four are needed), plays your
+hits through a gate, EQ, transient shaper, compressor, saturator and EQ, and
+searches the settings until your averaged hit measures like the reference's.
+A track whose hits mostly sound like the other drum is refused ("class
+mismatch"). Fewer than four clean hits exits 1 and says which side and to pick
+another region.
+
+The tuning of the drum cannot be changed by these processors, so a body pitch
+that differs is reported as a residual and never as a match. In a mix (`--mode
+mix`, or detected) the percussive part is taken with HPSS, which drops a
+kick's low body; the result is Approximate at best. Voice (`--voice on`),
+capture mode and `--isolate ml` are not in this build and exit 1 with that
+message.
+
 ## How honest it is
 
 Tone Match matches spectrum, distortion and dynamics of the region. It does
@@ -54,8 +77,9 @@ labels, and no neural model ships yet: `tonematch-neural` is not implemented.
 
 ## Limits
 
-- Guitar only in the window. The Kick and Snare buttons are off, and the
-  command-line `--class kick|snare` is refused until ADR-0311 lands.
+- Guitar only in the window. The Kick and Snare buttons are off. On the
+  command line `tonematch --class kick|snare` is refused and points to
+  `tonematch-drum` (below).
 - Record DI, listening to the chain (A/B) and the ML stem model are off in
   this build, and the window says so.
 - `--isolate ml` exits 1 with "ml stem model not installed" unless a model

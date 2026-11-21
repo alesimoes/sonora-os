@@ -7,6 +7,7 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/../src/tonematch_drum_json.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../src/drum/drum_chain.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../src/drum/drum_dsp.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/../src/drum/drum_flux.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../src/drum/drum_hit_features.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../src/drum/drum_hits.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../src/drum/drum_judge.cpp

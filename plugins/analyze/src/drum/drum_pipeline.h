@@ -35,8 +35,11 @@ private:
 };
 
 // The chain a search starts from: every stage transparent (ADR-0326 §2), the
-// parameters the profile may move listed so search_dims() finds them.
-ChainProposal drum_seed_chain(InstrumentClass cls);
+// parameters the profile may move listed so search_dims() finds them. With
+// the reference's and the owner's hit features the post EQ starts at the four
+// largest differences between their spectra; without them it is transparent.
+ChainProposal drum_seed_chain(InstrumentClass cls, const FeatureSet* reference = nullptr,
+                              const FeatureSet* owner = nullptr);
 
 // The owner's clean hits cut out and laid end to end (100 ms of lead-in, the
 // hit's window, 100 ms of tail each, faded at the joins so a join is not an
@@ -63,6 +66,11 @@ struct DrumPipelineInput {
     MonoBuffer owner;  // the owner's track region, 48 kHz mono
     double owner_start_s = 0.0;
     MonoBuffer reference;  // the reference region, 48 kHz mono; already isolated in mode Mix
+    // Mode Mix: the region before isolation. The stem has lost what HPSS calls
+    // harmonic, and a kick's 60 Hz body is that, so a kick in the stem reads as
+    // a click and is told from a snare by nothing. Hits are found and classed
+    // on this, and measured on `reference` at the same onsets. Empty: `reference`.
+    MonoBuffer reference_mix;
     double reference_start_s = 0.0;
     int budget = kSearchBudget;
     std::uint64_t rng_seed = kSearchSeed;

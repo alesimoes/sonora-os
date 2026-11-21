@@ -245,6 +245,7 @@ int run_tonematch_drum_command(const std::vector<std::string>& args, const std::
         // HPSS separates percussion from sustained sound, not kick from snare:
         // the mode's ceiling is Approximate and the class is told apart by hit.
         if (!isolate_drums(ref48, o.isolate, in.reference, error)) return fail(error);
+        in.reference_mix = std::move(ref48);
         std::fprintf(stderr, "tonematch-drum: mix: reference isolated (%s), tier at most Approximate\n",
                      isolate_mode_name(o.isolate));
     } else {
