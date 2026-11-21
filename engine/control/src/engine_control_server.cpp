@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <utility>
 #include <variant>
@@ -630,6 +631,10 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           bounce_job_.cancel();
                           return true;
                       }));
+    BounceDropoutSources dropout_sources;
+    dropout_sources.xruns = [this]() -> uint64_t { return audio_ != nullptr ? audio_->xruns() : 0; };
+    dropout_sources.plugin_late = [this]() { return plugin_refused_total(); };
+    bounce_job_.set_dropout_sources(std::move(dropout_sources));
     StemsCommandDeps stems;
     stems.bounce = &bounce_gate_;
     stems.snapshot = [this]() { return document_->current(); };
@@ -3459,6 +3464,10 @@ void EngineControlServer::follow_bounce() {
         return;
     }
     if (!r.ok) {
+        // A stop on a dropout (ADR-0306) is logged as well as said.
+        if (r.error.find("\ndropouts=") != std::string::npos) {
+            std::fprintf(stderr, "sonora: bounce stopped: %s\n", r.error.c_str());
+        }
         announce_bounce(api::BounceState::Failed, 0, 0, r.error);
         return;
     }
@@ -3470,7 +3479,19 @@ void EngineControlServer::follow_bounce() {
                         "the session moved while bouncing; no file was kept");
         return;
     }
-    announce_bounce(api::BounceState::Done, 1000, r.bounced.frames, r.bounced.relative_path);
+    // ADR-0306: the absolute path for the result panel, and the dropouts a
+    // real-time roll met; a file with any is never Done.
+    std::string text;
+    const api::BounceState state =
+        api::bounce_finish(r.bounced.relative_path,
+                           std::filesystem::absolute(file).lexically_normal().string(),
+                           r.bounced.dropout_count,
+                           r.bounced.dropouts, false, text);
+    std::fprintf(stderr, "%s\n",
+                 bounce_dropout_log_line(r.bounced.relative_path, r.bounced.dropout_count,
+                                         r.bounced.dropouts)
+                     .c_str());
+    announce_bounce(state, 1000, r.bounced.frames, text);
 }
 
 void EngineControlServer::announce_render(api::RenderState state, uint32_t permille,

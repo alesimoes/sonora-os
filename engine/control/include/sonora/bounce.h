@@ -26,6 +26,7 @@
 
 #include "sonora/api/bounce.h"
 #include "sonora/api/bounce_report.h"
+#include "sonora/bounce_dropouts.h"
 #include "sonora/model/model.h"
 
 namespace sonora {
@@ -75,7 +76,10 @@ bool bounce_offline(const model::Snapshot& snapshot, const std::string& session_
 // every turn, cancel(). The transport must be stopped when it starts.
 class RealTimeBounce {
 public:
-    RealTimeBounce(Session& session, PlaybackController& playback);
+    // `sources` are the dropout counters only the control thread can read
+    // (ADR-0306); poll() samples them.
+    RealTimeBounce(Session& session, PlaybackController& playback,
+                   BounceDropoutSources sources = {});
     ~RealTimeBounce();
 
     RealTimeBounce(const RealTimeBounce&) = delete;
@@ -91,18 +95,25 @@ public:
     // Stops the roll and the worker; the file is removed.
     void cancel();
     // True once it ended: `out` is filled, or `error` says why not
-    // (`cancelled` when cancel() did). Joins the worker.
+    // (`cancelled` when cancel() did). Joins the worker. Each call also
+    // gathers the dropouts so far (ADR-0306): a file with some is kept and
+    // reports them in `out`; with stop_on_dropout the first one stops the
+    // roll, nothing is kept and `error` is api::bounce_finish()'s report.
     bool poll(BounceResult& out, std::string& error, bool& cancelled);
 
 private:
     struct Run;
     void work();
     void release_tap();
+    void sample_dropouts();
+    void end_report(BounceResult& out, std::string& error);
 
     Session& session_;
     PlaybackController& playback_;
     std::unique_ptr<MasterTap> tap_;
     std::unique_ptr<Run> run_;
+    BounceDropoutCollector dropouts_;
+    bool stopped_for_dropout_ = false;
     std::thread worker_;
     std::atomic<bool> cancel_{false};
     std::atomic<bool> finished_{false};

@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "sonora/dropout_ring.h"
 #include "sonora/ringbuffer.h"
 #include "sonora/rt.h"
 
@@ -32,7 +33,19 @@ public:
         const uint64_t gate = start_at_.load(std::memory_order_acquire);
         if (from + n <= gate) return;
         const uint32_t skip = from < gate ? static_cast<uint32_t>(gate - from) : 0;
+        const uint64_t lost = lost_.load(std::memory_order_relaxed);
         push(l + skip, r + skip, n - skip);
+        const uint64_t at = from + skip - gate;
+        reached_.store(at + (n - skip), std::memory_order_relaxed);
+        if (lost_.load(std::memory_order_relaxed) != lost) marks_.push(at, kDropoutTap);
+    }
+
+    // Audio thread: the block from `from` was not served whole (ADR-0306).
+    // Before the gate it is not in the file and is not a dropout of it.
+    void mark(uint64_t from, uint8_t kind) noexcept SONORA_RT {
+        const uint64_t gate = start_at_.load(std::memory_order_acquire);
+        if (from < gate) return;
+        marks_.push(from - gate, kind);
     }
 
     void push(const float* l, const float* r, uint32_t n) noexcept SONORA_RT {
@@ -60,11 +73,17 @@ public:
     std::size_t frames_available() const { return ring_.read_space() / 2; }
     // Frames the audio thread had no room for: the take has a hole.
     uint64_t lost_frames() const { return lost_.load(std::memory_order_relaxed); }
+    // The file frame the roll has reached, for a dropout only another
+    // thread sees (a backend xrun, a plug-in host's refusal).
+    uint64_t reached() const { return reached_.load(std::memory_order_relaxed); }
+    DropoutRing& marks() { return marks_; }
 
 private:
     RingBuffer<float> ring_;
     std::atomic<uint64_t> lost_{0};
     std::atomic<uint64_t> start_at_{0};
+    std::atomic<uint64_t> reached_{0};
+    DropoutRing marks_;
 };
 
 }  // namespace sonora

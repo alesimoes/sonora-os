@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "sonora/active_folder.h"
+#include "sonora/api/bounce_report.h"
 #include "sonora/api/conformance.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/fake_engine.h"
@@ -375,6 +376,7 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityBounceRange, api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
+                                          api::kCapabilityBounceDropouts,
                                           api::kCapabilityStereoCombine,
                                           api::kCapabilityConsolidateBatch};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
@@ -389,6 +391,8 @@ void same_commands_as_the_fake() {
     // ADR-0302: the fake opts in to the bounce range as --fake-engine would.
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityRender),
                      api::kCapabilityBounceRange);
+    // ADR-0306: the fake opts in to the dropout report as the engine does.
+    fake_caps.push_back(api::kCapabilityBounceDropouts);
     fake_caps.push_back(api::kCapabilityStereoCombine);
     fake_caps.push_back(api::kCapabilityConsolidateBatch);
     if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
@@ -3736,8 +3740,14 @@ void a_bounce_reaches_the_interface() {
     }));
     const auto ev = bounce_events(in.events);
     CHECK(ev.front().flags == static_cast<uint32_t>(api::BounceState::Running));
-    CHECK(ev.back().text == "Bounced Files/Take 1_01.wav" && ev.back().insert == static_cast<uint64_t>(kFrames));
-    CHECK(fs::exists(dir / ev.back().text));
+    // ADR-0306: the first line is the relative path, the second the absolute one.
+    api::BounceReport done;
+    std::string done_why;
+    CHECK(api::parse_bounce_report(ev.back().text, done, done_why));
+    CHECK(done.line == "Bounced Files/Take 1_01.wav" && ev.back().insert == static_cast<uint64_t>(kFrames));
+    CHECK(done.dropout_count == 0 && done.dropouts.empty());
+    CHECK(done.absolute_path == fs::absolute(dir / done.line).lexically_normal().string());
+    CHECK(fs::exists(dir / done.line));
 
     const std::vector<api::EngineEvent> late = late_greeting(real, in);
     const auto held = bounce_events(late);
@@ -3776,7 +3786,11 @@ void a_bounce_reaches_the_interface() {
     const api::EngineEvent solo =
         bounced("format=float32 source=tracks:" + source_track + " name=Solo");
     CHECK(solo.flags == static_cast<uint32_t>(api::BounceState::Done));
-    CHECK(solo.text == "Bounced Files/Solo_01.wav");
+    // ADR-0306: the report's first line is the relative path.
+    api::BounceReport solo_report;
+    std::string solo_why;
+    CHECK(api::parse_bounce_report(solo.text, solo_report, solo_why));
+    CHECK(solo_report.line == "Bounced Files/Solo_01.wav");
     const api::EngineEvent each =
         bounced("format=float32 each=1 source=tracks:" + source_track + " name=Each");
     CHECK(each.flags == static_cast<uint32_t>(api::BounceState::Done));

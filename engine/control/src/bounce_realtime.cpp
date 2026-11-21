@@ -2,8 +2,11 @@
 #include "sonora/bounce.h"
 
 #include <chrono>
+#include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "bounce_range.h"
@@ -29,13 +32,12 @@ struct RealTimeBounce::Run {
     BounceResult result;
     std::string error;
     bool cancelled = false;
-    // Playback misses before the roll: a later one is a block the disk did
-    // not serve, which the live master then holds as silence.
-    uint64_t misses_before = 0;
+    std::string session_dir;
 };
 
-RealTimeBounce::RealTimeBounce(Session& session, PlaybackController& playback)
-    : session_(session), playback_(playback) {}
+RealTimeBounce::RealTimeBounce(Session& session, PlaybackController& playback,
+                               BounceDropoutSources sources)
+    : session_(session), playback_(playback), dropouts_(std::move(sources)) {}
 
 RealTimeBounce::~RealTimeBounce() {
     if (worker_.joinable()) {
@@ -67,6 +69,7 @@ bool RealTimeBounce::start(const model::Snapshot& snapshot, const std::string& s
 
     auto run = std::make_unique<Run>();
     run->opts = opts;
+    run->session_dir = session_dir;
     run->start = start;
     run->total = end - start;
     const uint32_t rate = session_.config().sample_rate;
@@ -83,7 +86,9 @@ bool RealTimeBounce::start(const model::Snapshot& snapshot, const std::string& s
         run->sink.abandon();
         return false;
     }
-    run->misses_before = session_.playback_misses();
+    // After the locate: what the settle cost is not the bounce's.
+    dropouts_.begin();
+    stopped_for_dropout_ = false;
     run_ = std::move(run);
     tap_ = std::make_unique<MasterTap>(static_cast<std::size_t>(rate) * 2);
     tap_->start_at(start);
@@ -155,13 +160,10 @@ void RealTimeBounce::work() {
         progress_.store(static_cast<double>(done) / static_cast<double>(r.total),
                         std::memory_order_relaxed);
     }
-    const uint64_t missed = session_.playback_misses() - r.misses_before;
+    // ADR-0306: a disk miss no longer discards the file; poll() reports it
+    // with the rest. A tap loss leaves the file short, so that still fails.
     if (tap_->lost_frames() != 0) {
         fail(lost_text(tap_->lost_frames()));
-    } else if (missed != 0) {
-        fail("the disk did not keep up for " + std::to_string(missed) +
-             " block(s) of the roll, so the file has gaps; nothing was kept. Bounce offline "
-             "instead");
     } else {
         std::string why;
         if (!r.sink.finish(r.opts, r.result, why)) r.error = why;
@@ -184,13 +186,46 @@ void RealTimeBounce::release_tap() {
 
 void RealTimeBounce::cancel() { cancel_.store(true); }
 
+void RealTimeBounce::sample_dropouts() {
+    if (!tap_ || !run_) return;
+    dropouts_.sample(tap_->marks(), tap_->reached());
+    if (run_->opts.stop_on_dropout && dropouts_.count() != 0 && !stopped_for_dropout_) {
+        stopped_for_dropout_ = true;
+        cancel_.store(true);
+    }
+}
+
+void RealTimeBounce::end_report(BounceResult& out, std::string& error) {
+    Run& r = *run_;
+    const bool written = r.error.empty() && !r.cancelled;
+    const std::string file = r.session_dir + "/" + r.result.relative_path;
+    if (stopped_for_dropout_ || (r.opts.stop_on_dropout && dropouts_.count() != 0)) {
+        if (written) std::remove(file.c_str());
+        std::string text;
+        api::bounce_finish(std::string(), std::string(), dropouts_.count(), dropouts_.dropouts(),
+                           true, text);
+        out = BounceResult{};
+        error = text;
+        return;
+    }
+    out = r.result;
+    error = r.error;
+    if (!written) return;
+    out.dropout_count = dropouts_.count();
+    out.dropouts = dropouts_.dropouts();
+    out.absolute_path = std::filesystem::absolute(file).lexically_normal().string();
+}
+
 bool RealTimeBounce::poll(BounceResult& out, std::string& error, bool& cancelled) {
-    if (!worker_.joinable() || !finished_.load(std::memory_order_acquire)) return false;
+    if (!worker_.joinable()) return false;
+    sample_dropouts();
+    if (!finished_.load(std::memory_order_acquire)) return false;
     worker_.join();
+    // The last blocks' marks are in the ring until the tap goes.
+    sample_dropouts();
     release_tap();
-    out = run_->result;
-    error = run_->error;
-    cancelled = run_->cancelled;
+    end_report(out, error);
+    cancelled = run_->cancelled && !stopped_for_dropout_;
     run_.reset();
     return true;
 }
