@@ -19,7 +19,9 @@
 
 #include "bounce_range.h"
 #include "sonora/bounce.h"
+#include "sonora/closed_take.h"
 #include "sonora/missing_source.h"
+#include "sonora/model/operations.h"
 #include "sonora/playback_controller.h"
 #include "sonora/session.h"
 #include "sonora/stems.h"
