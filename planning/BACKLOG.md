@@ -3453,3 +3453,55 @@ Harness follow-ups (from the reviews of #1014 to #1017):
 - [ ] owner decisions with a recommended default are taken automatically: `owner_infer.py` only routes asks to `waits_on_owner`; make it pick the default and record it
 - [ ] the remainder-parking code (`tools/harness/remainder.py`) is nearly unused since #1014: remove it, in a refactor PR of its own
 - [ ] BUG: the daemon's `plan` tick step raises `TypeError: '<' not supported between instances of 'str' and 'NoneType'` (events.jsonl `step_error`, about every 20 minutes, before and after #1014); find the comparison and fix it with a regression test first
+
+## Follow-ups (chore 2026-11-20)
+
+Merged since the 2026-11-18 night chore, each checked with `gh pr view` (state MERGED). Ticked only where the whole item is on main; a contract is ticked as a contract, never as the feature.
+
+Done:
+
+- [x] ui.insert_panel_layout: one layout system for the generic Insert panel, ADR-0304 (plan #1057, #1063). The owner's hand scenarios are in `planning/FINAL-ACCEPTANCE.md`
+- [x] engine.missing_source_plays_silence: contract ADR-0301 (#1064), UI notice with Locate and Skip (#1071), engine (#1076); plan #1049. Follow-ups of #1071: no key-bound command opens the Missing media dialog (needs a command in `contracts/api/command.h` and both keymaps); Edit > Undo does not undo a Locate (the button does); the notice names the clip count, not the tracks
+- [x] ui.pan_and_hscroll: middle-button pan in Mix and Edit, Edit horizontal scroll bar (#1058; plan #1044)
+- [x] ui.group_override_modifier: Ctrl+Shift overrides the group on one track, groups drop Record, readable group icons (#1048; plan #1043)
+- [x] ui: Delete is Clear in the Pro Tools map; Separate with a region selected explains itself (#1046)
+- [x] ui: `--demo` never reaches a live engine; `--demo-on-engine` names a throwaway one (#1052)
+- [x] ui: Bounce opens with Normalise on at -12 LUFS, UI default only (#1059)
+- [x] ui: F fades the edge a selection crosses when it runs past the region end (#1060)
+- [x] research: open models, runtimes and datasets licences for the neural plugins (#1074); offline bounce with inserts, R0 measurement (#1086, slice R0 of engine.offline_bounce_with_inserts)
+- [x] design: multiband faceplate spec, slice D1 of ui.multiband_design (#1066); Tone Match window spec, slice D of ai.tone_match_plugin (#1079)
+- [x] plans merged: claude.assistant (#1065), ai.tone_match_plugin (#1067), ai.tone_match_drums (#1068), ai.vocal_glue (#1069), ai.mix_balance (#1070), ai.master (#1072), ai.neural_models (#1073), ai.tone_match_neural (#1085), ui.bounce_range (#1051), ui.bounce_result (#1061), engine.offline_bounce_with_inserts (#1062), ui.autosave_restore (#1054), ui.multiband_design (#1047), ui.meter_notation (#1042), ui.insert_panel_layout (#1057)
+
+Contracts merged (the contract slice only; each feature stays open below):
+
+- [x] claude.assistant C1 contract: Mix Assistant wire, ADR-0307, protocol 106 (#1084)
+- [x] ai.tone_match_plugin S1 contract: features, proposal, search seams, report, ADR-0309 (#1077)
+- [x] ai.mix_balance S1 contract: features, targets, proposal limits, seams, report, ADR-0315 (#1081)
+- [x] ai.neural_models S1 contract: model lifecycle, card `training` block, ADR-0321 (#1080)
+- [x] ai.tone_match_neural N0 contract: model asset, plugin state, trainer report, ADR-0323/0324 (#1088)
+- [x] ui.autosave_restore contract: restore on Load, DiscardAutosave, autosave_keep, ADR-0303, protocol 105 (#1078)
+
+Contract open (PR not merged yet; do not build on it):
+
+- [ ] ai.master S1 contract, ADR-0318 (#1082, open)
+- [ ] ai.vocal_glue S1 contract, ADR-0312/0313 (#1083, open)
+- [ ] ui.bounce_range S0 contract: preroll word and `mix.bounce.range` capability, ADR-0302 (#1087, open)
+- [ ] ui.autosave_restore UI half: open at launch, Revert to saved (#1089, open)
+
+Work still missing, from the merged plans (slice, difficulty/risk, origin PR). PR-B is the engine/analysis half, PR-C the UI half; one PR per feature end to end where the plan allows:
+
+- [ ] claude.assistant (plan #1065; contract #1084): A1 TLS policy and iso libssl (M/high), E1 mix_assist_service (M/high), E2 feature_extract (M/med), D1 design (S/low), U1 assistant_runner (M/med), U3 settings page (S/med), U2 Mix Assistant window (L/med), T1 tests, docs, FINAL-ACCEPTANCE line (M/med)
+- [ ] ai.tone_match_plugin (plan #1067; contract #1077): PR-B S2 features (L/med), S3 renderer (M/med), S4 CMA-ES search (M/med), S5 isolation (S/med), S7 tests (M/med), `cmd_tonematch.cpp`; PR-C S6 UI window (L/med) from the spec in #1079
+- [ ] ai.tone_match_drums (plan #1068, ADR-0311): S1d contract (M/high); PR-B S2d hits (M/med), S3d families (L/med), S4d profiles (M/med), S5d isolation (M/med), S7d tests (M/med); PR-C Dd design (S/low), S6d UI (M/med). Starts after ai.tone_match_plugin PR-B
+- [ ] ai.tone_match_neural (plan #1085; contract #1088): N1a trainer (L/med), N1b base library and datasets manifest (M/med), N1c analyze `--neural` (M/med), N1d tests (M/med); N2a plugin processor, loader, swap, eco (L/high), N2b session asset copy, backup, missing (M/high), N2c RT tests and class E budget (M/med); N3a design amendments (S/low), N3b UI window and editor (L/med)
+- [ ] ai.vocal_glue (plan #1069): S1 contract (#1083 open); PR-B S2 seat features (M/med), S3 seat search (M/med), S4 key and harmony (L/med), S5 bed render (S/med), S7 tests (M/med); PR-C D design (S/low), S6 UI (L/med)
+- [ ] ai.mix_balance (plan #1070; contract #1081): PR-B S2 features (L/med), S3 search (L/med), S4 targets (S/med), S5 planner (M/med), S7 tests (M/med); PR-C D design (S/low), S6 UI (L/med)
+- [ ] ai.master (plan #1072): S1 contract (#1082 open); PR-B S2 diagnosis (M/med), S3 renderer (M/med), S4 search, verify, cost (L/med), S5 planner and CLI (M/med), S7 tests (M/med); PR-C D design (S/low), S6 window (L/med), S8 bounce rule (S/med)
+- [ ] ai.neural_models (plan #1073; contract #1080): S2 training pipeline and container (M/med), S2b `neural-render` generator (M/med), S3 train and ship the tube-drive capture, ADR-0322 (M/med), S4 tests and QA (M/med)
+- [ ] ui.bounce_range (plan #1051): S0 contract (#1087 open, S/high), S1 split bounce.cpp, RangePlan, preroll (M/high), S2 RANGE UI (M/med), S3 engine tests and QA (M/med)
+- [ ] ui.bounce_result (plan #1061, ADR-0306): contract (M/high), B1 split bounce.cpp (M/high), B2 dropout record, collector, policy (L/high), B3 engine tests (M/med), A1 result panel and dropout notice (M/med), A2 `revealPath` and clipboard (S/med), A3 UI tests (M/med). Shares bounce.cpp with ui.bounce_range: one after the other
+- [ ] engine.offline_bounce_with_inserts (plan #1062, ADR-0305; R0 done in #1086): S0 contract (M/high), S1 ChainRunner seam refactor (M/high), S2 host render mode (M/high), S3 engine RenderHosting and offline loop (L/high), S4 UI (S/med), S5 tests and QA (M/med). Third user of bounce.cpp
+- [ ] ui.autosave_restore (plan #1054, ADR-0303; contract #1078, UI half #1089 open): engine restore, discard and final flush (L/high), autosave rotation (M/high), notification hygiene (S/low), kill and restart integration test (M/med); follow-up: the saved HH:MM indicator. Check what is already on main before launching
+- [ ] ui.multiband_design (plan #1047; D1 done in #1066): C1 layout hint, ADR, fake, test (M/med), P1 plugin declares layout and clamp (S/med), U1 Band panel, strip, column, colours (L/med), T1 tests (M/low)
+- [ ] ui.meter_notation (plan #1042, ADR-0298): C1 contract (M/high; the plan says protocol 103, but 105 and 106 are taken: the coordinator reserves the next number), U1 MeterScale and MeterItem (M/med), U2 LevelMeter.qml (S/med), U3 strips, aux, master, header migration (L/med), U4 plug-in panel groups and GR look (M/med), T tests (M/med)
+- [ ] ui.insert_panel_layout follow-up: a test for drop-down wheel stepping (S/low, from #1063)
