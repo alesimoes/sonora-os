@@ -37,6 +37,13 @@ AgentSession::AgentSession(AgentHost& host, AgentGrant grant)
     : host_(host), grant_(std::move(grant)) {}
 
 bool AgentSession::command(ClientId from, const api::CommandRequest& r, std::string& text) {
+    bool deferred = false;
+    return command(from, r, text, deferred);
+}
+
+bool AgentSession::command(ClientId from, const api::CommandRequest& r, std::string& text,
+                           bool& deferred) {
+    deferred = false;
     if (!enabled()) {
         text = api::kAgentToken;
         return false;
@@ -54,10 +61,18 @@ bool AgentSession::command(ClientId from, const api::CommandRequest& r, std::str
         text = api::kAgentToken;
         return false;
     }
-    if (awaiting_review_ &&
-        (r.command == api::kCommandAgentApply || r.command == api::kCommandAgentCommit ||
-         r.command == api::kCommandAgentMeasure)) {
+    const bool changes = r.command == api::kCommandAgentApply ||
+                         r.command == api::kCommandAgentCommit ||
+                         r.command == api::kCommandAgentMeasure ||
+                         r.command == api::kCommandAgentCommand;
+    if ((awaiting_review_ || command_held_) && changes) {
         text = api::kAgentAwaitingReview;
+        return false;
+    }
+    // The render measures the staged copy as it was asked: nothing moves it
+    // until the reply.
+    if (measuring_ && changes) {
+        text = std::string(api::kAgentBusy) + ": a measure render is running";
         return false;
     }
     if (r.command == api::kCommandAgentApply) return apply(r.argument, text);
@@ -89,7 +104,10 @@ bool AgentSession::command(ClientId from, const api::CommandRequest& r, std::str
         for (const std::string& d : diff_) text += (text.empty() ? "" : "\n") + ("diff\t" + d);
         return true;
     }
-    if (r.command == api::kCommandAgentMeasure) return measure(text);
+    if (r.command == api::kCommandAgentMeasure) {
+        deferred = start_measure(r, from, text);
+        return deferred;
+    }
     if (r.command == api::kCommandAgentRollback) {
         // From the holder, the agent's own discard; from anyone else, the
         // operator's kill switch. Either way nothing reaches the document.
@@ -107,6 +125,14 @@ bool AgentSession::operator_command(const api::CommandRequest& r, std::string& t
     std::string session;
     if (!api::decode_agent_session(r.argument, session, text) || !session_matches(session, text)) {
         return false;
+    }
+    if (command_held_ && r.command == api::kCommandAgentApprove) return approve_command(text);
+    if (command_held_ && r.command == api::kCommandAgentReject) {
+        audit(api::AgentVerdict::Refused, "agent.reject", held_command_.reason,
+              held_command_.command);
+        discard_held("");
+        text.clear();
+        return true;
     }
     if (!awaiting_review_) {
         text = std::string(api::kAgentNoSession) + ": nothing awaits review";
@@ -149,6 +175,8 @@ bool AgentSession::begin(ClientId from, const std::string& arg, std::string& tex
     profile_ = b.profile;
     budget_ = engine_agent_budget(profile_);
     awaiting_review_ = false;
+    command_held_ = false;
+    held_command_ = {};
     base_ = host_.document();
     staged_ = base_;
     members_.clear();
@@ -166,47 +194,8 @@ bool AgentSession::begin(ClientId from, const std::string& arg, std::string& tex
     return true;
 }
 
-// Outside the undo step and acted at once, as the key router acts; the
-// recording hold and Review's approval are check_agent_command()'s.
-bool AgentSession::run_command(const std::string& arg, std::string& text) {
-    api::AgentCommand c;
-    if (!api::decode_agent_command(arg, c, text) || !session_matches(c.session, text)) return false;
-    if (!api::check_agent_budget(budget_, usage_, 0, false, text) ||
-        !api::check_agent_command(profile_, mode_, c.tool, c.command, host_.recording(), text)) {
-        audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
-        return false;
-    }
-    ++usage_.calls;
-    std::string message;
-    if (!host_.run_command(c.command, c.argument, message)) {
-        text = message;
-        audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
-        return false;
-    }
-    audit(api::AgentVerdict::Ran, c.tool, c.reason, c.command);
-    api::AgentCommandReply reply;
-    reply.seq = seq_;
-    reply.message = message;
-    text = api::encode_agent_command_reply(reply);
-    return true;
-}
-
-bool AgentSession::measure(std::string& text) {
-    if (!api::check_agent_budget(budget_, usage_, 0, true, text)) return false;
-    api::AgentMeasure m;
-    std::string why;
-    if (!host_.measure(staged_, m, why)) {
-        text = why;
-        return false;
-    }
-    ++usage_.calls;
-    ++usage_.renders;
-    measured_ = true;
-    text = api::encode_agent_measure(m);
-    return true;
-}
-
 void AgentSession::follow() {
+    follow_measure();
     if (!held_ || host_.recording()) return;
     held_ = false;
     std::string ignored;
@@ -221,7 +210,9 @@ void AgentSession::kill(const std::string& why) {
 }
 
 void AgentSession::client_gone(ClientId id) {
-    if (open_ && id == holder_ && !held_ && !awaiting_review_) kill("the agent left");
+    if (open_ && id == holder_ && !held_ && !awaiting_review_ && !command_held_) {
+        kill("the agent left");
+    }
 }
 
 bool AgentSession::session_matches(const std::string& session, std::string& text) const {
@@ -248,6 +239,12 @@ void AgentSession::set_state(api::AgentState s, const std::string& text) {
 }
 
 void AgentSession::close() {
+    if (measuring_) {
+        host_.cancel_measure();
+        end_measure(false, std::string(api::kAgentNoSession) + ": the job ended during the render");
+    }
+    command_held_ = false;
+    held_command_ = {};
     open_ = false;
     held_ = false;
     holder_ = 0;
