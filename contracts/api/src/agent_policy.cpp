@@ -18,6 +18,15 @@ std::string number(double v) {
     return buf;
 }
 
+bool listed(const std::string& id, const char* const* begin, const char* const* end) {
+    for (const char* const* p = begin; p != end; ++p) {
+        if (id == *p) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 const AgentOpRule* find_agent_op(const std::string& op) {
     for (const AgentOpRule& r : kAgentAllowedOps) {
         if (op == r.op) return &r;
@@ -38,15 +47,6 @@ const AgentRange& agent_range(AgentLimit limit) {
     }
     return kAgentRanges[0];
 }
-
-bool listed(const std::string& id, const char* const* begin, const char* const* end) {
-    for (const char* const* p = begin; p != end; ++p) {
-        if (id == *p) return true;
-    }
-    return false;
-}
-
-}  // namespace
 
 bool check_agent_op(AgentProfile profile, const std::string& op, const std::string& tool,
                     std::string& why) {
