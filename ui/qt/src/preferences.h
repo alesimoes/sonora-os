@@ -35,6 +35,10 @@ struct Preferences {
     // Version 4: the operator's loop folder, read by the loop browser beside
     // the session's own "loops" folder and ~/Loops. Empty: none named.
     std::string loop_folder;
+    // Version 5 (ADR-0303): at launch, go back to the last session, and open
+    // it as of a newer autosave. Interface preferences, not engine settings.
+    bool reopen_last = true;
+    bool restore_autosave = true;
 };
 
 // $SONORA_PREFERENCES_FILE, else $XDG_CONFIG_HOME/sonora/preferences.json.
@@ -60,6 +64,7 @@ class EngineSettingsControls : public QObject {
     Q_PROPERTY(bool reported READ reported NOTIFY changed)
     Q_PROPERTY(QString autosave READ autosave NOTIFY changed)
     Q_PROPERTY(QString backups READ backups NOTIFY changed)
+    Q_PROPERTY(QString autosaveKeep READ autosaveKeep NOTIFY changed)
     Q_PROPERTY(QString automatch READ automatch NOTIFY changed)
     Q_PROPERTY(QString device READ device NOTIFY changed)
     Q_PROPERTY(QString buffer READ buffer NOTIFY changed)
@@ -74,7 +79,7 @@ public:
     using Send = std::function<uint64_t(const api::EngineSettingsSet&)>;
     explicit EngineSettingsControls(QObject* parent = nullptr) : QObject(parent), picker_(this) {}
     void set_sender(Send send) { send_ = std::move(send); }
-    // `what`: autosave, backups, automatch, device, buffer or recordfolder
+    // `what`: autosave, autosavekeep, backups, automatch, device, buffer or recordfolder
     // ("sessions folder" or empty: the engine's sessions folder). False when
     // nothing was sent; refusal() says why.
     Q_INVOKABLE bool set(const QString& what, const QString& value);
@@ -89,6 +94,7 @@ public:
     bool reported() const { return reported_; }
     QString autosave() const;
     QString backups() const;
+    QString autosaveKeep() const;
     QString automatch() const;
     QString device() const;
     QString buffer() const;

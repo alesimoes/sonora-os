@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "sonora/api/autosave_restore.h"
 #include "sonora/api/wire.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/session_file.h"
@@ -139,6 +140,16 @@ model::Id ReplicaDocument::reserve_id() {
 }
 
 bool ReplicaDocument::reset(model::Snapshot s, const std::string& file, std::string& why) {
+    return load_session(std::move(s), file, false, why);
+}
+
+bool ReplicaDocument::reset_restoring(model::Snapshot s, const std::string& file,
+                                      std::string& why) {
+    return load_session(std::move(s), file, true, why);
+}
+
+bool ReplicaDocument::load_session(model::Snapshot s, const std::string& file, bool restore,
+                                   std::string& why) {
     if (offline_) {
         why = kOffline;
         return false;
@@ -177,12 +188,28 @@ bool ReplicaDocument::reset(model::Snapshot s, const std::string& file, std::str
     Pending p;
     p.kind = Pending::Kind::Load;
     p.load = s;
-    p.seq = send(api::ModelAction::Load, api::wire::encode_load(file, session));
+    api::LoadOptions options;
+    options.restore_autosave = restore;
+    p.seq = send(api::ModelAction::Load, api::wire::encode_load(file, session, options));
     pending_.push_back(std::move(p));
     shown_ = model::History(std::move(s), shown_.budget());
     next_unreserved_ = 0;
     ++session_generation_;
     return true;
+}
+
+void ReplicaDocument::discard_autosave(FlushDone done) {
+    if (offline_) {
+        done(false, kOffline);
+        return;
+    }
+    Flush f;
+    f.seq = send(api::ModelAction::DiscardAutosave, {});
+    f.done = std::move(done);
+    f.refused = "the engine could not go back to the saved file";
+    f.lost = "the connection to the engine was lost before it answered; open the session again "
+             "to see which file it holds";
+    flushes_.push_back(std::move(f));
 }
 
 void ReplicaDocument::flush_plugin_state(model::Id insert, FlushDone done) {
@@ -355,6 +382,12 @@ bool ReplicaDocument::receive(const std::vector<api::ModelUpdate>& updates,
         }
         if (r.result == DispatchResult::Ok) {
             it->answered = true;
+            // Said by the engine's own reply, so a Load that opened the file
+            // (0) is never mistaken for a restore.
+            if (it->kind == Pending::Kind::Load && r.restored_from_autosave_at != 0 &&
+                on_restored) {
+                on_restored(r.restored_from_autosave_at);
+            }
         } else {
             const bool load = it->kind == Pending::Kind::Load;
             pending_.erase(it);

@@ -2759,7 +2759,9 @@ int test_save_as_and_copy() {
     OK(session.sessionFile() == moved);
     OK(!held.isEmpty() && held.back().contains(QStringLiteral("copy only")));
 
-    // An autosave newer than the file is offered at open, held.
+    // An autosave newer than the file is no longer offered as a held notice
+    // (ADR-0303): the engine restores it at the interface's request, and the
+    // status bar says so, so Notifications holds nothing for it.
     {
         Snapshot s = doc.snapshot();
         std::string bytes, error;
@@ -2771,7 +2773,7 @@ int test_save_as_and_copy() {
         out.write(bytes.data(), static_cast<qint64>(bytes.size()));
     }
     OK(session.openSessionFile(moved, true, why));
-    OK(!opened.isEmpty() && opened.back().contains(QStringLiteral("autosave")));
+    OK(opened.isEmpty() || !opened.back().contains(QStringLiteral("autosave")));
     return 0;
 }
 

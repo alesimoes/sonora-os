@@ -33,7 +33,8 @@ namespace sonora::ui {
 
 using namespace model;
 
-bool SessionModel::openSessionFile(const QString& file, bool discard, std::string& why) {
+bool SessionModel::openSessionFile(const QString& file, bool discard, std::string& why,
+                                   bool restore) {
     if (overlay_.recording) {
         why = "a take is open; stop recording before opening another session";
         return false;
@@ -59,14 +60,16 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
         // the old session held, and the retry must not ask again.
         return switchRateThen(
             loaded.snapshot.settings.sample_rate, QFileInfo(file).fileName(),
-            [this, file](std::string& w) { return openSessionFile(file, true, w); },
+            [this, file, restore](std::string& w) { return openSessionFile(file, true, w, restore); },
             "the session is at " + std::to_string(loaded.snapshot.settings.sample_rate) +
                 " Hz and this system runs at " + std::to_string(rate) + " Hz",
             why);
     }
     const std::shared_ptr<const model::SourcePool> pool = loaded.snapshot.sources;
     const std::string path = QFileInfo(file).absoluteFilePath().toStdString();
-    if (!doc_.reset(std::move(loaded.snapshot), path, why)) {
+    const bool sent = restore ? doc_.reset_restoring(std::move(loaded.snapshot), path, why)
+                              : doc_.reset(std::move(loaded.snapshot), path, why);
+    if (!sent) {
         emit openNotice(file + QStringLiteral(" was not opened: ") + q(why));
         return false;
     }
@@ -82,7 +85,9 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
     before_open_.save_generation = save_generation_;
     before_open_.saved_bytes = saved_bytes_;
     before_open_.repairs = repairs_;
+    before_open_.restored_at = restored_at_;
     emit openNotice(QString());
+    clearRestored();
     file_ = file;
     // A repaired session is not the file on disk: it reads as modified, so
     // Save writes it and another Open asks first.
@@ -97,6 +102,7 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
     sync();
     emit sessionChanged();
     emit sessionOpened();
+    emit lastSessionChanged(file_);
     QVariantList repairs;
     for (const model::Repair& r : loaded.repairs) {
         QVariantMap m;
@@ -136,14 +142,6 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
                     .arg(loaded.missing_sequences.size() == 1 ? QString() : QStringLiteral("s"));
     }
     emit notice(said);
-    // Offered, never applied silently (session-format.md, "Autosave"), and
-    // held: the engine wrote it after the last save, so it may hold the edits
-    // a crash took.
-    QString autosave;
-    if (newer_autosave(file_, save_generation_, autosave)) {
-        emit openNotice(QStringLiteral("An autosave newer than this file is in ") + autosave +
-                        QStringLiteral(": open it to get back the edits made after the last save"));
-    }
     return true;
 }
 
@@ -189,6 +187,8 @@ void SessionModel::openWasRefused(const QString& why, bool later_load) {
     saved_revision_ = b.saved_revision;
     save_generation_ = b.save_generation;
     saved_bytes_ = std::move(b.saved_bytes);
+    restored_at_ = b.restored_at;
+    emit restoredChanged();
     seen_dirty_ = false;
     seen_revision_ = UINT64_MAX;
     seen_sel_valid_ = seen_view_valid_ = false;
@@ -270,7 +270,7 @@ bool SessionModel::removeFromSessionList(const QString& file) {
 
 bool SessionModel::openSession(const QString& file, bool discard) {
     std::string why;
-    return run(openSessionFile(file, discard, why), why);
+    return run(openSessionFile(file, discard, why, prefs_.restore_autosave), why);
 }
 
 QVariantList SessionModel::unsavedRecordingList() const {
@@ -330,7 +330,9 @@ bool SessionModel::openRecordingFolder(const QString& folder, bool discard, std:
     before_open_.save_generation = save_generation_;
     before_open_.saved_bytes = saved_bytes_;
     before_open_.repairs = repairs_;
+    before_open_.restored_at = restored_at_;
     emit openNotice(QString());
+    clearRestored();
     file_.clear();
     saved_bytes_.clear();
     save_generation_ = 0;

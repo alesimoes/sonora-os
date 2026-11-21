@@ -87,6 +87,8 @@ public:
     // or one chunk alone is over a part. The Load names `file` (protocol 16).
     using TimelineDocument::reset;
     bool reset(model::Snapshot s, const std::string& file, std::string& why) override;
+    bool reset_restoring(model::Snapshot s, const std::string& file, std::string& why) override;
+    void discard_autosave(FlushDone done) override;
     // This interface's cap on a Snapshot's chunk table and a Load's
     // sequence files (ADR-0015 §4: the replica's own, an interface setting).
     void set_max_snapshot_bytes(uint64_t bytes) { replica_.set_max_snapshot_bytes(bytes); }
@@ -147,6 +149,7 @@ private:
     };
 
     uint64_t send(api::ModelAction action, std::string bytes);
+    bool load_session(model::Snapshot s, const std::string& file, bool restore, std::string& why);
     void request_resync();
     // True, with `why`, when an edit must be refused now: offline, a Load
     // the engine has not answered, or behind the engine. A Resync the engine refused is asked for again here, on the

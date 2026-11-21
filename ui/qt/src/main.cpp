@@ -44,6 +44,7 @@
 #include "sample_window.h"
 #include "scenes/screenshot_scene.h"
 #include "session_model.h"
+#include "session_restore.h"
 #include "stem_split_controller.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
@@ -1161,6 +1162,18 @@ int main(int argc, char** argv) {
             }
             model.invoke(QStringLiteral("zoom.fit_session"), -1);
         });
+    }
+
+    // ADR-0303: remember the last named session, and open it again at launch
+    // (as of its newer autosave) when the engine is a fresh one. Never on
+    // the fake engine or the demo, which are not the operator's sessions.
+    QSettingsLastSession last_session_store;
+    std::unique_ptr<SessionLaunch> launch;
+    if (fake == nullptr && !a.opt.demo) {
+        launch = std::make_unique<SessionLaunch>(
+            session, last_session_store,
+            [&document, &session]() { return document.synced() && !session.engineFolder().isEmpty(); });
+        if (a.opt.open_file.isEmpty() && a.opt.screenshot.isEmpty()) launch->start_polling(100, 100);
     }
 
     std::unique_ptr<FrameMeter> meter;

@@ -436,6 +436,9 @@ bool SessionModel::finishSave(bool ok, const std::string& message, Written w, st
     }
     saved_revision_ = edited_since ? w.revision : doc_.revision();
     seen_dirty_ = dirty();
+    // The file now holds what is shown (or what was when it was written).
+    clearRestored();
+    emit lastSessionChanged(file_);
     sync();
     emit sessionChanged();
     QString said = nothing_new ? QStringLiteral("Nothing to save: ") + file_ +

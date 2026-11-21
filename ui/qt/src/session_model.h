@@ -126,6 +126,11 @@ class SessionModel : public QObject {
     Q_PROPERTY(bool prefClick READ prefClick NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefLoopFolder READ prefLoopFolder NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefCountOff READ prefCountOff NOTIFY preferencesChanged)
+    Q_PROPERTY(bool prefReopenLast READ prefReopenLast NOTIFY preferencesChanged)
+    Q_PROPERTY(bool prefRestoreAutosave READ prefRestoreAutosave NOTIFY preferencesChanged)
+    // "Restored from autosave HH:MM" while the session shown is the engine's
+    // autosave, not the saved file (ADR-0303); empty otherwise.
+    Q_PROPERTY(QString restoredText READ restoredText NOTIFY restoredChanged)
     Q_PROPERTY(QString prefRefusal READ prefRefusal NOTIFY preferencesChanged)
     Q_PROPERTY(QString preferencesFile READ preferencesFile NOTIFY preferencesChanged)
     // Window configurations: the nine slots, {slot, stored, summary}, and
@@ -401,7 +406,19 @@ public:
     // than this session's, and over unsaved changes unless `discard`. A
     // file the loader repaired opens modified: what is shown is not what
     // the file holds, and the next save writes the current format knowingly.
-    bool openSessionFile(const QString& file, bool discard, std::string& why);
+    // `restore`: the engine opens the file as of a newer autosave of it, if
+    // it has one (ADR-0303); the session then reads as modified, with the
+    // line to Revert to saved.
+    bool openSessionFile(const QString& file, bool discard, std::string& why, bool restore = false);
+    // Whether the engine is a fresh one (an Untitled session nobody has
+    // touched): the only one a launch may open the last session into.
+    bool engineIsFresh() const;
+    // The engine's autosave is what is shown; 0 when the saved file is.
+    uint64_t restoredAt() const { return restored_at_; }
+    QString restoredText() const;
+    // "Revert to saved": the engine loads the file again and sets the
+    // autosave aside; held notice if it refuses.
+    Q_INVOKABLE void revertToSaved();
     // The File > Open just made never reached the engine (its connection was
     // lost first). What is shown is the engine's document, not that file's,
     // so the window stops naming the file and Save never writes over it.
@@ -515,6 +532,8 @@ public:
     QString prefNudge() const { return QString::fromLatin1(nudge_value_name(prefs_.nudge)); }
     bool prefClick() const { return prefs_.click_at_start; }
     bool prefCountOff() const { return prefs_.count_off_at_start; }
+    bool prefReopenLast() const { return prefs_.reopen_last; }
+    bool prefRestoreAutosave() const { return prefs_.restore_autosave; }
     QString prefLoopFolder() const { return QString::fromStdString(prefs_.loop_folder); }
     QString prefRefusal() const { return prefs_refusal_; }
     QString preferencesFile() const { return prefs_file_; }
@@ -911,6 +930,9 @@ signals:
     // Another session was opened (not a refused Open, not a save): the
     // per-session view state of the windows goes back to its defaults.
     void sessionOpened();
+    // A named session was opened or saved: the launch's "last session".
+    void lastSessionChanged(const QString& file);
+    void restoredChanged();
     void repairsChanged();
     void undoHistoryOpenChanged();
     void markersChanged();
@@ -1144,6 +1166,9 @@ private:
     bool loops_open_ = false;
     bool prefs_open_ = false;
     Preferences prefs_;
+    uint64_t restored_at_ = 0;   // unix ms of the autosave shown, 0 = the saved file
+    void clearRestored();
+    void noteRestored(uint64_t at_ms);
     QString prefs_file_, prefs_refusal_;
     void applyPreferences();
     // Click and Count Off are toggles: planned against the last state block.
@@ -1175,6 +1200,7 @@ private:
         uint64_t save_generation = 0;
         std::string saved_bytes;
         QVariantList repairs;
+        uint64_t restored_at = 0;
     };
     BeforeOpen before_open_;
     // The open waiting for the engine at its rate (ADR-0270): `retry` runs

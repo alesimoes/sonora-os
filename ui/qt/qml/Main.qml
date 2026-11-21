@@ -394,14 +394,15 @@ Rectangle {
                 Text {
                     objectName: "statusText"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing * 3 - noticeBadge.width - focusButton.width
-                           - keysButton.width
+                    width: parent.width - parent.spacing * 4 - restoredStrip.width - noticeBadge.width
+                           - focusButton.width - keysButton.width
                     elide: Text.ElideRight
                     text: root.shell.statusText.length > 0 ? root.shell.statusText
                           : (root.shell.notices.length > 0 ? "! " + root.shell.notices[0] : " ")
                     color: Theme.caution
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
                 }
+                RestoredStrip { id: restoredStrip; session: root.session }
                 SButton {
                     id: noticeBadge
                     objectName: "noticeBadge"

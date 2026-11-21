@@ -192,7 +192,9 @@ bool SessionModel::newSessionFromTemplate(const QString& file, const QString& na
     before_open_.save_generation = save_generation_;
     before_open_.saved_bytes = saved_bytes_;
     before_open_.repairs = repairs_;
+    before_open_.restored_at = restored_at_;
     emit openNotice(QString());
+    clearRestored();
     // Nothing on disk holds it yet, so it reads as unsaved until the Save As.
     file_.clear();
     saved_bytes_.clear();

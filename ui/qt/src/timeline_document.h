@@ -82,6 +82,14 @@ public:
     // with no file yet.
     virtual bool reset(model::Snapshot s, const std::string& file, std::string& why) = 0;
     bool reset(model::Snapshot s, std::string& why) { return reset(std::move(s), {}, why); }
+    // Restore from autosave (ADR-0303, protocol 105): as reset(), but the
+    // engine opens the session as of its newer autosave when it has one,
+    // keeping `file` as the session file; on_restored then says when that
+    // autosave was written (Unix ms). Without an engine it is reset().
+    virtual bool reset_restoring(model::Snapshot s, const std::string& file, std::string& why) {
+        return reset(std::move(s), file, why);
+    }
+    std::function<void(uint64_t at_ms)> on_restored;
     uint64_t revision() const { return snapshot().revision; }
     // Changes whenever the document may have become another session (an
     // Open here, or a whole document from the engine), whose ids mean other
@@ -114,6 +122,13 @@ public:
         (void)file;
         (void)bytes;
         done(false, "there is no engine to save the session");
+    }
+
+    // "Revert to saved" (ModelAction::DiscardAutosave, ADR-0303): the engine
+    // loads the saved file again and sets the autosave aside. `done` as for
+    // flush_plugin_state: from the tick whose updates hold the saved file.
+    virtual void discard_autosave(FlushDone done) {
+        done(false, "there is no engine to revert from");
     }
 
     // File > Save As and Save Copy In (ModelAction::SaveAs, protocol 29):
