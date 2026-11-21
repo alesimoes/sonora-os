@@ -282,7 +282,10 @@ void check_coverage(const fs::path& dir) {
             continue;
         }
         if (source == "op") {
+            // A write tool stages the op (x-ssp-op); a command tool makes it
+            // when the engine runs the command (x-ssp-effects, ADR-0341).
             const Value* ops = ts.find("x-ssp-op");
+            if (ops == nullptr) ops = ts.find("x-ssp-effects");
             CHECK(ops != nullptr && std::any_of(ops->items().begin(), ops->items().end(),
                                                 [&](const Value& o) { return o.text() == id; }));
         }

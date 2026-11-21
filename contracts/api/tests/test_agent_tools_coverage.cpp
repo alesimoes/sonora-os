@@ -169,11 +169,6 @@ constexpr Pending kPending[] = {
     {"ModelAction::DiscardAutosave", "T3f"},
 };
 
-bool pending(const std::string& id) {
-    return std::any_of(std::begin(kPending), std::end(kPending),
-                       [&](const Pending& p) { return id == p.id; });
-}
-
 bool load(const fs::path& p, Value& out) {
     std::ifstream in(p, std::ios::binary);
     std::stringstream ss;
@@ -254,6 +249,12 @@ std::vector<std::string> audit(const std::vector<Row>& rows, const std::vector<I
     if (complete && !pending_ids.empty()) problems.push_back("complete with pending ids");
     if (!complete && pending_ids.empty()) problems.push_back("nothing pending: set complete");
     return problems;
+}
+
+std::vector<Row> without(std::vector<Row> rows, const std::string& id) {
+    rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const Row& r) { return r.id == id; }),
+               rows.end());
+    return rows;
 }
 
 std::size_t expect_problem(std::vector<Row> rows, const std::vector<Item>& items,
@@ -420,14 +421,16 @@ int main(int argc, char** argv) {
     }
 
     // The audit notices what it is for: each of these breaks one thing.
-    std::vector<Row> fewer = rows;
-    fewer.erase(std::find_if(fewer.begin(), fewer.end(),
-                             [](const Row& r) { return r.id == "transport.play"; }));
-    CHECK(expect_problem(fewer, items, pending_ids, complete) == 1);   // a command, uncovered
-    std::vector<Row> op_gone = rows;
-    op_gone.erase(std::find_if(op_gone.begin(), op_gone.end(),
-                               [](const Row& r) { return r.id == "AddTrack"; }));
-    CHECK(expect_problem(op_gone, items, pending_ids, complete) == 1);   // an op, uncovered
+    // A table already missing the row has nothing to remove: the audit above
+    // reported it, and the probes would only repeat it.
+    if (std::any_of(rows.begin(), rows.end(), [](const Row& r) { return r.id == "transport.play"; })) {
+        const std::vector<Row> fewer = without(rows, "transport.play");
+        CHECK(expect_problem(fewer, items, pending_ids, complete) == 1);   // a command, uncovered
+    }
+    if (std::any_of(rows.begin(), rows.end(), [](const Row& r) { return r.id == "AddTrack"; })) {
+        const std::vector<Row> op_gone = without(rows, "AddTrack");
+        CHECK(expect_problem(op_gone, items, pending_ids, complete) == 1);   // an op, uncovered
+    }
     std::vector<Row> stale = rows;
     stale.push_back({"zz.gone", "command", "zz.gone", "", ""});
     CHECK(expect_problem(stale, items, pending_ids, complete) == 1);     // a row for nothing
