@@ -1,10 +1,14 @@
 # Shipped captures and impulse responses
 
 Every amp capture (`.nam`) and cabinet IR (`.wav`) we ship needs a capture
-card and an entry in `manifest.json` (ADR-0069, ADR-0011 s4.6). The capture
-files themselves are not in git; the manifest pins them by SHA-256 and size.
+card and an entry in `manifest.json` (ADR-0069, ADR-0011 s4.6). The manifest
+pins each file by SHA-256 and size. Captures of hardware are not in git; a
+network we trained ourselves (below) is, when it is at most 2 MB (ADR-0321 s6).
 Only recordings of real hardware we own or may record, or third-party files
-with a written licence on the card, are accepted. Never a plugin's output.
+with a written licence on the card, are accepted. Never a third party's plugin
+output (black-box cloning, ADR-0004). The one exception is a network trained
+on renders of OUR OWN processor, `source: trained_by_sonora` with a `training`
+block on its card (ADR-0321, ADR-0322): `sonora-tube-drive.nam` is the first.
 
 ## Adding one
 

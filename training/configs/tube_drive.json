@@ -1,0 +1,45 @@
+{
+ "name": "sonora-tube-drive",
+ "job": "../signals/tube_drive.json",
+ "seed": 20261120,
+ "model": {
+  "num_layers": 1,
+  "hidden_size": 32
+ },
+ "train": {
+  "epochs": 40,
+  "batch": 32,
+  "seq": 2048,
+  "warmup": 512,
+  "lr": 0.006,
+  "lr_final": 0.0002,
+  "preemph": 0.85,
+  "weight_pre": 1.0,
+  "weight_plain": 1.0,
+  "clip": 5.0,
+  "eval_chunk": 8192,
+  "eval_batch": 64,
+  "threads": 8
+ },
+ "export": {
+  "path": "../../plugins/native/ampcab/captures/sonora-tube-drive.nam",
+  "name": "Sonora Tube Drive (neural)",
+  "parity_fixture": "../tests/fixtures/parity_in.wav"
+ },
+ "card": {
+  "template": "tube_drive.card.md.in",
+  "processor_version": "tube state_version 1",
+  "date": "2026-11-20",
+  "version": "1",
+  "settings": {
+   "drive": "12 dB",
+   "output": "0 dB",
+   "mix": "100 %",
+   "auto level": "on",
+   "quality": "4x",
+   "transformer": "0 %",
+   "noise": "0 %",
+   "hum": "0 %"
+  }
+ }
+}

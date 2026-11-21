@@ -1,0 +1,174 @@
+{
+ "format": "sonora-neural-render-1",
+ "processor": "tube",
+ "rate": 48000,
+ "block": 128,
+ "gap_seconds": 0.25,
+ "params": {
+  "drive": 12,
+  "output": 0,
+  "mix": 100,
+  "auto_level": 1,
+  "quality": 1,
+  "noise": 0,
+  "hum": 0,
+  "transformer": 0,
+  "sag": 100
+ },
+ "sets": {
+  "train": [
+   {
+    "kind": "pluck",
+    "notes": 10,
+    "seconds": 2.0,
+    "seed": 1,
+    "count": 12,
+    "midi_min": 40,
+    "midi_max": 79,
+    "dbfs_min": -42,
+    "dbfs_max": -1
+   },
+   {
+    "kind": "noise",
+    "seconds": 20,
+    "seed": 100,
+    "count": 6,
+    "dbfs_min": -42,
+    "dbfs_max": -2
+   },
+   {
+    "kind": "sweep",
+    "f1": 30,
+    "f2": 18000,
+    "dbfs": -30,
+    "seconds": 10
+   },
+   {
+    "kind": "sweep",
+    "f1": 30,
+    "f2": 18000,
+    "dbfs": -18,
+    "seconds": 10
+   },
+   {
+    "kind": "sweep",
+    "f1": 30,
+    "f2": 18000,
+    "dbfs": -9,
+    "seconds": 10
+   },
+   {
+    "kind": "sweep",
+    "f1": 30,
+    "f2": 18000,
+    "dbfs": -3,
+    "seconds": 10
+   },
+   {
+    "kind": "level_ramp",
+    "f1": 110,
+    "dbfs": -50,
+    "dbfs_to": -1,
+    "seconds": 8
+   },
+   {
+    "kind": "level_ramp",
+    "f1": 220,
+    "dbfs": -50,
+    "dbfs_to": -1,
+    "seconds": 8
+   },
+   {
+    "kind": "level_ramp",
+    "f1": 440,
+    "dbfs": -50,
+    "dbfs_to": -1,
+    "seconds": 8
+   },
+   {
+    "kind": "level_ramp",
+    "f1": 1000,
+    "dbfs": -50,
+    "dbfs_to": -1,
+    "seconds": 8
+   },
+   {
+    "kind": "level_ramp",
+    "f1": 2500,
+    "dbfs": -50,
+    "dbfs_to": -1,
+    "seconds": 8
+   },
+   {
+    "kind": "level_ramp",
+    "f1": 5000,
+    "dbfs": -50,
+    "dbfs_to": -1,
+    "seconds": 8
+   }
+  ],
+  "val": [
+   {
+    "kind": "pluck",
+    "notes": 10,
+    "seconds": 2.0,
+    "seed": 1000,
+    "count": 2,
+    "midi_min": 40,
+    "midi_max": 79,
+    "dbfs_min": -42,
+    "dbfs_max": -1
+   },
+   {
+    "kind": "noise",
+    "seconds": 20,
+    "seed": 900,
+    "count": 1,
+    "dbfs_min": -42,
+    "dbfs_max": -2
+   },
+   {
+    "kind": "sweep",
+    "f1": 40,
+    "f2": 16000,
+    "dbfs": -14,
+    "seconds": 10
+   }
+  ],
+  "test": [
+   {
+    "kind": "pluck",
+    "notes": 10,
+    "seconds": 2.0,
+    "seed": 5000,
+    "count": 3,
+    "midi_min": 40,
+    "midi_max": 79,
+    "dbfs_min": -42,
+    "dbfs_max": -1
+   },
+   {
+    "kind": "noise",
+    "seconds": 20,
+    "seed": 7000,
+    "count": 1,
+    "dbfs_min": -42,
+    "dbfs_max": -2
+   },
+   {
+    "kind": "sweep",
+    "f1": 40,
+    "f2": 16000,
+    "dbfs": -12,
+    "seconds": 10
+   },
+   {
+    "kind": "level_ramp",
+    "f1": 330,
+    "dbfs": -50,
+    "dbfs_to": -1,
+    "seconds": 8
+   }
+  ]
+ }
+}

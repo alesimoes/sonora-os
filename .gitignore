@@ -161,3 +161,8 @@ build-plugins-win/
 
 # Generated UI scene screenshots are not committed (owner, 2026-11-13).
 docs/images/sonora-ui-*.png
+training/.venv/
+training/.pip-bootstrap/
+training/out/
+__pycache__/
+.pytest_cache/
