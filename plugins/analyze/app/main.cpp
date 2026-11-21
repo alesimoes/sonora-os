@@ -85,7 +85,6 @@ int usage() {
                "       sonora-analyze tonematch <ref.wav> --region S:E --di di.wav ...\n"
                "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n"
                "       sonora-analyze tonematch-neural <ref.wav> --region S:E --di di.wav --session DIR ...\n"
-               "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n"
                "       sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N] ...\n",
                stderr);
     return 2;
