@@ -14,6 +14,7 @@ the weights never ship), a fit on the owner's own raw/print pair is theirs.
 """
 import json
 import os
+import re
 import subprocess
 
 from .common import RATE
@@ -74,11 +75,16 @@ def training_block(opts, hashes, seed, torch_version, metric, use):
     }
 
 
+def is_non_commercial(licence):
+    """CC-BY-NC-4.0, "personal_non_commercial" and the like; "unclear" is not NC (but a reference fit is personal anyway)."""
+    flat = licence.upper().replace("-", "").replace("_", "").replace(" ", "")
+    return "NC" in re.split(r"[-_ .]", licence.upper()) or "NONCOMMERCIAL" in flat
+
+
 def card_blocks(result, opts, hashes, torch_version):
     third_party = opts.mode != "capture"
     use = "personal_non_commercial" if third_party else "distributable"
-    nc_sep = any(s.split("=", 1)[-1].upper().find("NC") >= 0 for s in opts.separators)
-    if nc_sep:
+    if any(is_non_commercial(s.split("=", 1)[-1]) for s in opts.separators):
         use = "personal_non_commercial"
     scores = {r["name"]: round(r["residual"], 4) for r in result["features"]}
     if result.get("esr_held_out") is not None:

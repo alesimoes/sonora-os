@@ -127,6 +127,10 @@ def test_output_blocks_follow_the_contract():
     O.mode, O.separators = "capture", []
     own = outputs.card_blocks({**res, "tier": "exact"}, O, hashes, "2.15.0")
     assert own["tonematch"]["licence_label"] == "distributable" and own["tonematch_drum"]["separators"] == []
+    for lic, nc in (("CC-BY-NC-4.0", True), ("personal_non_commercial", True), ("unclear", False), ("MIT", False)):
+        assert outputs.is_non_commercial(lic) is nc, lic
+    O.separators = ["larsnet=CC-BY-NC-4.0"]                       # an NC separator makes even a capture label NC
+    assert outputs.card_blocks(res, O, hashes, "2.15.0")["tonematch"]["licence_label"] == "personal_non_commercial"
 
 
 def test_a_kept_network_is_exported_with_its_eco_and_card(tmp_path, monkeypatch):
