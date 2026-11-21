@@ -47,7 +47,7 @@ target_link_libraries(sonora_ui_tone_match PUBLIC sonora_analyze sonora_model so
   sonora_native_tonematch_contract sonora_json sonora_sha256 Threads::Threads)
 target_compile_features(sonora_ui_tone_match PUBLIC cxx_std_17)
 
-foreach(_t states parts runner neural_features neural_states neural_runner tone_library tone_apply)
+foreach(_t states parts runner neural_features neural_states neural_modes neural_runner tone_library tone_apply)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_tone_match_${_t}.cpp)
     set(_src tests/test_tone_match_${_t}.cpp)
   else()
