@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/tempo.redo.schema.json",
+  "title": "tempo.redo",
+  "description": "Redo the last undone tempo edit.",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "tempo.redo",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

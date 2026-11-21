@@ -104,9 +104,15 @@ inline constexpr const char* kAgentStopCommand = "transport.stop";
 // Catalogue ids that delete, overwrite on bounce or save-as, render over
 // audio, or discard unsaved work (ADR-0341 §5). Review queues them for the
 // operator whatever tool asks. Append-only within ssp/1.
+//
+// edit.strip_silence is here because it removes stretches of regions from
+// the timeline, as edit.clear does. clip.gain_render, edit.consolidate,
+// session.consolidate, session.import_audio and the sample.* edits write a
+// new file and leave the old one in the pool, so they are not: every
+// catalogue id is either here or in the coverage test's harmless table.
 inline constexpr const char* kAgentDestructiveCommands[] = {
     "track.delete", "vca.delete", "track.playlist_delete_unused", "track.commit",
-    "edit.cut", "edit.clear", "edit.delete_time", "clip.gain_line_clear",
+    "edit.cut", "edit.clear", "edit.delete_time", "edit.strip_silence", "clip.gain_line_clear",
     "mix.bounce", "mix.stems", "app.save_as", "app.save_copy_in", "app.save_as_template",
     "app.new_from_template",
 };

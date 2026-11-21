@@ -49,6 +49,7 @@ const char* const kKnown[] = {"$schema", "$id", "title", "description", "type", 
                               "required", "additionalProperties", "enum", "const", "minimum",
                               "maximum", "minLength", "maxLength", "items", "minItems",
                               "maxItems", "x-ssp-kind", "x-ssp-op", "x-ssp-limit",
+                              "x-ssp-command", "x-ssp-effects",
                               "annotations"};
 
 // A keyword this checker would ignore would pass anything: refuse it.
@@ -157,6 +158,14 @@ void check_ops(const std::string& tool, const Value& schema) {
     const Value* kind = schema.find("x-ssp-kind");
     CHECK(kind != nullptr);
     if (kind == nullptr) return;
+    if (kind->text() == "command") {
+        // Runs a catalogue command through agent.command (ADR-0341): no op
+        // of its own to stage, so no allow-list row; it carries the id.
+        const Value* cmd = schema.find("x-ssp-command");
+        CHECK(ops == nullptr && cmd != nullptr && sonora::find_command(cmd->text()) != nullptr);
+        CHECK(cmd == nullptr || cmd->text() == tool);
+        return;
+    }
     if (kind->text() != "write") {
         CHECK(ops == nullptr);
         return;
@@ -218,6 +227,12 @@ void check_annotations(const std::string& tool, const Value& schema) {
     CHECK(!open_world);
     if (kind->text() == "read") CHECK(ro && !destructive);
     if (kind->text() == "write") CHECK(!ro);
+    if (kind->text() == "command") {
+        // The id decides, as agent.command's check does (ADR-0341 section 5).
+        const Value* cmd = schema.find("x-ssp-command");
+        CHECK(cmd != nullptr && destructive == agent_command_destructive(cmd->text()));
+        return;
+    }
     const bool removal = tool.size() > 7 && tool.compare(tool.size() - 7, 7, ".remove") == 0;
     CHECK(destructive == removal);
 }
@@ -267,7 +282,10 @@ void check_coverage(const fs::path& dir) {
             continue;
         }
         if (source == "op") {
+            // A write tool stages the op (x-ssp-op); a command tool makes it
+            // when the engine runs the command (x-ssp-effects, ADR-0341).
             const Value* ops = ts.find("x-ssp-op");
+            if (ops == nullptr) ops = ts.find("x-ssp-effects");
             CHECK(ops != nullptr && std::any_of(ops->items().begin(), ops->items().end(),
                                                 [&](const Value& o) { return o.text() == id; }));
         }

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/edit.separate_at_selection.schema.json",
+  "title": "edit.separate_at_selection",
+  "description": "Separate the region at the selection.",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "edit.separate_at_selection",
+  "x-ssp-effects": [
+    "SplitRegion"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}
