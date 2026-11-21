@@ -22,6 +22,7 @@
 #include "key_router.h"
 #include "peak_source.h"
 #include "replica_document.h"
+#include "session_files.h"
 #include "session_model.h"
 #include "session_restore.h"
 #include "shell_model.h"
@@ -203,13 +204,12 @@ int an_engine_with_a_session_is_attached_never_replaced() {
     // Untitled but edited: a second interface, a reconnect, a demo on the engine.
     {
         Launch l;
-        model::AddTrack t;
-        t.track = l.r.doc.snapshot().next_id;
-        t.playlist = t.track + 1;
+        model::SetTrackName t;
+        t.track = l.r.doc.snapshot().edit->tracks.front()->id;
         t.name = "Keys";
-        t.playlist_name = "Keys.01";
         std::string why;
-        CHECK(l.r.doc.submit(t, why));
+        if (!l.r.doc.submit(t, why)) std::fprintf(stderr, "submit: %s\n", why.c_str());
+        CHECK(l.r.doc.can_undo());
         l.r.settle();
         const std::size_t tracks = l.r.doc.snapshot().edit->tracks.size();
         CHECK(l.launch.attempt() == LaunchOutcome::Attached);
@@ -285,15 +285,16 @@ int an_open_with_a_newer_autosave_holds_no_notice() {
     CHECK(r.connect());
     const QString file = saved_session(r);
     CHECK(!file.isEmpty());
-    // The engine's autosave of the file, newer than it.
-    QFile out(QDir(QFileInfo(file).absolutePath())
-                  .filePath(QStringLiteral("Session File Backups/") +
-                            QFileInfo(file).completeBaseName() + QStringLiteral(".autosave.sonora")));
-    QDir().mkpath(QFileInfo(out).absolutePath());
+    // The engine's autosave of the file, newer than it (a higher save
+    // generation): what the old code offered with a held notice.
+    model::Snapshot snap = r.doc.snapshot();
+    std::string bytes, error;
+    CHECK(model::serialize(snap, model::WriteInfo{"sonora-engine", 99}, bytes, error));
+    const QString autosave = autosave_file_of(file);
+    CHECK(QDir().mkpath(QFileInfo(autosave).absolutePath()));
+    QFile out(autosave);
     CHECK(out.open(QIODevice::WriteOnly));
-    QFile in(file);
-    CHECK(in.open(QIODevice::ReadOnly));
-    out.write(in.readAll());
+    out.write(bytes.data(), static_cast<qint64>(bytes.size()));
     out.close();
     CHECK(r.session.setPreference(QStringLiteral("restoreautosave"), QStringLiteral("off")));
     QSignalSpy held(&r.session, &SessionModel::openNotice);

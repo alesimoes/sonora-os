@@ -51,7 +51,9 @@ LaunchOutcome SessionLaunch::attempt() {
         return outcome_ = LaunchOutcome::Missing;
     }
     std::string why;
-    if (!session_.openSessionFile(last, false, why, session_.prefRestoreAutosave())) {
+    // `discard`: a fresh engine has no edits to lose, and its snapshot's
+    // revision is not the placeholder's, so the window would read as modified.
+    if (!session_.openSessionFile(last, true, why, session_.prefRestoreAutosave())) {
         // Held: the operator expected that session and must not find an empty
         // one without being told.
         emit session_.openNotice(last + QStringLiteral(" was not opened: ") +
