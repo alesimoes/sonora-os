@@ -85,7 +85,10 @@ bool NeuralModel::can_start() const {
     // A report is replaced only by changing an input; a cancelled, failed or
     // interrupted run may be tried again.
     const bool open = !outcome_ || outcome_->kind != NeuralOutcome::Kind::Report;
-    return !running_ && !applied_ && inputs_ready() && base_models_ > 0 && open;
+    // A dry that does not line up with the reference cannot be fitted: Match
+    // stays off and the held notice says why, never a fit that is wrong.
+    const bool misaligned = mode_ == NeuralMode::Capture && alignment_checked_ && !alignment_found_;
+    return !running_ && !applied_ && inputs_ready() && !misaligned && base_models_ > 0 && open;
 }
 
 bool NeuralModel::make_request(NeuralRequest& out, const std::string& session_dir) const {

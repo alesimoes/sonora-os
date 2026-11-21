@@ -36,8 +36,19 @@ void the_library_opens_renames_and_deletes() {
     CHECK(r.inserts_on_track() == 1);
     CHECK(!r.nc()->deleteTone(sha));
     CHECK(fs::exists(r.session / "assets" / "tonematch" / (r.model_sha + ".nam")));
+    // Undoing the plugin is not enough: the history still holds it, and a
+    // redo would bring back a plugin whose model was deleted.
     std::string why;
-    CHECK(r.doc.undo(why));  // the plugin goes: nothing names it now
+    CHECK(r.doc.undo(why));
+    CHECK(!r.nc()->deleteTone(sha));
+    CHECK(fs::exists(r.session / "assets" / "tonematch" / (r.model_sha + ".nam")));
+}
+
+void a_tone_no_plugin_names_is_deleted_with_its_file() {
+    Rig r;
+    r.get_ready();
+    r.nc()->refreshLibrary();
+    const QString sha = QString::fromStdString(r.model_sha);
     CHECK(r.nc()->deleteTone(sha));
     CHECK(r.nc()->library().value("tones").toList().isEmpty());
     CHECK(!fs::exists(r.session / "assets" / "tonematch" / (r.model_sha + ".nam")));
@@ -154,6 +165,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     the_library_opens_renames_and_deletes();
+    a_tone_no_plugin_names_is_deleted_with_its_file();
     a_missing_model_file_is_said_and_apply_is_off();
     presets_are_copies_outside_the_session();
     the_qml_shows_the_tabs_and_what_the_controller_says();
