@@ -126,6 +126,19 @@ TierResult evaluate_tiers(const TierRequest& req, const InstrumentProfile& profi
         const FeatureValue* r = req.reference->find(t.family, t.value);
         const FeatureValue* o = req.ours->find(t.family, t.value);
         const bool judged = r && o && r->valid && o->valid;
+        // Unmeasurable on both sides (e.g. no note decays to 10 % before the
+        // next one, in the reference and in ours alike) is no evidence of a
+        // mismatch: the row is shown, and constrains no tier. Only a row one
+        // side measures and the other cannot caps the tier at Approximate.
+        // Capping both-absent rows kept the exact network of a capture
+        // (held-out error 0) at Approximate.
+        const bool absent_both = (!r || !r->valid) && (!o || !o->valid);
+        if (absent_both) {
+            FeatureRow row{g->name, g->unit, 0.0f, static_cast<float>(gate_for_ceiling(*g, t.tolerance, ceiling_tier)),
+                           true, std::string(g->label) + ": not measurable in either, not judged"};
+            out.rows.push_back(row);
+            continue;
+        }
         const double d = judged ? feature_distance(t.metric, r->values, o->values) : 0.0;
         const bool finite = judged && std::isfinite(d);
         any_judged = any_judged || finite;

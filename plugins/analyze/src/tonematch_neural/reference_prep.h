@@ -19,7 +19,7 @@ namespace sonora::analyze::neural {
 
 struct Dominance {
     double harmonic_ratio = 0.0;  // HPSS: harmonic energy / (harmonic + percussive)
-    double low_band_ratio = 0.0;  // energy under about 50 Hz, where no guitar plays
+    double low_band_ratio = 0.0;  // share of the power under 70 Hz, where no guitar plays
 };
 
 // Measured on a 48 kHz mono region.

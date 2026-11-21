@@ -64,7 +64,7 @@ void set_trainer(const char* mode, const std::string& lines_file, const char* we
     setenv("SONORA_TRAIN_SH", FAKE_TRAINER, 1);
     setenv("FAKE_TRAINER_MODE", mode, 1);
     setenv("FAKE_TRAINER_LINES", lines_file.c_str(), 1);
-    setenv("FAKE_TRAINER_MODEL", nets("feather.nam").c_str(), 1);
+    setenv("FAKE_TRAINER_MODEL", nets("tiny.nam").c_str(), 1);
     setenv("FAKE_TRAINER_ECO", nets("lstm_1x16.nam").c_str(), 1);
     setenv("FAKE_TRAINER_WEIGHTS", weights, 1);
 }
@@ -121,7 +121,7 @@ struct Files {
 void make_files(const std::string& dir, Files& f) {
     sonora::ampcab::NamModel net;
     std::string bytes, err;
-    check(neural::read_file(nets("feather.nam"), bytes) && sonora::ampcab::parse_nam(bytes, &net, &err), "load the truth network");
+    check(neural::read_file(nets("tiny.nam"), bytes) && sonora::ampcab::parse_nam(bytes, &net, &err), "load the truth network");
     const MonoBuffer dry = synth_di(14.0, 7, 1.3);
     MonoBuffer wet;
     check(neural::run_nam(net, dry, wet, err), err);
@@ -131,7 +131,10 @@ void make_files(const std::string& dir, Files& f) {
     f.ref = dir + "/secret-reference-name.wav";
     f.dry = dir + "/dry.wav";
     f.di = dir + "/di.wav";
-    check(write_wav(f.ref, lagged) && write_wav(f.dry, dry) && write_wav(f.di, synth_di(12.0, 9, 1.1)), "write the files");
+    // The DI is the same playing as the dry (seed and spacing): a different
+    // note schedule moves the features by more than the gates, so even the
+    // truth network lost to the chain.
+    check(write_wav(f.ref, lagged) && write_wav(f.dry, dry) && write_wav(f.di, synth_di(12.0, 7, 1.3)), "write the files");
     // A stem for the isolated case is the wet without the lag; a mix adds a band.
     check(write_wav(dir + "/stem.wav", wet) && write_wav(dir + "/mix.wav", mix_at(wet, synth_band(14.0), -3.0)), "write stem and mix");
     f.lines = dir + "/lines.txt";

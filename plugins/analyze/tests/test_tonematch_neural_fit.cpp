@@ -221,7 +221,9 @@ void test_neural_wins() {
           "the card records the reference by hash, the take, the baseline and the tier");
     check(root.find("training") && root.find("training")->find("pipeline")->text() == "training/tonematch",
           "the trainer's training block is carried verbatim");
-    check(card.find("feather") == std::string::npos && card.find(".wav") == std::string::npos,
+    // "wavenet_feather" is the architecture class the trainer reports (the
+    // card's model.architecture), not a file: the file is what must not leak.
+    check(card.find("feather.nam") == std::string::npos && card.find(".wav") == std::string::npos,
           "no file name of the reference or the DI reaches the card");
 }
 
@@ -280,7 +282,10 @@ void test_chain_wins() {
     plan.model = "lstm_1x16.nam";
     plan.eco = "";
     std::atomic<bool> cancel{false};
-    Run r = run_fit(base_input(fx, ntm::Mode::Isolated, reference, synth_di(12.0, 9, 1.1)), plan, cancel);
+    // The operator's DI is the reference's own playing (as in
+    // test_tonematch_command): two different note schedules measure some
+    // 4 dB apart in spectrum through one and the same chain, past every gate.
+    Run r = run_fit(base_input(fx, ntm::Mode::Isolated, reference, synth_di(12.0, 7, 1.3)), plan, cancel);
     check(r.status == FitStatus::Done && r.out.has_report, "fit done: " + r.out.error);
     const TonematchNeuralReport& rep = r.out.report;
     std::printf("  chain: baseline %.3f tier %s rows%s\n", rep.baseline_score, ntm::tier_name(rep.tier), row_summary(rep).c_str());

@@ -200,15 +200,29 @@ void test_classify() {
     check(!measure_dominance(empty, ds, err), "an empty region is refused");
 }
 
+// An amp-like truth chain: a tanh drive into a 5 kHz one-pole, short in
+// time like a real amp and cabinet. The repository's test networks are
+// random weights over a 4000-sample receptive field: their output's
+// envelope sits some 500 samples from its input's (and the LSTM's is not
+// the input's at all), so no wet/dry alignment can, or should, find the
+// nominal lag through them.
+MonoBuffer amp_like(const MonoBuffer& in) {
+    MonoBuffer out = in;
+    const double a = 1.0 - std::exp(-2.0 * 3.14159265358979323846 * 5000.0 / in.sample_rate);
+    double st = 0.0;
+    for (float& v : out.samples) {
+        st += a * (std::tanh(4.0 * double(v)) - st);
+        v = static_cast<float>(st);
+    }
+    return out;
+}
+
 // A "performance": the DI, and what the truth chain made of it, the wet
 // later by `delay` samples and optionally upside down.
 void test_align() {
-    sonora::ampcab::NamModel net;
-    check(load_net("feather.nam", net), "load");
     const MonoBuffer dry = synth_di(14.0, 7, 1.3);
-    MonoBuffer y;
+    const MonoBuffer y = amp_like(dry);
     std::string err;
-    check(run_nam(net, dry, y, err), err);
     const std::size_t delay = 700, rate = 48000, region_from = rate, region_len = 10 * rate;
     for (float sign : {1.0f, -1.0f}) {
         std::vector<float> wet(region_len);
@@ -223,8 +237,8 @@ void test_align() {
         MonoBuffer d;
         d.samples.assign(dry.samples.begin() + static_cast<std::ptrdiff_t>(al.dry_begin),
                          dry.samples.begin() + static_cast<std::ptrdiff_t>(al.dry_begin + al.length));
-        MonoBuffer dy;
-        check(run_nam(net, d, dy, err), err);
+        d.sample_rate = dry.sample_rate;
+        const MonoBuffer dy = amp_like(d);
         check(gain_matched_esr(dy.samples, w) < 0.01, "the pair lines up: the model on the dry gives the wet");
     }
     std::vector<float> noise(region_len);
