@@ -39,7 +39,7 @@ public:
 
     const Geometry& geometry() const noexcept { return geo_; }
     // Exact, in samples, at every rate and quality (the PDC the processor
-    // declares; tests/test_latency checks it against an impulse).
+    // declares; tests/test_determinism.cpp checks it against an impulse).
     std::uint32_t latency() const noexcept { return geo_.latency; }
     // Slot 0: the linked curve, or Mid; slot 1: Side (M/S only).
     const std::array<double, kBands>& gains(std::uint32_t slot) const noexcept {
