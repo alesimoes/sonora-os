@@ -48,10 +48,17 @@ sonora_tonematch_test(tonematch_search test_tonematch_search.cpp)
 # codes and the cancel flag run without a subprocess.
 sonora_tonematch_test(tonematch_command test_tonematch_command.cpp app/cmd_tonematch.cpp)
 target_include_directories(test_analyze_tonematch_command PRIVATE app)
-target_compile_definitions(test_analyze_tonematch_command PRIVATE ${_tm_defs})
-# Wall-clock by nature: serial, with the `timing` label.
+# The test asserts the "no captures installed" report, so it must not read the
+# repository's captures: a PR that ships a trained model (ADR-0322) made it
+# fail. A fixture manifest with no entries stands in, whatever main holds.
+target_compile_definitions(test_analyze_tonematch_command PRIVATE
+  SONORA_TONE_DEFAULT_CAPTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/tonematch_no_captures"
+  SONORA_TONE_DEFAULT_CARDS="${_tm_repo}/brain/models")
+# Timing by nature: serial, with the `timing` label. It skips (77) in a
+# sanitizer build, where a time bar means nothing (root SONORA_SANITIZED).
 sonora_tonematch_test(tonematch_budget test_tonematch_budget.cpp)
-set_tests_properties(analyze_tonematch_budget PROPERTIES LABELS "analyze;timing" RUN_SERIAL TRUE)
+target_compile_definitions(test_analyze_tonematch_budget PRIVATE SONORA_SANITIZED=$<BOOL:${SONORA_SANITIZED}>)
+set_tests_properties(analyze_tonematch_budget PROPERTIES LABELS "analyze;timing" RUN_SERIAL TRUE SKIP_RETURN_CODE 77)
 
 # The binary's own messages, with the exit code (the unit test above sees only
 # the code). `env -u`: a developer's SONORA_STEMS_MODEL must not turn the
