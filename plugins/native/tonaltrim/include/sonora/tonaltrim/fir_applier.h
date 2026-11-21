@@ -60,6 +60,7 @@ private:
         std::vector<std::complex<double>> next;
     };
     void design(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
+    void design_once(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
     void curve(const std::array<double, kBands>& db) noexcept SONORA_RT;
     void filter(const std::complex<double>* h, double* y) noexcept SONORA_RT;
 

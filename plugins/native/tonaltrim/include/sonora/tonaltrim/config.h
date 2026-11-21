@@ -32,10 +32,12 @@ inline constexpr double kSlowTauSeconds = 3.0;
 // A peak must stand this far above its own trend before it is cut.
 inline constexpr double kPeakThresholdDb = 1.0;
 // And above the estimator's own scatter: a short-time band level of noise
-// is a chi-square variable, so its dB scatter is ~4.34 / sqrt(dof). Four of
-// those keep pink noise from triggering cuts (ADR-0333 §3, measured in
-// test_neutral).
-inline constexpr double kPeakSigmas = 4.0;
+// is a chi-square variable, so its dB scatter is ~4.34 / sqrt(dof) (the
+// decider's sigma, a conservative estimate of the dof). On 30 s of pink
+// noise the largest excess measured 1.7 of those units in any band, Live or
+// High; 2.5 keeps a 1.5x margin and still lets a +8 dB, 30 ms band burst
+// through (test_decisions; ADR-0333 §3).
+inline constexpr double kPeakSigmas = 2.5;
 // A frame quieter than this (sum of band mean squares, -60 dB re full scale
 // sine/2) is silence: the gains decay to 0 and the averages freeze.
 inline constexpr double kSilencePower = 1e-6;

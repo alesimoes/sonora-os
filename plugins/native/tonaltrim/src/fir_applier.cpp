@@ -100,7 +100,7 @@ void FirApplier::curve(const std::array<double, kBands>& db) noexcept SONORA_RT 
     }
 }
 
-void FirApplier::design(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT {
+void FirApplier::design_once(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT {
     curve(db);
     for (std::size_t k = 0; k < grid_db_.size(); ++k)
         design_spec_[k] = {std::pow(10.0, grid_db_[k] / 20.0), 0.0};
@@ -115,6 +115,31 @@ void FirApplier::design(const std::array<double, kBands>& db, std::complex<doubl
     conv_fft_.forward(padded_.data(), out);
 }
 
+void FirApplier::design(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT {
+    double limit = 0.0;
+    for (double g : db) limit = std::max(limit, std::fabs(g));
+    std::array<double, kBands> scaled = db;
+    // The window's ripple can lift a sharp curve (a +-3 dB zigzag) past
+    // its own band values by ~0.0004 dB. The ceiling is on what is
+    // applied, so when the realised response (on the conv_n grid, 2x
+    // oversampled against the taps) leaves +-limit, the curve is scaled
+    // down by the overshoot and redesigned; bounded, and rare.
+    for (int pass = 0; pass < 4; ++pass) {
+        design_once(scaled, out);
+        if (limit <= 0.0) return;
+        double peak2 = 1.0, floor2 = 1.0;
+        for (std::uint32_t k = 0; k <= conv_n_ / 2; ++k) {
+            const double m2 = std::norm(out[k]);
+            peak2 = std::max(peak2, m2);
+            floor2 = std::min(floor2, m2);
+        }
+        const double worst = std::max(10.0 * std::log10(peak2), -10.0 * std::log10(floor2));
+        if (worst <= limit + 1e-9) return;  // rounding, not ripple
+        const double shrink = limit / worst * (1.0 - 1e-6);
+        for (double& g : scaled) g *= shrink;
+    }
+}
+
 void FirApplier::set_gains(std::uint32_t slot, const std::array<double, kBands>& db) noexcept SONORA_RT {
     Slot& s = slots_[slot];
     if (db == s.cur_db) {
@@ -127,7 +152,14 @@ void FirApplier::set_gains(std::uint32_t slot, const std::array<double, kBands>&
 }
 
 void FirApplier::filter(const std::complex<double>* h, double* y) noexcept SONORA_RT {
-    for (std::uint32_t k = 0; k <= conv_n_ / 2; ++k) y_spec_[k] = x_spec_[k] * h[k];
+    // Spelled out: std::complex's operator* goes through the C99 Annex G
+    // NaN-recovery routine (__muldc3) without -ffast-math, several times
+    // slower; the inputs here are finite (the FIFO zeroes non-finite input).
+    for (std::uint32_t k = 0; k <= conv_n_ / 2; ++k) {
+        const double ar = x_spec_[k].real(), ai = x_spec_[k].imag();
+        const double br = h[k].real(), bi = h[k].imag();
+        y_spec_[k] = {ar * br - ai * bi, ar * bi + ai * br};
+    }
     conv_fft_.inverse(y_spec_.data(), y);
 }
 

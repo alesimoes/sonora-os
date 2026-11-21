@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 
 namespace sonora::tonaltrim {
 
@@ -44,12 +45,42 @@ double attack_seconds(double centre_hz) noexcept SONORA_RT {
 
 namespace {
 
-// The expected Hann periodogram of a 1/f density at bin k: the main lobe
-// takes a quarter of the power of each neighbour bin (|W(+-1)|^2 / |W(0)|^2
-// = 0.25 for Hann). Bin 0 counts as half a bin wide.
-double pink_bin(std::uint32_t k, double df) noexcept {
-    auto s = [df](std::uint32_t j) { return 1.0 / (j == 0 ? 0.5 * df : j * df); };
-    return (0.25 * s(k - 1) + s(k) + 0.25 * s(k + 1)) / 1.5;
+// The pink reference: 1/f down to 10 Hz and flat below, where generators
+// and programme alike stop rising (ADR-0333 §6: an assumption about the
+// input under 30 Hz, which the lowest band's leakage depends on).
+constexpr double kPinkFloorHz = 10.0;
+constexpr int kKernelSpan = 8;   // bins each side: Hann sidelobes are < -80 dB there
+constexpr int kKernelSteps = 32;  // per bin
+
+double pink_density(double hz) noexcept { return 1.0 / std::max(std::fabs(hz), kPinkFloorHz); }
+
+// |W(nu)|^2 of the periodic Hann window of n points, nu in bins: the window
+// is 0.5 - 0.25 e^{+j..} - 0.25 e^{-j..}, so its transform is three shifted
+// Dirichlet kernels R(nu) = e^{-j pi nu (n-1)/n} sin(pi nu) / sin(pi nu / n).
+double hann_power(double nu, std::uint32_t n) noexcept {
+    const double pi = 3.14159265358979323846;
+    auto r = [n, pi](double v) {
+        const double den = std::sin(pi * v / n);
+        const double mag = std::fabs(den) < 1e-12 ? static_cast<double>(n) : std::sin(pi * v) / den;
+        const double ph = -pi * v * (n - 1.0) / n;
+        return std::complex<double>(mag * std::cos(ph), mag * std::sin(ph));
+    };
+    const std::complex<double> w = 0.5 * r(nu) - 0.25 * r(nu - 1.0) - 0.25 * r(nu + 1.0);
+    return std::norm(w);
+}
+
+// The expected periodogram of the pink density at bin k: the density seen
+// through the window's power kernel (both spectral sides, so the leakage
+// from around DC into the lowest bins is counted), normalised so that a
+// flat density reads itself.
+double pink_bin(std::uint32_t k, double df, const std::vector<double>& kernel) noexcept {
+    double acc = 0.0, norm = 0.0;
+    for (int j = -kKernelSpan * kKernelSteps; j <= kKernelSpan * kKernelSteps; ++j) {
+        const double w = kernel[static_cast<std::size_t>(j + kKernelSpan * kKernelSteps)];
+        acc += w * pink_density((k + static_cast<double>(j) / kKernelSteps) * df);
+        norm += w;
+    }
+    return acc / norm;
 }
 
 }  // namespace
@@ -62,6 +93,9 @@ bool BandTable::build(double rate, std::uint32_t n) {
     const double e0 = erb_number(kLowestCentreHz);
     const double spacing = (erb_number(kHighestCentreHz) - e0) / (kBands - 1);
     weights.clear();
+    std::vector<double> kernel(2 * kKernelSpan * kKernelSteps + 1);
+    for (std::size_t j = 0; j < kernel.size(); ++j)
+        kernel[j] = hann_power(static_cast<double>(static_cast<int>(j) - kKernelSpan * kKernelSteps) / kKernelSteps, n);
     for (std::uint32_t b = 0; b < kBands; ++b) {
         const double eb = erb_number(centre_hz[b]);
         const double lo_hz = erb_number_to_hz(std::max(0.0, eb - spacing));
@@ -76,7 +110,7 @@ bool BandTable::build(double rate, std::uint32_t n) {
             weights.push_back(w > 0.0 ? w : 0.0);
             sw += weights.back();
             sw2 += weights.back() * weights.back();
-            ref += weights.back() * pink_bin(k, df);
+            ref += weights.back() * pink_bin(k, df, kernel);
             ++count;
         }
         if (sw <= 0.0) {
@@ -87,7 +121,7 @@ bool BandTable::build(double rate, std::uint32_t n) {
                                                           static_cast<long>(last_bin)));
             weights.push_back(1.0);
             sw = sw2 = 1.0;
-            ref = pink_bin(first, df);
+            ref = pink_bin(first, df, kernel);
             count = 1;
         }
         first_bin[b] = first;

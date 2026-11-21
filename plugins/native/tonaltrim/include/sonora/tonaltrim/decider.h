@@ -38,12 +38,16 @@ public:
     // The slow shape minus the target shape (dB): what is in excess (> 0)
     // or missing (< 0), before any dead zone or clamp. For telemetry.
     const std::array<double, kBands>& excess() const noexcept { return excess_; }
+    // The peak detector's excess (dB over trend and slow average, before
+    // its gate) and the gate's scatter unit per band (tests, telemetry).
+    const std::array<double, kBands>& peak_excess() const noexcept { return peak_excess_; }
+    double peak_sigma_db(std::uint32_t b) const noexcept { return peak_sigma_db_[b]; }
     // The clamped, unsmoothed target of the last hop (tests).
     const std::array<double, kBands>& targets() const noexcept { return target_; }
 
 private:
     void band_shapes(const double* power, std::array<bool, kBands>& on) noexcept SONORA_RT;
-    double peak_cut(std::uint32_t b, const std::array<bool, kBands>& on) const noexcept SONORA_RT;
+    double peak_cut(std::uint32_t b, const std::array<bool, kBands>& on) noexcept SONORA_RT;
     void smooth_towards(const std::array<double, kBands>& t) noexcept SONORA_RT;
 
     const BandTable* table_ = nullptr;
@@ -69,6 +73,7 @@ private:
     std::array<double, kBands> target_{};
     std::array<double, kBands> gain_{};
     std::array<double, kBands> excess_{};
+    std::array<double, kBands> peak_excess_{};
 };
 
 }  // namespace sonora::tonaltrim

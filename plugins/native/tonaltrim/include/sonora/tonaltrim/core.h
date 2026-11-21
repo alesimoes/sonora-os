@@ -51,6 +51,7 @@ public:
     const std::array<double, kBands>& targets(std::uint32_t slot) const noexcept {
         return deciders_[slot].targets();
     }
+    const Decider& decider(std::uint32_t slot) const noexcept { return deciders_[slot]; }
     const Analyzer& analyzer() const noexcept { return analyzer_; }
     std::uint64_t hops() const noexcept { return hops_; }
     bool mid_side() const noexcept { return mid_side_; }

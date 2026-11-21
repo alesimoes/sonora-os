@@ -33,9 +33,9 @@ struct BandTable {
     std::array<std::uint32_t, kBands> bin_count{};
     std::vector<double> weights;  // flat: band b's weights from offset[b]
     std::array<std::uint32_t, kBands> offset{};
-    // sum_k w_k * ref_k with ref_k the expected one-sided periodogram of a
-    // 1/f (pink) density through the Hann window: a band's level is its
-    // power over this, so pink noise reads flat.
+    // sum_k w_k * ref_k with ref_k the expected periodogram of a 1/f (pink)
+    // density through the exact Hann kernel: a band's level is its power
+    // over this, so pink noise reads flat, the lowest bins included.
     std::array<double, kBands> pink_ref{};
     // Equivalent number of independent bins ((sum w)^2 / sum w^2 over the
     // Hann ENBW of 1.5 bins): the dof the peak detector's scatter uses.

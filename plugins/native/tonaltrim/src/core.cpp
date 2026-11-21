@@ -92,12 +92,16 @@ void TonalTrimCore::analyse_and_decide() noexcept SONORA_RT {
         }
         return;
     }
-    // Linked: one curve from the louder channel per band, the same filter on
-    // both, so the image never moves and L-R is never created (plan §5).
+    // Linked: one curve from the pair's energy (mean of the L and R band
+    // powers), the same filter on both, so the image never moves and L-R
+    // is never created (plan §5). Not the per-frame maximum the plan named:
+    // the max of two noisy estimates is biased up by as much as 1.7 dB in
+    // the one-bin bands (measured on independent pink L/R), which read as a
+    // permanent 30 Hz excess (ADR-0333 §4).
     analyzer_.band_powers(history(0) + frame_at, power_[0].data());
-    for (std::uint32_t c = 1; c < channels_; ++c) {
-        analyzer_.band_powers(history(c) + frame_at, power_[1].data());
-        for (std::uint32_t b = 0; b < kBands; ++b) power_[0][b] = std::max(power_[0][b], power_[1][b]);
+    if (channels_ == 2) {
+        analyzer_.band_powers(history(1) + frame_at, power_[1].data());
+        for (std::uint32_t b = 0; b < kBands; ++b) power_[0][b] = 0.5 * (power_[0][b] + power_[1][b]);
     }
     deciders_[0].update(power_[0].data());
     fir_.set_gains(0, deciders_[0].gains());

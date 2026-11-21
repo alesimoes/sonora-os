@@ -63,6 +63,7 @@ void Decider::reset() noexcept {
     target_.fill(0.0);
     gain_.fill(0.0);
     excess_.fill(0.0);
+    peak_excess_.fill(0.0);
 }
 
 void Decider::set_params(const Params& p) noexcept SONORA_RT {
@@ -106,7 +107,7 @@ void Decider::band_shapes(const double* power, std::array<bool, kBands>& on) noe
     }
 }
 
-double Decider::peak_cut(std::uint32_t b, const std::array<bool, kBands>& on) const noexcept SONORA_RT {
+double Decider::peak_cut(std::uint32_t b, const std::array<bool, kBands>& on) noexcept SONORA_RT {
     double trend = 0.0;
     int n = 0;
     if (b > 0 && on[b - 1]) {
@@ -122,6 +123,7 @@ double Decider::peak_cut(std::uint32_t b, const std::array<bool, kBands>& on) co
     // Over the local trend (a resonance sticks out of its neighbours) AND
     // over its own slow average (a steady colour is the tonal corrector's).
     const double excess = std::min(fast_shape_[b] - trend, fast_shape_[b] - slow_shape_[b]);
+    peak_excess_[b] = excess;
     if (excess <= kPeakThresholdDb + kPeakSigmas * peak_sigma_db_[b]) return 0.0;
     return -(excess - kPeakThresholdDb);
 }

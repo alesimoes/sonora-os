@@ -4,6 +4,7 @@
 // burst, a slow tilt, a steady colour, and a fuzz of the hard clamp.
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 #include "check.h"
 #include "signals.h"
@@ -34,9 +35,27 @@ Stereo pink_with_band(double rate, double seconds, double fc, double t0, double 
     return s;
 }
 
-// 2. +8 dB for 30 ms at 2 kHz, peaks corrector only, full depth: the band
-// reaches -3 dB and never below, the neighbours stay under 1 dB, and it is
-// back near 0 within 300 ms.
+// The mean band power of band b over a signal, as the analyzer reads it.
+double band_power(const Stereo& s, Quality q, std::uint32_t b) {
+    Geometry g;
+    make_geometry(48000.0, q, g);
+    Analyzer a;
+    a.prepare(g.rate, g.analysis_n);
+    double acc = 0.0, p[kBands];
+    int frames = 0;
+    for (std::size_t at = 0; at + g.analysis_n <= s.l.size(); at += g.hop, ++frames) {
+        std::vector<double> x(s.l.begin() + at, s.l.begin() + at + g.analysis_n);
+        a.band_powers(x.data(), p);
+        acc += p[b];
+    }
+    return acc / frames;
+}
+
+// 2. +8 dB for 30 ms in the 2 kHz band (a tone at the band's centre, so the
+// neighbours' triangles, zero there, see none of it; 1 ms raised-cosine
+// edges), peaks corrector only, full depth: the band reaches -3 dB and
+// never below, the neighbours stay under 1 dB, and it is back near 0
+// within 300 ms.
 int burst_gets_exactly_three(Quality q) {
     const double rate = 48000.0;
     TonalTrimCore core;
@@ -46,8 +65,16 @@ int burst_gets_exactly_three(Quality q) {
     p.tonal_weight = 0.0;
     core.set_params(p);
     const double t0 = 3.0, t1 = 3.03;
-    const Stereo in = pink_with_band(rate, 4.0, 2000.0, t0, t1, [](double) { return 8.0; });
     const std::uint32_t band = band_near(2000.0);
+    const double fc = band_centres()[band];
+    Stereo in = pink_with_band(rate, 4.0, fc, 0.0, 0.0, [](double) { return 0.0; });
+    const double amp = std::sqrt(2.0 * band_power(in, q, band) * (std::pow(10.0, 0.8) - 1.0));
+    for (std::size_t i = static_cast<std::size_t>(t0 * rate); i < static_cast<std::size_t>(t1 * rate); ++i) {
+        const double t = i / rate;
+        const double edge = std::min({1.0, (t - t0) / 0.001, (t1 - t) / 0.001});
+        const double env = 0.5 - 0.5 * std::cos(kPi * std::max(0.0, edge));
+        in.l[i] = in.r[i] = static_cast<float>(in.l[i] + amp * env * std::sin(2 * kPi * fc * t));
+    }
     double lowest = 0.0, neighbour = 0.0, after = 0.0;
     // The decision for audio at t is made when the window holds it: the
     // hop FIFO and the analysis see it at once; the 300 ms count from the
@@ -95,6 +122,72 @@ int ramp_follows_then_clamps() {
     CHECK(lowest >= -kMaxRangeDb);
     CHECK(at_5s < 0.0 && at_5s > at_end);
     CHECK_LE(at_end, -2.9, "ramp final gain dB");
+    return 0;
+}
+
+// One drum-like click: a fixed pink-noise realisation (the programme's own
+// shape) under a 5 ms exponential decay, peak about 0.9.
+std::vector<double> make_click(double rate) {
+    std::vector<double> c(static_cast<std::size_t>(0.04 * rate));
+    Pink pink(42);
+    for (std::size_t i = 0; i < c.size(); ++i) c[i] = 16.0 * std::exp(-i / (0.005 * rate)) * pink.next();
+    return c;
+}
+
+// Renders clicks every 0.5 s from 1 s on, over a pink bed of `bed` level,
+// default settings, Live; returns the output and calls on_hop after each.
+Stereo render_clicks(TonalTrimCore& core, double bed, const std::function<void(std::size_t)>& on_hop) {
+    const double rate = 48000.0;
+    core.prepare(rate, 2, Quality::Live);
+    const std::size_t n = static_cast<std::size_t>(8.0 * rate);
+    const std::vector<double> click = make_click(rate);
+    Stereo in(n);
+    Pink pink(41);
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::size_t ph = i % 24000;
+        const double c = (i >= 48000 && ph < click.size()) ? click[ph] : 0.0;
+        in.l[i] = in.r[i] = static_cast<float>(bed * pink.next() + c);
+    }
+    Stereo out;
+    run(core, in, out, fixed(128), on_hop);
+    return out;
+}
+
+// 4. Clicks with the programme's own shape over a pink bed, default
+// settings: once settled (4 s), no click moves any gain by more than 1 dB
+// from where it stood just before the click (no pumping).
+int clicks_do_not_pump() {
+    TonalTrimCore core;
+    std::array<double, kBands> before{};
+    double moved = 0.0;
+    render_clicks(core, 0.05, [&](std::size_t done) {
+        const std::size_t ph = done % 24000;
+        if (done < 4 * 48000) return;
+        if (ph == 0) before = core.gains(0);  // the hop just before a click
+        for (std::uint32_t b = 0; b < kBands; ++b) moved = std::max(moved, std::fabs(core.gains(0)[b] - before[b]));
+    });
+    std::printf("clicks on pink: max gain move per click = %.3f dB (bar < 1)\n", moved);
+    CHECK_LE(moved, 1.0 - 1e-9, "gain move on clicks dB");
+    return 0;
+}
+
+// 4. Pre-ring in Live (no look-ahead): clicks alone, default settings; the
+// output in the taps / 2 samples before each click comes out (its
+// pre-ring, if the curve under it moved) stays under -60 dB re the click
+// peak.
+int click_pre_ring_live() {
+    TonalTrimCore core;
+    const Stereo out = render_clicks(core, 0.0, {});
+    const std::size_t lat = core.latency(), half = core.geometry().fir_taps / 2;
+    const std::vector<double> click = make_click(48000.0);
+    double peak = 0.0;
+    for (double v : click) peak = std::max(peak, std::fabs(v));
+    double pre = 0.0;
+    for (std::size_t c = 48000; c + lat < out.l.size(); c += 24000)
+        for (std::size_t i = c + lat - half; i < c + lat; ++i) pre = std::max(pre, std::fabs(double(out.l[i])));
+    const double pre_db = db(pre / peak);
+    std::printf("clicks alone, Live: pre-ring %.1f dB re click peak (bar < -60; -6000 = exact 0)\n", pre_db);
+    CHECK_LE(pre_db, -60.0, "pre-ring dB");
     return 0;
 }
 
@@ -191,6 +284,8 @@ int main() {
     failures += burst_gets_exactly_three(Quality::Live);
     failures += burst_gets_exactly_three(Quality::High);
     failures += ramp_follows_then_clamps();
+    failures += clicks_do_not_pump();
+    failures += click_pre_ring_live();
     failures += steady_input_does_not_chatter();
     failures += clamp_fuzz();
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);
