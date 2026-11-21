@@ -144,6 +144,48 @@ void test_invalid_predictions_refused() {
     bad = w;
     bad.seed.steps[1].params[0].value = std::numeric_limits<double>::quiet_NaN();
     check(!warm_start_valid(bad, g, error), "a NaN parameter is refused");
+
+    // P1 review: a seed with no steps, a parameter outside its row's range.
+    bad = w;
+    bad.seed.steps.clear();
+    check(!warm_start_valid(bad, g, error) && error == "empty seed chain", "an empty seed chain is refused");
+    bad = w;
+    bad.seed.steps[1].params[0].value = 36.5;
+    check(!warm_start_valid(bad, g, error) && error.find("outside its range") != std::string::npos,
+          "a drive above the row's max is refused");
+    bad.seed.steps[1].params[0].value = -0.5;
+    check(!warm_start_valid(bad, g, error), "a drive below the row's min is refused");
+    bad.seed.steps[1].params[0].value = 36.0;
+    check(warm_start_valid(bad, g, error), "a value at the row's edge is valid");
+}
+
+void test_static_seed_shape() {
+    const InstrumentProfile g = guitar_profile();
+    const ChainProposal stat = saturator_only_seed(12.0);
+    std::string error;
+    WarmStart w;
+    w.seed = saturator_only_seed(30.0);
+    w.model_id = "m/1";
+    check(warm_start_valid(w, g, error, &stat), "same steps and ids as the static seed: valid");
+    WarmStart bad = w;
+    bad.seed.steps[1].params.push_back({"unheard_of", 1.0});
+    check(!warm_start_valid(bad, g, error, &stat), "a parameter id the static seed does not carry is refused");
+    check(warm_start_valid(bad, g, error), "without the static seed that id cannot be judged");
+    bad = w;
+    bad.seed.steps.pop_back();
+    check(!warm_start_valid(bad, g, error, &stat), "a different number of steps is refused");
+    bad = w;
+    std::swap(bad.seed.steps[0], bad.seed.steps[1]);
+    check(!warm_start_valid(bad, g, error, &stat), "steps in another order are refused");
+
+    WarmStartOutcome o;
+    FakeParamPredictor off_shape(30.0, 0.0);
+    SearchRequest req = known_answer_request();
+    ChainProposal other = saturator_only_seed(12.0);
+    other.steps.pop_back();
+    check(!resolve_warm_start(WarmStartMode::Auto, &off_shape, req.profile, req.reference, o, &other) && !o.used &&
+              o.reason.rfind("invalid prediction: ", 0) == 0,
+          "resolve_warm_start passes the static seed on");
 }
 
 void test_warm_start_saves_evaluations() {
@@ -188,6 +230,7 @@ int main() {
     test_heads();
     test_fallbacks_are_the_plain_search();
     test_invalid_predictions_refused();
+    test_static_seed_shape();
     test_warm_start_saves_evaluations();
     test_shared_schema();
     if (g_failures) {

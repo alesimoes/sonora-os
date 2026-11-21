@@ -76,15 +76,55 @@ inline std::string warm_start_line(const WarmStartOutcome& o) {
     return o.used ? "warm_start: model " + o.model_id : "warm_start: none (" + o.reason + ")";
 }
 
+// What a search parameter's range admits, with a hair of slack for the
+// round trip through a float.
+inline bool within_range(const SearchParam& p, double v) {
+    const double slack = 1e-9 * (std::fabs(p.max) + std::fabs(p.min) + 1.0);
+    return v >= p.min - slack && v <= p.max + slack;
+}
+
+// The static seed is the only place that says which non-searched
+// parameters (a saturator's quality, an EQ band's switch) a chain carries,
+// so with it the prediction must be that chain: same steps, same parameter
+// ids, only values changed.
+inline bool same_shape_as(const ChainProposal& seed, const ChainProposal& want, std::string& error) {
+    if (seed.steps.size() != want.steps.size()) {
+        error = "seed chain has " + std::to_string(seed.steps.size()) + " steps, the static seed has " +
+                std::to_string(want.steps.size());
+        return false;
+    }
+    for (std::size_t i = 0; i < seed.steps.size(); ++i) {
+        const auto& a = seed.steps[i];
+        const auto& b = want.steps[i];
+        bool same = a.plugin_id == b.plugin_id && a.target == b.target && a.params.size() == b.params.size();
+        for (std::size_t j = 0; same && j < a.params.size(); ++j) same = a.params[j].id == b.params[j].id;
+        if (!same) {
+            error = "seed step " + std::to_string(i) + " (" + a.plugin_id + ") differs from the static seed's";
+            return false;
+        }
+    }
+    return true;
+}
+
 // A prediction is trusted only if it is a chain this profile may hold and
 // its steps are finite and inside [0, 1]: a model that disagrees with the
-// profile is dropped, not clamped.
-inline bool warm_start_valid(const WarmStart& w, const InstrumentProfile& profile, std::string& error) {
+// profile is dropped, not clamped. A parameter the profile searches must lie
+// inside its range; a chain with no steps is no seed. When the command gives
+// its static seed, steps and parameter ids that are not the seed's are
+// refused too (ids outside the profile and the seed cannot be judged without
+// it: the static ones, like quality, are the seed's, not the profile's).
+inline bool warm_start_valid(const WarmStart& w, const InstrumentProfile& profile, std::string& error,
+                             const ChainProposal* static_seed = nullptr) {
     if (w.model_id.empty()) {
         error = "prediction carries no model id";
         return false;
     }
+    if (w.seed.steps.empty()) {
+        error = "empty seed chain";
+        return false;
+    }
     if (!proposal_valid(w.seed, profile.chain_template, error)) return false;
+    if (static_seed && !same_shape_as(w.seed, *static_seed, error)) return false;
     if (!w.step_scale.empty() && w.step_scale.size() != profile.params.size()) {
         error = "step_scale has " + std::to_string(w.step_scale.size()) + " entries, profile has " +
                 std::to_string(profile.params.size()) + " parameters";
@@ -96,11 +136,17 @@ inline bool warm_start_valid(const WarmStart& w, const InstrumentProfile& profil
             return false;
         }
     for (const auto& step : w.seed.steps)
-        for (const auto& p : step.params)
+        for (const auto& p : step.params) {
             if (!std::isfinite(p.value)) {
                 error = "non-finite parameter " + step.plugin_id + "." + p.id;
                 return false;
             }
+            for (const auto& row : profile.params)
+                if (row.plugin_id == step.plugin_id && row.param_id == p.id && !within_range(row, p.value)) {
+                    error = "parameter " + step.plugin_id + "." + p.id + " outside its range";
+                    return false;
+                }
+        }
     return true;
 }
 
@@ -109,7 +155,8 @@ inline bool warm_start_valid(const WarmStart& w, const InstrumentProfile& profil
 // a failed or an invalid prediction, so every fallback is the plain search.
 inline std::optional<WarmStart> resolve_warm_start(WarmStartMode mode, ParamPredictor* predictor,
                                                    const InstrumentProfile& profile, const FeatureSet& reference,
-                                                   WarmStartOutcome& outcome) {
+                                                   WarmStartOutcome& outcome,
+                                                   const ChainProposal* static_seed = nullptr) {
     outcome = WarmStartOutcome{};
     if (mode == WarmStartMode::Off) {
         outcome.reason = "off";
@@ -131,7 +178,7 @@ inline std::optional<WarmStart> resolve_warm_start(WarmStartMode mode, ParamPred
         outcome.reason = error.empty() ? "prediction failed" : error;
         return std::nullopt;
     }
-    if (!warm_start_valid(w, profile, error)) {
+    if (!warm_start_valid(w, profile, error, static_seed)) {
         outcome.reason = "invalid prediction: " + error;
         return std::nullopt;
     }

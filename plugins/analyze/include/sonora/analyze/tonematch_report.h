@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -23,6 +24,7 @@
 #include "sonora/analyze/chain_proposal.h"
 #include "sonora/analyze/instrument_profile.h"
 #include "sonora/analyze/tone_features.h"
+#include "sonora/analyze/warm_start_report.h"
 
 namespace sonora::analyze {
 
@@ -68,6 +70,8 @@ struct TonematchReport {
     FeatureSet reference_features;
     FeatureSet result_features;
     ChainProposal proposal;
+    // ADR-0310 §6: absent when the pass was not asked about a warm start.
+    std::optional<WarmStartReport> warm_start;
 };
 
 inline bool tonematch_report_to_json(const TonematchReport& r, std::string& out, std::string& error) {
@@ -95,6 +99,7 @@ inline bool tonematch_report_to_json(const TonematchReport& r, std::string& out,
     root.set("reference_features", feature_set_json(r.reference_features));
     root.set("result_features", feature_set_json(r.result_features));
     root.set("proposal", chain_proposal_json(r.proposal));
+    if (r.warm_start) root.set("warm_start", warm_start_report_json(*r.warm_start));
     return json::write(root, out, error);
 }
 
@@ -125,7 +130,11 @@ inline bool parse_tonematch_report(std::string_view text, TonematchReport& out, 
                               "region_end_s", "isolate",  "captures_installed", "evaluations", "budget",
                               "stopped_at_budget", "hits_used", "message", "reference_features",
                               "result_features", "proposal"};
-    if (!tj::keys_ok(root, keys, keys, doc, error)) return false;
+    static const auto optional_keys = {"pass",       "schema",     "class",   "reference", "region_start_s",
+                                       "region_end_s", "isolate",  "captures_installed", "evaluations", "budget",
+                                       "stopped_at_budget", "hits_used", "message", "reference_features",
+                                       "result_features", "proposal", "warm_start"};
+    if (!tj::keys_ok(root, optional_keys, keys, doc, error)) return false;
     std::int64_t schema = 0;
     std::string pass, cls, isolate;
     TonematchReport r;
@@ -159,6 +168,11 @@ inline bool parse_tonematch_report(std::string_view text, TonematchReport& out, 
         !parse_feature_set(*root.find("result_features"), r.result_features, error) ||
         !parse_chain_proposal(*root.find("proposal"), profile.chain_template, r.proposal, error))
         return false;
+    if (const json::Value* w = root.find("warm_start")) {
+        WarmStartReport ws;
+        if (!parse_warm_start_report(*w, ws, error)) return false;
+        r.warm_start = std::move(ws);
+    }
     out = std::move(r);
     return true;
 }

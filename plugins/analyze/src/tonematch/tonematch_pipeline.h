@@ -7,9 +7,11 @@
 // synthetic buffers. Offline only.
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include "sonora/analyze/instrument_profile.h"
+#include "sonora/analyze/param_predictor.h"
 #include "sonora/analyze/tone_search.h"
 #include "sonora/analyze/tonematch_report.h"
 #include "tone_model.h"
@@ -37,6 +39,10 @@ struct PipelineInput {
     std::uint64_t rng_seed = kSearchSeed;
     // Optional warm start (tone_model.h); null = the baseline seed.
     ToneModel* model = nullptr;
+    // ADR-0310: unset = the pass is not asked about a warm start (no report
+    // field); set = resolve it (off never calls `predictor`).
+    std::optional<WarmStartMode> warm_mode;
+    ParamPredictor* predictor = nullptr;
 };
 
 // The chain a search starts from when no capture seeds it (ADR-0309 §3):
