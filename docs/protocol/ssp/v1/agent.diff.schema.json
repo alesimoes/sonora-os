@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/agent.diff.schema.json",
+  "title": "agent.diff",
+  "description": "The staged changes, one line each.",
+  "x-ssp-kind": "session",
+  "type": "object",
+  "properties": {},
+  "required": [],
+  "additionalProperties": false
+}

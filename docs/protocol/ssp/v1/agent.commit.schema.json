@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/agent.commit.schema.json",
+  "title": "agent.commit",
+  "description": "Apply everything as one undo step.",
+  "x-ssp-kind": "session",
+  "type": "object",
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "summary"
+  ],
+  "additionalProperties": false
+}

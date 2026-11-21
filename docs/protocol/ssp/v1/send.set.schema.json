@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/send.set.schema.json",
+  "title": "send.set",
+  "description": "A send's level, pan, mute.",
+  "x-ssp-kind": "write",
+  "x-ssp-op": [
+    "SetSendMix"
+  ],
+  "type": "object",
+  "properties": {
+    "send": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "level_db": {
+      "type": "number",
+      "x-ssp-limit": "send_level",
+      "description": "dB; range in ADR-0338 (send_level), refused outside, never clamped."
+    },
+    "pan": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+    "mute": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "send",
+    "reason"
+  ],
+  "additionalProperties": false
+}

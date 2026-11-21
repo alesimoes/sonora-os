@@ -1,0 +1,10 @@
+{
+  "insert": "ins:9/0",
+  "params": [
+    {
+      "id": "freq",
+      "value": 60
+    }
+  ],
+  "reason": "return high-pass"
+}

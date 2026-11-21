@@ -8,6 +8,8 @@ Assistant / ADR-0155 reply set). Protocol: none needed (see §3); if the wire mu
 the coordinator reserves the next free number after 109 (109 is #1131's).
 Inventory (verified, file:line): `brain/research/2026-11-21-mix-space-inventory.md`.
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): Claude no longer only picks a style: the space planner is ssp `plan.propose(space)` and the agent may add returns, auxes and sends itself; operator buses are detected by role and reused, never duplicated.
+
 ## 0. Verified inventory: what the mix gets today
 
 Owner question (2026-11-21): "will the mix come out raw?" Answer: not raw, but incomplete.

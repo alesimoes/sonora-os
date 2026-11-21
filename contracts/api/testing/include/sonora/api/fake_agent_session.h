@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The agent session's fake (ADR-0337, ADR-0338): the agent.* commands over
+// a live model::History, with a scratch copy of its document as the staged
+// session. Stages with the real model::apply() and commits one Compound
+// through History::apply(), so the fake has no second model path. Checks
+// every call with api/agent_policy.h, as the engine will. Apart from
+// FakeEngine so that it stays small; the engine slice (E1) and the tool
+// server (T1) drive it in their tests.
+//
+// Plug-in parameter ranges (EQ gain, make-up, ceiling, wet, return
+// high-pass) need the catalogue's descriptors: the engine checks those;
+// the fake checks the strip, bus, send and VCA levels and the fader change.
+#pragma once
+
+#include <cstdint>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "sonora/api/agent_control.h"
+#include "sonora/api/agent_policy.h"
+#include "sonora/api/messages.h"
+#include "sonora/model/history.h"
+#include "sonora/model/operations.h"
+
+namespace sonora::api::testing {
+
+class FakeAgentSession {
+public:
+    struct Config {
+        std::string token;   // what agent.begin must present
+        AgentBudget budget;
+        AgentMeasure measure;   // what agent.measure answers
+    };
+
+    FakeAgentSession(model::History& live, Config config);
+
+    // Any agent.* command. True: `text` is the reply's message. False:
+    // `text` is the refusal, starting with a kAgent* word.
+    bool command(const CommandRequest& r, std::string& text);
+    // The operator's agent.approve and agent.reject (the interface's
+    // client). command() refuses both with kAgentOperatorOnly, as the
+    // engine does for the client holding agent rights.
+    bool operator_command(const CommandRequest& r, std::string& text);
+
+    // Transport: begin is refused while recording, and a commit asked while
+    // recording is held and applied when this goes false.
+    void set_recording(bool recording);
+
+    AgentState state() const { return state_; }
+    const std::vector<EngineEvent>& events() const { return events_; }
+    const AgentUsage& usage() const { return usage_; }
+    std::size_t staged_count() const { return members_.size(); }
+
+private:
+    bool begin(const std::string& arg, std::string& text);
+    bool apply(const std::string& arg, std::string& text);
+    bool commit(const std::string& arg, std::string& text);
+    bool finish_commit(std::string& text);
+    bool commit_now(std::string& text);
+    bool session_matches(const std::string& session, std::string& text) const;
+    bool check_member(const std::string& tool, const model::Operation& op,
+                      const std::string& kind, std::string& why) const;
+    void audit(AgentVerdict verdict, const std::string& tool, const std::string& reason,
+               const std::string& op);
+    void set_state(AgentState s, const std::string& text);
+    void close();
+
+    model::History& live_;
+    Config cfg_;
+    bool open_ = false;
+    bool recording_ = false;
+    bool held_ = false;
+    bool measured_ = false;
+    bool awaiting_review_ = false;
+    AgentMode mode_ = AgentMode::Auto;
+    uint64_t number_ = 0;
+    uint64_t seq_ = 0;
+    AgentJob job_ = AgentJob::General;
+    std::string summary_;
+    model::Snapshot base_;
+    model::Snapshot staged_;
+    std::vector<model::Member> members_;
+    std::vector<std::string> diff_;
+    std::set<model::Id> created_;
+    AgentUsage usage_;
+    AgentState state_ = AgentState::Idle;
+    std::vector<EngineEvent> events_;
+};
+
+}  // namespace sonora::api::testing

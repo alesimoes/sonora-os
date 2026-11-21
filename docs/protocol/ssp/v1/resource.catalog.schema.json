@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/resource.catalog.schema.json",
+  "title": "resource.catalog",
+  "description": "ssp://catalog",
+  "x-ssp-kind": "resource",
+  "type": "object",
+  "properties": {
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "plugins"
+  ],
+  "additionalProperties": false
+}

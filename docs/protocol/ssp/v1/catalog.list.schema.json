@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/catalog.list.schema.json",
+  "title": "catalog.list",
+  "description": "Installed plugins only, with descriptors.",
+  "x-ssp-kind": "read",
+  "type": "object",
+  "properties": {},
+  "required": [],
+  "additionalProperties": false
+}

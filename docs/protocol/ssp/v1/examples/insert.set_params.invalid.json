@@ -1,0 +1,9 @@
+{
+  "params": [
+    {
+      "id": "freq",
+      "value": 60
+    }
+  ],
+  "reason": "return high-pass"
+}

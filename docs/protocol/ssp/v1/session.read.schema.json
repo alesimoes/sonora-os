@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/session.read.schema.json",
+  "title": "session.read",
+  "description": "The staged session: strips with role, mix, sends, inserts with every parameter. Names are data.",
+  "x-ssp-kind": "read",
+  "type": "object",
+  "properties": {},
+  "required": [],
+  "additionalProperties": false
+}

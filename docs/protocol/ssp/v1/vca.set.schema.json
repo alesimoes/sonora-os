@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/vca.set.schema.json",
+  "title": "vca.set",
+  "description": "Create or change a VCA and its fader.",
+  "x-ssp-kind": "write",
+  "x-ssp-op": [
+    "SetVca",
+    "SetVcaMix"
+  ],
+  "type": "object",
+  "properties": {
+    "vca": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+      },
+      "maxItems": 256
+    },
+    "gain_db": {
+      "type": "number",
+      "x-ssp-limit": "track_fader",
+      "description": "dB; range in ADR-0338 (track_fader), refused outside, never clamped."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,8 @@
+{
+  "plugins": [
+    {
+      "id": "plg:eq",
+      "params": []
+    }
+  ]
+}

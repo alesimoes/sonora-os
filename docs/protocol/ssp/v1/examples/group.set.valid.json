@@ -1,0 +1,8 @@
+{
+  "name": "Drums",
+  "members": [
+    "trk:1",
+    "trk:2"
+  ],
+  "reason": "move drums together"
+}
