@@ -149,7 +149,7 @@ function Invoke-SimInstall($c, [string]$setupArgs) {
     if ($f -eq 'nonzero') { return 7 }
     $wsl = ($setupArgs -match 'wslpreview') -or ($f -eq 'wslon')
     Write-SimFile (Join-Path $c.Plugins 'SonoraTrim.vst3\Contents\x86_64-win\SonoraTrim.vst3') ('bin ' + $c.Version)
-    Write-SimFile (Join-Path $c.App 'write-usb.ps1') ('stick writer ' + $c.Version)
+    Write-SimFile (Join-Path $c.App 'tools\write-usb.ps1') ('stick writer ' + $c.Version)
     Write-SimFile (Join-Path $c.App 'unins000.exe') 'uninstaller'
     if ($wsl) { Write-SimFile (Join-Path $c.App 'dev-wsl.ps1') 'wsl preview' }
     if ($f -ne 'noshortcut') { Write-SimFile (Join-Path $c.Start 'Sonora Stick Writer.lnk') 'lnk' }
@@ -224,7 +224,7 @@ function Test-InstalledState($c, [string]$tag) {
     Assert-That ($vst.Count -ge 1) ($tag + ': VST3 files in ' + $c.Plugins) 'no *.vst3 file found'
     $lnk = @(Get-TreeFiles $c.Start | Where-Object { $_ -like '*.lnk' })
     Assert-That ($lnk.Count -ge 1) ($tag + ': Start menu shortcut in ' + $c.Start) 'no .lnk found'
-    Assert-That (Test-Path -LiteralPath (Join-Path $c.App 'write-usb.ps1')) ($tag + ': Stick Writer script') ('missing in ' + $c.App)
+    Assert-That (Test-Path -LiteralPath (Join-Path $c.App 'tools\write-usb.ps1')) ($tag + ': Stick Writer script') ('missing in ' + $c.App + '\tools')
     $e = @(Get-UninstallEntries $c)
     Assert-That ($e.Count -eq 1) ($tag + ': exactly one uninstall entry') ('found ' + $e.Count)
     if ($e.Count -ge 1 -and $ExpectedVersion -ne '') {
