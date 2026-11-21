@@ -14,6 +14,7 @@
 
 #include "commands.h"
 #include "shifter_provider.h"
+#include "vg_audio.h"
 #include "sonora/analyze/vocal_glue_report.h"
 #include "sonora/json/json.h"
 #include "vocalglue_synth.h"
@@ -139,10 +140,16 @@ int main() {
         check(file_hash(vocal) == lead_hash, "the lead's bytes are identical after the render");
 
         // Determinism: the same command, byte-identical files.
-        const std::uint64_t h1 = file_hash(fs::path(out) / rep.files[0].file), h2 = file_hash(fs::path(out) / rep.files[1].file);
+        // (The samples, not the bytes: the BWF header carries the date and time of the render.)
         check(run({"harmony", "--vocal", vocal, "--mix", mix, "--spec", spec, "--out-dir", dir + "/out2", "--out", dir + "/r2.json"}) == 0, "again");
-        check(file_hash(dir + "/out2/lead_harmony_1.wav") == h1 && file_hash(dir + "/out2/lead_harmony_2.wav") == h2,
-              "the same command gives byte-identical files");
+        for (const char* name : {"lead_harmony_1.wav", "lead_harmony_2.wav"}) {
+            MonoBuffer first, second;
+            std::string rerr;
+            check(vg::read_mono_file(dir + "/out/" + name, 0.0, 0.0, first, rerr) &&
+                      vg::read_mono_file(dir + "/out2/" + name, 0.0, 0.0, second, rerr) &&
+                      first.samples == second.samples && !first.samples.empty(),
+                  std::string("the same command gives the same samples in ") + name);
+        }
 
         // A voice file that is the lead itself (a symlink under the name the
         // first voice gets): refused, the lead's bytes untouched.

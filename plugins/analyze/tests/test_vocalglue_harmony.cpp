@@ -64,7 +64,7 @@ void test_segmenter(const Scene& sc, const std::vector<SungNote>& melody) {
     check(voiced == melody.size(), "segmenter finds all " + std::to_string(melody.size()) + " notes, got " + std::to_string(voiced));
     check(unvoiced >= melody.size() - 2, "segmenter keeps the sibilant bursts as unvoiced segments, got " + std::to_string(unvoiced));
     std::size_t k = 0;
-    double worst = 0.0, worst_edge_ms = 0.0;
+    double worst = 0.0, worst_late_ms = 0.0, worst_early_ms = 0.0;
     for (const auto& n : sc.notes.notes) {
         if (!n.voiced || k >= melody.size()) continue;
         worst = std::max(worst, std::fabs(n.midi - melody[k].midi) * 100.0);
@@ -72,10 +72,17 @@ void test_segmenter(const Scene& sc, const std::vector<SungNote>& melody) {
         // a late start would make the harmony voice enter late.
         const double ds = (double(n.start) - double(sc.line.starts[k])) * 1000.0 / kRate;
         const double de = (double(n.end) - double(sc.line.ends[k])) * 1000.0 / kRate;
-        worst_edge_ms = std::max({worst_edge_ms, std::fabs(ds), std::fabs(de)});
+        worst_late_ms = std::max({worst_late_ms, ds, -de});
+        worst_early_ms = std::max({worst_early_ms, -ds, de});
         ++k;
     }
-    check(worst_edge_ms <= 3.0, "voiced note edges within 3 ms of the sung ones, worst " + std::to_string(worst_edge_ms));
+    // A note that starts early or ends late only covers silence (the tracker's
+    // window sees the onset a few ms ahead); one that starts late or ends
+    // early would swallow the attack into the unison follow.
+    check(worst_late_ms <= 3.0, "no voiced note starts more than 3 ms late or ends more than 3 ms early, worst " +
+                                    std::to_string(worst_late_ms));
+    check(worst_early_ms <= 20.0, "nor starts or ends more than 20 ms outside the sung note, worst " +
+                                      std::to_string(worst_early_ms));
     check(worst < 10.0, "segmenter pitch within 10 cents of the sung note, worst " + std::to_string(worst));
     check(std::fabs(vg::lead_tuning_semitones(sc.notes)) < 0.1, "an in-tune singer has no tuning offset");
 }
@@ -170,7 +177,7 @@ void test_accuracy(const Scene& sc, const std::vector<SungNote>& melody, int deg
     const auto& v = out.voices[0].samples;
     const auto& lead = sc.line.audio.samples;
     double worst_cents = 0.0, worst_formant = 0.0, worst_onset_ms = 0.0, sum_formant = 0.0;
-    double worst_ideal = 0.0, sum_ideal = 0.0;
+    double worst_voice_formant = 0.0, sum_voice_formant = 0.0;
     for (std::size_t i = 0; i < melody.size(); ++i) {
         const std::size_t a = sc.line.starts[i], b = sc.line.ends[i], len = b - a;
         const std::size_t m0 = a + len / 5, m1 = b - len / 5;
@@ -178,35 +185,25 @@ void test_accuracy(const Scene& sc, const std::vector<SungNote>& melody, int deg
         const double got = median_midi(v, kRate, m0, m1);
         worst_cents = std::max(worst_cents, std::fabs(got - want) * 100.0);
         const std::size_t centre = (a + b) / 2;
-        const double f = envelope_diff_db(cepstral_envelope_db(lead, centre, 36), cepstral_envelope_db(v, centre, 36), kRate, 150.0, 4500.0);
+        const double f = formant_error_db(lead, centre, midi_hz(melody[i].midi), melody[i].vowel, kRate);
         worst_formant = std::max(worst_formant, f);
         sum_formant += f;
-        // The cepstral envelope of a harmonic spectrum depends on where the
-        // partials fall, so even a perfect shift reads a few dB away from the
-        // lead at another f0. The ideal is the same vowel sung at the target
-        // pitch, measured with the same estimator: only the shifter differs.
-        SungNote ideal_note = melody[i];
-        ideal_note.midi = want;
-        ideal_note.vibrato_cents = 0.0;
-        ideal_note.seconds = 0.6;
-        ideal_note.sibilant_after = false;
-        const SungLine ideal = sing({ideal_note}, kRate, 1);
-        const double fi = envelope_diff_db(cepstral_envelope_db(ideal.audio.samples, ideal.audio.samples.size() / 2, 36),
-                                           cepstral_envelope_db(v, centre, 36), kRate, 150.0, 4500.0);
-        worst_ideal = std::max(worst_ideal, fi);
-        sum_ideal += fi;
+        const double fi = formant_error_db(v, centre, midi_hz(want), melody[i].vowel, kRate);
+        worst_voice_formant = std::max(worst_voice_formant, fi);
+        sum_voice_formant += fi;
         const double lvl = 0.3 * rms(lead, m0, m1);
         const std::size_t o_lead = onset(lead, kRate, a - 2000, a + 4000, lvl);
         const std::size_t o_voice = onset(v, kRate, a - 2000, a + 4000, 0.3 * rms(v, m0, m1));
         worst_onset_ms = std::max(worst_onset_ms, std::fabs(double(o_voice) - double(o_lead)) * 1000.0 / kRate);
     }
-    std::printf("harmony degree %+d: pitch worst %.1f cents, formant diff vs lead mean %.2f worst %.2f dB,"
-                " vs ideal formant-preserved mean %.2f worst %.2f dB (RMS 150-4500 Hz), onset worst %.2f ms\n",
-                degree, worst_cents, sum_formant / double(melody.size()), worst_formant, sum_ideal / double(melody.size()),
-                worst_ideal, worst_onset_ms);
+    std::printf("harmony degree %+d: pitch worst %.1f cents, formant error of the voice mean %.2f worst %.2f dB"
+                " (the lead itself, the measure's floor: mean %.2f worst %.2f dB; RMS over partials 150-4500 Hz),"
+                " onset worst %.2f ms\n",
+                degree, worst_cents, sum_voice_formant / double(melody.size()), worst_voice_formant, sum_formant / double(melody.size()),
+                worst_formant, worst_onset_ms);
     if (!bar) return;
     check(worst_cents <= 15.0, "pitch within 15 cents of the degree target, worst " + std::to_string(worst_cents));
-    check(worst_ideal <= 1.5, "formant envelope within 1.5 dB of the ideal preserved-formant voice, worst " + std::to_string(worst_ideal));
+    check(worst_voice_formant <= 1.5, "formant envelope of the voice within 1.5 dB RMS of the vowel, worst " + std::to_string(worst_voice_formant));
     check(worst_onset_ms <= 5.0, "onset within 5 ms of the lead, worst " + std::to_string(worst_onset_ms));
     // Level: set -12 dB against the lead, over the notes.
     double lead_e = 0.0, voice_e = 0.0;

@@ -275,11 +275,19 @@ inline void fft(std::vector<std::complex<double>>& a, bool inverse) {
         for (auto& v : a) v /= double(n);
 }
 
-// Spectral envelope in dB at `bins` linearly spaced frequencies 0..rate/2 of a
-// 4096-sample Hann frame centred at `centre`: the cepstrum is liftered to
-// `lifter` quefrency samples (under the shortest period of the voices).
-inline std::vector<double> cepstral_envelope_db(const std::vector<float>& x, std::size_t centre, int lifter) {
-    constexpr std::size_t N = 4096;
+// How far the partials of a voice sit from the vowel's own envelope, in dB
+// RMS, after removing the mean (the level is not a formant). The k-th partial
+// of `f0` is the peak of an 8192-point Hann spectrum around `centre` within a
+// few bins of k*f0; its level is compared with the vowel's analytic envelope
+// at k*f0, over partials between 150 Hz and 4.5 kHz whose true level is
+// within 30 dB of the strongest. A voice whose formants did not move has the
+// same envelope at its own partials: that is formant preservation, with the
+// ground truth known exactly instead of estimated (a cepstral estimate of a
+// harmonic spectrum depends on where the partials fall, and reads a perfect
+// shift several dB off).
+inline double formant_error_db(const std::vector<float>& x, std::size_t centre, double f0, const Vowel& vowel,
+                               double rate) {
+    constexpr std::size_t N = 8192;
     std::vector<std::complex<double>> a(N);
     for (std::size_t i = 0; i < N; ++i) {
         const std::size_t at = centre + i - N / 2;
@@ -287,30 +295,26 @@ inline std::vector<double> cepstral_envelope_db(const std::vector<float>& x, std
         a[i] = (at < x.size() ? double(x[at]) : 0.0) * w;
     }
     fft(a, false);
-    for (auto& v : a) v = std::log(std::abs(v) + 1e-9);
-    fft(a, true);
-    for (std::size_t i = 0; i < N; ++i) {
-        const std::size_t q = std::min(i, N - i);
-        if (q > static_cast<std::size_t>(lifter)) a[i] = 0.0;
+    const double bin = rate / double(N);
+    std::vector<double> diff;
+    double strongest = 0.0;
+    for (int k = 1; k * f0 < 4500.0; ++k) strongest = std::max(strongest, envelope(vowel, k * f0));
+    for (int k = 1; k * f0 <= 4500.0; ++k) {
+        const double hz = k * f0;
+        if (hz < 150.0 || envelope(vowel, hz) < strongest * 0.0316) continue;
+        const auto lo = static_cast<std::size_t>(std::max(1.0, (hz - 3.0 * bin - hz * 0.006) / bin));
+        const auto hi = static_cast<std::size_t>((hz + 3.0 * bin + hz * 0.006) / bin);
+        double peak = 0.0;
+        for (std::size_t i = lo; i <= hi && i < N / 2; ++i) peak = std::max(peak, std::abs(a[i]));
+        diff.push_back(20.0 * std::log10(std::max(peak, 1e-12)) - 20.0 * std::log10(envelope(vowel, hz)));
     }
-    fft(a, false);
-    std::vector<double> env(N / 2);
-    for (std::size_t i = 0; i < N / 2; ++i) env[i] = 20.0 * a[i].real() / std::log(10.0);
-    return env;
-}
-
-// RMS difference in dB between two envelopes over [lo_hz, hi_hz], after
-// removing the mean difference (the level is not a formant).
-inline double envelope_diff_db(const std::vector<double>& a, const std::vector<double>& b, double rate, double lo_hz,
-                               double hi_hz) {
-    const double bin = rate / 4096.0;
-    const auto lo = static_cast<std::size_t>(lo_hz / bin), hi = static_cast<std::size_t>(hi_hz / bin);
+    if (diff.size() < 4) return 99.0;
     double mean = 0.0;
-    for (std::size_t i = lo; i < hi; ++i) mean += a[i] - b[i];
-    mean /= double(hi - lo);
+    for (double d : diff) mean += d;
+    mean /= double(diff.size());
     double s = 0.0;
-    for (std::size_t i = lo; i < hi; ++i) s += (a[i] - b[i] - mean) * (a[i] - b[i] - mean);
-    return std::sqrt(s / double(hi - lo));
+    for (double d : diff) s += (d - mean) * (d - mean);
+    return std::sqrt(s / double(diff.size()));
 }
 
 // ---- files ---------------------------------------------------------------
