@@ -9,6 +9,7 @@ target_sources(sonora_analyze PRIVATE
   src/master/master_notes.cpp
   src/master/master_pipeline.cpp
   src/master/master_renderer.cpp
+  src/master/master_rules_seed.cpp
   src/master/master_searcher.cpp
   src/master/master_space.cpp)
 # The pass's own headers, reachable by name, not part of the contract.
@@ -29,10 +30,29 @@ foreach(_case 1 2 3 4 5 6 7 determinism cancel)
   add_test(NAME analyze_master_search_${_case} COMMAND test_analyze_master_search ${_case})
   set_tests_properties(analyze_master_search_${_case} PROPERTIES LABELS analyze)
 endforeach()
+# The rule table is the search's second seed: the tests load the shipped file.
+target_compile_definitions(test_analyze_master_search PRIVATE
+  RULES_PATH="${CMAKE_CURRENT_SOURCE_DIR}/data/mastering_rules.json")
+# The plan bar of PR-D, one ctest entry per case (the argument, as above);
+# `long4` (the full budget on 4-minute mixes) is run by hand, not a ctest entry.
+add_executable(test_analyze_master_search_bar tests/test_master_search_bar.cpp)
+target_include_directories(test_analyze_master_search_bar PRIVATE tests)
+target_link_libraries(test_analyze_master_search_bar PRIVATE sonora_analyze sonora_audiofile sonora_json sonora_dsp)
+target_compile_definitions(test_analyze_master_search_bar PRIVATE
+  RULES_PATH="${CMAKE_CURRENT_SOURCE_DIR}/data/mastering_rules.json")
+foreach(_case space rules_seed fake_seed fake_race wide work dense_apply)
+  add_test(NAME analyze_master_search_bar_${_case} COMMAND test_analyze_master_search_bar ${_case})
+  set_tests_properties(analyze_master_search_bar_${_case} PROPERTIES LABELS analyze)
+endforeach()
+# The Master CPU table equals the processors' quality.json (master_cpu.h).
+sonora_tonematch_test(master_cpu test_master_cpu.cpp)
+target_compile_definitions(test_analyze_master_cpu PRIVATE NATIVE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../native")
 sonora_tonematch_test(master_plan test_master_plan.cpp)
 # The command's source is compiled into its test (as tonematch's).
 sonora_tonematch_test(master_command test_master_command.cpp app/cmd_master.cpp)
 target_include_directories(test_analyze_master_command PRIVATE app)
+target_compile_definitions(test_analyze_master_command PRIVATE
+  RULES_PATH="${CMAKE_CURRENT_SOURCE_DIR}/data/mastering_rules.json")
 
 # The binary's own messages with the exit code.
 sonora_analyze_cli_test(analyze_cli_master_usage 2 "usage: sonora-analyze master" master)

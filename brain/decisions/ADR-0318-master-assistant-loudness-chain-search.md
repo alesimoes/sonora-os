@@ -161,3 +161,71 @@ Decisions taken while filling the seams; none changes a field of the report.
   the two whole-song renders): always a turn-down of the louder side.
 - **Additive field.** `MasterSearchRequest::quiet` carries the quiet excerpt
   rendered apart, so its gain reduction is its own; the fakes ignore it.
+
+## 9. Closing the plan bar (PR-D)
+
+What PR-B left as "UNMET PLAN BAR" (§8), decided and built; none changes the
+contract's fields except the two optional report keys below.
+
+- **Seed: both, by cost.** ADR-0046's rule table is a seed again, next to the
+  analytic third-octave one. `build_rules_seed()` runs `suggest_mastering()` on
+  the whole mix and maps its console values by parameter id (shelves, bells,
+  compressor, saturation, width); the eq, multiband and imager start neutral
+  (the table has no word on them) and the level move, ceiling and auto-level
+  are the analytic seed's. Both are calibrated (gain, at most 3 corrections).
+  The one whose calibrated chain costs less is searched; ties and a table that
+  cannot read the mix keep the analytic one. When at least 6 generations of
+  budget remain (the full 300, never QUICK) the two race: 2 generations each,
+  the better best chain continues. Costs compare as the search does (finite
+  first; when the crest limit makes both infinite, the sum of the distances
+  over the tolerances). `MasterSearchRequest::alt_seed`, `MasterSearchResult::
+  seed_used` and the report's optional `seed` key ("analytic" | "rules") say which
+  won. The table is data the command loads (`rules_locator.h`, shared with
+  `mastering`); with no table the search says so on stderr and runs the
+  analytic seed alone.
+- **Search space.** The multiband (threshold -40..-6 dB, ratio 1:1..3:1, attack
+  10..100 ms, release 100..800 ms, per band) and the imager (width low 0..100 %,
+  mid and high 85..115 %, both crossovers) are searched in every run, from a
+  neutral start if the seed found no reason. A step that ends neutral is
+  pruned before it is rendered or reported, so a chain that needs neither is as
+  cheap as before.
+- **Master CPU budget.** ADR-0011 §3.5 has a class for the whole console (D)
+  and none for a strip. The Master's budget is **1.5 x class D: 600 us p99.9,
+  1200 us max** per block (quantum 128, 48 kHz, stereo): the console, the
+  assistant's other three stages (class A + B + A: 100 / 250 us) and one more
+  class B processor; not a second class C stage. Each Sonora insert counts at
+  its class (`master_cpu.h`, held equal to every `quality.json` by
+  `test_analyze_master_cpu`); a third-party insert cannot be costed and is named
+  as not counted. `MasterAssistantPlanner` refuses a chain whose cost with the
+  inserts that stay (the previous assistant chain does not count) is over the
+  budget: "the chain would cost the Master X us (p99.9) and Y us (max) per
+  block, over its budget ... remove or bypass <the heaviest insert>". The check
+  comes after the slot check. Eco modes are not switched on automatically: the
+  stages the assistant adds have none that changes their class (the console
+  already runs the saturator at eco), so the refusal names what to remove.
+  The budget is a default the owner may change (one constant).
+- **A crushed mix is a red verdict.** A mix with peak-to-loudness under 8 dB
+  gets a row `crest_mix` in the report, a pass/fail row like the true peak's
+  (distance = the shortfall under 8 dB, tolerance 1e-6): red, with the note
+  "the mix is already crushed (crest X dB, peak to loudness Y dB ...): no master
+  chain can give that back; fix it in the mix". `crest_loss` (what the chain
+  costs) stays as it was, green when the chain costs nothing. `fix_in_mix` stays.
+  The row is added after the search (not in `master_residuals`): it is a fact
+  about the input, the same for every candidate, and a weight of 1e6 would only
+  stop the search from ever converging.
+- **Dense: apply when only the level moves.** §8 refused every dense mix. Re-read:
+  what is unsafe on a mix with no dynamics left is taking gain reduction and
+  crest from it, not changing its level or tone inside the headroom. A report
+  that is fix-in-the-mix for density alone (`dense_mix`, optional report key,
+  set by the pipeline when no other condition holds) is now applied when the
+  chain's gain reduction is at most 0.5 dB and its crest loss at most 1 dB,
+  with a plan note "Dense mix: this chain only changes the level by X dB and the
+  tone; ... no dynamics are traded". A dense mix whose chain would limit, and
+  any mix that is fix-in-the-mix for another reason (a band 6 dB off, the low
+  end wider than the mid, negative correlation), is refused as before, with the
+  reason.
+- **Work, not time.** A ctest holds what a run renders (counted by a wrapping
+  renderer: renders and audio seconds, at most the budget in excerpts plus the
+  whole-song verification), never a wall clock. The wall and CPU time of the full
+  300-render budget on 4-minute mixes is measured by `test_analyze_master_search_bar
+  long4` (not a ctest entry) and reported in the PR.

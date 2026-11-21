@@ -21,8 +21,11 @@
 //
 // The mix is "fixed in the mix" (report.fix_in_mix) when ADR-0318's three
 // conditions hold, or when it is already dense (peak-to-loudness below 8 dB,
-// the ADR-0046 threshold): the chain is still reported, but there is nothing
-// the master can take back, and the planner proposes nothing.
+// the ADR-0046 threshold): the chain is still reported, with a RED row for the
+// mix's own crest (master_notes.cpp), because there is nothing the master can
+// take back. The planner proposes nothing for the three conditions; for
+// density alone (report.dense_mix) it applies a chain that only lowers the
+// level (master_planner.cpp, ADR-0318 §8).
 // Offline only; allocates.
 #pragma once
 
@@ -31,6 +34,7 @@
 
 #include "sonora/analyze/master_report.h"
 #include "sonora/analyze/master_search.h"
+#include "sonora/analyze/mastering_rules.h"
 
 namespace sonora::analyze::master {
 
@@ -46,6 +50,9 @@ struct MasterRunOptions {
     double loud_excerpt_s = 30.0;
     double quiet_excerpt_s = 10.0;
     std::uint64_t rng_seed = kMasterSearchSeed;
+    // ADR-0046's rule table, the second first guess of the search. Null: the
+    // analytic seed alone (the table is data the command loads; see cmd_master).
+    const MasteringRules* rules = nullptr;
 };
 
 // `cancelled` true: stopped with no report. False return: `error` says why.

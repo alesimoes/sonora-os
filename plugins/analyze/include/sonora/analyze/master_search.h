@@ -64,7 +64,11 @@ struct MasterSearchRequest {
     // song no longer than the excerpt). Additive to the PR-A contract (PR-B).
     StereoBuffer quiet;
     MasterDiagnosis input;     // of the whole mix, untreated
-    ChainProposal seed;        // from the ADR-0046 rules
+    ChainProposal seed;        // the analytic first guess (master_space.h)
+    // ADR-0046's rule table as a first guess (PR-D). Empty steps: none (no
+    // table loaded, or the rule pass could not read the mix). The searcher
+    // starts from the one of the two that costs less.
+    ChainProposal alt_seed;
     int budget = kMasterSearchBudget;
     std::uint64_t rng_seed = kMasterSearchSeed;
 };
@@ -77,6 +81,8 @@ struct MasterSearchResult {
     int evaluations = 0;
     bool stopped_at_budget = false;
     bool cancelled = false;
+    // Which first guess the best chain grew from: "analytic" or "rules".
+    std::string seed_used = "analytic";
 };
 
 class MasterSearcher {

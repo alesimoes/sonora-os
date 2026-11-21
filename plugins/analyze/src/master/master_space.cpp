@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 #include <string>
 
 namespace sonora::analyze::master {
@@ -222,9 +223,14 @@ struct Range {
 // What the search may move, per plugin. Frequencies are limited around the
 // seed below; the rest are the bounds of the plan's search space.
 constexpr Range kEqRanges[] = {{"gain", -9.0, 0.0, false}, {"q", 0.7, 8.0, true}};
-constexpr Range kMultibandRanges[] = {{"threshold", -40.0, -6.0, false}, {"ratio", 1.0, 3.0, false}};
+constexpr Range kMultibandRanges[] = {{"threshold", -40.0, -6.0, false},
+                                      {"ratio", 1.0, 3.0, false},
+                                      {"attack", 10.0, 100.0, true},
+                                      {"release", 100.0, 800.0, true}};
+// Width low toward mono, mid and high within +-15 % (plan "Search space").
 constexpr Range kImagerRanges[] = {{"width_low", 0.0, 100.0, false}, {"low_xover", 60.0, 250.0, true},
-                                   {"width_mid", 85.0, 115.0, false}, {"width_high", 85.0, 115.0, false}};
+                                   {"high_xover", 2000.0, 8000.0, true}, {"width_mid", 85.0, 115.0, false},
+                                   {"width_high", 85.0, 115.0, false}};
 constexpr Range kConsoleRanges[] = {
     {"low_gain", -kBoostMaxDb, kBoostMaxDb, false},    {"lowmid_freq", 150.0, 600.0, true},
     {"lowmid_gain", -kBoostMaxDb, kBoostMaxDb, false}, {"highmid_freq", 2000.0, 8000.0, true},
@@ -258,37 +264,18 @@ bool range_of(const ProposalStep& step, const ProposalParam& p, MasterDim& d) {
             return true;
         }
         const std::string key = p.id.substr(p.id.find('_') + 1);
-        return from_table(kEqRanges, 2, key);
+        return from_table(kEqRanges, std::size(kEqRanges), key);
     }
     if (step.plugin_id == "multiband") {
         if (p.id.size() < 4 || p.id[0] != 'b') return false;
-        return from_table(kMultibandRanges, 2, p.id.substr(3));
+        return from_table(kMultibandRanges, std::size(kMultibandRanges), p.id.substr(3));
     }
-    if (step.plugin_id == "imager") return from_table(kImagerRanges, 4, p.id);
-    if (step.plugin_id == "mastering") return from_table(kConsoleRanges, 10, p.id);
+    if (step.plugin_id == "imager") return from_table(kImagerRanges, std::size(kImagerRanges), p.id);
+    if (step.plugin_id == "mastering") return from_table(kConsoleRanges, std::size(kConsoleRanges), p.id);
     return false;
 }
 
 }  // namespace
-
-// The multiband and the imager are searched only where the seed found a
-// reason for them (a band whose level swings, a wide low end): nothing in the
-// objective rewards moving them otherwise, and every candidate would pay for
-// rendering them. Left where the seed put them they are neutral and pruned.
-bool searched(const ProposalStep& s, const ProposalParam& p) {
-    if (s.plugin_id == "multiband") {
-        for (int k = 1; k <= 3; ++k) {
-            const ProposalParam* r = find_param(s, ("b" + std::to_string(k) + "_ratio").c_str());
-            if (r && r->value > 1.02) return true;
-        }
-        return false;
-    }
-    if (s.plugin_id == "imager") {
-        const ProposalParam* w = find_param(s, "width_low");
-        return w && w->value < 99.5 && (p.id == "width_low" || p.id == "low_xover");
-    }
-    return true;
-}
 
 std::vector<MasterDim> master_dims(const ChainProposal& seed) {
     std::vector<MasterDim> dims;
@@ -297,8 +284,7 @@ std::vector<MasterDim> master_dims(const ChainProposal& seed) {
             MasterDim d;
             d.step = s;
             d.param = q;
-            if (searched(seed.steps[s], seed.steps[s].params[q]) &&
-                range_of(seed.steps[s], seed.steps[s].params[q], d) && d.hi > d.lo)
+            if (range_of(seed.steps[s], seed.steps[s].params[q], d) && d.hi > d.lo)
                 dims.push_back(d);
         }
     return dims;

@@ -87,9 +87,12 @@ public:
     }
 
     // Counts the evaluation and keeps the best; in candidate order, on the calling thread.
-    void fold(const Candidate& c) {
+    void fold(const Candidate& c, int source) {
         ++evals;
-        if (!best.valid || c.cost_value < best.cost_value) best = c;
+        if (!best.valid || c.cost_value < best.cost_value) {
+            best = c;
+            best_source = source;
+        }
         progress_.on_evaluation(evals, req_.budget, best.cost_value, best.chain.residuals);
     }
 
@@ -100,6 +103,7 @@ public:
     const Baseline& baseline() const { return base_; }
     int evals = 0;
     Candidate best;
+    int best_source = 0;  // 0 the analytic seed, 1 the rules seed
 
 private:
     const MasterSearchRequest& req_;
@@ -134,6 +138,22 @@ ChainProposal neutral_chain(const ChainProposal& seed, const LoudnessTarget& t, 
     const ProposalParam* out = eq ? find_param(*eq, "output") : nullptr;
     const double have = (gain ? gain->value : 0.0) + (out ? out->value : 0.0);
     return with_gain_delta(c, want - have);
+}
+
+// What ranks two chains when the crest limit makes both costs infinite (a
+// target no chain can reach): the sum of distance / tolerance without the
+// constraint, so the nearer is still the nearer.
+double soft_cost(const Candidate& c) {
+    double sum = 0.0;
+    for (const auto& r : c.chain.residuals) sum += r.distance / r.tolerance;
+    return sum;
+}
+
+// True when `a` is a better start than `b`: finite cost first, then the cost.
+bool better(const Candidate& a, const Candidate& b) {
+    const bool fa = std::isfinite(a.cost_value), fb = std::isfinite(b.cost_value);
+    if (fa != fb) return fa;
+    return fa ? a.cost_value < b.cost_value : soft_cost(a) < soft_cost(b);
 }
 
 // A worker's own renderer and measurer (a processor holds state).
@@ -171,6 +191,17 @@ void compute_generation(const Run& run, const std::vector<ChainProposal>& chains
     for (auto& t : threads) t.join();
 }
 
+// One first guess and the CMA-ES that grows from it.
+struct Strategy {
+    int source = 0;  // 0 analytic, 1 rules
+    ChainProposal calibrated;
+    std::vector<MasterDim> dims;
+    std::vector<double> start;
+    std::unique_ptr<tonematch::CmaEs> es;
+    Candidate best;  // the best candidate this strategy has produced, its calibrated seed included
+    bool done = false;
+};
+
 }  // namespace
 
 bool CmaMasterSearcher::search(const MasterSearchRequest& request, MasterRenderer& renderer, MasterMeasurer& measurer,
@@ -191,85 +222,123 @@ bool CmaMasterSearcher::search(const MasterSearchRequest& request, MasterRendere
     Run run(req, progress);
     if (!run.prepare(measurer, error)) return false;
 
-    auto one = [&](const ChainProposal& chain, double pull, Candidate& c) {
-        if (!run.compute(chain, pull, renderer, measurer, c, error)) return false;
-        run.fold(c);
+    auto one = [&](const ChainProposal& chain, int source, Candidate& c) {
+        if (!run.compute(chain, 0.0, renderer, measurer, c, error)) return false;
+        run.fold(c, source);
         return true;
     };
 
-    // 1. The seed, its level calibrated: loudness is near-linear in gain
+    // 1. A seed with its level calibrated: loudness is near-linear in gain
     //    until the limiter bites, so a few corrections land it.
-    ChainProposal base = request.seed;
-    Candidate c;
     bool cancelled = false;
-    for (int i = 0; i <= kCalibrationSteps && run.evals < budget; ++i) {
-        if (progress.cancelled()) {
-            cancelled = true;
-            break;
+    auto calibrate = [&](const ChainProposal& seed, int source, Strategy& st) {
+        ChainProposal base = seed;
+        Candidate c;
+        for (int i = 0; i <= kCalibrationSteps && run.evals < budget; ++i) {
+            if (progress.cancelled()) {
+                cancelled = true;
+                break;
+            }
+            if (!one(base, source, c)) return false;
+            st.best = c;
+            const double err = c.projected.integrated_lufs - request.target.lufs;
+            if (std::fabs(err) < 0.1 || i == kCalibrationSteps) break;
+            base = with_gain_delta(base, std::max(-6.0, std::min(6.0, -err)));
         }
-        if (!one(base, 0.0, c)) return false;
-        const double err = c.projected.integrated_lufs - request.target.lufs;
-        if (std::fabs(err) < 0.1 || i == kCalibrationSteps) break;
-        base = with_gain_delta(base, std::max(-6.0, std::min(6.0, -err)));
-    }
-    const ChainProposal calibrated = base;
+        st.source = source;
+        st.calibrated = base;
+        return true;
+    };
+    std::vector<Strategy> strategies;
+    strategies.emplace_back();
+    if (!calibrate(request.seed, 0, strategies[0])) return false;
 
     // 2. The level-only chain: the candidate that always respects the crest limit.
+    Candidate c;
     const double move = request.target.lufs - run.baseline().whole.integrated_lufs;
     if (!cancelled && progress.cancelled()) cancelled = true;
     if (!cancelled && run.evals < budget &&
-        !one(neutral_chain(request.seed, request.target, run.baseline().excerpt, move), 0.0, c))
+        !one(neutral_chain(request.seed, request.target, run.baseline().excerpt, move), 0, c))
         return false;
 
-    // 3. CMA-ES around the calibrated seed.
-    const std::vector<MasterDim> dims = master_dims(calibrated);
-    const std::vector<double> start = encode_point(dims, calibrated);
+    // 3. ADR-0046's rule table as the other first guess. The one of the two
+    //    that costs less is tried first; with budget to spare they race.
+    if (!cancelled && !request.alt_seed.steps.empty() && run.evals < budget && !run.converged()) {
+        strategies.emplace_back();
+        if (!calibrate(request.alt_seed, 1, strategies[1])) return false;
+        if (!strategies[1].best.valid) strategies.pop_back();
+    }
+    if (strategies.size() == 2 && better(strategies[1].best, strategies[0].best)) std::swap(strategies[0], strategies[1]);
+
+    // 4. CMA-ES around the calibrated seeds.
     std::vector<Worker> workers;
     if (workers_ > 1 && renderers_ && measurers_) {
         const int extra = std::min(workers_, kMaxWorkers) - 1;
         for (int w = 0; w < extra; ++w) workers.push_back({renderers_(), measurers_()});
     }
-    if (!cancelled && !dims.empty() && !run.converged()) {
-        tonematch::CmaEs es(start, kInitialSigma, kSearchPopulation, request.rng_seed);
-        while (run.evals < budget && !run.converged() && !cancelled) {
-            const auto pop = es.ask();
-            const std::size_t n = std::min<std::size_t>(pop.size(), static_cast<std::size_t>(budget - run.evals));
-            std::vector<ChainProposal> chains;
-            std::vector<double> pulls;
-            for (std::size_t k = 0; k < n; ++k) {
-                double pull = 0.0;
-                for (std::size_t i = 0; i < pop[k].size(); ++i) pull += std::fabs(pop[k][i] - start[i]);
-                pulls.push_back(kSeedPull * pull / double(pop[k].size()));
-                chains.push_back(decode_point(dims, calibrated, pop[k]));
-            }
-            std::vector<Candidate> results;
-            std::vector<char> ok;
-            std::vector<std::string> errors;
-            compute_generation(run, chains, pulls, renderer, measurer, workers, results, ok, errors);
-            std::vector<double> costs(pop.size(), std::numeric_limits<double>::infinity());
-            bool whole = n == pop.size();
-            for (std::size_t k = 0; k < n; ++k) {
-                if (!ok[k]) {
-                    error = errors[k].empty() ? "master search: a candidate failed" : errors[k];
-                    return false;
-                }
-                if (run.converged()) {
-                    whole = false;
-                    break;
-                }
-                if (progress.cancelled()) {
-                    whole = false;
-                    cancelled = true;
-                    break;
-                }
-                run.fold(results[k]);
-                costs[k] = results[k].cost_value;
-            }
-            if (!whole) break;
-            es.tell(costs);
-            if (es.step_extent() < 1e-4) break;
-        }
+    for (Strategy& st : strategies) {
+        st.dims = master_dims(st.calibrated);
+        st.start = encode_point(st.dims, st.calibrated);
+        if (st.dims.empty())
+            st.done = true;
+        else
+            st.es.reset(new tonematch::CmaEs(st.start, kInitialSigma, kSearchPopulation, request.rng_seed));
     }
+    auto live = [&] { return !cancelled && run.evals < budget && !run.converged(); };
+    // One generation of `st`; false on a failure (`error` says why).
+    auto advance = [&](Strategy& st) {
+        const auto pop = st.es->ask();
+        const std::size_t n = std::min<std::size_t>(pop.size(), static_cast<std::size_t>(budget - run.evals));
+        std::vector<ChainProposal> chains;
+        std::vector<double> pulls;
+        for (std::size_t k = 0; k < n; ++k) {
+            double pull = 0.0;
+            for (std::size_t i = 0; i < pop[k].size(); ++i) pull += std::fabs(pop[k][i] - st.start[i]);
+            pulls.push_back(kSeedPull * pull / double(pop[k].size()));
+            chains.push_back(decode_point(st.dims, st.calibrated, pop[k]));
+        }
+        std::vector<Candidate> results;
+        std::vector<char> ok;
+        std::vector<std::string> errors;
+        compute_generation(run, chains, pulls, renderer, measurer, workers, results, ok, errors);
+        std::vector<double> costs(pop.size(), std::numeric_limits<double>::infinity());
+        bool whole = n == pop.size();
+        for (std::size_t k = 0; k < n; ++k) {
+            if (!ok[k]) {
+                error = errors[k].empty() ? "master search: a candidate failed" : errors[k];
+                return false;
+            }
+            if (run.converged()) {
+                whole = false;
+                break;
+            }
+            if (progress.cancelled()) {
+                whole = false;
+                cancelled = true;
+                break;
+            }
+            run.fold(results[k], st.source);
+            if (better(results[k], st.best)) st.best = results[k];
+            costs[k] = results[k].cost_value;
+        }
+        if (!whole) {
+            st.done = true;
+            return true;
+        }
+        st.es->tell(costs);
+        if (st.es->step_extent() < 1e-4) st.done = true;
+        return true;
+    };
+    if (strategies.size() == 2 && strategies[0].es && strategies[1].es &&
+        budget - run.evals >= kRaceMinGenerations * kSearchPopulation) {
+        for (int g = 0; g < kRaceGenerations; ++g)
+            for (Strategy& st : strategies)
+                if (live() && !st.done && !advance(st)) return false;
+        if (better(strategies[1].best, strategies[0].best)) std::swap(strategies[0], strategies[1]);
+    }
+    Strategy& chosen = strategies[0];
+    while (live() && !chosen.done && chosen.es)
+        if (!advance(chosen)) return false;
 
     result.proposal = run.best.chain;
     result.after = run.best.projected;
@@ -278,8 +347,10 @@ bool CmaMasterSearcher::search(const MasterSearchRequest& request, MasterRendere
     result.evaluations = run.evals;
     result.cancelled = cancelled;
     result.stopped_at_budget = !run.converged() && !cancelled && run.evals >= budget;
+    result.seed_used = run.best_source == 1 ? "rules" : "analytic";
     out = std::move(result);
     return true;
 }
 
 }  // namespace sonora::analyze::master
+
