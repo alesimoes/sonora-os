@@ -7,11 +7,15 @@
 #
 # Needs Visual Studio 2022 Build Tools with the C++ workload. The tree is
 # build-plugins-win\ (only common\* and plugins\native, SONORA_PLUGINS_ONLY),
-# so the next build is incremental. Bundles go through the install rules of
+# so the next build is incremental. The C runtime is linked statically (/MT,
+# ADR-0342): a host needs no VC++ redistributable to load a bundle. Bundles go through the install rules of
 # plugins/native/format, so a processor marked EXPERIMENTAL, or one over its
 # CPU class (ADR-0011 3.5), is not packaged.
 param(
-    [string]$OutDir = ''
+    [string]$OutDir = '',
+    # When set, the VST3 bundles are also copied to <StageDir>\vst3 (the tree
+    # tools/package-windows-setup.ps1 hands to the installer). The zip is the same.
+    [string]$StageDir = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -51,7 +55,8 @@ $name = "sonora-plugins-$version-windows-x64"
 $build = 'build-plugins-win'
 Step 'configure' {
     cmake -S . -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSONORA_PLATFORM=neutral `
-        -DSONORA_PLUGINS_ONLY=ON -DSONORA_WINDOWS_VST3=ON
+        -DSONORA_PLUGINS_ONLY=ON -DSONORA_WINDOWS_VST3=ON `
+        -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
 }
 Step 'build' { cmake --build $build --parallel --target sonora_native_bundles }
 
@@ -81,6 +86,14 @@ foreach ($b in $bundles) {
     if (-not (Test-Path (Join-Path $b.FullName 'Contents\Resources\descriptor.json'))) {
         throw "$($b.Name): no descriptor.json"
     }
+}
+
+if ($StageDir) {
+    $dest = Join-Path $StageDir 'vst3'
+    if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+    New-Item -ItemType Directory -Force -Path $dest | Out-Null
+    Copy-Item -Recurse -Force -Path (Join-Path $vst3 '*') -Destination $dest
+    Write-Host "staged: $dest ($($bundles.Count) VST3)"
 }
 
 $pkg = Join-Path $stage $name

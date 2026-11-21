@@ -110,6 +110,14 @@ with `--no-memlock`, without RT priority, and its sound goes through RDP
 audio, so xruns and latency here say nothing about the appliance. The script
 never shuts WSL down and leaves Docker Desktop's distros alone.
 
+## On Windows
+
+Sonora Setup for Windows installs the VST3 plugins, the Stick Writer (it puts
+the Sonora image on a USB stick) and an optional WSL preview. It does not
+install the recording engine or its interface: Windows has no audio backend for
+them yet. Install, checksum, SmartScreen, upgrade and uninstall are in
+[`docs/windows-install.md`](docs/windows-install.md).
+
 ## Build
 
 Both builds need Linux; on Windows or macOS they run in a container.

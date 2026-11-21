@@ -2,7 +2,9 @@ name: Release desktop packages
 
 # On a v* tag: the desktop .deb and .tgz (ADR-0290) built and tested by
 # desktop-packages.yml, then attached to the tag's GitHub release with their
-# SHA256SUMS. Unsigned: signing and an apt repository wait on the owner.
+# SHA256SUMS, and sonora-setup-<version>-windows-x64.exe with its .sha256
+# (ADR-0342; signed only when the SONORA_SIGNTOOL_COMMAND secret exists).
+# The Linux packages are unsigned: signing and an apt repository wait on the owner.
 # workflow_dispatch builds and tests them without releasing.
 on:
   push:
@@ -20,6 +22,14 @@ concurrency:
 jobs:
   packages:
     uses: ./.github/workflows/desktop-packages.yml
+
+  # A call of its own: the Linux attach never needs it, so a red Windows
+  # setup cannot hold back the Linux packages (windows-setup.yml, ADR-0342).
+  windows:
+    uses: ./.github/workflows/windows-setup.yml
+    secrets:
+      # Optional: unset, the setup is unsigned. Never stored in the repo.
+      SONORA_SIGNTOOL_COMMAND: ${{ secrets.SONORA_SIGNTOOL_COMMAND }}
 
   release:
     name: Attach to the release
@@ -49,3 +59,55 @@ jobs:
           fi
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
             dist/sonora_*.deb dist/sonora_*.tar.gz dist/SHA256SUMS
+
+  # Same pattern as the Linux attach: check the sidecar, create the release
+  # if the tag has none yet, replace same-named assets on a re-run. After
+  # the Linux attach (whatever its result), so the two never race on
+  # creating the release. A red Windows build skips this job and
+  # windows-missing says why; the Linux packages ship regardless.
+  release-windows:
+    name: Attach the Windows setup to the release
+    needs: [windows, release]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.windows.outputs.artifact }}
+          path: dist
+      - name: Check the checksum
+        run: cd dist && sha256sum -c sonora-setup-*-windows-x64.exe.sha256
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$TAG" --notes "Windows setup for $TAG, unsigned unless stated. See docs/windows-install.md."
+          fi
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber \
+            dist/sonora-setup-*-windows-x64.exe dist/sonora-setup-*-windows-x64.exe.sha256
+
+  # The reason, where the release run is read: the Windows setup is not on
+  # the release because its build or smoke test failed.
+  windows-missing:
+    name: Windows setup not attached
+    needs: windows
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.windows.result != 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Say why
+        env:
+          RESULT: ${{ needs.windows.result }}
+        run: |
+          {
+            echo "### Windows setup not attached"
+            echo "The windows call ended '$RESULT': this release carries the Linux packages only."
+            echo "See the windows job log and its sonora-windows-setup-logs artefact."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Windows setup not attached (windows: $RESULT)"
