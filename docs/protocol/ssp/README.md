@@ -5,6 +5,10 @@ It is public and versioned; any MCP client may use it under the
 repository's licence. Decisions: ADR-0337 (protocol), ADR-0338 (safety), ADR-0341 (full
 coverage and policy profiles).
 
+For the server's launch, tool names, refusal words and acceptance checks see
+[mcp-server.md](mcp-server.md). For the owner's view, see
+[docs/user/mix-agent.md](../../user/mix-agent.md).
+
 ## Transport
 
 MCP over stdio: the client launches `sonora-agent-tools`, which speaks
