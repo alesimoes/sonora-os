@@ -14,7 +14,7 @@ constexpr double kFrameS = 0.02;
 constexpr double kFloorDb = -60.0;
 constexpr double kDecile = 0.1;
 constexpr std::size_t kMinLoudFrames = 10;
-constexpr double kVisibleFloor = 0.5;  // floor under half the median ratio: s has gaps of its own
+constexpr double kVisibleFloor = 0.7;  // s under 70 % of its playing level while k is loud: gaps of its own
 
 // Mean square per frame of the channel average.
 std::vector<double> frame_power(const SeparationOutput& sep, const SeparatedStem& s) {
@@ -55,22 +55,25 @@ double regression_leak(const std::vector<double>& ps, const std::vector<double>&
     return std::min(std::max(cov / var, 0.0) * mk / mean_s, 1.0);
 }
 
-// Leaked fraction of s's mean power coming from k, in 0..1. Two regimes:
-// when s has gaps of its own while k is loud, the floor under those gaps is
-// the leak (lower decile of p_s / p_k); when s stays busy whatever k does,
-// no floor is visible and the share of s's power that follows k's envelope
-// is the estimate (independent steady stems then read as clean, and a
-// bleed that follows k reads as leaking).
+// Leaked fraction of s's mean power coming from k, in 0..1. Two regimes.
+// When s is far quieter than its own playing level (its 90th percentile)
+// during k's loud frames, s has gaps of its own there and what is left is the
+// leak: the lower decile of p_s / p_k. When s plays on whatever k does, no
+// floor is visible and the share of s's power that follows k's envelope is
+// the estimate (independent steady stems then read as clean, a bleed that
+// follows k reads as leaking).
 double leak_from(const std::vector<double>& ps, const std::vector<double>& pk, double mean_s) {
     const std::size_t n = std::min(ps.size(), pk.size());
     const double med = refx::percentile(pk, 0.5);
-    std::vector<double> ratio;
+    std::vector<double> ratio, while_loud;
     for (std::size_t t = 0; t < n; ++t)
-        if (pk[t] > med && pk[t] > 1e-12) ratio.push_back(ps[t] / pk[t]);
+        if (pk[t] > med && pk[t] > 1e-12) {
+            ratio.push_back(ps[t] / pk[t]);
+            while_loud.push_back(ps[t]);
+        }
     if (ratio.size() < kMinLoudFrames || mean_s <= 0.0) return 0.0;
-    const double floor_ratio = refx::percentile(ratio, kDecile);
-    if (floor_ratio < kVisibleFloor * refx::percentile(ratio, 0.5))
-        return std::min(floor_ratio * mean(pk) / mean_s, 1.0);
+    if (refx::percentile(while_loud, kDecile) < kVisibleFloor * refx::percentile(ps, 0.9))
+        return std::min(refx::percentile(ratio, kDecile) * mean(pk) / mean_s, 1.0);
     return regression_leak(ps, pk, mean_s);
 }
 

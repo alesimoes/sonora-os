@@ -29,6 +29,7 @@ constexpr double kStartWithinDb = 20.0;  // decays starting >20 dB under the lou
 constexpr double kMinRt = 0.1, kMaxRt = 8.0;
 constexpr std::size_t kMinDecays = 3;
 constexpr double kExcerptS = 20.0;
+constexpr std::size_t kWindow = 10;  // frames either side of a decay's start
 
 struct BandSpec {
     const char* id;
@@ -75,11 +76,13 @@ std::vector<double> decays(const std::vector<double>& env) {
     const double loudest = refx::percentile(env, 0.98);
     std::size_t i = 2;
     while (i + 2 < env.size()) {
-        // The start of a decay is where a loud stretch begins to fall: the
-        // smoothed end of a sustained note is rarely a strict local maximum,
-        // so ask for a fall of 2 dB within 3 frames from the window's top.
-        const double top_here = std::max(env[i], std::max(env[i - 1], env[i - 2]));
-        const bool falling = env[i] >= top_here - 0.5 && i + 3 < env.size() && env[i + 3] <= env[i] - 2.0 &&
+        // The start of a decay is the top of a window of +-50 ms that then
+        // falls: the smoothed end of a note is no sharp edge, least of all
+        // under a long tail, so a fixed "falls 2 dB in 15 ms" test misses it.
+        const std::size_t lo = i >= kWindow ? i - kWindow : 0, hi = std::min(env.size() - 1, i + kWindow);
+        double top_here = env[lo];
+        for (std::size_t k = lo; k <= hi; ++k) top_here = std::max(top_here, env[k]);
+        const bool falling = env[i] >= top_here && i + kWindow < env.size() && env[i + kWindow] <= env[i] - 1.0 &&
                              env[i] > loudest - kStartWithinDb;
         if (!falling) {
             ++i;

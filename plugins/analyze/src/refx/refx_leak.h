@@ -12,7 +12,8 @@
 namespace sonora::analyze {
 
 // For each stem s and every other stem k, over the 20 ms frames where k is
-// loud (above its median): if s has gaps of its own there, the lower decile
+// loud (above its median): if s has gaps of its own there (its lower decile
+// is under 70 % of its 90th percentile), the lower decile
 // of p_s / p_k is the least of k that s ever holds, i.e. the leak gain from
 // k; if s stays busy whatever k does, the share of s's power that follows
 // k's envelope (regression with an intercept) is the estimate. The leaked

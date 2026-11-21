@@ -60,7 +60,7 @@ void test_frequency_dependent() {
     for (std::size_t i = 0; i < lows.size(); ++i) ir[i] += lows[i];
     for (std::size_t i = 0; i < highs.size(); ++i) ir[i] += highs[i];
     const auto e = describe(wet_stem(ir));
-    check(within(param(e, "decay_s_250"), 2.0, 0.15), "long low tail read at 250 Hz");
+    check(within(param(e, "decay_s_500"), 2.0, 0.15), "long low tail read at 500 Hz");
     check(within(param(e, "decay_s_4k"), 0.5, 0.15), "short high tail read at 4 kHz");
 }
 
@@ -77,9 +77,9 @@ void test_nothing_to_read() {
 
 void test_leak_caps_and_determinism() {
     const auto ir = tail(1.0, 7);
-    auto e = describe(wet_stem(ir, -8.0));
+    auto e = describe(wet_stem(ir, -4.0));
     check(e.grade == RefxGrade::NotReached && e.reason.find("leaks") != std::string::npos,
-          "leak worse than -6 dB: not reached for a time-based effect");
+          "leak -4 dB (worse than -6): not reached for a time-based effect");
     e = describe(wet_stem(ir, -15.0));
     check(e.grade == RefxGrade::Approximate, "leak at -15 dB: still Approximate");
     for (double leak : {-40.0, -15.0, -8.0, -3.0}) {

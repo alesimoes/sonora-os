@@ -63,7 +63,7 @@ void test_double_and_nothing() {
 
 void test_leak_and_determinism() {
     const auto y = chorus(source(), 0.7, 15.0, 3.0, 0.8);
-    auto e = describe(y, -8.0);
+    auto e = describe(y, -4.0);
     check(e.grade == RefxGrade::NotReached && e.reason.find("leaks") != std::string::npos,
           "leak worse than -6 dB: not reached");
     const auto a = describe(y), b = describe(y);
