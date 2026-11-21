@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/session_files/session_folder.h"
+#include "sonora/session_files/tonematch_assets.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -1023,11 +1024,26 @@ bool SessionFolder::save_as(const std::string& session_file, const std::string& 
         if (!dirs.empty() && !sync_directory_(target.string())) return fail("cannot sync " + target.string());
     }
 
+    // The Tone Match models the plugin states name travel with them, media
+    // or not (ADR-0323 §2): before the session file, which may name them.
+    put.insert("assets");
+    ToneMatchCopyReport assets;
+    std::string assets_why;
+    if (!copy_tonematch_assets(source.string(), target.string(), sync_directory_, assets, assets_why)) {
+        return fail(assets_why);
+    }
     std::string save_why, save_caution;
     if (!save(file.string(), bytes, document, save_why, save_caution, source.string())) {
         return fail(save_why);
     }
     caution = save_caution;
+    rep.assets_copied = assets.copied;
+    rep.assets_refused = assets.refused;
+    if (!assets.refused.empty()) {
+        const std::string line = "Tone Match asset not copied: " + assets.refused.front() +
+                                 (assets.refused.size() > 1 ? " and others" : "");
+        caution = caution.empty() ? line : caution + "; " + line;
+    }
     if (!rep.missing.empty()) {
         std::string line = std::to_string(rep.missing.size()) +
                            (rep.missing.size() == 1 ? " file was" : " files were") +
