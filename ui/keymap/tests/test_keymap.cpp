@@ -728,6 +728,9 @@ int test_profile_corrections() {
     const Expect expects[] = {
         {"protools.json", "ctrl+7", "tool.smart"},
         {"protools.json", "ctrl+f7", nullptr},
+        {"protools.json", "backspace", "transport.toggle_play"},  // owner, 2026-11-20
+        {"protools.json", "delete", "edit.clear"},  // Delete stays Delete
+        {"logic.json", "backspace", nullptr},  // no evidence for a Logic Backspace key
         {"protools.json", "alt+f", "zoom.fit_selection"},
         {"protools.json", "alt+a", "zoom.fit_session"},
         // Avid's Start record: a take at once. Keypad 3 is the Transport
