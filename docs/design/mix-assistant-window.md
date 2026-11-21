@@ -1,5 +1,10 @@
 # Mix Assistant window - visual spec (claude.assistant, slice D1)
 
+> Amended by ADR-0332 (R1, 2026-11-21): the API key row, its Replace/Remove
+> controls and the key texts below, and the TLS text, no longer exist. Sonora
+> holds no key and has no network code; this page is kept as written for the
+> rest of the layout.
+
 Plan: `planning/plans/claude.assistant.md` (sections 1, 2, 6, 8). Decisions:
 `brain/decisions/ADR-0307-mix-assistant-wire.md` (wire, protocol 106, TLS
 policy), `brain/decisions/ADR-0155-claude-assistant-contract.md` (opt-in, what

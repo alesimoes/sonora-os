@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Settings > Assistant (claude.assistant, slice U3): off by default, the key
-// shown only masked and never back after it is typed, Replace and Remove, the
+// Settings > Assistant (claude.assistant, slice U3): off by default, the
 // model name's limits, and "What is sent", which builds the request body and
-// nothing else: no transport call, no key in it.
+// nothing else: no transport call.
 #include <QGuiApplication>
 #include <QTest>
 #include <chrono>
@@ -23,20 +22,6 @@ using namespace assistant_rig;
 namespace {
 
 int failures = 0;
-
-const char* const kKey = "sk-test-0123456789abcdef";
-
-// A store that cannot write, as a read-only profile cannot.
-class FailingKeys final : public assistant::KeyStore {
-public:
-    bool has_key() const override { return false; }
-    bool load(std::string&) const override { return false; }
-    bool save(const std::string&, std::string& error) override {
-        error = "cannot create /nonexistent/assistant.key.tmp: Read-only file system";
-        return false;
-    }
-    void clear() override {}
-};
 
 struct Rig {
     MemoryAssistantPrefs prefs;
@@ -73,68 +58,18 @@ void a_fresh_profile_is_off() {
     Rig r;
     CHECK(!r.page.enabled());
     CHECK(r.page.offLine() == "Claude is off (Settings)");
-    CHECK(!r.page.hasKey() && r.page.keyText() == "no key stored");
-    CHECK(r.page.keyLine().isEmpty());   // off: nothing to warn about
     CHECK(r.page.modelName() == kDefaultAssistantModel);
     CHECK(r.page.switchLabel() ==
           "Use Claude (sends track and insert names and measurements, never audio)");
     CHECK(!r.page.sheetOpen());
 }
 
-void on_without_a_key_says_so_under_the_field() {
+void the_switch_is_saved() {
     Rig r;
     r.page.setEnabled(true);
     CHECK(r.page.enabled() && r.prefs.enabled() && r.page.offLine().isEmpty());
-    CHECK(r.page.keyLine() == "Claude: no API key stored");
-    // Turning it off again is just as plain.
     r.page.setEnabled(false);
-    CHECK(!r.prefs.enabled() && r.page.keyLine().isEmpty());
-}
-
-void the_key_is_shown_masked_and_never_back() {
-    Rig r;
-    CHECK(r.page.replaceKey(QString("  ") + kKey + "\n"));
-    CHECK(r.page.hasKey());
-    CHECK(r.page.keyText() == "sk-...cdef");
-    CHECK(!r.page.keyText().contains(QLatin1String(kKey)));
-    std::string stored;
-    r.keys.load(stored);
-    CHECK(stored == kKey);   // trimmed
-    // A short key is stars; the model never holds more than the mask.
-    CHECK(r.page.replaceKey("short"));
-    CHECK(r.page.keyText() == "****");
-    r.page.setEnabled(true);
-    CHECK(r.page.keyLine().isEmpty());
-}
-
-void an_empty_key_is_refused_and_the_old_one_stays() {
-    Rig r;
-    r.page.replaceKey(kKey);
-    CHECK(!r.page.replaceKey("   "));
-    CHECK(!r.page.keyRefusal().isEmpty());
-    CHECK(r.page.keyText() == "sk-...cdef");
-    r.page.reset();   // the page opens clean
-    CHECK(r.page.keyRefusal().isEmpty());
-}
-
-void a_store_that_cannot_write_says_why_without_the_key() {
-    MemoryAssistantPrefs prefs;
-    FailingKeys keys;
-    AssistantRunner runner(prefs, keys, {});
-    FeaturesSource features([]() -> std::uint64_t { return 0; });
-    AssistantSettingsModel page({}, runner, features);
-    CHECK(!page.replaceKey(kKey));
-    CHECK(page.keyRefusal().contains("Read-only file system"));
-    CHECK(!page.keyRefusal().contains(QLatin1String(kKey)));
-    CHECK(page.keyText() == "no key stored");
-}
-
-void remove_forgets_the_key_at_once() {
-    Rig r;
-    r.page.replaceKey(kKey);
-    r.page.removeKey();
-    CHECK(!r.page.hasKey() && r.page.keyText() == "no key stored");
-    CHECK(!r.keys.has_key());
+    CHECK(!r.prefs.enabled());
 }
 
 void the_model_name_has_limits() {
@@ -150,7 +85,6 @@ void the_model_name_has_limits() {
 
 void what_is_sent_is_a_dry_run_that_calls_nothing() {
     Rig r;
-    r.page.replaceKey(kKey);
     r.page.showSent();
     // No Suggest has run: the engine is asked for the features, nobody else.
     CHECK(r.page.sheetOpen() && r.page.sheetBusy() && r.asked == 1);
@@ -160,9 +94,7 @@ void what_is_sent_is_a_dry_run_that_calls_nothing() {
     CHECK(r.page.sheetBody().contains("vocal forward"));   // the intent in the field now
     CHECK(r.page.sheetSize().startsWith("Size ") && r.page.sheetSize().endsWith(" KiB of 64 KiB"));
     CHECK(!r.page.sheetOverCap());
-    // The key is nowhere in what is shown, and nothing was sent.
-    CHECK(!r.page.sheetBody().contains(QLatin1String(kKey)));
-    CHECK(!r.page.sheetSize().contains(QLatin1String(kKey)));
+    // Nothing was sent.
     CHECK(r.transport.calls() == 0 && r.built == 0);
     // Nothing that leaves the machine but names and numbers.
     CHECK(!r.page.sheetBody().contains("path") && !r.page.sheetBody().contains("samples"));
@@ -227,11 +159,7 @@ void closing_the_sheet_drops_a_late_answer() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     a_fresh_profile_is_off();
-    on_without_a_key_says_so_under_the_field();
-    the_key_is_shown_masked_and_never_back();
-    an_empty_key_is_refused_and_the_old_one_stays();
-    a_store_that_cannot_write_says_why_without_the_key();
-    remove_forgets_the_key_at_once();
+    the_switch_is_saved();
     the_model_name_has_limits();
     what_is_sent_is_a_dry_run_that_calls_nothing();
     what_is_sent_uses_the_last_suggests_bundle();

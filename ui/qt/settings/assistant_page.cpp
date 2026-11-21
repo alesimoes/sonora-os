@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "assistant_page.h"
 
-#include <algorithm>
 #include <utility>
 
-#include "sonora/assistant/key_store.h"
 #include "sonora/assistant/settings.h"
 
 namespace sonora::ui {
@@ -31,21 +29,6 @@ QString AssistantSettingsModel::offLine() const {
                            assistant::Unavailable::SwitchedOff));
 }
 
-QString AssistantSettingsModel::keyText() const {
-    std::string key;
-    if (!runner_.keys().load(key)) return QStringLiteral("no key stored");
-    const QString masked = QString::fromStdString(assistant::mask_key(key));
-    // Best effort: the key does not stay in this stack frame's heap block.
-    std::fill(key.begin(), key.end(), '\0');
-    return masked;
-}
-
-QString AssistantSettingsModel::keyLine() const {
-    return enabled() && !hasKey()
-               ? QString::fromUtf8(assistant::unavailable_text(assistant::Unavailable::NoKey))
-               : QString();
-}
-
 QString AssistantSettingsModel::modelName() const {
     return QString::fromStdString(runner_.prefs().model());
 }
@@ -59,31 +42,6 @@ void AssistantSettingsModel::setModelName(const QString& name) {
     }
     model_refusal_.clear();
     runner_.prefs().set_model(trimmed.toStdString());
-    emit changed();
-}
-
-bool AssistantSettingsModel::replaceKey(const QString& key) {
-    const std::string trimmed = key.trimmed().toStdString();
-    key_refusal_.clear();
-    if (trimmed.empty()) {
-        key_refusal_ = QStringLiteral("Paste the API key first.");
-        emit changed();
-        return false;
-    }
-    std::string error;
-    if (!runner_.keys().save(trimmed, error)) {
-        // The reason names the path, never the key (KeyStore's contract).
-        key_refusal_ = QString::fromStdString(error);
-        emit changed();
-        return false;
-    }
-    emit changed();
-    return true;
-}
-
-void AssistantSettingsModel::removeKey() {
-    runner_.keys().clear();
-    key_refusal_.clear();
     emit changed();
 }
 
@@ -149,7 +107,6 @@ void AssistantSettingsModel::closeSent() {
 }
 
 void AssistantSettingsModel::reset() {
-    key_refusal_.clear();
     model_refusal_.clear();
     closeSent();
 }

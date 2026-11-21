@@ -248,7 +248,7 @@ superseded; the engine wire (ADR-0307 §1-§5), `FeatureBundle`, `kReplyOps`,
   tokens). Not installed -> "Claude Code is not installed (claude not found);
   native suggestions only". Not logged in -> "Claude Code is not logged in:
   open a terminal and run claude once". Suggest is disabled with that text.
-- Removed later (R1, separate refactor PR): `assistant/src/net/*`
+- R1 done (net sources, OpenSSL, Dockerfiles, ISO list, key UI, check-deps ban; the seams `http_transport.h`, `fake_transport.h`, `key_store.h` stay until L3 moves the runner). Removed in R1: `assistant/src/net/*`
   (`socket_transport`, `messages_api`, `http_wire`, `file_key_store`),
   `http_transport.h`, `fake_transport.h`, `key_store.h`, `default_key_path`,
   `mask_key`, `NoKey`/`BadKey`/`NoTls`/`ApiError`, `test_net_transport`,

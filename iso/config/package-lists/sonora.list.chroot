@@ -84,11 +84,6 @@ qt6-svg-plugins
 # FileDialog for File > Import > Session (native through the portal on a
 # desktop; the kiosk has none and keeps its own browser).
 qml6-module-qtquick-dialogs
-# The opt-in Claude layer (ADR-0307 section 6): https only, verified against
-# the system CA bundle. Without libssl the interface reports "this build has
-# no TLS"; without ca-certificates every certificate would be refused.
-libssl3t64
-ca-certificates
 libgl1-mesa-dri
 libglx-mesa0
 libegl-mesa0

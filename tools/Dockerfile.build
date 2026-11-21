@@ -21,7 +21,6 @@ RUN ok=; A="-o Acquire::Retries=5 -o Acquire::http::Timeout=30"; \
       libvorbis-dev \
       libmp3lame-dev \
       libogg-dev \
-      libssl-dev \
       ca-certificates \
       locales \
       python3 \

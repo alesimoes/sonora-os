@@ -27,27 +27,22 @@ the window asks you to suggest again in a moment.
 
 - **Off by default.** Turn it on in Settings > Assistant, "Use Claude". While
   off, nothing is sent and no connection is made.
-- **Your own key.** Paste an API key with Replace. Remove deletes it. The key
-  is stored on this machine in `$XDG_CONFIG_HOME/sonora/assistant.key`, owner
-  only, shown masked and never logged. It is never part of the request body.
-  Without a key the window says "Claude: no API key stored".
+- **No API key.** Sonora holds no key and has no network code. Claude runs only
+  through your own `claude` command line (ADR-0332); until that engine is wired
+  into the window the Claude layer gives no answer and the native steps stay.
 - **What is sent.** Track, bus and insert names, ids, channel counts, gain,
   pan, mute, send levels, and measurements (loudness, true peak, crest, band
   levels, correlation), plus the text you typed. Press **What is sent** to see
   the exact request body before anything leaves. It travels inside a fixed
   instruction that names the model.
 - **What is never sent.** Audio, plug-in parameter values and file paths.
-- **TLS only.** The request goes to `https://api.anthropic.com/v1/messages`.
-  The certificate and host name are always verified, with no switch to turn
-  that off. A build without TLS says "this build has no TLS" and sends
-  nothing. Nothing is ever sent in clear text.
 - **One call per click**, 30 s timeout, no retry, nothing in the background.
   The request is capped at 64 KiB. If the session is too big it drops spectra,
   then insert names; if still too big Claude is not asked.
 - **The reply is untrusted.** It may only set track gain, track pan, send level
   or bus gain, on ids that exist, with values in range. Anything else refuses
   the whole reply. You still review and tick each step.
-- If Claude fails (offline, bad key, API error, bad reply), the window says so
+- If Claude fails (not available, bad reply), the window says so
   and the native steps stay.
 
 ## Limits
