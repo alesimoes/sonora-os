@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "vst3_host.h"
+#include "vst3_offline.h"
 
 #include "editor.h"
 #include "loader.h"
@@ -1167,9 +1168,9 @@ public:
                     buses[static_cast<std::size_t>(b)].channelBuffers32 = p.data();
                 }
             }
-            V::ProcessSetup setup{V::kRealtime, V::kSample32, static_cast<int32>(config.max_frames),
-                                  static_cast<double>(config.sample_rate)};
-            if (i.processor->setupProcessing(setup) != Steinberg::kResultOk) {
+            V::ProcessSetup setup{config.offline ? V::kOffline : V::kRealtime, V::kSample32,
+                                  static_cast<int32>(config.max_frames), static_cast<double>(config.sample_rate)};
+            if (!setup_processing(*i.processor, setup, who_)) {
                 error.reason = Refusal::InstantiateFailed;
                 error.message = who_ + " refused processing at " + std::to_string(config.sample_rate) +
                                 " Hz, " + std::to_string(config.max_frames) + " frames, 32-bit float";
@@ -1182,7 +1183,9 @@ public:
             }
             i.active = true;
             V::ProcessData& d = i.data;
-            d.processMode = V::kRealtime;
+            // What setupProcessing accepted: kOffline in render mode, unless
+            // the plug-in refused it (setup_processing).
+            d.processMode = setup.processMode;
             d.symbolicSampleSize = V::kSample32;
             d.numInputs = n_in_;
             d.numOutputs = n_out_;

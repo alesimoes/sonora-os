@@ -101,6 +101,7 @@
 #include "loader.h"
 #include "lv2_host.h"
 #include "lv2_presets.h"
+#include "render_setup.h"
 #include "sandbox.h"
 #include "state_paths.h"
 #include "vstpreset.h"
@@ -895,6 +896,9 @@ struct Session {
     uint32_t ipc_frames;
     int64_t engine_pid;
     uint32_t block_frames;  // every block's size in v1 (contracts/plugin, Frame count)
+    // Render mode (ADR-0305): woken by the render host's own futex clock
+    // only, never at SCHED_FIFO, and nothing here gives up on a slow block.
+    bool render = false;
     std::atomic<bool> stop{false};  // the socket's Shutdown, or the engine's end closed
     Pause pause;
     ChainError fault;  // why process_blocks returned kHostExitFaulted
@@ -1022,6 +1026,7 @@ struct ChainSpec {
     // instance's scratch folder. Empty from the command line.
     std::string session_dir;
     std::vector<std::string> scratch_dirs;
+    bool render = false;  // a SetRenderMode{true} came before Load (render_mode.h)
 };
 
 // Host side of the socket's first exchange (host_control.h, Handshake 2):
@@ -1071,11 +1076,15 @@ int protocol_error(ControlLink* link, const std::string& why) {
 
 // Load, checked against the header the engine initialised (host_control.h:
 // instances and their dense counts must be the header's).
-int read_load(ControlLink& link, const plugin::ChannelHeader& h, uint32_t channels, ChainSpec& spec) {
+int read_load(ControlLink& link, pc::RenderModeGate& gate, const plugin::ChannelHeader& h, uint32_t channels,
+              ChainSpec& spec) {
     std::string m, why;
-    if (!link.next(m, uint64_t(pc::kLoadTimeoutMs) * 1000000ull)) {
+    switch (read_until_load(link, gate, uint64_t(pc::kLoadTimeoutMs) * 1000000ull, spec.render, m, why)) {
+    case PreLoad::NoMessage:
         std::fprintf(stderr, "sonora-plugin-host: no Load from the engine\n");
         return plugin::kHostExitUsage;
+    case PreLoad::Protocol: return protocol_error(&link, why);
+    case PreLoad::Ok: break;
     }
     pc::Load load;
     if (!pc::decode(m, load, why)) return protocol_error(&link, "a malformed Load: " + why);
@@ -1156,6 +1165,9 @@ int serve(const Options& o) {
     }
     std::unique_ptr<ControlLink> link;
     std::string err;
+    // Only SetRenderMode's place is checked here (render_mode.h); the rest
+    // of the handshake's order is read_engine_hello's and read_load's.
+    pc::RenderModeGate gate;
     if (o.control_fd >= 0) {
         link = std::make_unique<ControlLink>();
         if (!link->open(o.control_fd, err)) {
@@ -1165,6 +1177,7 @@ int serve(const Options& o) {
         // The wire version before anything else: a mismatch exits 3 having
         // sent nothing and written nothing.
         if (const int rc = read_engine_hello(*link); rc >= 0) return rc;
+        gate.accept(pc::Type::EngineHello);
     }
     SharedRegion region, clock_region;
     if (!map_region(o.shm_fd, region, err) || !map_region_read_only(o.clock_fd, clock_region, err)) {
@@ -1231,7 +1244,8 @@ int serve(const Options& o) {
             std::fprintf(stderr, "sonora-plugin-host: cannot send Hello: %s\n", link->error().c_str());
             return plugin::kHostExitUsage;
         }
-        if (const int rc = read_load(*link, h, layout.channels, spec); rc >= 0) return rc;
+        if (const int rc = read_load(*link, gate, h, layout.channels, spec); rc >= 0) return rc;
+        if (std::string why; spec.render && !render_clock_ok(mode, why)) return protocol_error(link.get(), why);
     } else {
         spec.ids = o.chain;
         spec.states.resize(o.chain.size());
@@ -1256,6 +1270,7 @@ int serve(const Options& o) {
     cfg.sample_rate = h.sample_rate;
     cfg.max_frames = layout.max_frames;
     cfg.block_frames = h.block_frames;
+    cfg.offline = spec.render;
     if (spec.sidechain >= layout.channels) {
         std::fprintf(stderr, "sonora-plugin-host: --sidechain %u leaves no signal channel of %u\n",
                      spec.sidechain, layout.channels);
@@ -1302,6 +1317,7 @@ int serve(const Options& o) {
     // validation, so the latency reported is the one of these values.
     Session s{h, clock, chain, layout, map, mode, period_ns, plugin::value_table(region.base, layout),
               {}, {}, {}, ipc_frames, o.engine_pid, h.block_frames};
+    s.render = spec.render;
     // Atomic: the control thread's sweep after a lost touch reads it too.
     std::vector<std::atomic<float>> applied(map.param_slots);
     s.values.applied = applied.data();
@@ -1374,7 +1390,9 @@ int serve(const Options& o) {
         // Before any plugin runs here: path features refuse this thread.
         mark_processing_thread();
         uint32_t f = flags;
-        if (make_current_thread_realtime(rt_priority)) f |= plugin::kHostRealtime;
+        // A render host runs at normal priority (ADR-0305 §7): a bounce
+        // beside a playing session must never starve the live hosts.
+        if (!s.render && make_current_thread_realtime(rt_priority)) f |= plugin::kHostRealtime;
         // Validation ran without the flags, so what a plugin did with
         // denormals there was its worst case.
         if (flush_denormals_on_this_thread()) f |= plugin::kHostFlushDenormals;
@@ -1658,6 +1676,9 @@ int serve(const Options& o) {
             s.stop.store(true, std::memory_order_release);
             return;
         }
+        case pc::Type::SetRenderMode:
+            why = "SetRenderMode after Load (render_mode.h: at most one, before Load)";
+            break;
         default:
             why = t == pc::Type::Load ? "a second Load" : "a second EngineHello";
             break;

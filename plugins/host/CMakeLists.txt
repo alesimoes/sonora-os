@@ -76,7 +76,7 @@ target_include_directories(sonora_plugin_sandbox PUBLIC src)
 add_executable(sonora-plugin-host src/main.cpp src/processor.h src/chain.cpp src/chain.h
                src/lv2_host.cpp src/lv2_host.h src/lv2_worker.cpp src/lv2_worker.h
                src/state_paths.cpp src/state_paths.h src/control.cpp src/control.h
-               src/lv2_presets.cpp src/lv2_presets.h)
+               src/lv2_presets.cpp src/lv2_presets.h src/render_setup.cpp src/render_setup.h)
 target_link_libraries(sonora-plugin-host PRIVATE sonora_plugin_sandbox sonora_vstpreset sonora_plugin_ipc sonora_plugin_loader
                       sonora_urid_map sonora_plugin_host_control sonora_plugin_probe_record PkgConfig::LILV)
 # sonora_host_telemetry_take (loader.h) must be visible to the plugin libraries.
@@ -86,7 +86,8 @@ set_target_properties(sonora-plugin-host PROPERTIES ENABLE_EXPORTS ON)
 # image stages its own copy beside the engine (tools/build-plugins.sh).
 install(TARGETS sonora-plugin-host RUNTIME DESTINATION lib/sonora)
 if(VST3SDK_INCLUDE_DIR)
-  target_sources(sonora-plugin-host PRIVATE src/vst3_host.cpp src/vst3_host.h)
+  target_sources(sonora-plugin-host PRIVATE src/vst3_host.cpp src/vst3_host.h src/vst3_offline.cpp
+                 src/vst3_offline.h)
   target_include_directories(sonora-plugin-host SYSTEM PRIVATE ${VST3SDK_INCLUDE_DIR})
   target_compile_definitions(sonora-plugin-host PRIVATE SONORA_HAVE_VST3)
 endif()
@@ -599,6 +600,29 @@ endif()
 # in tests/plugin_driver.cpp) and counts the blocks back within a deadline,
 # or times a fault, so a loaded machine fails them.
 set_tests_properties(${_plugin_tests} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
+
+# Render mode (ADR-0305): SetRenderMode's place in the handshake, a host on
+# its own futex clock waited for block by block (a slow plug-in loses
+# nothing, a hung one is named by current_instance), the LV2 worker answering
+# within the run, and VST3 set up with kOffline or, refused, kRealtime. Each
+# block is waited for, not paced, so these run in parallel.
+add_executable(test_render_mode_host tests/test_render_mode_host.cpp tests/render_host_harness.h)
+target_link_libraries(test_render_mode_host PRIVATE sonora_plugin_ipc sonora_plugin_host_control)
+add_dependencies(test_render_mode_host sonora-plugin-host sonora_test_lv2)
+set(_render_mode_args --host $<TARGET_FILE:sonora-plugin-host> --lv2 ${SONORA_TEST_BUNDLE})
+set(_render_mode_cases handshake second after_load timer_clock old_wire slow worker hang)
+if(VST3SDK_INCLUDE_DIR)
+  add_dependencies(test_render_mode_host sonora_test_vst3)
+  list(APPEND _render_mode_args --vst3 ${SONORA_TEST_VST3})
+  list(APPEND _render_mode_cases vst3_offline vst3_live vst3_fallback)
+endif()
+foreach(_case ${_render_mode_cases})
+  add_test(NAME plugin_host_render_mode_${_case} COMMAND test_render_mode_host ${_render_mode_args} ${_case})
+  set_tests_properties(plugin_host_render_mode_${_case} PROPERTIES LABELS plugins)
+  if(SONORA_PLUGIN_TESTS_ALLOW_SKIP)
+    set_tests_properties(plugin_host_render_mode_${_case} PROPERTIES SKIP_RETURN_CODE 77)
+  endif()
+endforeach()
 
 # Factory presets (ADR-0029 slice 3): listed in the probe record, read by
 # --read-preset, every refusal and a crash. eg-amp is Debian's; the rest
