@@ -6,7 +6,7 @@
 # engine's local one, through common/platform.
 add_library(sonora_agent_tools_core STATIC
     mcp/json_line.cpp mcp/line_reader.cpp mcp/server.cpp mcp/jsonl.cpp
-    ssp/schema.cpp ssp/registry.cpp ssp/schema_catalog.cpp ssp/session_provider.cpp
+    ssp/schema.cpp ssp/registry.cpp ssp/schema_catalog.cpp ssp/session_provider.cpp ssp/write_auto.cpp
     policy/session_policy.cpp
     bridge/agent_session.cpp
     config/mcp_config.cpp)
@@ -34,6 +34,13 @@ target_link_libraries(agent_conformance_test PRIVATE sonora_agent_tools_core son
                       sonora_model)
 target_compile_definitions(agent_conformance_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_conformance COMMAND agent_conformance_test)
+
+# The automation and marker write tools against the contract's fake.
+add_executable(agent_write_auto_test tests/test_write_auto.cpp)
+target_link_libraries(agent_write_auto_test PRIVATE sonora_agent_tools_core sonora_api_fake
+                      sonora_model)
+target_compile_definitions(agent_write_auto_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_write_auto COMMAND agent_write_auto_test)
 
 # The control-socket client against a listener in the test: hello, version
 # gate, request and reply by sequence.

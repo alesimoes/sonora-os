@@ -1,0 +1,17 @@
+{
+  "strip": "trk:3",
+  "param": "volume",
+  "from": 0,
+  "to": 96000,
+  "points": [
+    {
+      "at": 0,
+      "value": -6
+    },
+    {
+      "at": 48000,
+      "value": -3
+    }
+  ],
+  "reason": "ride the chorus"
+}

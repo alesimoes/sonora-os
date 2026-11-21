@@ -152,9 +152,6 @@ struct Pending {
     const char* slice;
 };
 constexpr Pending kPending[] = {
-    {"EditAutomation", "T3e"},
-    {"MoveMarker", "T3e"},
-    {"RemoveMarker", "T3e"},
     {"SetCrossfade", "T3b"},
     {"RemoveCrossfade", "T3b"},
     {"ReplaceInsert", "T3c"},

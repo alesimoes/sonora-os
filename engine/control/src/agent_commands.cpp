@@ -14,6 +14,7 @@
 #include <string>
 
 #include "sonora/agent_files.h"
+#include "agent_session_state.h"
 #include "sonora/agent_session.h"
 #include "sonora/api/agent_control.h"
 #include "sonora/api/wire.h"
@@ -140,6 +141,15 @@ bool EngineControlServer::agent_run(const std::string& id, const std::string& ar
     }
     if (id == "app.save" || id == "app.save_as" || id == "app.save_copy_in") {
         return agent_save(id, argument, message);
+    }
+    // Interface-domain ids have no engine handler: the document is edited
+    // the way the interface would (agent_session_state.h).
+    if (is_agent_session_state_command(id)) {
+        std::string request;
+        if (!agent_session_state_request(id, argument, document_->current(), request, message)) {
+            return false;
+        }
+        return agent_handle(request, message);
     }
     api::CommandRequest c;
     c.command = id;

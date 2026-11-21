@@ -1,18 +1,26 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "ssp/1/automation.toggle_follows_edit.schema.json",
-  "title": "automation.toggle_follows_edit",
-  "description": "Automation Follows Edit: a region moved or cleared takes its automation along.",
-  "x-ssp-kind": "command",
-  "x-ssp-command": "automation.toggle_follows_edit",
+  "$id": "ssp/1/marker.remove.schema.json",
+  "title": "marker.remove",
+  "description": "Remove a marker.",
+  "x-ssp-kind": "write",
   "annotations": {
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": false,
     "openWorldHint": false
   },
+  "x-ssp-op": [
+    "RemoveMarker"
+  ],
   "type": "object",
   "properties": {
+    "marker": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A marker id the engine issued (mrk:5)."
+    },
     "reason": {
       "type": "string",
       "minLength": 1,
@@ -21,6 +29,7 @@
     }
   },
   "required": [
+    "marker",
     "reason"
   ],
   "additionalProperties": false

@@ -100,6 +100,7 @@ add_library(sonora_control STATIC
   src/agent_session_stage.cpp
   src/agent_files.cpp
   src/agent_commands.cpp
+  src/agent_session_state.cpp
   src/feature_extract.cpp
   src/space_measure.cpp
   src/server_client.cpp
@@ -702,6 +703,10 @@ add_test(NAME device_set_runtime COMMAND test_device_set_runtime)
 add_executable(test_agent_session tests/test_agent_session.cpp)
 target_link_libraries(test_agent_session PRIVATE sonora_control)
 add_test(NAME agent_session COMMAND test_agent_session)
+add_executable(test_agent_session_state tests/test_agent_session_state.cpp)
+target_link_libraries(test_agent_session_state PRIVATE sonora_control)
+target_include_directories(test_agent_session_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME agent_session_state COMMAND test_agent_session_state)
 add_executable(test_agent_files tests/test_agent_files.cpp)
 target_link_libraries(test_agent_files PRIVATE sonora_control)
 add_test(NAME agent_files COMMAND test_agent_files)
