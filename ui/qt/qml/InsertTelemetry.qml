@@ -153,6 +153,14 @@ Column {
             points: pts
         }
     }
+    // Input and output levels, on the strips' scale with M / L R labels.
+    PluginLevelMeters {
+        id: levelMeters
+        objectName: "pluginLevelMeters"
+        meters: telemetry.meters
+        values: telemetry.inserts !== null ? telemetry.inserts.panelMeterValues : ({})
+        visible: telemetry.anyValid && groups.length > 0
+    }
     Repeater {
         model: telemetry.meters
         MeterBar {
@@ -167,7 +175,8 @@ Column {
             valid: now.valid === true
             // The LFO's phase is the dot of the shape graph, not a bar; the
             // gain reduction of a transfer curve is its bar.
-            visible: telemetry.anyValid && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
+            visible: telemetry.anyValid && levelMeters.groupedIds.indexOf(modelData.id) < 0
+                     && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                      && !(telemetry.graphKind === "shape" && modelData.id === "phase")
             height: visible ? implicitHeight : 0
             fraction: now.valid === true ? now.fraction : 0

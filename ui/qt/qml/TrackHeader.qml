@@ -418,10 +418,15 @@ Rectangle {
             }
         }
     }
-    Meter {
-        objectName: "editMeter" + header.index
+    // Compact: one bar, no ticks, no label (the header is too short for them).
+    LevelMeter {
         source: owner.shell
         channel: header.index
+        channels: 1
+        barWidth: 6
+        showTicks: false
+        showLabels: false
+        leftName: "editMeter" + header.index
         anchors { right: parent.right; rightMargin: Theme.space2; top: parent.top; bottom: parent.bottom; margins: Theme.space1 }
         width: 6
     }

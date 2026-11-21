@@ -8,6 +8,7 @@
 #include "io_setup_model.h"
 #include "icon_item.h"
 #include "meter_item.h"
+#include "meter_scale_object.h"
 #include "mix_model.h"
 #include "notification_feed.h"
 #include "plugin_manager_model.h"
@@ -57,6 +58,10 @@ inline void register_types() {
     qmlRegisterType<TransportVarispeed>("Sonora", 1, 0, "TransportVarispeed");
     qmlRegisterType<NotificationFeed>("Sonora", 1, 0, "NotificationFeed");
     qmlRegisterType<StepSequencerModel>("Sonora", 1, 0, "StepSequencerModel");
+    qmlRegisterSingletonType<MeterScale>("Sonora", 1, 0, "MeterScale",
+                                         [](QQmlEngine*, QJSEngine*) -> QObject* {
+                                             return new MeterScale;
+                                         });
     qmlRegisterSingletonType<ThemeObject>("Sonora", 1, 0, "Theme",
                                           [](QQmlEngine*, QJSEngine*) -> QObject* {
                                               return new ThemeObject;

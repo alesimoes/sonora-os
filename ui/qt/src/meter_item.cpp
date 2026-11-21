@@ -2,6 +2,7 @@
 #include "meter_item.h"
 
 #include <QMouseEvent>
+#include <cmath>
 #include <QQuickWindow>
 #include <QSGGeometryNode>
 #include <QSGRendererInterface>
@@ -81,6 +82,33 @@ void MeterItem::attach() {
 void MeterItem::feed(float peak, float dt_s) {
     ballistics_.feed(peak, dt_s);
     update();
+}
+
+void MeterItem::feedDb(qreal db, qreal dt_s) {
+    level_db_ = db;
+    // dB back to the linear peak the ballistics take: one path for every meter.
+    feed(std::pow(10.0f, static_cast<float>(db) / 20.0f), static_cast<float>(dt_s));
+}
+
+void MeterItem::setLevelDb(qreal db) {
+    if (db == level_db_ && level_valid_) return;
+    level_db_ = db;
+    emit levelDbChanged();
+    if (level_valid_) feedDb(db, level_dt_);
+}
+
+void MeterItem::setLevelValid(bool v) {
+    if (v == level_valid_) return;
+    level_valid_ = v;
+    emit levelValidChanged();
+    if (v) feedDb(level_db_, level_dt_);
+    else setNoData();
+}
+
+void MeterItem::setLevelDt(qreal dt) {
+    if (dt == level_dt_) return;
+    level_dt_ = dt;
+    emit levelDtChanged();
 }
 
 void MeterItem::setSide(int s) {

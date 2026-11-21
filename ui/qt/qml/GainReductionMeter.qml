@@ -41,8 +41,8 @@ Item {
     Rectangle {
         x: 4; y: 6; width: 14; height: meter.wellH
         radius: 2
-        color: Theme.graphWell
-        border.color: Theme.graphBorder
+        color: Theme.meterWell
+        border.color: Theme.borderSubtle
         Rectangle {
             x: 1; y: 1; width: 12
             height: meter.valid ? Math.max(0, meter.yOf(meter.value) - 6 - (meter.blink ? 2 : 0) - 1) : 0
@@ -55,12 +55,14 @@ Item {
         Item {
             required property int modelData
             y: meter.yOf(modelData)
-            Rectangle { x: 18; width: 5; height: 1; color: Theme.graphAxisText }
+            Rectangle { x: 18; width: 5; height: 1; color: Theme.textTertiary }
             Text {
+                objectName: "grTick"
                 x: 26; y: -5
                 text: parent.modelData
-                color: Theme.graphAxisText
-                font { family: Theme.fontFamily; pixelSize: 9 }
+                color: Theme.textTertiary
+                // The level meters' tick font (LevelMeter.qml).
+                font { family: Theme.fontFamily; pixelSize: Theme.textOverline; features: { "tnum": 1 } }
             }
         }
     }
@@ -71,10 +73,11 @@ Item {
         color: Theme.graphText
     }
     Text {
+        objectName: "grLabel"
         x: 4; y: 6 + meter.wellH + 3
         text: "GR"
-        color: Theme.graphAxisText
-        font { family: Theme.fontFamily; pixelSize: 9 }
+        color: Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold }
     }
     MouseArea {
         anchors.fill: parent
