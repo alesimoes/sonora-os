@@ -61,7 +61,7 @@ exercised before hardware captures (plan G4) depend on it.
    `training/sonora_train/nam_io.py`; our reader accepts it unchanged.
 5. **Gates** (plan §7, ADR-0321 §7), all in `native_neural_selfcapture`
    (`plugins/native/tools/neural-render/tests`) and `training/tests`:
-   
+
    - export parity: PyTorch against the C++ kernel, max abs difference <= 1e-5
      (`training/tests/test_export.py`, `tools/train.sh test`; random networks of
      three shapes and the shipped file, generic and SIMD tables);
