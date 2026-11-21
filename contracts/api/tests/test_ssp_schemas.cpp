@@ -153,6 +153,8 @@ bool valid(const Value& s, const Value& v) {
     return true;
 }
 
+bool listed(const std::string& id, const char* const* begin, const char* const* end);
+
 void check_ops(const std::string& tool, const Value& schema) {
     const Value* ops = schema.find("x-ssp-op");
     const Value* kind = schema.find("x-ssp-kind");
@@ -174,7 +176,16 @@ void check_ops(const std::string& tool, const Value& schema) {
     if (ops == nullptr) return;
     for (const Value& op : ops->items()) {
         std::string why;
-        if (!check_agent_op(AgentProfile::Careful, op.text(), tool, why)) {
+        // An op Careful forbids (automation, markers, regions...) is staged
+        // by a Full-only tool: it must pass Full and fail Careful by name.
+        const bool full_only = listed(op.text(), std::begin(kAgentForbiddenOps),
+                                      std::end(kAgentForbiddenOps));
+        if (full_only) {
+            CHECK(!check_agent_op(AgentProfile::Careful, op.text(), tool, why));
+            CHECK(why.find("is not an ssp/1 operation") != std::string::npos);
+        }
+        if (!check_agent_op(full_only ? AgentProfile::Full : AgentProfile::Careful, op.text(),
+                            tool, why)) {
             std::fprintf(stderr, "%s: %s\n", tool.c_str(), why.c_str());
             ++failures;
         }
