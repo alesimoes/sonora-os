@@ -200,6 +200,7 @@ void AudioImporter::reset() {
     // A finished run nobody committed: its copies are not in the session.
     if (state() == State::Done) discard_files();
     items_.clear();
+    layout_ = {};
     state_.store(State::Idle, std::memory_order_release);
 }
 
@@ -245,13 +246,20 @@ bool AudioImporter::commit(const std::string& folder, std::string& why) {
     const Frames at = at_insertion_ ? insertion_ : 0;
     if (target_playlist_ != 0) return commit_onto_track(why);
     std::uint16_t next_input = 0;
+    std::size_t index = 0;
+    std::vector<Id> made;
+    const bool laid_out = layout_.names.size() == items_.size() || layout_.pans.size() == items_.size();
     for (const Item& it : items_) {
-        std::string name = it.stem;
+        std::string name = laid_out && index < layout_.names.size() ? layout_.names[index] : it.stem;
+        if (name.empty()) name = it.stem;
         for (int n = 2; has(names, name); ++n) name = it.stem + " " + std::to_string(n);
         names.push_back(name);
 
         AddTrack t;
         t.track = doc.reserve_id();
+        made.push_back(t.track);
+        if (laid_out && index < layout_.pans.size()) t.mix.pan = layout_.pans[index];
+        ++index;
         t.playlist = doc.reserve_id();
         t.name = name;
         t.playlist_name = name + ".01";
@@ -283,15 +291,24 @@ bool AudioImporter::commit(const std::string& folder, std::string& why) {
         members.push_back(std::move(src));
         members.push_back(std::move(p));
     }
+    if (!layout_.folder_name.empty() && !made.empty()) {
+        SetFolder f;
+        f.folder = doc.reserve_id();
+        f.name = layout_.folder_name;
+        f.members = made;
+        members.push_back(std::move(f));
+    }
     const std::size_t count = items_.size();
     const int first_new = static_cast<int>(s.edit->tracks.size());
     std::string problem;
-    if (!doc.submit(Compound{std::move(members), count == 1 ? "Import Audio" : "Import Audio Files"},
-                     problem)) {
+    const std::string label = !layout_.folder_name.empty() ? "Vocal Glue: harmony"
+                              : count == 1 ? "Import Audio" : "Import Audio Files";
+    if (!doc.submit(Compound{std::move(members), label}, problem)) {
         return refuse("the session refused the import: " + problem +
                       ". The copies were deleted.");
     }
     items_.clear();
+    layout_ = {};
     state_.store(State::Idle, std::memory_order_release);
     ctl_.select_track(first_new);
     return true;
