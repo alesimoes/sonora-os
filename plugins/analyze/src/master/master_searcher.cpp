@@ -353,4 +353,3 @@ bool CmaMasterSearcher::search(const MasterSearchRequest& request, MasterRendere
 }
 
 }  // namespace sonora::analyze::master
-
