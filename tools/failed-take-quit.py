@@ -127,7 +127,24 @@ def session_pids(sid):
     return pids
 
 
-def start_engine(engine, argv, slave, fsize):
+def private_env(work):
+    """The engine's environment with every per-user location under `work`.
+
+    Without it the engine reads the host user's saved capture device from the
+    real $HOME, which the fake backend does not offer, and the take never
+    starts: the result depended on whoever ran the test.
+    """
+    env = dict(os.environ)
+    paths = {"HOME": "home", "XDG_CONFIG_HOME": "config",
+             "XDG_DATA_HOME": "data", "XDG_RUNTIME_DIR": "run"}
+    for var, sub in paths.items():
+        d = os.path.join(work, "env", sub)
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        env[var] = d
+    return env
+
+
+def start_engine(engine, argv, slave, fsize, env=None):
     pid = os.fork()
     if pid != 0:
         return pid
@@ -147,7 +164,7 @@ def start_engine(engine, argv, slave, fsize):
             # killing the engine.
             signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
             resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
-        os.execv(engine, [engine] + argv)
+        os.execve(engine, [engine] + argv, env if env is not None else os.environ)
     finally:
         os._exit(127)
 
@@ -313,7 +330,7 @@ def run_one(args, mode, log_path):
                   "--backend", "fake", "--no-memlock", "--plugin-cache", "",
                   "--autosave-seconds", "0"]
         pid = start_engine(args.engine, common + ["--arm-all"], slave,
-                           args.fsize)
+                           args.fsize, private_env(work))
 
         def abandon(why):
             failures.append(why)
@@ -387,7 +404,8 @@ def run_one(args, mode, log_path):
 
             # The unit restarts the engine into the same folder.
             since = screen.mark()
-            again = start_engine(args.engine, common + ["--headless"], slave, 0)
+            again = start_engine(args.engine, common + ["--headless"], slave, 0,
+                                private_env(work))
             if not screen.wait_for(rb"engine listening on", since, 20):
                 failures.append("the folder did not open again")
             os.kill(again, signal.SIGTERM)

@@ -57,9 +57,11 @@ def run(engine, tracks, min_bytes, wait_seconds, logs):
     folder = os.path.join(work, "session")
     common = ["--dir", folder, "--tracks", str(tracks), "--backend", "fake",
               "--no-memlock", "--plugin-cache", "", "--autosave-seconds", "0"]
+    env = ftq.private_env(work)
     log1 = open(os.path.join(logs, "crash-recovery-first.log"), "wb")
     first = subprocess.Popen([engine] + common + ["--arm-all", "--record", "600"],
-                             stdin=subprocess.DEVNULL, stdout=log1, stderr=log1)
+                             stdin=subprocess.DEVNULL, stdout=log1, stderr=log1,
+                             env=env)
     try:
         deadline = time.monotonic() + wait_seconds
         sizes = {}
@@ -91,7 +93,7 @@ def run(engine, tracks, min_bytes, wait_seconds, logs):
     second_log = os.path.join(logs, "crash-recovery-second.log")
     with open(second_log, "wb") as out:
         second = subprocess.Popen([engine] + common + ["--headless"],
-                                  stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+                                  stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env)
         listening = False
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline and second.poll() is None:
