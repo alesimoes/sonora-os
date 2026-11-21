@@ -21,16 +21,23 @@ inline bool ShellModel::bounceSourceAvailable() const {
     return std::find(caps.begin(), caps.end(), api::kCapabilityBounceSource) != caps.end();
 }
 
+inline bool ShellModel::bounceRangeAvailable() const {
+    const auto& caps = engine_.info().capabilities;
+    return std::find(caps.begin(), caps.end(), api::kCapabilityBounceRange) != caps.end();
+}
+
 inline void ShellModel::startBounceFrom(bool real_time, const QString& file, int bits, int rate,
                                         const QString& dither, bool normalise, qreal target_lufs,
                                         const QString& name, int kbps, int vbr,
-                                        const QString& source, const QVariantList& ids, bool each) {
+                                        const QString& source, const QVariantList& ids, bool each,
+                                        qlonglong start, qlonglong end, qlonglong preroll) {
     holdBounceRefusal(QString());
     if (!bounceRunning()) bounce_is_stems_ = false;
     api::BounceOptions o = bounce_request(real_time, file, bits, rate, dither, kbps, vbr);
     o.normalise = normalise;
     o.target_lufs = static_cast<double>(target_lufs);
     o.name = name.trimmed().toStdString();
+    apply_bounce_range(o, start, end, preroll, bounceRangeAvailable());
     apply_bounce_source(o, source, ids, each);
     if (o.source.kind != api::BounceSourceKind::Main && !bounceSourceAvailable()) {
         holdBounceRefusal(QStringLiteral("This engine bounces the main mix only."));

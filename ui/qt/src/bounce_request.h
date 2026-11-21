@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QString>
+#include <QtGlobal>
 
 #include "sonora/api/bounce.h"
 
@@ -46,6 +47,17 @@ inline api::BounceOptions bounce_request(bool real_time, const QString& file, in
                : dither == QStringLiteral("shaped") ? api::BounceDither::Shaped
                                                     : api::BounceDither::Auto;
     return o;
+}
+
+// The RANGE block's words (ADR-0302). `start` and `end` are [start, end)
+// timeline frames (end 0: the last region); `preroll` goes only to an engine
+// that announced "mix.bounce.range", since an older one refuses the word by
+// name, and the window hides the warm-up row there.
+inline void apply_bounce_range(api::BounceOptions& o, qlonglong start, qlonglong end,
+                               qlonglong preroll, bool preroll_allowed) {
+    o.start = start > 0 ? static_cast<uint64_t>(start) : 0;
+    o.end = end > 0 ? static_cast<uint64_t>(end) : 0;
+    o.preroll = preroll_allowed && preroll > 0 ? static_cast<uint64_t>(preroll) : 0;
 }
 
 }  // namespace sonora::ui
