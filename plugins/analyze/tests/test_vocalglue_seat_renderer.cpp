@@ -48,7 +48,10 @@ void test_alignment() {
     }());
     const std::vector<std::pair<const char*, ProposalStep>> cases = {
         {"compressor", step("compressor", {{"threshold", -30.0}, {"ratio", 3.0}, {"makeup", 3.0}})},
-        {"deesser", step("deesser", {{"threshold", -40.0}, {"ratio", 4.0}})},
+        // Ratio 1: the bell is the identity (deesser.h), so what is measured is the
+        // renderer's alignment. A deep cut is a filter, and its group delay at
+        // the voice's low end (a fraction of a sample) tips the integer lag.
+        {"deesser", step("deesser", {{"threshold", -40.0}, {"ratio", 1.0}})},
         {"vocal_balance", step("vocal_balance", {{"depth", 40.0}})},
         {"saturator", step("saturator", {{"drive", 6.0}, {"mix", 40.0}, {"quality", 0.0}})},
     };

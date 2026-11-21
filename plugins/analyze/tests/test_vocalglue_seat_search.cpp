@@ -136,7 +136,7 @@ void case_sibilance() {
     vg::CmaSeatSearcher s;
     SeatSearchResult r;
     Prog prog;
-    if (!search(s, vocal, bed, budget(60, 120), r, prog, "sibilance")) return;
+    if (!search(s, vocal, bed, budget(90, 120), r, prog, "sibilance")) return;
     show("sibilance", r);
     check(r.before.sibilance_db.valid && r.before.sibilance_db.value > 6.0, "a hot burst starts over the 6 dB ceiling");
     check(r.after.sibilance_db.valid && r.after.sibilance_db.value <= 6.0, "after: 5-10 kHz peak over median at most 6 dB");
@@ -150,7 +150,10 @@ void case_sibilance() {
 Buf dipped(std::uint64_t seed, double dip_db) { return bell(voice(base_voice(seed)), 3000.0, dip_db, 1.2); }
 
 void case_tonal() {
-    const Buf vocal = dipped(55, -5.0);
+    // -10 dB: a Q 1.2 bell spreads over a few of the 21 third-octave bands, so its
+    // RMS is about 0.28 of its depth (measured: -5 dB read 1.42, under the 2 dB
+    // tolerance, so there was nothing to correct).
+    const Buf vocal = dipped(55, -10.0);
     const Buf bed = bed_for_level(vocal, music_bed(samples(), 56, 800.0), 2.0);
     vg::CmaSeatSearcher s;
     SeatSearchResult r;
@@ -160,7 +163,7 @@ void case_tonal() {
     check(r.before.tonal_rms_db.valid && r.before.tonal_rms_db.value > 2.0, "the dip starts over the 2 dB tolerance: " + std::to_string(r.before.tonal_rms_db.value));
     check(r.after.tonal_rms_db.valid && r.after.tonal_rms_db.value <= 2.0, "after: tone within 2 dB RMS of the curve: " + std::to_string(r.after.tonal_rms_db.value));
     const vg::SeatPoint& p = s.best_point();
-    std::printf("    presence bell %.0f Hz %+.1f dB (planted: 3000 Hz, -5 dB, so +5 dB undoes it)\n", p[vg::kDimPresFreq], p[vg::kDimPresGain]);
+    std::printf("    presence bell %.0f Hz %+.1f dB (planted: 3000 Hz, -10 dB)\n", p[vg::kDimPresFreq], p[vg::kDimPresGain]);
     check(p[vg::kDimPresGain] > 2.0, "the presence bell lifts what the dip took");
 }
 

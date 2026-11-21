@@ -31,7 +31,7 @@ void check(bool ok, const std::string& what) {
 
 struct Session {
     History h;
-    Id vox = 0, gtr = 0, keys = 0, bus = 0;
+    Id vox = 0, gtr = 0, keys = 0, bed = 0, bus = 0;
     Session() : h(make()) {}
 
     static Snapshot make() {
@@ -44,7 +44,9 @@ struct Session {
         op.track = h.current().next_id;
         op.playlist = op.track + 1;
         op.name = name;
-        op.playlist_name = name;
+        op.playlist_name = std::string(name) + ".01";
+        op.channels = 1;
+        op.mix.input.push_back(0);
         std::string err;
         check(h.apply(Operation{op}, err), std::string("add track ") + name + ": " + err);
         return op.track;
@@ -53,6 +55,7 @@ struct Session {
         vox = add_track("Vox");
         gtr = add_track("Gtr");
         keys = add_track("Keys");
+        bed = add_track("Bed");
         AddBus b;
         b.bus = h.current().next_id;
         b.name = "Instruments";
@@ -66,7 +69,7 @@ SeatReport make_report(const Session& s, bool with_ducking = true) {
     vg::SeatSpaceOptions o;
     o.cut_tracks = 2;
     o.ducking = with_ducking;
-    o.duck_bus = "Instruments";
+    o.duck_bus = "Bed";  // a track: the model keys a track's insert, not a bus's (ADR-0058)
     o.vocal_rms_db = -20.0;
     o.bed_rms_db = -22.0;
     const vg::SeatSpace space(o);
@@ -148,9 +151,9 @@ void test_apply_is_one_undo() {
         check(g && g->inserts.size() == 1 && g->inserts[0].plugin.id == "urn:sonora:native:eq", "a bed track holds one eq cut");
         if (g && !g->inserts.empty()) check(param_of(after, g->inserts[0].id, "bell1_gain") < 0.0f, "the cut is a cut");
     }
-    const Bus* ins = bus_of(after, s.bus);
+    const TrackEdit* ins = track(after, s.bed);
     check(ins && ins->inserts.size() == 1 && ins->inserts[0].plugin.id == "urn:sonora:native:compressor",
-          "the compressor sits on the named bus");
+          "the compressor sits on the named bed track");
     if (ins && !ins->inserts.empty()) {
         const Bus* key = bus_of(after, ins->inserts[0].key_bus);
         check(key && key->name == "Vox Key", "it is keyed by the vocal's key aux");
@@ -244,6 +247,21 @@ void test_refusals() {
     bool said = false;
     for (const auto& n : plan.notes) said = said || n.subject.find("424242") != std::string::npos;
     check(said, "the missing track is named in the plan's notes");
+
+    // Ducking aimed at an aux bus: the model cannot key a bus's insert (ADR-0058),
+    // so it is said and not placed, never an unkeyed compressor on the bus.
+    r = make_report(s);
+    for (auto& st : r.proposal.chain.steps)
+        if (st.target_id == "Bed") st.target_id = "Instruments";
+    VocalGluePlanner p3(r);
+    check(p3.propose(s.h.current(), plan, err), "propose with a bus target: " + err);
+    bool said_bus = false;
+    for (const auto& n : plan.notes) said_bus = said_bus || n.text.find("aux bus") != std::string::npos;
+    check(said_bus, "a bus as the ducking target is refused in the notes");
+    PlanReceipt r3;
+    check(accept_plan(s.h, plan, Selection::all(plan), r3, err), "the rest of the plan applies: " + err);
+    const Bus* ib = bus_of(s.h.current(), s.bus);
+    check(ib && ib->inserts.empty(), "no compressor was put on the bus");
 }
 
 }  // namespace

@@ -13,6 +13,10 @@ constexpr double kPartialExponent = 0.2;  // loudness ~ power^0.2 (Stevens, as i
 constexpr double kMaskingCapDb = 30.0;
 constexpr double kPowerFloor = 1e-24;
 constexpr std::size_t kMinSibilantFrames = 6;
+// A frame is sibilant when 5-10 kHz holds a tenth of its power (the share is
+// of the whole band to Nyquist, so a high-passed burst at 48 kHz reads about
+// 0.2; vowels and plain voiced frames read 0.01-0.03: measured).
+constexpr float kSibilantShare = 0.1f;
 
 double db10(double power) { return 10.0 * std::log10(std::max(power, 1e-30)); }
 
@@ -119,7 +123,7 @@ bool SeatMeter::prepare(double rate, const std::vector<float>& raw_vocal, const 
         voiced_[f] = 1;
         ++voiced_count_;
         ms += rms[f] * rms[f];
-        if (raw.hf[f] >= 0.3f * raw.total[f]) {
+        if (raw.hf[f] >= kSibilantShare * raw.total[f]) {
             sibilant_[f] = 1;
             ++sibilant_count_;
         }
@@ -143,6 +147,39 @@ void SeatMeter::loudness(const std::vector<float>& x, std::vector<double>& st, s
         st[j] = meter_.short_term_lufs();
         mom[j] = meter_.momentary_lufs();
     }
+}
+
+// Per band: the long-term level against the target, the mean of the difference
+// removed (level is not tone), the floor 60 dB under the loudest band.
+void SeatMeter::deviation_of(const std::array<double, kThirdBands>& mean, std::size_t used,
+                             std::array<double, kThirdBands>& dev) const {
+    double top = -1e9;
+    for (int b = 0; b < kThirdBands; ++b) {
+        dev[std::size_t(b)] = db10(mean[std::size_t(b)] / double(used));
+        top = std::max(top, dev[std::size_t(b)]);
+    }
+    double m = 0.0;
+    for (int b = 0; b < kThirdBands; ++b) {
+        dev[std::size_t(b)] = std::max(dev[std::size_t(b)], top - 60.0) - target_.third_db[std::size_t(b)];
+        m += dev[std::size_t(b)];
+    }
+    m /= kThirdBands;
+    for (int b = 0; b < kThirdBands; ++b) dev[std::size_t(b)] -= m;
+}
+
+bool SeatMeter::tonal_deviation(const std::vector<float>& vocal, std::array<double, kThirdBands>& dev) {
+    if (vocal.size() != n_samples_) return false;
+    analyzer_.analyze(vocal, vocal_bands_);
+    std::array<double, kThirdBands> mean{};
+    std::size_t used = 0;
+    for (std::size_t i = 0; i < frames_; ++i) {
+        if (!voiced_[i]) continue;
+        ++used;
+        for (int b = 0; b < kThirdBands; ++b) mean[std::size_t(b)] += vocal_bands_.third[i * kThirdBands + std::size_t(b)];
+    }
+    if (used < 4) return false;
+    deviation_of(mean, used, dev);
+    return true;
 }
 
 bool SeatMeter::measure(const SeatSignals& s, VocalSeatFeatures& out, std::string& error) {
@@ -232,20 +269,10 @@ bool SeatMeter::measure(const SeatSignals& s, VocalSeatFeatures& out, std::strin
         }
         if (cells > 0) f.masking_loss_db = {loss / double(cells), true};
         if (used >= 4) {
-            double top = -1e9;
-            std::array<double, kThirdBands> level{};
-            for (int b = 0; b < kThirdBands; ++b) {
-                level[std::size_t(b)] = db10(mean[std::size_t(b)] / double(used));
-                top = std::max(top, level[std::size_t(b)]);
-            }
-            double m = 0.0;
-            for (int b = 0; b < kThirdBands; ++b) {
-                level[std::size_t(b)] = std::max(level[std::size_t(b)], top - 60.0) - target_.third_db[std::size_t(b)];
-                m += level[std::size_t(b)];
-            }
-            m /= kThirdBands;
+            std::array<double, kThirdBands> dev{};
+            deviation_of(mean, used, dev);
             double sq = 0.0;
-            for (int b = 0; b < kThirdBands; ++b) sq += (level[std::size_t(b)] - m) * (level[std::size_t(b)] - m);
+            for (int b = 0; b < kThirdBands; ++b) sq += dev[std::size_t(b)] * dev[std::size_t(b)];
             f.tonal_rms_db = {std::sqrt(sq / kThirdBands), true};
         }
     }

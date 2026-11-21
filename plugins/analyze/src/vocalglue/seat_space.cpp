@@ -113,11 +113,11 @@ std::vector<ProposalStep> SeatSpace::vocal_steps(const SeatPoint& v) const {
         ProposalStep d;
         d.plugin_id = "deesser";
         d.params = {pv("mode", 0.0),
-                    pv("frequency", 6500.0),
-                    pv("q", 1.4),
+                    pv("frequency", 7000.0),
+                    pv("q", 1.0),
                     pv("threshold", round3(clampd(o_.vocal_rms_db + v[kDimDeessThr], -60.0, 0.0))),
-                    pv("ratio", 4.0),
-                    pv("range", 12.0)};
+                    pv("ratio", 8.0),
+                    pv("range", 18.0)};
         steps.push_back(d);
     }
 

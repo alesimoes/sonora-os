@@ -85,11 +85,18 @@ public:
 
     bool measure(const SeatSignals& s, VocalSeatFeatures& out, std::string& error);
 
+    // The vocal's long-term level against the target in each third-octave band,
+    // dB, the mean removed: what a tonal bell would have to undo. False when the
+    // vocal is not the length the meter was prepared on.
+    bool tonal_deviation(const std::vector<float>& vocal, std::array<double, kThirdBands>& dev);
+
     double voiced_rms_db() const { return voiced_rms_db_; }
     std::size_t voiced_frames() const { return voiced_count_; }
     std::size_t sibilant_frames() const { return sibilant_count_; }
 
 private:
+    void deviation_of(const std::array<double, kThirdBands>& mean, std::size_t used,
+                      std::array<double, kThirdBands>& dev) const;
     void loudness(const std::vector<float>& x, std::vector<double>& short_term, std::vector<double>& momentary);
 
     double rate_ = 48000.0;

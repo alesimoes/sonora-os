@@ -9,7 +9,7 @@
 namespace sonora::analyze::vocalglue {
 namespace {
 
-constexpr double kImpulseSeconds = 3.5;  // a decay of at most 1.2 s, its pre-delay and the noise floor to fit against
+constexpr double kImpulseSeconds = 2.5;  // a decay of at most 1.2 s (T20 needs its first 0.5 s), its pre-delay and a floor to fit against
 
 std::vector<float> slice_of(const std::vector<float>& x, std::size_t from, std::size_t n) {
     return std::vector<float>(x.begin() + static_cast<std::ptrdiff_t>(from), x.begin() + static_cast<std::ptrdiff_t>(from + n));

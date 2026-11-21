@@ -239,9 +239,16 @@ void add_cuts(Builder& b, const std::vector<BedCut>& cuts) {
 }
 
 void add_ducking(Builder& b, const TrackEdit& vocal, Slots& send_slots, const ProposalStep& s) {
-    const Bus* target = find_bus(b.at, s.target_id);
+    // The model keys an insert only on a track's chain (SetInsertKey, ADR-0058:
+    // locate_track), never on an aux bus's. A named bus is therefore refused
+    // with its reason, not placed unkeyed (an unkeyed compressor would be a
+    // plain compressor on the bed, which is not what was measured).
+    const TrackEdit* target = find_track(b.at, s.target_id);
     if (!target) {
-        b.note("Light ducking", "no aux bus '" + s.target_id + "' in the session: not placed");
+        if (find_bus(b.at, s.target_id))
+            b.note("Light ducking", "'" + s.target_id + "' is an aux bus: a side-chain key goes on a track's insert chain only (ADR-0058), not placed. Name the bed track to duck");
+        else
+            b.note("Light ducking", "no track '" + s.target_id + "' in the session: not placed");
         return;
     }
     AddBus key;

@@ -114,22 +114,36 @@ What the contract left open, decided where it is implemented
   10 dB of vocal over bed in the band, to be retuned by listening); tonal =
   RMS of the 21 third-octave band differences from a built-in vocal curve (a
   reference replaces it, through the HPSS harmonic stem); sibilance = P98 over
-  median of the 5-10 kHz power on the raw vocal's sibilant frames; D/R and
+  median of the 5-10 kHz power on the raw vocal's sibilant frames (a frame is
+  sibilant when 5-10 kHz holds a tenth of its power: bursts read 0.2, voiced
+  frames 0.01-0.03, measured); D/R and
   ducking on voiced frames; RT60 by Schroeder integration of the reverb's own
   impulse response. Voiced and sibilant frames come from the raw vocal, once.
 - **Search.** CMA-ES (tonematch's) over 17-21 values: make-up (the level),
   HPF, two bells, an air shelf, de-esser, compressor, saturator drive,
   `vocal_balance` depth, the two sends' levels and shapes, the cut frequency and
-  up to three cut gains, the ducking threshold when asked. The seed's level is
-  calibrated first. It runs on the densest 12 s; `before` and `after` are the
-  whole region's. The cost weighs the level 3x and ducking 4x. A chain step
+  up to three cut gains, the ducking threshold when asked. Two direct seeds
+  come first: the presence bell on the band the long-term spectrum is furthest
+  from the target in (0.8 of the deviation), then the level calibrated on it,
+  and, when sibilance is over its ceiling, an eight-point sweep of the de-esser's
+  threshold; a quick budget of 40-70 evaluations is not spent finding what one
+  measurement says.
+  It runs on the densest 8 s (12 s put 300 evaluations at 180-215 s of CPU, over the time test's 150 s ceiling); `before` and `after` are the
+  whole region's. The cost weighs the level 3x, ducking 4x and sibilance 2x. A chain step
   that changes nothing is left out. The renderer is tonematch's
   `NativeChainRenderer`, generalised to `compressor deesser vocal_balance
   reverb delay` and to a side-chain key (ducking).
 - **Apply.** `VocalGluePlanner` (`vocal_glue_planner.h`) turns a report into a
   plan: inserts after the track's own, an aux bus + its insert + the vocal's
   send per send, one `eq` per cut, and for ducking a key aux, the vocal's
-  unity send, the compressor on the named bus and `SetInsertKey`. One plan, one
+  unity send, the compressor on the named track and `SetInsertKey`.
+  **Ducking target is a track (found in PR-B).** The merged model keys an
+  insert only on a track's chain (`SetInsertKey` locates a track, ADR-0058),
+  never on an aux bus's. `--duck-bus BUS` therefore takes the name or id of
+  the bed track to duck; naming an aux bus is said in the plan's notes and
+  nothing is placed (an unkeyed compressor on the bus would be another
+  processor than the one measured). Keying a bus's insert is an amendment to
+  ADR-0058, asked of its owner (follow-up in the PR). One plan, one
   undo; each block a step, a send needs its aux. A previous Vocal Glue insert
   (name tag) is replaced.
 - **A/B.** `--ab-dir D` writes the current and the proposed mixes (mono, the

@@ -2,6 +2,7 @@
 #include "seat_searcher.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -24,6 +25,7 @@ struct Candidate {
 double weight_of(const std::string& name) {
     if (name == "vocal_to_bed_lu") return 3.0;
     if (name == "ducking_db") return 4.0;
+    if (name == "sibilance_db") return 2.0;  // a harshness ceiling: it is the first thing a listener hears
     return 1.0;
 }
 
@@ -82,6 +84,7 @@ public:
         return meter_.measure(s, f, error);
     }
 
+    bool tonal_deviation(std::array<double, kThirdBands>& dev) { return meter_.tonal_deviation(vocal_, dev); }
     const SeatMeter& meter() const { return meter_; }
     const std::vector<float>& bed_sum() const { return bed_sum_; }
     SeatEvaluator& evaluator() { return eval_; }
@@ -112,6 +115,31 @@ bool calibrate_level(Judge& j, SeatPoint& seed, const VocalSeatTolerances& tol, 
         if (std::fabs(delta) < 0.25) break;
     }
     return true;
+}
+
+// The presence bell on the band the long-term spectrum is furthest from the
+// target in, when that band is in the bell's range and over 1 dB off: one
+// measurement says what 22 dimensions of CMA-ES would take a quick budget to
+// find. 0.8 of the deviation, so the search refines rather than undoes.
+void seed_tone(Judge& j, SeatPoint& seed) {
+    std::array<double, kThirdBands> dev{};
+    if (!j.tonal_deviation(dev)) return;
+    int pick = -1;
+    for (int b = 0; b < kThirdBands; ++b) {
+        const double hz = BandAnalyzer::third_centre_hz(b);
+        if (hz < SeatSpace::lo(kDimPresFreq) || hz > SeatSpace::hi(kDimPresFreq)) continue;
+        const double d = std::fabs(dev[std::size_t(b)]);
+        if (d > 1.0 && (pick < 0 || d > std::fabs(dev[std::size_t(pick)]))) pick = b;
+    }
+    if (pick < 0) return;
+    seed[kDimPresFreq] = BandAnalyzer::third_centre_hz(pick);
+    seed[kDimPresGain] = std::min(SeatSpace::hi(kDimPresGain), std::max(SeatSpace::lo(kDimPresGain), -0.8 * dev[std::size_t(pick)]));
+}
+
+bool over_tolerance(const std::vector<FeatureResidual>& r, const char* value) {
+    for (const auto& x : r)
+        if (x.value == value) return x.distance > 0.0;
+    return false;
 }
 
 }  // namespace
@@ -180,6 +208,9 @@ bool CmaSeatSearcher::search(const SeatSearchRequest& request, SearchProgress& p
 
     int evals = 0;
     SeatPoint seed = space.seed();
+    // The tone seed goes in before the level is calibrated: a presence lift is
+    // louder, and the calibration absorbs it.
+    seed_tone(part, seed);
     if (!calibrate_level(part, seed, request.tolerances, 2, evals, error)) return false;
 
     Candidate best;
@@ -192,6 +223,29 @@ bool CmaSeatSearcher::search(const SeatSearchRequest& request, SearchProgress& p
         Candidate c;
         if (!part.judge(seed, c, error)) return false;
         take(c);
+        // Sibilance is one dimension's job (the de-esser's threshold): a short
+        // sweep from firm to gentle finds where it turns green, which a 22-D
+        // random search finds only by luck in a quick budget. The threshold is
+        // re the voice's whole-band RMS and the detector hears one band, so a
+        // burst sits far below it.
+        if (over_tolerance(c.residuals, "sibilance_db")) {
+            const double thresholds[] = {-30.0, -24.0, -20.0, -16.0, -13.0, -10.0, -7.0, -4.0};
+            SeatPoint best_pt = seed;
+            double best_cost = c.cost;
+            for (double thr : thresholds) {
+                if (evals >= budget) break;
+                SeatPoint pt = seed;
+                pt[kDimDeessThr] = thr;
+                Candidate t;
+                if (!part.judge(pt, t, error)) return false;
+                take(t);
+                if (t.cost < best_cost) {
+                    best_cost = t.cost;
+                    best_pt = pt;
+                }
+            }
+            seed = best_pt;
+        }
     }
 
     tonematch::CmaEs es(space.encode(seed), 0.2, kSearchPopulation, request.rng_seed);

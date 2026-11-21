@@ -8,7 +8,7 @@
 // - The start is the seed chain with its level calibrated: loudness is nearly
 //   linear in gain, so two corrections of the make-up reach the target level
 //   before the search spends an evaluation on it.
-// - The search runs on an excerpt (the densest 12 s of the region); the
+// - The search runs on an excerpt (the densest 8 s of the region); the
 //   report's `before` and `after` are the whole region's, measured once each.
 // - The cost is the sum of weight * distance / tolerance over the judged
 //   features (the level counts three times: it is the one the plan calls the
@@ -29,7 +29,8 @@
 
 namespace sonora::analyze::vocalglue {
 
-constexpr double kSeatExcerptSeconds = 12.0;
+// 8 s: 12 s put 300 evaluations at 180-215 s of CPU, over the 150 s ceiling (measured).
+constexpr double kSeatExcerptSeconds = 8.0;
 constexpr double kSeatConvergedShare = 0.5;  // every judged feature within half its tolerance
 constexpr double kSeatSeedPull = 0.03;
 

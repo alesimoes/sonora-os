@@ -82,7 +82,7 @@ int main() {
     const Buf bed = scaled(music_bed(vocal.size(), 72), lufs(vocal) - 3.0 - lufs(music_bed(vocal.size(), 72)));
     const int budget = quick() ? kSeatSearchBudgetQuick : kBudgetFull;
 
-    // One evaluation of the all-stages-on chain on the 12 s excerpt the search uses.
+    // One evaluation of the all-stages-on chain on the excerpt the search uses.
     const std::size_t ex = static_cast<std::size_t>(vg::kSeatExcerptSeconds * kRate);
     const Buf cut_vocal(vocal.begin(), vocal.begin() + static_cast<std::ptrdiff_t>(ex));
     vg::BedSet cut_bed;
