@@ -179,7 +179,12 @@
     "ctrl+b": "edit.clear",
     "delete": {
       "command": "edit.clear",
-      "comment": "Delete does Edit > Clear, as Ctrl+B does (Shortcuts Guide, Edit menu). It was missing, so Delete after a Separate did nothing. Backspace is left alone on purpose (owner, 2026-11-20)."
+      "comment": "Delete does Edit > Clear, as Ctrl+B does (Shortcuts Guide, Edit menu). It was missing, so Delete after a Separate did nothing. Backspace is not Delete here: it plays (see backspace)."
+    },
+    "backspace": {
+      "command": "transport.toggle_play",
+      "origin": "sonora",
+      "comment": "Backspace plays, like Space (owner, 2026-11-20). Pro Tools has no Backspace key in the Shortcuts Guide (Delete is Delete, bound above); this is the owner's own binding."
     },
     "ctrl+f": "edit.fades",
     "ctrl+alt+w": {
