@@ -213,6 +213,10 @@ bool parse_take_description(const std::string& description, TakeDescription& out
     return true;
 }
 
+Session::Session(SessionConfig cfg, ChainRunner* chains) : Session(std::move(cfg)) {
+    chains_.store(chains, std::memory_order_release);
+}
+
 Session::Session(SessionConfig cfg)
     : cfg_(std::move(cfg)),
       folder_(std::make_shared<const std::string>(cfg_.dir)),
@@ -1328,7 +1332,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     runner_ = nullptr;
     skip_runner_ = nullptr;
     if (plan_valid_ && plan->last_insert_node != kNoNode && nframes > 0) {
-        InsertChainRunner* const r = chains_.load(std::memory_order_acquire);
+        ChainRunner* const r = chains_.load(std::memory_order_acquire);
         skip_runner_ = r;
         // A runner with a fixed block runs only callbacks of that size
         // (contracts/plugin: every block is block_frames); in any other
