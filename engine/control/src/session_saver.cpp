@@ -12,6 +12,7 @@ SessionSaver::SessionSaver(Checkpoints checkpoints, Ready ready, std::chrono::mi
       ready_(std::move(ready)),
       poll_(poll),
       folder_(sync_directory),
+      rotation_(sync_directory),
       backups_(backups) {
     folder_.set_backups(backups);
 }
@@ -37,6 +38,11 @@ void SessionSaver::stop() {
 void SessionSaver::set_backups(std::size_t backups) {
     std::lock_guard<std::mutex> lock(mutex_);
     backups_ = backups;
+}
+
+void SessionSaver::set_autosave_keep(std::size_t keep) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    autosave_keep_ = keep;
 }
 
 void SessionSaver::set_take_open(bool open) {
@@ -114,6 +120,15 @@ void SessionSaver::clean(Done& out) {
     if (!caution.empty()) out.notice = caution;
 }
 
+void SessionSaver::rotate_autosave(const std::string& session_file, bool take_open, std::string& caution) {
+    const std::size_t before = rotation_.copies_written();
+    std::string said;
+    rotation_.after_autosave(folder_, session_files::autosave_file_of(session_file), take_open, said);
+    if (rotation_.copies_written() != before) autosave_copies_.fetch_add(1, std::memory_order_acq_rel);
+    // A copy that failed is a caution of an autosave already written.
+    if (!said.empty()) caution = caution.empty() ? said : caution + "; " + said;
+}
+
 void SessionSaver::run() {
     std::unique_lock<std::mutex> lock(mutex_);
     for (;;) {
@@ -125,6 +140,7 @@ void SessionSaver::run() {
             jobs_.pop_front();
             busy_ = true;
             folder_.set_backups(backups_);
+            rotation_.set_keep(autosave_keep_);
             Done d;
             d.kind = job.kind;
             d.client = job.client;
@@ -159,10 +175,12 @@ void SessionSaver::run() {
                                            why, caution, &d.report);
                     break;
                 case Kind::Autosave:
+                    if (!job.adopt.empty()) folder_.adopt_autosave(job.file, job.adopt);
                     d.ok = folder_.autosave(job.file, job.document, "sonora-engine", job.state_source, why,
                                             caution);
                     if (d.ok) autosaves_.fetch_add(1, std::memory_order_acq_rel);
                     d.set_aside = folder_.set_aside();
+                    if (d.ok) rotate_autosave(job.file, defer_clean, caution);
                     break;
                 default:
                     d.ok = folder_.save(job.file, job.bytes, job.document, why, caution, job.state_source);

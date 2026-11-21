@@ -40,6 +40,7 @@ void EngineControlServer::handle_settings(ClientId from, const std::string& byte
         r.reason = "this engine was started without a preferences file; nothing changed";
         r.settings.autosave_interval_s = static_cast<uint32_t>(opts_.autosave_period_ms / 1000);
         r.settings.backup_count = static_cast<uint32_t>(opts_.backups);
+        r.settings.autosave_keep = static_cast<uint32_t>(opts_.autosave_keep);
         r.settings.automatch_ms = session_.config().touch_return_ms;
         r.settings.record_folder = opts_.record_folder;
     } else {
@@ -54,6 +55,8 @@ void EngineControlServer::handle_settings(ClientId from, const std::string& byte
         }
         opts_.backups = r.settings.backup_count;
         saver_->set_backups(opts_.backups);
+        opts_.autosave_keep = r.settings.autosave_keep;
+        saver_->set_autosave_keep(opts_.autosave_keep);
         // The next new session's folder is made there; the open one stays.
         // The store says when the held folder is not the one in use: still
         // unusable since start-up, or overridden by --sessions for the run

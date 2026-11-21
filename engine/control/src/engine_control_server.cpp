@@ -13,6 +13,7 @@
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/audio_device.h"
+#include "sonora/api/autosave_restore.h"
 #include "sonora/api/engine_rate.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
@@ -426,6 +427,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                                             },
                                             std::chrono::milliseconds(2), opts_.save_sync_directory,
                                             opts_.backups);
+    saver_->set_autosave_keep(opts_.autosave_keep);
     // Read as the take starts, which with the residency gate is in pump(),
     // on this thread: the range then is the one the operator last set.
     install_session_commands(registry_, session_, take_, quit_, opts_.may_record,
@@ -1596,9 +1598,12 @@ bool copy_template_state(const std::string& from, const std::string& to, std::st
 bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::string& why,
                                std::vector<std::string>& notices, bool& entered) {
     entered = false;
+    const bool discarding = std::exchange(discard_pending_, false);
+    restored_at_ms_ = 0;
     std::string file;
     std::string_view bytes;
-    if (!api::wire::decode_load(m.op, file, bytes, why)) return false;
+    api::LoadOptions load_options;
+    if (!api::wire::decode_load(m.op, file, bytes, load_options, why)) return false;
     // A template (protocol 54, ADR-0030): its folder is only read; the
     // session lives in a fresh Untitled folder, so nothing recorded, autosaved
     // or half-saved can land beside the template.
@@ -1698,7 +1703,9 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     // Refused, the old session kept, when the new one's Snapshot could not
     // be sent (Document::load); only the chunk table is left for the worker.
     model::Document next(*document_);
-    if (!next.load(bytes, session_.config().sample_rate, why, parts, api::wire::kMaxModelBytes)) {
+    // ADR-0303: the autosave's document when it is newer; the file's otherwise.
+    restoring_ = load_options.restore_autosave && !opened_file.empty() && load_restoring(next, opened_file);
+    if (!restoring_ && !next.load(bytes, session_.config().sample_rate, why, parts, api::wire::kMaxModelBytes)) {
         return false;
     }
     if (new_folder) {
@@ -1748,6 +1755,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     covered_revision_ = document_->current().revision;
     next_autosave_ms_ = steady_ms_now() + opts_.autosave_period_ms;
     autosave_soon_ = false;
+    finish_restoring_load(discarding);
     return true;
 }
 
@@ -2465,6 +2473,8 @@ void EngineControlServer::stop() {
     }
     jobs_wake_.notify_all();
     if (encoder_.joinable()) encoder_.join();
+    // The control thread is joined: its edits go to the autosave last.
+    final_autosave();
     // A save already handed over is finished, never dropped half-way; its
     // reply has nobody to go to.
     saver_->stop();
@@ -2721,6 +2731,8 @@ void EngineControlServer::take(Inbound& in) {
             forget(in.client);
             clients_.erase(in.client);
             client_count_.store(clients_.size(), std::memory_order_release);
+            // The last interface gone: its edits reach the autosave now, not a period later.
+            if (clients_.empty() && opts_.final_autosave) autosave_soon_ = true;
             return;
         case Inbound::Kind::Frame: frame(in.client, std::move(in.bytes)); return;
     }
@@ -2790,11 +2802,12 @@ void EngineControlServer::run() {
 }
 
 void EngineControlServer::reply(ClientId to, uint64_t seq, DispatchResult result,
-                                const std::string& message) {
+                                const std::string& message, uint64_t restored_at_ms) {
     api::CommandReply r;
     r.seq = seq;
     r.result = result;
     r.message = message;
+    r.restored_from_autosave_at = restored_at_ms;
     std::string bytes;
     api::wire::encode(r, bytes);
     send_to(to, bytes);
@@ -3032,6 +3045,13 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             refuse(from, "a model request that does not decode: " + error);
             return;
         }
+        if (m.action == api::ModelAction::DiscardAutosave) {
+            std::string refused;
+            if (!discard_as_load(m, refused)) {
+                reply(from, m.seq, DispatchResult::Failed, refused);
+                return;
+            }
+        }
         model::ReplicationUpdate u;
         std::string why;
         bool ok = false;
@@ -3151,12 +3171,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 if (!save_as(from, m, why)) reply(from, m.seq, DispatchResult::Failed, why);
                 return;
             case api::ModelAction::DiscardAutosave:
-                // ADR-0303's engine slice (session_restore.*) carries it out.
-                reply(from, m.seq, DispatchResult::NotImplemented,
-                      "this engine cannot revert to the saved file yet");
-                return;
+                // Turned into a Load of the saved file above.
+                break;
         }
-        reply(from, m.seq, ok ? DispatchResult::Ok : refusal, ok ? "" : why);
+        reply(from, m.seq, ok ? DispatchResult::Ok : refusal, ok ? "" : why,
+              ok && m.action == api::ModelAction::Load ? restored_at_ms_ : 0);
         if (ok) {
             if (m.action == api::ModelAction::Load) {
                 ++session_generation_;
@@ -3430,6 +3449,8 @@ void EngineControlServer::autosave_when_due() {
     job.file = file;
     job.document = document_->current();
     job.state_source = active.string();
+    job.adopt = std::move(adopt_autosave_);
+    adopt_autosave_.clear();
     autosave_in_flight_ = true;
     autosave_soon_ = false;
     autosave_prior_revision_ = covered_revision_;

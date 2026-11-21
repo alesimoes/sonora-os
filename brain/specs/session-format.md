@@ -764,6 +764,20 @@ default 5, 0 to 100) is how many rotated autosave copies
 `<name>.autosave.<yyyymmdd-hhmmss>.sonora` the folder keeps besides the plain
 newest one. A Load without the prefix behaves as before.
 
+*As built (ADR-0303 engine slice):* "newer" is the autosave's
+`save_generation` above the file's on disk; an autosave that does not load
+(a newer format, a MIDI sequence the bare file names) opens the file
+instead, reply 0. The restored bytes are the saver's own from then on, so
+the next autosave replaces them rather than keeping them as an earlier
+run's. A rotated copy is written after an autosave lands, only for new
+bytes, at most one per 5 minutes per file and none while a take is open,
+then the copies past `autosave_keep` are pruned (the Save backups'
+`<name>.<stamp>.sonora` series is a different stem and never touched).
+`DiscardAutosave` reads the saved file from disk and loads it as a Load
+does; refused with no saved file or during a take. As the server stops
+(clean exit), and when the last interface detaches, edits no autosave holds
+yet are autosaved at once, so the next launch restores them.
+
 ### Size
 
 About 400 bytes per region in canonical form. 18 tracks with 500 regions

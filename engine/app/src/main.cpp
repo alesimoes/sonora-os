@@ -770,6 +770,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         run);
     control.autosave_period_ms = run.autosave_period_ms;
     control.backups = run.backups;
+    // No flag sets it: the preferences file's, or the default 5 (ADR-0303).
+    control.autosave_keep = stored.autosave_keep;
     cfg.touch_return_ms = run.automatch_ms;
     g_alsa_options.period_frames = run.alsa_period_frames;
     if (capture_device.empty() && !run.device.empty()) {

@@ -64,6 +64,10 @@ std::string autosave_file_of(const std::string& session_file);
 // ("<stem>.v<n>.sonora") or another session's backups.
 bool rotated_backup_name(const std::string& name, const std::string& stem);
 
+// "yyyymmdd-hhmmss" in UTC for `seconds` since the epoch: the stamp of a
+// rotated backup's name, thread-safe (no gmtime).
+std::string backup_stamp(long long seconds);
+
 // Deletes what an interrupted Save As copy left (ADR-0018 §5, step 4):
 // "<media name>.part" regular files (a stem and an extension before
 // ".part", no file of that name beside it) anywhere under the folder's
@@ -174,6 +178,11 @@ public:
     bool autosave(const std::string& session_file, const model::Snapshot& document,
                   const std::string& written_by, const std::string& state_source, std::string& why,
                   std::string& caution);
+
+    // The autosave of `session_file` holding `bytes` is taken as this
+    // saver's own, so the next autosave() replaces it instead of setting it
+    // aside: the session was restored from exactly those bytes (ADR-0303).
+    void adopt_autosave(const std::string& session_file, const std::string& bytes);
 
     // Save As and Save Copy In (ADR-0018 §5 and its update of 2026-10-27):
     // a new, self-contained session folder for `session_file`, made from

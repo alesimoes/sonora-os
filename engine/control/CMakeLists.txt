@@ -39,6 +39,8 @@ add_library(sonora_control STATIC
   src/plugin_block_list.cpp
   src/factory_preset_reader.cpp
   src/session_saver.cpp
+  src/autosave_rotation.cpp
+  src/session_restore.cpp
   src/active_folder.cpp
   src/machine_latency.cpp
   src/engine_settings_store.cpp
@@ -106,6 +108,15 @@ if(UNIX)
   set_tests_properties(session_saver PROPERTIES RUN_SERIAL TRUE)
   set_property(TEST session_saver APPEND PROPERTY LABELS timing)
 endif()
+
+# Restore from autosave (ADR-0303): the newer-autosave choice, Revert to
+# saved, the rotated copies, and a killed engine restored by the next one.
+add_executable(test_autosave_restore tests/test_autosave_restore.cpp)
+target_link_libraries(test_autosave_restore PRIVATE sonora_control sonora_backend_fake sonora_model)
+add_test(NAME autosave_restore COMMAND test_autosave_restore)
+# Bounded waits on the saver thread under the fake backend's real-time pace.
+set_tests_properties(autosave_restore PROPERTIES RUN_SERIAL TRUE)
+set_property(TEST autosave_restore APPEND PROPERTY LABELS timing)
 
 # The machine's round trip kept per device, rate and period (ADR-0019,
 # update of 2026-10-26).
