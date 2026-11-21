@@ -50,7 +50,7 @@ double dft_mag(const std::vector<float>& x, std::size_t from, std::size_t n, dou
 
 // A seeded synthetic kick (no record, no sample): a body sweeping 120 ->
 // 50 Hz decaying in 150 ms, and a 2 ms click of noise, every 0.5 s.
-std::vector<float> kicks(int hits) {
+std::vector<float> kicks(int hits, double rise_s = 0.0) {
     std::vector<float> x(static_cast<std::size_t>(hits * 0.5 * kFs), 0.0f);
     std::uint32_t seed = 12345u;
     for (int h = 0; h < hits; ++h) {
@@ -60,6 +60,7 @@ std::vector<float> kicks(int hits) {
             const double t = i / kFs;
             phase += 2.0 * kPi * (50.0 + 70.0 * std::exp(-t / 0.03)) / kFs;
             double v = 0.5 * std::sin(phase) * std::exp(-t / 0.15);
+            if (rise_s > 0.0) v *= 1.0 - std::exp(-t / rise_s);
             if (t < 0.002) {
                 seed = seed * 1664525u + 1013904223u;
                 v += 0.3 * (static_cast<double>(seed >> 8) / 16777216.0 - 0.5);
@@ -133,7 +134,12 @@ void compressor(Suite& s) {
 }
 
 void transient(Suite& s) {
-    const std::vector<float> x = kicks(4);
+    // The transient shaper boosts the 5-15 ms after an onset (its own suite,
+    // attack_phase), so the probe's peak must fall there: a beater that
+    // builds the body over a few ms (rise 2.5 ms, peak near 10 ms). A kick
+    // peaking in the first 2 ms is gone before the boost arrives, and the
+    // crest then moves by only about 1.3 dB whatever the wiring.
+    const std::vector<float> x = kicks(4, 0.0025);
     auto flat = shaped({});
     auto punch = shaped({{"transient_attack_db", 9.0f}});
     const double c0 = crest_db(measure::render(*flat, Chans{x})[0]);

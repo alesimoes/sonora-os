@@ -129,9 +129,20 @@ void aligned(Suite& s) {
 // step; the feather network is held to the reference in equivalence()),
 // and the feather network for the CPU figure, which is the product's.
 bool g_cpu_feather = false;
+// check_latency cross-correlates the output with the input, and a loaded
+// recurrent network has a response of its own (the seeded LSTM's memory
+// moves the correlation peak by hundreds of samples, at 48 kHz where the
+// processor adds no delay at all): that is the model's sound, which PDC
+// must not compensate (the cabinet's suite says the same, cab/tests/suite.cpp).
+// So the harness's latency check runs on the plugin without a model, where
+// the only delay left is the look-ahead's and the resampler's, with the
+// same exact bar. A loaded plugin is tied to it by equivalence() (lag 0
+// against the reference at 48 kHz) and by loaded_latency().
+bool g_no_model = false;
 
 std::unique_ptr<Processor> make_loaded() {
     auto p = make_tonematch_drum();
+    if (g_no_model) return std::unique_ptr<Processor>(p.release());
     // These checks compare outputs, so the load must not be timed out by a
     // loaded or instrumented machine; class E has its own check.
     p->set_budget(tmd::Budget{1e12, 1e12});
@@ -139,6 +150,26 @@ std::unique_ptr<Processor> make_loaded() {
     if (g_cpu_feather) p->load_models(td::nam("feather.nam"), nullptr, msg);
     else p->load_models(td::lstm(1, 8), nullptr, msg);
     return std::unique_ptr<Processor>(p.release());
+}
+
+// A loaded network adds no latency over the no-model plugin's: what is
+// reported is the look-ahead's plus the resampler's, at every rate, in both
+// modes.
+void loaded_latency(Suite& s) {
+    for (double fs : measure::kRates) {
+        for (float aligned_on : {0.0f, 1.0f}) {
+            auto bare = make_tonematch_drum();
+            measure::set(*bare, "aligned", aligned_on);
+            bare->prepare(fs, 128, 2);
+            auto loaded = make_loaded();
+            measure::set(*loaded, "aligned", aligned_on);
+            loaded->prepare(fs, 128, 2);
+            s.check(std::string("loaded network adds no latency over no model, ") +
+                        (aligned_on > 0 ? "aligned, " : "default, ") + rate_name(fs),
+                    static_cast<double>(loaded->latency()) - static_cast<double>(bare->latency()), 0.0,
+                    loaded->latency() == bare->latency(), "samples", "reported " + std::to_string(loaded->latency()));
+        }
+    }
 }
 
 // Class E at load (ADR-0011 §3.5, ADR-0327): the feather and eco test
@@ -186,7 +217,10 @@ int tonematch_drum(const measure::Args& args) {
     tonematch_drum_load::refused(s);
     tonematch_drum_load::change_of_model(s);
     const Config golden = tonematch_drum_golden_config();
+    loaded_latency(s);
+    g_no_model = true;
     measure::check_latency(s, {{"default", {}}, {"aligned", {{"aligned", 1.0f}}}, {"golden", golden}});
+    g_no_model = false;
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);
     measure::check_denormals(s, golden);
