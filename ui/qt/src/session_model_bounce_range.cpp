@@ -43,8 +43,8 @@ QVariantMap SessionModel::bounceRange(const QString& kind, const QString& custom
     in.kind = parse_bounce_range_kind(kind.toStdString());
     in.selection_start = sel.start;
     in.selection_end = sel.end;
-    in.loop_start = s.loop[0];
-    in.loop_end = s.loop[1];
+    in.loop_start = s.transport.loop[0];
+    in.loop_end = s.transport.loop[1];
     in.session_end = ctl_.session_end();
     in.custom_start = custom_start.toStdString();
     in.custom_end = custom_end.toStdString();
