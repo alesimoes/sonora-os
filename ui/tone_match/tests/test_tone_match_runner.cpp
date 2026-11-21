@@ -5,6 +5,7 @@
 // own failure, a crash before a report). The analyzer is a small shell
 // script that plays each ending, so no real analysis runs here.
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <filesystem>
 #include <fstream>
