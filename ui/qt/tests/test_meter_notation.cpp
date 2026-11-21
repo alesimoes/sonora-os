@@ -131,9 +131,9 @@ struct Rig {
     // on track 0.
     bool build() {
         std::string error, why;
-        if (!engine.connect(error)) return false;
+        if (!engine.connect(error)) { std::fprintf(stderr, "  rig: connect %s\n", error.c_str()); return false; }
         settle();
-        if (!doc.submit(model::RemoveTrack{doc.snapshot().edit->tracks.back()->id}, why)) return false;
+        if (!doc.submit(model::RemoveTrack{doc.snapshot().edit->tracks.back()->id}, why)) { std::fprintf(stderr, "  rig: remove %s\n", why.c_str()); return false; }
         settle();
         model::AddTrack add;
         add.track = doc.reserve_id();
@@ -142,14 +142,16 @@ struct Rig {
         add.playlist_name = "Overheads.01";
         add.channels = 2;
         add.mix.input = {0, 1};
-        if (!doc.submit(add, why)) return false;
+        if (!doc.submit(add, why)) { std::fprintf(stderr, "  rig: add %s\n", why.c_str()); return false; }
         settle();
         sends.newBus();
         settle();
-        if (!inserts.controller().add(0, 0, meter_plugin_index(), why)) return false;
+        if (!inserts.controller().add(0, 0, meter_plugin_index(), why)) { std::fprintf(stderr, "  rig: insert %s\n", why.c_str()); return false; }
         settle();
         meters_insert = inserts.controller().slot(0, 0).insert;
-        return session.trackChannels(0) == 1 && session.trackChannels(kStereo) == 2 && meters_insert != 0;
+        std::fprintf(stderr, "  rig: channels %d %d insert %llu\n", session.trackChannels(0),
+                     session.trackChannels(kStereo), static_cast<unsigned long long>(meters_insert));
+        return session.trackChannels(0) == 1 && session.trackChannels(kStereo) == 2 && meters_insert != kNoId;
     }
 };
 
