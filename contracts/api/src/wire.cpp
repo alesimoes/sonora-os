@@ -353,6 +353,7 @@ bool encode(const PluginCatalog& m, std::string& out, std::string& error) {
             w.u32(t.kind);
             w.f32(t.min);
             w.f32(t.max);
+            w.u32(t.channel);
         }
         w.u32(static_cast<uint32_t>(p.curves.size()));
         for (const PluginCurveInfo& t : p.curves) {
@@ -620,7 +621,8 @@ bool decode(std::string_view bytes, PluginCatalog& out, std::string& error) {
         for (uint32_t k = 0; k < meters; ++k) {
             PluginMeterInfo t;
             if (!r.u32(t.slot) || !r.str(t.id, kMaxParamKeyBytes) || !r.str(t.name) ||
-                !r.str(t.unit) || !r.u32(t.kind) || !r.f32(t.min) || !r.f32(t.max)) {
+                !r.str(t.unit) || !r.u32(t.kind) || !r.f32(t.min) || !r.f32(t.max) ||
+                !r.u32(t.channel)) {
                 return false;
             }
             const std::string where = p.name + " meter " + std::to_string(k);
@@ -682,6 +684,7 @@ bool decode(std::string_view bytes, PluginCatalog& out, std::string& error) {
             if (!r.u32(n.count) || !r.list(n.names, kMaxLayoutBands)) return false;
         if (!r.str(l.curve, kMaxParamKeyBytes)) return false;
         if (std::string why = band_layout_problem(p); !why.empty()) return r.fail(why);
+        if (std::string why = meter_channel_problem(p); !why.empty()) return r.fail(why);
         m.plugins.push_back(std::move(p));
     }
     if (!r.done()) return false;

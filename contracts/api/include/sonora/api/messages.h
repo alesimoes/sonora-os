@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "sonora/api/engine_settings.h"
+#include "sonora/api/meter_channel.h"
 #include "sonora/api/plugin_band_layout.h"
 #include "sonora/command.h"
 
@@ -361,7 +362,13 @@ namespace sonora::api {
 //   (api/plugin_band_layout.h), so a 106 catalog decoder runs short and a
 //   107 one reads past a 106 entry. No state layout, session or window
 //   format change. A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 107;
+// 108 (ADR-0298, meter channel layout; reserved by the coordinator, 103 was
+//   taken): every PluginMeterInfo carries `channel` (api/meter_channel.h)
+//   after `max`, so a 107 catalog decoder misreads a 108 entry. The decoder
+//   refuses an undefined channel and a left meter without its right. No
+//   state layout, session or window format change. A peer of another
+//   version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 108;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -880,6 +887,9 @@ struct PluginMeterInfo {
     uint32_t kind = 0;   // PluginMeterKind
     float min = 0.0f;    // the range an editor scales to
     float max = 1.0f;
+    // MeterChannel. A Left and a Right of the same kind are one stereo meter,
+    // drawn together, left first (ADR-0298).
+    uint32_t channel = 0;
 };
 
 // A curve a plugin publishes: `points` samples of y over x, x spaced evenly

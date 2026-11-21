@@ -6,6 +6,7 @@ add_library(sonora_api STATIC
   src/engine_settings_wire.cpp
   src/plugin_telemetry_wire.cpp
   src/plugin_band_layout.cpp
+  src/meter_channel.cpp
   src/state_block.cpp
   src/state_view.cpp
   src/automatch_wire.cpp
@@ -178,3 +179,9 @@ add_test(NAME api_mix_assist COMMAND test_api_mix_assist)
 add_executable(test_api_band_layout tests/test_band_layout_wire.cpp)
 target_link_libraries(test_api_band_layout PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_band_layout COMMAND test_api_band_layout)
+
+# Meter channel layout on the wire, and the fake stereo-meter plug-in
+# (ADR-0298, protocol 108).
+add_executable(test_api_meter_channel tests/test_meter_channel_wire.cpp)
+target_link_libraries(test_api_meter_channel PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_meter_channel COMMAND test_api_meter_channel)
