@@ -83,3 +83,16 @@ if(UNIX)
     add_test(NAME assistant_net COMMAND assistant_net_test)
   endif()
 endif()
+
+# The local Claude Code engine contract (ADR-0332): argv/env as data, states,
+# scripted engine and launcher. Spawns nothing.
+add_executable(assistant_claude_engine_contract_test tests/test_claude_engine_contract.cpp)
+target_link_libraries(assistant_claude_engine_contract_test PRIVATE sonora_assistant_contract)
+add_test(NAME assistant_claude_engine_contract COMMAND assistant_claude_engine_contract_test)
+
+# No code of ours names the CLI's credential file (ADR-0332, owner 2026-11-21).
+if(UNIX)
+  add_test(NAME assistant_no_credentials
+           COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/scan_no_credentials.sh
+                   ${PROJECT_SOURCE_DIR})
+endif()

@@ -30,7 +30,22 @@ enum class Unavailable {
     TooLarge,      // the bundle does not fit max_request_bytes
     BadReply,      // the reply did not parse into a plan
     NoTls,         // this build has no TLS; nothing is ever sent in clear
+    // Local Claude Code engine (ADR-0332 §4). Appended so existing values keep
+    // their numbers; NoKey/BadKey/NoTls/ApiError leave with the network code (R1).
+    NotInstalled,  // `claude` not found on PATH, or older than the minimum
+    NotLoggedIn,   // Claude Code installed but not logged in
+    TimedOut,      // the request ran past its time limit and was stopped
+    Cancelled,     // the operator cancelled the request
+    EngineError,   // the CLI exited non-zero; its stderr first line is shown
+    NotEntitled,   // logged in, but the account's plan does not include Claude Code
 };
+
+// Shown with every local-engine state: the feature is optional, runs the
+// operator's own Claude Code and account, and nothing else in Sonora depends
+// on it. There is no fallback (no API, no key).
+constexpr const char* kClaudeOptionalNote =
+    "Optional feature: it runs your own Claude Code, installed and logged in with an "
+    "account that has access. The rest of Sonora does not depend on it.";
 
 // Short, operator-facing text for each reason: a static string, never null.
 inline const char* unavailable_text(Unavailable why) noexcept {
@@ -44,6 +59,16 @@ inline const char* unavailable_text(Unavailable why) noexcept {
     case Unavailable::TooLarge: return "Claude: session too large to describe";
     case Unavailable::BadReply: return "Claude: reply refused, native suggestions only";
     case Unavailable::NoTls: return "Claude: this build has no TLS";
+    case Unavailable::NotInstalled:
+        return "Your Claude Code was not found (claude not on PATH); native suggestions only";
+    case Unavailable::NotLoggedIn:
+        return "Your Claude Code is not logged in: open a terminal and run claude once";
+    case Unavailable::TimedOut: return "Claude: no answer in time, request stopped";
+    case Unavailable::Cancelled: return "Claude: request cancelled";
+    case Unavailable::EngineError:
+        return "Your Claude Code reported an error; native suggestions only";
+    case Unavailable::NotEntitled:
+        return "Your Claude account does not include Claude Code; native suggestions only";
     }
     return "Claude: unavailable";
 }
