@@ -12,3 +12,19 @@ lines here. One line per check:
     - [ ] <task> (feature <id>): <the real check, exact command or steps>; stands in: <simulated test>
 
 ## Checks
+- [ ] ai.tone_match_plugin guitar (feature ai.tone_match_plugin): Tone Match on the owner's own guitar takes with the owner's reference songs (a genre at most; no band, artist or product names in the repo); listen to the proposal against the original and judge whether it is close; stands in: synthetic target tests of the search
+- [ ] ai.tone_match_drums kick and snare (feature ai.tone_match_drums): the same with the owner's reference songs for kick and snare; stands in: synthetic hits and profiles tests
+- [ ] ai.tone_match_neural (feature ai.tone_match_neural): train and load the neural model from the owner's reference songs, A/B the neural result against the search result; stands in: synthetic training and parity tests
+- [ ] ai.vocal_glue (feature ai.vocal_glue): blind ABX of the seated vocal and the harmony layer on the owner's vocal takes, at least 10 trials; stands in: feature and render tests
+- [ ] ai.mix_balance (feature ai.mix_balance): A/B of the proposed balance against the owner's own mix, level matched, on two of the owner's sessions; stands in: target and planner tests
+- [ ] ai.master (feature ai.master): A/B of the proposed master chain against the unmastered bounce and the owner's own master, level matched; stands in: diagnosis and planner tests
+- [ ] claude.assistant (feature claude.assistant): real Mix Assistant run with the owner's API key on an owner session: ask for a change, read the plan, apply it, undo it; check that only features, never audio, leave the machine; stands in: fake transport tests
+- [ ] engine.offline_bounce_with_inserts (feature engine.offline_bounce_with_inserts): bounce an owner session with third-party plug-ins on tracks, offline, and compare with a real-time bounce of the same range (null test or by ear); stands in: native fake-host test
+- [ ] ui.autosave_restore (feature ui.autosave_restore): edit a session, kill Sonora with `kill -9` in the middle of a change, start it again and check that the last autosave opens quietly and Revert to saved works; stands in: scripted kill and restart over the fake engine
+- [ ] engine.missing_source_plays_silence (feature engine.missing_source_plays_silence): move a source file out of an owner session, open it, roll (other clips play, the missing clips are silent), Locate it, Skip it, try to bounce (refused with the file named); stands in: engine and UI tests
+- [ ] ui.pan_and_hscroll (feature ui.pan_and_hscroll): with a real mouse press the middle button and drag in Mix and in Edit, and use the Edit horizontal scroll bar; stands in: synthesised QTest events
+- [ ] Delete and Ctrl+E (PR #1046): in the Pro Tools map Delete clears a selection, Ctrl+E separates, and Separate with a region selected explains itself; stands in: QML scene tests
+- [ ] ui.group_override_modifier (feature ui.group_override_modifier): in a real group, Ctrl+Shift on a fader, mute and arm changes one track only; a group has no Record button; the group icons are readable; stands in: QML scene tests
+- [ ] `--demo` (PR #1052): start `sonora-ui --demo` while the owner's engine is running and confirm the owner's session is untouched; stands in: test that the demo never connects to a live socket
+- [ ] ui.insert_panel_layout (feature ui.insert_panel_layout): open the delay and a wide plug-in panel, drag the panel width, fold a section, use a drop-down with the wheel, and check that nothing overlaps or is clipped; stands in: geometry tests over synthetic catalogs
+- [ ] bounce defaults (PRs #1059, #1060): Bounce opens with Normalise on at -12 LUFS; F fades the edge a selection crosses; stands in: unit tests
