@@ -96,10 +96,12 @@ bool choose_separation(const Manifest& manifest, const SeparationSelect& opt, Fi
         return false;
     }
     if (const std::string why = policy_refusal(*e, opt.policy); !why.empty()) return refuse(why);
-    if (!opt.onnx_built) return refuse(e->name + ": " + kNoOnnxMessage);
     const std::string path = opt.models_dir.empty() ? e->file : opt.models_dir + "/" + e->file;
     std::error_code ec;
     if (!std::filesystem::exists(path, ec)) return refuse(e->name + ": not installed on this machine (" + path + ")");
+    // After "not installed": a build without ORT must still tell a missing file
+    // from a missing runtime, the more actionable cause first.
+    if (!opt.onnx_built) return refuse(e->name + ": " + kNoOnnxMessage);
 
     // Installed from here on: a bad digest, a missing card or a model that
     // fails to load is an error, not a reason to quietly use another path.
