@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/send.remove.schema.json",
+  "title": "send.remove",
+  "description": "Remove a send this agent session added.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "RemoveSend"
+  ],
+  "type": "object",
+  "properties": {
+    "send": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "send",
+    "reason"
+  ],
+  "additionalProperties": false
+}

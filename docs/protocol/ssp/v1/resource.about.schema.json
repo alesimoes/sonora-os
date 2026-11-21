@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/resource.about.schema.json",
+  "title": "resource.about",
+  "description": "ssp://about",
+  "x-ssp-kind": "resource",
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "type": "string",
+      "const": "ssp/1"
+    },
+    "engine_protocol": {
+      "type": "integer"
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    }
+  },
+  "required": [
+    "protocol",
+    "tools"
+  ],
+  "additionalProperties": false
+}

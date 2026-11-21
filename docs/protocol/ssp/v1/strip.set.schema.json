@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/strip.set.schema.json",
+  "title": "strip.set",
+  "description": "A strip's fader, pan, mute, solo.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetMix"
+  ],
+  "type": "object",
+  "properties": {
+    "strip": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "gain_db": {
+      "type": "number",
+      "x-ssp-limit": "track_fader",
+      "description": "dB; range in ADR-0338 (track_fader), refused outside, never clamped."
+    },
+    "pan": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+    "mute": {
+      "type": "boolean"
+    },
+    "solo": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "strip",
+    "reason"
+  ],
+  "additionalProperties": false
+}

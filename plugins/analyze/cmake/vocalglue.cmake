@@ -5,8 +5,10 @@ target_sources(sonora_analyze PRIVATE
   src/vocalglue/harmony_render.cpp
   src/vocalglue/key_scale.cpp
   src/vocalglue/note_segmenter.cpp
+  src/vocalglue/pyin_track.cpp
   src/vocalglue/shifter_provider.cpp
-  src/vocalglue/vg_audio.cpp)
+  src/vocalglue/vg_audio.cpp
+  src/vocalglue/vibrato.cpp)
 # The pass's own headers, reachable by name, not part of the contract.
 target_include_directories(sonora_analyze PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/vocalglue)
 # vocal_glue.h takes common/pitch's PitchShifter; the notes come from its YIN.
@@ -47,6 +49,8 @@ endfunction()
 
 sonora_vocalglue_test(vocalglue_key test_vocalglue_key.cpp)
 sonora_vocalglue_test(vocalglue_harmony test_vocalglue_harmony.cpp)
+sonora_vocalglue_test(vocalglue_pyin test_vocalglue_pyin.cpp)
+sonora_vocalglue_test(vocalglue_vibrato test_vocalglue_vibrato.cpp)
 sonora_vocalglue_test(vocalglue_command test_vocalglue_command.cpp app/cmd_vocalglue.cpp)
 target_include_directories(test_analyze_vocalglue_command PRIVATE app)
 # Wall-clock by nature: serial, with the `timing` label.

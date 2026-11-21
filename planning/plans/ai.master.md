@@ -8,6 +8,8 @@ ADR-0046, ADR-0066, ADR-0072, ADR-0309 (Tone Match search pattern),
 ADR-0061. Last of the AI plugin family (guitar #1067, drums #1068, vocal
 #1069, `ai.mix_balance`).
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): exposed as ssp `plan.propose(master)` / `analyze.run(master)` (ai.agent_protocol T4); the window flow is unchanged.
+
 ## 0. On main today
 
 - `sonora-analyze mastering` (ADR-0046): `MixAnalysis` (integrated and max

@@ -18,6 +18,8 @@ songs"; no artist, band, song or product name ever enters the repo,
 ADR-0011/ADR-0004). Kick and snare are a final product with a neural model at
 the centre, not only the ADR-0311 CMA-ES search.
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): exposed as ssp `plan.propose(tonematch-drum)` / `analyze.run(tonematch-drum)` (ai.agent_protocol T4); the window flow is unchanged.
+
 ## 0. What changes, in one paragraph
 
 The drum product becomes a native plugin, **Tone Match Drum**, on a kick or

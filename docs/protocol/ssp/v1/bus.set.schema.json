@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/bus.set.schema.json",
+  "title": "bus.set",
+  "description": "A bus return's fader, balance, mute, solo; the name of a bus this session added.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetBusMix",
+    "SetBusPath"
+  ],
+  "type": "object",
+  "properties": {
+    "bus": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "gain_db": {
+      "type": "number",
+      "x-ssp-limit": "track_fader",
+      "description": "dB; range in ADR-0338 (track_fader), refused outside, never clamped."
+    },
+    "pan": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1
+    },
+    "mute": {
+      "type": "boolean"
+    },
+    "solo": {
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "bus",
+    "reason"
+  ],
+  "additionalProperties": false
+}

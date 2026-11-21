@@ -13,6 +13,8 @@
 #                                     on the shared-memory protocol)
 #   contracts/api -> common/model    (FakeEngine and conformance, not the
 #                                     contract headers)
+#   contracts/api -> common/json     (test_ssp_schemas reads ssp/1's JSON
+#                                     schemas, ADR-0337)
 # The opt-in Claude layer (ADR-0155): its replies become model::Plans. One
 # module, like interchange; it never reaches engine/*, drivers/* or audio.
 assistant -> common/model
@@ -40,6 +42,7 @@ common/session_files -> common/model
 common/session_files -> common/platform
 contracts/api -> common/base
 contracts/api -> common/model
+contracts/api -> common/json
 contracts/backend -> common/base
 contracts/plugin -> common/base
 contracts/surfaces -> common/base

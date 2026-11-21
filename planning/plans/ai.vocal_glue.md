@@ -11,6 +11,8 @@ manifest), ADR-0072/0046 (analyzer report and exit codes), ADR-0143 (offline
 pitch shifter seam), ADR-0165 (stem separator), ADR-0061 (micro-build gate).
 Out of scope by owner decision: MIDI, virtual instruments, synthetic voices.
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): exposed as ssp `plan.propose(vocalglue)` / `analyze.run(vocalglue)` (ai.agent_protocol T4); the window flow is unchanged.
+
 ## 0. On main today
 
 - Natives usable in a vocal chain: `eq`, `deesser`, `compressor` (+ `opto`,

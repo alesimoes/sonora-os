@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/meters.read.schema.json",
+  "title": "meters.read",
+  "description": "Peak, RMS, short-term LUFS and crest per strip.",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "strips": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+      },
+      "maxItems": 256
+    },
+    "seconds": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 60
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

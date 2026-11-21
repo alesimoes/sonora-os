@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/strip.colour.schema.json",
+  "title": "strip.colour",
+  "description": "Colour a strip this agent session created.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetTrackColour"
+  ],
+  "type": "object",
+  "properties": {
+    "strip": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "colour": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "strip",
+    "colour",
+    "reason"
+  ],
+  "additionalProperties": false
+}

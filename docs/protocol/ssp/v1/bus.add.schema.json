@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/bus.add.schema.json",
+  "title": "bus.add",
+  "description": "Create an aux bus or a bus return (agent buses are allowed).",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "AddBus"
+  ],
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "gain_db": {
+      "type": "number",
+      "x-ssp-limit": "track_fader",
+      "description": "dB; range in ADR-0338 (track_fader), refused outside, never clamped."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "name",
+    "reason"
+  ],
+  "additionalProperties": false
+}

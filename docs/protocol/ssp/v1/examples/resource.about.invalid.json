@@ -1,0 +1,6 @@
+{
+  "engine_protocol": 111,
+  "tools": [
+    "session.read"
+  ]
+}

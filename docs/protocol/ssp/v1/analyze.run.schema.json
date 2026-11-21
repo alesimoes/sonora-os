@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/analyze.run.schema.json",
+  "title": "analyze.run",
+  "description": "Run an analyzer; returns a report id.",
+  "x-ssp-kind": "action",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "family": {
+      "type": "string",
+      "enum": [
+        "tonematch",
+        "tonematch-drum",
+        "tonematch-neural",
+        "mixbalance",
+        "master",
+        "vocalglue-seat",
+        "vocalglue-harmony",
+        "separate",
+        "tonal-trim"
+      ]
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "options": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "family",
+    "target"
+  ],
+  "additionalProperties": false
+}

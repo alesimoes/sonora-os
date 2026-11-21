@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/plan.propose.schema.json",
+  "title": "plan.propose",
+  "description": "Run a native planner on the staged copy; returns validated write calls.",
+  "x-ssp-kind": "action",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "family": {
+      "type": "string",
+      "enum": [
+        "gain",
+        "buses",
+        "parallel",
+        "space",
+        "mixbalance",
+        "master",
+        "vocalglue",
+        "tonematch",
+        "tonal-trim",
+        "adaptive-eq"
+      ]
+    },
+    "scope": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+      },
+      "maxItems": 256
+    },
+    "intent": {
+      "type": "string",
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "family"
+  ],
+  "additionalProperties": false
+}

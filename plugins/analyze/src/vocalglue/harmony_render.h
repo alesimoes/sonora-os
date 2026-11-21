@@ -14,9 +14,11 @@
 //     (+-cents) per note. Same seed, same samples.
 // The voice is then high-passed at low_cut_hz. The lead is read-only.
 //
-// vibrato_scale is validated and carried in the spec but NOT applied yet:
-// the seam shifts a note by one constant, so the lead's vibrato passes
-// through at 1.0 (UNMET PLAN BAR of ai.vocal_glue PR-B; see ADR-0313).
+// vibrato_scale scales the lead's vibrato on every voiced, in-key note that
+// has one (vibrato.h: the note is read at a varying rate before the shift,
+// because the seam shifts by one constant). A lead with no vibrato, a
+// segmentation with no contour, or a scale of 1 +- 0.05 leaves the note as it
+// was; HarmonyRenderResult::vibrato_notes counts the notes that were scaled.
 //
 // Offline: allocates, polls RenderProgress between chunks.
 #pragma once

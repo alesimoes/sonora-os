@@ -96,6 +96,7 @@ public:
 struct HarmonyRenderResult {
     std::vector<MonoBuffer> voices;  // one per spec voice, the lead's length
     std::size_t out_of_scale_notes = 0;  // followed in unison, -6 dB
+    std::size_t vibrato_notes = 0;       // notes (all voices) whose vibrato was scaled
     bool cancelled = false;
 };
 

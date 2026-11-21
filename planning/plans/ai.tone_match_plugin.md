@@ -6,6 +6,8 @@ Research: `brain/research/2026-11-20-guitar-tone-matching.md`.
 Binds: ADR-0011 §3.3/§3.4/§4.1/§5, ADR-0004, ADR-0066, ADR-0069, ADR-0072,
 ADR-0111, ADR-0165, ADR-0061. Distinct from `claude.assistant` (mix advice).
 
+Amended 2026-11-21 by `ai.agent_protocol` (ADR-0337, ADR-0338): exposed as ssp `plan.propose(tonematch)` / `analyze.run(tonematch)` (ai.agent_protocol T4); the window flow is unchanged.
+
 ## 0. On main today
 
 - `sonora-analyze tone` (ADR-0072): 31 third-octave bands, crest, HF

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/agent.begin.schema.json",
+  "title": "agent.begin",
+  "description": "Open the agent session.",
+  "x-ssp-kind": "session",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "review"
+      ]
+    },
+    "job": {
+      "type": "string",
+      "enum": [
+        "general",
+        "mix",
+        "master"
+      ]
+    }
+  },
+  "required": [
+    "intent",
+    "job"
+  ],
+  "additionalProperties": false
+}

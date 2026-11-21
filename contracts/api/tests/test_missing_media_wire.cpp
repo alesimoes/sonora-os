@@ -52,7 +52,7 @@ bool through_wire(const EngineEvent& sent, EngineEvent& got, std::string& why) {
 
 void round_trip() {
     CHECK(static_cast<uint32_t>(EventKind::MissingMedia) == 16);
-    CHECK(kProtocolVersion == 109);
+    CHECK(kProtocolVersion == 111);
     const MissingMedia sent = kick_and_snare();
     const EngineEvent e = to_event(sent);
     CHECK(e.kind == EventKind::MissingMedia && e.flags == 0 && e.frame == 2);
@@ -129,7 +129,7 @@ void refusals() {
 // first (test_wire's version check).
 void an_older_kind_list_refuses_it() {
     EngineEvent e;
-    e.kind = static_cast<EventKind>(static_cast<uint32_t>(EventKind::MissingMedia) + 1);
+    e.kind = static_cast<EventKind>(static_cast<uint32_t>(EventKind::AgentState) + 1);
     std::string bytes, why;
     wire::encode(e, bytes);
     EngineEvent got;

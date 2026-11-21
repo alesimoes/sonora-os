@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/resource.session.schema.json",
+  "title": "resource.session",
+  "description": "ssp://session",
+  "x-ssp-kind": "resource",
+  "type": "object",
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sample_rate": {
+      "type": "integer"
+    },
+    "strips": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "master": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "revision",
+    "sample_rate",
+    "strips"
+  ],
+  "additionalProperties": false
+}

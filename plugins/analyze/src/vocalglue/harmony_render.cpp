@@ -6,6 +6,7 @@
 
 #include "harmony_dsp.h"
 #include "note_segmenter.h"
+#include "vibrato.h"
 
 namespace sonora::analyze::vocalglue {
 
@@ -19,6 +20,8 @@ struct Plan {
     bool shifted = false;
     int cents = 0;
     int formant_cents = 0;
+    bool warp = false;  // the lead's vibrato is scaled before the shift
+    double vibrato = 1.0;
 };
 
 double db_gain(double db) { return std::pow(10.0, db / 20.0); }
@@ -60,7 +63,11 @@ std::vector<Plan> plan_voice(const NoteSegmentation& notes, const HarmonySpec& s
                 const long c = std::lround(st * 100.0 + u_cents * voice.humanise.cents);
                 p.cents = static_cast<int>(std::max(-2400L, std::min(2400L, c)));
                 p.formant_cents = formant_cents;
-                p.shifted = p.cents != 0 || p.formant_cents != 0;
+                const double vs = voice.humanise.vibrato_scale;
+                VibratoSplit unused;
+                p.warp = std::fabs(vs - 1.0) >= kVibratoNeutral && split_vibrato(notes, n, unused);
+                p.vibrato = vs;
+                p.shifted = p.cents != 0 || p.formant_cents != 0 || p.warp;
             }
         }
         plans.push_back(p);
@@ -89,6 +96,13 @@ bool shift_chunk(const MonoBuffer& lead, const NoteSegmentation& notes, const st
     pitch::Planar in(1);
     in[0].assign(lead.samples.begin() + static_cast<std::ptrdiff_t>(a),
                  lead.samples.begin() + static_cast<std::ptrdiff_t>(b));
+    std::vector<float> warped;
+    for (std::size_t k = first; k < last; ++k) {
+        const Plan& p = plans[jobs[k]];
+        const VocalNote& n = notes.notes[p.seg];
+        if (p.warp && warp_vibrato(lead.samples, notes, n, p.vibrato, warped))
+            std::copy(warped.begin(), warped.end(), in[0].begin() + static_cast<std::ptrdiff_t>(n.start - a));
+    }
     api::PitchEditSpec spec;
     for (std::size_t k = first; k < last; ++k) {
         const Plan& p = plans[jobs[k]];
@@ -143,7 +157,10 @@ bool OfflineHarmonyRenderer::render(const MonoBuffer& lead, const NoteSegmentati
         std::size_t oos = 0;
         all_plans.push_back(plan_voice(notes, spec, spec.voices[v], v, frames, oos));
         if (v == 0) out.out_of_scale_notes = oos;
-        for (const Plan& p : all_plans.back()) total_jobs += p.shifted ? 1 : 0;
+        for (const Plan& p : all_plans.back()) {
+            total_jobs += p.shifted ? 1 : 0;
+            out.vibrato_notes += p.warp ? 1 : 0;
+        }
     }
     std::size_t done = 0;
     const auto report = [&]() { progress.on_progress(total_jobs ? double(done) / double(total_jobs) : 1.0); };
