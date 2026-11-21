@@ -89,73 +89,26 @@ Status key: DOC = published documentation says so; HELP = `claude --help` on
     needs an API key and is billed per token, but has no third-party-login
     question).
 
-## SDK: the Claude Agent SDK as engine (b2) (read-only check, 2026-11-21)
-Sources: agent-sdk quickstart, overview, typescript reference, claude-code-features
-(code.claude.com/docs/en/agent-sdk/...); npm and PyPI metadata read with curl.
-
-1. Auth (DOC). Quickstart: prerequisites "an Anthropic account", step "Set your
-   API key" (`ANTHROPIC_API_KEY`), plus Bedrock, Claude Platform on AWS, Vertex,
-   Foundry variables. Both overview and quickstart: "Unless previously approved,
-   Anthropic does not allow third party developers to offer claude.ai login or
-   rate limits for their products, including agents built on the Claude Agent
-   SDK. Use the API key authentication methods described in this document
-   instead." The SDK runs the same Claude Code binary (overview), and the
-   authentication page says `ANTHROPIC_API_KEY` etc. apply to "the Agent SDK"
-   too; but no page I read says the SDK uses the stored subscription login, and
-   the quickstart's error hint is "Not logged in or Invalid API key: set
-   ANTHROPIC_API_KEY". So: the SDK is documented as API-key/cloud; whether it
-   would work with the owner's login is NOT VERIFIED (technically the binary
-   reads `~/.claude/.credentials.json`, but the documentation steers away and
-   the terms above apply). If the owner's decision is "no API key", the SDK as
-   documented conflicts with it; the plain `claude` CLI signed in by the owner
-   is the path the terms explicitly mention ("an end user signing in to the
-   unmodified Claude Code binary with their own subscription").
-2. Terms for third parties using the user's subscription (DOC, legal-and-
-   compliance): see "Terms to decide". Not found: any statement that spawning
-   the user's own `claude -p` from a local app is allowed or forbidden
-   (NOT VERIFIED; ask Anthropic sales/support if it ships publicly). The SDK
-   is governed by the Commercial Terms (overview, "License and terms").
-3. What the SDK adds over `claude -p` (DOC, typescript reference options):
-   `tools` (list of built-ins; `[]` presumably none), `allowedTools` (auto-
-   approve only, "does not restrict"), `disallowedTools` (bare name removes
-   the tool), `canUseTool` callback (called only when the flow falls to a
-   prompt), `permissionMode`, programmatic `hooks` callbacks (PreToolUse can
-   deny), `settingSources: []` (disables user/project/local settings; managed
-   policy and `~/.claude.json` still load), `persistSession: false`,
-   `maxTurns`, `maxBudgetUsd`, `abortController` (cancel), `mcpServers`,
-   `strictMcpConfig`, `includePartialMessages`, `env` (replaces the child
-   environment), `cwd`, `pathToClaudeCodeExecutable`, `systemPrompt`;
-   `createSdkMcpServer()` + `tool()` give in-process MCP tools (Python has the
-   equivalent `@tool`; TypeScript names verified, Python names NOT read).
-   Nothing here is a capability the CLI lacks except in-process tools, hook and
-   permission callbacks and typed messages; the CLI has the flag equivalents
-   (`--tools`, `--strict-mcp-config`, `--no-session-persistence`,
-   `--max-turns`, `--max-budget-usd`, SIGINT/SIGTERM).
-4. Packaging (DOC + registry). Node >= 18.14 (npm `engines`, quickstart) or
-   Python >= 3.10 (PyPI `requires_python`); both packages bundle a native
-   `claude` binary as optional dependency (npm `@anthropic-ai/claude-agent-
-   sdk-linux-x64` etc.; Python platform wheels). Versions seen 2026-11-21: npm
-   0.3.330, PyPI 0.2.187. This host has node 20.20.2 and python 3.14.4, but
-   the ISO and the owner's machine are not guaranteed to. A sidecar
-   `sonora-agent` (own process, JSON lines on stdin/stdout, our `ProcessLauncher`
-   seam) fits the C++ architecture, but it adds a runtime, a package install and
-   a second process hop over (b1).
-5. Licence (registry/GitHub). Python SDK: PyPI metadata MIT and the repo
-   LICENSE is MIT (Copyright 2025 Anthropic, PBC). npm package: "SEE LICENSE IN
-   README.md" (the README points to the Commercial Terms; not read in full).
-   The bundled `claude` binary is Anthropic's proprietary product governed by
-   its own terms; redistribution inside the ISO is NOT VERIFIED and the
-   compliance page says running Claude Code in your product requires accepting
-   the Commercial Terms and not modifying the binary. Safe default: require the
-   owner to install it himself, never bundle it.
-6. Recommendation (conditional). (b1) `claude -p` + our stdio MCP server in C++
-   is the default: no Node/Python, no bundled proprietary binary, the owner's
-   own login, flags give the same limits. Take (b2) only if (i) a test with the
-   owner's account shows the SDK runs on his login (acceptance line) and (ii)
-   the in-process tools or the `canUseTool`/hook callbacks buy something the
-   `system/init` check plus the MCP allow-list do not. If the owner insists
-   on "no API key" and (i) fails, (b2) is out. Not verified for either: real
-   behaviour, token cost, and the terms question for a public product.
+## Future: Agent SDK (owner, 2026-11-21: `claude -p` now, SDK later)
+Read-only check, sources: code.claude.com/docs/en/agent-sdk/{overview,quickstart,
+typescript,claude-code-features}; npm and PyPI metadata.
+- Auth (DOC): documented as `ANTHROPIC_API_KEY` or Bedrock/Vertex/Foundry;
+  "Anthropic does not allow third party developers to offer claude.ai login or
+  rate limits for their products, including agents built on the Claude Agent
+  SDK". That the SDK runs on the owner's stored login is NOT VERIFIED; it
+  conflicts with "no API key" as documented.
+- Adds over `claude -p` (DOC, TypeScript options): in-process MCP tools
+  (`createSdkMcpServer`, `tool()`), `canUseTool` and hook callbacks, typed
+  messages, `settingSources: []`, `persistSession: false`, `maxTurns`,
+  `maxBudgetUsd`, `abortController`. The CLI has flag equivalents for the rest.
+  Python names NOT read.
+- Packaging: Node >= 18.14 or Python >= 3.10; both packages bundle a
+  proprietary native `claude` binary (npm 0.3.330, PyPI 0.2.187 on 2026-11-21).
+  A sidecar over JSON lines would fit our `ProcessLauncher`. Python SDK code is
+  MIT; npm says "SEE LICENSE IN README.md" (not read); redistributing the
+  binary is NOT VERIFIED (require the owner to install it).
+- To reopen later: first test whether the SDK works on the owner's login, and
+  settle the terms question above.
 
 ## Terms to decide (DOC, owner decision, not legal advice)
 - Legal and compliance page: OAuth login "is intended exclusively for
