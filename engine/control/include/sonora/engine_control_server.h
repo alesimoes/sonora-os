@@ -758,6 +758,10 @@ private:
     void announce_bounce(api::BounceState state, uint32_t permille, uint64_t frames,
                          const std::string& text);
     void follow_bounce();
+    // How an offline bounce runs plug-in inserts (ADR-0305): the catalog of
+    // now, the host binary and the live block; null while plug-in hosting
+    // is not up, and an offline bounce with an insert is then refused.
+    std::shared_ptr<const OfflineInsertsEnv> offline_inserts_env() const;
     // mix.bounce each=1: the stems job on a plan from bounce_source.h.
     bool start_each_bounce(const model::Snapshot& now, const api::BounceOptions& o,
                            const StemsPlan& plan, std::string& why);

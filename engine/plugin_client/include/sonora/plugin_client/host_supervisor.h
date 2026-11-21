@@ -65,6 +65,11 @@ struct SupervisorConfig {
     uint64_t restart_window_ms = 60000;
     // Where `--version` output is captured at start-up.
     std::string scratch_dir = "/tmp";
+    // ADR-0305: the offline bounce's supervisor. Every host it spawns is
+    // told SetRenderMode{render = true} between EngineHello and Load, and
+    // gets a clock region of its own in WakeMode::Futex instead of the
+    // session's, so a submit wakes that host alone (HostProcess::render_clock).
+    bool render_mode = false;
 };
 
 // One chain as the scan and the model describe it.
@@ -139,6 +144,9 @@ public:
     bool has_telemetry() const { return telemetry_region_ != nullptr; }
     const plugin::Layout& layout() const { return layout_; }
     const plugin::ParamMap& map() const { return map_; }
+    // A render host's own clock (SupervisorConfig::render_mode): the engine
+    // bumps its tick and wakes it after each submit. Null for a live host.
+    plugin::ClockHeader* render_clock() { return render_clock_; }
     // chain + IPC block, through checked_latency, read after Ready. What the
     // plan builder puts in the InsertChain node for PDC (§7.3).
     uint32_t latency_frames() const { return latency_; }
@@ -334,6 +342,8 @@ private:
 
     std::unique_ptr<platform::SharedRegion> region_;
     std::unique_ptr<platform::SharedRegion> telemetry_region_;
+    std::unique_ptr<platform::SharedRegion> render_clock_region_;
+    plugin::ClockHeader* render_clock_ = nullptr;
     uint32_t telemetry_instances_ = 0;
     std::unique_ptr<platform::ChildProcess> child_;
     void* base_ = nullptr;

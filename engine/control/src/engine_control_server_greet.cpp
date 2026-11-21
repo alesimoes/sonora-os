@@ -49,6 +49,7 @@ void EngineControlServer::greet(ClientId id) {
     }
     hello.capabilities.push_back(api::kCapabilityBounce);
     hello.capabilities.push_back(api::kCapabilityBounceRange);
+    hello.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
     hello.capabilities.push_back(api::kCapabilityRender);
     hello.capabilities.push_back(api::kCapabilityRenderInsert);
     hello.capabilities.push_back(api::kCapabilityStems);

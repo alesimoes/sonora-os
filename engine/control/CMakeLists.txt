@@ -12,6 +12,7 @@ add_library(sonora_control STATIC
   src/engine_control_server_standing.cpp
   src/engine_control_server_tonematch.cpp
   src/engine_control_server_greet.cpp
+  src/engine_control_server_bounce_inserts.cpp
   src/engine_control_strip_inserts.cpp
   src/bus_state_table.cpp
   src/engine_control_in_process.cpp
@@ -74,6 +75,11 @@ add_library(sonora_control STATIC
   src/bounce_lossy.cpp
   src/bounce_job.cpp
   src/bounce_source.cpp
+  src/bounce_offline_inserts.cpp
+  src/bounce_render.cpp
+  src/render_chain_runner.cpp
+  src/render_hosting.cpp
+  src/render_host_process.cpp
   src/stems.cpp
   src/stems_job.cpp
   src/stems_commands.cpp
@@ -262,6 +268,13 @@ if(UNIX)
   target_include_directories(test_bounce_range PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME bounce_range COMMAND test_bounce_range)
   set_tests_properties(bounce_range PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Offline bounce with plug-in inserts (ADR-0305) against in-process render
+  # hosts on a fake clock: PDC alignment, a slow plug-in, determinism, and
+  # the aborts (hang, crash, latency change) that name the plug-in.
+  add_executable(test_bounce_offline_inserts tests/test_bounce_offline_inserts.cpp)
+  target_link_libraries(test_bounce_offline_inserts PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_offline_inserts COMMAND test_bounce_offline_inserts)
 
   # Opus and Ogg bounces (ADR-0182): an Ogg stream from the render, or, in a
   # build without the codec, a refusal that names it and writes nothing.

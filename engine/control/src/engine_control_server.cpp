@@ -23,6 +23,7 @@
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
 #include "sonora/audio_backend.h"
+#include "sonora/bounce_offline_inserts.h"
 #include "sonora/closed_take.h"
 #include "sonora/consolidate_batch.h"
 #include "sonora/elastic/elastic_commands.h"
@@ -577,6 +578,11 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::BounceOptions o;
                           if (!api::parse_bounce_argument(ctx.argument, o, why)) return false;
+                          // ADR-0305: offline runs the inserts; one that runs
+                          // in real time only turns the bounce real time, said.
+                          const auto inserts = offline_inserts_env();
+                          std::string mode_reason;
+                          if (!o.each) o.mode = choose_bounce_mode(document_->current(), o, inserts.get(), mode_reason);
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;
@@ -608,11 +614,17 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                                                                "bounce");
                           if (!why.empty()) return false;
                           if (o.each) return start_each_bounce(now, o, plan, why);
-                          if (!bounce_check(render, o, why)) return false;
+                          if (!bounce_check(render, o, why, inserts.get())) return false;
                           bounce_said_ = 0;
                           if (!bounce_job_.start(session_, *playback_, render, *session_.folder(),
-                                                 o, why)) {
+                                                 o, why, inserts)) {
                               return false;
+                          }
+                          if (!mode_reason.empty()) {
+                              api::EngineEvent e;
+                              e.kind = api::EventKind::Notice;
+                              e.text = mode_reason;
+                              post_event(e);
                           }
                           announce_bounce(api::BounceState::Running, 0, 0, "");
                           return true;

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/bounce_job.h"
 
+#include "sonora/bounce_offline_inserts.h"
+
 #include <chrono>
 #include <cstdio>
 #include <thread>
@@ -16,7 +18,8 @@ BounceJob::~BounceJob() {
 
 bool BounceJob::start(Session& session, PlaybackController& playback,
                       const model::Snapshot& snapshot, const std::string& session_dir,
-                      const api::BounceOptions& opts, std::string& error) {
+                      const api::BounceOptions& opts, std::string& error,
+                      std::shared_ptr<const OfflineInsertsEnv> inserts) {
     result_ = Result{};
     result_.session_dir = session_dir;
     cancel_.store(false, std::memory_order_relaxed);
@@ -33,9 +36,10 @@ bool BounceJob::start(Session& session, PlaybackController& playback,
         return true;
     }
     active_ = true;
-    worker_ = std::thread([this, snap = snapshot, session_dir, opts]() {
+    worker_ = std::thread([this, snap = snapshot, session_dir, opts, inserts = std::move(inserts)]() {
         BounceHooks hooks;
         hooks.cancel = &cancel_;
+        hooks.inserts = inserts.get();
         hooks.progress = [this](double f) {
             permille_.store(static_cast<uint32_t>(f * 1000.0), std::memory_order_relaxed);
         };
