@@ -1,6 +1,6 @@
 # Sonora Tube Drive (neural): capture card
 
-A small recurrent network (LSTM, one layer of 32 units, 4 481 weights) that
+A small recurrent network (LSTM, one layer of 32 units, 4 449 weights) that
 learned the "Sonora Tube Drive" processor (`plugins/native/tube`, the
 triode stage of ADR-0011 §3.3) at the settings below. It plays through the
 same kernel as any amp capture (`common/dsp/neural`, ADR-0111) inside class E,

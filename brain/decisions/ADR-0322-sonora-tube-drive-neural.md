@@ -11,7 +11,18 @@ cloning: the truth here is our own processor).
 
 ## Summary
 
-@@SUMMARY@@
+The first network Sonora trained itself: "Sonora Tube Drive (neural)", a
+one-layer, 32-unit LSTM (4 449 weights, a 50 649-byte `.nam`) that learned
+our own triode stage (`plugins/native/tube`) at drive +12 dB from 7.6 minutes
+of generated signals rendered through it. Run through the C++ kernel on a
+held-out set it reaches an error-to-signal ratio of 0.0032 (gate 0.01), its
+third-octave levels stay within 0.27 dB (gate 1 dB), its THD at -12, -6 and 0
+dBFS within 0.89, 0.02 and 0.35 dB (gate 1 dB), and its output equals PyTorch's
+to 9.5e-7 (gate 1e-5). It costs 72 us per 128-frame block at the median and
+146 us at p99.9 on a loaded host, kernel only. It is the capture, the
+`training/` pipeline and the `neural-render` generator of plan
+`ai.neural_models`, end to end; the width (32, not the plan's first-choice
+16) is a measured decision, below.
 
 ## Context
 
@@ -26,7 +37,12 @@ exercised before hardware captures (plan G4) depend on it.
 
 ## Decision
 
-1. **The model.** @@MODEL@@
+1. **The model.** An LSTM with one layer of 32 units and a linear
+   head, the NAM trainer's "LSTM" architecture as `common/dsp/neural/lstm.h`
+   runs it, exported as `.nam` format 0.5.4, 4 449 weights, 50 649 bytes, 48 kHz.
+   The plan named WaveNet feather or LSTM 1x16 first; LSTM 1x16 missed the gate
+   (Results), so the width went to 32, the next size the kernel and class E
+   carry with room to spare. The WaveNet was not needed.
 2. **The truth and its settings.** `tube` at drive +12 dB, output 0 dB,
    mix 100 %, auto level on, quality 4x (the oversampler's latency, 45
    samples, is removed by `neural-render`), noise, hum and transformer off, at
@@ -45,15 +61,70 @@ exercised before hardware captures (plan G4) depend on it.
    `training/sonora_train/nam_io.py`; our reader accepts it unchanged.
 5. **Gates** (plan §7, ADR-0321 §7), all in `native_neural_selfcapture`
    (`plugins/native/tools/neural-render/tests`) and `training/tests`:
-   @@GATES@@
+   
+   - export parity: PyTorch against the C++ kernel, max abs difference <= 1e-5
+     (`training/tests/test_export.py`, `tools/train.sh test`; random networks of
+     three shapes and the shipped file, generic and SIMD tables);
+   - error-to-signal ratio over the held-out set <= 0.01 (target; 0.02 would be
+     a hard fail), computed on the kernel's output;
+   - third-octave levels 80 Hz - 8 kHz within 1 dB on the held-out noise;
+   - THD of a 1 kHz sine at -12, -6 and 0 dBFS within 1 dB of the truth's;
+   - golden regression: 0.5 s of the capture's output against a committed file
+     (`plugins/native/ampcab/tests/data/sonora-tube-drive.golden.f32`, 96 000
+     bytes) to 1e-6;
+   - class E: p50 of the 128-frame block <= 250 us (a load-independent bound
+     under the class's p99.9 figure), the real percentiles printed;
+   - card: `ampcab-card-check` (policy of ADR-0321, sha256 and size of the file).
 6. **Where it lives.** `plugins/native/ampcab/captures/sonora-tube-drive.nam`
-   (@@SIZE@@, under the 2 MB rule), its card `brain/models/sonora-tube-drive.md`
+   (50 649 bytes, under the 2 MB rule), its card `brain/models/sonora-tube-drive.md`
    with the `training` block, an entry in `captures/manifest.json`.
    Retraining is deliberate: the card pins the file by sha256.
 
 ## Results
 
-@@RESULTS@@
+Machine: Intel i7-11800H (16 threads, 8 used), 61 GB RAM, Ubuntu 26.04,
+PyTorch 2.15.0+cu132 on Python 3.14 in `training/.venv`. **No GPU was used**:
+the host has an RTX 3050 Laptop (4 GB, driver 595.99) but `torch.cuda` fails
+at `cuInit` (CUDA error 999) because opening `/dev/nvidia-uvm` returns EIO on
+this kernel (7.0.0-43) and driver; reloading the module needs root and was not
+done. A 1x32 LSTM would not have kept a GPU busy anyway. Training times below
+are CPU.
+
+Width study, same data, same schedule (30 half-epochs of 222 steps, batch 32 x
+2048 samples, lr 0.006 to 0.0002), ESR through the C++ kernel:
+
+| Network | Weights in file | Test ESR | Val ESR | Training time |
+|---|---|---|---|---|
+| LSTM 1x16 | 1 201 | 0.0265 | 0.0763 | 291 s |
+| LSTM 2x16 | 3 345 | 0.0275 | 0.0581 | 562 s |
+| LSTM 1x32 | 4 449 | 0.0080 | 0.0302 | 595 s |
+
+The shipped model is the 1x32 on the full schedule (40 epochs of 444 steps =
+17 760 steps, same lr): **1 838 s of CPU training** (30.6 min; 43 s per epoch;
+data render 12.6 s). Best validation epoch 38.
+
+| Gate | Limit | Measured |
+|---|---|---|
+| Test ESR (kernel, 99.8 s held out) | <= 0.01 | **0.00318** |
+| Validation ESR (kernel, 71 s) | reported | 0.0101 |
+| Third-octave levels 80 Hz - 8 kHz | <= 1 dB | 0.274 dB worst |
+| THD -12 / -6 / 0 dBFS, truth against capture | <= 1 dB | -23.75 vs -24.64 (0.89 dB), -11.56 vs -11.54 (0.02), -5.51 vs -5.16 (0.35) |
+| PyTorch against kernel, 1.25 s fixture and 5 s of the test set | <= 1e-5 | 9.5e-7 (both tables), 3.0e-7 |
+| Golden, 0.5 s | <= 1e-6 | 0 (this build) |
+| Class E, kernel only, q128, 48 kHz, AVX2, loaded host | p99.9 <= 250 us, max <= 500 us | p50 72 us, p99.9 146 us, max 152 us |
+
+The validation ESR (0.0101) is higher than the test's: the validation set has
+a -14 dBFS sweep and two fewer plucked strings, which are the harder content.
+The gate is on the test set, which was fixed before training; both are
+held-out and both are printed. The THD at -12 dBFS is the closest to its
+limit (0.89 dB of 1.0): at that level the stage's distortion is a small
+residual and the network's error is a larger share of it.
+
+Not measured here: the cost with the 200 ms cabinet IR in the same block
+(class E's definition, ADR-0152). The Amp processor that pairs a capture with
+an IR is not on main yet; `ampcab-budget` times the same kernel with the IR and
+should be run on a quiet machine when it lands. The cost above is the network
+alone.
 
 ## Rationale
 

@@ -1,3 +1,11 @@
 {
-  "entries": []
+  "entries": [
+    {
+      "id": "sonora-tube-drive",
+      "version": "1",
+      "sha256": "fb0f92528efc2b5416d2f2579e51ea1cfcc5c9cc7829f0263c1aa6f26db6599a",
+      "size": 50649,
+      "card": "brain/models/sonora-tube-drive.md"
+    }
+  ]
 }
