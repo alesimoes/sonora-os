@@ -228,7 +228,9 @@ void test_fake_seed_choice() {
     // No table: the analytic seed, and the search still finds the optimum.
     MasterSearchResult c = world_run(world_request(0.0, -1000.0, 100));
     check(c.seed_used == "analytic" && std::fabs(param(c.proposal, "mastering", "high_gain")->value - 3.0) <= 0.75,
-          "without a table the analytic seed is searched to the optimum");
+          "without a table the analytic seed is searched to the optimum (seed " + c.seed_used + ", high_gain " +
+              std::to_string(param(c.proposal, "mastering", "high_gain")->value) + ", " + std::to_string(c.evaluations) +
+              " evals, cost " + std::to_string(c.search_cost) + ")");
 }
 
 void test_fake_race() {
