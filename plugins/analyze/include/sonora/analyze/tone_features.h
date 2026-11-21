@@ -79,9 +79,15 @@ struct FeatureFamilySpec {
     std::vector<FeatureValueSpec> values;
 };
 
-// Every family the pass knows. Guitar families are ADR-0309's; ADR-0311
-// (kick/snare: attack, body, decay, click_wires, ring) and later classes
-// append rows here, nothing else changes.
+// The drum hit spectrum (ADR-0325 §1): 1/12-octave bands from 30 Hz, 104
+// bands (to ~12.2 kHz), because a kick's body and sub sit below the guitar
+// grid's 80 Hz floor.
+constexpr int kHitBands = 104;
+constexpr double kHitLowHz = 30.0;
+
+// Every family the pass knows. Guitar families are ADR-0309's; the drum
+// families (measured on the average of the clean hits, hit_features.h) are
+// ADR-0325's; later classes append rows here, nothing else changes.
 inline const std::vector<FeatureFamilySpec>& feature_registry() {
     static const std::vector<FeatureFamilySpec> kRegistry = {
         {"spectrum", {{"fine_db", kFineBands}}},
@@ -89,6 +95,18 @@ inline const std::vector<FeatureFamilySpec>& feature_registry() {
         {"harmonics", {{"levels_db", kHarmonicCount}, {"odd_even_db", 1}, {"slope_db_per_10db", 1}}},
         {"dynamics", {{"crest_db", 1}, {"onset_sustain_db", 1}, {"decay_ms", 1}}},
         {"fizz", {{"flatness", 1}, {"level_db", 1}}},
+        // Drums: 10-90 % rise; peak over the 50 ms RMS.
+        {"attack", {{"rise_ms", 1}, {"prominence_db", 1}}},
+        // The body mode (kick 40-120 Hz, snare 150-300 Hz) and its level.
+        {"body", {{"f0_hz", 1}, {"level_db", 1}}},
+        {"sub", {{"level_db", 1}}},  // 30-60 Hz, kick only
+        // Kick 2-6 kHz click; snare 2-10 kHz wires (level and flatness).
+        {"click_wires", {{"level_db", 1}, {"flatness", 1}}},
+        {"ring", {{"level_db", 1}}},  // snare: 200 Hz-1 kHz peaks lasting > 80 ms
+        {"decay", {{"t20_ms", 1}}},
+        {"hit_spectrum", {{"fine_db", kHitBands}}},
+        // Crest of the hit; H2 and H3 of the body mode relative to H1.
+        {"saturation", {{"crest_db", 1}, {"h2_h3_db", 2}}},
     };
     return kRegistry;
 }

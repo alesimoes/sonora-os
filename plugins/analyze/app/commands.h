@@ -36,5 +36,7 @@ int run_tonematch_neural_command(const std::vector<std::string>& args, const std
 int run_master_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Seat a vocal in the mix and render a harmony layer (ADR-0312/0313).
 int run_vocalglue_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Fit Tone Match Drum (Shape, Timbre, Voice) to a kick or snare reference (ADR-0325, ADR-0326); `tonematch-drum`.
+int run_tonematch_drum_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app

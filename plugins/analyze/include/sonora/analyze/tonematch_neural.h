@@ -35,8 +35,9 @@ namespace sonora::analyze {
 constexpr const char* kTonematchProgressSchema = "sonora.tonematch.progress/1";
 constexpr int kTonematchNeuralReportSchema = 1;
 
-// The window's progress phases (plan ai.tone_match_neural §1.2 step 6).
-enum class FitPhase { Baseline, WarmStart, Fitting, Verifying };
+// The window's progress phases (plan ai.tone_match_neural §1.2 step 6). The
+// drum fit (ADR-0325 §5) runs baseline, shape, timbre, voice, verifying.
+enum class FitPhase { Baseline, WarmStart, Fitting, Verifying, Shape, Timbre, Voice };
 const char* fit_phase_name(FitPhase p) noexcept;
 bool parse_fit_phase(std::string_view s, FitPhase& out) noexcept;
 
