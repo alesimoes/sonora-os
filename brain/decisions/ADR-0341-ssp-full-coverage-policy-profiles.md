@@ -77,7 +77,12 @@ request is exposed by a tool or excluded with a reason class.
    `Ran`, reply = `AgentCommandReply`, state back to `Running`); reject
    discards it (audit `Refused`, tool `agent.reject`, state `Running`); the
    job and its staged edits stay open either way. At most one item awaits
-   at a time, so approve/reject never needs an id. Destructiveness is the **command id's**
+   at a time, so approve/reject never needs an id. The C2 re-review's open
+   ids (2026-11-21): `edit.strip_silence` removes region stretches, so it
+   is destructive; `clip.gain_render`, `edit.consolidate`,
+   `session.consolidate`, `session.import_audio` and the `sample.*` edits
+   write a new file and keep the old one in the pool, so they are not (the
+   owner may overrule by appending). Destructiveness is the **command id's**
    (`kAgentDestructiveCommands`, `agent_command_destructive()`), never a
    flag the caller or the tool's hint supplies, so a tool that claims to be
    harmless cannot carry a destructive command past Review.

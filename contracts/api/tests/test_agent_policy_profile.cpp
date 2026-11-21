@@ -145,6 +145,11 @@ void commands_cannot_launder() {
         CHECK(agent_command_destructive(d));
     }
     CHECK(!agent_command_destructive("transport.locate"));
+    CHECK(agent_command_destructive("edit.strip_silence"));
+    for (const char* kept : {"clip.gain_render", "edit.consolidate", "session.consolidate",
+                             "session.import_audio"}) {
+        CHECK(!agent_command_destructive(kept));
+    }
     for (const AgentCommandTool& t : kAgentCommandTools) {
         CHECK(sonora::find_command(t.command) != nullptr);
         CHECK(agent_command_mapped(t.tool, t.command));

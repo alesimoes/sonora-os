@@ -102,13 +102,17 @@ inline constexpr const char* kAgentNeverCommands[] = {
 inline constexpr const char* kAgentStopCommand = "transport.stop";
 
 // Catalogue ids that delete, overwrite on bounce or save-as, render over
-// audio, or discard unsaved work (ADR-0341 §5). Review queues them for the
-// operator whatever tool asks. Append-only within ssp/1.
+// audio, or discard unsaved work (ADR-0341 §5). Held for the operator's
+// approval in every mode, whatever tool asks. Append-only within ssp/1.
+// edit.strip_silence removes region stretches as edit.clear does, so it is
+// here; clip.gain_render, edit.consolidate, session.consolidate,
+// session.import_audio and the sample.* edits write a new file and keep the
+// old one in the pool, so they are not (2026-11-21, C2 re-review).
 inline constexpr const char* kAgentDestructiveCommands[] = {
     "track.delete", "vca.delete", "track.playlist_delete_unused", "track.commit",
     "edit.cut", "edit.clear", "edit.delete_time", "clip.gain_line_clear",
     "mix.bounce", "mix.stems", "app.save_as", "app.save_copy_in", "app.save_as_template",
-    "app.new_from_template",
+    "app.new_from_template", "edit.strip_silence",
 };
 
 // A composite ssp tool and the catalogue id it runs, when the tool is not
