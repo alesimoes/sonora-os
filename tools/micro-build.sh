@@ -84,6 +84,8 @@ while IFS= read -r f; do
     common/dsp/*) build=1 ;;
     common/*|contracts/*) rt=1 build=1 ;;
     plugins/host/*) host=1 build=1 ;;
+    # assistant/ is a CMake module off the real-time path: built and tested, no RTSan.
+    assistant/*) build=1 ;;
     plugins/*|interchange/*|CMakeLists.txt|cmake/*|tools/*.cmake) build=1 ;;
     # Script tests only (tools/micro_targets.py SCRIPT_TESTS): configure, run them.
     packaging/linux/*|tools/lib-packaging-fakes.sh|tools/test-install-script.sh|tools/test-launcher-limits.sh|tools/run-sonora.sh) build=1 ;;
