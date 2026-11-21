@@ -19,6 +19,10 @@ namespace sonora::native {
 
 enum class Widget : std::uint8_t { Auto, Knob, Fader, Switch, Choice };
 enum class MeterKind : std::uint8_t { Other, GainReduction, InputLevel, OutputLevel };
+// Which channel a level meter shows (ADR-0298). A Left and a Right of one
+// kind are drawn as one stereo meter. The shared in/out meters peak over all
+// channels, so they stay Unspecified.
+enum class MeterChannel : std::uint8_t { Unspecified, Mono, Left, Right };
 
 // By ParamInfo::id.
 struct ParamHint {
@@ -34,6 +38,7 @@ struct MeterDecl {
     const char* unit;
     MeterKind kind;
     float min, max;
+    MeterChannel channel = MeterChannel::Unspecified;
 };
 
 struct CurveDecl {
