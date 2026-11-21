@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "band_view.h"
 #include "insert_model.h"
 
 namespace sonora::ui {
@@ -85,7 +86,8 @@ void InsertModel::refreshGraphs() {
     QVariantMap threshold;
     const api::PluginInfo* p = panel_insert_ == kNoId ? nullptr : ctl_.plugin_of(panel_insert_);
     GraphKind k = GraphKind::None;
-    const api::PluginCurveInfo* c = p != nullptr ? graph_curve(*p, k) : nullptr;
+    // A banded plug-in's response curve is drawn by the band strip, not here.
+    const api::PluginCurveInfo* c = p != nullptr && !band_layout_usable(*p) ? graph_curve(*p, k) : nullptr;
     if (c != nullptr) {
         curve = q(c->id);
         switch (k) {

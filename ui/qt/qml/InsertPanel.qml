@@ -21,6 +21,9 @@
 // as one undoable gesture. Presets are not here: the engine's preset store
 // has no interface message yet.
 //
+// A plug-in that declares a band layout (a multiband) draws its parameters as
+// BandPanel: the crossover strip and one coloured column per band.
+//
 // A faulted insert shows the engine's reason at the top with what can be
 // done about it: retry the chain, take the insert out of it, or remove it.
 //
@@ -36,6 +39,7 @@ Item {
     property InsertModel inserts: null
     readonly property var info: inserts !== null ? inserts.panelSlotInfo : ({})
     readonly property var editor: inserts !== null ? inserts.panelEditor : ({})
+    readonly property bool banded: inserts !== null && inserts.panelBands.active === true
 
     // The engine computes the spectrum only for an editor that is on screen:
     // a hidden or minimised window stops it.
@@ -269,8 +273,21 @@ Item {
                         color: Theme.textSecondary
                         font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                     }
+                    // A plug-in that declares a band layout gets the banded view
+                    // (ADR-0308) in place of the generic sections.
+                    Loader {
+                        objectName: "insertBandPanel"
+                        active: panelRoot.banded
+                        visible: active
+                        width: params.width
+                        height: item !== null ? item.height : 0
+                        sourceComponent: BandPanel {
+                            inserts: panelRoot.inserts
+                            popupParent: panel
+                        }
+                    }
                     Repeater {
-                        model: panelRoot.inserts !== null ? panelRoot.inserts.panelSections : []
+                        model: panelRoot.inserts !== null && !panelRoot.banded ? panelRoot.inserts.panelSections : []
                         InsertParamSection {
                             inserts: panelRoot.inserts
                             popupParent: panel

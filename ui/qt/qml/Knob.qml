@@ -16,6 +16,8 @@ Item {
     property real position: 0     // 0..1, from the model
     property real origin: 0       // where the lit arc starts
     property real defaultPosition: 0
+    // The colour of the lit arc: the accent, or a band's own in the banded panel.
+    property color accent: Theme.accent
     property int diameter: 52
     // An automation lane exists for this parameter: a small marker, and a
     // screen reader hears it.
@@ -103,7 +105,7 @@ Item {
             width: 4; height: 4; radius: 2
             x: knob.width / 2 + ring * Math.sin(rad) - width / 2
             y: knob.height / 2 - ring * Math.cos(rad) - height / 2
-            color: lit ? Theme.accent : Theme.borderStrong
+            color: lit ? knob.accent : Theme.borderStrong
         }
     }
 

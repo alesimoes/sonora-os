@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_model.h"
+#include "band_view.h"
 #include "insert_panel_lists.h"
 #include "pdc_text.h"
 #include "plugin_groups.h"
@@ -358,6 +359,7 @@ void InsertModel::closePanel() {
     // A/B belongs to the panel being open: the two sets are not kept
     // across a close, so they cannot outlive the session they were taken in.
     ctl_.compare_reset();
+    refreshBands({});
     refreshTelemetry();
     refreshGraphs();
     emit compareChanged();
@@ -376,6 +378,7 @@ void InsertModel::refreshPanel() {
     const bool was_open = panel_insert_ != kNoId;
     locatePanel();
     if (panel_insert_ == kNoId) {
+        refreshBands({});
         refreshGraphs();
         if (was_open) emit panelChanged();
         return;
@@ -399,8 +402,9 @@ void InsertModel::refreshPanel() {
     QString note;
     int past_cap = 0;
     if (p != nullptr) {
-        meters = panel_meter_list(*p, false);
-        curves = panel_curve_list(*p, false);
+        const bool banded = band_layout_usable(*p);
+        meters = panel_meter_list(*p, banded);
+        curves = panel_curve_list(*p, banded);
     }
     if (p == nullptr) {
         note = q(v.name) + QStringLiteral(" is not in this engine's catalog, so its parameters are "
@@ -492,6 +496,7 @@ void InsertModel::refreshPanel() {
         panel_values_ = values;
         emit panelValuesChanged();
     }
+    refreshBands(params);
     refreshTelemetry();
     refreshGraphs();
     if (title == panel_title_ && subtitle == panel_subtitle_ && params == panel_params_ &&

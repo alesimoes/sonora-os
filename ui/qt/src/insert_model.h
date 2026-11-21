@@ -73,6 +73,13 @@ class InsertModel : public QObject {
     // What the plugin publishes: [{id, name, unit, kind ("gain_reduction",
     // "input", "output", "other"), min, max}] and [{id, name, xUnit, yUnit,
     // xLog, xMin, xMax, yMin, yMax, points}], apart from their values.
+    // The banded panel's view (band_view.h, ADR-0308): {active: false} for a
+    // plug-in that declares no band layout.
+    Q_PROPERTY(QVariantMap panelBands READ panelBands NOTIFY bandsChanged)
+    // The parameters no band owns, as sections (panelSections' shape). Kept
+    // apart from panelBands, which is rebuilt with every value that moves:
+    // this changes only when the set of parameters does.
+    Q_PROPERTY(QVariantList panelBandGlobals READ panelBandGlobals NOTIFY bandGlobalsChanged)
     Q_PROPERTY(QVariantList panelMeters READ panelMeters NOTIFY panelChanged)
     Q_PROPERTY(QVariantList panelCurves READ panelCurves NOTIFY panelChanged)
     // {id: {valid, value, fraction, text}}: only what the last frame
@@ -160,6 +167,8 @@ public:
     QVariantMap panelValues() const { return panel_values_; }
     QString panelNote() const { return panel_note_; }
     QVariantList panelSections() const { return panel_sections_; }
+    QVariantMap panelBands() const { return panel_bands_; }
+    QVariantList panelBandGlobals() const { return panel_band_globals_; }
     QVariantList panelMeters() const { return panel_meters_; }
     QVariantList panelCurves() const { return panel_curves_; }
     QVariantMap panelMeterValues() const { return meter_values_; }
@@ -244,6 +253,18 @@ public:
     Q_INVOKABLE void paramStep(const QString& key, int step);
     Q_INVOKABLE void paramReset(const QString& key);
 
+    // insert_model_bands.cpp: the banded panel's crossovers, by index (0 is
+    // the lowest). Each keeps a third of an octave from its neighbours and
+    // inside its own range. Set moves while a gesture is open (paramBegin,
+    // paramEnd); the others are a gesture of their own.
+    Q_INVOKABLE void bandCrossoverSet(int index, qreal hz);
+    Q_INVOKABLE void bandCrossoverStep(int index, qreal octaves);
+    Q_INVOKABLE void bandCrossoverLimit(int index, bool high);
+    Q_INVOKABLE void bandCrossoverReset(int index);
+    // A typed frequency ("150", "1.2k", "1200 Hz"). Empty when it was taken;
+    // else why not, for the field to show while it stays open.
+    Q_INVOKABLE QString bandCrossoverType(int index, const QString& text);
+
     Q_INVOKABLE QString latencyText(qreal frames) const;
     // short_plugin_name(), for a slot `chars` characters wide.
     Q_INVOKABLE QString shortName(const QString& name, int chars) const {
@@ -260,12 +281,18 @@ signals:
     void compareChanged();
     void editorChanged();
     void graphLayoutChanged();
+    void bandsChanged();
+    void bandGlobalsChanged();
     void graphsVisibleChanged();
     void layoutChanged();
 
 private:
     void refresh();
     void refreshPanel();
+    // insert_model_bands.cpp
+    void refreshBands(const QVariantList& params);
+    bool setCrossover(int index, double hz, bool end_gesture);
+    float valueOf(const api::PluginParam& p) const { return ctl_.value(panel_insert_, p); }
     // Meters and curves of the panel's insert from its latest frame.
     void refreshTelemetry();
     // insert_model_graphs.cpp: the layout (kind, nodes, threshold) from the
@@ -307,6 +334,8 @@ private:
     QVariantList panel_params_;
     QVariantMap panel_values_;
     QVariantList panel_sections_, panel_meters_, panel_curves_;
+    QVariantMap panel_bands_;
+    QVariantList panel_band_globals_;
     QVariantMap meter_values_, curve_data_;
     QString telemetry_state_ = QStringLiteral("none");
     GraphWatch graph_watch_;
