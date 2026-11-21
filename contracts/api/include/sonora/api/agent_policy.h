@@ -101,6 +101,28 @@ inline constexpr const char* kAgentNeverCommands[] = {
 // exactly as the operator's Stop does.
 inline constexpr const char* kAgentStopCommand = "transport.stop";
 
+// Catalogue ids that delete, overwrite on bounce or save-as, render over
+// audio, or discard unsaved work (ADR-0341 §5). Review queues them for the
+// operator whatever tool asks. Append-only within ssp/1.
+inline constexpr const char* kAgentDestructiveCommands[] = {
+    "track.delete", "vca.delete", "track.playlist_delete_unused", "track.commit",
+    "edit.cut", "edit.clear", "edit.delete_time", "clip.gain_line_clear",
+    "mix.bounce", "mix.stems", "app.save_as", "app.save_copy_in", "app.save_as_template",
+    "app.new_from_template",
+};
+
+// A composite ssp tool and the catalogue id it runs, when the tool is not
+// the id itself. Rows are added with the tool, in the same PR.
+struct AgentCommandTool {
+    const char* tool;
+    const char* command;
+};
+inline constexpr AgentCommandTool kAgentCommandTools[] = {
+    {"session.save", "app.save"},
+    {"session.save_as", "app.save_as"},
+    {"bounce.mix", "mix.bounce"},
+};
+
 enum class AgentLimit : uint32_t {
     TrackFader = 0,        // dB
     MasterFader = 1,       // dB
@@ -174,14 +196,22 @@ bool check_agent_budget(AgentProfile profile, const AgentUsage& used, uint32_t o
 bool check_agent_budget(const AgentBudget& budget, const AgentUsage& used, uint32_t ops,
                         bool render, std::string& why);
 
-// Whether agent.command may run `command` now. Refused, in this order:
-// in Careful, every command (kAgentPolicy); kAgentNeverCommands in any
-// profile (kAgentPolicy); while recording, anything but kAgentStopCommand
+// True when `command` is destructive (kAgentDestructiveCommands). Taken
+// from the id, never from the caller or the tool's hint, so a tool that
+// claims to be harmless cannot carry a destructive command past Review.
+bool agent_command_destructive(const std::string& command);
+// True when `tool` may run `command`: a generated tool is the catalogue id
+// itself (ADR-0341 §4); any other pair must be in kAgentCommandTools.
+bool agent_command_mapped(const std::string& tool, const std::string& command);
+
+// Whether agent.command may run `command` for `tool` now. Refused, in this
+// order: in Careful, every command (kAgentPolicy); kAgentNeverCommands in
+// any profile (kAgentPolicy); a tool/command pair that is not mapped
+// (kAgentPolicy); while recording, anything but kAgentStopCommand
 // (kAgentRecording); in Review, a destructive command, which the engine
-// queues for the operator (kAgentDestructive). `destructive` is the tool's
-// destructiveHint.
-bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& command,
-                         bool destructive, bool recording, std::string& why);
+// queues for the operator (kAgentDestructive).
+bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& tool,
+                         const std::string& command, bool recording, std::string& why);
 
 // The commit gate: Mix and Master jobs must have measured after their last
 // write. Recording is not a refusal here: the commit is held (AgentState).

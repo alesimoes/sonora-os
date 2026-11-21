@@ -106,27 +106,59 @@ void commands_by_profile() {
     std::string why;
     const AgentMode autom = AgentMode::Auto;
     const AgentMode review = AgentMode::Review;
-    CHECK(!check_agent_command(kCareful, autom, "transport.play", false, false, why) &&
+    const char* play = "transport.play";
+    CHECK(!check_agent_command(kCareful, autom, play, play, false, why) &&
           mentions(why, kAgentPolicy) && mentions(why, "full profile"));
-    CHECK(check_agent_command(kFull, autom, "transport.play", false, false, why));
+    CHECK(check_agent_command(kFull, autom, play, play, false, why));
     for (const char* n : kAgentNeverCommands) {
         CHECK(sonora::find_command(n) != nullptr);
-        CHECK(!check_agent_command(kFull, autom, n, false, false, why) &&
+        CHECK(!check_agent_command(kFull, autom, n, n, false, why) &&
               mentions(why, kAgentPolicy) && mentions(why, n));
     }
     CHECK(sonora::find_command(kAgentStopCommand) != nullptr);
     // The recording hold: only Stop, which keeps the take.
-    CHECK(!check_agent_command(kFull, autom, "transport.locate", false, true, why) &&
+    CHECK(!check_agent_command(kFull, autom, "transport.locate", "transport.locate", true, why) &&
           mentions(why, kAgentRecording));
-    CHECK(!check_agent_command(kFull, autom, "app.save", false, true, why) &&
+    CHECK(!check_agent_command(kFull, autom, "session.save", "app.save", true, why) &&
           mentions(why, kAgentRecording));
-    CHECK(check_agent_command(kFull, autom, kAgentStopCommand, false, true, why));
-    CHECK(!check_agent_command(kCareful, autom, kAgentStopCommand, false, true, why));
+    CHECK(check_agent_command(kFull, autom, kAgentStopCommand, kAgentStopCommand, true, why));
+    CHECK(!check_agent_command(kCareful, autom, kAgentStopCommand, kAgentStopCommand, true, why));
     // Destructive: runs in Auto, waits for the operator in Review.
-    CHECK(check_agent_command(kFull, autom, "app.save_as", true, false, why));
-    CHECK(!check_agent_command(kFull, review, "app.save_as", true, false, why) &&
+    CHECK(check_agent_command(kFull, autom, "app.save_as", "app.save_as", false, why));
+    CHECK(!check_agent_command(kFull, review, "app.save_as", "app.save_as", false, why) &&
           mentions(why, kAgentDestructive) && mentions(why, "app.save_as"));
-    CHECK(check_agent_command(kFull, review, "transport.play", false, false, why));
+    CHECK(check_agent_command(kFull, review, play, play, false, why));
+}
+
+// Destructiveness is the command id's, never the tool's claim, and a tool
+// runs only the command it is mapped to.
+void commands_cannot_launder() {
+    std::string why;
+    const AgentMode review = AgentMode::Review;
+    for (const char* d : kAgentDestructiveCommands) {
+        CHECK(sonora::find_command(d) != nullptr);
+        CHECK(agent_command_destructive(d));
+    }
+    CHECK(!agent_command_destructive("transport.locate"));
+    for (const AgentCommandTool& t : kAgentCommandTools) {
+        CHECK(sonora::find_command(t.command) != nullptr);
+        CHECK(agent_command_mapped(t.tool, t.command));
+    }
+    // A harmless tool carrying a destructive id: not mapped, refused.
+    CHECK(!check_agent_command(kFull, AgentMode::Auto, "transport.locate", "track.delete", false,
+                               why) &&
+          mentions(why, kAgentPolicy) && mentions(why, "does not run"));
+    CHECK(!check_agent_command(kFull, review, "transport.locate", "track.delete", false, why));
+    // A mapped composite tool whose command is destructive still waits in
+    // Review: the hint is the id's.
+    CHECK(!check_agent_command(kFull, review, "session.save_as", "app.save_as", false, why) &&
+          mentions(why, kAgentDestructive));
+    CHECK(!check_agent_command(kFull, review, "bounce.mix", "mix.bounce", false, why) &&
+          mentions(why, kAgentDestructive));
+    CHECK(check_agent_command(kFull, review, "session.save", "app.save", false, why));
+    CHECK(!check_agent_command(kFull, AgentMode::Auto, "session.save", "app.save_as", false,
+                               why) &&
+          mentions(why, "does not run"));
 }
 
 std::string bytes(const model::Operation& op) {
@@ -139,8 +171,8 @@ FakeAgentSession::Config config() {
     FakeAgentSession::Config c;
     c.token = kToken;
     c.commands = {{"transport.play", "playing"}, {"transport.stop", "stopped"},
-                  {"app.save_as", "saved"}};
-    c.destructive = {"app.save_as"};
+                  {"app.save_as", "saved"}, {"track.delete", "deleted"}};
+    c.full_allowed = true;   // the panel's token
     return c;
 }
 
@@ -166,8 +198,9 @@ struct Job {
         AgentApply a{session, tool, "because", {bytes(op)}};
         return fake.command(agent_request(kCommandAgentApply, encode_agent_apply(a)), text);
     }
-    bool run(const char* command, std::string& text) {
-        AgentCommand c{session, command, command, "", "because"};
+    bool run(const char* command, std::string& text) { return run_as(command, command, text); }
+    bool run_as(const char* tool, const char* command, std::string& text) {
+        AgentCommand c{session, tool, command, "", "because"};
         return fake.command(agent_request(kCommandAgentCommand, encode_agent_command(c)), text);
     }
     bool commit(std::string& text) {
@@ -182,6 +215,7 @@ model::AddTrack new_track(const model::History& live) {
     t.playlist = t.track + 1;
     t.name = "Agent Track";
     t.playlist_name = "Agent Track.01";
+    t.mix.input = {0};   // a mono track needs one capture channel
     return t;
 }
 
@@ -237,7 +271,26 @@ void review_queues_destructive_commands() {
     CHECK(job.begin(kFull, AgentMode::Review, text));
     CHECK(!job.run("app.save_as", text) && mentions(text, kAgentDestructive));
     CHECK(job.run("transport.play", text));
+    // A destructive id under a harmless tool is refused, never run.
+    CHECK(!job.run_as("transport.play", "track.delete", text) && mentions(text, kAgentPolicy));
+    CHECK(!job.run_as("session.save_as", "app.save_as", text) &&
+          mentions(text, kAgentDestructive));
     CHECK(fake.ran().size() == 1);
+}
+
+// A default configuration grants no Full: the token's grant is never assumed.
+void default_config_refuses_full() {
+    model::History live(model::new_session(model::SessionSettings{}));
+    FakeAgentSession::Config c;
+    c.token = kToken;
+    CHECK(!c.full_allowed);
+    FakeAgentSession fake(live, c);
+    Job job{fake};
+    std::string text;
+    CHECK(!job.begin(kFull, AgentMode::Auto, text) && mentions(text, kAgentPolicy) &&
+          mentions(text, "careful profile"));
+    CHECK(fake.state() == AgentState::Idle);
+    CHECK(job.begin(kCareful, AgentMode::Auto, text) && fake.profile() == kCareful);
 }
 
 void token_may_withhold_full() {
@@ -257,6 +310,8 @@ int main() {
     careful_is_adr_0338();
     full_admits_all_but_never();
     commands_by_profile();
+    commands_cannot_launder();
+    default_config_refuses_full();
     fake_follows_the_profile();
     review_queues_destructive_commands();
     token_may_withhold_full();

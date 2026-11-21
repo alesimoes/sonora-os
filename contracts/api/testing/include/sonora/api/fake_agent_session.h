@@ -34,15 +34,14 @@ public:
         AgentBudget budget;   // a Careful job's
         AgentBudget full_budget = agent_budget(AgentProfile::Full);
         AgentMeasure measure;   // what agent.measure answers
-        // Whether the token grants the Full profile (ADR-0341: the panel's
-        // token does, a third-party client's does not).
-        bool full_allowed = true;
+        // Whether the token grants the Full profile. Never assumed (ADR-0341
+        // §1): the engine's launch configuration grants it, so a test opts in.
+        bool full_allowed = false;
         // agent.command's script: catalogue id -> the handler's reply
         // message. An id not here is refused as the engine refuses an
-        // unknown command.
+        // unknown command. Destructiveness comes from the id
+        // (agent_command_destructive), not from the script.
         std::map<std::string, std::string> commands;
-        // Catalogue ids whose tool is destructive (destructiveHint).
-        std::set<std::string> destructive;
     };
 
     FakeAgentSession(model::History& live, Config config);

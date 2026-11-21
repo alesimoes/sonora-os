@@ -35,7 +35,14 @@ request is exposed by a tool or excluded with a reason class.
    on the wire only when Full (`profile\tfull`), so a Careful begin is a
    protocol-110 begin byte for byte. The engine admits Full only when the
    per-launch token it issued grants it; the panel's token does, a
-   third-party client's does not.
+   third-party client's does not. **Where the grant lives**: in the
+   engine's launch configuration, the same place that issues the
+   per-launch token (`SONORA_AGENT_TOKEN`) to the tool server it starts;
+   the engine records, beside the token, whether it grants Full. The wire
+   carries no grant: `AgentBegin.profile` is only a request, which the
+   engine refuses `kAgentPolicy` when its own record does not grant Full.
+   E1 and T1-B use this record and invent no other. The fake's
+   `Config::full_allowed` stands for it and defaults to false.
 2. **Policy functions take the profile** (`api/agent_policy.h`):
    `check_agent_op(profile, op, tool)`, `check_agent_value(profile, limit,
    value)`, `check_agent_budget(profile, usage, ...)` beside the
@@ -47,13 +54,18 @@ request is exposed by a tool or excluded with a reason class.
    validation still refuses at apply.
 3. **`agent.command`** {session, tool, command, argument, reason}, reply
    {seq, message}: the engine runs the key router's handler for the
-   catalogue id. `check_agent_command(profile, mode, command,
-   destructive, recording)` refuses, in order: everything in Careful
-   (`kAgentPolicy`); `kAgentNeverCommands` (app.quit, rate switch, device
-   select/list, clock master) in any profile; anything but
+   catalogue id. `check_agent_command(profile, mode, tool, command,
+   recording)` refuses, in order: everything in Careful (`kAgentPolicy`);
+   `kAgentNeverCommands` (app.quit, rate switch, device select/list, clock
+   master) in any profile; a tool/command pair that is not mapped
+   (`kAgentPolicy`: a generated tool is the catalogue id itself, any other
+   pair must be a row of `kAgentCommandTools`); anything but
    `transport.stop` while recording (`kAgentRecording`); a destructive
    command in Review (`kAgentDestructive`, "agent: destructive, needs
-   approval in review mode").
+   approval in review mode"). Destructiveness is the **command id's**
+   (`kAgentDestructiveCommands`, `agent_command_destructive()`), never a
+   flag the caller or the tool's hint supplies, so a tool that claims to be
+   harmless cannot carry a destructive command past Review.
 4. **Coverage table** `docs/protocol/ssp/v1/coverage.json` (schema
    `coverage.schema.json`), sorted by id, each row `tool` or `excluded`
    (`out_of_scope_midi`, `out_of_scope_owner`, `view_only`, `system`,
@@ -64,7 +76,13 @@ request is exposed by a tool or excluded with a reason class.
    `destructiveHint`, `idempotentHint`, `openWorldHint: false`); removals
    are destructive. **MCP tool names** replace `.` by `_` (`send_add`);
    schema files keep the dotted id.
-6. `ssp/1` keeps its major: all of this is additive.
+6. **Files are never unlinked by the agent.** A file the agent deletes
+   (a session, a bounce, an unused source) moves to the session's trash
+   folder and is never removed from disk; and no file command (save-as
+   over, consolidate, relink, bounce, delete) may touch a source a take in
+   progress is writing. Engine behaviour, pinned by E1's tests (follow-up
+   of this contract).
+7. `ssp/1` keeps its major: all of this is additive.
 
 ## Rationale
 

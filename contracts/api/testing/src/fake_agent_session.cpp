@@ -177,8 +177,7 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
     AgentCommand c;
     if (!decode_agent_command(arg, c, text) || !session_matches(c.session, text)) return false;
     if (!check_agent_budget(budget(), usage_, 0, false, text) ||
-        !check_agent_command(profile_, mode_, c.command, cfg_.destructive.count(c.command) != 0,
-                             recording_, text)) {
+        !check_agent_command(profile_, mode_, c.tool, c.command, recording_, text)) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }

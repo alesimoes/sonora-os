@@ -106,8 +106,21 @@ bool check_agent_budget(AgentProfile profile, const AgentUsage& used, uint32_t o
     return check_agent_budget(agent_budget(profile), used, ops, render, why);
 }
 
-bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& command,
-                         bool destructive, bool recording, std::string& why) {
+bool agent_command_destructive(const std::string& command) {
+    return listed(command, std::begin(kAgentDestructiveCommands),
+                  std::end(kAgentDestructiveCommands));
+}
+
+bool agent_command_mapped(const std::string& tool, const std::string& command) {
+    if (tool == command) return true;
+    for (const AgentCommandTool& t : kAgentCommandTools) {
+        if (tool == t.tool && command == t.command) return true;
+    }
+    return false;
+}
+
+bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& tool,
+                         const std::string& command, bool recording, std::string& why) {
     if (profile == AgentProfile::Careful) {
         why = std::string(kAgentPolicy) + ": " + command +
               " needs the full profile; careful runs no command";
@@ -118,11 +131,15 @@ bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string
               " is not an agent command in any profile";
         return false;
     }
+    if (!agent_command_mapped(tool, command)) {
+        why = std::string(kAgentPolicy) + ": " + tool + " does not run " + command;
+        return false;
+    }
     if (recording && command != kAgentStopCommand) {
         why = std::string(kAgentRecording) + ": only " + kAgentStopCommand + " runs";
         return false;
     }
-    if (destructive && mode == AgentMode::Review) {
+    if (agent_command_destructive(command) && mode == AgentMode::Review) {
         why = std::string(kAgentDestructive) + ": " + command;
         return false;
     }
