@@ -376,6 +376,7 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityBounceRange, api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
+                                          api::kCapabilityBounceDropouts,
                                           api::kCapabilityStereoCombine,
                                           api::kCapabilityConsolidateBatch};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
@@ -390,6 +391,8 @@ void same_commands_as_the_fake() {
     // ADR-0302: the fake opts in to the bounce range as --fake-engine would.
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityRender),
                      api::kCapabilityBounceRange);
+    // ADR-0306: the fake opts in to the dropout report as the engine does.
+    fake_caps.push_back(api::kCapabilityBounceDropouts);
     fake_caps.push_back(api::kCapabilityStereoCombine);
     fake_caps.push_back(api::kCapabilityConsolidateBatch);
     if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
@@ -3783,7 +3786,11 @@ void a_bounce_reaches_the_interface() {
     const api::EngineEvent solo =
         bounced("format=float32 source=tracks:" + source_track + " name=Solo");
     CHECK(solo.flags == static_cast<uint32_t>(api::BounceState::Done));
-    CHECK(solo.text == "Bounced Files/Solo_01.wav");
+    // ADR-0306: the report's first line is the relative path.
+    api::BounceReport solo_report;
+    std::string solo_why;
+    CHECK(api::parse_bounce_report(solo.text, solo_report, solo_why));
+    CHECK(solo_report.line == "Bounced Files/Solo_01.wav");
     const api::EngineEvent each =
         bounced("format=float32 each=1 source=tracks:" + source_track + " name=Each");
     CHECK(each.flags == static_cast<uint32_t>(api::BounceState::Done));
