@@ -12,6 +12,7 @@
 #include "sonora/platform/file.h"
 #include "sonora/sha256.h"
 #include "sonora/session_files/session_folder.h"
+#include "sonora/session_files/tonematch_asset_kinds.h"
 
 namespace sonora::session_files {
 
@@ -19,21 +20,10 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr std::size_t kShaLength = 64;
 constexpr std::string_view kNam = ".nam";
-constexpr std::string_view kCard = ".card.json";
 constexpr std::string_view kTmp = ".tmp";
-constexpr std::string_view kPathPrefix = "assets/tonematch/";
 // A card is a small JSON object; a larger one is not read for its label.
 constexpr std::uintmax_t kMaxCardBytes = 1u << 20;
-
-bool is_hex64(std::string_view s) {
-    if (s.size() != kShaLength) return false;
-    for (const char c : s) {
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
-    }
-    return true;
-}
 
 bool ends_with(std::string_view s, std::string_view tail) {
     return s.size() >= tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
@@ -135,27 +125,6 @@ CopyOutcome copy_file_synced(const fs::path& from, const fs::path& to, const std
     return CopyOutcome::Copied;
 }
 
-// The label after `"licence_label"` in a card's text, or empty. The card is
-// the plugin's canonical JSON (sonora::json::write): no escape can appear in
-// either the key or the label values it may hold.
-std::string licence_label(const std::string& card) {
-    const std::string key = "\"licence_label\"";
-    const std::size_t at = card.find(key);
-    if (at == std::string::npos) return std::string();
-    std::size_t i = at + key.size();
-    const auto skip = [&] {
-        while (i < card.size() && (card[i] == ' ' || card[i] == '\t' || card[i] == '\n' || card[i] == '\r')) ++i;
-    };
-    skip();
-    if (i >= card.size() || card[i] != ':') return std::string();
-    ++i;
-    skip();
-    if (i >= card.size() || card[i] != '"') return std::string();
-    const std::size_t end = card.find('"', i + 1);
-    if (end == std::string::npos) return std::string();
-    return card.substr(i + 1, end - i - 1);
-}
-
 bool sync_new_dirs(const fs::path& to_root, bool made_assets, bool made_tonematch,
                    bool (*sync)(const std::string&), std::string& why) {
     const fs::path assets = to_root / "assets";
@@ -178,22 +147,20 @@ bool sync_new_dirs(const fs::path& to_root, bool made_assets, bool made_tonematc
 }  // namespace
 
 bool tonematch_asset_name(std::string_view name, bool card, std::string* sha) {
-    const std::string_view tail = card ? kCard : kNam;
-    if (name.size() != kShaLength + tail.size() || !ends_with(name, tail)) return false;
-    const std::string_view hex = name.substr(0, kShaLength);
-    if (!is_hex64(hex)) return false;
-    if (sha != nullptr) sha->assign(hex);
+    ToneMatchAssetKind kind = ToneMatchAssetKind::Model;
+    std::string hex;
+    if (!tonematch_asset_kind(name, &kind, &hex)) return false;
+    if (kind != (card ? ToneMatchAssetKind::Card : ToneMatchAssetKind::Model)) return false;
+    if (sha != nullptr) *sha = hex;
     return true;
 }
 
 std::set<std::string> tonematch_references(std::string_view state) {
     std::set<std::string> out;
-    for (std::size_t at = state.find(kPathPrefix); at != std::string_view::npos;
-         at = state.find(kPathPrefix, at + 1)) {
-        const std::size_t start = at + kPathPrefix.size();
-        if (start + kShaLength + kNam.size() > state.size()) break;
-        const std::string_view hex = state.substr(start, kShaLength);
-        if (is_hex64(hex) && state.substr(start + kShaLength, kNam.size()) == kNam) out.emplace(hex);
+    for (const std::string& file : tonematch_referenced_files(state)) {
+        ToneMatchAssetKind kind = ToneMatchAssetKind::Model;
+        std::string sha;
+        if (tonematch_asset_kind(file, &kind, &sha) && kind == ToneMatchAssetKind::Model) out.insert(sha);
     }
     return out;
 }
@@ -230,7 +197,7 @@ bool copy_tonematch_assets(const std::string& from, const std::string& to,
     std::error_code ec;
     for (fs::directory_iterator it(src, ec), end; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
-        if (tonematch_asset_name(name, false) || tonematch_asset_name(name, true)) names.push_back(name);
+        if (tonematch_asset_kind(name)) names.push_back(name);
     }
     if (ec) {
         why = "cannot list " + src.string() + ": " + ec.message();
@@ -268,11 +235,14 @@ bool copy_tonematch_assets(const std::string& from, const std::string& to,
         }
         const std::uintmax_t size = fs::file_size(in, st);
         if (st || size > kMaxToneMatchAssetBytes) {
-            report.refused.push_back(name + (st ? ": cannot be read" : ": larger than a model may be"));
+            report.refused.push_back(name + (st ? ": cannot be read" : ": larger than an asset may be"));
             continue;
         }
         std::string sha;
-        const bool model = tonematch_asset_name(name, false, &sha);
+        ToneMatchAssetKind kind = ToneMatchAssetKind::Model;
+        tonematch_asset_kind(name, &kind, &sha);
+        // Every kind but the card is checked against its name.
+        const bool model = tonematch_asset_hashed(kind);
         if (fs::exists(fs::symlink_status(out, st))) {
             if (!is_regular_not_link(out)) {
                 report.refused.push_back(name + ": the destination is not a plain file");
@@ -280,7 +250,7 @@ bool copy_tonematch_assets(const std::string& from, const std::string& to,
             }
             if (model) {
                 // Content-addressed: right bytes there are never rewritten.
-                // Wrong bytes under the name are no model at all; the
+                // Wrong bytes under the name are no asset at all; the
                 // verified copy below replaces them atomically.
                 if (hash_file(out) == sha) {
                     ++report.present;
@@ -313,34 +283,54 @@ bool copy_tonematch_assets(const std::string& from, const std::string& to,
     return sync_new_dirs(fs::path(to), new_assets, new_dir, sync, why);
 }
 
-std::vector<ToneMatchAssetIssue> check_tonematch_assets(const std::string& folder,
-                                                        const std::set<std::string>& shas) {
+std::vector<ToneMatchAssetIssue> check_tonematch_asset_files(const std::string& folder,
+                                                             const std::set<std::string>& files) {
     std::vector<ToneMatchAssetIssue> out;
     const fs::path dir = fs::path(folder) / kToneMatchAssetDir;
-    for (const std::string& sha : shas) {
-        const fs::path p = dir / (sha + std::string(kNam));
+    for (const std::string& file : files) {
+        ToneMatchAssetKind kind = ToneMatchAssetKind::Model;
+        std::string sha;
+        if (!tonematch_asset_kind(file, &kind, &sha) || !tonematch_asset_hashed(kind)) continue;
+        const fs::path p = dir / file;
         std::error_code ec;
         if (!fs::exists(fs::symlink_status(p, ec))) {
-            out.push_back({sha, ToneMatchAssetFault::Missing});
+            out.push_back({sha, ToneMatchAssetFault::Missing, file});
             continue;
         }
         const std::uintmax_t size = fs::file_size(p, ec);
         if (!is_regular_not_link(p) || ec || size > kMaxToneMatchAssetBytes || hash_file(p) != sha) {
-            out.push_back({sha, ToneMatchAssetFault::Corrupt});
+            out.push_back({sha, ToneMatchAssetFault::Corrupt, file});
         }
     }
     return out;
 }
 
-std::set<std::string> tonematch_models_named(const std::string& folder, const model::Snapshot& document) {
+std::vector<ToneMatchAssetIssue> check_tonematch_assets(const std::string& folder,
+                                                        const std::set<std::string>& shas) {
+    std::set<std::string> files;
+    for (const std::string& sha : shas) files.insert(sha + std::string(kNam));
+    return check_tonematch_asset_files(folder, files);
+}
+
+std::set<std::string> tonematch_files_named(const std::string& folder, const model::Snapshot& document) {
     std::set<std::string> out;
     for (const model::InsertMix& m : document.mix.inserts) {
         if (!m.state) continue;
         const fs::path p = fs::path(folder) / m.state->file;
         std::string bytes;
         if (!is_regular_not_link(p) || !read_file(p, kMaxToneMatchAssetBytes, bytes)) continue;
-        const std::set<std::string> named = tonematch_references(bytes);
+        const std::set<std::string> named = tonematch_referenced_files(bytes);
         out.insert(named.begin(), named.end());
+    }
+    return out;
+}
+
+std::set<std::string> tonematch_models_named(const std::string& folder, const model::Snapshot& document) {
+    std::set<std::string> out;
+    for (const std::string& file : tonematch_files_named(folder, document)) {
+        ToneMatchAssetKind kind = ToneMatchAssetKind::Model;
+        std::string sha;
+        if (tonematch_asset_kind(file, &kind, &sha) && kind == ToneMatchAssetKind::Model) out.insert(sha);
     }
     return out;
 }
@@ -353,23 +343,25 @@ bool session_has_nc_asset(const std::string& folder) {
         std::string sha;
         if (!tonematch_asset_name(it->path().filename().string(), false, &sha)) continue;
         std::string card;
-        if (!read_file(dir / (sha + std::string(kCard)), kMaxCardBytes, card)) return true;
-        const std::string label = licence_label(card);
-        if (label != kDistributableLabel) return true;
+        if (!read_file(dir / (sha + ".card.json"), kMaxCardBytes, card)) return true;
+        if (tonematch_card_non_commercial(card)) return true;
     }
     return false;
 }
 
 std::vector<std::string> tonematch_open_notices(const std::string& folder, const model::Snapshot& document) {
     std::vector<std::string> out;
-    for (const ToneMatchAssetIssue& issue : check_tonematch_assets(folder, tonematch_models_named(folder, document))) {
-        const std::string path = std::string(kPathPrefix) + issue.sha256 + std::string(kNam);
+    for (const ToneMatchAssetIssue& issue : check_tonematch_asset_files(folder, tonematch_files_named(folder, document))) {
+        ToneMatchAssetKind kind = ToneMatchAssetKind::Model;
+        tonematch_asset_kind(issue.file, &kind);
+        const bool voice = kind != ToneMatchAssetKind::Model;
+        const std::string what = voice ? "Tone Match: the Voice asset " : "Tone Match: the model ";
+        const std::string effect = voice ? "; the Voice stage stays off without it"
+                                         : "; the plugin passes audio through without it";
+        const std::string path = std::string(kToneMatchAssetDir) + "/" + issue.file;
         out.push_back(issue.fault == ToneMatchAssetFault::Missing
-                          ? "Tone Match: the model " + path +
-                                " is missing from the session; the plugin passes audio through without it"
-                          : "Tone Match: the model " + path +
-                                " does not match its content (corrupt or replaced); the plugin passes audio "
-                                "through without it");
+                          ? what + path + " is missing from the session" + effect
+                          : what + path + " does not match its content (corrupt or replaced)" + effect);
     }
     if (session_has_nc_asset(folder)) {
         out.push_back("Tone Match: this session holds a model for personal, non-commercial use only; "

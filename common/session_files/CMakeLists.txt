@@ -5,7 +5,8 @@
 # thread.
 add_library(sonora_session_files STATIC src/session_folder.cpp src/session_import.cpp
             src/session_import_plan_ops.cpp src/session_import_copy.cpp src/session_plugin_verify.cpp
-            src/paste_sources.cpp src/tonematch_assets.cpp)
+            src/paste_sources.cpp src/tonematch_assets.cpp
+            src/tonematch_asset_kinds.cpp)
 target_include_directories(sonora_session_files PUBLIC include)
 target_link_libraries(sonora_session_files PUBLIC sonora_model PRIVATE sonora_platform sonora_sha256)
 
@@ -57,6 +58,13 @@ if(UNIX)
   target_include_directories(test_session_tonematch_assets PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
   target_link_libraries(test_session_tonematch_assets PRIVATE sonora_session_files sonora_sha256)
   add_test(NAME session_tonematch_assets COMMAND test_session_tonematch_assets)
+
+  # Tone Match Drum assets (ADR-0325 §2, slice D2b): the Voice pair and the
+  # drum card travel too; NC from a separator; missing or corrupt Voice.
+  add_executable(test_session_tonematch_drum_assets tests/test_tonematch_drum_assets.cpp)
+  target_include_directories(test_session_tonematch_drum_assets PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+  target_link_libraries(test_session_tonematch_drum_assets PRIVATE sonora_session_files sonora_sha256)
+  add_test(NAME session_tonematch_drum_assets COMMAND test_session_tonematch_drum_assets)
 
   # Session templates (ADR-0030): Save as Template and New from Template as
   # the engine's Save Copy In and Save As run them.
