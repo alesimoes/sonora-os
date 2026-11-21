@@ -19,6 +19,7 @@
 #include "render_fakes.h"
 #include "sonora/bounce.h"
 #include "sonora/bounce_offline_inserts.h"
+#include "sonora/closed_take.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/replication.h"
 #include "sonora/session.h"
