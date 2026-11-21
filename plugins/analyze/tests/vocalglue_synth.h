@@ -317,6 +317,29 @@ inline double formant_error_db(const std::vector<float>& x, std::size_t centre, 
     return std::sqrt(s / double(diff.size()));
 }
 
+// The formant_error_db of a shift that carries the formants along with the
+// pitch (no preservation): the voice's k-th partial keeps the amplitude of the
+// lead's k-th partial, envelope(k * f0_lead), instead of envelope(k * f0_voice).
+// Computed from the vowel alone, no audio: what "formants not preserved" would
+// score on the same partials, to show how much of the move the shifter undid.
+inline double unpreserved_error_db(double f0_lead, double f0_voice, const Vowel& vowel) {
+    double strongest = 0.0;
+    for (int k = 1; k * f0_voice < 4500.0; ++k) strongest = std::max(strongest, envelope(vowel, k * f0_voice));
+    std::vector<double> diff;
+    for (int k = 1; k * f0_voice <= 4500.0; ++k) {
+        const double hz = k * f0_voice;
+        if (hz < 150.0 || envelope(vowel, hz) < strongest * 0.0316) continue;
+        diff.push_back(20.0 * std::log10(envelope(vowel, k * f0_lead)) - 20.0 * std::log10(envelope(vowel, hz)));
+    }
+    if (diff.size() < 4) return 99.0;
+    double mean = 0.0;
+    for (double d : diff) mean += d;
+    mean /= double(diff.size());
+    double s = 0.0;
+    for (double d : diff) s += (d - mean) * (d - mean);
+    return std::sqrt(s / double(diff.size()));
+}
+
 // ---- files ---------------------------------------------------------------
 
 inline bool write_wav(const std::string& path, const std::vector<float>& x, double rate) {
