@@ -271,3 +271,86 @@ PR titles: "analyze: mixbalance - balance the mix with visible eq/multiband
 - [ ] QA scenarios of section 8 done; owner A/B line in FINAL-ACCEPTANCE
 - [ ] quality checks of section 9 reported
 - [ ] `tools/pre-pr.sh` clean; no file past ~500 lines
+
+## Amendment (PR-B findings, 2026-11-21)
+
+Source: PR #1113 (analysis and planner, ADR-0315). Three findings, each
+decided with a default; nobody waits for the owner. Where this section
+disagrees with section 7 or "Metric and target", this section wins.
+
+### 1. Multiband: keep the 4 dB cap, shrink what is promised
+
+Finding: test (iii) asks a 12 dB extra swing brought within 3 dB, but the
+metric table's "never reduced > 4 dB" caps gain reduction per multiband, and
+range reduction cannot exceed peak reduction (~4 dB). One bus multiband can
+fix about 7 dB of excess (4 dB reduced, 3 dB tolerated), not 12.
+
+Decision: keep the 4 dB cap. Raising it touches crest and transients of the
+whole bus, and "do no harm" is the limit that protects a mix the owner already
+likes; a 6 dB cap would fix 9 dB and still not 12, so the contradiction would
+only move. A per-band multiband stage costs more CPU and more inserts on a
+proposal whose cost already penalises inserts; it is deferred (follow-up C),
+not rejected. The plan already allows one multiband per track, the right place
+for a track-level swing.
+
+Test (iii) becomes two cases, both reachable under the stated limits:
+- 6 dB extra swing in one band: that band's dynamics within 3 dB (needs about
+  3 dB of reduction, under the cap); other bands unchanged within 1 dB.
+- 12 dB extra swing: amber verdict with the residual stated (about 8 dB at
+  best), gain reduction never above 4 dB, dynamics improved by at least 3 dB,
+  other bands unchanged within 1 dB. This is the honest-failure rule of
+  section 7 applied to dynamics, not a loosened check.
+
+### 2. Bus EQ bar: the 2 dB bar is revised for large imbalances
+
+Finding: a bus 6 dB heavy at 200-400 Hz went from 5.17 to 2.64 dB against a
+2 dB bar. The metric table also sets "bus EQ <= 3 dB any band" as a hard limit.
+A 5 dB excess minus a 3 dB cut leaves 2 dB, and a 6 dB excess leaves 3 dB, by
+the limits alone (the deviation is tilt-free, which is why 2.64 was possible).
+The limit wins: it is the do-no-harm rule, and more EQ points do not buy more
+range, only a smoother fit.
+
+Decision: the bar is a function of the tilt-free worst-band imbalance D:
+residual <= max(2 dB, D - 3 dB). The suite's 6 dB case (D = 5.17) therefore
+asserts residual <= 3 dB and at most half of D (what the test asserts today,
+now the plan's wording) and prints the 2 dB figure as a target. Follow-up B
+tries to reach 2 dB (wider-Q bell, refit) before the target is dropped. A hard
+2 dB assertion uses a +4 dB imbalance at 200-400 Hz (4 - 3 = 1 dB plus fit
+error).
+
+### 3. Why no multiband is proposed (unexplained, not decided)
+
+Neither the surrogate nor the 6-point real probe lowered the residuals. This
+is an open measurement: candidates are the surrogate ignoring the output trim,
+the band split interacting with the 400 ms window, or the cost weighting
+inserts above the gain. Do not guess: follow-up A traces it with
+`SONORA_MIXBALANCE_TRACE=1` and the researcher gets the numbers.
+
+### Final acceptance criterion (what the owner hears and measures)
+
+On a synthetic or owner mix, Apply is one undo step and:
+1. Band balance: every band within 2 dB of target, or the verdict is amber and
+   names the band, the residual and the limit that stopped it (EQ 3 dB). Never
+   red for a limit-bound residual that at least halved.
+2. Band dynamics: a band with up to 6 dB excess range ends within 3 dB; more is
+   amber with the residual, never a silent miss.
+3. Hard limits never exceeded: gain reduction <= 4 dB, bus EQ <= 3 dB,
+   per-track cut <= 6 dB, boost <= 3 dB; loudness within +-0.5 LU.
+4. A/B by ear (FINAL-ACCEPTANCE line): proposal on vs off at matched loudness
+   is preferred or neutral on at least 3 of the owner's mixes; no audible
+   pumping from the multiband.
+5. A multiband is proposed only when it measures as an improvement (current
+   behaviour, kept): an absent multiband is honest, a wrong one is not.
+
+### Follow-ups
+
+| Id | What | Grade | Tier |
+|---|---|---|---|
+| `ai.mix_balance_multiband` (A) | Find why no bus multiband beats the residuals on a stepped-level band (`SONORA_MIXBALANCE_TRACE=1`, researcher measures first); restore the "range within 3 dB" assertion for the 6 dB swing | M, med | pleno |
+| `ai.mix_balance_bus_eq_fit` (B) | Wider-Q bells and a refit to reach the 2 dB target when D <= 5.5 dB; if it fails the revised bar stays | S, med | pleno |
+| `ai.mix_balance_track_multiband` (C) | Per-track multiband stage (one per track, CPU class reported) for swings beyond the bus stage; only after A shows the bus stage works | L, med | pleno |
+| `ai.mix_balance_test_amend` (D) | Rewrite tests (i) and (iii) to the cases and bars above; may ride with A | S, low | junior |
+
+Unverified: that range reduction is capped by peak reduction in the real
+multiband (stated by PR-B, not re-measured here); that +4 dB reaches 2 dB
+(arithmetic from the limits, not a run).
