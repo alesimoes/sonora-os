@@ -29,8 +29,8 @@ int panel(PanelScene& s, int width, int expected_bands) {
     CHECK_AT(count_named(root, "bandColumn_") == expected_bands, label);
     CHECK_AT(count_named(root, "bandRegion_") == expected_bands, label);
     CHECK_AT(count_named(root, "bandHandle_") == expected_bands - 1, label);
-    CHECK_AT(named(root, k("bandColumn_" + QString::number(expected_bands))) == nullptr, label);
-    CHECK_AT(named(root, k("bandHandle_" + QString::number(expected_bands - 1))) == nullptr, label);
+    CHECK_AT(named(root, nm("bandColumn_", expected_bands)) == nullptr, label);
+    CHECK_AT(named(root, nm("bandHandle_", expected_bands - 1)) == nullptr, label);
     const QVariantList cols = s.r.columns();
     double last_x = -1;
     for (int i = 0; i < expected_bands; ++i) {
