@@ -496,7 +496,8 @@ void version_check() {
     // 104: EventKind::MissingMedia and RelinkSource (ADR-0301).
     // 105: Load restore_autosave, DiscardAutosave, autosave_keep (ADR-0303).
     // 106: mix.plan.propose, mix.features, mix.plan.apply (ADR-0307).
-    CHECK(kProtocolVersion == 108);
+    // 109: BounceState::FinishedWithDropouts and the bounce report (ADR-0306).
+    CHECK(kProtocolVersion == 109);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -510,7 +511,7 @@ void version_check() {
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 108 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 109 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
@@ -557,7 +558,7 @@ void bounce_event() {
     CHECK(wire::decode(bytes, back, error));
     CHECK(back.kind == EventKind::Bounce && back.insert == 96000 && back.frame == 250 &&
           back.flags == e.flags && back.text == e.text);
-    e.flags = static_cast<uint32_t>(BounceState::Cancelled) + 1;
+    e.flags = kLastBounceState + 1;
     wire::encode(e, bytes);
     CHECK(!wire::decode(bytes, back, error) && mentions(error, "bounce"));
     CHECK(find_command("mix.bounce") != nullptr && is_engine_command("mix.bounce"));

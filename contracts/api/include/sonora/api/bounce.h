@@ -42,6 +42,11 @@
 // Absent or 0 is the old behaviour and is left out of the argument. An engine
 // that reads it advertises kCapabilityBounceRange; an older one refuses it by
 // name, so a client sends it only when the capability is there.
+// ADR-0306 (protocol 109): stop_on_dropout=1 makes a real-time bounce abandon
+// the file at the first dropout; absent, a file with dropouts is kept as
+// BounceState::FinishedWithDropouts and never called Done. The word is sent
+// only to an engine with kCapabilityBounceDropouts; the end report's words
+// are in bounce_report.h.
 #pragma once
 
 #include <cstdint>
@@ -62,7 +67,15 @@ enum class BounceFile : uint32_t { Bwf = 0, Wav = 1, Aiff = 2, Flac = 3, Opus = 
 // Auto is TPDF when the file is 16-bit and none otherwise. The others apply
 // to any integer depth; 32-bit float is never dithered.
 enum class BounceDither : uint32_t { Auto = 0, None = 1, Tpdf = 2, Shaped = 3 };
-enum class BounceState : uint32_t { Running = 0, Done = 1, Failed = 2, Cancelled = 3 };
+// Append-only. FinishedWithDropouts (ADR-0306): the file was kept with gaps.
+enum class BounceState : uint32_t {
+    Running = 0,
+    Done = 1,
+    Failed = 2,
+    Cancelled = 3,
+    FinishedWithDropouts = 4,
+};
+inline constexpr uint32_t kLastBounceState = 4;
 
 inline constexpr const char* kCapabilityBounce = "mix.bounce";
 // ADR-0302: the engine honours preroll= (and bounces [start, end) as before).
@@ -129,6 +142,8 @@ struct BounceOptions {
     // ADR-0263: what is rendered, and one file per output or track.
     BounceSource source;
     bool each = false;
+    // ADR-0306: real time only; abandon the file at the first dropout.
+    bool stop_on_dropout = false;
     std::string name;   // empty: "<session> Bounce"
 };
 
@@ -148,6 +163,8 @@ inline std::string format_bounce_argument(const BounceOptions& o) {
     // Main is left out, so an engine of 89 or lower still reads the argument.
     if (o.source.kind != BounceSourceKind::Main) s += " source=" + format_bounce_source(o.source);
     if (o.each) s += " each=1";
+    // Left out when off, so an engine without kCapabilityBounceDropouts reads it.
+    if (o.stop_on_dropout) s += " stop_on_dropout=1";
     if (o.normalise) s += " normalise=" + std::to_string(o.target_lufs);
     if (!o.name.empty()) s += " name=" + o.name;
     return s;
@@ -223,6 +240,9 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
         } else if (key == "each") {
             if (v != "1") { why = "bounce each is 1, not \"" + v + "\""; return false; }
             o.each = true;
+        } else if (key == "stop_on_dropout") {
+            if (v != "1") { why = "bounce stop_on_dropout is 1, not \"" + v + "\""; return false; }
+            o.stop_on_dropout = true;
         } else if (key == "dither") {
             if (v == "auto") o.dither = BounceDither::Auto;
             else if (v == "none") o.dither = BounceDither::None;
@@ -285,6 +305,10 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
     }
     if (o.each && o.mode == BounceMode::RealTime) {
         why = "one file per output or track renders offline only, like stems";
+        return false;
+    }
+    if (o.stop_on_dropout && o.mode != BounceMode::RealTime) {
+        why = "stop_on_dropout is for a real-time bounce; an offline one cannot drop out";
         return false;
     }
     if (o.each && o.normalise) {

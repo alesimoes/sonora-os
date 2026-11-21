@@ -40,6 +40,11 @@ add_executable(test_bounce_offline_wire tests/test_bounce_offline_wire.cpp)
 target_link_libraries(test_bounce_offline_wire PRIVATE sonora_api)
 add_test(NAME bounce_offline_wire COMMAND test_bounce_offline_wire)
 
+# The bounce result and its dropouts (ADR-0306, protocol 109), with the fake.
+add_executable(test_bounce_report_wire tests/test_bounce_report_wire.cpp)
+target_link_libraries(test_bounce_report_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME bounce_report_wire COMMAND test_bounce_report_wire)
+
 # The bounce source and MP3 words, and the fake's gate on them (ADR-0263).
 add_executable(test_bounce_source_wire tests/test_bounce_source_wire.cpp)
 target_link_libraries(test_bounce_source_wire PRIVATE sonora_api_fake sonora_model)

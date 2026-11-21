@@ -368,7 +368,14 @@ namespace sonora::api {
 //   refuses an undefined channel and a left meter without its right. No
 //   state layout, session or window format change. A peer of another
 //   version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 108;
+// 109 (ADR-0306, the bounce result and its dropouts; reserved by the
+//   coordinator): BounceState gains FinishedWithDropouts (4), which a 108
+//   decoder refuses by range; the Bounce event's text may carry a second
+//   line of report words (api/bounce_report.h); mix.bounce reads
+//   stop_on_dropout=1; capability mix.bounce.dropouts. No message layout,
+//   state layout, session or window format change. A peer of another
+//   version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 109;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
