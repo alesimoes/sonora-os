@@ -50,7 +50,7 @@ are GPL-3.0-or-later like the rest of Sonora.
     "architecture": "lstm-1x32",
     "sample_rate": 48000,
     "esr_held_out": 0.00318,
-    "train_commit": "ac3c435481046bb473e4ef41cc3798f52e47a19f"
+    "train_commit": "d592ffb8d6e82c89aab10d45f1cccea80e932507"
   },
   "file": {
     "name": "sonora-tube-drive.nam",
@@ -59,7 +59,7 @@ are GPL-3.0-or-later like the rest of Sonora.
   },
   "training": {
     "pipeline": "training/sonora_train",
-    "pipeline_commit": "ac3c435481046bb473e4ef41cc3798f52e47a19f",
+    "pipeline_commit": "d592ffb8d6e82c89aab10d45f1cccea80e932507",
     "config_sha256": "09bcaf0ae963759a801c2596b449799465173d362108a97a63b1d178e84cf49a",
     "datasets": [
       {
