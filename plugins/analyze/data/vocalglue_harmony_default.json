@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "key": {"tonic": 0, "mode": "major", "confidence": 0.0},
+  "key_confirmed": false,
+  "seed": 1592591123,
+  "voices": [
+    {
+      "degree_offset": 2,
+      "level_db": -12.0,
+      "pan": 0.4,
+      "humanise": {"timing_ms": 15.0, "cents": 8.0, "vibrato_scale": 0.6},
+      "formant_st": 0.0,
+      "low_cut_hz": 200.0
+    },
+    {
+      "degree_offset": -5,
+      "level_db": -12.0,
+      "pan": -0.4,
+      "humanise": {"timing_ms": 15.0, "cents": 8.0, "vibrato_scale": 0.6},
+      "formant_st": 0.0,
+      "low_cut_hz": 200.0
+    }
+  ]
+}
