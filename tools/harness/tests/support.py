@@ -28,9 +28,27 @@ FAKE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 # nothing.
 NO_SUCH_PID = 2 ** 22 + 7000
 
-from harness import scheduler  # noqa: E402
+from harness import scheduler, supervisor_sys  # noqa: E402
 from harness.forge import Forge, ForgeError  # noqa: E402
 import orchestrator  # noqa: E402
+
+
+class AmpleDiskSys(supervisor_sys.RealSys):
+    """The real system with the disk probe pinned well above the low-disk
+    floor. Daemon tests exercise merges and launches, not the disk check
+    (test_supervisor covers that with a fake); probing the host's real disk
+    let a CI runner with 15 GB free wake an extra janitor run and a
+    disk:low alert in every one of them (2026-11-21, ubuntu-26.04 image)."""
+    FREE_GB = 500.0
+
+    def disk_free_gb(self, path):
+        return self.FREE_GB
+
+
+def pin_ample_disk(o):
+    """Give a test daemon's supervisor a disk that is never low."""
+    o.supervisor.sys = AmpleDiskSys(clock=o.supervisor.sys.clock)
+    return o
 
 
 class StubBroker:
@@ -352,6 +370,7 @@ class DaemonCase(unittest.TestCase):
             fake_claude=FAKE, clock=self.clock, forge=self.forge,
             worktrees=DirWorktrees(self.tmp),
             seed_fn=(lambda k: 10) if seed_fn == "fixed" else seed_fn)
+        pin_ample_disk(o)
         self.orchs.append(o)
         return o
 
