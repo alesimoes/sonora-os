@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "bus_spectrum": {
+    "valid": true,
+    "db": [-76.96108, -24.214148, -0.030271089, -25.008093, -80.0, -80.0, -80.0, -80.0]
+  },
+  "bus_dynamics": {
+    "valid": true,
+    "db": [2.2169495, 4.4436054, 1.4685091, 5.727962, 0.0030332636, 1.6395888e-05, 2.1175245e-07, 5.9597042e-08]
+  },
+  "bus_band_crest": {
+    "valid": true,
+    "db": [6.8306026, 5.569248, 2.8051012, 5.277503, 6.0177264, 7.3810763, 5.859556, 3.0445516]
+  },
+  "crest_valid": true,
+  "crest_db": 11.740825,
+  "integrated_lufs": -19.164894,
+  "tracks": [
+    {
+      "track_id": "a",
+      "spectrum": {
+        "valid": true,
+        "db": [-75.71274, -23.851955, -0.03236765, -24.806873, -80.0, -80.0, -80.0, -80.0]
+      },
+      "dynamics": {
+        "valid": true,
+        "db": [3.5613017, 3.870794, 1.3889686, 3.7794278, 0.0039061839, 1.5020769e-05, 1.8531577e-07, 2.829573e-08]
+      }
+    },
+    {
+      "track_id": "b",
+      "spectrum": {
+        "valid": true,
+        "db": [-76.94372, -23.771181, -0.033342585, -24.619858, -80.0, -80.0, -80.0, -80.0]
+      },
+      "dynamics": {
+        "valid": true,
+        "db": [1.9450662, 7.7527466, 1.0363884, 7.504409, 0.0038753483, 1.9223893e-05, 1.9984786e-07, 2.1927278e-08]
+      }
+    }
+  ],
+  "masking": [
+    {
+      "masker": "a",
+      "maskee": "b",
+      "band": 3,
+      "contested_fraction": 0.5720524,
+      "contested_db": 2.8643363
+    },
+    {
+      "masker": "a",
+      "maskee": "b",
+      "band": 4,
+      "contested_fraction": 0.7081545,
+      "contested_db": 3.308911
+    },
+    {
+      "masker": "a",
+      "maskee": "b",
+      "band": 5,
+      "contested_fraction": 0.7639485,
+      "contested_db": 3.0032325
+    },
+    {
+      "masker": "a",
+      "maskee": "b",
+      "band": 6,
+      "contested_fraction": 0.76824033,
+      "contested_db": 3.1045477
+    },
+    {
+      "masker": "a",
+      "maskee": "b",
+      "band": 7,
+      "contested_fraction": 0.7639485,
+      "contested_db": 3.3072474
+    },
+    {
+      "masker": "a",
+      "maskee": "b",
+      "band": 8,
+      "contested_fraction": 0.70386267,
+      "contested_db": 3.0905356
+    }
+  ]
+}

@@ -1,7 +1,8 @@
 # ADR-0315: Mix Balance proposes visible eq/multiband settings that balance a mix
 
-- Status: Accepted (contract, slice S1 / PR-A). PR-B (features, search,
-  targets, planner, command) amends the Status when it lands.
+- Status: Accepted. Contract (slice S1, PR-A) and analysis, search, planner and
+  command (PR-B, "Mix Balance: analysis and planner"; see "Implementation
+  (PR-B)" below). The window is PR-C.
 - Date: 2026-11-20
 - Plan: `planning/plans/ai.mix_balance.md`
 - Research: `brain/research/2026-11-20-mix-balance-ai.md`
@@ -101,6 +102,64 @@ The plan foresaw generalising `ChainRenderer` to N summed inputs. Instead
 `ChainMixRenderer` composes it (one call per strip, sum, one call for the
 bus), so ADR-0309's interface and its PR-B renderer serve both passes
 unchanged. `ChainProposal` is reused as is.
+
+## Implementation (PR-B)
+
+Under `plugins/analyze/src/mix_balance/` (neutral measures, offline only):
+
+- **Measures** (`mb_spectrogram`, `mb_measure`, `mb_extractor`): 4096-point Hann
+  frames at hop 2048, summed into the 8 metric bands and the 41 ERB bands;
+  "400 ms" windows are 10 frames at hop 5 (427 ms). Spectrum, dynamics and
+  crest are ratios, so the -23 LUFS normalisation is exact without touching the
+  audio; the loudness is BS.1770 from `common/dsp`. Masking cells: both tracks
+  within 30 dB of the bus's loudest frame in the band, `|gap| < 6 dB`, the
+  louder on average the masker. Band crest is the loudest frame's band energy
+  over the mean (a frame-level approximation of per-band peak/RMS).
+- **Targets** (`data/mix_targets.json`, `mb_targets`): the provisional "Flat +
+  tilt" family, eight genres as power-law slopes of 2.8 to 4.5 dB/oct, 6 to 11 dB
+  band-dynamics ranges and 11 to 16 dB crest, `provisional: true`, no source. They are
+  placeholders, not measurements. A per-machine table (`SONORA_MIX_TARGETS`)
+  goes through the same strict loader; non-commercial datasets (owner, 2026-11-20,
+  `ai.neural_models` §1.2) may be measured for the owner's own use but a table
+  derived from them is never committed, and the contract's licence check does
+  not accept an NC label yet (an amendment of the contract header, not made
+  here).
+- **Search** (`mb_model`, `mb_eq_model`, `mb_stage_*`, `mb_searcher`): CMA-ES
+  (ADR-0309's core, reused) over the proposal's visible parameters, on a closed-
+  form surrogate (analog bell/shelf/high-pass prototypes; the multiband's static
+  soft-knee curve per 400 ms window; energies adding) fed by spectrograms cached
+  once per track. Order: (1) anti-masking cuts per non-leader track, greedy by
+  worst cell, at most three bells plus a 40 Hz high-pass (only for a body above
+  150 Hz with a contested cell under 85 Hz), cut depth penalised, total cut at
+  any frequency held under the 6 dB limit; (2) bus eq, four bands within 3 dB;
+  (3) bus multiband, 4 bands on the metric's edges (150 Hz, 1 kHz, 6 kHz), ratio
+  at most 2.5:1, the surrogate's gain reduction 0.4 dB under the 4 dB ceiling.
+  The bus stages run after the track cuts so the bus sees them. The candidate is
+  then rendered through the real `eq` and `multiband` (`NativeChainRenderer`,
+  which gained `multiband`) and measured; what the render measured above the
+  surrogate corrects it for up to two more rounds of stages (2) and (3). The
+  loudness is held by an output trim on the bus eq (a bus eq holding only that
+  trim is added when needed); the multiband's real gain reduction (bus rendered
+  with and without it) and the crest drop are held inside their limits by
+  scaling the ratios back. The detector offset of the multiband surrogate (a
+  peak detector reads above the 400 ms RMS) starts at 6 dB and is fitted to the
+  real reduction; a cell the render still shows contested sends the cuts back
+  to the masking stage at a smaller share of their depth; and when the
+  dynamics are still out the multiband is tried on the real render, ratio and
+  threshold on a six-point grid. A candidate that does not lower the summed
+  residuals is dropped: the proposal is then empty. `SONORA_MIXBALANCE_TRACE=1`
+  prints the search's decisions to stderr.
+- **Planner** (`mix_balance_plan.h`): a `model::PlanSource` like the mastering
+  planner, in `plugins/analyze` (the module that already links the model), so no
+  new dependency edge. Steps are `AddInsert` appended after each strip's last
+  insert; the bus chain goes on the Master's insert chain in the lowest free
+  slots before a mastering console, or after the last insert when there is none;
+  with no room before the console the bus steps are noted, not added. A track
+  id is the session track's id as decimal text.
+- **Not in this PR**: per-track multiband (the proposal allows at most one per
+  track; the search proposes it only on the bus), role classification beyond the
+  manifest's roles and the star, masking where a non-leader masks the leader,
+  the window (PR-C).
 
 ## Consequences
 

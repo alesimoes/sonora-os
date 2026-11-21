@@ -19,7 +19,7 @@ target_include_directories(sonora_analyze PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
 # The renderer drives the same processors the host does (ADR-0309 §4); the
 # notes come from common/pitch's YIN and the isolation from common/stems.
 target_link_libraries(sonora_analyze
-  PUBLIC sonora_native_eq sonora_native_saturator sonora_native_cab sonora_native_amp sonora_audiofile
+  PUBLIC sonora_native_eq sonora_native_multiband sonora_native_saturator sonora_native_cab sonora_native_amp sonora_audiofile
   PRIVATE sonora_native_ampcab_nam sonora_native_ampcab_cards sonora_pitch sonora_stems)
 
 get_filename_component(_tm_ampcab ${CMAKE_CURRENT_SOURCE_DIR}/../native/ampcab ABSOLUTE)
