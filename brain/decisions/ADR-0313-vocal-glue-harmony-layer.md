@@ -85,14 +85,14 @@ file name per voice (no directory part, so it can only point inside
   (`common/pitch`, ADR-0143 §3). The c4dm pYIN is GPL-2-only and stays out;
   `sevagh/pitch-detection` (MIT) was not needed.
 - **Shifter: Rubber Band, GPL-2.0-or-later.** The packaged `librubberband`
-  (4.0.0, Debian copyright: `Files: *  License: GPL-2+`; the `kissfft`,
+  (trixie 3.3.0, runtime package `librubberband2`; Debian copyright: `Files: *  License: GPL-2+`; the `kissfft`,
   `speex` and `pommier` parts are BSD/zlib) is compatible with this
   GPL-3.0-or-later program. The analyzer compiles `engine/pitch`'s
   `rubberband_shifter.cpp` (one implementation, formants preserved, R3 when
   available) when pkg-config finds it. `common/pitch` has only the fake, which
   moves nothing, so a build without Rubber Band refuses `harmony` instead of
-  writing copies. The ISO's package list does not name it yet: adding
-  `librubberband3` to the image is a separate packaging step (done: see the package list).
+  writing copies. The ISO's package list now names it: adding
+  `librubberband2` (trixie has no `librubberband3`) to the image: done in the package list. The measurements in the research note were taken on 4.0.0 (the dev host); trixie ships 3.3.0, whose R3 engine is unmeasured here.
 - **Key from audio:** the mix (chroma, ADR-0066) and the singer's own
   pitch-class histogram vote; the rule is in `key_scale.h`. `harmony
   --detect-key` prints the estimate (and `needs_confirmation`) so a window

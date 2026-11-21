@@ -1,7 +1,7 @@
 # Vocal Glue harmony follow-ups: measurements (2026-11-21)
 
-Machine: the dev host (16 cores), Rubber Band 4.0.0 (Debian trixie
-`librubberband3`, API 3.0), 48 kHz, synthetic singers from
+Machine: the dev host (16 cores), Rubber Band 4.0.0 (Ubuntu host
+`librubberband3`, API 3.0; the image ships trixie 3.3.0, not measured), 48 kHz, synthetic singers from
 `plugins/analyze/tests/vocalglue_synth.h` (nothing recorded, nothing
 third-party). Method for the formant error is the one of PR #1112: the k-th
 partial of the shifted note, peak of an 8192-point Hann spectrum at the
