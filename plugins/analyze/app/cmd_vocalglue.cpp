@@ -193,7 +193,7 @@ int run_harmony(const Options& o, const std::atomic<bool>& cancel) {
     if (!read_mono_file(o.vocal, 0.0, 0.0, vocal, error) || !read_mono_file(o.mix, 0.0, 0.0, mix, error)) return fail(error);
     if (cancel.load()) return 130;
 
-    YinNoteSegmenter segmenter;
+    PyinNoteSegmenter segmenter;
     NoteSegmentation notes;
     if (!segmenter.segment(vocal, notes, error)) return fail(error);
     KeyEstimate detected;
@@ -212,6 +212,7 @@ int run_harmony(const Options& o, const std::atomic<bool>& cancel) {
     HarmonyRenderResult result;
     if (!renderer.render(vocal, notes, spec, *shifter, progress, result, error)) return fail(error);
     if (result.cancelled || cancel.load()) return 130;
+    if (result.vibrato_notes > 0) std::fprintf(stderr, "vocalglue: vibrato scaled on %zu notes\n", result.vibrato_notes);
 
     std::error_code ec;
     fs::create_directories(o.out_dir, ec);

@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "harmony_dsp.h"
+#include "pyin_track.h"
 #include "sonora/analyze/tone_search.h"
 #include "sonora/pitch/tracker.h"
 #include "sonora/wav_writer.h"
@@ -54,14 +55,42 @@ using vocalglue::Rng;
 // ---- the voice -----------------------------------------------------------
 
 struct Vowel {
-    double f[3];
-    double bw[3];
+    double f[5];
+    double bw[5];
+    // 3 resonances summed over a floor (the narrow test vowels), or, with
+    // `cascade`, up to 5 resonators multiplied, after Klatt (JASA 67(3),
+    // 1980), under a source tilt: a more realistic
+    // vowel, with deeper valleys between narrower peaks.
+    int n = 3;
+    bool cascade = false;
 };
 inline Vowel vowel_a() { return {{700.0, 1200.0, 2600.0}, {110.0, 120.0, 160.0}}; }
 inline Vowel vowel_i() { return {{300.0, 2300.0, 3000.0}, {70.0, 140.0, 180.0}}; }
+// The same two vowels with resonances 3 times as wide: what a breathy or
+// closed-mouth singer's envelope looks like, and a gentler test of the
+// shifter's own envelope estimate.
+inline Vowel vowel_a_wide() { return {{700.0, 1200.0, 2600.0}, {330.0, 360.0, 480.0}}; }
+inline Vowel vowel_i_wide() { return {{300.0, 2300.0, 3000.0}, {210.0, 420.0, 540.0}}; }
+// Klatt cascade, adult male /a/ and /i/ formants (Peterson and Barney 1952
+// averages) with bandwidths of a sung vowel (60-130 Hz, Klatt 1980 table).
+inline Vowel vowel_a_klatt() { return {{730.0, 1090.0, 2440.0, 3400.0, 4200.0}, {70.0, 90.0, 120.0, 250.0, 300.0}, 5, true}; }
+inline Vowel vowel_i_klatt() { return {{270.0, 2290.0, 3010.0, 3400.0, 4200.0}, {60.0, 100.0, 140.0, 250.0, 300.0}, 5, true}; }
 
-// The spectral envelope (linear) at `hz`: three resonances over a floor.
+// The spectral envelope (linear) at `hz`.
 inline double envelope(const Vowel& v, double hz) {
+    if (v.cascade) {
+        // Each resonance is a peak of height F/B on a flat shelf (unity gain
+        // above it, as the higher poles of a real tract make up for the
+        // cascade's own roll-off), under a -4.5 dB/octave source tilt.
+        double g = std::pow(150.0 / std::max(hz, 150.0), 0.75);
+        for (int i = 0; i < v.n; ++i) {
+            const double r = hz / v.f[i];
+            const double re = 1.0 - r * r, im = r * v.bw[i] / v.f[i];
+            g /= std::sqrt(re * re + im * im);
+            if (r > 1.0) g *= r * r;
+        }
+        return g;
+    }
     double g = 0.004;
     const double amp[3] = {1.0, 0.7, 0.35};
     for (int i = 0; i < 3; ++i) {
@@ -154,13 +183,13 @@ inline SungLine sing(const std::vector<SungNote>& notes, double rate, std::uint6
 }
 
 // C major, one octave up and down: the lead the harmony tests sing.
-inline std::vector<SungNote> c_major_melody() {
+inline std::vector<SungNote> c_major_melody(const Vowel& even = vowel_a(), const Vowel& odd = vowel_i()) {
     const double m[] = {60, 62, 64, 65, 67, 69, 71, 72, 71, 67, 64, 60};
     std::vector<SungNote> v;
     for (std::size_t i = 0; i < sizeof(m) / sizeof(m[0]); ++i) {
         SungNote n;
         n.midi = m[i];
-        n.vowel = (i % 2 == 0) ? vowel_a() : vowel_i();
+        n.vowel = (i % 2 == 0) ? even : odd;
         v.push_back(n);
     }
     return v;
@@ -200,9 +229,11 @@ inline std::vector<float> progression(int tonic, bool minor, double rate) {
 
 // ---- measures ------------------------------------------------------------
 
-// Median f0 of x[from, to) as fractional MIDI (YIN, the module's tracker).
+// Median f0 of x[from, to) as fractional MIDI, from the module's pYIN: plain
+// YIN falls an octave on the five-resonance Klatt vowel, which would be the
+// measure's fault, not the voice's.
 inline double median_midi(const std::vector<float>& x, double rate, std::size_t from, std::size_t to) {
-    pitch::YinTracker tr;
+    vocalglue::PyinTracker tr;
     pitch::Contour c;
     std::string why;
     const std::vector<float> seg(x.begin() + static_cast<std::ptrdiff_t>(from), x.begin() + static_cast<std::ptrdiff_t>(to));
@@ -224,6 +255,45 @@ inline std::size_t onset(const std::vector<float>& x, double rate, std::size_t f
         if (std::sqrt(ms / double(b)) > level) return i;
     }
     return to;
+}
+
+// Amplitude, in cents, of the 5.5 Hz vibrato of x[from, to) (the synthetic
+// singer's rate): the YIN track fitted by least squares with
+// a sin + b cos + c + d t, so a slow drift or a note's own pitch is not
+// vibrato and the phase is free. Negative when the note is not tracked.
+inline double vibrato_amplitude_cents(const std::vector<float>& x, double rate, std::size_t from, std::size_t to,
+                                      double hz = 5.5) {
+    pitch::YinTracker tr;
+    pitch::Contour c;
+    std::string why;
+    const std::vector<float> seg(x.begin() + static_cast<std::ptrdiff_t>(from), x.begin() + static_cast<std::ptrdiff_t>(to));
+    if (!tr.track(seg, static_cast<std::uint32_t>(rate), c, why)) return -1.0;
+    double A[4][5] = {};
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < c.frames.size(); ++i) {
+        if (!c.frames[i].voiced) continue;
+        const double t = double(i * c.hop) / rate;
+        const double row[4] = {std::sin(2.0 * kPi * hz * t), std::cos(2.0 * kPi * hz * t), 1.0, t};
+        for (int r = 0; r < 4; ++r) {
+            for (int k = 0; k < 4; ++k) A[r][k] += row[r] * row[k];
+            A[r][4] += row[r] * double(c.frames[i].cents);
+        }
+        ++n;
+    }
+    if (n < 40) return -1.0;
+    for (int col = 0; col < 4; ++col) {
+        int piv = col;
+        for (int r = col + 1; r < 4; ++r)
+            if (std::fabs(A[r][col]) > std::fabs(A[piv][col])) piv = r;
+        for (int k = 0; k < 5; ++k) std::swap(A[col][k], A[piv][k]);
+        if (std::fabs(A[col][col]) < 1e-12) return -1.0;
+        for (int r = 0; r < 4; ++r) {
+            if (r == col) continue;
+            const double f = A[r][col] / A[col][col];
+            for (int k = col; k < 5; ++k) A[r][k] -= f * A[col][k];
+        }
+    }
+    return std::hypot(A[0][4] / A[0][0], A[1][4] / A[1][1]);
 }
 
 inline double rms(const std::vector<float>& x, std::size_t from, std::size_t to) {

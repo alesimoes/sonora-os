@@ -164,6 +164,12 @@ struct VocalNote {
 struct NoteSegmentation {
     double sample_rate = 48000.0;
     std::vector<VocalNote> notes;  // sorted, non-overlapping
+    // The pitch track the notes come from, optional: fractional MIDI a frame,
+    // 0 where unvoiced, frame i centred on sample i * contour_hop. The
+    // renderer separates a note's vibrato from it. Empty (a hand-made
+    // segmentation, a fake) means vibrato_scale cannot be applied.
+    std::uint64_t contour_hop = 0;
+    std::vector<float> contour_midi;
 };
 
 inline bool segmentation_valid(const NoteSegmentation& s, std::string& error) {

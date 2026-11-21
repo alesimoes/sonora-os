@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 
+#include "pyin_track.h"
 #include "sonora/pitch/segment.h"
 #include "sonora/pitch/tracker.h"
 
@@ -87,20 +88,46 @@ void extend_edges(const std::vector<float>& x, double rate, std::vector<std::pai
 
 }  // namespace
 
-bool YinNoteSegmenter::segment(const MonoBuffer& vocal, NoteSegmentation& out, std::string& error) {
-    out = NoteSegmentation{};
+namespace {
+
+bool vocal_usable(const MonoBuffer& vocal, std::string& error) {
     if (vocal.samples.empty() || !(vocal.sample_rate > 0.0)) {
         error = "harmony: the vocal is empty";
         return false;
     }
-    const auto rate = static_cast<std::uint32_t>(vocal.sample_rate + 0.5);
-    pitch::YinTracker tracker;
+    return true;
+}
+
+// The track as the renderer wants it: fractional MIDI, 0 where unvoiced.
+void keep_contour(const pitch::Contour& c, NoteSegmentation& seg) {
+    seg.contour_hop = c.hop;
+    seg.contour_midi.assign(c.frames.size(), 0.0f);
+    for (std::size_t i = 0; i < c.frames.size(); ++i) {
+        if (!c.frames[i].voiced) continue;
+        const double midi = 69.0 + double(c.frames[i].cents) / 100.0;
+        seg.contour_midi[i] = float(std::min(127.0, std::max(0.5, midi)));
+    }
+}
+
+bool track_and_build(pitch::PitchTracker& tracker, const MonoBuffer& vocal, NoteSegmentation& out, std::string& error) {
+    out = NoteSegmentation{};
+    if (!vocal_usable(vocal, error)) return false;
     pitch::Contour contour;
     std::string why;
-    if (!tracker.track(vocal.samples, rate, contour, why)) {
+    if (!tracker.track(vocal.samples, static_cast<std::uint32_t>(vocal.sample_rate + 0.5), contour, why)) {
         error = "harmony: " + why;
         return false;
     }
+    return build_segmentation(vocal, contour, out, error);
+}
+
+}  // namespace
+
+bool build_segmentation(const MonoBuffer& vocal, const pitch::Contour& contour, NoteSegmentation& out,
+                        std::string& error) {
+    out = NoteSegmentation{};
+    if (!vocal_usable(vocal, error)) return false;
+    std::string why;
     std::vector<pitch::Note> notes;
     if (!pitch::segment_notes(contour, notes, why)) {
         error = "harmony: no sung notes found (" + why + ")";
@@ -108,6 +135,7 @@ bool YinNoteSegmenter::segment(const MonoBuffer& vocal, NoteSegmentation& out, s
     }
     NoteSegmentation seg;
     seg.sample_rate = vocal.sample_rate;
+    keep_contour(contour, seg);
     const std::uint64_t total = vocal.samples.size();
     std::vector<std::pair<std::uint64_t, std::uint64_t>> spans;
     std::vector<double> midis;
@@ -134,6 +162,16 @@ bool YinNoteSegmenter::segment(const MonoBuffer& vocal, NoteSegmentation& out, s
     if (!segmentation_valid(seg, error)) return false;
     out = std::move(seg);
     return true;
+}
+
+bool YinNoteSegmenter::segment(const MonoBuffer& vocal, NoteSegmentation& out, std::string& error) {
+    pitch::YinTracker tracker;
+    return track_and_build(tracker, vocal, out, error);
+}
+
+bool PyinNoteSegmenter::segment(const MonoBuffer& vocal, NoteSegmentation& out, std::string& error) {
+    PyinTracker tracker;
+    return track_and_build(tracker, vocal, out, error);
 }
 
 double lead_tuning_semitones(const NoteSegmentation& notes) {
