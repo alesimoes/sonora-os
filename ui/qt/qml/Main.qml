@@ -30,9 +30,7 @@ Rectangle {
     property var toneMatch: null
     // The Mix Balance window's controller (ADR-0315); null where it is not wired.
     property var mixBalance: null
-    // The Vocal Glue window's controller (ADR-0312/0313); null where it is not
-    // wired, and then the insert menu does not open it.
-    property var vocalGlue: null
+    property var vocalGlue: null  // Vocal Glue controller (ADR-0312/0313), null where not wired
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
