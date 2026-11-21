@@ -83,6 +83,11 @@ struct SaveAsReport {
     // Sources the document names that were not in the old folder either:
     // offline there, offline in the new one.
     std::vector<std::string> missing;
+    // Tone Match models and cards copied (tonematch_assets.h), and the
+    // source's files refused, each "<name>: why"; refused ones are named in
+    // the caution too.
+    std::size_t assets_copied = 0;
+    std::vector<std::string> assets_refused;
 };
 
 class SessionFolder {
@@ -192,7 +197,10 @@ public:
     // "MIDI Files/" and every source the document names is given a second
     // name there (platform::hard_link) or, where that is refused, copied
     // through "<name>.part", synced and renamed, after a check that the
-    // copies fit; each new directory is synced once. Then save() writes the
+    // copies fit; each new directory is synced once. With media or without,
+    // the Tone Match models of "assets/tonematch/" are copied, verified
+    // (copy_tonematch_assets()); a source model that fails its hash is not
+    // copied and is named in `caution`. Then save() writes the
     // sequence files, the plugin states (from `source_folder`) and, last,
     // the session file, so a folder without one is an interrupted Save As.
     // False with `why`: the folder this call made is removed again, or, in

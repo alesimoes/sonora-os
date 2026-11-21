@@ -10,6 +10,7 @@ add_library(sonora_control STATIC
   src/engine_control_server.cpp
   src/engine_control_server_missing.cpp
   src/engine_control_server_standing.cpp
+  src/engine_control_server_tonematch.cpp
   src/engine_control_server_greet.cpp
   src/engine_control_strip_inserts.cpp
   src/bus_state_table.cpp

@@ -44,6 +44,7 @@
 #include "sonora/sample_edit.h"
 #include "sonora/session.h"
 #include "sonora/session_files/session_folder.h"
+#include "sonora/session_files/tonematch_assets.h"
 #include "sonora/session_saver.h"
 
 namespace sonora {
@@ -1599,7 +1600,9 @@ bool copy_template_state(const std::string& from, const std::string& to, std::st
             return false;
         }
     }
-    return true;
+    // The template's Tone Match models, which its states name (ADR-0323 §2).
+    session_files::ToneMatchCopyReport assets;
+    return session_files::copy_tonematch_assets(from, to, nullptr, assets, why);
 }
 }  // namespace
 
@@ -3117,6 +3120,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         if (ok) {
             if (m.action == api::ModelAction::Load) {
                 ++session_generation_;
+                announce_tonematch_assets();
                 if (entered) {
                     for (const std::string& line : entry_notices) {
                         api::EngineEvent e;

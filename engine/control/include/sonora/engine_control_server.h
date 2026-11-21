@@ -865,6 +865,10 @@ private:
     // up would leave a save writing a folder whose lock is let go, and a
     // save across volumes may take minutes (ADR-0018, Consequences).
     void fence_saver(const char* notice);
+    // At every session open: a Tone Match model its plugin states name that
+    // is missing or corrupt, and a personal-non-commercial one, as held
+    // notices (ADR-0323 section 2; engine_control_server_tonematch.cpp).
+    void announce_tonematch_assets();
     void offer_orphans();
     // A take recording, asked for, or closing: its files are in Audio Files
     // and no source names them yet.

@@ -17,7 +17,23 @@ both are in [ADR-0009](../decisions/ADR-0009-timeline-snapshots-and-plan-swap.md
   Plugin Files/                  files LV2 states name, <sha256>/<basename> (version 17, ADR-0029)
   MIDI Files/                    MIDI takes and imported SMFs (version 5, ADR-0014)
   MIDI Sequences/                each MIDI region's events, content-addressed (version 6, ADR-0015)
+  assets/tonematch/              Tone Match models, <sha256>.nam + <sha256>.card.json (ADR-0323)
 ```
+
+`assets/tonematch/` holds the fitted models a Tone Match plugin state names
+by its session path (`assets/tonematch/<sha256>.nam`): content-addressed,
+each model's name the SHA-256 of its bytes, with its card beside it. No
+session-file key names them and no format version changed: the plugin's
+opaque state does. Save As, Save Copy In (with or without audio) and New
+from Template copy the folder, each model hashed as it is copied (one whose
+bytes do not match its name is not copied and the Save As caution names
+it), through `<name>.tmp`, fdatasync and rename, the folder synced, before
+the session file; a model already there with its bytes is never rewritten.
+A save and its rotated backups never touch it. At open the engine names, in
+held notices, each model a plugin state names that is missing or corrupt
+(the plugin passes audio through without it; recording is never refused),
+and says once when the session holds a model whose card is not
+`distributable` (personal, non-commercial: allowed, not for distribution).
 
 The folder is the unit. It is what goes on the persistence partition, what
 gets copied to another machine, and what `sonora-convert` reads and writes
