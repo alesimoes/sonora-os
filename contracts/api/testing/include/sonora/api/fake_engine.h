@@ -104,6 +104,11 @@ std::vector<PluginInfo> fake_catalog();
 // interfaces were tested against stay as they were; script it in.
 PluginInfo fake_band_plugin();
 
+// A stereo compressor whose meters declare channels (ADR-0298): input as a
+// stereo pair (Left, Right), a mono output, and gain reduction. Not in
+// fake_catalog(), for the same reason as fake_band_plugin(); script it in.
+PluginInfo fake_meter_channel_plugin();
+
 // Device names for `outputs` outputs, as a rack interface reports them
 // (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
 // then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.

@@ -5,6 +5,8 @@ Status: accepted. Amends ADR-0011 (native suite, M9 telemetry), ADR-0012
 
 ## Summary
 
+- Meter channels (mono, left, right) per plug-in meter: see ADR-0298.
+
 - A plugin shows its editor more than parameters: gain reduction, input and
   output level, a response curve. Today nothing carries them, so the generic
   editor has no meters (BACKLOG N1 "with M9").
