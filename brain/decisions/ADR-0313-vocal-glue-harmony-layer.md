@@ -1,7 +1,7 @@
 # ADR-0313: Vocal Glue Harmony - a background layer from the singer's own voice, shifted offline
 
 - Status: Accepted (contract, slice S1 / PR-A). Harmony half of PR-B
-  implemented (see "PR-B amendment"); the Seat half of PR-B is still to come.
+  implemented (see "PR-B amendment" and its follow-ups); the Seat half of PR-B is still to come.
 - Date: 2026-11-20
 - Plan: `planning/plans/ai.vocal_glue.md`
 - Research: `brain/research/2026-11-20-vocal-glue-ai.md`
@@ -80,10 +80,10 @@ file name per voice (no directory part, so it can only point inside
 
 ## PR-B amendment (Harmony half, 2026-11-20)
 
-- **Notes: YIN, not pYIN.** `YinNoteSegmenter` uses our own YIN tracker and
-  note segmentation (`common/pitch`, ADR-0143 §3). The c4dm pYIN is GPL-2-only
-  and stays out; `sevagh/pitch-detection` (MIT) was not needed. A probabilistic
-  layer over the same contour is a follow-up behind the same `NoteSegmenter`.
+- **Notes: YIN, not pYIN** (superseded by the follow-ups amendment below).
+  `YinNoteSegmenter` uses our own YIN tracker and note segmentation
+  (`common/pitch`, ADR-0143 §3). The c4dm pYIN is GPL-2-only and stays out;
+  `sevagh/pitch-detection` (MIT) was not needed.
 - **Shifter: Rubber Band, GPL-2.0-or-later.** The packaged `librubberband`
   (4.0.0, Debian copyright: `Files: *  License: GPL-2+`; the `kissfft`,
   `speex` and `pommier` parts are BSD/zlib) is compatible with this
@@ -102,6 +102,42 @@ file name per voice (no directory part, so it can only point inside
   (pan stays in the spec, for the track), plus `<vocal>_harmony_preview.wav`
   (lead centred, voices at their pan) for listening. The lead's path is
   refused as a destination.
-- **Not done: `vibrato_scale`.** It is validated and reported but not
-  applied: the seam shifts a note by one constant, so the lead's vibrato
-  passes through at 1.0. Needs a time-varying shifter (follow-up).
+- **Not done: `vibrato_scale`.** (superseded below)
+
+## PR-B follow-ups amendment (Harmony, 2026-11-21)
+
+- **`vibrato_scale` is applied.** The seam stays constant-per-note, and it
+  stays unchanged: Rubber Band's real-time mode, the only one that takes a
+  changing pitch scale, was measured not to follow a 5.5 Hz change (lumps,
+  gaps, no effect on a +-30 cent vibrato), so a curve API on the seam would
+  have bought nothing. `vibrato.h` splits the note's f0 track into its slow
+  pitch (two 200 ms boxes) and the deviation, reads the note's audio at the
+  rate `2^((scale - 1) * deviation / 1200)` with a windowed-sinc interpolator
+  (its ends pinned, so length and onset stay), and the usual formant-
+  preserving shift runs on that. Measured on a +-30 cent, 5.5 Hz vibrato:
+  scale 0 leaves 0.9-1.2 cents, 0.6 gives 17.8-18.4 (18), 1 gives 29.5-29.9,
+  1.5 gives 43.9-44.1 (45), 2 gives 58.1-58.4 (60); through the real shifter
+  0 / 1 / 1.5 give 1.0 / 29.2-29.7 / 43.6-44.1. The spec keeps 0..1.5.
+  `NoteSegmentation` carries the pitch track (`contour_hop`, `contour_midi`,
+  optional: without it the notes pass as they were).
+- **pYIN, our own.** `PyinNoteSegmenter` (`pyin_track.h`) follows Mauch and
+  Dixon (ICASSP 2014) from the paper: 100 thresholds with a Beta(2, 18)
+  prior, a 20 cent pitch-by-voicing HMM, Viterbi. Two additions of ours,
+  both measured: an octave cost of 0.25 per lag octave when several dips are
+  under a threshold, and moving a long dip's mass to a dip at half its lag
+  that is at most 0.05 less periodic (the threshold distribution cannot see
+  both), with the dip's value taken at its parabola's bottom (a period
+  between two samples reads 0.16 at the nearest lag). The analysis window is
+  centred on the frame whatever the lag; YIN's fixed window puts the estimate
+  up to 6 ms early, which alone left 5 cents of a 30 cent vibrato uncancelled.
+  The command uses it; `YinNoteSegmenter` stays for comparison.
+- **Formant error.** Rubber Band's options do not help: R3 with
+  `OptionFormantPreserved` is the best of R2/R3, window and pitch options
+  change nothing or worsen it (measurements in
+  `brain/research/2026-11-21-vocal-glue-harmony-followups.md`). The bar of
+  1.5 dB stays UNMET: 3.75-3.95 dB (narrow), 1.75-1.79 (wide), 2.9-3.2
+  (Klatt cascade). A post-correction of the shifted partials against the
+  lead's interpolated envelope, prototyped offline, reaches 0.84-0.90
+  (wide), 1.9-2.1 (Klatt), 2.3-2.7 (narrow); it is not in the product: it
+  needs a per-frame f0 for both signals and has only been tried on synthetic
+  vowels.

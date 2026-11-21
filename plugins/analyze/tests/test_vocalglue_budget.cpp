@@ -56,7 +56,7 @@ int main() {
     const double audio_s = double(line.audio.samples.size()) / 48000.0;
 
     const auto t0 = std::chrono::steady_clock::now();
-    vg::YinNoteSegmenter seg;
+    vg::PyinNoteSegmenter seg;
     NoteSegmentation notes;
     std::string err;
     check(seg.segment(line.audio, notes, err), "segment: " + err);

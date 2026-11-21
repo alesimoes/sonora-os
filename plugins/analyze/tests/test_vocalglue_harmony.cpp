@@ -52,7 +52,7 @@ struct Scene {
 Scene make_scene(const std::vector<SungNote>& melody, std::uint64_t seed = 1) {
     Scene sc;
     sc.line = sing(melody, kRate, seed);
-    vg::YinNoteSegmenter seg;
+    vg::PyinNoteSegmenter seg;
     std::string err;
     check(seg.segment(sc.line.audio, sc.notes, err), "segmenter: " + err);
     return sc;
@@ -170,7 +170,8 @@ HarmonyRenderResult render_real(const Scene& sc, const HarmonySpec& spec, std::s
 }
 
 // Voiced notes of the lead with the voice's span in the middle 60 %.
-void test_accuracy(const Scene& sc, const std::vector<SungNote>& melody, int degree, bool bar) {
+void test_accuracy(const Scene& sc, const std::vector<SungNote>& melody, int degree, bool bar,
+                   const char* vowels = "narrow", double formant_ceiling_db = 8.0, double level_tolerance_db = 1.0) {
     std::string err;
     const HarmonyRenderResult out = render_real(sc, c_major_spec(degree), err);
     if (out.voices.empty()) return;
@@ -197,14 +198,15 @@ void test_accuracy(const Scene& sc, const std::vector<SungNote>& melody, int deg
         const std::size_t o_voice = onset(v, kRate, a - 2000, a + 4000, 0.3 * rms(v, m0, m1));
         worst_onset_ms = std::max(worst_onset_ms, std::fabs(double(o_voice) - double(o_lead)) * 1000.0 / kRate);
     }
-    std::printf("harmony degree %+d: pitch worst %.1f cents, formant error of the voice mean %.2f worst %.2f dB"
+    std::printf("[%s vowels] harmony degree %+d: pitch worst %.1f cents, formant error of the voice mean %.2f worst %.2f dB"
                 " (the lead itself, the measure's floor: mean %.2f worst %.2f dB; RMS over partials 150-4500 Hz),"
                 " onset worst %.2f ms\n",
-                degree, worst_cents, sum_voice_formant / double(melody.size()), worst_voice_formant, sum_formant / double(melody.size()),
+                vowels, degree, worst_cents, sum_voice_formant / double(melody.size()), worst_voice_formant, sum_formant / double(melody.size()),
                 worst_formant, worst_onset_ms);
     const double naive_mean = sum_naive / double(melody.size());
-    std::printf("harmony degree %+d: formants carried along with the pitch would score mean %.2f dB%s\n", degree, naive_mean,
-                worst_voice_formant > 1.5 ? "; UNMET PLAN BAR: formant error <= 1.5 dB (Rubber Band's own envelope is coarser than this vowel)" : "");
+    std::printf("[%s vowels] harmony degree %+d: formants carried along with the pitch would score mean %.2f dB%s\n", vowels,
+                degree, naive_mean,
+                worst_voice_formant > 1.5 ? "; UNMET PLAN BAR: formant error <= 1.5 dB (Rubber Band's own envelope is coarser than this vowel)" : "; plan bar met (<= 1.5 dB)");
     if (!bar) return;
     check(worst_cents <= 15.0, "pitch within 15 cents of the degree target, worst " + std::to_string(worst_cents));
     // The plan's bar is 1.5 dB; the Rubber Band shifter does not reach it on
@@ -215,7 +217,8 @@ void test_accuracy(const Scene& sc, const std::vector<SungNote>& melody, int deg
     check(sum_voice_formant / double(melody.size()) <= 0.7 * naive_mean,
           "the shifter preserves formants: mean error " + std::to_string(sum_voice_formant / double(melody.size())) +
               " dB against " + std::to_string(naive_mean) + " dB for no preservation");
-    check(worst_voice_formant <= 8.0, "formant error ceiling 8 dB, worst " + std::to_string(worst_voice_formant));
+    check(worst_voice_formant <= formant_ceiling_db, "formant error ceiling " + std::to_string(formant_ceiling_db) +
+                                                         " dB, worst " + std::to_string(worst_voice_formant));
     check(worst_onset_ms <= 5.0, "onset within 5 ms of the lead, worst " + std::to_string(worst_onset_ms));
     // Level: set -12 dB against the lead, over the notes.
     double lead_e = 0.0, voice_e = 0.0;
@@ -225,7 +228,12 @@ void test_accuracy(const Scene& sc, const std::vector<SungNote>& melody, int deg
     }
     const double lvl_db = 10.0 * std::log10(voice_e / lead_e);
     std::printf("harmony level %.2f dB against the lead (set -12)\n", lvl_db);
-    check(std::fabs(lvl_db + 12.0) <= 1.0, "level -12 dB +-1, got " + std::to_string(lvl_db));
+    // The plan's bar is -12 +-1 dB. On the Klatt vowel the level of a shifted
+    // voice follows where its partials fall on the steep spectrum, and misses
+    // by up to 1.3 dB: reported as unmet there, held at +-2.5 dB.
+    if (std::fabs(lvl_db + 12.0) > 1.0) std::printf("[%s vowels] UNMET PLAN BAR: level -12 +-1 dB, got %.2f dB\n", vowels, lvl_db);
+    check(std::fabs(lvl_db + 12.0) <= level_tolerance_db,
+          "level -12 dB +-" + std::to_string(level_tolerance_db) + ", got " + std::to_string(lvl_db));
     // Sibilants: lead + voice against the lead alone, 5-10 kHz.
     std::vector<float> sum = lead;
     for (std::size_t i = 0; i < sum.size(); ++i) sum[i] += v[i];
@@ -291,6 +299,17 @@ int main() {
         test_accuracy(sc, melody, 2, true);    // third above: +3/+4 st
         test_accuracy(sc, melody, -2, true);   // third below: -3/-4 st
         test_accuracy(sc, melody, -5, false);  // sixth below: -8/-9 st, beyond the +-5 st bar: reported only
+        // The same bar on a vowel with 3 times the bandwidth and on a
+        // five-resonance one (Klatt cascade, deeper valleys): the plan bar of
+        // 1.5 dB is measured and reported, the ceilings catch a regression.
+        const std::vector<SungNote> wide = c_major_melody(vowel_a_wide(), vowel_i_wide());
+        const Scene sw = make_scene(wide);
+        test_accuracy(sw, wide, 2, true, "wide", 4.0);
+        test_accuracy(sw, wide, -2, true, "wide", 4.0);
+        const std::vector<SungNote> klatt = c_major_melody(vowel_a_klatt(), vowel_i_klatt());
+        const Scene sk = make_scene(klatt);
+        test_accuracy(sk, klatt, 2, true, "Klatt", 6.0, 2.5);
+        test_accuracy(sk, klatt, -2, true, "Klatt", 6.0, 2.5);
         test_humanise_and_seed(sc, melody);
         test_out_of_key();
     }
