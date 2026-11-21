@@ -141,8 +141,14 @@ Under `plugins/analyze/src/mix_balance/` (neutral measures, offline only):
   loudness is held by an output trim on the bus eq (a bus eq holding only that
   trim is added when needed); the multiband's real gain reduction (bus rendered
   with and without it) and the crest drop are held inside their limits by
-  scaling the ratios back. A candidate that does not lower the summed
-  residuals is dropped: the proposal is then empty.
+  scaling the ratios back. The detector offset of the multiband surrogate (a
+  peak detector reads above the 400 ms RMS) starts at 6 dB and is fitted to the
+  real reduction; a cell the render still shows contested sends the cuts back
+  to the masking stage at a smaller share of their depth; and when the
+  dynamics are still out the multiband is tried on the real render, ratio and
+  threshold on a six-point grid. A candidate that does not lower the summed
+  residuals is dropped: the proposal is then empty. `SONORA_MIXBALANCE_TRACE=1`
+  prints the search's decisions to stderr.
 - **Planner** (`mix_balance_plan.h`): a `model::PlanSource` like the mastering
   planner, in `plugins/analyze` (the module that already links the model), so no
   new dependency edge. Steps are `AddInsert` appended after each strip's last
