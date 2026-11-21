@@ -131,6 +131,23 @@ real-time and offline bounce are bit-identical for any block size.
   a target shape (slice C), not the default.
 - A learned target or detector: optional phase 2 (ADR-0334 reserved).
 
+## 5a. Target sources (slice C)
+
+Every source ends as one `TargetShape` (`sonora/tonaltrim/target.h`): 24 dB
+values at the band centres, relative to pink noise (zero = Neutral), mean
+removed, each clamped to +/-12 dB, copied into `Params::target_db`. Parsing
+and resampling allocate, so they run on a worker or message thread; the audio
+thread only sees the finished fixed array at a hop boundary. Resampling is
+linear in log frequency, held at the ends. Sources: Neutral (zeros); factory
+tilts about 1 kHz (Warm -1, Open +1 dB/oct, our own numbers); the saved JSON
+`{"bands_hz": [], "db": []}` (the SDK file slot, also the shape the preset
+library writes; strict, unknown keys refused); the Master Assistant's
+destination curve, read from a `MasterReport` as the "after" (else "before")
+diagnosis `band_db - deviation_db` over its 27 third-octave bands; a
+reference's long-term spectrum report (`sonora-analyze tone`, ADR-0072,
+`reference_db`, null = invalid). A measured curve needs 16 valid bands.
+Files, titles and audio are never read; no name is kept.
+
 ## 6. Supposed, not measured
 
 - The audibility claims (AM on low bands faster than 5-10 ms; one-hop
