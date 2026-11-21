@@ -38,6 +38,7 @@
 // final, they do nothing, and stage_report() says why.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -94,6 +95,10 @@ struct Status {
 
 constexpr const char* kNoModelText = "no model installed";
 constexpr const char* kTimbreOffText = "Timbre off";
+
+// A feather Timbre file is a few hundred KiB; this cap refuses a hostile
+// or wrong file from its size, before reading it.
+constexpr std::size_t kMaxTimbreBytes = 8u << 20;
 
 }  // namespace tonematch_drum
 

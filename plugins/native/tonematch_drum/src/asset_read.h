@@ -11,6 +11,7 @@
 #include <string>
 
 #include "sonora/ampcab/nam_file.h"
+#include "sonora/native/tonematch_drum.h"
 #include "sonora/tonematch/model_asset.h"
 
 namespace sonora::native::tonematch_drum {
@@ -19,10 +20,6 @@ struct TimbreFiles {
     std::shared_ptr<const ampcab::NamModel> feather;  // the fitted model
     std::shared_ptr<const ampcab::NamModel> eco;      // null when none or unreadable
 };
-
-// A feather Timbre file is a few hundred KiB; this cap refuses a hostile
-// or wrong file from its size before reading it.
-constexpr std::size_t kMaxTimbreBytes = 8u << 20;
 
 // From a saved state's asset, under `session_dir`. False with `error` (one
 // sentence naming the file) when the model is missing, too big, not its
