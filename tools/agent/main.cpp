@@ -6,18 +6,29 @@
 //
 //   sonora-agent-tools --schemas DIR [--jsonl] [--mode auto|review]
 //                      [--profile full|careful] [--endpoint PATH]
+//   sonora-agent-tools --print-mcp-config claude|katana [--schemas DIR]
+//                      [--mode review|auto] [--profile careful|full]
+//
+// --print-mcp-config prints a client configuration (token placeholder only)
+// and exits without touching the engine or the disk.
 //
 // The per-launch token comes from SONORA_AGENT_TOKEN, never from the
 // command line (visible to every local process) and never in a log.
-// --profile full asks the engine for Full; the engine grants it only when
-// its launch configuration says so, otherwise the job runs careful.
+// The server asks the engine for Full unless --profile careful is given. The
+// engine grants Full only when its launch configuration says so; when it
+// refuses (kAgentPolicy) the server begins again as Careful. Pass
+// --profile careful to never ask.
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
+#include <system_error>
+#include <vector>
 
 #include "bridge/agent_session.h"
 #include "bridge/engine_gate.h"
 #include "bridge/socket_engine_link.h"
+#include "config/mcp_config.h"
 #include "mcp/server.h"
 #include "policy/session_policy.h"
 #include "ssp/about_provider.h"
@@ -68,13 +79,34 @@ std::string token_from_env() {
     return t ? std::string(t) : std::string();
 }
 
+// The paths are resolved here, at the edge, so render_mcp_config stays pure.
+int print_config(int argc, char** argv) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const std::string binary = fs::read_symlink("/proc/self/exe", ec).string();
+    std::vector<std::string> args(argv + 1, argv + argc);
+    for (std::size_t i = 0; i + 1 < args.size(); ++i) {
+        if (args[i] == "--schemas") {
+            args[i + 1] = fs::absolute(args[i + 1], ec).lexically_normal().string();
+        }
+    }
+    return config::run_print_mcp_config(args, binary, std::string(), std::cout, std::cerr);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--print-mcp-config") return print_config(argc, argv);
+    }
     Options opts;
     if (!parse_args(argc, argv, opts)) {
         std::cerr << "usage: sonora-agent-tools --schemas DIR [--jsonl] [--mode auto|review]"
-                     " [--profile full|careful] [--endpoint PATH]\n";
+                     " [--profile full|careful] [--endpoint PATH]\n"
+                     "       sonora-agent-tools --print-mcp-config claude|katana --schemas DIR"
+                     " [--mode review|auto] [--profile careful|full]\n"
+                     "--profile full (the default) asks the engine for Full; if the engine"
+                     " refuses it the job runs as Careful.\n";
         return 2;
     }
     std::ios::sync_with_stdio(false);
