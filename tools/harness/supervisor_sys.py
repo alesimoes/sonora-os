@@ -222,6 +222,10 @@ def desktop_notify(title, text, timeout=15):
     """Best effort, no third-party module: a Windows toast through
     PowerShell (msg.exe as the fallback), notify-send on Linux."""
     title, text = title[:80], text[:400]
+    # A test run (or SONORA_NO_DESKTOP_NOTIFY=1) never raises a real toast:
+    # a simulated low disk once sent the owner ~200 critical alerts.
+    if "unittest" in sys.modules or os.environ.get("SONORA_NO_DESKTOP_NOTIFY"):
+        return
     if sys.platform == "win32":
         ps = (
             "[Windows.UI.Notifications.ToastNotificationManager, "
