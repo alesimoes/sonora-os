@@ -32,6 +32,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/tools/lib/micro-docker.sh"
 # shellcheck source=tools/lib/micro-native.sh
 . "$ROOT/tools/lib/micro-native.sh"
+# shellcheck source=tools/lib/headless-env.sh
+. "$ROOT/tools/lib/headless-env.sh"
+# Native mode runs the tests on the host: no windows (SONORA_ALLOW_REAL_DISPLAY=1 opts out).
+sonora_headless_env
 cd "$ROOT" || exit 2
 BASE=origin/main IMAGE="" DRY=0 RTSAN=auto FILES_FROM="" PLAN_ONLY=0
 while (($#)); do

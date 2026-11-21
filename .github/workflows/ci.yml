@@ -618,7 +618,7 @@ jobs:
           python -m pip install --quiet pyyaml
           python tools/check_syntax.py yaml .github/workflows/*.yml
       - name: Harness shell scripts
-        run: shellcheck tools/build-slot.sh tools/test-build-slot.sh tools/build-job.sh tools/build-wait.sh tools/test-build-job.sh tools/micro-build.sh tools/lib/python.sh tools/test-python-lib.sh tools/micro-build-entrypoint.sh tools/ci-micro-label.sh tools/dashboard-up.sh tools/lib/build-mode.sh tools/lib/micro-docker.sh tools/lib/micro-native.sh tools/test-micro-build-native.sh tools/daemon-service.sh tools/test-daemon-service.sh
+        run: shellcheck tools/build-slot.sh tools/test-build-slot.sh tools/build-job.sh tools/build-wait.sh tools/test-build-job.sh tools/micro-build.sh tools/lib/python.sh tools/test-python-lib.sh tools/micro-build-entrypoint.sh tools/ci-micro-label.sh tools/dashboard-up.sh tools/lib/build-mode.sh tools/lib/micro-docker.sh tools/lib/micro-native.sh tools/lib/headless-env.sh tools/test-micro-build-native.sh tools/daemon-service.sh tools/test-daemon-service.sh
       - name: Build slot limiter
         run: tools/test-build-slot.sh
       - name: Native micro build, stub entrypoint

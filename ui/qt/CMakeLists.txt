@@ -1318,3 +1318,6 @@ include(tone_match.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)
+
+# Last: forces the offscreen platform on every test above.
+include(headless_tests.cmake)
