@@ -32,5 +32,7 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
 int run_mixbalance_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Fit a neural model to a reference tone (ADR-0323, ADR-0324); `tonematch-neural`.
 int run_tonematch_neural_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Master Assistant: loudness target and spectral balance on the Master (ADR-0318).
+int run_master_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
