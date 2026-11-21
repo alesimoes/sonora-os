@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "sonora/analyze/refx_report.h"
 #include "sonora/analyze/tonematch_json.h"
@@ -238,9 +239,6 @@ inline json::Value refx_report_json(const RefxReport& r) {
     return root;
 }
 
-inline bool write_refx_report(const RefxReport& r, std::string& out, std::string& error) {
-    return json::write(refx_report_json(r), out, error);
-}
 
 inline bool parse_refx_report(std::string_view text, RefxReport& out, std::string& error) {
     using namespace refx_json_detail;
@@ -280,12 +278,79 @@ inline bool parse_refx_report(std::string_view text, RefxReport& out, std::strin
     return true;
 }
 
+namespace refx_json_detail {
+
+inline char lower_ascii(char c) { return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c; }
+
+// A key is split into lower-case tokens at every non-alphanumeric character
+// and at every lower-to-upper camel boundary, so `filePath`, `Audio_Data` and
+// `sourceURL` are caught while `profile` or `sample_rate` are not.
+inline std::vector<std::string> key_tokens(const std::string& key) {
+    std::vector<std::string> out;
+    std::string cur;
+    auto flush = [&] {
+        if (!cur.empty()) out.push_back(std::move(cur));
+        cur.clear();
+    };
+    for (std::size_t i = 0; i < key.size(); ++i) {
+        const char c = key[i];
+        const bool upper = c >= 'A' && c <= 'Z';
+        const bool alnum = upper || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        if (!alnum) {
+            flush();
+            continue;
+        }
+        const bool prev_lower = i > 0 && key[i - 1] >= 'a' && key[i - 1] <= 'z';
+        if (upper && prev_lower) flush();
+        cur.push_back(lower_ascii(c));
+    }
+    flush();
+    return out;
+}
+
+// A word that starts like a location: absolute POSIX path, home path,
+// drive letter, UNC, or anything with a scheme.
+inline bool word_looks_like_location(const std::string& w) {
+    if (w.find("://") != std::string::npos) return true;
+    if (w.size() >= 2 && w[0] == '~' && (w[1] == '/' || w[1] == '\\')) return true;
+    if (w.size() >= 2 && w[0] == '\\' && w[1] == '\\') return true;
+    if (w.size() >= 3 && ((w[0] >= 'a' && w[0] <= 'z') || (w[0] >= 'A' && w[0] <= 'Z')) && w[1] == ':' &&
+        (w[2] == '/' || w[2] == '\\'))
+        return true;
+    // "/home/x", "/tmp/a.wav"; a lone "/" or "and/or" is not a path.
+    return w.size() >= 3 && w[0] == '/' && w.find('/', 1) != std::string::npos;
+}
+
+}  // namespace refx_json_detail
+
 // Keys that could carry a location or the audio itself. Refused anywhere in
 // an agent payload (ADR-0339 §privacy), whatever the report grows later.
+// Matched per token, case-insensitively (ADR-0339 amendment, PR-1).
 inline bool refx_payload_key_forbidden(const std::string& key) {
-    for (const char* k : {"path", "file", "filename", "file_name", "audio", "samples", "pcm", "url"})
-        if (key == k) return true;
+    for (const std::string& t : refx_json_detail::key_tokens(key))
+        for (const char* k : {"path", "paths", "file", "files", "filename", "audio", "samples", "pcm", "url", "uri",
+                              "directory"})
+            if (t == k) return true;
     return false;
+}
+
+// A string value that is itself a path or URL (an absolute path pasted into
+// a `reason` or an `unreached` line leaks as surely as a `path` key).
+inline bool refx_payload_value_forbidden(const std::string& text) {
+    std::string word;
+    auto hit = [&] {
+        const bool bad = !word.empty() && refx_json_detail::word_looks_like_location(word);
+        word.clear();
+        return bad;
+    };
+    for (char c : text) {
+        if (c == ' ' || c == '\t' || c == '\n' || c == '"' || c == '\'' || c == '(' || c == ',') {
+            if (hit()) return true;
+        } else {
+            word.push_back(c);
+        }
+    }
+    return hit();
 }
 
 inline bool refx_payload_check(const json::Value& v, std::string& error) {
@@ -300,7 +365,23 @@ inline bool refx_payload_check(const json::Value& v, std::string& error) {
     } else if (v.is_array()) {
         for (const auto& item : v.items())
             if (!refx_payload_check(item, error)) return false;
+    } else if (v.is_string() && refx_payload_value_forbidden(v.text())) {
+        error = "refx payload: a string value looks like a path or URL and is refused";
+        return false;
     }
+    return true;
+}
+
+// Writes the report only if it is one the parser would accept and the privacy
+// gate would let leave: a producer cannot emit a document the consumers then
+// refuse (a stem graded Exact, a bad sha256, a path in a reason).
+inline bool write_refx_report(const RefxReport& r, std::string& out, std::string& error) {
+    const json::Value v = refx_report_json(r);
+    std::string text;
+    if (!json::write(v, text, error)) return false;
+    RefxReport check;
+    if (!parse_refx_report(text, check, error) || !refx_payload_check(v, error)) return false;
+    out = std::move(text);
     return true;
 }
 

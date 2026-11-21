@@ -176,12 +176,63 @@ void test_pipeline_fakes(bool with_estimator) {
     check(!a.analyze(input, run, report, error) && error == "cancelled", "cancel is honoured");
 }
 
+// PR-1 hardening (ADR-0339 amendment): keys match per token, case-blind;
+// string values that are paths or URLs are refused; and the writer refuses
+// what the parser or the gate would.
+void test_privacy_gate_hardened() {
+    for (const char* key : {"Path", "FILE", "filePath", "sourceURL", "Audio_Data", "pcm", "file_name", "Samples",
+                            "output-directory", "Uri"}) {
+        check(refx_payload_key_forbidden(key), key);
+    }
+    for (const char* key : {"profile", "sample_rate", "plugin_id", "decay_s_1k", "tempo_bpm", "pathology"})
+        check(!refx_payload_key_forbidden(key), key);
+
+    for (const char* text : {"/home/me/song.wav", "see /tmp/x/y", "C:\\Users\\me\\a.wav", "c:/a/b", "~/Music/a.wav",
+                             "\\\\server\\share", "https://example.org/a", "file:///a/b", "(/var/cache/x/stem.wav)"})
+        check(refx_payload_value_forbidden(text), text);
+    for (const char* text : {"1/3-octave", "and/or", "not reachable with the native chain: missing plate", "a / b",
+                             "within 2x", ""})
+        check(!refx_payload_value_forbidden(text), text);
+
+    std::string out, error;
+    auto v = refx_report_json(sample_report());
+    auto leak = sonora::json::Value::object();
+    leak.set("note", sonora::json::Value::string("measured on /home/me/ref.wav"));
+    v.set("extra", std::move(leak));
+    check(!build_refx_agent_payload(v, out, error), "a path in a string value is refused");
+    auto upper = sonora::json::Value::object();
+    upper.set("FilePath", sonora::json::Value::string("x"));
+    auto v2 = refx_report_json(sample_report());
+    v2.set("extra", std::move(upper));
+    check(!build_refx_agent_payload(v2, out, error), "a camel-case path key is refused");
+}
+
+void test_writer_validates() {
+    std::string out, error;
+    RefxReport r = sample_report();
+    check(write_refx_report(r, out, error), "a good report writes");
+    RefxReport exact = sample_report();
+    exact.stems[0].effects[0].grade = RefxGrade::Exact;
+    check(!write_refx_report(exact, out, error) && !error.empty(), "the writer refuses Exact like the parser");
+    RefxReport sha = sample_report();
+    sha.reference.sha256 = "not-a-hash";
+    check(!write_refx_report(sha, out, error), "the writer refuses a bad sha256");
+    RefxReport leak = sample_report();
+    leak.stems[0].effects[0].reason = "estimated from /home/me/ref.wav";
+    check(!write_refx_report(leak, out, error), "the writer refuses a path in a reason");
+    RefxReport range = sample_report();
+    range.separation.stems[0].leak_db = 3.0;
+    check(!write_refx_report(range, out, error), "the writer refuses leak_db above 0");
+}
+
 }  // namespace
 
 int main() {
     test_round_trip();
     test_refusals();
     test_privacy_gate();
+    test_privacy_gate_hardened();
+    test_writer_validates();
     test_schema();
     test_pipeline_fakes(false);
     test_pipeline_fakes(true);
