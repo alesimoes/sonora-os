@@ -1,8 +1,9 @@
 # ADR-0307: Mix Assistant wire, and where the Claude layer runs
 
-- Status: Accepted (contract). The engine slice (`mix_assist_service`,
-  `feature_extract`), the TLS slice and the interface slices amend the
-  Status when they land.
+- Status: Accepted (contract). Engine slice landed 2026-11-20
+  (`engine/control` `mix_assist_service`, `feature_extract`,
+  `mix_assist_commands.cpp`; see "Engine slice" below). The TLS slice and
+  the interface slices amend the Status when they land.
 - Date: 2026-11-20
 - Plan: `planning/plans/claude.assistant.md` (slice C1)
 - Builds on: ADR-0155 (Claude assistant contract), ADR-0038 (plans),
@@ -112,6 +113,30 @@ IPC for no gain now.
   reply message already carries.
 - **Steps applied by id only:** Claude's steps have no engine id; members
   are the one shape both sources share.
+
+## Engine slice (2026-11-20)
+
+- The three commands are answered in `mix_assist_commands.cpp` before the
+  registry (whose Ok clears the message); the registry holds stubs only so
+  Hello lists them.
+- Analysis: `ThreadedMixAnalysis` keeps the last `analyse_session()` pass
+  and runs the next on its own thread when the cached one is older than the
+  document; a reply never waits for it. A gain plan without a measurement
+  is refused with "the session's audio is being measured: suggest again in
+  a moment"; the bus planner still answers from names.
+- The bundle's track measurements are the engine pass's integrated
+  loudness, true peak and crest; loudness range, correlation and band
+  levels are written as the codec's defaults, and the mix as
+  `measured=false`, until the engine measures them.
+- Wire steps carry one member each; a step that needs earlier ones says so
+  in its reason ("(needs buses.1)"), since the wire has no dependency field.
+- Apply becomes the ModelRequest Apply an interface would send, so it meets
+  every check an edit meets. Faders, send levels and aux gains are values
+  History never undoes (ADR-0009 §3): the service keeps what the apply
+  overwrote, and the engine's next Undo, while the document is still at the
+  apply's revision, takes the step back and then restores those values (two
+  updates, in revision order). Redo brings the structure back, not the
+  values. A session load drops the receipt and the analysis.
 
 ## Unverified
 

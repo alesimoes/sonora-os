@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "sonora/mix_assist_service.h"
+
+#include <utility>
+
+#include "sonora/feature_extract.h"
+#include "sonora/model/op_codec.h"
+
+namespace sonora {
+namespace {
+
+MixPlanKind kind_of(api::MixPlanScope scope) {
+    switch (scope) {
+        case api::MixPlanScope::Gain: return MixPlanKind::Gain;
+        case api::MixPlanScope::Buses: return MixPlanKind::Buses;
+        case api::MixPlanScope::Parallel: return MixPlanKind::Parallel;
+        case api::MixPlanScope::Space: return MixPlanKind::Space;
+        case api::MixPlanScope::All: break;
+    }
+    return MixPlanKind::All;
+}
+
+constexpr const char* kMeasuring =
+    "the session's audio is being measured: suggest again in a moment";
+
+}  // namespace
+
+std::shared_ptr<const MeasuredMix> MixAssistService::measured(const model::Snapshot& at,
+                                                              const std::string& session_dir) {
+    std::shared_ptr<const MeasuredMix> m = analysis_.latest();
+    // An older pass still describes the audio, as long as only the mix
+    // moved; a fresh one is asked for so the next suggestion is current.
+    if ((m == nullptr || m->revision != at.revision) && !session_dir.empty()) {
+        analysis_.request(at, session_dir);
+    }
+    return m;
+}
+
+bool MixAssistService::propose(const model::Snapshot& at, const std::string& session_dir,
+                               const std::string& argument, std::string& reply,
+                               std::string& why) {
+    api::MixPlanScope scope{};
+    if (!api::decode_mix_plan_scope(argument, scope, why)) return false;
+    const std::shared_ptr<const MeasuredMix> m = measured(at, session_dir);
+    const MixAnalysis none;
+    model::Plan plan;
+    if (!propose_mix_plan(kind_of(scope), at, m != nullptr ? m->analysis : none, plan, why,
+                          nullptr, catalog_)) {
+        if (m == nullptr && analysis_.running()) why += "; " + std::string(kMeasuring);
+        return false;
+    }
+    plan.label = kMixAssistLabel;
+    api::MixPlanReply wire;
+    if (!to_wire_plan(at, plan, scope, wire, why)) return false;
+    reply = api::encode_mix_plan_reply(wire);
+    return true;
+}
+
+bool MixAssistService::features(const model::Snapshot& at, const std::string& session_dir,
+                                std::string& reply, std::string& why) {
+    const std::shared_ptr<const MeasuredMix> m = measured(at, session_dir);
+    return extract_features_json(at, m != nullptr ? &m->analysis : nullptr, reply, why);
+}
+
+bool MixAssistService::prepare_apply(const model::Snapshot& at, const std::string& argument,
+                                     model::Compound& out, std::string& why) {
+    api::MixPlanApply apply;
+    if (!api::decode_mix_plan_apply(argument, apply, why)) return false;
+    if (apply.base_revision != at.revision) {
+        why = api::kMixPlanStale;
+        return false;
+    }
+    out = model::Compound{};
+    out.label = kMixAssistLabel;
+    for (std::size_t i = 0; i < apply.members.size(); ++i) {
+        const std::string where = "member " + std::to_string(i + 1) + ": ";
+        model::Operation op;
+        if (!model::decode_operation(apply.members[i], op, why)) {
+            why = where + why;
+            return false;
+        }
+        model::Member member;
+        if (!model::to_member(std::move(op), member)) {
+            why = where + "a compound inside a plan";
+            return false;
+        }
+        // "One undo reverts it all" must stay true (plan.h).
+        if (!model::plan_revertible(member)) {
+            why = where + "an operation the Mix Assistant cannot take back";
+            return false;
+        }
+        out.ops.push_back(std::move(member));
+    }
+    return true;
+}
+
+void MixAssistService::applied(const model::Snapshot& before, const model::Compound& applied,
+                               std::uint64_t revision, bool pushed_step) {
+    MixAssistReceipt r;
+    r.revision = revision;
+    r.pushed_step = pushed_step;
+    r.restore = restore_values(before, applied);
+    receipt_ = std::move(r);
+}
+
+const MixAssistReceipt* MixAssistService::receipt_for(std::uint64_t revision) const {
+    return receipt_ && receipt_->revision == revision ? &*receipt_ : nullptr;
+}
+
+void MixAssistService::reset() {
+    receipt_.reset();
+    analysis_.reset();
+}
+
+}  // namespace sonora

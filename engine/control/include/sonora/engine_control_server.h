@@ -104,6 +104,8 @@ class ActiveFolder;
 class AudioDeviceSwitch;
 class FactoryPresetReader;
 class LtcSyncControl;
+class MixAnalysisRunner;
+class MixAssistService;
 class DeviceSetControl;
 class DeviceSetHost;
 class PlaybackController;
@@ -814,6 +816,14 @@ private:
     // installed only with the voice, beside the capability.
     void install_loop_preview_commands();
     std::unique_ptr<LoopPreviewService> loop_preview_;
+    // mix.plan.propose, mix.features, mix.plan.apply (mix_assist_commands.cpp,
+    // ADR-0307): answered before the registry, whose Ok carries no message.
+    void install_mix_assist_commands();
+    bool take_mix_assist(ClientId from, const api::CommandRequest& r);
+    // An Undo of the Mix Assistant's apply also puts its values back.
+    bool undo_mix_assist(model::ReplicationUpdate& u, bool& ok, std::string& why);
+    std::unique_ptr<MixAnalysisRunner> mix_analysis_;
+    std::unique_ptr<MixAssistService> mix_assist_;
     // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
     // Options::switch_rate is given.
     void install_rate_commands();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/engine_control_server.h"
 #include "sonora/missing_source.h"
+#include "sonora/mix_assist_service.h"
 
 #include <algorithm>
 #include <chrono>
@@ -791,6 +792,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_latency_commands();
     install_audio_device_commands();
     install_loop_preview_commands();
+    install_mix_assist_commands();
     install_rate_commands();
     install_ltc_sync();
     install_device_set();
@@ -2767,6 +2769,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                   r.command + " is the interface's own command; the engine does not run it");
             return;
         }
+        if (take_mix_assist(from, r)) return;
         CommandContext ctx;
         ctx.target = r.target;
         ctx.argument = r.argument;
@@ -3053,6 +3056,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 const bool undo = m.action == api::ModelAction::Undo;
                 why = step_refusal(undo);
                 if (!why.empty()) break;
+                if (undo && undo_mix_assist(u, ok, why)) break;
                 ok = undo ? document_->undo(u, why) : document_->redo(u, why);
                 break;
             }
@@ -3148,6 +3152,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 unplayable_said_.clear();
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
                 if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
+                if (mix_assist_) mix_assist_->reset();
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();

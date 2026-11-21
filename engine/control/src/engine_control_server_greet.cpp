@@ -7,7 +7,12 @@
 #include <string>
 
 #include "sonora/api/audio_device.h"
+#include "sonora/api/consolidate_argument.h"
+#include "sonora/api/device_set.h"
+#include "sonora/api/elastic.h"
 #include "sonora/api/engine_rate.h"
+#include "sonora/api/loop_preview.h"
+#include "sonora/api/mix_assist.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
@@ -55,6 +60,7 @@ void EngineControlServer::greet(ClientId id) {
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
+    if (mix_assist_) hello.capabilities.push_back(api::kCapabilityMixAssist);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);
