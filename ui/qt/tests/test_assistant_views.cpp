@@ -101,7 +101,7 @@ int test_views() {
     assistant::FakeTransport transport;
     AssistantDeps deps{std::make_unique<MemoryAssistantPrefs>(),
                        std::make_unique<assistant::MemoryKeyStore>(),
-                       [&transport]() -> std::unique_ptr<assistant::HttpTransport> {
+                       [&transport](const std::string&) -> std::unique_ptr<assistant::HttpTransport> {
                            return std::make_unique<Forward>(transport);
                        }};
     AssistantUi ui(engine, session, model, std::move(deps));

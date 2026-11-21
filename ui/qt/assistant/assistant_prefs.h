@@ -11,10 +11,10 @@
 
 namespace sonora::ui {
 
-// The model the request names until the operator types another. Stored for
-// the request envelope; assistant/ builds the body from the bundle alone
-// today and does not carry it yet (see the PR notes).
-inline constexpr const char* kDefaultAssistantModel = "claude-sonnet-5-5";
+// The model the request names until the operator types another: the same
+// name assistant/src/net/messages_api.h defaults to (test_assistant_runner
+// holds them equal).
+inline constexpr const char* kDefaultAssistantModel = "claude-sonnet-4-5";
 inline constexpr std::size_t kMaxModelNameChars = 64;
 
 class AssistantPrefsStore {

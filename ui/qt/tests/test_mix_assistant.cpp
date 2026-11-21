@@ -46,10 +46,11 @@ struct Rig {
     assistant::MemoryKeyStore keys;
     assistant::FakeTransport transport;
     std::atomic<int> built{0};
-    AssistantRunner runner{prefs, keys, [this]() -> std::unique_ptr<assistant::HttpTransport> {
-                               ++built;
-                               return std::make_unique<Forward>(transport);
-                           }};
+    AssistantRunner runner{
+        prefs, keys, [this](const std::string&) -> std::unique_ptr<assistant::HttpTransport> {
+            ++built;
+            return std::make_unique<Forward>(transport);
+        }};
     FeaturesSource features{[this]() -> std::uint64_t {
         CommandContext ctx;
         return adapter.send(api::kCommandMixFeatures, ctx);

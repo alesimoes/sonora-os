@@ -35,6 +35,7 @@ std::uint64_t AssistantRunner::ask(const std::string& features_json, const std::
     // thread: the worker never touches the store.
     if (job.settings.enabled && !keys_.load(job.key)) job.key.clear();
     job.transport = factory_;
+    job.model = prefs_.model();
     job.features_json = features_json;
     job.intent = intent;
     job.at = at;

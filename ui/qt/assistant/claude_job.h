@@ -22,11 +22,12 @@
 
 namespace sonora::ui {
 
-// Builds the real transport. Called on the worker, and only once the switch
-// is on and a key is stored: while Claude is off nothing is constructed
-// (ADR-0155 §1). May return null where this build has no network code; the
-// request then fails as an API error, never as clear text.
-using TransportFactory = std::function<std::unique_ptr<assistant::HttpTransport>()>;
+// Builds the real transport for `model`. Called on the worker, and only once
+// the switch is on and a key is stored: while Claude is off nothing is
+// constructed (ADR-0155 §1). May return null where this build has no network
+// code; the request then answers NoTls, never clear text.
+using TransportFactory =
+    std::function<std::unique_ptr<assistant::HttpTransport>(const std::string& model)>;
 
 // The intent field's cap (mix-assistant-window.md, open question 5).
 constexpr std::size_t kMaxIntentChars = 300;
@@ -39,6 +40,8 @@ struct ClaudeJob {
     // Loaded by the interface thread, and only while the switch is on; empty
     // otherwise. Never copied into a body: the transport takes it apart.
     std::string key;
+    // The operator's model name, handed to the factory with the request.
+    std::string model;
     TransportFactory transport;
     // The engine's mix.features reply.
     std::string features_json;

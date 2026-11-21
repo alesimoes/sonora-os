@@ -21,6 +21,12 @@
 #include "assistant_runner.h"
 #include "sonora/assistant/key_store.h"
 
+// The transport's own default model, where this build has the network half.
+#if __has_include("messages_api.h")
+#include "messages_api.h"
+#define HAVE_MESSAGES_API 1
+#endif
+
 using namespace sonora;
 using namespace sonora::ui;
 using namespace assistant_rig;
@@ -50,6 +56,7 @@ private:
 struct Job {
     assistant::FakeTransport transport;
     int built = 0;
+    std::string built_for;
     ClaudeJob job;
     model::Snapshot at = session();
     Job() {
@@ -57,8 +64,10 @@ struct Job {
         job.key = kKey;
         job.features_json = features(at);
         job.at = at;
-        job.transport = [this]() -> std::unique_ptr<assistant::HttpTransport> {
+        job.model = "a-model";
+        job.transport = [this](const std::string& model) -> std::unique_ptr<assistant::HttpTransport> {
             ++built;
+            built_for = model;
             return std::make_unique<Forward>(transport);
         };
     }
@@ -96,7 +105,7 @@ void a_scripted_reply_becomes_steps_in_the_engines_shape() {
     CHECK(model::decode_operation(a.steps[0].members[0], op, why));
     const auto* set = op.get_if<model::SetMix>();
     CHECK(set != nullptr && set->mix.track == 1 && set->mix.gain_db == 1.5f);
-    CHECK(j.transport.calls() == 1 && j.built == 1);
+    CHECK(j.transport.calls() == 1 && j.built == 1 && j.built_for == "a-model");
     // The intent is data in the body; the key is a separate argument.
     CHECK(j.transport.last_body().find("vocal forward") != std::string::npos);
     CHECK(j.transport.last_key() == kKey);
@@ -148,6 +157,13 @@ void a_build_with_no_transport_says_it_has_no_tls() {
     CHECK(run_claude_job(k.job).why == assistant::Unavailable::NoTls);
 }
 
+void the_default_model_is_the_transports_own() {
+#ifdef HAVE_MESSAGES_API
+    CHECK(std::string(kDefaultAssistantModel) == assistant::kDefaultClaudeModel);
+#endif
+    CHECK(MemoryAssistantPrefs().model() == kDefaultAssistantModel);
+}
+
 void the_intent_is_cut_on_a_character() {
     std::string text;
     for (int i = 0; i < 400; ++i) text += "\xC3\xA9";   // 400 two-byte characters
@@ -161,10 +177,13 @@ struct Runner {
     CountingKeys keys;
     assistant::FakeTransport transport;
     std::atomic<int> built{0};
-    AssistantRunner runner{prefs, keys, [this]() -> std::unique_ptr<assistant::HttpTransport> {
-                               ++built;
-                               return std::make_unique<Forward>(transport);
-                           }};
+    std::string built_for;
+    AssistantRunner runner{
+        prefs, keys, [this](const std::string& model) -> std::unique_ptr<assistant::HttpTransport> {
+            ++built;
+            built_for = model;
+            return std::make_unique<Forward>(transport);
+        }};
     std::vector<std::pair<quint64, ClaudeAnswer>> answers;
     model::Snapshot at = session();
     Runner() {
@@ -202,6 +221,8 @@ void the_runner_answers_on_the_interface_thread() {
     CHECK(r.runner.busy());
     CHECK(r.wait_for(1));
     CHECK(r.answers[0].first == ticket && r.answers[0].second.steps.size() == 1);
+    // The model the operator named is the one the transport is built for.
+    CHECK(r.built_for == kDefaultAssistantModel);
     CHECK(!r.runner.busy());
     CHECK(r.runner.last_intent() == "vocal forward" && !r.runner.last_features().empty());
     r.runner.forget_last();
@@ -267,6 +288,7 @@ int main(int argc, char** argv) {
     a_timeout_is_an_api_error();
     features_that_do_not_read_are_refused_by_name();
     a_build_with_no_transport_says_it_has_no_tls();
+    the_default_model_is_the_transports_own();
     the_intent_is_cut_on_a_character();
     the_runner_with_the_switch_off_reads_nothing();
     the_runner_answers_on_the_interface_thread();

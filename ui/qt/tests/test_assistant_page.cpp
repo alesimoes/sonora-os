@@ -43,10 +43,11 @@ struct Rig {
     assistant::MemoryKeyStore keys;
     assistant::FakeTransport transport;
     int built = 0;
-    AssistantRunner runner{prefs, keys, [this]() -> std::unique_ptr<assistant::HttpTransport> {
-                               ++built;
-                               return std::make_unique<Forward>(transport);
-                           }};
+    AssistantRunner runner{
+        prefs, keys, [this](const std::string&) -> std::unique_ptr<assistant::HttpTransport> {
+            ++built;
+            return std::make_unique<Forward>(transport);
+        }};
     int asked = 0;
     std::uint64_t next_seq = 0;
     FeaturesSource features{[this]() -> std::uint64_t {

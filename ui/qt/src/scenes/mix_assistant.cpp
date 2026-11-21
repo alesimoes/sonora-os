@@ -124,7 +124,8 @@ const ShotRegistrar registrar{[] {
         }
         host->script();
         host->runner = std::make_unique<AssistantRunner>(
-            host->prefs, host->keys, [host]() -> std::unique_ptr<assistant::HttpTransport> {
+            host->prefs, host->keys,
+            [host](const std::string&) -> std::unique_ptr<assistant::HttpTransport> {
                 return std::make_unique<Forward>(host->transport);
             });
         host->features = std::make_unique<FeaturesSource>([host]() -> std::uint64_t {

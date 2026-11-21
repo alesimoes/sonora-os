@@ -29,11 +29,12 @@ public:
 // A build with no network code at all says so (NoTls) instead of pretending.
 class LazyTransport final : public assistant::HttpTransport {
 public:
-    explicit LazyTransport(const TransportFactory& factory) : factory_(factory) {}
+    LazyTransport(const TransportFactory& factory, const std::string& model)
+        : factory_(factory), model_(model) {}
 
     assistant::TransportStatus post(const assistant::Request& request, const std::string& key,
                                     assistant::Response& out) override {
-        if (!inner_ && factory_) inner_ = factory_();
+        if (!inner_ && factory_) inner_ = factory_(model_);
         if (!inner_) {
             out = assistant::Response{};
             return assistant::TransportStatus::NoTls;
@@ -46,6 +47,7 @@ public:
 
 private:
     const TransportFactory& factory_;
+    const std::string& model_;
     std::unique_ptr<assistant::HttpTransport> inner_;
 };
 
@@ -102,7 +104,7 @@ ClaudeAnswer run_claude_job(const ClaudeJob& job) {
 
     assistant::MemoryKeyStore keys;
     keys.save(job.key, error);
-    LazyTransport transport(job.transport);
+    LazyTransport transport(job.transport, job.model);
     NoNativePlanner native;
     assistant::AssistantCore core(job.settings, keys, transport, native);
     const assistant::Suggestion s = core.suggest(bundle, job.at);

@@ -268,6 +268,13 @@ Column {
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap
+                text: "It travels inside a fixed instruction that names the model."
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+            Text {
+                width: parent.width
+                wrapMode: Text.Wrap
                 text: "Not sent: audio, plug-in parameter values, file paths."
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
