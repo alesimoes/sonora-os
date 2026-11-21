@@ -6,10 +6,6 @@
 // compressor -> saturator -> eq (post), ranges from the natives' own
 // descriptors (plugins/native/<id>/src).
 //
-// instrument_profile() still refuses kick and snare: the drum extractors,
-// hit selection and renderer allow-list are slice PR-B' / D1, and a profile
-// without them would search on guitar measures. The data is final here so
-// the trainer, the window and the tests build against it now.
 // Offline only; allocates.
 #pragma once
 

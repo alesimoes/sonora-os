@@ -2,7 +2,7 @@
 //
 // The real ChainRenderer (ADR-0309 §4): the operator's DI through the
 // proposal's steps on the track, in order, with the native processors of the
-// plugin suite (eq, multiband, saturator, amp, cab), the same code the host runs, driven
+// plugin suite (eq, multiband, gate, transient, compressor, saturator, amp, cab), the same code the host runs, driven
 // the way a host does it on this thread, in blocks of 256. Offline only: it
 // allocates, and it is never called from a `process`.
 //
