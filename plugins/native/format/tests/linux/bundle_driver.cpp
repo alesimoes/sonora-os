@@ -45,7 +45,10 @@
 //                        writes the abstract path back, patch:Set goes
 //                        through the Worker and loads nothing in run(), a
 //                        missing file keeps the response, and nothing
-//                        allocates in run() after a load.
+//                        allocates in run() after a load. With --slot-kind
+//                        json (--slot-id ID) the file is a JSON shape and the
+//                        proof is in the audio: a loaded shape changes the
+//                        sound, a bad file (not JSON) keeps the previous one.
 //   --scenario setup     (VST3) setupProcessing() with a new rate and block
 //                        size between two process() calls, on an active
 //                        component and on one the host deactivated first,
@@ -135,6 +138,11 @@ constexpr int kBlocks = 64;
 // output port beside the event input (DISTRHO_LV2_USE_EVENTS_OUT).
 bool g_state_ports = false;
 bool g_memoryless = false;  // --memoryless 1, see carries_state()
+// --slot-id ID --slot-kind json: the file slot is a JSON shape (the Tonal
+// Trim target) rather than the cabinet's WAV; --scenario state then proves
+// it through the audio (lv2_state_json) instead of an impulse response.
+std::string g_slot_id = "ir";
+bool g_slot_json = false;
 // --state-param INDEX=VALUE (repeatable): a plain value for the processor's
 // parameter INDEX (its Descriptor index, bypass = 0), applied to every
 // instance the driver makes, so a processor whose defaults leave no signal
@@ -1400,8 +1408,11 @@ void empty_events(Lv2Instance& in) {
 // abstracted, a patch:Set reaches setState() through the Worker and never
 // loads a file inside run(), and a file that cannot be read leaves the
 // previous response. Mapped path and file are the host's (StateHost).
+int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
+
 int lv2_state(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri) {
     CHECK(uri != nullptr && g_state_ports);
+    if (g_slot_json) return lv2_state_json(path, bundle, inputs, outputs, uri);
     char tmpl[] = "/tmp/sonora_state_XXXXXX";
     CHECK(mkdtemp(tmpl) != nullptr);
     StateHost host;
@@ -1417,7 +1428,7 @@ int lv2_state(const char* path, const char* bundle, uint32_t inputs, uint32_t ou
     CHECK(state_if != nullptr && state_if->save != nullptr && state_if->restore != nullptr);
     CHECK(worker_if != nullptr && worker_if->work != nullptr);
     const LV2_Feature* const state_features[] = {&host.f_map, &host.f_free, nullptr};
-    const LV2_URID key = UridMap::map(&a.urids, (std::string(uri) + "#ir").c_str());
+    const LV2_URID key = UridMap::map(&a.urids, (std::string(uri) + "#" + g_slot_id).c_str());
     const LV2_URID atom_path = UridMap::map(&a.urids, LV2_ATOM__Path);
     drive(a.b, 0.0f);
 
@@ -1480,6 +1491,152 @@ int lv2_state(const char* path, const char* bundle, uint32_t inputs, uint32_t ou
     return 0;
 }
 
+
+// --- --scenario state with a JSON file slot (the Tonal Trim target) ---------
+
+bool write_text(const std::string& path, const std::string& text) {
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    if (f == nullptr) return false;
+    const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
+    return std::fclose(f) == 0 && ok;
+}
+
+// Ten points, an octave apart from 31.25 Hz, as a tilt about 1 kHz, in the
+// slot's format.
+std::string tilt_json(double db_per_octave) {
+    std::string hz = "[", db = "[";
+    for (int i = 0; i < 10; ++i) {
+        const double f = 31.25 * std::pow(2.0, i);
+        const char* sep = i == 0 ? "" : ", ";
+        char a[48], b[48];
+        std::snprintf(a, sizeof a, "%s%.4f", sep, f);
+        std::snprintf(b, sizeof b, "%s%.4f", sep, db_per_octave * std::log2(f / 1000.0));
+        hz += a;
+        db += b;
+    }
+    return "{\"bands_hz\": " + hz + "], \"db\": " + db + "]}";
+}
+
+// The first channel of `blocks` blocks of the same white noise whatever the
+// instance, so two instances in the same state render the same values. With
+// `count`, any allocation in run() fails the scenario.
+bool render_noise(Lv2Instance& in, int blocks, bool count, std::vector<float>& out) {
+    out.clear();
+    std::uint32_t seed = 12345u;
+    if (count) {
+        g_allocations.store(0);
+        g_counting.store(true);
+    }
+    for (int k = 0; k < blocks; ++k) {
+        for (auto& ch : in.b.in) {
+            for (float& v : ch) {
+                seed = seed * 1664525u + 1013904223u;
+                v = 0.25f * (static_cast<float>(seed >> 8) * (1.0f / 8388608.0f) - 1.0f);
+            }
+        }
+        in.desc->run(in.h, static_cast<uint32_t>(in.max_block));
+        out.insert(out.end(), in.b.out[0].begin(), in.b.out[0].end());
+    }
+    if (count) g_counting.store(false);
+    if (count && g_allocations.load() != 0) {
+        std::fprintf(stderr, "%ld allocations inside run() after a file was loaded\n", g_allocations.load());
+        return false;
+    }
+    return in.b.finite();
+}
+
+double largest_difference(const std::vector<float>& a, const std::vector<float>& b) {
+    double w = 0.0;
+    for (std::size_t i = 0; i < a.size() && i < b.size(); ++i)
+        w = std::fmax(w, std::fabs(static_cast<double>(a[i]) - b[i]));
+    return w;
+}
+
+// The same things as the cabinet's scenario, heard instead of read: the
+// state's file is loaded off the audio thread and changes the sound, a
+// patch:Set reaches it through the Worker, a file that is gone or not a shape
+// keeps the previous one, and a second instance from the saved state sounds
+// the same. The bundle is started with "depth 100, tonal 100, target File"
+// (STATE_PARAMS), so a shape is audible.
+int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri) {
+    char tmpl[] = "/tmp/sonora_state_XXXXXX";
+    CHECK(mkdtemp(tmpl) != nullptr);
+    StateHost host;
+    host.dir = tmpl;
+    CHECK(write_text(host.dir + "/a.json", tilt_json(1.0)));
+    CHECK(write_text(host.dir + "/b.json", tilt_json(-1.0)));
+    CHECK(write_text(host.dir + "/bad.json", "this is not a shape"));
+
+    constexpr int32_t kMax = 256;
+    constexpr int kRun = 750;  // 4 s: the slow corrector's memory is 3 s
+    Lv2Instance a(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
+    CHECK(a.h != nullptr && a.desc->extension_data != nullptr);
+    const auto* state_if = static_cast<const LV2_State_Interface*>(a.desc->extension_data(LV2_STATE__interface));
+    const auto* worker_if = static_cast<const LV2_Worker_Interface*>(a.desc->extension_data(LV2_WORKER__interface));
+    CHECK(state_if != nullptr && state_if->save != nullptr && state_if->restore != nullptr);
+    CHECK(worker_if != nullptr && worker_if->work != nullptr);
+    const LV2_Feature* const state_features[] = {&host.f_map, &host.f_free, nullptr};
+    const LV2_URID key = UridMap::map(&a.urids, (std::string(uri) + "#" + g_slot_id).c_str());
+    const LV2_URID atom_path = UridMap::map(&a.urids, LV2_ATOM__Path);
+
+    std::vector<float> none, with_a, with_b, again;
+    {
+        Lv2Instance n(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
+        CHECK(n.h != nullptr);
+        CHECK(render_noise(n, kRun, false, none));
+    }
+
+    // restore(): the host hands back the abstract path of a.json.
+    StateStore saved;
+    saved.entries[key] = {"files/a.json", atom_path};
+    CHECK(state_if->restore(a.h, StateStore::retrieve, &saved, 0, state_features) == LV2_STATE_SUCCESS);
+    CHECK(render_noise(a, kRun, true, with_a));
+    CHECK(largest_difference(with_a, none) > 1e-3);  // the shape is audible
+
+    StateStore out;
+    CHECK(state_if->save(a.h, StateStore::store, &out, 0, state_features) == LV2_STATE_SUCCESS);
+    CHECK(out.entries.count(key) == 1);
+    CHECK(out.entries[key].type == atom_path);
+    CHECK(std::string(out.entries[key].value.c_str()) == "files/a.json");
+
+    // patch:Set is only queued by run(); the file is read in work().
+    Lv2Instance b(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
+    CHECK(b.h != nullptr);
+    forge_patch_set(b, key, host.dir + "/b.json");
+    b.desc->run(b.h, static_cast<uint32_t>(kMax));
+    empty_events(b);
+    CHECK(host.queued.size() == 1);
+    const auto respond = [](LV2_Worker_Respond_Handle, uint32_t, const void*) { return LV2_WORKER_SUCCESS; };
+    CHECK(worker_if->work(b.h, respond, nullptr, static_cast<uint32_t>(host.queued[0].size()),
+                          host.queued[0].data()) == LV2_WORKER_SUCCESS);
+    StateStore out_b;
+    CHECK(state_if->save(b.h, StateStore::store, &out_b, 0, state_features) == LV2_STATE_SUCCESS);
+    CHECK(std::string(out_b.entries[key].value.c_str()) == "files/b.json");
+    CHECK(render_noise(b, kRun, true, with_b));
+    CHECK(largest_difference(with_b, with_a) > 1e-3);  // a different shape sounds different
+
+    // A file that is gone, and one that is not a shape: the previous one stays.
+    for (const char* name : {"files/missing.json", "files/bad.json"}) {
+        StateStore bad;
+        bad.entries[key] = {name, atom_path};
+        CHECK(state_if->restore(b.h, StateStore::retrieve, &bad, 0, state_features) == LV2_STATE_SUCCESS);
+        StateStore after;
+        CHECK(state_if->save(b.h, StateStore::store, &after, 0, state_features) == LV2_STATE_SUCCESS);
+        CHECK(std::string(after.entries[key].value.c_str()) == "files/b.json");
+    }
+
+    // A second instance restored from the saved state sounds like b did.
+    Lv2Instance c(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
+    CHECK(c.h != nullptr);
+    CHECK(state_if->restore(c.h, StateStore::retrieve, &out_b, 0, state_features) == LV2_STATE_SUCCESS);
+    CHECK(render_noise(c, kRun, true, again));
+    CHECK(same_render(again, with_b, "second instance from saved state"));
+
+    for (const char* f : {"/a.json", "/b.json", "/bad.json"}) std::remove((host.dir + f).c_str());
+    rmdir(host.dir.c_str());
+    return 0;
+}
+
 }  // namespace
 
 // The host's half of the telemetry hand-over (plugins/host loader_linux.cpp). The
@@ -1509,6 +1666,8 @@ int main(int argc, char** argv) {
             }
             g_state_params.emplace_back(static_cast<uint32_t>(index), std::strtod(eq + 1, nullptr));
         }
+        else if (std::strcmp(argv[i], "--slot-id") == 0) g_slot_id = argv[i + 1];
+        else if (std::strcmp(argv[i], "--slot-kind") == 0) g_slot_json = std::strcmp(argv[i + 1], "json") == 0;
         else if (std::strcmp(argv[i], "--telemetry") == 0) g_telemetry = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--uri") == 0) uri = argv[i + 1];
         else if (std::strcmp(argv[i], "--vst3") == 0) vst3 = argv[i + 1];
@@ -1533,7 +1692,7 @@ int main(int argc, char** argv) {
         r = lv2_state(lv2, bundle, inputs, outputs, uri);
     else
         std::fprintf(stderr, "usage: %s (--vst3 BINARY --scenario lazy|oversize|threads|late|nokey|wide|setup |"
-                             " --lv2 BINARY --bundle DIR [--inputs N --outputs N] --scenario lazy|options|state [--state 1 --uri URI])\n",
+                             " --lv2 BINARY --bundle DIR [--inputs N --outputs N] --scenario lazy|options|state [--state 1 --uri URI --slot-id ID --slot-kind wav|json])\n",
                      argv[0]);
     if (r == 0) std::printf("bundle_driver %s: pass\n", scenario.c_str());
     return r;

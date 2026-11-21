@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "sonora/tonaltrim/target_slot.h"
+
+#include <fstream>
+#include <iterator>
+
+#include "sonora/tonaltrim/target.h"
+
+namespace sonora::tonaltrim {
+
+namespace {
+
+bool read_text(const std::string& path, std::string& text, std::string& error) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        error = "cannot open the target file";
+        return false;
+    }
+    text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    if (text.size() > TargetSlot::kMaxFileBytes) {
+        error = "the target file is too large to be a shape";
+        return false;
+    }
+    return true;
+}
+
+}  // namespace
+
+bool TargetSlot::load(const std::string& path, std::string& error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    TargetShape shape = neutral_target();
+    if (!path.empty()) {
+        std::string text;
+        if (!read_text(path, text, error)) return false;
+        std::string why;
+        if (!parse_target_json(text, shape, why)) {
+            error = "not a usable target shape: " + why;
+            return false;
+        }
+    }
+    publish(shape.db);
+    path_ = path;
+    return true;
+}
+
+std::string TargetSlot::path() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return path_;
+}
+
+// Writer: the counter is odd while the values change, so a reader that sees
+// an odd or a moved counter discards what it copied.
+void TargetSlot::publish(const std::array<double, kBands>& shape) noexcept {
+    const std::uint32_t s = seq_.load(std::memory_order_relaxed);
+    seq_.store(s + 1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+    for (std::size_t i = 0; i < kBands; ++i) values_[i].store(shape[i], std::memory_order_relaxed);
+    seq_.store(s + 2, std::memory_order_release);
+}
+
+bool TargetSlot::read(std::array<double, kBands>& out) const noexcept {
+    const std::uint32_t s1 = seq_.load(std::memory_order_acquire);
+    if ((s1 & 1u) != 0u) return false;
+    std::array<double, kBands> tmp;
+    for (std::size_t i = 0; i < kBands; ++i) tmp[i] = values_[i].load(std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_acquire);
+    if (seq_.load(std::memory_order_relaxed) != s1) return false;
+    out = tmp;
+    return true;
+}
+
+}  // namespace sonora::tonaltrim

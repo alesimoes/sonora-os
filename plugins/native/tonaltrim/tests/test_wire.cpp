@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The target wired into the processor (ADR-0333 5a, slice D): the "target"
+// file slot, the target choice, the state that carries them, and what a bad
+// file does. The processor is driven the way a host does (process() blocks);
+// the files are written to a private temp folder.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "check.h"
+#include "sonora/native/state.h"
+#include "sonora/native/tonaltrim.h"
+#include "sonora/tonaltrim/target.h"
+#include "sonora/tonaltrim/target_slot.h"
+
+using namespace sonora::native;
+namespace fs = std::filesystem;
+namespace tt = sonora::tonaltrim;
+using namespace sonora::native::tonaltrim_params;
+
+namespace {
+
+constexpr double kFs = 48000.0;
+constexpr std::uint32_t kBlock = 128;
+using Chans = std::vector<std::vector<float>>;
+
+Chans white(double seconds, double dbfs, std::uint32_t seed) {
+    const auto n = static_cast<std::size_t>(seconds * kFs);
+    Chans x(2, std::vector<float>(n));
+    std::uint32_t s = seed;
+    const double amp = std::pow(10.0, dbfs / 20.0) * 1.7;
+    for (std::size_t c = 0; c < 2; ++c) {
+        for (std::size_t i = 0; i < n; ++i) {
+            s = s * 1664525u + 1013904223u;
+            x[c][i] = static_cast<float>(amp * ((s >> 8) * (1.0 / 8388608.0) - 1.0));
+        }
+    }
+    return x;
+}
+
+Chans sine(double hz, double seconds, double dbfs) {
+    const auto n = static_cast<std::size_t>(seconds * kFs);
+    Chans x(2, std::vector<float>(n));
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto v = static_cast<float>(std::pow(10.0, dbfs / 20.0) * std::sin(6.283185307179586 * hz * i / kFs));
+        x[0][i] = x[1][i] = v;
+    }
+    return x;
+}
+
+std::unique_ptr<Processor> make(std::initializer_list<std::pair<std::uint32_t, float>> params) {
+    auto p = make_tonaltrim();
+    for (const auto& kv : params) p->set_param(kv.first, kv.second);
+    if (!p->prepare(kFs, kBlock, 2)) std::abort();
+    return p;
+}
+
+// `at`: a switch of one parameter at a block boundary (frame -> value).
+struct Switch {
+    std::size_t frame;
+    std::uint32_t index;
+    float value;
+};
+
+Chans render(Processor& p, const Chans& x, const std::vector<Switch>& switches = {}) {
+    Chans y(2, std::vector<float>(x[0].size()));
+    const Transport tr;
+    for (std::size_t pos = 0; pos < x[0].size(); pos += kBlock) {
+        for (const Switch& s : switches) {
+            if (s.frame == pos) p.set_param(s.index, s.value);
+        }
+        const float* in[2] = {&x[0][pos], &x[1][pos]};
+        float* out[2] = {&y[0][pos], &y[1][pos]};
+        const AudioBuffers io{in, out, nullptr, 2, 0, kBlock};
+        p.process(io, nullptr, 0, tr);
+    }
+    return y;
+}
+
+double max_diff(const Chans& a, const Chans& b) {
+    double w = 0.0;
+    for (std::size_t c = 0; c < 2; ++c) {
+        for (std::size_t i = 0; i < a[c].size(); ++i) w = std::fmax(w, std::fabs(static_cast<double>(a[c][i]) - b[c][i]));
+    }
+    return w;
+}
+
+// Brightness: power of the first difference over the power of a 16-sample
+// mean (about the octave bands above 1.5 kHz against those under 1.5 kHz).
+double brightness_db(const std::vector<float>& y, std::size_t from) {
+    double hf = 0.0, lf = 0.0;
+    for (std::size_t i = from + 16; i < y.size(); ++i) {
+        const double d = static_cast<double>(y[i]) - y[i - 1];
+        double m = 0.0;
+        for (int k = 0; k < 16; ++k) m += y[i - static_cast<std::size_t>(k)];
+        hf += d * d;
+        lf += (m / 16.0) * (m / 16.0);
+    }
+    return 10.0 * std::log10(hf / lf);
+}
+
+std::string write_file(const fs::path& dir, const std::string& name, const std::string& text) {
+    const fs::path p = dir / name;
+    std::ofstream f(p, std::ios::binary);
+    f << text;
+    return p.string();
+}
+
+std::string shape_json(double tilt_db_per_octave) {
+    std::vector<double> hz, db;
+    for (double f = 31.25; f <= 16000.0; f *= 2.0) {
+        hz.push_back(f);
+        db.push_back(tilt_db_per_octave * std::log2(f / 1000.0));
+    }
+    tt::TargetShape s;
+    std::string err, text;
+    if (!tt::target_from_points(hz, db, s, err) || !tt::target_to_json(s, text, err)) std::abort();
+    return text;
+}
+
+std::unique_ptr<Processor> strong(float target) {
+    return make({{kDepth, 100.0f}, {kTonal, 100.0f}, {kTarget, target}});
+}
+
+int test_choice_moves_the_tilt(const Chans& x) {
+    auto neutral = strong(0.0f), warm = strong(1.0f), open = strong(2.0f);
+    const std::size_t from = x[0].size() / 2;
+    const double bn = brightness_db(render(*neutral, x)[0], from);
+    const double bw = brightness_db(render(*warm, x)[0], from);
+    const double bo = brightness_db(render(*open, x)[0], from);
+    std::printf("  brightness: warm %.2f, neutral %.2f, open %.2f dB\n", bw, bn, bo);
+    CHECK(bw < bn - 0.5);
+    CHECK(bo > bn + 0.5);
+    return 0;
+}
+
+int test_file_equals_its_shape(const Chans& x, const fs::path& dir) {
+    // A saved shape that is the factory "open" curve sounds like the choice.
+    tt::TargetShape open;
+    std::string err, text;
+    CHECK(tt::factory_target("open", open) && tt::target_to_json(open, text, err));
+    auto from_file = strong(3.0f);
+    CHECK(from_file->files() != nullptr && from_file->files()->slot_count() == 1);
+    CHECK(std::string(from_file->files()->slot(0).id) == "target");
+    CHECK(from_file->files()->load(0, write_file(dir, "open.json", text), err));
+    auto choice = strong(2.0f);
+    const double d = max_diff(render(*from_file, x), render(*choice, x));
+    std::printf("  file(open) vs choice Open: max |diff| %.3g\n", d);
+    CHECK_LE(d, 1e-4, "a file holding the factory shape against the factory choice");
+    // No file loaded: File is Neutral.
+    auto none = strong(3.0f), neutral = strong(0.0f);
+    CHECK(max_diff(render(*none, x), render(*neutral, x)) == 0.0);
+    return 0;
+}
+
+int test_state_round_trip(const Chans& x, const fs::path& dir) {
+    const std::string path = write_file(dir, "bright.json", shape_json(1.0));
+    auto a = strong(3.0f);
+    std::string err;
+    CHECK(a->files()->load(0, path, err));
+    const std::string saved = save_state(*a);
+    CHECK(saved.find("\"target\"") != std::string::npos);
+    CHECK(saved.find("bright.json") != std::string::npos);
+
+    auto b = make_tonaltrim();
+    CHECK(load_state(*b, saved, err));
+    CHECK(b->files()->path(0) == path);
+    CHECK(b->param(kTarget) == 3.0f);
+    CHECK(b->prepare(kFs, kBlock, 2));
+    CHECK(save_state(*b) == saved);
+    CHECK(max_diff(render(*a, x), render(*b, x)) == 0.0);
+
+    // The shape matters: the same choice with the slot empty sounds different.
+    auto d1 = strong(3.0f), d2 = strong(3.0f);
+    CHECK(d2->files()->load(0, path, err));
+    CHECK(max_diff(render(*d1, x), render(*d2, x)) > 1e-3);
+
+    // A default slot is not written.
+    CHECK(save_state(*strong(0.0f)).find("bright.json") == std::string::npos);
+    // The empty path clears back to the default.
+    CHECK(a->files()->load(0, "", err) && a->files()->path(0).empty());
+    return 0;
+}
+
+int test_bad_file_keeps_previous(const Chans& x, const fs::path& dir) {
+    const std::string good = write_file(dir, "good.json", shape_json(-1.0));
+    // Every way a file can be unusable, each refused with a reason.
+    const std::vector<std::pair<const char*, std::string>> bad = {
+        {"garbage.json", "this is not json"},
+        {"keys.json", "{\"bands_hz\": [100,200,300,400,500,600,700,800,900], \"db\": [0,0,0,0,0,0,0,0,0], \"x\": 1}"},
+        {"short.json", "{\"bands_hz\": [100, 200], \"db\": [1, 2]}"},
+        {"nan.json", "{\"bands_hz\": [1,2,3,4,5,6,7,8,9], \"db\": [0,0,0,0,0,0,0,0,\"a\"]}"},
+        {"empty.json", ""},
+    };
+    auto kept = strong(3.0f), clean = strong(3.0f);
+    std::string err;
+    CHECK(kept->files()->load(0, good, err) && clean->files()->load(0, good, err));
+    for (const auto& b : bad) {
+        err.clear();
+        CHECK(!kept->files()->load(0, write_file(dir, b.first, b.second), err));
+        CHECK(!err.empty());
+        CHECK(kept->files()->path(0) == good);
+    }
+    err.clear();
+    CHECK(!kept->files()->load(0, (dir / "missing.json").string(), err));
+    CHECK(!err.empty());
+    CHECK(kept->files()->path(0) == good);
+    CHECK(!kept->files()->load(7, good, err));
+    // A state that names a bad file is refused whole, and the shape stays.
+    const std::string st = "{\"processor\": \"org.sonora.tonaltrim\", \"state_version\": 1, \"params\": {}, \"files\": {\"target\": \"" +
+                           (dir / "garbage.json").string() + "\"}}";
+    CHECK(!load_state(*kept, st, err));
+    CHECK(!err.empty());
+    CHECK(kept->files()->path(0) == good);
+    // Audio: bit-identical to an instance that never saw a bad file.
+    CHECK(max_diff(render(*kept, x), render(*clean, x)) == 0.0);
+    return 0;
+}
+
+// Every 1.5 s the choice moves (Neutral, Open, File, Warm, Neutral) on a
+// tone; the output may not step faster than the input's own slope allows,
+// with the headroom of the 3 dB ceiling (x1.41) and a little for the FIR.
+int test_switch_is_click_free(const fs::path& dir) {
+    const Chans x = sine(1000.0, 8.0, -12.0);
+    std::string err;
+    auto p = strong(0.0f);
+    CHECK(p->files()->load(0, write_file(dir, "tilt.json", shape_json(2.0)), err));
+    const auto sec = static_cast<std::size_t>(kFs);
+    const std::vector<Switch> sw = {{sec, kTarget, 2.0f}, {sec * 5 / 2, kTarget, 3.0f},
+                                    {sec * 4, kTarget, 1.0f}, {sec * 11 / 2, kTarget, 0.0f}};
+    const Chans y = render(*p, x, sw);
+    double dx = 0.0, dy = 0.0;
+    for (std::size_t i = 2048; i + 1 < x[0].size(); ++i) {
+        dx = std::fmax(dx, std::fabs(static_cast<double>(x[0][i + 1]) - x[0][i]));
+        dy = std::fmax(dy, std::fabs(static_cast<double>(y[0][i + 1]) - y[0][i]));
+    }
+    std::printf("  switching on a tone: max step in %.5f, out %.5f (x%.3f)\n", dx, dy, dy / dx);
+    CHECK_LE(dy / dx, 1.5, "output step over input step, across four target switches");
+    return 0;
+}
+
+}  // namespace
+
+int main() {
+    const fs::path dir = fs::temp_directory_path() / ("sonora_tonaltrim_wire_" + std::to_string(std::rand()) + "_" +
+                                                       std::to_string(reinterpret_cast<std::uintptr_t>(&dir)));
+    fs::create_directories(dir);
+    const Chans x = white(dsp_quick() ? 8.0 : 12.0, -12.0, 5);
+    int r = 0;
+    r = r != 0 ? r : test_choice_moves_the_tilt(x);
+    r = r != 0 ? r : test_file_equals_its_shape(x, dir);
+    r = r != 0 ? r : test_state_round_trip(x, dir);
+    r = r != 0 ? r : test_bad_file_keeps_previous(x, dir);
+    r = r != 0 ? r : test_switch_is_click_free(dir);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    if (r == 0) std::printf("test_native_tonaltrim_wire: pass\n");
+    return r;
+}
