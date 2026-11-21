@@ -11,7 +11,7 @@ namespace sonora::ui {
 std::vector<uint8_t> InsertController::free_slots(int t) const {
     std::vector<uint8_t> out;
     if (track(t) == nullptr) return out;
-    for (int s = 0; s < static_cast<int>(kInsertSlots); ++s)
+    for (int s = 0; s < static_cast<int>(model::kInsertSlots); ++s)
         if (insert_at(t, s) == nullptr) out.push_back(static_cast<uint8_t>(s));
     return out;
 }

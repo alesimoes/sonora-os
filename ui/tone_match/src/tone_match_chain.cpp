@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "sonora/analyze/tonematch_report.h"
 #include "sonora/ui_tone_match/tone_match_chain.h"
 
 #include <algorithm>

@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <filesystem>
 
+#include "sonora/ui_tone_match/tone_match_apply.h"
 #include "sonora/ui_tone_match/tone_match_meters.h"
 
 namespace sonora::ui_tone_match {
