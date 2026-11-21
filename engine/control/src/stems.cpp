@@ -2,6 +2,8 @@
 #include "sonora/stems.h"
 #include "sonora/missing_source.h"
 
+#include "bounce_range.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -159,8 +161,8 @@ bool stems_check_plan(const model::Snapshot& snapshot, const std::string& sessio
         return false;
     }
     // ADR-0301: a stem with a silent hole would not sum to the mix.
-    error = missing_source::render_refusal(snapshot, session_dir, base.start, base.end,
-                                           "stem export");
+    error = missing_source::render_refusal(snapshot, session_dir, bounce_detail::roll_from(base),
+                                           base.end, "stem export");
     if (!error.empty()) return false;
     api::BounceOptions offline = base;
     offline.mode = api::BounceMode::Offline;
@@ -255,7 +257,13 @@ bool stems_render_plan(const model::Snapshot& snapshot, const std::string& sessi
     for (std::size_t k = 0; k < plan.stems.size(); ++k) {
         if (cancelled()) return fail("the stem export was cancelled");
         const Stem& stem = plan.stems[k];
-        const std::string file = stem_file_stem(k, stem.name);
+        // ADR-0302: a range's stems carry its stamp, as its bounce does,
+        // unless the operator named the export.
+        const std::string file =
+            stem_file_stem(k, stem.name) +
+            (base.name.empty() ? bounce_detail::range_stamp(base.start, base.end, pass.end,
+                                                            snapshot.settings.sample_rate)
+                               : std::string());
         // Rendered beside the folder under a name of the bounce's own
         // choosing, then moved in: the bounce picks only names in
         // Bounced Files itself.

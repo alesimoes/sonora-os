@@ -14,7 +14,8 @@
 
 namespace sonora {
 
-using bounce_detail::range_of;
+using bounce_detail::plan_range;
+using bounce_detail::RangePlan;
 using bounce_detail::Sink;
 using bounce_detail::stem_of;
 
@@ -62,8 +63,8 @@ model::Frames bounce_extent(const model::Snapshot& snapshot) {
 
 bool bounce_check(const model::Snapshot& snapshot, const api::BounceOptions& opts,
                   std::string& error) {
-    uint64_t start = 0, end = 0;
-    if (!range_of(snapshot, opts, start, end, error)) return false;
+    RangePlan range;
+    if (!plan_range(snapshot, opts, range, error)) return false;
     if (opts.format == api::BounceFormat::Float32 &&
         (opts.file == api::BounceFile::Flac || opts.file == api::BounceFile::Aiff)) {
         error = std::string(opts.file == api::BounceFile::Flac ? "FLAC" : "AIFF") +
@@ -83,8 +84,10 @@ bool bounce_offline(const model::Snapshot& snapshot, const std::string& session_
                     const api::BounceOptions& opts, const BounceHooks& hooks, BounceResult& out,
                     std::string& error) {
     out = BounceResult{};
-    uint64_t start = 0, end = 0;
-    if (!range_of(snapshot, opts, start, end, error)) return false;
+    RangePlan range;
+    if (!plan_range(snapshot, opts, range, error)) return false;
+    const uint64_t start = range.start;
+    const uint64_t end = range.end;
     // `opts.mode` is ignored here, so the insert refusal is not bounce_check's.
     if (any_active_insert(snapshot)) {
         error = "offline bounce does not run plug-in inserts; bounce in real time instead";
@@ -156,7 +159,9 @@ bool bounce_offline(const model::Snapshot& snapshot, const std::string& session_
     // the transport is stopped, so the first rolled frame is the settled mix.
     for (int i = 0; i < 8; ++i) session.process(block);
 
-    uint64_t pos = start;
+    // The warm-up from roll_from is played and dropped (ADR-0302): the
+    // file's first frame is `start`.
+    uint64_t pos = range.roll_from;
     int retries = 0;
     int idle = 0;
     why = seek(pos);
@@ -189,7 +194,13 @@ bool bounce_offline(const model::Snapshot& snapshot, const std::string& session_
         }
         if (at + kBlock <= pos) continue;   // lead-in
         retries = 0;
+        if (pos < start) {
+            // Warm-up: played, not kept. The rest of this block may be kept.
+            pos = std::min<uint64_t>(at + kBlock, start);
+            if (pos < start) continue;
+        }
         const std::size_t off = static_cast<std::size_t>(pos - at);
+        if (off >= kBlock) continue;
         const std::size_t count =
             static_cast<std::size_t>(std::min<uint64_t>(kBlock - off, end - pos));
         if (!sink.add(left.data() + off, right.data() + off, count, why)) return fail(why);

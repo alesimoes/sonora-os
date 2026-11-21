@@ -247,6 +247,15 @@ if(UNIX)
   # other tests overruns it (2 of 25 runs beside the native renders).
   set_tests_properties(bounce PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
+  # Bounce of a range (ADR-0302): a cut of the whole bounce whatever the
+  # warm-up, the tail, the name stamp, stems, missing sources, and the tap
+  # that records from the start. Serial for its real-time roll, as bounce.
+  add_executable(test_bounce_range tests/test_bounce_range.cpp)
+  target_link_libraries(test_bounce_range PRIVATE sonora_control Threads::Threads)
+  target_include_directories(test_bounce_range PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME bounce_range COMMAND test_bounce_range)
+  set_tests_properties(bounce_range PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
   # Opus and Ogg bounces (ADR-0182): an Ogg stream from the render, or, in a
   # build without the codec, a refusal that names it and writes nothing.
   add_executable(test_bounce_lossy tests/test_bounce_lossy.cpp)

@@ -372,7 +372,7 @@ void same_commands_as_the_fake() {
     // An interface sends its selection as play's range only to an engine
     // announcing it (ADR-0007 §6); the fake announces what the engine does.
     std::vector<std::string> real_caps = {api::kCapabilityPlayRange, api::kCapabilityBounce,
-                                          api::kCapabilityRender, api::kCapabilityRenderInsert,
+                                          api::kCapabilityBounceRange, api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
                                           api::kCapabilityStereoCombine,
@@ -386,6 +386,9 @@ void same_commands_as_the_fake() {
     std::vector<std::string> fake_caps = api::testing::FakeEngine::Config{}.capabilities;
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityStems),
                      api::kCapabilityRenderInsert);
+    // ADR-0302: the fake opts in to the bounce range as --fake-engine would.
+    fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityRender),
+                     api::kCapabilityBounceRange);
     fake_caps.push_back(api::kCapabilityStereoCombine);
     fake_caps.push_back(api::kCapabilityConsolidateBatch);
     if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
@@ -3779,6 +3782,12 @@ void a_bounce_reaches_the_interface() {
     CHECK(each.flags == static_cast<uint32_t>(api::BounceState::Done));
     CHECK(each.text == "Bounced Files/Each Stems");
     CHECK(each.insert == 1);
+    // ADR-0302: preroll is honoured, the warm-up is not in the file, and a
+    // range without a name is stamped with its times.
+    const api::EngineEvent ranged = bounced("format=float32 start=4800 end=9600 preroll=96000");
+    CHECK(ranged.flags == static_cast<uint32_t>(api::BounceState::Done));
+    CHECK(ranged.insert == 4800);
+    CHECK(ranged.text.find(" Bounce 00m00s") != std::string::npos);
     // Render in place (ADR-0051): each refusal says why, no render starts and
     // no Render event is sent. The rolling render is test_render_in_place's.
     const std::string track = "track=" + std::to_string(doc.current().edit->tracks[0]->id);
