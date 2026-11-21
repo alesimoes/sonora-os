@@ -14,12 +14,14 @@
 
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "sonora/analyze/chain_proposal.h"
 #include "sonora/analyze/instrument_profile.h"
 #include "sonora/analyze/tone_features.h"
+#include "sonora/analyze/warm_start.h"
 
 namespace sonora::analyze {
 
@@ -70,6 +72,9 @@ struct SearchRequest {
     ChainProposal seed;  // the starting chain (ADR-0072 suggestion, or saturator-only)
     int budget = kSearchBudget;
     std::uint64_t rng_seed = kSearchSeed;
+    // ADR-0310: when set, the search starts from `warm_start->seed` instead
+    // of `seed`; unset is exactly the search without a predictor.
+    std::optional<WarmStart> warm_start;
 };
 
 struct SearchResult {
