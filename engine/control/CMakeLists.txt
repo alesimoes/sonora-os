@@ -33,6 +33,11 @@ add_library(sonora_control STATIC
   src/plugin_hosting_state.cpp
   src/plugin_insert_counts.cpp
   src/plugin_scanner.cpp
+  src/plugin_scanner_catalog.cpp
+  src/plugin_scanner_queue.cpp
+  src/plugin_scanner_results.cpp
+  src/plugin_scanner_state.cpp
+  src/plugin_scanner_wine.cpp
   src/plugin_scan_files.cpp
   src/descriptor_hints.cpp
   src/plugin_catalog_cache.cpp
