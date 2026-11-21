@@ -71,6 +71,7 @@ private:
     bool run_command(const std::string& arg, std::string& text);
     bool hold_command(AgentCommand c, std::string& text);
     bool approve_command(std::string& text);
+    void discard_held(const std::string& why);
     bool ran_command(AgentCommand c, const std::string& message, std::string& text);
     const AgentBudget& budget() const;
     bool apply(const std::string& arg, std::string& text);
@@ -95,6 +96,7 @@ private:
     // A destructive agent.command held for the operator (one at a time).
     bool command_held_ = false;
     AgentCommand held_command_;
+    uint64_t held_revision_ = 0;   // the live document when it was held
     AgentMode mode_ = AgentMode::Auto;
     AgentProfile profile_ = AgentProfile::Careful;
     std::vector<AgentCommand> ran_;

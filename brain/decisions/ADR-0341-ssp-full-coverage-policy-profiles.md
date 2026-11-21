@@ -77,11 +77,20 @@ request is exposed by a tool or excluded with a reason class.
    `Ran`, reply = `AgentCommandReply`, state back to `Running`); reject
    discards it (audit `Refused`, tool `agent.reject`, state `Running`); the
    job and its staged edits stay open either way. At most one item awaits
-   at a time, so approve/reject never needs an id. The C2 re-review's open
+   at a time, so approve/reject never needs an id.
+   Approve is a second check, not a pass: the engine runs
+   `check_agent_command()` and `check_agent_budget()` again first. While
+   recording the approve is refused `kAgentRecording` and the command
+   stays held (the operator approves again after the take); any other
+   refusal, or a live document whose revision moved since the hold
+   (`kAgentStale`), discards it (state `Running`, the agent re-reads). Each
+   refused approve is audited `Refused`, tool `agent.approve`. The C2 re-review's open
    ids (2026-11-21): `edit.strip_silence` removes region stretches, so it
    is destructive; `clip.gain_render`, `edit.consolidate`,
    `session.consolidate`, `session.import_audio` and the `sample.*` edits
-   write a new file and keep the old one in the pool, so they are not (the
+   write a new file (an open that refuses an existing name,
+   `sample_edit.cpp`, `consolidate.cpp`; `clip.gain_render` is Consolidate
+   of the region) and keep the old one in the pool, so they are not (the
    owner may overrule by appending). Destructiveness is the **command id's**
    (`kAgentDestructiveCommands`, `agent_command_destructive()`), never a
    flag the caller or the tool's hint supplies, so a tool that claims to be

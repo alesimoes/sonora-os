@@ -38,7 +38,10 @@
 //                            with check_agent_command() (api/agent_policy.h).
 //                            A destructive id is held in every mode: Failed
 //                            kAgentDestructive, state AwaitingReview, audited
-//                            Staged; it runs only on the operator's approve.
+//                            Staged; it runs only on the operator's approve,
+//                            which checks again: recording keeps it held
+//                            (kAgentRecording), a moved document drops it
+//                            (kAgentStale).
 //
 // Profiles (ADR-0341): AgentBegin.profile is Careful (ADR-0338's rails,
 // no agent.command) or Full (every tool of docs/protocol/ssp/v1/

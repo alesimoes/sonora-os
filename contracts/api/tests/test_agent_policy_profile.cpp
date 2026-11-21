@@ -146,8 +146,14 @@ void commands_cannot_launder() {
     }
     CHECK(!agent_command_destructive("transport.locate"));
     CHECK(agent_command_destructive("edit.strip_silence"));
+    // Each writes a new file (EEXIST-refusing open) and keeps the old one:
+    // sample_edit.cpp and consolidate.cpp; clip.gain_render is Consolidate.
     for (const char* kept : {"clip.gain_render", "edit.consolidate", "session.consolidate",
-                             "session.import_audio"}) {
+                             "session.import_audio", "sample.edit", "sample.repair",
+                             "sample.draw", "sample.silence", "sample.reverse", "sample.invert",
+                             "sample.gain", "sample.normalize", "sample.fade_in",
+                             "sample.fade_out"}) {
+        CHECK(sonora::find_command(kept) != nullptr);
         CHECK(!agent_command_destructive(kept));
     }
     for (const AgentCommandTool& t : kAgentCommandTools) {
@@ -338,6 +344,36 @@ void auto_holds_destructive_until_approved() {
     CHECK(job.commit(text) && fake.state() == AgentState::Done);
 }
 
+// Approval is checked again: a take that started while the command waited
+// keeps it held, and a document that changed under it makes it stale.
+void approval_rechecks_the_hold() {
+    model::History live(model::new_session(model::SessionSettings{}));
+    FakeAgentSession fake(live, config());
+    Job job{fake};
+    std::string text, why;
+    CHECK(job.begin(kFull, AgentMode::Auto, text));
+    CHECK(!job.run("track.delete", text) && mentions(text, kAgentDestructive));
+    fake.set_recording(true);
+    CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentRecording));
+    AgentAudit refused;
+    CHECK(agent_audit_from_event(fake.events().back(), refused, why) &&
+          refused.verdict == AgentVerdict::Refused && refused.tool == "agent.approve");
+    CHECK(fake.state() == AgentState::AwaitingReview && fake.ran().empty());
+    fake.set_recording(false);
+    CHECK(job.operator_says(kCommandAgentApprove, text));
+    CHECK(fake.ran().size() == 1 && fake.ran()[0].command == "track.delete");
+    CHECK(!job.operator_says(kCommandAgentApprove, text) && fake.ran().size() == 1);
+
+    // Stale: the operator edits while it waits; approve refuses and drops it.
+    CHECK(!job.run("app.save_as", text) && mentions(text, kAgentDestructive));
+    std::string error;
+    CHECK(live.apply(model::Operation(new_track(live)), error));
+    CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentStale));
+    CHECK(fake.state() == AgentState::Running && fake.ran().size() == 1);
+    CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentNoSession));
+    CHECK(fake.ran().size() == 1);
+}
+
 // A default configuration grants no Full: the token's grant is never assumed.
 void default_config_refuses_full() {
     model::History live(model::new_session(model::SessionSettings{}));
@@ -375,6 +411,7 @@ int main() {
     fake_follows_the_profile();
     review_queues_destructive_commands();
     auto_holds_destructive_until_approved();
+    approval_rechecks_the_hold();
     token_may_withhold_full();
     if (failures != 0) return 1;
     std::puts("api_agent_policy_profile: ok");

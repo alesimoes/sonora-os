@@ -469,7 +469,9 @@ Excluded, each with its reason class in the coverage table:
    runs them too. A destructive one is held for the operator's approval in
    every mode and profile, Full + Auto included (owner, 2026-11-21): reply
    `kAgentDestructive`, state `AwaitingReview`, operator `agent.approve`
-   runs it once, `agent.reject` discards it; the job stays open.
+   runs it once, `agent.reject` discards it; the job stays open. Approve re-checks first:
+   recording keeps it held (`kAgentRecording`), a moved document discards it
+   (`kAgentStale`).
 5. **MCP tool names**: the ssp id keeps its dots (`send.add`; schema file
    names unchanged); the MCP `name` is the id with `.` replaced by `_`
    (`send_add`), because the Messages API tool-name pattern is assumed to
