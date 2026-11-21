@@ -47,7 +47,7 @@ sonora_native_quality_test(tonaltrim)
 
 sonora_native_plugin(tonaltrim FACTORY make_tonaltrim DISPLAY "Sonora Tonal Trim" UID SNtt MONO_UID SMtt
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
-  STATE_PARAMS "1=100" "4=100" "9=3" EXPERIMENTAL)
+  STATE_PARAMS "1=100" "4=100" "9=3" LINK sonora_native_tonaltrim_core sonora_native_tonaltrim_target EXPERIMENTAL)
 
 add_executable(test_native_tonaltrim_target tests/test_target.cpp)
 target_link_libraries(test_native_tonaltrim_target PRIVATE sonora_native_tonaltrim_target)
