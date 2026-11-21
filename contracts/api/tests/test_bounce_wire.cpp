@@ -90,5 +90,24 @@ int main() {
         why.clear();
         CHECK(!parse_bounce_argument(bad, back, why) && !why.empty());
     }
+
+    // ADR-0302: preroll round-trips and is left out at 0, so a default
+    // argument stays byte-identical to the one before the word existed.
+    CHECK(format_bounce_argument(BounceOptions{}) ==
+          "mode=offline start=0 end=0 file=bwf format=int24 dither=auto");
+    BounceOptions warm;
+    warm.start = 480000;
+    warm.end = 960000;
+    warm.preroll = 96000;
+    const std::string warm_text = format_bounce_argument(warm);
+    CHECK(warm_text.find(" preroll=96000") != std::string::npos);
+    CHECK(parse_bounce_argument(warm_text, back, why));
+    CHECK(back.preroll == 96000 && back.start == 480000 && back.end == 960000);
+    CHECK(parse_bounce_argument("start=10", back, why) && back.preroll == 0);
+    for (const char* bad : {"preroll=-1", "preroll=+5", "preroll=2s", "preroll=",
+                            "preroll=99999999999999999999"}) {
+        why.clear();
+        CHECK(!parse_bounce_argument(bad, back, why) && why.find("preroll") != std::string::npos);
+    }
     return 0;
 }

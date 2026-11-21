@@ -66,6 +66,9 @@ add_library(sonora_control STATIC
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
+  src/bounce_range.cpp
+  src/bounce_realtime.cpp
+  src/bounce_sink.cpp
   src/bounce_lossy.cpp
   src/bounce_job.cpp
   src/bounce_source.cpp

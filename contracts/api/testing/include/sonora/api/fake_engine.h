@@ -378,6 +378,8 @@ public:
     // The session's saved file, as a restore Load or a Load of a file left
     // it; empty for a new or untitled session.
     const std::string& saved_file() const { return saved_file_; }
+    // The options of the last mix.bounce it accepted (preroll included, ADR-0302).
+    const BounceOptions& last_bounce() const { return last_bounce_; }
     // Every RelinkSource the fake applied, in order: source id and path.
     // Refused while a take records, with missing_media_relink_recording().
     const std::vector<std::pair<model::Id, std::string>>& relink_log() const {
@@ -587,6 +589,7 @@ private:
     std::string stems_folder_;
     uint64_t stems_files_ = 0;
     BounceFile bounce_file_ = BounceFile::Bwf;
+    BounceOptions last_bounce_;
     void announce_bounce(uint32_t state, uint32_t permille, const std::string& text);
     void check_bounce();
     bool render_running_ = false;
