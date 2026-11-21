@@ -47,6 +47,7 @@ Rectangle {
     signal toneMatchRequested(int track)
     // "Mix Balance..." in the group controls (ADR-0315).
     signal mixBalanceRequested()
+    signal vocalGlueRequested(int track)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
@@ -782,6 +783,7 @@ Rectangle {
                     { label: "Retry the chain", act: "retry", show: slotMenu.info.faulted === true },
                     { label: "Replace plugin", act: "replace", show: true },
                     { label: "Tone Match...", act: "tonematch", show: slotMenu.track < mix.session.trackCount },
+                    { label: "Vocal Glue...", act: "vocalglue", show: slotMenu.track < mix.session.trackCount },
                     { label: "Remove", act: "remove", show: true }
                 ]
                 SButton {
@@ -803,6 +805,7 @@ Rectangle {
                         case "retry": mix.shell.invoke("plugin.retry", t); break
                         case "replace": mix.inserts.openBrowser(t, s); break
                         case "tonematch": mix.toneMatchRequested(t); break
+                        case "vocalglue": mix.vocalGlueRequested(t); break
                         case "remove": mix.inserts.remove(t, s); break
                         }
                     }

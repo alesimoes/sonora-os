@@ -60,6 +60,18 @@ public:
     // Why the last import failed; empty after a cancel.
     const std::string& failure() const { return failure_; }
 
+    // How the next import is laid out when the caller wants more than a track
+    // per file (Vocal Glue's harmony voices): each file's track name and pan,
+    // and a folder holding the new tracks, all in the same Compound, so the one
+    // undo step takes the folder and its tracks back. Cleared by commit() and
+    // reset(). Names and pans are per file, in file order; sizes must match.
+    struct Layout {
+        std::string folder_name;            // empty: no folder
+        std::vector<std::string> names;     // empty: the file's stem
+        std::vector<float> pans;            // empty: centre
+    };
+    void set_layout(Layout l) { layout_ = std::move(l); }
+
     // Asks the worker to stop; it deletes what it wrote. Done when state()
     // leaves Running.
     void cancel() { cancel_.store(true, std::memory_order_relaxed); }
@@ -107,6 +119,7 @@ private:
     std::atomic<int> item_progress_{0};
     std::atomic<std::size_t> item_index_{0};
     std::string failure_;
+    Layout layout_;
 };
 
 }  // namespace sonora::ui

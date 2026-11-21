@@ -51,6 +51,9 @@
 #ifdef SONORA_UI_TONE_MATCH
 #include "tone_match_controller.h"
 #endif
+#ifdef SONORA_UI_VOCAL_GLUE
+#include "vocal_glue_controller.h"
+#endif
 #ifdef SONORA_UI_MIX_BALANCE
 #include "mix_balance_controller.h"
 #endif
@@ -1101,6 +1104,15 @@ int main(int argc, char** argv) {
     // Mix Balance (ADR-0315): the Mix window opens it; the analyzer runs as a
     // separate process, polled from the interface thread.
     const auto mix_balance = sonora::ui::attach_mix_balance(view.rootObject(), inserts.controller());
+#endif
+#ifdef SONORA_UI_VOCAL_GLUE
+    // Vocal Glue (ADR-0312/0313): the insert menu opens it; the analyzer runs as a
+    // separate process, polled from the interface thread. No preview player is
+    // wired: Preview is off in the window and says so.
+    sonora::ui::VocalGlueController::Hooks vocal_glue_hooks;
+    vocal_glue_hooks.session_folder = [&session] { return session.engineFolder().toStdString(); };
+    const auto vocal_glue = sonora::ui::attach_vocal_glue(view.rootObject(), inserts.controller(),
+                                                          session.controller(), std::move(vocal_glue_hooks));
 #endif
 #ifdef SONORA_UI_PITCH_ENTRY
     const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());

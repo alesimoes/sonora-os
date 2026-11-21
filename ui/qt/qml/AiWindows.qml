@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The analysis windows that sit over the shell (Tone Match, ADR-0309; Mix
-// Balance, ADR-0315), each loaded only where its controller is wired. Kept
+// Balance, ADR-0315; Vocal Glue, ADR-0312/0313), each loaded only where its controller is wired. Kept
 // out of Main.qml, which is long enough: the shell asks to show one and
 // hears when a window wants the insert panel opened.
 import QtQuick
@@ -11,10 +11,12 @@ Item {
     id: ai
     property var toneMatch: null
     property var mixBalance: null
+    property var vocalGlue: null
     signal insertPanelRequested(int track, int slot)
 
     function showToneMatch(track) { if (toneMatchLoader.item) toneMatchLoader.item.show(track) }
     function showMixBalance() { if (mixBalanceLoader.item) mixBalanceLoader.item.show() }
+    function showVocalGlue(track) { if (vocalGlueLoader.item) vocalGlueLoader.item.show(track) }
 
     Loader {
         id: toneMatchLoader
@@ -35,6 +37,17 @@ Item {
         active: ai.mixBalance !== null
         sourceComponent: MixBalanceWindow {
             controller: ai.mixBalance
+            onInsertPanelRequested: (track, slot) => ai.insertPanelRequested(track, slot)
+        }
+    }
+    Loader {
+        id: vocalGlueLoader
+        objectName: "vocalGlueLoader"
+        anchors.fill: parent
+        z: 12
+        active: ai.vocalGlue !== null
+        sourceComponent: VocalGlueWindow {
+            controller: ai.vocalGlue
             onInsertPanelRequested: (track, slot) => ai.insertPanelRequested(track, slot)
         }
     }
