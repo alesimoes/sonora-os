@@ -153,6 +153,9 @@ Write a file, for example `~/sonora-mcp.json`:
 - Pass `--strict-mcp-config` with `--mcp-config` to make Claude use only this
   file's servers.
 
+Other clients (the owner's local katana engine) and a step-by-step smoke test
+are in [docs/protocol/ssp/clients.md](../protocol/ssp/clients.md).
+
 ## Troubleshooting
 
 - **"Your Claude Code was not found (claude not on PATH)"**, or the probe
