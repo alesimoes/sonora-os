@@ -60,7 +60,9 @@ QString text_of(QQuickItem* root, const char* name) {
 // The native plan for the first track of the session the window shows.
 api::MixPlanReply plan_for(const model::Snapshot& at) {
     const model::Id track = at.edit->tracks[0]->id;
-    model::TrackMix m = *at.mix.find(track);
+    model::TrackMix m;
+    m.track = track;
+    if (const model::TrackMix* held = at.mix.find(track)) m = *held;
     m.gain_db = -6.0f;
     std::string bytes;
     std::string err;

@@ -85,6 +85,9 @@ void what_cannot_be_read_is_said_not_drawn_blank() {
     ghost.gain_db = -1.0f;
     p = preview_step(at, {encode(model::Operation(model::SetMix{ghost}))});
     CHECK(p.rows.empty() && !p.note.empty());
+    // A member that changes nothing is said so too.
+    p = preview_step(at, {track_gain_member(at, 3, -3.0f)});
+    CHECK(p.rows.empty() && p.note == "no change in this session");
 }
 
 void steps_follow_the_mixers_order() {

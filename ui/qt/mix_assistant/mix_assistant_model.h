@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "assistant_core.h"
 #include "assistant_runner.h"
 #include "engine_adapter.h"
 #include "features_source.h"

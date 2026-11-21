@@ -109,6 +109,8 @@ StepPreview preview_step(const model::Snapshot& at, const std::vector<std::strin
         state = std::move(next);
     }
     for (const model::DiffLine& line : lines) out.rows.push_back(row_of(line));
+    // A step that changes nothing here is said so, never drawn as an empty card.
+    if (out.rows.empty()) out.note = "no change in this session";
     return out;
 }
 
