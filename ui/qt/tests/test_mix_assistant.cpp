@@ -75,7 +75,9 @@ struct Rig {
         if (script) fake.set_mix_plan(native_plan(snap));
         fake.set_mix_features(features_json());
     }
-    std::string features_json(bool measured = true) const { return features(snap, measured); }
+    std::string features_json(bool measured = true) const {
+        return assistant_rig::features(snap, measured);
+    }
 
     void claude_on() {
         std::string err;
