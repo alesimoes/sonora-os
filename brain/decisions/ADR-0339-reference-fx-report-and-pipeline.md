@@ -65,3 +65,31 @@ the schema has no such property (contract test).
   the fakes keep the UI and planner testable without them.
 - A field added later is a `sonora.refx/2` or an amendment here, never a
   side edit.
+
+## Amendment 1 (PR-1, 2026-11-21): leakage, distance, privacy gate
+
+Additive; no change to `sonora.refx/1`'s keys.
+
+- **Leakage.** `ReferenceFxAnalyzer` takes an optional `RefxLeakEstimator`
+  (last constructor argument). It returns, per separated stem, `leak_db`
+  (<= 0) and `confidence` (0..1), which fill `separation.stems[]` and the
+  `RefxStemAudio` the descriptors see. Without it the report keeps the old
+  placeholders. The shipped `RefxEnvelopeLeakEstimator` reads the stems'
+  20 ms power envelopes (floor under the stem's own gaps, else the share that
+  follows another stem's envelope); it is a proxy, validated on synthetic
+  bleed only, and confidence maps -6 dB to 0 and -30 dB to 1. The plan's
+  caps apply in the descriptors: leakage worse than -12 dB never grades above
+  Approximate (descriptors never grade above it anyway; only the search may
+  grade Matched) and worse than -6 dB is Not reached for reverb, delay and
+  modulation.
+- **`search.distance`** is the mean of the searched stems' final distances,
+  not their sum, so a mix with more stems does not read as a worse match.
+  `iterations` and `time_s` remain sums.
+- **Privacy gate.** Key tokens are matched case-insensitively after
+  splitting at non-alphanumerics and camel-case boundaries, so `FilePath`,
+  `sourceURL` and `Audio_Data` are refused while `profile` and
+  `sample_rate` are not; `uri` and `directory` join the list. A string value
+  is refused when a word in it is an absolute path (`/a/b`, `~/`, a drive
+  letter, UNC) or has a scheme (`://`). `write_refx_report` now validates
+  like the parser (an Exact stem, a bad sha256, a leak above 0 dB) and runs
+  the same gate, so a producer cannot emit what a consumer refuses.

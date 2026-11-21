@@ -110,7 +110,7 @@ struct RefxChainStep {
 };
 
 struct RefxSearchSummary {
-    double distance = 0.0;  // the searcher's final weighted distance, >= 0
+    double distance = 0.0;  // the searcher's final weighted distance, >= 0; mean over stems
     int iterations = 0;
     double time_s = 0.0;
     long long seed = 0;     // same reference + seed -> same report (plan T6)

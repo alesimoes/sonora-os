@@ -70,6 +70,21 @@ public:
                         std::string& error) = 0;
 };
 
+// How much of the other stems each separated stem still holds, from the
+// separation output alone (no ground truth). One entry per stem, in order.
+struct RefxStemLeak {
+    double leak_db = 0.0;     // <= 0; 0 = as loud as the stem itself
+    double confidence = 1.0;  // 0..1, how clean the stem is
+};
+
+// Optional stage (ADR-0339 amendment, PR-1). Absent: the report keeps the
+// placeholders (0 dB, 1.0) and says nothing about leakage.
+class RefxLeakEstimator {
+public:
+    virtual ~RefxLeakEstimator() = default;
+    virtual bool estimate(const SeparationOutput& sep, std::vector<RefxStemLeak>& out, std::string& error) = 0;
+};
+
 struct RefxSearchRequest {
     RefxStemAudio target;
     // The operator's dry track of this role, or empty: the searcher then uses
@@ -125,12 +140,14 @@ inline RefxRole refx_role_for_stem(const std::string& name) {
 class ReferenceFxAnalyzer {
 public:
     ReferenceFxAnalyzer(SeparationBackend& separator, std::vector<RefxDescriptor*> descriptors,
-                        RefxEstimator* estimator, RefxChainRenderer& renderer, RefxSearcher& searcher)
+                        RefxEstimator* estimator, RefxChainRenderer& renderer, RefxSearcher& searcher,
+                        RefxLeakEstimator* leaks = nullptr)
         : separator_(separator),
           descriptors_(std::move(descriptors)),
           estimator_(estimator),
           renderer_(renderer),
-          searcher_(searcher) {}
+          searcher_(searcher),
+          leaks_(leaks) {}
 
     bool analyze(const RefxInput& in, const RunOptions& run, RefxReport& out, std::string& error);
 
@@ -149,6 +166,7 @@ private:
     RefxEstimator* estimator_;
     RefxChainRenderer& renderer_;
     RefxSearcher& searcher_;
+    RefxLeakEstimator* leaks_;
 };
 
 inline RefxStereo ReferenceFxAnalyzer::planar(const SeparationOutput& sep, const SeparatedStem& s) {
@@ -178,12 +196,23 @@ inline bool ReferenceFxAnalyzer::analyze(const RefxInput& in, const RunOptions& 
     r.separation.model = separator_.model_name();
     r.separation.non_commercial = separator_.non_commercial();
     r.search.seed = in.seed;
-    for (const auto& s : sep.stems) {
+    std::vector<RefxStemLeak> leak;
+    if (leaks_) {
+        if (!leaks_->estimate(sep, leak, error)) return false;
+        if (leak.size() != sep.stems.size()) {
+            error = "reference-fx: the leak estimator did not return one entry per stem";
+            return false;
+        }
+    }
+    int searched = 0;
+    for (std::size_t si = 0; si < sep.stems.size(); ++si) {
+        const auto& s = sep.stems[si];
         if (cancelled(run)) {
             error = "cancelled";
             return false;
         }
-        RefxStemAudio stem{refx_role_for_stem(s.name), planar(sep, s), 0.0, 1.0};
+        RefxStemAudio stem{refx_role_for_stem(s.name), planar(sep, s), leak.empty() ? 0.0 : leak[si].leak_db,
+                           leak.empty() ? 1.0 : leak[si].confidence};
         r.separation.stems.push_back({s.name, stem.leak_db, stem.confidence});
         if (!wanted(in, stem.role)) continue;
         RefxSearchRequest req;
@@ -205,9 +234,13 @@ inline bool ReferenceFxAnalyzer::analyze(const RefxInput& in, const RunOptions& 
         for (auto& c : res.chain) r.chain.push_back(std::move(c));
         for (auto& u : res.unreached) r.unreached.push_back(std::move(u));
         r.search.distance += res.distance;
+        ++searched;
         r.search.iterations += res.iterations;
         r.search.time_s += res.time_s;
     }
+    // The mean over the searched stems: a sum would grow with the stem count
+    // and read as a worse match on a mix that merely has more stems.
+    if (searched > 0) r.search.distance /= searched;
     out = std::move(r);
     return true;
 }
