@@ -21,7 +21,7 @@
 using namespace sonora::plugin;
 using namespace sonora::plugin::control;
 
-static_assert(kHostWireVersion == 5, "the golden encodings below describe wire version 5");
+static_assert(kHostWireVersion == 6, "the golden encodings below describe wire version 6");
 
 namespace {
 
@@ -93,14 +93,14 @@ M round_trip(const M& m, const char* name) {
 void hellos_are_pinned() {
     std::string b;
     encode(EngineHello{}, b);
-    CHECK(hex(b) == "01" "05000000" "01000000" "01000000");
+    CHECK(hex(b) == "01" "06000000" "01000000" "01000000");
     uint32_t w = 0;
-    CHECK(decode_wire_version(b, w) && w == 5);
+    CHECK(decode_wire_version(b, w) && w == 6);
     Hello h;
     h.pid = 0x0102030405060708ull;
     encode(h, b);
-    CHECK(hex(b) == "40" "05000000" "01000000" "01000000" "0807060504030201");
-    CHECK(decode_wire_version(b, w) && w == 5);
+    CHECK(hex(b) == "40" "06000000" "01000000" "01000000" "0807060504030201");
+    CHECK(decode_wire_version(b, w) && w == 6);
     // A newer engine's hello with fields this version does not know: the
     // version is still readable, the message is not.
     std::string newer;
@@ -697,7 +697,7 @@ void state_blob_and_files() {
 void version_line() {
     char buf[96];
     CHECK(format_host_version_line(buf, sizeof buf) > 0);
-    CHECK(std::string(buf) == "sonora-plugin-host layout 1 clock 1 wire 5");
+    CHECK(std::string(buf) == "sonora-plugin-host layout 1 clock 1 wire 6");
     uint32_t l = 0, c = 0, w = 0;
     CHECK(parse_host_version_line(buf, l, c, w) && l == kLayoutVersion && c == kClockLayoutVersion &&
           w == kHostWireVersion);

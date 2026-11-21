@@ -67,6 +67,10 @@ enum class BounceState : uint32_t { Running = 0, Done = 1, Failed = 2, Cancelled
 inline constexpr const char* kCapabilityBounce = "mix.bounce";
 // ADR-0302: the engine honours preroll= (and bounces [start, end) as before).
 inline constexpr const char* kCapabilityBounceRange = "mix.bounce.range";
+// ADR-0305: mode=offline runs plug-in inserts (render-mode hosts) instead of
+// refusing them. Without it a client offers Offline only for a session with
+// no active insert. Which inserts can: bounce_offline.h.
+inline constexpr const char* kCapabilityBounceOfflineInserts = "mix.bounce.offline_inserts";
 // What a lossy file is encoded at when the argument names no bitrate.
 inline constexpr uint32_t kBounceDefaultKbps = 128;
 inline constexpr uint32_t kBounceMinKbps = 6;
