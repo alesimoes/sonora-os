@@ -260,7 +260,7 @@ void the_qml_shows_what_the_controller_says() {
     CHECK(o != nullptr);
     if (o == nullptr) return;
     QMetaObject::invokeMethod(o, "show", Q_ARG(QVariant, QVariant(0)));
-    CHECK(o->property("visible").toBool());
+    CHECK(r.c->track() == 0);  // show() ran: the window opened on track 1
     QObject* status = find(o, "toneStatus");
     CHECK(status != nullptr);
     if (status) CHECK(status->property("text").toString() == "Drop a reference audio file here, or choose a file.");

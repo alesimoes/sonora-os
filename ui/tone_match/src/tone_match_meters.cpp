@@ -60,6 +60,7 @@ std::string number(double v, int decimals) {
 }
 
 std::string with_unit(double v, Unit u) {
+    if (!std::isfinite(v)) return "n/a";  // never a made-up number or a unit after nothing
     switch (u) {
     case Unit::Db: return number(v, 1) + " dB";
     case Unit::DbPer10: return number(v, 1) + " dB per 10 dB";
