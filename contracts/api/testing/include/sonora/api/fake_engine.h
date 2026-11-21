@@ -69,6 +69,7 @@
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/ltc_sync.h"
 #include "sonora/api/missing_media.h"
+#include "sonora/api/mix_assist.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/render.h"
@@ -357,6 +358,17 @@ public:
     // DiscardAutosave requests the fake carried out; each set the session
     // file's autosave aside and reopened the file's bytes.
     uint32_t autosaves_discarded() const { return autosaves_discarded_; }
+    // The Mix Assistant (fake_engine_mix_assist.cpp, ADR-0307), with
+    // Config::capabilities holding kCapabilityMixAssist. The fake plans and
+    // measures nothing: mix.plan.propose answers the scripted plan (Failed
+    // "session is empty" without one) and records its scope; mix.features
+    // answers the scripted JSON; mix.plan.apply is refused with
+    // kMixPlanStale unless its revision is the scripted plan's, and an
+    // accepted one is recorded, not applied to the document.
+    void set_mix_plan(MixPlanReply plan) { mix_plan_ = std::move(plan); mix_planned_ = true; }
+    void set_mix_features(std::string json) { mix_features_ = std::move(json); }
+    const std::vector<MixPlanScope>& mix_plan_scopes() const { return mix_plan_scopes_; }
+    const std::vector<MixPlanApply>& mix_plan_applied() const { return mix_plan_applied_; }
     // The session's saved file, as a restore Load or a Load of a file left
     // it; empty for a new or untitled session.
     const std::string& saved_file() const { return saved_file_; }
@@ -665,6 +677,14 @@ private:
     // After a Load or DiscardAutosave opened: the saved file it left.
     void note_opened();
     bool discard_autosave(std::string& why);
+    bool mix_assist_enabled_ = false;
+    bool mix_planned_ = false;
+    MixPlanReply mix_plan_;
+    std::string mix_features_;
+    std::vector<MixPlanScope> mix_plan_scopes_;
+    std::vector<MixPlanApply> mix_plan_applied_;
+    // Ok with `text` as the reply's message, or false with `text` the reason.
+    bool mix_assist_command(const CommandRequest& r, std::string& text);
 };
 
 }  // namespace sonora::api::testing

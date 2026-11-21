@@ -13,6 +13,7 @@ add_library(sonora_api STATIC
   src/loop_preview.cpp
   src/missing_media_wire.cpp
   src/autosave_restore_wire.cpp
+  src/mix_assist_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -165,3 +166,8 @@ add_test(NAME api_missing_media COMMAND test_api_missing_media)
 add_executable(test_api_autosave_restore tests/test_autosave_restore_wire.cpp)
 target_link_libraries(test_api_autosave_restore PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_autosave_restore COMMAND test_api_autosave_restore)
+
+# The Mix Assistant's wire (ADR-0307, protocol 106).
+add_executable(test_api_mix_assist tests/test_mix_assist_wire.cpp)
+target_link_libraries(test_api_mix_assist PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_mix_assist COMMAND test_api_mix_assist)

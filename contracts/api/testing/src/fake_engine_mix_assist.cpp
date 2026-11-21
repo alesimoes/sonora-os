@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// FakeEngine's Mix Assistant (ADR-0307, protocol 106): scripted answers for
+// the interface's tests. The engine's planners and its one-undo apply are
+// held to engine/control's own tests; the fake checks the arguments with
+// the contract's decoders and the revision as the engine does.
+#include "sonora/api/fake_engine.h"
+
+#include <string>
+#include <utility>
+
+#include "sonora/api/mix_assist.h"
+
+namespace sonora::api::testing {
+
+bool FakeEngine::mix_assist_command(const CommandRequest& r, std::string& text) {
+    if (r.command == kCommandProposeMixPlan) {
+        MixPlanScope scope{};
+        if (!decode_mix_plan_scope(r.argument, scope, text)) return false;
+        mix_plan_scopes_.push_back(scope);
+        if (!mix_planned_) {
+            text = "session is empty";
+            return false;
+        }
+        text = encode_mix_plan_reply(mix_plan_);
+        return true;
+    }
+    if (r.command == kCommandMixFeatures) {
+        text = mix_features_;
+        return true;
+    }
+    MixPlanApply apply;
+    if (!decode_mix_plan_apply(r.argument, apply, text)) return false;
+    if (!mix_planned_ || apply.base_revision != mix_plan_.base_revision) {
+        text = kMixPlanStale;
+        return false;
+    }
+    mix_plan_applied_.push_back(std::move(apply));
+    text.clear();
+    return true;
+}
+
+}  // namespace sonora::api::testing

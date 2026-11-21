@@ -529,6 +529,14 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"plugin.graph.unwatch", CommandTarget::None, "Stop computing an insert's spectrum", true},
         {"plugin.retry", CommandTarget::Track,
          "Start a track's plugin chain again after it was left down"},
+        // --- the Mix Assistant (ADR-0307, protocol 106, api/mix_assist.h) ---
+        // Only an engine announcing mix.assist runs them; the reply's message
+        // carries the plan or the features.
+        {"mix.plan.propose", CommandTarget::None, "Propose a mix plan from the native planners",
+         true},
+        {"mix.features", CommandTarget::None, "Describe the session's mix as measurements"},
+        {"mix.plan.apply", CommandTarget::None, "Apply a mix plan's checked steps as one undo",
+         true},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter

@@ -349,7 +349,13 @@ namespace sonora::api {
 //   and SettingsRefusal::AutosaveKeep (8). A Load without the prefix is
 //   104's byte for byte. No state layout, session or window format change.
 //   A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 105;
+// 106 (ADR-0307, the Mix Assistant; reserved by the coordinator): the
+//   commands mix.plan.propose, mix.features and mix.plan.apply beside the
+//   capability mix.assist (api/mix_assist.h); their Ok reply carries the
+//   plan or the feature bundle in CommandReply::message. No message layout,
+//   state layout, session or window format change. A peer of another
+//   version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 106;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
