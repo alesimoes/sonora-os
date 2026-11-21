@@ -90,6 +90,8 @@ inline api::PluginInfo banded() {
         p.params.push_back(toggle("b" + n + "_solo", "Band " + n + " solo"));
         p.params.push_back(toggle("b" + n + "_bypass", "Band " + n + " bypass"));
     }
+    // Mono: the engine refuses a stereo plug-in on a mono track, and the rig's tracks are mono.
+    p.inputs = p.outputs = 1;
     p.params.push_back(knob("out_gain", "Output", -12.0f, 12.0f, 0.0f, "dB"));
     for (uint32_t i = 0; i < p.params.size(); ++i) p.params[i].index = i;
     return p;
@@ -103,10 +105,14 @@ inline api::PluginInfo plain() {
     p.name = "Plain";
     p.vendor = "Sonora";
     p.version = "1.0.0";
-    p.inputs = p.outputs = 2;
+    p.inputs = p.outputs = 1;
     p.params.push_back(knob("gain", "Gain", -12.0f, 12.0f, 0.0f, "dB"));
     return p;
 }
+
+// The fake reports NaN for a parameter nobody wrote yet: that is off, the
+// same as a written 0.
+inline bool is_off(float v) { return !(v > 0.5f); }
 
 struct Rig {
     api::testing::FakeEngine fake{config()};

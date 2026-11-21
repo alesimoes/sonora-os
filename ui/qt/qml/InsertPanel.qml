@@ -279,9 +279,12 @@ Item {
                         objectName: "insertBandPanel"
                         active: panelRoot.banded
                         visible: active
-                        width: params.width
-                        height: item !== null ? item.height : 0
+                        // No explicit size on the Loader: it takes the item's, and the
+                        // item takes the width here. A Loader height bound to item.height
+                        // is a loop that left the Column at height 0 and the controls
+                        // outside its box deaf to the pointer.
                         sourceComponent: BandPanel {
+                            width: params.width
                             inserts: panelRoot.inserts
                             popupParent: panel
                         }

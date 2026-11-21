@@ -97,12 +97,12 @@ int solo_bypass_and_gain_reduction(PanelScene& s) {
     QQuickItem* solo = named(root, k("bandSolo_1"));
     QQuickItem* byp = named(root, k("bandBypass_2"));
     CHECK(solo != nullptr && solo->isVisible() && byp != nullptr && byp->isVisible());
-    CHECK(s.r.fake.plugin_value(s.r.band, "b2_solo") == 0.0f);
+    CHECK(is_off(s.r.fake.plugin_value(s.r.band, "b2_solo")));
     QTest::mouseClick(&s.view, Qt::LeftButton, Qt::NoModifier, centre(solo));
     s.polish();
     // Solo on band 2 is b2_solo and nothing else; the column shows it.
     CHECK(s.r.fake.plugin_value(s.r.band, "b2_solo") == 1.0f);
-    CHECK(s.r.fake.plugin_value(s.r.band, "b1_solo") == 0.0f && s.r.fake.plugin_value(s.r.band, "b3_solo") == 0.0f);
+    CHECK(is_off(s.r.fake.plugin_value(s.r.band, "b1_solo")) && is_off(s.r.fake.plugin_value(s.r.band, "b3_solo")));
     CHECK(s.r.columns().at(1).toMap().value(k("solo")).toMap().value(k("on")).toBool());
     CHECK(solo->property("active").toBool());
     // The others' headers dim to the band colour at the dim alpha.
@@ -112,12 +112,12 @@ int solo_bypass_and_gain_reduction(PanelScene& s) {
     CHECK(h1->property("color").value<QColor>().alpha() == 255);
     QTest::mouseClick(&s.view, Qt::LeftButton, Qt::NoModifier, centre(solo));
     s.polish();
-    CHECK(s.r.fake.plugin_value(s.r.band, "b2_solo") == 0.0f);
+    CHECK(is_off(s.r.fake.plugin_value(s.r.band, "b2_solo")));
 
     // Bypass on band 3 greys its own header and writes b3_bypass.
     QTest::mouseClick(&s.view, Qt::LeftButton, Qt::NoModifier, centre(byp));
     s.polish();
-    CHECK(s.r.fake.plugin_value(s.r.band, "b3_bypass") == 1.0f && s.r.fake.plugin_value(s.r.band, "b2_bypass") == 0.0f);
+    CHECK(s.r.fake.plugin_value(s.r.band, "b3_bypass") == 1.0f && is_off(s.r.fake.plugin_value(s.r.band, "b2_bypass")));
     CHECK(named(root, k("bandHeader_2"))->property("color").value<QColor>() == QColor::fromRgba(theme::kRaised));
     QTest::mouseClick(&s.view, Qt::LeftButton, Qt::NoModifier, centre(byp));
     s.polish();
