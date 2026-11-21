@@ -4,6 +4,12 @@
   "title": "insert.remove",
   "description": "Remove an insert this agent session added.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "RemoveInsert"
   ],

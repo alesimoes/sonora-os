@@ -4,6 +4,12 @@
   "title": "preset.apply",
   "description": "A preset on an insert or a chain; expands to insert operations.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "AddInsert",
     "SetInsertParams"

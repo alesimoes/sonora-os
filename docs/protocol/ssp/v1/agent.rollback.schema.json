@@ -4,6 +4,12 @@
   "title": "agent.rollback",
   "description": "Discard the staged copy.",
   "x-ssp-kind": "session",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {},
   "required": [],

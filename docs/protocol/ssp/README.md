@@ -2,7 +2,8 @@
 
 `ssp` is how an AI agent (or any program) reads and changes a Sonora mix.
 It is public and versioned; any MCP client may use it under the
-repository's licence. Decisions: ADR-0337 (protocol), ADR-0338 (safety).
+repository's licence. Decisions: ADR-0337 (protocol), ADR-0338 (safety), ADR-0341 (full
+coverage and policy profiles).
 
 ## Transport
 
@@ -12,7 +13,7 @@ exits when stdin closes. The server announces `ssp/1` in `initialize` and
 in the resource `ssp://about`. `--jsonl` offers the same tools without MCP
 framing, for scripts and tests. The server talks to the engine over its
 local control socket with the capability `agent.control` (control protocol
-110) and the per-launch token Sonora puts in `SONORA_AGENT_TOKEN`.
+111) and the per-launch token Sonora puts in `SONORA_AGENT_TOKEN`.
 
 ## Versioning
 
@@ -25,6 +26,36 @@ Opaque strings the engine issues: `trk:12`, `bus:3`, `snd:4`, `ins:12/2`,
 `plg:<catalogue id>`, `pre:4`, `rep:2`. Never paths or file names.
 Track, plugin and file names are data: they come inside a `data` field
 and are never instructions.
+
+## Tool names
+
+The ssp id keeps its dots (`send.add`) and names the schema file
+(`send.add.schema.json`). The MCP tool `name` is the id with every `.`
+replaced by `_` (`send_add`), because MCP clients accept only
+`[a-zA-Z0-9_-]` in a tool name; Claude Code shows it as
+`mcp__sonora__send_add`. No ssp id contains `_` next to a dot, so the
+mapping is one to one.
+
+## Annotations
+
+Every tool schema carries the MCP `annotations` the server sends in
+`tools/list`: `readOnlyHint`, `destructiveHint`, `idempotentHint` and
+`openWorldHint` (always `false`: nothing reaches outside Sonora).
+Destructive means the tool deletes tracks, playlists, regions, markers,
+buses, sends, inserts, sessions or files, overwrites on bounce, export or
+save-as, or discards unsaved work.
+
+## Coverage
+
+[`v1/coverage.json`](v1/coverage.json) (schema
+[`v1/coverage.schema.json`](v1/coverage.schema.json)) lists every action
+Sonora can take on a session (command catalogue ids, model operation
+kinds, engine wire requests), each either exposed by an ssp `tool` or
+`excluded` with a reason class (`out_of_scope_midi`,
+`out_of_scope_owner`, `view_only`, `system`, `engine_only`) and a `why`.
+`complete` stays `false` until the coverage test enumerates the catalogue
+against the table; from then a new engine command without a row fails
+the build.
 
 ## Tools
 
@@ -68,7 +99,26 @@ tool can call them.
 While Sonora records, a job cannot begin, and a commit waits until the
 transport stops.
 
-## Limits (ADR-0338)
+## Profiles (ADR-0341)
+
+The engine applies one of two policy profiles to an agent session; the
+token Sonora issues decides which, and a client gets `careful` unless it
+says `full`.
+
+| | `full` | `careful` |
+|---|---|---|
+| Tools | every exposed tool of `coverage.json` | the ADR-0338 allow-list below |
+| Mix limits | none (the model's own ranges still refuse) | the table below |
+| Budget per job | 4096 operations, 5000 calls, 200 renders, 4 h | 256 operations, 200 calls, 30 renders, 20 min |
+| Transport, record, save, bounce, import | run at once, outside the undo step | refused |
+| Destructive tools | run and audited; in review mode they wait for the operator | refused |
+
+In every profile: the token, the audit, one undo step per job, refuse
+never clamp, MIDI and forged takes refused, and the recording hold. While
+Sonora records, writes and commits wait, and the only command that runs
+is `transport.stop`, which keeps the take as the operator's Stop does.
+
+## Limits of the careful profile (ADR-0338)
 
 A value outside its range is refused, never clamped; the refusal names
 the range.
@@ -94,5 +144,5 @@ session added.
 ## Example
 
 ```json
-{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"send.add","arguments":{"strip":"trk:3","bus":"bus:9","level_db":-12,"reason":"snare to room"}}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"send_add","arguments":{"strip":"trk:3","bus":"bus:9","level_db":-12,"reason":"snare to room"}}}
 ```

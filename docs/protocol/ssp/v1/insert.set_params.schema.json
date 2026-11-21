@@ -4,6 +4,12 @@
   "title": "insert.set_params",
   "description": "A batch of parameter values in engineering units; ranges from the descriptor and ADR-0338.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetInsertParams"
   ],

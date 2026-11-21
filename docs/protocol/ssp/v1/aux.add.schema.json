@@ -4,6 +4,12 @@
   "title": "aux.add",
   "description": "Create an aux return fed by sends; same operation as bus.add.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "AddBus"
   ],

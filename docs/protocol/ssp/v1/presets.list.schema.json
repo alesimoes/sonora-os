@@ -4,6 +4,12 @@
   "title": "presets.list",
   "description": "Library and shipped presets.",
   "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {
     "plugin": {

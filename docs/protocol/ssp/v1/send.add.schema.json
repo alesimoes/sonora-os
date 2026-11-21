@@ -4,6 +4,12 @@
   "title": "send.add",
   "description": "A send from a strip to a bus.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "AddSend"
   ],

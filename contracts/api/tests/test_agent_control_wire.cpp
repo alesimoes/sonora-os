@@ -25,12 +25,14 @@ using namespace sonora::api;
 
 namespace {
 
+constexpr AgentProfile kCareful = AgentProfile::Careful;
+
 bool mentions(const std::string& text, const std::string& what) {
     return text.find(what) != std::string::npos;
 }
 
 void commands_and_version() {
-    CHECK(kProtocolVersion == 110);
+    CHECK(kProtocolVersion == 111);
     CHECK(std::string(kCapabilityAgentControl) == "agent.control");
     for (const char* c : {kCommandAgentBegin, kCommandAgentRead, kCommandAgentApply,
                           kCommandAgentDiff, kCommandAgentMeasure, kCommandAgentNote,
@@ -99,6 +101,64 @@ void texts_round_trip() {
     CHECK(!decode_agent_session("session\t", s, why));
 }
 
+// Protocol 111 (ADR-0341): the profile and agent.command.
+void full_coverage_round_trips() {
+    std::string why;
+    CHECK(sonora::find_command(kCommandAgentCommand) != nullptr &&
+          sonora::find_command(kCommandAgentCommand)->takes_argument &&
+          sonora::is_engine_command(kCommandAgentCommand));
+
+    // A Careful begin is a 110 begin, byte for byte; the profile line is
+    // optional on the way in.
+    AgentBegin careful{"0123456789abcdef0123456789abcdef", "mix", AgentMode::Auto, AgentJob::Mix};
+    CHECK(careful.profile == AgentProfile::Careful);
+    const std::string text110 = "token\t0123456789abcdef0123456789abcdef\nintent\tmix\nmode\tauto"
+                                "\njob\tmix";
+    CHECK(encode_agent_begin(careful) == text110);
+    AgentBegin back;
+    CHECK(decode_agent_begin(text110, back, why) && back == careful);
+    CHECK(decode_agent_begin(text110 + "\nprofile\tcareful", back, why) && back == careful);
+    AgentBegin full = careful;
+    full.profile = AgentProfile::Full;
+    CHECK(mentions(encode_agent_begin(full), "profile\tfull"));
+    CHECK(decode_agent_begin(encode_agent_begin(full), back, why) && back == full);
+    CHECK(!decode_agent_begin(text110 + "\nprofile\troot", back, why) &&
+          mentions(why, "careful or full"));
+    CHECK(!decode_agent_begin(text110 + "\nprofile\tfull\nprofile\tfull", back, why) &&
+          mentions(why, "repeated"));
+    CHECK(std::string(agent_profile_name(AgentProfile::Full)) == "full");
+
+    AgentCommand c{"agent:3", "transport.locate", "transport.locate", "48000\tbar 2",
+                   "back to the chorus"};
+    AgentCommand c2;
+    CHECK(decode_agent_command(encode_agent_command(c), c2, why) && c2 == c);
+    c.argument.clear();
+    CHECK(decode_agent_command(encode_agent_command(c), c2, why) && c2 == c);
+    c.command.clear();
+    CHECK(!decode_agent_command(encode_agent_command(c), c2, why) && mentions(why, "id"));
+    c.command = "transport.play";
+    c.reason = "two\nlines";
+    CHECK(!decode_agent_command(encode_agent_command(c), c2, why) && mentions(why, "one line"));
+    CHECK(!decode_agent_command("session\tagent:3\ntool\tx\ncommand\tx\nreason\ty", c2, why) &&
+          mentions(why, "missing argument"));
+    CHECK(!decode_agent_command(
+              "session\tagent:3\ntool\tx\ncommand\tx\nargument\t\nreason\ty\nhow\tz", c2, why) &&
+          mentions(why, "unknown key"));
+
+    AgentCommandReply r{12, "Saved \"Song v2\""}, r2;
+    CHECK(decode_agent_command_reply(encode_agent_command_reply(r), r2, why) && r2 == r);
+    CHECK(!decode_agent_command_reply("seq\tx\nmessage\t", r2, why));
+
+    AgentAudit ran{3, 12, AgentVerdict::Ran, "session.save", "checkpoint", "app.save"};
+    std::string bytes;
+    wire::encode(to_event(ran), bytes);
+    EngineEvent e;
+    AgentAudit ran2;
+    CHECK(wire::decode(bytes, e, why) && agent_audit_from_event(e, ran2, why) && ran2 == ran);
+    CHECK(static_cast<uint32_t>(AgentVerdict::Ran) == 5 && kLastAgentVerdict == 5);
+    CHECK(std::string(kAgentDestructive) == "agent: destructive, needs approval in review mode");
+}
+
 void events_cross_the_wire() {
     AgentAudit a{3, 9, AgentVerdict::Refused, "strip.set", "kick\tlouder",
                  "agent: refused by policy: track_fader 9 dB is outside -60..6 dB"};
@@ -132,18 +192,18 @@ void events_cross_the_wire() {
 void policy_allows_buses_not_tracks() {
     std::string why;
     // The owner creates no bus: the agent may add buses, auxes and sends.
-    CHECK(check_agent_op("AddBus", "bus.add", why));
-    CHECK(check_agent_op("AddBus", "aux.add", why));
-    CHECK(check_agent_op("AddSend", "send.add", why));
-    CHECK(check_agent_op("AddInsert", "preset.apply", why));
+    CHECK(check_agent_op(kCareful, "AddBus", "bus.add", why));
+    CHECK(check_agent_op(kCareful, "AddBus", "aux.add", why));
+    CHECK(check_agent_op(kCareful, "AddSend", "send.add", why));
+    CHECK(check_agent_op(kCareful, "AddInsert", "preset.apply", why));
     for (const char* op : {"AddTrack", "RemoveTrack", "RemoveRegion", "SetSettings",
                            "RecordTake", "RouteToHardware", "SetMonitorBus", "EditAutomation",
                            "AddSource", "Compound"}) {
-        CHECK(!check_agent_op(op, "strip.set", why) && mentions(why, kAgentPolicy) &&
+        CHECK(!check_agent_op(kCareful, op, "strip.set", why) && mentions(why, kAgentPolicy) &&
               mentions(why, op));
     }
-    CHECK(!check_agent_op("Teleport", "strip.set", why) && mentions(why, "allow-list"));
-    CHECK(!check_agent_op("SetMix", "send.add", why) && mentions(why, "strip.set"));
+    CHECK(!check_agent_op(kCareful, "Teleport", "strip.set", why) && mentions(why, "allow-list"));
+    CHECK(!check_agent_op(kCareful, "SetMix", "send.add", why) && mentions(why, "strip.set"));
     CHECK(find_agent_op("RemoveInsert")->reach == AgentReach::AgentCreated);
     CHECK(find_agent_op("RemoveSend")->reach == AgentReach::AgentCreated);
     CHECK(find_agent_op("RemoveBus")->reach == AgentReach::AgentCreated);
@@ -154,22 +214,22 @@ void policy_allows_buses_not_tracks() {
 
 void policy_refuses_out_of_range() {
     std::string why;
-    CHECK(check_agent_value(AgentLimit::TrackFader, -60.0, why));
-    CHECK(check_agent_value(AgentLimit::TrackFader, 6.0, why));
-    CHECK(!check_agent_value(AgentLimit::TrackFader, 6.5, why) &&
+    CHECK(check_agent_value(kCareful, AgentLimit::TrackFader, -60.0, why));
+    CHECK(check_agent_value(kCareful, AgentLimit::TrackFader, 6.0, why));
+    CHECK(!check_agent_value(kCareful, AgentLimit::TrackFader, 6.5, why) &&
           mentions(why, "track_fader 6.5 dB is outside -60..6 dB"));
-    CHECK(!check_agent_value(AgentLimit::TrackFader, NAN, why) && mentions(why, "non-finite"));
-    CHECK(!check_agent_value(AgentLimit::MasterFader, 0.5, why) && mentions(why, "-6..0"));
-    CHECK(!check_agent_value(AgentLimit::SendLevel, 1.0, why) && mentions(why, "-60..0"));
-    CHECK(!check_agent_value(AgentLimit::FaderChange, 12.5, why));
-    CHECK(check_agent_value(AgentLimit::EqGain, -12.0, why));
-    CHECK(!check_agent_value(AgentLimit::MasterEqGain, 6.5, why) && mentions(why, "-6..6"));
-    CHECK(!check_agent_value(AgentLimit::MakeupGain, 12.1, why) && mentions(why, "0..12"));
-    CHECK(check_agent_value(AgentLimit::LimiterCeiling, -0.5, why));
-    CHECK(!check_agent_value(AgentLimit::LimiterCeiling, -0.4, why) && mentions(why, "dBTP"));
-    CHECK(!check_agent_value(AgentLimit::ReturnHighPass, 40.0, why) && mentions(why, "60.."));
-    CHECK(!check_agent_value(AgentLimit::InsertWet, 31.0, why));
-    CHECK(check_agent_value(AgentLimit::ReturnWet, 100.0, why));
+    CHECK(!check_agent_value(kCareful, AgentLimit::TrackFader, NAN, why) && mentions(why, "non-finite"));
+    CHECK(!check_agent_value(kCareful, AgentLimit::MasterFader, 0.5, why) && mentions(why, "-6..0"));
+    CHECK(!check_agent_value(kCareful, AgentLimit::SendLevel, 1.0, why) && mentions(why, "-60..0"));
+    CHECK(!check_agent_value(kCareful, AgentLimit::FaderChange, 12.5, why));
+    CHECK(check_agent_value(kCareful, AgentLimit::EqGain, -12.0, why));
+    CHECK(!check_agent_value(kCareful, AgentLimit::MasterEqGain, 6.5, why) && mentions(why, "-6..6"));
+    CHECK(!check_agent_value(kCareful, AgentLimit::MakeupGain, 12.1, why) && mentions(why, "0..12"));
+    CHECK(check_agent_value(kCareful, AgentLimit::LimiterCeiling, -0.5, why));
+    CHECK(!check_agent_value(kCareful, AgentLimit::LimiterCeiling, -0.4, why) && mentions(why, "dBTP"));
+    CHECK(!check_agent_value(kCareful, AgentLimit::ReturnHighPass, 40.0, why) && mentions(why, "60.."));
+    CHECK(!check_agent_value(kCareful, AgentLimit::InsertWet, 31.0, why));
+    CHECK(check_agent_value(kCareful, AgentLimit::ReturnWet, 100.0, why));
     for (const AgentRange& r : kAgentRanges) CHECK(&agent_range(r.limit) == &r && r.min < r.max);
 }
 
@@ -201,6 +261,7 @@ void policy_spends_the_budget() {
 int main() {
     commands_and_version();
     texts_round_trip();
+    full_coverage_round_trips();
     events_cross_the_wire();
     policy_allows_buses_not_tracks();
     policy_refuses_out_of_range();

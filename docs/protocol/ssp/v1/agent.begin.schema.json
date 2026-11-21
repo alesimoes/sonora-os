@@ -4,6 +4,12 @@
   "title": "agent.begin",
   "description": "Open the agent session.",
   "x-ssp-kind": "session",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
   "type": "object",
   "properties": {
     "intent": {

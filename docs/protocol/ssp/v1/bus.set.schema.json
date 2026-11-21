@@ -4,6 +4,12 @@
   "title": "bus.set",
   "description": "A bus return's fader, balance, mute, solo; the name of a bus this session added.",
   "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
   "x-ssp-op": [
     "SetBusMix",
     "SetBusPath"

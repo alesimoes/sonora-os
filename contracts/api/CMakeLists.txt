@@ -18,6 +18,7 @@ add_library(sonora_api STATIC
   src/mix_assist_wire.cpp
   src/agent_control_wire.cpp
   src/agent_policy.cpp
+  src/agent_command_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -208,6 +209,12 @@ add_test(NAME api_agent_control_wire COMMAND test_api_agent_control_wire)
 add_executable(test_api_agent_fake_session tests/test_agent_fake_session.cpp)
 target_link_libraries(test_api_agent_fake_session PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_agent_fake_session COMMAND test_api_agent_fake_session)
+
+# ADR-0341's policy profiles (Careful, Full), agent.command's checks and
+# the fake session under each profile (protocol 111).
+add_executable(test_api_agent_policy_profile tests/test_agent_policy_profile.cpp)
+target_link_libraries(test_api_agent_policy_profile PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_agent_policy_profile COMMAND test_api_agent_policy_profile)
 
 # ssp/1's public schemas against their examples and the policy (ADR-0337).
 # Test only: the schemas are JSON, read with common/json.

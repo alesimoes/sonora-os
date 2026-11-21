@@ -54,6 +54,7 @@ bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
         return false;
     }
     if (r.command == kCommandAgentApply) return apply(r.argument, text);
+    if (r.command == kCommandAgentCommand) return run_command(r.argument, text);
     if (r.command == kCommandAgentCommit) return commit(r.argument, text);
     if (r.command == kCommandAgentNote) {
         AgentNote n;
@@ -79,7 +80,7 @@ bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
         return true;
     }
     if (r.command == kCommandAgentMeasure) {
-        if (!check_agent_budget(cfg_.budget, usage_, 0, true, text)) return false;
+        if (!check_agent_budget(budget(), usage_, 0, true, text)) return false;
         ++usage_.calls;
         ++usage_.renders;
         measured_ = true;
@@ -129,6 +130,10 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
         text = kAgentToken;
         return false;
     }
+    if (b.profile == AgentProfile::Full && !cfg_.full_allowed) {
+        text = std::string(kAgentPolicy) + ": this token grants the careful profile";
+        return false;
+    }
     if (open_) {
         text = kAgentBusy;
         return false;
@@ -141,6 +146,8 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     ++number_;
     job_ = b.job;
     mode_ = b.mode;
+    profile_ = b.profile;
+    ran_.clear();
     awaiting_review_ = false;
     base_ = live_.current();
     staged_ = base_;
@@ -153,40 +160,73 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     AgentBeginReply reply;
     reply.session = "agent:" + std::to_string(number_);
     reply.base_revision = base_.revision;
-    reply.budget = cfg_.budget;
+    reply.budget = budget();
     text = encode_agent_begin_reply(reply);
     set_state(AgentState::Running, "");
     return true;
 }
 
+const AgentBudget& FakeAgentSession::budget() const {
+    return profile_ == AgentProfile::Full ? cfg_.full_budget : cfg_.budget;
+}
+
+// Not part of the undo step and acted at once, as the engine runs the key
+// router's handler; the recording hold and Review's approval are
+// check_agent_command()'s.
+bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
+    AgentCommand c;
+    if (!decode_agent_command(arg, c, text) || !session_matches(c.session, text)) return false;
+    if (!check_agent_budget(budget(), usage_, 0, false, text) ||
+        !check_agent_command(profile_, mode_, c.tool, c.command, recording_, text)) {
+        audit(AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    const auto script = cfg_.commands.find(c.command);
+    if (script == cfg_.commands.end()) {
+        text = "agent: unknown command " + c.command;
+        audit(AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    ++usage_.calls;
+    audit(AgentVerdict::Ran, c.tool, c.reason, c.command);
+    AgentCommandReply reply;
+    reply.seq = seq_;
+    reply.message = script->second;
+    ran_.push_back(std::move(c));
+    text = encode_agent_command_reply(reply);
+    return true;
+}
+
 bool FakeAgentSession::check_member(const std::string& tool, const model::Operation& op,
                                     const std::string& kind, std::string& why) const {
-    if (!check_agent_op(kind, tool, why)) return false;
+    if (!check_agent_op(profile_, kind, tool, why)) return false;
     const AgentOpRule* rule = find_agent_op(kind);
-    if (rule->reach == AgentReach::AgentCreated && created_.count(touched(op)) == 0) {
+    if (profile_ == AgentProfile::Careful && rule->reach == AgentReach::AgentCreated &&
+        created_.count(touched(op)) == 0) {
         why = std::string(kAgentPolicy) + ": " + kind + " only on what this agent session added";
         return false;
     }
+    const AgentProfile p = profile_;
     if (const auto* o = model::get_if<model::SetMix>(&op)) {
-        if (!check_agent_value(AgentLimit::TrackFader, o->mix.gain_db, why)) return false;
+        if (!check_agent_value(p, AgentLimit::TrackFader, o->mix.gain_db, why)) return false;
         const model::TrackMix* before = base_.mix.find(o->mix.track);
         const double was = before != nullptr ? before->gain_db : 0.0;
-        return check_agent_value(AgentLimit::FaderChange, o->mix.gain_db - was, why);
+        return check_agent_value(p, AgentLimit::FaderChange, o->mix.gain_db - was, why);
     }
     if (const auto* o = model::get_if<model::SetBusMix>(&op)) {
-        return check_agent_value(AgentLimit::TrackFader, o->mix.gain_db, why);
+        return check_agent_value(p, AgentLimit::TrackFader, o->mix.gain_db, why);
     }
     if (const auto* o = model::get_if<model::SetVcaMix>(&op)) {
-        return check_agent_value(AgentLimit::TrackFader, o->mix.gain_db, why);
+        return check_agent_value(p, AgentLimit::TrackFader, o->mix.gain_db, why);
     }
     if (const auto* o = model::get_if<model::SetSendMix>(&op)) {
-        return check_agent_value(AgentLimit::SendLevel, o->mix.level_db, why);
+        return check_agent_value(p, AgentLimit::SendLevel, o->mix.level_db, why);
     }
     if (const auto* o = model::get_if<model::AddSend>(&op)) {
-        return check_agent_value(AgentLimit::SendLevel, o->mix.level_db, why);
+        return check_agent_value(p, AgentLimit::SendLevel, o->mix.level_db, why);
     }
     if (const auto* o = model::get_if<model::AddBus>(&op)) {
-        return check_agent_value(AgentLimit::TrackFader, o->mix.gain_db, why);
+        return check_agent_value(p, AgentLimit::TrackFader, o->mix.gain_db, why);
     }
     return true;
 }
@@ -194,7 +234,7 @@ bool FakeAgentSession::check_member(const std::string& tool, const model::Operat
 bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
     AgentApply a;
     if (!decode_agent_apply(arg, a, text) || !session_matches(a.session, text)) return false;
-    if (!check_agent_budget(cfg_.budget, usage_, static_cast<uint32_t>(a.members.size()), false,
+    if (!check_agent_budget(budget(), usage_, static_cast<uint32_t>(a.members.size()), false,
                             text)) {
         audit(AgentVerdict::Refused, a.tool, a.reason, text);
         return false;
