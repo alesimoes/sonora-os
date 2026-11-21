@@ -97,6 +97,7 @@ int test_low_end_and_ranges_rejected() {
     const mix_space_fake::TableStyleSource src;
     SpaceReturn r = guitar_space(-16.0);
     r.bus_name = "Drum Big Space";
+    r.kind = SpaceKind::BigSpace;
     r.style_id = "unknown_style";
     r.low_cut_hz = 200.0;   // fine alone, too low once a kick feeds it
     r.bus_gain_db = 3.0;
@@ -108,6 +109,31 @@ int test_low_end_and_ranges_rejected() {
     CHECK(has_rule(v, SpaceRule::LowCutTooLow));
     CHECK(has_rule(v, SpaceRule::BusGainOutOfRange));
     CHECK(has_rule(v, SpaceRule::UnknownStyle));
+    return 0;
+}
+
+// Bass is kept dry or short: a short room takes it above the 250 Hz floor,
+// a plate or a big space never does.
+int test_bass_into_short_room() {
+    SpaceReturn room;
+    room.bus_name = "Bass Room";
+    room.style_id = "tight_room";
+    room.kind = SpaceKind::Other;
+    room.low_cut_hz = 250.0;
+    room.bus_gain_db = -6.0;
+    room.sends = {send(30, "Bass DI", Role::Bass, SubRole::None, -20.0)};
+    SpaceProposal p;
+    p.returns = {room};
+    CHECK(validate_space(p, SpaceLimits{}, nullptr).empty());
+    p.returns[0].low_cut_hz = 200.0;
+    const auto low = validate_space(p, SpaceLimits{}, nullptr);
+    CHECK(has_rule(low, SpaceRule::LowCutTooLow));
+    CHECK(!has_rule(low, SpaceRule::LowEndToReverb));
+    for (const SpaceKind kind : {SpaceKind::Plate, SpaceKind::BigSpace}) {
+        p.returns[0].low_cut_hz = 250.0;
+        p.returns[0].kind = kind;
+        CHECK(has_rule(validate_space(p, SpaceLimits{}, nullptr), SpaceRule::LowEndToReverb));
+    }
     return 0;
 }
 
@@ -130,6 +156,7 @@ int main() {
     if (test_clean_proposal_passes() != 0) return 1;
     if (test_over_wet_rejected() != 0) return 1;
     if (test_low_end_and_ranges_rejected() != 0) return 1;
+    if (test_bass_into_short_room() != 0) return 1;
     if (test_non_finite_rejected() != 0) return 1;
     std::printf("test_mix_space_contract OK (contract v%d)\n", kMixSpaceContractVersion);
     return 0;

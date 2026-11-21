@@ -52,8 +52,9 @@ const char* sub_role_name(SubRole role);
 // "BV 2" -> BackingVocal). None when nothing matches.
 SubRole sub_role_of(const std::string& track_name);
 
-// True for the sources that must never feed a reverb return: the low end
-// stays dry (plan ai.mix_space section 1).
+// True for the low-end sources (bass, kick). They never feed a Plate or a
+// Big Space return, and any other return they feed needs the higher low-cut
+// floor (plan ai.mix_space section 1: bass kept dry or short).
 bool sub_role_keeps_dry(Role role, SubRole sub);
 
 // --- styles ----------------------------------------------------------------------
@@ -94,11 +95,16 @@ struct SpaceSend {
     double level_db = -200.0;   // send level relative to the dry source
 };
 
+// Which recipe a return is. Plate and BigSpace refuse bass and kick sends;
+// Other (short rooms, echoes, parallel) accepts them above the low-end floor.
+enum class SpaceKind { Other, Plate, BigSpace };
+
 // One ambience return: the aux bus, its style, its reverb's settings after
 // any reference or Claude adjustment, and every send into it.
 struct SpaceReturn {
     std::string bus_name;       // "Guitar Space", "Drum Plate", ...
     std::string style_id;
+    SpaceKind kind = SpaceKind::Other;
     double decay_s = 0.0;
     double predelay_ms = 0.0;
     double width = 1.0;

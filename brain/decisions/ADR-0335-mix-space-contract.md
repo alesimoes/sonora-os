@@ -25,7 +25,9 @@ Big Space, Vocal Double, per-piece parallel) is built on one small header,
   sum <= -8 dB, return low cut >= 150 Hz, >= 250 Hz when bass or kick feeds
   it, bus gain in [-12, 0] dB) and `validate_space(proposal, limits,
   styles)` returning every `SpaceViolation`, including bass/kick sends to a
-  reverb, unknown style ids and non-finite values.
+  Plate or Big Space return (`SpaceReturn::kind`; bass is kept dry or short,
+  so a short room may take it above the 250 Hz floor), unknown style ids and
+  non-finite values.
 
 ## Decisions
 

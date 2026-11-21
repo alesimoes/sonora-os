@@ -71,7 +71,9 @@ void check_return(const SpaceReturn& r, const SpaceLimits& lim, const SpaceStyle
     for (const auto& s : r.sends) {
         if (is_low_end(s)) {
             low_end_fed = true;
-            add(SpaceRule::LowEndToReverb, s.track_name, s.track_name + " (bass or kick) must stay dry");
+            if (r.kind == SpaceKind::Plate || r.kind == SpaceKind::BigSpace)
+                add(SpaceRule::LowEndToReverb, s.track_name,
+                    s.track_name + " (bass or kick) never feeds a plate or a big space");
         }
         if (!std::isfinite(s.level_db))
             add(SpaceRule::NonFinite, s.track_name, s.track_name + " send is not a finite number");
