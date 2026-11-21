@@ -20,6 +20,7 @@
 #include "sonora/bounce.h"
 #include "sonora/bounce_offline_inserts.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/replication.h"
 #include "sonora/session.h"
 #include "sonora/wav_reader.h"
 #include "sonora/wav_writer.h"
