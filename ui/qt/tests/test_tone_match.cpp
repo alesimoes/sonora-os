@@ -26,7 +26,7 @@
 
 using namespace sonora;
 using namespace sonora::ui;
-namespace tm = sonora::ui_tone_match;
+namespace tmn = sonora::ui_tone_match;
 namespace fs = std::filesystem;
 
 namespace {
@@ -82,7 +82,7 @@ api::PluginInfo native(const std::string& id, std::vector<std::string> keys) {
 struct Rig {
     ModelDocument doc{make_empty_session(2, 48000)};
     InsertController inserts{doc};
-    std::shared_ptr<tm::RunOutcome> outcome = std::make_shared<tm::RunOutcome>();
+    std::shared_ptr<tmn::RunOutcome> outcome = std::make_shared<tmn::RunOutcome>();
     std::unique_ptr<ToneMatchController> c;
 
     explicit Rig(bool with_saturator = true) {
@@ -95,9 +95,9 @@ struct Rig {
         inserts.set_catalog(cat);
         auto out = outcome;
         c = std::make_unique<ToneMatchController>(
-            inserts, [out](std::string&) -> std::unique_ptr<tm::ToneMatchRunner> {
-                auto r = std::make_unique<tm::FakeToneMatchRunner>();
-                tm::RunProgress step;
+            inserts, [out](std::string&) -> std::unique_ptr<tmn::ToneMatchRunner> {
+                auto r = std::make_unique<tmn::FakeToneMatchRunner>();
+                tmn::RunProgress step;
                 step.known = true;
                 step.evaluation = 7;
                 step.budget = 400;
@@ -105,8 +105,8 @@ struct Rig {
                 r->outcome = *out;
                 return r;
             });
-        outcome->kind = tm::RunOutcome::Kind::Report;
-        outcome->report = tm::make_report(tm::guitar_residuals(0.5), false);
+        outcome->kind = tmn::RunOutcome::Kind::Report;
+        outcome->report = tmn::make_report(tmn::guitar_residuals(0.5), false);
     }
 
     QString state() const { return c->view().value("state").toString(); }
@@ -218,7 +218,7 @@ void a_missing_plugin_refuses_the_whole_apply() {
 void stop_then_the_window_keeps_nothing() {
     Rig r;
     r.get_ready();
-    r.outcome->kind = tm::RunOutcome::Kind::Cancelled;
+    r.outcome->kind = tmn::RunOutcome::Kind::Cancelled;
     r.c->match();
     r.c->stop();
     CHECK(r.run_to_end());
@@ -236,7 +236,17 @@ void a_new_session_of_the_window_starts_empty() {
     CHECK(r.c->notice().isEmpty() && r.c->sections().isEmpty());
 }
 
-QObject* find(QObject* root, const char* name) { return root->findChild<QObject*>(QString::fromLatin1(name)); }
+// Visual children, so Repeater delegates and Flickable contents are reached.
+QObject* find_item(QQuickItem* it, const QString& name) {
+    if (it->objectName() == name) return it;
+    for (QQuickItem* c : it->childItems())
+        if (QObject* hit = find_item(c, name)) return hit;
+    return nullptr;
+}
+QObject* find(QObject* root, const char* name) {
+    auto* item = qobject_cast<QQuickItem*>(root);
+    return item ? find_item(item, QString::fromLatin1(name)) : nullptr;
+}
 
 void the_qml_shows_what_the_controller_says() {
     Rig r;
@@ -249,7 +259,7 @@ void the_qml_shows_what_the_controller_says() {
     if (o == nullptr) std::fprintf(stderr, "%s\n", qPrintable(comp.errorString()));
     CHECK(o != nullptr);
     if (o == nullptr) return;
-    QMetaObject::invokeMethod(o, "show", Q_ARG(QVariant, 0));
+    QMetaObject::invokeMethod(o, "show", Q_ARG(QVariant, QVariant(0)));
     CHECK(o->property("visible").toBool());
     QObject* status = find(o, "toneStatus");
     CHECK(status != nullptr);

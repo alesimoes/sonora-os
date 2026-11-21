@@ -198,8 +198,8 @@ void ToneMatchController::apply() {
     InsertResolver resolver(inserts_);
     ApplyPlan plan;
     std::string why;
-    const std::vector<uint8_t> slots = inserts_.free_slots(track_);
-    if (!build_apply_plan(model_->proposal(), resolver, inserts_.track_op_id(track_), slots,
+    const std::vector<uint8_t> room = inserts_.free_slots(track_);
+    if (!build_apply_plan(model_->proposal(), resolver, inserts_.track_op_id(track_), room,
                           [this] { return inserts_.reserve_id(); }, plan, why)) {
         set_notice(why);
         return;
@@ -208,7 +208,7 @@ void ToneMatchController::apply() {
         set_notice(why);
         return;
     }
-    applied_slot_ = slots.empty() ? -1 : slots.front();
+    applied_slot_ = room.empty() ? -1 : room.front();
     model_->mark_applied();
     QStringList notes;
     for (const auto& n : plan.notes) notes << q(n);
