@@ -24,6 +24,10 @@
 //                  (app/cmd_vocalglue.cpp, or a stub: exit 1; ADR-0312/0313)
 //   sonora-analyze tonematch-drum <ref.wav> --class kick|snare --region S:E --track owner.wav --session DIR ...
 //                  (app/cmd_tonematch_drum.cpp, or a stub: exit 1; ADR-0325)
+//   sonora-analyze separate <wav> --out-dir DIR [--method auto|model|hpss] [--model NAME] ...
+//                  (app/cmd_separate.cpp; ADR-0328)
+//   sonora-analyze models --licences [--distributable] ...
+//                  (app/cmd_models.cpp; ADR-0328)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -92,7 +96,9 @@ int usage() {
                "       sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N] ...\n"
                "       sonora-analyze vocalglue seat|harmony ...\n"
                "       sonora-analyze tonematch-drum <ref.wav> --class kick|snare --region S:E --track owner.wav "
-               "--session DIR ...\n",
+               "--session DIR ...\n"
+               "       sonora-analyze separate <wav> --out-dir DIR [--method auto|model|hpss] [--model NAME] ...\n"
+               "       sonora-analyze models --licences [--distributable] ...\n",
                stderr);
     return 2;
 }
@@ -243,6 +249,8 @@ const Command kCommands[] = {
     {"master", sonora::analyze::app::run_master_command},
     {"vocalglue", sonora::analyze::app::run_vocalglue_command},
     {"tonematch-drum", sonora::analyze::app::run_tonematch_drum_command},
+    {"separate", sonora::analyze::app::run_separate_command},
+    {"models", sonora::analyze::app::run_models_command},
 };
 
 }  // namespace

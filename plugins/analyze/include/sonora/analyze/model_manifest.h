@@ -21,7 +21,10 @@
 
 namespace sonora::analyze {
 
-enum class WeightsStatus { cleared, conditional };
+// `non_commercial` (ADR-0328): the licence is known to forbid commercial use
+// and the owner accepted it for their own machine (plan ai.neural_models §1.2).
+// It is not `conditional`: that one means "uncertain".
+enum class WeightsStatus { cleared, conditional, non_commercial };
 
 struct ModelInput {
     double sample_rate = 0.0;
@@ -46,6 +49,11 @@ struct ManifestEntry {
     std::vector<std::string> outputs;
     std::int64_t ort_min_api = 0;
     std::string attribution;
+    // Optional (ADR-0328), source-separation models only: the stem names the
+    // model's output channels carry, in order, and the chunk length it takes
+    // (0 = any; the backend then chooses). Empty `stems` = not a separator.
+    std::vector<std::string> stems;
+    std::int64_t segment_samples = 0;
 };
 
 struct Manifest {
@@ -56,6 +64,7 @@ struct Manifest {
 // The operator's settings; refusing a conditional model is the default.
 struct ModelPolicy {
     bool allow_conditional_models = false;
+    bool allow_non_commercial_models = false;  // ADR-0328; the second switch
 };
 
 // Size and sha256 of a file, injected so tests need no file. False with
@@ -68,12 +77,18 @@ public:
 };
 
 inline const char* weights_status_name(WeightsStatus s) noexcept {
-    return s == WeightsStatus::cleared ? "cleared" : "conditional";
+    switch (s) {
+        case WeightsStatus::cleared: return "cleared";
+        case WeightsStatus::conditional: return "conditional";
+        case WeightsStatus::non_commercial: return "non_commercial";
+    }
+    return "conditional";
 }
 
 inline bool parse_weights_status(std::string_view s, WeightsStatus& out) noexcept {
     if (s == "cleared") { out = WeightsStatus::cleared; return true; }
     if (s == "conditional") { out = WeightsStatus::conditional; return true; }
+    if (s == "non_commercial") { out = WeightsStatus::non_commercial; return true; }
     return false;
 }
 
@@ -144,6 +159,10 @@ public:
         if (!(out > 0.0)) return fail(key, "out of range");
         return true;
     }
+    // An absent field leaves `out` alone; a present one must be valid.
+    bool optional_integer(std::string_view key, std::int64_t min, std::int64_t& out) {
+        return obj_.find(key) == nullptr || integer(key, min, out);
+    }
     const Value* member(std::string_view key, Value::Type type) {
         const Value* v = obj_.find(key);
         if (!v) { fail(key, "missing"); return nullptr; }
@@ -176,6 +195,19 @@ inline bool parse_outputs(const Value& v, Reader& r, std::vector<std::string>& o
     return true;
 }
 
+// Optional `stems`: unique [a-z0-9_-]+ names (they become file names).
+inline bool parse_stems(const Value& obj, Reader& r, std::vector<std::string>& out) {
+    const Value* v = obj.find("stems");
+    if (!v) return true;
+    if (!v->is_array() || v->items().empty()) return r.fail("stems", "not a non-empty array");
+    for (const Value& o : v->items()) {
+        if (!o.is_string() || !is_model_name(o.text())) return r.fail("stems", "not [a-z0-9_-]+ names");
+        if (std::find(out.begin(), out.end(), o.text()) != out.end()) return r.fail("stems", "duplicate name");
+        out.push_back(o.text());
+    }
+    return true;
+}
+
 inline bool parse_entry(const Value& v, const std::string& where, ManifestEntry& e, std::string& error) {
     if (!v.is_object()) {
         error = where + ": not an object";
@@ -186,21 +218,23 @@ inline bool parse_entry(const Value& v, const std::string& where, ManifestEntry&
     const bool fields =
         r.only({"name", "version", "file", "url", "sha256", "size_bytes", "licence", "licence_url",
                 "weights_status", "training_data_note", "card", "onnx_opset", "input", "outputs", "ort_min_api",
-                "attribution"}) &&
+                "attribution", "stems", "segment_samples"}) &&
         r.string("name", e.name) && r.string("version", e.version) && r.string("file", e.file) &&
         r.string("url", e.url) && r.string("sha256", e.sha256) && r.integer("size_bytes", 1, e.size_bytes) &&
         r.string("licence", e.licence) && r.string("licence_url", e.licence_url) &&
         r.string("weights_status", status) && r.string("training_data_note", e.training_data_note, true) &&
         r.string("card", e.card) && r.integer("onnx_opset", 1, e.onnx_opset) &&
-        r.integer("ort_min_api", 1, e.ort_min_api) && r.string("attribution", e.attribution);
+        r.integer("ort_min_api", 1, e.ort_min_api) && r.string("attribution", e.attribution) &&
+        r.optional_integer("segment_samples", 0, e.segment_samples) && parse_stems(v, r, e.stems);
     if (!fields) return false;
     if (!is_model_name(e.name)) return r.fail("name", "not [a-z0-9_-]+");
     if (!is_safe_relative(e.file)) return r.fail("file", "not a safe relative path");
     if (e.url.compare(0, 8, "https://") != 0) return r.fail("url", "not https");
     if (!is_sha256_hex(e.sha256)) return r.fail("sha256", "not 64 lowercase hex digits");
-    if (!parse_weights_status(status, e.weights_status)) return r.fail("weights_status", "not cleared|conditional");
-    if (e.weights_status == WeightsStatus::conditional && e.training_data_note.empty())
-        return r.fail("training_data_note", "empty for a conditional model");
+    if (!parse_weights_status(status, e.weights_status)) return r.fail("weights_status", "not cleared|conditional|non_commercial");
+    if (e.weights_status != WeightsStatus::cleared && e.training_data_note.empty())
+        return r.fail("training_data_note", "empty for a conditional or non_commercial model");
+    if (e.segment_samples > 0 && e.stems.empty()) return r.fail("segment_samples", "only with stems");
     const Value* input = r.member("input", Value::Type::Object);
     if (!input || !parse_input(*input, where + ".input", e.input, error)) return false;
     const Value* outputs = r.member("outputs", Value::Type::Array);
@@ -256,6 +290,10 @@ inline bool verify_file(const ManifestEntry& entry, const std::string& models_di
                         FileDigest& digest, std::string& error) {
     if (entry.weights_status == WeightsStatus::conditional && !policy.allow_conditional_models) {
         error = entry.name + ": conditional weights refused (allow_conditional_models is off)";
+        return false;
+    }
+    if (entry.weights_status == WeightsStatus::non_commercial && !policy.allow_non_commercial_models) {
+        error = entry.name + ": non-commercial weights refused (allow_non_commercial_models is off)";
         return false;
     }
     const std::string path = models_dir.empty() ? entry.file : models_dir + "/" + entry.file;

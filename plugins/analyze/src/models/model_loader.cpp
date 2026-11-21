@@ -12,11 +12,12 @@ namespace sonora::analyze {
 bool check_model_bounds(const Manifest& manifest, std::string& error) {
     std::int64_t total = 0;
     for (const ManifestEntry& e : manifest.models) {
-        if (e.size_bytes > kMaxModelBytes) {
+        if (e.size_bytes > model_byte_limit(e)) {
             error = e.name + ": size " + std::to_string(e.size_bytes) + " exceeds the " +
-                    std::to_string(kMaxModelBytes) + " byte limit per model";
+                    std::to_string(model_byte_limit(e)) + " byte limit per model";
             return false;
         }
+        if (e.weights_status == WeightsStatus::non_commercial) continue;
         total += e.size_bytes;
         if (total > kMaxTotalModelBytes) {
             error = "manifest: models total more than " + std::to_string(kMaxTotalModelBytes) + " bytes";
@@ -70,6 +71,20 @@ bool load_manifest_file(const std::string& path, Manifest& out, std::string& err
     ss << in.rdbuf();
     Manifest m;
     if (!parse_manifest(ss.str(), m, error) || !check_model_bounds(m, error)) return false;
+    out = std::move(m);
+    return true;
+}
+
+bool merge_manifests(const Manifest& base, const Manifest& local, Manifest& out, std::string& error) {
+    Manifest m = base;
+    for (const ManifestEntry& e : local.models) {
+        if (find_model(m, e.name)) {
+            error = "manifest: " + e.name + " is in both the repository and the local manifest";
+            return false;
+        }
+        m.models.push_back(e);
+    }
+    if (!check_model_bounds(m, error)) return false;
     out = std::move(m);
     return true;
 }

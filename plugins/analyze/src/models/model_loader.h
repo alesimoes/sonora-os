@@ -20,6 +20,15 @@ namespace sonora::analyze {
 inline constexpr std::int64_t kMaxModelBytes = 25LL * 1000 * 1000;
 inline constexpr std::int64_t kMaxTotalModelBytes = 100LL * 1000 * 1000;
 
+// A `non_commercial` model is a per-machine file outside the image (ADR-0328),
+// so it has its own per-file bound (a separation model weighs hundreds of MB)
+// and does not count in the image total above.
+inline constexpr std::int64_t kMaxNonCommercialModelBytes = 1024LL * 1000 * 1000;
+
+inline std::int64_t model_byte_limit(const ManifestEntry& e) noexcept {
+    return e.weights_status == WeightsStatus::non_commercial ? kMaxNonCommercialModelBytes : kMaxModelBytes;
+}
+
 inline constexpr const char* kNoOnnxMessage = "model unavailable: built without ONNX Runtime";
 
 // False with `error` when an entry or the sum exceeds the bounds.
@@ -39,6 +48,11 @@ private:
 
 // Reads and parses a manifest file, then applies check_model_bounds.
 bool load_manifest_file(const std::string& path, Manifest& out, std::string& error);
+
+// The repository manifest plus a per-machine one (ADR-0328): the second holds
+// the entries whose files are not in git. A name in both is refused, so a
+// local entry cannot shadow a cleared one. Bounds apply to the union.
+bool merge_manifests(const Manifest& base, const Manifest& local, Manifest& out, std::string& error);
 
 // The runner for `name`, or null with `error`. Order: known name, bounds,
 // verify_file (policy, size, sha256), factory.open.
