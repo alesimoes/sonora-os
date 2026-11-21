@@ -115,3 +115,49 @@ committed or shipped.
   the report JSON. A changed report field is a schema bump.
 - The chain's CPU is the sum of existing classes; the planner refuses a
   chain over the Master budget (eco modes first).
+
+## 8. Implementation notes (PR-B, `sonora-analyze master`)
+
+Decisions taken while filling the seams; none changes a field of the report.
+
+- **One renderer.** `tonematch::NativeChainRenderer::render_planar()` renders N
+  channels and knows eq, saturator, amp, cab, multiband, imager and mastering;
+  the mono tonematch `render()` is a one-channel call of it. The Master
+  Assistant's `NativeMasterRenderer` adds the gain-reduction meter: the signal
+  into the console is rendered again through the same console with the
+  compressor at 1:1, the saturator at 0 % and the ceiling at 0 dBTP, and the two
+  are compared in 50 ms RMS blocks (peak = worst block, average = mean).
+- **The search sees an excerpt, the target is the song.** A candidate's loudness
+  and band deviations are the excerpt's result moved by what the untreated mix
+  differs by (whole song minus untreated excerpt), so "on target" means the
+  whole song. The pipeline verifies on the whole song afterwards: crest limit
+  re-checked (console gain lowered 1 dB at a time, at most 8, until it holds),
+  then one bounded +-1 dB loudness correction kept only if the crest limit
+  still holds and the miss shrinks.
+- **Always a chain that respects the crest limit.** A level-only chain (no
+  limiting unless the mix already exceeds the ceiling) is among the candidates,
+  so the cost is never infinite for every candidate. Neutral steps are pruned
+  before verification (a bell at 0 dB, a multiband at 1:1, an imager at 100 %).
+- **Seed.** An analytic first guess at third-octave resolution (cuts where the
+  mix is above the curve, boosts below, mono bass when the low-end side is
+  high, compression only when PLR > 14 dB), then three gain calibration steps.
+  The ADR-0046 rule table is not used as the seed: its octave resolution is
+  coarser than the metric. Its curve is the Sonora curve's source (ten knots,
+  held equal by a test).
+- **Level beyond the console.** The console's gain is +-12 dB; a larger move
+  spills into the eq's output (+-24 dB), both ahead of the limiter.
+- **Dense mixes.** PLR below 8 dB (ADR-0046's threshold) sets `fix_in_mix` with
+  the reason "already dense": nothing is left to trade for loudness. The chain
+  is still reported, and the crest row's note says the mix itself is dense.
+- **The planner proposes nothing on `fix_in_mix`** (it refuses with the
+  reason). It removes the inserts a previous plan added, found by the
+  `kMasterAssistantTag` suffix in the insert's plugin name, keeps foreign
+  inserts (named in the notes) and places the chain after the last of them, so
+  the console stays the last stage.
+- **Loudness owner.** `master_loudness_owner()` (header-only, pure): the last
+  active Master insert is a tagged mastering console, not bypassed, with a
+  ceiling and auto-level off. The Bounce window (PR-C) reads it.
+- **A/B match.** `matched_ab_gain_db` is `-|after - before|` (integrated LUFS of
+  the two whole-song renders): always a turn-down of the louder side.
+- **Additive field.** `MasterSearchRequest::quiet` carries the quiet excerpt
+  rendered apart, so its gain reduction is its own; the fakes ignore it.

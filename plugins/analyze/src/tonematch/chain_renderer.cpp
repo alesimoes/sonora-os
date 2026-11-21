@@ -9,6 +9,9 @@
 #include "sonora/native/amp.h"
 #include "sonora/native/cab.h"
 #include "sonora/native/eq.h"
+#include "sonora/native/imager.h"
+#include "sonora/native/mastering.h"
+#include "sonora/native/multiband.h"
 #include "sonora/native/saturator.h"
 #include "sonora/wav_reader.h"
 
@@ -23,6 +26,7 @@ struct NativeChainRenderer::Stage {
     std::unique_ptr<ampcab::NamModel> nam;  // kept: the amp may refer to it
     std::vector<float> reconf;              // sanitised values at the last prepare
     double rate = 0.0;
+    std::uint32_t channels = 0;
     bool prepared = false;
 };
 
@@ -83,7 +87,8 @@ bool NativeChainRenderer::load_resource(Stage& st, const ProposalStep& step, std
     return true;
 }
 
-bool NativeChainRenderer::configure(Stage& st, const ProposalStep& step, double rate, std::string& error) {
+bool NativeChainRenderer::configure(Stage& st, const ProposalStep& step, double rate, std::uint32_t channels,
+                                    std::string& error) {
     const native::Descriptor& d = st.proc->descriptor();
     std::vector<float> want(d.param_count);
     for (std::uint32_t i = 0; i < d.param_count; ++i) want[i] = d.params[i].def;
@@ -96,18 +101,20 @@ bool NativeChainRenderer::configure(Stage& st, const ProposalStep& step, double 
         want[std::size_t(idx)] = static_cast<float>(p.value);
     }
     for (std::uint32_t i = 0; i < d.param_count; ++i) want[i] = native::sanitize(d.params[i], want[i]);
-    bool again = !st.prepared || st.rate != rate || st.reconf.size() != want.size();
+    bool again = !st.prepared || st.rate != rate || st.channels != channels || st.reconf.size() != want.size();
     for (std::uint32_t i = 0; !again && i < d.param_count; ++i)
         again = d.params[i].reconfigures && st.reconf[i] != want[i];
     for (std::uint32_t i = 0; i < d.param_count; ++i) st.proc->set_param(i, want[i]);
     st.reconf = want;
     if (again) {
-        if (!st.proc->prepare(rate, kRenderBlock, 1)) {
-            error = "tonematch: plugin '" + step.plugin_id + "' refused a mono block of " + std::to_string(kRenderBlock);
+        if (!st.proc->prepare(rate, kRenderBlock, channels)) {
+            error = "tonematch: plugin '" + step.plugin_id + "' refused " + std::to_string(channels) +
+                    " channel(s) in blocks of " + std::to_string(kRenderBlock);
             return false;
         }
         st.prepared = true;
         st.rate = rate;
+        st.channels = channels;
         ++prepares_;
     } else {
         st.proc->reset();
@@ -115,24 +122,33 @@ bool NativeChainRenderer::configure(Stage& st, const ProposalStep& step, double 
     return true;
 }
 
-bool NativeChainRenderer::run(Stage& st, std::vector<float>& signal, std::string& error) {
-    const std::size_t n = signal.size();
+bool NativeChainRenderer::run(Stage& st, std::vector<std::vector<float>>& signal, std::string& error) {
+    const std::size_t n = signal[0].size();
     const std::size_t lat = st.proc->latency();
-    std::vector<float> in(n + lat, 0.0f), out(n + lat, 0.0f);
-    std::copy(signal.begin(), signal.end(), in.begin());
-    for (std::size_t off = 0; off < in.size(); off += kRenderBlock) {
-        const std::uint32_t frames = static_cast<std::uint32_t>(std::min<std::size_t>(kRenderBlock, in.size() - off));
-        const float* ip[1] = {in.data() + off};
-        float* op[1] = {out.data() + off};
-        const native::AudioBuffers io{ip, op, nullptr, 1, 0, frames};
+    const std::uint32_t nch = static_cast<std::uint32_t>(signal.size());
+    // The tail of `lat` zeros flushes the processor's own delay, so out[lat + i] is in[i] processed.
+    std::vector<std::vector<float>> in(nch, std::vector<float>(n + lat, 0.0f));
+    std::vector<std::vector<float>> out(nch, std::vector<float>(n + lat, 0.0f));
+    for (std::uint32_t c = 0; c < nch; ++c) std::copy(signal[c].begin(), signal[c].end(), in[c].begin());
+    std::vector<const float*> ip(nch);
+    std::vector<float*> op(nch);
+    for (std::size_t off = 0; off < n + lat; off += kRenderBlock) {
+        const std::uint32_t frames = static_cast<std::uint32_t>(std::min<std::size_t>(kRenderBlock, n + lat - off));
+        for (std::uint32_t c = 0; c < nch; ++c) {
+            ip[c] = in[c].data() + off;
+            op[c] = out[c].data() + off;
+        }
+        const native::AudioBuffers io{ip.data(), op.data(), nullptr, nch, 0, frames};
         st.proc->process(io, nullptr, 0, native::Transport{});
     }
-    for (std::size_t i = lat; i < out.size(); ++i)
-        if (!std::isfinite(out[i])) {
-            error = "tonematch: plugin '" + st.plugin + "' produced a non-finite sample";
-            return false;
-        }
-    std::copy(out.begin() + static_cast<std::ptrdiff_t>(lat), out.end(), signal.begin());
+    for (std::uint32_t c = 0; c < nch; ++c) {
+        for (std::size_t i = lat; i < out[c].size(); ++i)
+            if (!std::isfinite(out[c][i])) {
+                error = "tonematch: plugin '" + st.plugin + "' produced a non-finite sample";
+                return false;
+            }
+        std::copy(out[c].begin() + static_cast<std::ptrdiff_t>(lat), out[c].end(), signal[c].begin());
+    }
     return true;
 }
 
@@ -142,28 +158,63 @@ bool NativeChainRenderer::render(const ChainProposal& chain, const MonoBuffer& d
         error = "tonematch: empty DI";
         return false;
     }
-    std::vector<float> signal = di.samples;
+    std::vector<std::vector<float>> ch(1, di.samples);
+    if (!render_planar(chain, ch, di.sample_rate, error)) return false;
+    out.sample_rate = di.sample_rate;
+    out.samples = std::move(ch[0]);
+    return true;
+}
+
+namespace {
+
+std::unique_ptr<native::Processor> make_processor(const std::string& plugin, native::Cab*& cab, native::Amp*& amp) {
+    if (plugin == "eq") return native::make_eq();
+    if (plugin == "saturator") return native::make_saturator();
+    if (plugin == "multiband") return native::make_multiband();
+    if (plugin == "imager") return native::make_imager();
+    if (plugin == "mastering") return native::make_mastering();
+    if (plugin == "cab") {
+        auto c = native::make_cab();
+        cab = c.get();
+        return c;
+    }
+    if (plugin == "amp") {
+        auto a = native::make_amp();
+        amp = a.get();
+        return a;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+bool NativeChainRenderer::render_planar(const ChainProposal& chain, std::vector<std::vector<float>>& channels,
+                                        double rate, std::string& error, Tap* tap) {
+    if (channels.empty() || channels[0].empty()) {
+        error = "tonematch: empty audio";
+        return false;
+    }
+    for (const auto& c : channels)
+        if (c.size() != channels[0].size()) {
+            error = "tonematch: channels of unequal length";
+            return false;
+        }
+    const std::uint32_t nch = static_cast<std::uint32_t>(channels.size());
+    std::size_t last_on_track = chain.steps.size();
+    for (std::size_t i = 0; i < chain.steps.size(); ++i)
+        if (chain.steps[i].target == StepTarget::Track) last_on_track = i;
+    if (tap) tap->taken = false;
     std::size_t pos = 0;
-    for (const ProposalStep& step : chain.steps) {
-        if (step.target != StepTarget::Track) continue;  // sends are not part of a tonematch render
+    for (std::size_t si = 0; si < chain.steps.size(); ++si) {
+        const ProposalStep& step = chain.steps[si];
+        if (step.target != StepTarget::Track) continue;  // sends are not part of a render
         if (pos < stages_.size() && (stages_[pos]->plugin != step.plugin_id || stages_[pos]->resource != resource_of(step)))
             stages_.resize(pos);
         if (pos >= stages_.size()) {
             auto st = std::make_unique<Stage>();
             st->plugin = step.plugin_id;
-            if (step.plugin_id == "eq") {
-                st->proc = native::make_eq();
-            } else if (step.plugin_id == "saturator") {
-                st->proc = native::make_saturator();
-            } else if (step.plugin_id == "cab") {
-                auto c = native::make_cab();
-                st->cab = c.get();
-                st->proc = std::move(c);
-            } else if (step.plugin_id == "amp") {
-                auto a = native::make_amp();
-                st->amp = a.get();
-                st->proc = std::move(a);
-            } else {
+            st->proc = make_processor(step.plugin_id, st->cab, st->amp);
+            if (!st->proc) {
                 error = "tonematch: no native processor '" + step.plugin_id + "' to render with";
                 return false;
             }
@@ -171,12 +222,14 @@ bool NativeChainRenderer::render(const ChainProposal& chain, const MonoBuffer& d
             stages_.push_back(std::move(st));
         }
         Stage& st = *stages_[pos];
-        if (!configure(st, step, di.sample_rate, error) || !run(st, signal, error)) return false;
+        if (tap && si == last_on_track && step.plugin_id == tap->plugin) {
+            tap->signal = channels;
+            tap->taken = true;
+        }
+        if (!configure(st, step, rate, nch, error) || !run(st, channels, error)) return false;
         ++pos;
     }
     stages_.resize(pos);
-    out.sample_rate = di.sample_rate;
-    out.samples = std::move(signal);
     return true;
 }
 

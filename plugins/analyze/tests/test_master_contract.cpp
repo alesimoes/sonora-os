@@ -5,7 +5,7 @@
 // refuses unknown keys, foreign plugins, aux steps and bad band arrays;
 // "fix in the mix" fires on the three ADR conditions; the crest limit makes
 // the search cost infinite whatever else is green; the fakes run end to
-// end; and the planner placeholder refuses instead of returning an empty plan.
+// end; and the planner refuses instead of returning an empty plan.
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -222,13 +222,16 @@ void test_fakes() {
           "cancel is honoured");
 }
 
-void test_planner_placeholder() {
+// The real planner (PR-B) is tested on a History in test_master_plan.cpp; the
+// contract keeps this: a snapshot with no session is a refusal, never an
+// empty plan that would look like "nothing to do".
+void test_planner_refuses_no_session() {
     MasterAssistantPlanner planner(sample_report());
     sonora::model::Snapshot at;
     sonora::model::Plan plan;
     std::string error;
-    check(!planner.propose(at, plan, error) && error.find("not implemented") != std::string::npos,
-          "planner refuses until PR-B");
+    check(!planner.propose(at, plan, error) && error.find("empty") != std::string::npos,
+          "planner refuses a snapshot with no session");
 }
 
 }  // namespace
@@ -239,7 +242,7 @@ int main() {
     test_fix_in_mix();
     test_crest_is_hard();
     test_fakes();
-    test_planner_placeholder();
+    test_planner_refuses_no_session();
     if (g_failures) return 1;
     std::puts("analyze_master_contract: ok");
     return 0;

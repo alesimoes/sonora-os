@@ -56,15 +56,32 @@ public:
 
     bool render(const ChainProposal& chain, const MonoBuffer& di, MonoBuffer& out, std::string& error) override;
 
+    // The signal before the last step when that step is `plugin`, kept by
+    // render_planar() for a caller that compares it with what the step did
+    // (the Master Assistant's gain-reduction meter).
+    struct Tap {
+        std::string plugin;
+        std::vector<std::vector<float>> signal;
+        bool taken = false;
+    };
+
+    // One generalised class serves both passes (ADR-0318 §5, not forked): the
+    // mono tonematch render and the stereo Master Assistant render (eq,
+    // multiband, imager, mastering). `channels` is one vector per channel,
+    // all of one length, rendered in place at `rate`; latency is compensated
+    // as in render(). `tap` may be null.
+    bool render_planar(const ChainProposal& chain, std::vector<std::vector<float>>& channels, double rate,
+                       std::string& error, Tap* tap = nullptr);
+
     // How many times a stage had to be prepared (a test reads it to see the
     // reuse working).
     int prepares() const { return prepares_; }
 
 private:
     struct Stage;
-    bool configure(Stage& st, const ProposalStep& step, double rate, std::string& error);
+    bool configure(Stage& st, const ProposalStep& step, double rate, std::uint32_t channels, std::string& error);
     bool load_resource(Stage& st, const ProposalStep& step, std::string& error);
-    bool run(Stage& st, std::vector<float>& signal, std::string& error);
+    bool run(Stage& st, std::vector<std::vector<float>>& signal, std::string& error);
 
     RenderResolvers resolvers_;
     std::vector<std::unique_ptr<Stage>> stages_;

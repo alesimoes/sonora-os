@@ -8,8 +8,12 @@
 // which is what tells the Bounce window the master chain owns loudness.
 // The plan never touches a track: "fix in the mix" proposes nothing.
 //
-// Contract slice (PR-A): declared here; propose() refuses with "not
-// implemented" until PR-B (S5) brings the real one.
+// propose() refuses, with its reason, when there is no session, when the
+// report says "fix in the mix", when the chain does not end with the console
+// (which holds the ceiling, with auto-level off), or when the Master has no
+// room for it. The chain goes after any foreign insert the Master holds, and
+// its inserts carry kMasterAssistantTag in their names (master_loudness_owner.h)
+// so a later plan finds and replaces them.
 #pragma once
 
 #include <string>
