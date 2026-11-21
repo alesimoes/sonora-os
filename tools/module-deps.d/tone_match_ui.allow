@@ -1,0 +1,5 @@
+ui/tone_match -> common/audiofile
+ui/tone_match -> common/model
+ui/tone_match -> common/platform
+ui/tone_match -> plugins/analyze
+ui/qt -> ui/tone_match

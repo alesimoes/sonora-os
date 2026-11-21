@@ -123,7 +123,7 @@ endif()
 target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
-  src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp
+  src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp src/insert_controller_chain.cpp
   src/insert_chooser.cpp src/plugin_groups.h src/plugin_groups.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/insert_editor_controller.h src/insert_editor_controller.cpp
@@ -290,6 +290,7 @@ set(SONORA_UI_QML_FILES
   qml/NotificationToast.qml qml/NotificationCenter.qml qml/StatusChip.qml qml/NotificationIndicators.qml qml/NotificationLayer.qml
   qml/Hint.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml
   qml/InterfacesPanel.qml qml/InterfacesNotices.qml
+  qml/ToneMatchWindow.qml qml/ToneMatchReference.qml qml/ToneMatchMeterRow.qml qml/ChainStepCard.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -1268,3 +1269,4 @@ set_tests_properties(ui_group_icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 
 # Missing audio files (ADR-0301): notice entries with Locate and Skip.
 include(missing_media.cmake)
+include(tone_match.cmake)

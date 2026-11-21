@@ -46,6 +46,9 @@
 #include "session_model.h"
 #include "session_restore.h"
 #include "stem_split_controller.h"
+#ifdef SONORA_UI_TONE_MATCH
+#include "tone_match_controller.h"
+#endif
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
 #include "sonora/api/render.h"
@@ -1092,6 +1095,11 @@ int main(int argc, char** argv) {
     stem_split.setHasRegion(
         [&session] { return sonora::ui::session_has_region(session.controller()); });
     view.rootObject()->setProperty("stemSplit", QVariant::fromValue(&stem_split));
+#ifdef SONORA_UI_TONE_MATCH
+    // Tone Match (ADR-0309): the insert menu opens it; the analyzer runs as a
+    // separate process, polled from the interface thread.
+    const auto tone_match = sonora::ui::attach_tone_match(view.rootObject(), inserts.controller());
+#endif
 #ifdef SONORA_UI_PITCH_ENTRY
     const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());
 #endif

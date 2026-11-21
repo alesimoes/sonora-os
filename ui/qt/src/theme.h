@@ -47,6 +47,12 @@ constexpr uint32_t kInput = 0xff4cc38a;      // input monitoring, "engine alive"
 constexpr uint32_t kCaution = 0xffe8b04b;    // status line, unverified, stale
 constexpr uint32_t kAlarm = 0xffff5a5f;      // banners: engine gone, software GL
 constexpr uint32_t kAlarmSurface = 0xff3a1618;
+// Tone Match verdicts (docs/design/tone-match.md section 7): WITHIN, CLOSE,
+// BEYOND. Always drawn with their word, so colour is never the only cue, and
+// kept apart from kAlarm: an engine banner and a red meter never share a surface.
+constexpr uint32_t kToneWithin = 0xff4cd98f;
+constexpr uint32_t kToneClose = 0xfff0b64a;
+constexpr uint32_t kToneBeyond = 0xffff7a7a;
 constexpr uint32_t kPlayhead = 0xfff5f7fa;
 constexpr uint32_t kBypass = 0xff9d7cf0;     // a bypassed insert
 // Track kind badges (KindBadge.qml); apart from the meaning colours above.

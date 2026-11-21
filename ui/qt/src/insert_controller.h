@@ -154,6 +154,17 @@ public:
 
     // --- structure: each one undo step ---
     bool add(int track, int slot, int plugin, std::string& why);
+    // Several inserts as one step (Tone Match, ADR-0309), built by the caller
+    // as a Compound over these helpers (insert_controller_chain.cpp).
+    // The empty slots of display track `track`, in order A to J.
+    std::vector<uint8_t> free_slots(int track) const;
+    // The id an operation names display track `track` by; 0 when none.
+    model::Id track_op_id(int track) const;
+    // The catalog's plugin with exactly this id and the parameter keys it
+    // has; false when the catalog does not list it.
+    bool find_plugin_by_id(const std::string& id, model::PluginRef& ref, std::vector<std::string>& keys) const;
+    model::Id reserve_id() { return doc_.reserve_id(); }
+    bool submit(const model::Operation& op, std::string& why) { return doc_.submit(op, why); }
     bool replace(int track, int slot, int plugin, std::string& why);
     bool remove(int track, int slot, std::string& why);
     bool move(int from_track, int from_slot, int to_track, int to_slot, std::string& why);
