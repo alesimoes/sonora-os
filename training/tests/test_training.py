@@ -45,9 +45,8 @@ def test_training_learns_a_saturating_stage():
     t = torch.arange(n) / 8000.0
     x = 0.4 * torch.sin(2 * np.pi * 180 * t) * torch.sin(2 * np.pi * 0.7 * t).abs() + 0.2 * torch.randn(n) * 0.3
     y = torch.tanh(3.0 * x) / 3.0
-    cfg = {"epochs": 12, "batch": 16, "seq": 512, "warmup": 128, "lr": 0.01, "lr_final": 0.001, "preemph": 0.85,
-           "weight_pre": 0.0, "weight_plain": 1.0, "clip": 5.0, "eval_chunk": 2048, "eval_batch": 16,
-           "epoch_fraction": 0.4}
+    cfg = {"epochs": 15, "batch": 16, "seq": 256, "warmup": 64, "lr": 0.01, "lr_final": 0.001, "preemph": 0.85,
+           "weight_pre": 0.0, "weight_plain": 1.0, "clip": 5.0, "eval_chunk": 2048, "eval_batch": 16}
     model = NamLstm(1, 8)
     before = validate(model, x, y, 8000.0, cfg, "cpu")
     result = train(model, (x, y, 8000.0), (x, y, 8000.0), cfg, "cpu", log=lambda *_: None, seed=1)

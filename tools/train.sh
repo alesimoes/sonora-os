@@ -9,6 +9,7 @@
 #   tools/train.sh render CONFIG    render the dataset with neural-render (build it first)
 #   tools/train.sh fit CONFIG [--device cpu|cuda] [--epochs N]   train, export the .nam, write the report
 #   tools/train.sh parity CONFIG    PyTorch vs the C++ kernel on the committed fixture
+#   tools/train.sh card CONFIG      write brain/models/<id>.md from the report, print the manifest entry
 #   tools/train.sh test             pytest of training/tests (CPU, quick)
 #   tools/train.sh status           what is installed and which device training would use
 #
@@ -96,6 +97,7 @@ case "${1:-}" in
   render) shift; run_module sonora_train.render_cli "$@" ;;
   fit) shift; run_module sonora_train.fit "$@" ;;
   parity) shift; run_module sonora_train.parity "$@" ;;
+  card) shift; run_module sonora_train.card "$@" ;;
   test) shift; run_module pytest -q tests "$@" ;;
-  *) sed -n 3,16p "${BASH_SOURCE[0]}"; exit 2 ;;
+  *) sed -n 3,17p "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

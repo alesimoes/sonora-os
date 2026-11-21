@@ -60,6 +60,10 @@ def main(argv=None):
     ap.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
     ap.add_argument("--epochs", type=int)
     ap.add_argument("--threads", type=int)
+    ap.add_argument("--layers", type=int, help="experiment: another depth (never exports)")
+    ap.add_argument("--hidden", type=int, help="experiment: another width (never exports)")
+    ap.add_argument("--lr", type=float, help="experiment: another starting learning rate (never exports)")
+    ap.add_argument("--epoch-fraction", type=float, help="a fraction of an epoch's steps, for a pilot run")
     ap.add_argument("--no-export", action="store_true", help="write the .nam under out/ and leave the shipped one alone")
     args = ap.parse_args(argv)
 
@@ -68,11 +72,22 @@ def main(argv=None):
     with open(config, "rb") as f:
         cfg = json.loads(f.read())
     cfg_sha = sha256_files(config)
+    experiment = any(v is not None for v in (args.layers, args.hidden, args.lr))
+    if experiment:
+        # An experiment is a variation of the config, kept under its own name and never exported.
+        args.no_export = True
+        cfg["model"]["num_layers"] = args.layers or cfg["model"]["num_layers"]
+        cfg["model"]["hidden_size"] = args.hidden or cfg["model"]["hidden_size"]
+        cfg["train"]["lr"] = args.lr or cfg["train"]["lr"]
+        cfg["name"] += f"-x{cfg['model']['num_layers']}x{cfg['model']['hidden_size']}"
     tc = dict(cfg["train"])
     if args.epochs:
         tc["epochs"] = args.epochs
+    if args.epoch_fraction:
+        tc["epoch_fraction"] = args.epoch_fraction
     render_bin = os.environ["NEURAL_RENDER"]
     out_dir = os.path.normpath(os.path.join(here, "..", "out", cfg["name"]))
+    data_dir = os.path.join(os.path.dirname(out_dir), cfg["name"].split("-x")[0], "data")
     os.makedirs(out_dir, exist_ok=True)
 
     torch.manual_seed(cfg["seed"])
@@ -84,7 +99,7 @@ def main(argv=None):
 
     t0 = time.time()
     sets, rate = render_dataset(render_bin, os.path.normpath(os.path.join(here, cfg["job"])),
-                                os.path.join(out_dir, "data"))
+                                data_dir)
     t_render = time.time() - t0
     for name, info in sets.items():
         print(f"data {name}: {info['frames']} frames ({info['frames'] / rate / 60:.1f} min), sha256 {info['sha256'][:16]}...")

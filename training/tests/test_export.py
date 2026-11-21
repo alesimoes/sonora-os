@@ -35,8 +35,8 @@ def strong_model(layers, hidden, seed):
     torch.manual_seed(seed)
     m = NamLstm(layers, hidden)
     with torch.no_grad():
-        for p in m.parameters():
-            p.mul_(3.0)  # drives the gates well into their curved region
+        for p in m.lstm.parameters():
+            p.mul_(3.0)  # drives the gates well into their curved region; the head keeps the output near 1
     return m
 
 

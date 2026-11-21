@@ -63,7 +63,8 @@ def main(argv=None):
     card = card_json(cfg, report, nam)
     root = os.path.normpath(os.path.join(here, "..", ".."))
     md = os.path.join(root, "brain", "models", cfg["name"] + ".md")
-    body = cfg["card"]["body"].replace("@@JSON@@", json.dumps(card, indent=2))
+    with open(os.path.join(here, cfg["card"]["template"]), encoding="utf-8") as f:
+        body = f.read().replace("@@JSON@@", json.dumps(card, indent=2))
     with open(md, "w", encoding="utf-8") as f:
         f.write(body)
     entry = {"id": card["id"], "version": cfg["card"]["version"], "sha256": card["file"]["sha256"],
