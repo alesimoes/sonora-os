@@ -1,0 +1,6 @@
+# ai.tone_match_plugin (ADR-0309): the tonematch pass finds the notes of a DI
+# with common/pitch's YIN tracker and isolates a guitar from a mix with
+# common/stems' HPSS separator. Folded into tools/module-deps.allow once that
+# file is free.
+plugins/analyze -> common/pitch
+plugins/analyze -> common/stems
