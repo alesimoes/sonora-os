@@ -146,7 +146,7 @@ into a new session.
   interface: `start(AgentJob) -> job id`, progress callback, `cancel`,
   results = `vector<CandidatePreset>` (Preset + verdict + notes + report).
   Implementations: `ClaudeCodeEngine` (spawns the `claude` command line below),
-  `ApiEngine` (ADR-0155 transport + tool-use loop), `ScriptedEngine` (fake).
+  `ApiEngine` (ADR-0155 transport + tool-use loop; only if the owner ever configures a key), `ScriptedEngine` (fake); a (b2) `SdkEngine` is a sidecar `sonora-agent` over JSON lines on stdin/stdout, added only if the recommendation in the note flips.
   Spawning lives behind a `ProcessLauncher` seam in an edge module
   (ADR-0008 §1).
   **Command line (verified against the docs and `claude --help` 2.1.328,
@@ -303,7 +303,7 @@ library and picker", "agent: local Claude Code preset agent (guitar)".
 ## 12. Risks and open questions
 | Question | Recommended default |
 |---|---|
-| Engine: Claude Code CLI vs API key | Claude Code headless under the owner's login (b); API engine (a) as fallback behind the same tools |
+| Engine: (a) API key, (b1) `claude -p` CLI + our MCP server, (b2) Claude Agent SDK sidecar with in-process tools | Owner decision: NO Anthropic API key. Then (b1) is the default: the owner's own `claude`, no Node/Python, one stdio MCP server in C++. (b2) is chosen only if its auth is confirmed to use the local login (NOT verified: the SDK docs say API key or Bedrock/Vertex/Foundry and "Not logged in" otherwise) and the terms allow it; (b2) needs Node >= 18.14 or Python >= 3.10 on the machine and adds a sidecar. (a) stays a code path behind the same tools, off unless the owner configures a key. See research note, section "SDK" |
 | Claude Code built-ins (Bash, Read, Write, WebFetch) | disabled by `--restricted --tools ""` + `--strict-mcp-config` + allow-list `mcp__sonora__*` + `dontAsk`, empty cwd, plus the `system/init` check (section 3.2). **NOT `--bare`** (it drops the login and keeps Bash). Documented, not yet run: FINAL-ACCEPTANCE line |
 | Anthropic terms for subscription login | the owner runs his own unmodified `claude` signed in by himself; Sonora never reads or stores the credential. Anthropic's docs say third-party developers may not offer claude.ai login or route requests through subscription credentials: **owner decision** before shipping (default: ship the ApiEngine as the primary public path and the Claude Code engine as an opt-in the owner takes responsibility for); also the UI must not say "Claude Code" as a product name, only plain-text "runs Claude Code" |
 | Send file names? | No; opaque handles; opt-in checkbox |
