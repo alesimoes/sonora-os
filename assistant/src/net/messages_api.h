@@ -12,6 +12,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "sonora/assistant/http_transport.h"
 #include "sonora/assistant/settings.h"
