@@ -11,8 +11,11 @@ if(NOT TARGET sonora_ui_tone_match)
 endif()
 sonora_ui_library(sonora_ui_tonematch QT SOURCES
   src/tone_match_controller.h src/tone_match_controller.cpp
-  src/tone_match_view_map.h src/tone_match_view_map.cpp)
-target_link_libraries(sonora_ui_tonematch PUBLIC sonora_ui_tone_match sonora_ui_inserts)
+  src/tone_match_view_map.h src/tone_match_view_map.cpp
+  src/tone_match_resolver.h
+  src/tone_match_neural_controller.h src/tone_match_neural_controller.cpp
+  src/tone_match_neural_map.h src/tone_match_neural_map.cpp)
+target_link_libraries(sonora_ui_tonematch PUBLIC sonora_ui_tone_match sonora_ui_inserts sonora_session_files)
 target_compile_definitions(sonora_ui_tonematch PUBLIC SONORA_UI_TONE_MATCH=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_tonematch)
 
@@ -22,4 +25,13 @@ add_executable(test_ui_tone_match tests/test_tone_match.cpp)
 target_link_libraries(test_ui_tone_match PRIVATE sonora_ui_qt)
 add_test(NAME ui_tone_match COMMAND test_ui_tone_match)
 set_tests_properties(ui_tone_match PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# The neural flow on the same rig: a scripted trainer and real session
+# folders, from a reference to Apply as one undo step, Cancel, the library and
+# the window's tabs.
+add_executable(test_ui_tone_match_neural tests/test_tone_match_neural.cpp)
+target_link_libraries(test_ui_tone_match_neural PRIVATE sonora_ui_qt)
+add_test(NAME ui_tone_match_neural COMMAND test_ui_tone_match_neural)
+set_tests_properties(ui_tone_match_neural PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")

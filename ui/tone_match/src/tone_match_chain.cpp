@@ -178,6 +178,7 @@ std::string step_plugin_name(const std::string& plugin_id) {
     if (plugin_id == "saturator") return "Saturator";
     if (plugin_id == "amp") return "Amp";
     if (plugin_id == "cab") return "Cabinet";
+    if (plugin_id == "tonematch") return "Tone Match";
     return plugin_id;
 }
 
