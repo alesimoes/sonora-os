@@ -55,9 +55,18 @@ public:
     // agent.command: the catalogue command as the key router runs it.
     virtual bool run_command(const std::string& id, const std::string& argument,
                              std::string& message) = 0;
-    // The staged copy rendered and measured (E2). False, `why`, when not available.
-    virtual bool measure(const model::Snapshot& staged, api::AgentMeasure& out,
-                         std::string& why) = 0;
+    // agent.measure (E2): the staged copy rendered offline on a worker, never
+    // the audio thread. start_measure() refuses at once (`why`) or starts;
+    // poll_measure() is asked each control turn; cancel_measure() stops it
+    // and the result is dropped.
+    enum class MeasurePoll { Running, Done, Failed };
+    virtual bool start_measure(const model::Snapshot& staged, std::string& why) = 0;
+    virtual MeasurePoll poll_measure(api::AgentMeasure& out, std::string& why) = 0;
+    virtual void cancel_measure() = 0;
+    // Milliseconds on a steady clock: bounds a measure render.
+    virtual uint64_t now_ms() const = 0;
+    // The reply to a command answered later (a measure render).
+    virtual void reply(uint64_t client, uint64_t seq, bool ok, const std::string& text) = 0;
     // AgentAudit and AgentState events, kept and sent to every client.
     virtual void post(const api::EngineEvent& e) = 0;
 };
@@ -75,9 +84,14 @@ public:
     // Any agent.* command from client `from`. True: `text` is the reply's
     // message. False: the refusal, starting with a kAgent* word.
     bool command(ClientId from, const api::CommandRequest& r, std::string& text);
+    // As below, the measure's reply left to the host's reply().
+    // `deferred` true: no reply now, the host's reply() sends it
+    // from follow() (agent.measure).
+    bool command(ClientId from, const api::CommandRequest& r, std::string& text, bool& deferred);
 
     // Each control turn: a commit held for recording is applied once no
-    // take is in flight.
+    // take is in flight; a measure render is collected, or ended past
+    // kAgentMeasureLimitMs.
     void follow();
     // The kill switch: the open job is discarded, held or awaiting review
     // included; nothing reaches the document.
@@ -88,6 +102,8 @@ public:
     void session_opened() { kill("the session was closed"); }
 
     api::AgentState state() const { return state_; }
+    bool command_held() const { return command_held_; }
+    bool measuring() const { return measuring_; }
     bool open() const { return open_; }
     ClientId holder() const { return holder_; }
     api::AgentProfile profile() const { return profile_; }
@@ -99,7 +115,13 @@ private:
     bool operator_command(const api::CommandRequest& r, std::string& text);
     bool run_command(const std::string& arg, std::string& text);
     bool apply(const std::string& arg, std::string& text);
-    bool measure(std::string& text);
+    bool start_measure(const api::CommandRequest& r, ClientId from, std::string& text);
+    void follow_measure();
+    void end_measure(bool ok, const std::string& text);
+    bool hold_command(api::AgentCommand c, std::string& text);
+    bool approve_command(std::string& text);
+    void discard_held(const std::string& why);
+    bool ran_command(const api::AgentCommand& c, std::string& text);
     bool commit(const std::string& arg, std::string& text);
     bool commit_now(std::string& text);
     bool finish_commit(std::string& text);
@@ -117,6 +139,16 @@ private:
     bool held_ = false;
     bool measured_ = false;
     bool awaiting_review_ = false;
+    // A destructive agent.command held for the operator, one at a time,
+    // with the live revision it was held at (approve re-checks it).
+    bool command_held_ = false;
+    api::AgentCommand held_command_;
+    uint64_t held_revision_ = 0;
+    // One measure render in flight; its reply goes to this request.
+    bool measuring_ = false;
+    ClientId measure_from_ = 0;
+    uint64_t measure_seq_ = 0;
+    uint64_t measure_started_ms_ = 0;
     ClientId holder_ = 0;
     api::AgentMode mode_ = api::AgentMode::Auto;
     api::AgentJob job_ = api::AgentJob::General;
@@ -137,5 +169,9 @@ private:
 // The budget the engine admits for `profile`: agent_budget(), with ops
 // capped at one Compound (R-3 fallback above).
 api::AgentBudget engine_agent_budget(api::AgentProfile profile);
+
+// A measure render longer than this is cancelled and refused: the agent
+// waits on its reply, and the plan's job wall is 20 minutes.
+inline constexpr uint64_t kAgentMeasureLimitMs = 120000;
 
 }  // namespace sonora

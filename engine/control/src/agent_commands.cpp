@@ -8,12 +8,14 @@
 // engine check (record gate, plug-ins loading, structure lock). Nothing
 // here runs on the audio thread: the audio thread sees only the plan the
 // edit path publishes, as for any interface edit.
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
 #include <string>
 
 #include "sonora/agent_files.h"
+#include "sonora/agent_measure.h"
 #include "sonora/agent_session.h"
 #include "sonora/api/agent_control.h"
 #include "sonora/api/wire.h"
@@ -49,6 +51,8 @@ public:
         std::function<bool()> recording;
         std::function<bool(const std::string&, const std::string&, std::string&)> run;
         std::function<void(const api::EngineEvent&)> post;
+        std::function<std::string()> session_dir;
+        std::function<void(uint64_t, uint64_t, bool, const std::string&)> reply;
     };
     explicit ServerAgentHost(Deps d) : d_(std::move(d)) {}
     const model::Snapshot& document() const override { return d_.document(); }
@@ -60,15 +64,28 @@ public:
                      std::string& message) override {
         return d_.run(id, argument, message);
     }
-    // The offline render of the staged copy is E2's (plan section 4).
-    bool measure(const model::Snapshot&, api::AgentMeasure&, std::string& why) override {
-        why = std::string(api::kAgentPolicy) + ": agent.measure is not in this engine yet";
-        return false;
+    bool start_measure(const model::Snapshot& staged, std::string& why) override {
+        return measure_.start(staged, d_.session_dir(), why);
+    }
+    MeasurePoll poll_measure(api::AgentMeasure& out, std::string& why) override {
+        bool ok = false;
+        if (!measure_.finished(ok, out, why)) return MeasurePoll::Running;
+        return ok ? MeasurePoll::Done : MeasurePoll::Failed;
+    }
+    void cancel_measure() override { measure_.cancel(); }
+    uint64_t now_ms() const override {
+        return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                         std::chrono::steady_clock::now().time_since_epoch())
+                                         .count());
+    }
+    void reply(uint64_t client, uint64_t seq, bool ok, const std::string& text) override {
+        d_.reply(client, seq, ok, text);
     }
     void post(const api::EngineEvent& e) override { d_.post(e); }
 
 private:
     Deps d_;
+    AgentMeasureJob measure_;
 };
 
 }  // namespace
@@ -94,6 +111,10 @@ void EngineControlServer::install_agent_commands() {
         if (e.kind == api::EventKind::AgentState) post_event(e);
         else post_transient(e);
     };
+    d.session_dir = [this]() { return *session_.folder(); };
+    d.reply = [this](uint64_t client, uint64_t seq, bool ok, const std::string& text) {
+        reply(client, seq, ok ? DispatchResult::Ok : DispatchResult::Failed, text);
+    };
     agent_link_ = std::make_unique<ServerAgentHost>(std::move(d));
     agent_ = std::make_unique<AgentSession>(*agent_link_, opts_.agent);
     if (!agent_->enabled()) return;
@@ -109,7 +130,10 @@ void EngineControlServer::install_agent_commands() {
 bool EngineControlServer::take_agent(ClientId from, const api::CommandRequest& r) {
     if (!agent_ || !is_agent_command(r.command)) return false;
     std::string text;
-    const bool ok = agent_->command(from, r, text);
+    bool deferred = false;
+    const bool ok = agent_->command(from, r, text, deferred);
+    // A measure render answers from follow() when it ends.
+    if (deferred) return true;
     reply(from, r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, text);
     return true;
 }
