@@ -3,7 +3,8 @@
 - Status: Accepted (contract). Host slice (S2) implemented in
   `plugins/host` (`src/render_setup.*`, `src/vst3_offline.*`, the LV2
   worker's synchronous mode; tests `plugin_host_render_mode_*`). The
-  engine's render runner and loop (S3) and the interface (S4) amend the
+  engine's render runner and loop (S3, 2026-11-21) implemented, see
+  "S3 amendment". The interface (S4) amends the
   Status when they land.
 - Date: 2026-11-20
 - Plan: `planning/plans/engine.offline_bounce_with_inserts.md`
@@ -91,3 +92,41 @@ catalog's existing `bridge` field (`api/bounce_offline.h`).
   instance named) and by a live loop (the same plug-in misses and faults).
 - Not decided here: freeze/commit, AudioSuite-like clip processing,
   faster-than-real-time for real-time-only plug-ins.
+
+## S3 amendment (engine, 2026-11-21)
+
+- **The wave is the whole graph.** The render runner
+  (`engine/control/include/sonora/render_chain_runner.h`) keeps the live
+  client's depth-1 pipeline: a callback collects the block its node
+  submitted in the previous callback and submits this one. That is what the
+  host's `latency_frames` (chain + one IPC block) and the plan's PDC assume,
+  so the file lines up as playback does. It also makes every chain of one
+  callback independent of every other, so all hosts run in parallel between
+  two `process()` calls and the bounce thread waits for all of them once,
+  in `await_all()`. R0's per-level waves and their `hardware_concurrency()`
+  cap are therefore not built: there is no level to wait between, and a cap
+  would only serialise processes the scheduler already shares out.
+- **No wait inside `Session::process()`.** `ChainRunner::run()` is
+  `SONORA_RT` and must not block; the render runner honours that (it writes
+  the region, collects, submits and wakes the host's own clock through
+  `wake_all`, the audited call). The blocking wait (a ~20 us spin, then the
+  futex on `done_word` in 50 ms slices that look at the process, 10 s per
+  block) runs on the bounce thread between calls, so no RTSan scope or
+  check is turned off for it.
+- **Never a block twice.** The no-insert render re-seeks when the reader
+  falls behind; with inserts that would feed a plug-in the same audio twice.
+  The render instead asks the reader for the window at the playhead every
+  half window and waits for it; a miss that still happens aborts.
+- **PDC lead.** The render rolls `compensation_frames` earlier and maps the
+  master's frame `p` to timeline `p - compensation`, so the file's first
+  frame is compensated.
+- **Mode.** `mix.bounce mode=offline` with an insert that runs in real time
+  only becomes a real-time bounce, said as a notice
+  ("bouncing in real time: '<name>' runs in real time only"); without
+  hosting the offline request is refused with its reason, as before.
+- **Seams.** `RenderHost`, `RenderHostFactory` and `RenderTiming`
+  (`render_host.h`) are injected; the real ones spawn hosts through
+  `HostSupervisor` with `SupervisorConfig::render_mode` (SetRenderMode
+  between EngineHello and Load, one sealed clock per host in
+  `WakeMode::Futex`, priority 0, Ready bound 30 s). Tests use in-process
+  hosts on a fake clock.
