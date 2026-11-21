@@ -10,6 +10,8 @@
 #   tools/train.sh fit CONFIG [--device cpu|cuda] [--epochs N]   train, export the .nam, write the report
 #   tools/train.sh parity CONFIG    PyTorch vs the C++ kernel on the committed fixture
 #   tools/train.sh card CONFIG      write brain/models/<id>.md from the report, print the manifest entry
+#   tools/train.sh drumtone ARGS    Tone Match Drum fit (ADR-0325/0326): Shape + Timbre of a kick or snare, progress lines on stdout
+#   tools/train.sh drumtone-base CLASS [--steps N]   identity-distil the base feather net of a class (training/drumtone/base)
 #   tools/train.sh test             pytest of training/tests (CPU, quick)
 #   tools/train.sh status           what is installed and which device training would use
 #
@@ -90,6 +92,16 @@ run_module() {
   (cd "$TRAIN" && NEURAL_RENDER="$render" "$py" -m "$mod" "$@")
 }
 
+# The drum trainer runs without neural-render too (it then judges with its own twin and says so);
+# with it, Timbre is verified through the C++ kernel.
+run_drum_module() {
+  local mod="$1"; shift
+  local py render=""; py="$(venv_python)"
+  if [[ -n "${NEURAL_RENDER:-}" ]]; then render="$NEURAL_RENDER"
+  else render="$(find "$ROOT"/build* "$ROOT"/.micro-build -name neural-render -type f -perm -u+x 2>/dev/null | head -1 || true)"; fi
+  (cd "$TRAIN" && NEURAL_RENDER="$render" "$py" -m "$mod" "$@")
+}
+
 case "${1:-}" in
   setup) cmd_setup ;;
   lock) cmd_lock ;;
@@ -98,6 +110,8 @@ case "${1:-}" in
   fit) shift; run_module sonora_train.fit "$@" ;;
   parity) shift; run_module sonora_train.parity "$@" ;;
   card) shift; run_module sonora_train.card "$@" ;;
+  drumtone) shift; run_drum_module drumtone.cli "$@" ;;
+  drumtone-base) shift; run_drum_module drumtone.base "$@" ;;
   test) shift; run_module pytest -q tests "$@" ;;
-  *) sed -n 3,17p "${BASH_SOURCE[0]}"; exit 2 ;;
+  *) sed -n 3,20p "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
