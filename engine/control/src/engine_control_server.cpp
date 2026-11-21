@@ -11,6 +11,7 @@
 #include <variant>
 #include <vector>
 
+#include "bounce_range.h"
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/audio_device.h"
@@ -574,12 +575,6 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::BounceOptions o;
                           if (!api::parse_bounce_argument(ctx.argument, o, why)) return false;
-                          // Not honoured until the range slice lands, so not
-                          // announced either (ADR-0302): refused as an older engine does.
-                          if (o.preroll != 0) {
-                              why = "mix.bounce: unknown word \"preroll\"";
-                              return false;
-                          }
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;
@@ -605,8 +600,10 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           }
                           const model::Snapshot render = bounce_source_snapshot(now, plan);
                           // ADR-0301: no deliverable with a silent hole in it.
-                          why = missing_source::render_refusal(render, *session_.folder(), o.start,
-                                                               o.end, "bounce");
+                          // The warm-up is played too (ADR-0302), so it counts.
+                          why = missing_source::render_refusal(render, *session_.folder(),
+                                                               bounce_detail::roll_from(o), o.end,
+                                                               "bounce");
                           if (!why.empty()) return false;
                           if (o.each) return start_each_bounce(now, o, plan, why);
                           if (!bounce_check(render, o, why)) return false;

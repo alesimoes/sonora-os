@@ -20,8 +20,21 @@ public:
     // `frames` of headroom before an overrun.
     explicit MasterTap(std::size_t frames) : ring_(frames * 2 + 2) {}
 
+    // Control thread, before the tap is installed: frames of the timeline
+    // before `frame` are not taken (ADR-0302), so a roll that starts with a
+    // warm-up records from `frame` exactly. 0 takes every rolled frame.
+    void start_at(uint64_t frame) { start_at_.store(frame, std::memory_order_release); }
+
     // Audio thread. Only while the transport rolls, so the file starts at
-    // the first rolled frame.
+    // the first rolled frame; `from` is the timeline frame of l[0] and r[0].
+    // The gate is one atomic load and a compare: nothing waits.
+    void push(const float* l, const float* r, uint32_t n, uint64_t from) noexcept SONORA_RT {
+        const uint64_t gate = start_at_.load(std::memory_order_acquire);
+        if (from + n <= gate) return;
+        const uint32_t skip = from < gate ? static_cast<uint32_t>(gate - from) : 0;
+        push(l + skip, r + skip, n - skip);
+    }
+
     void push(const float* l, const float* r, uint32_t n) noexcept SONORA_RT {
         constexpr uint32_t kPiece = 256;
         float buf[2 * kPiece];
@@ -51,6 +64,7 @@ public:
 private:
     RingBuffer<float> ring_;
     std::atomic<uint64_t> lost_{0};
+    std::atomic<uint64_t> start_at_{0};
 };
 
 }  // namespace sonora

@@ -14,7 +14,8 @@
 
 namespace sonora {
 
-using bounce_detail::range_of;
+using bounce_detail::plan_range;
+using bounce_detail::RangePlan;
 using bounce_detail::Sink;
 using bounce_detail::stem_of;
 
@@ -23,6 +24,8 @@ struct RealTimeBounce::Run {
     api::BounceOptions opts;
     uint64_t start = 0;
     uint64_t total = 0;
+    // The warm-up the tap holds back, which the worker sees as no audio.
+    double warmup_seconds = 0.0;
     BounceResult result;
     std::string error;
     bool cancelled = false;
@@ -57,19 +60,25 @@ bool RealTimeBounce::start(const model::Snapshot& snapshot, const std::string& s
         error = "stop the transport before bouncing";
         return false;
     }
-    uint64_t start = 0, end = 0;
-    if (!range_of(snapshot, opts, start, end, error)) return false;
+    RangePlan range;
+    if (!plan_range(snapshot, opts, range, error)) return false;
+    const uint64_t start = range.start;
+    const uint64_t end = range.end;
 
     auto run = std::make_unique<Run>();
     run->opts = opts;
     run->start = start;
     run->total = end - start;
     const uint32_t rate = session_.config().sample_rate;
+    run->warmup_seconds =
+        rate != 0 ? static_cast<double>(start - range.roll_from) / static_cast<double>(rate) : 0.0;
     if (!run->sink.open(session_dir, stem_of(snapshot, opts), rate, opts, start,
                         "Bounce of " + snapshot.settings.name, error)) {
         return false;
     }
-    if (!playback_.locate(start, error) || !playback_.settle(30.0)) {
+    // ADR-0302: the roll starts at the warm-up so plug-ins and automation
+    // are settled at `start`; the tap keeps frames from `start` only.
+    if (!playback_.locate(range.roll_from, error) || !playback_.settle(30.0)) {
         if (error.empty()) error = "the disk did not serve the start of the range in time";
         run->sink.abandon();
         return false;
@@ -77,6 +86,7 @@ bool RealTimeBounce::start(const model::Snapshot& snapshot, const std::string& s
     run->misses_before = session_.playback_misses();
     run_ = std::move(run);
     tap_ = std::make_unique<MasterTap>(static_cast<std::size_t>(rate) * 2);
+    tap_->start_at(start);
     cancel_.store(false);
     finished_.store(false);
     progress_.store(0.0);
@@ -117,7 +127,7 @@ void RealTimeBounce::work() {
             const auto now = std::chrono::steady_clock::now();
             const auto idle = std::chrono::duration<double>(now - last).count();
             const bool stopped = session_.transport().state() == TransportState::Stopped;
-            if ((seen && stopped && idle > 0.3) || (!seen && idle > 10.0)) {
+            if ((seen && stopped && idle > 0.3) || (!seen && idle > 10.0 + r.warmup_seconds)) {
                 // Frames the full ring dropped never arrive, so a roll that
                 // overran it ends here short of the range, not below.
                 fail(tap_->lost_frames() != 0 ? lost_text(tap_->lost_frames())
