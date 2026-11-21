@@ -312,7 +312,7 @@ public:
     Lv2Processor(Lv2World& world, const ChainConfig& config)
         : max_block_(static_cast<int32_t>(config.max_frames)),
           nominal_block_(static_cast<int32_t>(config.block_frames)),
-          rate_f_(static_cast<float>(config.sample_rate)) {
+          rate_f_(static_cast<float>(config.sample_rate)), offline_(config.offline) {
         UridMap& u = world.urids();
         const LV2_URID atom_int = u.map(LV2_ATOM__Int);
         const LV2_URID atom_float = u.map(LV2_ATOM__Float);
@@ -407,7 +407,10 @@ public:
 
         // A plugin asking for the worker, required or optional, gets one
         // queue pair per replica: each instance's schedule handle is its own.
-        if (lilv_plugin_has_feature(p, world.n.worker_schedule)) worker_ = std::make_unique<Lv2Worker>(replicas);
+        if (lilv_plugin_has_feature(p, world.n.worker_schedule)) {
+            worker_ = std::make_unique<Lv2Worker>(replicas);
+            worker_->set_synchronous(offline_);
+        }
         features_.resize(replicas);
         for (uint32_t r = 0; r < replicas; ++r) {
             Features& f = features_[r];
@@ -680,6 +683,9 @@ private:
     // a second producer would break the request ring, so no worker here.
     const LV2_Feature* save_features_[8] = {};
     std::unique_ptr<Lv2Worker> worker_;
+    // Render mode (ADR-0305): LV2 has no offline flag, so only the worker
+    // knows; the plugin cannot tell.
+    bool offline_ = false;
     LV2_URID atom_sequence_, atom_chunk_;
 };
 

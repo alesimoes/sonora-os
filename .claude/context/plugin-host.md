@@ -37,3 +37,6 @@ Local CI context: `sonora-plugins` (host) with engine tests. Agent: plugin-engin
   manifest names. Review the scan output before assuming one plugin appeared.
 - `SONORA_STOCK_OPTIONAL=1` is a PR-only escape, never a way for a missing
   bundle to pass on a real image.
+- Render mode (ADR-0305) needs the host's own futex clock; a timer clock is
+  refused at load. Its LV2 worker waits inside `deliver()` by design, under
+  an RTSan scope: never call `Lv2Worker::set_synchronous` on a live host.

@@ -49,6 +49,11 @@
 //                                                       not. removed() leaves its timer
 //                                                       registered, and a timer after removed()
 //                                                       segfaults: the host must drop it
+//   vst3:534F4E4F52415653543354455354000C  offline      mono; gain 1 when set up AND run with
+//                                                       kOffline, 0.5 otherwise (render mode)
+//   vst3:534F4E4F52415653543354455354000D  no-offline   mono; refuses setupProcessing(kOffline);
+//                                                       gain 1 when run with kRealtime, 0.25
+//                                                       otherwise (the host's retry)
 //
 // SONORA_TEST_VST3_EDITOR=crash makes the editor class segfault in
 // attached(), =hang makes attached() never return.
@@ -87,9 +92,9 @@ namespace {
 
 enum class Kind {
     Crash = 1, StereoOnly = 2, YesMan = 3, Liar = 4, Turncoat = 5, Params = 6, Latency = 7, Once = 8,
-    State = 9, Touch = 10, Editor = 11
+    State = 9, Touch = 10, Editor = 11, Offline = 12, NoOffline = 13
 };
-constexpr int kKinds = 11;
+constexpr int kKinds = 13;
 constexpr ParamID kTouchLevel = 7, kTouchMeter = 9;
 constexpr char kStateMagic[4] = {'S', 'N', 'T', 'S'};
 // More than the 128 one block once carried; the host's ring holds 256.
@@ -120,7 +125,7 @@ public:
     explicit TestEffect(Kind kind) : kind_(kind) {
         const bool stereo = kind != Kind::Crash && kind != Kind::Params && kind != Kind::Latency &&
                             kind != Kind::Once && kind != Kind::State && kind != Kind::Touch &&
-                            kind != Kind::Editor;
+                            kind != Kind::Editor && kind != Kind::Offline && kind != Kind::NoOffline;
         arrangement_ = stereo ? SpeakerArr::kStereo : SpeakerArr::kMono;
     }
 
@@ -208,6 +213,8 @@ public:
         case Kind::State:
         case Kind::Touch:
         case Kind::Editor:
+        case Kind::Offline:
+        case Kind::NoOffline:
             if (ins[0] != outs[0] || SpeakerArr::getChannelCount(ins[0]) > 2) return kResultFalse;
             arrangement_ = ins[0];
             return kResultTrue;
@@ -235,7 +242,11 @@ public:
         }
         return latency_.load(std::memory_order_acquire);
     }
-    tresult PLUGIN_API setupProcessing(ProcessSetup&) override { return kResultOk; }
+    tresult PLUGIN_API setupProcessing(ProcessSetup& setup) override {
+        if (kind_ == Kind::NoOffline && setup.processMode == kOffline) return kResultFalse;
+        setup_mode_ = setup.processMode;
+        return kResultOk;
+    }
     tresult PLUGIN_API setProcessing(TBool) override { return kResultOk; }
     tresult PLUGIN_API process(ProcessData& data) override {
         int32 changed = 0;
@@ -312,7 +323,9 @@ public:
             return kResultOk;
         }
         if (kind_ == Kind::State) blocks_.fetch_add(1, std::memory_order_relaxed);
-        const float gain = kind_ == Kind::Touch ? level_ : 1.f;
+        float gain = kind_ == Kind::Touch ? level_ : 1.f;
+        if (kind_ == Kind::Offline) gain = setup_mode_ == kOffline && data.processMode == kOffline ? 1.f : 0.5f;
+        if (kind_ == Kind::NoOffline) gain = setup_mode_ == kRealtime && data.processMode == kRealtime ? 1.f : 0.25f;
         // The liar writes eight channels into a bus it declared as two.
         const int32 channels = kind_ == Kind::Liar ? 8 : out.numChannels;
         for (int32 c = 0; c < channels; ++c) {
@@ -503,6 +516,7 @@ private:
     int activations_ = 0;  // the once class
     std::atomic<int64> blocks_{0};  // the state class
     int32 program_ = 0;             // the state class: the processor's last program change
+    int32 setup_mode_ = -1;  // the offline classes: what setupProcessing accepted
     float level_ = 1.f;             // the touch class: the processor's
     std::atomic<double> edited_{1.0};  // the touch class: the controller's
 };
@@ -674,7 +688,7 @@ public:
             "Sonora Test Crash",    "Sonora Test Stereo Only", "Sonora Test Yes-Man", "Sonora Test Liar",
             "Sonora Test Turncoat", "Sonora Test Params",      "Sonora Test Latency",
             "Sonora Test Once",     "Sonora Test State",       "Sonora Test Touch",
-            "Sonora Test Editor"};
+            "Sonora Test Editor",   "Sonora Test Offline",     "Sonora Test No Offline"};
 #ifdef SONORA_TEST_VST3_ONLY_KIND
         if (index != 0) return kInvalidArgument;
         index = SONORA_TEST_VST3_ONLY_KIND - 1;

@@ -1,7 +1,10 @@
 # ADR-0305: Offline bounce drives plug-in hosts in render mode
 
-- Status: Accepted (contract). The host slice (S2), the engine's render
-  runner and loop (S3) and the interface (S4) amend the Status when they land.
+- Status: Accepted (contract). Host slice (S2) implemented in
+  `plugins/host` (`src/render_setup.*`, `src/vst3_offline.*`, the LV2
+  worker's synchronous mode; tests `plugin_host_render_mode_*`). The
+  engine's render runner and loop (S3) and the interface (S4) amend the
+  Status when they land.
 - Date: 2026-11-20
 - Plan: `planning/plans/engine.offline_bounce_with_inserts.md`
 - Measurement: `brain/research/2026-11-20-offline-bounce-speed.md` (R0)

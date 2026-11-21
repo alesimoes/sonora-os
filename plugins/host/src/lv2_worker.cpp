@@ -7,6 +7,15 @@
 #include <chrono>
 #include <cstring>
 
+#if defined(__has_feature)
+#if __has_feature(realtime_sanitizer)
+#define SONORA_WORKER_RTSAN_SCOPE 1
+// Declared noexcept here for the reason common/platform/src/posix/wake.cpp gives.
+extern "C" void __rtsan_disable() noexcept;
+extern "C" void __rtsan_enable() noexcept;
+#endif
+#endif
+
 namespace sonora::plugin_host {
 
 namespace {
@@ -155,11 +164,33 @@ LV2_Worker_Status Lv2Worker::respond(LV2_Worker_Respond_Handle h, uint32_t size,
 void Lv2Worker::deliver(uint32_t i) noexcept SONORA_RT {
     Queue& q = *queues_[i];
     if (!q.iface) return;
+    if (sync_) await_work(q);
     const uint32_t until = q.responses.mark();
     uint32_t size = 0;
     while (q.responses.pop(until, run_scratch_.data(), size))
         q.iface->work_response(q.handle, size, run_scratch_.data());
     if (q.iface->end_run) q.iface->end_run(q.handle);
+}
+
+// Only this thread pushes requests, so what it pushed is all there is to
+// wait for; a request the ring refused was never pushed and is not waited on.
+void Lv2Worker::await_work(Queue& q) noexcept {
+#ifdef SONORA_WORKER_RTSAN_SCOPE
+    // Render mode is not real time by contract (ADR-0305): this wait is the
+    // point of it, so RTSan is told so here, and only here; the live path
+    // never reaches this function.
+    __rtsan_disable();
+#endif
+    const uint32_t until = q.requests.mark();
+    for (;;) {
+        const uint32_t seen = served_.load(std::memory_order_acquire);
+        if (q.worked.load(std::memory_order_acquire) == until || exited_.load(std::memory_order_acquire) != 0)
+            break;
+        wait_for_change(served_, seen, kWorkerIdleNs);
+    }
+#ifdef SONORA_WORKER_RTSAN_SCOPE
+    __rtsan_enable();
+#endif
 }
 
 void Lv2Worker::loop() {
@@ -173,8 +204,12 @@ void Lv2Worker::loop() {
             uint32_t size = 0;
             while (!stop_.load(std::memory_order_acquire) &&
                    q->requests.pop(until, work_scratch_.data(), size)) {
-                const std::lock_guard<std::timed_mutex> g(lock_);
-                q->iface->work(q->handle, &Lv2Worker::respond, q.get(), size, work_scratch_.data());
+                {
+                    const std::lock_guard<std::timed_mutex> g(lock_);
+                    q->iface->work(q->handle, &Lv2Worker::respond, q.get(), size, work_scratch_.data());
+                }
+                q->worked.store(q->requests.consumed(), std::memory_order_release);
+                signal(served_);
             }
         }
         if (stop_.load(std::memory_order_acquire)) break;

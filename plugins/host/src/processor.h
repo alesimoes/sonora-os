@@ -97,6 +97,10 @@ struct ChainConfig {
     // telemetry.h), or null: the engine mapped none, or this is a probe or a
     // scan. A native plugin's library is handed it after instantiation.
     void* telemetry = nullptr;
+    // Render mode (ADR-0305): the offline bounce's own host, waited on block
+    // by block. VST3 is set up with kOffline; an LV2 worker answers within
+    // the run that asked. Known before Load, so nothing is set up twice.
+    bool offline = false;
 };
 
 struct ChainError {
