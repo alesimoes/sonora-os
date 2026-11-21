@@ -49,7 +49,6 @@ void EngineControlServer::greet(ClientId id) {
     }
     hello.capabilities.push_back(api::kCapabilityBounce);
     hello.capabilities.push_back(api::kCapabilityBounceRange);
-    hello.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
     hello.capabilities.push_back(api::kCapabilityRender);
     hello.capabilities.push_back(api::kCapabilityRenderInsert);
     hello.capabilities.push_back(api::kCapabilityStems);
@@ -65,6 +64,10 @@ void EngineControlServer::greet(ClientId id) {
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
     if (mix_assist_) hello.capabilities.push_back(api::kCapabilityMixAssist);
+    // ADR-0305: claimed only when an offline bounce can spawn render hosts
+    // (offline_inserts_env()'s condition); without hosting the bounce check
+    // refuses inserts, and a client must not offer them.
+    if (hosting_ && hosting_->ok() && scanner_) hello.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);

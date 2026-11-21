@@ -373,8 +373,7 @@ void same_commands_as_the_fake() {
     // An interface sends its selection as play's range only to an engine
     // announcing it (ADR-0007 §6); the fake announces what the engine does.
     std::vector<std::string> real_caps = {api::kCapabilityPlayRange, api::kCapabilityBounce,
-                                          api::kCapabilityBounceRange, api::kCapabilityBounceOfflineInserts,
-                                          api::kCapabilityRender, api::kCapabilityRenderInsert,
+                                          api::kCapabilityBounceRange, api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
                                           api::kCapabilityBounceDropouts,
