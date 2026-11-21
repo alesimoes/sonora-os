@@ -40,6 +40,7 @@ add_library(sonora_control STATIC
   src/plugin_scanner_wine.cpp
   src/plugin_scan_files.cpp
   src/descriptor_hints.cpp
+  src/descriptor_layout.cpp
   src/plugin_catalog_cache.cpp
   src/plugin_block_list.cpp
   src/factory_preset_reader.cpp
@@ -404,6 +405,10 @@ if(UNIX)
   add_executable(test_descriptor_hints tests/test_descriptor_hints.cpp)
   target_link_libraries(test_descriptor_hints PRIVATE sonora_control)
   add_test(NAME descriptor_hints COMMAND test_descriptor_hints)
+  # The banded panel layout hint (ADR-0308): parsed, or dropped alone.
+  add_executable(test_descriptor_layout tests/test_descriptor_layout.cpp)
+  target_link_libraries(test_descriptor_layout PRIVATE sonora_control sonora_api_fake)
+  add_test(NAME descriptor_layout COMMAND test_descriptor_layout)
   add_executable(test_plugin_catalog tests/test_plugin_catalog.cpp)
   target_link_libraries(test_plugin_catalog PRIVATE sonora_control sonora_backend_fake Threads::Threads)
   add_dependencies(test_plugin_catalog fake_plugin_host)

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 
+#include "descriptor_layout.h"
 #include "sonora/api/wire.h"
 #include "sonora/json/json.h"
 #include "sonora/plugin_scanner.h"
@@ -135,6 +136,9 @@ bool apply_descriptor_hints(api::PluginInfo& info, const std::string& text) {
         q.widget = h.widget;
         q.curve_source = std::move(h.curve_source);
     }
+    // Last, so it is checked against the meters and curves just applied.
+    info.layout = parse_layout_hint(root.find("layout"));
+    if (!api::band_layout_problem(info).empty()) info.layout = api::PluginBandLayout{};
     return true;
 }
 

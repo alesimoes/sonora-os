@@ -368,6 +368,19 @@ bool encode(const PluginCatalog& m, std::string& out, std::string& error) {
             w.f32(t.y_min);
             w.f32(t.y_max);
         }
+        const PluginBandLayout& l = p.layout;
+        w.u32(l.kind);
+        w.str(l.count_param);
+        w.u32(l.count_base);
+        w.list(l.crossovers);
+        w.list(l.prefixes);
+        w.list(l.gr_meters);
+        w.u32(static_cast<uint32_t>(l.names.size()));
+        for (const PluginBandNames& n : l.names) {
+            w.u32(n.count);
+            w.list(n.names);
+        }
+        w.str(l.curve);
     }
     return true;
 }
@@ -656,6 +669,19 @@ bool decode(std::string_view bytes, PluginCatalog& out, std::string& error) {
                               q.curve_source + ", which the plugin does not publish");
             }
         }
+        PluginBandLayout& l = p.layout;
+        uint32_t named = 0;
+        if (!r.u32(l.kind) || !r.str(l.count_param, kMaxParamKeyBytes) || !r.u32(l.count_base) ||
+            !r.list(l.crossovers, kMaxLayoutBands) || !r.list(l.prefixes, kMaxLayoutBands) ||
+            !r.list(l.gr_meters, kMaxLayoutBands) ||
+            !r.count(named, kMaxLayoutBands, "band names")) {
+            return false;
+        }
+        l.names.resize(named);
+        for (PluginBandNames& n : l.names)
+            if (!r.u32(n.count) || !r.list(n.names, kMaxLayoutBands)) return false;
+        if (!r.str(l.curve, kMaxParamKeyBytes)) return false;
+        if (std::string why = band_layout_problem(p); !why.empty()) return r.fail(why);
         m.plugins.push_back(std::move(p));
     }
     if (!r.done()) return false;
