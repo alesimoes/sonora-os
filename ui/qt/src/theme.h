@@ -55,6 +55,9 @@ constexpr uint32_t kToneClose = 0xfff0b64a;
 constexpr uint32_t kToneBeyond = 0xffff7a7a;
 constexpr uint32_t kPlayhead = 0xfff5f7fa;
 constexpr uint32_t kBypass = 0xff9d7cf0;     // a bypassed insert
+// Mix Assistant: the Claude source badge's fill, accent at 25 % over panel (the
+// accent itself means selection and focus); text on it is kText, 8.6:1.
+constexpr uint32_t kAssistantClaudeFill = 0xff234646;
 // Track kind badges (KindBadge.qml); apart from the meaning colours above.
 constexpr uint32_t kKindAudio = 0xff6fa8dc;
 constexpr uint32_t kKindAux = 0xffc58ae0;

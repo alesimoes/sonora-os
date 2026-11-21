@@ -290,6 +290,21 @@ Rectangle {
             mover: interfacesLoader
         }
     }
+    // --- the Mix Assistant (Setup > Mix Assistant…): native steps, optional Claude ---
+    Loader {
+        id: assistantLoader
+        objectName: "assistantLoader"
+        x: root.width - width - Theme.space6
+        y: body.y + Theme.space6
+        z: 8
+        active: typeof mixAssistant !== "undefined"
+        sourceComponent: MixAssistantWindow {
+            objectName: "mixAssistantWindow"
+            assistant: mixAssistant
+            shell: root.shell
+            mover: assistantLoader
+        }
+    }
     // The missing-interface dialog and the lost-interface banners.
     Loader {
         objectName: "interfacesNoticesLoader"
@@ -2002,111 +2017,15 @@ Rectangle {
         }
     }
 
-    // --- the Setup menu ----------------------------------------------------------
-    MouseArea {
-        anchors.fill: parent
-        visible: setupMenu.visible
-        z: 9
-        onClicked: setupMenu.visible = false
-    }
-    Rectangle {
+    // --- the Setup menu: SetupMenu.qml ---------------------------------------------
+    SetupMenu {
         id: setupMenu
-        objectName: "setupMenu"
-        visible: false
-        z: 10
-        function show(px, py) {
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = py + Theme.space1
-            visible = true
-        }
-        width: 220
-        height: setupColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        Column {
-            id: setupColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            SButton {
-                objectName: "setupLatency"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Latency…"
-                onClicked: {
-                    setupMenu.visible = false
-                    root.shell.invoke("window.latency", -1)
-                }
-            }
-            SButton {
-                objectName: "setupSync"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Sync…"
-                visible: syncLoader.active
-                onClicked: {
-                    setupMenu.visible = false
-                    syncLoader.item.sync.toggleOpen()
-                }
-            }
-            SButton {
-                objectName: "setupInterfaces"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Interfaces…"
-                visible: interfacesLoader.active
-                onClicked: {
-                    setupMenu.visible = false
-                    interfacesLoader.item.ifaces.toggleOpen()
-                }
-            }
-            SButton {
-                objectName: "setupPreferences"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Preferences…"
-                onClicked: {
-                    setupMenu.visible = false
-                    root.shell.invoke("window.preferences", -1)
-                }
-            }
-            SButton {
-                objectName: "setupWindowConfigs"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Window Configurations…"
-                onClicked: {
-                    setupMenu.visible = false
-                    root.shell.invoke("window.configurations", -1)
-                }
-            }
-            SButton {
-                objectName: "setupIo"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "I/O Setup…"
-                available: root.io !== null
-                onClicked: {
-                    setupMenu.visible = false
-                    if (root.io !== null) root.io.open = true
-                    else root.shell.say("I/O Setup is not wired in this window")
-                }
-            }
-        }
+        anchors.fill: parent
+        shell: root.shell
+        io: root.io
+        syncLoader: syncLoader
+        interfacesLoader: interfacesLoader
+        assistantLoader: assistantLoader
     }
 
     // --- Repeat: the number of copies ------------------------------------------

@@ -51,6 +51,7 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor alarmSurface READ alarmSurface CONSTANT)
     Q_PROPERTY(QColor playhead READ playhead CONSTANT)
     Q_PROPERTY(QColor bypass READ bypass CONSTANT)
+    Q_PROPERTY(QColor assistantClaudeFill READ assistantClaudeFill CONSTANT)
     Q_PROPERTY(QColor graphWell READ graphWell CONSTANT)
     Q_PROPERTY(QColor graphBorder READ graphBorder CONSTANT)
     Q_PROPERTY(QColor graphGridMinor READ graphGridMinor CONSTANT)
@@ -145,6 +146,7 @@ public:
     QColor alarmSurface() const { return QColor::fromRgba(theme::kAlarmSurface); }
     QColor playhead() const { return QColor::fromRgba(theme::kPlayhead); }
     QColor bypass() const { return QColor::fromRgba(theme::kBypass); }
+    QColor assistantClaudeFill() const { return QColor::fromRgba(theme::kAssistantClaudeFill); }
     QColor graphWell() const { return QColor::fromRgba(theme::kGraphWell); }
     QColor graphBorder() const { return QColor::fromRgba(theme::kGraphBorder); }
     QColor graphGridMinor() const { return QColor::fromRgba(theme::kGraphGridMinor); }

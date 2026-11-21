@@ -1,0 +1,76 @@
+# The Mix Assistant, its Claude runner and Settings > Assistant (ADR-0307, the
+# interface half of claude.assistant): the runner on a worker thread over
+# sonora_assistant_core, the window's model, the settings page's, and their
+# QML; hooked in here so the shared lists stay untouched. Included at the end
+# of CMakeLists.txt, after sonora_ui_qml exists.
+#
+# Sockets and OpenSSL stay inside assistant/src/net: this library only links
+# the transport and names its factory, so no socket or TLS header is included
+# here (ADR-0155 section 6; tools/check-deps.sh).
+if(NOT TARGET sonora_assistant_core)
+  # The portable UI build (ADR-0071) never reaches the root's assistant hook.
+  add_subdirectory(${CMAKE_SOURCE_DIR}/assistant ${CMAKE_BINARY_DIR}/assistant)
+endif()
+
+set(SONORA_UI_ASSISTANT_QML
+  qml/MixAssistantWindow.qml qml/AssistantStepCard.qml qml/AssistantPage.qml)
+sonora_ui_library(sonora_ui_assistant QT SOURCES
+  assistant/assistant_prefs.h assistant/assistant_prefs_qt.h assistant/assistant_prefs_qt.cpp
+  assistant/claude_job.h assistant/claude_job.cpp
+  assistant/assistant_runner.h assistant/assistant_runner.cpp
+  assistant/features_source.h assistant/features_source.cpp
+  assistant/assistant_hookup.h assistant/assistant_hookup.cpp
+  mix_assistant/step_diff.h mix_assistant/step_diff.cpp
+  mix_assistant/mix_assistant_model.h mix_assistant/mix_assistant_model.cpp
+  settings/assistant_page.h settings/assistant_page.cpp
+  ${SONORA_UI_ASSISTANT_QML})
+set_source_files_properties(${SONORA_UI_ASSISTANT_QML} PROPERTIES HEADER_FILE_ONLY ON)
+target_include_directories(sonora_ui_assistant PUBLIC assistant mix_assistant settings)
+target_link_libraries(sonora_ui_assistant PUBLIC
+  sonora_ui_core sonora_ui_session sonora_ui_shell sonora_assistant_core sonora_api sonora_model)
+if(TARGET sonora_assistant_net)
+  # The key file and the one network transport, where the platform has them.
+  target_compile_definitions(sonora_ui_assistant PRIVATE SONORA_UI_ASSISTANT_NET)
+  target_link_libraries(sonora_ui_assistant PUBLIC sonora_assistant_net)
+endif()
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_assistant)
+qt_add_resources(sonora_ui_qml sonora_qml_assistant PREFIX /sonora FILES ${SONORA_UI_ASSISTANT_QML})
+
+# The Claude job and the runner against a FakeTransport: switch off builds no
+# transport and reads no key; no key is a line, not a call; a scripted reply
+# is steps in the engine's member shape; a refused reply keeps its reason; a
+# timeout is an API error; the key reaches the transport and nothing else; a
+# cancelled answer is dropped. No test touches the network.
+add_executable(test_ui_assistant_runner tests/test_assistant_runner.cpp)
+target_link_libraries(test_ui_assistant_runner PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_assistant_runner COMMAND test_ui_assistant_runner)
+set_tests_properties(ui_assistant_runner PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The diff rows and the readable body.
+add_executable(test_ui_assistant_diff tests/test_assistant_diff.cpp)
+target_link_libraries(test_ui_assistant_diff PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_assistant_diff COMMAND test_ui_assistant_diff)
+set_tests_properties(ui_assistant_diff PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Settings > Assistant: off by default, the key masked, Replace and Remove, the
+# model name, "What is sent"; and the page loads.
+add_executable(test_ui_assistant_page tests/test_assistant_page.cpp)
+target_link_libraries(test_ui_assistant_page PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_assistant_page COMMAND test_ui_assistant_page)
+set_tests_properties(ui_assistant_page PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The window's model against the fake engine and a FakeTransport, state by
+# state; and the window loads.
+add_executable(test_ui_mix_assistant tests/test_mix_assistant.cpp)
+target_link_libraries(test_ui_mix_assistant PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_assistant COMMAND test_ui_mix_assistant)
+set_tests_properties(ui_mix_assistant PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The real QML over the fake engine: Setup > Mix Assistant, Suggest, Apply, and
+# the Assistant tab of Preferences with its switch, masked key and the sheet.
+add_executable(test_ui_assistant_views tests/test_assistant_views.cpp)
+target_link_libraries(test_ui_assistant_views PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_assistant_views PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_assistant_views COMMAND test_ui_assistant_views)
+set_tests_properties(ui_assistant_views PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
