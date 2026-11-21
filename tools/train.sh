@@ -12,6 +12,8 @@
 #   tools/train.sh card CONFIG      write brain/models/<id>.md from the report, print the manifest entry
 #   tools/train.sh drumtone ARGS    Tone Match Drum fit (ADR-0325/0326): Shape + Timbre of a kick or snare, progress lines on stdout
 #   tools/train.sh drumtone-base CLASS [--steps N]   identity-distil the base feather net of a class (training/drumtone/base)
+#   tools/train.sh tonematch ARGS   Tone Match fit (ADR-0323/0324): capture, isolated stem or mix; `--job FILE` is the analyze command's form
+#   tools/train.sh library ACTION   the base-model library of Tone Match: build | check
 #   tools/train.sh test             pytest of training/tests (CPU, quick)
 #   tools/train.sh status           what is installed and which device training would use
 #
@@ -110,8 +112,10 @@ case "${1:-}" in
   fit) shift; run_module sonora_train.fit "$@" ;;
   parity) shift; run_module sonora_train.parity "$@" ;;
   card) shift; run_module sonora_train.card "$@" ;;
+  tonematch) shift; CUDA_VISIBLE_DEVICES="" run_module tonematch.cli "$@" ;;
+  library) shift; CUDA_VISIBLE_DEVICES="" run_module tonematch.library "$@" ;;
   drumtone) shift; run_drum_module drumtone.cli "$@" ;;
   drumtone-base) shift; run_drum_module drumtone.base "$@" ;;
   test) shift; run_module pytest -q tests "$@" ;;
-  *) sed -n 3,20p "${BASH_SOURCE[0]}"; exit 2 ;;
+  *) sed -n 3,22p "${BASH_SOURCE[0]}"; exit 2 ;;
 esac
