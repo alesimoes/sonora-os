@@ -29,6 +29,7 @@ namespace sonora::ui_master::test {
 using namespace sonora::ui_master;
 using namespace sonora::ui_master::testing;
 namespace analyze = sonora::analyze;
+namespace ui_tone_match = sonora::ui_tone_match;
 
 // A model with a 90 s mix chosen and a run in progress or done.
 inline MasterModel ready_model(bool ab_preview = false, bool mix_balance = false) {
