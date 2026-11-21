@@ -137,6 +137,36 @@ int test_bass_into_short_room() {
     return 0;
 }
 
+// The kind is fail-safe: left at its default it refuses the kick with no
+// style source, takes the style's kind with one, and must agree with it.
+int test_kind_is_fail_safe() {
+    const mix_space_fake::TableStyleSource src;
+    SpaceReturn big;
+    big.bus_name = "Drum Big Space";
+    big.style_id = "wide_hall";
+    big.low_cut_hz = 250.0;
+    big.bus_gain_db = -6.0;
+    big.sends = {send(20, "Kick In", Role::Drums, SubRole::Kick, -14.0)};
+    SpaceProposal p;
+    p.returns = {big};
+    CHECK(has_rule(validate_space(p, SpaceLimits{}, nullptr), SpaceRule::LowEndToReverb));
+    CHECK(has_rule(validate_space(p, SpaceLimits{}, &src), SpaceRule::LowEndToReverb));
+    p.returns[0].kind = SpaceKind::Other;
+    const auto mismatch = validate_space(p, SpaceLimits{}, &src);
+    CHECK(has_rule(mismatch, SpaceRule::KindMismatch));
+    p.returns[0].style_id = "warm_plate";
+    CHECK(has_rule(validate_space(p, SpaceLimits{}, &src), SpaceRule::KindMismatch));
+    // A Tight Room left Unset takes Other from its style and accepts the bass.
+    SpaceReturn room = big;
+    room.bus_name = "Bass Room";
+    room.style_id = "tight_room";
+    room.kind = SpaceKind::Unset;
+    room.sends = {send(30, "Bass DI", Role::Bass, SubRole::None, -20.0)};
+    p.returns = {room};
+    CHECK(validate_space(p, SpaceLimits{}, &src).empty());
+    return 0;
+}
+
 int test_non_finite_rejected() {
     SpaceProposal p;
     p.returns = {guitar_space(std::numeric_limits<double>::quiet_NaN())};
@@ -157,6 +187,7 @@ int main() {
     if (test_over_wet_rejected() != 0) return 1;
     if (test_low_end_and_ranges_rejected() != 0) return 1;
     if (test_bass_into_short_room() != 0) return 1;
+    if (test_kind_is_fail_safe() != 0) return 1;
     if (test_non_finite_rejected() != 0) return 1;
     std::printf("test_mix_space_contract OK (contract v%d)\n", kMixSpaceContractVersion);
     return 0;

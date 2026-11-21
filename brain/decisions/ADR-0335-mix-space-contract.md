@@ -25,9 +25,13 @@ Big Space, Vocal Double, per-piece parallel) is built on one small header,
   sum <= -8 dB, return low cut >= 150 Hz, >= 250 Hz when bass or kick feeds
   it, bus gain in [-12, 0] dB) and `validate_space(proposal, limits,
   styles)` returning every `SpaceViolation`, including bass/kick sends to a
-  Plate or Big Space return (`SpaceReturn::kind`; bass is kept dry or short,
-  so a short room may take it above the 250 Hz floor), unknown style ids and
-  non-finite values.
+  Plate or Big Space return (`SpaceKind`; bass is kept dry or short, so a
+  return of kind Other, a short room, may take it above the 250 Hz floor),
+  a return whose kind disagrees with its style's (`KindMismatch`), unknown
+  style ids and non-finite values. The kind is fail-safe: a return left
+  `Unset` takes its style's kind (each `SpaceStyle` carries one: Tight Room
+  and Slap and Echo Other, Warm Plate Plate, Wide Hall and Dark Chamber Big
+  Space), and with no style known it refuses bass and kick.
 
 ## Decisions
 

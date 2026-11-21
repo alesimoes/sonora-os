@@ -59,6 +59,13 @@ bool sub_role_keeps_dry(Role role, SubRole sub);
 
 // --- styles ----------------------------------------------------------------------
 
+// Which recipe a return is. Plate and BigSpace refuse bass and kick sends;
+// Other (short rooms, echoes, parallel) accepts them above the low-end floor.
+// Unset is the fail-safe default: a return whose kind nobody set takes its
+// style's kind, and with no style known it refuses low-end sends too.
+enum class SpaceKind { Unset, Other, Plate, BigSpace };
+const char* space_kind_name(SpaceKind kind);
+
 // One preset of the space library, in our own names ("Tight Room",
 // "Warm Plate", "Wide Hall", "Dark Chamber", "Slap and Echo"). Values are
 // physical units; the planner maps them onto Sonora Reverb's parameters.
@@ -73,6 +80,7 @@ struct SpaceStyle {
     double width = 1.0;        // [0, 1], 1 = full stereo
     double wet_db = -18.0;     // default send level under the dry source
     bool gated = false;        // a Sonora Gate after the reverb (Tight Room)
+    SpaceKind kind = SpaceKind::Unset;   // a library style always sets it
 };
 
 // Where styles come from: the preset library in PR C, a table in tests.
@@ -95,16 +103,12 @@ struct SpaceSend {
     double level_db = -200.0;   // send level relative to the dry source
 };
 
-// Which recipe a return is. Plate and BigSpace refuse bass and kick sends;
-// Other (short rooms, echoes, parallel) accepts them above the low-end floor.
-enum class SpaceKind { Other, Plate, BigSpace };
-
 // One ambience return: the aux bus, its style, its reverb's settings after
 // any reference or Claude adjustment, and every send into it.
 struct SpaceReturn {
     std::string bus_name;       // "Guitar Space", "Drum Plate", ...
     std::string style_id;
-    SpaceKind kind = SpaceKind::Other;
+    SpaceKind kind = SpaceKind::Unset;   // Unset: the style's kind
     double decay_s = 0.0;
     double predelay_ms = 0.0;
     double width = 1.0;
@@ -136,6 +140,7 @@ enum class SpaceRule {
     BusGainOutOfRange,
     LowEndToReverb,
     UnknownStyle,
+    KindMismatch,   // the return's kind is not its style's kind
     NonFinite,
 };
 const char* space_rule_name(SpaceRule rule);
@@ -149,7 +154,8 @@ struct SpaceViolation {
 
 // The space report: every rule a proposal breaks, in return order, then the
 // per-source sums. Empty = the proposal may become plan steps. `styles` may
-// be null; then style ids are not checked.
+// be null; then style ids and kinds are not checked, and a return left
+// Unset refuses bass and kick as a Plate or BigSpace would.
 std::vector<SpaceViolation> validate_space(const SpaceProposal& proposal,
                                            const SpaceLimits& limits,
                                            const SpaceStyleSource* styles);

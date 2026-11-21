@@ -61,8 +61,18 @@ void check_return(const SpaceReturn& r, const SpaceLimits& lim, const SpaceStyle
         !std::isfinite(r.low_cut_hz) || !std::isfinite(r.bus_gain_db))
         add(SpaceRule::NonFinite, "", "a setting is not a finite number");
     SpaceStyle style;
-    if (styles && !styles->find(r.style_id, style))
+    SpaceKind kind = r.kind;
+    if (styles && !styles->find(r.style_id, style)) {
         add(SpaceRule::UnknownStyle, "", "style \"" + r.style_id + "\" is not in the library");
+    } else if (styles) {
+        if (kind == SpaceKind::Unset) kind = style.kind;
+        else if (style.kind != SpaceKind::Unset && style.kind != kind)
+            add(SpaceRule::KindMismatch, "",
+                std::string("kind ") + space_kind_name(kind) + " but style \"" + r.style_id +
+                    "\" is " + space_kind_name(style.kind));
+    }
+    // Fail safe: only a return known to be Other takes the low end.
+    const bool refuses_low_end = kind != SpaceKind::Other;
     if (!(r.bus_gain_db >= lim.min_bus_gain_db && r.bus_gain_db <= lim.max_bus_gain_db))
         add(SpaceRule::BusGainOutOfRange, "",
             fmt("bus gain %.1f dB outside [%.1f, ", r.bus_gain_db, lim.min_bus_gain_db) +
@@ -71,9 +81,9 @@ void check_return(const SpaceReturn& r, const SpaceLimits& lim, const SpaceStyle
     for (const auto& s : r.sends) {
         if (is_low_end(s)) {
             low_end_fed = true;
-            if (r.kind == SpaceKind::Plate || r.kind == SpaceKind::BigSpace)
+            if (refuses_low_end)
                 add(SpaceRule::LowEndToReverb, s.track_name,
-                    s.track_name + " (bass or kick) never feeds a plate or a big space");
+                    s.track_name + " (bass or kick) never feeds a plate, a big space or a return of unknown kind");
         }
         if (!std::isfinite(s.level_db))
             add(SpaceRule::NonFinite, s.track_name, s.track_name + " send is not a finite number");
@@ -125,6 +135,16 @@ bool sub_role_keeps_dry(Role role, SubRole sub) {
     return role == Role::Bass || sub == SubRole::Kick;
 }
 
+const char* space_kind_name(SpaceKind kind) {
+    switch (kind) {
+    case SpaceKind::Unset: return "unset";
+    case SpaceKind::Other: return "other";
+    case SpaceKind::Plate: return "plate";
+    case SpaceKind::BigSpace: return "big space";
+    }
+    return "unset";
+}
+
 const char* space_rule_name(SpaceRule rule) {
     switch (rule) {
     case SpaceRule::SendTooWet: return "send_too_wet";
@@ -133,6 +153,7 @@ const char* space_rule_name(SpaceRule rule) {
     case SpaceRule::BusGainOutOfRange: return "bus_gain_out_of_range";
     case SpaceRule::LowEndToReverb: return "low_end_to_reverb";
     case SpaceRule::UnknownStyle: return "unknown_style";
+    case SpaceRule::KindMismatch: return "kind_mismatch";
     case SpaceRule::NonFinite: return "non_finite";
     }
     return "unknown";
