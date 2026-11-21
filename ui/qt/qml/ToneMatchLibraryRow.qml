@@ -36,10 +36,11 @@ Rectangle {
 
     Row {  // the row's content
         visible: !row.confirming
-        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+        anchors { fill: parent; leftMargin: Theme.space1; rightMargin: Theme.space1 }
         spacing: Theme.space2
         Rectangle {
-            width: 176
+            // The preset row's longer button takes the difference from the name.
+            width: row.isSession ? 176 : 112
             height: 24
             anchors.verticalCenter: parent.verticalCenter
             radius: Theme.radiusSmall
@@ -103,7 +104,6 @@ Rectangle {
                 font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.Bold }
             }
         }
-        Item { width: 1; height: 1 }
         SButton {
             objectName: "toneLibraryOpen_" + row.kind + "_" + row.tone.sha256.substring(0, 8)
             anchors.verticalCenter: parent.verticalCenter

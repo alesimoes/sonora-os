@@ -39,7 +39,7 @@ Column {
             badge: tone.v.badge
         }
         Rectangle {  // NC model: the tag, with its tooltip
-            id: nc
+            id: ncTag
             objectName: "toneNcTag"
             visible: tone.v.ncTag
             anchors { left: nameText.right; verticalCenter: parent.verticalCenter; leftMargin: 128 + 2 * Theme.space2 }

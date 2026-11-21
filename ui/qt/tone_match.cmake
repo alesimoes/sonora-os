@@ -28,10 +28,12 @@ set_tests_properties(ui_tone_match PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
                      FAIL_REGULAR_EXPRESSION "Binding loop")
 
 # The neural flow on the same rig: a scripted trainer and real session
-# folders, from a reference to Apply as one undo step, Cancel, the library and
-# the window's tabs.
-add_executable(test_ui_tone_match_neural tests/test_tone_match_neural.cpp)
-target_link_libraries(test_ui_tone_match_neural PRIVATE sonora_ui_qt)
-add_test(NAME ui_tone_match_neural COMMAND test_ui_tone_match_neural)
-set_tests_properties(ui_tone_match_neural PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-                     FAIL_REGULAR_EXPRESSION "Binding loop")
+# folders: a reference to Apply as one undo step, Cancel and the refusals
+# (neural), the library and the window's tabs (neural_library).
+foreach(_t neural neural_library)
+  add_executable(test_ui_tone_match_${_t} tests/test_tone_match_${_t}.cpp)
+  target_link_libraries(test_ui_tone_match_${_t} PRIVATE sonora_ui_qt)
+  add_test(NAME ui_tone_match_${_t} COMMAND test_ui_tone_match_${_t})
+  set_tests_properties(ui_tone_match_${_t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                       FAIL_REGULAR_EXPRESSION "Binding loop")
+endforeach()
