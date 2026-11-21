@@ -18,6 +18,7 @@
 #include <unistd.h>
 
 #include "model_test.h"
+#include "sonora/model/session_file.h"
 #include "sonora/sha256.h"
 #include "sonora/session_files/session_folder.h"
 #include "sonora/session_files/tonematch_assets.h"
