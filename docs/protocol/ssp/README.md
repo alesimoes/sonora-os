@@ -6,7 +6,7 @@ repository's licence. Decisions: ADR-0337 (protocol), ADR-0338 (safety), ADR-034
 coverage and policy profiles).
 
 For the server's launch, tool names, refusal words and acceptance checks see
-[mcp-server.md](mcp-server.md). For the owner's view, see
+[mcp-server.md](mcp-server.md); to connect Claude or katana see [clients.md](clients.md). For the owner's view, see
 [docs/user/mix-agent.md](../../user/mix-agent.md).
 
 ## Transport

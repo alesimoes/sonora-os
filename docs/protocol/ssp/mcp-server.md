@@ -8,7 +8,8 @@ Developer reference for `sonora-agent-tools`, the MCP server that carries
 `ssp/1`. The protocol overview is in [README.md](README.md); the user view is in
 [docs/user/mix-agent.md](../../user/mix-agent.md). Decisions: ADR-0332 (the
 local `claude -p`), ADR-0337 (protocol), ADR-0338 (safety), ADR-0341 (full
-coverage, profiles).
+coverage, profiles). Connecting Claude or katana, the smoke test and
+troubleshooting: [clients.md](clients.md).
 
 ## Status on main
 
