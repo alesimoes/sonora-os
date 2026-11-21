@@ -6,10 +6,11 @@
 // setting and report what they cost; a saved session keeps the setting it
 // was saved with.
 //
-// Two processors cannot be zero, and the test says so instead of skipping
-// them: the tuner (a pitch shifter's grain reach is its latency) and the amp
+// Three processors cannot be zero, and the test says so instead of skipping
+// them: the tuner (a pitch shifter's grain reach is its latency), the amp
 // (a capture at another rate than the session's goes through a resampler;
-// with nothing loaded at 48 kHz it is zero).
+// with nothing loaded at 48 kHz it is zero) and Tonal Trim (a linear-phase
+// FIR: half its length plus the hop of its fixed grid, ADR-0333).
 //
 // The measured-equals-reported check is the harness's (measure::check_latency),
 // run here on the default of every zero-latency processor, so "0" is what the
@@ -43,6 +44,7 @@
 #include "sonora/native/saturator.h"
 #include "sonora/native/state.h"
 #include "sonora/native/tape.h"
+#include "sonora/native/tonaltrim.h"
 #include "sonora/native/transformer.h"
 #include "sonora/native/transient.h"
 #include "sonora/native/tremolo.h"
@@ -215,7 +217,7 @@ void report_off_aliasing() {
     }
 }
 
-// The two that cannot be zero: reported, and marked here.
+// The three that cannot be zero: reported, and marked here.
 void inherent_latency() {
     for (double fs : kRates) {
         auto t = make_tuner();
@@ -224,6 +226,11 @@ void inherent_latency() {
         expect(a->prepare(fs, 512, 1), "amp: prepare");
         std::printf("amp, nothing loaded, %.0f Hz: latency %u (the resampler to a 48 kHz capture)\n", fs, a->latency());
         if (fs == 48000.0) expect(a->latency() == 0, "amp at 48 kHz: no rate conversion, no latency");
+        auto tt = make_tonaltrim();
+        expect(tt->prepare(fs, 512, 2), "tonaltrim: prepare");
+        std::printf("tonaltrim, %.0f Hz: latency %u (hop + half the 256-tap FIR)\n", fs, tt->latency());
+        if (fs == 48000.0) expect(tt->latency() == 256, "tonaltrim at 48 kHz: 128 + 128 samples");
+        else expect(tt->latency() > 0, "tonaltrim: a linear-phase FIR has latency at every rate");
     }
 }
 
