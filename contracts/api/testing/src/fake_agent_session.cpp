@@ -12,14 +12,6 @@ namespace sonora::api::testing {
 
 namespace {
 
-// op_codec writes the kind first: {"op":"SetMix",...}.
-std::string op_kind(const std::string& bytes) {
-    const std::string head = "{\"op\":\"";
-    if (bytes.compare(0, head.size(), head) != 0) return {};
-    const std::size_t end = bytes.find('"', head.size());
-    return end == std::string::npos ? std::string() : bytes.substr(head.size(), end - head.size());
-}
-
 // The Id a reach-limited operation touches, or 0.
 model::Id touched(const model::Operation& op) {
     if (const auto* o = model::get_if<model::RemoveSend>(&op)) return o->send;
@@ -216,7 +208,7 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
         model::Operation op;
         std::string why;
         const bool ok = model::decode_operation(bytes, op, why) &&
-                        check_member(a.tool, op, op_kind(bytes), why);
+                        check_member(a.tool, op, model::operation_name(op), why);
         model::Snapshot next;
         model::Member m;
         if (!ok || !model::apply(work, op, next, why) || !model::to_member(op, m)) {
