@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "control_adapter.h"
+#include "local_claude.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/mix_assist.h"
@@ -45,7 +46,7 @@ TransportFactory make_transport_factory() {
 
 AssistantDeps default_assistant_deps() {
     return AssistantDeps{std::make_unique<QSettingsAssistantPrefs>(), make_key_store(),
-                         make_transport_factory()};
+                         make_transport_factory(), make_local_claude_engine()};
 }
 
 AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellModel& shell,
@@ -54,6 +55,8 @@ AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellMod
       shell_(shell),
       prefs_(std::move(deps.prefs)),
       keys_(std::move(deps.keys)),
+      claude_(std::move(deps.claude)),
+      claude_status_(claude_ ? std::make_unique<ClaudeStatusModel>(*claude_, probe_jobs_) : nullptr),
       runner_(*prefs_, *keys_, std::move(deps.transport)),
       features_([this]() -> std::uint64_t {
           CommandContext ctx;
@@ -77,6 +80,7 @@ AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellMod
           AssistantSettingsModel::Hooks{
               [this]() { return window_.intent().toStdString(); }},
           runner_, features_) {
+    window_.setClaudeStatus(claude_status_.get());
     shell_.setReplyHook(api::kCommandProposeMixPlan,
                         [this](const CommandOutcome& r) { window_.on_reply(r); });
     shell_.setReplyHook(api::kCommandApplyMixPlan,
@@ -100,6 +104,8 @@ AssistantUi::~AssistantUi() {
 void AssistantUi::expose(QQmlContext* context) {
     context->setContextProperty(QStringLiteral("mixAssistant"), &window_);
     context->setContextProperty(QStringLiteral("assistantSettings"), &page_);
+    if (claude_status_)
+        context->setContextProperty(QStringLiteral("claudeStatus"), claude_status_.get());
 }
 
 }  // namespace sonora::ui

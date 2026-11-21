@@ -17,6 +17,8 @@ set(SONORA_UI_ASSISTANT_QML
 sonora_ui_library(sonora_ui_assistant QT SOURCES
   assistant/assistant_prefs.h assistant/assistant_prefs_qt.h assistant/assistant_prefs_qt.cpp
   assistant/claude_job.h assistant/claude_job.cpp
+  assistant/claude_status.h assistant/claude_status.cpp
+  assistant/local_claude.h assistant/local_claude.cpp
   assistant/assistant_runner.h assistant/assistant_runner.cpp
   assistant/features_source.h assistant/features_source.cpp
   assistant/assistant_hookup.h assistant/assistant_hookup.cpp
@@ -28,6 +30,13 @@ set_source_files_properties(${SONORA_UI_ASSISTANT_QML} PROPERTIES HEADER_FILE_ON
 target_include_directories(sonora_ui_assistant PUBLIC assistant mix_assistant settings)
 target_link_libraries(sonora_ui_assistant PUBLIC
   sonora_ui_core sonora_ui_session sonora_ui_shell sonora_assistant_core sonora_api sonora_model)
+if(TARGET sonora_assistant_cli AND TARGET sonora_assistant_posix)
+  # The operator's own `claude -p` (ADR-0332); no socket, no key.
+  target_compile_definitions(sonora_ui_assistant PRIVATE SONORA_UI_ASSISTANT_CLI)
+  target_link_libraries(sonora_ui_assistant PUBLIC sonora_assistant_cli sonora_assistant_posix)
+else()
+  target_link_libraries(sonora_ui_assistant PUBLIC sonora_assistant_contract)
+endif()
 if(TARGET sonora_assistant_net)
   # The key file and the one network transport, where the platform has them.
   target_compile_definitions(sonora_ui_assistant PRIVATE SONORA_UI_ASSISTANT_NET)
@@ -74,3 +83,12 @@ target_compile_definitions(test_ui_assistant_views PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_assistant_views COMMAND test_ui_assistant_views)
 set_tests_properties(ui_assistant_views PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The state of the operator's Claude Code: every state's row and help text, the
+# probe held off the calling thread, one at a time, and the Mix Assistant's
+# "Claude layer unavailable: <reason>" with the native steps kept. A fake
+# engine and a hand-stepped runner: no process, no thread.
+add_executable(test_ui_claude_status tests/test_claude_status.cpp)
+target_link_libraries(test_ui_claude_status PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_claude_status COMMAND test_ui_claude_status)
+set_tests_properties(ui_claude_status PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
