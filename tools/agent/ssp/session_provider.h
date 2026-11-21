@@ -44,7 +44,9 @@ public:
     CommandProvider(const SchemaCatalog& catalog, bridge::AgentSession& session)
         : catalog_(catalog), session_(session) {}
 
-    std::vector<ToolSpec> tools() const override { return catalog_.commands(); }
+    // Without the typed "transport" tools: TransportProvider serves those,
+    // since their argument is built from fields, not passed as text.
+    std::vector<ToolSpec> tools() const override;
     std::vector<ResourceSpec> resources() const override { return {}; }
     ToolResult call(const std::string& tool, const json::Value& args,
                     const CallContext& ctx) override;

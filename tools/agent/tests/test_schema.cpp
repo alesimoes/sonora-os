@@ -137,7 +137,8 @@ int test_generated_command_schemas() {
     const std::vector<ssp::ToolSpec> commands = catalog.commands();
     CHECK(commands.size() >= 150);
     for (const ssp::ToolSpec& c : commands)
-        CHECK((c.kind == "command" || c.kind == "action") && !c.command.empty());
+        CHECK((c.kind == "command" || c.kind == "action" || c.kind == "transport") &&
+              !c.command.empty());
     const ssp::ToolSpec* cut = catalog.find("edit.cut");
     CHECK(cut && cut->command == "edit.cut" && cut->annotations.find("destructiveHint") &&
           cut->annotations.find("destructiveHint")->as_bool());

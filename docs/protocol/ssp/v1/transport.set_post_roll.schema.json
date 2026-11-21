@@ -2,9 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/transport.set_post_roll.schema.json",
   "title": "transport.set_post_roll",
-  "description": "Set the post-roll.",
-  "x-ssp-kind": "command",
-  "x-ssp-command": "transport.set_post_roll",
+  "description": "Set the post-roll, in frames.",
+  "x-ssp-kind": "transport",
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,
@@ -13,11 +12,11 @@
   },
   "type": "object",
   "properties": {
-    "argument": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512,
-      "description": "The command's argument, as its description says; omitted when it has a default."
+    "frames": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "The post-roll length in frames."
     },
     "reason": {
       "type": "string",
@@ -27,6 +26,7 @@
     }
   },
   "required": [
+    "frames",
     "reason"
   ],
   "additionalProperties": false
