@@ -353,53 +353,7 @@ Rectangle {
             }
         }
 
-        Overline { text: "LOUDNESS" }
-        Row {
-            spacing: Theme.space2
-            SButton {
-                objectName: "bounceNormalise"
-                text: "Normalise"; implicitWidth: 96
-                available: !win.eachOn
-                active: win.normalise && !win.eachOn
-                onClicked: win.normalise = !win.normalise
-            }
-            SButton {
-                objectName: "bounceTargetDown"
-                text: "−"; implicitWidth: 24; implicitHeight: 24
-                available: win.normalise && !win.eachOn && win.targetLufs > -30
-                onClicked: if (win.targetLufs > -30) win.targetLufs -= 1
-            }
-            Rectangle {
-                width: 80; height: 24
-                radius: Theme.radiusSmall
-                color: Theme.sunken
-                border.color: Theme.borderSubtle
-                opacity: win.normalise && !win.eachOn ? 1.0 : 0.45
-                Text {
-                    objectName: "bounceTargetValue"
-                    anchors.centerIn: parent
-                    text: win.targetLufs + " LUFS"
-                    color: Theme.text
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                }
-            }
-            SButton {
-                objectName: "bounceTargetUp"
-                text: "+"; implicitWidth: 24; implicitHeight: 24
-                available: win.normalise && !win.eachOn && win.targetLufs < -6
-                onClicked: if (win.targetLufs < -6) win.targetLufs += 1
-            }
-        }
-        Text {
-            objectName: "bounceNormaliseHint"
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: win.eachOn
-                  ? "Does not apply to one file each: stems are never normalised."
-                  : "Normalise applies one gain to reach the target and never raises peaks past -1 dBFS: a mix without a limiter may end below -12 LUFS."
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-        }
+        BounceLoudnessBlock { owner: win }
 
         BounceStemsBlock { owner: win }
 
