@@ -1302,6 +1302,7 @@ set_tests_properties(ui_group_icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 include(missing_media.cmake)
 include(tone_match.cmake)
 include(mix_balance.cmake)
+include(agent.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)

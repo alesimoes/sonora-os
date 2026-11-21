@@ -69,6 +69,10 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             o.live = it->second.live;
             pending_.erase(it);
         }
+        if (agent_reply_sink_ && o.command.compare(0, 6, "agent.") == 0) {
+            agent_reply_sink_(o.command, r.result == DispatchResult::Ok, r.message);
+            continue;
+        }
         o.result = r.result;
         o.message = r.message;
         replies.push_back(std::move(o));
@@ -98,6 +102,9 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             // The missing-media model's (missing_media_sink_): a standing
             // set, not a one-off line for the status text.
             case api::EventKind::MissingMedia: continue;
+            // The Mix Agent panel's (agent_sink_), likewise.
+            case api::EventKind::AgentAudit: continue;
+            case api::EventKind::AgentState: continue;
         }
         o.track = e.track;
         o.take = e.frame;
@@ -129,6 +136,11 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
     if (missing_media_sink_) {
         for (const api::EngineEvent& e : inbox_.events) {
             if (e.kind == api::EventKind::MissingMedia) missing_media_sink_(e);
+        }
+    }
+    if (agent_sink_) {
+        for (const api::EngineEvent& e : inbox_.events) {
+            if (e.kind == api::EventKind::AgentAudit || e.kind == api::EventKind::AgentState) agent_sink_(e);
         }
     }
     if (settings_sink_) {

@@ -311,6 +311,10 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/mix_balance/CMakeLists.txt AND NOT TARGET sonora_ui_mix_balance)
   add_subdirectory(ui/mix_balance)
 endif()
+# The Mix Agent panel's Qt-free half (ai.agent_protocol U1); ui/qt adds it first where Qt is found.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/agent/CMakeLists.txt AND NOT TARGET sonora_ui_agent)
+  add_subdirectory(ui/agent)
+endif()
 # The elastic audio editor and its command (ADR-0136).
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/elastic/CMakeLists.txt)
   add_subdirectory(ui/elastic)
@@ -364,6 +368,7 @@ sonora_label_module_tests(ui/stems ui)
 sonora_label_module_tests(ui/beat ui)
 sonora_label_module_tests(ui/tone_match ui)
 sonora_label_module_tests(ui/mix_balance ui)
+sonora_label_module_tests(ui/agent ui)
 sonora_label_module_tests(ui/smart_controls ui)
 # One literal line per elastic module: tools/check-test-labels.sh greps for it.
 if(EXISTS ${CMAKE_SOURCE_DIR}/common/stretch/CMakeLists.txt)
