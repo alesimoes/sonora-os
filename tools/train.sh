@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The neural-model trainer's one entry point (ADR-0321 §2, ADR-0322). Python
+# and PyTorch live in training/.venv, never in CMake, the PR gate or the
+# engine build. Nothing here uses sudo or touches the system Python.
+#
+#   tools/train.sh setup            create training/.venv, install the locked requirements (DOWNLOADS ~3 GB)
+#   tools/train.sh lock             regenerate training/requirements.lock with hashes (needs network)
+#   tools/train.sh render CONFIG    render the dataset with neural-render (build it first)
+#   tools/train.sh fit CONFIG [--device cpu|cuda] [--epochs N]   train, export the .nam, write the report
+#   tools/train.sh parity CONFIG    PyTorch vs the C++ kernel on the committed fixture
+#   tools/train.sh test             pytest of training/tests (CPU, quick)
+#   tools/train.sh status           what is installed and which device training would use
+#
+# Environment: NEURAL_RENDER, the path of the neural-render binary (default:
+# the first one found under build*/ or .micro-build/).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TRAIN="$ROOT/training"
+VENV="$TRAIN/.venv"
+# pip is bootstrapped from this wheel because Debian/Ubuntu's python3 has no
+# ensurepip without the python3-venv package (which needs sudo). The sha256
+# is checked before anything runs.
+PIP_VERSION="26.3"
+PIP_URL="https://files.pythonhosted.org/packages/07/25/ee8c38ae72d66b844ce8eb9711ba905dba21ca1a8a0c960057c41cd23337/pip-26.3-py3-none-any.whl"
+PIP_SHA256="f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13"
+
+die() { echo "train.sh: $*" >&2; exit 1; }
+
+venv_python() {
+  [[ -x "$VENV/bin/python" ]] || die "no virtualenv: run 'tools/train.sh setup' first"
+  echo "$VENV/bin/python"
+}
+
+fetch_pip_wheel() {
+  local dest="$1"
+  curl -fsSL --retry 3 -o "$dest" "$PIP_URL"
+  echo "$PIP_SHA256  $dest" | sha256sum -c --quiet - || die "pip wheel sha256 mismatch"
+}
+
+bootstrap_venv() {
+  command -v python3 >/dev/null || die "python3 not found"
+  if [[ ! -x "$VENV/bin/python" ]]; then
+    python3 -m venv --without-pip "$VENV"
+  fi
+  if ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then
+    local wheel="$TRAIN/.pip-bootstrap/pip-$PIP_VERSION-py3-none-any.whl"
+    mkdir -p "$TRAIN/.pip-bootstrap"
+    [[ -f "$wheel" ]] || fetch_pip_wheel "$wheel"
+    PYTHONPATH="$wheel" "$VENV/bin/python" -m pip install --no-index --quiet "$wheel"
+  fi
+}
+
+cmd_setup() {
+  bootstrap_venv
+  echo "train.sh: installing training/requirements.lock (torch is a ~0.5 GB wheel plus CUDA libraries, ~3 GB on disk)"
+  "$VENV/bin/python" -m pip install --require-hashes --no-deps -r "$TRAIN/requirements.lock"
+  cmd_status
+}
+
+cmd_lock() {
+  bootstrap_venv
+  local py; py="$(venv_python)"
+  "$py" -m pip install --quiet pip-tools
+  "$VENV/bin/pip-compile" --generate-hashes --allow-unsafe --strip-extras --quiet \
+    --output-file "$TRAIN/requirements.lock" "$TRAIN/requirements.in"
+}
+
+cmd_status() {
+  local py; py="$(venv_python)"
+  "$py" -c "
+import sys, torch
+print('python', sys.version.split()[0], 'torch', torch.__version__)
+print('device', 'cuda: ' + torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'cpu')"
+}
+
+find_render() {
+  if [[ -n "${NEURAL_RENDER:-}" ]]; then echo "$NEURAL_RENDER"; return; fi
+  local f
+  f="$(find "$ROOT"/build* "$ROOT"/.micro-build -name neural-render -type f -perm -u+x 2>/dev/null | head -1 || true)"
+  [[ -n "$f" ]] || die "neural-render not built: set NEURAL_RENDER or build the target (tools/micro-build.sh)"
+  echo "$f"
+}
+
+run_module() {
+  local mod="$1"; shift
+  local py render; py="$(venv_python)"; render="$(find_render)"
+  (cd "$TRAIN" && NEURAL_RENDER="$render" "$py" -m "$mod" "$@")
+}
+
+case "${1:-}" in
+  setup) cmd_setup ;;
+  lock) cmd_lock ;;
+  status) cmd_status ;;
+  render) shift; run_module sonora_train.render_cli "$@" ;;
+  fit) shift; run_module sonora_train.fit "$@" ;;
+  parity) shift; run_module sonora_train.parity "$@" ;;
+  test) shift; run_module pytest -q tests "$@" ;;
+  *) sed -n 3,16p "${BASH_SOURCE[0]}"; exit 2 ;;
+esac
