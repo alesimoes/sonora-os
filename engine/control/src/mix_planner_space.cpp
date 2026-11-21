@@ -115,7 +115,8 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
     const std::vector<Strip> drums = gather_audible(at, analysis_, Role::Drums);
     if (drums.size() >= 2) {
         // A room, not a hall: the tail stays under one beat so it does not
-        // smear the groove.
+        // smear the groove. The kick feeds it, so its low cut sits on the
+        // low-end floor of SpaceLimits (250 Hz, ADR-0335), not at 150 Hz.
         const double quarter = half_beat_s / 4.0;
         const double room_s =
             std::clamp(std::round(std::min(decay_s, 0.9 * beat_ms / 1000.0) / quarter) * quarter,
@@ -127,7 +128,7 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
                 {"urn:sonora:native:reverb", "Sonora Reverb",
                  {pv("predelay", 0.0f), pv("decay", static_cast<float>(room_s)),
                   pv("size", 35.0f), pv("diffusion", 80.0f), pv("high_ratio", 0.4f),
-                  pv("low_cut", 150.0f), pv("high_cut", 8000.0f), pv("mix", 100.0f)}});
+                  pv("low_cut", 250.0f), pv("high_cut", 8000.0f), pv("mix", 100.0f)}});
     }
 
     if (plan.steps.empty()) {

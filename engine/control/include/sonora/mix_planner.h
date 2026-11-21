@@ -201,13 +201,18 @@ private:
 enum class MixPlanKind { Gain, Buses, Parallel, Space, All };
 bool parse_plan_kind(const std::string& word, MixPlanKind& out);
 
+struct AmbienceOptions;   // sonora/mix_space_plan.h
+
 // Runs the planner(s) one after the other on the same snapshot and joins the
 // plans: ids are carried on, `needs` re-indexed. "All" is gain staging, then
-// buses, parallel, then space (reverb and delay). Fails with `error` when no planner has a step.
+// buses, parallel, then space (reverb and delay, then the ambience returns of
+// ADR-0335 in `ambience`'s style; null = Auto). Fails with `error` when no
+// planner has a step.
 bool propose_mix_plan(MixPlanKind kind, const model::Snapshot& at, const MixAnalysis& analysis,
                       model::Plan& out, std::string& error,
                       const ReverbDelayReference* reference = nullptr,
-                      const PluginCatalog* catalog = nullptr);
+                      const PluginCatalog* catalog = nullptr,
+                      const AmbienceOptions* ambience = nullptr);
 
 // The text preview: each step with its reason and dependencies, the notes,
 // then the diff accepting it all would make. False, with `error`, when the

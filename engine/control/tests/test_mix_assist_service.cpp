@@ -98,6 +98,10 @@ int propose_gain_on_measured_session() {
     CHECK(fake.requests == 0);
     // A bad scope never reaches a planner.
     CHECK(!service.propose(r.h.current(), r.dir.string(), "which=loud", reply, why));
+    // ADR-0336: a style the library does not know is refused, never guessed.
+    CHECK(!service.propose(r.h.current(), r.dir.string(), "which=space;style=concert_hall",
+                           reply, why));
+    CHECK(mentions(why, "not in the library"));
     return 0;
 }
 

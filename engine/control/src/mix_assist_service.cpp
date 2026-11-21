@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "sonora/feature_extract.h"
+#include "sonora/mix_space_plan.h"
 #include "sonora/model/op_codec.h"
 
 namespace sonora {
@@ -40,12 +41,19 @@ bool MixAssistService::propose(const model::Snapshot& at, const std::string& ses
                                const std::string& argument, std::string& reply,
                                std::string& why) {
     api::MixPlanScope scope{};
-    if (!api::decode_mix_plan_scope(argument, scope, why)) return false;
+    AmbienceOptions ambience;
+    if (!api::decode_mix_plan_request(argument, scope, ambience.style_id, why)) return false;
+    // An unknown style is refused here, before any planner runs: in scope
+    // All it would otherwise only become a note (ADR-0336).
+    if (!space_style_known(ambience.style_id, LibrarySpaceStyles{})) {
+        why = "space style \"" + ambience.style_id + "\" is not in the library";
+        return false;
+    }
     const std::shared_ptr<const MeasuredMix> m = measured(at, session_dir);
     const MixAnalysis none;
     model::Plan plan;
     if (!propose_mix_plan(kind_of(scope), at, m != nullptr ? m->analysis : none, plan, why,
-                          nullptr, catalog_)) {
+                          nullptr, catalog_, &ambience)) {
         if (m == nullptr && analysis_.running()) why += "; " + std::string(kMeasuring);
         return false;
     }

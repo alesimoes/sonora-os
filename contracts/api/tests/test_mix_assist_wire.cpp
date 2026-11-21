@@ -86,6 +86,24 @@ void scope_round_trips() {
     }
 }
 
+// ADR-0336: the optional space style after the scope.
+void style_request_round_trips() {
+    MixPlanScope back{};
+    std::string style = "x", why;
+    CHECK(encode_mix_plan_request(MixPlanScope::Space, "wide_hall") == "which=space;style=wide_hall");
+    CHECK(encode_mix_plan_request(MixPlanScope::All, "") == "which=all");
+    CHECK(decode_mix_plan_request("which=space;style=wide_hall", back, style, why) &&
+          back == MixPlanScope::Space && style == "wide_hall");
+    CHECK(decode_mix_plan_request("which=gain", back, style, why) && back == MixPlanScope::Gain &&
+          style.empty());
+    for (const char* bad : {"which=space;style=", "which=space;style=Wide Hall",
+                            "which=space;style=../x", "which=loud;style=wide_hall",
+                            "which=space;style=abcdefghijklmnopqrstuvwxyzabcdefg"}) {
+        why.clear();
+        CHECK(!decode_mix_plan_request(bad, back, style, why) && !why.empty());
+    }
+}
+
 void reply_round_trips() {
     const MixPlanReply sent = two_steps();
     const std::string text = encode_mix_plan_reply(sent);
@@ -230,6 +248,7 @@ void fake_with_the_capability() {
 int main() {
     commands_and_version();
     scope_round_trips();
+    style_request_round_trips();
     reply_round_trips();
     reply_refusals();
     apply_round_trips();

@@ -92,6 +92,8 @@ add_library(sonora_control STATIC
   src/mix_planner_space.cpp
   src/mix_planner_inserts.cpp
   src/mix_space.cpp
+  src/mix_space_plan.cpp
+  src/mix_space_styles.cpp
   src/mix_analysis_runner.cpp
   src/mix_assist_plan.cpp
   src/mix_assist_service.cpp
@@ -635,6 +637,11 @@ add_executable(test_mix_space_contract tests/test_mix_space_contract.cpp)
 target_include_directories(test_mix_space_contract PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_mix_space_contract PRIVATE sonora_control)
 add_test(NAME mix_space_contract COMMAND test_mix_space_contract)
+# The ambience planner (plan ai.mix_space PR C): returns by sub-role, styles, limits.
+add_executable(test_mix_space_plan tests/test_mix_space_plan.cpp)
+target_include_directories(test_mix_space_plan PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_mix_space_plan PRIVATE sonora_control)
+add_test(NAME mix_space_plan COMMAND test_mix_space_plan)
 # The Mix Assistant's engine half (ADR-0307): the service on a History, the
 # bundle against the assistant's golden file, the commands through the server.
 add_executable(test_mix_assist_service tests/test_mix_assist_service.cpp)

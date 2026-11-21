@@ -54,3 +54,16 @@ Big Space, Vocal Double, per-piece parallel) is built on one small header,
 - A contract change bumps `kMixSpaceContractVersion` and amends this ADR.
 - Consistent with the proposal-only pattern of ADR-0309/0315/0318: settings
   for ordinary processors, shown and undoable, nothing hidden.
+
+## Amendment 1 (2026-11-21, PR C): contract version 2
+
+- `SpaceRule::NoTrack`: `validate_space` flags a `SpaceSend` with track id 0
+  instead of merging it into another source's power sum. The enumerator is
+  new, so `kMixSpaceContractVersion` is 2.
+- `sub_role_of` tests the guitar words before the vocal "double"/"dbl"
+  words: "Gtr Dbl" is a rhythm guitar, not a backing vocal.
+- The library (`LibrarySpaceStyles`, `sonora/mix_space_plan.h`) sets every
+  style's kind; none is Unset.
+- Still open: ranges in `SpaceLimits` for decay, pre-delay and width (a
+  version 3 amendment); until then the planner maps them into Sonora
+  Reverb's own parameter ranges.
