@@ -1,7 +1,7 @@
 # ADR-0313: Vocal Glue Harmony - a background layer from the singer's own voice, shifted offline
 
-- Status: Accepted (contract, slice S1 / PR-A). PR-B (key estimate, pYIN
-  segmentation, render, command) amends the Status when it lands.
+- Status: Accepted (contract, slice S1 / PR-A). Harmony half of PR-B
+  implemented (see "PR-B amendment"); the Seat half of PR-B is still to come.
 - Date: 2026-11-20
 - Plan: `planning/plans/ai.vocal_glue.md`
 - Research: `brain/research/2026-11-20-vocal-glue-ai.md`
@@ -77,3 +77,31 @@ file name per voice (no directory part, so it can only point inside
 - A later learned key estimator or predictor ships with a manifest
   (ADR-0066), never downloaded; ADR-0314 holds the predictor.
 - Render time on a 4-minute take is measured by the researcher in PR-B.
+
+## PR-B amendment (Harmony half, 2026-11-20)
+
+- **Notes: YIN, not pYIN.** `YinNoteSegmenter` uses our own YIN tracker and
+  note segmentation (`common/pitch`, ADR-0143 §3). The c4dm pYIN is GPL-2-only
+  and stays out; `sevagh/pitch-detection` (MIT) was not needed. A probabilistic
+  layer over the same contour is a follow-up behind the same `NoteSegmenter`.
+- **Shifter: Rubber Band, GPL-2.0-or-later.** The packaged `librubberband`
+  (4.0.0, Debian copyright: `Files: *  License: GPL-2+`; the `kissfft`,
+  `speex` and `pommier` parts are BSD/zlib) is compatible with this
+  GPL-3.0-or-later program. The analyzer compiles `engine/pitch`'s
+  `rubberband_shifter.cpp` (one implementation, formants preserved, R3 when
+  available) when pkg-config finds it. `common/pitch` has only the fake, which
+  moves nothing, so a build without Rubber Band refuses `harmony` instead of
+  writing copies. The ISO's package list does not name it yet: adding
+  `librubberband3` to the image is a separate packaging step.
+- **Key from audio:** the mix (chroma, ADR-0066) and the singer's own
+  pitch-class histogram vote; the rule is in `key_scale.h`. `harmony
+  --detect-key` prints the estimate (and `needs_confirmation`) so a window
+  can show it before the operator confirms or overrides. In `render` an
+  unconfirmed spec uses the detected key; below 0.5 it is refused.
+- **Output:** one mono Float32 WAV per voice with level and low cut baked in
+  (pan stays in the spec, for the track), plus `<vocal>_harmony_preview.wav`
+  (lead centred, voices at their pan) for listening. The lead's path is
+  refused as a destination.
+- **Not done: `vibrato_scale`.** It is validated and reported but not
+  applied: the seam shifts a note by one constant, so the lead's vibrato
+  passes through at 1.0. Needs a time-varying shifter (follow-up).
