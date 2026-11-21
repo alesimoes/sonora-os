@@ -47,6 +47,12 @@ constexpr double kSeedPull = 0.05;
 // gain until the limiter bites, so a few corrections land it.
 constexpr int kCalibrationSteps = 3;
 constexpr int kMaxWorkers = 8;
+// The two first guesses (analytic, ADR-0046's table) race when at least this
+// many generations are left: each gets kRaceGenerations, the one with the
+// better best chain continues. With less budget (QUICK) the one whose
+// calibrated seed costs less is the only one searched.
+constexpr int kRaceMinGenerations = 6;
+constexpr int kRaceGenerations = 2;
 
 using RendererFactory = std::function<std::unique_ptr<MasterRenderer>()>;
 using MeasurerFactory = std::function<std::unique_ptr<MasterMeasurer>()>;
