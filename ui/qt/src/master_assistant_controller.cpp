@@ -226,7 +226,7 @@ void MasterAssistantController::apply() {
         set_notice(why);
         return;
     }
-    const auto* last = plan.compound.ops.empty() ? nullptr : std::get_if<model::AddInsert>(&plan.compound.ops.back());
+    const auto* last = plan.compound.ops.empty() ? nullptr : plan.compound.ops.back().get_if<model::AddInsert>();
     chain_console_ = last ? last->insert : 0;
     chain_lufs_ = report.after.integrated_lufs;
     model_->mark_applied();
