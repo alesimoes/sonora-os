@@ -88,7 +88,6 @@ int usage() {
                "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n"
                "       sonora-analyze tonematch-neural <ref.wav> --region S:E --di di.wav --session DIR ...\n"
                "       sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N] ...\n"
-               "       sonora-analyze mixbalance --tracks manifest.json [--target GENRE|auto] ...\n"
                "       sonora-analyze vocalglue seat|harmony ...\n",
                stderr);
     return 2;
