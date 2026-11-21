@@ -71,11 +71,16 @@ Column {
             height: 20
             radius: 4
             visible: row.meter.word.length > 0
-            color: row.toneColour
+            // A residual (the drum window's body pitch) is a known limit, not a
+            // result: a word with no fill and no verdict colour.
+            readonly property bool residual: row.meter.residual === true
+            color: residual ? "transparent" : row.toneColour
+            border.width: residual ? 1 : 0
+            border.color: Theme.borderStrong
             Text {
                 anchors.centerIn: parent
                 text: row.meter.word
-                color: Theme.textOnAccent
+                color: chip.residual ? Theme.textSecondary : Theme.textOnAccent
                 font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.Bold }
             }
         }

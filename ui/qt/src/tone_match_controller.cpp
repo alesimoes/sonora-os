@@ -8,6 +8,7 @@
 
 #include "sonora/ui_tone_match/tone_match_apply.h"
 #include "sonora/wav_reader.h"
+#include "tone_match_drum_controller.h"
 #include "tone_match_view_map.h"
 
 namespace sonora::ui {
@@ -271,6 +272,9 @@ void ToneMatchController::refresh() {
 std::unique_ptr<ToneMatchController> attach_tone_match(QQuickItem* root, InsertController& inserts) {
     auto c = std::make_unique<ToneMatchController>(inserts);
     root->setProperty("toneMatch", QVariant::fromValue(static_cast<QObject*>(c.get())));
+    // The kick and snare window (ADR-0325) lives with the guitar one: the
+    // same insert menu opens either, and one owner keeps both alive.
+    attach_tone_match_drum(root, inserts, c.get());
     return c;
 }
 

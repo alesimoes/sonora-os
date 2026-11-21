@@ -2,9 +2,9 @@
 //
 // The menu of a filled insert slot, opened by a right-click on it (ADR-0012
 // checklist 6). Split out of MixWindow.qml; `host` is the Mix window, whose
-// coordinates the menu is placed in and whose inserts it acts on. "Tone Match..."
-// (ADR-0309) only asks the shell to open its window, as a signal: this file
-// decides nothing.
+// coordinates the menu is placed in and whose inserts it acts on. The two
+// Tone Match entries (ADR-0309, the drum window of ADR-0325) only ask the
+// shell to open their windows, as signals: this file decides nothing.
 import QtQuick
 import Sonora
 
@@ -17,6 +17,7 @@ Item {
     readonly property var info: host.inserts !== null && track >= 0 && track < host.inserts.strips.length
                                 ? host.inserts.strips[track].slots[slot] : ({ present: false })
     signal toneMatchRequested(int track)
+    signal toneMatchDrumRequested(int track)
 
     function show(t, s, x, y) {
         track = t; slot = s
@@ -59,6 +60,8 @@ Item {
                     { label: "Retry the chain", act: "retry", show: menu.info.faulted === true },
                     { label: "Replace plugin", act: "replace", show: true },
                     { label: "Tone Match...", act: "tonematch", show: menu.track < menu.host.session.trackCount },
+                    { label: "Tone Match Drum...", act: "tonematchdrum",
+                      show: menu.track < menu.host.session.trackCount },
                     { label: "Remove", act: "remove", show: true }
                 ]
                 SButton {
@@ -80,6 +83,7 @@ Item {
                         case "retry": menu.host.shell.invoke("plugin.retry", t); break
                         case "replace": menu.host.inserts.openBrowser(t, s); break
                         case "tonematch": menu.toneMatchRequested(t); break
+                        case "tonematchdrum": menu.toneMatchDrumRequested(t); break
                         case "remove": menu.host.inserts.remove(t, s); break
                         }
                     }

@@ -45,6 +45,8 @@ Rectangle {
     signal groupClicked(int group)
     // "Tone Match..." in a track's insert menu (ADR-0309): the display track.
     signal toneMatchRequested(int track)
+    // "Tone Match Drum..." in the same menu (ADR-0325): the display track.
+    signal toneMatchDrumRequested(int track)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
@@ -735,6 +737,7 @@ Rectangle {
         id: slotMenu
         host: mix
         onToneMatchRequested: (t) => mix.toneMatchRequested(t)
+        onToneMatchDrumRequested: (t) => mix.toneMatchDrumRequested(t)
     }
 
     // --- the bus chooser and the send window ---------------------------------
