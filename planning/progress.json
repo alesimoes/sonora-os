@@ -478,6 +478,7 @@
             {"id": "drivers.usb.pro_audio", "title": "Pro Audio profile applied, AUX ports in channel order", "size": "M", "phase": 0, "status": "done", "evidence": "PR #1; QEMU boot test sees ...pro-input-0:capture_AUX0"},
             {"id": "system.usb.physical", "title": "Physical stick boots on a physical machine, BIOS and UEFI, session survives reboot", "size": "S", "phase": 12, "status": "todo", "note": "Blocked on hardware time"},
             {"id": "system.usb.windows", "title": "Verified way to write the stick from Windows", "size": "M", "phase": 12, "status": "doing", "branch": "main", "evidence": "PR #294: tools/write-usb.ps1 with tests in the Windows CI job; the physical stick write is a FINAL-ACCEPTANCE line, not a wait (plan refused over a reserved ADR, fixed by #1014)"},
+            {"id": "release.windows_installer", "title": "Sonora Setup for Windows: native VST3 plugins, Stick Writer, optional WSL preview (Inno Setup, ADR-0342)", "size": "M", "phase": 12, "status": "doing", "branch": "main", "evidence": "PR #1176: merged: installer, plugins, Stick Writer, WSL preview, ADR-0342; CI-unproven until the first nightly windows-setup run; install on the owner's Windows laptop is a FINAL-ACCEPTANCE line; the native Windows app (release.windows_native_app) waits on a Windows ADR and the ASIO licence record"},
             {"id": "drivers.usb.udev", "title": "Udev rule naming the first class-compliant interface", "size": "S", "phase": 12, "status": "done", "evidence": "PR #235: Superseded: auto-connection uses the node description, not the card index; no udev rule ships (brain/research/multichannel-usb-interfaces.md)"},
             {"id": "drivers.usb.virtual_card", "title": "Virtual-card QEMU test: snd-dummy rme9652 through ALSA -> PipeWire -> JACK, recording", "size": "M", "phase": 12, "status": "done", "evidence": "PR #535: merged #535"}
           ]
@@ -528,7 +529,7 @@
             {"id": "system.install.rootfs", "title": "Real root filesystem tuned for audio, swap sized for the machine", "size": "M", "phase": 14, "status": "done", "evidence": "PR #559: merged #559"},
             {"id": "system.install.updates", "title": "Updates on an installed system", "size": "M", "phase": 14, "status": "done", "branch": "feat/system.install.updates", "evidence": "PR #736: OS side closed, ADR-0187; app-side state-file writer is a DAW-track follow-up"},
             {"id": "system.install.secure_boot", "title": "UEFI entry and Secure Boot", "size": "M", "phase": 14, "status": "done", "evidence": "PR #546: merged #546"},
-            {"id": "system.install.exit", "title": "Phase 6 exit: install, boot without the stick, session survives reboot", "size": "S", "phase": 14, "status": "todo"}
+            {"id": "system.install.exit", "title": "Phase 6 exit: install, boot without the stick, session survives reboot", "size": "S", "phase": 14, "status": "doing", "branch": "main", "evidence": "PR #1172: the install-to-disk reboot test and layout test now run in the nightly boot workflow; the first green nightly confirms, then done"}
           ]
         }
       ]
