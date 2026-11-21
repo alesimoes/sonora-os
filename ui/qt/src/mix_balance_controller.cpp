@@ -12,6 +12,7 @@
 
 #include "mix_balance_view_map.h"
 #include "sonora/platform/process.h"
+#include "sonora/ui_mix_balance/mix_balance_cells.h"
 #include "sonora/ui_tone_match/tone_match_chain.h"
 
 namespace sonora::ui {

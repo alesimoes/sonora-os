@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "sonora/analyze/mix_balance_search.h"
 #include "sonora/ui_mix_balance/mix_balance_cells.h"
 #include "sonora/ui_mix_balance/mix_balance_model.h"
 

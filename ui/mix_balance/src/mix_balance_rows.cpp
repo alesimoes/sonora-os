@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "sonora/analyze/mix_balance_search.h"
 #include "sonora/ui_tone_match/tone_match_meters.h"
 
 namespace sonora::ui_mix_balance {
