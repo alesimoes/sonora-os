@@ -1,0 +1,36 @@
+{
+  "processor": "org.sonora.tonematch_drum",
+  "class": "E",
+  "note": "Plan ai.tone_match_drums_neural slice D2, ADR-0325/0326/0327, ADR-0011 3.2 and 3.5. Shape is the gate, transient, compressor and saturator natives (their quality.json hold their own figures; the saturator runs at its zero-latency 'off' quality, whose aliasing its suite measures) plus four matched bells; Timbre is the amp's network, timing, resampler pair and hand-over (amp/quality.json). Parity: with every control at its default the plugin equals the NAM reference implementation's output (ampcab/tests/data, feather WaveNet and eco LSTM 1x16) within equiv_abs (plan 7: 1e-4). With no model the input passes, delayed by a 48 kHz model's latency (0 at 48 kHz). Aligned adds round(1.5 ms x rate) samples, reported. Bells and trim EQ against their analog targets within eq_db. A change of model dips the wet path (4 ms out, held, 4 ms in) with no step over change_step_ratio of the steady sine's. CPU (--cpu): class E with the feather test network, Shape and trim EQ on. Voice is reserved (kVoiceAvailable false) and not measured.",
+  "tonematch_drum": {
+    "equiv_abs": 1e-04,
+    "eq_db": 0.25,
+    "change_step_ratio": 1.2
+  },
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper_tone_dbfs": -24.0,
+  "zipper": [
+    "input_db",
+    "shape_amount",
+    "transient_attack_db",
+    "comp_threshold_db",
+    "eq1_freq_hz",
+    "eq1_gain_db",
+    "eq2_gain_db",
+    "eq3_gain_db",
+    "eq4_gain_db",
+    "trim_low_db",
+    "trim_low_mid_db",
+    "trim_high_mid_db",
+    "trim_high_db",
+    "output_db",
+    "mix"
+  ],
+  "golden_abs": 1e-05,
+  "cpu": {
+    "p999_us": 250.0,
+    "max_us": 500.0,
+    "held": []
+  }
+}
