@@ -1,6 +1,7 @@
 # ADR-0155 — Claude assistant contract (claude.assistant)
 
-Status: accepted.
+Status: accepted. §5 and §6 (API key, HTTPS transport) amended by
+[ADR-0332](ADR-0332-claude-local-engine.md): local `claude -p` only, no key, no network code.
 
 ## Summary
 
