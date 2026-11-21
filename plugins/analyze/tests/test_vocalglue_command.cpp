@@ -23,6 +23,7 @@ using namespace sonora::analyze::vgtest;
 namespace app = sonora::analyze::app;
 namespace vg = sonora::analyze::vocalglue;
 namespace fs = std::filesystem;
+namespace json = sonora::json;
 
 namespace {
 
@@ -143,14 +144,15 @@ int main() {
         check(file_hash(dir + "/out2/lead_harmony_1.wav") == h1 && file_hash(dir + "/out2/lead_harmony_2.wav") == h2,
               "the same command gives byte-identical files");
 
-        // A voice file that would land on the lead: refused, the lead untouched.
-        const std::string trap = dir + "/trap/lead_harmony_1.wav";
+        // A voice file that is the lead itself (a symlink under the name the
+        // first voice gets): refused, the lead's bytes untouched.
         fs::create_directories(dir + "/trap");
-        check(write_wav(trap, line.audio.samples, kRate), "write a lead named like a voice file");
-        const std::uint64_t trap_hash = file_hash(trap);
-        check(run({"harmony", "--vocal", trap, "--mix", mix, "--spec", spec, "--out-dir", dir + "/trap"}) == 1,
-              "an --out-dir that holds the lead's own name is refused");
-        check(file_hash(trap) == trap_hash, "and the lead is untouched");
+        std::error_code ec;
+        fs::create_symlink(vocal, dir + "/trap/lead_harmony_1.wav", ec);
+        check(!ec, "make the symlink");
+        check(run({"harmony", "--vocal", vocal, "--mix", mix, "--spec", spec, "--out-dir", dir + "/trap"}) == 1,
+              "a voice file that is the lead itself is refused");
+        check(file_hash(vocal) == lead_hash, "and the lead is untouched");
 
         // Cancel: 130 and no file.
         std::atomic<bool> stop{true};

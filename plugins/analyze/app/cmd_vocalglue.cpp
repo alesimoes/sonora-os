@@ -44,6 +44,7 @@ namespace {
 using namespace sonora::analyze;
 using namespace sonora::analyze::vocalglue;
 namespace fs = std::filesystem;
+namespace json = sonora::json;
 
 struct Options {
     bool harmony = false;
