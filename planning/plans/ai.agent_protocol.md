@@ -5,6 +5,12 @@ Written by: architect   Dispatched by: lead   Architect sign-off: architect 2026
 Owner request (2026-11-21): the agent creates buses, inserts plugins, sets
 every parameter and balances the mix by itself through a known, public
 protocol; the operator touches nothing.
+Amended 2026-11-21 (owner: "o mcp tem que permitir o claude fazer tudo na
+sessao"): the MCP must let Claude do **everything** in the session. Section
+14 is the amendment and wins over any narrower line above it: the
+"never"/"not offered"/"out of scope" lists of §1, §3.1, §3.4 and §12 now
+describe the `careful` profile only. ADR-0341, protocol 111, contract PR C2
+after #1152.
 
 ## 0. Decisions in one paragraph
 
@@ -355,3 +361,258 @@ intact.
 - [ ] QA scenarios of section 8 done
 - [ ] quality checks of section 9 reported
 - [ ] `tools/pre-pr.sh` clean; no file past ~500 lines
+- [ ] §14: C2 merged, coverage test green, a conformance test per area
+  green, AP-6..AP-8 recorded
+
+## 14. Amendment: full coverage (ADR-0341, protocol 111)
+
+### 14.1 What "everything in the session" is here (inventory at main baf3ed998)
+
+Three catalogues hold every action Sonora can take on a session; together
+they are the source of the tool surface:
+
+| Source | Where | Size | Examples |
+|---|---|---|---|
+| Command catalogue | `contracts/api/include/sonora/command.h` `command_catalog()` | 212 ids (Engine and Interface domain) | transport.* (27), track.* (36), edit.* (30), clip.* (11), sample.* (10), plugin.* (8), session.* (6), mix.* (6: bounce, bounce_cancel, stems, plan.propose/apply, features), app.save/save_as/save_copy_in/templates, session.import_audio, comp.* (4), automation.* (4), tempo.* (4), group/vca/folder/marker/region/loop/nudge/latency/devices/audio/sync/meters/pitch |
+| Model operations | `common/model/include/sonora/model/operations.h`, `Member` families | about 70 kinds in SessionOp, TrackOp, RegionOp, ClipOp, PlaylistOp, InsertOp, MixOp, GroupOp, MidiOp | AddTrack, RemoveTrack, ReorderTracks, PlaceRegion, TrimRegion, SplitRegion, SetFade, SetRegionGain, AddPlaylist, ReplaceInsert, SetInsertState, EditAutomation, AddMarker, SetVcaMix, RelinkSource |
+| Wire requests outside the catalogue | `contracts/api/include/sonora/api/*.h` (bounce_offline, stems, render, missing_media, autosave_restore, engine_settings, device_set, ltc_sync, elastic, pitch, varispeed, mix_assist, automatch, loop_preview) | per header | session load, offline bounce, stems, relink, restore autosave, settings |
+
+The keymaps (`keymaps/protools.json`, `logic.json`, `default.json`) bind
+only catalogue ids (the loader refuses any other), so they add no action
+of their own: they confirm the catalogue is the complete list.
+
+Exposure by area (ssp tool families; each maps 1:1 to catalogue ids or
+ops, or is a small composite named in the coverage table):
+- transport/record: play, stop, locate, rewind/forward, loop/cycle,
+  punch, pre/post-roll, click, count-off, half speed, varispeed, record,
+  record-ready, arm/disarm, input monitor, record-safe, loop record,
+  loop preview, latency measure/set, LTC sync.
+- edit and clips: cut/copy/paste/clear, duplicate/repeat, insert/delete
+  time, separate/heal, trim, nudge, spot, fades and crossfades, clip gain
+  and gain lines, clip groups/loops, rename/colour, consolidate, strip
+  silence, `sample.*` edits, elastic and pitch, comping (lanes, new comp,
+  copy to main, quick swipe), playlists (new, duplicate, choose, rename,
+  delete unused), regions placed from existing sources. The engine has no
+  selection (CommandTarget comment in command.h): ssp passes an explicit
+  `range` and `tracks` argument, never reads a UI selection.
+- mixer: everything of §3.1 plus ReplaceInsert, SetInsertActive,
+  SetInsertState, SetInsertKey, RouteToHardware, SetMonitorBus, plugin
+  block/unblock/rescan/retry, freeze/commit/unfreeze/process,
+  `mix.plan.*`, `mix.features`, meters reset.
+- tracks/groups/folders: new (audio, aux, bus, VCA, folder), duplicate,
+  delete, move/reorder, rename, colour, combine stereo/split mono, groups
+  new/dissolve/suspend, VCA new/delete, folders new/dissolve.
+- automation and time: EditAutomation (write/erase points and ranges per
+  parameter), automation modes, write selection, snapshot, thin,
+  follows-edit; tempo/meter (`tempo.*`, tempo map), markers (add, move,
+  remove), session key.
+- session/file/bounce: save, save as, save copy in, templates, import
+  audio, relink/missing media, consolidate, place/leave recovered, restore
+  autosave, offline and real-time bounce, stems, engine settings.
+- reads: everything the UI shows of the session: §3.1 reads plus regions,
+  playlists, comp lanes, automation lanes, markers, tempo map, history
+  list, devices, settings, bounce/autosave/recovery status.
+
+Excluded, each with its reason class in the coverage table:
+- `out_of_scope_midi`: AddMidiSource, PlaceMidiRegion, EditMidi,
+  SetMidiRouting, `window.step_sequencer` (owner: MIDI out of scope).
+- `out_of_scope_owner`: video, surround, binaural, AAF export. No ids
+  exist today; the table lists the names as a guard so a later id cannot
+  arrive unlisted.
+- `view_only`: Interface-domain ids that change how the operator looks
+  at the session, not the session (`tool.*`, `zoom.*`, `edit.mode.*`,
+  `focus.*`, `window.*`, track.height/hide/show_all, marker.recall,
+  cursor moves). Not session state.
+- `system`: `app.quit` (would kill the agent's own engine),
+  `engine.rate.switch`, `audio.device.*`, `devices.set_master`,
+  `plugin.editor.open/close`, `plugin.graph.*`: appliance or display
+  state, not the session. Device and rate are read-only to the agent.
+- `engine_only`: RecordTake, RecordLoopTake, AddSource as raw ops: the
+  engine creates them from a real recording or an import; the agent gets
+  them through `transport.record` and `session.import_audio`, never by
+  forging a take. Compound: the job itself is the compound.
+
+### 14.2 Exposure model (decided; default taken)
+
+1. **Generated surface, coverage-tested.** A checked-in table
+   `docs/protocol/ssp/v1/coverage.json` lists every catalogue id, every op
+   kind and every engine wire request, each either `{"tool": "<ssp id>"}`
+   or `{"excluded": "<reason class>", "why": "..."}`, sorted by id.
+   Catalogue ids that take no argument or one plain argument get a
+   **generated** tool (schema generated from `CommandSpec`: `target`,
+   `takes_argument`, help text as description); ops and richer actions get
+   hand-written schemas. `agent_tools_coverage_test` enumerates
+   `command_catalog()`, the op kind list of `model/op_codec.h` and the
+   wire request list at run time, and fails when an entry is in neither
+   column, when a listed tool has no schema with a valid and an invalid
+   example, or when the table names an id that no longer exists. A new
+   engine command breaks the test until someone exposes or excludes it, so
+   coverage cannot rot quietly. Rejected: a hand-kept tool list (it drifted
+   from the catalogue the day it was written: §3.1 already missed 50 op
+   kinds), and exposing raw op_codec bytes as one `apply` tool (no schema
+   per action, the model cannot learn ranges, refusals cannot name the
+   field).
+2. **Reads** are MCP resources (`ssp://session`, `ssp://session/regions`,
+   `ssp://session/automation/<lane>`, ...) plus a mirror `*.read`/`*.list`
+   tool each, because some clients use only tools.
+3. **Document writes** are ops through `agent.apply`, the same
+   `History`/`apply()` path: one undo per job in Auto, staged and shown as
+   the ADR-0045 diff in Review. Composite tools (`edit.cut` over a range,
+   `track.new` with name and I/O) expand to ops **in the server** with
+   op_codec, so the engine only sees ops it already validates.
+4. **Commands that are not document edits** (transport, record, locate,
+   bounce, save, import, latency measure, freeze, rescan) go through a new
+   wire command **`agent.command`** {session, ssp tool, catalogue id,
+   argument, reason}: the engine runs the same handler the key router
+   uses, audits it and applies the profile. They act at once (staging a
+   locate means nothing) and are not part of the undo step. Review mode
+   runs them too, except destructive ones, which Review queues for the
+   operator's approval.
+5. **MCP tool names**: the ssp id keeps its dots (`send.add`; schema file
+   names unchanged); the MCP `name` is the id with `.` replaced by `_`
+   (`send_add`), because the Messages API tool-name pattern is assumed to
+   be `^[a-zA-Z0-9_-]{1,64}$` and Claude Code prefixes `mcp__sonora__`.
+   Unverified, see R-1; the mapping is one function in T1-B either way.
+6. **Annotations**: every tool carries MCP `annotations` (`readOnlyHint`,
+   `destructiveHint`, `idempotentHint`, `openWorldHint: false`).
+   Destructive = deletes tracks, playlists, regions, markers, sessions or
+   files; overwrites on bounce/export/save-as; closes or discards unsaved
+   work; `sample.*` edits that rewrite audio. Destructive tools are
+   exposed in `full`, and in Review mode always staged or queued for
+   approval, whatever the profile.
+
+### 14.3 Safety rails become a policy profile (decided; default taken)
+
+Kept in every profile, unchanged: the token, the audit, one undo per job,
+"refuse, never clamp", schema checks, names as data, the kill switch,
+rebase-once/`kAgentStale`, and the **recording hold**. Losing a take is
+the worst outcome, so under any profile, while recording: `agent.apply`
+and `agent.commit` hold (ADR-0338); `agent.command` refuses
+`kAgentRecording` for anything that would end, discard or overwrite the
+take except `transport.stop`, which keeps it exactly as the operator's
+Stop does; no file operation may touch a source a take in progress writes.
+
+Profiles (`AgentProfile`, chosen in the panel, kept in the user config,
+sent in `agent.begin`):
+
+| | `full` (default) | `careful` |
+|---|---|---|
+| For | the owner's own local `claude -p`; the panel's default | third-party MCP clients by default; opt-in for the owner |
+| Tools | every tool of `coverage.json` | ADR-0338 allow-list (`kAgentAllowedOps`), verbatim |
+| Fader change cap | none (the model's own ranges still refuse) | 12 dB per strip per job, -60..+6, master -6..0 |
+| `kAgentRanges` mix limits | not applied | applied as in ADR-0338 |
+| Budget per job | 4096 staged ops, 5000 calls, 200 renders, 4 h | 256 ops, 200 calls, 30 renders, 20 min |
+| Destructive tools | allowed, audited; Review stages them | refused `kAgentPolicy` |
+| Transport/record/file | allowed; recording hold applies | refused |
+
+A client gets `careful` unless the token Sonora issued says `full` (the
+panel issues it; the token stays per launch). 4096 ops exceed
+`kMaxCompoundMembers` (256): the commit becomes several compounds that
+History groups as one undo step; if E1 finds History cannot group them,
+the `full` ceiling falls back to 256 per commit and the agent commits in
+parts, one undo each. Recorded as the fallback, no owner question.
+Rejected: deleting the rails (an owner-facing undo and audit cost nothing
+and catch a model error); keeping the allow-list and adding tools to it
+one by one (that is today's plan, which the owner just refused).
+
+### 14.4 Contract change C2 (ADR-0341, protocol 111), after #1152
+
+Nothing in #1152 must change before it merges: C2 is additive. One
+non-blocking note for #1152's fixer: the README example sends
+`"name":"send.add"`; C2 rewrites it as `send_add` (§14.2 item 5).
+
+C2 (small PR, branch `contract-ssp-full-pr`, from main after #1152):
+- `agent_policy.h`: `enum class AgentProfile : uint32_t { Careful = 0,
+  Full = 1 }`; `check_agent_op`, `check_agent_value`, `check_agent_budget`
+  gain an `AgentProfile` argument; today's tables become the Careful
+  profile byte for byte; `agent_budget(AgentProfile)`; `kAgentNeverOps`
+  (MIDI kinds, Compound, raw RecordTake/RecordLoopTake/AddSource) refused
+  in every profile; `kAgentForbiddenOps` keeps its name and means
+  "refused in Careful".
+- `agent_control.h`: `AgentBegin.profile` (default Careful, so 110
+  semantics hold); `kCommandAgentCommand = "agent.command"` with
+  `AgentCommand {session, tool, command, argument, reason}` and its reply;
+  `AgentVerdict::Ran`; refusal word `kAgentDestructive` ("agent:
+  destructive, needs approval in review mode").
+- `messages.h`: protocol 111 history line; a peer of 110 gets no
+  `agent.command` and no `profile = Full` (Hello gate).
+- `docs/protocol/ssp/v1/coverage.json` and `coverage.schema.json`; the
+  `annotations` field in every tool schema; README naming rule. `ssp/1`
+  keeps its major (everything is additive).
+- `FakeAgentSession`: profile and scripted `agent.command`. Tests:
+  `api_agent_control_wire_test` (round trip of the new fields),
+  `api_agent_policy_profile_test` (Careful equals the ADR-0338 tables;
+  Full admits every op not in `kAgentNeverOps`; recording hold in both).
+- ADR-0341 "ssp full coverage and policy profiles": amends ADR-0338
+  (allow-list, limits and "never transport/recording/deletion" become the
+  Careful profile) and ADR-0337 (surface generated from the catalogue,
+  coverage-tested; `agent.command`).
+Numbers: ADR-0341 (0337/0338 are #1152's, 0339 is on main, 0340 is
+reserved by ADR-0339 for the inverse estimator); protocol 111 (109 on
+main, 110 in #1152). The coordinator confirms both when it launches C2.
+
+### 14.5 Slices (replace the §11 table for the remaining work)
+
+#1152 and T1 (branch `agent-tools-t1-pr`) are not rewritten; T1-B binds
+T1 to the merged contract and to C2.
+
+| Slice | Agent | Diff | Risk | Tier | Branch | Starts from | Files |
+|---|---|---|---|---|---|---|---|
+| C2 contract: profile, `agent.command`, coverage table + schema, ADR-0341 | api-engineer | M | high | opus | contract-ssp-full-pr | main after #1152 | contracts/api agent_*, messages.h, docs/protocol/ssp/v1/coverage*, brain/decisions |
+| T1-B bind T1 to #1152 + C2 (profile, `.`->`_` names, annotations, `agent.command` bridge) | backend-engineer | M | high | opus | agent-proto/t1b | agent-tools-t1-pr rebased on C2 | tools/agent/{mcp,ssp,policy,bridge} |
+| COV coverage test + schema generator for catalogue commands | backend-engineer | M | med | sonnet | agent-proto/cov | C2 | tools/agent/ssp/generated_*, tools/agent/tests/test_coverage.cpp |
+| T2 read tools and resources (all areas of §14.1) | backend-engineer | M | med | sonnet | agent-proto/t2 | T1-B | tools/agent/ssp/read_* |
+| T3a transport and record (`agent.command`, recording hold) | backend-engineer | M | high | opus | agent-proto/t3a | T1-B | tools/agent/ssp/write_transport* |
+| T3b edit, clips, comping, playlists, sample edits | backend-engineer | L | med | sonnet | agent-proto/t3b | T1-B | tools/agent/ssp/write_edit*, write_clip* |
+| T3c mixer, sends, inserts, plugins | backend-engineer | M | med | sonnet | agent-proto/t3c | T1-B | tools/agent/ssp/write_mix* |
+| T3d tracks, groups, VCA, folders | backend-engineer | M | med | sonnet | agent-proto/t3d | T1-B | tools/agent/ssp/write_track* |
+| T3e automation, tempo/meter, markers, key | backend-engineer | M | med | sonnet | agent-proto/t3e | T1-B | tools/agent/ssp/write_auto* |
+| T3f session, files, import, bounce, save | backend-engineer | M | high | opus | agent-proto/t3f | T1-B | tools/agent/ssp/write_session* |
+| E1 engine agent session + profiles + `agent.command` + recording hold + grouped undo | rt-engineer | L | high | opus | agent-proto/e1 | C2 | engine/src/agent, common/agent_policy |
+| U1 Mix Agent panel (profile chooser, destructive approvals in Review) | ui-engineer | M | med | sonnet | agent-proto/u1 | C2 | ui/agent |
+| D1 public docs (tool list from coverage.json, profiles, naming) | docs-writer | S | low | haiku | agent-proto/d1 | C2 | docs/protocol/ssp, docs/user/mix-agent.md |
+| CONF MCP conformance per area against the FakeEngine | tester | M | med | sonnet | agent-proto/conf | T1-B | tools/agent/tests/conformance_* |
+
+T3a and T3f are opus: they reach recording and files, where a take can be
+lost. T3b is L/med: split into edit vs clips/comping if a file passes
+~500 lines. The T3 slices touch disjoint files and run in parallel; each
+adds its rows to `coverage.json` (one shared file, rows sorted by id, the
+integrator resolves it). Files under `tools/agent/ssp/` follow T1's
+module layout; T3 deletes no T1 file.
+
+Delivery by context (CI budget: few PRs): PR-A #1152; PR-A2 C2 alone
+(contract first); PR-B "Mix agent: full session control over MCP (fake
+agent)" = T1-B, COV, T2, T3a-f, E1, U1, D1, CONF on the feature branch
+`agent-proto/feature`, one integrator (sonnet); PR-C unchanged (A1, E2,
+T4) and runs with the `full` profile by default. Order: #1152 -> C2 ->
+(T1-B, E1, U1, D1, COV in parallel) -> (T2, T3a-f, CONF in parallel) ->
+integrate -> PR-B.
+
+### 14.6 Risks, assumptions, defaults
+
+| Question / assumption | Default taken; what settles it |
+|---|---|
+| R-1 dotted MCP tool names rejected by Claude (unverified) | map `.`->`_`. Researcher: stub MCP server with a dotted and an underscored tool, `claude -p --mcp-config`, read `system/init` |
+| R-2 200+ tools crowd the model's context (unverified) | expose all (owner rule); short descriptions grouped by area. Researcher measures `system/init` token cost of the full list; if too large, add `ssp://tools/<area>` discovery with the 40 most used always listed (ADR-0341 amendment, not a scope cut) |
+| R-3 History groups several compounds as one undo | E1 checks; fallback 256-op commits, one undo each |
+| Selection-dependent commands | explicit `range` + `tracks` arguments; no UI selection read |
+| Agent transport while the operator plays | runs; the operator's Stop and the kill switch win |
+| Owner's profile | `full` (owner 2026-11-21) |
+| New engine command with no tool | coverage test fails the PR that adds it |
+| Destructive in Auto with `full` | runs, audited; undoable where the op is; file deletion moves to the session's trash folder, never unlinks (T3f) |
+
+FINAL-ACCEPTANCE (owner's logged-in Claude), added to AP-1..AP-5:
+AP-6 `claude -p --mcp-config <sonora.json> "list what you can do"`:
+`system/init` lists every tool of `coverage.json` as `mcp__sonora__*`,
+count logged. AP-7 "record 8 bars on track 3, then comp the best take":
+take recorded and intact, comp one undo. AP-8 "bounce the mix to a WAV
+and save the session as v2": file present, session saved, nothing
+overwritten without approval in Review.
+
+Acceptance of the amendment: `agent_tools_coverage_test` green (every
+catalogue id, op kind and agent wire request exposed or excluded with a
+reason); every tool has a JSON Schema with a valid and an invalid example;
+one conformance test per area (transport, edit, mix, tracks, automation,
+session) green against the FakeEngine in `--jsonl` and MCP mode;
+`api_agent_policy_profile_test` green; AP-6..AP-8 recorded in
+`planning/FINAL-ACCEPTANCE.md` by the coordinator's chore PR.
