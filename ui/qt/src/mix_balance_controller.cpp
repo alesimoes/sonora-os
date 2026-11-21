@@ -11,8 +11,8 @@
 #include <sstream>
 
 #include "mix_balance_view_map.h"
-#include "sonora/platform/process.h"
 #include "sonora/ui_mix_balance/mix_balance_cells.h"
+#include "sonora/ui_mix_balance/mix_balance_targets.h"
 #include "sonora/ui_tone_match/tone_match_chain.h"
 
 namespace sonora::ui {
@@ -55,34 +55,12 @@ double length_of(const model::TrackEdit& t, std::uint32_t rate) {
     return 0.0;
 }
 
-std::shared_ptr<analyze::MixTargetTable> read_targets() {
-    namespace fs = std::filesystem;
-    std::string path;
-    if (const char* env = std::getenv("SONORA_MIX_TARGETS"); env && *env) path = env;
-    else if (const std::string dir = platform::executable_dir(); !dir.empty())
-        path = (fs::path(dir) / "mix_targets.json").string();
-    std::error_code ec;
-    if (path.empty() || !fs::exists(path, ec)) return nullptr;
-    std::ifstream in(path, std::ios::binary);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    json::Value root;
-    std::string error;
-    auto table = std::make_shared<analyze::MixTargetTable>();
-    // A table that does not load strictly is not used: no band verdict is
-    // better than one against a table nobody checked.
-    if (!analyze::tonematch_json::parse_root(ss.str(), root, "mix targets", error) ||
-        !analyze::parse_mix_targets(root, *table, error))
-        return nullptr;
-    return table;
-}
-
 }  // namespace
 
 MixBalanceController::MixBalanceController(InsertController& inserts, RunnerFactory runner, RenderFactory render,
                                            QObject* parent)
     : QObject(parent), inserts_(inserts), runner_factory_(std::move(runner)), render_factory_(std::move(render)) {
-    table_ = read_targets();
+    targets_ = load_target_table();
     model_ = std::make_unique<MixBalanceModel>(make_config());
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
@@ -124,17 +102,9 @@ Config MixBalanceController::make_config() const {
     c.preview_available = false;
     c.loudest_start_s = -1.0;
     c.strips = [this](const std::string& k, StripSlots& s) { return strip_slots(k, s); };
-    if (table_) {
-        c.table_provisional = table_->provisional;
-        auto table = table_;
-        c.target_table = [table](const std::string& target, analyze::MixBandArray& out) {
-            analyze::MixGenre g;
-            if (!analyze::parse_mix_genre(target, g) || g == analyze::MixGenre::Auto) return false;
-            const analyze::MixTargetCurve* curve = table->find(g);
-            if (!curve) return false;
-            out = curve->spectrum_db;
-            return true;
-        };
+    if (targets_.loaded) {
+        c.table_provisional = targets_.provisional;
+        c.target_table = targets_.lookup;
     }
     return c;
 }
