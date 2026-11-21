@@ -29,6 +29,7 @@ enum class Unavailable {
     ApiError,      // any other HTTP or transport failure
     TooLarge,      // the bundle does not fit max_request_bytes
     BadReply,      // the reply did not parse into a plan
+    NoTls,         // this build has no TLS; nothing is ever sent in clear
 };
 
 // Short, operator-facing text for each reason: a static string, never null.
@@ -42,6 +43,7 @@ inline const char* unavailable_text(Unavailable why) noexcept {
     case Unavailable::ApiError: return "Claude: API error, native suggestions only";
     case Unavailable::TooLarge: return "Claude: session too large to describe";
     case Unavailable::BadReply: return "Claude: reply refused, native suggestions only";
+    case Unavailable::NoTls: return "Claude: this build has no TLS";
     }
     return "Claude: unavailable";
 }

@@ -121,12 +121,13 @@ void failures_name_their_reason() {
     std::set<std::string> texts;
     for (Unavailable u : {Unavailable::None, Unavailable::SwitchedOff, Unavailable::NoKey,
                           Unavailable::Offline, Unavailable::BadKey, Unavailable::ApiError,
-                          Unavailable::TooLarge, Unavailable::BadReply}) {
+                          Unavailable::TooLarge, Unavailable::BadReply,
+                          Unavailable::NoTls}) {
         const char* t = unavailable_text(u);
         CHECK(t != nullptr && std::strlen(t) > 0);
         texts.insert(t);
     }
-    CHECK(texts.size() == 8);   // each reason reads differently
+    CHECK(texts.size() == 9);   // each reason reads differently
 }
 
 void key_store_refuses_empty_and_masks() {

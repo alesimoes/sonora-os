@@ -31,18 +31,55 @@ add_executable(assistant_contract_test tests/test_contract.cpp)
 target_link_libraries(assistant_contract_test PRIVATE sonora_assistant_contract)
 add_test(NAME assistant_contract COMMAND assistant_contract_test)
 
-# The one network implementation (ADR-0155 section 6). POSIX only; https needs
-# OpenSSL, and without it an https endpoint fails rather than going clear.
+# The one network implementation (ADR-0155 section 6, ADR-0307 section 6).
+# POSIX only. https is the only scheme and needs OpenSSL: a build without it
+# still links, and its transport answers NoTls ("this build has no TLS")
+# before it opens a socket, never clear text. The image ships libssl.
 if(UNIX)
-  add_library(sonora_assistant_net STATIC
-    src/net/file_key_store.cpp src/net/socket_transport.cpp)
-  target_link_libraries(sonora_assistant_net PUBLIC sonora_assistant_contract)
-  find_package(OpenSSL QUIET)
+  set(SONORA_ASSISTANT_NET_SOURCES
+      src/net/file_key_store.cpp src/net/socket_transport.cpp src/net/http_wire.cpp
+      src/net/messages_api.cpp)
+  add_library(sonora_assistant_net STATIC ${SONORA_ASSISTANT_NET_SOURCES})
+  target_include_directories(sonora_assistant_net PUBLIC src/net)
+  target_link_libraries(sonora_assistant_net PUBLIC sonora_assistant_contract
+                        PRIVATE sonora_json)
+  find_package(OpenSSL 3.0)
   if(OpenSSL_FOUND)
     target_compile_definitions(sonora_assistant_net PRIVATE SONORA_ASSISTANT_TLS)
     target_link_libraries(sonora_assistant_net PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+  else()
+    message(WARNING "OpenSSL 3 not found: the assistant's Claude layer will report "
+                    "'this build has no TLS' and never send anything")
   endif()
-  add_executable(assistant_net_test tests/test_net_transport.cpp)
-  target_link_libraries(assistant_net_test PRIVATE sonora_assistant_net)
-  add_test(NAME assistant_net COMMAND assistant_net_test)
+
+  # The same sources without TLS, so the refusal path is tested on every
+  # build, with or without OpenSSL.
+  add_library(sonora_assistant_net_notls STATIC EXCLUDE_FROM_ALL ${SONORA_ASSISTANT_NET_SOURCES})
+  target_include_directories(sonora_assistant_net_notls PUBLIC src/net)
+  target_link_libraries(sonora_assistant_net_notls PUBLIC sonora_assistant_contract
+                        PRIVATE sonora_json)
+  add_executable(assistant_net_notls_test tests/test_net_notls.cpp)
+  target_link_libraries(assistant_net_notls_test PRIVATE sonora_assistant_net_notls
+                        sonora_assistant_core)
+  add_test(NAME assistant_net_notls COMMAND assistant_net_notls_test)
+
+  add_executable(assistant_http_wire_test tests/test_http_wire.cpp)
+  target_link_libraries(assistant_http_wire_test PRIVATE sonora_assistant_net)
+  add_test(NAME assistant_http_wire COMMAND assistant_http_wire_test)
+
+  add_executable(assistant_messages_api_test tests/test_messages_api.cpp)
+  target_link_libraries(assistant_messages_api_test PRIVATE sonora_assistant_net sonora_json)
+  add_test(NAME assistant_messages_api COMMAND assistant_messages_api_test)
+
+  add_executable(assistant_key_store_test tests/test_key_store.cpp)
+  target_link_libraries(assistant_key_store_test PRIVATE sonora_assistant_net)
+  add_test(NAME assistant_key_store COMMAND assistant_key_store_test)
+
+  # Loopback only: a self-signed server refused, a trusted one answered.
+  if(OpenSSL_FOUND)
+    add_executable(assistant_net_test tests/test_net_transport.cpp)
+    target_link_libraries(assistant_net_test PRIVATE sonora_assistant_net
+                          OpenSSL::SSL OpenSSL::Crypto Threads::Threads)
+    add_test(NAME assistant_net COMMAND assistant_net_test)
+  endif()
 endif()

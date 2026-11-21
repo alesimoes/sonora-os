@@ -18,6 +18,7 @@ enum class TransportStatus {
     Offline,     // no route, DNS failure, connection refused
     Timeout,     // connected but no complete response in time
     Failed,      // TLS or any other transport error
+    NoTls,       // this build cannot do https; nothing was sent (ADR-0307 §6)
 };
 
 struct Response {

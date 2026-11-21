@@ -130,6 +130,7 @@ void test_failure_falls_back_to_native() {
         {TransportStatus::Offline, 0, Unavailable::Offline},
         {TransportStatus::Timeout, 0, Unavailable::Offline},
         {TransportStatus::Failed, 0, Unavailable::ApiError},
+        {TransportStatus::NoTls, 0, Unavailable::NoTls},
         {TransportStatus::Ok, 401, Unavailable::BadKey},
         {TransportStatus::Ok, 403, Unavailable::BadKey},
         {TransportStatus::Ok, 500, Unavailable::ApiError},
