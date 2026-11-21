@@ -11,11 +11,13 @@ add_library(sonora_ui_mix_balance STATIC
   include/sonora/ui_mix_balance/mix_balance_runner.h
   include/sonora/ui_mix_balance/mix_balance_apply.h
   include/sonora/ui_mix_balance/mix_balance_model.h
+  include/sonora/ui_mix_balance/mix_balance_targets.h
   src/mix_balance_view.cpp
   src/mix_balance_cells.cpp
   src/mix_balance_rows.cpp
   src/mix_balance_runner.cpp
   src/mix_balance_apply.cpp
+  src/mix_balance_targets.cpp
   src/mix_balance_model.cpp
   src/mix_balance_model_view.cpp)
 target_include_directories(sonora_ui_mix_balance PUBLIC include)

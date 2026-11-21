@@ -27,8 +27,8 @@
 #include <memory>
 
 #include "insert_controller.h"
-#include "sonora/analyze/mix_balance_target.h"
 #include "sonora/ui_mix_balance/mix_balance_model.h"
+#include "sonora/ui_mix_balance/mix_balance_targets.h"
 
 class QQuickItem;
 
@@ -134,7 +134,7 @@ private:
     QSet<QString> collapsed_;
     QVariantMap view_, values_;
     std::vector<ui_mix_balance::CellSection> cells_;
-    std::shared_ptr<analyze::MixTargetTable> table_;  // the genre table, when its file is found
+    ui_mix_balance::TargetSource targets_;  // the genre table, when its file is found
 };
 
 // Sets the window's `mixBalance` property; the caller keeps the result alive.
