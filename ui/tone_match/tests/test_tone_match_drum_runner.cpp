@@ -12,7 +12,7 @@
 #include <fstream>
 #include <thread>
 
-#include "sonora/json/json.h"
+#include "sonora/analyze/chain_proposal.h"
 #include "sonora/ui_tone_match/drum_fakes.h"
 #include "sonora/ui_tone_match/drum_hits.h"
 #include "sonora/ui_tone_match/drum_model.h"
