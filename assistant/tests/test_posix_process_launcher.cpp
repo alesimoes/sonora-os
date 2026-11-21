@@ -7,6 +7,8 @@
 // running: no test waits on the wall clock.
 #include <atomic>
 #include <cerrno>
+#include <condition_variable>
+#include <mutex>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -195,13 +197,21 @@ void test_engine_end_to_end() {
         r.prompt = "the prompt";
         r.system_prompt = "sys";
         r.json_schema = "{\"type\":\"object\"}";
-        std::atomic<int> calls{0};
+        std::mutex m;
+        std::condition_variable cv;
+        bool finished = false;
         engine.start(r, nullptr, [&](ClaudeJobId, const ClaudeResult& res) {
+            std::lock_guard<std::mutex> lock(m);
             result = res;
-            ++calls;
+            finished = true;
+            cv.notify_all();
         });
-        // The engine's destructor waits for the job, then the runner joins.
+        // Wait on the job's own end: the engine's destructor would cancel it.
+        std::unique_lock<std::mutex> lock(m);
+        cv.wait(lock, [&] { return finished; });
     }
+    if (result.status != Unavailable::None)
+        std::printf("status %d detail '%s'\n", static_cast<int>(result.status), result.detail.c_str());
     CHECK(result.status == Unavailable::None);
     CHECK(result.json.find("\"ops\"") != std::string::npos);
     CHECK(slurp(dir / "mark") == "the prompt");
