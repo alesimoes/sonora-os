@@ -125,6 +125,9 @@ add_subdirectory(common/loops)
 endif()
 # The OS seam (ADR-0008). Linked only by modules that need an OS service.
 add_subdirectory(common/platform)
+# Presets of the AI tone/mix family (ADR-0330): codec, validator, library.
+# Neutral: json, sha256 and the OS seam for its atomic write.
+add_subdirectory(common/presets)
 # The take file (BWF writer, reader, crash recovery). Standard C++ plus the
 # OS seam, so the neutral build and the MSVC job compile it (ADR-0008 P2).
 add_subdirectory(common/audiofile)
@@ -325,6 +328,7 @@ sonora_label_module_tests(common/model model)
 sonora_label_module_tests(common/groove model)
 sonora_label_module_tests(common/loops model)
 sonora_label_module_tests(common/session_files session_files)
+sonora_label_module_tests(common/presets presets)
 sonora_label_module_tests(contracts/api contracts)
 sonora_label_module_tests(contracts/backend contracts)
 sonora_label_module_tests(contracts/surfaces contracts)

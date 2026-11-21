@@ -32,6 +32,9 @@ common/model -> common/midi
 common/pitch -> common/model
 common/pitch -> contracts/api
 common/platform -> common/base
+common/presets -> common/base
+common/presets -> common/json
+common/presets -> common/platform
 common/session_files -> common/base
 common/session_files -> common/model
 common/session_files -> common/platform
