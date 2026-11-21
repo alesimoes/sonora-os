@@ -30,5 +30,7 @@ int run_beat_command(const std::vector<std::string>& args, const std::atomic<boo
 int run_tonematch_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Balance a mix with visible eq/multiband settings (ADR-0315).
 int run_mixbalance_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Fit a neural model to a reference tone (ADR-0323, ADR-0324); `tonematch-neural`.
+int run_tonematch_neural_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app

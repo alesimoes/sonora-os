@@ -63,7 +63,7 @@ endif()
 # The subcommands (app/commands.h): a pass's real command file replaces its
 # stub by existing; fragments do not add app/cmd_*.cpp.
 set(_sonora_analyze_app app/main.cpp)
-foreach(_cmd key timbre tone vocal beat tonematch mixbalance)
+foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app/cmd_${_cmd}.cpp")
     list(APPEND _sonora_analyze_app app/cmd_${_cmd}.cpp)
   else()
@@ -145,7 +145,7 @@ endforeach()
 # cmd_vocal. The usage line holds for the stub and for the real command.
 sonora_analyze_cli_test(analyze_cli_vocal_usage 2 "usage: sonora-analyze vocal-balance" vocal-balance)
 
-foreach(_fragment models key timbre tone vocal beat beat_tempo)
+foreach(_fragment models key timbre tone vocal beat beat_tempo tonematch_neural)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/${_fragment}.cmake")
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/${_fragment}.cmake")
   endif()
