@@ -51,6 +51,16 @@ const char* widget_name(Widget w) {
     return "auto";
 }
 
+const char* meter_channel_name(MeterChannel c) {
+    switch (c) {
+        case MeterChannel::Mono: return "mono";
+        case MeterChannel::Left: return "left";
+        case MeterChannel::Right: return "right";
+        case MeterChannel::Unspecified: break;
+    }
+    return nullptr;
+}
+
 const char* meter_kind_name(MeterKind k) {
     switch (k) {
         case MeterKind::Other: return "other";
@@ -159,6 +169,7 @@ std::string descriptor_json(const Descriptor& d, const FormatSymbol* symbols,
             o.set("kind", Value::string(meter_kind_name(m.kind)));
             o.set("min", Value::number_float(m.min));
             o.set("max", Value::number_float(m.max));
+            if (const char* c = meter_channel_name(m.channel)) o.set("channel", Value::string(c));
             meters.push(std::move(o));
         }
         root.set("meters", std::move(meters));

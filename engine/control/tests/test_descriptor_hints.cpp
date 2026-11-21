@@ -9,6 +9,8 @@
 //   - a widget the parameter's shape cannot take is dropped, not sent;
 //   - catalog_entry() reads descriptor.json from an LV2 bundle and from a
 //     VST3 one, and a bundle without one is an ordinary entry;
+//   - a meter's "channel" (ADR-0298) is read, and a bad or unpaired one is
+//     dropped alone, the rest of the hints kept;
 //   - telemetry_frame() sends the declared slots only, and what it builds the
 //     codec accepts.
 #include <unistd.h>
@@ -19,6 +21,7 @@
 #include <fstream>
 #include <string>
 
+#include "sonora/api/meter_channel.h"
 #include "sonora/api/wire.h"
 #include "sonora/plugin/probe_record.h"
 #include "sonora/plugin_scanner.h"
@@ -223,9 +226,55 @@ void frames() {
     check(!telemetry_frame(none, 1, s, f), "a plugin that declares nothing sends nothing");
 }
 
+// A descriptor with only the given meters (ADR-0298).
+std::string meters_only(const std::string& list) { return "{\"meters\": [" + list + "]}"; }
+
+std::string meter(const char* id, const char* kind, const std::string& channel) {
+    return std::string("{\"id\":\"") + id + "\",\"name\":\"N\",\"unit\":\"dB\",\"kind\":\"" + kind +
+           "\",\"min\":-60.0,\"max\":6.0" + channel + "}";
+}
+
+void channels() {
+    std::printf("channels: the meter's optional channel (ADR-0298)\n");
+    const auto ch = [](api::MeterChannel c) { return uint32_t(c); };
+    api::PluginInfo p = entry();
+    check(apply_descriptor_hints(p, kGood) && p.meters[0].channel == 0 && p.meters[1].channel == 0,
+          "absent means Unspecified");
+    p = entry();
+    check(apply_descriptor_hints(p, meters_only(meter("l", "input", ",\"channel\":\"left\"") + "," +
+                                                meter("r", "input", ",\"channel\":\"right\"") + "," +
+                                                meter("o", "output", ",\"channel\":\"mono\""))) &&
+              p.meters.size() == 3 && p.meters[0].channel == ch(api::MeterChannel::Left) &&
+              p.meters[1].channel == ch(api::MeterChannel::Right) &&
+              p.meters[2].channel == ch(api::MeterChannel::Mono),
+          "mono, left and right are read");
+    check(api::meter_channel_problem(p).empty(), "what is read the decoder accepts");
+    p = entry();
+    check(apply_descriptor_hints(p, meters_only(meter("a", "input", ",\"channel\":\"centre\"") + "," +
+                                                meter("b", "output", ",\"channel\":\"mono\""))) &&
+              p.meters.size() == 2 && p.meters[0].channel == 0 && p.meters[0].id == "a" &&
+              p.meters[1].channel == ch(api::MeterChannel::Mono),
+          "an invalid word drops only that field, the hints stay");
+    p = entry();
+    check(apply_descriptor_hints(p, meters_only(meter("a", "input", ",\"channel\":3"))) &&
+              p.meters.size() == 1 && p.meters[0].channel == 0,
+          "a non-string channel is dropped too");
+    p = entry();
+    check(apply_descriptor_hints(p, meters_only(meter("l", "input", ",\"channel\":\"left\"") + "," +
+                                                meter("o", "output", ",\"channel\":\"mono\""))) &&
+              p.meters.size() == 2 && p.meters[0].channel == 0 && p.meters[1].channel == 0,
+          "a left without its right drops the channels, not the meters");
+    api::PluginCatalog c, back;
+    c.generation = 1;
+    c.plugins = {p};
+    std::string bytes, err;
+    check(api::wire::encode(c, bytes, err) && api::wire::decode(bytes, back, err), "that entry round trips");
+}
+
 }  // namespace
 
 int main() {
+    channels();
     taken();
     refusals();
     bundles();

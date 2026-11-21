@@ -6,6 +6,7 @@
 #include <string>
 
 #include "descriptor_layout.h"
+#include "sonora/api/meter_channel.h"
 #include "sonora/api/wire.h"
 #include "sonora/json/json.h"
 #include "sonora/plugin_scanner.h"
@@ -22,6 +23,26 @@ bool hint_text(const json::Value* v, std::string& out, std::size_t cap) {
 
 bool hint_float(const json::Value* v, float& out) {
     return v != nullptr && v->is_number() && v->to_float(out) && std::isfinite(out);
+}
+
+// The "channel" of a meter. Absent or not understood is Unspecified: unlike a
+// bad kind, a label the UI cannot place costs the meter nothing else.
+uint32_t hint_channel(const json::Value* v) {
+    if (v == nullptr || !v->is_string()) return uint32_t(api::MeterChannel::Unspecified);
+    const std::string& t = v->text();
+    if (t == "mono") return uint32_t(api::MeterChannel::Mono);
+    if (t == "left") return uint32_t(api::MeterChannel::Left);
+    if (t == "right") return uint32_t(api::MeterChannel::Right);
+    return uint32_t(api::MeterChannel::Unspecified);
+}
+
+// A lone left or right would make the decoder refuse the whole catalog, so
+// the channels of the entry are dropped, the meters stay.
+void drop_unpaired_channels(std::vector<api::PluginMeterInfo>& meters) {
+    api::PluginInfo probe;
+    probe.meters = meters;
+    if (api::meter_channel_problem(probe).empty()) return;
+    for (api::PluginMeterInfo& m : meters) m.channel = uint32_t(api::MeterChannel::Unspecified);
 }
 
 }  // namespace
@@ -44,6 +65,7 @@ bool apply_descriptor_hints(api::PluginInfo& info, const std::string& text) {
                 !hint_float(o.find("max"), m.max) || m.min > m.max) {
                 return false;
             }
+            m.channel = hint_channel(o.find("channel"));
             if (kind == "gain_reduction") m.kind = uint32_t(api::PluginMeterKind::GainReduction);
             else if (kind == "input") m.kind = uint32_t(api::PluginMeterKind::InputLevel);
             else if (kind == "output") m.kind = uint32_t(api::PluginMeterKind::OutputLevel);
@@ -54,6 +76,7 @@ bool apply_descriptor_hints(api::PluginInfo& info, const std::string& text) {
             meters.push_back(std::move(m));
         }
     }
+    drop_unpaired_channels(meters);
     if (const json::Value* list = root.find("curves")) {
         if (!list->is_array() || list->items().size() > api::wire::kMaxPluginCurves) return false;
         for (const json::Value& o : list->items()) {

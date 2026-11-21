@@ -276,7 +276,9 @@ api::PluginInfo catalog_entry(const plugin::probe::Record& r);
 // have, or is out of the catalog's bounds changes nothing and returns false,
 // so a client never receives a catalog it would refuse. A widget the
 // parameter's shape cannot take (a switch on a continuous one) is dropped
-// to Auto. Parameters are matched by the table's id (an LV2 port symbol),
+// to Auto. A meter's optional "channel" ("mono", "left", "right"; ADR-0298)
+// is dropped alone, the meter kept, when it is another word or a left has no
+// right of its kind. Parameters are matched by the table's id (an LV2 port symbol),
 // else by name.
 bool apply_descriptor_hints(api::PluginInfo& info, const std::string& descriptor_json);
 
