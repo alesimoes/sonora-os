@@ -215,6 +215,21 @@ bool NativeChainRenderer::render_planar(const ChainProposal& chain, std::vector<
             st->plugin = step.plugin_id;
             st->proc = make_processor(step.plugin_id, st->cab, st->amp);
             if (!st->proc) {
+            if (step.plugin_id == "eq") {
+                st->proc = native::make_eq();
+            } else if (step.plugin_id == "multiband") {
+                st->proc = native::make_multiband();  // Mix Balance's bus dynamics (ADR-0315)
+            } else if (step.plugin_id == "saturator") {
+                st->proc = native::make_saturator();
+            } else if (step.plugin_id == "cab") {
+                auto c = native::make_cab();
+                st->cab = c.get();
+                st->proc = std::move(c);
+            } else if (step.plugin_id == "amp") {
+                auto a = native::make_amp();
+                st->amp = a.get();
+                st->proc = std::move(a);
+            } else {
                 error = "tonematch: no native processor '" + step.plugin_id + "' to render with";
                 return false;
             }
