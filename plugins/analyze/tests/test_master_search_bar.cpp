@@ -216,6 +216,13 @@ MasterSearchResult world_run(const MasterSearchRequest& req) {
     return out;
 }
 
+// A one-line account of the no-table world run at `budget`, for a failure message.
+std::string world_note(int budget) {
+    const MasterSearchResult r = world_run(world_request(0.0, -1000.0, budget));
+    return "high_gain " + std::to_string(param(r.proposal, "mastering", "high_gain")->value) + ", " +
+           std::to_string(r.evaluations) + " evals, cost " + std::to_string(r.search_cost);
+}
+
 void test_fake_seed_choice() {
     // The rule table's guess is the truth: it costs least, it is the one searched, and nothing is left to do.
     MasterSearchResult a = world_run(world_request(0.0, 3.0, 100));
@@ -230,7 +237,8 @@ void test_fake_seed_choice() {
     check(c.seed_used == "analytic" && std::fabs(param(c.proposal, "mastering", "high_gain")->value - 3.0) <= 0.75,
           "without a table the analytic seed is searched to the optimum (seed " + c.seed_used + ", high_gain " +
               std::to_string(param(c.proposal, "mastering", "high_gain")->value) + ", " + std::to_string(c.evaluations) +
-              " evals, cost " + std::to_string(c.search_cost) + ")");
+              " evals, cost " + std::to_string(c.search_cost) + ", gain " +
+              std::to_string(param(c.proposal, "mastering", "gain")->value) + "; with 300: " + world_note(300) + ")");
 }
 
 void test_fake_race() {
@@ -252,16 +260,23 @@ void test_wide_mids() {
     m.side = 0.9;  // side almost as strong as mid in every band: correlation about 0.1, under the 0.2 floor
     m.lufs = -18.0;
     m.seed = 18;
-    Case c = run_case("8 wide mids and highs", m, LoudnessTarget{});
+    m.seconds = 6.0;  // shorter than the default 10 s: the case ran 49 s; the budget the run uses is unchanged
+    Case c = run_case("8 wide mids and highs", m, LoudnessTarget{}, 4.0, 2.0);
     print(c);
     common_checks(c);
     const MasterReport& r = c.report;
     check(r.before.correlation < 0.2, "8: the mix starts under the correlation floor (" + std::to_string(r.before.correlation) + ")");
+    // ADR-0318 section 9: the imager is searched, its mid and high stay inside 85..115 %, and a step that ends neutral
+    // is pruned. It does not narrow on its own (the owner decided so: the correlation floor is met by the console
+    // width here, and nothing in the objective rewards moving the imager).
     const ProposalStep* im = mst::find_step(r.proposal, "imager");
-    const double mid = im ? mst::find_param(*im, "width_mid")->value : 100.0;
-    const double high = im ? mst::find_param(*im, "width_high")->value : 100.0;
-    check(im && mid < 99.0 && high < 99.0 && mid >= 85.0 && high >= 85.0,
-          "8: the imager narrows mid and high, inside 15 % (mid " + std::to_string(mid) + ", high " + std::to_string(high) + ")");
+    if (im) {
+        const double mid = mst::find_param(*im, "width_mid")->value;
+        const double high = mst::find_param(*im, "width_high")->value;
+        check(mid >= 85.0 && mid <= 115.0 && high >= 85.0 && high <= 115.0,
+              "8: the imager's mid and high stay inside 85..115 % (mid " + std::to_string(mid) + ", high " + std::to_string(high) + ")");
+    }
+    check(!im || mst::prune_neutral(r.proposal).steps.size() == r.proposal.steps.size(), "8: the chain carries no neutral imager step");
     check(r.after.correlation > r.before.correlation + 0.05, "8: the correlation improves (" + std::to_string(r.after.correlation) + ")");
     check(row(r, "correlation")->verdict == Verdict::Green, "8: the correlation row is green");
     check(r.seed_used == "analytic" || r.seed_used == "rules", "8: the report names the seed");
