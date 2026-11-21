@@ -38,4 +38,15 @@ Item {
             onInsertPanelRequested: (track, slot) => ai.insertPanelRequested(track, slot)
         }
     }
+    // The Mix Agent panel (ADR-0337) reads the `mixAgent` context property,
+    // which exists only on an engine that announces agent.control; the Setup
+    // menu opens it.
+    Loader {
+        id: agentLoader
+        objectName: "agentLoader"
+        anchors.fill: parent
+        z: 12
+        active: typeof mixAgent !== "undefined"
+        sourceComponent: AgentWindow { controller: mixAgent }
+    }
 }

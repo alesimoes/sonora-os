@@ -1,0 +1,3 @@
+ui/agent -> contracts/api
+ui/agent -> common/model
+ui/qt -> ui/agent

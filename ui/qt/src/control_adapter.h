@@ -92,6 +92,15 @@ public:
     // take_events()'s.
     using MissingMediaSink = std::function<void(const api::EngineEvent& event)>;
     void setMissingMediaSink(MissingMediaSink sink) { missing_media_sink_ = std::move(sink); }
+    // Each AgentState and AgentAudit event (ADR-0337, protocol 110), raw, for
+    // the Mix Agent panel; they are not among take_events()'s. The replies to
+    // the panel's own agent.* commands go to the reply sink, not to the
+    // shell's status line: a refusal there is the panel's held notice.
+    using AgentSink = std::function<void(const api::EngineEvent& event)>;
+    void setAgentSink(AgentSink sink) { agent_sink_ = std::move(sink); }
+    using AgentReplySink = std::function<void(const std::string& command, bool ok,
+                                              const std::string& message)>;
+    void setAgentReplySink(AgentReplySink sink) { agent_reply_sink_ = std::move(sink); }
 
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
@@ -125,6 +134,8 @@ private:
     InterfacesSink interfaces_sink_;
     LtcSink ltc_sink_;
     MissingMediaSink missing_media_sink_;
+    AgentSink agent_sink_;
+    AgentReplySink agent_reply_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

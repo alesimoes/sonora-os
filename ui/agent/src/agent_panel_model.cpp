@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "sonora/ui_agent/agent_panel_model.h"
+
+#include <cstring>
+
+#include "sonora/api/agent_policy.h"
+#include "sonora/ui_agent/agent_text.h"
+
+namespace sonora::ui_agent {
+
+namespace {
+
+// Rows older than this fall off the front: the engine keeps the whole audit
+// (ADR-0338 section 8), the panel shows the latest.
+constexpr std::size_t kMaxAuditRows = 500;
+
+std::string session_arg(uint64_t number) {
+    return api::encode_agent_session("agent:" + std::to_string(number));
+}
+
+bool starts_with(const std::string& s, const char* prefix) {
+    return s.compare(0, std::strlen(prefix), prefix) == 0;
+}
+
+}  // namespace
+
+bool AgentPanelModel::job_open() const {
+    return state_ == api::AgentState::Running || state_ == api::AgentState::HeldRecording ||
+           state_ == api::AgentState::Stale || state_ == api::AgentState::AwaitingReview;
+}
+
+void AgentPanelModel::set_full_granted(bool granted) {
+    full_granted_ = granted;
+    if (!granted && profile_ == api::AgentProfile::Full) profile_ = api::AgentProfile::Careful;
+}
+
+void AgentPanelModel::open() {
+    review_ = false;
+    profile_ = api::AgentProfile::Careful;
+    session_ = 0;
+    state_ = api::AgentState::Idle;
+    staged_ = steps_ = 0;
+    stop_requested_ = false;
+    notice_.clear();
+    result_.clear();
+    diff_.clear();
+    destructive_.clear();
+    audit_.clear();
+}
+
+void AgentPanelModel::set_review(bool review) {
+    if (job_open()) {
+        notice_ = "The mode cannot change while a job is open.";
+        return;
+    }
+    review_ = review;
+}
+
+void AgentPanelModel::request_profile(api::AgentProfile p) {
+    if (job_open()) {
+        notice_ = "The profile cannot change while a job is open.";
+        return;
+    }
+    if (p == api::AgentProfile::Full && !full_granted_) {
+        notice_ = kFullNotGranted;
+        profile_ = api::AgentProfile::Careful;
+        return;
+    }
+    profile_ = p;
+    notice_.clear();
+}
+
+void AgentPanelModel::send(const char* command) {
+    if (link_ != nullptr) link_->send(command, session_arg(session_));
+}
+
+void AgentPanelModel::request_diff() { send(api::kCommandAgentDiff); }
+
+void AgentPanelModel::begin_session(uint64_t number) {
+    session_ = number;
+    job_review_ = review_;
+    job_profile_ = profile_;
+    staged_ = steps_ = 0;
+    stop_requested_ = false;
+    notice_.clear();
+    result_.clear();
+    diff_.clear();
+    destructive_.clear();
+    audit_.clear();
+}
+
+void AgentPanelModel::on_event(const api::EngineEvent& e) {
+    if (e.kind != api::EventKind::AgentState && e.kind != api::EventKind::AgentAudit) return;
+    const std::string problem = api::agent_event_problem(e);
+    if (!problem.empty()) {
+        // Never swallowed: a panel that ignores what it cannot read would show
+        // a quiet job that is not quiet.
+        notice_ = "The engine sent an agent message this panel cannot read: " + problem;
+        return;
+    }
+    if (e.insert != session_) begin_session(e.insert);
+    if (e.kind == api::EventKind::AgentState) {
+        on_state(e);
+    } else {
+        on_audit(e);
+    }
+}
+
+void AgentPanelModel::on_state(const api::EngineEvent& e) {
+    const auto next = static_cast<api::AgentState>(e.flags);
+    staged_ = static_cast<uint32_t>(e.frame);
+    if (next == state_) return;
+    state_ = next;
+    notice_.clear();
+    switch (next) {
+        case api::AgentState::HeldRecording: notice_ = kRecordingHold; break;
+        case api::AgentState::Stale: notice_ = plain_refusal(api::kAgentStale); break;
+        case api::AgentState::AwaitingReview: request_diff(); break;
+        case api::AgentState::Done:
+            result_ = e.text.empty() ? api::agent_commit_label(staged_) : e.text;
+            diff_.clear();
+            destructive_.clear();
+            break;
+        case api::AgentState::RolledBack:
+            result_ = stop_requested_ ? "Stopped. Nothing from this job was applied."
+                                      : "Discarded. Nothing from this job was applied.";
+            diff_.clear();
+            destructive_.clear();
+            break;
+        case api::AgentState::Running:
+        case api::AgentState::Idle: break;
+    }
+}
+
+void AgentPanelModel::on_audit(const api::EngineEvent& e) {
+    api::AgentAudit a;
+    std::string why;
+    if (!api::agent_audit_from_event(e, a, why)) return;
+    AuditRow row;
+    row.seq = a.seq;
+    row.verdict = verdict_word(a.verdict);
+    row.tool = a.tool;
+    row.reason = a.reason;
+    row.refused = a.verdict == api::AgentVerdict::Refused;
+    row.text = row.refused ? plain_refusal(a.op) : a.op;
+    if (a.verdict != api::AgentVerdict::Note) ++steps_;
+    if (row.refused) {
+        if (starts_with(a.op, api::kAgentDestructive)) {
+            destructive_.push_back(a.tool + (a.reason.empty() ? "" : ": " + a.reason));
+        } else if (starts_with(a.op, api::kAgentBudget) || starts_with(a.op, api::kAgentRecording)) {
+            notice_ = row.text;
+        }
+    }
+    audit_.push_back(std::move(row));
+    if (audit_.size() > kMaxAuditRows) audit_.erase(audit_.begin());
+}
+
+void AgentPanelModel::parse_diff(const std::string& text) {
+    diff_.clear();
+    std::size_t at = 0;
+    while (at <= text.size()) {
+        std::size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        const std::string line = text.substr(at, end - at);
+        if (line.compare(0, 5, "diff\t") == 0) diff_.push_back(line.substr(5));
+        at = end + 1;
+    }
+}
+
+void AgentPanelModel::on_reply(const std::string& command, bool ok, const std::string& text) {
+    if (!ok) {
+        notice_ = plain_refusal(text);
+        return;
+    }
+    if (command == api::kCommandAgentDiff) {
+        parse_diff(text);
+    } else if (command == api::kCommandAgentApprove) {
+        api::AgentCommitReply r;
+        std::string why;
+        if (api::decode_agent_commit_reply(text, r, why) && r.held) notice_ = kRecordingHold;
+    }
+}
+
+void AgentPanelModel::approve(bool confirmed) {
+    if (state_ != api::AgentState::AwaitingReview) return;
+    if (!destructive_.empty() && !confirmed) {
+        notice_ = view().destructive_text;
+        return;
+    }
+    notice_.clear();
+    send(api::kCommandAgentApprove);
+}
+
+void AgentPanelModel::reject() {
+    if (state_ != api::AgentState::AwaitingReview) return;
+    send(api::kCommandAgentReject);
+}
+
+void AgentPanelModel::stop() {
+    if (!job_open()) return;
+    stop_requested_ = true;
+    if (stopper_) stopper_();
+    send(state_ == api::AgentState::AwaitingReview ? api::kCommandAgentReject
+                                                    : api::kCommandAgentRollback);
+}
+
+}  // namespace sonora::ui_agent
