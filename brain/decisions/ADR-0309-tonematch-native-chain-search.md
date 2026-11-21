@@ -1,7 +1,8 @@
 # ADR-0309: Tone Match reaches a reference tone by searching native chain parameters
 
-- Status: Accepted (contract, slice S1 / PR-A). PR-B (features, renderer,
-  CMA-ES search, isolation, command) amends the Status when it lands.
+- Status: Accepted. PR-A (#1077) landed the contract; PR-B landed features,
+  renderer, CMA-ES search, isolation and the command (the MVP, guitar class,
+  no captures installed). The UI is PR-C.
 - Date: 2026-11-20
 - Plan: `planning/plans/ai.tone_match_plugin.md`
 - Research: `brain/research/2026-11-20-guitar-tone-matching.md`
@@ -112,6 +113,38 @@ with a message.
    and validation takes an allow-list instead of the fixed
    `eq|saturator|amp|cab`, so Vocal Glue (ADR-0312) and the mix/master
    passes reuse the type rather than adding a second proposal.
+
+## PR-B: how the contract was filled (amendments, none to a header)
+
+1. **Which parameters are searched.** The profile gives the ranges; the seed
+   chain says where they apply: a parameter is searched when the seed lists it
+   on a step whose (plugin, id) the profile declares searchable. The two EQs
+   of a chain share the eq's ids, so the seed decides: the pre-EQ lists two
+   bells' gains (bell1, bell3), the post-EQ all four bells' frequency and
+   gain. A listed id the profile does not declare (the saturator's `quality`,
+   fixed at eco 2x, for speed, so that what is measured is what Apply sets) stays
+   fixed.
+2. **The cab has no searchable parameter.** Its ids are `output`, `mix`,
+   `trim`, `normalise`; the response is a file (`ir_id`). With no impulse
+   response installed it is a unit impulse, so the MVP seed leaves the cab
+   out. The renderer plays a cab with an `ir_id` (and an amp with a
+   `capture_id`) when its caller gives it the files.
+3. **No capture installed.** The seed is pre-EQ, saturator, post-EQ; the
+   report says `no captures installed`. With captures installed the report
+   says capture seeding (ADR-0072) is not wired yet and the chain is still
+   saturator-only; wiring it is a follow-up.
+4. **The cost and the search.** CMA-ES (Hansen 2016), population 12, sigma0
+   0.3, box repair by clipping, the seed is the first evaluation, early stop
+   when every row is within 0.3 of its tolerance. A row measurable on the
+   reference but not on a candidate costs ten times its family's weight, so a
+   candidate cannot win by making a feature unmeasurable.
+5. **Measures.** Harmonics are read from sustained notes found by common/pitch
+   (YIN); a polyphonic or noisy reference gives invalid harmonic values, shown
+   as invalid and not judged. The candidate's notes are the DI's (hint), found
+   once. Loudness normalisation is an RMS level (all measures are level
+   relative). Isolation `ml` exits 1 with `ml stem model not installed` unless
+   a model separator is installed (ADR-0284); it is the one seam a later guitar
+   stem plugs into.
 
 ## Consequences
 
