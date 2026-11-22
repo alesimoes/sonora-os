@@ -16,6 +16,16 @@ target_compile_definitions(test_analyze_refx_contract PRIVATE
 add_test(NAME analyze_refx_contract COMMAND test_analyze_refx_contract)
 set_tests_properties(analyze_refx_contract PROPERTIES LABELS analyze)
 
+# ADR-0350: the online reference seam (UrlPolicy, OnlinePolicy, fetcher and
+# its fake, header-only) and the `source` amendment. No network, no process;
+# tests/data/fake-ytdlp.sh is the stand-in downloader for the UI edge's tests.
+add_executable(test_analyze_refx_online_contract tests/test_refx_online_contract.cpp)
+target_link_libraries(test_analyze_refx_online_contract PRIVATE sonora_analyze)
+target_compile_definitions(test_analyze_refx_online_contract PRIVATE
+  REFX_SCHEMA="${CMAKE_SOURCE_DIR}/docs/schemas/refx-1.schema.json")
+add_test(NAME analyze_refx_online_contract COMMAND test_analyze_refx_online_contract)
+set_tests_properties(analyze_refx_online_contract PROPERTIES LABELS analyze)
+
 # One test per area on synthetic stems (label `analyze`, like the contract
 # test; the module is Linux-only, so none is in `sonora_portable`).
 sonora_tonematch_test(refx_width test_refx_width.cpp)

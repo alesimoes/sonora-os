@@ -9,8 +9,11 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "sonora/analyze/refx_source.h"
 
 namespace sonora::analyze {
 
@@ -123,6 +126,7 @@ struct RefxReport {
     std::vector<RefxChainStep> chain;
     RefxSearchSummary search;
     std::vector<std::string> unreached;  // "not reachable with the native chain: missing X"
+    std::optional<RefxSource> source;    // absent = a local file (ADR-0350 amendment)
 };
 
 }  // namespace sonora::analyze
