@@ -22,3 +22,21 @@ sonora_tonematch_test(refx_width test_refx_width.cpp)
 sonora_tonematch_test(refx_reverb test_refx_reverb.cpp)
 sonora_tonematch_test(refx_modulation test_refx_modulation.cpp)
 sonora_tonematch_test(refx_leak test_refx_leak.cpp)
+
+# PR-1 rest: the analysis-by-synthesis search (our reverb, chorus and imager
+# through the tonematch renderer's extra_processor seam), its grades, and the
+# `sonora-analyze reference-fx` command (app/cmd_refx.cpp, picked up by the
+# command loop in CMakeLists.txt).
+target_sources(sonora_analyze PRIVATE
+  src/refx/refx_fit.cpp
+  src/refx/refx_renderer.cpp
+  src/refx/refx_search.cpp
+  src/refx/refx_slots.cpp
+  src/refx/refx_sources.cpp)
+target_link_libraries(sonora_analyze PUBLIC sonora_native_reverb sonora_native_chorus PRIVATE sonora_sha256)
+
+sonora_tonematch_test(refx_search test_refx_search.cpp)
+sonora_tonematch_test(refx_command test_refx_command.cpp app/cmd_refx.cpp)
+target_include_directories(test_analyze_refx_command PRIVATE app)
+target_link_libraries(test_analyze_refx_command PRIVATE sonora_sha256)
+sonora_analyze_cli_test(analyze_cli_refx_usage 2 "usage: sonora-analyze reference-fx" reference-fx)
