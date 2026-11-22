@@ -895,6 +895,11 @@
       "tool": "mix.features"
     },
     {
+      "id": "mix.plan.ab",
+      "source": "command",
+      "tool": "mix.plan.ab"
+    },
+    {
       "id": "mix.plan.apply",
       "source": "command",
       "excluded": "engine_only",
