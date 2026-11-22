@@ -22,6 +22,7 @@
 
 #include "check.h"
 #include "sonora/json/json.h"
+#include "sonora/native/processor_base.h"
 #include "sonora/native/state.h"
 #include "sonora/native/tonaltrim.h"
 #include "sonora/native/tonaltrim_telemetry.h"
@@ -120,6 +121,13 @@ struct Run {
     sonora::plugin::TelemetrySnapshot snap;
 };
 
+// Processor has no telemetry(); the region lives on ProcessorBase.
+sonora::native::Telemetry& telemetry_of(const Run& r) {
+    auto* base = dynamic_cast<sonora::native::ProcessorBase*>(r.p.get());
+    if (!base) std::abort();
+    return base->telemetry();
+}
+
 // Drives the processor with blocks of kBlock and reads the telemetry after
 // the last one, as an editor does.
 bool drive(Run& r, const Chans& x, long& allocations) {
@@ -134,7 +142,7 @@ bool drive(Run& r, const Chans& x, long& allocations) {
         g_counting.store(false);
     }
     allocations = g_allocations.load();
-    return r.p->telemetry().read(r.snap);
+    return telemetry_of(r).read(r.snap);
 }
 
 Run make(float range, float match) {
@@ -188,7 +196,7 @@ int test_ab_comp_and_silence(const Chans& x) {
     CHECK(drive(q, z, allocs));
     for (std::uint32_t b = 0; b < ui::kPoints; ++b) CHECK(q.snap.curves[ui::kCurveApplied][b] == 0.0f);
     CHECK(q.snap.meters[ui::kMeterSat] == 0.0f && q.snap.meters[ui::kMeterTrimRms] == 0.0f);
-    CHECK(q.p->telemetry().rejected() == 0);
+    CHECK(telemetry_of(q).rejected() == 0);
     return 0;
 }
 

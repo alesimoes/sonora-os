@@ -21,6 +21,7 @@
 #include "sonora/analyze/chain_proposal.h"
 #include "sonora/analyze/hit_features.h"
 #include "sonora/analyze/tonematch_drum.h"
+#include "sonora/analyze/tonematch_report.h"
 
 namespace sonora::ui_tone_match {
 
