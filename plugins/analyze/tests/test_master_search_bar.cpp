@@ -216,13 +216,6 @@ MasterSearchResult world_run(const MasterSearchRequest& req) {
     return out;
 }
 
-// A one-line account of the no-table world run at `budget`, for a failure message.
-std::string world_note(int budget) {
-    const MasterSearchResult r = world_run(world_request(0.0, -1000.0, budget));
-    return "high_gain " + std::to_string(param(r.proposal, "mastering", "high_gain")->value) + ", " +
-           std::to_string(r.evaluations) + " evals, cost " + std::to_string(r.search_cost);
-}
-
 void test_fake_seed_choice() {
     // The rule table's guess is the truth: it costs least, it is the one searched, and nothing is left to do.
     MasterSearchResult a = world_run(world_request(0.0, 3.0, 100));
@@ -232,13 +225,14 @@ void test_fake_seed_choice() {
     // The analytic guess is the truth: the table's seed is not even needed.
     MasterSearchResult b = world_run(world_request(3.0, 0.0, 100));
     check(b.seed_used == "analytic", "the analytic seed wins when it costs less");
-    // No table: the analytic seed, and the search still finds the optimum.
-    MasterSearchResult c = world_run(world_request(0.0, -1000.0, 100));
+    // No table: the analytic seed, and the search still finds the optimum. Measured: the coupled gain and high_gain
+    // search converges after 105 evaluations (high_gain 2.67, cost 0.49); 100 stopped five short, on the +4 dB bound.
+    // 120 is the budget a full (non-QUICK) run uses.
+    MasterSearchResult c = world_run(world_request(0.0, -1000.0, 120));
     check(c.seed_used == "analytic" && std::fabs(param(c.proposal, "mastering", "high_gain")->value - 3.0) <= 0.75,
           "without a table the analytic seed is searched to the optimum (seed " + c.seed_used + ", high_gain " +
               std::to_string(param(c.proposal, "mastering", "high_gain")->value) + ", " + std::to_string(c.evaluations) +
-              " evals, cost " + std::to_string(c.search_cost) + ", gain " +
-              std::to_string(param(c.proposal, "mastering", "gain")->value) + "; with 300: " + world_note(300) + ")");
+              " evals, cost " + std::to_string(c.search_cost) + ")");
 }
 
 void test_fake_race() {
