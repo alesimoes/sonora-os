@@ -164,6 +164,31 @@ void the_scope_goes_on_the_wire() {
     CHECK(r.fake.mix_plan_scopes().size() == 1 && r.fake.mix_plan_scopes()[0] == api::MixPlanScope::Buses);
 }
 
+void the_style_goes_on_the_wire_for_space_scopes_only() {
+    Rig r;
+    CHECK(r.model.style() == 0 && r.model.styles().at(0) == "Auto" && r.model.styleEnabled());
+    r.model.setScope(4);   // Space
+    r.model.setStyle(3);   // Wide Hall
+    r.model.setStyle(99);  // out of range: ignored
+    CHECK(r.model.style() == 3);
+    r.model.suggest();
+    CHECK(r.settled());
+    CHECK(r.fake.mix_plan_styles().size() == 1 && r.fake.mix_plan_styles()[0] == "wide_hall");
+    CHECK(r.model.nativeSteps().size() == 2);
+    // Scope Gain plans no space: the style is dimmed and not sent.
+    r.model.setScope(1);
+    CHECK(!r.model.styleEnabled());
+    r.model.suggest();
+    CHECK(r.settled());
+    CHECK(r.fake.mix_plan_styles().size() == 2 && r.fake.mix_plan_styles()[1].empty());
+    // Auto sends no style.
+    r.model.setScope(0);
+    r.model.setStyle(0);
+    r.model.suggest();
+    CHECK(r.settled());
+    CHECK(r.fake.mix_plan_styles()[2].empty());
+}
+
 void switched_on_without_a_key_says_so() {
     Rig r;
     r.prefs.set_enabled(true);
@@ -410,6 +435,7 @@ int main(int argc, char** argv) {
     an_engine_without_the_assistant_offers_nothing();
     suggest_with_claude_off_shows_native_and_says_why();
     the_scope_goes_on_the_wire();
+    the_style_goes_on_the_wire_for_space_scopes_only();
     switched_on_without_a_key_says_so();
     claude_steps_arrive_badged_and_unchecked();
     a_refused_reply_keeps_native_and_says_why();

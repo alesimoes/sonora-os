@@ -167,6 +167,24 @@ Rectangle {
                     onPicked: (i) => win.assistant.scope = i
                     onReset: win.assistant.scope = 0
                 }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Style"
+                    opacity: win.assistant.styleEnabled ? 1.0 : 0.4
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                ChoiceDropDown {
+                    key: "assistantStyle"
+                    width: 140; implicitHeight: 24; height: 24
+                    enabled: win.assistant.styleEnabled
+                    opacity: enabled ? 1.0 : 0.4
+                    labels: win.assistant.styles
+                    current: win.assistant.style
+                    popupParent: win
+                    onPicked: (i) => win.assistant.style = i
+                    onReset: win.assistant.style = 0
+                }
             }
             Text {
                 objectName: "assistantStatus"
