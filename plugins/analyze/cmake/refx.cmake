@@ -26,6 +26,13 @@ target_compile_definitions(test_analyze_refx_online_contract PRIVATE
 add_test(NAME analyze_refx_online_contract COMMAND test_analyze_refx_online_contract)
 set_tests_properties(analyze_refx_online_contract PROPERTIES LABELS analyze)
 
+# ADR-0350 §5: the lossy_v1 grade policy (header-only), applied by
+# `reference-fx --source-kind online_lossy`.
+add_executable(test_analyze_refx_lossy_policy tests/test_refx_lossy_policy.cpp)
+target_link_libraries(test_analyze_refx_lossy_policy PRIVATE sonora_analyze)
+add_test(NAME analyze_refx_lossy_policy COMMAND test_analyze_refx_lossy_policy)
+set_tests_properties(analyze_refx_lossy_policy PROPERTIES LABELS analyze)
+
 # One test per area on synthetic stems (label `analyze`, like the contract
 # test; the module is Linux-only, so none is in `sonora_portable`).
 sonora_tonematch_test(refx_width test_refx_width.cpp)
