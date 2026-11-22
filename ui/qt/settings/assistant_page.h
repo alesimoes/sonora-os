@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Settings > Assistant (docs/design/mix-assistant-window.md section 8): the
-// switch for the optional Claude layer (off by default), the API key shown
-// only masked, Replace and Remove, the model name, and the sheet "What is
-// sent". The sheet only builds the request body (build_request) and shows it;
-// it never touches the transport, so opening it is always free, and the key is
-// not in the body it shows.
+// switch for the optional Claude layer (off by default), the model name, and
+// the sheet "What is sent". The sheet only builds the request body
+// (build_request) and shows it; it never touches the transport, so opening it
+// is always free. Sonora holds no API key (ADR-0332).
 #pragma once
 
 #include <QObject>
@@ -26,12 +25,6 @@ class AssistantSettingsModel : public QObject {
     // "Claude is off (Settings)" under the switch while it is off: the reason,
     // not a warning.
     Q_PROPERTY(QString offLine READ offLine NOTIFY changed)
-    Q_PROPERTY(bool hasKey READ hasKey NOTIFY changed)
-    // mask_key() or "no key stored"; the key itself is never held here.
-    Q_PROPERTY(QString keyText READ keyText NOTIFY changed)
-    // "Claude: no API key stored" under the field while the switch is on.
-    Q_PROPERTY(QString keyLine READ keyLine NOTIFY changed)
-    Q_PROPERTY(QString keyRefusal READ keyRefusal NOTIFY changed)
     Q_PROPERTY(QString modelName READ modelName WRITE setModelName NOTIFY changed)
     Q_PROPERTY(QString modelRefusal READ modelRefusal NOTIFY changed)
     Q_PROPERTY(bool sheetOpen READ sheetOpen NOTIFY changed)
@@ -54,10 +47,6 @@ public:
     void setEnabled(bool on);
     static QString switchLabel();
     QString offLine() const;
-    bool hasKey() const { return runner_.keys().has_key(); }
-    QString keyText() const;
-    QString keyLine() const;
-    QString keyRefusal() const { return key_refusal_; }
     QString modelName() const;
     void setModelName(const QString& name);
     QString modelRefusal() const { return model_refusal_; }
@@ -68,10 +57,6 @@ public:
     bool sheetOverCap() const { return sheet_over_cap_; }
     QString sheetError() const { return sheet_error_; }
 
-    // Stores a trimmed key; false, with keyRefusal(), when it cannot be. The
-    // caller clears its input at once either way: the key is never shown back.
-    Q_INVOKABLE bool replaceKey(const QString& key);
-    Q_INVOKABLE void removeKey();
     Q_INVOKABLE void showSent();
     Q_INVOKABLE void closeSent();
     // The page opens clean: no refusal and no sheet from the last visit.
@@ -86,7 +71,6 @@ private:
     Hooks hooks_;
     AssistantRunner& runner_;
     FeaturesSource& features_;
-    QString key_refusal_;
     QString model_refusal_;
     bool sheet_open_ = false;
     bool sheet_busy_ = false;

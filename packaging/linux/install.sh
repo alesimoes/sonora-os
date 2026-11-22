@@ -42,9 +42,9 @@ manifest="$dest/share/sonora/install-manifest"
 
 print_deps_hint() {
     echo "sonora: runtime dependencies are not installed by this script. Install them with one of:"
-    echo "  Debian/Ubuntu: sudo apt install pipewire pipewire-jack libqt6widgets6 qt6-qpa-plugins libsndfile1 libnotify-bin libssl3 ca-certificates"
-    echo "  Fedora:        sudo dnf install pipewire pipewire-jack-audio-connection-kit qt6-qtbase-gui libsndfile libnotify openssl-libs ca-certificates"
-    echo "  Arch:          sudo pacman -S pipewire pipewire-jack qt6-base libsndfile libnotify openssl-libs ca-certificates"
+    echo "  Debian/Ubuntu: sudo apt install pipewire pipewire-jack libqt6widgets6 qt6-qpa-plugins libsndfile1 libnotify-bin"
+    echo "  Fedora:        sudo dnf install pipewire pipewire-jack-audio-connection-kit qt6-qtbase-gui libsndfile libnotify"
+    echo "  Arch:          sudo pacman -S pipewire pipewire-jack qt6-base libsndfile libnotify"
 }
 
 copy_tree() {

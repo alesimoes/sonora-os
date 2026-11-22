@@ -2,6 +2,11 @@
 
 Status: Accepted (contract), 2026-11-21. Amends ADR-0155 §5 and §6 and
 ADR-0307 §6 (TLS); takes the place of the reserved ADR-0329 (left unused).
+Amendment 2026-11-21 (R1): the HTTPS transport, Messages API client,
+`FileKeyStore`, the key UI, OpenSSL (CMake, Dockerfiles, ISO list) and the
+network scan exception are removed; `tools/check-deps.sh` now bans TLS, curl
+and DNS headers everywhere. The `KeyStore`/`HttpTransport` seams stay until
+the runner moves to `ClaudeEngine` (L3).
 Plans: `planning/plans/claude.assistant.md` §14,
 `planning/plans/ai.presets_agent.md` §3.2.
 

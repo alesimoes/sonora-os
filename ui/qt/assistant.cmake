@@ -4,9 +4,7 @@
 # QML; hooked in here so the shared lists stay untouched. Included at the end
 # of CMakeLists.txt, after sonora_ui_qml exists.
 #
-# Sockets and OpenSSL stay inside assistant/src/net: this library only links
-# the transport and names its factory, so no socket or TLS header is included
-# here (ADR-0155 section 6; tools/check-deps.sh).
+# No socket, TLS or HTTP code exists in the tree (ADR-0332; tools/check-deps.sh).
 if(NOT TARGET sonora_assistant_core)
   # The portable UI build (ADR-0071) never reaches the root's assistant hook.
   add_subdirectory(${CMAKE_SOURCE_DIR}/assistant ${CMAKE_BINARY_DIR}/assistant)
@@ -28,11 +26,6 @@ set_source_files_properties(${SONORA_UI_ASSISTANT_QML} PROPERTIES HEADER_FILE_ON
 target_include_directories(sonora_ui_assistant PUBLIC assistant mix_assistant settings)
 target_link_libraries(sonora_ui_assistant PUBLIC
   sonora_ui_core sonora_ui_session sonora_ui_shell sonora_assistant_core sonora_api sonora_model)
-if(TARGET sonora_assistant_net)
-  # The key file and the one network transport, where the platform has them.
-  target_compile_definitions(sonora_ui_assistant PRIVATE SONORA_UI_ASSISTANT_NET)
-  target_link_libraries(sonora_ui_assistant PUBLIC sonora_assistant_net)
-endif()
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_assistant)
 qt_add_resources(sonora_ui_qml sonora_qml_assistant PREFIX /sonora FILES ${SONORA_UI_ASSISTANT_QML})
 
@@ -52,7 +45,7 @@ target_link_libraries(test_ui_assistant_diff PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_assistant_diff COMMAND test_ui_assistant_diff)
 set_tests_properties(ui_assistant_diff PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# Settings > Assistant: off by default, the key masked, Replace and Remove, the
+# Settings > Assistant: off by default, the
 # model name, "What is sent"; and the page loads.
 add_executable(test_ui_assistant_page tests/test_assistant_page.cpp)
 target_link_libraries(test_ui_assistant_page PRIVATE sonora_ui_qt Qt6::Test)
@@ -67,7 +60,7 @@ add_test(NAME ui_mix_assistant COMMAND test_ui_mix_assistant)
 set_tests_properties(ui_mix_assistant PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The real QML over the fake engine: Setup > Mix Assistant, Suggest, Apply, and
-# the Assistant tab of Preferences with its switch, masked key and the sheet.
+# the Assistant tab of Preferences with its switch and the sheet.
 add_executable(test_ui_assistant_views tests/test_assistant_views.cpp)
 target_link_libraries(test_ui_assistant_views PRIVATE sonora_ui_qt Qt6::Test)
 target_compile_definitions(test_ui_assistant_views PRIVATE

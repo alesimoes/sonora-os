@@ -5,7 +5,8 @@
   `mix_assist_commands.cpp`; see "Engine slice" below). The TLS slice and
   the interface slices amend the Status when they land. §6 (TLS) amended
   by [ADR-0332](ADR-0332-claude-local-engine.md): no TLS or network code of
-  ours; Claude runs as the local `claude -p` child process.
+  ours; Claude runs as the local `claude -p` child process. The TLS code
+  and OpenSSL were removed by R1 (2026-11-21).
 - Date: 2026-11-20
 - Plan: `planning/plans/claude.assistant.md` (slice C1)
 - Builds on: ADR-0155 (Claude assistant contract), ADR-0038 (plans),

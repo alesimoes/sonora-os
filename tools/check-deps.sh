@@ -63,15 +63,14 @@ scan() {
             else if (h ~ /^(lilv|lv2|vst3sdk|pluginterfaces|aaf|libaaf|ptformat)\// \
                      && m != "plugins/host" && m != "plugins/native" && m !~ /^interchange/)
                 print "vendor: " f " includes <" h "> (plugin SDKs and interchange libraries stay in plugins/host and interchange)"
-            # Network code lives in assistant/src/net only (ADR-0307 section 5).
-            # Local IPC needs sys/socket.h for AF_UNIX: the platform edge and
-            # the plug-in sandbox may; any tests/ directory may, for loopback.
-            if (h ~ /^(openssl|curl)\// || h ~ /^(netdb\.h|arpa\/inet\.h|netinet\/)/) {
-                if (f !~ /^assistant\/src\/net\// && f !~ /^assistant\/tests\//)
-                    print "vendor: " f " includes <" h "> (network code stays in assistant/src/net)"
-            } else if (h == "sys/socket.h" && f !~ /^assistant\/src\/net\// \
-                       && f !~ /\/tests\// && m != "common/platform" && m != "plugins/host")
-                print "vendor: " f " includes <" h "> (network code stays in assistant/src/net)"
+            # Sonora has no network code (ADR-0332): no TLS, HTTP or DNS
+            # headers anywhere. sys/socket.h stays for local IPC (AF_UNIX):
+            # the platform edge and the plug-in sandbox may, and any tests/
+            # directory, for loopback.
+            if (h ~ /^(openssl|curl)\// || h ~ /^(netdb\.h|arpa\/inet\.h|netinet\/)/)
+                print "vendor: " f " includes <" h "> (Sonora has no network code, ADR-0332)"
+            else if (h == "sys/socket.h" && f !~ /\/tests\// && m != "common/platform" && m != "plugins/host")
+                print "vendor: " f " includes <" h "> (sockets only in common/platform and plugins/host)"
             if ((h in owner) && owner[h] != m) print m " -> " owner[h]
         }'
 }
@@ -136,13 +135,13 @@ selftest() {
     if check > /dev/null; then echo "selftest: jack outside drivers/jack accepted"; return 1; fi
     printf '#include "sonora/api.h"\n#include "sonora/ring.h"\n' > "$t/ui/keymap/src/a.cpp"
     : > "$t/known"
-    mkdir -p "$t/assistant/src/net" "$t/assistant/src/core"
-    printf '#include <openssl/ssl.h>\n#include <sys/socket.h>\n' > "$t/assistant/src/net/n.cpp"
-    check > /dev/null || { echo "selftest: TLS in assistant/src/net rejected"; return 1; }
+    mkdir -p "$t/assistant/src/core"
     printf '#include <openssl/ssl.h>\n' > "$t/assistant/src/core/c.cpp"
-    if check > /dev/null; then echo "selftest: TLS outside assistant/src/net accepted"; return 1; fi
+    if check > /dev/null; then echo "selftest: TLS in assistant accepted"; return 1; fi
     printf '#include <sys/socket.h>\n' > "$t/assistant/src/core/c.cpp"
-    if check > /dev/null; then echo "selftest: socket in assistant/src/core accepted"; return 1; fi
+    if check > /dev/null; then echo "selftest: socket in assistant accepted"; return 1; fi
+    printf '#include <curl/curl.h>\n' > "$t/assistant/src/core/c.cpp"
+    if check > /dev/null; then echo "selftest: curl in assistant accepted"; return 1; fi
     printf '#include <netdb.h>\n' > "$t/engine/core/src.cpp"
     rm -f "$t/assistant/src/core/c.cpp"
     if check > /dev/null; then echo "selftest: netdb.h in engine accepted"; return 1; fi

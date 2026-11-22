@@ -2,10 +2,8 @@
 //
 // Settings > Assistant (docs/design/mix-assistant-window.md section 8): the
 // switch for the optional Claude layer, off until the operator turns it on;
-// the API key, shown only masked; Replace and Remove; the model name; and the
-// sheet "What is sent", which shows the request body the session would
-// produce, key excluded. The key is typed into a hidden-echo field that is
-// cleared the moment it is saved, and never shown back.
+// the model name; and the sheet "What is sent", which shows the request body
+// the session would produce. Sonora holds no API key (ADR-0332).
 import QtQuick
 import Sonora
 
@@ -13,12 +11,9 @@ Column {
     id: page
     required property QtObject assistant
     required property ShellModel shell
-    property bool replacing: false
     spacing: Theme.space2
 
     onVisibleChanged: {
-        replacing = false
-        keyInput.text = ""
         if (visible) assistant.reset()
     }
 
@@ -100,73 +95,6 @@ Column {
         color: Theme.textTertiary
     }
 
-    // --- the key ---
-    Overline { text: "API KEY" }
-    Row {
-        spacing: Theme.space2
-        Rectangle {
-            width: 260; height: 24
-            radius: Theme.radiusSmall
-            color: Theme.sunken
-            border.color: Theme.borderSubtle
-            Text {
-                objectName: "assistantKeyText"
-                anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-                text: page.assistant.keyText
-                color: page.assistant.hasKey ? Theme.textSecondary : Theme.textTertiary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-        }
-        SButton {
-            objectName: "assistantReplace"
-            text: "Replace"
-            implicitWidth: 72; implicitHeight: 24
-            onClicked: {
-                page.replacing = true
-                keyInput.forceActiveFocus()
-            }
-        }
-        SButton {
-            objectName: "assistantRemove"
-            text: "Remove"
-            implicitWidth: 72; implicitHeight: 24
-            available: page.assistant.hasKey
-            onClicked: page.assistant.removeKey()
-        }
-    }
-    Field {
-        id: keyInput
-        objectName: "assistantKeyInput"
-        visible: page.replacing
-        placeholder: "Paste API key"
-        input.echoMode: TextInput.Password
-        onAccepted: {
-            const typed = text
-            // Cleared at once, saved or not: the key is never shown back.
-            text = ""
-            if (page.assistant.replaceKey(typed)) page.replacing = false
-        }
-        onCancelled: {
-            text = ""
-            page.replacing = false
-        }
-    }
-    Caption { text: "Stored on this machine. Shown masked; never logged." ; color: Theme.textTertiary }
-    Caption {
-        objectName: "assistantKeyLine"
-        visible: text.length > 0
-        text: page.assistant.keyLine
-        color: Theme.caution
-    }
-    Caption {
-        objectName: "assistantKeyRefusal"
-        visible: text.length > 0
-        text: page.assistant.keyRefusal
-        color: Theme.alarm
-    }
-
     // --- the model ---
     Overline { text: "MODEL" }
     Field {
@@ -190,7 +118,7 @@ Column {
         onClicked: page.assistant.showSent()
     }
 
-    // --- the sheet: the exact body, key excluded ---
+    // --- the sheet: the exact body ---
     Rectangle {
         objectName: "assistantSheet"
         visible: page.assistant.sheetOpen
@@ -219,13 +147,8 @@ Column {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: page.assistant.sheetBusy ? "Asking the engine..."
-                      : page.assistant.sheetSize + (page.assistant.sheetSize.length > 0 ? "   HTTPS, certificate checked, fixed endpoint" : "")
+                      : page.assistant.sheetSize
                 color: page.assistant.sheetOverCap ? Theme.caution : Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-            Text {
-                text: "Key: never included"
-                color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }
             Text {

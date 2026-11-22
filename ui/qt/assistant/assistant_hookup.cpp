@@ -9,43 +9,14 @@
 #include "shell_model.h"
 #include "sonora/api/mix_assist.h"
 
-#ifdef SONORA_UI_ASSISTANT_NET
-#include "file_key_store.h"
-#include "messages_api.h"
-#endif
-
 namespace sonora::ui {
-namespace {
 
-std::unique_ptr<assistant::KeyStore> make_key_store() {
-#ifdef SONORA_UI_ASSISTANT_NET
-    // $XDG_CONFIG_HOME/sonora/assistant.key, made owner-only by the store.
-    return std::make_unique<assistant::FileKeyStore>(assistant::default_key_path());
-#else
-    // No file store where there is no network code (the portable build): a key
-    // held for this run only, never written anywhere.
-    return std::make_unique<assistant::MemoryKeyStore>();
-#endif
-}
-
-TransportFactory make_transport_factory() {
-#ifdef SONORA_UI_ASSISTANT_NET
-    return [](const std::string& model) -> std::unique_ptr<assistant::HttpTransport> {
-        // The Messages API at the fixed endpoint over verified TLS, 30 s, no
-        // retry (ADR-0307 §6): no setting but the model, no other provider.
-        // No log sink: nothing about a request is written anywhere.
-        return assistant::make_claude_transport(model, {});
-    };
-#else
-    return {};
-#endif
-}
-
-}  // namespace
-
+// No key file and no transport: the API client is gone (ADR-0332). The runner
+// still holds the seams until the local engine replaces them, so it gets a
+// key store that is always empty and no transport factory.
 AssistantDeps default_assistant_deps() {
-    return AssistantDeps{std::make_unique<QSettingsAssistantPrefs>(), make_key_store(),
-                         make_transport_factory()};
+    return AssistantDeps{std::make_unique<QSettingsAssistantPrefs>(),
+                         std::make_unique<assistant::MemoryKeyStore>(), TransportFactory{}};
 }
 
 AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellModel& shell,
