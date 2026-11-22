@@ -102,12 +102,55 @@ void test_end_to_end(const std::string& dir) {
     check(run({dir + "/ref name.wav", "--region", "1:11", "--di", dir + "/tiny.wav", "--isolate", "none"}) == 1, "a DI under 2 s fails (1)");
 }
 
+// ADR-0310 §6: `--warm-start off` is the search without a predictor, `auto`
+// with no model installed falls back to it and says why, in the report.
+// Runs after test_end_to_end, on the files it wrote.
+void test_warm_start_flag(const std::string& dir) {
+    check(run({"ref.wav", "--di", "di.wav", "--region", "0:10", "--warm-start", "Bad Name"}) == 2,
+          "a malformed --warm-start is usage (2)");
+    unsetenv("SONORA_MODELS_MANIFEST");
+    unsetenv("SONORA_MODELS_LOCAL_MANIFEST");
+    const std::vector<std::string> common{dir + "/ref name.wav", "--region", "1:11", "--di", dir + "/di.wav",
+                                          "--isolate", "none"};
+    auto with = [&](const std::string& out, std::vector<std::string> extra) {
+        std::vector<std::string> a = common;
+        a.insert(a.end(), extra.begin(), extra.end());
+        a.insert(a.end(), {"--out", out});
+        return a;
+    };
+    std::string err;
+    TonematchReport off, none, plain;
+    check(run(with(dir + "/wo.json", {"--warm-start", "off"})) == 0, "--warm-start off: exit 0");
+    check(run(with(dir + "/wa.json", {"--warm-start", "auto"})) == 0, "--warm-start auto, no model: exit 0");
+    check(run(with(dir + "/wp.json", {})) == 0, "no flag: exit 0");
+    check(parse_tonematch_report(slurp(dir + "/wo.json"), off, err), "off report parses: " + err);
+    check(parse_tonematch_report(slurp(dir + "/wa.json"), none, err), "auto report parses: " + err);
+    check(parse_tonematch_report(slurp(dir + "/wp.json"), plain, err), "default report parses: " + err);
+    check(off.warm_start && off.warm_start->outcome.reason == "off" && !off.warm_start->outcome.used, "off is reported");
+    check(none.warm_start && !none.warm_start->outcome.used && !none.warm_start->outcome.reason.empty(),
+          "a fallback is reported with its reason: " + (none.warm_start ? none.warm_start->outcome.reason : "(no field)"));
+    check(plain.warm_start.has_value(), "the default is auto and the field is there");
+    auto same_chain = [](const TonematchReport& a, const TonematchReport& b) {
+        if (a.evaluations != b.evaluations || a.proposal.steps.size() != b.proposal.steps.size()) return false;
+        for (std::size_t i = 0; i < a.proposal.steps.size(); ++i) {
+            const auto& x = a.proposal.steps[i].params;
+            const auto& y = b.proposal.steps[i].params;
+            if (x.size() != y.size()) return false;
+            for (std::size_t j = 0; j < x.size(); ++j)
+                if (x[j].id != y[j].id || x[j].value != y[j].value) return false;
+        }
+        return true;
+    };
+    check(same_chain(off, none) && same_chain(off, plain), "off, a failed auto and the default find the same chain");
+}
+
 }  // namespace
 
 int main() {
     const std::string dir = scratch_dir("command");
     test_refusals(dir);
     test_end_to_end(dir);
+    test_warm_start_flag(dir);
     if (failures()) {
         std::fprintf(stderr, "%d check(s) failed\n", failures());
         return 1;

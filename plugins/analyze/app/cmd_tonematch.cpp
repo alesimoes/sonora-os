@@ -32,6 +32,7 @@
 #include "tone_audio.h"
 #include "tone_isolate.h"
 #include "tone_searcher.h"
+#include "warm_start_cli.h"
 #include "tonematch_pipeline.h"
 
 #ifndef SONORA_TONE_DEFAULT_CAPTURES
@@ -59,13 +60,15 @@ struct Options {
     bool have_region = false;
     InstrumentClass cls = InstrumentClass::Guitar;
     IsolateMode isolate = IsolateMode::Hpss;
+    WarmStartChoice warm;  // --warm-start auto (default) | off | <model>
 };
 
 int usage(const char* why = nullptr) {
     if (why) std::fprintf(stderr, "sonora-analyze: tonematch: %s\n", why);
     std::fputs(
         "usage: sonora-analyze tonematch <ref.wav> --region S:E --di di.wav"
-        " [--class guitar|kick|snare] [--isolate none|hpss|ml] [--out report.json]\n",
+        " [--class guitar|kick|snare] [--isolate none|hpss|ml]"
+        " [--warm-start auto|off|<model>] [--out report.json]\n",
         stderr);
     return 2;
 }
@@ -109,6 +112,8 @@ bool parse_args(const std::vector<std::string>& args, Options& o, std::string& w
             if (!parse_instrument_class(v, o.cls)) return why = "unknown class '" + v + "'", false;
         } else if (a == "--isolate") {
             if (!parse_isolate_mode(v, o.isolate)) return why = "unknown isolate mode '" + v + "'", false;
+        } else if (a == "--warm-start") {
+            if (!parse_warm_start_arg(v, o.warm)) return why = "--warm-start wants auto, off or a model name", false;
         } else {
             return why = "unknown option " + a, false;
         }
@@ -222,6 +227,19 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
     in.captures_installed = amp_captures_installed(SONORA_TONE_DEFAULT_CAPTURES, SONORA_TONE_DEFAULT_CARDS);
     if (cancel.load()) return 130;
 
+    // ADR-0310: off reads no manifest; auto and a named model degrade to the
+    // plain search with the reason in the report.
+    in.warm_mode = o.warm.mode;
+    std::unique_ptr<RunnerFactory> runners;
+    std::unique_ptr<ParamPredictor> predictor;
+    if (o.warm.mode != WarmStartMode::Off) {
+        ManifestArgs paths;
+        resolve_manifest_args(paths, running_exe_directory());
+        runners = make_runner_factory(1);
+        predictor = make_warm_start_predictor(o.warm, in.profile, guitar_seed_chain(in.profile), paths, *runners);
+        in.predictor = predictor.get();
+    }
+
     NativeChainRenderer renderer;
     CmaToneSearcher searcher;
     CommandProgress progress(cancel);
@@ -229,6 +247,7 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
     bool cancelled = false;
     if (!run_tonematch(in, renderer, searcher, progress, report, cancelled, error)) return fail(error);
     if (cancelled) return 130;
+    if (report.warm_start) std::fprintf(stderr, "tonematch: %s\n", warm_start_line(report.warm_start->outcome).c_str());
 
     std::string text;
     if (!tonematch_report_to_json(report, text, error) || !write_report(o, text, error)) return fail(error);

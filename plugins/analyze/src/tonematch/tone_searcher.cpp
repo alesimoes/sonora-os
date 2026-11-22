@@ -42,6 +42,23 @@ bool within_share(const InstrumentProfile& profile, const FeatureSet& reference,
     return true;
 }
 
+// One initial step per search axis from the predictor's per-parameter scale
+// (profile row order). Empty when there is no scale, so the default sigma
+// applies; an axis whose row is not found keeps the default.
+std::vector<double> axis_sigmas(const InstrumentProfile& profile, const std::vector<SearchDim>& dims,
+                                const std::vector<double>& step_scale) {
+    if (step_scale.size() != profile.params.size()) return {};
+    std::vector<double> out;
+    for (const auto& d : dims) {
+        double s = kInitialSigma;
+        for (std::size_t i = 0; i < profile.params.size(); ++i)
+            if (profile.params[i].plugin_id == d.range.plugin_id && profile.params[i].param_id == d.range.param_id)
+                s = step_scale[i];
+        out.push_back(s);
+    }
+    return out;
+}
+
 }  // namespace
 
 std::vector<SearchDim> search_dims(const InstrumentProfile& profile, const ChainProposal& seed) {
@@ -81,16 +98,19 @@ bool CmaToneSearcher::search(const SearchRequest& request, ChainRenderer& render
                              SearchProgress& progress, SearchResult& out, std::string& error) {
     const InstrumentProfile& profile = request.profile;
     const int budget = std::max(request.budget, 1);
-    const auto dims = search_dims(profile, request.seed);
+    // ADR-0310: a warm start replaces the static seed; unset is the search
+    // exactly as it was.
+    const ChainProposal& seed = request.warm_start ? request.warm_start->seed : request.seed;
+    const auto dims = search_dims(profile, seed);
 
     SearchResult best;
-    best.proposal = request.seed;
+    best.proposal = seed;
     best.cost = std::numeric_limits<double>::infinity();
     int evals = 0;
     bool converged = false, cancelled = false;
 
     auto evaluate = [&](const std::vector<double>& u, double& cost) -> bool {
-        ChainProposal c = decode_point(dims, request.seed, u);
+        ChainProposal c = decode_point(dims, seed, u);
         MonoBuffer rendered;
         FeatureSet f;
         if (!renderer.render(c, request.di, rendered, error) || !extractor.extract(rendered, profile, f, error))
@@ -114,12 +134,15 @@ bool CmaToneSearcher::search(const SearchRequest& request, ChainRenderer& render
         out = std::move(best);
         return true;
     }
-    const std::vector<double> start = encode_point(dims, request.seed);
+    const std::vector<double> start = encode_point(dims, seed);
     double c0 = 0.0;
     if (!evaluate(start, c0)) return false;
 
     if (!dims.empty()) {
-        CmaEs es(start, kInitialSigma, kSearchPopulation, request.rng_seed);
+        const std::vector<double> sigmas = request.warm_start ? axis_sigmas(profile, dims, request.warm_start->step_scale)
+                                                              : std::vector<double>();
+        CmaEs es = sigmas.empty() ? CmaEs(start, kInitialSigma, kSearchPopulation, request.rng_seed)
+                                  : CmaEs(start, sigmas, kSearchPopulation, request.rng_seed);
         while (evals < budget && !converged && !cancelled) {
             const auto pop = es.ask();
             std::vector<double> costs(pop.size(), std::numeric_limits<double>::infinity());
