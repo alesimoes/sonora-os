@@ -466,6 +466,11 @@
       "tool": "agent.rollback"
     },
     {
+      "id": "analyze.reference_fx",
+      "source": "guard",
+      "tool": "analyze.reference_fx"
+    },
+    {
       "id": "app.new_from_template",
       "source": "command",
       "tool": "app.new_from_template"

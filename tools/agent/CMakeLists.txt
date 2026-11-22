@@ -11,7 +11,7 @@ add_library(sonora_agent_tools_core STATIC
     ssp/read_views_time.cpp ssp/read_provider.cpp
     ssp/write_transport.cpp
     ssp/track_plan.cpp ssp/structure_plan.cpp ssp/write_track_provider.cpp
-    ssp/write_auto.cpp
+    ssp/write_auto.cpp ssp/refx_provider.cpp
     policy/session_policy.cpp
     bridge/agent_session.cpp
     config/mcp_config.cpp)
@@ -37,12 +37,15 @@ target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_
 
 set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
-foreach(_t mcp_server policy schema mcp_config read_tools write_mix)
+foreach(_t mcp_server policy schema mcp_config read_tools write_mix refx)
     add_executable(agent_${_t}_test tests/test_${_t}.cpp)
     target_link_libraries(agent_${_t}_test PRIVATE sonora_agent_tools_core)
     target_compile_definitions(agent_${_t}_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
     add_test(NAME agent_${_t} COMMAND agent_${_t}_test)
 endforeach()
+# The refx test also reads the report schema (the privacy rule, plan 3.3).
+target_compile_definitions(agent_refx_test PRIVATE
+                           REFX_SCHEMA="${CMAKE_SOURCE_DIR}/docs/schemas/refx-1.schema.json")
 
 # The contract's FakeAgentSession behind the server, in both framings.
 add_executable(agent_conformance_test tests/test_conformance.cpp)
