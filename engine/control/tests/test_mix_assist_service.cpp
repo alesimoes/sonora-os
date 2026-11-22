@@ -116,6 +116,8 @@ int propose_gain_on_measured_session() {
     CHECK(!service.propose(r.h.current(), r.dir.string(), "which=space;style=refx:t1", reply, why));
     // ADR-0349: mix.refx.register fills the same store from the wire; a
     // value out of range is refused, not clamped, and registers nothing.
+    // The reset above dropped the measurement too; the planner needs it back.
+    fake.result = measure(r);
     api::RefStyleRegistration w;
     w.tag = "r0123456789ab";
     w.decay_s = 1.5;

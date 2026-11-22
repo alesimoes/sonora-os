@@ -362,6 +362,8 @@ void same_commands_as_the_fake() {
     b.push_back(api::kCommandProposeMixPlan);
     b.push_back(api::kCommandMixFeatures);
     b.push_back(api::kCommandApplyMixPlan);
+    // mix.refx.register rides with them (ADR-0349).
+    b.push_back(api::kCommandRegisterRefStyle);
     // And about.get only with about (ADR-0343), on by default in both.
     b.push_back(api::kCommandAboutGet);
     std::sort(a.begin(), a.end());
