@@ -1522,6 +1522,8 @@ std::string tilt_json(double db_per_octave) {
 // `count`, any allocation in run() fails the scenario.
 bool render_noise(Lv2Instance& in, int blocks, bool count, std::vector<float>& out) {
     out.clear();
+    // Sized before the count starts: the driver's own growth is not the plugin's.
+    out.reserve(static_cast<std::size_t>(blocks) * static_cast<std::size_t>(in.max_block));
     std::uint32_t seed = 12345u;
     if (count) {
         g_allocations.store(0);

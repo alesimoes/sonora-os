@@ -5,6 +5,7 @@
 // file does. The processor is driven the way a host does (process() blocks);
 // the files are written to a private temp folder.
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <new>
 #include <string>
 #include <thread>
 #include <vector>
@@ -26,6 +28,22 @@ using namespace sonora::native;
 namespace fs = std::filesystem;
 namespace tt = sonora::tonaltrim;
 using namespace sonora::native::tonaltrim_params;
+
+// Every operator new counts while g_counting is set, which render() does
+// around process() only: loading a file (a control thread) may allocate, the
+// audio thread may not (CLAUDE.md, real-time rules; plan test 11).
+namespace {
+std::atomic<bool> g_counting{false};
+std::atomic<long> g_allocations{0};
+}  // namespace
+
+void* operator new(std::size_t n) {
+    if (g_counting.load(std::memory_order_relaxed)) g_allocations.fetch_add(1, std::memory_order_relaxed);
+    if (void* p = std::malloc(n == 0 ? 1 : n)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 
@@ -72,14 +90,7 @@ Chans sine(double hz, double seconds, double dbfs) {
     return x;
 }
 
-std::unique_ptr<Processor> make(std::initializer_list<std::pair<std::uint32_t, float>> params) {
-    auto p = make_tonaltrim();
-    for (const auto& kv : params) p->set_param(kv.first, kv.second);
-    if (!p->prepare(kFs, kBlock, 2)) std::abort();
-    return p;
-}
-
-// `at`: a switch of one parameter at a block boundary (frame -> value).
+// A switch of one parameter at a block boundary (frame -> value).
 struct Switch {
     std::size_t frame;
     std::uint32_t index;
@@ -96,7 +107,9 @@ Chans render(Processor& p, const Chans& x, const std::vector<Switch>& switches =
         const float* in[2] = {&x[0][pos], &x[1][pos]};
         float* out[2] = {&y[0][pos], &y[1][pos]};
         const AudioBuffers io{in, out, nullptr, 2, 0, kBlock};
+        g_counting.store(true);
         p.process(io, nullptr, 0, tr);
+        g_counting.store(false);
     }
     return y;
 }
@@ -142,8 +155,17 @@ std::string shape_json(double tilt_db_per_octave) {
     return text;
 }
 
-std::unique_ptr<Processor> strong(float target) {
-    return make({{kDepth, 100.0f}, {kTonal, 100.0f}, {kTarget, target}});
+// The file, when given, is loaded before prepare so that the first block
+// already steers to it (a load into a running instance glides instead).
+std::unique_ptr<Processor> strong(float target, const std::string& file = "") {
+    auto p = make_tonaltrim();
+    p->set_param(kDepth, 100.0f);
+    p->set_param(kTonal, 100.0f);
+    p->set_param(kTarget, target);
+    std::string err;
+    if (!file.empty() && !p->files()->load(0, file, err)) std::abort();
+    if (!p->prepare(kFs, kBlock, 2)) std::abort();
+    return p;
 }
 
 int test_choice_moves_the_tilt(const Chans& x) {
@@ -163,10 +185,9 @@ int test_file_equals_its_shape(const Chans& x, const fs::path& dir) {
     tt::TargetShape open;
     std::string err, text;
     CHECK(tt::factory_target("open", open) && tt::target_to_json(open, text, err));
-    auto from_file = strong(3.0f);
+    auto from_file = strong(3.0f, write_file(dir, "open.json", text));
     CHECK(from_file->files() != nullptr && from_file->files()->slot_count() == 1);
     CHECK(std::string(from_file->files()->slot(0).id) == "target");
-    CHECK(from_file->files()->load(0, write_file(dir, "open.json", text), err));
     auto choice = strong(2.0f);
     const double d = max_diff(render(*from_file, x), render(*choice, x));
     std::printf("  file(open) vs choice Open: max |diff| %.3g\n", d);
@@ -179,9 +200,8 @@ int test_file_equals_its_shape(const Chans& x, const fs::path& dir) {
 
 int test_state_round_trip(const Chans& x, const fs::path& dir) {
     const std::string path = write_file(dir, "bright.json", shape_json(1.0));
-    auto a = strong(3.0f);
+    auto a = strong(3.0f, path);
     std::string err;
-    CHECK(a->files()->load(0, path, err));
     const std::string saved = save_state(*a);
     CHECK(saved.find("\"target\"") != std::string::npos);
     CHECK(saved.find("bright.json") != std::string::npos);
@@ -252,7 +272,11 @@ int test_switch_is_click_free(const fs::path& dir) {
     const auto sec = static_cast<std::size_t>(kFs);
     const std::vector<Switch> sw = {{sec, kTarget, 2.0f}, {sec * 5 / 2, kTarget, 3.0f},
                                     {sec * 4, kTarget, 1.0f}, {sec * 11 / 2, kTarget, 0.0f}};
+    g_allocations.store(0);
     const Chans y = render(*p, x, sw);
+    std::printf("  allocations inside process() across four switches and a file taken over: %ld\n",
+                g_allocations.load());
+    CHECK(g_allocations.load() == 0);
     double dx = 0.0, dy = 0.0;
     for (std::size_t i = 2048; i + 1 < x[0].size(); ++i) {
         dx = std::fmax(dx, std::fabs(static_cast<double>(x[0][i + 1]) - x[0][i]));
