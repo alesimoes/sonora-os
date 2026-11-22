@@ -24,6 +24,7 @@
 
 #include "assistant_core.h"
 #include "assistant_runner.h"
+#include "claude_status.h"
 #include "engine_adapter.h"
 #include "features_source.h"
 #include "sonora/assistant/settings.h"
@@ -79,6 +80,10 @@ public:
 
     // From the shell's reply hooks for mix.plan.propose and mix.plan.apply.
     void on_reply(const CommandOutcome& reply);
+
+    // The operator's Claude Code state (ADR-0332). Null: not consulted. When it
+    // is not Available the Claude layer says why and the native steps go on.
+    void setClaudeStatus(ClaudeStatusModel* status) { claude_status_ = status; }
 
     Q_INVOKABLE void suggest();
     Q_INVOKABLE void apply();
@@ -146,6 +151,7 @@ private:
     Hooks hooks_;
     AssistantRunner& runner_;
     FeaturesSource& features_;
+    ClaudeStatusModel* claude_status_ = nullptr;
     bool open_ = false;
     QString intent_;
     int scope_ = 0;

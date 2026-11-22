@@ -25,6 +25,7 @@
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
+#include "sonora/assistant/fake_claude_engine.h"
 #include "sonora/assistant/key_store.h"
 #include "timeline_document.h"
 
@@ -98,11 +99,20 @@ int test_views() {
     fake.set_mix_plan(plan_for(session.controller().snapshot()));
 
     assistant::FakeTransport transport;
+    // The operator's Claude Code, scripted: logged out until the test says so.
+    auto fake_claude = std::make_unique<assistant::FakeClaudeEngine>();
+    assistant::FakeClaudeEngine* claude = fake_claude.get();
+    assistant::EngineStatus out;
+    out.installed = true;
+    out.version = "2.1.300";
+    out.reason = assistant::Unavailable::NotLoggedIn;
+    claude->set_status(out);
     AssistantDeps deps{std::make_unique<MemoryAssistantPrefs>(),
                        std::make_unique<assistant::MemoryKeyStore>(),
                        [&transport](const std::string&) -> std::unique_ptr<assistant::HttpTransport> {
                            return std::make_unique<Forward>(transport);
-                       }};
+                       },
+                       std::move(fake_claude)};
     AssistantUi ui(engine, session, model, std::move(deps));
 
     QQuickView view;
@@ -180,6 +190,25 @@ int test_views() {
     CHECK(text_of(pwin, "assistantOffLine") == QStringLiteral("Claude is off (Settings)"));
     CHECK(text_of(pwin, "assistantSwitchLabel").contains(QStringLiteral("never audio")));
     CHECK(!ui.page().enabled());
+
+    // The Claude Code row: probed when the page opens, off the UI thread; the
+    // help says what to do; Re-check asks again and the row follows.
+    CHECK(QTest::qWaitFor(
+        [&]() { return text_of(pwin, "claudeStateText") == QStringLiteral("Not logged in"); },
+        std::chrono::seconds(20)));
+    CHECK(text_of(pwin, "claudeHelpText").contains(QStringLiteral("run `claude` in a terminal")));
+    CHECK(claude->probes() == 1);
+    assistant::EngineStatus ready;
+    ready.installed = true;
+    ready.version = "2.1.300";
+    ready.logged_in = true;
+    ready.reason = assistant::Unavailable::None;
+    claude->set_status(ready);
+    click(view, named(pwin, QStringLiteral("claudeRecheck")));
+    CHECK(QTest::qWaitFor(
+        [&]() { return text_of(pwin, "claudeStateText") == QStringLiteral("Available"); },
+        std::chrono::seconds(20)));
+    CHECK(claude->probes() == 2);
 
     // The switch is the one thing that makes a request: flipping it is saved.
     click(view, named(pwin, QStringLiteral("assistantSwitch")));

@@ -53,6 +53,9 @@ bool MixAssistantModel::available() const {
 
 void MixAssistantModel::setOpen(bool on) {
     if (on == open_) return;
+    // A first look at Claude Code, off the UI thread, so the reason is known
+    // by the time the operator presses Suggest.
+    if (on && claude_status_) claude_status_->ensureChecked();
     // Closing drops what is in flight, and opening starts clean: a plan kept
     // from earlier would be a plan on a session that may have moved.
     reset();
@@ -194,7 +197,11 @@ void MixAssistantModel::suggest() {
     // Claude: the reason it will not answer is shown from the first press;
     // when it will, the features go out and the group waits.
     const assistant::Unavailable why = runner_.ready();
-    if (why != assistant::Unavailable::None) {
+    if (why != assistant::Unavailable::SwitchedOff && claude_status_ &&
+        !claude_status_->available()) {
+        // Only the Claude layer is unavailable; the native group is unaffected.
+        claude_line_ = QStringLiteral("Claude layer unavailable: ") + claude_status_->reason();
+    } else if (why != assistant::Unavailable::None) {
         claude_line_ = QString::fromUtf8(assistant::unavailable_text(why));
     } else {
         claude_group_ = true;

@@ -10,10 +10,13 @@
 #include <memory>
 
 #include "assistant_prefs_qt.h"
+#include "claude_status.h"
 #include "assistant_runner.h"
 #include "features_source.h"
 #include "mix_assistant_model.h"
 #include "assistant_page.h"
+#include "sonora/assistant/claude_cli_engine.h"
+#include "sonora/assistant/claude_engine.h"
 #include "sonora/assistant/key_store.h"
 
 class QQmlContext;
@@ -31,6 +34,9 @@ struct AssistantDeps {
     std::unique_ptr<AssistantPrefsStore> prefs;
     std::unique_ptr<assistant::KeyStore> keys;
     TransportFactory transport;
+    // The operator's own Claude Code (ADR-0332). Null: no status row, and the
+    // Mix Assistant does not consult one (a test that never probes).
+    std::unique_ptr<assistant::ClaudeEngine> claude;
 };
 
 // QSettings, the key file and the one network transport of this build.
@@ -47,6 +53,8 @@ public:
     // Context properties `mixAssistant` and `assistantSettings`.
     void expose(QQmlContext* context);
 
+    // Null when the deps carried no Claude engine.
+    ClaudeStatusModel* claudeStatus() { return claude_status_.get(); }
     MixAssistantModel& window() { return window_; }
     AssistantSettingsModel& page() { return page_; }
 
@@ -55,6 +63,11 @@ private:
     ShellModel& shell_;
     std::unique_ptr<AssistantPrefsStore> prefs_;
     std::unique_ptr<assistant::KeyStore> keys_;
+    // Destruction order matters: the status model first, then the probe
+    // runner (joins its workers), then the engine they call.
+    std::unique_ptr<assistant::ClaudeEngine> claude_;
+    assistant::ThreadJobRunner probe_jobs_;
+    std::unique_ptr<ClaudeStatusModel> claude_status_;
     AssistantRunner runner_;
     FeaturesSource features_;
     MixAssistantModel window_;

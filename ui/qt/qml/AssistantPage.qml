@@ -11,10 +11,16 @@ Column {
     id: page
     required property QtObject assistant
     required property ShellModel shell
+    // The state of the operator's Claude Code; null where the build gave none.
+    property QtObject claude: typeof claudeStatus !== "undefined" ? claudeStatus : null
     spacing: Theme.space2
 
+    Component.onCompleted: if (visible && claude) claude.ensureChecked()
     onVisibleChanged: {
-        if (visible) assistant.reset()
+        if (visible) {
+            assistant.reset()
+            if (claude) claude.ensureChecked()
+        }
     }
 
     component Overline: Text {
@@ -92,6 +98,41 @@ Column {
         objectName: "assistantOffLine"
         visible: text.length > 0
         text: page.assistant.offLine
+        color: Theme.textTertiary
+    }
+
+    // --- your Claude Code: state and Re-check (ADR-0332) ---
+    Overline { text: "CLAUDE CODE" }
+    Row {
+        spacing: Theme.space2
+        visible: page.claude !== null
+        Rectangle {
+            width: 260; height: 24
+            radius: Theme.radiusSmall
+            color: Theme.sunken
+            border.color: Theme.borderSubtle
+            Text {
+                objectName: "claudeStateText"
+                anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+                text: page.claude ? page.claude.stateText : ""
+                color: page.claude && page.claude.available ? Theme.text : Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+        }
+        SButton {
+            objectName: "claudeRecheck"
+            text: "Re-check"
+            implicitWidth: 72; implicitHeight: 24
+            available: page.claude !== null && !page.claude.checking
+            onClicked: page.claude.recheck()
+        }
+    }
+    Caption {
+        objectName: "claudeHelpText"
+        visible: page.claude !== null
+        text: page.claude ? page.claude.helpText : ""
         color: Theme.textTertiary
     }
 
