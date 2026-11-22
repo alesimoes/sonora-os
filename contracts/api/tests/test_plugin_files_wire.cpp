@@ -13,6 +13,7 @@
 #include "sonora/api/plugin_files.h"
 
 using namespace sonora::api;
+using sonora::DispatchResult;
 using sonora::api::testing::FakeEngine;
 using sonora::api::testing::fake_trim_insert_files;
 
