@@ -77,6 +77,15 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       saved_revision_(doc.revision()),
       ctl_(doc) {
     ctl_.set_marker_views(&marker_views_, {});
+    // The engine's autosave file is the "saved HH:MM" source; polled slowly,
+    // it costs one stat every few seconds.
+    stamp_ = new AutosaveStamp([this] { return file_; },
+                               [](const QString& file) -> uint64_t {
+                                   const QFileInfo info(autosave_file_of(file));
+                                   return info.exists() ? static_cast<uint64_t>(info.lastModified().toMSecsSinceEpoch())
+                                                        : 0;
+                               },
+                               5000, this);
     // ADR-0303: the engine says when a Load opened its autosave.
     doc_.on_restored = [this](uint64_t at_ms) { noteRestored(at_ms); };
     connect(this, &SessionModel::sessionOpened, this, &SessionModel::dismissInputOffer);

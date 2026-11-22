@@ -418,7 +418,7 @@ Rectangle {
                 Text {
                     objectName: "statusText"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing * 4 - restoredStrip.width - noticeBadge.width
+                    width: parent.width - parent.spacing * 5 - restoredStrip.width - savedStamp.width - noticeBadge.width
                            - focusButton.width - keysButton.width
                     elide: Text.ElideRight
                     text: root.shell.statusText.length > 0 ? root.shell.statusText
@@ -427,6 +427,17 @@ Rectangle {
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
                 }
                 RestoredStrip { id: restoredStrip; session: root.session }
+                Text {
+                    id: savedStamp
+                    objectName: "savedStamp"
+                    anchors.verticalCenter: parent.verticalCenter
+                    // The engine's last autosave, quietly: text only, no popup.
+                    text: root.session.autosaveStamp.text
+                    visible: text.length > 0
+                    width: visible ? implicitWidth : 0
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                }
                 SButton {
                     id: noticeBadge
                     objectName: "noticeBadge"

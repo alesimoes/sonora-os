@@ -119,6 +119,10 @@ void ShellModel::showRecoveryOffer(const QString& text, int count) {
 }
 
 void ShellModel::addNotice(const QString& n) {
+    // The engine says an autosave's caution again every period while its
+    // cause lasts; the panel holds that text once. Other notices are events:
+    // a second refusal is a second thing that happened, and is kept.
+    if (n.startsWith(QStringLiteral("Autosave")) && notices_.contains(n)) return;
     notices_ << n;
     emit noticesChanged();
 }
