@@ -18,6 +18,7 @@ add_library(sonora_api STATIC
   src/missing_media_wire.cpp
   src/autosave_restore_wire.cpp
   src/mix_assist_wire.cpp
+  src/mix_plan_ab_wire.cpp
   src/agent_control_wire.cpp
   src/agent_policy.cpp
   src/agent_command_wire.cpp
@@ -189,6 +190,11 @@ add_test(NAME api_autosave_restore COMMAND test_api_autosave_restore)
 add_executable(test_api_mix_assist tests/test_mix_assist_wire.cpp)
 target_link_libraries(test_api_mix_assist PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_mix_assist COMMAND test_api_mix_assist)
+
+# Mix plan notes' sibling: A/B at matched loudness (ADR-0347, protocol 114).
+add_executable(test_api_mix_plan_ab tests/test_mix_plan_ab_wire.cpp)
+target_link_libraries(test_api_mix_plan_ab PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_mix_plan_ab COMMAND test_api_mix_plan_ab)
 
 # The banded panel layout hint on the wire, and the fake banded plug-in
 # (ADR-0308, protocol 107).

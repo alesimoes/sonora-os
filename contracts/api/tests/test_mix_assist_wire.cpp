@@ -44,8 +44,10 @@ std::string awkward_member() {
 MixPlanReply two_steps() {
     MixPlanReply r;
     r.base_revision = 41;
-    r.steps.push_back({"gain.1", "Trim Vox -2.5 dB", "peak -3.1 dBFS\tabove target", {"m1"}});
-    r.steps.push_back({"buses.1", "Add verb send on Vox", "", {"m2", awkward_member()}});
+    r.steps.push_back({"gain.1", "Trim Vox -2.5 dB", "peak -3.1 dBFS\tabove target", {"m1"}, {}});
+    r.steps.push_back({"buses.1", "Add verb send on Vox", "", {"m2", awkward_member()}, {}});
+    // ADR-0347: notes under a step, escaped like every field.
+    r.steps[0].notes = {"refused (send_too_wet): Vox -> Wide Hall", "tab\there"};
     r.diff = {"Vox fader -3.0 -> -5.5 dB", "Vox send A off -> -12.0 dB"};
     return r;
 }
@@ -126,6 +128,9 @@ void reply_round_trips() {
     std::string why;
     CHECK(decode_mix_plan_reply(text, back, why) && back == sent);
     CHECK(back.steps[1].members[1] == awkward_member());
+    CHECK(text.find("member\tm1\nnote\trefused (send_too_wet): Vox -> Wide Hall\nnote\ttab\\there\n") !=
+          std::string::npos);
+    CHECK(back.steps[0].notes.size() == 2 && back.steps[1].notes.empty());
     // An empty plan is a revision and nothing else: the engine fails a
     // propose with no steps, but the text itself is well formed.
     MixPlanReply none;
@@ -156,14 +161,24 @@ void reply_refusals() {
     CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\nstep\ta\tt\tr\nmember\tm\n",
                   "repeated id"));
     CHECK(refused("revision\t1\nstep\ta\tt\nmember\tm\n", "does not write"));
-    CHECK(refused("revision\t1\nnote\tx\n", "does not write: note"));
+    CHECK(refused("revision\t1\nnote\tx\n", "outside a step"));
+    CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\nnote\t\n", "empty"));
+    CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\nnote\tn\nmember\tm2\n",
+                  "after its notes"));
+    CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\ndiff\tx\nnote\tn\n",
+                  "does not write"));
+    MixPlanReply chatty;
+    chatty.base_revision = 1;
+    chatty.steps.push_back({"a", "t", "", {"m"}, {}});
+    chatty.steps[0].notes.assign(kMaxMixPlanStepNotes + 1, "n");
+    CHECK(refused(encode_mix_plan_reply(chatty), "more notes"));
     CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\\q\n", "bad escape"));
     CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\\\n", "bad escape"));
     // The diff follows every step.
     CHECK(refused("revision\t1\ndiff\tx\nstep\ta\tt\tr\nmember\tm\n", "does not write"));
     MixPlanReply big;
     for (std::size_t i = 0; i <= kMaxMixPlanMembers; ++i) {
-        big.steps.push_back({"s" + std::to_string(i), "t", "", {"m"}});
+        big.steps.push_back({"s" + std::to_string(i), "t", "", {"m"}, {}});
     }
     CHECK(refused(encode_mix_plan_reply(big), "more"));
 }

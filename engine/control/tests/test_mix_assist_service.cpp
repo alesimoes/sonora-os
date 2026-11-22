@@ -116,6 +116,34 @@ int propose_gain_on_measured_session() {
     return 0;
 }
 
+// ADR-0347: the plan's notes reach the wire under the step naming their
+// subject, and one no step names under the last step.
+int notes_go_under_their_step() {
+    Rig r("_assist_notes");
+    const Id kick = r.add("Kick", tone(60, 0.5));
+    const Id vox = r.add("Vox", tone(440, 0.1));
+    CHECK(kick != 0 && vox != 0);
+    model::Plan plan;
+    plan.label = kMixAssistLabel;
+    plan.base_revision = r.h.current().revision;
+    for (const Id id : {kick, vox}) {
+        model::SetMix set{*r.h.current().mix.find(id)};
+        set.mix.gain_db -= 2.0f;
+        plan.steps.push_back({set, std::string("Trim ") + (id == kick ? "Kick" : "Vox"), "", {}});
+    }
+    plan.notes = {{"Track Kick", "kick: kept dry"}, {"Drum Plate", "refused (send_too_wet)"}};
+    api::MixPlanReply wire;
+    std::string why;
+    CHECK(to_wire_plan(r.h.current(), plan, api::MixPlanScope::Space, wire, why));
+    CHECK(wire.steps.size() == 2);
+    CHECK(wire.steps.at(0).notes == std::vector<std::string>{"Track Kick: kick: kept dry"});
+    CHECK(wire.steps.at(1).notes ==
+          std::vector<std::string>{"Drum Plate: refused (send_too_wet)"});
+    api::MixPlanReply back;
+    CHECK(api::decode_mix_plan_reply(api::encode_mix_plan_reply(wire), back, why) && back == wire);
+    return 0;
+}
+
 int propose_without_measurement_asks_for_one() {
     Rig r("_assist_unmeasured");
     CHECK(r.add("Kick", tone(60, 0.5)) != 0);
@@ -263,6 +291,7 @@ int reset_drops_receipt_and_analysis() {
 int main() {
     int failed = 0;
     failed += propose_gain_on_measured_session();
+    failed += notes_go_under_their_step();
     failed += propose_without_measurement_asks_for_one();
     failed += apply_is_one_undo_with_its_values();
     failed += stale_and_unrevertible_are_refused();

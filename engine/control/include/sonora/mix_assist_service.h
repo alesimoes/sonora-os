@@ -45,7 +45,8 @@ struct MixAssistReceipt {
 model::Compound restore_values(const model::Snapshot& before, const model::Compound& apply);
 
 // A native plan as wire steps: id "<scope>.<n>", the planner's title and
-// reason (a step that needs earlier ones names them), one member, and the
+// reason (a step that needs earlier ones names them), one member, the plan's
+// notes under the step that names their subject (ADR-0347), and the
 // preview's diff lines. False, with `error`, when the plan does not preview
 // or a member does not encode.
 bool to_wire_plan(const model::Snapshot& at, const model::Plan& plan, api::MixPlanScope scope,

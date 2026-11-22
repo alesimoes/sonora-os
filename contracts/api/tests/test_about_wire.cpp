@@ -50,7 +50,7 @@ bool refused(const std::string& text, const char* needle) {
     return true;
 }
 
-void version() { CHECK(kProtocolVersion == 113); }
+void version() { CHECK(kProtocolVersion == 115); }
 
 void round_trip() {
     AboutInfo a = sample();

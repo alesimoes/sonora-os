@@ -73,6 +73,7 @@
 #include "sonora/api/ltc_sync.h"
 #include "sonora/api/missing_media.h"
 #include "sonora/api/mix_assist.h"
+#include "sonora/api/mix_plan_ab.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/render.h"
@@ -410,6 +411,12 @@ public:
     const std::vector<MixPlanScope>& mix_plan_scopes() const { return mix_plan_scopes_; }
     const std::vector<std::string>& mix_plan_styles() const { return mix_plan_styles_; }
     const std::vector<MixPlanApply>& mix_plan_applied() const { return mix_plan_applied_; }
+    // mix.plan.ab (ADR-0347), with kCapabilityMixAbMatch beside
+    // kCapabilityMixAssist: refused with kMixPlanStale unless its revision
+    // is the scripted plan's; side B answers the scripted trim (matched),
+    // side A trim 0. Each accepted request is recorded; nothing is heard.
+    void set_mix_ab_trim_cdb(int32_t cdb) { mix_ab_trim_cdb_ = cdb; }
+    const std::vector<MixPlanAb>& mix_plan_abs() const { return mix_plan_abs_; }
     // The session's saved file, as a restore Load or a Load of a file left
     // it; empty for a new or untitled session.
     const std::string& saved_file() const { return saved_file_; }
@@ -733,6 +740,9 @@ private:
     void note_opened();
     bool discard_autosave(std::string& why);
     bool mix_assist_enabled_ = false;
+    bool mix_ab_enabled_ = false;
+    int32_t mix_ab_trim_cdb_ = 0;
+    std::vector<MixPlanAb> mix_plan_abs_;
     bool mix_planned_ = false;
     MixPlanReply mix_plan_;
     std::string mix_features_;

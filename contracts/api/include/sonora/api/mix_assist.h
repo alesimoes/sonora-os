@@ -51,6 +51,7 @@ inline constexpr const char* kCommandApplyMixPlan = "mix.plan.apply";
 inline constexpr std::size_t kMaxMixPlanMembers = 256;
 inline constexpr std::size_t kMaxMixPlanSteps = 256;
 inline constexpr std::size_t kMaxMixPlanDiffLines = 1024;
+inline constexpr std::size_t kMaxMixPlanStepNotes = 16;
 // The refusal of a stale apply, so the interface can say "suggest again".
 inline constexpr const char* kMixPlanStale = "session changed, suggest again";
 
@@ -62,9 +63,14 @@ struct MixPlanStep {
     std::string title;    // "Trim Vox -2.5 dB"
     std::string reason;   // display only
     std::vector<std::string> members;   // op_codec bytes, at least one
+    // ADR-0347, protocol 114: what the planner says under the step, display
+    // only ("refused (send_too_wet): Vox -> Wide Hall"). At most
+    // kMaxMixPlanStepNotes, none empty.
+    std::vector<std::string> notes;
 
     bool operator==(const MixPlanStep& o) const {
-        return id == o.id && title == o.title && reason == o.reason && members == o.members;
+        return id == o.id && title == o.title && reason == o.reason && members == o.members &&
+               notes == o.notes;
     }
 };
 
@@ -118,12 +124,15 @@ bool decode_mix_plan_request(const std::string& text, MixPlanScope& scope, std::
 //   "revision\t<n>"
 //   "step\t<id>\t<title>\t<reason>"     then its members
 //   "member\t<bytes>"                   belongs to the step above
+//   "note\t<text>"                      belongs to the step above, after
+//                                       its members (ADR-0347, protocol 114)
 //   "diff\t<line>"                      after every step
 std::string encode_mix_plan_reply(const MixPlanReply& reply);
 // False, with `why`, for text this version does not write: a missing or
 // repeated revision line, an unknown tag, a member before any step, a step
-// with no member or an empty id, a duplicate step id, a bad escape, or more
-// than the caps.
+// with no member or an empty id, a duplicate step id, a note that is empty,
+// outside a step or before one of its members, a bad escape, or more than
+// the caps.
 bool decode_mix_plan_reply(const std::string& text, MixPlanReply& out, std::string& why);
 
 //   "revision\t<n>" then one "member\t<bytes>" per member.
