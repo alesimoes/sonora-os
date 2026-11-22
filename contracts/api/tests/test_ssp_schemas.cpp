@@ -174,6 +174,17 @@ void check_ops(const std::string& tool, const Value& schema) {
     if (ops == nullptr) return;
     for (const Value& op : ops->items()) {
         std::string why;
+        if (find_agent_op(op.text()) == nullptr) {
+            // Not on ADR-0338's Careful list (the forbidden ops, and the edit
+            // ops it never named): a Full-only tool (ADR-0341). Careful must
+            // refuse it, Full admit it.
+            CHECK(!check_agent_op(AgentProfile::Careful, op.text(), tool, why));
+            if (!check_agent_op(AgentProfile::Full, op.text(), tool, why)) {
+                std::fprintf(stderr, "%s: %s\n", tool.c_str(), why.c_str());
+                ++failures;
+            }
+            continue;
+        }
         if (!check_agent_op(AgentProfile::Careful, op.text(), tool, why)) {
             std::fprintf(stderr, "%s: %s\n", tool.c_str(), why.c_str());
             ++failures;

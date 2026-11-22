@@ -36,6 +36,8 @@
 #include "ssp/schema_catalog.h"
 #include "ssp/session_provider.h"
 #include "ssp/write_transport.h"
+#include "ssp/write_edit.h"
+#include "ssp/write_edit_staged.h"
 
 namespace {
 
@@ -134,7 +136,10 @@ int main(int argc, char** argv) {
     ssp::AgentSessionSource read_source(session);
     ssp::ReadProvider read_tools(catalog, read_source);
     ssp::TransportProvider transport_tools(catalog, session);
-    ssp::Registry registry({&about, &session_tools, &command_tools, &read_tools, &transport_tools},
+    ssp::StagedIdSource staged_ids(session);
+    ssp::EditWriteProvider edit_tools(catalog, session, staged_ids);
+    ssp::Registry registry({&about, &session_tools, &command_tools, &read_tools, &transport_tools,
+                            &edit_tools},
                            gate);
     if (!registry.valid(why)) {
         std::cerr << "sonora-agent-tools: " << why << '\n';

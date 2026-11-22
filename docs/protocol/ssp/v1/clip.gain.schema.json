@@ -5,9 +5,6 @@
   "description": "Set the selected clip's gain in dB.",
   "x-ssp-kind": "command",
   "x-ssp-command": "clip.gain",
-  "x-ssp-effects": [
-    "SetRegionGain"
-  ],
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,

@@ -5,9 +5,6 @@
   "description": "Paste.",
   "x-ssp-kind": "command",
   "x-ssp-command": "edit.paste",
-  "x-ssp-effects": [
-    "PlaceRegion"
-  ],
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,

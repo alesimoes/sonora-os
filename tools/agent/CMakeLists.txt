@@ -16,11 +16,17 @@ add_library(sonora_agent_tools_core STATIC
 target_include_directories(sonora_agent_tools_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sonora_agent_tools_core PUBLIC sonora_json sonora_api)
 
+# The edit write tools (T3b): they build model operations, so they link the model.
+add_library(sonora_agent_tools_edit STATIC ssp/write_edit.cpp ssp/write_edit_ops.cpp
+            ssp/write_edit_staged.cpp)
+target_link_libraries(sonora_agent_tools_edit PUBLIC sonora_agent_tools_core sonora_model)
+
 add_library(sonora_agent_tools_socket STATIC bridge/socket_engine_link.cpp)
 target_link_libraries(sonora_agent_tools_socket PUBLIC sonora_agent_tools_core PRIVATE sonora_platform)
 
 add_executable(sonora-agent-tools main.cpp)
-target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_agent_tools_socket)
+target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_agent_tools_edit
+                      sonora_agent_tools_socket)
 
 set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
@@ -45,6 +51,11 @@ target_link_libraries(agent_write_transport_test PRIVATE sonora_agent_tools_core
                       sonora_model)
 target_compile_definitions(agent_write_transport_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_write_transport COMMAND agent_write_transport_test)
+# The edit write tools against the contract's FakeAgentSession.
+add_executable(agent_write_edit_test tests/test_write_edit.cpp)
+target_link_libraries(agent_write_edit_test PRIVATE sonora_agent_tools_edit sonora_api_fake)
+target_compile_definitions(agent_write_edit_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_write_edit COMMAND agent_write_edit_test)
 
 # The control-socket client against a listener in the test: hello, version
 # gate, request and reply by sequence.

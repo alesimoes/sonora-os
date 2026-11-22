@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/crossfade.set.schema.json",
+  "title": "crossfade.set",
+  "description": "Add the crossfade between two regions that butt, or replace the one there.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetCrossfade"
+  ],
+  "type": "object",
+  "properties": {
+    "playlist": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Playlist id as the session read issues it (pl:12)."
+    },
+    "left": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Region id as the session read issues it (rgn:40)."
+    },
+    "right": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Region id as the session read issues it (rgn:40)."
+    },
+    "length": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Crossfade length in frames, at least 1."
+    },
+    "align": {
+      "type": "string",
+      "enum": [
+        "centre",
+        "pre",
+        "post"
+      ],
+      "description": "centre when omitted."
+    },
+    "shape": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "equal_power",
+        "s_curve"
+      ],
+      "description": "equal_power when omitted."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "playlist",
+    "left",
+    "right",
+    "length",
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -5,9 +5,6 @@
   "description": "Trim the region start to the insertion point.",
   "x-ssp-kind": "command",
   "x-ssp-command": "edit.trim_start_to_insertion",
-  "x-ssp-effects": [
-    "TrimRegion"
-  ],
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,
