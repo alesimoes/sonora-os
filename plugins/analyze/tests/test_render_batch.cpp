@@ -61,7 +61,7 @@ void test_refusals(const std::string& dir) {
     check(run({"a.json", "--out", "o", "--count", "0"}) == 2, "--count 0 is usage (2)");
     check(run({dir + "/nothing.json", "--out", dir + "/o.jsonl"}) == 1, "a missing job fails (1)");
     const std::string bad[] = {"{", "[]", R"({"count":2,"colour":"red"})", R"({"seed":1})",
-                               R"({"count":2,"class":"kick"})", R"({"count":0})",
+                               R"({"count":2,"class":"not-a-class"})", R"({"count":0})",
                                R"({"count":2,"source":{"kind":"synthetic","seconds":99}})",
                                R"({"count":2,"source":{"kind":"wav"}})"};
     for (const auto& b : bad) {
