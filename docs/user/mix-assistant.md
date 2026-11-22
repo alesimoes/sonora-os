@@ -23,6 +23,24 @@ The engine must offer the Mix Assistant, or the window says it does not. A gain
 step needs the session's audio measured first. If it is still being measured,
 the window asks you to suggest again in a moment.
 
+## Space styles
+
+Scope Space (and All) adds, for each part it finds by track name: Guitar
+Space (a solo gets a little more), Keys Space, Drum Plate (snare), Drum Big
+Space (snare, toms, overheads lower; never the kick or the room mic) and
+Vocal Double (tracks named BV, backing, harmony, double). Bass and kick stay
+dry: they never feed a plate or a big space, and every return cuts its lows
+(150 Hz, 250 Hz on anything the kick feeds). The parallel crush now sends the
+overheads lower than kick, snare and room.
+
+The style sets the character of those returns: Tight Room, Slap and Echo,
+Warm Plate, Wide Hall, Dark Chamber, or Auto (each part's usual choice; the
+window uses Auto until its Style drop-down arrives). A
+step that would break a limit (a send wetter than -10 dB under the dry track,
+a track's returns summing over -8 dB) is left out, and a note says which rule;
+nothing is quietly turned down. Notes also say what was skipped and why ("no
+keys track found").
+
 ## The Claude layer
 
 - **Off by default.** Turn it on in Settings > Assistant, "Use Claude". While

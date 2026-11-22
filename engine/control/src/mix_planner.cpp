@@ -8,6 +8,7 @@
 #include <map>
 
 #include "sonora/dsp/loudness.h"
+#include "sonora/mix_space_plan.h"
 #include "sonora/wav_reader.h"
 #include "mix_planner_common.h"
 
@@ -477,18 +478,19 @@ bool parse_plan_kind(const std::string& word, MixPlanKind& out) {
 
 bool propose_mix_plan(MixPlanKind kind, const Snapshot& at, const MixAnalysis& analysis, Plan& out,
                       std::string& error, const ReverbDelayReference* reference,
-                      const PluginCatalog* catalog) {
+                      const PluginCatalog* catalog, const AmbienceOptions* ambience) {
     GainStagingPlanner gain(analysis);
     BusStructurePlanner buses;
     ParallelPlanner parallel(analysis, catalog);
-    ReverbDelayPlanner space(analysis, reference != nullptr ? *reference : ReverbDelayReference{},
-                             catalog);
+    ReverbDelayPlanner space(analysis, reference ? *reference : ReverbDelayReference{}, catalog);
+    AmbiencePlanner amb(analysis, ambience ? *ambience : AmbienceOptions{}, nullptr, catalog);
     std::vector<std::pair<const char*, PlanSource*>> run;
     if (kind == MixPlanKind::Gain || kind == MixPlanKind::All) run.emplace_back("Gain", &gain);
     if (kind == MixPlanKind::Buses || kind == MixPlanKind::All) run.emplace_back("Buses", &buses);
     if (kind == MixPlanKind::Parallel || kind == MixPlanKind::All)
         run.emplace_back("Parallel", &parallel);
-    if (kind == MixPlanKind::Space || kind == MixPlanKind::All) run.emplace_back("Space", &space);
+    if (kind == MixPlanKind::Space || kind == MixPlanKind::All)
+        run.insert(run.end(), {{"Space", &space}, {"Ambience", &amb}});
 
     Plan joined;
     joined.base_revision = at.revision;

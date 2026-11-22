@@ -93,6 +93,16 @@ std::string encode_mix_plan_scope(MixPlanScope scope);
 // False, with `why`, for anything but "which=" and one of the five names.
 bool decode_mix_plan_scope(const std::string& text, MixPlanScope& out, std::string& why);
 
+// ADR-0336: the optional space style of mix.plan.propose, after the scope:
+// "which=space;style=warm_plate". The style is an id of the space library
+// (lower-case letters and '_', at most 32); empty = Auto. The engine checks
+// it against the library and refuses an unknown id; it is never guessed.
+std::string encode_mix_plan_request(MixPlanScope scope, const std::string& style);
+// Accepts everything decode_mix_plan_scope accepts (style left empty) and
+// the ";style=<id>" suffix; false, with `why`, for anything else.
+bool decode_mix_plan_request(const std::string& text, MixPlanScope& scope, std::string& style,
+                             std::string& why);
+
 // Line-based text; every field is escaped (backslash, tab, line feed, NUL
 // and carriage return as \\ \t \n \0 \r), so member bytes cross intact:
 //   "revision\t<n>"
