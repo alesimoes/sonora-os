@@ -176,7 +176,7 @@ int run(const std::string& host, const std::vector<std::string>& bundles) {
         check(info_path(ok, path) && path == chosen.string(), "a readable file: Ok, insert.info names it");
         check(d.in.model.size() > updates_before, "  its SetInsertState update came before the reply");
         const fs::path copy =
-            fs::path(kDir) / plugin::control::plugin_file_path(sha256_hex(pattern), "chosen.bin");
+            fs::path(kDir) / plugin::control::plugin_file_path(sha256_hex(pattern), chosen.filename().string());
         std::error_code ec;
         check(fs::is_regular_file(copy, ec) && fs::file_size(copy, ec) == pattern.size(),
               "  copied into the session's Plugin Files by its hash");
@@ -185,6 +185,8 @@ int run(const std::string& host, const std::vector<std::string>& bundles) {
               "plugin.file.get: the same file");
 
         const api::CommandReply missing = d.set(500, "file", fs::absolute(kDir + "_missing.bin").string());
+        if (missing.result != DispatchResult::Failed) std::printf("  took it: %s\n", missing.message.c_str());
+        else std::printf("  refused: %s\n", missing.message.c_str());
         check(missing.result == DispatchResult::Failed && missing.message.find("cannot read") != std::string::npos,
               "a missing file: Failed, with the host's reason");
         check(info_path(d.command(api::kCommandPluginFileGet, "500"), got) && got == chosen.string(),

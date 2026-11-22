@@ -875,9 +875,24 @@ private:
 // Reconfigure's handshake with the processing thread (host_control.h): the
 // main thread asks, the processing thread parks at a block boundary and
 // says so, and keeps bumping heartbeat until it is let go.
+// Every ask and every release bumps `asks`, so a second ask that lands
+// while the processing thread still sleeps in the first park is seen (and
+// answered with a new `parked`) instead of waited on until the engine
+// removes the host, and a release wakes it at once rather than after a
+// poll that the engine counts as missed blocks (SetFile then GetState then
+// SetFile, plugin_files_server).
 struct Pause {
     std::atomic<bool> request{false};
     std::atomic<uint32_t> parked{0};  // bumped (signal) each time it parks
+    std::atomic<uint32_t> asks{0};
+    void ask() {
+        signal(asks);  // first: a thread that sees request also sees this ask
+        request.store(true, std::memory_order_release);
+    }
+    void release() {
+        request.store(false, std::memory_order_release);
+        signal(asks);
+    }
 };
 
 // What the processing thread works with, every part of it taken once from
@@ -953,11 +968,19 @@ int process_blocks(Session& s) {
             // Between blocks: the main thread re-activates the chain now.
             // Blocks submitted meanwhile wait; the engine plays them as
             // misses it does not count (host_control.h, Reconfigure).
+            uint32_t served = s.pause.asks.load(std::memory_order_acquire);
             signal(s.pause.parked);
             while (s.pause.request.load(std::memory_order_acquire) &&
                    !h.shutdown.load(std::memory_order_acquire) && !s.stop.load(std::memory_order_acquire)) {
-                sleep_until_ns(monotonic_ns() + kParkedPollNs);
+                wait_for_change(s.pause.asks, served, kParkedPollNs);
                 h.heartbeat.fetch_add(1, std::memory_order_relaxed);
+                const uint32_t now = s.pause.asks.load(std::memory_order_acquire);
+                if (now != served && s.pause.request.load(std::memory_order_acquire)) {
+                    // Released and asked again before this thread ran a block:
+                    // the new asker waits for its own park.
+                    served = now;
+                    signal(s.pause.parked);
+                }
             }
             pacer.found();
             continue;
@@ -1552,7 +1575,7 @@ int serve(const Options& o) {
     // this thread, re-apply bypass (prepare_bypass resets it), publish.
     auto reconfigure = [&](const pc::Reconfigure& r) {
         const uint32_t parked = s.pause.parked.load(std::memory_order_acquire);
-        s.pause.request.store(true, std::memory_order_release);
+        s.pause.ask();
         const uint64_t end = monotonic_ns() + uint64_t(pc::kReconfigureTimeoutMs) * 1000000ull;
         while (s.pause.parked.load(std::memory_order_acquire) == parked &&
                !finished.load(std::memory_order_acquire) && monotonic_ns() < end)
@@ -1560,7 +1583,7 @@ int serve(const Options& o) {
         if (s.pause.parked.load(std::memory_order_acquire) == parked) {
             // Finished, or stuck inside a plugin: the engine's timeout and
             // the pidfd decide what happens next.
-            s.pause.request.store(false, std::memory_order_release);
+            s.pause.release();
             return;
         }
         ChainError e;
@@ -1569,7 +1592,7 @@ int serve(const Options& o) {
             refuse(h, e, plugin::HostState::Faulted);
             send_fault(pc::FaultKind::Plugin, e.instance, 0, e.message);
             s.stop.store(true, std::memory_order_release);
-            s.pause.request.store(false, std::memory_order_release);
+            s.pause.release();
             protocol_exit = plugin::kHostExitFaulted;
             return;
         }
@@ -1579,7 +1602,7 @@ int serve(const Options& o) {
         publish_latency(h, chain, ipc_frames);
         const uint32_t gen = h.latency_generation.load(std::memory_order_acquire);
         const uint32_t frames = h.latency_frames.load(std::memory_order_relaxed);
-        s.pause.request.store(false, std::memory_order_release);
+        s.pause.release();
         latency_sent = gen;
         std::string b;
         pc::encode(pc::Reconfigured{r.request, gen, frames}, b);
@@ -1595,7 +1618,7 @@ int serve(const Options& o) {
             reply.text = "no instance " + std::to_string(f.instance);
         } else {
             const uint32_t parked = s.pause.parked.load(std::memory_order_acquire);
-            s.pause.request.store(true, std::memory_order_release);
+            s.pause.ask();
             const uint64_t end = monotonic_ns() + uint64_t(pc::kReplyTimeoutMs) * 1000000ull;
             while (s.pause.parked.load(std::memory_order_acquire) == parked &&
                    !finished.load(std::memory_order_acquire) && monotonic_ns() < end)
@@ -1606,7 +1629,7 @@ int serve(const Options& o) {
             } else {
                 reply.ok = chain.set_file(f.instance, f.slot, f.path, end - kAnswerMarginNs, reply.text);
             }
-            s.pause.request.store(false, std::memory_order_release);
+            s.pause.release();
         }
         if (reply.ok) reply.text.clear();
         else if (reply.text.empty()) reply.text = "the plug-in did not take the file";
