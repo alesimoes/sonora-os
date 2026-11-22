@@ -401,7 +401,16 @@ namespace sonora::api {
 //   with PluginBandLayout::trim appended to a catalog entry's layout
 //   (api/plugin_trim_layout.h). A peer of another version is refused at
 //   Hello. No state layout, session or window format change.
-constexpr uint32_t kProtocolVersion = 113;
+// 114 is reserved for ADR-0347 (#1214).
+// 115 (ADR-0348, amends ADR-0341; next free, for the coordinator to confirm):
+//   AgentCommand's optional `target` line (a track index for a
+//   CommandTarget::Track id; absent means none), which a 111 decoder
+//   refuses as an unknown key. kAgentDestructiveOps (PlaceRegion,
+//   MoveRegion, TrimRegion: the commit of a job that staged one waits for
+//   the operator in every mode) and session.import_audio destructive and
+//   mapped from the ssp tool session.import change the engine's answers,
+//   not a layout. No message, state, session or window format change.
+constexpr uint32_t kProtocolVersion = 115;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

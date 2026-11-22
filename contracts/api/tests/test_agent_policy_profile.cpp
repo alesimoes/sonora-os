@@ -149,7 +149,7 @@ void commands_cannot_launder() {
     // Each writes a new file (EEXIST-refusing open) and keeps the old one:
     // sample_edit.cpp and consolidate.cpp; clip.gain_render is Consolidate.
     for (const char* kept : {"clip.gain_render", "edit.consolidate", "session.consolidate",
-                             "session.import_audio", "sample.edit", "sample.repair",
+                             "sample.edit", "sample.repair",
                              "sample.draw", "sample.silence", "sample.reverse", "sample.invert",
                              "sample.gain", "sample.normalize", "sample.fade_in",
                              "sample.fade_out"}) {

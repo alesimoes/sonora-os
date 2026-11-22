@@ -3,6 +3,8 @@
 // ADR-0338's pure checks over the tables of api/agent_policy.h.
 #include "sonora/api/agent_policy.h"
 
+#include "sonora/command.h"
+
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -109,6 +111,27 @@ bool check_agent_budget(AgentProfile profile, const AgentUsage& used, uint32_t o
 bool agent_command_destructive(const std::string& command) {
     return listed(command, std::begin(kAgentDestructiveCommands),
                   std::end(kAgentDestructiveCommands));
+}
+
+bool agent_op_destructive(const std::string& op) {
+    return listed(op, std::begin(kAgentDestructiveOps), std::end(kAgentDestructiveOps));
+}
+
+bool check_agent_command_target(const std::string& command, int32_t target, std::string& why) {
+    const CommandSpec* spec = find_command(command);
+    if (spec == nullptr) {
+        why = std::string(kAgentPolicy) + ": unknown command " + command;
+        return false;
+    }
+    if (spec->target == CommandTarget::Track && target < 0) {
+        why = std::string(kAgentPolicy) + ": " + command + " needs a target track";
+        return false;
+    }
+    if (spec->target != CommandTarget::Track && target != -1) {
+        why = std::string(kAgentPolicy) + ": " + command + " takes no target";
+        return false;
+    }
+    return true;
 }
 
 bool agent_command_mapped(const std::string& tool, const std::string& command) {

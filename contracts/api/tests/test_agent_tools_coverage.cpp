@@ -329,10 +329,12 @@ void check_classification() {
     }
     // The decisions the C2 re-review asked for, with their reason.
     CHECK(agent_command_destructive("edit.strip_silence"));   // C3: removes region stretches
-    for (const char* h : {"clip.gain_render", "edit.consolidate", "session.consolidate",
-                          "session.import_audio"}) {
+    for (const char* h : {"clip.gain_render", "edit.consolidate", "session.consolidate"}) {
         CHECK(tools::is_harmless(h));   // a new file, the old one stays in the pool
     }
+    // ADR-0348: an import reaches the operator's disk; it waits for approve.
+    CHECK(agent_command_destructive("session.import_audio") &&
+          !tools::is_harmless("session.import_audio"));
 }
 
 // The MCP name is the id with '.' as '_' (ADR-0341 section 2 item 5): it has

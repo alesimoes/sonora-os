@@ -158,6 +158,21 @@ struct Rig {
         return ok(call("agent.begin", R"({"intent":"edit","job":"general"})"));
     }
     bool commit() { return ok(call("agent.commit", R"({"summary":"edit"})")); }
+    // A job that placed, moved or trimmed a region waits for the operator
+    // in Auto too (ADR-0348): the commit is answered, the live document
+    // changes only on agent.approve.
+    bool commit_held_then_approved() {
+        const std::size_t depth = doc.live.undo_depth();
+        if (!commit() || fake.state() != api::AgentState::AwaitingReview ||
+            doc.live.undo_depth() != depth) {
+            return false;
+        }
+        std::string text;
+        return fake.operator_command(
+                   api::agent_request(api::kCommandAgentApprove, api::encode_agent_session(fake.session())),
+                   text) &&
+               fake.state() == api::AgentState::Done;
+    }
 
     static bool ok(const Value& v) { return v.is_object() && v.find("ok") && v.find("ok")->as_bool(); }
     static std::string word(const Value& v) {
@@ -208,7 +223,7 @@ int test_edits_commit_as_one_job() {
                                               R"(","gain_db":-3,"gain_line":[{"at":0,"db":0},{"at":1000,"db":-6}],"reason":"g"})")));
     CHECK(Rig::ok(rig.call("region.trim", R"({"playlist":")" + at + R"(","region":")" + d.rid(d.right) +
                                               R"(","edge":"end","to":180000,"reason":"t"})")));
-    CHECK(rig.commit());
+    CHECK(rig.commit_held_then_approved());
 
     const model::Region* left = d.find(d.left);
     const model::Region* right = d.find(d.right);
@@ -234,7 +249,7 @@ int test_move_shift_place_crossfade() {
                                std::to_string(d.source) + R"(","channel":0}],"name":"fill","reason":"p"})")));
     CHECK(Rig::ok(rig.call("region.move", R"({"playlist":")" + at + R"(","region":")" + d.rid(d.left) +
                                               R"(","position":10,"reason":"m"})")));
-    CHECK(rig.commit());
+    CHECK(rig.commit_held_then_approved());
     CHECK(d.find(d.right) && d.find(d.right)->position == 120000);
     CHECK(d.find(d.left) && d.find(d.left)->position == 10);
     CHECK(d.pl().regions.size() == 3);

@@ -105,14 +105,26 @@ inline constexpr const char* kAgentStopCommand = "transport.stop";
 // audio, or discard unsaved work (ADR-0341 §5). Held for the operator's
 // approval in every mode, whatever tool asks. Append-only within ssp/1.
 // edit.strip_silence removes region stretches as edit.clear does, so it is
-// here; clip.gain_render, edit.consolidate, session.consolidate,
-// session.import_audio and the sample.* edits write a new file and keep the
-// old one in the pool, so they are not (2026-11-21, C2 re-review).
+// here; clip.gain_render, edit.consolidate, session.consolidate and the
+// sample.* edits write a new file and keep the old one in the pool, so they
+// are not (2026-11-21, C2 re-review). session.import_audio is (ADR-0348):
+// it reads any absolute path on the machine and writes a converted copy
+// into the session folder, an act on the operator's disk the operator
+// approves, not a session edit an undo takes back.
 inline constexpr const char* kAgentDestructiveCommands[] = {
     "track.delete", "vca.delete", "track.playlist_delete_unused", "track.commit",
     "edit.cut", "edit.clear", "edit.delete_time", "clip.gain_line_clear",
     "mix.bounce", "mix.stems", "app.save_as", "app.save_copy_in", "app.save_as_template",
-    "app.new_from_template", "edit.strip_silence",
+    "app.new_from_template", "edit.strip_silence", "session.import_audio",
+};
+
+// Model operations that can overwrite the material next to them: a region
+// placed, moved or trimmed over another covers it on the playlist (ADR-0348,
+// slice T3b). Full admits them (kAgentForbiddenOps keeps Careful out); a job
+// that staged one commits only after the operator's agent.approve, in every
+// mode, as a destructive command is held (ADR-0341 §5). Append-only.
+inline constexpr const char* kAgentDestructiveOps[] = {
+    "PlaceRegion", "MoveRegion", "TrimRegion",
 };
 
 // A composite ssp tool and the catalogue id it runs, when the tool is not
@@ -125,6 +137,7 @@ inline constexpr AgentCommandTool kAgentCommandTools[] = {
     {"session.save", "app.save"},
     {"session.save_as", "app.save_as"},
     {"bounce.mix", "mix.bounce"},
+    {"session.import", "session.import_audio"},   // ADR-0348
 };
 
 enum class AgentLimit : uint32_t {
@@ -204,6 +217,15 @@ bool check_agent_budget(const AgentBudget& budget, const AgentUsage& used, uint3
 // from the id, never from the caller or the tool's hint, so a tool that
 // claims to be harmless cannot carry a destructive command past approval.
 bool agent_command_destructive(const std::string& command);
+// True when `op` (model::operation_name) is in kAgentDestructiveOps: a
+// job that staged one is held for review at commit whatever its mode.
+bool agent_op_destructive(const std::string& op);
+// Whether `target` fits `command`'s CommandTarget (ADR-0348): a Track id
+// needs a track index (>= 0), any other id takes none (-1). An id the
+// catalogue does not know is refused. False, `why` starting with
+// kAgentPolicy, otherwise. Whether the index names a track is the
+// engine's check, against its session.
+bool check_agent_command_target(const std::string& command, int32_t target, std::string& why);
 // True when `tool` may run `command`: a generated tool is the catalogue id
 // itself (ADR-0341 §4); any other pair must be in kAgentCommandTools.
 bool agent_command_mapped(const std::string& tool, const std::string& command);
