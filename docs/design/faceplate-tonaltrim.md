@@ -107,7 +107,7 @@ lines in `faceDisplayText`, plus two IN/OUT meters on the right (section 3.6).
 |---|---|---|
 | Lamp | target valid, transport, silence gate | 10 px dot at x 12. See the state table (section 8). |
 | Line 1 (status text) | from the state, never empty | `tracking: Neutral` (the target's name) in `kTextBody` 13 |
-| Line 2 left | `quality`, `in_peak_db`, `sat_count`, `trim_rms_db` | `LIVE 256 smp (5.3 ms)` / `HIGH 1280 smp (26.7 ms)` in `kTextSmall` 11, tabular; then `sat 2/24`; then `trim 0.8 dB` |
+| Line 2 left | `quality`, `in`, `sat`, `trim_rms` | `LIVE 256 smp (5.3 ms)` / `HIGH 1280 smp (26.7 ms)` in `kTextSmall` 11, tabular; then `sat 2/24`; then `trim 0.8 dB` |
 | Eco chip | `quality` = Live | 40 x 14 chip `eco`, outline `faceDisplayText`, `kTextCaption` 10. Shown only for Live. It names the eco mode; it is not an alarm, so it is not coloured caution. |
 | Latency text | session sample rate | the declared latency of the chosen quality, in samples and ms at the session rate (256 smp at 48 kHz = 5.3 ms; 1280 smp = 26.7 ms). Shown only, never edited here. |
 
@@ -126,8 +126,8 @@ sits under its own spectrum. Axis labels show Hz.
 | Off-scale | chevron 8 x 6 at the well edge | a target or measured point beyond +/-20 dB is clipped to the edge with a chevron, not drawn outside the well |
 | Excess lane | 432 x 32, `faceWell` | vertical scale +/-6 dB, zero line, the excess curve (slot 1) in 2 px `faceExcess`; above zero = too much of the band against the target |
 | Axis row | 14 | `100 Hz`, `1 kHz`, `10 kHz` in `kTextCaption` 10, `graphAxisText`; hidden where a handle pill covers them |
-| Frequency handles | 2 lines, 2 px wide, full height of both wells | `low_hz` and `high_hz` (section 4). Colour `faceText` at rest, `Theme.accent` when focused or dragged. Grip 12 x 16, radius 3, `Theme.raised`, 1 px `borderStrong`, at the top edge. Hit area 24 wide. Hz pill as multiband. |
-| Outside the active range | overlay `faceWell` at alpha 0.6 | the bands outside `low_hz`..`high_hz` are not adapted; the overlay says so |
+| Frequency handles | 2 lines, 2 px wide, full height of both wells | `low` and `high` (section 4). Colour `faceText` at rest, `Theme.accent` when focused or dragged. Grip 12 x 16, radius 3, `Theme.raised`, 1 px `borderStrong`, at the top edge. Hit area 24 wide. Hz pill as multiband. |
+| Outside the active range | overlay `faceWell` at alpha 0.6 | the bands outside `low`..`high` are not adapted; the overlay says so |
 
 ### 3.4 Band bars (120 high, full width)
 
@@ -137,13 +137,13 @@ live.
 | Part | Size | Detail |
 |---|---|---|
 | Scale column | 20 wide, left | `+3`, `0`, `-3` in `kTextCaption` 10, `faceLabel`, aligned to the zero line and the +/-3 dB lines |
-| Bar well | 96 high, `faceWell`, radius 4 | 16 px per dB: the full height is +/-3 dB, fixed, whatever `range_db` is, so a lower range reads as a shorter bar, not a bigger one |
+| Bar well | 96 high, `faceWell`, radius 4 | 16 px per dB: the full height is +/-3 dB, fixed, whatever `range` is, so a lower range reads as a shorter bar, not a bigger one |
 | Slot | 17 wide at 456 (408 / 24) | bar 9 px wide, centred in the slot |
 | Bar | from the zero line to the gain | boost `faceBoost` up, cut `faceCut` down; the sign is also the direction from the centre line, so colour is never the only cue |
-| Ceiling guide | 1 px dashed `faceCeiling` at +/-`range_db` | the user's range; full width of the well |
+| Ceiling guide | 1 px dashed `faceCeiling` at +/-`range` | the user's range; full width of the well |
 | Zero line | 1 px `faceLabel` at alpha 0.5 | |
 | Applied curve | 1.5 px `faceText` at alpha 0.8, through the bar tips | smooth curve over the 24 tips (slot 0; section 4.3). Drawn with at most 128 points. |
-| Ceiling lamp | 6 x 6 dot, one per slot, row of 8 above the well | lit `faceCeiling` when `|g|` is at the user's range (`range_db` - 0.1 dB or more); `faceCap` otherwise. Lamps show the user's limit; they do not warn (that is section 7). |
+| Ceiling lamp | 6 x 6 dot, one per slot, row of 8 above the well | lit `faceCeiling` when `|g|` is at the user's range (`range` - 0.1 dB or more); `faceCap` otherwise. Lamps show the user's limit; they do not warn (that is section 7). |
 | Band label | 14 high, `kTextCaption` 10, centred under the slot | the centre frequency (table 4.2). At 456 every label; at 360 every second one. |
 | Hover | tooltip on a slot | `2.4 kHz  -1.2 dB applied  +0.3 dB excess` |
 
@@ -202,25 +202,42 @@ field.
 
 ## 4. Controls table
 
-Ids are proposed. Ranges and tapers are proposed (section 12). The processor
-index is the contract index + 1 (index 0 is bypass), as in every native plug-in.
+Amendment 2026-11-22 (F4, plan section 14): the ids below are the processor's
+own (`plugins/native/tonaltrim/src/processor.cpp`), which win over the ids this
+spec proposed (`range_db`, `balance`, `low_hz`, `high_hz`, `stereo_mode`). Ranges
+and tapers are the processor's too: Range 0.5..3 dB, Speed 0.5..4 (x), Tonal
+0..100 %, Low and High in Hz, Target 0..3. The processor index is the contract
+index + 1 (index 0 is bypass), as in every native plug-in.
 
-| Control | Param id (proposed) | Range | Default | Unit | Taper | Size (px, 1x) | Colour token |
+What v1 builds of this spec (F4, ADR-0345): the faceplate over the generated
+descriptor draws the bars of the applied trim (full height is the curve's own
++/-3 dB), the Range guide, the excess marks, the in and out meters, the
+saturation lamp and its warning, and the target file button. The knobs, the
+Stereo and Target choices stay in the generic sections under it, and the
+frequency handles on the plot, the spectrum wells, Quality (Live only in v1,
+no parameter), the Master Assistant, Reference and Preset sources and the
+`Open Master Assistant` link are later items. A/B is the `match` toggle
+(level match) plus the insert's bypass. The File button is shown only when
+`plugin.file.get` answered with the slot; with an engine that does not have it
+the button is hidden.
+
+| Control | Param id | Range | Default | Unit | Taper | Size (px, 1x) | Colour token |
 |---|---|---|---|---|---|---|---|
 | Depth | `depth` | 0..1, shown 0..100 | 0.5 | % | Linear | knob 40, cell 56 x 84 | arc `faceArc` |
-| Range | `range_db` | 0.5..3.0 | 3.0 | dB | Linear | knob 40 | arc `faceArc` |
+| Range | `range` | 0.5..3.0 | 3.0 | dB | Linear | knob 40 | arc `faceArc` |
 | Speed | `speed` | 0.5..4.0 | 1.0 | x | Log (1x tick) | knob 40 | arc `faceArc` |
-| Balance | `balance` | 0..1 (0 tonal, 1 peaks) | 0.5 | % | Linear, bipolar | knob 40 | arc `faceArc` |
-| Low limit | `low_hz` | 30..16000 | 30 | Hz | Log | handle hit 24 x 96 | `faceText`, `Theme.accent` focused |
-| High limit | `high_hz` | 30..16000 | 16000 | Hz | Log | handle hit 24 x 96 | same |
-| Stereo | `stereo_mode` | 0 Linked, 1 M/S | 0 | choice | Stepped | segments 2 x 72 x 24 | on `faceArc` |
+| Tonal / Peaks | `tonal` | 0..100 % (100 follows slow trends only, 0 only short peaks) | 50 | % | Linear | knob 40 | arc `faceArc` |
+| Low limit | `low` | 30..16000 | 30 | Hz | Log | handle hit 24 x 96 | `faceText`, `Theme.accent` focused |
+| High limit | `high` | 30..16000 | 16000 | Hz | Log | handle hit 24 x 96 | same |
+| Stereo | `stereo` | 0 Linked, 1 M/S | 0 | choice | Stepped | segments 2 x 72 x 24 | on `faceArc` |
 | Quality | `quality` | 0 Live, 1 High | 0 | choice | Stepped, reconfigures (applies at stop) | segments 2 x 72 x 24 | on `faceArc` |
 | A/B | bypass (index 0) | off / on | off | switch | Stepped | 56 x 24 | `faceBypass` |
-| Target source | file slot `target` | Neutral, Master Assistant, Reference, Preset | Neutral | choice | none | segments 4 x 24 | on `faceArc` |
+| Level match | `match` | off, on | off | switch | Stepped | 56 x 24 | `faceBypass` |
+| Target source | `target` | 0 Neutral, 1 Warm, 2 Open, 3 File (v1; the other sources are later) | Neutral | choice | Stepped | segments 4 x 24 | on `faceArc` |
 | Target file | file slot `target` | file | none | - | - | button 24 x 24 | `faceLabel` |
 
-Constraint, enforced by the DSP and only shown here: `low_hz` stays at least one
-third of an octave (ratio 1.26) below `high_hz`. While dragging, the handle stops
+Constraint, enforced by the DSP and only shown here: `low` stays at least one
+third of an octave (ratio 1.26) below `high`. While dragging, the handle stops
 against its neighbour; it never pushes it. The DSP clamps again on read.
 
 Not a parameter: the hard ceiling of 3 dB (a constant in the DSP), and the
@@ -228,16 +245,15 @@ Neutral tilt (a built-in target shape, not a control). No knob moves either.
 
 ### 4.1 Meters (telemetry, up to 8: five used)
 
-| Meter | Id (proposed) | Range | Unit | Where shown |
+| Meter | Id | Range | Unit | Where shown |
 |---|---|---|---|---|
-| Input peak | `in_peak_db` | -60..0 | dBFS | IN meter, section 3.6 |
-| Output peak | `out_peak_db` | -60..0 | dBFS | OUT meter |
-| Saturated bands | `sat_count` | 0..24 | count | display line 2 (`sat 2/24`), caution colour when above 0 |
-| Trim RMS | `trim_rms_db` | 0..3 | dB | display line 2 (`trim 0.8 dB`) |
-| A/B compensation | `ab_comp_db` | -6..0 | dB | header readout; 0 when equal or when not held |
+| Input peak | `in` | -60..0 | dBFS | IN meter, section 3.6 |
+| Output peak | `out` | -60..0 | dBFS | OUT meter |
+| Saturated bands | `sat` | 0..100 | % of the bands pinned at the Range | the lamp lights from 25 %; the warning text comes from the last second of the applied curve (3 or more bands held in 80 % of it) |
+| Trim RMS | `trim_rms` | 0..3 | dB | display line 2 (`trim 0.8 dB`) |
+| A/B compensation | `ab_comp` | -4..4 | dB | header readout; 0 when the level match is off |
 
-`ab_comp_db` is the gain applied to the louder path while A/B is held (section 6).
-It is never positive.
+`ab_comp` is the level-match gain the processor applies (within 4 dB, section 6), scaled by how far the match is engaged; 0 when `match` is off.
 
 ### 4.2 Band centres (24 ERB bands, 30 Hz to 16 kHz)
 
@@ -295,7 +311,7 @@ stay fixed (as the tonematch and generic panels).
   bypass is a separate thing and is not changed by this rule.
 - While B is held, the DSP keeps a running K-weighted loudness difference over
   3 s (plan section 5, `loudness.h`) and applies it to the **louder** path only,
-  as an attenuation. `ab_comp_db` reports it (0 to -6 dB). The header reads
+  as an attenuation. `ab_comp` reports it (0 to -6 dB). The header reads
   `match -0.4 dB`; the tooltip says which path was attenuated.
 - The bypass path is delayed by the declared latency, so the two paths line up
   in time as well as in level.
@@ -426,7 +442,7 @@ are not on screen (unverified, section 12).
 | Hover on a bar | tooltip with Hz, applied and excess (section 3.4); no fill change |
 | Handles | drag on the ERB axis; Left/Right 1/12 octave, Shift+Left/Right 1/3 octave, Home/End the limits; wheel steps like Left/Right; double click resets to 30 Hz / 16 kHz; a click on the Hz pill opens a typed field (`1.2k`, `1200 Hz`) |
 | Knobs | section 3.7 |
-| Tab order | A/B, Depth, Range, Speed, Balance, Low limit, High limit, Stereo, Quality, Target source, Target file. Bars and the spectrum are read-only and not in the order. |
+| Tab order | A/B, Depth, Range, Speed, Tonal, Low limit, High limit, Stereo, Quality, Target source, Target file. Bars and the spectrum are read-only and not in the order. |
 | Target segments | Left/Right move the selection; Enter applies |
 | Automation | the automation dot (section 3.1); a read-only parameter under a `Read` lane is not dimmed |
 | Reduced motion | no lamp blink; the meter follows the 30 Hz pull only (ADR-0272) |
@@ -448,7 +464,7 @@ are not on screen (unverified, section 12).
   handles. The centres are read from one constant, not copied in two places.
 - View-model unit tests: each row of the state table (section 8); the warning
   rule (section 7) with an injected clock and a fake 24-band history; the
-  matched readout text from a fake `ab_comp_db`; the 24 bars from fake
+  matched readout text from a fake `ab_comp`; the 24 bars from fake
   telemetry; the 128-point curves drawn from fake data. No pixel tests.
 
 `plugin-engineer` (slice B) and `dsp-engineer` (slices A and C):
