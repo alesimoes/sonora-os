@@ -39,7 +39,7 @@ if ldd "$ui" | grep -q "not found"; then
   ldd "$ui" | grep "not found" >&2
   bad "sonora-ui has unresolved libraries"
 fi
-ldd "$ui" | grep -E 'libaaf|libptformat' | grep -q "$lib" || bad "libaaf/libptformat do not resolve into the package"
+ldd "$ui" | grep -E 'libaaf|libptformat' | grep -q "$work/root/usr/bin/../lib/sonora/" || bad "libaaf/libptformat do not resolve into the package"
 
 # Opens the UI for real: private HOME and runtime dir, no desktop notices.
 if command -v xvfb-run >/dev/null; then
