@@ -10,6 +10,7 @@ import Sonora
 Item {
     id: layer
     required property QtObject ifaces
+    readonly property bool notAnOverlay: true  // notices, not a window: OverlayWatch
     // Never in the way of the windows beneath, except where it draws.
 
     Column {

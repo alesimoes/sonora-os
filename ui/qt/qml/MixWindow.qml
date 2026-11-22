@@ -38,6 +38,13 @@ Rectangle {
     property InsertModel inserts: null
     property SendModel sends: null
     property IoSetupModel io: null
+    // An overlay of the shell (a floating window, a dialog, a menu) is open
+    // over this window; set by Main.
+    property bool externalOverlay: false
+    // Any window or menu open over the strips, the shell's or this window's
+    // own (the plug-in chooser, a panel, a menu): the wheel then moves no
+    // fader, pan or strip, and what is open keeps it.
+    readonly property bool overlayOpen: externalOverlay || ownOverlays.open
     property MixModel mixer: null
     // The master's loudness (LoudnessModel); null where it is not wired.
     property LoudnessModel loudness: null
@@ -866,4 +873,8 @@ Rectangle {
         active: mix.io !== null
         sourceComponent: InputPicker { io: mix.io; notice: true }
     }
+
+    // --- the wheel stops here while anything is open over the strips ----------
+    OverlayWatch { id: ownOverlays; scope: mix; minZ: 25 }
+    WheelShield { objectName: "mixWheelShield"; anchors.fill: parent; z: 24; active: mix.overlayOpen }
 }

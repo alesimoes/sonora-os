@@ -53,6 +53,15 @@ Rectangle {
     // menu item says so.
     property IoSetupModel io: null
 
+    // True while any window, dialog or menu of the shell is open: the Edit
+    // and Mix windows then ignore the wheel (WheelShield), whoever is under it.
+    OverlayWatch {
+        id: overlays
+        scope: root
+        skip: [body, transport, footer, notifications, offerBar]
+    }
+    readonly property bool overlayOpen: overlays.open
+
     CompactToolbar {
         id: transport
         anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -102,6 +111,7 @@ Rectangle {
             objectName: "editWindow"
             anchors { left: groupsList.right; right: parent.right; top: parent.top; bottom: parent.bottom }
             visible: root.session.window === "edit"
+            externalOverlay: root.overlayOpen
             shell: root.shell
             session: root.session
             io: root.io
@@ -119,6 +129,7 @@ Rectangle {
             objectName: "mixWindow"
             anchors.fill: parent
             visible: root.session.window === "mix"
+            externalOverlay: root.overlayOpen
             shell: root.shell
             session: root.session
             inserts: root.inserts
@@ -1584,6 +1595,7 @@ Rectangle {
         shell: root.shell
     }
     InputOfferBar {
+        id: offerBar
         z: 8
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 48 }
         shell: root.shell

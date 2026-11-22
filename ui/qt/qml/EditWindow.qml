@@ -18,6 +18,11 @@ Item {
     // The inputs the audio tracks record from (IoSetupModel); null where it
     // is not wired, which draws no input buttons.
     property IoSetupModel io: null
+    // An overlay of the shell is open over this window; set by Main.
+    property bool externalOverlay: false
+    // Any window or menu open over the tracks, the shell's or this window's
+    // own: the wheel then scrolls and zooms nothing under it.
+    readonly property bool overlayOpen: externalOverlay || ownOverlays.open
     // Where each track's fader feeds (SendModel); null draws no Out buttons.
     property SendModel sends: null
     property InsertModel inserts: null
@@ -620,4 +625,8 @@ Item {
         active: edit.visible && edit.sends !== null && edit.sends.chooserOpen
         sourceComponent: SendChooser { sends: edit.sends }
     }
+
+    // --- the wheel stops here while anything is open over the tracks ----------
+    OverlayWatch { id: ownOverlays; scope: edit; minZ: 9 }
+    WheelShield { objectName: "editWheelShield"; anchors.fill: parent; z: 8; active: edit.overlayOpen }
 }
