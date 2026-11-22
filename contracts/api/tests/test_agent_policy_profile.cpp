@@ -215,8 +215,14 @@ struct Job {
         return fake.command(agent_request(kCommandAgentApply, encode_agent_apply(a)), text);
     }
     bool run(const char* command, std::string& text) { return run_as(command, command, text); }
-    bool run_as(const char* tool, const char* command, std::string& text) {
+    // ADR-0348: a CommandTarget::Track id (track.delete) names the track
+    // it acts on; without one the policy refuses it before the hold.
+    bool run_on(const char* command, int32_t target, std::string& text) {
+        return run_as(command, command, text, target);
+    }
+    bool run_as(const char* tool, const char* command, std::string& text, int32_t target = -1) {
         AgentCommand c{session, tool, command, "", "because"};
+        c.target = target;
         return fake.command(agent_request(kCommandAgentCommand, encode_agent_command(c)), text);
     }
     bool commit(std::string& text) {
@@ -315,7 +321,7 @@ void auto_holds_destructive_until_approved() {
     std::string text, why;
     CHECK(job.begin(kFull, AgentMode::Auto, text));
     CHECK(job.run("transport.play", text) && fake.ran().size() == 1);
-    CHECK(!job.run("track.delete", text) && mentions(text, kAgentDestructive) &&
+    CHECK(!job.run_on("track.delete", 0, text) && mentions(text, kAgentDestructive) &&
           mentions(text, "track.delete"));
     CHECK(fake.state() == AgentState::AwaitingReview);
     AgentAudit held;
@@ -352,7 +358,7 @@ void approval_rechecks_the_hold() {
     Job job{fake};
     std::string text, why;
     CHECK(job.begin(kFull, AgentMode::Auto, text));
-    CHECK(!job.run("track.delete", text) && mentions(text, kAgentDestructive));
+    CHECK(!job.run_on("track.delete", 0, text) && mentions(text, kAgentDestructive));
     fake.set_recording(true);
     CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentRecording));
     AgentAudit refused;
