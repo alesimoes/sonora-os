@@ -27,6 +27,7 @@
 #include "sonora/model/model.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/plan.h"
+#include "sonora/ref_style.h"
 
 namespace sonora {
 
@@ -78,6 +79,9 @@ public:
     void forget() { receipt_.reset(); }
     // A session opened: no receipt, no analysis of the last one.
     void reset();
+    // ADR-0346: the reference styles a tool registered for this session;
+    // `;style=refx:<tag>` on propose reads them. reset() empties it.
+    RefStyleStore& ref_styles() { return ref_styles_; }
 
 private:
     std::shared_ptr<const MeasuredMix> measured(const model::Snapshot& at,
@@ -85,6 +89,7 @@ private:
 
     MixAnalysisRunner& analysis_;
     const PluginCatalog* catalog_;
+    RefStyleStore ref_styles_;
     std::optional<MixAssistReceipt> receipt_;
 };
 

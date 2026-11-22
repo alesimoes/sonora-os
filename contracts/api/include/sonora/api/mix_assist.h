@@ -97,6 +97,16 @@ bool decode_mix_plan_scope(const std::string& text, MixPlanScope& out, std::stri
 // "which=space;style=warm_plate". The style is an id of the space library
 // (lower-case letters and '_', at most 32); empty = Auto. The engine checks
 // it against the library and refuses an unknown id; it is never guessed.
+//
+// ADR-0346: a style may also be "refx:<tag>", the style an owner's reference
+// analysis (sonora.refx/1, ADR-0339) registered in the engine; <tag> is 1 to
+// kMaxRefxStyleTag lower-case letters, digits or '_', so it can never carry a
+// path. The numbers live in the engine, not on the wire.
+constexpr const char* kRefxStylePrefix = "refx:";
+constexpr std::size_t kMaxRefxStyleTag = 27;
+bool is_refx_style_id(const std::string& id);
+// A library id or a refx id; what decode_mix_plan_request accepts after ";style=".
+bool is_space_style_id(const std::string& id);
 std::string encode_mix_plan_request(MixPlanScope scope, const std::string& style);
 // Accepts everything decode_mix_plan_scope accepts (style left empty) and
 // the ";style=<id>" suffix; false, with `why`, for anything else.

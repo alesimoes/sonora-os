@@ -228,7 +228,9 @@ bool AmbiencePlanner::propose(const Snapshot& at, Plan& out, std::string& error)
     suggestions_.clear();
     proposal_ = SpaceProposal{};
     const LibrarySpaceStyles library;
-    const SpaceStyleSource& styles = styles_ != nullptr ? *styles_ : library;
+    const SpaceStyleSource& styles = styles_ != nullptr            ? *styles_
+                                     : options_.styles != nullptr ? *options_.styles
+                                                                  : library;
     if (!space_style_known(options_.style_id, styles)) {
         error = "space style \"" + options_.style_id + "\" is not in the library";
         return false;
