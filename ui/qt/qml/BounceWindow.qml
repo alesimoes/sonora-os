@@ -302,51 +302,7 @@ Rectangle {
 
         BounceRangeBlock { owner: win }
 
-        Overline { text: "RENDER" }
-        Row {
-            spacing: Theme.space2
-            SButton {
-                objectName: "bounceOffline"
-                text: "Offline"; implicitWidth: 120
-                available: win.offlineAllowed
-                active: !win.realTime
-                onClicked: win.chooseMode(false)
-            }
-            SButton {
-                objectName: "bounceRealTime"
-                text: "Real time"; implicitWidth: 120
-                available: win.realTimeAllowed
-                active: win.realTime
-                onClicked: win.chooseMode(true)
-            }
-        }
-        Text {
-            objectName: "bounceModeHelp"
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "Offline renders the session without playing it and runs plug-in inserts, so no block can be missed. Real time plays the session and records what you hear."
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-        }
-        Text {
-            objectName: "bounceRealTimeWhy"
-            visible: !win.realTimeAllowed
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "Real time records the live main mix, so a bus or tracks bounce renders offline only."
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-        BounceDropoutOption { owner: win }
-        Text {
-            objectName: "bounceOfflineReason"
-            visible: text.length > 0
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: win.offlineReason
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
+        BounceModeBlock { owner: win }
 
         BounceFileBlock { owner: win }
         Overline { text: "SAVE TO" }
