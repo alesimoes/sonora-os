@@ -664,11 +664,19 @@ public:
                 return false;
             }
         }
+        // A native plugin's restore answers success whatever its load did;
+        // its own reason comes through the window (loader.h).
+        FileRefusalWindow refusal;
         for (std::size_t r = 0; r < instances_.size(); ++r) {
             const LV2_State_Status st = iface->restore(lilv_instance_get_handle(instances_[r]), &FileValue::retrieve,
                                                        &value, 0, features_[r].list);
             if (st != LV2_STATE_SUCCESS) {
                 error = who + " refused the file (LV2 state status " + std::to_string(int(st)) + ")";
+                return false;
+            }
+            const std::string why = refusal.take();
+            if (!why.empty()) {
+                error = why;
                 return false;
             }
         }

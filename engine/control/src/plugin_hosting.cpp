@@ -1272,6 +1272,7 @@ void PluginHosting::handle_host_message(model::Id track, const std::string& byte
             break;
         }
         case pc::Type::State: take_state_reply(track, bytes); break;
+        case pc::Type::FileSet: take_file_set(track, bytes); break;
         case pc::Type::Fault: {
             pc::Fault m;
             if (!pc::decode(bytes, m, e)) break;
@@ -1464,6 +1465,7 @@ void PluginHosting::take_state_reply(model::Id track, const std::string& bytes) 
 }
 
 void PluginHosting::fail_state_requests(model::Id track, const std::string& why) {
+    fail_file_sets(track, why);
     std::set<uint64_t> touched;
     for (const PluginStateRequests::Request& r : state_requests_.remove_track(track)) {
         flushes_[r.flush].failed.push_back(r.where + ": " + why);
@@ -1564,6 +1566,27 @@ uint32_t PluginHosting::open_editor(model::Id insert, model::Id& track, std::str
     why = "the plug-in is not running: the insert is inactive, its plug-in is missing or down, or its chain "
           "is still starting";
     return 0;
+}
+
+plugin_client::HostProcess* PluginHosting::running_host(model::Id insert, model::Id& track, uint32_t& instance,
+                                                        std::string& why) {
+    for (auto& [id, cp] : chains_) {
+        Chain& c = *cp;
+        for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
+            if (c.running_spec[i].insert != insert) continue;
+            if (!c.running || !c.running->host() || c.running->down()) break;
+            if (c.running->restarting()) {
+                why = "its plug-in host is restarting; try again once it runs";
+                return nullptr;
+            }
+            track = id;
+            instance = i;
+            return c.running->host();
+        }
+    }
+    why = "the plug-in is not running: the insert is inactive, its plug-in is missing or down, or its chain "
+          "is still starting";
+    return nullptr;
 }
 
 namespace {

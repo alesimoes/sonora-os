@@ -174,6 +174,10 @@ set_target_properties(sonora_test_lv2 PROPERTIES
   CXX_VISIBILITY_PRESET hidden)
 configure_file(tests/lv2/manifest.ttl ${SONORA_TEST_BUNDLE}/manifest.ttl COPYONLY)
 configure_file(tests/lv2/sonora_test.ttl ${SONORA_TEST_BUNDLE}/sonora_test.ttl COPYONLY)
+# The files plugin's slot (urn:sonora:test#file) as a Sonora bundle declares
+# one (ADR-0345): the engine's plugin.file.* read the slots from it. One
+# descriptor serves the whole bundle; the slot means nothing to the others.
+configure_file(tests/lv2/descriptor.json ${SONORA_TEST_BUNDLE}/descriptor.json COPYONLY)
 
 add_executable(plugin_driver tests/plugin_driver.cpp)
 target_link_libraries(plugin_driver PRIVATE sonora_plugin_ipc sonora_plugin_host_control)

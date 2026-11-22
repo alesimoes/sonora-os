@@ -185,6 +185,37 @@ void accept_response_hook(void* context, plugin::ResponsePublishFn publish) {
 }
 }  // namespace
 
+namespace {
+bool g_file_window = false;
+std::string g_file_refusal;
+}  // namespace
+
+FileRefusalWindow::FileRefusalWindow() {
+    g_file_window = true;
+    g_file_refusal.clear();
+}
+
+FileRefusalWindow::~FileRefusalWindow() {
+    g_file_window = false;
+    g_file_refusal.clear();
+}
+
+std::string FileRefusalWindow::take() {
+    std::string out;
+    out.swap(g_file_refusal);
+    return out;
+}
+
+namespace {
+void accept_file_refusal(const char* reason) {
+    // The first reason wins: a mono plugin's replicas refuse the same file
+    // for the same reason.
+    if (!g_file_window || reason == nullptr || !g_file_refusal.empty()) return;
+    g_file_refusal = reason;
+    if (g_file_refusal.empty()) g_file_refusal = "the plug-in refused the file";
+}
+}  // namespace
+
 }  // namespace sonora::plugin_host
 
 // Called by a Sonora native plugin from its constructor, on the thread that
@@ -200,4 +231,11 @@ extern "C" __attribute__((visibility("default"))) void* sonora_host_telemetry_ta
 extern "C" __attribute__((visibility("default"))) void sonora_host_response_register(
     void* context, sonora::plugin::ResponsePublishFn publish) {
     sonora::plugin_host::accept_response_hook(context, publish);
+}
+
+// Called by a Sonora native plugin from setState() when a file slot does
+// not load, on the thread that restores it (the host's main thread).
+// Exported like the telemetry take above.
+extern "C" __attribute__((visibility("default"))) void sonora_host_file_refused(const char* reason) {
+    sonora::plugin_host::accept_file_refusal(reason);
 }

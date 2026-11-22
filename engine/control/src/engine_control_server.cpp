@@ -802,6 +802,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_audio_device_commands();
     install_loop_preview_commands();
     install_mix_assist_commands();
+    install_plugin_file_commands();
     install_rate_commands();
     install_ltc_sync();
     install_device_set();
@@ -859,6 +860,8 @@ void EngineControlServer::after_deactivate() {
     playback_->set_chain_resolver(ChainResolver());
     playback_->set_lane_resolver(LaneResolver());
     drop_reading_flushes();
+    // Their hosts go now; as for the flushes above, no reply would leave.
+    file_sets_.clear();
     // Its worker reads the hosts that go next.
     render_.reset();
     release_editors("the plug-in hosts were stopped with the audio device");
@@ -1191,6 +1194,19 @@ void EngineControlServer::finish_flush(uint64_t id, bool written, const std::str
     }
     std::string message;
     for (const std::string& line : failed) message += (message.empty() ? "" : "; ") + line;
+    if (f.file_insert != 0) {
+        // plugin.file.set: the plug-in holds the file either way; what failed
+        // is its copy into the session, which the next save tries again.
+        api::InsertInfo info;
+        std::string why;
+        if (failed.empty() && plugin_insert_info(f.file_insert, info, why)) message = api::encode_insert_info(info);
+        else if (failed.empty()) failed.push_back(why);
+        if (!failed.empty()) {
+            message.clear();
+            for (const std::string& line : failed) message += (message.empty() ? "" : "; ") + line;
+            message = "the plug-in loaded the file, but it is not saved with the session yet: " + message;
+        }
+    }
     reply(f.to, f.seq, failed.empty() ? DispatchResult::Ok : DispatchResult::Failed, message);
 }
 
@@ -2781,6 +2797,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             return;
         }
         if (take_mix_assist(from, r)) return;
+        if (take_plugin_files(from, r)) return;
         CommandContext ctx;
         ctx.target = r.target;
         ctx.argument = r.argument;
@@ -3122,6 +3139,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         if (ok) {
             if (m.action == api::ModelAction::Load) {
                 ++session_generation_;
+                file_paths_.clear();
                 announce_tonematch_assets();
                 if (entered) {
                     for (const std::string& line : entry_notices) {
@@ -3734,6 +3752,7 @@ void EngineControlServer::tick() {
         forward_telemetry();
         post_editor_events();
     }
+    follow_file_sets();
     follow_flushes();
     // Every plug-in of the session just opened has loaded or failed, or the
     // bound has passed: the play that waited goes now.

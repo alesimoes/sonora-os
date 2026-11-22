@@ -56,6 +56,22 @@ public:
     ResponseHook take();
 };
 
+// A Sonora native plugin's own reason for refusing a file (ADR-0345): its
+// FileSlots::load error, which the LV2 state interface cannot carry (DPF's
+// restore answers success whatever setState did). The plugin hands it to
+// sonora_host_file_refused(), which this executable exports, while this
+// object lives; any other host does not export it and the reason stays on
+// the plugin's stderr. Main thread only, one at a time, around one restore.
+class FileRefusalWindow {
+public:
+    FileRefusalWindow();
+    ~FileRefusalWindow();
+    FileRefusalWindow(const FileRefusalWindow&) = delete;
+    FileRefusalWindow& operator=(const FileRefusalWindow&) = delete;
+    // The first reason given so far, empty when none; clears it.
+    std::string take();
+};
+
 // The directory part of the platform's per-user and system VST3 locations
 // (Linux: ~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3), in search order.
 std::vector<std::string> vst3_default_roots();

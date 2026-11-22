@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The descriptor.json hints a Sonora bundle carries, applied to a catalog
-// entry (moved out of plugin_scanner.cpp, unchanged).
+// entry (moved out of plugin_scanner.cpp), and the file slots it declares.
 #include <cmath>
 #include <string>
 
@@ -47,7 +47,8 @@ void drop_unpaired_channels(std::vector<api::PluginMeterInfo>& meters) {
 
 }  // namespace
 
-bool apply_descriptor_hints(api::PluginInfo& info, const std::string& text) {
+bool apply_descriptor_hints(api::PluginInfo& info, const std::string& text,
+                            std::vector<api::PluginFileSlotInfo>* files) {
     json::Value root;
     json::Error err;
     if (!json::parse(text, root, err) || !root.is_object()) return false;
@@ -162,6 +163,7 @@ bool apply_descriptor_hints(api::PluginInfo& info, const std::string& text) {
     // Last, so it is checked against the meters and curves just applied.
     info.layout = parse_layout_hint(root.find("layout"));
     if (!api::band_layout_problem(info).empty()) info.layout = api::PluginBandLayout{};
+    if (files != nullptr) *files = parse_file_slots(root.find("files"));
     return true;
 }
 

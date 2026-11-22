@@ -74,6 +74,7 @@
 
 #include "sonora/api/messages.h"
 #include "sonora/api/missing_media.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/render.h"
 #include "sonora/api/state_block.h"
 #include "sonora/api/telemetry_throttle.h"
@@ -551,6 +552,9 @@ private:
         // in `flush`, at the saver.
         uint64_t reading = 0;
         PluginHosting::Flush flush;
+        // Saved for a plugin.file.set (ADR-0345): its Ok carries the
+        // insert's insert.info, not an empty message.
+        model::Id file_insert = 0;
     };
     // By the server's own id, the saver job's: hosting_'s ids start again
     // with each activation.
@@ -823,6 +827,33 @@ private:
     // ADR-0307): answered before the registry, whose Ok carries no message.
     void install_mix_assist_commands();
     bool take_mix_assist(ClientId from, const api::CommandRequest& r);
+    // plugin.file.set and plugin.file.get (engine_control_server_plugin_files.cpp,
+    // ADR-0345), installed with plug-in hosting: answered before the
+    // registry, as their Ok carries insert.info. A set goes to the insert's
+    // host as SetFile; once it loads the file, the insert's state is saved
+    // the way FlushPluginState saves it, so the file is copied into the
+    // session by hash, and only then is the set answered.
+    void install_plugin_file_commands();
+    bool take_plugin_files(ClientId from, const api::CommandRequest& r);
+    // The SetFiles the hosts answered: a refusal is answered at once, a load
+    // goes on to the state save.
+    void follow_file_sets();
+    // What `insert`'s slots hold now; false, with `why`, when no strip has
+    // it or its plug-in declares no slot.
+    bool plugin_insert_info(model::Id insert, api::InsertInfo& out, std::string& why) const;
+    struct PendingFileSet {
+        ClientId to = 0;
+        uint64_t seq = 0;
+        uint64_t generation = 0;
+        model::Id insert = 0;
+        std::string slot;
+        std::string path;
+    };
+    std::map<uint32_t, PendingFileSet> file_sets_;  // by hosting_'s request id
+    // (insert, slot) -> the path chosen this session, empty for the default.
+    // A slot absent here shows empty: what the state restored is the
+    // plug-in's own. Cleared when a session opens.
+    std::map<std::pair<model::Id, std::string>, std::string> file_paths_;
     // An Undo of the Mix Assistant's apply also puts its values back.
     bool undo_mix_assist(model::ReplicationUpdate& u, bool& ok, std::string& why);
     std::unique_ptr<MixAnalysisRunner> mix_analysis_;

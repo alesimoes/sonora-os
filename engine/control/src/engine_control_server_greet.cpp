@@ -15,6 +15,7 @@
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/mix_assist.h"
 #include "sonora/api/plugin_editor.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 #include "sonora/audio_backend.h"
@@ -64,6 +65,9 @@ void EngineControlServer::greet(ClientId id) {
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
     if (mix_assist_) hello.capabilities.push_back(api::kCapabilityMixAssist);
+    // With plug-in hosting the file commands are installed (ADR-0345).
+    if (registry_.implemented(api::kCommandPluginFileSet))
+        hello.capabilities.push_back(api::kCapabilityPluginFiles);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);
