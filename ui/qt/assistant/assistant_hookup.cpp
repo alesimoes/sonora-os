@@ -4,7 +4,9 @@
 #include <QQmlContext>
 #include <algorithm>
 
+#include "assistant_prefs_qt.h"
 #include "control_adapter.h"
+#include "online_refs_prefs_qt.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/mix_assist.h"
@@ -45,7 +47,10 @@ TransportFactory make_transport_factory() {
 
 AssistantDeps default_assistant_deps() {
     return AssistantDeps{std::make_unique<QSettingsAssistantPrefs>(), make_key_store(),
-                         make_transport_factory(), nullptr};
+                         make_transport_factory(), nullptr,
+                         std::make_unique<QSettingsOnlineRefsPrefs>(), nullptr,
+                         make_json_references_store(default_references_file().toStdString()),
+                         make_online_refs_env(default_online_refs_base())};
 }
 
 AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellModel& shell,
@@ -81,7 +86,12 @@ AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellMod
           RefxPanelModel::Hooks{[this](const std::string& tag, std::string& said) {
               return window_.use_reference_style(tag, said);
           }},
-          deps.refx ? std::move(deps.refx) : std::make_unique<UnavailableRefxSource>()) {
+          deps.refx ? std::move(deps.refx) : std::make_unique<UnavailableRefxSource>()),
+      online_prefs_(deps.online_prefs ? std::move(deps.online_prefs)
+                                      : std::make_unique<MemoryOnlineRefsPrefs>()),
+      library_(deps.library ? std::move(deps.library) : std::make_unique<MemoryReferencesStore>()),
+      online_(*online_prefs_, deps.online_factory, *library_, refx_, std::move(deps.online_env)) {
+    online_.clean_leftovers();
     window_.setRefx(&refx_);
     shell_.setReplyHook(api::kCommandProposeMixPlan,
                         [this](const CommandOutcome& r) { window_.on_reply(r); });
@@ -93,6 +103,7 @@ AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellMod
     QObject::connect(&session, &SessionModel::sessionOpened, &window_, &MixAssistantModel::reset);
     QObject::connect(&session, &SessionModel::sessionOpened, &refx_, [this] {
         refx_.reset();
+        online_.reset();
         window_.forget_reference_style();
     });
     QObject::connect(&session, &SessionModel::sessionOpened, &page_, [this] {
@@ -111,6 +122,7 @@ void AssistantUi::expose(QQmlContext* context) {
     context->setContextProperty(QStringLiteral("mixAssistant"), &window_);
     context->setContextProperty(QStringLiteral("assistantSettings"), &page_);
     context->setContextProperty(QStringLiteral("refxPanel"), &refx_);
+    context->setContextProperty(QStringLiteral("onlineRefs"), &online_);
 }
 
 }  // namespace sonora::ui

@@ -23,6 +23,8 @@ assistant -> common/model
 # never links assistant/.
 assistant -> common/json
 ui/qt -> assistant
+# ADR-0350: the online reference seam (UrlPolicy, OnlinePolicy, fetcher interface).
+ui/qt -> plugins/analyze
 common/audiofile -> common/platform
 common/dsp -> common/base
 common/groove -> common/model
