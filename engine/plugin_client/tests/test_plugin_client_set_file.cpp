@@ -59,7 +59,9 @@ bool ends_with(const std::string& s, const std::string& tail) {
 //
 // file-answer: a SetFile whose path ends ".json" (or is empty) is loaded,
 //              any other is refused with "not a target curve".
-// file-unsolicited: one FileSet right after Loaded, answering nothing.
+// file-unsolicited: one FileSet (request 7) in place of the answer to the
+//              first message after Loaded, so it arrives once the chain is
+//              bound: sent right after Loaded it raced the bind.
 // file-silent: reads every message and answers none.
 int fake_host(const std::string& mode) {
     std::string err;
@@ -110,11 +112,14 @@ int fake_host(const std::string& mode) {
         loaded.instances.push_back(std::move(i));
     }
     msg(loaded);
-    if (mode == "file-unsolicited") msg(pc::FileSet{7, 0, true, {}});
     while (h.shutdown.load(std::memory_order_acquire) == 0) {
         h.heartbeat.fetch_add(1, std::memory_order_relaxed);
         if (!receive(m, 2)) {
             if (closed) break;
+            continue;
+        }
+        if (mode == "file-unsolicited") {
+            msg(pc::FileSet{7, 0, true, {}});
             continue;
         }
         pc::SetFile set;
@@ -238,6 +243,9 @@ int scenario_unsolicited() {
     check(until_swapped(chain), "Ready and bound");
     HostProcess* h = chain.host();
     if (!h) return 1;
+    std::string bytes;
+    pc::encode(pc::SetFile{1, 0, "target", "/tmp/warm.json"}, bytes);
+    check(h->send(bytes, error), "SetFile 1 queued; the host answers with a FileSet for request 7");
     bool faulted = false;
     for (int turn = 0; turn < 1000 && !faulted; ++turn) {
         faulted = !h->pump(now_ms());

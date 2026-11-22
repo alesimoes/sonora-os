@@ -127,6 +127,11 @@ public:
     }
     std::string refusal_text() const;
 
+    // Main thread: a file the operator chose for a slot (SetFile,
+    // set_file.h). Unlike an absolute path a restored state held, it is the
+    // operator's, so the next save copies it into Plugin Files by its hash.
+    void choose(const std::string& path);
+
     // The callbacks, public for the C trampolines in state_paths.cpp.
     char* make_path(const char* path);
     char* abstract_path(const char* absolute);
@@ -181,6 +186,7 @@ private:
     uint64_t save_started_ms_ = 0;
     std::map<std::string, Seen> seen_;           // by canonical path
     std::set<std::string> passed_through_;       // absolute paths absolute_path returned as given
+    std::set<std::string> chosen_;               // absolute paths the operator chose (choose())
     std::set<std::string> swept_;                // folders whose stale ".incoming-*" are gone
     const CopyLimits limits_;
     std::string last_refusal_;

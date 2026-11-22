@@ -336,6 +336,7 @@ public:
         atom_chunk_ = u.map(LV2_ATOM__Chunk);
         // Ours come first in every list, ahead of the ones lilv adds to
         // save() and restore() (ADR-0029 §6, "Lilv").
+        state_paths_ = config.state_paths;
         if (StatePaths* sp = config.state_paths) {
             for (const LV2_Feature* each : {sp->make_path_feature(), sp->map_path_feature(), sp->free_path_feature()})
                 if (each) path_features_.push_back(each);
@@ -655,6 +656,9 @@ public:
         iface->save(lilv_instance_get_handle(instances_[0]), &FileKey::store, &key,
                     LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, save_features_);
         if (key.found == 0) key.found = u.map((info_.uri + key.tail).c_str());
+        // The operator chose this file: the next save brings it into the
+        // session's Plugin Files, as a passed-through path never is.
+        if (state_paths_) state_paths_->choose(path);
         FileValue value{key.found, key.path_type, path};
         std::unique_lock<std::timed_mutex> no_work;
         if (worker_) {
@@ -767,6 +771,7 @@ private:
     std::vector<Features> features_;
     // makePath, mapPath, freePath (state_paths.h), when the chain gave them.
     std::vector<const LV2_Feature*> path_features_;
+    StatePaths* state_paths_ = nullptr;
     // save() runs beside run(), and only run() and restore() may schedule:
     // a second producer would break the request ring, so no worker here.
     const LV2_Feature* save_features_[8] = {};

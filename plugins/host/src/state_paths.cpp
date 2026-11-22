@@ -622,6 +622,17 @@ char* StatePaths::abstract_path(const char* absolute) {
     return dup(f.path);
 }
 
+void StatePaths::choose(const std::string& path) {
+    if (path.empty() || path[0] != '/' || path.size() > pc::kMaxPathBytes) return;
+    const std::string canonical = canonical_or_empty(path);
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (const std::string& p : {path, canonical}) {
+        if (p.empty()) continue;
+        chosen_.insert(p);
+        passed_through_.erase(p);
+    }
+}
+
 char* StatePaths::absolute_path(const char* abstract) {
     if (refuse_rt()) return nullptr;
     const std::string given = abstract ? abstract : "";
@@ -636,8 +647,10 @@ char* StatePaths::absolute_path(const char* abstract) {
         if (given.size() <= pc::kMaxPathBytes) {
             const std::string canonical = canonical_or_empty(given);
             std::lock_guard<std::mutex> lock(mutex_);
-            passed_through_.insert(given);
-            if (!canonical.empty()) passed_through_.insert(canonical);
+            if (!chosen_.count(given) && (canonical.empty() || !chosen_.count(canonical))) {
+                passed_through_.insert(given);
+                if (!canonical.empty()) passed_through_.insert(canonical);
+            }
         }
         return dup(given);
     }
