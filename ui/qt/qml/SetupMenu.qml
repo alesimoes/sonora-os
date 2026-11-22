@@ -141,7 +141,6 @@ Item {
                 bold: false
                 fontPx: Theme.textBody
                 text: "About Sonora…"
-                visible: menu.about !== null
                 onClicked: {
                     menu.visible = false
                     menu.about.open = true

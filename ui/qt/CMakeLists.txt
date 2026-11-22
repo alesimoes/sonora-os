@@ -721,6 +721,14 @@ target_compile_definitions(test_ui_about_window PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_about_window COMMAND test_ui_about_window)
 set_tests_properties(ui_about_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Setup > About Sonora is never hidden: with and without the host's model,
+# and the footer's version opens it.
+add_executable(test_ui_about_always_visible tests/test_about_always_visible.cpp)
+target_link_libraries(test_ui_about_always_visible PRIVATE sonora_ui_qt sonora_version Qt6::Test)
+target_compile_definitions(test_ui_about_always_visible PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_about_always_visible COMMAND test_ui_about_always_visible)
+set_tests_properties(ui_about_always_visible PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The update check's edge (ADR-0344): a loopback server captures the exact
 # request (GET, fixed User-Agent and Accept-Language, no cookie, body or
 # query), http refused off loopback, the size cap, an HTTP error.

@@ -3,6 +3,7 @@
 
 #include <QtQml>
 
+#include "about_model.h"
 #include "insert_model.h"
 #include "loudness_model.h"
 #include "io_setup_model.h"
@@ -55,6 +56,7 @@ inline void register_types() {
                                                    QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<SendModel>("Sonora", 1, 0, "SendModel",
                                           QStringLiteral("made once, in main()"));
+    qmlRegisterType<AboutModel>("Sonora", 1, 0, "AboutModel");
     qmlRegisterType<TransportVarispeed>("Sonora", 1, 0, "TransportVarispeed");
     qmlRegisterType<NotificationFeed>("Sonora", 1, 0, "NotificationFeed");
     qmlRegisterType<StepSequencerModel>("Sonora", 1, 0, "StepSequencerModel");

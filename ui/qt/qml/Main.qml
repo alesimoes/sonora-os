@@ -35,6 +35,10 @@ Rectangle {
     property var loopBrowser: null
     // The About window's model (ADR-0343); null where it is not wired.
     property var aboutModel: null
+    // Never null: without the host's model, a bare one (the interface's
+    // version, the engine "unknown") so Setup > About is always there.
+    readonly property var aboutShown: aboutModel !== null ? aboutModel : fallbackAbout
+    AboutModel { id: fallbackAbout }
     // The update check (ADR-0344): Preferences > Updates, the About line and
     // the first-run question; null in a scene without it.
     property var updateModel: null
@@ -381,11 +385,11 @@ Rectangle {
     Loader {
         id: aboutLoader
         objectName: "aboutLoader"
-        active: root.aboutModel !== null
+        active: true
         x: Math.max(0, (root.width - width) / 2)
         y: body.y + Theme.space6
         z: 8
-        sourceComponent: AboutWindow { objectName: "aboutWindow"; about: root.aboutModel; updates: root.updateModel; mover: aboutLoader }
+        sourceComponent: AboutWindow { objectName: "aboutWindow"; about: root.aboutShown; updates: root.updateModel; mover: aboutLoader }
     }
 
     // --- the update check's first-run question (ADR-0344), once ---
@@ -469,6 +473,16 @@ Rectangle {
                     fontPx: Theme.textCaption
                     active: root.shell.commandsFocus
                     onClicked: root.shell.invoke("focus.commands", -1)
+                }
+                SButton {
+                    id: versionButton
+                    objectName: "versionButton"
+                    text: "Sonora " + root.aboutShown.uiVersion
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    bold: false
+                    active: root.aboutShown.open
+                    onClicked: root.aboutShown.open = !root.aboutShown.open
                 }
                 SButton {
                     id: keysButton
@@ -2052,7 +2066,7 @@ Rectangle {
         syncLoader: syncLoader
         interfacesLoader: interfacesLoader
         assistantLoader: assistantLoader
-        about: root.aboutModel
+        about: root.aboutShown
     }
 
     // --- Repeat: the number of copies ------------------------------------------
