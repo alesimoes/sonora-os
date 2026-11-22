@@ -42,6 +42,19 @@ std::string ceiling_sentence(NeuralMode m) {
     return "Up to Approximate. The mix bus, the room and the other instruments are not recoverable.";
 }
 
+// The analyzer relays the trainer's own sentence; two of them have a cause the
+// operator can fix, so they are said in the window's words and never as a path
+// and a Python error.
+std::string failure_text(const std::string& message) {
+    if (message.empty()) return "Fit failed: no reason given";
+    if (message.find("base library") != std::string::npos || message.find("base model") != std::string::npos)
+        return "Fit failed: the base amp models (training/base_library, the .nam files and their manifest) are "
+               "missing or do not match their manifest. Install them, or use Apply native chain instead.";
+    if (message.find("trainer") != std::string::npos && message.find("not installed") != std::string::npos)
+        return "Fit failed: the trainer is not installed on this machine. Use Apply native chain instead.";
+    return "Fit failed: " + message;
+}
+
 bool holds(NState s) {
     switch (s) {
     case NState::NoBaseModel:
@@ -123,7 +136,7 @@ std::string NeuralModel::status_for(NState s) const {
     case NState::Interrupted:
         return "Fit interrupted: the trainer stopped before it wrote a report. No model kept.";
     case NState::Failed:
-        return "Fit failed: " + (outcome_ && !outcome_->message.empty() ? outcome_->message : std::string("no reason given"));
+        return failure_text(outcome_ ? outcome_->message : std::string());
     case NState::NotReached:
         return (judged_.below_approximate > 0
                     ? "Not reached: " + plural(judged_.below_approximate, "feature", "features") + " below Approximate."

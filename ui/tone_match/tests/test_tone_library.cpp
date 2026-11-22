@@ -6,6 +6,7 @@
 // rewritten, never a model whose bytes do not match its name).
 #include <unistd.h>
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 
@@ -293,6 +294,50 @@ int test_no_folders_is_an_empty_library() {
 
 }  // namespace
 
+int test_the_trainers_manifest_library_is_read_by_its_manifest() {
+    Folders f;
+    // No weights, no manifest: the gate stays shut and says why (held state).
+    CHECK(f.lib().usable_base_models() == 0);
+    const std::string a = "tube-clean-bytes", b = "tube-lead-bytes";
+    put(f.base / "sonora-tube-base-clean.nam", a);
+    put(f.base / "sonora-tube-base-lead.nam", "swapped after the manifest was written");
+    put(f.base / "manifest.json",
+        "{\"schema\":1,\"models\":[{\"id\":\"sonora-tube-base-clean\",\"file\":\"sonora-tube-base-clean.nam\","
+        "\"sha256\":\"" + sonora::sha256_hex(a) + "\",\"use\":\"distributable\"},"
+        "{\"id\":\"sonora-tube-base-lead\",\"file\":\"sonora-tube-base-lead.nam\",\"sha256\":\"" + sonora::sha256_hex(b) +
+        "\",\"use\":\"distributable\"},"
+        "{\"id\":\"sonora-tube-base-gone\",\"file\":\"gone.nam\",\"sha256\":\"" + std::string(64, '0') +
+        "\",\"use\":\"distributable\"},"
+        "{\"id\":\"escape\",\"file\":\"../x.nam\",\"sha256\":\"" + std::string(64, '0') + "\",\"use\":\"distributable\"}]}");
+    const LibraryView v = f.lib().scan();
+    CHECK(v.base_models.size() == 4);
+    int usable = 0;
+    for (const BaseModelRow& r : v.base_models) {
+        if (!r.damaged) {
+            ++usable;
+            CHECK_EQ_STR(r.id, "sonora-tube-base-clean");
+        }
+    }
+    CHECK(usable == 1 && f.lib().usable_base_models() == 1);
+    // A manifest that does not parse is one damaged row, never zero rows.
+    put(f.base / "manifest.json", "{not json");
+    CHECK(f.lib().scan().base_models.size() == 1 && f.lib().usable_base_models() == 0);
+    // The default base folder is where the trainer reads, when its script is known.
+    const fs::path lib = f.root / "repo" / "training" / "base_library";
+    std::error_code ec;
+    fs::create_directories(lib, ec);
+    put(lib / "manifest.json", "{\"schema\":1,\"models\":[]}");
+    const std::string train = (f.root / "repo" / "tools" / "train.sh").string();
+    ::unsetenv("SONORA_TONEMATCH_BASE_DIR");
+    ::setenv("SONORA_TRAIN_SH", train.c_str(), 1);
+    CHECK(default_library_paths("").base_dir == lib.string());
+    ::setenv("SONORA_TONEMATCH_BASE_DIR", "/elsewhere", 1);
+    CHECK(default_library_paths("").base_dir == "/elsewhere");
+    ::unsetenv("SONORA_TONEMATCH_BASE_DIR");
+    ::unsetenv("SONORA_TRAIN_SH");
+    return 0;
+}
+
 int main() {
     int rc = 0;
     rc |= test_the_session_list_shows_name_mode_tier_date_and_licence();
@@ -307,6 +352,7 @@ int main() {
     rc |= test_load_preset_copies_into_the_session_and_leaves_what_is_there();
     rc |= test_delete_and_rename_work_on_presets_too();
     rc |= test_base_models();
+    rc |= test_the_trainers_manifest_library_is_read_by_its_manifest();
     rc |= test_the_asset_health_is_what_the_plugin_would_find();
     rc |= test_no_folders_is_an_empty_library();
     if (!rc) std::puts("ui_tone_match tone library: ok");
