@@ -1545,6 +1545,13 @@ bool render_noise(Lv2Instance& in, int blocks, bool count, std::vector<float>& o
     return in.b.finite();
 }
 
+// The first run() of an instance may prepare it (the lazy scenario): the
+// allocation check starts after that, so it sees what a loaded file costs.
+void warm_up(Lv2Instance& in) {
+    for (auto& ch : in.b.in) std::fill(ch.begin(), ch.end(), 0.0f);
+    for (int k = 0; k < 2; ++k) in.desc->run(in.h, static_cast<uint32_t>(in.max_block));
+}
+
 double largest_difference(const std::vector<float>& a, const std::vector<float>& b) {
     double w = 0.0;
     for (std::size_t i = 0; i < a.size() && i < b.size(); ++i)
@@ -1587,6 +1594,7 @@ int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32
     }
 
     // restore(): the host hands back the abstract path of a.json.
+    warm_up(a);
     StateStore saved;
     saved.entries[key] = {"files/a.json", atom_path};
     CHECK(state_if->restore(a.h, StateStore::retrieve, &saved, 0, state_features) == LV2_STATE_SUCCESS);
@@ -1602,6 +1610,7 @@ int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32
     // patch:Set is only queued by run(); the file is read in work().
     Lv2Instance b(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
     CHECK(b.h != nullptr);
+    warm_up(b);
     forge_patch_set(b, key, host.dir + "/b.json");
     b.desc->run(b.h, static_cast<uint32_t>(kMax));
     empty_events(b);
@@ -1628,6 +1637,7 @@ int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32
     // A second instance restored from the saved state sounds like b did.
     Lv2Instance c(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
     CHECK(c.h != nullptr);
+    warm_up(c);
     CHECK(state_if->restore(c.h, StateStore::retrieve, &out_b, 0, state_features) == LV2_STATE_SUCCESS);
     CHECK(render_noise(c, kRun, true, again));
     CHECK(same_render(again, with_b, "second instance from saved state"));

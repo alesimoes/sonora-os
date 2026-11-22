@@ -33,16 +33,31 @@ constexpr double kFs = 48000.0;
 constexpr std::uint32_t kBlock = 128;
 using Chans = std::vector<std::vector<float>>;
 
-Chans white(double seconds, double dbfs, std::uint32_t seed) {
+// Pink noise (Kellet's filter on white noise), scaled to `dbfs` RMS: close to
+// the Neutral target, so a tilted target is audible instead of every band
+// sitting on the 3 dB ceiling as white noise would.
+Chans pink(double seconds, double dbfs, std::uint32_t seed) {
     const auto n = static_cast<std::size_t>(seconds * kFs);
     Chans x(2, std::vector<float>(n));
     std::uint32_t s = seed;
-    const double amp = std::pow(10.0, dbfs / 20.0) * 1.7;
     for (std::size_t c = 0; c < 2; ++c) {
+        double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, sum2 = 0;
         for (std::size_t i = 0; i < n; ++i) {
             s = s * 1664525u + 1013904223u;
-            x[c][i] = static_cast<float>(amp * ((s >> 8) * (1.0 / 8388608.0) - 1.0));
+            const double w = (s >> 8) * (1.0 / 8388608.0) - 1.0;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            const double v = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362;
+            b6 = w * 0.115926;
+            x[c][i] = static_cast<float>(v);
+            sum2 += v * v;
         }
+        const double k = std::pow(10.0, dbfs / 20.0) / std::sqrt(sum2 / static_cast<double>(n));
+        for (float& v : x[c]) v = static_cast<float>(v * k);
     }
     return x;
 }
@@ -254,7 +269,7 @@ int main() {
     const fs::path dir = fs::temp_directory_path() / ("sonora_tonaltrim_wire_" + std::to_string(std::rand()) + "_" +
                                                        std::to_string(reinterpret_cast<std::uintptr_t>(&dir)));
     fs::create_directories(dir);
-    const Chans x = white(dsp_quick() ? 8.0 : 12.0, -12.0, 5);
+    const Chans x = pink(dsp_quick() ? 8.0 : 12.0, -18.0, 5);
     int r = 0;
     r = r != 0 ? r : test_choice_moves_the_tilt(x);
     r = r != 0 ? r : test_file_equals_its_shape(x, dir);
