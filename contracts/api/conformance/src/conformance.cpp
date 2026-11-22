@@ -3970,6 +3970,7 @@ int run(Rig& rig) {
     failures += check_inputs_missing(rig);
     failures += check_peaks(rig);
     failures += check_alive(rig);
+    failures += check_about(rig);
     return failures;
 }
 

@@ -519,6 +519,8 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
             hello_.implemented_commands.push_back(id);
         }
     }
+    about_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                               std::string(kCapabilityAbout)) != cfg_.capabilities.end();
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -1655,6 +1657,12 @@ void FakeEngine::handle(const std::string& bytes) {
              r.command == kCommandApplyMixPlan)) {
             std::string text;
             const bool ok = mix_assist_command(r, text);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
+            return;
+        }
+        if (about_enabled_ && r.command == kCommandAboutGet) {
+            std::string text;
+            const bool ok = about_command(r, text);
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
             return;
         }

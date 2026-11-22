@@ -62,6 +62,7 @@
 #include <utility>
 #include <vector>
 
+#include "sonora/api/about.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
@@ -110,6 +111,10 @@ PluginInfo fake_band_plugin();
 // fake_catalog(), for the same reason as fake_band_plugin(); script it in.
 PluginInfo fake_meter_channel_plugin();
 
+// What a dev build's engine would say about itself (ADR-0343): a fixed
+// version and build id, so an interface test reads stable text.
+AboutInfo fake_about_info();
+
 // Device names for `outputs` outputs, as a rack interface reports them
 // (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
 // then "ADAT 1" onwards, so 10, 12 and 20 outputs each read like a device.
@@ -150,6 +155,10 @@ public:
                                                 kCapabilityRender, kCapabilityStems,
                                                 kCapabilityPluginEditor, kCapabilityPluginGraphs,
                                                 kCapabilityBounceSource};
+        // What about.get answers (ADR-0343) when `capabilities` holds
+        // kCapabilityAbout (not by default until the engine answers it, so
+        // the two announce the same), `protocol` replaced by Hello's.
+        AboutInfo about = fake_about_info();
         // Refuses track.combine_stereo and track.split_mono with this reason,
         // as the engine refuses one that would change audio (ADR-0279). The
         // commands are announced beside kCapabilityStereoCombine only.
@@ -711,6 +720,10 @@ private:
     std::vector<MixPlanApply> mix_plan_applied_;
     // Ok with `text` as the reply's message, or false with `text` the reason.
     bool mix_assist_command(const CommandRequest& r, std::string& text);
+    // about.get (fake_engine_about.cpp, ADR-0343), with Config::capabilities
+    // holding kCapabilityAbout.
+    bool about_enabled_ = false;
+    bool about_command(const CommandRequest& r, std::string& text) const;
 };
 
 }  // namespace sonora::api::testing

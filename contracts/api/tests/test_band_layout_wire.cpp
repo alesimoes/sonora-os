@@ -48,7 +48,7 @@ std::string refusal(const PluginInfo& p) {
     return round_trip(p, back, error) ? std::string() : error;
 }
 
-void version() { CHECK(kProtocolVersion == 111); }
+void version() { CHECK(kProtocolVersion == 112); }
 
 void banded_round_trip() {
     const PluginInfo p = fake_band_plugin();
