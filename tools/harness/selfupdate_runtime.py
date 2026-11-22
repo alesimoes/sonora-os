@@ -9,16 +9,16 @@ cherry-pick or checkout overwrites an ignored file a commit carries.
 
 So before any reset, checkout, rebase or replay the runtime files are read
 into memory and copied aside on disk (.harness/selfupdate-aside/runtime-*,
-the last KEEP_ASIDE kept); afterwards every one git removed or changed is
-written back. An events file that only grew (the live daemon appended
-meanwhile) is left as it is.
+the last KEEP_ASIDE kept); afterwards every one git removed, or replaced with HEAD's tracked copy, is
+written back. A file someone else changed meanwhile (the owner's pause, event
+lines the live daemon appended) is left as it is.
 """
 import os
 import shutil
 import tempfile
 import time
 
-from . import runtime_files
+from . import runtime_files, store
 
 ASIDE = os.path.join(".harness", "selfupdate-aside")
 KEEP_ASIDE = 3
@@ -41,7 +41,7 @@ def _write_atomic(path, data):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, path)
+        store.replace_retry(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -50,9 +50,14 @@ def _write_atomic(path, data):
         raise
 
 
-def _grew_only(rel, before, now):
-    return rel.endswith(".jsonl") and now is not None and \
-        len(now) > len(before) and now.startswith(before)
+def _is_copy_of(git, root, rev, rel):
+    """The working file is exactly what `rev` tracks."""
+    if git is None or not rev:
+        return False
+    want = git(["rev-parse", "--verify", "-q", f"{rev}:{rel}"], root)
+    have = git(["hash-object", "--", rel], root)
+    return not (want.returncode or have.returncode) and \
+        want.stdout.strip() == have.stdout.strip()
 
 
 def at_risk(root, git):
@@ -71,6 +76,8 @@ class Runtime:
 
     def __init__(self, root, git=None, now=None):
         self.root, self.saved, self.aside = root, {}, None
+        self.git = git
+        self.pre = self._head(root, git)
         for rel in at_risk(root, git):
             data = _read(os.path.join(root, rel))
             if data is not None:
@@ -78,6 +85,19 @@ class Runtime:
         if git is not None:   # a real move: keep a copy on disk as well
             self.aside = self._copy_aside(now if now is not None
                                           else time.time())
+
+    @staticmethod
+    def _head(root, git):
+        if git is None:
+            return None
+        r = git(["rev-parse", "HEAD"], root)
+        return None if r.returncode else r.stdout.strip()
+
+    def _git_wrote(self, rel):
+        """Git's own doing: the copy HEAD tracked before the move, or the
+        one it tracks now (a replayed commit leaves its file on disk)."""
+        return any(_is_copy_of(self.git, self.root, rev, rel)
+                   for rev in (self.pre, "HEAD"))
 
     def _copy_aside(self, now):
         base = os.path.join(self.root, ASIDE)
@@ -99,14 +119,16 @@ class Runtime:
             shutil.rmtree(os.path.join(base, n), ignore_errors=True)
 
     def restore(self):
-        """Writes back each saved file git removed or changed; returns
-        their paths (relative to the checkout)."""
+        """Writes back each saved file git removed or overwrote with HEAD's
+        copy; returns their paths (relative to the checkout)."""
         put_back = []
         for rel, data in sorted(self.saved.items()):
             path = os.path.join(self.root, rel)
             now = _read(path)
-            if now == data or _grew_only(rel, data, now):
+            if now == data:
                 continue
+            if now is not None and not self._git_wrote(rel):
+                continue   # another writer changed it during the move
             _write_atomic(path, data)
             put_back.append(rel)
         return put_back

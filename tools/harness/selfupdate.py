@@ -186,10 +186,12 @@ class SelfUpdate:
                         f"checkout touch more than plans: "
                         f"{' '.join(foreign)[:150]}; saved on a keep/ "
                         f"branch and dropped at the bound")
-            if foreign or carried:
-                # a rebase would keep runtime files tracked: strip them now
+            if foreign:
                 return self._drop_foreign(len(local), target,
                                           foreign + carried)
+            if carried:
+                # a rebase would keep runtime files tracked: strip them now
+                return self._strip_runtime(len(local), target, carried)
             return self._rebase(len(local), target, force)
         return self._checkout(target, force)
 
@@ -213,15 +215,36 @@ class SelfUpdate:
         why = self._checkout(target, True)
         if why:
             return why
-        plans = [c for c in commits
-                 if L.plan_only(L.commit_files(self.git, self.root, c))]
-        applied, skipped = L.replay(self.git, self.root, plans)
+        applied, skipped = self._replay_plans(commits)
         self.o.store.event(
             "daemon", "self_update_forced",
             f"ALERT {n} local commit(s) touched more than plans "
             f"({' '.join(foreign)[:120]}); dropped from the daemon checkout, "
             f"{applied} plan commit(s) replayed, {skipped} skipped; "
             f"saved on {saved}")
+        return None
+
+    def _replay_plans(self, commits):
+        plans = [c for c in commits
+                 if L.plan_only(L.commit_files(self.git, self.root, c))]
+        return L.replay(self.git, self.root, plans)
+
+    def _strip_runtime(self, n, target, carried):
+        """Only runtime files were tracked locally: the plans are replayed
+        without them, which is housekeeping, not an alert."""
+        commits = L.local_commits(self.git, self.root)
+        saved, err = L.save_head(self.git, self.root, self.now)
+        if err:
+            return err
+        why = self._checkout(target, True)
+        if why:
+            return why
+        applied, skipped = self._replay_plans(commits)
+        self.o.store.event(
+            "daemon", "self_update_runtime_stripped",
+            f"{n} local commit(s) tracked runtime files "
+            f"({' '.join(carried)[:120]}); stripped, {applied} commit(s) "
+            f"replayed, {skipped} skipped; original on {saved}")
         return None
 
     def _checkout(self, target, force):
