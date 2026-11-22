@@ -521,6 +521,8 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     }
     about_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                std::string(kCapabilityAbout)) != cfg_.capabilities.end();
+    files_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                               std::string(kCapabilityPluginFiles)) != cfg_.capabilities.end();
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -1657,6 +1659,13 @@ void FakeEngine::handle(const std::string& bytes) {
              r.command == kCommandApplyMixPlan)) {
             std::string text;
             const bool ok = mix_assist_command(r, text);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
+            return;
+        }
+        if (files_enabled_ &&
+            (r.command == kCommandPluginFileSet || r.command == kCommandPluginFileGet)) {
+            std::string text;
+            const bool ok = files_command(r, text);
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
             return;
         }

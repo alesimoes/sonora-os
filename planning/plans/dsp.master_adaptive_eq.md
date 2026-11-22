@@ -276,13 +276,13 @@ hand file); the wire itself (curves 2 x 128, 8 meters) is enough;
 (3) `PluginLayoutKind` has only `Bands`. This supersedes section 3's "no
 protocol change": it holds for the DSP, not for the editor.
 
-Numbers reserved: **ADR-0345** (Proposed, contract), **protocol 112**
-(main 111, no open PR bumps it), **plugin host wire 7** (main 6). Coordinator
-confirms at launch (`PRE_PR_ALLOW_PROTOCOL=1`, `PRE_PR_PROTOCOL=112`).
+Numbers reserved: **ADR-0345** (Proposed, contract), **protocol 113**
+(112 went to #1204, ADR-0343, first), **plugin host wire 7** (main 6). Coordinator
+confirms at launch (`PRE_PR_ALLOW_PROTOCOL=1`, `PRE_PR_PROTOCOL=113`).
 
 | Slice | Agent | Difficulty | Risk | Tier | Starts from | Content |
 |---|---|---|---|---|---|---|
-| F1 contract | architect-reviewed `plugin-engineer` | L | high (contracts/) | opus | main | `api/plugin_files.h` (`plugin.file.set`, `InsertInfo.files`), `api/plugin_trim_layout.h` + `BandTrim=2`, `contracts/plugin` `SetFile` verb (host wire 7), fake engine + fake host, conformance + wire tests, ADR-0345, protocol 112 |
+| F1 contract | architect-reviewed `plugin-engineer` | L | high (contracts/) | opus | main | `api/plugin_files.h` (`plugin.file.set`, `InsertInfo.files`), `api/plugin_trim_layout.h` + `BandTrim=2`, `contracts/plugin` `SetFile` verb (host wire 7), fake engine + fake host, conformance + wire tests, ADR-0345, protocol 113 |
 | F2 processor telemetry | dsp-engineer | M | med | sonnet | F1 | `ui_hints()` (curves applied/excess, meters in/out/sat/trim_rms/ab_comp, trim layout decl), `Telemetry` publish once per block from the core (no allocation), SDK decl in `ui_hints.h`, generator emits it in `descriptor.json`; test: published values equal core state; RTSan clean |
 | F3 host/engine | rt-engineer | L | high (engine/host, concurrency, session files) | opus | F1 | host `SetFile` -> `FileSlots::load` on control thread, engine handler + copy/hash into the session, undo step, `InsertInfo.files` read-back, `descriptor_hints.cpp` parses/validates the trim layout; tests with fake host; a bad path leaves the slot |
 | F4 editor | ui-engineer | M | med | sonnet | F1 (fake), F2 | trim faceplate per `docs/design/faceplate-tonaltrim.md` bound to the generated descriptor; Qt file chooser calling `plugin.file.set`; saturation warning from curve history; `ui_*` tests with a fake telemetry; edits the spec and #1197 doc to the real ids (below) |

@@ -555,6 +555,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Protocol 112 (ADR-0343, api/about.h): only an engine announcing
         // "about" runs it; the reply's message is the about.info text.
         {"about.get", CommandTarget::None, "Say which version and build the engine runs"},
+        // Protocol 113 (ADR-0345, api/plugin_files.h): only an engine
+        // announcing "plugin.files" runs them; the argument and the reply are
+        // the texts that header defines.
+        {"plugin.file.set", CommandTarget::None, "Load a file into a plug-in's file slot", true},
+        {"plugin.file.get", CommandTarget::None, "Say which files a plug-in's slots hold"},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter
