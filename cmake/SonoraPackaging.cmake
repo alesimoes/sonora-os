@@ -33,6 +33,50 @@ if(EXISTS "${_sonora_pkg_dir}/org.sonora.Sonora.svg")
           DESTINATION share/icons/hicolor/scalable/apps)
 endif()
 
+# Copyright file (Debian policy) and, when the build links libaaf or
+# libptformat, those libraries themselves. They are not Debian packages, and
+# sonora-ui links them by name (NEEDED), so without them the package installs
+# and then does not start. They go to lib/sonora, the directory of the plug-in
+# host, and sonora-ui finds them through RUNPATH $ORIGIN/../lib/sonora, which
+# also survives install.sh --prefix. (A launcher LD_LIBRARY_PATH would not
+# cover running sonora-ui directly.) Licences: GPL-2.0-or-later (libaaf) and
+# LGPL-2.1-or-later (libptformat); both allow redistribution, the texts and
+# the upstream source commits are in the copyright file.
+set(_sonora_copyright "${CMAKE_BINARY_DIR}/packaging/copyright")
+file(READ "${_sonora_pkg_dir}/copyright" _sonora_cr)
+set(_sonora_bundle)
+if(SONORA_WITH_LIBAAF)
+  list(APPEND _sonora_bundle "${LIBAAF_LIBRARY}")
+endif()
+if(SONORA_WITH_LIBPTFORMAT)
+  list(APPEND _sonora_bundle "${PTFORMAT_LIBRARY}")
+endif()
+foreach(_lib IN LISTS _sonora_bundle)
+  if(NOT EXISTS "${_lib}")
+    message(FATAL_ERROR "packaging: cannot bundle '${_lib}': not a file (set LIBAAF_LIBRARY / PTFORMAT_LIBRARY)")
+  endif()
+  get_filename_component(_name "${_lib}" NAME)
+  file(REAL_PATH "${_lib}" _real)
+  # Installed under the name the binary asks for, whatever the symlink chain.
+  install(FILES "${_real}" DESTINATION lib/sonora RENAME "${_name}"
+          PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ)
+endforeach()
+if(_sonora_bundle)
+  file(READ "${_sonora_pkg_dir}/copyright-bundled-libs" _sonora_cr_libs)
+  string(APPEND _sonora_cr "${_sonora_cr_libs}")
+  install(DIRECTORY "${_sonora_pkg_dir}/licenses/" DESTINATION share/doc/sonora/licenses
+          FILES_MATCHING PATTERN "*.txt")
+  foreach(_t sonora-ui)
+    if(TARGET ${_t})
+      set_target_properties(${_t} PROPERTIES INSTALL_RPATH "\$ORIGIN/../lib/sonora")
+    endif()
+  endforeach()
+  # dpkg-shlibdeps must look in the staging tree's copy (path in the package).
+  set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "/usr/lib/sonora")
+endif()
+file(WRITE "${_sonora_copyright}" "${_sonora_cr}")
+install(FILES "${_sonora_copyright}" DESTINATION share/doc/sonora)
+
 # Version: explicit, else git describe (v1.2.3-4-gabc -> 1.2.3+4.gabc), else 0.0.0.
 if(DEFINED SONORA_PACKAGE_VERSION)
   set(_sonora_version "${SONORA_PACKAGE_VERSION}")

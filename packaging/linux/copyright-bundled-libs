@@ -1,0 +1,26 @@
+
+Files: usr/lib/sonora/libaaf.so
+Copyright: 2017-2024 Adrien Gesta-Fline
+License: GPL-2+
+ libaaf (LibAAF), bundled unmodified so AAF import works without a separate
+ install. Built from https://github.com/agfline/LibAAF at commit
+ 7925dff4026be06b4edfacdfe458887c2d6503ca. Its LICENSE file is GPL version 2
+ and its source headers say "either version 2 of the License, or (at your
+ option) any later version". The full text is shipped as
+ /usr/share/doc/sonora/licenses/GPL-2.0.txt (Debian: /usr/share/common-licenses/GPL-2).
+ Corresponding source: the upstream repository at the commit above; Sonora's
+ own source is at the Source URL.
+
+Files: usr/lib/sonora/libptformat.so
+Copyright: 2015-2019 Damien Zammit
+           2015-2019 Robin Gareus
+License: LGPL-2.1+
+ libptformat, bundled unmodified so .ptx import works without a separate
+ install. Built from https://github.com/zamaudio/ptformat at commit
+ af15ee90825f59b84b9977591862cce96bb1d781. Its source headers say "either
+ version 2.1 of the License, or (at your option) any later version". The full
+ text is shipped as /usr/share/doc/sonora/licenses/LGPL-2.1.txt (Debian:
+ /usr/share/common-licenses/LGPL-2.1). Corresponding source: the upstream
+ repository at the commit above. The library is a separate shared object
+ loaded through the dynamic linker, so it can be replaced by another build of
+ the same interface placed earlier in the search path.

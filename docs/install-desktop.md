@@ -36,9 +36,10 @@ exist in your version.
 
 `tools/package.sh` makes the same `.deb` and `.tar.gz` CI makes, from your
 clone, into `dist/` (with `SHA256SUMS`). `--with-deps` also turns on AAF/.ptx
-import and the VST3 host; those libraries are not Debian packages, so that
-`.deb` works only where they are installed too. CI builds on Debian trixie; on
-another distro the dependency list in the `.deb` is that distro's.
+import and the VST3 host; libaaf and libptformat are not Debian packages, so
+that `.deb` carries them in `/usr/lib/sonora` (licences in
+`/usr/share/doc/sonora`) and needs nothing extra installed. CI builds on
+Debian trixie; on another distro the dependency list in the `.deb` is that distro's.
 
     tools/package.sh
     sudo apt install ./dist/sonora_*.deb
