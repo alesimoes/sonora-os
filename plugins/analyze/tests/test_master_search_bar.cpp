@@ -227,7 +227,8 @@ void test_fake_seed_choice() {
     check(b.seed_used == "analytic", "the analytic seed wins when it costs less");
     // No table: the analytic seed, and the search still finds the optimum. Measured: the coupled gain and high_gain
     // search converges after 105 evaluations (high_gain 2.67, cost 0.49); 100 stopped five short, on the +4 dB bound.
-    // 120 is the budget a full (non-QUICK) run uses.
+    // The product's budget is kMasterSearchBudget = 300 (40 in QUICK mode); 120 is what this suite's own run_case
+    // uses outside QUICK, and is well under the product's 300.
     MasterSearchResult c = world_run(world_request(0.0, -1000.0, 120));
     check(c.seed_used == "analytic" && std::fabs(param(c.proposal, "mastering", "high_gain")->value - 3.0) <= 0.75,
           "without a table the analytic seed is searched to the optimum (seed " + c.seed_used + ", high_gain " +
