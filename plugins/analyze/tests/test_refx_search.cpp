@@ -154,7 +154,7 @@ void test_reverb_known_and_caps() {
     RefxSearchRequest req;
     check(make_request(rig, reverb_step(), refx::burst_train(kRate, 21), -40.0, req), "reverb: request builds");
     RefxSearchResult res;
-    check(run(rig, req, res), "reverb: search runs");
+    check(run(rig, req, res, 24), "reverb: search runs");
     dump("reverb", res);
     for (const auto& w : req.warm_start) std::fprintf(stderr, "  [reverb] warm %s %s: %s\n", refx_kind_name(w.kind), refx_grade_name(w.grade), w.reason.c_str());
     const RefxEffect* e = effect_of(res, RefxKind::Reverb);
@@ -168,7 +168,7 @@ void test_reverb_known_and_caps() {
 
     // Determinism (plan T6): the same request twice, the same result.
     RefxSearchResult again;
-    check(run(rig, req, again), "reverb: second run");
+    check(run(rig, req, again, 24), "reverb: second run");
     check(again.chain.size() == res.chain.size() && again.distance == res.distance &&
               again.iterations == res.iterations && again.effects.size() == res.effects.size(),
           "determinism: same request, same result");
@@ -179,12 +179,12 @@ void test_reverb_known_and_caps() {
     RefxSearchRequest leaky = req;
     leaky.target.leak_db = -9.0;
     RefxSearchResult capped;
-    check(run(rig, leaky, capped), "leak -9: runs");
+    check(run(rig, leaky, capped, 24), "leak -9: runs");
     const RefxEffect* c = effect_of(capped, RefxKind::Reverb);
     check(c && (c->grade == RefxGrade::Approximate || c->grade == RefxGrade::NotReached), "leak -9: never better than Approximate");
     leaky.target.leak_db = -5.0;
     RefxSearchResult blocked;
-    check(run(rig, leaky, blocked), "leak -5: runs");
+    check(run(rig, leaky, blocked, 24), "leak -5: runs");
     dump("leak-5", blocked);
     const RefxEffect* b = effect_of(blocked, RefxKind::Reverb);
     check(b && b->grade == RefxGrade::NotReached, "leak -5: a time-based effect is not reached");
@@ -236,7 +236,7 @@ void test_unreachable_is_honest() {
     e.params = {{"delay_ms", 90.0}, {"depth_ms", 0.0}, {"rate_hz", 0.0}};
     req.warm_start.push_back(e);
     RefxSearchResult res;
-    check(run(rig, req, res), "unreachable: search runs");
+    check(run(rig, req, res, 12), "unreachable: search runs");
     const RefxEffect* r = effect_of(res, RefxKind::Modulation);
     check(r && r->grade == RefxGrade::NotReached, "unreachable: a 90 ms copy is beyond the chorus");
     check(!res.unreached.empty() && res.unreached[0].find("not reachable with the native chain") == 0,
