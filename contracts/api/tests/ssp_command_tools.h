@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// How every catalogue command meets ssp/1 (ADR-0341, docs/protocol/ssp/v1/
+// coverage.json): excluded with a reason class, run by a hand-written tool,
+// or run by a tool generated from its CommandSpec; and whether it is
+// destructive or explicitly harmless. The generator and the coverage test
+// share these tables, so a new catalogue id fails the test until someone
+// classifies it here. Test-side only: nothing in the engine reads them.
+#pragma once
+
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "sonora/command.h"
+
+namespace sonora::api::ssptools {
+
+struct Exclusion {
+    const char* id;
+    const char* cls;   // coverage.schema.json's "excluded" enum
+    const char* why;
+};
+
+// Catalogue ids no tool runs.
+inline constexpr Exclusion kCommandExclusions[] = {
+    {"edit.mode.shuffle", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"edit.mode.slip", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"edit.mode.spot", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"edit.mode.grid", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"edit.mode.next", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.smart", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.zoom", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.trim", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.select", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.grab", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.scrub", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.pencil", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"tool.next", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"zoom.in", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"zoom.out", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"zoom.vertical_in", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"zoom.vertical_out", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"zoom.toggle", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"zoom.fit_session", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"zoom.fit_selection", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"focus.commands", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"track.height", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"track.hide", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"track.show_all", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"marker.recall", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"edit.cursor_next_clip_boundary", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"edit.cursor_prev_clip_boundary", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"comp.toggle_lanes", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"comp.toggle_quick_swipe", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"nudge.value.next", "view_only",
+     "Changes how the operator looks at the session, not the session."},
+    {"window.toggle_mix_edit", "view_only",
+     "A window or window layout of the interface."},
+    {"window.transport", "view_only",
+     "A window or window layout of the interface."},
+    {"window.undo_history", "view_only",
+     "A window or window layout of the interface."},
+    {"window.memory_locations", "view_only",
+     "A window or window layout of the interface."},
+    {"window.event_list", "view_only",
+     "A window or window layout of the interface."},
+    {"window.tracks_list", "view_only",
+     "A window or window layout of the interface."},
+    {"window.groups_list", "view_only",
+     "A window or window layout of the interface."},
+    {"window.latency", "view_only",
+     "A window or window layout of the interface."},
+    {"window.loops", "view_only",
+     "A window or window layout of the interface."},
+    {"window.bounce", "view_only",
+     "A window or window layout of the interface."},
+    {"window.preferences", "view_only",
+     "A window or window layout of the interface."},
+    {"window.configurations", "view_only",
+     "A window or window layout of the interface."},
+    {"window.config_store", "view_only",
+     "A window or window layout of the interface."},
+    {"window.config_recall", "view_only",
+     "A window or window layout of the interface."},
+    {"track.select", "view_only",
+     "The engine has no selection; tools take an explicit range and tracks."},
+    {"track.select_next", "view_only",
+     "The engine has no selection; tools take an explicit range and tracks."},
+    {"track.select_previous", "view_only",
+     "The engine has no selection; tools take an explicit range and tracks."},
+    {"edit.select_all", "view_only",
+     "The engine has no selection; tools take an explicit range and tracks."},
+    {"window.step_sequencer", "out_of_scope_midi",
+     "MIDI is out of scope (owner)."},
+    {"audio.device.list", "system",
+     "Appliance state, not the session: the agent never changes the device or the rate."},
+    {"audio.device.select", "system",
+     "Appliance state, not the session: the agent never changes the device or the rate."},
+    {"devices.list", "system",
+     "Appliance state, not the session: the agent never changes the device or the rate."},
+    {"devices.set_master", "system",
+     "Appliance state, not the session: the agent never changes the device or the rate."},
+    {"devices.measure_latency", "system",
+     "Appliance state, not the session: the agent never changes the device or the rate."},
+    {"engine.rate.switch", "system",
+     "Appliance state, not the session: the agent never changes the device or the rate."},
+    {"app.quit", "system",
+     "Would stop the agent's own engine."},
+    {"plugin.editor.open", "system",
+     "A plugin's own window or graph display, not session state."},
+    {"plugin.editor.close", "system",
+     "A plugin's own window or graph display, not session state."},
+    {"plugin.graph.watch", "system",
+     "A plugin's own window or graph display, not session state."},
+    {"plugin.graph.unwatch", "system",
+     "A plugin's own window or graph display, not session state."},
+    {"agent.approve", "system",
+     "The operator's decision on the agent's work; the agent never approves itself."},
+    {"agent.reject", "system",
+     "The operator's decision on the agent's work; the agent never approves itself."},
+    {"agent.apply", "engine_only",
+     "Carrier of the write tools' operations; each tool stages through it."},
+    {"agent.command", "engine_only",
+     "The bridge the generated command tools run through, not a tool."},
+    {"mix.plan.apply", "engine_only",
+     "Applies the assistant's plan on the operator's approval; the agent stages its own writes."},
+};
+
+// Catalogue ids a hand-written schema already serves.
+struct Alias {
+    const char* command;
+    const char* tool;
+};
+inline constexpr Alias kCommandAliases[] = {
+    {"agent.begin", "agent.begin"},
+    {"agent.commit", "agent.commit"},
+    {"agent.diff", "agent.diff"},
+    {"agent.note", "agent.note"},
+    {"agent.rollback", "agent.rollback"},
+    {"agent.read", "session.read"},
+    {"agent.measure", "measure.render"},
+    {"mix.plan.propose", "plan.propose"},
+};
+
+// A model operation a catalogue command makes when the engine runs it: the
+// op's coverage row names the command's tool, and the tool's schema lists
+// the op in x-ssp-effects. One command per op, the closest one.
+struct OpEffect {
+    const char* op;
+    const char* command;
+};
+inline constexpr OpEffect kOpEffects[] = {
+    {"AddMarker", "marker.add"},
+    {"AddPlaylist", "track.playlist_new"},
+    {"AddTrack", "track.new"},
+    {"DuplicatePlaylist", "track.playlist_duplicate"},
+    {"DuplicateTrack", "track.duplicate"},
+    {"MoveRegion", "nudge.forward"},
+    {"PlaceRegion", "edit.paste"},
+    {"RemoveFolder", "folder.dissolve"},
+    {"RemoveGroup", "group.dissolve"},
+    {"RemovePlaylist", "track.playlist_delete_unused"},
+    {"RemoveRegion", "edit.clear"},
+    {"RemoveTrack", "track.delete"},
+    {"RemoveVca", "vca.delete"},
+    {"ReorderTracks", "track.move_up"},
+    {"SetActivePlaylist", "track.playlist_choose"},
+    {"SetClipGroup", "clip.group"},
+    {"SetFade", "edit.fades"},
+    {"SetPlaylistName", "track.playlist_rename"},
+    {"SetRegionColour", "region.colour"},
+    {"SetRegionGain", "clip.gain"},
+    {"SetRegionName", "region.rename"},
+    {"SetRegionSources", "sample.edit"},
+    {"ShiftRegions", "edit.insert_time"},
+    {"SplitRegion", "edit.separate_at_selection"},
+    {"TrimRegion", "edit.trim_start_to_insertion"},
+};
+
+// Every catalogue id that is not in kAgentDestructiveCommands. Decided by
+// reading what each does: a command that writes a new file and keeps the old
+// one in the pool (consolidate, clip gain render, import, the sample edits,
+// freeze) is harmless; one that removes or overwrites is destructive. A new
+// id is in neither list until someone decides, and the coverage test fails.
+inline constexpr const char* kHarmlessCommands[] = {
+    "transport.play", "transport.stop", "transport.toggle_play", "transport.record",
+    "transport.record_ready", "transport.toggle_record", "transport.punch",
+    "transport.return_to_zero", "transport.locate", "transport.go_to_end", "transport.rewind",
+    "transport.fast_forward", "transport.toggle_loop", "transport.toggle_loop_record",
+    "transport.toggle_cycle", "transport.cycle_selection", "transport.punch_selection",
+    "transport.clear_punch", "transport.set_pre_roll", "transport.set_post_roll",
+    "transport.toggle_input_only", "transport.toggle_pre_post_roll",
+    "transport.toggle_quick_punch", "transport.toggle_click", "transport.toggle_count_off",
+    "transport.play_half_speed", "transport.varispeed", "track.arm", "track.disarm",
+    "track.toggle_arm", "track.arm_all", "meters.reset", "mix.bounce_cancel", "track.freeze",
+    "track.process_selection", "track.unfreeze", "track.render_cancel", "track.disarm_all",
+    "track.toggle_mute", "track.toggle_solo", "track.toggle_input_monitor",
+    "track.toggle_track_punch", "track.toggle_record_safe", "track.step_automation_mode",
+    "track.select", "track.select_next", "track.select_previous", "track.new",
+    "track.combine_stereo", "track.split_mono", "track.duplicate", "track.move_up",
+    "track.move_down", "track.rename", "track.colour", "vca.new", "folder.new",
+    "folder.dissolve", "group.new", "group.dissolve", "group.toggle_suspend", "region.rename",
+    "region.colour", "clip.gain", "clip.gain_up", "clip.gain_down", "clip.gain_point",
+    "clip.gain_point_remove", "tempo.edit", "tempo.undo", "tempo.redo", "tempo.track",
+    "session.key", "pitch.edit", "clip.gain_render", "clip.group", "clip.ungroup", "clip.loop",
+    "clip.unloop", "sample.repair", "sample.draw", "sample.silence", "sample.reverse",
+    "sample.invert", "sample.gain", "sample.normalize", "sample.fade_in", "sample.fade_out",
+    "sample.edit", "audio.elastic", "track.playlist_new", "track.playlist_duplicate",
+    "track.playlist_choose", "track.playlist_rename", "edit.mode.shuffle", "edit.mode.slip",
+    "edit.mode.spot", "edit.mode.grid", "edit.mode.next", "tool.smart", "tool.zoom",
+    "tool.trim", "tool.select", "tool.grab", "tool.scrub", "tool.pencil", "tool.next",
+    "zoom.in", "zoom.out", "zoom.vertical_in", "zoom.vertical_out", "zoom.toggle",
+    "zoom.fit_session", "zoom.fit_selection", "nudge.forward", "nudge.back",
+    "nudge.value.next", "edit.undo", "edit.redo", "edit.copy", "edit.paste",
+    "automation.write_selection", "automation.snapshot", "automation.thin",
+    "automation.toggle_follows_edit", "edit.duplicate", "edit.repeat", "edit.insert_time",
+    "edit.spot", "edit.select_all", "edit.trim_start_to_insertion",
+    "edit.trim_end_to_insertion", "edit.separate_at_selection", "edit.heal_separation",
+    "edit.consolidate", "edit.fade_to_start", "edit.fade_to_end", "edit.fade_selection",
+    "edit.fades", "edit.fades_remove", "marker.add", "marker.recall",
+    "edit.cursor_next_clip_boundary", "edit.cursor_prev_clip_boundary", "comp.toggle_lanes",
+    "comp.toggle_quick_swipe", "comp.copy_to_main", "comp.new", "session.place_recovered",
+    "session.leave_recovered", "session.consolidate", "session.consolidate_cancel",
+    "latency.measure", "latency.cancel", "latency.set", "sync.ltc.set", "plugin.rescan",
+    "plugin.block", "plugin.unblock", "plugin.editor.open", "plugin.editor.close",
+    "audio.device.list", "audio.device.select", "devices.list", "devices.set_master",
+    "devices.measure_latency", "loop.preview.start", "loop.preview.stop", "engine.rate.switch",
+    "plugin.graph.watch", "plugin.graph.unwatch", "plugin.retry", "mix.plan.propose",
+    "mix.features", "mix.plan.apply", "agent.begin", "agent.read", "agent.apply", "agent.diff",
+    "agent.measure", "agent.note", "agent.commit", "agent.rollback", "agent.approve",
+    "agent.reject", "agent.command", "focus.commands", "window.toggle_mix_edit",
+    "window.transport", "window.undo_history", "window.memory_locations", "window.event_list",
+    "track.height", "track.hide", "track.show_all", "window.tracks_list", "window.groups_list",
+    "window.latency", "window.loops", "window.step_sequencer", "window.bounce",
+    "window.preferences", "window.configurations", "window.config_store",
+    "window.config_recall", "app.save", "session.import_audio", "app.quit",
+};
+
+struct GeneratedFile {
+    std::string path;      // relative to docs/protocol/ssp/v1
+    std::string content;
+};
+
+const Exclusion* find_exclusion(const std::string& id);
+const Alias* find_alias(const std::string& id);
+// True when the id gets a generated tool: not excluded, not aliased.
+bool is_generated(const std::string& id);
+bool is_harmless(const std::string& id);
+// Schema, valid example and invalid example of every generated tool.
+std::vector<GeneratedFile> generate_command_tools();
+
+}  // namespace sonora::api::ssptools

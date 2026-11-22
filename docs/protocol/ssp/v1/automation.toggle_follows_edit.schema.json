@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/automation.toggle_follows_edit.schema.json",
+  "title": "automation.toggle_follows_edit",
+  "description": "Automation Follows Edit: a region moved or cleared takes its automation along.",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "automation.toggle_follows_edit",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

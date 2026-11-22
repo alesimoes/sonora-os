@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The mix agent's agent.* commands on the control thread (ADR-0337,
+// ADR-0338, ADR-0341), apart from engine_control_server.cpp. AgentSession
+// decides; this file is its host: the commit becomes the ModelRequest Apply
+// an interface would send, and agent.command the CommandRequest the key
+// router would, both through handle() as kAgentClient so they meet every
+// engine check (record gate, plug-ins loading, structure lock). Nothing
+// here runs on the audio thread: the audio thread sees only the plan the
+// edit path publishes, as for any interface edit.
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "sonora/agent_files.h"
+#include "sonora/agent_session.h"
+#include "sonora/api/agent_control.h"
+#include "sonora/api/wire.h"
+#include "sonora/engine_control_server.h"
+#include "sonora/model/op_codec.h"
+#include "sonora/model/session_file.h"
+#include "sonora/session.h"
+#include "sonora/session_files/session_folder.h"
+
+namespace sonora {
+
+namespace {
+
+const char* const kAgentCommands[] = {
+    api::kCommandAgentBegin,   api::kCommandAgentRead,    api::kCommandAgentApply,
+    api::kCommandAgentDiff,    api::kCommandAgentMeasure, api::kCommandAgentNote,
+    api::kCommandAgentCommit,  api::kCommandAgentRollback, api::kCommandAgentApprove,
+    api::kCommandAgentReject,  api::kCommandAgentCommand,
+};
+
+bool is_agent_command(const std::string& id) {
+    for (const char* c : kAgentCommands) {
+        if (id == c) return true;
+    }
+    return false;
+}
+
+class ServerAgentHost final : public AgentHost {
+public:
+    struct Deps {
+        std::function<const model::Snapshot&()> document;
+        std::function<bool(const model::Operation&, std::string&)> apply;
+        std::function<bool()> recording;
+        std::function<bool(const std::string&, const std::string&, std::string&)> run;
+        std::function<void(const api::EngineEvent&)> post;
+    };
+    explicit ServerAgentHost(Deps d) : d_(std::move(d)) {}
+    const model::Snapshot& document() const override { return d_.document(); }
+    bool apply_edit(const model::Operation& op, std::string& why) override {
+        return d_.apply(op, why);
+    }
+    bool recording() const override { return d_.recording(); }
+    bool run_command(const std::string& id, const std::string& argument,
+                     std::string& message) override {
+        return d_.run(id, argument, message);
+    }
+    // The offline render of the staged copy is E2's (plan section 4).
+    bool measure(const model::Snapshot&, api::AgentMeasure&, std::string& why) override {
+        why = std::string(api::kAgentPolicy) + ": agent.measure is not in this engine yet";
+        return false;
+    }
+    void post(const api::EngineEvent& e) override { d_.post(e); }
+
+private:
+    Deps d_;
+};
+
+}  // namespace
+
+void EngineControlServer::install_agent_commands() {
+    ServerAgentHost::Deps d;
+    d.document = [this]() -> const model::Snapshot& { return document_->current(); };
+    d.apply = [this](const model::Operation& op, std::string& why) {
+        api::ModelRequest m;
+        m.action = api::ModelAction::Apply;
+        if (!model::encode_operation(op, m.op, why)) return false;
+        std::string request;
+        api::wire::encode(m, request);
+        return agent_handle(request, why);
+    };
+    d.recording = [this]() { return takes_in_flight(); };
+    d.run = [this](const std::string& id, const std::string& argument, std::string& message) {
+        return agent_run(id, argument, message);
+    };
+    d.post = [this](const api::EngineEvent& e) {
+        // Audits are many: the clients attached now see them; the state
+        // stands for a client that attaches later.
+        if (e.kind == api::EventKind::AgentState) post_event(e);
+        else post_transient(e);
+    };
+    agent_link_ = std::make_unique<ServerAgentHost>(std::move(d));
+    agent_ = std::make_unique<AgentSession>(*agent_link_, opts_.agent);
+    if (!agent_->enabled()) return;
+    // In the registry only so Hello lists them; take_agent() answers.
+    for (const char* id : kAgentCommands) {
+        registry_.install(id, ExplainingHandler([](const CommandContext&, std::string& why) {
+                              why = "the agent session answers before the registry";
+                              return false;
+                          }));
+    }
+}
+
+bool EngineControlServer::take_agent(ClientId from, const api::CommandRequest& r) {
+    if (!agent_ || !is_agent_command(r.command)) return false;
+    std::string text;
+    const bool ok = agent_->command(from, r, text);
+    reply(from, r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, text);
+    return true;
+}
+
+bool EngineControlServer::agent_handle(const std::string& request, std::string& message) {
+    agent_reply_ = AgentReply{};
+    agent_reply_.active = true;
+    handle(kAgentClient, request);
+    const AgentReply got = agent_reply_;
+    agent_reply_ = AgentReply{};
+    // Not answered yet: a play waiting for its plug-ins, a record waiting
+    // for its take, a save on the saver. Started; its events say the rest.
+    if (!got.got) {
+        message = "started; the engine reports the outcome as events";
+        return true;
+    }
+    message = got.message;
+    if (got.result == DispatchResult::Ok) return true;
+    if (message.empty()) message = dispatch_result_text(got.result);
+    return false;
+}
+
+bool EngineControlServer::agent_run(const std::string& id, const std::string& argument,
+                                    std::string& message) {
+    if (is_agent_command(id)) {
+        message = std::string(api::kAgentPolicy) + ": " + id + " is not a session command";
+        return false;
+    }
+    if (id == "app.save" || id == "app.save_as" || id == "app.save_copy_in") {
+        return agent_save(id, argument, message);
+    }
+    api::CommandRequest c;
+    c.command = id;
+    c.argument = argument;
+    std::string request;
+    api::wire::encode(c, request);
+    return agent_handle(request, message);
+}
+
+// The interface sends the file's bytes with a Save; the agent has none, so
+// the engine writes the document it holds. A Save As over an existing file
+// first moves that file to its session's trash (ADR-0341 section 6).
+bool EngineControlServer::agent_save(const std::string& id, const std::string& argument,
+                                     std::string& message) {
+    const std::string file = argument.empty() && id == "app.save" ? session_file_ : argument;
+    if (file.empty() || !std::filesystem::path(file).is_absolute()) {
+        message = std::string(api::kAgentPolicy) + ": " + id +
+                  " needs the session file as an absolute path ending in \".sonora\"";
+        return false;
+    }
+    const std::string active = *session_.folder();
+    message = agent_take_source_refusal(active, file, takes_in_flight());
+    if (!message.empty()) return false;
+    model::WriteInfo info;
+    info.written_by = "sonora-engine (mix agent)";
+    std::string bytes;
+    if (!model::serialize(document_->current(), info, bytes, message)) return false;
+    api::ModelRequest m;
+    if (id == "app.save") {
+        m.action = api::ModelAction::Save;
+        m.op = api::wire::encode_save(file, bytes);
+    } else {
+        std::string moved;
+        if (!agent_trash(session_files::session_folder_of(file), active, file, takes_in_flight(),
+                         moved, message)) {
+            return false;
+        }
+        m.action = api::ModelAction::SaveAs;
+        m.op = api::wire::encode_save_as(file, id == "app.save_copy_in" ? api::kSaveAsCopy : 0u,
+                                         bytes);
+    }
+    std::string request;
+    api::wire::encode(m, request);
+    return agent_handle(request, message);
+}
+
+}  // namespace sonora

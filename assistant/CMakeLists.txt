@@ -96,3 +96,24 @@ if(UNIX)
            COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/tests/scan_no_credentials.sh
                    ${PROJECT_SOURCE_DIR})
 endif()
+
+# The local Claude Code engine (ADR-0332, slice L2): neutral job and reply
+# code in src/cli, the POSIX launcher edge in src/posix. Nothing here opens a
+# socket; the tests run stub `claude` scripts, never the real CLI.
+add_library(sonora_assistant_cli STATIC src/cli/claude_cli_engine.cpp src/cli/claude_cli_reply.cpp)
+target_link_libraries(sonora_assistant_cli PUBLIC sonora_assistant_contract Threads::Threads
+                      PRIVATE sonora_json)
+
+add_executable(assistant_claude_cli_engine_test tests/test_claude_cli_engine.cpp)
+target_link_libraries(assistant_claude_cli_engine_test PRIVATE sonora_assistant_cli)
+add_test(NAME assistant_claude_cli_engine COMMAND assistant_claude_cli_engine_test)
+
+if(UNIX)
+  add_library(sonora_assistant_posix STATIC src/posix/posix_process_launcher.cpp)
+  target_link_libraries(sonora_assistant_posix PUBLIC sonora_assistant_contract Threads::Threads)
+
+  add_executable(assistant_posix_process_launcher_test tests/test_posix_process_launcher.cpp)
+  target_link_libraries(assistant_posix_process_launcher_test PRIVATE sonora_assistant_posix
+                        sonora_assistant_cli)
+  add_test(NAME assistant_posix_process_launcher COMMAND assistant_posix_process_launcher_test)
+endif()

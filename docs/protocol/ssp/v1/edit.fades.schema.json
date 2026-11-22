@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/edit.fades.schema.json",
+  "title": "edit.fades",
+  "description": "Fades: shape, length and alignment of a fade or crossfade.",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "edit.fades",
+  "x-ssp-effects": [
+    "SetFade"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "argument": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "The command's argument, as its description says; omitted when it has a default."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}
