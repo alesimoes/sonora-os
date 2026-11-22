@@ -60,6 +60,53 @@ The twin is a training tool: the shipped Shape is the plugin's own DSP at the fi
 the score. Known differences from the C++ are listed in `twin_stages.py` (the saturator runs at 1x, the gate's
 open/closed decision has no gradient).
 
+## Tone Match (ADR-0323, ADR-0324)
+
+    tools/train.sh library build|check
+    tools/train.sh tonematch --job WORK/job.json     # the form `sonora-analyze tonematch-neural` runs
+    tools/train.sh tonematch --mode isolated|mix|capture --ref REF.wav --di DI.wav --region S:E \
+        --session DIR --report report.json [--teacher TEACHER.wav] [--budget fast|best|quick]
+
+Paths are read from `training/`: give absolute ones. Files are mono 32-bit
+float WAV at 48 kHz. `capture`: REF is the wet and DI the dry of the same
+performance (aligned by cross-correlation, last 20 % held out, NAM-style
+paired training: the only "Exact capture"). `isolated`/`mix`: REF is the
+stem, DI the owner's DI, TEACHER that DI through the ADR-0309 chain
+(without it the nearest base model is the baseline); nearest base model of
+`base_library/`, warm start on the pseudo-pairs, fine-tune with multi-
+resolution long-term spectra, differentiable tone features, a light
+adversarial term and a decaying teacher anchor, verification through the C++
+kernel, and the better of network and baseline is kept (never worse).
+
+stdout is one JSON progress line per update, schema
+`sonora.tonematch.progress/1`; the report (ADR-0323 section 6) goes to
+`--report`, the maintainer's extras (timings, parity, history) to
+`<report>.trainer.json`, and a kept network plus its card into
+`DIR/assets/tonematch/<sha256>.{nam,card.json}`. SIGTERM cancels: the best
+model is kept only if it beats the baseline, else the session is untouched.
+Exit 0 finished, 1 failed, 2 usage.
+
+| Module (`tonematch/`) | What |
+|---|---|
+| `features`, `gates` | the tone features (torch, differentiable) and the residuals, gates, score and tier |
+| `losses`, `adversarial` | paired and unpaired losses, the light multi-scale critic |
+| `warm_start`, `paired`, `unpaired` | the three training loops |
+| `library` | the base library (manifest pinned by sha256), nearest-base pick, `build` |
+| `verify`, `eco`, `assets`, `report` | kernel verification, never-worse rule, eco LSTM, session asset, report and card |
+| `pipeline`, `cli`, `progress`, `config` | the two flows, the command, JSON lines and cancel, budgets |
+| `synthetic` | known-truth material: our tube stage at chosen settings |
+
+`--job` is how the analyze command drives the trainer (`job_cli.py`, protocol in
+`plugins/analyze/src/tonematch_neural/trainer_runner.h`): it has already isolated and cut
+the reference and run the baseline, so the job names four WAVs and a folder; the result
+is `out/model.nam`, `out/eco.nam` and `out/result.json`, and nothing when the chain was
+kept. The analyze command re-verifies the model through the C++ kernel itself.
+
+The base library (`base_library/`, three 1x16 LSTMs of our own tube stage, ADR-0324) is
+built on the maintainer's machine with `tools/train.sh library build` (about 5 minutes
+each on the CPU) and is not in git: weights are never committed from this slice.
+
+
 ## What is where
 
 | Path | What |
@@ -68,6 +115,7 @@ open/closed decision has no gradient).
 | `configs/*.json` | one model: job, seed, architecture, hyper-parameters, export path |
 | `sonora_train/` | `model` (LSTM as the kernel runs it), `nam_io` (the `.nam` writer), `trainer`, `losses`, `dataset`, `parity`, `fit` |
 | `drumtone/` | the Tone Match Drum trainer (above) |
+| `tonematch/` | the Tone Match trainer (above) |
 | `tests/` | pytest: loss, WAV, a short real training run, weight layout, export parity against the C++ kernel |
 | `tests/fixtures/` | the parity fixture, at most 256 KB |
 | `out/` | datasets, reports and scratch `.nam` files: ignored by git |
