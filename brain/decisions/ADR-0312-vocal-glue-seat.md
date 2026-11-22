@@ -137,17 +137,15 @@ What the contract left open, decided where it is implemented
   plan: inserts after the track's own, an aux bus + its insert + the vocal's
   send per send, one `eq` per cut, and for ducking a key aux, the vocal's
   unity send, the compressor on the named track and `SetInsertKey`.
-  **`--ducking` is refused until ADR-0058 is amended (found in PR-B).** The planner can place a keyed compressor on a track only, but the search measures ducking on the whole bed, so no CLI target is what was measured; the command refuses `--ducking` up front (exit 1, nothing written). The planner keeps its track path for a report that carries one. Details: The merged model keys an
-  insert only on a track's chain (`SetInsertKey` locates a track, ADR-0058),
-  never on an aux bus's. `--duck-bus BUS` therefore takes the name or id of
-  the bed track to duck; naming an aux bus is said in the plan's notes and
-  nothing is placed (an unkeyed compressor on the bus would be another
-  processor than the one measured). Keying a bus's insert is an amendment to
-  ADR-0058, asked of its owner (follow-up in the PR). One plan, one
-  undo; each block a step, a send needs its aux. A previous Vocal Glue insert
-  (name tag) is replaced.
+  **`--ducking` is refused up front until ADR-0058 is amended to key a bus
+  insert (found in PR-B).** The command exits 1 and writes nothing: the model
+  keys an insert on a track's chain only (`SetInsertKey`), and the search
+  measures ducking on the whole bed, so no target would be what was measured.
+  The planner keeps its track path for a report that carries a ducking step.
+  One plan, one undo; each block a step, a send needs its aux. A previous
+  Vocal Glue insert (name tag) is replaced.
 - **A/B.** `--ab-dir D` writes the current and the proposed mixes (mono, the
   region) with the louder side turned down to match integrated loudness, and
   `seat_ab.json` with both loudnesses and gains.
 - **Options added to the CLI:** `--at A:B`, `--ab-dir D`, `--ducking --duck-bus
-  BUS`, `--budget N` (4..300; default 300, 40 under `SONORA_DSP_QUICK`).
+  BUS` (refused for now), `--budget N` (4..300; default 300, 40 under `SONORA_DSP_QUICK`).
