@@ -291,6 +291,8 @@ inline constexpr const char* kHarmlessCommands[] = {
     // Protocol 112/113: a version query, and a plug-in file slot whose old
     // file stays on disk (undoable, like insert.replace).
     "about.get", "plugin.file.get", "plugin.file.set",
+    // Protocol 114: an A/B listen at matched loudness; the plan is not applied.
+    "mix.plan.ab",
 };
 
 struct GeneratedFile {
