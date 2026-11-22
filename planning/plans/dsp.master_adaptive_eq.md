@@ -264,3 +264,49 @@ before or after (until then the Preset source lists factory shapes only).
 - [ ] QA scenarios of section 8 done
 - [ ] quality checks of section 9 reported
 - [ ] `tools/pre-pr.sh` clean; no file past ~500 lines
+
+## 14. Amendment 2026-11-22: slice F split (architect)
+
+Slice G (docs) shipped in #1197 (on #1190). F stopped on three blockers, all
+re-checked in the code on 2026-11-22 (details and evidence: ADR-0345):
+(1) no message sets a file slot from the UI (ADR-0029 "chooser not done");
+(2) `processor.cpp` calls no `Telemetry` and declares no `ui_hints()` (the
+`descriptor.json` is generated from the param table + `UiHints`, there is no
+hand file); the wire itself (curves 2 x 128, 8 meters) is enough;
+(3) `PluginLayoutKind` has only `Bands`. This supersedes section 3's "no
+protocol change": it holds for the DSP, not for the editor.
+
+Numbers reserved: **ADR-0345** (Proposed, contract), **protocol 112**
+(main 111, no open PR bumps it), **plugin host wire 7** (main 6). Coordinator
+confirms at launch (`PRE_PR_ALLOW_PROTOCOL=1`, `PRE_PR_PROTOCOL=112`).
+
+| Slice | Agent | Difficulty | Risk | Tier | Starts from | Content |
+|---|---|---|---|---|---|---|
+| F1 contract | architect-reviewed `plugin-engineer` | L | high (contracts/) | opus | main | `api/plugin_files.h` (`plugin.file.set`, `InsertInfo.files`), `api/plugin_trim_layout.h` + `BandTrim=2`, `contracts/plugin` `SetFile` verb (host wire 7), fake engine + fake host, conformance + wire tests, ADR-0345, protocol 112 |
+| F2 processor telemetry | dsp-engineer | M | med | sonnet | F1 | `ui_hints()` (curves applied/excess, meters in/out/sat/trim_rms/ab_comp, trim layout decl), `Telemetry` publish once per block from the core (no allocation), SDK decl in `ui_hints.h`, generator emits it in `descriptor.json`; test: published values equal core state; RTSan clean |
+| F3 host/engine | rt-engineer | L | high (engine/host, concurrency, session files) | opus | F1 | host `SetFile` -> `FileSlots::load` on control thread, engine handler + copy/hash into the session, undo step, `InsertInfo.files` read-back, `descriptor_hints.cpp` parses/validates the trim layout; tests with fake host; a bad path leaves the slot |
+| F4 editor | ui-engineer | M | med | sonnet | F1 (fake), F2 | trim faceplate per `docs/design/faceplate-tonaltrim.md` bound to the generated descriptor; Qt file chooser calling `plugin.file.set`; saturation warning from curve history; `ui_*` tests with a fake telemetry; edits the spec and #1197 doc to the real ids (below) |
+
+Delivery (grouped by context, CI blocked until ~2026-11-30, base PRs not
+awaited): **PR-1** = F1 alone (contracts; it carries #1190/#1197 commits until
+they merge). **PR-2** = F2 + F3 + F4 as one feature branch with sub-branches,
+integrator = F3's rt-engineer; one PR because a file slot without the editor
+and an editor without the slot are halves. If the owner prefers smaller PRs,
+the cut is PR-2a = F2 (native), PR-2b = F3 + F4. Order: F1; then F2 and F3
+in parallel (F4 starts against the fake as soon as F1 is on its branch);
+then F4 integrates.
+
+Defaults for the open questions (recorded, owner may retune):
+| Question | Default |
+|---|---|
+| Faceplate param ids vs processor ids | Processor ids win: `depth, range, speed, tonal, low, high, stereo, match, target`; the spec's `range_db, balance, low_hz, high_hz, stereo_mode` are edited (F4). A/B = `match` (level-match toggle) plus bypass index 0 |
+| `quality` (Live/High) | Not a parameter in v1; Live only. High after the CPU measurement of section 12 (researcher), as a later item |
+| Target sources in v1 | Neutral/Warm/Open/File (what the DSP has). Master Assistant / Reference / Preset sources are a follow-up that writes a JSON into the slot via `plugin.file.set` |
+| File slot message shape | `plugin.file.set` (insert, slot id, path), empty path = default; error text from the load; one undo step |
+| Layout kind | Data kind `BandTrim=2`, never a plug-in id test; generic panel fallback |
+| Telemetry points | 24 per curve, as section 3; interpolation to 128 only if the faceplate needs it (then F4 does it in the UI) |
+| Meter order | in, out, sat, trim_rms, ab_comp (indexes 0..4; ids as the spec, but `in`/`out` follow ADR-0298 stereo naming) |
+| Deep link "Open Master Assistant" | Hidden in v1 if the panel has no deep-link entry on main; not a blocker |
+| Hardware/measurement unverified | CPU of High; per-hop FIR swap audibility (section 12): assumptions, researcher measures |
+
+Done = F1 merged first; F2-F4 tests per their rows; `tools/pre-pr.sh` clean.
