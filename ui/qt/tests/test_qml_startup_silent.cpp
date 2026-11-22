@@ -54,7 +54,7 @@ int run() {
     if (!engine.connect(err)) return 1;
     KeyMap map;
     if (!KeyMap::load_file(std::string(SONORA_KEYMAP_DIR) + "/protools.json", map, err)) return 1;
-    ModelDocument doc(make_empty_session(2, 48000));
+    ModelDocument doc(make_demo_session(2, 48000));
     SyntheticPeakSource peaks(48000, 120.0);
     // Declared before the view and the host, destroyed after them, as in main().
     SessionModel session(doc, peaks, true);
@@ -77,10 +77,13 @@ int run() {
         AboutHost host(view.rootObject(), model);
         view.show();
         if (!QTest::qWaitForWindowExposed(&view)) return 1;
-        // Zoomed in, so the Edit scroll bar appears and the lanes resize.
-        for (int i = 0; i < 6; ++i) session.wheel(400, 0, 120, false, true);
-        QCoreApplication::processEvents();
-        QCoreApplication::processEvents();
+        // Zoom in and out so the Edit scroll bar appears and hides, resizing the lanes.
+        for (int round = 0; round < 3; ++round) {
+            for (int i = 0; i < 8; ++i) session.wheel(400, 0, 120, false, true);
+            QCoreApplication::processEvents();
+            for (int i = 0; i < 24; ++i) session.wheel(400, 0, -120, false, true);
+            QCoreApplication::processEvents();
+        }
         if (const int bad = report("open")) return bad;
         release_scene(view);
     }
