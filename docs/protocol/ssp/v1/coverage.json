@@ -900,6 +900,12 @@
       "tool": "plan.propose"
     },
     {
+      "id": "mix.refx.register",
+      "source": "command",
+      "excluded": "engine_only",
+      "why": "Carrier of analyze.reference_fx's numbers; that tool registers the style through it."
+    },
+    {
       "id": "mix.stems",
       "source": "command",
       "tool": "mix.stems"

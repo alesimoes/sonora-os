@@ -515,7 +515,8 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     mix_assist_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                     std::string(kCapabilityMixAssist)) != cfg_.capabilities.end();
     if (mix_assist_enabled_) {
-        for (const char* id : {kCommandProposeMixPlan, kCommandMixFeatures, kCommandApplyMixPlan}) {
+        for (const char* id : {kCommandProposeMixPlan, kCommandMixFeatures, kCommandApplyMixPlan,
+                               kCommandRegisterRefStyle}) {
             hello_.implemented_commands.push_back(id);
         }
     }
@@ -1652,7 +1653,7 @@ void FakeEngine::handle(const std::string& bytes) {
         }
         if (mix_assist_enabled_ &&
             (r.command == kCommandProposeMixPlan || r.command == kCommandMixFeatures ||
-             r.command == kCommandApplyMixPlan)) {
+             r.command == kCommandApplyMixPlan || r.command == kCommandRegisterRefStyle)) {
             std::string text;
             const bool ok = mix_assist_command(r, text);
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));

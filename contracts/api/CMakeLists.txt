@@ -16,6 +16,7 @@ add_library(sonora_api STATIC
   src/missing_media_wire.cpp
   src/autosave_restore_wire.cpp
   src/mix_assist_wire.cpp
+  src/refx_style_wire.cpp
   src/agent_control_wire.cpp
   src/agent_policy.cpp
   src/agent_command_wire.cpp
@@ -186,6 +187,11 @@ add_test(NAME api_autosave_restore COMMAND test_api_autosave_restore)
 add_executable(test_api_mix_assist tests/test_mix_assist_wire.cpp)
 target_link_libraries(test_api_mix_assist PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_mix_assist COMMAND test_api_mix_assist)
+
+# mix.refx.register, a reference style's numbers (ADR-0349, protocol 116).
+add_executable(test_api_refx_style tests/test_refx_style_wire.cpp)
+target_link_libraries(test_api_refx_style PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_refx_style COMMAND test_api_refx_style)
 
 # The banded panel layout hint on the wire, and the fake banded plug-in
 # (ADR-0308, protocol 107).

@@ -537,6 +537,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"mix.features", CommandTarget::None, "Describe the session's mix as measurements"},
         {"mix.plan.apply", CommandTarget::None, "Apply a mix plan's checked steps as one undo",
          true},
+        // Protocol 116 (ADR-0349, api/refx_style.h): a reference style's
+        // numbers, so mix.plan.propose may name it as refx:<tag>.
+        {"mix.refx.register", CommandTarget::None,
+         "Register a reference style measured from a reference mix", true},
         // --- the mix agent's session (ADR-0337, protocol 110,
         // api/agent_control.h). Only an engine announcing agent.control
         // runs them, for a client holding the per-launch token. ---
