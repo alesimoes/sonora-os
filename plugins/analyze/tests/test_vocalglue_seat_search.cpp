@@ -62,8 +62,9 @@ Buf bed_for_level(const Buf& vocal, const Buf& bed, double lu) { return scaled(b
 int budget(int quick_n, int full_n) { return quick() ? quick_n : full_n; }
 
 bool search(vg::CmaSeatSearcher& s, const Buf& vocal, const Buf& bed, int b, SeatSearchResult& out, Prog& prog,
-            std::string name) {
+            std::string name, std::uint64_t rng_seed = 0) {
     SeatSearchRequest req;
+    if (rng_seed) req.rng_seed = rng_seed;
     req.vocal = mono(vocal);
     req.bed = mono(bed);
     req.budget = b;
@@ -167,26 +168,29 @@ void case_tonal() {
     check(p[vg::kDimPresGain] > 2.0, "the presence bell lifts what the dip took");
 }
 
-void case_masking() {
+void masking_case(std::uint64_t voice_seed, std::uint64_t bed_seed, double& after_loss) {
     // The bed's top end is set so that the vocal, once its dip is undone, masks within 4 dB.
-    const Buf clean = voice(base_voice(57));
+    const Buf clean = voice(base_voice(voice_seed));
     vg::SeatMeter m;
     std::string err;
     check(m.prepare(kRate, clean, vg::builtin_seat_target(), err), "prepare: " + err);
-    double lo = 200.0, hi = 3000.0, fc = 800.0;
+    // Down to 40 Hz: at 200 Hz the clean vocal still masked 3.9 dB, so the case sat on the
+    // reach of the presence bell (+6 dB) and passed by a hair (measured).
+    double lo = 40.0, hi = 3000.0, fc = 800.0;
     for (int i = 0; i < 12; ++i) {
         fc = std::sqrt(lo * hi);
-        const Buf bed = bed_for_level(clean, music_bed(samples(), 58, fc), 2.0);
+        const Buf bed = bed_for_level(clean, music_bed(samples(), bed_seed, fc), 2.0);
         vg::SeatSignals sg;
         sg.vocal = &clean;
         sg.bed = &bed;
         VocalSeatFeatures f;
         check(m.measure(sg, f, err), "measure: " + err);
-        (f.masking_loss_db.value > 3.0 ? hi : lo) = fc;  // a darker bed masks less
+        (f.masking_loss_db.value > 3.5 ? hi : lo) = fc;  // a darker bed masks less
     }
-    std::printf("seat search 'masking': bed low-pass at %.0f Hz puts the clean vocal near 3 dB of masking\n", fc);
-    const Buf vocal = dipped(57, -6.0);
-    const Buf bed = bed_for_level(vocal, music_bed(samples(), 58, fc), 2.0);
+    std::printf("seat search 'masking': bed low-pass at %.0f Hz puts the clean vocal near 3.5 dB of masking\n", fc);
+    // -10 dB: a dip of -6 added only 0.4 dB of masking (measured), so the clean vocal sits at 3.5 and the dip takes it over 4.
+    const Buf vocal = dipped(voice_seed, -10.0);
+    const Buf bed = bed_for_level(vocal, music_bed(samples(), bed_seed, fc), 2.0);
     vg::CmaSeatSearcher s;
     SeatSearchResult r;
     Prog prog;
@@ -195,6 +199,26 @@ void case_masking() {
     check(r.before.masking_loss_db.valid && r.before.masking_loss_db.value > 4.0, "the dip starts over the 4 dB ceiling: " + std::to_string(r.before.masking_loss_db.value));
     check(r.after.masking_loss_db.valid && r.after.masking_loss_db.value < r.before.masking_loss_db.value, "the search lowered the masking");
     check(r.after.masking_loss_db.valid && r.after.masking_loss_db.value <= 4.0, "after: masking loss within 4 dB: " + std::to_string(r.after.masking_loss_db.value));
+    if (r.after.masking_loss_db.valid) after_loss = r.after.masking_loss_db.value;
+}
+
+void case_masking() {
+    double loss = 0.0;
+    masking_case(57, 58, loss);
+}
+
+// The same case on other voices and beds (new noise seeds): CMA-ES is chaotic
+// and a pass by a hair on one trajectory is not a pass. The bar stays 4 dB for
+// each, and the worst is printed.
+void case_masking_seeds() {
+    double worst = 0.0;
+    const std::uint64_t seeds[][2] = {{61, 62}, {63, 64}};
+    for (const auto& sd : seeds) {
+        double loss = 0.0;
+        masking_case(sd[0], sd[1], loss);
+        worst = std::max(worst, loss);
+    }
+    std::printf("seat search 'masking_seeds': worst masking loss over 2 other voice/bed pairs %.2f dB (limit 4)\n", worst);
 }
 
 void case_cuts() {
@@ -322,7 +346,7 @@ int main(int argc, char** argv) {
         void (*fn)();
     };
     const Case cases[] = {{"level", case_level},       {"sibilance", case_sibilance}, {"tonal", case_tonal},
-                          {"masking", case_masking},   {"cuts", case_cuts},           {"ducking", case_ducking},
+                          {"masking", case_masking}, {"masking_seeds", case_masking_seeds},   {"cuts", case_cuts},           {"ducking", case_ducking},
                           {"honest", case_honest},     {"determinism", case_determinism}, {"cancel", case_cancel}};
     bool ran = false;
     for (const Case& c : cases)
