@@ -138,4 +138,10 @@ public:
 // and returns the number that failed.
 int run(Rig& rig);
 
+// about.get (ADR-0343): Ok with an about.info the decoder takes, whose
+// protocol is Hello's, and Failed with an argument. Skipped, and says so,
+// when Hello does not announce kCapabilityAbout. Part of run(); also
+// callable alone, for a rig whose engines opt in.
+int check_about(Rig& rig);
+
 }  // namespace sonora::api::conformance

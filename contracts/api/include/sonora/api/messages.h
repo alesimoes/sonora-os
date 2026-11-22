@@ -390,7 +390,12 @@ namespace sonora::api {
 //   refuses by range. A peer of 110 is refused at Hello, so it is never
 //   sent agent.command or profile full. No message layout, state layout,
 //   session or window format change.
-constexpr uint32_t kProtocolVersion = 111;
+// 112 (ADR-0343, the About window; reserved by the coordinator): command
+//   about.get beside the capability "about", whose Ok reply's message is
+//   encode_about_info() (api/about.h): version, build id, commit date,
+//   channel, protocol, licence. No message layout, state layout, session or
+//   window format change. A peer of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 112;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

@@ -108,6 +108,10 @@ enable_testing()
 add_subdirectory(common/base)
 # Strict JSON for the session file and the key maps (ADR-0009 §5), layer 0.
 add_subdirectory(common/json)
+# The version, build id and channel (ADR-0343), and the update check's
+# interfaces and fakes (ADR-0344); neutral, standard C++ only.
+add_subdirectory(common/version)
+add_subdirectory(common/update)
 if(SONORA_PLATFORM STREQUAL "linux" OR SONORA_PORTABLE_UI)
 add_subdirectory(common/midi)
 # The session document (ADR-0009), layer 1 beside common/audiofile. It links
@@ -231,6 +235,8 @@ endif()
 if(NOT SONORA_PLATFORM STREQUAL "linux" OR SONORA_PLUGINS_ONLY)
   sonora_label_module_tests(common/base base)
   sonora_label_module_tests(common/json json)
+  sonora_label_module_tests(common/version version)
+  sonora_label_module_tests(common/update update)
   sonora_label_module_tests(common/platform platform)
   sonora_label_module_tests(common/dsp dsp)
   sonora_label_module_tests(plugins/native native)
@@ -319,6 +325,8 @@ endif()
 # are labelled here too; the early return above covers the neutral build.
 sonora_label_module_tests(common/base base)
 sonora_label_module_tests(common/json json)
+sonora_label_module_tests(common/version version)
+sonora_label_module_tests(common/update update)
 sonora_label_module_tests(common/platform platform)
 sonora_label_module_tests(common/dsp dsp)
 sonora_label_module_tests(plugins/native native)
