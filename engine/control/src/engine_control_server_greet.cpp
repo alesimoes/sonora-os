@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <string>
 
+#include "sonora/api/about.h"
 #include "sonora/api/audio_device.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
