@@ -4,7 +4,7 @@
 # C++17, common/json, common/base, and common/platform for the syncs.
 add_library(sonora_presets STATIC
     src/preset_enums.cpp src/preset_read.cpp src/preset_write.cpp
-    src/preset_validate.cpp src/preset_library.cpp)
+    src/preset_validate.cpp src/preset_library.cpp src/factory_guitar.cpp)
 target_include_directories(sonora_presets PUBLIC include)
 target_link_libraries(sonora_presets PUBLIC sonora_json PRIVATE sonora_sha256)
 
@@ -26,3 +26,11 @@ add_test(NAME presets_library COMMAND presets_library_test)
 add_executable(presets_disk_test tests/test_presets_disk.cpp)
 target_link_libraries(presets_disk_test PRIVATE sonora_presets_disk)
 add_test(NAME presets_disk COMMAND presets_disk_test)
+
+add_executable(presets_factory_test tests/test_presets_factory.cpp tests/presets_fixture.cpp)
+target_link_libraries(presets_factory_test PRIVATE sonora_presets)
+add_test(NAME presets_factory COMMAND presets_factory_test)
+
+# Writes share/sonora/presets/<family>/*.preset.json (install step, ADR-0330 §4).
+add_executable(sonora_make_factory_presets app/make_factory_presets.cpp)
+target_link_libraries(sonora_make_factory_presets PRIVATE sonora_presets)
