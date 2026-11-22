@@ -448,8 +448,8 @@ Rectangle {
                 Text {
                     objectName: "statusText"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing * 5 - restoredStrip.width - savedStamp.width - noticeBadge.width
-                           - focusButton.width - keysButton.width
+                    width: parent.width - parent.spacing * 6 - restoredStrip.width - savedStamp.width - noticeBadge.width
+                           - focusButton.width - versionButton.width - keysButton.width
                     elide: Text.ElideRight
                     text: root.shell.statusText.length > 0 ? root.shell.statusText
                           : (root.shell.notices.length > 0 ? "! " + root.shell.notices[0] : " ")
