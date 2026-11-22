@@ -127,6 +127,13 @@ public:
     // a loop range back, or the
     // timeout passes. For headless runs and tests.
     bool settle(double seconds);
+    // For a render that paces itself and must never play a block twice
+    // (the offline bounce with inserts, ADR-0305: a replayed block would
+    // reach the plug-ins twice): asks the reader for the window at the
+    // playhead as it is now, and says once that window is resident. The
+    // render does not move the playhead meanwhile.
+    uint64_t request_window() { return serve(); }
+    bool window_resident(uint64_t generation) const;
 
     bool pending() const { return pending_ != nullptr; }
     // A plan that moves tracks between engine tracks is waiting to play

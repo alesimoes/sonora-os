@@ -102,6 +102,10 @@ void PlaybackController::folder_renamed(const std::string& from, const std::stri
     session_.reader().folder_renamed(from, to);
 }
 
+bool PlaybackController::window_resident(uint64_t generation) const {
+    return session_.reader().playing_resident() >= generation;
+}
+
 uint64_t PlaybackController::serve() {
     return session_.reader().serve(session_.plans().current(), pending_,
                                    static_cast<int64_t>(locate_target_), locate_serial_);
