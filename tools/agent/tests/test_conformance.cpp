@@ -159,6 +159,15 @@ int test_degrades_to_careful(mcp::Framing f) {
     return 0;
 }
 
+// The operator's approve, which the agent has no tool for.
+bool approve(Rig& rig) {
+    std::string text;
+    return rig.fake.operator_command(
+               api::agent_request(api::kCommandAgentApprove, api::encode_agent_session(rig.fake.session())),
+               text) &&
+           rig.fake.state() == api::AgentState::Running;
+}
+
 int test_full_runs_commands(mcp::Framing f) {
     Rig rig(f, true);
     const Value begun = rig.call("agent.begin", R"({"intent":"play it","job":"mix"})");
@@ -168,7 +177,12 @@ int test_full_runs_commands(mcp::Framing f) {
     CHECK(rig.fake.ran().size() == 1 && rig.fake.ran()[0].command == "transport.play");
     CHECK(rig.fake.ran()[0].reason == "listen");
     // A composite tool runs its own catalogue id, from the contract's table.
-    CHECK(ok(rig.call("mix.bounce", R"({"reason":"print"})")));
+    // mix.bounce is destructive, so Auto holds it for the operator
+    // (ADR-0341 C3); the approve runs that same catalogue id once.
+    const Value bounce = rig.call("mix.bounce", R"({"reason":"print"})");
+    CHECK(!ok(bounce) && word(bounce) == api::kAgentDestructive);
+    CHECK(rig.fake.state() == api::AgentState::AwaitingReview && rig.fake.ran().size() == 1);
+    CHECK(approve(rig));
     CHECK(rig.fake.ran().size() == 2 && rig.fake.ran()[1].command == "mix.bounce");
 
     const Value m = rig.call("measure.render", R"({"scope":"master"})");
@@ -211,6 +225,10 @@ int test_review_mode(mcp::Framing f) {
     CHECK(ok(rig.call("agent.begin", R"({"intent":"x","mode":"review","job":"general"})")));
     const Value bounce = rig.call("mix.bounce", R"({"reason":"print"})");
     CHECK(!ok(bounce) && word(bounce) == api::kAgentDestructive);
+    // ADR-0341 C3: the held command blocks the job until the operator rules.
+    CHECK(rig.fake.state() == api::AgentState::AwaitingReview);
+    CHECK(!ok(rig.call("agent.commit", R"({"summary":"s"})")));
+    CHECK(approve(rig));
     const Value c = rig.call("agent.commit", R"({"summary":"s"})");
     CHECK(ok(c) && c.find("data")->find("review")->as_bool());
     CHECK(rig.fake.state() == api::AgentState::AwaitingReview);

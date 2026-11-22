@@ -169,7 +169,16 @@ int test_auto_runs_and_review_holds() {
     {
         Rig rig;
         CHECK(ok(rig.call("agent.begin", R"({"intent":"deliver","job":"general"})")));
-        CHECK(ok(rig.call("bounce.mix", R"({"file":"wav","name":"Mix","reason":"print"})")));
+        // bounce.mix is destructive: Auto holds it for the operator
+        // (ADR-0341 C3) and the approve runs it with its argument.
+        const Value held = rig.call("bounce.mix", R"({"file":"wav","name":"Mix","reason":"print"})");
+        CHECK(!ok(held) && word(held) == api::kAgentDestructive);
+        CHECK(rig.fake.state() == api::AgentState::AwaitingReview && rig.fake.ran().empty());
+        std::string text;
+        CHECK(rig.fake.operator_command(
+            api::agent_request(api::kCommandAgentApprove, api::encode_agent_session(rig.fake.session())),
+            text));
+        CHECK(rig.fake.state() == api::AgentState::Running);
         CHECK(ok(rig.call("session.save", R"({"reason":"keep"})")));
         CHECK(rig.fake.ran().size() == 2);
         if (rig.fake.ran().size() == 2) {
@@ -182,10 +191,22 @@ int test_auto_runs_and_review_holds() {
         // Review: a destructive command never runs before the operator.
         Rig rig;
         CHECK(ok(rig.call("agent.begin", R"({"intent":"deliver","mode":"review","job":"general"})")));
+        // ADR-0341 C3: each is held in turn; the operator's reject drops it
+        // unrun, and nothing else runs while one waits.
+        std::string text;
+        const auto reject = [&rig, &text] {
+            return rig.fake.operator_command(
+                api::agent_request(api::kCommandAgentReject, api::encode_agent_session(rig.fake.session())),
+                text);
+        };
         const Value b = rig.call("bounce.mix", R"({"reason":"print"})");
         CHECK(!ok(b) && word(b) == api::kAgentDestructive);
+        const Value waiting = rig.call("session.save", R"({"reason":"keep"})");
+        CHECK(!ok(waiting) && word(waiting) == api::kAgentAwaitingReview);
+        CHECK(reject());
         const Value s = rig.call("session.save_as", R"({"file":"/s/Song/v2.sonora","reason":"v2"})");
         CHECK(!ok(s) && word(s) == api::kAgentDestructive);
+        CHECK(reject());
         CHECK(rig.fake.ran().empty());
         // A plain save is not destructive and runs.
         CHECK(ok(rig.call("session.save", R"({"reason":"keep"})")));
