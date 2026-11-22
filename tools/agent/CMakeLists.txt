@@ -10,11 +10,12 @@ add_library(sonora_agent_tools_core STATIC
     ssp/read_common.cpp ssp/read_strips.cpp ssp/read_views_session.cpp ssp/read_views_mix.cpp
     ssp/read_views_time.cpp ssp/read_provider.cpp
     ssp/write_transport.cpp
+    ssp/track_plan.cpp ssp/structure_plan.cpp ssp/write_track_provider.cpp
     policy/session_policy.cpp
     bridge/agent_session.cpp
     config/mcp_config.cpp)
 target_include_directories(sonora_agent_tools_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(sonora_agent_tools_core PUBLIC sonora_json sonora_api)
+target_link_libraries(sonora_agent_tools_core PUBLIC sonora_json sonora_api sonora_model)
 
 # The edit write tools (T3b): they build model operations, so they link the model.
 add_library(sonora_agent_tools_edit STATIC ssp/write_edit.cpp ssp/write_edit_ops.cpp
@@ -56,6 +57,12 @@ add_executable(agent_write_edit_test tests/test_write_edit.cpp)
 target_link_libraries(agent_write_edit_test PRIVATE sonora_agent_tools_edit sonora_api_fake)
 target_compile_definitions(agent_write_edit_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_write_edit COMMAND agent_write_edit_test)
+# Slice T3d: tracks, groups, VCA masters and folders as ops through agent.apply.
+add_executable(agent_write_track_test tests/test_write_track.cpp)
+target_link_libraries(agent_write_track_test PRIVATE sonora_agent_tools_core sonora_api_fake
+                      sonora_model)
+target_compile_definitions(agent_write_track_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_write_track COMMAND agent_write_track_test)
 
 # The control-socket client against a listener in the test: hello, version
 # gate, request and reply by sequence.

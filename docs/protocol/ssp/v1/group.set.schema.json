@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/group.set.schema.json",
   "title": "group.set",
-  "description": "Create or change a mix group.",
+  "description": "Create or change a mix or edit group of tracks. Give group (grp:N) to change one, leave it out to make a new one.",
   "x-ssp-kind": "write",
   "annotations": {
     "readOnlyHint": false,
@@ -35,6 +35,31 @@
         "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
       },
       "maxItems": 256
+    },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "volume",
+          "mute",
+          "solo",
+          "arm",
+          "selection",
+          "edit"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 6,
+      "description": "What the group's tracks share."
+    },
+    "relative": {
+      "type": "boolean",
+      "description": "Volume moves by the same dB rather than to one value."
+    },
+    "active": {
+      "type": "boolean",
+      "description": "False suspends the group: it stays and links nothing."
     },
     "reason": {
       "type": "string",
