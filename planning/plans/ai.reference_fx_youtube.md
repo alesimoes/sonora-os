@@ -94,7 +94,7 @@ leitura de progresso do stdout. Linha de comando FIXA, montada como vetor de arg
 shell, nunca concatenação):
 
     <exe> --no-playlist -f bestaudio -x --audio-format wav
-          --no-config --ignore-config --no-write-thumbnail --no-write-subs -o <dir>/ref.%(ext)s
+          --ignore-config --no-write-thumbnail --no-write-subs -o <dir>/ref.%(ext)s
           --progress --newline -- <url-normalizada>
 
 Nota: as flags exatas dependem da versão (desconhecido U1); o plano fixa a INTENÇÃO e o contrato
