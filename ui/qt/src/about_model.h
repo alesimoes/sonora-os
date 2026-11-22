@@ -56,6 +56,9 @@ public:
     };
 
     explicit AboutModel(Link link, QObject* parent = nullptr);
+    // Without an engine link (QML creates it so the About item never
+    // disappears): the interface's own facts, the engine reading "unknown".
+    explicit AboutModel(QObject* parent = nullptr) : AboutModel(Link{}, parent) {}
 
     bool open() const { return open_; }
     // Opening asks the engine again: a restarted engine may be another build.
