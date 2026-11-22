@@ -98,7 +98,8 @@ void style_request_round_trips() {
           style.empty());
     for (const char* bad : {"which=space;style=", "which=space;style=Wide Hall",
                             "which=space;style=../x", "which=loud;style=wide_hall",
-                            "which=space;style=abcdefghijklmnopqrstuvwxyzabcdefg"}) {
+                            "which=space;style=abcdefghijklmnopqrstuvwxyzabcdefg",
+                            "which=gain;style=wide_hall"}) {
         why.clear();
         CHECK(!decode_mix_plan_request(bad, back, style, why) && !why.empty());
     }

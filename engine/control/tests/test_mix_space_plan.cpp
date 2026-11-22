@@ -195,6 +195,22 @@ int test_missing_roles() {
         CHECK(note_has(plan, "Keys Space", "no keys") && note_has(plan, "Drum Plate", "no snare"));
         CHECK(note_has(plan, "Drum Big Space", "no snare") && note_has(plan, "Vocal Double", "no backing"));
     }
+    {
+        // A low-end track among the guitars loses only its own send.
+        Rig r{"_space_bassgtr"};
+        CHECK(r.add("Gtr L", tone(330, 0.1)) != 0);
+        CHECK(r.add("Bass Gtr", tone(330, 0.1)) != 0);
+        MixAnalysis a;
+        std::string error;
+        CHECK(analyse_session(r.h.current(), r.dir.string(), AnalysisHooks{}, a, error));
+        AmbiencePlanner ap(a);
+        Plan plan;
+        CHECK(ap.propose(r.h.current(), plan, error));
+        const auto sends = sends_of(r.h.current(), plan);
+        CHECK(sends.count({"Gtr L", "Guitar Space"}) == 1);
+        CHECK(sends.count({"Bass Gtr", "Guitar Space"}) == 0);
+        CHECK(note_has(plan, "Guitar Space", "low_end_to_reverb"));
+    }
     Rig empty{"_space_empty"};
     const MixAnalysis a;   // no tracks, nothing measured
     std::string error;

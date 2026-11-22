@@ -157,6 +157,22 @@ void enforce(SpaceProposal& p, const SpaceLimits& lim, const SpaceStyleSource& s
         notes.push_back({first.bus_name.empty() ? first.track_name : first.bus_name,
                          std::string("refused (") + space_rule_name(first.rule) + "): " +
                              first.text});
+        // A per-send rule (a wet send, a low-end source) drops only that
+        // send, so one odd track does not take the return from the others.
+        if (!first.bus_name.empty() && !first.track_name.empty()) {
+            for (SpaceReturn& r : p.returns) {
+                if (r.bus_name != first.bus_name) continue;
+                const auto it = std::find_if(r.sends.begin(), r.sends.end(),
+                                             [&](const SpaceSend& x) {
+                                                 return x.track_name == first.track_name;
+                                             });
+                if (it != r.sends.end()) r.sends.erase(it);
+            }
+            p.returns.erase(std::remove_if(p.returns.begin(), p.returns.end(),
+                                           [](const SpaceReturn& r) { return r.sends.empty(); }),
+                            p.returns.end());
+            continue;
+        }
         if (!first.bus_name.empty()) {
             p.returns.erase(std::remove_if(p.returns.begin(), p.returns.end(),
                                            [&](const SpaceReturn& r) {

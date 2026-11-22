@@ -156,6 +156,12 @@ bool decode_mix_plan_request(const std::string& text, MixPlanScope& scope, std::
         why = "a space style other than an id of lower-case letters and '_'";
         return false;
     }
+    // Only the planners that build space read a style; elsewhere it would be
+    // silently ignored, so it is refused.
+    if (scope != MixPlanScope::Space && scope != MixPlanScope::All) {
+        why = "a space style only goes with which=space or which=all";
+        return false;
+    }
     style = id;
     return true;
 }
