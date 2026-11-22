@@ -108,6 +108,7 @@
 #include "sonora/plugin/host_control.h"
 #include "sonora/plugin/probe_record.h"
 #include "sonora/plugin/protocol.h"
+#include "sonora/plugin/set_file.h"
 #include "sonora/plugin/telemetry.h"
 #include "sonora/rt.h"
 #ifdef SONORA_HAVE_VST3
@@ -1584,6 +1585,36 @@ int serve(const Options& o) {
         pc::encode(pc::Reconfigured{r.request, gen, frames}, b);
         send(b);
     };
+    // SetFile (set_file.h): the load is a restore, so run() is parked
+    // around it as for Reconfigure, and the engine's reply bound
+    // (kReplyTimeoutMs) is the budget. Nothing changes on the processing
+    // thread itself: it waits on the pause it already honours.
+    auto set_file = [&](const pc::SetFile& f) {
+        pc::FileSet reply{f.request, f.instance, false, {}};
+        if (f.instance >= chain.size()) {
+            reply.text = "no instance " + std::to_string(f.instance);
+        } else {
+            const uint32_t parked = s.pause.parked.load(std::memory_order_acquire);
+            s.pause.request.store(true, std::memory_order_release);
+            const uint64_t end = monotonic_ns() + uint64_t(pc::kReplyTimeoutMs) * 1000000ull;
+            while (s.pause.parked.load(std::memory_order_acquire) == parked &&
+                   !finished.load(std::memory_order_acquire) && monotonic_ns() < end)
+                wait_for_change(s.pause.parked, parked, 50'000'000);
+            if (s.pause.parked.load(std::memory_order_acquire) == parked &&
+                !finished.load(std::memory_order_acquire)) {
+                reply.text = "the plug-in did not pause to take the file";
+            } else {
+                reply.ok = chain.set_file(f.instance, f.slot, f.path, end - kAnswerMarginNs, reply.text);
+            }
+            s.pause.request.store(false, std::memory_order_release);
+        }
+        if (reply.ok) reply.text.clear();
+        else if (reply.text.empty()) reply.text = "the plug-in did not take the file";
+        reply.text = reply.text.substr(0, pc::kMaxTextBytes);
+        std::string b;
+        pc::encode(reply, b);
+        send(b);
+    };
     auto handle = [&](const std::string& m) {
         pc::Type t;
         std::string why;
@@ -1668,6 +1699,12 @@ int serve(const Options& o) {
             pc::Reconfigure r;
             if (!pc::decode(m, r, why)) break;
             reconfigure(r);
+            return;
+        }
+        case pc::Type::SetFile: {
+            pc::SetFile f;
+            if (!pc::decode(m, f, why)) break;
+            set_file(f);
             return;
         }
         case pc::Type::Shutdown: {

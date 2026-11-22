@@ -39,6 +39,7 @@
 #include "sonora/platform/ipc.h"
 #include "sonora/platform/wake.h"
 #include "sonora/plugin/host_control.h"
+#include "sonora/plugin/set_file.h"
 #include "sonora/plugin/protocol.h"
 #include "sonora/sha256.h"
 #ifdef SONORA_DRIVER_HAVE_X11
@@ -3110,6 +3111,70 @@ int scenario_state_files(const Args& a) {
     return 0;
 }
 
+// ADR-0345: SetFile loads a file into the files plugin's slot ("file", the
+// property urn:sonora:test#file) with run() parked; the next GetState copies
+// it into the session; a file that cannot be read is refused and the slot
+// keeps what it had.
+int scenario_set_file(const Args& a) {
+    namespace fs = std::filesystem;
+    Args ca = a;
+    ca.control = true;
+    const std::string kFiles = "urn:sonora:test#files";
+    Clock clock;
+    if (!clock.create(wake_of(a))) return 1;
+    const fs::path base = fs::temp_directory_path() / ("sonora-set-file-" + std::to_string(getpid()));
+    const fs::path scratch = base / "scratch", sess = base / "Session", chosen = base / "chosen.bin";
+    std::error_code ec;
+    fs::remove_all(base, ec);
+    for (const fs::path& d : {scratch, sess}) fs::create_directories(d, ec);
+    std::string pattern;
+    for (uint32_t i = 0; i < 40000; ++i) pattern.push_back(char((i * 7u + 3u) & 0xFFu));
+    if (std::FILE* fp = std::fopen(chosen.c_str(), "wb")) {
+        std::fwrite(pattern.data(), 1, pattern.size(), fp);
+        std::fclose(fp);
+    }
+    std::printf("set_file: %s in %s\n", kFiles.c_str(), base.c_str());
+    Host::StartOptions o;
+    o.load = [&](pc::Load& l) {
+        l.session_dir = sess.string();
+        l.instances[0].scratch_dir = scratch.string();
+    };
+    Host h;
+    if (int r = start_ready(h, ca, clock, {kFiles}, o)) return r;
+    play(h, clock, a.channels, 20);
+
+    pc::FileSet set;
+    h.queue(pc::SetFile{1, 0, "file", chosen.string()});
+    check(h.expect_message(pc::Type::FileSet, set, pc::kReplyTimeoutMs) && set.request == 1 && set.ok,
+          "SetFile of a readable file: FileSet ok");
+    if (!set.ok) std::printf("  refused: %s\n", set.text.c_str());
+    play(h, clock, a.channels, 20, 20);
+    pc::State st;
+    h.queue(pc::GetState{2, 0, sess.string(), 0});
+    check(h.expect_message(pc::Type::State, st, pc::kStateReplyTimeoutMs) && st.status == pc::StateStatus::Ok,
+          "then GetState into the session: Ok");
+    const std::string sha = sonora::sha256_hex(pattern);
+    check(st.files.size() == 1 && st.files[0].path == pc::plugin_file_path(sha, "chosen.bin"),
+          "the state names the chosen file, copied into Plugin Files by its hash");
+    check(turtle_int(lv2_section(st.bytes), "test#verified") == int64_t(pattern.size()),
+          "restore() read the chosen file's bytes");
+
+    pc::FileSet bad;
+    h.queue(pc::SetFile{3, 0, "file", (base / "missing.bin").string()});
+    check(h.expect_message(pc::Type::FileSet, bad, pc::kReplyTimeoutMs) && bad.request == 3 && !bad.ok &&
+              bad.text.find("cannot read") != std::string::npos,
+          "SetFile of a missing file: refused with the reason");
+    pc::State after;
+    h.queue(pc::GetState{4, 0, sess.string(), 0});
+    check(h.expect_message(pc::Type::State, after, pc::kStateReplyTimeoutMs) && after.files.size() == 1 &&
+              after.files[0].sha256 == sha,
+          "and the slot keeps the file it held");
+    play(h, clock, a.channels, 20, 40);
+    h.stop();
+    fs::remove_all(base, ec);
+    return 0;
+}
+
 // A state restored through the worker (LV2 worker 1.2): the test plugin's
 // restore() schedules the gain its saved instance had applied, from the
 // schedule feature restore() is handed, and the new host's first blocks
@@ -3767,6 +3832,7 @@ int main(int argc, char** argv) {
     else if (a.scenario == "control_incompatible") r = scenario_control_incompatible(a);
     else if (a.scenario == "state") r = scenario_state(a);
     else if (a.scenario == "state_files") r = scenario_state_files(a);
+    else if (a.scenario == "set_file") r = scenario_set_file(a);
     else if (a.scenario == "gesture") r = scenario_gesture(a);
     else if (a.scenario == "reconfigure") r = scenario_reconfigure(a);
     else if (a.scenario == "editor") r = scenario_editor(a);
