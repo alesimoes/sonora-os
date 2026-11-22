@@ -322,6 +322,10 @@ int a_repeated_engine_notice_is_held_once() {
     r.shell.dismissNotice(0);
     r.shell.addNotice(QStringLiteral("Autosaved, but the backup folder is nearly full"));
     CHECK(r.shell.notices().size() == 2);
+    // Any other event is kept each time: a second refusal did happen.
+    r.shell.addNotice(QStringLiteral("Sample edit refused: x"));
+    r.shell.addNotice(QStringLiteral("Sample edit refused: x"));
+    CHECK(r.shell.notices().size() == 4);
     return 0;
 }
 
