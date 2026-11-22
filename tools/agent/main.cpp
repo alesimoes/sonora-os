@@ -40,6 +40,7 @@
 #include "ssp/write_edit_staged.h"
 #include "ssp/write_auto.h"
 #include "ssp/write_session.h"
+#include "ssp/write_track_provider.h"
 
 namespace {
 
@@ -142,8 +143,9 @@ int main(int argc, char** argv) {
     ssp::EditWriteProvider edit_tools(catalog, session, staged_ids);
     ssp::WriteAutoProvider auto_tools(catalog, session);
     ssp::SessionWriteProvider write_session_tools(catalog, session);
+    ssp::WriteTrackProvider track_tools(catalog, session);
     ssp::Registry registry({&about, &session_tools, &command_tools, &read_tools, &transport_tools,
-                            &edit_tools, &auto_tools, &write_session_tools},
+                            &edit_tools, &auto_tools, &write_session_tools, &track_tools},
                            gate);
     if (!registry.valid(why)) {
         std::cerr << "sonora-agent-tools: " << why << '\n';
