@@ -63,6 +63,9 @@ public:
     const AgentUsage& usage() const { return usage_; }
     std::size_t staged_count() const { return members_.size(); }
     AgentProfile profile() const { return profile_; }
+    // The current (or last) job's session id, as agent.begin answered it,
+    // for an operator's approve in a test that drives the agent by MCP.
+    std::string session() const { return "agent:" + std::to_string(number_); }
     // Every agent.command that ran, in order.
     const std::vector<AgentCommand>& ran() const { return ran_; }
 
@@ -93,6 +96,9 @@ private:
     bool held_ = false;
     bool measured_ = false;
     bool awaiting_review_ = false;
+    // The job staged a kAgentDestructiveOps member: its commit waits for
+    // the operator in Auto too (ADR-0347).
+    bool destructive_staged_ = false;
     // A destructive agent.command held for the operator (one at a time).
     bool command_held_ = false;
     AgentCommand held_command_;

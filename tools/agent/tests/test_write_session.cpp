@@ -195,7 +195,7 @@ int test_auto_runs_and_review_holds() {
 }
 
 // Until the contract maps and classifies them, the tools that would drop
-// unsaved work or import refuse without reaching the engine.
+// unsaved work refuse without reaching the engine.
 int test_unclassified_commands_stay_closed() {
     Rig rig;
     CHECK(ok(rig.call("agent.begin", R"({"intent":"x","job":"general"})")));
@@ -203,11 +203,23 @@ int test_unclassified_commands_stay_closed() {
     CHECK(!ok(o) && word(o) == api::kAgentPolicy);
     const Value d = rig.call("session.discard_autosave", R"({"reason":"revert"})");
     CHECK(!ok(d) && word(d) == api::kAgentPolicy);
-    if (!api::agent_command_mapped("session.import", "session.import_audio")) {
-        const Value i = rig.call("session.import", R"({"file":"/a/loop.wav","reason":"add"})");
-        CHECK(!ok(i) && word(i) == api::kAgentPolicy);
-    }
     CHECK(rig.fake.ran().empty());
+    return 0;
+}
+
+// ADR-0347: session.import is mapped and destructive, so the import waits
+// for the operator in every mode and never runs on the agent's word.
+int test_import_is_held_for_the_operator() {
+    CHECK(api::agent_command_mapped("session.import", "session.import_audio"));
+    CHECK(api::agent_command_destructive("session.import_audio"));
+    for (const char* mode : {"auto", "review"}) {
+        Rig rig;
+        CHECK(ok(rig.call("agent.begin", std::string(R"({"intent":"x","mode":")") + mode +
+                                             R"(","job":"general"})")));
+        const Value i = rig.call("session.import", R"({"file":"/a/loop.wav","reason":"add"})");
+        CHECK(!ok(i) && word(i) == api::kAgentDestructive);
+        CHECK(rig.fake.ran().empty() && rig.fake.state() == api::AgentState::AwaitingReview);
+    }
     return 0;
 }
 
@@ -236,6 +248,7 @@ int main() {
     failed += test_arguments();
     failed += test_auto_runs_and_review_holds();
     failed += test_unclassified_commands_stay_closed();
+    failed += test_import_is_held_for_the_operator();
     failed += test_staged_edits();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);

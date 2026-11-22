@@ -168,6 +168,7 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     usage_ = {};
     measured_ = false;
     held_ = false;
+    destructive_staged_ = false;
     AgentBeginReply reply;
     reply.session = "agent:" + std::to_string(number_);
     reply.base_revision = base_.revision;
@@ -188,6 +189,10 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
     AgentCommand c;
     if (!decode_agent_command(arg, c, text) || !session_matches(c.session, text)) return false;
     if (!check_agent_budget(budget(), usage_, 0, false, text)) {
+        audit(AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    if (!check_agent_command_target(c.command, c.target, text)) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
@@ -319,6 +324,7 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
     std::vector<model::Member> added;
     std::vector<std::string> lines;
     std::set<model::Id> made;
+    bool destructive = false;
     for (const std::string& bytes : a.members) {
         model::Operation op;
         std::string why;
@@ -333,11 +339,13 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
             return false;
         }
         work = std::move(next);
+        if (agent_op_destructive(model::operation_name(op))) destructive = true;
         if (const model::Id id = created(op)) made.insert(id);
         lines.push_back(model::display_name(op));
         added.push_back(std::move(m));
     }
     staged_ = std::move(work);
+    destructive_staged_ = destructive_staged_ || destructive;
     created_.insert(made.begin(), made.end());
     usage_.ops += static_cast<uint32_t>(added.size());
     for (auto& m : added) members_.push_back(std::move(m));
@@ -363,7 +371,7 @@ bool FakeAgentSession::commit(const std::string& arg, std::string& text) {
     }
     if (!check_agent_commit(job_, measured_, text)) return false;
     summary_ = c.summary;
-    if (mode_ == AgentMode::Review) {
+    if (mode_ == AgentMode::Review || destructive_staged_) {
         awaiting_review_ = true;
         set_state(AgentState::AwaitingReview, summary_);
         AgentCommitReply reply;
@@ -451,6 +459,7 @@ void FakeAgentSession::set_state(AgentState s, const std::string& text) {
 void FakeAgentSession::close() {
     open_ = false;
     awaiting_review_ = false;
+    destructive_staged_ = false;
     command_held_ = false;
     held_command_ = {};
     members_.clear();

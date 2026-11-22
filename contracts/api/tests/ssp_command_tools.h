@@ -285,7 +285,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "track.height", "track.hide", "track.show_all", "window.tracks_list", "window.groups_list",
     "window.latency", "window.loops", "window.step_sequencer", "window.bounce",
     "window.preferences", "window.configurations", "window.config_store",
-    "window.config_recall", "app.save", "session.import_audio", "app.quit",
+    "window.config_recall", "app.save", "app.quit",
 };
 
 struct GeneratedFile {

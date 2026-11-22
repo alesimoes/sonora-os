@@ -30,6 +30,7 @@
 //                            Review job (the document is untouched), or only
 //                            the held destructive command (the job runs on).
 //   Command "agent.command"  (protocol 111, ADR-0341) encode_agent_command():
+//                            `target` (114, ADR-0347) for a Track id;
 //                            one catalogue command that is not a document
 //                            edit (transport, record, locate, bounce, save,
 //                            import). Ok: encode_agent_command_reply(). Runs
@@ -241,9 +242,13 @@ struct AgentCommand {
     std::string command;
     std::string argument;
     std::string reason;   // the agent's one line, audited
+    // ADR-0347 (protocol 114): the track index a CommandTarget::Track id
+    // acts on (track.arm), as CommandRequest::target; -1, the default and
+    // not written, for any other id. check_agent_command_target() pairs it.
+    int32_t target = -1;
     bool operator==(const AgentCommand& o) const {
         return session == o.session && tool == o.tool && command == o.command &&
-               argument == o.argument && reason == o.reason;
+               argument == o.argument && reason == o.reason && target == o.target;
     }
 };
 
