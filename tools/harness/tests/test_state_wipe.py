@@ -169,7 +169,7 @@ class StateWipe(unittest.TestCase):
                 raise PermissionError("held by a reader")
             return real(a, b)
         with mock.patch("os.replace", flaky), \
-                mock.patch("harness.store.time.sleep"):
+                mock.patch("harness.atomic_replace.time.sleep"):
             self.assertEqual(rt.restore(), [STATE])
         self.assertEqual(read(self.daemon, STATE), DOC)
         self.assertEqual(fails[0], 0)

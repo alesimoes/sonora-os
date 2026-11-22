@@ -18,7 +18,7 @@ import shutil
 import tempfile
 import time
 
-from . import runtime_files, store
+from . import atomic_replace, runtime_files
 
 ASIDE = os.path.join(".harness", "selfupdate-aside")
 KEEP_ASIDE = 3
@@ -41,7 +41,7 @@ def _write_atomic(path, data):
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        store.replace_retry(tmp, path)
+        atomic_replace.replace_retry(tmp, path)
     except BaseException:
         try:
             os.unlink(tmp)

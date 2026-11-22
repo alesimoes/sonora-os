@@ -29,7 +29,7 @@ import tempfile
 import threading
 import time
 
-from . import feature_stamps, store_guard
+from . import atomic_replace, feature_stamps, store_guard
 
 # state -> states it may move to. "blocked" and "closed" (PR closed without
 # merge) are reachable from everywhere; merged and closed are terminal.
@@ -125,18 +125,6 @@ def _fsync_dir(d):
         os.close(fd)
 
 
-def replace_retry(tmp, path):
-    """os.replace that rides out a Windows reader holding the target."""
-    for i in range(5):
-        try:
-            os.replace(tmp, path)
-            return
-        except PermissionError:
-            if i == 4:
-                raise
-            time.sleep(0.05 * (i + 1))
-
-
 def write_json_atomic(path, doc):
     d = os.path.dirname(os.path.abspath(path))
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".state-", suffix=".tmp")
@@ -145,7 +133,7 @@ def write_json_atomic(path, doc):
             json.dump(doc, f, indent=1)
             f.flush()
             os.fsync(f.fileno())
-        replace_retry(tmp, path)
+        atomic_replace.replace_retry(tmp, path)
         _fsync_dir(d)
     except BaseException:
         try:
