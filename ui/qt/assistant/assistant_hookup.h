@@ -14,6 +14,8 @@
 #include "assistant_runner.h"
 #include "features_source.h"
 #include "mix_assistant_model.h"
+#include "refx_panel_model.h"
+#include "refx_source.h"
 #include "assistant_page.h"
 #include "sonora/assistant/claude_cli_engine.h"
 #include "sonora/assistant/claude_engine.h"
@@ -37,6 +39,9 @@ struct AssistantDeps {
     // The operator's own Claude Code (ADR-0332). Null: no status row, and the
     // Mix Assistant does not consult one (a test that never probes).
     std::unique_ptr<assistant::ClaudeEngine> claude;
+    // The reference analysis; null: the panel says it is not installed. The
+    // engine slice binds the real one (see refx_source.h).
+    std::unique_ptr<RefxSource> refx;
 };
 
 // QSettings, the key file and the one network transport of this build.
@@ -57,6 +62,7 @@ public:
     ClaudeStatusModel* claudeStatus() { return claude_status_.get(); }
     MixAssistantModel& window() { return window_; }
     AssistantSettingsModel& page() { return page_; }
+    RefxPanelModel& refx() { return refx_; }
 
 private:
     ControlAdapter& engine_;
@@ -72,6 +78,7 @@ private:
     FeaturesSource features_;
     MixAssistantModel window_;
     AssistantSettingsModel page_;
+    RefxPanelModel refx_;
 };
 
 }  // namespace sonora::ui

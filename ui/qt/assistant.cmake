@@ -11,7 +11,7 @@ if(NOT TARGET sonora_assistant_core)
 endif()
 
 set(SONORA_UI_ASSISTANT_QML
-  qml/MixAssistantWindow.qml qml/AssistantStepCard.qml qml/AssistantPage.qml)
+  qml/MixAssistantWindow.qml qml/AssistantStepCard.qml qml/AssistantPage.qml qml/RefxPanel.qml)
 sonora_ui_library(sonora_ui_assistant QT SOURCES
   assistant/assistant_prefs.h assistant/assistant_prefs_qt.h assistant/assistant_prefs_qt.cpp
   assistant/claude_job.h assistant/claude_job.cpp
@@ -22,6 +22,9 @@ sonora_ui_library(sonora_ui_assistant QT SOURCES
   assistant/assistant_hookup.h assistant/assistant_hookup.cpp
   mix_assistant/step_diff.h mix_assistant/step_diff.cpp
   mix_assistant/mix_assistant_model.h mix_assistant/mix_assistant_model.cpp
+  mix_assistant/refx_source.h mix_assistant/refx_fakes.h
+  mix_assistant/refx_report_view.h mix_assistant/refx_report_view.cpp
+  mix_assistant/refx_panel_model.h mix_assistant/refx_panel_model.cpp
   settings/assistant_page.h settings/assistant_page.cpp
   ${SONORA_UI_ASSISTANT_QML})
 set_source_files_properties(${SONORA_UI_ASSISTANT_QML} PROPERTIES HEADER_FILE_ONLY ON)
@@ -67,6 +70,15 @@ add_executable(test_ui_mix_assistant tests/test_mix_assistant.cpp)
 target_link_libraries(test_ui_mix_assistant PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_assistant COMMAND test_ui_mix_assistant)
 set_tests_properties(ui_mix_assistant PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The "From reference..." panel against a scripted source: the report rows with
+# their grades and the non-commercial label, progress and Cancel, a failure in
+# words, Apply asking for the plan with `refx:<tag>`; the style is dropped by
+# picking a library one and by a new session. No process, no engine, no clock.
+add_executable(test_ui_refx_panel tests/test_refx_panel.cpp)
+target_link_libraries(test_ui_refx_panel PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_refx_panel COMMAND test_ui_refx_panel)
+set_tests_properties(ui_refx_panel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The real QML over the fake engine: Setup > Mix Assistant, Suggest, Apply, and
 # the Assistant tab of Preferences with its switch and the sheet.

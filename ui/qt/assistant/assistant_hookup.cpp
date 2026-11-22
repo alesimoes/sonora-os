@@ -18,7 +18,7 @@ namespace sonora::ui {
 AssistantDeps default_assistant_deps() {
     return AssistantDeps{std::make_unique<QSettingsAssistantPrefs>(),
                          std::make_unique<assistant::MemoryKeyStore>(), TransportFactory{},
-                         make_local_claude_engine()};
+                         make_local_claude_engine(), nullptr};
 }
 
 AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellModel& shell,
@@ -51,8 +51,14 @@ AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellMod
       page_(
           AssistantSettingsModel::Hooks{
               [this]() { return window_.intent().toStdString(); }},
-          runner_, features_) {
+          runner_, features_),
+      refx_(
+          RefxPanelModel::Hooks{[this](const std::string& tag, std::string& said) {
+              return window_.use_reference_style(tag, said);
+          }},
+          deps.refx ? std::move(deps.refx) : std::make_unique<UnavailableRefxSource>()) {
     window_.setClaudeStatus(claude_status_.get());
+    window_.setRefx(&refx_);
     shell_.setReplyHook(api::kCommandProposeMixPlan,
                         [this](const CommandOutcome& r) { window_.on_reply(r); });
     shell_.setReplyHook(api::kCommandApplyMixPlan,
@@ -61,6 +67,10 @@ AssistantUi::AssistantUi(ControlAdapter& engine, SessionModel& session, ShellMod
                         [this](const CommandOutcome& r) { features_.on_reply(r); });
     // Per-session state resets when a session opens.
     QObject::connect(&session, &SessionModel::sessionOpened, &window_, &MixAssistantModel::reset);
+    QObject::connect(&session, &SessionModel::sessionOpened, &refx_, [this] {
+        refx_.reset();
+        window_.forget_reference_style();
+    });
     QObject::connect(&session, &SessionModel::sessionOpened, &page_, [this] {
         page_.reset();
         runner_.forget_last();
@@ -78,6 +88,7 @@ void AssistantUi::expose(QQmlContext* context) {
     context->setContextProperty(QStringLiteral("assistantSettings"), &page_);
     if (claude_status_)
         context->setContextProperty(QStringLiteral("claudeStatus"), claude_status_.get());
+    context->setContextProperty(QStringLiteral("refxPanel"), &refx_);
 }
 
 }  // namespace sonora::ui
