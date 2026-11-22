@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include <thread>
 
+#include "assistant_hookup.h"
 #include "online_downloader.h"
 #include "refx_panel_model.h"
 #include "refx_process_source.h"
