@@ -6,8 +6,11 @@
 // could tell one install from another (no cookie, body, query, version or
 // conditional header). Also: http off loopback refused before any
 // connection, the size cap, an HTTP error, a package written and capped.
-// No real network; waits are on events, bounded by a count of loop turns.
+// No real network; waits run the event loop until the reply's own completion
+// callback fires, and fail only when nothing moves any more (progress-bound).
 #include <QCoreApplication>
+#include <QEventLoop>
+#include <QTimer>
 #include <QFile>
 #include <QHostAddress>
 #include <QNetworkAccessManager>
@@ -38,6 +41,10 @@ static int failures = 0;
 
 namespace {
 
+// Bumped by every sign of life on either side (a connection, bytes read by
+// the server, a download progress report); the wait fails only when it stops.
+int progress_ticks = 0;
+
 // Answers every connection with `reply` once the request's headers are in,
 // and keeps what came.
 class CaptureServer {
@@ -47,8 +54,10 @@ public:
         QObject::connect(&server_, &QTcpServer::newConnection, &server_, [this] {
             QTcpSocket* s = server_.nextPendingConnection();
             ++connections;
+            ++progress_ticks;
             QObject::connect(s, &QTcpSocket::readyRead, s, [this, s] {
                 request += s->readAll();
+                ++progress_ticks;
                 if (request.contains("\r\n\r\n") && !answered_) {
                     answered_ = true;
                     s->write(reply_);
@@ -74,10 +83,29 @@ QByteArray ok_reply(const QByteArray& body) {
            "\r\nConnection: close\r\n\r\n" + body;
 }
 
+// Runs the event loop until `done()` holds. Not a count of loop turns:
+// processEvents(WaitForMoreEvents, ms) does not block for the event, so a
+// count of turns measured nothing and ran out in microseconds under load.
+// Fails after kIdleWindowMs with no progress at all, however long the whole
+// exchange took.
 template <typename Done>
 bool wait_for(Done done) {
-    for (int turn = 0; turn < 600 && !done(); ++turn)
-        QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents, 100);
+    constexpr int kIdleWindowMs = 5000;
+    QEventLoop loop;
+    QTimer poll;
+    int last_seen = progress_ticks;
+    int idle_ms = 0;
+    QObject::connect(&poll, &QTimer::timeout, &loop, [&] {
+        if (done()) {
+            loop.quit();
+            return;
+        }
+        idle_ms = progress_ticks != last_seen ? 0 : idle_ms + 20;
+        last_seen = progress_ticks;
+        if (idle_ms >= kIdleWindowMs) loop.quit();
+    });
+    poll.start(20);
+    if (!done()) loop.exec();
     return done();
 }
 
@@ -173,7 +201,7 @@ void package() {
         q.timeout_ms = 10000;
         FetchResult out;
         bool done = false;
-        fetcher.fetch(q, path, nullptr, [&](FetchResult r) {
+        fetcher.fetch(q, path, [](uint64_t, uint64_t) { ++progress_ticks; }, [&](FetchResult r) {
             out = std::move(r);
             done = true;
         });
