@@ -143,12 +143,15 @@ model::History fresh() {
     return model::History{model::new_session(s)};
 }
 
-model::AddInsert foreign(const model::Snapshot& at, std::uint8_t slot) {
+// A class A processor (20/50 us), so the fixture chain plus it stays inside the
+// Master budget (ADR-0318 s9); the heavy case is its own test below.
+model::AddInsert foreign(const model::Snapshot& at, std::uint8_t slot, const char* id = "utility",
+                         const char* name = "Sonora Utility") {
     model::AddInsert op;
     op.track = model::kMasterOutput;
     op.insert = at.next_id;
     op.slot = slot;
-    op.plugin = model::PluginRef{model::PluginFormat::Lv2, "urn:sonora:native:limiter", "Sonora Limiter", "1"};
+    op.plugin = model::PluginRef{model::PluginFormat::Lv2, std::string("urn:sonora:native:") + id, name, "1"};
     return op;
 }
 
@@ -166,7 +169,7 @@ int apply_is_one_undo_step_and_undo_is_exact() {
     CHECK(h.apply(model::Operation{plan.compound}, err));
     const model::Snapshot& after = h.current();
     CHECK(after.edit->master_inserts.size() == 5);
-    CHECK(after.edit->master_inserts[0].plugin.name == "Sonora Limiter");  // foreign insert kept, first
+    CHECK(after.edit->master_inserts[0].plugin.name == "Sonora Utility");  // foreign insert kept, first
     const analyze::LoudnessOwner owner =
         analyze::master_loudness_owner(after.edit->master_inserts, after.mix);
     CHECK(owner.owned && owner.target_lufs == -12.0 && owner.ceiling_dbtp == -2.0);
@@ -174,6 +177,17 @@ int apply_is_one_undo_step_and_undo_is_exact() {
     CHECK(h.undo());  // one undo step takes the whole chain back
     CHECK(model::same_document(h.current(), before));
     CHECK(!analyze::master_loudness_owner(h.current().edit->master_inserts, h.current().mix).owned);
+    return 0;
+}
+
+int a_heavy_foreign_insert_is_refused_over_the_master_budget() {
+    model::History h = fresh();
+    std::string err;
+    CHECK(h.apply(model::Operation{foreign(h.current(), 0, "limiter", "Sonora Limiter")}, err));  // class C
+    ApplyPlan plan;
+    CHECK(!build_master_apply(matched_report(), h.current(), plan, err));  // 650 / 1350 us
+    CHECK(err.find("over its budget of 600 and 1200 us") != std::string::npos);
+    CHECK(err.find("remove or bypass Sonora Limiter") != std::string::npos);
     return 0;
 }
 
@@ -285,6 +299,7 @@ int main() {
     failed += the_undo_step_is_named_by_the_target();
     failed += cells_come_from_the_descriptors_and_skip_the_fixed_values();
     failed += apply_is_one_undo_step_and_undo_is_exact();
+    failed += a_heavy_foreign_insert_is_refused_over_the_master_budget();
     failed += a_second_apply_replaces_the_first_chain_in_one_step();
     failed += fix_in_the_mix_applies_nothing();
     failed += without_a_chain_the_bounce_is_today();
