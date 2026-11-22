@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/vca.set.schema.json",
   "title": "vca.set",
-  "description": "Create or change a VCA and its fader.",
+  "description": "Create or change a VCA master and its fader. Give vca (vca:N) to change one, leave it out to make a new one (name is then required).",
   "x-ssp-kind": "write",
   "annotations": {
     "readOnlyHint": false,

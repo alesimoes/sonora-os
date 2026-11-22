@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/automation.edit.schema.json",
+  "title": "automation.edit",
+  "description": "Replace the breakpoints of one automation lane inside [from, to) with the given points (each inside the range, sorted by frame, at most two at one frame); no points clears the range, and a lane left empty is removed. volume, volume_trim and send_level are dB, pan is -1..1, mute is 0 or 1. Write, pencil, thin, cut and paste are all this edit.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "EditAutomation"
+  ],
+  "type": "object",
+  "properties": {
+    "strip": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2). \"master\" is the Master."
+    },
+    "param": {
+      "type": "string",
+      "enum": [
+        "volume",
+        "pan",
+        "plugin",
+        "volume_trim",
+        "mute",
+        "send_level",
+        "send_pan"
+      ]
+    },
+    "insert": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "plugin lanes only: the insert on the strip (ins:12/2)."
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "plugin lanes only: the parameter key of the insert."
+    },
+    "send": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "send_level and send_pan lanes only: the send on the strip."
+    },
+    "from": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "First frame of the range, inclusive."
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "End of the range, exclusive; 9007199254740991 is the end of the lane."
+    },
+    "points": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Frame."
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "at",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Breakpoints sorted by frame; empty clears the range."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "strip",
+    "param",
+    "from",
+    "to",
+    "points",
+    "reason"
+  ],
+  "additionalProperties": false
+}

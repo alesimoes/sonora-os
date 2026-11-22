@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/mixer.read.schema.json",
+  "title": "mixer.read",
+  "description": "The mixer, paged: per strip (tracks, aux buses, VCAs, master) fader dB, pan, mute, solo, output, sends with level and pan, inserts with plug-in identity, state and the first parameter values. insert.get has every parameter.",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "First item of the page; next_offset of the previous page."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "Items per page; a page may hold fewer when its output is large."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

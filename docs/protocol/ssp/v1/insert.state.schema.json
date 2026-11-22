@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/insert.state.schema.json",
+  "title": "insert.state",
+  "description": "Set an insert's saved plug-in state (a preset or saved state the engine issued an id for), or clear it when state is absent.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetInsertState"
+  ],
+  "type": "object",
+  "properties": {
+    "insert": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "state": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A plug-in state id the engine issued; never a path or a digest."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "insert",
+    "reason"
+  ],
+  "additionalProperties": false
+}

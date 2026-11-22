@@ -262,6 +262,8 @@ add_subdirectory(engine/core)
 add_subdirectory(interchange)
 # The opt-in Claude layer (ADR-0155), on common/model; the engine never links it.
 add_subdirectory(assistant)
+# sonora-agent-tools, the ssp/1 MCP tool server (ai.agent_protocol, ADR-0337).
+add_subdirectory(tools/agent)
 add_subdirectory(drivers/support)
 add_subdirectory(drivers/jack)
 # ALSA direct (ADR-0053). Its logic builds and tests everywhere; libasound is optional.
@@ -370,6 +372,7 @@ sonora_label_module_tests(drivers/ltc drivers)
 sonora_label_module_tests(drivers/surfaces drivers)
 sonora_label_module_tests(interchange interchange)
 sonora_label_module_tests(assistant assistant)
+sonora_label_module_tests(tools/agent agent)
 sonora_label_module_tests(plugins/analyze analyze)
 sonora_label_module_tests(ui/keymap ui)
 sonora_label_module_tests(ui/tui ui)

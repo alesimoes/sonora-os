@@ -242,3 +242,18 @@ add_test(NAME api_plugin_files COMMAND test_api_plugin_files)
 add_executable(test_api_trim_layout tests/test_trim_layout_wire.cpp)
 target_link_libraries(test_api_trim_layout PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_trim_layout COMMAND test_api_trim_layout)
+
+# ADR-0341's coverage machinery: the schemas of the tools generated from the
+# command catalogue (gen_ssp_command_tools writes them into docs/protocol/
+# ssp/v1) and the test that fails when a catalogue command, a model operation
+# or an engine request is neither a tool nor excluded with a reason.
+add_library(sonora_ssp_command_tools STATIC tests/ssp_command_tools.cpp)
+target_include_directories(sonora_ssp_command_tools PUBLIC tests)
+target_link_libraries(sonora_ssp_command_tools PUBLIC sonora_api)
+add_executable(gen_ssp_command_tools tests/gen_ssp_command_tools.cpp)
+target_link_libraries(gen_ssp_command_tools PRIVATE sonora_ssp_command_tools)
+add_executable(agent_tools_coverage_test tests/test_agent_tools_coverage.cpp)
+target_link_libraries(agent_tools_coverage_test PRIVATE sonora_ssp_command_tools sonora_json
+                                                        sonora_model)
+add_test(NAME api_agent_tools_coverage
+         COMMAND agent_tools_coverage_test ${PROJECT_SOURCE_DIR}/docs/protocol/ssp/v1)

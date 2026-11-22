@@ -1,0 +1,11 @@
+{
+  "playlist": "pl:12",
+  "position": 48000,
+  "length": 96000,
+  "channels": [
+    {
+      "source": "src:7",
+      "channel": 0
+    }
+  ]
+}

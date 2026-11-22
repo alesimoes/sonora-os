@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/transport.cycle_selection.schema.json",
+  "title": "transport.cycle_selection",
+  "description": "Set the cycle area to the range and turn cycle on.",
+  "x-ssp-kind": "transport",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "from": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "First frame of the range."
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "Frame the range ends at, after from."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "from",
+    "to",
+    "reason"
+  ],
+  "additionalProperties": false
+}

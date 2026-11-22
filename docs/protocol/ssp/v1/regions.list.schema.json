@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/regions.list.schema.json",
+  "title": "regions.list",
+  "description": "The regions of one playlist (the active one unless named), paged: position and length in samples, source offset, gain, fades, mute.",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "track": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A track id the engine issued, as listed by tracks.list (trk:12)."
+    },
+    "playlist": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A playlist id from track.get (pl:11)."
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "First item of the page; next_offset of the previous page."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "description": "Items per page; a page may hold fewer when its output is large."
+    }
+  },
+  "required": [
+    "track"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/transport.toggle_play.schema.json",
+  "title": "transport.toggle_play",
+  "description": "Play, or stop if rolling; with from and to, play that range. Give both or neither.",
+  "x-ssp-kind": "transport",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "from": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "First frame of the range."
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "Frame the range ends at, after from."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

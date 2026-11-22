@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/resource.mixer.schema.json",
+  "title": "resource.mixer",
+  "description": "ssp://mixer",
+  "x-ssp-kind": "resource",
+  "type": "object",
+  "properties": {
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "next_offset": {},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  },
+  "required": [
+    "total",
+    "offset",
+    "items"
+  ],
+  "additionalProperties": false
+}

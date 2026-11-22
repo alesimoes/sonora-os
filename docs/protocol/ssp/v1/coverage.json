@@ -1,6 +1,6 @@
 {
   "protocol": "ssp/1",
-  "complete": false,
+  "complete": true,
   "entries": [
     {
       "id": "AddBus",
@@ -13,10 +13,20 @@
       "tool": "insert.add"
     },
     {
+      "id": "AddMarker",
+      "source": "op",
+      "tool": "marker.add"
+    },
+    {
       "id": "AddMidiSource",
       "source": "op",
       "excluded": "out_of_scope_midi",
       "why": "MIDI is out of scope (owner)."
+    },
+    {
+      "id": "AddPlaylist",
+      "source": "op",
+      "tool": "track.playlist_new"
     },
     {
       "id": "AddSend",
@@ -30,10 +40,30 @@
       "why": "Made by a real recording or an import (transport.record, session.import_audio), never forged."
     },
     {
+      "id": "AddTrack",
+      "source": "op",
+      "tool": "track.new"
+    },
+    {
       "id": "Compound",
       "source": "op",
       "excluded": "engine_only",
       "why": "The agent's commit is the Compound; a nested one would hide members from the checks."
+    },
+    {
+      "id": "DuplicatePlaylist",
+      "source": "op",
+      "tool": "track.playlist_duplicate"
+    },
+    {
+      "id": "DuplicateTrack",
+      "source": "op",
+      "tool": "track.duplicate"
+    },
+    {
+      "id": "EditAutomation",
+      "source": "op",
+      "tool": "automation.edit"
     },
     {
       "id": "EditMidi",
@@ -42,15 +72,84 @@
       "why": "MIDI is out of scope (owner)."
     },
     {
+      "id": "ModelAction::Apply",
+      "source": "wire",
+      "excluded": "engine_only",
+      "why": "Carrier of every model operation; each op kind has its own row."
+    },
+    {
+      "id": "ModelAction::DiscardAutosave",
+      "source": "wire",
+      "tool": "session.discard_autosave"
+    },
+    {
+      "id": "ModelAction::FlushPluginState",
+      "source": "wire",
+      "excluded": "engine_only",
+      "why": "The engine's own step before a save; nothing for the agent to choose."
+    },
+    {
+      "id": "ModelAction::Load",
+      "source": "wire",
+      "tool": "session.open"
+    },
+    {
+      "id": "ModelAction::LoadPart",
+      "source": "wire",
+      "excluded": "engine_only",
+      "why": "One slice of a Load on the wire, not an action."
+    },
+    {
+      "id": "ModelAction::Redo",
+      "source": "wire",
+      "tool": "edit.redo"
+    },
+    {
+      "id": "ModelAction::Resync",
+      "source": "wire",
+      "excluded": "engine_only",
+      "why": "A replica asks for the document; the agent reads through tools."
+    },
+    {
+      "id": "ModelAction::Save",
+      "source": "wire",
+      "tool": "app.save"
+    },
+    {
+      "id": "ModelAction::SaveAs",
+      "source": "wire",
+      "tool": "app.save_as"
+    },
+    {
+      "id": "ModelAction::Undo",
+      "source": "wire",
+      "tool": "edit.undo"
+    },
+    {
       "id": "MoveInsert",
       "source": "op",
       "tool": "insert.move"
+    },
+    {
+      "id": "MoveMarker",
+      "source": "op",
+      "tool": "marker.move"
+    },
+    {
+      "id": "MoveRegion",
+      "source": "op",
+      "tool": "region.move"
     },
     {
       "id": "PlaceMidiRegion",
       "source": "op",
       "excluded": "out_of_scope_midi",
       "why": "MIDI is out of scope (owner)."
+    },
+    {
+      "id": "PlaceRegion",
+      "source": "op",
+      "tool": "region.place"
     },
     {
       "id": "RecordLoopTake",
@@ -65,9 +164,29 @@
       "why": "Made by a real recording or an import (transport.record, session.import_audio), never forged."
     },
     {
+      "id": "RelinkSource",
+      "source": "op",
+      "tool": "session.relink"
+    },
+    {
       "id": "RemoveBus",
       "source": "op",
       "tool": "bus.remove"
+    },
+    {
+      "id": "RemoveCrossfade",
+      "source": "op",
+      "tool": "crossfade.remove"
+    },
+    {
+      "id": "RemoveFolder",
+      "source": "op",
+      "tool": "folder.dissolve"
+    },
+    {
+      "id": "RemoveGroup",
+      "source": "op",
+      "tool": "group.dissolve"
     },
     {
       "id": "RemoveInsert",
@@ -75,9 +194,54 @@
       "tool": "insert.remove"
     },
     {
+      "id": "RemoveMarker",
+      "source": "op",
+      "tool": "marker.remove"
+    },
+    {
+      "id": "RemovePlaylist",
+      "source": "op",
+      "tool": "track.playlist_delete_unused"
+    },
+    {
+      "id": "RemoveRegion",
+      "source": "op",
+      "tool": "edit.clear"
+    },
+    {
       "id": "RemoveSend",
       "source": "op",
       "tool": "send.remove"
+    },
+    {
+      "id": "RemoveTrack",
+      "source": "op",
+      "tool": "track.delete"
+    },
+    {
+      "id": "RemoveVca",
+      "source": "op",
+      "tool": "vca.delete"
+    },
+    {
+      "id": "ReorderTracks",
+      "source": "op",
+      "tool": "track.move_up"
+    },
+    {
+      "id": "ReplaceInsert",
+      "source": "op",
+      "tool": "insert.replace"
+    },
+    {
+      "id": "RouteToHardware",
+      "source": "op",
+      "tool": "route.set_hardware"
+    },
+    {
+      "id": "SetActivePlaylist",
+      "source": "op",
+      "tool": "track.playlist_choose"
     },
     {
       "id": "SetBusMix",
@@ -90,6 +254,21 @@
       "tool": "bus.set"
     },
     {
+      "id": "SetClipGroup",
+      "source": "op",
+      "tool": "clip.group"
+    },
+    {
+      "id": "SetCrossfade",
+      "source": "op",
+      "tool": "crossfade.set"
+    },
+    {
+      "id": "SetFade",
+      "source": "op",
+      "tool": "region.fade"
+    },
+    {
       "id": "SetFolder",
       "source": "op",
       "tool": "folder.set"
@@ -100,14 +279,29 @@
       "tool": "group.set"
     },
     {
+      "id": "SetInsertActive",
+      "source": "op",
+      "tool": "insert.active"
+    },
+    {
       "id": "SetInsertBypass",
       "source": "op",
       "tool": "insert.bypass"
     },
     {
+      "id": "SetInsertKey",
+      "source": "op",
+      "tool": "insert.key"
+    },
+    {
       "id": "SetInsertParams",
       "source": "op",
       "tool": "insert.set_params"
+    },
+    {
+      "id": "SetInsertState",
+      "source": "op",
+      "tool": "insert.state"
     },
     {
       "id": "SetMidiRouting",
@@ -121,14 +315,49 @@
       "tool": "strip.set"
     },
     {
+      "id": "SetMonitorBus",
+      "source": "op",
+      "tool": "monitor.set"
+    },
+    {
       "id": "SetOutput",
       "source": "op",
       "tool": "route.set_output"
     },
     {
+      "id": "SetPlaylistName",
+      "source": "op",
+      "tool": "track.playlist_rename"
+    },
+    {
+      "id": "SetRegionColour",
+      "source": "op",
+      "tool": "region.colour"
+    },
+    {
+      "id": "SetRegionGain",
+      "source": "op",
+      "tool": "region.gain"
+    },
+    {
+      "id": "SetRegionName",
+      "source": "op",
+      "tool": "region.rename"
+    },
+    {
+      "id": "SetRegionSources",
+      "source": "op",
+      "tool": "sample.edit"
+    },
+    {
       "id": "SetSendMix",
       "source": "op",
       "tool": "send.set"
+    },
+    {
+      "id": "SetSettings",
+      "source": "op",
+      "tool": "session.settings"
     },
     {
       "id": "SetTrackColour",
@@ -151,10 +380,89 @@
       "tool": "vca.set"
     },
     {
+      "id": "ShiftRegions",
+      "source": "op",
+      "tool": "region.shift"
+    },
+    {
+      "id": "SplitRegion",
+      "source": "op",
+      "tool": "region.split"
+    },
+    {
+      "id": "TrimRegion",
+      "source": "op",
+      "tool": "region.trim"
+    },
+    {
       "id": "aaf.export",
       "source": "guard",
       "excluded": "out_of_scope_owner",
       "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
+    },
+    {
+      "id": "agent.apply",
+      "source": "command",
+      "excluded": "engine_only",
+      "why": "Carrier of the write tools' operations; each tool stages through it."
+    },
+    {
+      "id": "agent.approve",
+      "source": "command",
+      "excluded": "system",
+      "why": "The operator's decision on the agent's work; the agent never approves itself."
+    },
+    {
+      "id": "agent.begin",
+      "source": "command",
+      "tool": "agent.begin"
+    },
+    {
+      "id": "agent.command",
+      "source": "command",
+      "excluded": "engine_only",
+      "why": "The bridge the generated command tools run through, not a tool."
+    },
+    {
+      "id": "agent.commit",
+      "source": "command",
+      "tool": "agent.commit"
+    },
+    {
+      "id": "agent.diff",
+      "source": "command",
+      "tool": "agent.diff"
+    },
+    {
+      "id": "agent.measure",
+      "source": "command",
+      "tool": "measure.render"
+    },
+    {
+      "id": "agent.note",
+      "source": "command",
+      "tool": "agent.note"
+    },
+    {
+      "id": "agent.read",
+      "source": "command",
+      "tool": "session.read"
+    },
+    {
+      "id": "agent.reject",
+      "source": "command",
+      "excluded": "system",
+      "why": "The operator's decision on the agent's work; the agent never approves itself."
+    },
+    {
+      "id": "agent.rollback",
+      "source": "command",
+      "tool": "agent.rollback"
+    },
+    {
+      "id": "app.new_from_template",
+      "source": "command",
+      "tool": "app.new_from_template"
     },
     {
       "id": "app.quit",
@@ -163,16 +471,65 @@
       "why": "Would stop the agent's own engine."
     },
     {
+      "id": "app.save",
+      "source": "command",
+      "tool": "app.save"
+    },
+    {
+      "id": "app.save_as",
+      "source": "command",
+      "tool": "app.save_as"
+    },
+    {
+      "id": "app.save_as_template",
+      "source": "command",
+      "tool": "app.save_as_template"
+    },
+    {
+      "id": "app.save_copy_in",
+      "source": "command",
+      "tool": "app.save_copy_in"
+    },
+    {
       "id": "audio.device.list",
       "source": "command",
       "excluded": "system",
-      "why": "Appliance state: the device is read-only to the agent."
+      "why": "Appliance state, not the session: the agent never changes the device or the rate."
     },
     {
       "id": "audio.device.select",
       "source": "command",
       "excluded": "system",
-      "why": "Appliance state: the device is read-only to the agent."
+      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+    },
+    {
+      "id": "audio.elastic",
+      "source": "command",
+      "tool": "audio.elastic"
+    },
+    {
+      "id": "automation.snapshot",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+    },
+    {
+      "id": "automation.thin",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+    },
+    {
+      "id": "automation.toggle_follows_edit",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "automation.write_selection",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
       "id": "binaural",
@@ -181,16 +538,522 @@
       "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
     },
     {
+      "id": "clip.gain",
+      "source": "command",
+      "tool": "clip.gain"
+    },
+    {
+      "id": "clip.gain_down",
+      "source": "command",
+      "tool": "clip.gain_down"
+    },
+    {
+      "id": "clip.gain_line_clear",
+      "source": "command",
+      "tool": "clip.gain_line_clear"
+    },
+    {
+      "id": "clip.gain_point",
+      "source": "command",
+      "tool": "clip.gain_point"
+    },
+    {
+      "id": "clip.gain_point_remove",
+      "source": "command",
+      "tool": "clip.gain_point_remove"
+    },
+    {
+      "id": "clip.gain_render",
+      "source": "command",
+      "tool": "clip.gain_render"
+    },
+    {
+      "id": "clip.gain_up",
+      "source": "command",
+      "tool": "clip.gain_up"
+    },
+    {
+      "id": "clip.group",
+      "source": "command",
+      "tool": "clip.group"
+    },
+    {
+      "id": "clip.loop",
+      "source": "command",
+      "tool": "clip.loop"
+    },
+    {
+      "id": "clip.ungroup",
+      "source": "command",
+      "tool": "clip.ungroup"
+    },
+    {
+      "id": "clip.unloop",
+      "source": "command",
+      "tool": "clip.unloop"
+    },
+    {
+      "id": "comp.copy_to_main",
+      "source": "command",
+      "tool": "comp.copy_to_main"
+    },
+    {
+      "id": "comp.new",
+      "source": "command",
+      "tool": "comp.new"
+    },
+    {
+      "id": "comp.toggle_lanes",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "comp.toggle_quick_swipe",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "devices.list",
+      "source": "command",
+      "excluded": "system",
+      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+    },
+    {
+      "id": "devices.measure_latency",
+      "source": "command",
+      "excluded": "system",
+      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+    },
+    {
       "id": "devices.set_master",
       "source": "command",
       "excluded": "system",
-      "why": "Appliance state: the clock master is read-only to the agent."
+      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+    },
+    {
+      "id": "edit.clear",
+      "source": "command",
+      "tool": "edit.clear"
+    },
+    {
+      "id": "edit.consolidate",
+      "source": "command",
+      "tool": "edit.consolidate"
+    },
+    {
+      "id": "edit.copy",
+      "source": "command",
+      "tool": "edit.copy"
+    },
+    {
+      "id": "edit.cursor_next_clip_boundary",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.cursor_prev_clip_boundary",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.cut",
+      "source": "command",
+      "tool": "edit.cut"
+    },
+    {
+      "id": "edit.delete_time",
+      "source": "command",
+      "tool": "edit.delete_time"
+    },
+    {
+      "id": "edit.duplicate",
+      "source": "command",
+      "tool": "edit.duplicate"
+    },
+    {
+      "id": "edit.fade_selection",
+      "source": "command",
+      "tool": "edit.fade_selection"
+    },
+    {
+      "id": "edit.fade_to_end",
+      "source": "command",
+      "tool": "edit.fade_to_end"
+    },
+    {
+      "id": "edit.fade_to_start",
+      "source": "command",
+      "tool": "edit.fade_to_start"
+    },
+    {
+      "id": "edit.fades",
+      "source": "command",
+      "tool": "edit.fades"
+    },
+    {
+      "id": "edit.fades_remove",
+      "source": "command",
+      "tool": "edit.fades_remove"
+    },
+    {
+      "id": "edit.heal_separation",
+      "source": "command",
+      "tool": "edit.heal_separation"
+    },
+    {
+      "id": "edit.insert_time",
+      "source": "command",
+      "tool": "edit.insert_time"
+    },
+    {
+      "id": "edit.mode.grid",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.mode.next",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.mode.shuffle",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.mode.slip",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.mode.spot",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.paste",
+      "source": "command",
+      "tool": "edit.paste"
+    },
+    {
+      "id": "edit.redo",
+      "source": "command",
+      "tool": "edit.redo"
+    },
+    {
+      "id": "edit.repeat",
+      "source": "command",
+      "tool": "edit.repeat"
+    },
+    {
+      "id": "edit.select_all",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "The engine has no selection; tools take an explicit range and tracks."
+    },
+    {
+      "id": "edit.separate_at_selection",
+      "source": "command",
+      "tool": "edit.separate_at_selection"
+    },
+    {
+      "id": "edit.spot",
+      "source": "command",
+      "tool": "edit.spot"
+    },
+    {
+      "id": "edit.strip_silence",
+      "source": "command",
+      "tool": "edit.strip_silence"
+    },
+    {
+      "id": "edit.trim_end_to_insertion",
+      "source": "command",
+      "tool": "edit.trim_end_to_insertion"
+    },
+    {
+      "id": "edit.trim_start_to_insertion",
+      "source": "command",
+      "tool": "edit.trim_start_to_insertion"
+    },
+    {
+      "id": "edit.undo",
+      "source": "command",
+      "tool": "edit.undo"
     },
     {
       "id": "engine.rate.switch",
       "source": "command",
       "excluded": "system",
-      "why": "Appliance state: the sample rate is read-only to the agent."
+      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+    },
+    {
+      "id": "focus.commands",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "folder.dissolve",
+      "source": "command",
+      "tool": "folder.dissolve"
+    },
+    {
+      "id": "folder.new",
+      "source": "command",
+      "tool": "folder.new"
+    },
+    {
+      "id": "group.dissolve",
+      "source": "command",
+      "tool": "group.dissolve"
+    },
+    {
+      "id": "group.new",
+      "source": "command",
+      "tool": "group.new"
+    },
+    {
+      "id": "group.toggle_suspend",
+      "source": "command",
+      "tool": "group.toggle_suspend"
+    },
+    {
+      "id": "latency.cancel",
+      "source": "command",
+      "tool": "latency.cancel"
+    },
+    {
+      "id": "latency.measure",
+      "source": "command",
+      "tool": "latency.measure"
+    },
+    {
+      "id": "latency.set",
+      "source": "command",
+      "tool": "latency.set"
+    },
+    {
+      "id": "loop.preview.start",
+      "source": "command",
+      "tool": "loop.preview.start"
+    },
+    {
+      "id": "loop.preview.stop",
+      "source": "command",
+      "tool": "loop.preview.stop"
+    },
+    {
+      "id": "marker.add",
+      "source": "command",
+      "tool": "marker.add"
+    },
+    {
+      "id": "marker.recall",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "meters.reset",
+      "source": "command",
+      "tool": "meters.reset"
+    },
+    {
+      "id": "mix.bounce",
+      "source": "command",
+      "tool": "mix.bounce"
+    },
+    {
+      "id": "mix.bounce_cancel",
+      "source": "command",
+      "tool": "mix.bounce_cancel"
+    },
+    {
+      "id": "mix.features",
+      "source": "command",
+      "tool": "mix.features"
+    },
+    {
+      "id": "mix.plan.apply",
+      "source": "command",
+      "excluded": "engine_only",
+      "why": "Applies the assistant's plan on the operator's approval; the agent stages its own writes."
+    },
+    {
+      "id": "mix.plan.propose",
+      "source": "command",
+      "tool": "plan.propose"
+    },
+    {
+      "id": "mix.stems",
+      "source": "command",
+      "tool": "mix.stems"
+    },
+    {
+      "id": "nudge.back",
+      "source": "command",
+      "tool": "nudge.back"
+    },
+    {
+      "id": "nudge.forward",
+      "source": "command",
+      "tool": "nudge.forward"
+    },
+    {
+      "id": "nudge.value.next",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "pitch.edit",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "plugin.block",
+      "source": "command",
+      "tool": "plugin.block"
+    },
+    {
+      "id": "plugin.editor.close",
+      "source": "command",
+      "excluded": "system",
+      "why": "A plugin's own window or graph display, not session state."
+    },
+    {
+      "id": "plugin.editor.open",
+      "source": "command",
+      "excluded": "system",
+      "why": "A plugin's own window or graph display, not session state."
+    },
+    {
+      "id": "plugin.graph.unwatch",
+      "source": "command",
+      "excluded": "system",
+      "why": "A plugin's own window or graph display, not session state."
+    },
+    {
+      "id": "plugin.graph.watch",
+      "source": "command",
+      "excluded": "system",
+      "why": "A plugin's own window or graph display, not session state."
+    },
+    {
+      "id": "plugin.rescan",
+      "source": "command",
+      "tool": "plugin.rescan"
+    },
+    {
+      "id": "plugin.retry",
+      "source": "command",
+      "tool": "plugin.retry"
+    },
+    {
+      "id": "plugin.unblock",
+      "source": "command",
+      "tool": "plugin.unblock"
+    },
+    {
+      "id": "region.colour",
+      "source": "command",
+      "tool": "region.colour"
+    },
+    {
+      "id": "region.rename",
+      "source": "command",
+      "tool": "region.rename"
+    },
+    {
+      "id": "sample.draw",
+      "source": "command",
+      "tool": "sample.draw"
+    },
+    {
+      "id": "sample.edit",
+      "source": "command",
+      "tool": "sample.edit"
+    },
+    {
+      "id": "sample.fade_in",
+      "source": "command",
+      "tool": "sample.fade_in"
+    },
+    {
+      "id": "sample.fade_out",
+      "source": "command",
+      "tool": "sample.fade_out"
+    },
+    {
+      "id": "sample.gain",
+      "source": "command",
+      "tool": "sample.gain"
+    },
+    {
+      "id": "sample.invert",
+      "source": "command",
+      "tool": "sample.invert"
+    },
+    {
+      "id": "sample.normalize",
+      "source": "command",
+      "tool": "sample.normalize"
+    },
+    {
+      "id": "sample.repair",
+      "source": "command",
+      "tool": "sample.repair"
+    },
+    {
+      "id": "sample.reverse",
+      "source": "command",
+      "tool": "sample.reverse"
+    },
+    {
+      "id": "sample.silence",
+      "source": "command",
+      "tool": "sample.silence"
+    },
+    {
+      "id": "session.consolidate",
+      "source": "command",
+      "tool": "session.consolidate"
+    },
+    {
+      "id": "session.consolidate_cancel",
+      "source": "command",
+      "tool": "session.consolidate_cancel"
+    },
+    {
+      "id": "session.import_audio",
+      "source": "command",
+      "tool": "session.import_audio"
+    },
+    {
+      "id": "session.key",
+      "source": "command",
+      "tool": "session.key"
+    },
+    {
+      "id": "session.leave_recovered",
+      "source": "command",
+      "tool": "session.leave_recovered"
+    },
+    {
+      "id": "session.place_recovered",
+      "source": "command",
+      "tool": "session.place_recovered"
     },
     {
       "id": "surround",
@@ -199,16 +1062,577 @@
       "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
     },
     {
+      "id": "sync.ltc.set",
+      "source": "command",
+      "tool": "sync.ltc.set"
+    },
+    {
+      "id": "tempo.edit",
+      "source": "command",
+      "tool": "tempo.edit"
+    },
+    {
+      "id": "tempo.redo",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "The interface's own tempo history; the agent undoes with agent.rollback."
+    },
+    {
+      "id": "tempo.track",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tempo.undo",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "The interface's own tempo history; the agent undoes with agent.rollback."
+    },
+    {
+      "id": "tool.grab",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.next",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.pencil",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.scrub",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.select",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.smart",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.trim",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.zoom",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "track.arm",
+      "source": "command",
+      "tool": "track.arm"
+    },
+    {
+      "id": "track.arm_all",
+      "source": "command",
+      "tool": "track.arm_all"
+    },
+    {
+      "id": "track.colour",
+      "source": "command",
+      "tool": "track.colour"
+    },
+    {
+      "id": "track.combine_stereo",
+      "source": "command",
+      "tool": "track.combine_stereo"
+    },
+    {
+      "id": "track.commit",
+      "source": "command",
+      "tool": "track.commit"
+    },
+    {
+      "id": "track.delete",
+      "source": "command",
+      "tool": "track.delete"
+    },
+    {
+      "id": "track.disarm",
+      "source": "command",
+      "tool": "track.disarm"
+    },
+    {
+      "id": "track.disarm_all",
+      "source": "command",
+      "tool": "track.disarm_all"
+    },
+    {
+      "id": "track.duplicate",
+      "source": "command",
+      "tool": "track.duplicate"
+    },
+    {
+      "id": "track.freeze",
+      "source": "command",
+      "tool": "track.freeze"
+    },
+    {
+      "id": "track.height",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "track.hide",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "track.move_down",
+      "source": "command",
+      "tool": "track.move_down"
+    },
+    {
+      "id": "track.move_up",
+      "source": "command",
+      "tool": "track.move_up"
+    },
+    {
+      "id": "track.new",
+      "source": "command",
+      "tool": "track.new"
+    },
+    {
+      "id": "track.playlist_choose",
+      "source": "command",
+      "tool": "track.playlist_choose"
+    },
+    {
+      "id": "track.playlist_delete_unused",
+      "source": "command",
+      "tool": "track.playlist_delete_unused"
+    },
+    {
+      "id": "track.playlist_duplicate",
+      "source": "command",
+      "tool": "track.playlist_duplicate"
+    },
+    {
+      "id": "track.playlist_new",
+      "source": "command",
+      "tool": "track.playlist_new"
+    },
+    {
+      "id": "track.playlist_rename",
+      "source": "command",
+      "tool": "track.playlist_rename"
+    },
+    {
+      "id": "track.process_selection",
+      "source": "command",
+      "tool": "track.process_selection"
+    },
+    {
+      "id": "track.rename",
+      "source": "command",
+      "tool": "track.rename"
+    },
+    {
+      "id": "track.render_cancel",
+      "source": "command",
+      "tool": "track.render_cancel"
+    },
+    {
+      "id": "track.select",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "The engine has no selection; tools take an explicit range and tracks."
+    },
+    {
+      "id": "track.select_next",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "The engine has no selection; tools take an explicit range and tracks."
+    },
+    {
+      "id": "track.select_previous",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "The engine has no selection; tools take an explicit range and tracks."
+    },
+    {
+      "id": "track.show_all",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "track.split_mono",
+      "source": "command",
+      "tool": "track.split_mono"
+    },
+    {
+      "id": "track.step_automation_mode",
+      "source": "command",
+      "tool": "track.step_automation_mode"
+    },
+    {
+      "id": "track.toggle_arm",
+      "source": "command",
+      "tool": "track.toggle_arm"
+    },
+    {
+      "id": "track.toggle_input_monitor",
+      "source": "command",
+      "tool": "track.toggle_input_monitor"
+    },
+    {
+      "id": "track.toggle_mute",
+      "source": "command",
+      "tool": "track.toggle_mute"
+    },
+    {
+      "id": "track.toggle_record_safe",
+      "source": "command",
+      "tool": "track.toggle_record_safe"
+    },
+    {
+      "id": "track.toggle_solo",
+      "source": "command",
+      "tool": "track.toggle_solo"
+    },
+    {
+      "id": "track.toggle_track_punch",
+      "source": "command",
+      "tool": "track.toggle_track_punch"
+    },
+    {
+      "id": "track.unfreeze",
+      "source": "command",
+      "tool": "track.unfreeze"
+    },
+    {
+      "id": "transport.clear_punch",
+      "source": "command",
+      "tool": "transport.clear_punch"
+    },
+    {
+      "id": "transport.cycle_selection",
+      "source": "command",
+      "tool": "transport.cycle_selection"
+    },
+    {
+      "id": "transport.fast_forward",
+      "source": "command",
+      "tool": "transport.fast_forward"
+    },
+    {
+      "id": "transport.go_to_end",
+      "source": "command",
+      "tool": "transport.go_to_end"
+    },
+    {
+      "id": "transport.locate",
+      "source": "command",
+      "tool": "transport.locate"
+    },
+    {
+      "id": "transport.play",
+      "source": "command",
+      "tool": "transport.play"
+    },
+    {
+      "id": "transport.play_half_speed",
+      "source": "command",
+      "tool": "transport.play_half_speed"
+    },
+    {
+      "id": "transport.punch",
+      "source": "command",
+      "tool": "transport.punch"
+    },
+    {
+      "id": "transport.punch_selection",
+      "source": "command",
+      "tool": "transport.punch_selection"
+    },
+    {
+      "id": "transport.record",
+      "source": "command",
+      "tool": "transport.record"
+    },
+    {
+      "id": "transport.record_ready",
+      "source": "command",
+      "tool": "transport.record_ready"
+    },
+    {
+      "id": "transport.return_to_zero",
+      "source": "command",
+      "tool": "transport.return_to_zero"
+    },
+    {
+      "id": "transport.rewind",
+      "source": "command",
+      "tool": "transport.rewind"
+    },
+    {
+      "id": "transport.set_post_roll",
+      "source": "command",
+      "tool": "transport.set_post_roll"
+    },
+    {
+      "id": "transport.set_pre_roll",
+      "source": "command",
+      "tool": "transport.set_pre_roll"
+    },
+    {
+      "id": "transport.stop",
+      "source": "command",
+      "tool": "transport.stop"
+    },
+    {
+      "id": "transport.toggle_click",
+      "source": "command",
+      "tool": "transport.toggle_click"
+    },
+    {
+      "id": "transport.toggle_count_off",
+      "source": "command",
+      "tool": "transport.toggle_count_off"
+    },
+    {
+      "id": "transport.toggle_cycle",
+      "source": "command",
+      "tool": "transport.toggle_cycle"
+    },
+    {
+      "id": "transport.toggle_input_only",
+      "source": "command",
+      "tool": "transport.toggle_input_only"
+    },
+    {
+      "id": "transport.toggle_loop",
+      "source": "command",
+      "tool": "transport.toggle_loop"
+    },
+    {
+      "id": "transport.toggle_loop_record",
+      "source": "command",
+      "tool": "transport.toggle_loop_record"
+    },
+    {
+      "id": "transport.toggle_play",
+      "source": "command",
+      "tool": "transport.toggle_play"
+    },
+    {
+      "id": "transport.toggle_pre_post_roll",
+      "source": "command",
+      "tool": "transport.toggle_pre_post_roll"
+    },
+    {
+      "id": "transport.toggle_quick_punch",
+      "source": "command",
+      "tool": "transport.toggle_quick_punch"
+    },
+    {
+      "id": "transport.toggle_record",
+      "source": "command",
+      "tool": "transport.toggle_record"
+    },
+    {
+      "id": "transport.varispeed",
+      "source": "command",
+      "tool": "transport.varispeed"
+    },
+    {
+      "id": "vca.delete",
+      "source": "command",
+      "tool": "vca.delete"
+    },
+    {
+      "id": "vca.new",
+      "source": "command",
+      "tool": "vca.new"
+    },
+    {
       "id": "video",
       "source": "guard",
       "excluded": "out_of_scope_owner",
       "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
     },
     {
+      "id": "window.bounce",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.config_recall",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.config_store",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.configurations",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.event_list",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.groups_list",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.latency",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.loops",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.memory_locations",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.preferences",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
       "id": "window.step_sequencer",
       "source": "command",
       "excluded": "out_of_scope_midi",
       "why": "MIDI is out of scope (owner)."
+    },
+    {
+      "id": "window.toggle_mix_edit",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.tracks_list",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.transport",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.undo_history",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "wire::CommandRequest",
+      "source": "wire",
+      "excluded": "engine_only",
+      "why": "Carrier of the catalogue commands; each id has its own row."
+    },
+    {
+      "id": "wire::EngineSettingsSet",
+      "source": "wire",
+      "excluded": "system",
+      "why": "Device, buffer and rate: appliance state the agent never changes."
+    },
+    {
+      "id": "wire::ModelRequest",
+      "source": "wire",
+      "excluded": "engine_only",
+      "why": "Carrier of the model actions; each has its own row."
+    },
+    {
+      "id": "wire::ParameterChange",
+      "source": "wire",
+      "tool": "strip.set"
+    },
+    {
+      "id": "wire::PluginParameterChange",
+      "source": "wire",
+      "tool": "insert.set_params"
+    },
+    {
+      "id": "zoom.fit_selection",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "zoom.fit_session",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "zoom.in",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "zoom.out",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "zoom.toggle",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "zoom.vertical_in",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "zoom.vertical_out",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
     }
   ]
 }
