@@ -17,6 +17,7 @@
 #include "../ssp/registry.h"
 #include "../ssp/schema_catalog.h"
 #include "../ssp/session_provider.h"
+#include "../ssp/write_transport.h"
 #include "fakes.h"
 #include "sonora/api/fake_agent_session.h"
 #include "sonora/model/history.h"
@@ -72,6 +73,7 @@ struct Rig {
     std::unique_ptr<ssp::ReadProvider> read_tools;
     std::unique_ptr<ssp::SessionProvider> session_tools;
     std::unique_ptr<ssp::CommandProvider> command_tools;
+    std::unique_ptr<ssp::TransportProvider> transport_tools;
     std::unique_ptr<ssp::Registry> registry;
     std::unique_ptr<mcp::Server> server;
     mcp::Framing framing;
@@ -85,9 +87,10 @@ struct Rig {
         session_tools = std::make_unique<ssp::SessionProvider>(catalog, session, api::AgentMode::Auto);
         command_tools = std::make_unique<ssp::CommandProvider>(catalog, session);
         read_tools = std::make_unique<ssp::ReadProvider>(catalog, read_source);
+        transport_tools = std::make_unique<ssp::TransportProvider>(catalog, session);
         registry = std::make_unique<ssp::Registry>(
             std::vector<ssp::ToolProvider*>{&about, session_tools.get(), command_tools.get(),
-                                            read_tools.get()},
+                                            read_tools.get(), transport_tools.get()},
             gate);
         server = std::make_unique<mcp::Server>(*registry, framing);
         if (framing == mcp::Framing::Mcp) send(R"({"jsonrpc":"2.0","id":0,"method":"initialize","params":{}})");

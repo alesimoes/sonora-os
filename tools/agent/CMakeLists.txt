@@ -9,6 +9,7 @@ add_library(sonora_agent_tools_core STATIC
     ssp/schema.cpp ssp/registry.cpp ssp/schema_catalog.cpp ssp/session_provider.cpp
     ssp/read_common.cpp ssp/read_strips.cpp ssp/read_views_session.cpp ssp/read_views_mix.cpp
     ssp/read_views_time.cpp ssp/read_provider.cpp
+    ssp/write_transport.cpp
     policy/session_policy.cpp
     bridge/agent_session.cpp
     config/mcp_config.cpp)
@@ -36,6 +37,14 @@ target_link_libraries(agent_conformance_test PRIVATE sonora_agent_tools_core son
                       sonora_model)
 target_compile_definitions(agent_conformance_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_conformance COMMAND agent_conformance_test)
+
+# Slice T3a: the transport and record tools, the recording hold and the
+# capability gate, against the same fake.
+add_executable(agent_write_transport_test tests/test_write_transport.cpp)
+target_link_libraries(agent_write_transport_test PRIVATE sonora_agent_tools_core sonora_api_fake
+                      sonora_model)
+target_compile_definitions(agent_write_transport_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_write_transport COMMAND agent_write_transport_test)
 
 # The control-socket client against a listener in the test: hello, version
 # gate, request and reply by sequence.

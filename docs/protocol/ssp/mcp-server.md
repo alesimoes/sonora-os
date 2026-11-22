@@ -110,6 +110,29 @@ Checks, in order (`check_agent_command`):
 In Auto with Full, destructive commands run and are audited. The operator's
 Review queue shows them for approval (U1).
 
+### Typed transport tools (`x-ssp-kind: "transport"`)
+
+The transport commands that take an argument have hand-written schemas with
+typed fields instead of the generated `argument` string, so the model gives
+numbers and gets a refusal naming the field (`invalid-arguments`) before the
+engine is asked:
+
+| Tool | Fields | Argument sent |
+|---|---|---|
+| `transport.locate` | `frame` | `48000` |
+| `transport.set_pre_roll`, `transport.set_post_roll` | `frames` | `96000` |
+| `transport.play`, `toggle_play`, `toggle_loop`, `toggle_loop_record`, `toggle_cycle` | `from`, `to`, both or neither | `""` or `A-B` |
+| `transport.cycle_selection`, `transport.punch_selection` | `from`, `to` | `A-B` |
+| `transport.varispeed` | `ratio`, 0.5 to 2.0, at most six decimals | `1.25` |
+
+Frames are integers from 0 to 2^48 (`kMaxLocateFrame`), `from` before `to`;
+the server checks them with the contract's parsers (`parse_locate_frame`,
+`parse_play_range`, `parse_varispeed`), so it refuses exactly what the
+engine would. Nothing is rounded or clamped. The record tools (`transport.record`,
+`record_ready`, `toggle_record`, `punch`, `stop`) take no argument and stay
+generated. No tool records a take any other way: `RecordTake`,
+`RecordLoopTake` and `AddSource` are `kAgentNeverOps`.
+
 ## Refusal words
 
 The first words of a `Failed` reply's text (`agent_control.h`):

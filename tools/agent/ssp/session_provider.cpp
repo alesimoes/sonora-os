@@ -58,10 +58,18 @@ ToolResult SessionProvider::call(const std::string& tool, const json::Value& arg
     return unknown(tool);
 }
 
+std::vector<ToolSpec> CommandProvider::tools() const {
+    std::vector<ToolSpec> out;
+    for (ToolSpec& s : catalog_.commands())
+        if (s.kind != "transport") out.push_back(std::move(s));
+    return out;
+}
+
 ToolResult CommandProvider::call(const std::string& tool, const json::Value& args,
                                  const CallContext&) {
     const ToolSpec* spec = catalog_.find(tool);
-    if (!spec || spec->command.empty()) return unknown(tool);
+    // A typed transport tool never runs here with its fields dropped.
+    if (!spec || spec->command.empty() || spec->kind == "transport") return unknown(tool);
     return session_.command(tool, spec->command, text_arg(args, "argument"),
                             text_arg(args, "reason"));
 }

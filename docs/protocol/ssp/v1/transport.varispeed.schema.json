@@ -2,9 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/transport.varispeed.schema.json",
   "title": "transport.varispeed",
-  "description": "Set the varispeed ratio.",
-  "x-ssp-kind": "command",
-  "x-ssp-command": "transport.varispeed",
+  "description": "Set the varispeed ratio, 0.5 to 2.0 with at most six decimals, 1 resets; pitch follows, as tape. Not saved.",
+  "x-ssp-kind": "transport",
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,
@@ -13,11 +12,11 @@
   },
   "type": "object",
   "properties": {
-    "argument": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512,
-      "description": "The command's argument, as its description says; omitted when it has a default."
+    "ratio": {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 2.0,
+      "description": "Playback ratio; 1 is normal speed."
     },
     "reason": {
       "type": "string",
@@ -27,6 +26,7 @@
     }
   },
   "required": [
+    "ratio",
     "reason"
   ],
   "additionalProperties": false

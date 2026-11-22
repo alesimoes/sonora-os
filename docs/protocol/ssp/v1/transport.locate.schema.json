@@ -3,8 +3,7 @@
   "$id": "ssp/1/transport.locate.schema.json",
   "title": "transport.locate",
   "description": "Move the playhead to a frame.",
-  "x-ssp-kind": "command",
-  "x-ssp-command": "transport.locate",
+  "x-ssp-kind": "transport",
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,
@@ -13,11 +12,11 @@
   },
   "type": "object",
   "properties": {
-    "argument": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 512,
-      "description": "The command's argument, as its description says; omitted when it has a default."
+    "frame": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "The frame to move the playhead to, from 0."
     },
     "reason": {
       "type": "string",
@@ -27,6 +26,7 @@
     }
   },
   "required": [
+    "frame",
     "reason"
   ],
   "additionalProperties": false

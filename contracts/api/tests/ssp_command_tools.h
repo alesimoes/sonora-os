@@ -170,6 +170,19 @@ inline constexpr Alias kCommandAliases[] = {
     {"agent.read", "session.read"},
     {"agent.measure", "measure.render"},
     {"mix.plan.propose", "plan.propose"},
+    // Slice T3a: typed transport tools (x-ssp-kind "transport"), whose
+    // fields the server turns into the argument text and checks first.
+    {"transport.locate", "transport.locate"},
+    {"transport.set_pre_roll", "transport.set_pre_roll"},
+    {"transport.set_post_roll", "transport.set_post_roll"},
+    {"transport.play", "transport.play"},
+    {"transport.toggle_play", "transport.toggle_play"},
+    {"transport.toggle_loop", "transport.toggle_loop"},
+    {"transport.toggle_loop_record", "transport.toggle_loop_record"},
+    {"transport.toggle_cycle", "transport.toggle_cycle"},
+    {"transport.cycle_selection", "transport.cycle_selection"},
+    {"transport.punch_selection", "transport.punch_selection"},
+    {"transport.varispeed", "transport.varispeed"},
 };
 
 // A model operation a catalogue command makes when the engine runs it: the
