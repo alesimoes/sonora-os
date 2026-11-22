@@ -25,11 +25,9 @@ Rectangle {
     // Split into stems (ADR-0223); null where it is not wired, and then the
     // playlist menu does not offer it.
     property var stemSplit: null
-    // The Tone Match window's controller (ADR-0309); null where it is not
-    // wired, and then the insert menu does not open it.
-    property var toneMatch: null
-    // The Mix Balance window's controller (ADR-0315); null where it is not wired.
-    property var mixBalance: null
+    // The AI windows' controllers (Tone Match ADR-0309, Mix Balance ADR-0315,
+    // Master Assistant ADR-0318); null where one is not wired.
+    property var toneMatch: null; property var mixBalance: null; property var masterAssistant: null
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
@@ -120,6 +118,7 @@ Rectangle {
             loudness: root.loudness
             onToneMatchRequested: (track) => aiWindows.showToneMatch(track)
             onMixBalanceRequested: aiWindows.showMixBalance()
+            onMasterAssistantRequested: aiWindows.showMasterAssistant()
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -328,6 +327,7 @@ Rectangle {
             objectName: "bounceWindow"
             shell: root.shell
             session: root.session
+            assistant: root.masterAssistant
             mover: bounceLoader
         }
     }
@@ -1675,8 +1675,7 @@ Rectangle {
         id: aiWindows
         anchors.fill: parent
         z: 12
-        toneMatch: root.toneMatch
-        mixBalance: root.mixBalance
+        toneMatch: root.toneMatch; mixBalance: root.mixBalance; masterAssistant: root.masterAssistant
         onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
 

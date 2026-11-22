@@ -42,6 +42,36 @@ Rectangle {
     property int mp3Vbr: -1
     property bool normalise: true
     property int targetLufs: -12
+    // Loudness ownership (ADR-0318 section 1): with a Master Assistant chain as
+    // the last Master insert, Normalise opens off and disabled; Override turns it
+    // on for this opening only. `assistant` null: today's block, unchanged.
+    property var assistant: null
+    property bool loudOverride: false
+    property string loudNotice: ""
+    property var loud: ({ owned: false })
+    readonly property bool loudOwned: loud.owned === true && !loudOverride
+    onTargetLufsChanged: if (loudOverride) refreshLoudness()
+    function refreshLoudness() {
+        const was = loud.owned === true
+        loud = assistant ? assistant.bounceLoudness(loudOverride, targetLufs) : ({ owned: false })
+        if (was && loud.owned !== true && visible) {
+            loudOverride = false
+            normalise = true
+            loudNotice = assistant.ownerLostNotice()
+        }
+    }
+    function resetLoudness() {
+        loudOverride = false
+        loudNotice = ""
+        loud = ({ owned: false })
+        refreshLoudness()
+        normalise = loud.owned !== true
+    }
+    function setOverride(on) {
+        loudOverride = on
+        normalise = on
+        refreshLoudness()
+    }
 
     // Bounce Source (ADR-0263): main, output (bus ids, decimal strings) or
     // tracks (indices, the selected ones pre-ticked); `each` is one file per
@@ -157,7 +187,7 @@ Rectangle {
 
     Connections {
         target: win.session
-        function onContentChanged() { if (win.visible) { win.refreshSource(); win.refreshRange() } }
+        function onContentChanged() { if (win.visible) { win.refreshSource(); win.refreshRange(); win.refreshLoudness() } }
         function onSelectionChanged() { if (win.visible) win.refreshRange() }
     }
 
@@ -201,6 +231,7 @@ Rectangle {
         each = false
         resetRange()
         refreshSource()
+        resetLoudness()
         applyStartSource()
     }
     // Track > Bounce Tracks: the Tracks source with the selected tracks ticked,
@@ -353,53 +384,7 @@ Rectangle {
             }
         }
 
-        Overline { text: "LOUDNESS" }
-        Row {
-            spacing: Theme.space2
-            SButton {
-                objectName: "bounceNormalise"
-                text: "Normalise"; implicitWidth: 96
-                available: !win.eachOn
-                active: win.normalise && !win.eachOn
-                onClicked: win.normalise = !win.normalise
-            }
-            SButton {
-                objectName: "bounceTargetDown"
-                text: "−"; implicitWidth: 24; implicitHeight: 24
-                available: win.normalise && !win.eachOn && win.targetLufs > -30
-                onClicked: if (win.targetLufs > -30) win.targetLufs -= 1
-            }
-            Rectangle {
-                width: 80; height: 24
-                radius: Theme.radiusSmall
-                color: Theme.sunken
-                border.color: Theme.borderSubtle
-                opacity: win.normalise && !win.eachOn ? 1.0 : 0.45
-                Text {
-                    objectName: "bounceTargetValue"
-                    anchors.centerIn: parent
-                    text: win.targetLufs + " LUFS"
-                    color: Theme.text
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                }
-            }
-            SButton {
-                objectName: "bounceTargetUp"
-                text: "+"; implicitWidth: 24; implicitHeight: 24
-                available: win.normalise && !win.eachOn && win.targetLufs < -6
-                onClicked: if (win.targetLufs < -6) win.targetLufs += 1
-            }
-        }
-        Text {
-            objectName: "bounceNormaliseHint"
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: win.eachOn
-                  ? "Does not apply to one file each: stems are never normalised."
-                  : "Normalise applies one gain to reach the target and never raises peaks past -1 dBFS: a mix without a limiter may end below -12 LUFS."
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-        }
+        BounceLoudnessBlock { owner: win }
 
         BounceStemsBlock { owner: win }
 
