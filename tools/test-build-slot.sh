@@ -185,6 +185,26 @@ grep -q '^container=' "$T/lock/slot-0/owner" && bad "the old owner file survived
 [[ -f "$T/lock/slot-0/owner" ]] || bad "a slot claimed during the probe was removed"
 rm -rf "$T/lock/slot-0"
 
+# The holder finishes (its slot is removed) between the reaper's -f check and
+# its read of the owner file: the waiter must still run its command, not
+# exit 1 under set -e. A fake cat removes the owner file once, then fails.
+mkdir -p "$T/bin3" "$T/lock/slot-0"
+real_cat="$(command -v cat)"
+cat >"$T/bin3/cat" <<FAKE
+#!/usr/bin/env bash
+if [[ "\${1:-}" == */slot-0/owner && ! -f "$T/cat-hit" ]]; then
+  : >"$T/cat-hit"; rm -rf "$T/lock/slot-0"; exit 1
+fi
+exec "$real_cat" "\$@"
+FAKE
+chmod +x "$T/bin3/cat"
+printf 'pid=%s\nkind=%s\n' "$dead" "$kind" >"$T/lock/slot-0/owner"
+rc=0
+out="$(PATH="$T/bin3:$PATH" SONORA_HEAVY_WAIT=5 "$SLOT" echo ran 2>&1)" || rc=$?
+[[ -f "$T/cat-hit" ]] || bad "the vanishing-owner hook never fired"
+[[ "$rc" -eq 0 && "$out" == ran ]] || bad "a slot released mid-reap lost the command: rc $rc, $out"
+rm -rf "$T/lock/slot-0"
+
 # A docker run through the lock gets a name, recorded in the owner file.
 : >"$T/docker.log"
 PATH="$T/bin:$PATH" FAKE_RUN=1 "$SLOT" docker run --rm img true 2>/dev/null & pr=$!
