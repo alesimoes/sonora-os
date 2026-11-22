@@ -28,6 +28,8 @@
 //                  (app/cmd_separate.cpp; ADR-0328)
 //   sonora-analyze models --licences [--distributable] ...
 //                  (app/cmd_models.cpp; ADR-0328)
+//   sonora-analyze render-batch <job.json> --out rows.jsonl [--count N] [--first N]
+//                  (app/cmd_render_batch.cpp; ADR-0310)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -99,7 +101,8 @@ int usage() {
                "       sonora-analyze tonematch-drum <ref.wav> --class kick|snare --region S:E --track owner.wav "
                "--session DIR ...\n"
                "       sonora-analyze separate <wav> --out-dir DIR [--method auto|model|hpss] [--model NAME] ...\n"
-               "       sonora-analyze models --licences [--distributable] ...\n",
+               "       sonora-analyze models --licences [--distributable] ...\n"
+               "       sonora-analyze render-batch <job.json> --out rows.jsonl [--count N] [--first N]\n",
                stderr);
     return 2;
 }
@@ -225,6 +228,7 @@ const Command kCommands[] = {
     {"tonematch-drum", sonora::analyze::app::run_tonematch_drum_command},
     {"separate", sonora::analyze::app::run_separate_command},
     {"models", sonora::analyze::app::run_models_command},
+    {"render-batch", sonora::analyze::app::run_render_batch_command},
 };
 
 }  // namespace
