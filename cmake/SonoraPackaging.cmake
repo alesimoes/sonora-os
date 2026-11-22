@@ -76,6 +76,16 @@ if(_sonora_bundle)
 endif()
 file(WRITE "${_sonora_copyright}" "${_sonora_cr}")
 install(FILES "${_sonora_copyright}" DESTINATION share/doc/sonora)
+# The privileged update helper and its polkit action (ADR-0344). The
+# action's exec.path names /usr/lib/sonora, so the prefix stays /usr. The
+# key directory ships empty until the owner's release keys exist; the
+# helper refuses every install while it is empty.
+if(EXISTS "${_sonora_pkg_dir}/sonora-apply-update")
+  install(PROGRAMS "${_sonora_pkg_dir}/sonora-apply-update" DESTINATION lib/sonora)
+  install(FILES "${_sonora_pkg_dir}/org.sonora.apply-update.policy"
+          DESTINATION share/polkit-1/actions)
+  install(DIRECTORY DESTINATION share/sonora/update-keys)
+endif()
 
 # Version: SONORA_PACKAGE_VERSION, else the single source (ADR-0343,
 # cmake/SonoraVersion.cmake), so the package and the About window agree.
@@ -118,8 +128,11 @@ set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_DEBIAN_PACKAGE_DEPENDS
     "libqt6core6t64 | libqt6core6, libqt6widgets6t64 | libqt6widgets6, qt6-qpa-plugins, pipewire, pipewire-jack, libjack-jackd2-0 | libjack0, libsndfile1")
-# ca-certificates: the update check is https only (ADR-0344).
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libnotify-bin, ca-certificates")
+# ca-certificates: the update check is https only (ADR-0344). openssl and
+# python3 are sonora-apply-update's signature check and manifest reader;
+# pkexec is how the interface reaches it.
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "${CPACK_DEBIAN_PACKAGE_DEPENDS}, openssl, python3")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libnotify-bin, ca-certificates, pkexec | policykit-1")
 
 set(_sonora_scripts)
 foreach(_s postinst prerm postrm)
