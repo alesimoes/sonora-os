@@ -166,6 +166,25 @@ out="$(PATH="$T/bin:$PATH" "$SLOT" echo ran 2>&1)"
 [[ "$out" == ran ]] || bad "slot of an ended container not reaped: $out"
 [[ ! -d "$T/lock/slot-0" ]] || bad "lock not released after the ended container"
 
+# A slot that changes owner while its old owner is being probed is not
+# reaped: the probe (a docker inspect) is slow, and the slot may be handed to
+# a new holder meanwhile. The fake docker rewrites the owner file mid-probe.
+mkdir -p "$T/bin2"
+cat >"$T/bin2/docker" <<'FAKE'
+#!/usr/bin/env bash
+printf 'pid=%s\nkind=%s\nstart=%s\n' "$FAKE_PID" "$FAKE_KIND" "$(date +%s)" >"$FAKE_DIR/lock/slot-0/owner"
+echo false
+FAKE
+chmod +x "$T/bin2/docker"
+mkdir -p "$T/lock/slot-0"
+printf 'pid=%s\nkind=%s\ncontainer=gone1\n' "$dead" "$kind" >"$T/lock/slot-0/owner"
+rc=0
+out="$(FAKE_PID="$$" FAKE_KIND="$kind" PATH="$T/bin2:$PATH" SONORA_HEAVY_WAIT=1 "$SLOT" echo ran 2>&1)" || rc=$?
+grep -q '^ran$' <<<"$out" && bad "a slot claimed during the probe was reaped and the command ran: $out"
+grep -q '^container=' "$T/lock/slot-0/owner" && bad "the old owner file survived the rewrite"
+[[ -f "$T/lock/slot-0/owner" ]] || bad "a slot claimed during the probe was removed"
+rm -rf "$T/lock/slot-0"
+
 # A docker run through the lock gets a name, recorded in the owner file.
 : >"$T/docker.log"
 PATH="$T/bin:$PATH" FAKE_RUN=1 "$SLOT" docker run --rm img true 2>/dev/null & pr=$!

@@ -64,10 +64,26 @@ def process_created(pid):
         return None
 
 
+def declare_k32(k32, wintypes, c_void_p):
+    """HANDLE types on the calls that take or return one: ctypes defaults to
+    a C int, which cuts a 64-bit handle."""
+    handle = wintypes.HANDLE
+    k32.OpenProcess.restype = handle
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.GetExitCodeProcess.restype = wintypes.BOOL
+    k32.GetExitCodeProcess.argtypes = [handle, c_void_p]
+    k32.GetProcessTimes.restype = wintypes.BOOL
+    k32.GetProcessTimes.argtypes = [handle] + [c_void_p] * 4
+    k32.CloseHandle.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [handle]
+
+
 def _created_nt(pid):
     import ctypes
     from ctypes import wintypes
-    k32 = ctypes.windll.kernel32
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True) \
+        if hasattr(ctypes, "WinDLL") else ctypes.windll.kernel32
+    declare_k32(k32, wintypes, ctypes.c_void_p)
     h = k32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
     if not h:
         return None
@@ -182,8 +198,27 @@ class RealSys:
                 "cmd": kv.get("cmd", ""), "claiming": bool(kv.get("claiming")),
                 "winpid": num("winpid"), "container": kv.get("container", "")}
 
+    @classmethod
+    def _still_same(cls, entry):
+        """The entry on disk is still the one that was probed. The probe
+        (docker inspect, a kill) can take long enough for the slot to pass
+        to a new holder; deleting by path would remove that holder."""
+        path = entry["path"]
+        owner = path if entry["role"] == "waits" else os.path.join(path, "owner")
+        kv = _kv(owner)
+        if entry.get("claiming"):
+            return kv is None
+        if kv is None:
+            return False
+        now = cls._entry(entry["role"], path, kv)
+        return all(now[k] == entry.get(k)
+                   for k in ("pid", "start", "winpid", "container"))
+
     def lock_remove(self, entry):
-        """A waiter's ticket is one file; a holder is its slot directory."""
+        """A waiter's ticket is one file; a holder is its slot directory.
+        Kept (False) when the entry changed owner since it was read."""
+        if not self._still_same(entry):
+            return False
         try:
             if entry["role"] == "waits":
                 os.remove(entry["path"])
