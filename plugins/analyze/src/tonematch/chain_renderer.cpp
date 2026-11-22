@@ -199,7 +199,6 @@ std::unique_ptr<native::Processor> make_processor(const std::string& plugin, nat
     // The drum chain (ADR-0325): dynamics ahead of the saturator.
     if (plugin == "gate") return native::make_gate();
     if (plugin == "transient") return native::make_transient();
-    if (plugin == "compressor") return native::make_compressor();
     if (plugin == "imager") return native::make_imager();
     if (plugin == "mastering") return native::make_mastering();
     if (plugin == "cab") {
