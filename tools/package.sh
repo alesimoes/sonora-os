@@ -9,9 +9,12 @@
 #   SONORA_BUILD=/path tools/package.sh   # another build directory
 #
 # --with-deps links libaaf and libptformat from SONORA_DEPS (default
-# ~/.local/opt/sonora-deps), which are not Debian packages: the .deb then
-# works only where they are installed too. Without it the package matches the
-# nightly's. CI builds on Debian trixie (Qt 6.8); on another distro the
+# ~/.local/opt/sonora-deps), which are not Debian packages: the package
+# carries them in /usr/lib/sonora (sonora-ui finds them through RUNPATH) with
+# their licences in /usr/share/doc/sonora, so it installs and starts on a
+# clean machine. Without it the package matches the nightly's.
+# SONORA_DIST=/path writes the files there instead of dist/.
+# CI builds on Debian trixie (Qt 6.8); on another distro the
 # package's dependency list is that distro's, so install it only there.
 # A full build: it queues for the machine's one build slot and takes a while.
 set -euo pipefail
@@ -20,13 +23,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD="${SONORA_BUILD:-$ROOT/build-pkg}"
 DEPS="${SONORA_DEPS:-$HOME/.local/opt/sonora-deps}"
 VST3="${SONORA_VST3SDK_INCLUDE:-/usr/include/vst3sdk}"
-DIST="$ROOT/dist"
+DIST="${SONORA_DIST:-$ROOT/dist}"
 
 with_deps=0
 case "${1:-}" in
   --with-deps) with_deps=1 ;;
   "") ;;
-  -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   *) echo "package: unknown option $1 (see --help)" >&2; exit 2 ;;
 esac
 
