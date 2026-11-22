@@ -59,10 +59,10 @@ endif()
 set(CPACK_PACKAGE_NAME "sonora")
 set(CPACK_PACKAGE_VERSION "${_sonora_version}")
 set(CPACK_PACKAGE_VENDOR "SonoraOS")
-set(CPACK_PACKAGE_CONTACT "Alexandre Simoes <alsimoes1983@gmail.com>")
+set(CPACK_PACKAGE_CONTACT "Sonora maintainers <noreply@users.noreply.github.com>")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${CPACK_PACKAGE_CONTACT}")
-# Empty until the project site exists: CPack omits the Homepage field then.
-set(SONORA_PACKAGE_HOMEPAGE "" CACHE STRING "Homepage field of the .deb (empty = omitted)")
+# The project repository; override with -DSONORA_PACKAGE_HOMEPAGE= (empty omits the field).
+set(SONORA_PACKAGE_HOMEPAGE "https://github.com/alesimoes/sonora-os" CACHE STRING "Homepage field of the .deb (empty = omitted)")
 if(SONORA_PACKAGE_HOMEPAGE)
   set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "${SONORA_PACKAGE_HOMEPAGE}")
 endif()

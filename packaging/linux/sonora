@@ -6,6 +6,7 @@
 #
 #   sonora                  # engine + Qt UI
 #   sonora --no-memlock     # skip the real-time check (not for recording)
+#   sonora --backend NAME   # auto (default), jack, alsa, multi or fake
 #   sonora --backend fake   # no audio server
 #   sonora -- --demo        # anything after -- goes to the UI
 set -euo pipefail
