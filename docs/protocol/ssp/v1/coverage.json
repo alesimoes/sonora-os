@@ -401,6 +401,12 @@
       "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
     },
     {
+      "id": "about.get",
+      "source": "command",
+      "excluded": "system",
+      "why": "The engine's version and build, not session state."
+    },
+    {
       "id": "agent.apply",
       "source": "command",
       "excluded": "engine_only",
@@ -937,6 +943,16 @@
       "source": "command",
       "excluded": "system",
       "why": "A plugin's own window or graph display, not session state."
+    },
+    {
+      "id": "plugin.file.get",
+      "source": "command",
+      "tool": "plugin.file.get"
+    },
+    {
+      "id": "plugin.file.set",
+      "source": "command",
+      "tool": "plugin.file.set"
     },
     {
       "id": "plugin.graph.unwatch",

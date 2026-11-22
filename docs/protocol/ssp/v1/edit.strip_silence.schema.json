@@ -7,7 +7,7 @@
   "x-ssp-command": "edit.strip_silence",
   "annotations": {
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "idempotentHint": false,
     "openWorldHint": false
   },

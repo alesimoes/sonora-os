@@ -160,6 +160,8 @@ inline constexpr Exclusion kCommandExclusions[] = {
      "A plugin's own window or graph display, not session state."},
     {"plugin.graph.unwatch", "system",
      "A plugin's own window or graph display, not session state."},
+    {"about.get", "system",
+     "The engine's version and build, not session state."},
     {"agent.approve", "system",
      "The operator's decision on the agent's work; the agent never approves itself."},
     {"agent.reject", "system",
@@ -286,6 +288,9 @@ inline constexpr const char* kHarmlessCommands[] = {
     "window.latency", "window.loops", "window.step_sequencer", "window.bounce",
     "window.preferences", "window.configurations", "window.config_store",
     "window.config_recall", "app.save", "session.import_audio", "app.quit",
+    // Protocol 112/113: a version query, and a plug-in file slot whose old
+    // file stays on disk (undoable, like insert.replace).
+    "about.get", "plugin.file.get", "plugin.file.set",
 };
 
 struct GeneratedFile {
