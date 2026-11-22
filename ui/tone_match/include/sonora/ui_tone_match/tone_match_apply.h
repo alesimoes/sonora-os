@@ -46,9 +46,10 @@ struct ApplyPlan {
 
 // `track` is the strip's id; `free_slots` its empty insert slots in order;
 // `reserve_id` hands out the operations' ids, strictly increasing.
+// `label` names the undo step ("Tone Match: kick" for the drum window).
 bool build_apply_plan(const analyze::ChainProposal& chain, PluginResolver& resolver, model::Id track,
                       const std::vector<std::uint8_t>& free_slots, const std::function<model::Id()>& reserve_id,
-                      ApplyPlan& out, std::string& why);
+                      ApplyPlan& out, std::string& why, const std::string& label = kApplyLabel);
 
 // "Needs 4 free insert slots; this track has 2."
 std::string not_enough_slots_text(std::size_t needed, std::size_t free);

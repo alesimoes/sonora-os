@@ -12,7 +12,7 @@ std::string not_enough_slots_text(std::size_t needed, std::size_t free) {
 
 bool build_apply_plan(const analyze::ChainProposal& chain, PluginResolver& resolver, model::Id track,
                       const std::vector<std::uint8_t>& free_slots, const std::function<model::Id()>& reserve_id,
-                      ApplyPlan& out, std::string& why) {
+                      ApplyPlan& out, std::string& why, const std::string& label) {
     if (chain.steps.empty()) {
         why = "There is no chain to apply.";
         return false;
@@ -22,7 +22,7 @@ bool build_apply_plan(const analyze::ChainProposal& chain, PluginResolver& resol
         return false;
     }
     ApplyPlan plan;
-    plan.compound.label = kApplyLabel;
+    plan.compound.label = label;
     for (std::size_t i = 0; i < chain.steps.size(); ++i) {
         const analyze::ProposalStep& s = chain.steps[i];
         if (s.target != analyze::StepTarget::Track) {
