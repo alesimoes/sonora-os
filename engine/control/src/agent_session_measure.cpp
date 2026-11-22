@@ -12,6 +12,13 @@ namespace sonora {
 
 bool AgentSession::start_measure(const api::CommandRequest& r, ClientId from, std::string& text) {
     if (!api::check_agent_budget(budget_, usage_, 0, true, text)) return false;
+    // Off the audio thread, but its reader and render hosts would take CPU
+    // and disk from a live take: refused as a command is.
+    if (host_.recording()) {
+        text = api::kAgentRecording;
+        audit(api::AgentVerdict::Refused, "agent.measure", "", text);
+        return false;
+    }
     if (!host_.start_measure(staged_, text)) return false;
     measuring_ = true;
     measure_from_ = from;

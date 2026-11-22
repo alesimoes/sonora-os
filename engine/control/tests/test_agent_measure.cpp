@@ -7,11 +7,15 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "render_fakes.h"
 #include "sonora/agent_measure.h"
+#include "sonora/bounce_offline_inserts.h"
 #include "sonora/closed_take.h"
 #include "sonora/model/replication.h"
 #include "sonora/session.h"
@@ -141,11 +145,99 @@ void renders_the_staged_mix() {
     fs::remove_all(dir);
 }
 
+std::set<std::string> files_under(const std::string& dir) {
+    std::set<std::string> out;
+    std::error_code ec;
+    for (const auto& f : fs::recursive_directory_iterator(dir, ec)) out.insert(f.path().string());
+    return out;
+}
+
+// The staged copy with one active gain insert at 0.5, its hosts from
+// render_fakes.h as #1169's offline-inserts test builds them.
+const char* kGain = "urn:test:gain";
+
+model::Snapshot with_gain_insert(const model::Snapshot& s, float gain) {
+    model::Snapshot out = s;
+    auto edit = std::make_shared<model::EditState>(*s.edit);
+    auto track = std::make_shared<model::TrackEdit>(*edit->tracks[0]);
+    model::PluginRef ref;
+    ref.id = kGain;
+    ref.name = "Gain";
+    const model::Id insert = s.next_id + 500;
+    track->inserts = {model::Insert{insert, 0, ref, true}};
+    edit->tracks[0] = track;
+    out.edit = edit;
+    out.mix.inserts.push_back(model::InsertMix{insert, false, {model::ParamValue{"gain", gain}}, {}});
+    return out;
+}
+
+struct GainEnv {
+    render_test::FakeBehaviour behaviour;
+    std::vector<plugin_client::ChainSpec> specs;
+    plugin::probe::Record record;
+    api::PluginInfo info;
+    std::shared_ptr<render_test::FakeTiming> timing = std::make_shared<render_test::FakeTiming>();
+    std::shared_ptr<OfflineInsertsEnv> env = std::make_shared<OfflineInsertsEnv>();
+};
+
+void make_gain_env(GainEnv& e) {
+    e.record.outcome = plugin::probe::Outcome::Ok;
+    e.record.name = "Gain";
+    plugin::probe::Param p;
+    p.key = "gain";
+    p.default_value = 1.0f;
+    e.record.params = {p};
+    e.info.name = "Gain";
+    e.env->block_frames = 128;
+    e.env->record = [&e](const std::string& id, uint16_t) -> const plugin::probe::Record* {
+        return id == kGain ? &e.record : nullptr;
+    };
+    e.env->info = [&e](const model::PluginRef&) { return &e.info; };
+    e.env->timing = e.timing;
+    e.env->make_factory = [&e](uint32_t rate, uint32_t block,
+                               std::string&) -> std::unique_ptr<RenderHostFactory> {
+        return std::make_unique<render_test::FakeFactory>(rate, block, e.behaviour, *e.timing,
+                                                          &e.specs);
+    };
+}
+
+void renders_through_an_active_insert() {
+    const std::string dir =
+        (fs::temp_directory_path() / "sonora_test_agent_measure_insert").string();
+    model::Snapshot plain;
+    CHECK(make_session(dir, plain));
+    std::string why;
+    bool ok = false;
+    api::AgentMeasure bypassed, through;
+    AgentMeasureJob job;
+    CHECK(job.start(plain, dir, nullptr, why));
+    CHECK(await(job, ok, bypassed, why) && ok);
+
+    const model::Snapshot staged = with_gain_insert(plain, 0.5f);
+    // No hosting: refused, as an offline bounce is.
+    CHECK(!job.start(staged, dir, nullptr, why) && why.find(api::kAgentPolicy) == 0 &&
+          why.find("measure.render") != std::string::npos);
+
+    GainEnv e;
+    make_gain_env(e);
+    const std::set<std::string> before = files_under(dir);
+    CHECK(job.start(staged, dir, e.env, why));
+    CHECK(await(job, ok, through, why));
+    if (!ok) std::fprintf(stderr, "measure: %s\n", why.c_str());
+    CHECK(ok && std::isfinite(through.integrated_lufs));
+    // Half the amplitude through the plug-in: 6.02 LU down.
+    CHECK(near(through.integrated_lufs, bypassed.integrated_lufs - 6.02, 0.3));
+    CHECK(e.specs.size() == 1);
+    CHECK(files_under(dir) == before);
+    fs::remove_all(dir);
+}
+
 }  // namespace
 
 int main() {
     sine_figures();
     renders_the_staged_mix();
+    renders_through_an_active_insert();
     if (failures == 0) std::printf("agent_measure: ok\n");
     return failures == 0 ? 0 : 1;
 }

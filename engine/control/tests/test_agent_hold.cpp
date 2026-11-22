@@ -146,6 +146,22 @@ void measure_answers_later_and_lets_a_mix_commit() {
     CHECK(job.commit(text) && s.state() == AgentState::Done);
 }
 
+void measure_refused_while_recording() {
+    model::Id kick = 0;
+    model::History live = operator_session(kick);
+    FakeHost host(live);
+    AgentSession s(host, AgentGrant{kToken, false});
+    Job job{s};
+    std::string text;
+    CHECK(job.begin(AgentMode::Auto, AgentProfile::Careful, text));
+    host.recording_now = true;
+    CHECK(!job.measure(text) && mentions(text, kAgentRecording));
+    CHECK(host.measures == 0 && !s.measuring());
+    CHECK(audited(host, AgentVerdict::Refused, "agent.measure", kAgentRecording));
+    host.recording_now = false;
+    CHECK(job.measure(text) && host.measures == 1);
+}
+
 void measure_refused_bounded_and_ended_with_the_job() {
     model::Id kick = 0;
     model::History live = operator_session(kick);
@@ -184,6 +200,7 @@ int main() {
     approval_rechecks_the_hold();
     measure_answers_later_and_lets_a_mix_commit();
     measure_refused_bounded_and_ended_with_the_job();
+    measure_refused_while_recording();
     if (failures == 0) std::printf("agent_hold: ok\n");
     return failures == 0 ? 0 : 1;
 }

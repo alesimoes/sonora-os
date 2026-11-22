@@ -136,7 +136,7 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
             ctl.pump();
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
-        return ctl.window_resident(gen) || cancelled(hooks);   // the loop reports a cancel
+        return ctl.window_resident(gen);
     };
 
     // The warm-up from roll_from is played and dropped (ADR-0302): the
@@ -153,6 +153,8 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
         ctl.pump();
         const bool rolling = session.transport().state() != TransportState::Stopped;
         if (render && rolling && rolled++ % pace_blocks == 0 && !paced()) {
+            // A cancel ends the wait: stop before another block is played.
+            if (cancelled(hooks)) return fail("bounce was cancelled");
             return fail("the disk is too slow to bounce this session");
         }
         const uint64_t misses = session.playback_misses();
