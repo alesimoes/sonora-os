@@ -68,6 +68,7 @@ add_library(sonora_control STATIC
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
+  src/bounce_offline_loop.cpp
   src/bounce_range.cpp
   src/bounce_realtime.cpp
   src/bounce_dropouts.cpp
