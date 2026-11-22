@@ -161,7 +161,7 @@ sonora_define_portable_target()
 # id/usermod/ulimit, no sudo. Label packaging; the container test
 # (tools/test-deb-container.sh) is nightly only and not a ctest.
 if(UNIX)
-  foreach(_pt test-install-script test-launcher-limits)
+  foreach(_pt test-install-script test-launcher-limits test-apply-update)
     add_test(NAME packaging_${_pt}
              COMMAND bash ${CMAKE_SOURCE_DIR}/tools/${_pt}.sh)
     set_tests_properties(packaging_${_pt} PROPERTIES

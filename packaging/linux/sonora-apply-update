@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# sonora-apply-update: install a Sonora .deb update as root (ADR-0344, plan
+# app.about_and_update_check section 3.8). Run through pkexec with the
+# polkit action org.sonora.apply-update; the interface calls it only after
+# the user clicked and the activity gate was idle.
+#
+#   sonora-apply-update install PACKAGE MANIFEST SIGNATURE
+#   sonora-apply-update rollback
+#
+# The caller is not trusted: every check the interface made is made again
+# here, on root-owned copies (so the file checked is the file installed), and
+# the signature is checked before the manifest is read.
+#
+# Exit codes: 0 installed, 2 refused (nothing changed), 3 install failed and
+# the previous version was put back, 4 install failed and could not be put
+# back, 64 usage.
+set -euo pipefail
+umask 077
+
+# A test runs it unprivileged with fake roots and tools. Never as root: under
+# pkexec the environment is cleared anyway, and root ignores these.
+if [ "${SONORA_APPLY_TESTING:-}" = 1 ] && [ "$(id -u)" != 0 ]; then
+    STATE=${SONORA_APPLY_STATE:?}
+    KEYS=${SONORA_APPLY_KEYS:?}
+    APT_CACHE=${SONORA_APPLY_APT_CACHE:?}
+    TODAY=${SONORA_APPLY_TODAY:-$(date -u +%F)}
+else
+    [ "$(id -u)" = 0 ] || { echo "sonora-apply-update: must run as root (pkexec)" >&2; exit 2; }
+    export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+    STATE=/var/lib/sonora/updates
+    KEYS=/usr/share/sonora/update-keys
+    APT_CACHE=/var/cache/apt/archives
+    TODAY=$(date -u +%F)
+fi
+
+readonly MAX_MANIFEST=65536 SIG_BYTES=64 PACKAGE_NAME=sonora
+
+say() { echo "sonora-apply-update: $*" >&2; }
+refuse() { say "refused: $*"; exit 2; }
+
+STAGE=
+cleanup() { [ -n "$STAGE" ] && rm -rf -- "$STAGE"; return 0; }
+trap cleanup EXIT
+
+# stage_copy SRC DEST MAX: a regular file, not a link, at most MAX bytes,
+# copied into the root-only staging directory.
+stage_copy() {
+    local src=$1 dest=$2 max=$3 size
+    [ -f "$src" ] && [ ! -L "$src" ] || refuse "not a regular file: $src"
+    size=$(stat -c %s -- "$src")
+    [ "$size" -le "$max" ] || refuse "too large: $src"
+    cat -- "$src" > "$dest"
+}
+
+# The signature over the exact manifest bytes, by any key installed.
+signature_ok() {
+    local key found=0
+    for key in "$KEYS"/*.pem; do
+        [ -f "$key" ] || continue
+        found=1
+        if openssl pkeyutl -verify -pubin -inkey "$key" -rawin \
+               -in "$STAGE/manifest.json" -sigfile "$STAGE/manifest.sig" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    [ "$found" = 1 ] || refuse "no update key installed in $KEYS"
+    return 1
+}
+
+# Prints "VERSION SHA256 SIZE" of the amd64 deb artifact, after the rules of
+# ADR-0344 section 2; fails on anything else.
+manifest_fields() {
+    python3 -I - "$STAGE/manifest.json" "$TODAY" <<'PY'
+import json, re, sys
+path, today = sys.argv[1], sys.argv[2]
+def no_dupes(pairs):
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate key")
+    return dict(pairs)
+with open(path, "rb") as f:
+    m = json.loads(f.read().decode("utf-8"), object_pairs_hook=no_dupes)
+date = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+assert m.get("schema") == 1, "schema"
+assert m.get("product") == "sonora", "product"
+assert date.match(str(m.get("expires", ""))), "expires"
+assert m["expires"] >= today, "manifest expired"
+version = m["latest"]["version"]
+assert re.match(r"^[0-9]+\.[0-9]+\.[0-9]+([~+.-][0-9A-Za-z.~+-]*)?$", version), "version"
+assert version not in m.get("revoked", []), "latest is revoked"
+debs = [a for a in m.get("artifacts", []) if a.get("kind") == "deb" and a.get("arch") == "amd64"]
+assert len(debs) == 1, "deb artifact"
+sha, size = debs[0]["sha256"], debs[0]["size"]
+assert re.match(r"^[0-9a-f]{64}$", sha), "sha256"
+assert isinstance(size, int) and not isinstance(size, bool) and size > 0, "size"
+print(version, sha, size)
+PY
+}
+
+installed_version() {
+    dpkg-query -W -f '${Version}' "$PACKAGE_NAME" 2>/dev/null || true
+}
+
+deb_field() { dpkg-deb -f "$1" "$2"; }
+
+# Keeps the installed version's .deb as previous.deb, from our own last
+# install or apt's cache. Without one the update still goes ahead, but says
+# that it cannot be undone.
+save_rollback_point() {
+    local inst=$1 cached
+    if [ -f "$STATE/current.deb" ] && [ "$(deb_field "$STATE/current.deb" Version)" = "$inst" ]; then
+        mv -f -- "$STATE/current.deb" "$STATE/previous.deb"
+        return 0
+    fi
+    for cached in "$APT_CACHE/${PACKAGE_NAME}_${inst}_amd64.deb" \
+                  "$APT_CACHE/${PACKAGE_NAME}_${inst/:/%3a}_amd64.deb"; do
+        if [ -f "$cached" ] && [ ! -L "$cached" ]; then
+            cat -- "$cached" > "$STATE/previous.deb"
+            return 0
+        fi
+    done
+    rm -f -- "$STATE/previous.deb"
+    say "no copy of version '$inst' found; this update cannot be rolled back"
+}
+
+apt_install() {
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --allow-downgrades "$1"
+}
+
+# Puts previous.deb back after a failed install (postinst included).
+restore_previous() {
+    if [ -f "$STATE/previous.deb" ] && apt_install "$STATE/previous.deb"; then
+        say "install failed; the previous version is back"
+        exit 3
+    fi
+    say "install failed and the previous version could not be restored"
+    exit 4
+}
+
+do_install() {
+    [ $# -eq 3 ] || { say "usage: install PACKAGE MANIFEST SIGNATURE"; exit 64; }
+    local pkg=$1 manifest=$2 sig=$3 fields version sha size inst
+    mkdir -p -- "$STATE"
+    chmod 700 -- "$STATE"
+    STAGE=$(mktemp -d "$STATE/staging.XXXXXX")
+
+    stage_copy "$manifest" "$STAGE/manifest.json" "$MAX_MANIFEST"
+    stage_copy "$sig" "$STAGE/manifest.sig" "$SIG_BYTES"
+    [ "$(stat -c %s "$STAGE/manifest.sig")" = "$SIG_BYTES" ] || refuse "signature is not $SIG_BYTES bytes"
+    signature_ok || refuse "manifest signature does not verify"
+    fields=$(manifest_fields 2>/dev/null) || refuse "manifest does not meet the update rules"
+    read -r version sha size <<< "$fields"
+
+    stage_copy "$pkg" "$STAGE/update.deb" "$size"
+    [ "$(stat -c %s "$STAGE/update.deb")" = "$size" ] || refuse "package size differs from the manifest"
+    [ "$(sha256sum "$STAGE/update.deb" | cut -d' ' -f1)" = "$sha" ] || refuse "package SHA-256 differs from the manifest"
+    [ "$(deb_field "$STAGE/update.deb" Package)" = "$PACKAGE_NAME" ] || refuse "not the $PACKAGE_NAME package"
+    [ "$(deb_field "$STAGE/update.deb" Version)" = "$version" ] || refuse "package version differs from the manifest"
+
+    inst=$(installed_version)
+    if [ -n "$inst" ]; then
+        dpkg --compare-versions "$version" gt "$inst" || refuse "version $version is not newer than $inst (use rollback)"
+        save_rollback_point "$inst"
+    fi
+    apt_install "$STAGE/update.deb" || restore_previous
+    mv -f -- "$STAGE/update.deb" "$STATE/current.deb"
+    say "installed $version"
+}
+
+do_rollback() {
+    [ $# -eq 0 ] || { say "usage: rollback"; exit 64; }
+    [ -f "$STATE/previous.deb" ] || refuse "no previous version kept"
+    [ "$(deb_field "$STATE/previous.deb" Package)" = "$PACKAGE_NAME" ] || refuse "kept package is not $PACKAGE_NAME"
+    local prev
+    prev=$(deb_field "$STATE/previous.deb" Version)
+    apt_install "$STATE/previous.deb" || { say "rollback to $prev failed"; exit 4; }
+    # The two swap, so a second rollback returns to the newer version.
+    if [ -f "$STATE/current.deb" ]; then
+        mv -f -- "$STATE/current.deb" "$STATE/swap.deb"
+        mv -f -- "$STATE/previous.deb" "$STATE/current.deb"
+        mv -f -- "$STATE/swap.deb" "$STATE/previous.deb"
+    else
+        mv -f -- "$STATE/previous.deb" "$STATE/current.deb"
+    fi
+    say "rolled back to $prev"
+}
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+case "$cmd" in
+    install) do_install "$@" ;;
+    rollback) do_rollback "$@" ;;
+    *) say "usage: install PACKAGE MANIFEST SIGNATURE | rollback"; exit 64 ;;
+esac
