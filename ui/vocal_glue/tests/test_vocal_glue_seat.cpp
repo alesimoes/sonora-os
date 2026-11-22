@@ -9,6 +9,7 @@
 using namespace sonora::ui_vocal_glue;
 using namespace sonora::ui_vocal_glue::test;
 namespace analyze = sonora::analyze;
+namespace ui_tone_match = sonora::ui_tone_match;
 
 namespace {
 
