@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "sonora/api/mix_assist.h"
+#include "sonora/api/refx_style.h"
 #include "sonora/mix_space_plan.h"
 
 namespace sonora {
@@ -86,6 +87,23 @@ std::vector<SpaceStyle> RefStyleStore::all() const {
 void RefStyleStore::clear() {
     const std::lock_guard<std::mutex> lock(mutex_);
     styles_.clear();
+}
+
+bool register_ref_style(RefStyleStore& store, const std::string& argument, std::string& reply,
+                        std::string& why) {
+    api::RefStyleRegistration r;
+    if (!api::decode_ref_style(argument, r, why)) return false;
+    RefStyleValues v;
+    v.decay_s = r.decay_s;
+    v.predelay_ms = r.predelay_ms;
+    v.size = r.size;
+    v.low_cut_hz = r.low_cut_hz;
+    v.high_cut_hz = r.high_cut_hz;
+    v.width = r.width;
+    v.wet_db = r.wet_db;
+    if (!store.put(r.tag, v, why)) return false;
+    reply = std::string(api::kRefxStylePrefix) + r.tag + " " + space_kind_name(ref_style_kind(v));
+    return true;
 }
 
 std::vector<SpaceStyle> RefAwareStyles::styles() const {

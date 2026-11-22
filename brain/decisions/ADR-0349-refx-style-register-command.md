@@ -27,7 +27,7 @@ report, the reference's audio or its path.
 2. The decoder checks shape and finiteness only. The engine's
    `RefStyleStore::put` checks Sonora Reverb's ranges and refuses, never
    clamps (ADR-0346 §2). The kind comes from the decay (ADR-0346 §3).
-3. Ok's message is `refx:<tag> <kind>` (`big_space`, `plate`, `other`).
+3. Ok's message is `refx:<tag> <kind>` (`big space`, `plate`, `other`).
    A known tag is replaced. The store empties when a session opens.
 4. The mix agent runs it through `agent.command` with the tool equal to the
    command id (ADR-0341 §4). It is excluded from the generated tools

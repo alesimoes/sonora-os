@@ -14,6 +14,7 @@
 #include "mix_planner_rig.h"
 #include "model_test.h"
 #include "sonora/api/mix_assist.h"
+#include "sonora/api/refx_style.h"
 #include "sonora/mix_assist_service.h"
 #include "sonora/model/op_codec.h"
 
@@ -113,6 +114,32 @@ int propose_gain_on_measured_session() {
     CHECK(!decoded(reply).steps.empty());
     service.reset();
     CHECK(!service.propose(r.h.current(), r.dir.string(), "which=space;style=refx:t1", reply, why));
+    // ADR-0349: mix.refx.register fills the same store from the wire; a
+    // value out of range is refused, not clamped, and registers nothing.
+    api::RefStyleRegistration w;
+    w.tag = "r0123456789ab";
+    w.decay_s = 1.5;
+    w.predelay_ms = 10.0;
+    w.size = 0.7;
+    w.low_cut_hz = 150.0;
+    w.high_cut_hz = 9000.0;
+    w.width = 1.0;
+    w.wet_db = -14.0;
+    api::RefStyleRegistration loud = w;
+    loud.wet_db = 3.0;
+    CHECK(!register_ref_style(service.ref_styles(), api::encode_ref_style(loud), reply, why));
+    CHECK(mentions(why, "wet_db"));
+    CHECK(service.ref_styles().all().empty());
+    CHECK(!register_ref_style(service.ref_styles(), "tag=x;path=/a.wav", reply, why));
+    CHECK(register_ref_style(service.ref_styles(), api::encode_ref_style(w), reply, why));
+    CHECK(reply == "refx:r0123456789ab plate");
+    SpaceStyle got;
+    CHECK(service.ref_styles().find("refx:r0123456789ab", got) && got.kind == SpaceKind::Plate &&
+          got.wet_db == -14.0 && got.decay_s == 1.5);
+    CHECK(service.propose(r.h.current(), r.dir.string(), "which=space;style=refx:r0123456789ab",
+                          reply, why));
+    service.reset();
+    CHECK(service.ref_styles().all().empty());
     return 0;
 }
 
