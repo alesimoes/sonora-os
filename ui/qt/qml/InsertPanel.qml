@@ -40,6 +40,7 @@ Item {
     readonly property var info: inserts !== null ? inserts.panelSlotInfo : ({})
     readonly property var editor: inserts !== null ? inserts.panelEditor : ({})
     readonly property bool banded: inserts !== null && inserts.panelBands.active === true
+    readonly property bool trimmed: inserts !== null && inserts.panelTrim.active === true
 
     // The engine computes the spectrum only for an editor that is on screen:
     // a hidden or minimised window stops it.
@@ -287,6 +288,17 @@ Item {
                             width: params.width
                             inserts: panelRoot.inserts
                             popupParent: panel
+                        }
+                    }
+                    // A plug-in that declares a trim layout (ADR-0345) gets the
+                    // trim faceplate above its generic sections.
+                    Loader {
+                        objectName: "insertTrimPanel"
+                        active: panelRoot.trimmed
+                        visible: active
+                        sourceComponent: TrimPanel {
+                            width: params.width
+                            inserts: panelRoot.inserts
                         }
                     }
                     Repeater {

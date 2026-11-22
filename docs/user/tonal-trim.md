@@ -42,11 +42,17 @@ the rest of the mix stay aligned. A silent input lets the gains settle to 0 dB.
 ## Limits
 
 - Target File reads a JSON shape of 24 values from the plug-in's file slot.
-  The Insert panel has no file chooser yet: a file reaches the plug-in only
-  through saved state or a host that writes the slot. A bad file is refused
-  with a reason and the previous shape stays.
-- No analyser display, band bars or saturation warning yet: the custom editor
-  is not built (it needs a file-chooser message and telemetry, neither exists).
+  The panel's File button chooses it; the button is only there when the
+  engine offers file slots, so with an older engine a file reaches the
+  plug-in only through saved state. A bad file is refused with a reason, shown
+  until you dismiss it, and the previous shape stays.
+- The panel above the controls shows one bar per band of what the trim is
+  doing now, the Range as a guide, a mark for the excess the analysis found,
+  the input and output levels and a lamp for saturation. When 3 or more bands
+  stay held at the Range for about a second, it says so and what to change.
+  With no data from the plug-in (stopped, or not yet started) the bars are
+  not drawn: an empty plot is not a trim doing nothing. The frequency handles
+  on the plot, the spectrum and the Master Assistant sources are later.
 - The correction is the same on play and on bounce: it runs on a fixed grid
   independent of the buffer size, so a real-time and an offline bounce match.
 

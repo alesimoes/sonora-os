@@ -52,6 +52,7 @@
 #include "tone_match_controller.h"
 #endif
 #include "shell_model.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/fake_engine.h"
 #include "sonora/api/render.h"
 #include "sonora/client/socket_engine.h"
@@ -967,6 +968,26 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityPluginGraphs) != caps.end();
         });
+    // The trim panel's target file (ADR-0345): plugin.file.get / set, offered
+    // only when the engine announced plugin.files.
+    {
+        TrimFiles::Link link;
+        link.available = [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityPluginFiles) != caps.end();
+        };
+        link.send = [&engine](const std::string& c, const std::string& argument) {
+            CommandContext ctx;
+            ctx.argument = argument;
+            return engine.send(c, ctx);
+        };
+        inserts.setTrimLink(std::move(link));
+        const auto reply = [&inserts](const CommandOutcome& r) {
+            inserts.onTrimReply(r.seq, r.result == DispatchResult::Ok, r.message);
+        };
+        model.setReplyHook(api::kCommandPluginFileGet, reply);
+        model.setReplyHook(api::kCommandPluginFileSet, reply);
+    }
     // First run, or the interface gone: with no device in use and some to
     // pick from, Preferences opens once on its own, at the device row.
     bool device_prompted = false;

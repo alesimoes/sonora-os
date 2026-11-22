@@ -87,6 +87,13 @@ InsertModel::InsertModel(TimelineDocument& doc, SessionModel& session, QObject* 
     });
     // The editor banner is the panel's insert's.
     connect(this, &InsertModel::panelChanged, this, &InsertModel::editorChanged);
+    // What a session's panel remembered (the saturation history, the files
+    // an insert held) is not the next session's.
+    connect(&session_, &SessionModel::sessionOpened, this, [this]() {
+        resetTrimHistory();
+        if (trim_files_) trim_files_->reset();
+        refreshTrim(false);
+    });
     refresh();
 }
 
@@ -127,6 +134,9 @@ void InsertModel::onLinkReplaced() {
     // The new connection's engine is another run: its frames start afresh.
     ctl_.clear_telemetry();
     ctl_.compare_reset();
+    // ... and has not been asked what its files hold.
+    resetTrimHistory();
+    if (trim_files_) trim_files_->reset();
     // ... and has watched nothing yet.
     graph_watch_.link_replaced();
     refreshTelemetry();
@@ -362,6 +372,7 @@ void InsertModel::closePanel() {
     refreshBands({});
     refreshTelemetry();
     refreshGraphs();
+    refreshTrim(false);
     emit compareChanged();
     emit panelChanged();
 }
@@ -380,6 +391,7 @@ void InsertModel::refreshPanel() {
     if (panel_insert_ == kNoId) {
         refreshBands({});
         refreshGraphs();
+        refreshTrim(false);
         if (was_open) emit panelChanged();
         return;
     }
@@ -499,6 +511,7 @@ void InsertModel::refreshPanel() {
     refreshBands(params);
     refreshTelemetry();
     refreshGraphs();
+    refreshTrim(false);
     if (title == panel_title_ && subtitle == panel_subtitle_ && params == panel_params_ &&
         note == panel_note_ && info == panel_slot_info_ && meters == panel_meters_ &&
         curves == panel_curves_ && was_open) {
@@ -521,7 +534,10 @@ void InsertModel::onTelemetry(const api::PluginTelemetry& t) {
                                                              std::chrono::steady_clock::now().time_since_epoch())
                                                              .count());
     if (!ctl_.set_telemetry(t, now)) return;
-    if (t.insert == panel_insert_) refreshTelemetry();
+    if (t.insert == panel_insert_) {
+        refreshTelemetry();
+        refreshTrim(true);
+    }
 }
 
 void InsertModel::refreshTelemetry() {
