@@ -77,7 +77,15 @@ fi
 # them here, and without these the inserts show as unavailable and only the
 # built-in key map is offered.
 if [[ -d "$BUILD/native/lv2" ]]; then
-  export LV2_PATH="$BUILD/native/lv2${LV2_PATH:+:$LV2_PATH}"
+  # Setting LV2_PATH replaces lilv's default search path, and the LV2 core
+  # specification (the class labels the insert browser groups by: Dynamics,
+  # EQ, Reverb...) lives under /usr/lib/lv2. Keep the system directories in
+  # the list or every plug-in reads as a plain "Plugin" and lands in Other.
+  if [[ -z "${LV2_PATH:-}" ]]; then
+    LV2_PATH="$HOME/.lv2:/usr/lib/lv2:/usr/local/lib/lv2"
+    for d in /usr/lib/*-linux-gnu/lv2; do [[ -d "$d" ]] && LV2_PATH="$LV2_PATH:$d"; done
+  fi
+  export LV2_PATH="$BUILD/native/lv2:$LV2_PATH"
 fi
 export SONORA_KEYMAP_DIR="${SONORA_KEYMAP_DIR:-$ROOT/keymaps}"
 
