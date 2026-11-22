@@ -68,6 +68,7 @@ add_library(sonora_control STATIC
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
+  src/bounce_offline_loop.cpp
   src/bounce_range.cpp
   src/bounce_realtime.cpp
   src/bounce_dropouts.cpp
@@ -102,6 +103,14 @@ add_library(sonora_control STATIC
   src/mix_assist_plan.cpp
   src/mix_assist_service.cpp
   src/mix_assist_commands.cpp
+  src/agent_session.cpp
+  src/agent_session_stage.cpp
+  src/agent_session_hold.cpp
+  src/agent_param_limits.cpp
+  src/agent_session_measure.cpp
+  src/agent_measure.cpp
+  src/agent_files.cpp
+  src/agent_commands.cpp
   src/feature_extract.cpp
   src/space_measure.cpp
   src/server_client.cpp
@@ -704,3 +713,30 @@ add_test(NAME device_set_host COMMAND test_device_set_host)
 add_executable(test_device_set_runtime tests/test_device_set_runtime.cpp)
 target_link_libraries(test_device_set_runtime PRIVATE sonora_control sonora_backend_fake_devices)
 add_test(NAME device_set_runtime COMMAND test_device_set_runtime)
+
+# The mix agent's engine session (ADR-0337, ADR-0338, ADR-0341): the
+# operator-only gate, the profile grant, one undo per job, the recording
+# hold; the agent's trash and take-source guard.
+add_executable(test_agent_session tests/test_agent_session.cpp)
+target_link_libraries(test_agent_session PRIVATE sonora_control)
+add_test(NAME agent_session COMMAND test_agent_session)
+add_executable(test_agent_files tests/test_agent_files.cpp)
+target_link_libraries(test_agent_files PRIVATE sonora_control)
+add_test(NAME agent_files COMMAND test_agent_files)
+# The held destructive command and the measure render on the session
+# (ADR-0341 amended, E2), the measure render itself, and the held command
+# through the whole server.
+add_executable(test_agent_hold tests/test_agent_hold.cpp)
+target_link_libraries(test_agent_hold PRIVATE sonora_control)
+add_test(NAME agent_hold COMMAND test_agent_hold)
+add_executable(test_agent_params tests/test_agent_params.cpp)
+target_link_libraries(test_agent_params PRIVATE sonora_control)
+add_test(NAME agent_params COMMAND test_agent_params)
+# Renders offline on a worker as an offline bounce does: serial, as bounce.
+add_executable(test_agent_measure tests/test_agent_measure.cpp)
+target_link_libraries(test_agent_measure PRIVATE sonora_control Threads::Threads)
+add_test(NAME agent_measure COMMAND test_agent_measure)
+set_tests_properties(agent_measure PROPERTIES RUN_SERIAL TRUE LABELS timing)
+add_executable(test_agent_server tests/test_agent_server.cpp)
+target_link_libraries(test_agent_server PRIVATE sonora_control Threads::Threads)
+add_test(NAME agent_server COMMAND test_agent_server)

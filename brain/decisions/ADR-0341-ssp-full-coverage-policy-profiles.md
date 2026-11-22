@@ -130,3 +130,15 @@ R-1 (dotted MCP names refused by the client) and R-2 (200+ tools crowd
 the context) are measured by the researcher before T1-B binds the names;
 R-3 (History grouping several Compounds as one undo step) is E1's, with
 256-op commits as the recorded fallback.
+
+## Amendment, coverage machinery (slice COV)
+
+`edit.strip_silence` joins `kAgentDestructiveCommands`: it removes stretches
+of regions from the timeline, as `edit.clear` does. `clip.gain_render`,
+`edit.consolidate`, `session.consolidate`, `session.import_audio` and the
+`sample.*` edits write a new file and leave the old one in the pool, so they
+are harmless (undoable like the rest). The coverage test requires every
+catalogue id to be destructive or in its explicit harmless table, so a new
+command cannot default to unreviewed in Review mode. Review reads `sample.*`
+as harmless because it never overwrites a file (section 5's wording "rewrite
+audio" is met by the new file); the owner may overrule by appending them.

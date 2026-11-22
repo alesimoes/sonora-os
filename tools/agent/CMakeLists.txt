@@ -1,0 +1,46 @@
+# sonora-agent-tools: the ssp/1 tool server over MCP stdio
+# (ai.agent_protocol slices T1/T1-B, ADR-0337/0338/0341). Split by domain:
+# mcp/ framing and dispatch, ssp/ schemas, registry and providers, policy/
+# the server half of the contract's safety checks, bridge/ the engine seam
+# and its control-socket client. No network: the only socket is the
+# engine's local one, through common/platform.
+add_library(sonora_agent_tools_core STATIC
+    mcp/json_line.cpp mcp/line_reader.cpp mcp/server.cpp mcp/jsonl.cpp
+    ssp/schema.cpp ssp/registry.cpp ssp/schema_catalog.cpp ssp/session_provider.cpp
+    policy/session_policy.cpp
+    bridge/agent_session.cpp
+    config/mcp_config.cpp)
+target_include_directories(sonora_agent_tools_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(sonora_agent_tools_core PUBLIC sonora_json sonora_api)
+
+add_library(sonora_agent_tools_socket STATIC bridge/socket_engine_link.cpp)
+target_link_libraries(sonora_agent_tools_socket PUBLIC sonora_agent_tools_core PRIVATE sonora_platform)
+
+add_executable(sonora-agent-tools main.cpp)
+target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_agent_tools_socket)
+
+set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
+
+foreach(_t mcp_server policy schema mcp_config)
+    add_executable(agent_${_t}_test tests/test_${_t}.cpp)
+    target_link_libraries(agent_${_t}_test PRIVATE sonora_agent_tools_core)
+    target_compile_definitions(agent_${_t}_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+    add_test(NAME agent_${_t} COMMAND agent_${_t}_test)
+endforeach()
+
+# The contract's FakeAgentSession behind the server, in both framings.
+add_executable(agent_conformance_test tests/test_conformance.cpp)
+target_link_libraries(agent_conformance_test PRIVATE sonora_agent_tools_core sonora_api_fake
+                      sonora_model)
+target_compile_definitions(agent_conformance_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_conformance COMMAND agent_conformance_test)
+
+# The control-socket client against a listener in the test: hello, version
+# gate, request and reply by sequence.
+add_executable(agent_socket_link_test tests/test_socket_link.cpp)
+target_link_libraries(agent_socket_link_test PRIVATE sonora_agent_tools_socket sonora_platform)
+add_test(NAME agent_socket_link COMMAND agent_socket_link_test)
+
+# The binary itself: MCP handshake on stdin, clean exit on EOF.
+add_test(NAME agent_tools_stdio
+         COMMAND sh -c "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}' | \"$<TARGET_FILE:sonora-agent-tools>\" --schemas \"${_ssp_dir}\" --endpoint \"${CMAKE_CURRENT_BINARY_DIR}/no-engine.sock\" | grep -q '\"version\":\"ssp/1\"'")

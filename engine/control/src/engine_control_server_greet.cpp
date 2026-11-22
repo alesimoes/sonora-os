@@ -18,6 +18,7 @@
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 #include "sonora/audio_backend.h"
+#include "sonora/api/agent_control.h"
 #include "sonora/engine_control_server.h"
 #include "sonora/plugin_editors.h"
 #include "sonora/plugin_hosting.h"
@@ -68,6 +69,7 @@ void EngineControlServer::greet(ClientId id) {
     // (offline_inserts_env()'s condition); without hosting the bounce check
     // refuses inserts, and a client must not offer them.
     if (hosting_ && hosting_->ok() && scanner_) hello.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
+    if (agent_ && agent_->enabled()) hello.capabilities.push_back(api::kCapabilityAgentControl);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);

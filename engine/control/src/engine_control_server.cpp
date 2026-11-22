@@ -814,6 +814,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_audio_device_commands();
     install_loop_preview_commands();
     install_mix_assist_commands();
+    install_agent_commands();
     install_rate_commands();
     install_ltc_sync();
     install_device_set();
@@ -2519,6 +2520,7 @@ void EngineControlServer::apply_mix() {
 }
 
 void EngineControlServer::forget(ClientId id) {
+    if (agent_) agent_->client_gone(id);
     // A ride its client left before releasing (ADR-0009 §4 item 3): only
     // the tracks it was the last to ride, so a ride another client holds
     // stays where it is.
@@ -2756,6 +2758,14 @@ void EngineControlServer::run() {
 
 void EngineControlServer::reply(ClientId to, uint64_t seq, DispatchResult result,
                                 const std::string& message, uint64_t restored_at_ms) {
+    if (to == kAgentClient) {
+        if (agent_reply_.active && !agent_reply_.got) {
+            agent_reply_.got = true;
+            agent_reply_.result = result;
+            agent_reply_.message = message;
+        }
+        return;
+    }
     api::CommandReply r;
     r.seq = seq;
     r.result = result;
@@ -2793,6 +2803,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             return;
         }
         if (take_mix_assist(from, r)) return;
+        if (take_agent(from, r)) return;
         CommandContext ctx;
         ctx.target = r.target;
         ctx.argument = r.argument;
@@ -3177,6 +3188,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
                 if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 if (mix_assist_) mix_assist_->reset();
+                if (agent_) agent_->session_opened();
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();
@@ -3702,6 +3714,7 @@ void EngineControlServer::tick() {
     follow_latency();
     follow_reported_latency();
     if (ltc_) ltc_->follow(steady_ms_now());
+    if (agent_) agent_->follow();
     if (device_set_) device_set_->follow(steady_ms_now());
     if (loop_preview_) {
         loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });
