@@ -76,6 +76,7 @@
 #include "sonora/api/mix_plan_ab.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
+#include "sonora/api/refx_style.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
 #include "sonora/api/engine_control.h"
@@ -410,6 +411,8 @@ public:
     void set_mix_features(std::string json) { mix_features_ = std::move(json); }
     const std::vector<MixPlanScope>& mix_plan_scopes() const { return mix_plan_scopes_; }
     const std::vector<std::string>& mix_plan_styles() const { return mix_plan_styles_; }
+    // mix.refx.register (ADR-0349): every style the interface registered.
+    const std::vector<RefStyleRegistration>& ref_styles() const { return ref_styles_; }
     const std::vector<MixPlanApply>& mix_plan_applied() const { return mix_plan_applied_; }
     // mix.plan.ab (ADR-0347), with kCapabilityMixAbMatch beside
     // kCapabilityMixAssist: refused with kMixPlanStale unless its revision
@@ -748,6 +751,7 @@ private:
     std::string mix_features_;
     std::vector<MixPlanScope> mix_plan_scopes_;
     std::vector<std::string> mix_plan_styles_;
+    std::vector<RefStyleRegistration> ref_styles_;
     std::vector<MixPlanApply> mix_plan_applied_;
     // Ok with `text` as the reply's message, or false with `text` the reason.
     bool mix_assist_command(const CommandRequest& r, std::string& text);

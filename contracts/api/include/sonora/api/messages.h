@@ -415,7 +415,12 @@ namespace sonora::api {
 //   the operator in every mode) and session.import_audio destructive and
 //   mapped from the ssp tool session.import change the engine's answers,
 //   not a layout. No message, state, session or window format change.
-constexpr uint32_t kProtocolVersion = 115;
+// 116 (ADR-0349, reference styles on the wire; 112 to 115 are taken): command mix.refx.register (api/refx_style.h), beside
+//   mix.plan.propose under mix.assist. Its argument is a tag and seven
+//   numbers; no report, audio or path. A peer of another version is refused
+//   at Hello, so a 111 engine is never sent it. No message layout, state
+//   layout, session or window format change.
+constexpr uint32_t kProtocolVersion = 116;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

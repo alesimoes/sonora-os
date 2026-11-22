@@ -172,6 +172,8 @@ inline constexpr Exclusion kCommandExclusions[] = {
      "The bridge the generated command tools run through, not a tool."},
     {"mix.plan.apply", "engine_only",
      "Applies the assistant's plan on the operator's approval; the agent stages its own writes."},
+    {"mix.refx.register", "engine_only",
+     "Carrier of analyze.reference_fx's numbers; that tool registers the style through it."},
 };
 
 // Catalogue ids a hand-written schema already serves.
@@ -280,7 +282,8 @@ inline constexpr const char* kHarmlessCommands[] = {
     "audio.device.list", "audio.device.select", "devices.list", "devices.set_master",
     "devices.measure_latency", "loop.preview.start", "loop.preview.stop", "engine.rate.switch",
     "plugin.graph.watch", "plugin.graph.unwatch", "plugin.retry", "mix.plan.propose",
-    "mix.features", "mix.plan.apply", "agent.begin", "agent.read", "agent.apply", "agent.diff",
+    "mix.features", "mix.plan.apply", "mix.refx.register", "agent.begin", "agent.read",
+    "agent.apply", "agent.diff",
     "agent.measure", "agent.note", "agent.commit", "agent.rollback", "agent.approve",
     "agent.reject", "agent.command", "focus.commands", "window.toggle_mix_edit",
     "window.transport", "window.undo_history", "window.memory_locations", "window.event_list",

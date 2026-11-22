@@ -43,7 +43,7 @@ bool mentions(const std::string& text, const char* what) {
 }
 
 void a_load_without_the_flag_is_unchanged() {
-    CHECK(kProtocolVersion == 115);
+    CHECK(kProtocolVersion == 116);
     const std::string old = wire::encode_load("/s/A/A.sonora", "{}");
     CHECK(wire::encode_load("/s/A/A.sonora", "{}", LoadOptions{}) == old);
     CHECK(old == std::string("/s/A/A.sonora\0{}", 16));

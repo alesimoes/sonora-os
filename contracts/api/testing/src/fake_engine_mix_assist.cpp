@@ -11,6 +11,7 @@
 
 #include "sonora/api/mix_assist.h"
 #include "sonora/api/mix_plan_ab.h"
+#include "sonora/api/refx_style.h"
 
 namespace sonora::api::testing {
 
@@ -26,6 +27,14 @@ bool FakeEngine::mix_assist_command(const CommandRequest& r, std::string& text) 
             return false;
         }
         text = encode_mix_plan_reply(mix_plan_);
+        return true;
+    }
+    if (r.command == kCommandRegisterRefStyle) {
+        // The fake keeps what it got; the ranges are engine/control's.
+        RefStyleRegistration style;
+        if (!decode_ref_style(r.argument, style, text)) return false;
+        text = std::string(kRefxStylePrefix) + style.tag;
+        ref_styles_.push_back(std::move(style));
         return true;
     }
     if (r.command == kCommandMixFeatures) {

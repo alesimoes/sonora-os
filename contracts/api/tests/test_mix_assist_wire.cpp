@@ -53,7 +53,7 @@ MixPlanReply two_steps() {
 }
 
 void commands_and_version() {
-    CHECK(kProtocolVersion == 115);
+    CHECK(kProtocolVersion == 116);
     CHECK(std::string(kCapabilityMixAssist) == "mix.assist");
     const sonora::CommandSpec* propose = sonora::find_command(kCommandProposeMixPlan);
     const sonora::CommandSpec* features = sonora::find_command(kCommandMixFeatures);
