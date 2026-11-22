@@ -47,7 +47,8 @@ QNetworkRequest bare_update_request(const QUrl& url, uint32_t timeout_ms) {
     r.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     r.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
     r.setAttribute(QNetworkRequest::CookieSaveControlAttribute, QNetworkRequest::Manual);
-    r.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
+    // No CacheLoadControl: the manager has no cache, and AlwaysNetwork only
+    // makes Qt add Cache-Control and Pragma headers the request must not carry.
     r.setAttribute(QNetworkRequest::CacheSaveControlAttribute, false);
     if (timeout_ms > 0) r.setTransferTimeout(static_cast<int>(timeout_ms));
     return r;
