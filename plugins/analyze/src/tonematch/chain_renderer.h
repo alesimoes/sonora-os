@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "sonora/analyze/tone_search.h"
+#include "sonora/native/processor.h"
 
 namespace sonora::native {
 class Processor;
@@ -47,6 +48,10 @@ using PathResolver = std::function<std::string(const std::string& id)>;
 struct RenderResolvers {
     PathResolver capture_path;  // amp: id of a .nam capture -> file
     PathResolver ir_path;       // cab: id of an impulse response -> WAV file
+    // A processor the built-in list does not have (the reference FX pass adds
+    // reverb and chorus without changing what tonematch may render). Null for
+    // an unknown id; consulted only after the built-ins.
+    std::function<std::unique_ptr<native::Processor>(const std::string& plugin)> extra_processor;
 };
 
 class NativeChainRenderer final : public ChainRenderer {

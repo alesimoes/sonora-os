@@ -186,7 +186,7 @@ bool NativeChainRenderer::render(const ChainProposal& chain, const MonoBuffer& d
 
 namespace {
 
-std::unique_ptr<native::Processor> make_processor(const std::string& plugin, native::Cab*& cab, native::Amp*& amp) {
+std::unique_ptr<native::Processor> make_builtin(const std::string& plugin, native::Cab*& cab, native::Amp*& amp) {
     if (plugin == "eq") return native::make_eq();
     if (plugin == "saturator") return native::make_saturator();
     // Vocal Glue's chain (ADR-0312 §3): the same natives the host runs.
@@ -212,6 +212,12 @@ std::unique_ptr<native::Processor> make_processor(const std::string& plugin, nat
         return a;
     }
     return nullptr;
+}
+
+std::unique_ptr<native::Processor> make_processor(const RenderResolvers& r, const std::string& plugin,
+                                                  native::Cab*& cab, native::Amp*& amp) {
+    if (auto p = make_builtin(plugin, cab, amp)) return p;
+    return r.extra_processor ? r.extra_processor(plugin) : nullptr;
 }
 
 }  // namespace
@@ -242,7 +248,7 @@ bool NativeChainRenderer::render_planar(const ChainProposal& chain, std::vector<
         if (pos >= stages_.size()) {
             auto st = std::make_unique<Stage>();
             st->plugin = step.plugin_id;
-            st->proc = make_processor(step.plugin_id, st->cab, st->amp);
+            st->proc = make_processor(resolvers_, step.plugin_id, st->cab, st->amp);
             if (!st->proc) {
                 error = "tonematch: no native processor '" + step.plugin_id + "' to render with";
                 return false;

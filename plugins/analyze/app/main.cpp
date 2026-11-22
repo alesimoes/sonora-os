@@ -102,7 +102,8 @@ int usage() {
                "--session DIR ...\n"
                "       sonora-analyze separate <wav> --out-dir DIR [--method auto|model|hpss] [--model NAME] ...\n"
                "       sonora-analyze models --licences [--distributable] ...\n"
-               "       sonora-analyze render-batch <job.json> --out rows.jsonl [--count N] [--first N]\n",
+               "       sonora-analyze render-batch <job.json> --out rows.jsonl [--count N] [--first N]\n"
+               "       sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b] [--dry ROLE=FILE] ...\n",
                stderr);
     return 2;
 }
@@ -229,6 +230,7 @@ const Command kCommands[] = {
     {"separate", sonora::analyze::app::run_separate_command},
     {"models", sonora::analyze::app::run_models_command},
     {"render-batch", sonora::analyze::app::run_render_batch_command},
+    {"reference-fx", sonora::analyze::app::run_reference_fx_command},
 };
 
 }  // namespace
