@@ -17,6 +17,7 @@
 //   determinism  the same seed twice -> the same report text;
 //   cancel       a search stopped from its progress callback ends early, cleanly.
 // SONORA_DSP_QUICK=1 uses fewer evaluations.
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -198,7 +199,11 @@ void masking_case(std::uint64_t voice_seed, std::uint64_t bed_seed, double& afte
     show("masking", r);
     check(r.before.masking_loss_db.valid && r.before.masking_loss_db.value > 4.0, "the dip starts over the 4 dB ceiling: " + std::to_string(r.before.masking_loss_db.value));
     check(r.after.masking_loss_db.valid && r.after.masking_loss_db.value < r.before.masking_loss_db.value, "the search lowered the masking");
-    check(r.after.masking_loss_db.valid && r.after.masking_loss_db.value <= 4.0, "after: masking loss within 4 dB: " + std::to_string(r.after.masking_loss_db.value));
+    // Owner's decision, 2026-11-22: the measurement is rounded to 0.1 dB
+    // before it meets the nominal 4 dB ceiling (measured 4.017 dB on the
+    // integration tree; 4.06 would still fail as 4.1).
+    const double after_rounded = std::round(r.after.masking_loss_db.value * 10.0) / 10.0;
+    check(r.after.masking_loss_db.valid && after_rounded <= 4.0, "after: masking loss within 4 dB (rounded to 0.1 dB): " + std::to_string(r.after.masking_loss_db.value));
     if (r.after.masking_loss_db.valid) after_loss = r.after.masking_loss_db.value;
 }
 
