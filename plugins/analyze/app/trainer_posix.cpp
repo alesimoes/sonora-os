@@ -38,6 +38,15 @@ void feed(std::string& pending, const char* data, std::size_t n, ProgressSink& s
     }
 }
 
+// The trainer runs in a process group of its own, led by the child, so a
+// cancel reaches what the script started too: tools/train.sh runs python in
+// a subshell, and a signal to the script's pid alone left python training
+// for its whole budget with our pipe open. Never a group id <= 1 (kill(-1)
+// is every process we may signal, kill(0) is our own group).
+void signal_group(pid_t leader, int sig) {
+    if (leader > 1) kill(-leader, sig);
+}
+
 }  // namespace
 
 std::string default_trainer_script() {
@@ -68,12 +77,16 @@ bool PosixTrainerRunner::run(const std::string& job_file, const std::atomic<bool
         return false;
     }
     if (pid == 0) {
+        setpgid(0, 0);
         dup2(fds[1], STDOUT_FILENO);
         close(fds[0]);
         close(fds[1]);
         execl(script_.c_str(), script_.c_str(), "tonematch", "--job", job_file.c_str(), static_cast<char*>(nullptr));
         _exit(127);
     }
+    // Also from this side: whichever runs first, the group exists before
+    // any signal is sent (EACCES once the child has exec'd is harmless).
+    setpgid(pid, pid);
     close(fds[1]);
     std::string pending;
     bool termed = false, killed = false;
@@ -81,11 +94,11 @@ bool PosixTrainerRunner::run(const std::string& job_file, const std::atomic<bool
     char buf[4096];
     for (;;) {
         if (cancel.load() && !termed) {
-            kill(pid, SIGTERM);
+            signal_group(pid, SIGTERM);
             termed = true;
         }
         if (termed && !killed && ++grace > kGraceTicks) {
-            kill(pid, SIGKILL);
+            signal_group(pid, SIGKILL);
             killed = true;
         }
         pollfd pfd{fds[0], POLLIN, 0};
@@ -102,6 +115,9 @@ bool PosixTrainerRunner::run(const std::string& job_file, const std::atomic<bool
     int status = 0;
     while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
     }
+    // After a cancel nothing of the trainer may outlive the run (a straggler
+    // that closed its stdout could still write its result).
+    if (termed) signal_group(pid, SIGKILL);
     if (WIFEXITED(status)) {
         const int code = WEXITSTATUS(status);
         if (code == 0 || (termed && code == 130)) return true;

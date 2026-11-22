@@ -8,9 +8,13 @@
 #   FAKE_TRAINER_MODEL    the .nam to hand back (required)
 #   FAKE_TRAINER_ECO      an eco .nam to hand back (optional)
 #   FAKE_TRAINER_WEIGHTS  weights_use of the result (default distributable)
-#   FAKE_TRAINER_MODE     ok (default) | crash | cancel
+#   FAKE_TRAINER_MODE     ok (default) | crash | cancel | grandchild
 #                         cancel: signal our parent (the operator's cancel),
 #                         then wait for its SIGTERM and write a cancelled result.
+#                         grandchild: like train.sh's python, a subshell holding
+#                         our stdout does the "training" (sleep, then a marker
+#                         and a result); its pid goes to FAKE_TRAINER_PIDFILE.
+#                         The script then signals our parent and waits.
 if [ "$1" != tonematch ] || [ "$2" != --job ] || [ ! -f "$3" ]; then
   echo "usage: train.sh tonematch --job FILE" >&2
   exit 2
@@ -40,6 +44,12 @@ cancel)
   trap 'kill "$waiting" 2>/dev/null; finish cancelled; exit 130' TERM
   kill -TERM "$PPID"
   wait "$waiting"
+  ;;
+grandchild)
+  (sleep 30; touch "$out/grandchild-finished"; finish done) &
+  echo "$!" >"$FAKE_TRAINER_PIDFILE"
+  kill -TERM "$PPID"
+  wait
   ;;
 *)
   finish done

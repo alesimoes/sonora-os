@@ -21,7 +21,8 @@ public:
     explicit PosixTrainerRunner(std::string script) : script_(std::move(script)) {}
     bool available(std::string& why) const override;
     // The child's stdout is read line by line; a line that is not a progress
-    // line goes to stderr. When `cancel` is set the child gets SIGTERM once
+    // line goes to stderr. The child leads its own process group and every
+    // signal goes to the group. When `cancel` is set the group gets SIGTERM once
     // (it keeps its best checkpoint and writes its result), and SIGKILL if it
     // is still there after a grace of about ten seconds. Exit 0 is success;
     // after a cancel exit 130 or a signal death is too.

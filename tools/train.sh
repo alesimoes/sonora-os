@@ -91,7 +91,8 @@ find_render() {
 run_module() {
   local mod="$1"; shift
   local py render; py="$(venv_python)"; render="$(find_render)"
-  (cd "$TRAIN" && NEURAL_RENDER="$render" "$py" -m "$mod" "$@")
+  # exec: python replaces the subshell, so a signal to the trainer reaches it.
+  (cd "$TRAIN" && NEURAL_RENDER="$render" exec "$py" -m "$mod" "$@")
 }
 
 # The drum trainer runs without neural-render too (it then judges with its own twin and says so);
@@ -101,7 +102,8 @@ run_drum_module() {
   local py render=""; py="$(venv_python)"
   if [[ -n "${NEURAL_RENDER:-}" ]]; then render="$NEURAL_RENDER"
   else render="$(find "$ROOT"/build* "$ROOT"/.micro-build -name neural-render -type f -perm -u+x 2>/dev/null | head -1 || true)"; fi
-  (cd "$TRAIN" && NEURAL_RENDER="$render" "$py" -m "$mod" "$@")
+  # exec: python replaces the subshell, so a signal to the trainer reaches it.
+  (cd "$TRAIN" && NEURAL_RENDER="$render" exec "$py" -m "$mod" "$@")
 }
 
 case "${1:-}" in

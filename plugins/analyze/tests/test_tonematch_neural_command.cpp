@@ -24,6 +24,7 @@
 #include "sonora/analyze/tonematch_neural.h"
 #include "sonora/analyze/tonematch_neural_fakes.h"
 #include "tonematch_synth.h"
+#include "trainer_posix.h"
 
 using namespace sonora::analyze;
 using namespace sonora::analyze::test;
@@ -260,6 +261,49 @@ void test_cancel(const std::string& dir, const Files& f) {
     g_cancel = false;
 }
 
+struct NullSink final : neural::ProgressSink {
+    void on_progress(const TrainerProgress&) override {}
+};
+
+// Gone: no such process, or a zombie its new parent has not reaped yet.
+bool process_gone(const std::string& pid) {
+    std::ifstream st("/proc/" + pid + "/stat");
+    if (!st) return true;
+    std::string line;
+    std::getline(st, line);
+    const std::size_t paren = line.rfind(')');
+    return paren != std::string::npos && paren + 2 < line.size() && line[paren + 2] == 'Z';
+}
+
+// A cancel stops what the trainer script started, not only the script: the
+// fake leaves a grandchild holding its stdout, as train.sh's python
+// subshell did. run() returns only at EOF on that pipe, so its return proves
+// every holder is dead; the grandchild must not have finished its "training".
+void test_cancel_reaches_grandchild(const std::string& dir, const Files& f) {
+    set_trainer("grandchild", f.lines);
+    const fs::path job_dir = fs::path(dir) / "grandchild_job";
+    fs::remove_all(job_dir);
+    fs::create_directories(job_dir);
+    const std::string job = (job_dir / "job.json").string(), pidfile = (job_dir / "pid").string();
+    std::ofstream(job) << "{}\n";
+    setenv("FAKE_TRAINER_PIDFILE", pidfile.c_str(), 1);
+    std::signal(SIGTERM, on_term);
+    g_cancel = false;
+    app::PosixTrainerRunner runner(FAKE_TRAINER);
+    NullSink sink;
+    std::string err;
+    const bool ok = runner.run(job, g_cancel, sink, err);
+    std::signal(SIGTERM, SIG_DFL);
+    check(ok, "a cancelled trainer is a clean stop: " + err);
+    std::string pid = slurp(pidfile);
+    while (!pid.empty() && (pid.back() == '\n' || pid.back() == ' ')) pid.pop_back();
+    check(!pid.empty() && process_gone(pid), "the trainer's grandchild is gone after the cancel (pid " + pid + ")");
+    check(!fs::exists(job_dir / "out" / "grandchild-finished") && !fs::exists(job_dir / "out" / "result.json"),
+          "the grandchild neither finished nor wrote a result");
+    g_cancel = false;
+    unsetenv("FAKE_TRAINER_PIDFILE");
+}
+
 }  // namespace
 
 int main() {
@@ -276,6 +320,7 @@ int main() {
     test_mix(dir, f);
     test_trainer_failure(dir, f);
     test_cancel(dir, f);
+    test_cancel_reaches_grandchild(dir, f);
     if (failures()) {
         std::fprintf(stderr, "%d check(s) failed\n", failures());
         return 1;
