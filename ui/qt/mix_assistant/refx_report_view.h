@@ -32,6 +32,8 @@ struct RefxReportView {
     QString separation_model;     // empty on the classical path
     bool non_commercial = false;  // the separator's licence: say so on the panel
     QString reference_line;       // "3:21, 44100 Hz, 96 BPM": numbers, never a name
+    QString reference_sha256;     // the report's name in the cache
+    bool lossy_source = false;    // `source.kind` is online_lossy (ADR-0350)
     QList<RefxStemView> stems;
     QStringList unreached;
 };

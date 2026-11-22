@@ -459,6 +459,11 @@ Rectangle {
             visible: win.tab === "updates"; active: win.updates !== null
             sourceComponent: PreferencesUpdates { updates: win.updates }
         }
+        Loader {   // online references: absent where the app does not provide them
+            objectName: "prefTab_online_refs"; width: parent.width
+            visible: win.tab === "assistant"; active: typeof onlineRefs !== "undefined"
+            sourceComponent: OnlineRefsSettings { online: onlineRefs; shell: win.shell }
+        }
         Text {
             objectName: "prefEnginePending"
             width: parent.width

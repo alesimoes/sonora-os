@@ -11,7 +11,8 @@ if(NOT TARGET sonora_assistant_core)
 endif()
 
 set(SONORA_UI_ASSISTANT_QML
-  qml/MixAssistantWindow.qml qml/AssistantStepCard.qml qml/AssistantPage.qml qml/RefxPanel.qml)
+  qml/MixAssistantWindow.qml qml/AssistantStepCard.qml qml/AssistantPage.qml qml/RefxPanel.qml
+  qml/OnlineRefsSettings.qml)
 sonora_ui_library(sonora_ui_assistant QT SOURCES
   assistant/assistant_prefs.h assistant/assistant_prefs_qt.h assistant/assistant_prefs_qt.cpp
   assistant/claude_job.h assistant/claude_job.cpp
@@ -26,13 +27,17 @@ sonora_ui_library(sonora_ui_assistant QT SOURCES
   mix_assistant/refx_report_view.h mix_assistant/refx_report_view.cpp
   mix_assistant/refx_panel_model.h mix_assistant/refx_panel_model.cpp
   mix_assistant/refx_process_source.h mix_assistant/refx_process_source.cpp
+  assistant/online_refs_prefs.h assistant/online_refs_prefs_qt.h assistant/online_refs_prefs_qt.cpp
+  mix_assistant/online_notice_text.h mix_assistant/references_store.h mix_assistant/references_store.cpp
+  mix_assistant/online_ref_model.h mix_assistant/online_ref_model.cpp
+  mix_assistant/online_refs_env.h mix_assistant/online_refs_env.cpp
   settings/assistant_page.h settings/assistant_page.cpp
   ${SONORA_UI_ASSISTANT_QML})
 set_source_files_properties(${SONORA_UI_ASSISTANT_QML} PROPERTIES HEADER_FILE_ONLY ON)
 target_include_directories(sonora_ui_assistant PUBLIC assistant mix_assistant settings)
 target_link_libraries(sonora_ui_assistant PUBLIC
   sonora_ui_core sonora_ui_session sonora_ui_shell sonora_assistant_core sonora_api sonora_model
-  sonora_platform)
+  sonora_platform sonora_analyze)
 if(TARGET sonora_assistant_cli AND TARGET sonora_assistant_posix)
   # The operator's own `claude -p` (ADR-0332); no socket, no key.
   target_compile_definitions(sonora_ui_assistant PRIVATE SONORA_UI_ASSISTANT_CLI)
@@ -108,3 +113,12 @@ add_executable(test_ui_claude_status tests/test_claude_status.cpp)
 target_link_libraries(test_ui_claude_status PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_claude_status COMMAND test_ui_claude_status)
 set_tests_properties(ui_claude_status PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Online references (ADR-0350): the preference off by default, the first-use
+# notice and its pinned text, the link line against FakeOnlineFetcher (no
+# process, no network, no clock), the lossy badge and the note of origin kept
+# only in the library, and the folders. Off: no fetcher is ever created.
+add_executable(test_ui_online_refs tests/test_online_refs.cpp)
+target_link_libraries(test_ui_online_refs PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_online_refs COMMAND test_ui_online_refs)
+set_tests_properties(ui_online_refs PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")

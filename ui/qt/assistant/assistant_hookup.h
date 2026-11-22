@@ -15,6 +15,9 @@
 #include "features_source.h"
 #include "mix_assistant_model.h"
 #include "refx_panel_model.h"
+#include "online_ref_model.h"
+#include "online_refs_env.h"
+#include "online_refs_prefs.h"
 #include "refx_source.h"
 #include "assistant_page.h"
 #include "sonora/assistant/claude_cli_engine.h"
@@ -42,6 +45,14 @@ struct AssistantDeps {
     // The reference analysis; null: the panel says it is not installed. The
     // engine slice binds the real one (see refx_source.h).
     std::unique_ptr<RefxSource> refx;
+    // Online references (ADR-0350). `online_factory` is owned elsewhere and
+    // null until the downloader edge (ui/refx_online) is bound: the panel's
+    // link line then says so. Prefs, library and folders are the operator's
+    // own by default; a test passes memory ones.
+    std::unique_ptr<OnlineRefsPrefsStore> online_prefs;
+    analyze::OnlineFetcherFactory* online_factory = nullptr;
+    std::unique_ptr<ReferencesStore> library;
+    OnlineRefsEnv online_env;
 };
 
 // QSettings, the key file and the one network transport of this build.
@@ -55,7 +66,7 @@ public:
     AssistantUi(const AssistantUi&) = delete;
     AssistantUi& operator=(const AssistantUi&) = delete;
 
-    // Context properties `mixAssistant` and `assistantSettings`.
+    // Context properties `mixAssistant`, `assistantSettings`, `refxPanel` and `onlineRefs`.
     void expose(QQmlContext* context);
 
     // Null when the deps carried no Claude engine.
@@ -63,6 +74,7 @@ public:
     MixAssistantModel& window() { return window_; }
     AssistantSettingsModel& page() { return page_; }
     RefxPanelModel& refx() { return refx_; }
+    OnlineRefModel& online() { return online_; }
 
 private:
     ControlAdapter& engine_;
@@ -79,6 +91,9 @@ private:
     MixAssistantModel window_;
     AssistantSettingsModel page_;
     RefxPanelModel refx_;
+    std::unique_ptr<OnlineRefsPrefsStore> online_prefs_;
+    std::unique_ptr<ReferencesStore> library_;
+    OnlineRefModel online_;
 };
 
 }  // namespace sonora::ui

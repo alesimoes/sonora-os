@@ -110,6 +110,9 @@ bool parse_refx_view(const QByteArray& json, RefxReportView& out, QString& error
     view.separation_model = sep.value(QStringLiteral("model")).toString();
     view.non_commercial = sep.value(QStringLiteral("non_commercial")).toBool();
     view.reference_line = reference_line(root.value(QStringLiteral("reference")).toObject());
+    view.reference_sha256 = root.value(QStringLiteral("reference")).toObject().value(QStringLiteral("sha256")).toString();
+    view.lossy_source = root.value(QStringLiteral("source")).toObject().value(QStringLiteral("kind")).toString() ==
+                        QLatin1String("online_lossy");
     for (const QJsonValue& sv : root.value(QStringLiteral("stems")).toArray()) {
         const QJsonObject so = sv.toObject();
         RefxStemView stem;
