@@ -28,6 +28,8 @@ Rectangle {
     // The Tone Match window's controller (ADR-0309); null where it is not
     // wired, and then the insert menu does not open it.
     property var toneMatch: null
+    // The Mix Balance window's controller (ADR-0315); null where it is not wired.
+    property var mixBalance: null
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
@@ -116,7 +118,8 @@ Rectangle {
             io: root.io
             mixer: root.mixer
             loudness: root.loudness
-            onToneMatchRequested: (track) => { if (toneMatchLoader.item) toneMatchLoader.item.show(track) }
+            onToneMatchRequested: (track) => aiWindows.showToneMatch(track)
+            onMixBalanceRequested: aiWindows.showMixBalance()
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -1667,17 +1670,14 @@ Rectangle {
         }
     }
 
-    // --- Tone Match (ADR-0309) ---------------------------------------------------
-    Loader {
-        id: toneMatchLoader
-        objectName: "toneMatchLoader"
+    // --- Tone Match (ADR-0309) and Mix Balance (ADR-0315) ---------------------------
+    AiWindows {
+        id: aiWindows
         anchors.fill: parent
         z: 12
-        active: root.toneMatch !== null
-        sourceComponent: ToneMatchWindow {
-            controller: root.toneMatch
-            onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
-        }
+        toneMatch: root.toneMatch
+        mixBalance: root.mixBalance
+        onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
 
     // --- Rename Playlist -----------------------------------------------------------
