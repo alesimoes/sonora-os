@@ -60,6 +60,7 @@
 #ifdef SONORA_UI_MASTER_ASSISTANT
 #include "master_assistant_controller.h"
 #endif
+#include "agent_panel_controller.h"
 #include "shell_model.h"
 #include "sonora/api/plugin_files.h"
 #include "sonora/api/fake_engine.h"
@@ -1099,6 +1100,9 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
     view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
     view.rootContext()->setContextProperty(QStringLiteral("missingMedia"), &missing_media);
+    // The Mix Agent panel (ADR-0337): present only on an engine that announces agent.control.
+    sonora::ui::AgentPanelController agent_panel;
+    sonora::ui::attach_agent_panel(view.rootContext(), agent_panel, engine);
     assistant_ui.expose(view.rootContext());
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);

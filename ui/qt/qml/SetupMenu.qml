@@ -97,6 +97,19 @@ Item {
                 }
             }
             SButton {
+                objectName: "setupMixAgent"
+                width: setupColumn.width
+                implicitHeight: 26
+                bold: false
+                fontPx: Theme.textBody
+                text: "Mix Agent…"
+                visible: typeof mixAgent !== "undefined"
+                onClicked: {
+                    menu.visible = false
+                    mixAgent.toggleOpen()
+                }
+            }
+            SButton {
                 objectName: "setupPreferences"
                 width: setupColumn.width
                 implicitHeight: 26

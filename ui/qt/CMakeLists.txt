@@ -1391,6 +1391,7 @@ include(tone_match.cmake)
 include(mix_balance.cmake)
 include(master_assistant.cmake)
 include(vocal_glue.cmake)
+include(agent.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)
