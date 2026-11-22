@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <string>
@@ -45,6 +46,38 @@ public:
 
 private:
     std::map<std::string, FetchResult> answers_;
+    std::vector<FetchRequest> requests_;
+    uint32_t cancels_ = 0;
+};
+
+// Writes the bytes scripted for a URL to the caller's path, at once and on
+// the caller's thread, with one progress call; honours max_bytes like a
+// real fetcher. An unscripted URL is a NetworkError and writes nothing.
+class FakePackageFetcher final : public PackageFetcher {
+public:
+    void script(const std::string& url, std::string bytes) { bodies_[url] = std::move(bytes); }
+    void fetch(const FetchRequest& request, const std::string& path,
+               std::function<void(uint64_t, uint64_t)> progress,
+               std::function<void(FetchResult)> done) override {
+        requests_.push_back(request);
+        const auto it = bodies_.find(request.url);
+        if (it == bodies_.end()) {
+            done(FetchResult{FetchStatus::NetworkError, {}, "no answer scripted"});
+            return;
+        }
+        if (it->second.size() > request.max_bytes) {
+            done(FetchResult{FetchStatus::TooLarge, {}, "over the size cap"});
+            return;
+        }
+        std::ofstream(path, std::ios::binary) << it->second;
+        if (progress) progress(it->second.size(), it->second.size());
+        done(FetchResult{FetchStatus::Ok, {}, {}});
+    }
+    void cancel() override { ++cancels_; }
+    const std::vector<FetchRequest>& requests() const { return requests_; }
+
+private:
+    std::map<std::string, std::string> bodies_;
     std::vector<FetchRequest> requests_;
     uint32_t cancels_ = 0;
 };

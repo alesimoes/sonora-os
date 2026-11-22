@@ -11,6 +11,8 @@ import Sonora
 Rectangle {
     id: win
     required property var about
+    // The update check's model (ADR-0344); null where there is none.
+    property var updates: null
     property Item mover: win
     // What the lower pane shows: the credits or the licence text.
     property bool showLicense: false
@@ -95,6 +97,12 @@ Rectangle {
         Fact { label: "Engine protocol"; value: win.about.engineProtocol }
         Fact { visible: win.about.imageBuildId !== ""; label: "System image"; value: win.about.imageBuildId }
         Fact { label: "Licence"; value: win.about.license }
+        Loader {
+            objectName: "aboutUpdates"
+            width: parent.width
+            active: win.updates !== null
+            sourceComponent: UpdateStatusRow { updates: win.updates }
+        }
 
         Rectangle {
             objectName: "aboutRestartNotice"

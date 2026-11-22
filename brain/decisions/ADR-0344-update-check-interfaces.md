@@ -90,8 +90,18 @@ untouched.
 ## Open questions (defaults taken)
 
 1. Ed25519 library (vendored small permissive one, or libsodium): slice D,
-   licence checked first.
+   licence checked first. **Resolved (PR 3):** neither. Verify-only Ed25519
+   and SHA-256/512 are written in `common/update` (about 450 lines), the
+   field and group arithmetic adapted from TweetNaCl (public domain, so no
+   licence obligation; credited in `ui/qt/about/CREDITS.txt`). Why: libsodium
+   is not in the build image and would be one more runtime package on the
+   .deb, the image and Windows; a vendored tree is larger than the code we
+   need. Checked against RFC 8032 section 7.1 and FIPS 180-4 vectors, plus
+   signatures made by Python's `cryptography` (`tests/make_golden_vectors.py`).
+   Signing stays outside the app: the owner's `openssl` CLI
+   (`tools/sign-manifest.sh`), never linked.
 2. Hosting of manifest and packages: any static HTTPS host; default none.
 3. Private key custody: offline on the owner's machine.
 4. Qt6::Network and TLS in the .deb, image and Windows: to measure; libcurl
-   otherwise.
+   otherwise. PR 3 uses Qt6::Network (qtbase); its TLS backend loads at run
+   time and still needs measuring on each channel.
