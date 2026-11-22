@@ -56,15 +56,14 @@ fi
 # gets /c/... unconverted and cannot find it: every image built on Windows
 # was "unstamped" until the path went through host_path.
 stamp_build_id() {
-  local id date sha repo
+  local id repo
   repo="$(host_path "$ROOT")"
-  if date="$(git -C "$repo" log -1 --format=%cd --date=format:%Y%m%d 2>/dev/null)" &&
-     sha="$(git -C "$repo" rev-parse --short=9 HEAD 2>/dev/null)"; then
-    id="$date.$sha"
-    [[ -z "$(git -C "$repo" status --porcelain -- iso audio-stack engine 2>/dev/null)" ]] || id="$id-dirty"
-    [[ -z "$DEV_SNAPSHOT" ]] || id="$id-dev"
-  else
+  # The single formula (ADR-0343); -dirty only for what the image carries.
+  id="$(bash "$ROOT/tools/build-id.sh" --repo "$repo" -- iso audio-stack engine)"
+  if [[ "$id" == unknown ]]; then
     id="unstamped"
+  else
+    [[ -z "$DEV_SNAPSHOT" ]] || id="$id-dev"
   fi
   mkdir -p "$ROOT/iso/config/includes.chroot/usr/share/sonora"
   printf '%s\n' "$id" >"$ROOT/iso/config/includes.chroot/usr/share/sonora/build-id"

@@ -60,6 +60,7 @@
 #include "theme.h"
 #include "capture.h"
 #include "timeline_document.h"
+#include "about_model.h"
 #include "loop_browser_host.h"
 #include "track_view_model.h"
 #include "track_views.h"
@@ -1098,6 +1099,7 @@ int main(int argc, char** argv) {
     const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());
 #endif
     const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
+    sonora::ui::AboutHost about_host(view.rootObject(), model);
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     model.setHoldCancel([&mixer]() { return mixer.cancelHold(); });

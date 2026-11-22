@@ -55,6 +55,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
     hello.capabilities.push_back(api::kCapabilityBounceSource);
+    hello.capabilities.push_back(api::kCapabilityAbout);
     hello.capabilities.push_back(api::kCapabilityBounceDropouts);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);

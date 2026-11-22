@@ -4,7 +4,7 @@
 # come from packaging/linux/ (written by the packaging scripts slice) and are
 # only hooked when present, so a tree without them still configures.
 #
-# Reproducible: version from git describe (or SONORA_PACKAGE_VERSION), no
+# Reproducible: version from cmake/SonoraVersion.cmake (or SONORA_PACKAGE_VERSION), no
 # timestamp of ours in the artefacts; set SOURCE_DATE_EPOCH when calling cpack
 # so the archive members carry a fixed mtime.
 
@@ -33,27 +33,14 @@ if(EXISTS "${_sonora_pkg_dir}/org.sonora.Sonora.svg")
           DESTINATION share/icons/hicolor/scalable/apps)
 endif()
 
-# Version: explicit, else git describe (v1.2.3-4-gabc -> 1.2.3+4.gabc), else 0.0.0.
+# Version: SONORA_PACKAGE_VERSION, else the single source (ADR-0343,
+# cmake/SonoraVersion.cmake), so the package and the About window agree.
+include(${CMAKE_SOURCE_DIR}/cmake/SonoraVersion.cmake)
 if(DEFINED SONORA_PACKAGE_VERSION)
   set(_sonora_version "${SONORA_PACKAGE_VERSION}")
 else()
-  set(_sonora_version "0.0.0")
-  find_package(Git QUIET)
-  if(GIT_FOUND)
-    execute_process(COMMAND "${GIT_EXECUTABLE}" describe --tags --always --match "v[0-9]*"
-                    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-                    OUTPUT_VARIABLE _desc OUTPUT_STRIP_TRAILING_WHITESPACE
-                    RESULT_VARIABLE _rc ERROR_QUIET)
-    if(_rc EQUAL 0 AND _desc MATCHES "^v([0-9][^-]*)(-([0-9]+)-g([0-9a-f]+))?$")
-      set(_sonora_version "${CMAKE_MATCH_1}")
-      if(CMAKE_MATCH_3)
-        string(APPEND _sonora_version "+${CMAKE_MATCH_3}.g${CMAKE_MATCH_4}")
-      endif()
-    elseif(_rc EQUAL 0 AND _desc MATCHES "^[0-9a-f]+$")
-      # No release tag yet: a Debian version must start with a digit.
-      set(_sonora_version "0.0.0+g${_desc}")
-    endif()
-  endif()
+  sonora_version_compute("${CMAKE_SOURCE_DIR}" _sonora_pkg)
+  set(_sonora_version "${_sonora_pkg_VERSION}")
 endif()
 
 set(CPACK_PACKAGE_NAME "sonora")

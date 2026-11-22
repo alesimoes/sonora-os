@@ -33,6 +33,8 @@ Rectangle {
     property var pitchPanel: null
     // The Loops panel's model (ADR-0163); null where it is not wired.
     property var loopBrowser: null
+    // The About window's model (ADR-0343); null where it is not wired.
+    property var aboutModel: null
 
     width: 1280
     height: 720
@@ -369,6 +371,17 @@ Rectangle {
             session: root.session
             mover: preferencesLoader
         }
+    }
+
+    // --- the About window (Setup > About Sonora…, ADR-0343) ---
+    Loader {
+        id: aboutLoader
+        objectName: "aboutLoader"
+        active: root.aboutModel !== null
+        x: Math.max(0, (root.width - width) / 2)
+        y: body.y + Theme.space6
+        z: 8
+        sourceComponent: AboutWindow { objectName: "aboutWindow"; about: root.aboutModel; mover: aboutLoader }
     }
 
     // --- the I/O Setup window (Setup > I/O Setup…) ---------------------------
@@ -2026,6 +2039,7 @@ Rectangle {
         syncLoader: syncLoader
         interfacesLoader: interfacesLoader
         assistantLoader: assistantLoader
+        about: root.aboutModel
     }
 
     // --- Repeat: the number of copies ------------------------------------------

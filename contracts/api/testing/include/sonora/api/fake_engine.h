@@ -154,10 +154,10 @@ public:
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
                                                 kCapabilityPluginEditor, kCapabilityPluginGraphs,
-                                                kCapabilityBounceSource};
+                                                kCapabilityBounceSource, kCapabilityAbout};
         // What about.get answers (ADR-0343) when `capabilities` holds
-        // kCapabilityAbout (not by default until the engine answers it, so
-        // the two announce the same), `protocol` replaced by Hello's.
+        // kCapabilityAbout (on by default, as the engine announces it),
+        // `protocol` replaced by Hello's.
         AboutInfo about = fake_about_info();
         // Refuses track.combine_stereo and track.split_mono with this reason,
         // as the engine refuses one that would change audio (ADR-0279). The

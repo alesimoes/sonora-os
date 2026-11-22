@@ -362,6 +362,8 @@ void same_commands_as_the_fake() {
     b.push_back(api::kCommandProposeMixPlan);
     b.push_back(api::kCommandMixFeatures);
     b.push_back(api::kCommandApplyMixPlan);
+    // And about.get only with about (ADR-0343), on by default in both.
+    b.push_back(api::kCommandAboutGet);
     std::sort(a.begin(), a.end());
     std::sort(b.begin(), b.end());
     if (a != b) {
@@ -376,6 +378,7 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityBounceRange, api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
+                                          api::kCapabilityAbout,
                                           api::kCapabilityBounceDropouts,
                                           api::kCapabilityStereoCombine,
                                           api::kCapabilityConsolidateBatch};

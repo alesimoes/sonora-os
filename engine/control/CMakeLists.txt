@@ -57,6 +57,7 @@ add_library(sonora_control STATIC
   src/loop_preview_commands.cpp
   src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
+  src/about_command.cpp
   src/stereo_commands.cpp
   src/plugin_graph_commands.cpp
   src/plugin_retry_command.cpp
@@ -114,7 +115,7 @@ target_include_directories(sonora_control PUBLIC include)
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
   sonora_editor_service_hosted sonora_sync sonora_clock_domain
-  PRIVATE sonora_json)
+  PRIVATE sonora_json sonora_version)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
 # checkpoint while a take is open, cleanup after the transport stops.
@@ -161,6 +162,11 @@ add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
 add_executable(test_loop_preview tests/test_loop_preview.cpp)
 target_link_libraries(test_loop_preview PRIVATE sonora_control Threads::Threads)
 add_test(NAME loop_preview COMMAND test_loop_preview)
+
+# about.get on the control server (ADR-0343, protocol 112).
+add_executable(test_about_command tests/test_about_command.cpp)
+target_link_libraries(test_about_command PRIVATE sonora_control sonora_version Threads::Threads)
+add_test(NAME about_command COMMAND test_about_command)
 
 # engine.rate.switch on the control server (ADR-0270, protocol 92).
 add_executable(test_rate_switch_commands tests/test_rate_switch_commands.cpp)

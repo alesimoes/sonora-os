@@ -15,6 +15,7 @@ Item {
     required property var syncLoader
     required property var interfacesLoader
     required property var assistantLoader
+    property var about: null
     visible: false
     z: 10
 
@@ -131,6 +132,19 @@ Item {
                     menu.visible = false
                     if (menu.io !== null) menu.io.open = true
                     else menu.shell.say("I/O Setup is not wired in this window")
+                }
+            }
+            SButton {
+                objectName: "setupAbout"
+                width: setupColumn.width
+                implicitHeight: 26
+                bold: false
+                fontPx: Theme.textBody
+                text: "About Sonora…"
+                visible: menu.about !== null
+                onClicked: {
+                    menu.visible = false
+                    menu.about.open = true
                 }
             }
         }

@@ -3,6 +3,7 @@
 // about.get (ADR-0343, protocol 112): the about.info text's round trip and
 // refusals, and the fake engine under the conformance check, opted in and
 // not.
+#include <algorithm>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -108,6 +109,13 @@ void decode_refusals() {
     CHECK(decode_about_info(later + "os=Linux\n", out, why) && out == sample());
 }
 
+// The fake announces "about" by default, as the engine does; an engine
+// before about.get is the fake without it.
+void drop_about(FakeEngine::Config& cfg) {
+    auto& caps = cfg.capabilities;
+    caps.erase(std::remove(caps.begin(), caps.end(), std::string(kCapabilityAbout)), caps.end());
+}
+
 class AboutRig final : public conformance::Rig {
 public:
     explicit AboutRig(bool opt_in) : opt_in_(opt_in) {}
@@ -118,7 +126,7 @@ public:
         cfg.protocol_version = protocol;
         cfg.state_layout_version = layout;
         cfg.clock = [this]() { return now_; };
-        if (opt_in_) cfg.capabilities.push_back(kCapabilityAbout);
+        if (!opt_in_) drop_about(cfg);
         return std::make_unique<FakeEngine>(cfg);
     }
     uint64_t now_ns() override { return now_; }
@@ -140,6 +148,7 @@ void fake_engine() {
     // Without the capability the command is not the engine's: refused as unknown.
     FakeEngine::Config cfg;
     cfg.tracks = 2;
+    drop_about(cfg);
     FakeEngine plain(cfg);
     std::string error;
     CHECK(plain.connect(error));

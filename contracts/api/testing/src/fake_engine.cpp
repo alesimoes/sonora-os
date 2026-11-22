@@ -521,6 +521,7 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     }
     about_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                std::string(kCapabilityAbout)) != cfg_.capabilities.end();
+    if (about_enabled_) hello_.implemented_commands.push_back(kCommandAboutGet);
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
