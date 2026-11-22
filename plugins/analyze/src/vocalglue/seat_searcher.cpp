@@ -136,6 +136,67 @@ void seed_tone(Judge& j, SeatPoint& seed) {
     seed[kDimPresGain] = std::min(SeatSpace::hi(kDimPresGain), std::max(SeatSpace::lo(kDimPresGain), -0.8 * dev[std::size_t(pick)]));
 }
 
+// The masking row's margin: the plain cost is zero anywhere under the ceiling,
+// so CMA-ES stops caring at 3.97 dB of 4 and a small change elsewhere (another
+// renderer, another build) tips it over. The refinement below also pays for
+// the last fifth of the ceiling.
+constexpr double kMaskingMarginShare = 0.8;
+
+double refined_cost(const Candidate& c, double masking_tol) {
+    double cost = seat_cost(c.residuals);
+    if (c.features.masking_loss_db.valid)
+        cost += std::max(0.0, c.features.masking_loss_db.value - kMaskingMarginShare * masking_tol) / masking_tol;
+    return cost;
+}
+
+bool masking_open(const Candidate& c, double masking_tol) {
+    return c.features.masking_loss_db.valid && c.features.masking_loss_db.value > kMaskingMarginShare * masking_tol;
+}
+
+// A deterministic pattern search over the bells and the shelf that move the
+// 1-5 kHz partial loudness (and the level, free inside its +-1 LU), from the best point: each dimension a step up,
+// else a step down, kept when the refined cost falls; the steps halve each round.
+bool refine_masking(Judge& j, Candidate& best, double masking_tol, int limit, int& evals, SearchProgress& progress,
+                    std::string& error) {
+    struct Move {
+        int dim;
+        double step;
+        bool log;
+    };
+    Move moves[] = {{kDimLevel, 1.0, false}, {kDimPresGain, 1.5, false}, {kDimAirGain, 1.5, false}, {kDimPresFreq, 0.2, true}, {kDimLowGain, 1.0, false}};
+    Candidate cur = best;
+    double cur_cost = refined_cost(cur, masking_tol);
+    for (int round = 0; round < 4; ++round) {
+        for (const Move& m : moves) {
+            for (int sign : {1, -1}) {
+                if (evals >= limit || progress.cancelled()) goto done;
+                SeatPoint pt = cur.point;
+                const double lo = SeatSpace::lo(m.dim), hi = SeatSpace::hi(m.dim);
+                const double v = m.log ? pt[std::size_t(m.dim)] * std::exp(sign * m.step) : pt[std::size_t(m.dim)] + sign * m.step;
+                pt[std::size_t(m.dim)] = std::min(hi, std::max(lo, v));
+                if (pt == cur.point) continue;
+                Candidate t;
+                if (!j.judge(pt, t, error)) return false;
+                ++evals;
+                const double tc = refined_cost(t, masking_tol);
+                progress.on_evaluation(evals, limit, std::min(tc, cur_cost), t.residuals);
+                if (tc < cur_cost) {
+                    cur = t;
+                    cur_cost = tc;
+                    break;
+                }
+            }
+        }
+        for (Move& m : moves) m.step *= 0.5;
+    }
+done:
+    if (cur_cost < refined_cost(best, masking_tol)) {
+        cur.cost = seat_cost(cur.residuals);
+        best = cur;
+    }
+    return true;
+}
+
 bool over_tolerance(const std::vector<FeatureResidual>& r, const char* value) {
     for (const auto& x : r)
         if (x.value == value) return x.distance > 0.0;
@@ -251,10 +312,15 @@ bool CmaSeatSearcher::search(const SeatSearchRequest& request, SearchProgress& p
     tonematch::CmaEs es(space.encode(seed), 0.2, kSearchPopulation, request.rng_seed);
     const std::vector<double> x0 = space.encode(seed);
     bool converged = all_within(best.residuals, kSeatConvergedShare);
-    while (!converged && evals < budget && !progress.cancelled() && es.step_extent() > 1e-3) {
+    // When masking is open at the start, the last evaluations are kept for the
+    // refinement (at most 16, a quarter of the budget).
+    const double masking_tol = request.tolerances.masking_loss_max_db;
+    const int reserve = masking_open(best, masking_tol) ? std::min(16, budget / 4) : 0;
+    const int cma_limit = budget - reserve;
+    while (!converged && evals < cma_limit && !progress.cancelled() && es.step_extent() > 1e-3) {
         const auto pop = es.ask();
         std::vector<double> costs(pop.size(), HUGE_VAL);
-        for (std::size_t k = 0; k < pop.size() && evals < budget && !progress.cancelled(); ++k) {
+        for (std::size_t k = 0; k < pop.size() && evals < cma_limit && !progress.cancelled(); ++k) {
             Candidate c;
             if (!part.judge(space.decode(pop[k], seed), c, error)) return false;
             // The pull toward the seed leaves the level free: it is meant to move.
@@ -266,10 +332,12 @@ bool CmaSeatSearcher::search(const SeatSearchRequest& request, SearchProgress& p
             c.cost = costs[k];
             take(c);
         }
-        if (evals >= budget || progress.cancelled()) break;
+        if (evals >= cma_limit || progress.cancelled()) break;
         es.tell(costs);
         converged = all_within(best.residuals, kSeatConvergedShare);
     }
+    if (reserve > 0 && !progress.cancelled() && !refine_masking(part, best, masking_tol, budget, evals, progress, error))
+        return false;
     out.cancelled = progress.cancelled();
     out.evaluations = evals;
     out.stopped_at_budget = !converged && evals >= budget;
