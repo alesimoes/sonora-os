@@ -13,6 +13,7 @@
 #include "../mcp/server.h"
 #include "../policy/session_policy.h"
 #include "../ssp/about_provider.h"
+#include "../ssp/read_provider.h"
 #include "../ssp/registry.h"
 #include "../ssp/schema_catalog.h"
 #include "../ssp/session_provider.h"
@@ -67,6 +68,8 @@ struct Rig {
     bridge::AgentSession session;
     ssp::SchemaCatalog catalog;
     ssp::AboutProvider about;
+    ssp::AgentSessionSource read_source{session};
+    std::unique_ptr<ssp::ReadProvider> read_tools;
     std::unique_ptr<ssp::SessionProvider> session_tools;
     std::unique_ptr<ssp::CommandProvider> command_tools;
     std::unique_ptr<ssp::Registry> registry;
@@ -81,8 +84,11 @@ struct Rig {
             std::fprintf(stderr, "schemas: %s\n", why.c_str());
         session_tools = std::make_unique<ssp::SessionProvider>(catalog, session, api::AgentMode::Auto);
         command_tools = std::make_unique<ssp::CommandProvider>(catalog, session);
+        read_tools = std::make_unique<ssp::ReadProvider>(catalog, read_source);
         registry = std::make_unique<ssp::Registry>(
-            std::vector<ssp::ToolProvider*>{&about, session_tools.get(), command_tools.get()}, gate);
+            std::vector<ssp::ToolProvider*>{&about, session_tools.get(), command_tools.get(),
+                                            read_tools.get()},
+            gate);
         server = std::make_unique<mcp::Server>(*registry, framing);
         if (framing == mcp::Framing::Mcp) send(R"({"jsonrpc":"2.0","id":0,"method":"initialize","params":{}})");
     }
@@ -220,6 +226,31 @@ int test_without_token_nothing_is_sent(mcp::Framing f) {
     return 0;
 }
 
+// The read tools over the real engine copy: refused before agent.begin,
+// answered from the staged document after it, and no tool or resource
+// registered twice by another provider.
+int test_reads(mcp::Framing f) {
+    Rig rig(f, true);
+    std::string why;
+    CHECK(rig.registry->valid(why));
+    const Value early = rig.call("session.info", "{}");
+    CHECK(!ok(early) && word(early) == api::kAgentNoSession);
+    CHECK(ok(rig.call("agent.begin", R"({"intent":"look","job":"general"})")));
+    const Value info = rig.call("session.info", "{}");
+    CHECK(ok(info) && info.find("data")->find("counts") != nullptr);
+    const Value strips = rig.call("session.read", R"({"limit":5})");
+    CHECK(ok(strips) && strips.find("data")->find("strips")->find("items")->is_array());
+    CHECK(ok(rig.call("transport.read", "{}")));
+    const Value bad = rig.call("track.get", R"({"track":"trk:999"})");
+    CHECK(!ok(bad) && word(bad) == ssp::kWordInvalidArguments);
+    CHECK(!ok(rig.call("tracks.list", R"({"limit":0})")));
+    Value resource;
+    std::string error;
+    CHECK(rig.registry->read("ssp://mixer", resource, error));
+    CHECK(resource.find("items") != nullptr);
+    return 0;
+}
+
 int test_tool_list() {
     Rig rig(mcp::Framing::Mcp, false);
     const Value r = rig.send(R"({"jsonrpc":"2.0","id":99,"method":"tools/list"})");
@@ -248,6 +279,7 @@ int main() {
         failed += test_engine_words_reach_the_model(f);
         failed += test_review_mode(f);
         failed += test_without_token_nothing_is_sent(f);
+        failed += test_reads(f);
         if (failed != before) std::fprintf(stderr, "in framing %s\n", framing_name(f));
     }
     failed += test_tool_list();

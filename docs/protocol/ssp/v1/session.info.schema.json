@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/session.info.schema.json",
+  "title": "session.info",
+  "description": "Session name, sample rate, format, key and counts of tracks, buses, VCAs, groups, folders, markers and sources. Names are data.",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {},
+  "required": [],
+  "additionalProperties": false
+}

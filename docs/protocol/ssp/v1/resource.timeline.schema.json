@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/resource.timeline.schema.json",
+  "title": "resource.timeline",
+  "description": "ssp://timeline",
+  "x-ssp-kind": "resource",
+  "type": "object",
+  "properties": {
+    "sample_rate": {
+      "type": "integer"
+    },
+    "key": {
+      "type": "string"
+    },
+    "tempo": {
+      "type": "object"
+    },
+    "markers": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "tempo",
+    "markers"
+  ],
+  "additionalProperties": false
+}

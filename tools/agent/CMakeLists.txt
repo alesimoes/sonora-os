@@ -7,6 +7,8 @@
 add_library(sonora_agent_tools_core STATIC
     mcp/json_line.cpp mcp/line_reader.cpp mcp/server.cpp mcp/jsonl.cpp
     ssp/schema.cpp ssp/registry.cpp ssp/schema_catalog.cpp ssp/session_provider.cpp
+    ssp/read_common.cpp ssp/read_strips.cpp ssp/read_views_session.cpp ssp/read_views_mix.cpp
+    ssp/read_views_time.cpp ssp/read_provider.cpp
     policy/session_policy.cpp
     bridge/agent_session.cpp
     config/mcp_config.cpp)
@@ -21,7 +23,7 @@ target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_
 
 set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
-foreach(_t mcp_server policy schema mcp_config)
+foreach(_t mcp_server policy schema mcp_config read_tools)
     add_executable(agent_${_t}_test tests/test_${_t}.cpp)
     target_link_libraries(agent_${_t}_test PRIVATE sonora_agent_tools_core)
     target_compile_definitions(agent_${_t}_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")

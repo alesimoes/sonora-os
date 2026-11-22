@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/resource.transport.schema.json",
+  "title": "resource.transport",
+  "description": "ssp://transport",
+  "x-ssp-kind": "resource",
+  "type": "object",
+  "properties": {
+    "sample_rate": {
+      "type": "integer"
+    },
+    "settings": {
+      "type": "object"
+    },
+    "timecode": {
+      "type": "object"
+    },
+    "live": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "live"
+  ],
+  "additionalProperties": false
+}
