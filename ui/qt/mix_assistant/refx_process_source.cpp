@@ -205,8 +205,9 @@ bool ProcessRefxSource::start(const std::string& path, std::string& error) {
     opt.stderr_path = err_;
     opt.own_group = true;
     std::string spawn_error;
-    child_ = platform::ChildProcess::spawn({exe_, "reference-fx", path, "--out", report_}, opt,
-                                           spawn_error);
+    std::vector<std::string> argv{exe_, "reference-fx", path, "--out", report_};
+    if (online_) argv.insert(argv.end(), {"--source-kind", "online_lossy", "--codec-class", "lossy"});
+    child_ = platform::ChildProcess::spawn(argv, opt, spawn_error);
     if (!child_) {
         error = "could not start the analyzer: " + spawn_error;
         return false;

@@ -120,6 +120,7 @@ void RefxPanelModel::begin() {
     notice_.clear();
     notice_kind_.clear();
     std::string error;
+    source_->set_online(online_lossy_);
     if (!source_->start(path_.trimmed().toStdString(), error)) {
         end_ = End::Failed;
         hold(QString::fromStdString(error), "alarm");

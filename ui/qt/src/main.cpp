@@ -24,6 +24,7 @@
 #include <memory>
 
 #include "assistant_hookup.h"
+#include "online_downloader.h"
 #include "refx_process_source.h"
 #include "audio_device_controls.h"
 #include "interfaces_hookup.h"
@@ -1059,6 +1060,10 @@ int main(int argc, char** argv) {
                 ctx.argument = argument;
                 return engine.send(command, ctx);
             });
+    // Online references (ADR-0350): the user's yt-dlp, found again at each
+    // fetch; it reads the preferences the assistant then owns.
+    OnlineDownloader online_downloader(*assistant_deps.online_prefs);
+    bind_online_downloader(assistant_deps, online_downloader);
     AssistantUi assistant_ui(engine, session, model, std::move(assistant_deps));
     session.setWindow(a.opt.window);
     if (!engine_notice.empty()) model.addNotice(QString::fromStdString(engine_notice));

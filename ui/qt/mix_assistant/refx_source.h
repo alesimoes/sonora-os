@@ -41,6 +41,8 @@ public:
     // False, with `error`, when the run could not be started (a missing or
     // unreadable file, a format the analyzer does not read).
     virtual bool start(const std::string& path, std::string& error) = 0;
+    // The next start() analyses a lossy download (ADR-0350), graded as such.
+    virtual void set_online(bool) {}
     // Never blocks. Fills `progress`; true once ended, with `out` set.
     virtual bool poll(RefxProgress& progress, RefxOutcome& out) = 0;
     // The run then ends with Cancelled.
