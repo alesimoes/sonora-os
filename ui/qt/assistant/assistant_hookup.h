@@ -13,6 +13,8 @@
 #include "assistant_runner.h"
 #include "features_source.h"
 #include "mix_assistant_model.h"
+#include "refx_panel_model.h"
+#include "refx_source.h"
 #include "assistant_page.h"
 #include "sonora/assistant/key_store.h"
 
@@ -31,6 +33,9 @@ struct AssistantDeps {
     std::unique_ptr<AssistantPrefsStore> prefs;
     std::unique_ptr<assistant::KeyStore> keys;
     TransportFactory transport;
+    // The reference analysis; null: the panel says it is not installed. The
+    // engine slice binds the real one (see refx_source.h).
+    std::unique_ptr<RefxSource> refx;
 };
 
 // QSettings, the key file and the one network transport of this build.
@@ -49,6 +54,7 @@ public:
 
     MixAssistantModel& window() { return window_; }
     AssistantSettingsModel& page() { return page_; }
+    RefxPanelModel& refx() { return refx_; }
 
 private:
     ControlAdapter& engine_;
@@ -59,6 +65,7 @@ private:
     FeaturesSource features_;
     MixAssistantModel window_;
     AssistantSettingsModel page_;
+    RefxPanelModel refx_;
 };
 
 }  // namespace sonora::ui

@@ -74,6 +74,26 @@ bool MixAssistantModel::styleEnabled() const {
 void MixAssistantModel::setStyle(int index) {
     if (index < 0 || index >= kStyleCount || index == style_) return;
     style_ = index;
+    ref_style_.clear();  // picking a library style takes the reference's place
+    emit changed();
+}
+
+bool MixAssistantModel::use_reference_style(const std::string& tag, std::string& said) {
+    ref_style_ = std::string(api::kRefxStylePrefix) + tag;
+    if (!styleEnabled()) setScope(kScopeCount - 1);  // Space is last
+    emit changed();
+    if (!canSuggest()) {
+        said = available() ? "the assistant is busy; press Suggest when it is done."
+                           : "the engine does not offer the assistant.";
+        return false;
+    }
+    suggest();
+    return true;
+}
+
+void MixAssistantModel::forget_reference_style() {
+    if (ref_style_.empty()) return;
+    ref_style_.clear();
     emit changed();
 }
 
@@ -217,7 +237,8 @@ void MixAssistantModel::suggest() {
     propose_seq_ = hooks_.send(api::kCommandProposeMixPlan,
                                api::encode_mix_plan_request(
                                    kScopeOrder[scope_],
-                                   styleEnabled() ? std::string(kStyles[style_].id) : std::string()));
+                                   styleEnabled() ? (ref_style_.empty() ? std::string(kStyles[style_].id) : ref_style_)
+                                                  : std::string()));
     if (propose_seq_ == 0) {
         native_pending_ = false;
         hold("The request to the engine was not sent.", "alarm");
