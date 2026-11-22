@@ -41,6 +41,11 @@ class MixAssistantModel : public QObject {
     Q_PROPERTY(QString intent READ intent WRITE setIntent NOTIFY changed)
     Q_PROPERTY(int scope READ scope WRITE setScope NOTIFY changed)
     Q_PROPERTY(QStringList scopes READ scopes CONSTANT)
+    // ADR-0336: the space style, only for the scopes that plan a space (All,
+    // Space). Index 0 is Auto (the reference or the role default).
+    Q_PROPERTY(int style READ style WRITE setStyle NOTIFY changed)
+    Q_PROPERTY(QStringList styles READ styles CONSTANT)
+    Q_PROPERTY(bool styleEnabled READ styleEnabled NOTIFY changed)
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     // "": plain, "secondary", "caution" or "alarm".
@@ -100,6 +105,10 @@ public:
     int scope() const { return scope_; }
     void setScope(int index);
     static QStringList scopes();
+    int style() const { return style_; }
+    void setStyle(int index);
+    static QStringList styles();
+    bool styleEnabled() const;
     QString state() const;
     QString status() const;
     QString statusKind() const;
@@ -149,6 +158,7 @@ private:
     bool open_ = false;
     QString intent_;
     int scope_ = 0;
+    int style_ = 0;
     std::vector<Step> steps_;
     std::string held_;           // an apply's result, until the next Suggest
     const char* held_kind_ = "";

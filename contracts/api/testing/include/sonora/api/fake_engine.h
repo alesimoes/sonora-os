@@ -380,6 +380,7 @@ public:
     void set_mix_plan(MixPlanReply plan) { mix_plan_ = std::move(plan); mix_planned_ = true; }
     void set_mix_features(std::string json) { mix_features_ = std::move(json); }
     const std::vector<MixPlanScope>& mix_plan_scopes() const { return mix_plan_scopes_; }
+    const std::vector<std::string>& mix_plan_styles() const { return mix_plan_styles_; }
     const std::vector<MixPlanApply>& mix_plan_applied() const { return mix_plan_applied_; }
     // The session's saved file, as a restore Load or a Load of a file left
     // it; empty for a new or untitled session.
@@ -708,6 +709,7 @@ private:
     MixPlanReply mix_plan_;
     std::string mix_features_;
     std::vector<MixPlanScope> mix_plan_scopes_;
+    std::vector<std::string> mix_plan_styles_;
     std::vector<MixPlanApply> mix_plan_applied_;
     // Ok with `text` as the reply's message, or false with `text` the reason.
     bool mix_assist_command(const CommandRequest& r, std::string& text);
