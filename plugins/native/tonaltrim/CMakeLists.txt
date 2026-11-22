@@ -27,10 +27,18 @@ add_executable(bench_native_tonaltrim tests/bench_tonaltrim.cpp)
 target_link_libraries(bench_native_tonaltrim PRIVATE sonora_native_tonaltrim_core)
 add_test(NAME native_tonaltrim_bench_smoke COMMAND bench_native_tonaltrim --smoke)
 
+# Slice C: the target sources (JSON shape, Master Assistant report,
+# reference spectrum, factory tilts) and the file slot's hand-over to the
+# audio thread (target_slot). Offline code, kept apart from the audio-thread
+# core; the processor copies the finished 24 values into Params.
+add_library(sonora_native_tonaltrim_target STATIC src/target.cpp src/target_slot.cpp)
+target_include_directories(sonora_native_tonaltrim_target PUBLIC include)
+target_link_libraries(sonora_native_tonaltrim_target PUBLIC sonora_native_tonaltrim_core sonora_json)
+
 # The SDK processor (slice B), Live quality only (ADR-0333 section 6).
 add_library(sonora_native_tonaltrim STATIC src/processor.cpp)
 target_include_directories(sonora_native_tonaltrim PUBLIC include)
-target_link_libraries(sonora_native_tonaltrim PUBLIC sonora_native_sdk sonora_native_tonaltrim_core PRIVATE sonora_dsp)
+target_link_libraries(sonora_native_tonaltrim PUBLIC sonora_native_sdk sonora_native_tonaltrim_core sonora_native_tonaltrim_target PRIVATE sonora_dsp)
 
 add_library(sonora_native_tonaltrim_suite STATIC tests/suite.cpp)
 target_link_libraries(sonora_native_tonaltrim_suite PUBLIC sonora_native_tonaltrim sonora_dsp_measure)
@@ -38,14 +46,15 @@ target_link_libraries(sonora_native_tonaltrim_suite PUBLIC sonora_native_tonaltr
 sonora_native_quality_test(tonaltrim)
 
 sonora_native_plugin(tonaltrim FACTORY make_tonaltrim DISPLAY "Sonora Tonal Trim" UID SNtt MONO_UID SMtt
-  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" EXPERIMENTAL)
+  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
+  STATE_PARAMS "1=100" "4=100" "9=3" LINK sonora_native_tonaltrim_core sonora_native_tonaltrim_target EXPERIMENTAL)
 
-# Slice C: the target sources (JSON shape, Master Assistant report,
-# reference spectrum, factory tilts). Offline code, kept apart from the
-# audio-thread core; the processor copies the finished 24 values into Params.
-add_library(sonora_native_tonaltrim_target STATIC src/target.cpp)
-target_include_directories(sonora_native_tonaltrim_target PUBLIC include)
-target_link_libraries(sonora_native_tonaltrim_target PUBLIC sonora_native_tonaltrim_core sonora_json)
 add_executable(test_native_tonaltrim_target tests/test_target.cpp)
 target_link_libraries(test_native_tonaltrim_target PRIVATE sonora_native_tonaltrim_target)
 add_test(NAME native_tonaltrim_target COMMAND test_native_tonaltrim_target)
+
+# The target wired into the processor (the "target" file slot, the choice,
+# state, a bad file): driven through process(), as a host does.
+add_executable(test_native_tonaltrim_wire tests/test_wire.cpp)
+target_link_libraries(test_native_tonaltrim_wire PRIVATE sonora_native_tonaltrim)
+add_test(NAME native_tonaltrim_wire COMMAND test_native_tonaltrim_wire)
