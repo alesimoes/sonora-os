@@ -15,7 +15,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/tools/lib/artifacts.sh"
 LOG="$SONORA_QEMU_DIR/serial.log"
 
-export QEMU_APPEND_EXTRA="sonora.virtualcard sonora.expect_capture=18"
+# sonora.nogui: the GUI is the default boot (ADR-0118), and under it the engine
+# is sonora-engine.service holding the card; the virtual-card test starts its
+# own engine on the card, so it runs in the text-mode boot.
+export QEMU_APPEND_EXTRA="sonora.nogui sonora.virtualcard sonora.expect_capture=18"
 "$ROOT/tools/test-boot-qemu.sh"
 
 # The boot test's pass could come from an image that ignores the parameter.
