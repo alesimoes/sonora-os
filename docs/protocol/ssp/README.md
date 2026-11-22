@@ -81,7 +81,7 @@ with a range also carry an `out_of_range` example the policy refuses.
 | Kind | Tools |
 |---|---|
 | Read | `session.read`, `catalog.list`, `meters.read`, `transport.read`, `presets.list`, `presets.get`, `analysis.get` |
-| Write | `bus.add`, `aux.add`, `bus.remove`, `send.add`, `send.set`, `send.remove`, `insert.add`, `insert.move`, `insert.bypass`, `insert.set_params`, `insert.remove`, `strip.set`, `bus.set`, `route.set_output`, `group.set`, `vca.set`, `folder.set`, `strip.rename`, `strip.colour`, `preset.apply` |
+| Write | `bus.add`, `aux.add`, `bus.remove`, `send.add`, `send.set`, `send.remove`, `insert.add`, `insert.move`, `insert.bypass`, `insert.set_params`, `insert.remove`, `insert.replace`, `insert.active`, `insert.key`, `insert.state`, `monitor.set`, `route.set_hardware`, `strip.set`, `bus.set`, `route.set_output`, `group.set`, `vca.set`, `folder.set`, `strip.rename`, `strip.colour`, `preset.apply` |
 | Action | `analyze.run`, `plan.propose`, `measure.render` |
 | Session | `agent.begin`, `agent.diff`, `agent.commit`, `agent.rollback`, `agent.note` |
 | Resources | `ssp://about`, `ssp://session`, `ssp://catalog` |

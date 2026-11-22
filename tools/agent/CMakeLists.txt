@@ -30,7 +30,7 @@ target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_
 
 set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
-foreach(_t mcp_server policy schema mcp_config read_tools)
+foreach(_t mcp_server policy schema mcp_config read_tools write_mix)
     add_executable(agent_${_t}_test tests/test_${_t}.cpp)
     target_link_libraries(agent_${_t}_test PRIVATE sonora_agent_tools_core)
     target_compile_definitions(agent_${_t}_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
