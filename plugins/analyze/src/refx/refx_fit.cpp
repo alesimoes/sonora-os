@@ -11,7 +11,7 @@ namespace sonora::analyze::refx {
 
 namespace {
 
-constexpr double kGoodEnough = 0.25;  // rms of the distances: well inside every tolerance
+constexpr double kGoodEnough = 0.5;  // rms of the distances: half the tolerance, well inside Matched
 constexpr double kSigma = 0.2;        // of the unit axis: warm starts are close
 constexpr double kConverged = 1e-3;
 
@@ -30,7 +30,9 @@ public:
         if (!renderer_.render({step_for(*req_.slot, req_.role, values, true)}, req_.source, rendered, error))
             return false;
         ++renders;
-        RefxStemAudio stem{req_.role, std::move(rendered), 0.0, 1.0};
+        // Our own render holds nothing of other stems: -60 dB, not 0, which the
+        // time-based descriptors would refuse as a stem that is all leakage.
+        RefxStemAudio stem{req_.role, std::move(rendered), -60.0, 1.0};
         RefxEffect got;
         terms.clear();
         if (!descriptor_.describe(stem, req_.tempo_bpm, got, error)) return false;

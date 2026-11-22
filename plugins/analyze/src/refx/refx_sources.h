@@ -13,9 +13,9 @@ namespace sonora::analyze::refx {
 RefxStereo burst_train(double rate, long long seed, int bursts = 5);
 
 // Mono stationary white noise: what the delayed-copy estimate reads best.
-RefxStereo steady_noise(double rate, long long seed, double seconds = 6.0);
+RefxStereo steady_noise(double rate, long long seed, double seconds = 8.0);
 
 // Independent noise on L and R: a unit-width source (side = mid).
-RefxStereo wide_noise(double rate, long long seed, double seconds = 6.0);
+RefxStereo wide_noise(double rate, long long seed, double seconds = 4.0);
 
 }  // namespace sonora::analyze::refx

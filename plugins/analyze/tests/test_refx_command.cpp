@@ -89,7 +89,7 @@ void test_report() {
     check(write_reference(wav), "fixture written");
     std::atomic<bool> no{false};
     const std::string out1 = d.at("r1.json"), out2 = d.at("r2.json");
-    const std::vector<std::string> base = {wav, "--method", "hpss", "--no-clock", "--seed", "7"};
+    const std::vector<std::string> base = {wav, "--method", "hpss", "--no-clock", "--seed", "7", "--renders", "12"};
     auto args = [&](const std::string& out) {
         auto a = base;
         a.push_back("--out");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b,...]
-//     [--tempo BPM] [--seed N] [--dry ROLE=FILE]...
+//     [--tempo BPM] [--seed N] [--renders N] [--dry ROLE=FILE]...
 //     [--method auto|model|hpss] [--model NAME] [--manifest P]
 //     [--local-manifest P] [--models-dir D] [--cards-root D]
 //     [--allow-non-commercial-models] [--allow-conditional-models]
@@ -37,6 +37,7 @@
 #include "separation_select.h"
 #include "manifest_args.h"
 #include "sonora/analyze/refx_report_json.h"
+#include "sonora/analyze/tone_search.h"
 #include "sonora/sha256.h"
 #include "sonora/wav_reader.h"
 
@@ -52,6 +53,7 @@ struct Options {
     std::vector<std::pair<RefxRole, std::string>> dry;
     double tempo = 0.0;
     bool no_clock = false;
+    int renders = 0;  // 0 = the default budget (400, or 60 under SONORA_DSP_QUICK)
     long long seed = kRefxSeed;
     SeparationMethod method = SeparationMethod::automatic;
     std::string model;
@@ -61,7 +63,7 @@ struct Options {
 
 int usage() {
     std::fputs("usage: sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b,...]\n"
-               "       [--tempo BPM] [--seed N] [--dry ROLE=FILE]... [--method auto|model|hpss]\n"
+               "       [--tempo BPM] [--seed N] [--renders N] [--dry ROLE=FILE]... [--method auto|model|hpss]\n"
                "       [--model NAME] [--manifest P] [--local-manifest P] [--models-dir D] [--cards-root D]\n"
                "       [--allow-non-commercial-models] [--allow-conditional-models] [--no-clock]\n",
                stderr);
@@ -112,6 +114,7 @@ bool parse_valued(const std::string& a, const std::string& v, Options& o) {
     else if (a == "--dry") return parse_dry(v, o);
     else if (a == "--tempo") { if (!parse_number(v, d)) return false; o.tempo = d; }
     else if (a == "--seed") { if (!parse_number(v, d)) return false; o.seed = static_cast<long long>(d); }
+    else if (a == "--renders") { if (!parse_number(v, d) || d < 1.0) return false; o.renders = static_cast<int>(d); }
     else if (a == "--method") return parse_method(v, o.method);
     else if (a == "--model") o.model = v;
     else if (a == "--manifest") o.paths.manifest = v;
@@ -287,7 +290,7 @@ int run_reference_fx_command(const std::vector<std::string>& args, const std::at
     RefxEnvelopeLeakEstimator leaks;
     RefxNativeRenderer renderer;
     RefxCmaSearcher::Options so;
-    so.max_renders = quick_mode() ? kSearchBudgetQuick : kRefxStemRenders;
+    so.max_renders = o.renders > 0 ? o.renders : (quick_mode() ? kSearchBudgetQuick : kRefxStemRenders);
     // --no-clock: no wall-clock stop and `time_s` 0, so a run is reproducible to the byte.
     if (!o.no_clock)
         so.clock = [] {
