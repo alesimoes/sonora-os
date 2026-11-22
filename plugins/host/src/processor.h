@@ -258,6 +258,15 @@ public:
     // The operator resized the window: the size the editor took, which may
     // differ (its constraints), or the one it keeps when it cannot resize.
     virtual void editor_resized(uint32_t& /*width*/, uint32_t& /*height*/) {}
+    // A file slot (contracts/plugin/set_file.h): the main thread, with the
+    // processing thread parked (the formats' restore is never beside run()),
+    // done by `deadline_ns` or not at all. Empty `path`: the default. False,
+    // with the reason, and the slot keeps what it held.
+    virtual bool set_file(const std::string& /*slot*/, const std::string& /*path*/, uint64_t /*deadline_ns*/,
+                          std::string& error) {
+        error = "this plug-in has no file slots";
+        return false;
+    }
     // Display text for a value (host_control.h DescribeValue). The main thread.
     virtual bool describe_value(uint32_t dense, float value, std::string& out) const {
         if (dense >= param_count()) return false;

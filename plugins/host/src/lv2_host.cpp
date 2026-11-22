@@ -18,6 +18,7 @@
 #include <lv2/worker/worker.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -625,8 +626,87 @@ public:
         return true;
     }
 
+    // The slot is the atom:Path property whose URI ends "#<slot>" in the
+    // plugin's own save (a native bundle's is "<plugin uri>#<slot>", which
+    // is also what is tried when the slot holds nothing yet). Only that
+    // property is handed to restore(): a plugin keeps what a restore does
+    // not name (DPF does). The caller has parked run(); this keeps work()
+    // out as restore_state does.
+    bool set_file(const std::string& slot, const std::string& path, uint64_t deadline_ns,
+                  std::string& error) override {
+        const std::string who = info_.name + " <" + info_.uri + ">";
+        const auto* iface = instances_.empty() ? nullptr
+                                               : static_cast<const LV2_State_Interface*>(lilv_instance_get_extension_data(
+                                                     instances_[0], LV2_STATE__interface));
+        if (!iface || !iface->save || !iface->restore) {
+            error = who + " has no file slots";
+            return false;
+        }
+        if (!path.empty()) {
+            std::FILE* f = std::fopen(path.c_str(), "rb");
+            if (!f) {
+                error = "cannot read " + path + ": " + std::strerror(errno);
+                return false;
+            }
+            std::fclose(f);
+        }
+        UridMap& u = world_->urids();
+        FileKey key{&u, "#" + slot, u.map(LV2_ATOM__Path), 0};
+        iface->save(lilv_instance_get_handle(instances_[0]), &FileKey::store, &key,
+                    LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, save_features_);
+        if (key.found == 0) key.found = u.map((info_.uri + key.tail).c_str());
+        FileValue value{key.found, key.path_type, path};
+        std::unique_lock<std::timed_mutex> no_work;
+        if (worker_) {
+            no_work = worker_->exclude_work(deadline_ns);
+            if (!no_work.owns_lock()) {
+                error = who + ": its worker never returned from work(), so the file was not loaded";
+                return false;
+            }
+        }
+        for (std::size_t r = 0; r < instances_.size(); ++r) {
+            const LV2_State_Status st = iface->restore(lilv_instance_get_handle(instances_[r]), &FileValue::retrieve,
+                                                       &value, 0, features_[r].list);
+            if (st != LV2_STATE_SUCCESS) {
+                error = who + " refused the file (LV2 state status " + std::to_string(int(st)) + ")";
+                return false;
+            }
+        }
+        return true;
+    }
+
 private:
     static constexpr const char* kStateUri = "urn:sonora:plugin-state";
+
+    struct FileKey {
+        UridMap* map;
+        std::string tail;
+        LV2_URID path_type;
+        LV2_URID found;
+        static LV2_State_Status store(LV2_State_Handle h, uint32_t key, const void*, size_t, uint32_t type,
+                                      uint32_t) {
+            auto* k = static_cast<FileKey*>(h);
+            const char* uri = k->map->unmap(key);
+            const std::size_t n = uri ? std::strlen(uri) : 0;
+            if (type == k->path_type && n >= k->tail.size() &&
+                std::strcmp(uri + n - k->tail.size(), k->tail.c_str()) == 0)
+                k->found = key;
+            return LV2_STATE_SUCCESS;
+        }
+    };
+    struct FileValue {
+        LV2_URID key, type;
+        std::string path;
+        static const void* retrieve(LV2_State_Handle h, uint32_t key, size_t* size, uint32_t* type,
+                                    uint32_t* flags) {
+            auto* v = static_cast<FileValue*>(h);
+            if (key != v->key) return nullptr;
+            *size = v->path.size() + 1;
+            *type = v->type;
+            *flags = LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE;
+            return v->path.c_str();
+        }
+    };
 
     bool has_state_interface() const {
         return !instances_.empty() &&

@@ -6,6 +6,7 @@
 #include "sonora/platform/ipc.h"
 #include "sonora/platform/process.h"
 #include "sonora/platform/wake.h"
+#include "sonora/plugin/set_file.h"
 
 #include <chrono>
 #include <cstdio>
@@ -399,6 +400,15 @@ bool HostProcess::on_message(std::string_view m, uint64_t now_ms) {
             outstanding_.erase(it);
             return hold(m, false);
         }
+        case pc::Type::FileSet: {
+            pc::FileSet f;
+            if (!pc::decode(m, f, e)) return fault("FileSet: " + e);
+            const auto it = outstanding_.find(f.request);
+            if (it == outstanding_.end() || it->second.reply != t || it->second.instance != f.instance)
+                return fault("a FileSet answering no SetFile");
+            outstanding_.erase(it);
+            return hold(m, false);
+        }
         case pc::Type::EditorOpened:
         case pc::Type::EditorFailed: {
             uint32_t request = 0, instance = 0;
@@ -573,6 +583,11 @@ bool HostProcess::reply_overdue(uint64_t now_ms, std::string& why) {
             // Opening for ever (host_control.h, timeouts: kReplyTimeoutMs).
             bound_ms = plugin::control::kReplyTimeoutMs;
             reply = "no answer to OpenEditor";
+        } else if (o.reply == plugin::control::Type::FileSet) {
+            // A load the host never answers would hold the operator's
+            // plugin.file.set for ever (set_file.h: kReplyTimeoutMs).
+            bound_ms = plugin::control::kReplyTimeoutMs;
+            reply = "no answer to SetFile";
         } else {
             continue;
         }
@@ -641,6 +656,13 @@ bool HostProcess::send(const std::string& encoded, std::string& error) {
             if (!pc::decode(encoded, m, e)) break;
             request = m.request;
             o = {pc::Type::EditorOpened, m.instance};
+            break;
+        }
+        case pc::Type::SetFile: {
+            pc::SetFile m;
+            if (!pc::decode(encoded, m, e)) break;
+            request = m.request;
+            o = {pc::Type::FileSet, m.instance};
             break;
         }
         case pc::Type::Reconfigure: {

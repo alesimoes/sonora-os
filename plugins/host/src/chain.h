@@ -102,6 +102,10 @@ public:
                        std::string& error) {
         return slots_[i]->restore_state(sections, deadline_ns, error);
     }
+    bool set_file(std::size_t i, const std::string& slot, const std::string& path, uint64_t deadline_ns,
+                  std::string& error) {
+        return slots_[i]->set_file(slot, path, deadline_ns, error);
+    }
     bool describe_value(std::size_t i, uint32_t dense, float value, std::string& out) const {
         return slots_[i]->describe_value(dense, value, out);
     }

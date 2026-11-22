@@ -133,6 +133,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_test(NAME plugin_client_host_watch_${scenario} COMMAND test_plugin_client_host_watch ${scenario})
     set_tests_properties(plugin_client_host_watch_${scenario} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
   endforeach()
+  # ADR-0345: SetFile and FileSet through the supervisor, a scripted host.
+  add_executable(test_plugin_client_set_file tests/test_plugin_client_set_file.cpp)
+  target_link_libraries(test_plugin_client_set_file PRIVATE sonora_plugin_client sonora_platform)
+  foreach(scenario answered unsolicited overdue)
+    add_test(NAME plugin_client_set_file_${scenario} COMMAND test_plugin_client_set_file ${scenario})
+    set_tests_properties(plugin_client_set_file_${scenario} PROPERTIES LABELS "plugins")
+  endforeach()
 endif()
 
 # End to end: drivers/fake drives the callback, the supervisor starts the
