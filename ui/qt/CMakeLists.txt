@@ -17,9 +17,10 @@ endif()
 
 # 6.7 for QSGTextNode (scene-graph text in the timeline and rulers) and
 # QFont::Tag (tabular figures). Debian trixie ships 6.8.
-find_package(Qt6 6.7 QUIET COMPONENTS Core Gui Qml Quick Test)
+# Network (qtbase) for the update check's edge only (ADR-0344).
+find_package(Qt6 6.7 QUIET COMPONENTS Core Gui Qml Quick Test Network)
 if(NOT Qt6_FOUND)
-  message(STATUS "ui/qt: Qt 6.7+ (Core Gui Qml Quick Test) not found; sonora-ui and its tests are skipped")
+  message(STATUS "ui/qt: Qt 6.7+ (Core Gui Qml Quick Test Network) not found; sonora-ui and its tests are skipped")
   return()
 endif()
 message(STATUS "ui/qt: building sonora-ui against Qt ${Qt6_VERSION}")
@@ -304,6 +305,7 @@ set(SONORA_UI_QML_FILES
   qml/InterfacesPanel.qml qml/InterfacesNotices.qml
   qml/ToneMatchWindow.qml qml/ToneMatchReference.qml qml/ToneMatchMeterRow.qml qml/ChainStepCard.qml
   qml/AboutWindow.qml
+  qml/UpdateStatusRow.qml qml/PreferencesUpdates.qml qml/UpdateFirstRunNotice.qml
 )
 # The About window's model (ADR-0343): common/version beside the engine's
 # about.get answer; the licence and the credits as resources.
@@ -319,10 +321,23 @@ qt_add_resources(sonora_ui_about sonora_about_credits
   FILES about/CREDITS.txt
 )
 
+# The update check (ADR-0344): the network edge (QNetworkAccessManager on a
+# thread of its own), the model behind Preferences > Updates and the About
+# line, and its wiring. Only the interface links Qt6::Network; the engine
+# never does.
+sonora_ui_library(sonora_ui_update_core QT SOURCES
+  src/update_model.h src/update_model.cpp
+  src/update_fetch_qt.h src/update_fetch_qt.cpp
+  src/update_settings_qt.h src/update_settings_qt.cpp
+  src/update_service_qt.h src/update_service_qt.cpp)
+target_link_libraries(sonora_ui_update_core PUBLIC sonora_update Qt6::Network)
+sonora_ui_library(sonora_ui_update QT SOURCES src/update_host.h src/update_host.cpp)
+target_link_libraries(sonora_ui_update PUBLIC sonora_ui_update_core sonora_ui_session PRIVATE sonora_version)
+
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_about sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_about sonora_ui_update sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -706,6 +721,19 @@ target_compile_definitions(test_ui_about_window PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_about_window COMMAND test_ui_about_window)
 set_tests_properties(ui_about_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The update check's edge (ADR-0344): a loopback server captures the exact
+# request (GET, fixed User-Agent and Accept-Language, no cookie, body or
+# query), http refused off loopback, the size cap, an HTTP error.
+add_executable(test_ui_update_fetch tests/test_update_fetch.cpp)
+target_link_libraries(test_ui_update_fetch PRIVATE sonora_ui_update_core Qt6::Test)
+add_test(NAME ui_update_fetch COMMAND test_ui_update_fetch)
+set_tests_properties(ui_update_fetch PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The update model (ADR-0344): no traffic before the first-run answer or
+# while Off, "Check now" as consent, the states, the gate, never installs.
+add_executable(test_ui_update_model tests/test_update_model.cpp)
+target_link_libraries(test_ui_update_model PRIVATE sonora_ui_update_core sonora_update_fakes Qt6::Test)
+add_test(NAME ui_update_model COMMAND test_ui_update_model)
+set_tests_properties(ui_update_model PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Setup > Preferences: the window, the file it keeps, a bad file refused.
 add_executable(test_ui_preferences tests/test_preferences.cpp)
 target_link_libraries(test_ui_preferences PRIVATE sonora_ui_qt Qt6::Test)

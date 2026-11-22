@@ -35,6 +35,9 @@ Rectangle {
     property var loopBrowser: null
     // The About window's model (ADR-0343); null where it is not wired.
     property var aboutModel: null
+    // The update check (ADR-0344): Preferences > Updates, the About line and
+    // the first-run question; null in a scene without it.
+    property var updateModel: null
 
     width: 1280
     height: 720
@@ -369,6 +372,7 @@ Rectangle {
             objectName: "preferencesWindow"
             shell: root.shell
             session: root.session
+            updates: root.updateModel
             mover: preferencesLoader
         }
     }
@@ -381,7 +385,16 @@ Rectangle {
         x: Math.max(0, (root.width - width) / 2)
         y: body.y + Theme.space6
         z: 8
-        sourceComponent: AboutWindow { objectName: "aboutWindow"; about: root.aboutModel; mover: aboutLoader }
+        sourceComponent: AboutWindow { objectName: "aboutWindow"; about: root.aboutModel; updates: root.updateModel; mover: aboutLoader }
+    }
+
+    // --- the update check's first-run question (ADR-0344), once ---
+    Loader {
+        objectName: "updateFirstRunLoader"
+        active: root.updateModel !== null && root.updateModel.askFirstRun
+        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.space6 }
+        z: 8
+        sourceComponent: UpdateFirstRunNotice { updates: root.updateModel }
     }
 
     // --- the I/O Setup window (Setup > I/O Setup…) ---------------------------

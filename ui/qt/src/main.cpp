@@ -61,6 +61,7 @@
 #include "capture.h"
 #include "timeline_document.h"
 #include "about_model.h"
+#include "update_host.h"
 #include "loop_browser_host.h"
 #include "track_view_model.h"
 #include "track_views.h"
@@ -1100,6 +1101,8 @@ int main(int argc, char** argv) {
 #endif
     const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
     sonora::ui::AboutHost about_host(view.rootObject(), model);
+    // Off and silent until the first-run question is answered (ADR-0344).
+    sonora::ui::UpdateHost update_host(view.rootObject(), model, session);
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     model.setHoldCancel([&mixer]() { return mixer.cancelHold(); });
