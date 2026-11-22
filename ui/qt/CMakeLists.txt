@@ -207,6 +207,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_open.cpp
   src/session_model_restore.cpp
   src/session_restore.cpp
+  src/autosave_stamp.cpp
   src/session_model_templates.cpp
   src/session_model_mix.cpp
   src/edit_preferences.cpp
@@ -946,6 +947,10 @@ add_executable(test_ui_session_restore tests/test_session_restore.cpp)
 target_link_libraries(test_ui_session_restore PRIVATE sonora_ui_session sonora_session_files Qt6::Test)
 add_test(NAME ui_session_restore COMMAND test_ui_session_restore)
 set_tests_properties(ui_session_restore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_autosave_stamp tests/test_autosave_stamp.cpp)
+target_link_libraries(test_ui_autosave_stamp PRIVATE sonora_ui_session Qt6::Test)
+add_test(NAME ui_autosave_stamp COMMAND test_ui_autosave_stamp)
+set_tests_properties(ui_autosave_stamp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_open_dashboard tests/test_open_dashboard.cpp)
 target_link_libraries(test_ui_open_dashboard PRIVATE sonora_ui_session sonora_session_files)

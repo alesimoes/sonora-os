@@ -119,6 +119,9 @@ void ShellModel::showRecoveryOffer(const QString& text, int count) {
 }
 
 void ShellModel::addNotice(const QString& n) {
+    // The engine repeats a cause (an autosave that keeps completing with the
+    // same caution) every period; the panel holds each text once.
+    if (notices_.contains(n)) return;
     notices_ << n;
     emit noticesChanged();
 }

@@ -32,7 +32,7 @@ void SessionModel::noteRestored(uint64_t at_ms) {
     emit restoredChanged();
     sync();
     emit sessionChanged();
-    emit notice(restoredText());
+    // No status-line copy: the strip beside it holds the same words until Save.
 }
 
 bool SessionModel::engineIsFresh() const {
