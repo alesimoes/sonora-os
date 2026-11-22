@@ -9,6 +9,7 @@
 #include <chrono>
 
 #include "insert_model.h"
+#include "session_model.h"
 #include "trim_view.h"
 
 namespace sonora::ui {
