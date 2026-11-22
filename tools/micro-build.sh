@@ -32,6 +32,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/tools/lib/micro-docker.sh"
 # shellcheck source=tools/lib/micro-native.sh
 . "$ROOT/tools/lib/micro-native.sh"
+# shellcheck source=tools/lib/headless-env.sh
+. "$ROOT/tools/lib/headless-env.sh"
+# Native mode runs the tests on the host: no windows (SONORA_ALLOW_REAL_DISPLAY=1 opts out).
+sonora_headless_env
 cd "$ROOT" || exit 2
 BASE=origin/main IMAGE="" DRY=0 RTSAN=auto FILES_FROM="" PLAN_ONLY=0
 while (($#)); do
@@ -84,6 +88,8 @@ while IFS= read -r f; do
     common/dsp/*) build=1 ;;
     common/*|contracts/*) rt=1 build=1 ;;
     plugins/host/*) host=1 build=1 ;;
+    # assistant/ is a CMake module off the real-time path: built and tested, no RTSan.
+    assistant/*) build=1 ;;
     plugins/*|interchange/*|CMakeLists.txt|cmake/*|tools/*.cmake) build=1 ;;
     # Script tests only (tools/micro_targets.py SCRIPT_TESTS): configure, run them.
     packaging/linux/*|tools/lib-packaging-fakes.sh|tools/test-install-script.sh|tools/test-launcher-limits.sh|tools/run-sonora.sh) build=1 ;;

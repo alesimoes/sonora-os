@@ -191,6 +191,86 @@ jobs:
           QT_QPA_FONTDIR: C:\Windows\Fonts
         run: ctest --test-dir build-ui -C Release --output-on-failure -L ui
 
+  windows-setup:
+    name: Sonora Setup for Windows (build and smoke test)
+    # ADR-0342, plan release.windows_installer section 7: the VST3 bundles
+    # (static C runtime) wrapped by Inno Setup, then installed and removed for
+    # real on the runner (per-machine, per-user, upgrade, uninstall). Nightly
+    # only (ADR-0061): never a PR gate. No Qt: the setup ships no interface (D1).
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # git describe gives the setup's version (tools/package-windows-setup.ps1).
+          fetch-depth: 0
+
+      # Pinned: a newer ISCC can change how the .iss compiles. Not on the
+      # windows-latest image, so it is installed every run.
+      - name: Install Inno Setup 6.4.3 (pinned)
+        shell: powershell
+        run: |
+          choco install innosetup --version=6.4.3 --no-progress -y
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error::choco could not install Inno Setup 6.4.3 (exit $LASTEXITCODE); the setup cannot be built without ISCC.exe"
+            exit 1
+          }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { Write-Host "::error::ISCC.exe not found at $iscc after the install"; exit 1 }
+          "SONORA_ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build the setup
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\package-windows-setup.ps1 -OutDir dist
+
+      - name: Smoke test self-test (simulator, touches nothing)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-windows-setup.ps1 -SelfTest
+
+      # The latest release's setup for the upgrade case when one exists;
+      # otherwise the script installs the same setup twice.
+      - name: Previous setup for the upgrade case
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force -Path old-setup | Out-Null
+          gh release download -R $env:GITHUB_REPOSITORY -D old-setup -p 'sonora-setup-*-windows-x64.exe' 2>$null
+          $old = Get-ChildItem old-setup -Filter 'sonora-setup-*-windows-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($old) {
+            Write-Host "upgrade from $($old.Name)"
+            "SONORA_OLD_SETUP=$($old.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } else {
+            Write-Host 'no released setup yet: the upgrade case installs the same setup twice'
+          }
+          exit 0
+
+      - name: Smoke test against the built setup
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem dist -Filter 'sonora-setup-*-windows-x64.exe' | Select-Object -First 1
+          if (-not $exe) { Write-Host '::error::no setup in dist'; exit 3 }
+          $testArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools\test-windows-setup.ps1',
+                        '-InstallerPath', $exe.FullName, '-LogDir', 'setup-logs')
+          if ($env:SONORA_OLD_SETUP) { $testArgs += @('-OldInstallerPath', $env:SONORA_OLD_SETUP) }
+          & powershell.exe @testArgs
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonora-windows-setup
+          path: |
+            dist/sonora-setup-*-windows-x64.exe
+            dist/sonora-setup-*-windows-x64.exe.sha256
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sonora-windows-setup-logs
+          path: setup-logs/
+          if-no-files-found: ignore
+
   ui:
     name: Qt interface build and headless tests
     # In tools/Dockerfile.ui, the image tools/build-ui.sh uses: Debian trixie

@@ -65,6 +65,11 @@
 # collects the result with tools/build-wait.sh, which returns within that
 # limit and may be called again.
 #
+# Headless: the command runs with QT_QPA_PLATFORM=offscreen and no DISPLAY or
+# WAYLAND_DISPLAY, so a Qt test cannot open a window on the owner's desktop
+# (tools/lib/headless-env.sh). Scripts that render on purpose set their own
+# display inside; SONORA_ALLOW_REAL_DISPLAY=1 opts out for a deliberate run.
+#
 # SONORA_HEAVY_WAIT_FILE=PATH: the seconds spent waiting for the lock are
 # written there once it is ours (tools/micro-build.sh logs lock waits apart from
 # step times). The variable is not passed on to the command, so a nested call
@@ -98,6 +103,9 @@ POLL="${SONORA_HEAVY_POLL:-2}"
 PRIO="${SONORA_HEAVY_PRIORITY:-2}"
 KIND="$(host_kind)"
 export LC_ALL=C
+# shellcheck source=tools/lib/headless-env.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/headless-env.sh"
+sonora_headless_env
 
 slots() {
   local n=""
