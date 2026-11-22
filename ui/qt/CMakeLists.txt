@@ -309,6 +309,8 @@ set(SONORA_UI_QML_FILES
   qml/MasterChainCard.qml qml/MasterChip.qml
   qml/VocalGlueWindow.qml qml/VocalGlueSeat.qml qml/VocalGlueHarmony.qml qml/VocalGlueFeatureRow.qml
   qml/VocalGlueSlider.qml qml/VocalGlueStepper.qml
+  qml/ToneMatchChainResults.qml qml/ToneMatchModeBlock.qml qml/ToneMatchFitProgress.qml qml/ToneMatchTierBadge.qml
+  qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})

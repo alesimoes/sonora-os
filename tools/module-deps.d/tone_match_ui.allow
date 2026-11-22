@@ -3,3 +3,9 @@ ui/tone_match -> common/model
 ui/tone_match -> common/platform
 ui/tone_match -> plugins/analyze
 ui/qt -> ui/tone_match
+# The neural flow (ai.tone_match_neural): the contract headers of the Tone
+# Match plugin (asset, state, card block; ADR-0323), JSON for the cards the
+# library reads, and sha256 for the content addresses.
+ui/tone_match -> plugins/native
+ui/tone_match -> common/json
+ui/tone_match -> common/base
