@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -38,6 +39,12 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
     // The live block with inserts, so the plan's PDC is playback's.
     const uint32_t kBlock = render ? render->block_frames() : kOfflineBlock;
 
+    // The file is the range played once, straight through: the live
+    // session's Loop Playback would send the private playhead back to the
+    // loop start for ever, and the bounce would never reach its end.
+    model::Snapshot straight = snapshot;
+    straight.settings.transport.loop_playback = false;
+
     SessionConfig cfg;
     cfg.name = snapshot.settings.name;
     cfg.dir = session_dir;
@@ -62,7 +69,7 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
     }
 
     std::string why;
-    if (!ctl.show(snapshot, why)) {
+    if (!ctl.show(straight, why)) {
         error = "cannot play the session to bounce it: " + why;
         return false;
     }
@@ -71,7 +78,7 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
                                  : "the session's audio did not become ready to bounce";
         return false;
     }
-    ctl.apply_mix(snapshot);
+    ctl.apply_mix(straight);
 
     // Opened only now, after every host and the window are ready: a render
     // that cannot start leaves nothing.
@@ -144,6 +151,12 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
     uint64_t pos = range.roll_from;
     int retries = 0;
     int idle = 0;
+    // Lead-in and rewind blocks, plus a wide margin for the first ramp.
+    RollWatch watch(kRewindBlocks + uint64_t(lead) / kBlock + 64);
+    const auto stalled = [&]() {
+        return fail("offline bounce stopped: the render stopped advancing at frame " +
+                    std::to_string(pos) + "; nothing was kept");
+    };
     why = seek(pos);
     if (!why.empty()) return fail(why);
     while (pos < end) {
@@ -180,21 +193,30 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
             why = seek(pos);
             if (!why.empty()) return fail(why);
+            watch.kept();
             continue;
         }
-        if (at + int64_t{kBlock} <= int64_t(pos)) continue;   // lead-in
+        if (at + int64_t{kBlock} <= int64_t(pos)) {   // lead-in
+            if (!watch.idle()) return stalled();
+            continue;
+        }
         retries = 0;
         if (pos < start) {
             // Warm-up: played, not kept. The rest of this block may be kept.
             pos = uint64_t(std::min<int64_t>(at + int64_t{kBlock}, int64_t(start)));
+            watch.kept();
             if (pos < start) continue;
         }
         const std::size_t off = static_cast<std::size_t>(int64_t(pos) - at);
-        if (off >= kBlock) continue;
+        if (off >= kBlock) {
+            if (!watch.idle()) return stalled();
+            continue;
+        }
         const std::size_t count =
             static_cast<std::size_t>(std::min<uint64_t>(kBlock - off, end - pos));
         if (!target.add(left.data() + off, right.data() + off, count, why)) return fail(why);
         pos += count;
+        watch.kept();
         if (hooks.progress) {
             hooks.progress(static_cast<double>(pos - start) / static_cast<double>(end - start));
         }

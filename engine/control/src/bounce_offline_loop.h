@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 #include "bounce_range.h"
@@ -22,6 +23,22 @@ public:
     virtual bool add(const float* l, const float* r, std::size_t n, std::string& error) = 0;
     // The render failed or was cancelled after open().
     virtual void abandon() = 0;
+};
+
+// Rolled blocks in a row that kept no frame. After a seek a few are lead-in;
+// a playhead that never reaches the next frame to keep (it jumped back, or
+// stands) would roll forever with the progress frozen, so past `limit` the
+// render ends with a reason instead (counted in blocks, never in time).
+class RollWatch {
+public:
+    explicit RollWatch(uint64_t limit) : limit_(limit) {}
+    void kept() { idle_ = 0; }
+    // False once more than `limit` blocks in a row kept nothing.
+    bool idle() { return ++idle_ <= limit_; }
+
+private:
+    uint64_t limit_;
+    uint64_t idle_ = 0;
 };
 
 // The caller has refused what offline_inserts_problem() names. False, with

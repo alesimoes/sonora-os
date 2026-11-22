@@ -294,6 +294,13 @@ if(UNIX)
   add_test(NAME bounce_range COMMAND test_bounce_range)
   set_tests_properties(bounce_range PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
+  # Offline bounce of a session left in Loop Playback (2026-11-22 hang).
+  add_executable(test_bounce_loop tests/test_bounce_loop.cpp)
+  target_link_libraries(test_bounce_loop PRIVATE sonora_control Threads::Threads)
+  target_include_directories(test_bounce_loop PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME bounce_loop COMMAND test_bounce_loop)
+  set_tests_properties(bounce_loop PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
   # Offline bounce with plug-in inserts (ADR-0305) against in-process render
   # hosts on a fake clock: PDC alignment, a slow plug-in, determinism, and
   # the aborts (hang, crash, latency change) that name the plug-in.
