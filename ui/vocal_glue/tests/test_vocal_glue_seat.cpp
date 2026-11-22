@@ -54,7 +54,7 @@ int empty_and_ready_states() {
 
 int reference_states() {
     SeatModel m(config());
-    ui_tone_match::ReferenceInfo bad;
+    sonora::ui_tone_match::ReferenceInfo bad;
     bad.ok = false;
     bad.name = "broken.wav";
     m.load_reference(bad);

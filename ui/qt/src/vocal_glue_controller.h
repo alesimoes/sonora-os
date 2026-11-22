@@ -34,6 +34,7 @@
 #include "audio_importer.h"
 #include "edit_controller.h"
 #include "insert_controller.h"
+#include "sonora/ui_vocal_glue/seat_apply.h"
 #include "sonora/ui_vocal_glue/harmony_model.h"
 #include "sonora/ui_vocal_glue/seat_model.h"
 
