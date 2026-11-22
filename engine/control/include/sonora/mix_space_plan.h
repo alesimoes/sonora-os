@@ -36,11 +36,14 @@ public:
 struct AmbienceOptions {
     std::string style_id;
     SpaceLimits limits;
+    // Where `style_id` is looked up; null: LibrarySpaceStyles. The reference
+    // styles of ADR-0346 arrive through here (ref_style.h).
+    const SpaceStyleSource* styles = nullptr;
 };
 
 class AmbiencePlanner : public model::PlanSource {
 public:
-    // `styles` null: LibrarySpaceStyles. `catalog` null: NativeSuiteCatalog.
+    // `styles` null: options.styles, then LibrarySpaceStyles. `catalog` null: NativeSuiteCatalog.
     explicit AmbiencePlanner(const MixAnalysis& analysis, AmbienceOptions options = {},
                              const SpaceStyleSource* styles = nullptr,
                              const PluginCatalog* catalog = nullptr)

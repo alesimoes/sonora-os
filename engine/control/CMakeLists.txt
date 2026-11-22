@@ -100,6 +100,7 @@ add_library(sonora_control STATIC
   src/mix_space.cpp
   src/mix_space_plan.cpp
   src/mix_space_styles.cpp
+  src/ref_style.cpp
   src/mix_analysis_runner.cpp
   src/mix_assist_plan.cpp
   src/mix_assist_service.cpp

@@ -12,6 +12,7 @@
 #include "mix_planner_rig.h"
 #include "sonora/mix_space.h"
 #include "sonora/mix_space_plan.h"
+#include "sonora/ref_style.h"
 
 using namespace mix_rig;
 
@@ -157,6 +158,74 @@ int test_styles() {
     return 0;
 }
 
+// ADR-0346: a style measured from a reference plans like a library style,
+// through the same limits; a bad value or tag never registers.
+int test_ref_style() {
+    Band b;
+    CHECK(b.ok);
+    RefStyleStore store;
+    const RefAwareStyles styles(store);
+    std::string why;
+    RefStyleValues v;
+    v.decay_s = 2.7;
+    v.predelay_ms = 33.0;
+    v.low_cut_hz = 220.0;
+    v.high_cut_hz = 6500.0;
+    v.width = 0.7;
+    v.wet_db = -15.0;
+    CHECK(store.put("mix_a1", v, why));
+    SpaceStyle st;
+    CHECK(styles.find("refx:mix_a1", st) && st.kind == SpaceKind::BigSpace && st.decay_s == 2.7);
+    CHECK(styles.styles().size() == 6 && space_style_known("refx:mix_a1", styles));
+    CHECK(!space_style_known("refx:other", styles));
+
+    AmbienceOptions o;
+    o.style_id = "refx:mix_a1";
+    o.styles = &styles;
+    AmbiencePlanner ap(b.a, o);
+    Plan plan;
+    CHECK(ap.propose(b.r.h.current(), plan, b.error));
+    CHECK(std::fabs(insert_param(plan, "Guitar Space", "decay") - 2.7f) < 1e-4);
+    CHECK(std::fabs(insert_param(plan, "Guitar Space", "predelay") - 33.0f) < 1e-4);
+    CHECK(std::fabs(insert_param(plan, "Keys Space", "low_cut") - 220.0f) < 1e-3);
+    // Plate stays the library plate: this style is a Big Space.
+    CHECK(std::fabs(insert_param(plan, "Drum Plate", "decay") - 1.6f) < 1e-4);
+    CHECK(validate_space(ap.proposal(), o.limits, &styles).empty());
+    for (const SpaceSend& s : ap.proposal().returns.front().sends) CHECK(s.level_db <= o.limits.max_send_db);
+    for (const SpaceReturn& r : ap.proposal().returns)
+        if (r.kind == SpaceKind::BigSpace)
+            for (const SpaceSend& s : r.sends) CHECK(!sub_role_keeps_dry(s.role, s.sub));
+    CHECK(check_apply_and_undo(b.r, plan, true) == 0);
+
+    // A style the planner was not given is an unknown id, never a guess.
+    AmbienceOptions lib_only;
+    lib_only.style_id = "refx:mix_a1";
+    AmbiencePlanner none(b.a, lib_only);
+    Plan p2;
+    CHECK(!none.propose(b.r.h.current(), p2, b.error) && mentions(b.error, "not in the library"));
+
+    // Refused, never clamped: tag alphabet, range, non-finite.
+    RefStyleValues bad = v;
+    bad.decay_s = 25.0;
+    CHECK(!store.put("ok", bad, why) && mentions(why, "decay_s"));
+    bad = v;
+    bad.width = std::nan("");
+    CHECK(!store.put("ok", bad, why) && mentions(why, "width"));
+    bad = v;
+    bad.low_cut_hz = 5.0;
+    CHECK(!store.put("ok", bad, why));
+    for (const char* tag : {"", "A", "a/b", "a.wav", "a:b", "../x"}) CHECK(!store.put(tag, v, why));
+    CHECK(!styles.find("refx:ok", st));
+    // A short tail is Other, a middle one a Plate; a replaced tag keeps one entry.
+    v.decay_s = 0.8;
+    CHECK(store.put("mix_a1", v, why) && store.all().size() == 1 && store.all()[0].kind == SpaceKind::Other);
+    v.decay_s = 1.5;
+    CHECK(store.put("mix_a1", v, why) && store.all()[0].kind == SpaceKind::Plate);
+    store.clear();
+    CHECK(!styles.find("refx:mix_a1", st));
+    return 0;
+}
+
 // A limit is a refusal: the return goes, with the rule in a note; no level
 // is pulled into range.
 int test_limits_refuse() {
@@ -248,6 +317,7 @@ int main() {
     if (test_contract_follow_ups() != 0) return 1;
     if (test_full_band() != 0) return 1;
     if (test_styles() != 0) return 1;
+    if (test_ref_style() != 0) return 1;
     if (test_limits_refuse() != 0) return 1;
     if (test_missing_roles() != 0) return 1;
     std::printf("test_mix_space_plan OK\n");

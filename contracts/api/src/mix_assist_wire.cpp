@@ -136,6 +136,20 @@ bool decode_mix_plan_scope(const std::string& text, MixPlanScope& out, std::stri
     return false;
 }
 
+bool is_refx_style_id(const std::string& id) {
+    const std::string prefix = kRefxStylePrefix;
+    if (id.compare(0, prefix.size(), prefix) != 0) return false;
+    const std::string tag = id.substr(prefix.size());
+    return !tag.empty() && tag.size() <= kMaxRefxStyleTag &&
+           tag.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") == std::string::npos;
+}
+
+bool is_space_style_id(const std::string& id) {
+    if (is_refx_style_id(id)) return true;
+    return !id.empty() && id.size() <= 32 &&
+           id.find_first_not_of("abcdefghijklmnopqrstuvwxyz_") == std::string::npos;
+}
+
 std::string encode_mix_plan_request(MixPlanScope scope, const std::string& style) {
     std::string out = encode_mix_plan_scope(scope);
     if (!style.empty()) out += ";style=" + style;
@@ -150,10 +164,8 @@ bool decode_mix_plan_request(const std::string& text, MixPlanScope& scope, std::
     style.clear();
     if (at == std::string::npos) return true;
     const std::string id = text.substr(at + kStyle.size());
-    const bool ok = !id.empty() && id.size() <= 32 &&
-                    id.find_first_not_of("abcdefghijklmnopqrstuvwxyz_") == std::string::npos;
-    if (!ok) {
-        why = "a space style other than an id of lower-case letters and '_'";
+    if (!is_space_style_id(id)) {
+        why = "a space style other than an id of lower-case letters and '_', or refx:<tag>";
         return false;
     }
     // Only the planners that build space read a style; elsewhere it would be
