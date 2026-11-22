@@ -131,7 +131,9 @@ set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_DEBIAN_PACKAGE_DEPENDS
     "libqt6core6t64 | libqt6core6, libqt6widgets6t64 | libqt6widgets6, qt6-qpa-plugins, pipewire, pipewire-jack, libjack-jackd2-0 | libjack0, libsndfile1")
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libnotify-bin")
+# yt-dlp + ffmpeg: the optional online reference (ADR-0350). Recommends, not
+# Depends: the feature is off by default and the app runs without them.
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libnotify-bin, yt-dlp, ffmpeg")
 
 set(_sonora_scripts)
 foreach(_s postinst prerm postrm)

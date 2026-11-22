@@ -127,3 +127,11 @@ libmp3lame0
 # 3.3.0, package name verified on packages.debian.org). Without it `sonora-analyze harmony`
 # refuses rather than writing copies.
 librubberband2
+
+# Optional online reference (ADR-0350): the downloader and the audio extractor
+# the panel calls as external processes; off by default in Preferences.
+# Size (apt-cache, unpacked): yt-dlp 11 MB plus python3 and its libraries
+# (the image has no python3 yet); ffmpeg 2.8 MB plus libav* and libplacebo/SDL2
+# dependencies (tens of MB). Measure with build-iso before release.
+yt-dlp
+ffmpeg
