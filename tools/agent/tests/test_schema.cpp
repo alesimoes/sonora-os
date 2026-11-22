@@ -135,7 +135,7 @@ int test_generated_command_schemas() {
     std::string why;
     CHECK(catalog.load(SSP_SCHEMA_DIR, why));
     const std::vector<ssp::ToolSpec> commands = catalog.commands();
-    CHECK(commands.size() >= 150);
+    CHECK(commands.size() >= 140);
     for (const ssp::ToolSpec& c : commands)
         CHECK((c.kind == "command" || c.kind == "action" || c.kind == "transport") &&
               !c.command.empty());

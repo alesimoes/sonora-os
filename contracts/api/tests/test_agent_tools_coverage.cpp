@@ -152,9 +152,6 @@ struct Pending {
     const char* slice;
 };
 constexpr Pending kPending[] = {
-    {"EditAutomation", "T3e"},
-    {"MoveMarker", "T3e"},
-    {"RemoveMarker", "T3e"},
     {"SetSettings", "T3f"},
     {"RelinkSource", "T3f"},
     {"ModelAction::Load", "T3f"},

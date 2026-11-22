@@ -61,6 +61,11 @@
       "tool": "track.duplicate"
     },
     {
+      "id": "EditAutomation",
+      "source": "op",
+      "tool": "automation.edit"
+    },
+    {
       "id": "EditMidi",
       "source": "op",
       "excluded": "out_of_scope_midi",
@@ -116,6 +121,11 @@
       "tool": "insert.move"
     },
     {
+      "id": "MoveMarker",
+      "source": "op",
+      "tool": "marker.move"
+    },
+    {
       "id": "MoveRegion",
       "source": "op",
       "tool": "region.move"
@@ -167,6 +177,11 @@
       "id": "RemoveInsert",
       "source": "op",
       "tool": "insert.remove"
+    },
+    {
+      "id": "RemoveMarker",
+      "source": "op",
+      "tool": "marker.remove"
     },
     {
       "id": "RemovePlaylist",
@@ -475,22 +490,26 @@
     {
       "id": "automation.snapshot",
       "source": "command",
-      "tool": "automation.snapshot"
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
       "id": "automation.thin",
       "source": "command",
-      "tool": "automation.thin"
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
       "id": "automation.toggle_follows_edit",
       "source": "command",
-      "tool": "automation.toggle_follows_edit"
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
     },
     {
       "id": "automation.write_selection",
       "source": "command",
-      "tool": "automation.write_selection"
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
       "id": "binaural",
@@ -879,7 +898,8 @@
     {
       "id": "pitch.edit",
       "source": "command",
-      "tool": "pitch.edit"
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
     },
     {
       "id": "plugin.block",
@@ -1034,17 +1054,20 @@
     {
       "id": "tempo.redo",
       "source": "command",
-      "tool": "tempo.redo"
+      "excluded": "view_only",
+      "why": "The interface's own tempo history; the agent undoes with agent.rollback."
     },
     {
       "id": "tempo.track",
       "source": "command",
-      "tool": "tempo.track"
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
     },
     {
       "id": "tempo.undo",
       "source": "command",
-      "tool": "tempo.undo"
+      "excluded": "view_only",
+      "why": "The interface's own tempo history; the agent undoes with agent.rollback."
     },
     {
       "id": "tool.grab",

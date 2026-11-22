@@ -153,6 +153,8 @@ bool valid(const Value& s, const Value& v) {
     return true;
 }
 
+bool listed(const std::string& id, const char* const* begin, const char* const* end);
+
 void check_ops(const std::string& tool, const Value& schema) {
     const Value* ops = schema.find("x-ssp-op");
     const Value* kind = schema.find("x-ssp-kind");
