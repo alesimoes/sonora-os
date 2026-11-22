@@ -9,8 +9,8 @@ says which is which.
 | RANGE: Whole, Selection, Loop, Custom, tail, warm-up, file length | `planning/plans/ui.bounce_range.md`, ADR-0302, `ui/qt/qml/BounceRangeBlock.qml` | on main |
 | LOUDNESS: Normalise on at -12 LUFS | `ui/qt/qml/BounceWindow.qml` (`normalise: true`, `targetLufs: -12`) | on main |
 | LOUDNESS owned by the master chain (Normalise off, disabled, Override) | `planning/plans/ai.master.md` (ADR-0318 section 8), `docs/design/master-assistant-window.md` section 5.9 (PR #1118) | pending (ai.master) |
-| MODE: Offline or Real time, the reason when Offline is off | `planning/plans/engine.offline_bounce_with_inserts.md` section 1 and 4, ADR-0305, `contracts/api/include/sonora/api/bounce_offline.h` | pending; today the engine refuses Offline with any active insert |
-| MODE: measured speed | `brain/research/2026-11-20-offline-bounce-speed.md` (R0) | pending; no figure is promised |
+| MODE: Offline or Real time, the reason when Offline is off | `planning/plans/engine.offline_bounce_with_inserts.md` section 1 and 4, ADR-0305, `contracts/api/include/sonora/api/bounce_offline.h` | built (ui.offline_bounce_inserts S4): states A to F, `bounceOfflineReason`; the line "Offline skips the active inserts" is gone |
+| MODE: measured speed | `brain/research/2026-11-20-offline-bounce-speed.md` (R0) | built: `bounceSpeed` from 10 % on, measured from the click; no figure is promised before it is measured |
 | RESULT: saved path, Open folder, Open file, Copy, duration, LUFS | `planning/plans/ui.bounce_result.md` section 1 A, ADR-0306 | pending; duration and LUFS are not on the wire yet (section 10, Q2) |
 | RESULT: dropouts, positions, `FinishedWithDropouts`, `stop_on_dropout` | `planning/plans/ui.bounce_result.md` section 1 B, ADR-0306, `contracts/api/include/sonora/api/bounce_report.h` (PR #1131) | pending: the contract is in PR #1131, not on main |
 | Missing audio refusal and "Locate missing audio..." | ADR-0301, `ui/qt/qml/MissingMediaDialog.qml`, `bounceLocateMissing` in `BounceWindow.qml` | refusal and button on main; the engine text is ADR-0301's |

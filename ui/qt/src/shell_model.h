@@ -364,6 +364,17 @@ public:
                                      const QString& name, int kbps, int vbr, const QString& source,
                                      const QVariantList& ids, bool each, qlonglong start = 0,
                                      qlonglong end = 0, qlonglong preroll = 0);
+    // ADR-0305: the engine announced "mix.bounce.offline_inserts", so Offline
+    // runs plug-in inserts in render hosts. Without it Offline is only for a
+    // session with no active insert.
+    Q_PROPERTY(bool bounceInsertsOffline READ bounceInsertsOffline NOTIFY bounceChanged)
+    bool bounceInsertsOffline() const;
+    // How many times faster than real time the running offline bounce renders
+    // (shell_model_bounce_speed.cpp); 0 while unknown or in real time.
+    Q_PROPERTY(qreal bounceSpeed READ bounceSpeed NOTIFY bounceChanged)
+    qreal bounceSpeed() const { return bounce_speed_; }
+    // The wall clock in seconds the speed is measured with; tests inject one.
+    void setBounceClock(std::function<double()> clock) { bounce_clock_ = std::move(clock); }
     Q_INVOKABLE void cancelBounce();
     Q_INVOKABLE void dismissBounce();
     // The result of the last bounce (ADR-0306, shell_model_bounce_result.cpp).
@@ -635,6 +646,13 @@ private:
     bool bounce_is_stems_ = false;   // the export under way or last ended is mix.stems
     int bounce_state_ = -1;
     qreal bounce_progress_ = 0.0;
+    void noteBounceStart(bool real_time, qlonglong start, qlonglong end, qlonglong preroll);
+    void noteBounceProgress(bool running);
+    std::function<double()> bounce_clock_;
+    bool bounce_offline_ = false;
+    double bounce_seconds_ = 0.0;   // audio the whole bounce renders, 0: unknown
+    double bounce_t0_ = -1.0;
+    qreal bounce_speed_ = 0.0;
     QString bounce_notice_;    // the held notice standing in notices_, if any
     QString bounce_refusal_;
     BounceOutcome bounce_outcome_;

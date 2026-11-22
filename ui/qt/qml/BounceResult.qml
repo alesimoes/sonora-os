@@ -29,12 +29,12 @@ Rectangle {
     border.color: flagged ? Theme.caution : Theme.borderSubtle
 
     // Offline cannot drop out, so it is the way out only when this session can
-    // run there: with active inserts the engine's Offline does not run them.
+    // run there (ADR-0305): the window's own rule says whether it can.
     function dropoutHint() {
-        if (owner.activeInserts.length === 0) {
+        if (owner.offlineAllowed) {
             return "Offline does not play in real time, so it cannot drop out this way: try Offline."
         }
-        return "Offline is not available here: '" + owner.activeInserts[0] + "' runs in real time only."
+        return "Offline is not available here: " + owner.offlineReason
     }
 
     Column {

@@ -4,8 +4,9 @@
 // FakeEngine's wire: the chooser lists Main, the buses the tracks go out on and
 // Selected tracks; a bus or tracks source is sent as source= (and each=1),
 // renders offline only, and says why; MP3 has its bitrate rows and reaches the
-// engine as file=mp3; the Offline text and the active-insert warning are on
-// screen; the button reads "Bounce in real time" once Real time is chosen;
+// engine as file=mp3; the Mode choice follows the inserts (ADR-0305: Offline runs them, a
+// real-time-only one or an old engine turns Offline off with its reason, the
+// speed shows); the button reads "Bounce in real time" once Real time is chosen;
 // without the capability only Main is offered; the choice resets on reopen.
 #include <QGuiApplication>
 #include <QQuickItem>
@@ -46,6 +47,7 @@ namespace {
 
 constexpr int kTracks = 4;
 constexpr int kGain = 0;   // the fake catalog's mono plug-in
+constexpr int kBridged = 2;   // its compressor, bridged to Windows (real time only)
 
 QQuickItem* named(QQuickItem* item, const QString& name) {
     if (item->objectName() == name) return item;
@@ -90,20 +92,24 @@ struct Rig {
     QTemporaryDir dir;
     QQuickView view;
 
-    static api::testing::FakeEngine::Config config(bool source) {
+    static api::testing::FakeEngine::Config config(bool source, bool inserts) {
         api::testing::FakeEngine::Config c;
         c.tracks = kTracks;
         if (!source) c.capabilities = {api::kCapabilityBounce, api::kCapabilityStems};
+        if (inserts) c.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
         return c;
     }
-    explicit Rig(bool source = true) : fake(config(source)) {
+    explicit Rig(bool source = true, bool inserts = false) : fake(config(source, inserts)) {
         session.setSessionsDir(dir.path());
         engine.setModelSink([this](const std::vector<api::ModelUpdate>& u,
                                    const std::vector<api::CommandReply>& r) {
             if (doc.receive(u, r)) session.documentUpdated();
         });
         ShellModel::PluginSinks sinks;
-        sinks.catalog = [this](const api::PluginCatalog& c) { inserts.onCatalog(c); };
+        sinks.catalog = [this](const api::PluginCatalog& c) {
+            inserts.onCatalog(c);
+            session.setBounceCatalog(c);
+        };
         shell.setPluginSinks(std::move(sinks));
         session.installCommands(router.local());
         router.prepare({});
@@ -162,7 +168,7 @@ int source_rows_and_arguments() {
           QStringLiteral("Bus 1 - Verb"));
     CHECK(text_of(win, "bounceSourceHelp").startsWith(QStringLiteral("One file: the main mix")));
     // The fixed Offline / Real time sentence is always there.
-    CHECK(text_of(win, "bounceModeHelp").startsWith(QStringLiteral("Offline is faster than real time but does not run plug-in inserts.")));
+    CHECK(text_of(win, "bounceModeHelp").startsWith(QStringLiteral("Offline renders the session without playing it and runs plug-in inserts.")));
     CHECK(!shown(win, "bounceEachChoice") && !shown(win, "bounceRealTimeWhy"));
 
     // Main is the default and sends no source word beyond main.
@@ -266,23 +272,93 @@ int mp3_rows() {
     return 0;
 }
 
-int insert_warning_and_real_time_button() {
-    Rig r;
+bool enabled(QQuickItem* win, const char* name) {
+    return named(win, QString::fromLatin1(name))->property("available").toBool();
+}
+
+// ADR-0305, state B: the engine runs inserts offline and none is real time
+// only, so Offline stays the default with no reason line.
+int offline_runs_inserts() {
+    Rig r(true, true);
     CHECK(r.start());
+    CHECK(r.shell.bounceInsertsOffline());
     std::string why;
     CHECK(r.inserts.controller().add(0, 0, kGain, why));
     r.settle();
     QQuickItem* win = r.open();
     CHECK(win != nullptr);
-    CHECK(shown(win, "bounceInsertWarning"));
-    CHECK(text_of(win, "bounceInsertWarning").startsWith(QStringLiteral("Offline skips the active insert")));
-    CHECK(text_of(win, "bounceInsertWarning").contains(QStringLiteral(" on ")));
+    CHECK(!shown(win, "bounceOfflineReason"));
+    CHECK(enabled(win, "bounceOffline") && enabled(win, "bounceRealTime"));
     CHECK(text_of(win, "bounceStart") == QStringLiteral("Bounce"));
-    // Offline is not disabled by it.
-    CHECK(named(win, QStringLiteral("bounceOffline"))->property("available").toBool());
-    press(win, "bounceRealTime");
-    CHECK(!shown(win, "bounceInsertWarning"));
+    CHECK(win->property("realTime").toBool() == false);
+    press(win, "bounceStart");
+    api::BounceOptions o = r.parsed(why);
+    CHECK(o.mode == api::BounceMode::Offline);
+    return 0;
+}
+
+// State C: a bridged plug-in runs in real time only, so Offline is off with
+// its reason and Real time is selected; removing the insert gives Offline back.
+int real_time_only_insert() {
+    Rig r(true, true);
+    CHECK(r.start());
+    std::string why;
+    CHECK(r.inserts.controller().add(0, 0, kBridged, why));
+    r.settle();
+    QQuickItem* win = r.open();
+    CHECK(win != nullptr);
+    CHECK(shown(win, "bounceOfflineReason"));
+    CHECK(text_of(win, "bounceOfflineReason").contains(QStringLiteral("runs in real time only")));
+    CHECK(!enabled(win, "bounceOffline") && enabled(win, "bounceRealTime"));
+    CHECK(win->property("realTime").toBool());
     CHECK(text_of(win, "bounceStart") == QStringLiteral("Bounce in real time"));
+    return 0;
+}
+
+// State D: an engine without the capability does not run inserts offline.
+int engine_without_offline_inserts() {
+    Rig r(true, false);
+    CHECK(r.start());
+    CHECK(!r.shell.bounceInsertsOffline());
+    std::string why;
+    CHECK(r.inserts.controller().add(0, 0, kGain, why));
+    r.settle();
+    QQuickItem* win = r.open();
+    CHECK(win != nullptr);
+    CHECK(text_of(win, "bounceOfflineReason") ==
+          QStringLiteral("Offline does not run plug-in inserts on this engine. Real time is selected."));
+    CHECK(!enabled(win, "bounceOffline") && win->property("realTime").toBool());
+    return 0;
+}
+
+// The speed is shown from 10 % on, in Offline, from a measured figure only.
+int offline_speed() {
+    Rig r(true, true);
+    CHECK(r.start());
+    double now = 100.0;
+    r.shell.setBounceClock([&now] { return now; });
+    QQuickItem* win = r.open();
+    CHECK(win != nullptr);
+    now = 100.0;
+    r.shell.startBounceFrom(false, QStringLiteral("bwf"), 24, 0, QStringLiteral("auto"), false, -16.0,
+                            QString(), 0, -1, QStringLiteral("main"), QVariantList{}, false, 0,
+                            48000 * 100, 0);
+    now = 120.0;   // 20 s of wall time
+    r.shell.tick();
+    CHECK(r.shell.bounceRunning() && r.shell.bounceProgress() == 0.5);
+    // Half of 100 s of audio in 20 s: 2.5x.
+    CHECK(r.shell.bounceSpeed() > 2.49 && r.shell.bounceSpeed() < 2.51);
+    CHECK(shown(win, "bounceSpeed"));
+    CHECK(text_of(win, "bounceSpeed") == QStringLiteral("Offline 2.5x real time"));
+    r.shell.tick();   // Done
+    CHECK(r.shell.bounceSpeed() == 0.0 && !shown(win, "bounceSpeed"));
+    // Real time shows none.
+    r.shell.startBounceFrom(true, QStringLiteral("bwf"), 24, 0, QStringLiteral("auto"), false, -16.0,
+                            QString(), 0, -1, QStringLiteral("main"), QVariantList{}, false, 0,
+                            48000 * 100, 0);
+    now = 140.0;
+    r.shell.tick();
+    CHECK(r.shell.bounceSpeed() == 0.0 && !shown(win, "bounceSpeed"));
     return 0;
 }
 
@@ -310,7 +386,10 @@ int main(int argc, char** argv) {
     register_types();
     if (source_rows_and_arguments()) return 1;
     if (mp3_rows()) return 1;
-    if (insert_warning_and_real_time_button()) return 1;
+    if (offline_runs_inserts()) return 1;
+    if (real_time_only_insert()) return 1;
+    if (engine_without_offline_inserts()) return 1;
+    if (offline_speed()) return 1;
     if (without_the_capability()) return 1;
     std::printf("ui bounce source: ok\n");
     return 0;

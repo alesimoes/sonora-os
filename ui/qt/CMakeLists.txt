@@ -147,6 +147,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/bounce_outcome.h src/bounce_outcome.cpp
   src/bounce_reveal.h src/bounce_reveal.cpp
   src/shell_model_bounce_result.cpp
+  src/shell_model_bounce_speed.cpp
 )
 target_link_libraries(sonora_ui_shell PUBLIC sonora_ui_core)
 # bounce_reveal.cpp: Show in file manager over the session bus; without QtDBus

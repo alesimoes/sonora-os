@@ -944,8 +944,9 @@ int main(int argc, char** argv) {
         }
     }
     ShellModel::PluginSinks plugin_sinks;
-    plugin_sinks.catalog = [&inserts, &plugin_manager](const api::PluginCatalog& c) {
+    plugin_sinks.catalog = [&inserts, &plugin_manager, &session](const api::PluginCatalog& c) {
         inserts.onCatalog(c);
+        session.setBounceCatalog(c);
         plugin_manager.onCatalog(c);
     };
     plugin_sinks.fault = [&inserts](uint64_t insert, const std::string& text) {
