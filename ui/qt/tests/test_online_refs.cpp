@@ -397,7 +397,9 @@ void the_folders_are_private_and_swept() {
     const std::string a = env.make_dir();
     const std::string b = env.make_dir();
     CHECK(!a.empty() && a != b);
-    CHECK(QFileInfo(QString::fromStdString(a)).permissions() ==
+    // The *User bits mirror the owner's for the current user: only the mode counts.
+    const QFile::Permissions user = QFile::ReadUser | QFile::WriteUser | QFile::ExeUser;
+    CHECK((QFileInfo(QString::fromStdString(a)).permissions() & ~user) ==
           (QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
     env.remove_dir(a);
     CHECK(!QFileInfo::exists(QString::fromStdString(a)));

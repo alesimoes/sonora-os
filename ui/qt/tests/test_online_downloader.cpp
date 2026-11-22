@@ -78,9 +78,13 @@ void fetch_ends_in_a_wav_with_the_version() {
     ::setenv("FAKE_YTDLP_MODE", "ok", 1);
     MemoryOnlineRefsPrefs prefs;
     accept(prefs);
-    prefs.set_ytdlp_path(FAKE_YTDLP);  // the preference, not PATH
-    OnlineDownloader d(prefs, default_fetcher_options(), 1000000000);
     QTemporaryDir dir;
+    // The script is not executable in the tree: an executable copy.
+    const std::string exe = dir.path().toStdString() + "/yt-dlp";
+    std::ofstream(exe, std::ios::binary) << read_all(FAKE_YTDLP);
+    ::chmod(exe.c_str(), 0755);
+    prefs.set_ytdlp_path(exe);  // the preference, not PATH
+    OnlineDownloader d(prefs, default_fetcher_options(), 1000000000);
     analyze::OnlinePrefs p;
     p.enabled = true;
     p.ack_version = analyze::kOnlineAckVersion;

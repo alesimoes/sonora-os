@@ -1292,5 +1292,10 @@ int main(int argc, char** argv) {
             app.quit();
         });
     }
-    return app.exec();
+    const int rc = app.exec();
+    // The models above are destroyed before `view`; the QML still reading them
+    // would then report a TypeError for every binding on each. Tear the scene
+    // down while they are alive.
+    release_scene(view);
+    return rc;
 }

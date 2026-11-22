@@ -740,6 +740,14 @@ target_compile_definitions(test_ui_about_always_visible PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_about_always_visible COMMAND test_ui_about_always_visible)
 set_tests_properties(ui_about_always_visible PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The shell opens, zooms and closes without one QML warning (binding loops,
+# TypeErrors from windows reading a model that is not there).
+add_executable(test_ui_qml_startup_silent tests/test_qml_startup_silent.cpp)
+target_link_libraries(test_ui_qml_startup_silent PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_qml_startup_silent PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_qml_startup_silent COMMAND test_ui_qml_startup_silent)
+set_tests_properties(ui_qml_startup_silent PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The update check's edge (ADR-0344): a loopback server captures the exact
 # request (GET, fixed User-Agent and Accept-Language, no cookie, body or
 # query), http refused off loopback, the size cap, an HTTP error.
