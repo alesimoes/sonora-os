@@ -2,7 +2,6 @@
 #include "sonora/tonaltrim/target_slot.h"
 
 #include <fstream>
-#include <iterator>
 
 #include "sonora/tonaltrim/target.h"
 
@@ -10,14 +9,27 @@ namespace sonora::tonaltrim {
 
 namespace {
 
+// The size is checked before anything is read, and at most cap + 1 bytes are
+// ever taken, so a recording or a multi-GB file picked by mistake costs
+// neither time nor memory on the control thread.
 bool read_text(const std::string& path, std::string& text, std::string& error) {
     std::ifstream f(path, std::ios::binary);
     if (!f) {
         error = "cannot open the target file";
         return false;
     }
-    text.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-    if (text.size() > TargetSlot::kMaxFileBytes) {
+    constexpr std::size_t kCap = TargetSlot::kMaxFileBytes;
+    f.seekg(0, std::ios::end);
+    const std::streamoff size = f.tellg();
+    f.seekg(0, std::ios::beg);
+    if (size > static_cast<std::streamoff>(kCap)) {
+        error = "the target file is too large to be a shape";
+        return false;
+    }
+    text.assign(kCap + 1, '\0');
+    f.read(&text[0], static_cast<std::streamsize>(kCap + 1));
+    text.resize(static_cast<std::size_t>(f.gcount()));
+    if (text.size() > kCap) {
         error = "the target file is too large to be a shape";
         return false;
     }

@@ -226,6 +226,29 @@ int test_state_round_trip(const Chans& x, const fs::path& dir) {
     return 0;
 }
 
+// A state saved before `target` existed (nine parameters, no files) loads
+// with Neutral, sounds like a fresh instance, and saves back with the new
+// parameter at its default.
+int test_pre_target_state(const Chans& x) {
+    const std::string old_state =
+        "{\"processor\": \"org.sonora.tonaltrim\", \"state_version\": 1, \"params\": {\"bypass\": 0, "
+        "\"depth\": 100, \"range\": 3, \"speed\": 1, \"tonal\": 100, \"low\": 30, \"high\": 16000, "
+        "\"stereo\": 0, \"match\": 0}}";
+    auto p = make_tonaltrim();
+    std::string err;
+    CHECK(load_state(*p, old_state, err));
+    CHECK(p->param(kTarget) == 0.0f);
+    CHECK(p->files()->path(0).empty());
+    CHECK(p->prepare(kFs, kBlock, 2));
+    auto fresh = strong(0.0f);
+    CHECK(max_diff(render(*p, x), render(*fresh, x)) == 0.0);
+    const std::string again = save_state(*p);
+    CHECK(again.find("\"target\"") != std::string::npos);
+    auto q = make_tonaltrim();
+    CHECK(load_state(*q, again, err) && save_state(*q) == again);
+    return 0;
+}
+
 int test_bad_file_keeps_previous(const Chans& x, const fs::path& dir) {
     const std::string good = write_file(dir, "good.json", shape_json(-1.0));
     // Every way a file can be unusable, each refused with a reason.
@@ -245,6 +268,12 @@ int test_bad_file_keeps_previous(const Chans& x, const fs::path& dir) {
         CHECK(!err.empty());
         CHECK(kept->files()->path(0) == good);
     }
+    // Just over the cap: refused by size, with the reason, previous kept.
+    err.clear();
+    const std::string huge = write_file(dir, "huge.json", std::string(tt::TargetSlot::kMaxFileBytes + 1, ' '));
+    CHECK(!kept->files()->load(0, huge, err));
+    CHECK(err.find("too large") != std::string::npos);
+    CHECK(kept->files()->path(0) == good);
     err.clear();
     CHECK(!kept->files()->load(0, (dir / "missing.json").string(), err));
     CHECK(!err.empty());
@@ -298,6 +327,7 @@ int main() {
     r = r != 0 ? r : test_choice_moves_the_tilt(x);
     r = r != 0 ? r : test_file_equals_its_shape(x, dir);
     r = r != 0 ? r : test_state_round_trip(x, dir);
+    r = r != 0 ? r : test_pre_target_state(x);
     r = r != 0 ? r : test_bad_file_keeps_previous(x, dir);
     r = r != 0 ? r : test_switch_is_click_free(dir);
     std::error_code ec;
