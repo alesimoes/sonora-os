@@ -127,6 +127,9 @@ plugins/native -> contracts/plugin
 ui/beat -> common/model
 ui/beat -> common/platform
 ui/beat -> plugins/analyze
+# ADR-0350: the online reference's downloader process, run from the UI.
+ui/refx_online -> common/platform
+ui/refx_online -> plugins/analyze
 ui/client -> common/model
 ui/client -> common/platform
 ui/client -> contracts/api
