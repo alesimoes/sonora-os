@@ -198,7 +198,7 @@ int test_views() {
     CHECK(QTest::qWaitFor(
         [&]() { return text_of(pwin, "claudeStateText") == QStringLiteral("Not logged in"); },
         std::chrono::seconds(20)));
-    CHECK(text_of(pwin, "claudeHelpText").contains(QStringLiteral("run `claude` in a terminal")));
+    CHECK(text_of(pwin, "claudeHelpText").contains(QStringLiteral("Run `claude` in a terminal and log in")));
     CHECK(claude->probes() == 1);
     assistant::EngineStatus ready;
     ready.installed = true;

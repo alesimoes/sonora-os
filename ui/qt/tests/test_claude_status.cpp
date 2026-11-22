@@ -93,7 +93,7 @@ void every_state_has_its_row_and_its_help() {
         {kReady, "available", "Available", "installed and logged in"},
         {kAbsent, "notInstalled", "Not installed", "run `claude` in a terminal and log in"},
         {kOld, "tooOld", "Too old (2.0.1)", "2.1.259"},
-        {kLoggedOut, "notLoggedIn", "Not logged in", "run `claude` in a terminal and log in"},
+        {kLoggedOut, "notLoggedIn", "Not logged in", "Run `claude` in a terminal and log in"},
         {kNoPlan, "noClaudeCode", "Plan without Claude Code", "does not include Claude Code"},
         {kBroken, "error", "Could not check", "press Re-check"},
     };
