@@ -331,6 +331,26 @@ public:
     // Editor request ids: the top half of the range, never a GetState's.
     static constexpr uint32_t kEditorRequestBase = 0x80000000u;
 
+    // ---- file slots (ADR-0345; contracts/plugin set_file.h, wire 7). The
+    // host loads the file; the caller then saves the insert's state (the
+    // FlushPluginState path above) so the session holds a copy by hash.
+    struct FileSetDone {
+        uint32_t request = 0;
+        model::Id insert = 0;
+        bool ok = false;
+        std::string text;  // the reason when !ok: the plug-in's or the host's
+    };
+    // SetFile to the running host of `insert`: the request id, never 0; 0,
+    // with `why`, when no running host has the insert, it is restarting, a
+    // SetFile for it is still out (one at a time, set_file.h), or the host
+    // would not take the message.
+    uint32_t set_file(model::Id insert, const std::string& slot, const std::string& path, std::string& why);
+    // The SetFiles answered, or failed because their host stopped, was
+    // rebuilt or was killed for not answering, since the last call.
+    std::vector<FileSetDone> take_file_sets();
+    // File request ids: between the GetStates' and the editors'.
+    static constexpr uint32_t kFileRequestBase = 0x40000000u;
+
     // The parameter keys of the probe answer cached for `host_id` (any
     // channel count); false when none is Ok. For tests.
     bool probe_answer_for_test(const std::string& host_id, std::vector<std::string>& keys) const;
@@ -397,6 +417,12 @@ private:
     // (restart, edit, chain dropped), one past its deadline.
     void take_state_reply(model::Id track, const std::string& bytes);
     void fail_state_requests(model::Id track, const std::string& why);
+    // The running host of `insert` and its instance there; null, with
+    // `why`, when there is none or it is restarting.
+    plugin_client::HostProcess* running_host(model::Id insert, model::Id& track, uint32_t& instance,
+                                             std::string& why);
+    void take_file_set(model::Id track, const std::string& bytes);
+    void fail_file_sets(model::Id track, const std::string& why);
     void follow_state_requests(uint64_t now_ms);
     // Sends the GetStates PluginStateRequests says are due; one that cannot
     // be sent fails, which may let the next copying one go.
@@ -485,6 +511,13 @@ private:
     uint32_t next_state_request_ = 1;
     PluginEditorLink* editor_link_ = nullptr;
     uint32_t next_editor_request_ = kEditorRequestBase;
+    struct PendingFileSet {
+        model::Id insert = 0;
+        model::Id track = 0;
+    };
+    std::map<uint32_t, PendingFileSet> file_sets_;  // by request id
+    std::vector<FileSetDone> file_sets_done_;
+    uint32_t next_file_request_ = kFileRequestBase;
 };
 
 }  // namespace sonora

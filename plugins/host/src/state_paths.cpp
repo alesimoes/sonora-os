@@ -625,6 +625,10 @@ char* StatePaths::abstract_path(const char* absolute) {
 char* StatePaths::absolute_path(const char* abstract) {
     if (refuse_rt()) return nullptr;
     const std::string given = abstract ? abstract : "";
+    // An empty path is a slot at its default (set_file.h: SetFile with no
+    // path, and what abstract_path saves for it): nothing to resolve and
+    // nothing refused, so no Fault{Plugin} tells the operator a file is lost.
+    if (given.empty()) return dup(given);
     // States saved before wire 4 (lilv's own mapPath, no folders) hold
     // absolute paths; they stay what they were, and are remembered so a save
     // does not copy them in (abstract_path).

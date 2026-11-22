@@ -122,6 +122,22 @@ void register_response_hook(sonora::native::format::ResponsePublisher& publisher
 #endif
 }
 
+// A file slot's load failure, in the plug-in's own words, to a Sonora host
+// (ADR-0345): it exports sonora_host_file_refused() and passes the text on
+// as SetFile's answer. Any other host does not export it; stderr then is
+// the only place the reason goes. The thread restoring the state.
+#if DISTRHO_PLUGIN_WANT_STATE
+void tell_host_file_refused(const std::string& reason) {
+#if defined(__linux__)
+    using Refused = void (*)(const char*);
+    const auto refused = reinterpret_cast<Refused>(dlsym(RTLD_DEFAULT, "sonora_host_file_refused"));
+    if (refused != nullptr) refused(reason.c_str());
+#else
+    (void)reason;
+#endif
+}
+#endif
+
 }  // namespace
 
 class SonoraPlugin final : public Plugin {
@@ -226,8 +242,8 @@ protected:
 
     // The host's main thread or DPF's Worker (LV2 restore() and patch:Set,
     // VST3 setState()), the threads where a file may be read. A file that
-    // does not load leaves the previous response in place; there is no
-    // channel to the host for the reason, so it goes to stderr.
+    // does not load leaves the previous response in place; the reason goes
+    // to a Sonora host (tell_host_file_refused) and to stderr.
     void setState(const char* key, const char* value) override {
         sonora::native::FileSlots* files = bridge_.processor().files();
         if (files == nullptr || key == nullptr || value == nullptr) return;
@@ -236,6 +252,7 @@ protected:
             std::string error;
             if (!files->load(i, value, error)) {
                 d_stderr("sonora: %s: cannot load '%s': %s", key, value, error.c_str());
+                tell_host_file_refused(error);
             }
             return;
         }

@@ -34,6 +34,8 @@ add_library(sonora_control STATIC
   src/plugin_hosting.cpp
   src/plugin_editors.cpp
   src/plugin_hosting_state.cpp
+  src/plugin_hosting_files.cpp
+  src/engine_control_server_plugin_files.cpp
   src/plugin_insert_counts.cpp
   src/plugin_scanner.cpp
   src/plugin_scanner_catalog.cpp
@@ -471,6 +473,10 @@ if(UNIX)
   add_executable(test_descriptor_layout tests/test_descriptor_layout.cpp)
   target_link_libraries(test_descriptor_layout PRIVATE sonora_control sonora_api_fake)
   add_test(NAME descriptor_layout COMMAND test_descriptor_layout)
+  # ADR-0345: the trim layout and the file slots of a descriptor.
+  add_executable(test_descriptor_trim tests/test_descriptor_trim.cpp)
+  target_link_libraries(test_descriptor_trim PRIVATE sonora_control sonora_api_fake)
+  add_test(NAME descriptor_trim COMMAND test_descriptor_trim)
   add_executable(test_plugin_catalog tests/test_plugin_catalog.cpp)
   target_link_libraries(test_plugin_catalog PRIVATE sonora_control sonora_backend_fake Threads::Threads)
   add_dependencies(test_plugin_catalog fake_plugin_host)
@@ -577,6 +583,14 @@ if(TARGET sonora-plugin-host)
            COMMAND $<TARGET_FILE:test_plugin_hosting_server> --host $<TARGET_FILE:sonora-plugin-host>
                    --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario server_crash_restart)
   list(APPEND _ph_tests plugin_hosting_server_crash_restart)
+  # ADR-0345: plugin.file.set/get through the server and the real host.
+  add_executable(test_plugin_files_server tests/test_plugin_files_server.cpp)
+  target_link_libraries(test_plugin_files_server PRIVATE sonora_control sonora_backend_fake)
+  add_dependencies(test_plugin_files_server sonora-plugin-host sonora_test_lv2)
+  add_test(NAME plugin_files_server
+           COMMAND $<TARGET_FILE:test_plugin_files_server> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
+  list(APPEND _ph_tests plugin_files_server)
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>

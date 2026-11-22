@@ -97,6 +97,41 @@ What the F1 PR fixed where the decision above left a shape open:
   side's `tests/fake_file_host.h`. Conformance `check_plugin_files` checks
   the refusals every engine owes without needing an insert.
 
+### Engine side as landed (F3, 2026-11-22)
+
+- `plugin.file.set` / `plugin.file.get` are answered before the registry
+  (`engine_control_server_plugin_files.cpp`), installed and announced
+  (`plugin.files`) only when plug-in hosting is configured. A set is
+  refused before any host is asked for an insert on no strip, a slot the
+  plug-in does not declare, a relative path, an extension the slot does not
+  take, or a take in flight (the copy would wait for its end). Then
+  `SetFile` to the insert's host; on `FileSet` ok the insert's state is
+  saved by the FlushPluginState path (copy and hash into Plugin Files,
+  `SetInsertState`), and only then is the set answered with `insert.info`.
+  A refused load answers the plug-in's words; the slot keeps its file.
+- The slots come from the bundle's `descriptor.json` `"files"`, kept per
+  plug-in in the scanner's catalog (`Catalog::file_slots`, not on the
+  wire). The path shown is the one chosen this session (cleared when a
+  session opens); empty means the default, or what the restored state
+  named.
+- The trim layout's descriptor key is `"kind": "trim"` (what the native SDK
+  writes), parsed into `PluginBandLayout::trim` and checked by
+  `trim_layout_problem()`; a wrong hint costs the layout only.
+- The native DPF adapter hands its load error to a Sonora host through the
+  host's exported `sonora_host_file_refused(const char*)` (dlsym, as
+  `sonora_host_telemetry_take`); the LV2 host reads it after `restore()`,
+  since DPF answers success whatever `setState` did.
+- An empty path reaches the plug-in as an empty path: the host's
+  `absolute_path("")` returns "" instead of refusing it, so the default
+  costs no `Fault{Plugin}`.
+- **Undo: not one undo step (deviation).** Insert values, the state
+  included, are mix state outside edit undo (operations.h, decision O1):
+  undo restores the edit state only, so making `SetInsertState` undoable
+  would push a step that restores nothing, and would also put every save's
+  states on the undo list. A real undo needs the state in the undo window
+  and the host to reload the old file. Until the architect decides, the
+  operator chooses the previous file again (the panel shows it).
+
 ## Rationale
 
 A slot is state and a plug-in file is a path: one message plus the existing

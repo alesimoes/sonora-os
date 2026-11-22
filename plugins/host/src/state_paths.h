@@ -33,7 +33,8 @@
 //                  session folder that no longer exists (the untitled folder
 //                  renamed at its first Save) is named by the same relative
 //                  path in the save folder, when the file is there.
-//   absolute_path  in restore(): "<session_dir>/<path>"; a path that escapes
+//   absolute_path  in restore(): "<session_dir>/<path>"; an empty path (a
+//                  slot at its default) comes back empty. A path that escapes
 //                  the folder, or passes a symlink in it (lstat on every
 //                  component), is refused (NULL). At save, a path into a
 //                  session folder that resolves outside it fails the save

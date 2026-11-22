@@ -315,6 +315,15 @@ int main() {
         sp.free_path(full);
     }
 
+    std::printf("state_paths: an empty path is the slot's default, not a refusal (ADR-0345)\n");
+    {
+        StatePaths sp((scratch / "e").string(), session.string(), small);
+        char* back = sp.absolute_path("");
+        check(back && std::string(back).empty(), "restore: an empty path comes back empty");
+        check(sp.refused() == 0, "  and is not counted as a refused path");
+        sp.free_path(back);
+    }
+
     std::printf("state_paths: an absolute path a restored state held is not copied in (#276 review N5)\n");
     {
         write_file(base / "home" / "secret", 32, 's');

@@ -64,6 +64,7 @@
 #include <vector>
 
 #include "sonora/api/messages.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/plugin/probe_record.h"
 
 namespace sonora {
@@ -138,6 +139,14 @@ public:
         std::set<std::string> blocked;
         // (format, id) -> index in api.plugins.
         std::map<std::pair<uint32_t, std::string>, std::size_t> api_index;
+        // (format, id) -> the file slots its descriptor declares (ADR-0345);
+        // absent for a plug-in with none. plugin.file.get reads it.
+        std::map<std::pair<uint32_t, std::string>, std::vector<api::PluginFileSlotInfo>> file_slots;
+        const std::vector<api::PluginFileSlotInfo>* find_file_slots(api::PluginFormat format,
+                                                                    const std::string& id) const {
+            const auto it = file_slots.find({static_cast<uint32_t>(format), id});
+            return it == file_slots.end() ? nullptr : &it->second;
+        }
         // Every record known this run, chain-start probes included.
         std::map<Key, plugin::probe::Record> probes;
         const plugin::probe::Record* find(const std::string& host_id, uint16_t channels) const {
@@ -267,7 +276,9 @@ uint16_t catalog_channels(uint32_t audio_in, uint32_t audio_out);
 
 // A record as contracts/api describes it to a client (§8): the model's id
 // (a VST3 class id without "vst3:"), its words, usable or why not.
-api::PluginInfo catalog_entry(const plugin::probe::Record& r);
+// With `files`, the slots its bundle's descriptor declares (see below).
+api::PluginInfo catalog_entry(const plugin::probe::Record& r,
+                              std::vector<api::PluginFileSlotInfo>* files = nullptr);
 
 // Reads a Sonora native bundle's descriptor.json (plugins/native/sdk,
 // descriptor_json) into `info`: the meters and curves it publishes and, per
@@ -280,6 +291,10 @@ api::PluginInfo catalog_entry(const plugin::probe::Record& r);
 // is dropped alone, the meter kept, when it is another word or a left has no
 // right of its kind. Parameters are matched by the table's id (an LV2 port symbol),
 // else by name.
-bool apply_descriptor_hints(api::PluginInfo& info, const std::string& descriptor_json);
+// With `files`, also the file slots the descriptor declares (ADR-0345,
+// "files"), each path empty; none when the list is absent or malformed,
+// which costs the chooser alone. Set only when the hints apply.
+bool apply_descriptor_hints(api::PluginInfo& info, const std::string& descriptor_json,
+                            std::vector<api::PluginFileSlotInfo>* files = nullptr);
 
 }  // namespace sonora
