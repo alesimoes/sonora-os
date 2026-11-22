@@ -165,10 +165,10 @@ public:
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
                                                 kCapabilityPluginEditor, kCapabilityPluginGraphs,
-                                                kCapabilityBounceSource};
+                                                kCapabilityBounceSource, kCapabilityAbout};
         // What about.get answers (ADR-0343) when `capabilities` holds
-        // kCapabilityAbout (not by default until the engine answers it, so
-        // the two announce the same), `protocol` replaced by Hello's.
+        // kCapabilityAbout (on by default, as the engine announces it),
+        // `protocol` replaced by Hello's.
         AboutInfo about = fake_about_info();
         // The inserts plugin.file.set and plugin.file.get (ADR-0345) know,
         // answered when `capabilities` holds kCapabilityPluginFiles (not by

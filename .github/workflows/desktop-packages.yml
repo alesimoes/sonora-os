@@ -55,7 +55,7 @@ jobs:
           docker exec pkg cmake --version
 
       - name: Configure
-        run: docker exec pkg cmake -S . -B build-pkg -DCMAKE_BUILD_TYPE=Release
+        run: docker exec pkg cmake -S . -B build-pkg -DCMAKE_BUILD_TYPE=Release -DSONORA_CHANNEL=deb
 
       - name: Build every target (cpack installs them all)
         run: docker exec pkg bash -c 'cmake --build build-pkg -j"$(nproc)"'

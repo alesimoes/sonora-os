@@ -831,6 +831,10 @@ private:
     bool undo_mix_assist(model::ReplicationUpdate& u, bool& ok, std::string& why);
     std::unique_ptr<MixAnalysisRunner> mix_analysis_;
     std::unique_ptr<MixAssistService> mix_assist_;
+    // about.get (about_command.cpp, ADR-0343): answered before the
+    // registry, whose Ok carries no message.
+    void install_about_command();
+    bool take_about(ClientId from, const api::CommandRequest& r);
     // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
     // Options::switch_rate is given.
     void install_rate_commands();

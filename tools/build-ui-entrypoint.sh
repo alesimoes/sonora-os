@@ -45,7 +45,11 @@ finish() {
 }
 trap finish EXIT
 
-cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release
+# The channel About reports (ADR-0343): image for the binary the ISO
+# stages, dev otherwise; given every time so the cache never keeps the other.
+channel=dev
+[[ "$MODE" != stage ]] || channel=image
+cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DSONORA_CHANNEL="$channel"
 
 # The image build needs the binary, not the suite: SONORA_STAGE_ONLY in
 # tools/build-engine.sh says why the suite must not gate it.

@@ -37,9 +37,14 @@ forget_pre_m1_tree() {
 # job and a plain tools/build-engine.sh run's; the image needs the binaries.
 STAGE_ONLY="${SONORA_STAGE_ONLY:-0}"
 
+# The channel the binaries report in About (ADR-0343): image for the ISO's
+# staged binaries, dev otherwise. Given every time, so a build directory used
+# for both never keeps the other's value in its cache.
+if [[ "$STAGE_ONLY" == 1 ]]; then CHANNEL=image; else CHANNEL=dev; fi
+
 native_build() {
   forget_pre_m1_tree "$ROOT/build"
-  cmake -S "$ROOT" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release
+  cmake -S "$ROOT" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release -DSONORA_CHANNEL="$CHANNEL"
   if [[ "$STAGE_ONLY" == 1 ]]; then
     cmake --build "$ROOT/build" -j"$(nproc)" --target sonora-engine sonora-tui sonora-ctl
     return
@@ -110,7 +115,9 @@ fi
   if grep -qs "^CMAKE_HOME_DIRECTORY:INTERNAL=.*/engine\$" "$B/CMakeCache.txt"; then
     rm -rf "$B"
   fi
-  cmake -S . -B "$B" -DCMAKE_BUILD_TYPE=Release
+  channel=dev
+  [[ "$SONORA_STAGE_ONLY" != 1 ]] || channel=image
+  cmake -S . -B "$B" -DCMAKE_BUILD_TYPE=Release -DSONORA_CHANNEL="$channel"
   if [[ "$SONORA_STAGE_ONLY" == 1 ]]; then
     cmake --build "$B" -j"$SONORA_JOBS" --target sonora-engine sonora-tui sonora-ctl
     exit 0

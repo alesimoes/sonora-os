@@ -51,7 +51,9 @@ cmake_ver="$(cmake --version | sed -n '1s/[^0-9]*\([0-9.]*\).*/\1/p')"
   exit 1
 }
 
-flags=(-DCMAKE_BUILD_TYPE=Release)
+# The channel the packaged binaries report in About (ADR-0343). The .tgz
+# comes from the same tree, so it reports deb too.
+flags=(-DCMAKE_BUILD_TYPE=Release -DSONORA_CHANNEL=deb)
 if [[ $with_deps -eq 1 ]]; then
   for lib in libaaf.so libptformat.so; do
     [[ -e "$DEPS/lib/$lib" ]] || { echo "package: $DEPS/lib/$lib is missing (set SONORA_DEPS)" >&2; exit 1; }

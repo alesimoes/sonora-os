@@ -76,6 +76,8 @@ engine/control -> common/json
 engine/control -> common/model
 engine/control -> common/platform
 engine/control -> common/session_files
+# ADR-0343: about.get answers from the single version source.
+engine/control -> common/version
 engine/control -> contracts/api
 engine/control -> contracts/backend
 engine/control -> contracts/plugin
@@ -148,6 +150,8 @@ ui/qt -> common/loops
 ui/qt -> common/model
 ui/qt -> common/platform
 ui/qt -> common/session_files
+# ADR-0343: the About window reads the single version source.
+ui/qt -> common/version
 ui/qt -> interchange
 ui/qt -> common/stepseq
 ui/qt -> contracts/api

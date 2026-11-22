@@ -313,11 +313,26 @@ set(SONORA_UI_QML_FILES
   qml/VocalGlueSlider.qml qml/VocalGlueStepper.qml
   qml/ToneMatchChainResults.qml qml/ToneMatchModeBlock.qml qml/ToneMatchFitProgress.qml qml/ToneMatchTierBadge.qml
   qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml
+  qml/AboutWindow.qml
 )
+# The About window's model (ADR-0343): common/version beside the engine's
+# about.get answer; the licence and the credits as resources.
+sonora_ui_library(sonora_ui_about QT SOURCES src/about_model.h src/about_model.cpp)
+target_link_libraries(sonora_ui_about PUBLIC sonora_ui_shell PRIVATE sonora_version sonora_api)
+qt_add_resources(sonora_ui_about sonora_about_texts
+  PREFIX /sonora
+  BASE ${PROJECT_SOURCE_DIR}
+  FILES ${PROJECT_SOURCE_DIR}/LICENSE
+)
+qt_add_resources(sonora_ui_about sonora_about_credits
+  PREFIX /sonora
+  FILES about/CREDITS.txt
+)
+
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_about sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -693,6 +708,14 @@ add_executable(test_ui_bounce_result tests/test_bounce_result.cpp)
 target_link_libraries(test_ui_bounce_result PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_bounce_result COMMAND test_ui_bounce_result)
 set_tests_properties(ui_bounce_result PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Setup > About Sonora (ADR-0343): both versions, the restart notice, an
+# engine without about.get read as unknown, the licence text.
+add_executable(test_ui_about_window tests/test_about_window.cpp)
+target_link_libraries(test_ui_about_window PRIVATE sonora_ui_qt sonora_version Qt6::Test)
+target_compile_definitions(test_ui_about_window PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_about_window COMMAND test_ui_about_window)
+set_tests_properties(ui_about_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Setup > Preferences: the window, the file it keeps, a bad file refused.
 add_executable(test_ui_preferences tests/test_preferences.cpp)
 target_link_libraries(test_ui_preferences PRIVATE sonora_ui_qt Qt6::Test)

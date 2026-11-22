@@ -815,6 +815,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_loop_preview_commands();
     install_mix_assist_commands();
     install_rate_commands();
+    install_about_command();
     install_ltc_sync();
     install_device_set();
     install_graph_commands();
@@ -2793,6 +2794,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             return;
         }
         if (take_mix_assist(from, r)) return;
+        if (take_about(from, r)) return;
         CommandContext ctx;
         ctx.target = r.target;
         ctx.argument = r.argument;
