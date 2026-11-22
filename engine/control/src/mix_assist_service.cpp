@@ -42,11 +42,13 @@ bool MixAssistService::propose(const model::Snapshot& at, const std::string& ses
                                std::string& why) {
     api::MixPlanScope scope{};
     AmbienceOptions ambience;
+    const RefAwareStyles styles(ref_styles_);
+    ambience.styles = &styles;
     if (!api::decode_mix_plan_request(argument, scope, ambience.style_id, why)) return false;
     // An unknown style is refused here, before any planner runs: in scope
     // All it would otherwise only become a note (ADR-0336).
-    if (!space_style_known(ambience.style_id, LibrarySpaceStyles{})) {
-        why = "space style \"" + ambience.style_id + "\" is not in the library";
+    if (!space_style_known(ambience.style_id, styles)) {
+        why = "space style \"" + ambience.style_id + "\" is not in the library or registered";
         return false;
     }
     const std::shared_ptr<const MeasuredMix> m = measured(at, session_dir);
@@ -118,6 +120,7 @@ const MixAssistReceipt* MixAssistService::receipt_for(std::uint64_t revision) co
 void MixAssistService::reset() {
     receipt_.reset();
     analysis_.reset();
+    ref_styles_.clear();
 }
 
 }  // namespace sonora

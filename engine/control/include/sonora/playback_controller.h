@@ -9,6 +9,7 @@
 // (ADR-0009, update "playback on the M4/M7 control server", item 2).
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -127,6 +128,16 @@ public:
     // a loop range back, or the
     // timeout passes. For headless runs and tests.
     bool settle(double seconds);
+    // As above, and false at once when `cancel` (may be null) is set: an
+    // offline render being cancelled does not wait out the deadline.
+    bool settle(double seconds, const std::atomic<bool>* cancel);
+    // For a render that paces itself and must never play a block twice
+    // (the offline bounce with inserts, ADR-0305: a replayed block would
+    // reach the plug-ins twice): asks the reader for the window at the
+    // playhead as it is now, and says once that window is resident. The
+    // render does not move the playhead meanwhile.
+    uint64_t request_window() { return serve(); }
+    bool window_resident(uint64_t generation) const;
 
     bool pending() const { return pending_ != nullptr; }
     // A plan that moves tracks between engine tracks is waiting to play

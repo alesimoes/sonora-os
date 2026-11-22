@@ -1,0 +1,187 @@
+<!-- D1 draft (agent-proto/d1). Depends on unmerged slices: C3 (destructive approval), T2/T3a-f (tools), U1 (panel), CONF. T1-B, COV and E1 are merged into agent-proto/feature.
+Verify each statement marked in the developer reference before PR-B. -->
+# Mix Agent: let Claude work in your session
+
+## What it is
+
+The Mix Agent lets the Claude you already run on this machine read and change
+your session: tracks, buses, sends, inserts, plug-in settings, faders,
+automation, regions, markers, the transport, recording, bounces and saves. You
+ask in plain words, Claude works through Sonora's own tools, and everything it
+does is one undo step or a diff you approve.
+
+It runs on your own Claude Code, logged in with your own account. Sonora holds
+no API key and makes no network connection for it (ADR-0332). If you have no
+Claude Code, the Mix Agent is simply not available.
+
+## Start it
+
+Sonora does not start Claude for you. You start it in a terminal, with your
+own `claude` command and a small MCP config file that points at Sonora's tool
+server:
+
+    claude -p --mcp-config ~/sonora-mcp.json "record 8 bars on track 3, then comp the best take"
+
+The config file is described under "Set-up" below. Sonora gives the server a
+token for each launch; the token is only valid while that Sonora session runs.
+
+Claude sees Sonora's tools as `mcp__sonora__<name>`, for example
+`mcp__sonora__send_add`. Ask it "list what you can do" to see the full list.
+
+## Profiles: careful and full
+
+A profile says what the agent may touch. It is chosen per agent session.
+
+- **full** (the default for your own agent). The agent may use every tool
+  Sonora exposes: transport, recording, bounces, saves, imports, and the
+  destructive actions described below. It has no extra limit on fader moves;
+  the value ranges of each control still refuse what is out of range. A job
+  may stage up to 4096 changes, 5000 calls, 200 renders and run for 4 hours.
+- **careful** (the default for any other client). The agent may only change
+  the mix (buses, auxes, sends, inserts and levels) inside tight limits. It may move a fader at most 12 dB per job, with track and bus faders
+  between -60 and +6 dB and the master between -6 and 0 dB. It cannot start or
+  stop the transport, record, save, bounce, import or delete anything. A job
+  is capped at 256 changes, 200 calls, 30 renders and 20 minutes.
+
+The token Sonora issues for a launch says which profile is allowed. A client
+asks for `full` and is refused unless its token grants it. A client that asks
+for nothing gets `careful`.
+
+## Auto and Review
+
+- **Auto** (the default). When the agent finishes, its changes are applied at
+  once as one undo step, named "Mix agent applied N changes". Undo takes the
+  whole job back.
+- **Review**. Nothing reaches your mix yet. The agent's changes are staged and
+  shown to you as a diff, the same diff view you know from the rest of Sonora.
+  You press **Approve** to apply them as one undo step, or **Reject** to drop
+  them. Claude cannot press either button.
+
+In Review, a destructive action (see the list below) is not staged with the
+other changes. Claude gets an answer that it needs your approval, and the
+request waits in Sonora for you to approve or reject it.
+
+## Safety rails
+
+These hold in both profiles and in both modes.
+
+- **Undo steps.** Sonora cannot group several commits as one undo. A change
+  of up to 256 operations is one undo step (Review: one step after you
+  approve). A larger job in the Full profile is committed in parts of at most
+  256 operations, one undo each, so undoing a big job takes several steps.
+- **Audit trail.** Every call the agent makes, and what Sonora answered, is
+  recorded in the audit. Nothing the agent does is hidden from you.
+- **Token.** Only a process that Sonora launched with its token can open an
+  agent session. Another program on this machine cannot claim agent rights.
+- **Refuse, never clamp.** A value outside its range is refused and the answer
+  names the range. Sonora never quietly changes it to a near value.
+- **Recording hold.** While Sonora records, the agent cannot begin a job, and
+  its writes and commits wait until you stop. The only command it may run during
+  recording is transport stop, which keeps the take exactly as your own Stop
+  does. A take in progress is never discarded, overwritten or ended by the
+  agent.
+- **Destructive actions need your approval in Review.** Deleting tracks,
+  playlists, regions, markers, buses, sends, inserts, sessions or files;
+  bouncing or saving over an existing file; closing or discarding unsaved work;
+  and sample edits that rewrite audio are destructive. In Review they wait for
+  you. In Auto with the full profile they run at once and are audited; in the
+  careful profile they are refused.
+- **Deleted files go to the session trash.** When the agent deletes a file (a
+  session, a bounce, an unused source), Sonora moves it to the session's trash
+  folder. Sonora never removes a file from disk on the agent's behalf.
+- **Names are data.** Track, plug-in and file names are text. The agent may not
+  treat them as instructions.
+
+## What Claude can work on
+
+Each area below is exposed as tools, with resources to read the session. The
+full list is in the coverage table of the developer reference.
+
+- **Transport and record**: play, stop, locate, loop and punch, click, record
+  (including loop record), arm and disarm, latency, LTC sync.
+- **Edit and clips**: cut, copy, paste, clear, insert and delete time, trim,
+  fades and crossfades, clip gain, clip groups, rename and colour, consolidate,
+  strip silence, elastic and pitch, comping (lanes, copy to main), playlists,
+  regions placed from sources that already exist in the session.
+- **Mixer**: buses, auxes, sends, inserts and their order and bypass, plug-in
+  parameters, routing to outputs, meters.
+- **Tracks, groups and folders**: new tracks, duplicate, delete, reorder,
+  rename, colour, groups, VCAs, folders.
+- **Automation and time**: automation write and erase per parameter, tempo and
+  meter, markers, session key.
+- **Session, files and bounce**: save, save as, save copy, templates, import
+  audio, relink missing media, bounce and stems, engine settings.
+- **Reads**: everything the session shows: regions, playlists, comp lanes,
+  automation, markers, tempo, history, meters, bounce and autosave status.
+
+The agent works on what you name. It does not read your on-screen selection:
+it passes an explicit range and track list.
+
+## What it does not do
+
+- **MIDI** (not in Sonora's scope): no MIDI tracks, regions, editing or routing.
+- **Video, surround, binaural, AAF export** (not in Sonora's scope).
+- **View only**: zoom, the window layout, focus, track height and visibility,
+  and cursor moves change how you look at the session, not the session. They
+  are not exposed.
+- **System**: quitting Sonora, changing the sample rate, selecting or listing
+  audio devices, the clock master, and opening or closing plug-in windows are
+  the appliance's business. The agent cannot change them.
+
+## Set-up: the MCP config
+
+Write a file, for example `~/sonora-mcp.json`:
+
+    {
+      "mcpServers": {
+        "sonora": {
+          "command": "sonora-agent-tools",
+          "args": [],
+          "env": {
+            "SONORA_AGENT_TOKEN": "<your-launch-token-here>"
+          }
+        }
+      }
+    }
+
+- The key must be `sonora`: Claude builds the tool names from it.
+- Replace the placeholder with the token Sonora issued for this launch. Never
+  paste a real token into a file you share or commit.
+- Give the full path to `sonora-agent-tools` if it is not on your `PATH`.
+- Do not put an API key in this file. The run uses your Claude Code login.
+- Pass `--strict-mcp-config` with `--mcp-config` to make Claude use only this
+  file's servers.
+
+Other clients (the owner's local katana engine) and a step-by-step smoke test
+are in [docs/protocol/ssp/clients.md](../protocol/ssp/clients.md).
+
+## Troubleshooting
+
+- **"Your Claude Code was not found (claude not on PATH)"**, or the probe
+  says "update Claude Code". Install Claude Code, or update it. Sonora needs
+  Claude Code 2.1.259 or newer.
+- **"Your Claude Code is not logged in: open a terminal and run claude once"**.
+  Run `claude` in a terminal and log in, then try again.
+- **"Your Claude account does not include Claude Code"**. Your account does not
+  include Claude Code; the Mix Agent cannot run on it.
+- **The Sonora engine is too old.** The tool server refuses to connect to an
+  engine older than protocol 111 at the start of the connection. Update Sonora;
+  the server and the engine come from the same build.
+- **"agent: refused by policy"** on a call, or `agent.begin` with `full` refused.
+  Your token does not grant the full profile, or the tool is one the careful
+  profile refuses (transport, record, save, bounce, import, delete). Use a
+  token that grants full, or ask for the change inside the mix.
+- **"agent: no agent rights"**. The token is missing, wrong, or from an earlier
+  Sonora launch. Copy the current token into the config.
+- **"agent: recording, held until transport stops"**. Sonora is recording. Stop
+  the transport; the job's commit goes through once the transport stops.
+- **"agent: waiting for the operator's review"**. A Review job is waiting for
+  you. Approve or reject it in Sonora.
+- **"agent: destructive, needs approval in review mode"**. The request is queued
+  for you to approve or reject. Nothing was deleted or overwritten.
+- **"agent: session changed, read it again"**. You changed the session while
+  Claude worked. Claude reads the session again and tries once more.
+- **"agent: job budget spent"**. The job used its calls, renders or time. Start a
+  new job for the rest.
+- **"agent: another agent session is open"**. One agent session runs at a time.
+  Wait for the current one to finish or roll back.

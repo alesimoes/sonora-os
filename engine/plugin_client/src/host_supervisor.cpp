@@ -3,6 +3,8 @@
 // for the audio thread: it starts processes, allocates and waits.
 #include "sonora/plugin_client/host_supervisor.h"
 
+#include "sonora/plugin/render_mode.h"
+
 #include "sonora/platform/ipc.h"
 #include "sonora/platform/process.h"
 #include "sonora/platform/wake.h"
@@ -941,6 +943,21 @@ std::unique_ptr<HostProcess> HostSupervisor::spawn(const ChainSpec& spec, std::s
         error = name + ": " + queue_error;
         return nullptr;
     }
+    // ADR-0305: between EngineHello and Load, the one place RenderModeGate
+    // takes it; its own clock, so its submits wake it alone.
+    if (config_.render_mode) {
+        std::string render_bytes;
+        pc::encode(pc::SetRenderMode{true}, render_bytes);
+        if (!host->link_.queue(render_bytes, queue_error)) {
+            error = name + ": " + queue_error;
+            return nullptr;
+        }
+        host->render_clock_region_ =
+            platform::SharedRegion::create("sonora-plugin-render-clock", sizeof(plugin::ClockHeader), error);
+        if (!host->render_clock_region_) return nullptr;
+        host->render_clock_ = plugin::init_clock(host->render_clock_region_->writable_data(), config_.sample_rate,
+                                                 config_.block_frames, plugin::WakeMode::Futex);
+    }
     if (load_bytes.size() > pc::kMaxMessageBytes || !host->link_.queue(load_bytes, queue_error)) {
         // Low item of the PR #51 review: said with the insert's name.
         error = name + ": the chain's plugin states exceed the 64 MiB Load cap";
@@ -962,7 +979,8 @@ std::unique_ptr<HostProcess> HostSupervisor::spawn(const ChainSpec& spec, std::s
     }
     platform::ChildProcess::Options o;
     o.handles = {{3, child_end}};
-    o.regions = {{4, host->region_.get(), true}, {5, clock_region_.get(), false}};
+    platform::SharedRegion* clock = host->render_clock_region_ ? host->render_clock_region_.get() : clock_region_.get();
+    o.regions = {{4, host->region_.get(), true}, {5, clock, false}};
     if (host->telemetry_region_) o.regions.push_back({6, host->telemetry_region_.get(), true});
     host->child_ = platform::ChildProcess::spawn(argv, o, error);
     // The child's copy is in place (or there is no child): ours goes now, so

@@ -139,7 +139,9 @@ bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string
         why = std::string(kAgentRecording) + ": only " + kAgentStopCommand + " runs";
         return false;
     }
-    if (agent_command_destructive(command) && mode == AgentMode::Review) {
+    // Owner, 2026-11-21: approval always, Auto as Review.
+    (void)mode;
+    if (agent_command_destructive(command)) {
         why = std::string(kAgentDestructive) + ": " + command;
         return false;
     }

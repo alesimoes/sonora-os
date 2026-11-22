@@ -38,10 +38,11 @@ public:
     bool active() const { return active_; }
     // Starts `opts` on a copy of `snapshot`. False, `error` set, when it
     // cannot (a real-time bounce needs a stopped transport, say); the job is
-    // then not active.
+    // then not active. `inserts`: how an offline render runs plug-in
+    // inserts (ADR-0305), kept for the render's life; null refuses them.
     bool start(Session& session, PlaybackController& playback, const model::Snapshot& snapshot,
                const std::string& session_dir, const api::BounceOptions& opts,
-               std::string& error);
+               std::string& error, std::shared_ptr<const OfflineInsertsEnv> inserts = nullptr);
     // The counters a real-time bounce reads for its dropouts (ADR-0306);
     // set once, before start().
     void set_dropout_sources(BounceDropoutSources sources) { sources_ = std::move(sources); }

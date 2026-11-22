@@ -5,8 +5,10 @@
 // stereo file in "Bounced Files/".
 //
 // Offline: a private Session plays the document on the calling thread, which
-// is a worker's, as fast as the disk reader serves it. Plug-in inserts are
-// not hosted there, so a session with an active insert is refused and the
+// is a worker's, as fast as the disk reader serves it. Plug-in inserts run
+// in render hosts of the bounce's own (ADR-0305, bounce_offline_inserts.h),
+// waited for block by block so none is ever missed; without hosting (no
+// OfflineInsertsEnv) a session with an active insert is refused and the
 // real-time mode, which records the live master, is the way to bounce it.
 //
 // Real time: the live session plays and its audio thread pushes the master
@@ -34,6 +36,7 @@ namespace sonora {
 class Session;
 class PlaybackController;
 class MasterTap;
+struct OfflineInsertsEnv;
 
 struct BounceHooks {
     // The fraction rendered, in (0, 1], from the rendering thread.
@@ -41,6 +44,8 @@ struct BounceHooks {
     // Polled each block; set from another thread to stop. The file is then
     // removed.
     const std::atomic<bool>* cancel = nullptr;
+    // How plug-in inserts are run offline; null: they are refused.
+    const OfflineInsertsEnv* inserts = nullptr;
 };
 
 struct BounceResult {
@@ -62,9 +67,10 @@ inline constexpr const char* kBouncedDir = "Bounced Files";
 model::Frames bounce_extent(const model::Snapshot& snapshot);
 
 // What a bounce start refuses at once, with its reason: an empty range, and
-// for the offline mode a session with an active plug-in insert.
+// for the offline mode an active plug-in insert it cannot run (no
+// `inserts`, or one that runs in real time only).
 bool bounce_check(const model::Snapshot& snapshot, const api::BounceOptions& opts,
-                  std::string& error);
+                  std::string& error, const OfflineInsertsEnv* inserts = nullptr);
 
 // Renders offline. `opts.mode` is ignored. On failure `error` says why and
 // no file is left behind.

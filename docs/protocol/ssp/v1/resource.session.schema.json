@@ -6,26 +6,15 @@
   "x-ssp-kind": "resource",
   "type": "object",
   "properties": {
-    "revision": {
-      "type": "integer",
-      "minimum": 0
-    },
-    "sample_rate": {
-      "type": "integer"
+    "session": {
+      "type": "object"
     },
     "strips": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "master": {
       "type": "object"
     }
   },
   "required": [
-    "revision",
-    "sample_rate",
+    "session",
     "strips"
   ],
   "additionalProperties": false

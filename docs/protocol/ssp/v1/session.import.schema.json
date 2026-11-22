@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/session.import.schema.json",
+  "title": "session.import",
+  "description": "Import an audio file into the session as a new track; the original is never touched.",
+  "x-ssp-kind": "file",
+  "x-ssp-runs": "session.import_audio",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "file": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 1024,
+      "description": "Absolute path of the audio file."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "file",
+    "reason"
+  ],
+  "additionalProperties": false
+}

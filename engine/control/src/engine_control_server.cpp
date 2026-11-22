@@ -23,6 +23,7 @@
 #include "sonora/api/wire.h"
 #include "sonora/plugin_telemetry.h"
 #include "sonora/audio_backend.h"
+#include "sonora/bounce_offline_inserts.h"
 #include "sonora/closed_take.h"
 #include "sonora/consolidate_batch.h"
 #include "sonora/elastic/elastic_commands.h"
@@ -577,6 +578,11 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::BounceOptions o;
                           if (!api::parse_bounce_argument(ctx.argument, o, why)) return false;
+                          // ADR-0305: offline runs the inserts; one that runs
+                          // in real time only turns the bounce real time, said.
+                          const auto inserts = offline_inserts_env();
+                          std::string mode_reason;
+                          if (!o.each) o.mode = choose_bounce_mode(document_->current(), o, inserts.get(), mode_reason);
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;
@@ -608,11 +614,17 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                                                                "bounce");
                           if (!why.empty()) return false;
                           if (o.each) return start_each_bounce(now, o, plan, why);
-                          if (!bounce_check(render, o, why)) return false;
+                          if (!bounce_check(render, o, why, inserts.get())) return false;
                           bounce_said_ = 0;
                           if (!bounce_job_.start(session_, *playback_, render, *session_.folder(),
-                                                 o, why)) {
+                                                 o, why, inserts)) {
                               return false;
+                          }
+                          if (!mode_reason.empty()) {
+                              api::EngineEvent e;
+                              e.kind = api::EventKind::Notice;
+                              e.text = mode_reason;
+                              post_event(e);
                           }
                           announce_bounce(api::BounceState::Running, 0, 0, "");
                           return true;
@@ -802,6 +814,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_audio_device_commands();
     install_loop_preview_commands();
     install_mix_assist_commands();
+    install_agent_commands();
     install_rate_commands();
     install_ltc_sync();
     install_device_set();
@@ -2507,6 +2520,7 @@ void EngineControlServer::apply_mix() {
 }
 
 void EngineControlServer::forget(ClientId id) {
+    if (agent_) agent_->client_gone(id);
     // A ride its client left before releasing (ADR-0009 §4 item 3): only
     // the tracks it was the last to ride, so a ride another client holds
     // stays where it is.
@@ -2744,6 +2758,14 @@ void EngineControlServer::run() {
 
 void EngineControlServer::reply(ClientId to, uint64_t seq, DispatchResult result,
                                 const std::string& message, uint64_t restored_at_ms) {
+    if (to == kAgentClient) {
+        if (agent_reply_.active && !agent_reply_.got) {
+            agent_reply_.got = true;
+            agent_reply_.result = result;
+            agent_reply_.message = message;
+        }
+        return;
+    }
     api::CommandReply r;
     r.seq = seq;
     r.result = result;
@@ -2781,6 +2803,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             return;
         }
         if (take_mix_assist(from, r)) return;
+        if (take_agent(from, r)) return;
         CommandContext ctx;
         ctx.target = r.target;
         ctx.argument = r.argument;
@@ -3165,6 +3188,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
                 if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 if (mix_assist_) mix_assist_->reset();
+                if (agent_) agent_->session_opened();
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.
                 const bool bounce_was_running = bounce_job_.abandon();
@@ -3690,6 +3714,7 @@ void EngineControlServer::tick() {
     follow_latency();
     follow_reported_latency();
     if (ltc_) ltc_->follow(steady_ms_now());
+    if (agent_) agent_->follow();
     if (device_set_) device_set_->follow(steady_ms_now());
     if (loop_preview_) {
         loop_preview_->follow([this](const api::EngineEvent& e) { post_transient(e); });

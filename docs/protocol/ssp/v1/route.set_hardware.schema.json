@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/route.set_hardware.schema.json",
+  "title": "route.set_hardware",
+  "description": "Route a strip to device outputs by number (first output and width 1 or 2), or to the Master when first is absent. One undo step; may make or remove an implicit path bus.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "RouteToHardware"
+  ],
+  "type": "object",
+  "properties": {
+    "strip": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+    },
+    "first": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64,
+      "description": "A device output number, counted from 1 (output 8), never a device port name."
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "strip",
+    "reason"
+  ],
+  "additionalProperties": false
+}

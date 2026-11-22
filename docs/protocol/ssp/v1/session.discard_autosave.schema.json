@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/session.discard_autosave.schema.json",
+  "title": "session.discard_autosave",
+  "description": "Revert to the saved file, dropping the restored autosave.",
+  "x-ssp-kind": "file",
+  "x-ssp-effects": [
+    "ModelAction::DiscardAutosave"
+  ],
+  "x-ssp-runs": "session.discard_autosave",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/crossfade.remove.schema.json",
+  "title": "crossfade.remove",
+  "description": "Remove the crossfade between two regions.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "RemoveCrossfade"
+  ],
+  "type": "object",
+  "properties": {
+    "playlist": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Playlist id as the session read issues it (pl:12)."
+    },
+    "left": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Region id as the session read issues it (rgn:40)."
+    },
+    "right": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Region id as the session read issues it (rgn:40)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "playlist",
+    "left",
+    "right",
+    "reason"
+  ],
+  "additionalProperties": false
+}

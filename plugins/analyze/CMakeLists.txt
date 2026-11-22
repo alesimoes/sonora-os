@@ -64,7 +64,7 @@ endif()
 # The subcommands (app/commands.h): a pass's real command file replaces its
 # stub by existing; fragments do not add app/cmd_*.cpp.
 set(_sonora_analyze_app app/main.cpp)
-foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural master vocalglue tonematch_drum separate models)
+foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural master vocalglue tonematch_drum separate models refx)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app/cmd_${_cmd}.cpp")
     list(APPEND _sonora_analyze_app app/cmd_${_cmd}.cpp)
   else()

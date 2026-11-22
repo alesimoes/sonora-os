@@ -103,6 +103,19 @@ void style_request_round_trips() {
         why.clear();
         CHECK(!decode_mix_plan_request(bad, back, style, why) && !why.empty());
     }
+    // ADR-0346: a reference style id, never a path.
+    CHECK(decode_mix_plan_request("which=space;style=refx:ab12_c", back, style, why) &&
+          style == "refx:ab12_c");
+    CHECK(encode_mix_plan_request(MixPlanScope::All, "refx:t1") == "which=all;style=refx:t1");
+    CHECK(is_refx_style_id("refx:" + std::string(27, 'a')) &&
+          !is_refx_style_id("refx:" + std::string(28, 'a')));
+    for (const char* bad : {"which=space;style=refx:", "which=space;style=refx:A1",
+                            "which=space;style=refx:a/b", "which=space;style=refx:a.wav",
+                            "which=space;style=refx:a:b", "which=space;style=wide1",
+                            "which=gain;style=refx:a1"}) {
+        why.clear();
+        CHECK(!decode_mix_plan_request(bad, back, style, why) && !why.empty());
+    }
 }
 
 void reply_round_trips() {

@@ -102,6 +102,10 @@ void PlaybackController::folder_renamed(const std::string& from, const std::stri
     session_.reader().folder_renamed(from, to);
 }
 
+bool PlaybackController::window_resident(uint64_t generation) const {
+    return session_.reader().playing_resident() >= generation;
+}
+
 uint64_t PlaybackController::serve() {
     return session_.reader().serve(session_.plans().current(), pending_,
                                    static_cast<int64_t>(locate_target_), locate_serial_);
@@ -378,7 +382,9 @@ void PlaybackController::reclaim() {
     }
 }
 
-bool PlaybackController::settle(double seconds) {
+bool PlaybackController::settle(double seconds) { return settle(seconds, nullptr); }
+
+bool PlaybackController::settle(double seconds, const std::atomic<bool>* cancel) {
     const auto deadline = std::chrono::steady_clock::now() +
                           std::chrono::duration<double>(seconds);
     for (;;) {
@@ -389,6 +395,7 @@ bool PlaybackController::settle(double seconds) {
             return true;
         }
         if (std::chrono::steady_clock::now() > deadline) return false;
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) return false;
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 }

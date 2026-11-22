@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/resource.refx_result.schema.json",
+  "title": "resource.refx_result",
+  "description": "What analyze.reference_fx returns: a report id and the sonora.refx/1 report (docs/schemas/refx-1.schema.json). No audio field and no path field exists anywhere in it; a schema test walks every property name.",
+  "x-ssp-kind": "resource",
+  "type": "object",
+  "properties": {
+    "report_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 27
+    },
+    "report": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "report_id",
+    "report"
+  ],
+  "additionalProperties": false
+}

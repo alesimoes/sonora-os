@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/folder.move.schema.json",
+  "title": "folder.move",
+  "description": "Move tracks into a folder, or out of any folder with folder none. Takes them out of the folder they were in.",
+  "x-ssp-kind": "action",
+  "x-ssp-effects": [
+    "SetFolder"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "A track id (trk:12)."
+      },
+      "maxItems": 256,
+      "description": "The tracks to move.",
+      "minItems": 1
+    },
+    "folder": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A folder id (fld:2), or none to take the tracks out."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "tracks",
+    "folder",
+    "reason"
+  ],
+  "additionalProperties": false
+}
