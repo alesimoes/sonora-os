@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/analyze.reference_fx.schema.json",
   "title": "analyze.reference_fx",
-  "description": "Analyse an owner's reference mix (a library id or a file the owner named): separate it, measure each stem's width, reverb, delay and dynamics, and return the sonora.refx/1 report plus a report_id that plan.propose(from_refx) takes. The result holds numbers only, never audio or a path (ADR-0339).",
+  "description": "Analyse an owner's reference mix (a WAV file the owner named, by its absolute path): separate it, measure each stem's width, reverb, delay and dynamics, and return the sonora.refx/1 report plus a report_id that plan.propose(from_refx) takes. The reverb the analysis found is registered in the engine as the space style refx:<report_id> (ADR-0349). The result holds numbers only, never audio or a path (ADR-0339).",
   "x-ssp-kind": "action",
   "annotations": {
     "readOnlyHint": true,
@@ -16,13 +16,24 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 1024,
-      "description": "A library id or the path the owner gave; it is resolved by the analyser and is never echoed back."
+      "description": "The absolute path of the WAV file the owner chose; read by sonora-analyze on this machine and never echoed back. Library ids are refused until a reference library exists."
     },
     "roles": {
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["drums", "kick", "snare", "toms", "cymbals", "bass", "vocal", "guitar", "keys", "other"]
+        "enum": [
+          "drums",
+          "kick",
+          "snare",
+          "toms",
+          "cymbals",
+          "bass",
+          "vocal",
+          "guitar",
+          "keys",
+          "other"
+        ]
       },
       "maxItems": 10
     },
@@ -30,7 +41,7 @@
       "type": "number",
       "minimum": 1,
       "maximum": 3600,
-      "description": "Search time budget in seconds."
+      "description": "Search time budget in seconds; the current analyser bounds its search by renders and ignores it."
     }
   },
   "required": [

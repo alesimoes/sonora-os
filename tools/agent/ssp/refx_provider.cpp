@@ -5,6 +5,7 @@
 #include <cctype>
 
 #include "refusal.h"
+#include "refx_style.h"
 #include "sonora/api/mix_assist.h"
 
 namespace sonora::agent::ssp {
@@ -73,6 +74,12 @@ std::string refx_report_id(const Value& report) {
     return "r" + s.substr(0, kIdDigits);
 }
 
+ToolResult SessionSpaceProposer::register_style(const api::RefStyleRegistration& style,
+                                                const std::string& reason) {
+    return session_.command(api::kCommandRegisterRefStyle, api::kCommandRegisterRefStyle,
+                            api::encode_ref_style(style), reason);
+}
+
 ToolResult SessionSpaceProposer::propose(const std::string& style_id, const std::string& reason) {
     // The tool name is the command id itself: the engine maps any other pair
     // only through kAgentCommandTools (agent_command_mapped), and plan.propose
@@ -116,12 +123,24 @@ ToolResult RefxProvider::analyze(const Value& args, const CallContext& ctx) {
                                                 "\"; audio and paths never leave the analyser");
     const std::string id = refx_report_id(report);
     if (id.empty()) return refuse(kWordRefxUnavailable, "the report has no reference sha256");
-    remember(id);
-
     ToolResult r;
     r.data = Value::object();
     r.data.set("report_id", Value::string(id));
     r.data.set("report", report);
+    // The report stands on its own; plan.propose(from_refx) needs the
+    // engine to hold the style, so only a registered id is remembered.
+    api::RefStyleRegistration style;
+    std::string refused;
+    if (refx_style_from_report(report, id, style, refused)) {
+        const ToolResult reg = proposer_.register_style(style, "reference analysis " + id);
+        if (!reg.is_error) {
+            remember(id);
+            r.data.set("style_id", Value::string(std::string(api::kRefxStylePrefix) + id));
+            return r;
+        }
+        refused = reg.message.empty() ? std::string("the engine refused the style") : reg.message;
+    }
+    r.data.set("style_refused", Value::string(refused));
     return r;
 }
 
@@ -144,7 +163,7 @@ ToolResult RefxProvider::propose(const Value& args) {
         return refuse(kWordInvalidArguments, "from_refx is not a report id");
     if (std::find(known_.begin(), known_.end(), id) == known_.end())
         return refuse(kWordUnknownReport, "no analyze.reference_fx report " + id +
-                                              " in this session; run the analysis first");
+                                              " whose style the engine holds; run the analysis first");
     const Value* intent = args.find("intent");
     return proposer_.propose(std::string(api::kRefxStylePrefix) + id,
                              intent && intent->is_string() ? intent->text() : std::string());

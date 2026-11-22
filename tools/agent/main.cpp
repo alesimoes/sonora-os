@@ -6,6 +6,7 @@
 //
 //   sonora-agent-tools --schemas DIR [--jsonl] [--mode auto|review]
 //                      [--profile full|careful] [--endpoint PATH]
+//                      [--analyzer PATH]
 //   sonora-agent-tools --print-mcp-config claude|katana [--schemas DIR]
 //                      [--mode review|auto] [--profile careful|full]
 //
@@ -33,6 +34,7 @@
 #include "policy/session_policy.h"
 #include "ssp/about_provider.h"
 #include "ssp/read_provider.h"
+#include "ssp/refx_process.h"
 #include "ssp/refx_provider.h"
 #include "ssp/schema_catalog.h"
 #include "ssp/session_provider.h"
@@ -53,6 +55,7 @@ struct Options {
     bool want_full = true;
     std::string schemas;
     std::string endpoint;
+    std::string analyzer;   // empty: sonora-analyze beside this executable
 };
 
 bool parse_args(int argc, char** argv, Options& o) {
@@ -75,6 +78,8 @@ bool parse_args(int argc, char** argv, Options& o) {
             o.schemas = argv[++i];
         } else if (a == "--endpoint" && has_value) {
             o.endpoint = argv[++i];
+        } else if (a == "--analyzer" && has_value) {
+            o.analyzer = argv[++i];
         } else {
             return false;
         }
@@ -110,7 +115,7 @@ int main(int argc, char** argv) {
     Options opts;
     if (!parse_args(argc, argv, opts)) {
         std::cerr << "usage: sonora-agent-tools --schemas DIR [--jsonl] [--mode auto|review]"
-                     " [--profile full|careful] [--endpoint PATH]\n"
+                     " [--profile full|careful] [--endpoint PATH] [--analyzer PATH]\n"
                      "       sonora-agent-tools --print-mcp-config claude|katana --schemas DIR"
                      " [--mode review|auto] [--profile careful|full]\n"
                      "--profile full (the default) asks the engine for Full; if the engine"
@@ -145,7 +150,9 @@ int main(int argc, char** argv) {
     ssp::WriteAutoProvider auto_tools(catalog, session);
     ssp::SessionWriteProvider write_session_tools(catalog, session);
     ssp::WriteTrackProvider track_tools(catalog, session);
-    ssp::UnavailableRefxAnalyzer refx_analyzer;
+    ssp::ProcessRefxAnalyzer refx_analyzer(
+        opts.analyzer.empty() ? ssp::default_refx_program() : opts.analyzer,
+        ssp::default_refx_work_dir());
     ssp::SessionSpaceProposer space_proposer(session);
     ssp::RefxProvider refx_tools(catalog, refx_analyzer, space_proposer);
     ssp::Registry registry({&about, &session_tools, &command_tools, &read_tools, &transport_tools,

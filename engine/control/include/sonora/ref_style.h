@@ -53,6 +53,12 @@ private:
     std::vector<SpaceStyle> styles_;
 };
 
+// mix.refx.register (ADR-0349): decodes the argument and puts it in
+// `store`. Ok: `reply` is "refx:<tag> <kind>". Failed, with `why`, for an
+// argument that does not decode or a value put() refuses; never clamps.
+bool register_ref_style(RefStyleStore& store, const std::string& argument, std::string& reply,
+                        std::string& why);
+
 // The library, then the store: what the planner looks styles up in.
 class RefAwareStyles : public SpaceStyleSource {
 public:

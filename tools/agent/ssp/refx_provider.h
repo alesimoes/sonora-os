@@ -20,6 +20,7 @@
 
 #include "../bridge/agent_session.h"
 #include "schema_catalog.h"
+#include "sonora/api/refx_style.h"
 #include "tool_provider.h"
 
 namespace sonora::agent::ssp {
@@ -43,17 +44,23 @@ public:
                          json::Value& report, std::string& why) = 0;
 };
 
-// Asks the engine to plan the ambience returns in the style "refx:<tag>".
+// The engine's half: registers a reference style's numbers
+// (mix.refx.register, ADR-0349) and plans the ambience returns in the style
+// "refx:<tag>" (mix.plan.propose).
 class SpaceProposer {
 public:
     virtual ~SpaceProposer() = default;
+    virtual ToolResult register_style(const api::RefStyleRegistration& style,
+                                      const std::string& reason) = 0;
     virtual ToolResult propose(const std::string& style_id, const std::string& reason) = 0;
 };
 
-// mix.plan.propose through agent.command, argument "which=space;style=<id>".
+// Both through agent.command, the tool being the command id itself.
 class SessionSpaceProposer final : public SpaceProposer {
 public:
     explicit SessionSpaceProposer(bridge::AgentSession& session) : session_(session) {}
+    ToolResult register_style(const api::RefStyleRegistration& style,
+                              const std::string& reason) override;
     ToolResult propose(const std::string& style_id, const std::string& reason) override;
 
 private:
@@ -102,8 +109,9 @@ private:
     const SchemaCatalog& catalog_;
     RefxAnalyzer& analyzer_;
     SpaceProposer& proposer_;
-    // Ids only: the report itself goes to the model and is not kept; the
-    // engine holds the style's numbers. Bounded, oldest first.
+    // Ids of reports whose style the engine took: the report itself goes to
+    // the model and is not kept; the engine holds the numbers. Bounded,
+    // oldest first.
     std::deque<std::string> known_;
 };
 
