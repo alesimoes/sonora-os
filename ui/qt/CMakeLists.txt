@@ -307,6 +307,8 @@ set(SONORA_UI_QML_FILES
   qml/MixBalanceChip.qml qml/MixBalanceBandRow.qml qml/MixBalanceMetricRow.qml
   qml/MasterAssistantWindow.qml qml/MasterTargetBlock.qml qml/MasterDiagnosis.qml qml/MasterCostPanel.qml
   qml/MasterChainCard.qml qml/MasterChip.qml
+  qml/VocalGlueWindow.qml qml/VocalGlueSeat.qml qml/VocalGlueHarmony.qml qml/VocalGlueFeatureRow.qml
+  qml/VocalGlueSlider.qml qml/VocalGlueStepper.qml
 )
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
@@ -1321,6 +1323,7 @@ include(missing_media.cmake)
 include(tone_match.cmake)
 include(mix_balance.cmake)
 include(master_assistant.cmake)
+include(vocal_glue.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)

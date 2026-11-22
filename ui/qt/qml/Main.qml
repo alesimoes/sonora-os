@@ -28,6 +28,7 @@ Rectangle {
     // The AI windows' controllers (Tone Match ADR-0309, Mix Balance ADR-0315,
     // Master Assistant ADR-0318); null where one is not wired.
     property var toneMatch: null; property var mixBalance: null; property var masterAssistant: null
+    property var vocalGlue: null  // Vocal Glue controller (ADR-0312/0313), null where not wired
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
@@ -119,6 +120,7 @@ Rectangle {
             onToneMatchRequested: (track) => aiWindows.showToneMatch(track)
             onMixBalanceRequested: aiWindows.showMixBalance()
             onMasterAssistantRequested: aiWindows.showMasterAssistant()
+            onVocalGlueRequested: (track) => aiWindows.showVocalGlue(track)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -1676,6 +1678,7 @@ Rectangle {
         anchors.fill: parent
         z: 12
         toneMatch: root.toneMatch; mixBalance: root.mixBalance; masterAssistant: root.masterAssistant
+        vocalGlue: root.vocalGlue
         onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
 
