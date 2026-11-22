@@ -267,7 +267,7 @@ set(_plugin_tests
   plugin_host_crash plugin_host_crash_futex
   plugin_host_deadline plugin_host_deadline_futex
   plugin_host_nonfinite
-  plugin_host_gain_mono plugin_host_gain_stereo plugin_host_gain_futex
+  plugin_host_gain_mono plugin_host_gain_stereo plugin_host_gain_futex plugin_host_gain_pacing
   plugin_host_latency_pipelined plugin_host_latency_futex plugin_host_latency_chain
   plugin_host_bypass plugin_host_bypass_latency plugin_host_bypass_lv2_enabled plugin_host_swap
   plugin_host_rtt plugin_host_key
@@ -334,6 +334,9 @@ endif()
 add_test(NAME plugin_host_gain_mono COMMAND ${_drive} --scenario gain)
 add_test(NAME plugin_host_gain_stereo COMMAND ${_drive} --scenario gain --channels 2)
 add_test(NAME plugin_host_gain_futex COMMAND ${_drive} --scenario gain --wake futex)
+# The only gain test that holds the loop's pacing (under 5 % of blocks dropped):
+# a measure of the machine, so the three above judge levels and landing only.
+add_test(NAME plugin_host_gain_pacing COMMAND ${_drive} --scenario gain --pacing 1)
 add_test(NAME plugin_host_latency_pipelined COMMAND ${_drive} --scenario latency)
 add_test(NAME plugin_host_latency_futex COMMAND ${_drive} --scenario latency --wake futex)
 add_test(NAME plugin_host_latency_chain COMMAND ${_drive} --scenario latency
