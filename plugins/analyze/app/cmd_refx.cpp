@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -36,6 +37,7 @@
 #include "refx_search.h"
 #include "separation_select.h"
 #include "manifest_args.h"
+#include "sonora/analyze/refx_lossy_policy.h"
 #include "sonora/analyze/refx_report_json.h"
 #include "sonora/analyze/tone_search.h"
 #include "sonora/sha256.h"
@@ -59,13 +61,16 @@ struct Options {
     std::string model;
     ManifestArgs paths;
     ModelPolicy policy;
+    // ADR-0350: set by the UI for a downloaded reference; graded under lossy_v1.
+    std::optional<RefxSource> source;
 };
 
 int usage() {
     std::fputs("usage: sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b,...]\n"
                "       [--tempo BPM] [--seed N] [--renders N] [--dry ROLE=FILE]... [--method auto|model|hpss]\n"
                "       [--model NAME] [--manifest P] [--local-manifest P] [--models-dir D] [--cards-root D]\n"
-               "       [--allow-non-commercial-models] [--allow-conditional-models] [--no-clock]\n",
+               "       [--allow-non-commercial-models] [--allow-conditional-models] [--no-clock]\n"
+               "       [--source-kind local|online_lossy] [--codec-class lossless|lossy|unknown]\n",
                stderr);
     return 2;
 }
@@ -106,6 +111,11 @@ bool parse_method(const std::string& v, SeparationMethod& m) {
     return true;
 }
 
+RefxSource& source_of(Options& o) {
+    if (!o.source) o.source = RefxSource{};
+    return *o.source;
+}
+
 // One `--name value` option; false when the name or the value is not valid.
 bool parse_valued(const std::string& a, const std::string& v, Options& o) {
     double d = 0.0;
@@ -121,6 +131,8 @@ bool parse_valued(const std::string& a, const std::string& v, Options& o) {
     else if (a == "--local-manifest") o.paths.local_manifest = v;
     else if (a == "--models-dir") o.paths.models_dir = v;
     else if (a == "--cards-root") o.paths.cards_root = v;
+    else if (a == "--source-kind") return parse_refx_source_kind(v, source_of(o).kind);
+    else if (a == "--codec-class") return parse_refx_codec_class(v, source_of(o).codec_class);
     else return false;
     return true;
 }
@@ -311,6 +323,10 @@ int run_reference_fx_command(const std::vector<std::string>& args, const std::at
         if (error == "cancelled") return 130;
         return fail(error);
     }
+    // The source never names a link or a path; lossy_v1 is applied here, in
+    // the report, so no reader can show lossless-grade confidence.
+    report.source = o.source;
+    apply_refx_lossy_policy(report);
     std::string text;
     if (!write_refx_report(report, text, error)) return fail("the report failed its own contract: " + error);
     if (!emit(text, o.out, error)) return fail(error);
