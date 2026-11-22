@@ -24,6 +24,7 @@
 #include <memory>
 
 #include "assistant_hookup.h"
+#include "refx_process_source.h"
 #include "audio_device_controls.h"
 #include "interfaces_hookup.h"
 #include "control_adapter.h"
@@ -1047,7 +1048,18 @@ int main(int argc, char** argv) {
     wire_interfaces(interfaces, engine, session, model);
     // Setup > Mix Assistant and Settings > Assistant (ADR-0307): native plans, and
     // Claude only when the operator turned it on and stored a key.
-    AssistantUi assistant_ui(engine, session, model);
+    AssistantDeps assistant_deps = default_assistant_deps();
+    // From reference... (ADR-0349): the analyzer as a child process and the
+    // style registered over the engine link; without the binary the panel
+    // says it is not installed.
+    if (const std::string refx_exe = find_refx_analyzer(); !refx_exe.empty())
+        assistant_deps.refx = std::make_unique<ProcessRefxSource>(
+            refx_exe, [&engine](const std::string& command, const std::string& argument) {
+                CommandContext ctx;
+                ctx.argument = argument;
+                return engine.send(command, ctx);
+            });
+    AssistantUi assistant_ui(engine, session, model, std::move(assistant_deps));
     session.setWindow(a.opt.window);
     if (!engine_notice.empty()) model.addNotice(QString::fromStdString(engine_notice));
     if (!keymap_dir_notice.empty()) model.addNotice(QString::fromStdString(keymap_dir_notice));

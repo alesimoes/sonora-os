@@ -25,12 +25,14 @@ sonora_ui_library(sonora_ui_assistant QT SOURCES
   mix_assistant/refx_source.h mix_assistant/refx_fakes.h
   mix_assistant/refx_report_view.h mix_assistant/refx_report_view.cpp
   mix_assistant/refx_panel_model.h mix_assistant/refx_panel_model.cpp
+  mix_assistant/refx_process_source.h mix_assistant/refx_process_source.cpp
   settings/assistant_page.h settings/assistant_page.cpp
   ${SONORA_UI_ASSISTANT_QML})
 set_source_files_properties(${SONORA_UI_ASSISTANT_QML} PROPERTIES HEADER_FILE_ONLY ON)
 target_include_directories(sonora_ui_assistant PUBLIC assistant mix_assistant settings)
 target_link_libraries(sonora_ui_assistant PUBLIC
-  sonora_ui_core sonora_ui_session sonora_ui_shell sonora_assistant_core sonora_api sonora_model)
+  sonora_ui_core sonora_ui_session sonora_ui_shell sonora_assistant_core sonora_api sonora_model
+  sonora_platform)
 if(TARGET sonora_assistant_cli AND TARGET sonora_assistant_posix)
   # The operator's own `claude -p` (ADR-0332); no socket, no key.
   target_compile_definitions(sonora_ui_assistant PRIVATE SONORA_UI_ASSISTANT_CLI)
@@ -79,6 +81,15 @@ add_executable(test_ui_refx_panel tests/test_refx_panel.cpp)
 target_link_libraries(test_ui_refx_panel PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_refx_panel COMMAND test_ui_refx_panel)
 set_tests_properties(ui_refx_panel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The production source against a fake sonora-analyze (a shell script the test
+# writes): the report read back, a failure's first line, Cancel ending the
+# group, and mix.refx.register carrying the tag and seven numbers, never the
+# path. Waits on the child's exit, never on a clock.
+add_executable(test_ui_refx_process tests/test_refx_process_source.cpp)
+target_link_libraries(test_ui_refx_process PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_refx_process COMMAND test_ui_refx_process)
+set_tests_properties(ui_refx_process PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The real QML over the fake engine: Setup > Mix Assistant, Suggest, Apply, and
 # the Assistant tab of Preferences with its switch and the sheet.
