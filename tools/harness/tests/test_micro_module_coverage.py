@@ -24,6 +24,25 @@ def module_dirs():
     return sorted(tops)
 
 
+# Modules added by open branches before their root add_subdirectory lands on
+# main: tools/agent (sonora-agent-tools, ADR-0337) is built unconditionally
+# by add_subdirectory(tools/agent) on agent-proto/*. Mapping it ahead keeps
+# its first PR from passing the gate with "nothing to build".
+PENDING_MODULES = ("tools/agent",)
+
+
+def cmake_dirs():
+    """Every directory holding a CMakeLists.txt below the root, plus the
+    pending modules: each one owns targets a PR can change."""
+    found = set(PENDING_MODULES)
+    for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs
+                   if not d.startswith((".", "build")) and d not in ("third_party", "node_modules")]
+        if "CMakeLists.txt" in files and base != ROOT:
+            found.add(os.path.relpath(base, ROOT).replace(os.sep, "/"))
+    return sorted(found)
+
+
 def micro_dry_run(path):
     with tempfile.NamedTemporaryFile("w", suffix=".files", delete=False) as f:
         f.write(path + "\n")
@@ -56,6 +75,21 @@ class ModulesReachTheGate(unittest.TestCase):
         for d in module_dirs():
             with self.subTest(module=d):
                 self.assertNotIn("Nothing to build", label("build", d + "/some/file.cpp"))
+
+    def test_every_cmake_directory_is_built_by_micro_build(self):
+        for d in cmake_dirs():
+            with self.subTest(directory=d):
+                self.assertNotIn("nothing to build", micro_dry_run(d + "/some/file.cpp"))
+
+    def test_every_cmake_directory_names_a_ci_job(self):
+        for d in cmake_dirs():
+            with self.subTest(directory=d):
+                self.assertNotIn("Nothing to build", label("build", d + "/some/file.cpp"))
+
+    def test_agent_tools_are_off_the_real_time_path(self):
+        self.assertIn("no real-time code", label("rtsan", "tools/agent/server.cpp"))
+        self.assertIn("rtsan=0", micro_dry_run("tools/agent/server.cpp"))
+        self.assertIn("Build + test: agent", label("build", "tools/agent/server.cpp"))
 
     def test_assistant_is_off_the_real_time_path(self):
         self.assertIn("no real-time code", label("rtsan", "assistant/src/x.cpp"))
