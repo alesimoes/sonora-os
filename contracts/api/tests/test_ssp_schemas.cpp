@@ -258,7 +258,15 @@ void check_annotations(const std::string& tool, const Value& schema) {
         return;
     }
     const bool removal = tool.size() > 7 && tool.compare(tool.size() - 7, 7, ".remove") == 0;
-    CHECK(destructive == removal);
+    // A write that overwrites what was there (insert.replace drops the old
+    // plug-in's state) is destructive as the C3 contract reads ADR-0341 §5;
+    // it is named here, as the destructive command ids are in the contract.
+    static const char* const kOverwritingWrites[] = {"insert.replace"};
+    const bool overwrites =
+        agent_command_destructive(tool) ||
+        std::any_of(std::begin(kOverwritingWrites), std::end(kOverwritingWrites),
+                    [&](const char* x) { return tool == x; });
+    CHECK(destructive == (removal || overwrites));
 }
 
 bool listed(const std::string& id, const char* const* begin, const char* const* end) {
