@@ -168,7 +168,7 @@ int source_rows_and_arguments() {
           QStringLiteral("Bus 1 - Verb"));
     CHECK(text_of(win, "bounceSourceHelp").startsWith(QStringLiteral("One file: the main mix")));
     // The fixed Offline / Real time sentence is always there.
-    CHECK(text_of(win, "bounceModeHelp").startsWith(QStringLiteral("Offline renders the session without playing it and runs plug-in inserts.")));
+    CHECK(text_of(win, "bounceModeHelp").startsWith(QStringLiteral("Offline renders the session without playing it and runs plug-in inserts,")));
     CHECK(!shown(win, "bounceEachChoice") && !shown(win, "bounceRealTimeWhy"));
 
     // Main is the default and sends no source word beyond main.
