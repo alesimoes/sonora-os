@@ -139,9 +139,49 @@ std::string trained_on(const json::Value& card, bool nc) {
     return "Our renders";
 }
 
+// The trainer's own library (training/base_library): a manifest.json pinning
+// each .nam by sha256. The trainer refuses a member whose file is missing or
+// whose hash differs, so the window must too, or Match would start a fit that
+// ends in a message about a folder the operator never saw.
+bool scan_base_manifest(const fs::path& dir, std::vector<BaseModelRow>& rows) {
+    std::string text;
+    json::Value m;
+    json::Error je;
+    if (!read_bytes(dir / "manifest.json", text)) return false;
+    if (!json::parse(text, m, je) || !m.is_object()) {
+        BaseModelRow bad;
+        bad.id = bad.name = "manifest.json";
+        bad.architecture = "Full";
+        bad.damaged = true;
+        rows.push_back(std::move(bad));
+        return true;
+    }
+    const json::Value* models = m.find("models");
+    if (models == nullptr || !models->is_array()) return true;
+    for (const json::Value& e : models->items()) {
+        BaseModelRow row;
+        row.id = str_of(e, "id");
+        row.name = row.id;
+        row.architecture = "Full";
+        std::string bytes;
+        const std::string file = str_of(e, "file");
+        // A file name that leaves the folder is damaged, never read.
+        const bool plain = !file.empty() && file.find('/') == std::string::npos && file.find("..") == std::string::npos;
+        row.damaged = !plain || !read_bytes(dir / file, bytes) || sha256_hex(bytes) != str_of(e, "sha256");
+        row.nc = str_of(e, "use") != "distributable";
+        row.trained_on = row.nc ? "Personal use only" : "Our renders";
+        rows.push_back(std::move(row));
+    }
+    return true;
+}
+
 std::vector<BaseModelRow> scan_base(const fs::path& dir) {
     std::vector<BaseModelRow> rows;
     std::error_code ec;
+    if (scan_base_manifest(dir, rows)) {
+        std::sort(rows.begin(), rows.end(), [](const BaseModelRow& a, const BaseModelRow& b) { return a.name < b.name; });
+        return rows;
+    }
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
         const fs::path& p = it->path();
         if (!it->is_regular_file(ec) || p.extension() != ".nam") continue;
@@ -273,6 +313,15 @@ LibraryPaths default_library_paths(const std::string& session_dir) {
     const char* base = std::getenv("SONORA_TONEMATCH_BASE_DIR");
     const char* pre = std::getenv("SONORA_TONEMATCH_PRESET_DIR");
     p.base_dir = base && *base ? base : (root.empty() ? std::string() : root + "/base");
+    // The trainer reads training/base_library next to its own script; the
+    // window looks where the trainer will, or it would gate Match on a folder
+    // the fit never uses.
+    const char* train = std::getenv("SONORA_TRAIN_SH");
+    if (!(base && *base) && train && train[0] == '/') {
+        const fs::path lib = fs::path(train).parent_path().parent_path() / "training" / "base_library";
+        std::error_code ec;
+        if (fs::is_regular_file(lib / "manifest.json", ec)) p.base_dir = lib.string();
+    }
     p.preset_dir = pre && *pre ? pre : (root.empty() ? std::string() : root + "/presets");
     return p;
 }

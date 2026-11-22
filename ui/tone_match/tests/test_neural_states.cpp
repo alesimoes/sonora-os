@@ -181,6 +181,15 @@ int test_interrupted_and_failed() {
     v = r.nm->view();
     CHECK(v.state == NState::Failed && v.held);
     CHECK_EQ_STR(v.status, "Fit failed: the reference is silent");
+    // The trainer's own sentence about the missing weights becomes an action.
+    f.message = "tonematch: cannot read the base library manifest /x/training/base_library/manifest.json: [Errno 2]";
+    r.fit(f);
+    v = r.nm->view();
+    CHECK(v.state == NState::Failed && v.held);
+    CHECK(v.status.find("base amp models") != std::string::npos && v.status.find("Errno") == std::string::npos);
+    f.message = "tonematch-neural: the trainer 'tools/train.sh' is not installed here (set SONORA_TRAIN_SH)";
+    r.fit(f);
+    CHECK(r.nm->view().status.find("trainer is not installed") != std::string::npos);
     return 0;
 }
 

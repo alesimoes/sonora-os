@@ -35,7 +35,10 @@ struct LibraryPaths {
 
 // Defaults from the environment: SONORA_TONEMATCH_BASE_DIR and
 // SONORA_TONEMATCH_PRESET_DIR, else under $XDG_DATA_HOME/sonora/tonematch
-// (or ~/.local/share/sonora/tonematch): "base" and "presets".
+// (or ~/.local/share/sonora/tonematch): "base" and "presets". A base folder
+// holding the trainer's manifest.json (training/base_library) is read by its
+// manifest; when SONORA_TRAIN_SH is set and that library sits beside it, it is
+// the default base folder.
 LibraryPaths default_library_paths(const std::string& session_dir);
 
 // 1 to 48 characters, valid UTF-8, no control characters, not only blanks.
