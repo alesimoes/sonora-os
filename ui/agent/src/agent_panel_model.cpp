@@ -114,6 +114,7 @@ void AgentPanelModel::on_state(const api::EngineEvent& e) {
     const auto next = static_cast<api::AgentState>(e.flags);
     staged_ = static_cast<uint32_t>(e.frame);
     if (next == state_) return;
+    const api::AgentState previous = state_;
     state_ = next;
     notice_.clear();
     switch (next) {
@@ -134,6 +135,9 @@ void AgentPanelModel::on_state(const api::EngineEvent& e) {
             destructive_.clear();
             break;
         case api::AgentState::Running:
+            // Back from a held command: the approve or reject settled it.
+            if (previous == api::AgentState::AwaitingReview) destructive_.clear();
+            break;
         case api::AgentState::Idle: break;
     }
 }
@@ -151,6 +155,12 @@ void AgentPanelModel::on_audit(const api::EngineEvent& e) {
     row.text = row.refused ? plain_refusal(a.op) : a.op;
     if (a.verdict != api::AgentVerdict::Note) ++steps_;
     if (a.verdict == api::AgentVerdict::Staged) ++staged_rows_;
+    // ADR-0341 C3: the engine holds a destructive command (a Staged row
+    // naming it) instead of refusing it; the approve that runs it must still
+    // name the trash first.
+    if (a.verdict == api::AgentVerdict::Staged && api::agent_command_destructive(a.op)) {
+        destructive_.push_back(a.tool + (a.reason.empty() ? "" : ": " + a.reason));
+    }
     if (row.refused) {
         if (starts_with(a.op, api::kAgentDestructive)) {
             destructive_.push_back(a.tool + (a.reason.empty() ? "" : ": " + a.reason));

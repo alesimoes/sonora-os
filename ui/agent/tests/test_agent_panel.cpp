@@ -4,6 +4,7 @@
 // the engine granted it), Review with Approve and Reject, destructive
 // approvals that name the session trash, the recording hold as a held
 // notice, the kill switch and the audit trail. No engine, no real Claude.
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -199,22 +200,31 @@ void reject_leaves_the_document_untouched() {
     CHECK(r.live.current().revision == before && v.diff.empty());
 }
 
+// ADR-0341 C3: the destructive command is held at once, so the operator
+// approves it (naming the trash) before the job goes on to its commit.
 void destructive_actions_ask_first_and_name_the_trash() {
     Rig r(true);
     CHECK(r.begin(AgentMode::Review, AgentProfile::Full));
     CHECK(!r.run("app.save_as"));
-    CHECK(r.stage_bus());
-    CHECK(r.commit());
     ua::AgentView v = r.panel.view();
+    CHECK(v.phase == "Waiting for your review");
     CHECK(v.destructive.size() == 1 && has(v.destructive[0], "app.save_as"));
     CHECK(v.needs_confirm && has(v.approve_label, "including 1 deletion"));
     CHECK(has(v.destructive_text, "trash") && has(v.destructive_text, "never erased"));
-    CHECK(v.audit.back().refused || v.audit.front().refused);
+    CHECK(std::any_of(v.audit.begin(), v.audit.end(),
+                      [](const ua::AuditRow& a) { return has(a.text, "app.save_as"); }));
     const std::size_t sent_before = r.sent.size();
     r.panel.approve();   // first press only asks
     CHECK(r.sent.size() == sent_before && has(r.panel.view().notice, "trash"));
     CHECK(r.panel.view().phase == "Waiting for your review");
+    CHECK(r.fake.ran().empty());
     r.panel.approve(true);
+    CHECK(r.fake.ran().size() == 1 && r.fake.ran()[0].command == "app.save_as");
+    CHECK(r.panel.view().phase == "Running" && r.panel.view().destructive.empty());
+    CHECK(r.stage_bus());
+    CHECK(r.commit());
+    CHECK(!r.panel.view().needs_confirm);
+    r.panel.approve();
     CHECK(r.panel.view().phase == "Done" && r.panel.view().destructive.empty());
 }
 
