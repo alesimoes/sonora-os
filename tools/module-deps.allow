@@ -37,6 +37,8 @@ common/platform -> common/base
 common/presets -> common/base
 common/presets -> common/json
 common/presets -> common/platform
+# ADR-0344: the update manifest is strict JSON.
+common/update -> common/json
 common/session_files -> common/base
 common/session_files -> common/model
 common/session_files -> common/platform
@@ -152,6 +154,8 @@ ui/qt -> common/platform
 ui/qt -> common/session_files
 # ADR-0343: the About window reads the single version source.
 ui/qt -> common/version
+# ADR-0344: the update check runs in the interface (the Qt edge fetches).
+ui/qt -> common/update
 ui/qt -> interchange
 ui/qt -> common/stepseq
 ui/qt -> contracts/api
