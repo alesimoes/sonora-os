@@ -19,6 +19,7 @@ add_library(sonora_api STATIC
   src/agent_control_wire.cpp
   src/agent_policy.cpp
   src/agent_command_wire.cpp
+  src/about_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -222,3 +223,9 @@ add_executable(test_api_ssp_schemas tests/test_ssp_schemas.cpp)
 target_link_libraries(test_api_ssp_schemas PRIVATE sonora_api sonora_json)
 add_test(NAME api_ssp_schemas
          COMMAND test_api_ssp_schemas ${PROJECT_SOURCE_DIR}/docs/protocol/ssp/v1)
+
+# about.get and the about.info text (ADR-0343, protocol 112), and the fake
+# under its conformance check, opted in and not.
+add_executable(test_api_about tests/test_about_wire.cpp)
+target_link_libraries(test_api_about PRIVATE sonora_api_fake sonora_api_conformance sonora_model)
+add_test(NAME api_about COMMAND test_api_about)

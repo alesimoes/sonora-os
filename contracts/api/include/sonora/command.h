@@ -552,6 +552,9 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"agent.reject", CommandTarget::None, "Discard the mix agent's reviewed changes", true},
         // Protocol 111 (ADR-0341): a non-document command the agent runs.
         {"agent.command", CommandTarget::None, "Run a command for the mix agent", true},
+        // Protocol 112 (ADR-0343, api/about.h): only an engine announcing
+        // "about" runs it; the reply's message is the about.info text.
+        {"about.get", CommandTarget::None, "Say which version and build the engine runs"},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter
