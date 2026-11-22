@@ -118,9 +118,14 @@ void exact_request() {
     }
     CHECK(headers["user-agent"] == update::kUserAgent);
     CHECK(headers["accept-language"] == kUpdateAcceptLanguage);
+    // Cache-Control and Pragma come from CacheLoadControl AlwaysNetwork,
+    // which Qt writes unconditionally and the fetch needs (without it the
+    // replies stopped completing, 5a7ceac02). They are allowed only as the
+    // fixed "no-cache": a constant carries nothing about the operator.
     for (const auto& h : headers) {
+        const bool no_cache = (h.first == "cache-control" || h.first == "pragma") && h.second == "no-cache";
         const bool allowed = h.first == "host" || h.first == "user-agent" || h.first == "accept-language" ||
-                             h.first == "accept-encoding" || h.first == "connection";
+                             h.first == "accept-encoding" || h.first == "connection" || no_cache;
         if (!allowed) std::fprintf(stderr, "unexpected header: %s\n", h.first.c_str());
         CHECK(allowed);
     }
