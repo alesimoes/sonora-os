@@ -45,7 +45,7 @@ void test_refusals(const std::string& dir) {
     check(run({"ref.wav", "--di", "di.wav", "--region", "0:10", "--bogus", "x"}) == 2, "an unknown option is usage (2)");
     check(run({"ref.wav", "--di", "di.wav", "--region", "0:10", "--isolate", "wiener"}) == 2, "an unknown isolate mode is usage (2)");
     check(run({"a.wav", "b.wav", "--di", "di.wav", "--region", "0:10"}) == 2, "two references is usage (2)");
-    check(run({"ref.wav", "--di", "di.wav", "--region", "0:10", "--class", "kick"}) == 1, "kick has no profile yet: failed (1)");
+    check(run({"ref.wav", "--di", "di.wav", "--region", "0:10", "--class", "kick"}) == 1, "kick is matched by tonematch-drum: failed (1)");
     unsetenv("SONORA_STEMS_MODEL");
     check(run({"ref.wav", "--di", "di.wav", "--region", "0:10", "--isolate", "ml"}) == 1, "ml with no model installed fails (1), before reading a file");
     check(run({dir + "/nothing.wav", "--di", dir + "/nothing_di.wav", "--region", "0:10", "--isolate", "none"}) == 1, "a missing reference fails (1)");

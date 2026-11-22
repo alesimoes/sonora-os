@@ -19,6 +19,10 @@ constexpr double kAnalysisRate = 48000.0;
 // pitch tracker and the envelope meaningful.
 constexpr double kAnalysisLevelDb = -20.0;
 
+// Frames [first_s, last_s) of a WAV summed to mono at the file's rate
+// (last_s <= 0: to the end). Shared by the guitar and drum commands.
+bool read_wav_mono(const std::string& path, double first_s, double last_s, MonoBuffer& out, std::string& error);
+
 // Kaiser-windowed sinc, 16 zero crossings a side (offline: cost is not a
 // concern, passband flatness is). Copies when the rates already match.
 bool resample_mono(const MonoBuffer& in, double rate, MonoBuffer& out, std::string& error);

@@ -51,14 +51,15 @@ bool ml_isolation_available(std::string& reason) {
     return true;
 }
 
-bool isolate_guitar(const MonoBuffer& region, IsolateMode mode, MonoBuffer& out, std::string& error) {
+bool isolate_stem(const MonoBuffer& region, IsolateMode mode, sonora::stems::StemKind local_kind,
+                  sonora::stems::StemKind model_kind, MonoBuffer& out, std::string& error) {
     switch (mode) {
     case IsolateMode::None:
         out = region;
         return true;
     case IsolateMode::Hpss: {
         sonora::stems::HpssSeparator hpss;
-        return run_separator(hpss, sonora::stems::StemKind::Harmonic, region, out, error);
+        return run_separator(hpss, local_kind, region, out, error);
     }
     case IsolateMode::Ml: {
         std::string reason;
@@ -73,11 +74,19 @@ bool isolate_guitar(const MonoBuffer& region, IsolateMode mode, MonoBuffer& out,
             error = std::string("tonematch: ") + kMlNotInstalled + ": " + why;
             return false;
         }
-        return run_separator(*sep, sonora::stems::StemKind::Other, region, out, error);
+        return run_separator(*sep, model_kind, region, out, error);
     }
     }
     error = "tonematch: unknown isolation mode";
     return false;
+}
+
+bool isolate_drums(const MonoBuffer& region, IsolateMode mode, MonoBuffer& out, std::string& error) {
+    return isolate_stem(region, mode, sonora::stems::StemKind::Percussive, sonora::stems::StemKind::Drums, out, error);
+}
+
+bool isolate_guitar(const MonoBuffer& region, IsolateMode mode, MonoBuffer& out, std::string& error) {
+    return isolate_stem(region, mode, sonora::stems::StemKind::Harmonic, sonora::stems::StemKind::Other, out, error);
 }
 
 }  // namespace sonora::analyze::tonematch

@@ -7,9 +7,7 @@
 // search may move. The core (features, renderer, search, report) reads a
 // profile and never branches on the class.
 //
-// Guitar is ADR-0309's. Kick and Snare are named so the CLI and the report
-// are final, but their profiles are ADR-0311's: until it lands,
-// instrument_profile() refuses them with a message (never a silent guitar).
+// Guitar is ADR-0309's; Kick and Snare are ADR-0325's (drum_profiles.h).
 // Offline only; allocates.
 #pragma once
 
@@ -109,14 +107,13 @@ inline InstrumentProfile guitar_profile() {
     return p;
 }
 
-// The profile of `c`, or false with a message when its ADR has not landed.
-inline bool instrument_profile(InstrumentClass c, InstrumentProfile& out, std::string& error) {
-    if (c == InstrumentClass::Guitar) {
-        out = guitar_profile();
-        return true;
-    }
-    error = std::string("tonematch: class '") + instrument_class_name(c) + "' is not available yet (ADR-0311)";
-    return false;
-}
+// The profile of `c`. Kick and Snare are ADR-0325's (drum_profiles.h); their
+// extractors, hit selection and search are the tonematch-drum pass's, so the
+// guitar pass refuses them itself (cmd_tonematch.cpp), never by a missing
+// profile. Defined in src/drum/profile_registry.cpp, not here: the drum
+// headers include this one, and an include back would make the result depend
+// on which of them a file names first. `error` is set for a class a later ADR
+// names before its profile exists.
+bool instrument_profile(InstrumentClass c, InstrumentProfile& out, std::string& error);
 
 }  // namespace sonora::analyze
