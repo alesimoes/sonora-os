@@ -284,7 +284,9 @@ hand_off() {
 # was probed (a docker inspect can take 30 s): the slot may be a new holder's.
 reap_slot() {
   local d="$1" before
-  before="$(cat "$d/owner" 2>/dev/null)"
+  # A vanished owner file means the slot was released: nothing to reap (and
+  # under set -e a failing cat here would end the whole call).
+  before="$(cat "$d/owner" 2>/dev/null)" || return 0
   alive "$d/owner" && return 0
   [[ "$(cat "$d/owner" 2>/dev/null)" == "$before" ]] && rm -rf "$d"
   return 0
