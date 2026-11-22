@@ -1,7 +1,7 @@
 # ADR-0312: Vocal Glue Seat - measure a vocal against the bed and propose visible native settings
 
-- Status: Accepted (contract, slice S1 / PR-A). PR-B (bed render, features,
-  search, command) amends the Status when it lands.
+- Status: Accepted (contract, slice S1 / PR-A). Seat implemented in PR-B
+  (bed render, features, search, planner, command; see "PR-B" below).
 - Date: 2026-11-20
 - Plan: `planning/plans/ai.vocal_glue.md`
 - Research: `brain/research/2026-11-20-vocal-glue-ai.md`
@@ -93,3 +93,59 @@ foreign plugins and inconsistent verdicts refused.
   operations in one transaction; undo restores bit-exactly.
 - Owner ABX (FINAL-ACCEPTANCE) retunes the defaults; changing them is a
   data change, not a schema change.
+
+## PR-B: Seat end to end (2026-11-21)
+
+What the contract left open, decided where it is implemented
+(`plugins/analyze/src/vocalglue/seat_*`, `bed_render.*`, `src/vocal_glue_planner.cpp`).
+
+- **Session input.** `--session` is a session file or a folder holding one;
+  `--track` an audio track by id or exact name. The vocal and the bed are
+  rendered from the session's files over the analysed region (`--at A:B`, else
+  the densest 30 s of the vocal): clip gain, gain line, fades, the track fader,
+  mutes. Left out and said on stderr: pans, VCAs, automation, crossfades, the
+  inserts a track already holds (heard dry), a source at another rate than the
+  session's (refused). The bed is split into the (at most three) tracks with
+  the most 1-5 kHz energy, which may take a cut, and the rest.
+- **Feature definitions** (`seat_measure.h` states each): level = median over
+  voiced frames of the 3 s short-term loudness difference; level consistency
+  uses the 400 ms loudness; masking = ERB-band partial loudness in the
+  Moore-Glasberg form without its threshold terms (4 dB is met at about
+  10 dB of vocal over bed in the band, to be retuned by listening); tonal =
+  RMS of the 21 third-octave band differences from a built-in vocal curve (a
+  reference replaces it, through the HPSS harmonic stem); sibilance = P98 over
+  median of the 5-10 kHz power on the raw vocal's sibilant frames (a frame is
+  sibilant when 5-10 kHz holds a tenth of its power: bursts read 0.2, voiced
+  frames 0.01-0.03, measured); D/R and
+  ducking on voiced frames; RT60 by Schroeder integration of the reverb's own
+  impulse response. Voiced and sibilant frames come from the raw vocal, once.
+- **Search.** CMA-ES (tonematch's) over 17-21 values: make-up (the level),
+  HPF, two bells, an air shelf, de-esser, compressor, saturator drive,
+  `vocal_balance` depth, the two sends' levels and shapes, the cut frequency and
+  up to three cut gains, the ducking threshold when asked. Two direct seeds
+  come first: the presence bell on the band the long-term spectrum is furthest
+  from the target in (0.8 of the deviation), then the level calibrated on it,
+  and, when sibilance is over its ceiling, an eight-point sweep of the de-esser's
+  threshold; a quick budget of 40-70 evaluations is not spent finding what one
+  measurement says.
+  It runs on the densest 8 s (12 s put 300 evaluations at 180-215 s of CPU, over the time test's 150 s ceiling); `before` and `after` are the
+  whole region's. The cost weighs the level 3x, ducking 4x and sibilance 2x. A chain step
+  that changes nothing is left out. The renderer is tonematch's
+  `NativeChainRenderer`, generalised to `compressor deesser vocal_balance
+  reverb delay` and to a side-chain key (ducking).
+- **Apply.** `VocalGluePlanner` (`vocal_glue_planner.h`) turns a report into a
+  plan: inserts after the track's own, an aux bus + its insert + the vocal's
+  send per send, one `eq` per cut, and for ducking a key aux, the vocal's
+  unity send, the compressor on the named track and `SetInsertKey`.
+  **`--ducking` is refused up front until ADR-0058 is amended to key a bus
+  insert (found in PR-B).** The command exits 1 and writes nothing: the model
+  keys an insert on a track's chain only (`SetInsertKey`), and the search
+  measures ducking on the whole bed, so no target would be what was measured.
+  The planner keeps its track path for a report that carries a ducking step.
+  One plan, one undo; each block a step, a send needs its aux. A previous
+  Vocal Glue insert (name tag) is replaced.
+- **A/B.** `--ab-dir D` writes the current and the proposed mixes (mono, the
+  region) with the louder side turned down to match integrated loudness, and
+  `seat_ab.json` with both loudnesses and gains.
+- **Options added to the CLI:** `--at A:B`, `--ab-dir D`, `--ducking --duck-bus
+  BUS` (refused for now), `--budget N` (4..300; default 300, 40 under `SONORA_DSP_QUICK`).
