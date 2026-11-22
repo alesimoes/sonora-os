@@ -37,7 +37,12 @@ ToneMatchController::ToneMatchController(InsertController& inserts, RunnerFactor
     drum_->bind(*model_, -1);
     // statusLine reads the neural view: its changes are this object's.
     connect(neural_.get(), &ToneMatchNeuralController::changed, this, &ToneMatchController::changed);
-    connect(drum_.get(), &ToneMatchDrumController::changed, this, &ToneMatchController::changed);
+    // The drum flow changes on its own (its poll, its stop): the shared rows
+    // it owns (status, held, stop) must follow it, not the last refresh().
+    connect(drum_.get(), &ToneMatchDrumController::changed, this, [this] {
+        if (drum_->active()) overlay_drum_view();
+        emit changed();
+    });
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
     refresh();

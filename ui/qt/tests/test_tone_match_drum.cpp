@@ -166,10 +166,10 @@ void cancel_keeps_nothing() {
 }
 
 void the_refusals_leave_the_strip_as_it_was() {
-    {  // too few slots for six stages
+    {  // too few slots for six stages: five of the ten taken leaves five
         DrumRig r;
         std::string why;
-        for (int s = 0; s < 4; ++s) CHECK(r.inserts.add(0, s, 0, why));
+        for (int s = 0; s < 5; ++s) CHECK(r.inserts.add(0, s, 0, why));
         r.get_ready();
         r.c->match();
         r.run_to_end();
