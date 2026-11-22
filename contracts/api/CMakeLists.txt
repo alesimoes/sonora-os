@@ -6,6 +6,8 @@ add_library(sonora_api STATIC
   src/engine_settings_wire.cpp
   src/plugin_telemetry_wire.cpp
   src/plugin_band_layout.cpp
+  src/plugin_trim_layout.cpp
+  src/plugin_files_wire.cpp
   src/meter_channel.cpp
   src/state_block.cpp
   src/state_view.cpp
@@ -229,3 +231,14 @@ add_test(NAME api_ssp_schemas
 add_executable(test_api_about tests/test_about_wire.cpp)
 target_link_libraries(test_api_about PRIVATE sonora_api_fake sonora_api_conformance sonora_model)
 add_test(NAME api_about COMMAND test_api_about)
+
+# plugin.file.set/get and the insert.info text (ADR-0345, protocol 113), and
+# the fake under its conformance check, opted in and not.
+add_executable(test_api_plugin_files tests/test_plugin_files_wire.cpp)
+target_link_libraries(test_api_plugin_files PRIVATE sonora_api_fake sonora_api_conformance sonora_model)
+add_test(NAME api_plugin_files COMMAND test_api_plugin_files)
+
+# The BandTrim layout kind on the wire (ADR-0345, protocol 113).
+add_executable(test_api_trim_layout tests/test_trim_layout_wire.cpp)
+target_link_libraries(test_api_trim_layout PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_trim_layout COMMAND test_api_trim_layout)

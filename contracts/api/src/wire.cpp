@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 
 #include "sonora/api/audio_device.h"
 #include "sonora/api/autosave_restore.h"
@@ -383,6 +384,13 @@ bool encode(const PluginCatalog& m, std::string& out, std::string& error) {
             w.list(n.names);
         }
         w.str(l.curve);
+        const PluginTrimLayout& t = l.trim;
+        for (const std::string* f : {&t.depth_param, &t.range_param, &t.low_param, &t.high_param,
+                                     &t.ceiling_param, &t.applied_curve, &t.excess_curve,
+                                     &t.sat_meter, &t.rms_meter})
+            w.str(*f);
+        w.u32(t.bars);
+        w.str(t.target_slot);
     }
     return true;
 }
@@ -687,6 +695,12 @@ bool decode(std::string_view bytes, PluginCatalog& out, std::string& error) {
         for (PluginBandNames& n : l.names)
             if (!r.u32(n.count) || !r.list(n.names, kMaxLayoutBands)) return false;
         if (!r.str(l.curve, kMaxParamKeyBytes)) return false;
+        PluginTrimLayout& t = l.trim;
+        for (std::string* f : {&t.depth_param, &t.range_param, &t.low_param, &t.high_param,
+                               &t.ceiling_param, &t.applied_curve, &t.excess_curve,
+                               &t.sat_meter, &t.rms_meter})
+            if (!r.str(*f, kMaxParamKeyBytes)) return false;
+        if (!r.u32(t.bars) || !r.str(t.target_slot, kMaxParamKeyBytes)) return false;
         if (std::string why = band_layout_problem(p); !why.empty()) return r.fail(why);
         if (std::string why = meter_channel_problem(p); !why.empty()) return r.fail(why);
         m.plugins.push_back(std::move(p));

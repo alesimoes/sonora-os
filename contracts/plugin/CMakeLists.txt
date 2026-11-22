@@ -18,8 +18,9 @@ add_test(NAME plugin_protocol COMMAND test_plugin_protocol)
 # HostControl, wire version 1 (ADR-0012 §4): the engine <-> host socket's
 # messages, frames, the OS-free Link, the state blob and its file name. No
 # OS calls (ADR-0008): the socket pair is common/platform's ControlChannel.
-add_library(sonora_plugin_host_control STATIC src/host_control.cpp src/render_mode.cpp
-            include/sonora/plugin/host_control.h include/sonora/plugin/render_mode.h)
+add_library(sonora_plugin_host_control STATIC src/host_control.cpp src/render_mode.cpp src/set_file.cpp
+            include/sonora/plugin/host_control.h include/sonora/plugin/render_mode.h
+            include/sonora/plugin/set_file.h)
 target_link_libraries(sonora_plugin_host_control PUBLIC sonora_plugin_protocol sonora_sha256)
 
 add_executable(test_plugin_host_control tests/test_host_control.cpp)
@@ -31,6 +32,12 @@ add_test(NAME plugin_host_control_unit COMMAND test_plugin_host_control)
 add_executable(test_plugin_render_mode tests/test_render_mode.cpp)
 target_link_libraries(test_plugin_render_mode PRIVATE sonora_plugin_host_control)
 add_test(NAME plugin_render_mode COMMAND test_plugin_render_mode)
+
+# File slots, wire 7 (ADR-0345): SetFile and FileSet, their refusals, an
+# old-wire host's refusal, and a fake host that loads (fake_file_host.h).
+add_executable(test_plugin_set_file tests/test_set_file.cpp)
+target_link_libraries(test_plugin_set_file PRIVATE sonora_plugin_host_control)
+add_test(NAME plugin_set_file COMMAND test_plugin_set_file)
 
 # The probe record, record version 3 (ADR-0012, amendment of 2026-10-19,
 # item 2; ADR-0017 Y2; ADR-0029 presets): what `sonora-plugin-host --probe` prints and the engine's plugin

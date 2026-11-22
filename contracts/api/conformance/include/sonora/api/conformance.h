@@ -144,4 +144,10 @@ int run(Rig& rig);
 // callable alone, for a rig whose engines opt in.
 int check_about(Rig& rig);
 
+// plugin.file.set and plugin.file.get (ADR-0345): each refuses, Failed with
+// words, a missing or malformed argument, a relative path and an insert the
+// engine does not have. Skipped, and says so, when Hello does not announce
+// kCapabilityPluginFiles. Part of run(); also callable alone.
+int check_plugin_files(Rig& rig);
+
 }  // namespace sonora::api::conformance

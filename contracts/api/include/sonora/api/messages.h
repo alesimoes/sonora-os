@@ -395,7 +395,13 @@ namespace sonora::api {
 //   encode_about_info() (api/about.h): version, build id, commit date,
 //   channel, protocol, licence. No message layout, state layout, session or
 //   window format change. A peer of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 112;
+// 113 (ADR-0345, the Tonal Trim editor; reserved by the coordinator):
+//   commands plugin.file.set and plugin.file.get beside the capability
+//   "plugin.files" (api/plugin_files.h), and PluginLayoutKind::BandTrim
+//   with PluginBandLayout::trim appended to a catalog entry's layout
+//   (api/plugin_trim_layout.h). A peer of another version is refused at
+//   Hello. No state layout, session or window format change.
+constexpr uint32_t kProtocolVersion = 113;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

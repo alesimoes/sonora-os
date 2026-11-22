@@ -6,8 +6,9 @@
 - Amends: ADR-0333 section "no protocol change" (true for the DSP, false for
   the editor), ADR-0029 amendment 2026-11-03 ("Not done here: the editor's
   file chooser"), ADR-0308 (adds a second layout kind)
-- Protocol: 112 (next free: main is 111; no open PR bumps it, checked
-  2026-11-22). Plugin host wire: 6 -> 7 (`contracts/plugin`).
+- Protocol: 113 (112 was taken by #1204, ADR-0343, before this landed;
+  re-checked 2026-11-22). Plugin host wire: 6 -> 7 (`contracts/plugin`;
+  no open PR moves it, checked 2026-11-22).
 
 ## Context
 
@@ -67,6 +68,35 @@ target (Neutral, Master Assistant, Reference, Preset). The processor has no
    reference" and "Preset" become JSON files the UI writes into the slot
    later (follow-up item, not blocked by this ADR).
 
+### Contract as landed (F1, 2026-11-22)
+
+What the F1 PR fixed where the decision above left a shape open:
+
+- There is no `InsertInfo` message on main (an interface sees inserts
+  through the model replica), so the read-back is a second command:
+  `plugin.file.get` {insert model id} answers `insert.info`, the same text
+  `plugin.file.set` answers on success. Both are line texts
+  (`api/plugin_files.h`), like `about.info`: a format line, keys a later
+  format may add, caps on every field. Capability `"plugin.files"`; neither
+  command is announced by FakeEngine unless a test opts in.
+- Paths are absolute (`/x`, `C:/x`, `C:\x`) or empty (the default). A
+  slot declares lower-case extensions; `file_fits_slot` is the one rule.
+- Host wire 7 has two messages (`contracts/plugin/set_file.h`): engine ->
+  host `SetFile` {request, instance, slot, path} (type 10), host -> engine
+  `FileSet` {request, instance, ok, text} (type 78). Only after Loaded;
+  answered within kReplyTimeoutMs, like DescribeValue.
+- The trim fields live in `PluginBandLayout::trim` (`PluginTrimLayout`,
+  `api/plugin_trim_layout.h`), appended to the catalog entry on the wire,
+  so `PluginInfo` keeps one `layout`. Required: depth, range, low and high
+  parameters, the applied and excess curves, the sat and trim RMS meters,
+  1..32 bars, a target slot id; the ceiling parameter is optional (the
+  processor has none in v1). Band fields under BandTrim, and trim fields
+  under None or Bands, are refused.
+- Fakes: `fake_trim_plugin()` and `fake_trim_insert_files()` with
+  FakeEngine `Config::insert_files` / `file_load_refusal`; the plug-in
+  side's `tests/fake_file_host.h`. Conformance `check_plugin_files` checks
+  the refusals every engine owes without needing an insert.
+
 ## Rationale
 
 A slot is state and a plug-in file is a path: one message plus the existing
@@ -77,7 +107,7 @@ it stays out of the contract PR and out of the bump.
 
 ## Consequences
 
-- Protocol 112 and host wire 7: an older engine refuses at Hello as usual.
+- Protocol 113 and host wire 7: an older engine refuses at Hello as usual.
   No session, state or window format change (the `files` key exists).
 - Three contexts touch the feature (contracts, native, engine, ui); the
   contract PR lands first (CLAUDE.md "contracts go first").

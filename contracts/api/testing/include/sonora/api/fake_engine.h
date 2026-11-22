@@ -63,6 +63,7 @@
 #include <vector>
 
 #include "sonora/api/about.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
@@ -110,6 +111,16 @@ PluginInfo fake_band_plugin();
 // stereo pair (Left, Right), a mono output, and gain reduction. Not in
 // fake_catalog(), for the same reason as fake_band_plugin(); script it in.
 PluginInfo fake_meter_channel_plugin();
+
+// A corrective EQ that declares the trim panel (ADR-0345): depth, range,
+// low, high and target parameters, the applied and excess curves of 24
+// points, in/out/sat/trim_rms meters and the target file slot "target".
+// Not in fake_catalog(), like fake_band_plugin(); script it in.
+PluginInfo fake_trim_plugin();
+
+// The file slots of an insert of fake_trim_plugin() with model id `insert`
+// (ADR-0345): one slot "target" taking .json, at its default.
+InsertInfo fake_trim_insert_files(uint64_t insert);
 
 // What a dev build's engine would say about itself (ADR-0343): a fixed
 // version and build id, so an interface test reads stable text.
@@ -159,6 +170,14 @@ public:
         // kCapabilityAbout (not by default until the engine answers it, so
         // the two announce the same), `protocol` replaced by Hello's.
         AboutInfo about = fake_about_info();
+        // The inserts plugin.file.set and plugin.file.get (ADR-0345) know,
+        // answered when `capabilities` holds kCapabilityPluginFiles (not by
+        // default, as for about.get). Each set that loads moves the slot's
+        // path here; a refused one leaves it.
+        std::vector<InsertInfo> insert_files;
+        // Non-empty: every plugin.file.set with a non-empty path fails with
+        // these words, as a plug-in refusing the file would.
+        std::string file_load_refusal;
         // Refuses track.combine_stereo and track.split_mono with this reason,
         // as the engine refuses one that would change audio (ADR-0279). The
         // commands are announced beside kCapabilityStereoCombine only.
@@ -724,6 +743,10 @@ private:
     // holding kCapabilityAbout.
     bool about_enabled_ = false;
     bool about_command(const CommandRequest& r, std::string& text) const;
+    // plugin.file.set and plugin.file.get (fake_engine_files.cpp, ADR-0345),
+    // with Config::capabilities holding kCapabilityPluginFiles.
+    bool files_enabled_ = false;
+    bool files_command(const CommandRequest& r, std::string& text);
 };
 
 }  // namespace sonora::api::testing
