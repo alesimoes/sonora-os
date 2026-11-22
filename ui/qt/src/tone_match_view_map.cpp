@@ -104,7 +104,6 @@ QVariantMap tone_match_view_map(const View& v) {
     m["backendMl"] = v.backend_ml;
     m["mlAvailable"] = v.ml_available;
     m["backendMarked"] = v.backend_marked;
-    m["kickSnareTip"] = q(v.kick_snare_tooltip);
     m["showProgress"] = v.show_progress;
     m["evaluation"] = v.evaluation;
     m["budget"] = v.budget;
@@ -123,6 +122,9 @@ QVariantMap tone_match_view_map(const View& v) {
     m["abNote"] = q(v.ab_note);
     return m;
 }
+
+QVariantMap tone_match_meter_map(const MeterView& m) { return meter_map(m); }
+QVariantMap tone_match_card_map(const CardView& c) { return card_map(c); }
 
 QVariantList tone_match_sections(const std::vector<CellSection>& sections) {
     QVariantList out;

@@ -22,6 +22,9 @@ Item {
     readonly property var en: v.enabled
     readonly property var nv: nc.view
     readonly property var nen: nv.enabled
+    readonly property var dc: controller.drum
+    // Kick or Snare is chosen: the drum flow's results replace the guitar's.
+    readonly property bool drumMode: controller.drumMode
     // 0 Match, 1 Tone, 2 Library.
     property int tab: 0
     readonly property bool busy: en.stop || nen.stop
@@ -53,7 +56,7 @@ Item {
     }
 
     Keys.onEscapePressed: if (en.stop) tm.stop(); else if (nen.stop) nc.stop(); else close()
-    Keys.onReturnPressed: if (nen.match) nc.match(); else if (en.match) tm.match()
+    Keys.onReturnPressed: if (drumMode) { if (en.match) tm.match() } else if (nen.match) nc.match(); else if (en.match) tm.match()
 
     MouseArea { anchors.fill: parent }
     DropArea {
@@ -140,7 +143,9 @@ Item {
                     height: 28
                     text: modelData
                     active: win.tab === index
-                    onClicked: win.openTab(index)
+                    available: !win.drumMode || index === 0
+                    tip: available ? "" : "The Tone and Library tabs belong to the guitar's model fit."
+                    onClicked: if (available) win.openTab(index)
                 }
             }
         }
@@ -194,7 +199,7 @@ Item {
                 width: results.width
                 spacing: Theme.space2
                 ToneMatchReference { width: parent.width; tm: win.tm }
-                ToneMatchModeBlock { width: parent.width; nc: win.nc }
+                ToneMatchModeBlock { width: parent.width; nc: win.nc; visible: !win.drumMode }
                 Text {
                     objectName: "toneStatus"
                     width: parent.width
@@ -203,9 +208,10 @@ Item {
                     color: win.tm.statusHeld ? Theme.caution : Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
-                ToneMatchFitProgress { width: parent.width; nc: win.nc }
-                ToneMatchTierResult { width: parent.width; nc: win.nc }
-                ToneMatchChainResults { width: parent.width; tm: win.tm; popupParent: sheet }
+                ToneMatchFitProgress { width: parent.width; nc: win.nc; visible: !win.drumMode && win.nv.showProgress }
+                ToneMatchTierResult { width: parent.width; nc: win.nc; visible: !win.drumMode && nv.showResult }
+                ToneMatchChainResults { width: parent.width; tm: win.tm; popupParent: sheet; visible: !win.drumMode }
+                ToneMatchDrumBlock { width: parent.width; dc: win.dc; popupParent: sheet; visible: win.drumMode }
             }
             ToneMatchToneTab {
                 id: toneTab

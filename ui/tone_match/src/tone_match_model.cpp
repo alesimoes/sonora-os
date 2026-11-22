@@ -111,9 +111,8 @@ void ToneMatchModel::set_di(const std::string& path, double length_s) {
 void ToneMatchModel::clear_di() { set_di({}, 0.0); }
 
 bool ToneMatchModel::set_class(analyze::InstrumentClass c) {
-    // Kick and snare have profiles now (tonematch-drum, ADR-0325), but this
-    // window runs the guitar pass, which would judge a drum on pitch. The drum
-    // window is a later slice; until then it stays refused here.
+    // This model runs the guitar pass, which would judge a drum on pitch. The
+    // window's class selector sends kick and snare to DrumModel instead.
     if (c != analyze::InstrumentClass::Guitar) return false;
     analyze::InstrumentProfile p;
     std::string why;
@@ -352,7 +351,6 @@ View ToneMatchModel::view() const {
     v.ml_available = cfg_.ml_installed;
     v.backend_text = backend_ml_ ? "ML stem model" : "HPSS (local)";
     v.backend_marked = backend_missing();
-    v.kick_snare_tooltip = "Kick and snare arrive with ADR-0311.";
 
     const bool report = is_report(result_);
     v.chain_title = running_ ? "PROPOSED CHAIN - best so far" : "PROPOSED CHAIN";

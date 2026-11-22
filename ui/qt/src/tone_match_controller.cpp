@@ -33,8 +33,11 @@ ToneMatchController::ToneMatchController(InsertController& inserts, RunnerFactor
     model_ = std::make_unique<ToneMatchModel>(make_config());
     neural_ = std::make_unique<ToneMatchNeuralController>(inserts, ToneMatchNeuralController::RunnerFactory(), this);
     neural_->bind(*model_, -1);
+    drum_ = std::make_unique<ToneMatchDrumController>(inserts, ToneMatchDrumController::RunnerFactory(), this);
+    drum_->bind(*model_, -1);
     // statusLine reads the neural view: its changes are this object's.
     connect(neural_.get(), &ToneMatchNeuralController::changed, this, &ToneMatchController::changed);
+    connect(drum_.get(), &ToneMatchDrumController::changed, this, &ToneMatchController::changed);
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
     refresh();
@@ -57,7 +60,12 @@ Config ToneMatchController::make_config() const {
     return c;
 }
 
+QString ToneMatchController::drumClass() const {
+    return drum_->active() ? drum_->view().value("cls").toString() : QStringLiteral("guitar");
+}
+
 QString ToneMatchController::title() const {
+    if (drum_->active()) return drum_->view().value("title").toString();
     const std::string name = track_ >= 0 ? inserts_.strip_name(track_) : std::string();
     return name.empty() ? QStringLiteral("Tone Match") : QStringLiteral("Tone Match  -  ") + q(name);
 }
@@ -76,6 +84,7 @@ void ToneMatchController::open(int track) {
     track_ = track;
     model_ = std::make_unique<ToneMatchModel>(make_config());
     neural_->bind(*model_, track_);
+    drum_->bind(*model_, track_);
     selected_ = -1;
     applied_slot_ = -1;
     notice_.clear();
@@ -125,9 +134,18 @@ void ToneMatchController::dragStart(double s) { if (!busy()) model_->drag_start(
 void ToneMatchController::dragEnd(double s) { if (!busy()) model_->drag_end(s); refresh(); }
 void ToneMatchController::setIsolationOn(bool on) { if (!busy()) model_->set_isolation_on(on); refresh(); }
 void ToneMatchController::setBackendMl(bool ml) { if (!busy()) model_->set_backend_ml(ml); refresh(); }
+void ToneMatchController::setClass(const QString& cls) {
+    if (busy()) return;
+    drum_->setClass(cls);
+    refresh();
+}
 void ToneMatchController::setAbMine(bool mine) { model_->set_ab_mine(mine); refresh(); }
 
 void ToneMatchController::match() {
+    if (drum_->active()) {
+        drum_->match();
+        return;
+    }
     ToneMatchRequest req;
     if (busy() || !model_->make_request(req)) return;
     std::string why;
@@ -149,6 +167,7 @@ void ToneMatchController::match() {
 }
 
 void ToneMatchController::stop() {
+    if (drum_->running()) drum_->stop();
     if (runner_) runner_->cancel();
 }
 
@@ -185,6 +204,11 @@ void ToneMatchController::poll() {
 }
 
 void ToneMatchController::apply() {
+    if (drum_->active()) {
+        drum_->apply();
+        applied_slot_ = drum_->appliedSlot();
+        return;
+    }
     if (!model_->view().enabled.apply) return;
     TonePluginResolver resolver(inserts_);
     ApplyPlan plan;
@@ -256,8 +280,42 @@ void ToneMatchController::refresh() {
     cells_ = selected_ >= 0 ? model_->sections(static_cast<std::size_t>(selected_)) : std::vector<CellSection>();
     sections_ = tone_match_sections(cells_);
     values_ = tone_match_values(cells_);
+    drum_->refresh();  // the drum flow reads the same reference, region and track
+    if (drum_->active()) overlay_drum_view();
     emit changed();
     neural_->refresh();  // the neural flow reads the same reference, region and DI
+}
+
+// While Kick or Snare is chosen the shared rows (status, buttons) are the
+// drum flow's, so one set of controls never answers for two flows.
+void ToneMatchController::overlay_drum_view() {
+    const QVariantMap d = drum_->view();
+    const QVariantMap de = d.value("enabled").toMap();
+    QVariantMap en = view_.value("enabled").toMap();
+    en["chooseFile"] = de.value("chooseFile");
+    en["handles"] = de.value("handles");
+    en["suggest"] = de.value("suggest");
+    en["useRegion"] = de.value("useRegion");
+    en["classSelect"] = de.value("classSelect");
+    en["isolation"] = de.value("isolation");
+    en["backend"] = de.value("backend");
+    en["chooseDi"] = de.value("chooseTrack");
+    en["match"] = de.value("match");
+    en["stop"] = de.value("stop");
+    en["ab"] = de.value("ab");
+    en["apply"] = de.value("apply");
+    en["cancel"] = de.value("cancel");
+    en["openInsertPanel"] = de.value("openInsertPanel");
+    en["close"] = de.value("close");
+    view_["enabled"] = en;
+    view_["status"] = d.value("status");
+    view_["held"] = d.value("held");
+    view_["diText"] = d.value("sourceText");
+    view_["cards"] = QVariantList();
+    view_["meters"] = QVariantList();
+    view_["showProgress"] = false;
+    view_["gainText"] = QString();
+    view_["abNote"] = d.value("abNote");
 }
 
 void ToneMatchController::setSessionFolderSource(std::function<std::string()> folder) {
@@ -267,6 +325,7 @@ void ToneMatchController::setSessionFolderSource(std::function<std::string()> fo
 // The chain search's line while it has a run or a result; else the neural
 // flow's own (its guidance and results); else the input guidance.
 QString ToneMatchController::statusLine() const {
+    if (drum_->active()) return view_.value("status").toString();
     const bool chain_owns = model_->running() || model_->has_result() || probe_.valid();
     const QString neural = neural_->view().value("status").toString();
     if (chain_owns || neural.isEmpty()) return view_.value("status").toString();
@@ -274,6 +333,7 @@ QString ToneMatchController::statusLine() const {
 }
 
 bool ToneMatchController::statusHeld() const {
+    if (drum_->active()) return view_.value("held").toBool();
     const bool chain_owns = model_->running() || model_->has_result() || probe_.valid();
     const QString neural = neural_->view().value("status").toString();
     if (chain_owns || neural.isEmpty()) return view_.value("held").toBool();

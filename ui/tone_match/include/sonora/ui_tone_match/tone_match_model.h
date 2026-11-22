@@ -67,7 +67,7 @@ public:
     // --- DI, class, isolation ---
     void set_di(const std::string& path, double length_s);
     void clear_di();
-    // False for a class whose profile has not landed (kick, snare).
+    // False for kick and snare: they are the drum window's (DrumModel).
     bool set_class(analyze::InstrumentClass c);
     void set_isolation_on(bool on);
     void set_backend_ml(bool ml);

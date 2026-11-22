@@ -17,6 +17,8 @@ Column {
     readonly property var en: v.enabled
     // "reference" or "di": which file the path field is asking for.
     property string asking: ""
+    // The word the class row chose: the isolation toggle names it.
+    readonly property string subject: tm.drumMode ? tm.drumClass.charAt(0).toUpperCase() + tm.drumClass.slice(1) : "Guitar"
     spacing: Theme.space2
     objectName: "toneMatchReference"
 
@@ -80,7 +82,10 @@ Column {
             Text {
                 visible: pathField.text.length === 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: block.asking === "di" ? "Path of the DI take, then Enter" : "Path of the reference file, then Enter"
+                text: block.asking === "di"
+                      ? (block.tm.drumMode ? "Path of your " + block.tm.drumClass + " track, then Enter"
+                                           : "Path of the DI take, then Enter")
+                      : "Path of the reference file, then Enter"
                 color: Theme.textTertiary
                 font: pathField.font
             }
@@ -239,10 +244,9 @@ Column {
                     width: 96
                     height: 28
                     text: modelData
-                    active: index === 0
-                    available: index === 0 && block.en.classSelect
-                    tip: index === 0 ? "" : block.v.kickSnareTip
-                    onClicked: {}
+                    active: block.tm.drumClass === modelData.toLowerCase()
+                    available: block.en.classSelect && !block.en.stop
+                    onClicked: if (available) block.tm.setClass(modelData.toLowerCase())
                 }
             }
         }
@@ -251,7 +255,7 @@ Column {
             spacing: Theme.space2
             SButton {
                 objectName: "toneIsolation"
-                text: block.v.isolationOn ? "[x] Guitar in a mix" : "[ ] Guitar in a mix"
+                text: (block.v.isolationOn ? "[x] " : "[ ] ") + block.subject + " in a mix"
                 available: block.en.isolation
                 onClicked: if (available) block.tm.setIsolationOn(!block.v.isolationOn)
             }
@@ -278,13 +282,13 @@ Column {
 
     Item {
         // The DI belongs to Isolated stem and Mix; Paired capture has a dry file instead.
-        visible: block.tm.neural.view.showDi || block.en.stop
+        visible: block.tm.drumMode || block.tm.neural.view.showDi || block.en.stop
         width: parent.width
         height: visible ? 32 : 0
         Text {
             objectName: "toneDiText"
             anchors { left: parent.left; right: diRow.left; verticalCenter: parent.verticalCenter; rightMargin: Theme.space2 }
-            text: "DI  " + block.v.diText
+            text: block.tm.drumMode ? block.v.diText : "DI  " + block.v.diText
             elide: Text.ElideRight
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textBody }
@@ -298,6 +302,7 @@ Column {
                 height: 32
                 width: 120
                 text: "Record DI"
+                visible: !block.tm.drumMode
                 available: block.en.recordDi
                 tip: block.en.recordDi ? "" : "Record a take with the transport, then Choose DI file."
                 onClicked: {}
@@ -305,7 +310,7 @@ Column {
             SButton {
                 objectName: "toneChooseDi"
                 height: 32
-                text: "Choose DI file..."
+                text: block.tm.drumMode ? "Choose track file..." : "Choose DI file..."
                 available: block.en.chooseDi
                 onClicked: if (available) block.asking = "di"
             }
@@ -313,9 +318,9 @@ Column {
                 objectName: "toneMatch"
                 height: 32
                 width: 128
-                text: "Native chain only"
-                active: false
-                available: block.en.match && !block.tm.neural.running
+                text: block.tm.drumMode ? "Match" : "Native chain only"
+                active: block.tm.drumMode && block.en.match
+                available: block.en.match && (block.tm.drumMode || !block.tm.neural.running)
                 onClicked: if (available) block.tm.match()
             }
             SButton {
