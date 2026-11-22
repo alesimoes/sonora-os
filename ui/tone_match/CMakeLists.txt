@@ -25,6 +25,12 @@ add_library(sonora_ui_tone_match STATIC
   include/sonora/ui_tone_match/neural_model.h
   include/sonora/ui_tone_match/neural_apply.h
   include/sonora/ui_tone_match/tone_params.h
+  include/sonora/ui_tone_match/drum_view.h
+  include/sonora/ui_tone_match/drum_runner.h
+  include/sonora/ui_tone_match/drum_meters.h
+  include/sonora/ui_tone_match/drum_chain.h
+  include/sonora/ui_tone_match/drum_model.h
+  include/sonora/ui_tone_match/drum_fakes.h
   include/sonora/ui_tone_match/tone_library.h
   src/runner_support.cpp
   src/neural_features.cpp
@@ -34,6 +40,10 @@ add_library(sonora_ui_tone_match STATIC
   src/neural_view_build.cpp
   src/neural_apply.cpp
   src/tone_params.cpp
+  src/drum_runner.cpp
+  src/drum_meters.cpp
+  src/drum_chain.cpp
+  src/drum_model.cpp
   src/tone_library.cpp
   src/tone_match_view.cpp
   src/tone_match_meters.cpp
@@ -47,7 +57,7 @@ target_link_libraries(sonora_ui_tone_match PUBLIC sonora_analyze sonora_model so
   sonora_native_tonematch_contract sonora_json sonora_sha256 Threads::Threads)
 target_compile_features(sonora_ui_tone_match PUBLIC cxx_std_17)
 
-foreach(_t states parts runner neural_features neural_states neural_modes neural_runner tone_library tone_apply)
+foreach(_t states parts runner neural_features neural_states neural_modes neural_runner tone_library tone_apply drum_model drum_runner)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_tone_match_${_t}.cpp)
     set(_src tests/test_tone_match_${_t}.cpp)
   else()
