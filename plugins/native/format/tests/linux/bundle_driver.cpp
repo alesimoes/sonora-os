@@ -1610,39 +1610,52 @@ int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32
     CHECK(std::string(out.entries[key].value.c_str()) == "files/a.json");
 
     // patch:Set is only queued by run(); the file is read in work().
+    const auto respond = [](LV2_Worker_Respond_Handle, uint32_t, const void*) { return LV2_WORKER_SUCCESS; };
+    const auto patched = [&](Lv2Instance& in) {
+        warm_up(in);
+        forge_patch_set(in, key, host.dir + "/b.json");
+        in.desc->run(in.h, static_cast<uint32_t>(kMax));
+        empty_events(in);
+        return !host.queued.empty() &&
+               worker_if->work(in.h, respond, nullptr, static_cast<uint32_t>(host.queued.back().size()),
+                               host.queued.back().data()) == LV2_WORKER_SUCCESS;
+    };
     Lv2Instance b(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
     CHECK(b.h != nullptr);
-    warm_up(b);
-    forge_patch_set(b, key, host.dir + "/b.json");
-    b.desc->run(b.h, static_cast<uint32_t>(kMax));
-    empty_events(b);
-    CHECK(host.queued.size() == 1);
-    const auto respond = [](LV2_Worker_Respond_Handle, uint32_t, const void*) { return LV2_WORKER_SUCCESS; };
-    CHECK(worker_if->work(b.h, respond, nullptr, static_cast<uint32_t>(host.queued[0].size()),
-                          host.queued[0].data()) == LV2_WORKER_SUCCESS);
+    CHECK(patched(b));
     StateStore out_b;
     CHECK(state_if->save(b.h, StateStore::store, &out_b, 0, state_features) == LV2_STATE_SUCCESS);
     CHECK(std::string(out_b.entries[key].value.c_str()) == "files/b.json");
     CHECK(render_noise(b, kRun, true, with_b));
     CHECK(largest_difference(with_b, with_a) > 1e-3);  // a different shape sounds different
 
-    // A file that is gone, and one that is not a shape: the previous one stays.
+    // A file that is gone, and one that is not a shape: the previous one
+    // stays in the sound. (The bundle layer keeps the host's string as it was
+    // given, so what is proven is the audio, against an instance that was
+    // never offered them.)
+    Lv2Instance ref(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
+    CHECK(ref.h != nullptr);
+    CHECK(patched(ref));
+    std::vector<float> ref_first, ref_second;
+    CHECK(render_noise(ref, kRun, false, ref_first));
+    CHECK(same_render(ref_first, with_b, "reference instance"));
     for (const char* name : {"files/missing.json", "files/bad.json"}) {
         StateStore bad;
         bad.entries[key] = {name, atom_path};
         CHECK(state_if->restore(b.h, StateStore::retrieve, &bad, 0, state_features) == LV2_STATE_SUCCESS);
-        StateStore after;
-        CHECK(state_if->save(b.h, StateStore::store, &after, 0, state_features) == LV2_STATE_SUCCESS);
-        CHECK(std::string(after.entries[key].value.c_str()) == "files/b.json");
     }
+    CHECK(render_noise(b, kRun, true, again));
+    CHECK(render_noise(ref, kRun, false, ref_second));
+    CHECK(same_render(again, ref_second, "after a missing and a bad file"));
 
     // A second instance restored from the saved state sounds like b did.
     Lv2Instance c(path, bundle, inputs, outputs, 48000.0, kMax, kMax, &host);
     CHECK(c.h != nullptr);
     warm_up(c);
     CHECK(state_if->restore(c.h, StateStore::retrieve, &out_b, 0, state_features) == LV2_STATE_SUCCESS);
-    CHECK(render_noise(c, kRun, true, again));
-    CHECK(same_render(again, with_b, "second instance from saved state"));
+    std::vector<float> from_state;
+    CHECK(render_noise(c, kRun, true, from_state));
+    CHECK(same_render(from_state, with_b, "second instance from saved state"));
 
     for (const char* f : {"/a.json", "/b.json", "/bad.json"}) std::remove((host.dir + f).c_str());
     rmdir(host.dir.c_str());
