@@ -1,6 +1,6 @@
 {
   "protocol": "ssp/1",
-  "complete": false,
+  "complete": true,
   "entries": [
     {
       "id": "AddBus",
@@ -78,10 +78,20 @@
       "why": "Carrier of every model operation; each op kind has its own row."
     },
     {
+      "id": "ModelAction::DiscardAutosave",
+      "source": "wire",
+      "tool": "session.discard_autosave"
+    },
+    {
       "id": "ModelAction::FlushPluginState",
       "source": "wire",
       "excluded": "engine_only",
       "why": "The engine's own step before a save; nothing for the agent to choose."
+    },
+    {
+      "id": "ModelAction::Load",
+      "source": "wire",
+      "tool": "session.open"
     },
     {
       "id": "ModelAction::LoadPart",
@@ -152,6 +162,11 @@
       "source": "op",
       "excluded": "engine_only",
       "why": "Made by a real recording or an import (transport.record, session.import_audio), never forged."
+    },
+    {
+      "id": "RelinkSource",
+      "source": "op",
+      "tool": "session.relink"
     },
     {
       "id": "RemoveBus",
@@ -338,6 +353,11 @@
       "id": "SetSendMix",
       "source": "op",
       "tool": "send.set"
+    },
+    {
+      "id": "SetSettings",
+      "source": "op",
+      "tool": "session.settings"
     },
     {
       "id": "SetTrackColour",

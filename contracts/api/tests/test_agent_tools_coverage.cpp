@@ -151,12 +151,8 @@ struct Pending {
     const char* id;
     const char* slice;
 };
-constexpr Pending kPending[] = {
-    {"SetSettings", "T3f"},
-    {"RelinkSource", "T3f"},
-    {"ModelAction::Load", "T3f"},
-    {"ModelAction::DiscardAutosave", "T3f"},
-};
+// Empty since T3f: every catalogue id is exposed or excluded (complete:true).
+const std::vector<Pending> kPending;
 
 bool load(const fs::path& p, Value& out) {
     std::ifstream in(p, std::ios::binary);
@@ -429,9 +425,15 @@ int main(int argc, char** argv) {
     std::vector<Item> grown = items;
     grown.push_back({"wire", "ModelAction::Brand"});
     CHECK(expect_problem(rows, grown, pending_ids, complete) == 1);      // a new request
-    std::set<std::string> none;
-    CHECK(expect_problem(rows, items, none, true) >= 1);   // pending ids uncovered when complete
-    CHECK(expect_problem(rows, items, pending_ids, true) == 1);          // pending, so not complete
+    if (!pending_ids.empty()) {
+        std::set<std::string> none;
+        CHECK(expect_problem(rows, items, none, true) >= 1);   // pending ids uncovered when complete
+        CHECK(expect_problem(rows, items, pending_ids, true) == 1);      // pending, so not complete
+    } else {
+        // The table is complete: a stale pending line or a false flag is caught.
+        CHECK(expect_problem(rows, items, {"transport.play"}, true) >= 1);
+        CHECK(expect_problem(rows, items, pending_ids, false) == 1);   // nothing pending: set complete
+    }
 
     check_command_rows(rows);
     check_classification();

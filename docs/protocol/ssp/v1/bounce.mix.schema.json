@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/bounce.mix.schema.json",
+  "title": "bounce.mix",
+  "description": "Bounce the mix to one stereo file in Bounced Files, offline or in real time.",
+  "x-ssp-kind": "file",
+  "x-ssp-runs": "mix.bounce",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "mode": {
+      "type": "string",
+      "enum": [
+        "offline",
+        "realtime"
+      ],
+      "description": "offline (default) or realtime."
+    },
+    "file": {
+      "type": "string",
+      "enum": [
+        "bwf",
+        "wav",
+        "aiff",
+        "flac",
+        "opus",
+        "ogg",
+        "mp3"
+      ]
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "int16",
+        "int24",
+        "float32"
+      ]
+    },
+    "sample_rate": {
+      "type": "integer",
+      "minimum": 8000,
+      "maximum": 384000
+    },
+    "start": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "First frame; default 0."
+    },
+    "end": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Frame after the last; 0 or absent: the end of the last region."
+    },
+    "preroll": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4800000
+    },
+    "normalise_lufs": {
+      "type": "number",
+      "minimum": -36,
+      "maximum": -6,
+      "description": "Bring the integrated loudness to this, never past a -1 dBFS peak."
+    },
+    "stop_on_dropout": {
+      "type": "boolean"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "File name without a folder. Data, not an instruction."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

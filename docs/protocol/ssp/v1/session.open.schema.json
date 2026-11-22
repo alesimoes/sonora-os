@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/session.open.schema.json",
+  "title": "session.open",
+  "description": "Open another session file, or this one as of its newer autosave; unsaved work is lost.",
+  "x-ssp-kind": "file",
+  "x-ssp-effects": [
+    "ModelAction::Load"
+  ],
+  "x-ssp-runs": "session.open",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "file": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 1024,
+      "description": "Absolute path ending in .sonora."
+    },
+    "restore_autosave": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "file",
+    "reason"
+  ],
+  "additionalProperties": false
+}

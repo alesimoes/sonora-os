@@ -49,7 +49,7 @@ const char* const kKnown[] = {"$schema", "$id", "title", "description", "type", 
                               "required", "additionalProperties", "enum", "const", "minimum",
                               "maximum", "minLength", "maxLength", "items", "minItems",
                               "maxItems", "x-ssp-kind", "x-ssp-op", "x-ssp-limit",
-                              "x-ssp-command", "x-ssp-effects",
+                              "x-ssp-command", "x-ssp-effects", "x-ssp-runs",
                               "annotations"};
 
 // A keyword this checker would ignore would pass anything: refuse it.
@@ -168,6 +168,12 @@ void check_ops(const std::string& tool, const Value& schema) {
         CHECK(cmd == nullptr || cmd->text() == tool);
         return;
     }
+    if (kind->text() == "file") {
+        // A session, file or bounce tool (slice T3f): the one command it
+        // runs is named, so its destructiveness is the id's, as for "command".
+        CHECK(ops == nullptr && schema.find("x-ssp-runs") != nullptr);
+        return;
+    }
     if (kind->text() != "write") {
         CHECK(ops == nullptr);
         return;
@@ -244,6 +250,11 @@ void check_annotations(const std::string& tool, const Value& schema) {
         // The id decides, as agent.command's check does (ADR-0341 section 5).
         const Value* cmd = schema.find("x-ssp-command");
         CHECK(cmd != nullptr && destructive == agent_command_destructive(cmd->text()));
+        return;
+    }
+    if (kind->text() == "file") {
+        const Value* runs = schema.find("x-ssp-runs");
+        CHECK(runs != nullptr && destructive == agent_command_destructive(runs->text()));
         return;
     }
     const bool removal = tool.size() > 7 && tool.compare(tool.size() - 7, 7, ".remove") == 0;

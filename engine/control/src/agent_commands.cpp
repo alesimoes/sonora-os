@@ -17,6 +17,7 @@
 #include "sonora/agent_files.h"
 #include "sonora/agent_measure.h"
 #include "agent_session_state.h"
+#include "sonora/agent_import.h"
 #include "sonora/agent_session.h"
 #include "sonora/api/agent_control.h"
 #include "sonora/api/wire.h"
@@ -182,6 +183,23 @@ bool EngineControlServer::agent_run(const std::string& id, const std::string& ar
     }
     if (id == "app.save" || id == "app.save_as" || id == "app.save_copy_in") {
         return agent_save(id, argument, message);
+    }
+    // The catalogue's import is the interface's browser (Interface domain);
+    // for the agent the engine converts the file and applies the edit.
+    if (id == "session.import_audio") {
+        AgentImport got;
+        if (!agent_import_audio(*session_.folder(), argument, document_->current(),
+                                takes_in_flight(), got, message)) {
+            return false;
+        }
+        api::ModelRequest m;
+        m.action = api::ModelAction::Apply;
+        if (!model::encode_operation(model::Operation(std::move(got.edit)), m.op, message)) {
+            return false;
+        }
+        std::string request;
+        api::wire::encode(m, request);
+        return agent_handle(request, message);
     }
     // Interface-domain ids have no engine handler: the document is edited
     // the way the interface would (agent_session_state.h).
