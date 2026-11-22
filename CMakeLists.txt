@@ -309,6 +309,10 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/tone_match/CMakeLists.txt AND NOT TARGET sonora_ui_tone_match)
   add_subdirectory(ui/tone_match)
 endif()
+# The Mix Balance window's Qt-free half (ADR-0315); ui/qt adds it first where Qt is found.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/mix_balance/CMakeLists.txt AND NOT TARGET sonora_ui_mix_balance)
+  add_subdirectory(ui/mix_balance)
+endif()
 # The elastic audio editor and its command (ADR-0136).
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/elastic/CMakeLists.txt)
   add_subdirectory(ui/elastic)
@@ -362,6 +366,7 @@ sonora_label_module_tests(ui/groove ui)
 sonora_label_module_tests(ui/stems ui)
 sonora_label_module_tests(ui/beat ui)
 sonora_label_module_tests(ui/tone_match ui)
+sonora_label_module_tests(ui/mix_balance ui)
 sonora_label_module_tests(ui/smart_controls ui)
 # One literal line per elastic module: tools/check-test-labels.sh greps for it.
 if(EXISTS ${CMAKE_SOURCE_DIR}/common/stretch/CMakeLists.txt)

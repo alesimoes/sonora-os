@@ -45,6 +45,8 @@ Rectangle {
     signal groupClicked(int group)
     // "Tone Match..." in a track's insert menu (ADR-0309): the display track.
     signal toneMatchRequested(int track)
+    // "Mix Balance..." in the group controls (ADR-0315).
+    signal mixBalanceRequested()
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
@@ -205,6 +207,11 @@ Rectangle {
         readonly property int sel: mix.session.selectedTrack
         readonly property int group: mix.mixer !== null && sel >= 0 && sel < mix.mixer.trackGroups.length
                                      ? mix.mixer.trackGroups[sel] : -1
+        SButton {
+            objectName: "mixBalanceOpen"
+            text: "Mix Balance..."; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
+            onClicked: mix.mixBalanceRequested()
+        }
         SButton {
             objectName: "mixGroupsToggle"
             text: "Groups"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
