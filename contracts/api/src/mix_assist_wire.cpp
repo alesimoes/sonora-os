@@ -171,6 +171,7 @@ std::string encode_mix_plan_reply(const MixPlanReply& reply) {
     for (const MixPlanStep& s : reply.steps) {
         out += "step\t" + escape(s.id) + "\t" + escape(s.title) + "\t" + escape(s.reason) + "\n";
         for (const std::string& m : s.members) out += "member\t" + escape(m) + "\n";
+        for (const std::string& n : s.notes) out += "note\t" + escape(n) + "\n";
     }
     for (const std::string& d : reply.diff) out += "diff\t" + escape(d) + "\n";
     return out;
@@ -194,10 +195,10 @@ bool decode_mix_plan_reply(const std::string& text, MixPlanReply& out, std::stri
                 why = "a mix plan with more steps than " + std::to_string(kMaxMixPlanSteps);
                 return false;
             }
-            r.steps.push_back(MixPlanStep{f[1], f[2], f[3], {}});
+            r.steps.push_back(MixPlanStep{f[1], f[2], f[3], {}, {}});
         } else if (f[0] == "member" && f.size() == 2 && !diff_started) {
-            if (r.steps.empty() || f[1].empty()) {
-                why = "a mix plan member that is empty or outside a step";
+            if (r.steps.empty() || f[1].empty() || !r.steps.back().notes.empty()) {
+                why = "a mix plan member that is empty, outside a step or after its notes";
                 return false;
             }
             if (++members > kMaxMixPlanMembers) {
@@ -205,6 +206,17 @@ bool decode_mix_plan_reply(const std::string& text, MixPlanReply& out, std::stri
                 return false;
             }
             r.steps.back().members.push_back(f[1]);
+        } else if (f[0] == "note" && f.size() == 2 && !diff_started) {
+            if (r.steps.empty() || f[1].empty()) {
+                why = "a mix plan note that is empty or outside a step";
+                return false;
+            }
+            if (r.steps.back().notes.size() == kMaxMixPlanStepNotes) {
+                why = "a mix plan step with more notes than " +
+                      std::to_string(kMaxMixPlanStepNotes);
+                return false;
+            }
+            r.steps.back().notes.push_back(f[1]);
         } else if (f[0] == "diff" && f.size() == 2) {
             if (r.diff.size() == kMaxMixPlanDiffLines) {
                 why = "a mix plan diff past its limit";

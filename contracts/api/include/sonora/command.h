@@ -537,6 +537,9 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"mix.features", CommandTarget::None, "Describe the session's mix as measurements"},
         {"mix.plan.apply", CommandTarget::None, "Apply a mix plan's checked steps as one undo",
          true},
+        // ADR-0347, protocol 114, api/mix_plan_ab.h: only with mix.ab_match.
+        {"mix.plan.ab", CommandTarget::None,
+         "Hear the mix with or without a plan at matched loudness", true},
         // --- the mix agent's session (ADR-0337, protocol 110,
         // api/agent_control.h). Only an engine announcing agent.control
         // runs them, for a client holding the per-launch token. ---

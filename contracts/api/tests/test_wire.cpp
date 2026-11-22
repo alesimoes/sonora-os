@@ -499,7 +499,8 @@ void version_check() {
     // 109: BounceState::FinishedWithDropouts and the bounce report (ADR-0306).
     // 110: the agent session and EventKind::AgentAudit/AgentState (ADR-0337).
     // 111: agent.command and AgentBegin.profile (ADR-0341).
-    CHECK(kProtocolVersion == 111);
+    // 114: mix plan step notes and mix.plan.ab (ADR-0347).
+    CHECK(kProtocolVersion == 114);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

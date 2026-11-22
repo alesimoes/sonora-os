@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "sonora/api/mix_assist.h"
+#include "sonora/api/mix_plan_ab.h"
 
 namespace sonora::api::testing {
 
@@ -29,6 +30,21 @@ bool FakeEngine::mix_assist_command(const CommandRequest& r, std::string& text) 
     }
     if (r.command == kCommandMixFeatures) {
         text = mix_features_;
+        return true;
+    }
+    if (r.command == kCommandMixPlanAb) {
+        MixPlanAb ab;
+        if (!decode_mix_plan_ab(r.argument, ab, text)) return false;
+        if (!mix_planned_ || ab.plan.base_revision != mix_plan_.base_revision) {
+            text = kMixPlanStale;
+            return false;
+        }
+        MixPlanAbReply out;
+        out.side = ab.side;
+        out.matched = true;
+        out.trim_cdb = ab.side == MixAbSide::B ? mix_ab_trim_cdb_ : 0;
+        mix_plan_abs_.push_back(std::move(ab));
+        text = encode_mix_plan_ab_reply(out);
         return true;
     }
     MixPlanApply apply;
