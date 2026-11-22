@@ -7,6 +7,7 @@
 
 #include "master_analyser.h"
 #include "master_excerpt.h"
+#include "master_rules_seed.h"
 #include "master_space.h"
 
 namespace sonora::analyze::master {
@@ -112,6 +113,8 @@ bool run_master(const StereoBuffer& song, const MasterRunOptions& opt, MasterRen
     ExtraMeasures extras;
     if (!measurer.measure(song, opt.curve, r.before, error) || !measure_extras(song, extras, error)) return false;
     r.fix_in_mix = fix_in_mix_reason(r.before, r.fix_in_mix_reason);
+    std::string other;
+    r.dense_mix = r.fix_in_mix && r.before.plr_db < kDensePlrDb && !needs_fix_in_mix(r.before, other);
 
     Excerpt ex;
     if (!pick_excerpt(song, opt.loud_excerpt_s, opt.quiet_excerpt_s, ex, error)) return false;
@@ -123,6 +126,11 @@ bool run_master(const StereoBuffer& song, const MasterRunOptions& opt, MasterRen
     req.quiet = ex.quiet;
     req.input = r.before;
     req.seed = build_seed({r.before, extras, opt.target});
+    // ADR-0046's table as the other first guess; a mix the rule pass cannot
+    // read leaves the analytic seed alone.
+    std::string rules_why;
+    if (opt.rules && !build_rules_seed(song, *opt.rules, req.seed, opt.target, req.alt_seed, rules_why))
+        req.alt_seed = ChainProposal{};
     req.budget = opt.budget;
     req.rng_seed = opt.rng_seed;
     MasterSearchResult found;
@@ -143,6 +151,7 @@ bool run_master(const StereoBuffer& song, const MasterRunOptions& opt, MasterRen
     r.matched_ab_gain_db = -std::fabs(r.after.integrated_lufs - r.before.integrated_lufs);
     r.evaluations = found.evaluations;
     r.stopped_at_budget = found.stopped_at_budget;
+    r.seed_used = found.seed_used;
     annotate_residuals(r, tol);
     report = std::move(r);
     return true;

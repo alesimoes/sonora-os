@@ -62,6 +62,13 @@ struct MasterReport {
     double matched_ab_gain_db = 0.0;
     bool fix_in_mix = false;
     std::string fix_in_mix_reason;
+    // The mix is "fix in the mix" for density alone (PLR under 8 dB, ADR-0046),
+    // nothing else is wrong with it: the planner may still apply a chain that
+    // only lowers the level (ADR-0318 §8). Optional in the JSON (PR-D).
+    bool dense_mix = false;
+    // Which first guess the search started from, "analytic" or "rules"
+    // (ADR-0046's table); empty when it was not recorded. Optional in the JSON.
+    std::string seed_used;
     int evaluations = 0;
     bool stopped_at_budget = false;
 };
@@ -135,6 +142,8 @@ inline bool master_report_to_json(const MasterReport& r, std::string& out, std::
     o.set("fix_in_mix_reason", json::Value::string(r.fix_in_mix_reason));
     o.set("evaluations", json::Value::integer(r.evaluations));
     o.set("stopped_at_budget", json::Value::boolean(r.stopped_at_budget));
+    if (r.dense_mix) o.set("dense_mix", json::Value::boolean(true));
+    if (!r.seed_used.empty()) o.set("seed", json::Value::string(r.seed_used));
     return json::write(o, out, error);
 }
 
@@ -149,7 +158,14 @@ inline bool parse_master_report(std::string_view text, MasterReport& out, std::s
     std::int64_t schema = 0, evaluations = 0;
     std::string curve;
     MasterReport r;
-    if (!tj::keys_ok(root, keys, keys, kDoc, error) || !tj::read_int(root, "schema", schema, kDoc, error))
+    if (!tj::keys_ok(root, {"schema", "target", "curve", "before", "after", "proposal", "cost", "matched_ab_gain_db",
+                            "fix_in_mix", "fix_in_mix_reason", "evaluations", "stopped_at_budget", "dense_mix", "seed"},
+                     keys, kDoc, error) ||
+        !tj::read_int(root, "schema", schema, kDoc, error))
+        return false;
+    // Optional since PR-D: a report without them reads as before.
+    if ((root.find("dense_mix") && !tj::read_bool(root, "dense_mix", r.dense_mix, kDoc, error)) ||
+        (root.find("seed") && !tj::read_string(root, "seed", r.seed_used, kDoc, error)))
         return false;
     if (schema != kMasterReportSchema) {
         error = "master report: schema " + std::to_string(schema) + " is not supported";

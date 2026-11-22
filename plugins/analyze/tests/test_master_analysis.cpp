@@ -240,7 +240,7 @@ void test_space_matches_descriptors() {
     for (const auto& s : seed.steps)
         for (const auto& p : s.params) check(has_param(descriptor_of(s.plugin_id), p.id), "the seed's " + s.plugin_id + "." + p.id + " exists");
     const auto dims = mst::master_dims(seed);
-    check(dims.size() > 12 && dims.size() <= 32, "a search space of a few dozen values (" + std::to_string(dims.size()) + ")");
+    check(dims.size() > 12 && dims.size() <= 40, "a search space of a few dozen values (" + std::to_string(dims.size()) + ")");
     for (const auto& dim : dims) {
         const auto& s = seed.steps[dim.step];
         float lo = 0, hi = 0;

@@ -145,6 +145,27 @@ void test_report_round_trip() {
     check(!master_report_to_json(fix, text, error), "fix in the mix without a reason is refused");
 }
 
+// PR-D: which first guess won and whether density alone is the problem are
+// optional keys: a report written without them (every earlier one) still
+// reads, and with them the round trip is exact.
+void test_optional_keys() {
+    MasterReport r = sample_report();
+    std::string plain, error;
+    check(master_report_to_json(r, plain, error), "plain report written");
+    check(plain.find("\"dense_mix\"") == std::string::npos && plain.find("\"seed\"") == std::string::npos,
+          "the optional keys are absent when unset");
+    MasterReport back;
+    check(parse_master_report(plain, back, error) && !back.dense_mix && back.seed_used.empty(), "and read as unset");
+    r.dense_mix = true;
+    r.seed_used = "rules";
+    std::string text;
+    check(master_report_to_json(r, text, error), "report with the optional keys written");
+    check(parse_master_report(text, back, error) && back.dense_mix && back.seed_used == "rules", "they read back");
+    std::string again;
+    check(master_report_to_json(back, again, error) && again == text, "round trip with them is exact");
+    check(!parse_master_report(replace(text, "\"seed\": \"rules\"", "\"seed\": 3"), back, error), "a seed that is not a string is refused");
+}
+
 void test_fix_in_mix() {
     std::string reason;
     MasterDiagnosis d = sample_diagnosis(0.0);
@@ -239,6 +260,7 @@ void test_planner_refuses_no_session() {
 int main() {
     test_destinations();
     test_report_round_trip();
+    test_optional_keys();
     test_fix_in_mix();
     test_crest_is_hard();
     test_fakes();

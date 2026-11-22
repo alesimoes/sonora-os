@@ -40,6 +40,7 @@
 #include "master_pipeline.h"
 #include "master_renderer.h"
 #include "master_searcher.h"
+#include "rules_locator.h"
 #include "sonora/analyze/master_report.h"
 #include "sonora/wav_reader.h"
 
@@ -215,6 +216,14 @@ int run_master_command(const std::vector<std::string>& args, const std::atomic<b
     mst::MasterRunOptions run;
     if (!resolve_target(o, run.target, why)) return usage(why.c_str());
     run.budget = (o.quick || quick_mode()) ? kMasterSearchBudgetQuick : kMasterSearchBudget;
+    // ADR-0046's table is the search's second first guess. A missing table is
+    // said, not fatal: the analytic guess alone still gives a chain.
+    MasteringRules rules;
+    std::string rules_error;
+    if (load_rules(rules, rules_error))
+        run.rules = &rules;
+    else
+        std::fprintf(stderr, "master: %s\nmaster: the search starts from the analytic first guess only\n", rules_error.c_str());
 
     StereoBuffer song;
     if (!read_stereo(o.mix, &o, song, error)) return fail(error);

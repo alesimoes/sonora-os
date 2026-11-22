@@ -6,6 +6,7 @@
 // parser accepts, on the default target (-12 LUFS, -2 dBTP), a destination,
 // or a custom one; a reference curve is a file whose name is echoed.
 #include <atomic>
+#include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -53,6 +54,8 @@ bool read_report(const std::string& path, MasterReport& r) {
 }  // namespace
 
 int main() {
+    // The command reads ADR-0046's table, the search's second first guess, the way the binary does.
+    setenv("SONORA_ANALYZE_RULES", RULES_PATH, 1);
     const std::atomic<bool> no_cancel{false};
     std::atomic<bool> cancel{true};
 
@@ -91,6 +94,7 @@ int main() {
     check(r.target.destination == MasterDestination::Sonora && r.target.lufs == -12.0 && r.target.ceiling_dbtp == -2.0,
           "the default target is -12 LUFS, -2 dBTP");
     check(r.curve == CurveSource::Sonora, "on the Sonora curve");
+    check(r.seed_used == "analytic" || r.seed_used == "rules", "the report names the first guess it grew from: " + r.seed_used);
     check(r.evaluations > 0 && r.evaluations <= kMasterSearchBudgetQuick, "--quick: at most 40 renders");
     check(std::fabs(r.after.integrated_lufs - -12.0) <= 0.5, "and it lands: " + std::to_string(r.after.integrated_lufs));
 
