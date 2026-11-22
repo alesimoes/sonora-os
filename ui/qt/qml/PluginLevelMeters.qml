@@ -73,8 +73,18 @@ Row {
                 levels: grp.vals.map(v => v.valid === true ? v.value : -200)
                 levelsValid: grp.vals.every(v => v.valid === true)
             }
+            // The readout's width is reserved for the widest value it can show
+            // ("-00.0 dB" per channel), so the group, and the meters beside it,
+            // stop moving as the level crosses -10 dB or reads "no data".
+            TextMetrics {
+                id: widest
+                font: readout.font
+                text: grp.vals.map(() => "-00.0 dB").join("  ")
+            }
             Text {
+                id: readout
                 objectName: "pluginLevelReadout"
+                width: Math.max(implicitWidth, widest.width)
                 text: grp.vals.every(v => v.valid === true) ? grp.vals.map(v => v.text).join("  ") : "no data"
                 color: grp.vals.every(v => v.valid === true) ? Theme.text : Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
