@@ -31,16 +31,36 @@ def module_dirs():
 PENDING_MODULES = ("tools/agent",)
 
 
+def walked_cmake_dirs(root=ROOT):
+    """Every directory holding a CMakeLists.txt below `root`, repo-relative."""
+    found = set()
+    for base, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs
+                         if not d.startswith((".", "build")) and d not in ("third_party", "node_modules"))
+        if "CMakeLists.txt" in files and base != root:
+            found.add(os.path.relpath(base, root).replace(os.sep, "/"))
+    return found
+
+
+def root_subdirectories(root=ROOT):
+    """The paths the root CMakeLists.txt passes to add_subdirectory()."""
+    with open(os.path.join(root, "CMakeLists.txt"), encoding="utf-8") as f:
+        text = f.read()
+    return {m.group(1).rstrip("/")
+            for m in re.finditer(r"^\s*add_subdirectory\(\s*([^)\s]+)", text, re.M)}
+
+
+def stale_pending(root=ROOT, pending=PENDING_MODULES):
+    """Pending entries the tree already has: each must be deleted, or the
+    list grows entries nobody checks any more."""
+    known = walked_cmake_dirs(root) | root_subdirectories(root)
+    return sorted(p for p in pending if p in known)
+
+
 def cmake_dirs():
-    """Every directory holding a CMakeLists.txt below the root, plus the
-    pending modules: each one owns targets a PR can change."""
-    found = set(PENDING_MODULES)
-    for base, dirs, files in os.walk(ROOT):
-        dirs[:] = [d for d in dirs
-                   if not d.startswith((".", "build")) and d not in ("third_party", "node_modules")]
-        if "CMakeLists.txt" in files and base != ROOT:
-            found.add(os.path.relpath(base, ROOT).replace(os.sep, "/"))
-    return sorted(found)
+    """The walked directories plus the pending modules: each one owns
+    targets a PR can change."""
+    return sorted(walked_cmake_dirs() | set(PENDING_MODULES))
 
 
 def micro_dry_run(path):
@@ -86,6 +106,11 @@ class ModulesReachTheGate(unittest.TestCase):
             with self.subTest(directory=d):
                 self.assertNotIn("Nothing to build", label("build", d + "/some/file.cpp"))
 
+    def test_no_pending_module_is_already_in_the_tree(self):
+        stale = stale_pending()
+        self.assertEqual(stale, [], "delete %s from PENDING_MODULES in "
+                         "test_micro_module_coverage.py: the tree has it now" % stale)
+
     def test_agent_tools_are_off_the_real_time_path(self):
         self.assertIn("no real-time code", label("rtsan", "tools/agent/server.cpp"))
         self.assertIn("rtsan=0", micro_dry_run("tools/agent/server.cpp"))
@@ -94,6 +119,37 @@ class ModulesReachTheGate(unittest.TestCase):
     def test_assistant_is_off_the_real_time_path(self):
         self.assertIn("no real-time code", label("rtsan", "assistant/src/x.cpp"))
         self.assertIn("rtsan=0", micro_dry_run("assistant/src/x.cpp"))
+
+
+class StalePendingCheck(unittest.TestCase):
+    """stale_pending against a throwaway tree, never the repository."""
+
+    def tree(self, cmake_text, dirs=()):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        with open(os.path.join(root, "CMakeLists.txt"), "w", encoding="utf-8") as f:
+            f.write(cmake_text)
+        for d in dirs:
+            os.makedirs(os.path.join(root, d))
+            open(os.path.join(root, d, "CMakeLists.txt"), "w").close()
+        return root
+
+    def test_an_entry_added_by_the_root_is_stale(self):
+        root = self.tree("add_subdirectory(tools/fake_mod)\n")
+        self.assertEqual(stale_pending(root, ("tools/fake_mod",)), ["tools/fake_mod"])
+
+    def test_an_entry_found_by_the_walk_is_stale(self):
+        root = self.tree("", ["tools/fake_mod"])
+        self.assertEqual(stale_pending(root, ("tools/fake_mod", "tools/other")),
+                         ["tools/fake_mod"])
+
+    def test_an_entry_absent_from_the_tree_is_still_pending(self):
+        root = self.tree("add_subdirectory(engine/core)\n", ["engine/core"])
+        self.assertEqual(stale_pending(root, ("tools/fake_mod",)), [])
+
+    def test_the_walk_finds_nested_directories(self):
+        root = self.tree("", ["a/b", "build-x/c", ".hidden/d"])
+        self.assertEqual(walked_cmake_dirs(root), {"a/b"})
 
 
 if __name__ == "__main__":
