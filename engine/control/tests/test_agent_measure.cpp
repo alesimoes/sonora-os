@@ -111,7 +111,7 @@ void renders_the_staged_mix() {
 
     AgentMeasureJob job;
     std::string why;
-    CHECK(job.start(staged, dir, why));
+    CHECK(job.start(staged, dir, nullptr, why));
     bool ok = false;
     api::AgentMeasure m;
     CHECK(await(job, ok, m, why));
@@ -126,7 +126,7 @@ void renders_the_staged_mix() {
     CHECK(!fs::exists(dir + "/Bounced Files") || fs::is_empty(dir + "/Bounced Files"));
 
     // Started and cancelled: the worker ends, nothing is reported.
-    CHECK(job.start(staged, dir, why));
+    CHECK(job.start(staged, dir, nullptr, why));
     job.cancel();
     CHECK(!job.finished(ok, m, why));
 
@@ -137,7 +137,7 @@ void renders_the_staged_mix() {
     cfg.track_count = 1;
     cfg.sample_rate = kRate;
     empty = engine_document(Session(cfg));
-    CHECK(!job.start(empty, dir, why) && !why.empty());
+    CHECK(!job.start(empty, dir, nullptr, why) && !why.empty());
     fs::remove_all(dir);
 }
 

@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "bounce_render.h"
+#include "bounce_offline_loop.h"
 #include "sonora/bounce.h"
 #include "sonora/dsp/loudness.h"
 
@@ -20,6 +20,8 @@ double to_db(double linear) { return linear > 0.0 ? 20.0 * std::log10(linear) : 
 class MeasureTarget final : public bounce_detail::OfflineTarget {
 public:
     explicit MeasureTarget(MixMeasure& m) : m_(m) {}
+    bool open(std::string&) override { return true; }
+    void abandon() override {}
     bool add(const float* l, const float* r, std::size_t n, std::string&) override {
         m_.add(l, r, n);
         return true;
@@ -67,12 +69,12 @@ api::AgentMeasure MixMeasure::result() const {
 AgentMeasureJob::~AgentMeasureJob() { cancel(); }
 
 bool AgentMeasureJob::start(const model::Snapshot& staged, const std::string& session_dir,
-                            std::string& why) {
+                            std::shared_ptr<const OfflineInsertsEnv> inserts, std::string& why) {
     cancel();
     api::BounceOptions opts;
     opts.mode = api::BounceMode::Offline;
     bounce_detail::RangePlan range;
-    if (!bounce_check(staged, opts, why) || !bounce_detail::plan_range(staged, opts, range, why)) {
+    if (!bounce_check(staged, opts, why, inserts.get()) || !bounce_detail::plan_range(staged, opts, range, why)) {
         why = std::string(api::kAgentPolicy) + ": measure.render: " + why;
         return false;
     }
@@ -80,10 +82,11 @@ bool AgentMeasureJob::start(const model::Snapshot& staged, const std::string& se
     done_.store(false, std::memory_order_relaxed);
     ok_ = false;
     why_.clear();
-    worker_ = std::thread([this, snap = staged, session_dir, range]() {
+    worker_ = std::thread([this, snap = staged, session_dir, range, inserts]() {
         MixMeasure m;
         BounceHooks hooks;
         hooks.cancel = &cancel_;
+        hooks.inserts = inserts.get();
         MeasureTarget target(m);
         std::string error;
         ok_ = m.prepare(snap.settings.sample_rate) &&

@@ -52,6 +52,7 @@ public:
         std::function<bool(const std::string&, const std::string&, std::string&)> run;
         std::function<void(const api::EngineEvent&)> post;
         std::function<std::string()> session_dir;
+        std::function<std::shared_ptr<const OfflineInsertsEnv>()> inserts;
         std::function<void(uint64_t, uint64_t, bool, const std::string&)> reply;
     };
     explicit ServerAgentHost(Deps d) : d_(std::move(d)) {}
@@ -65,7 +66,7 @@ public:
         return d_.run(id, argument, message);
     }
     bool start_measure(const model::Snapshot& staged, std::string& why) override {
-        return measure_.start(staged, d_.session_dir(), why);
+        return measure_.start(staged, d_.session_dir(), d_.inserts(), why);
     }
     MeasurePoll poll_measure(api::AgentMeasure& out, std::string& why) override {
         bool ok = false;
@@ -112,6 +113,7 @@ void EngineControlServer::install_agent_commands() {
         else post_transient(e);
     };
     d.session_dir = [this]() { return *session_.folder(); };
+    d.inserts = [this]() { return offline_inserts_env(); };
     d.reply = [this](uint64_t client, uint64_t seq, bool ok, const std::string& text) {
         reply(client, seq, ok ? DispatchResult::Ok : DispatchResult::Failed, text);
     };

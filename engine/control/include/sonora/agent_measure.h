@@ -8,8 +8,10 @@
 //
 // The contract's AgentMeasure carries these three figures; the plan's
 // spectral balance and correlation need an AgentMeasure amendment first.
-// Plug-in inserts are not hosted by the offline render, so a staged copy
-// with an active insert is refused, as an offline bounce is.
+// Plug-in inserts run in render hosts as an offline bounce runs them
+// (ADR-0305) when the server has hosting up; without it, or for a plug-in
+// that runs in real time only, a staged copy with that insert is refused,
+// as an offline bounce is.
 #pragma once
 
 #include <atomic>
@@ -20,6 +22,7 @@
 #include <thread>
 
 #include "sonora/api/agent_control.h"
+#include "sonora/bounce_offline_inserts.h"
 #include "sonora/model/model.h"
 
 namespace sonora {
@@ -54,7 +57,9 @@ public:
 
     // Refuses at once (`why`) what the render cannot play; otherwise starts
     // the worker on its own copy of `staged`.
-    bool start(const model::Snapshot& staged, const std::string& session_dir, std::string& why);
+    // `inserts` null: no hosting, and an active insert is refused.
+    bool start(const model::Snapshot& staged, const std::string& session_dir,
+               std::shared_ptr<const OfflineInsertsEnv> inserts, std::string& why);
     // False while it runs; then `ok` and `out` or `why`, and the worker is joined.
     bool finished(bool& ok, api::AgentMeasure& out, std::string& why);
     // Stops the render at its next block and joins it.
