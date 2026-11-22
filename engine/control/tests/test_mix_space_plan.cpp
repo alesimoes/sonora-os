@@ -66,7 +66,11 @@ struct Band {
     std::string error;
     bool ok = false;
     Band() {
-        const Signal hit = bursts(200, 0.9, 1200, 24000);
+        // Sparse hits: six kit tracks hitting together power-sum their RMS
+        // (+7.8 dB), so at 1200/24000 the kit's crest is about 7 dB and the
+        // parallel planner rightly calls it dense. 600/48000 keeps it near
+        // 13 dB, over the 10 dB the crush needs.
+        const Signal hit = bursts(200, 0.9, 600, 48000);
         for (const char* n : {"Kick", "Snare", "Tom 1", "OH L", "OH R", "Drums Room"})
             if (r.add(n, hit) == 0) return;
         for (const char* n : {"Bass", "Gtr L", "Gtr R", "Gtr Solo", "Piano", "Lead Vox", "BV 1",
