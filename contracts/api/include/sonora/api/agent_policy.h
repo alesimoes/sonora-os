@@ -102,13 +102,17 @@ inline constexpr const char* kAgentNeverCommands[] = {
 inline constexpr const char* kAgentStopCommand = "transport.stop";
 
 // Catalogue ids that delete, overwrite on bounce or save-as, render over
-// audio, or discard unsaved work (ADR-0341 §5). Review queues them for the
-// operator whatever tool asks. Append-only within ssp/1.
+// audio, or discard unsaved work (ADR-0341 §5). Held for the operator's
+// approval in every mode, whatever tool asks. Append-only within ssp/1.
+// edit.strip_silence removes region stretches as edit.clear does, so it is
+// here; clip.gain_render, edit.consolidate, session.consolidate,
+// session.import_audio and the sample.* edits write a new file and keep the
+// old one in the pool, so they are not (2026-11-21, C2 re-review).
 inline constexpr const char* kAgentDestructiveCommands[] = {
     "track.delete", "vca.delete", "track.playlist_delete_unused", "track.commit",
     "edit.cut", "edit.clear", "edit.delete_time", "clip.gain_line_clear",
     "mix.bounce", "mix.stems", "app.save_as", "app.save_copy_in", "app.save_as_template",
-    "app.new_from_template",
+    "app.new_from_template", "edit.strip_silence",
 };
 
 // A composite ssp tool and the catalogue id it runs, when the tool is not
@@ -198,7 +202,7 @@ bool check_agent_budget(const AgentBudget& budget, const AgentUsage& used, uint3
 
 // True when `command` is destructive (kAgentDestructiveCommands). Taken
 // from the id, never from the caller or the tool's hint, so a tool that
-// claims to be harmless cannot carry a destructive command past Review.
+// claims to be harmless cannot carry a destructive command past approval.
 bool agent_command_destructive(const std::string& command);
 // True when `tool` may run `command`: a generated tool is the catalogue id
 // itself (ADR-0341 §4); any other pair must be in kAgentCommandTools.
@@ -208,8 +212,10 @@ bool agent_command_mapped(const std::string& tool, const std::string& command);
 // order: in Careful, every command (kAgentPolicy); kAgentNeverCommands in
 // any profile (kAgentPolicy); a tool/command pair that is not mapped
 // (kAgentPolicy); while recording, anything but kAgentStopCommand
-// (kAgentRecording); in Review, a destructive command, which the engine
-// queues for the operator (kAgentDestructive).
+// (kAgentRecording); a destructive command in every mode and profile
+// (kAgentDestructive), which the engine does not drop but holds for the
+// operator's agent.approve / agent.reject (AgentState::AwaitingReview).
+// `mode` is kept for the call's shape; no mode runs a destructive command.
 bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& tool,
                          const std::string& command, bool recording, std::string& why);
 

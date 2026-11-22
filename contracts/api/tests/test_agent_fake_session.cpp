@@ -345,6 +345,39 @@ void review_reject_leaves_the_document() {
     CHECK(next.commit(text) && fake.state() == AgentState::Done && live.undo_depth() == 2);
 }
 
+// Owner, 2026-11-21: a held destructive command and a Review job's commit
+// share the operator's approve/reject but never each other's item: rejecting
+// the command leaves the job running, and the job's commit still waits.
+void held_command_is_not_the_commit() {
+    model::Id kick = 0;
+    model::History live = operator_session(kick);
+    FakeAgentSession::Config c = config();
+    c.full_allowed = true;
+    c.commands = {{"app.save_as", "saved"}};
+    FakeAgentSession fake(live, c);
+    std::string text;
+    AgentBegin b{kToken, "mix this session", AgentMode::Review, AgentJob::General};
+    b.profile = AgentProfile::Full;
+    CHECK(fake.command(agent_request(kCommandAgentBegin, encode_agent_begin(b)), text));
+    Job job{fake};
+    AgentBeginReply r;
+    std::string why;
+    CHECK(decode_agent_begin_reply(text, r, why));
+    job.session = r.session;
+    job.base = r.base_revision;
+    CHECK(job.apply("bus.add", model::Operation(verb_bus(live.current().next_id)), text));
+    AgentCommand cmd{job.session, "app.save_as", "app.save_as", "", "keep a copy"};
+    CHECK(!fake.command(agent_request(kCommandAgentCommand, encode_agent_command(cmd)), text) &&
+          mentions(text, kAgentDestructive));
+    CHECK(fake.state() == AgentState::AwaitingReview && fake.ran().empty());
+    CHECK(job.operator_says(kCommandAgentReject, text));
+    CHECK(fake.state() == AgentState::Running && fake.staged_count() == 1 && fake.ran().empty());
+    const std::size_t depth = live.undo_depth();
+    CHECK(job.commit(text) && fake.state() == AgentState::AwaitingReview);
+    CHECK(job.operator_says(kCommandAgentApprove, text));
+    CHECK(fake.state() == AgentState::Done && live.undo_depth() == depth + 1 && fake.ran().empty());
+}
+
 }  // namespace
 
 int main() {
@@ -356,6 +389,7 @@ int main() {
     budget_refuses_past_the_job();
     review_commit_waits_for_approve();
     review_reject_leaves_the_document();
+    held_command_is_not_the_commit();
     if (failures != 0) return 1;
     std::puts("api_agent_fake_session: ok");
     return 0;

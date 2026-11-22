@@ -22,9 +22,13 @@ ops, 5000 calls, 200 renders, 4 h). Actions that are not document edits
 command `agent.command`, run at once outside the undo step and audited
 `AgentVerdict::Ran`. In every profile the token, the audit, one undo per
 job, refuse-never-clamp and the **recording hold** stay: while recording
-only `transport.stop` runs and writes and commits wait. In Review mode a
-destructive command is refused `kAgentDestructive` and queued for the
-operator. The public surface is checked against
+only `transport.stop` runs and writes and commits wait. A destructive
+command (`kAgentDestructiveCommands`) is **held for the operator's
+approval in every mode and profile, Full + Auto included** (owner,
+2026-11-21): the reply is `kAgentDestructive`, the session goes
+`AwaitingReview`, and the operator's `agent.approve` runs it once or
+`agent.reject` discards it; non-destructive commands run at once in Auto.
+The public surface is checked against
 `docs/protocol/ssp/v1/coverage.json`: every catalogue id, op kind and wire
 request is exposed by a tool or excluded with a reason class.
 
@@ -61,8 +65,33 @@ request is exposed by a tool or excluded with a reason class.
    (`kAgentPolicy`: a generated tool is the catalogue id itself, any other
    pair must be a row of `kAgentCommandTools`); anything but
    `transport.stop` while recording (`kAgentRecording`); a destructive
-   command in Review (`kAgentDestructive`, "agent: destructive, needs
-   approval in review mode"). Destructiveness is the **command id's**
+   command in **any** mode (`kAgentDestructive`, "agent: destructive, held
+   for the operator's approval"). Amended 2026-11-21 (owner, "always ask
+   for approval"): that refusal is a hold, not a drop. The engine keeps the
+   one command, audits it `AgentVerdict::Staged` (op = the catalogue id),
+   and sets `AgentState::AwaitingReview`, the same state and operator-only
+   `agent.approve` / `agent.reject` (#1152) a Review commit uses; no new
+   wire value, so protocol 111 is unchanged. While it waits the agent's
+   `agent.command`, `agent.apply`, `agent.measure` and `agent.commit` are
+   refused `kAgentAwaitingReview`. Approve runs the handler once (audit
+   `Ran`, reply = `AgentCommandReply`, state back to `Running`); reject
+   discards it (audit `Refused`, tool `agent.reject`, state `Running`); the
+   job and its staged edits stay open either way. At most one item awaits
+   at a time, so approve/reject never needs an id.
+   Approve is a second check, not a pass: the engine runs
+   `check_agent_command()` and `check_agent_budget()` again first. While
+   recording the approve is refused `kAgentRecording` and the command
+   stays held (the operator approves again after the take); any other
+   refusal, or a live document whose revision moved since the hold
+   (`kAgentStale`), discards it (state `Running`, the agent re-reads). Each
+   refused approve is audited `Refused`, tool `agent.approve`. The C2 re-review's open
+   ids (2026-11-21): `edit.strip_silence` removes region stretches, so it
+   is destructive; `clip.gain_render`, `edit.consolidate`,
+   `session.consolidate`, `session.import_audio` and the `sample.*` edits
+   write a new file (an open that refuses an existing name,
+   `sample_edit.cpp`, `consolidate.cpp`; `clip.gain_render` is Consolidate
+   of the region) and keep the old one in the pool, so they are not (the
+   owner may overrule by appending). Destructiveness is the **command id's**
    (`kAgentDestructiveCommands`, `agent_command_destructive()`), never a
    flag the caller or the tool's hint supplies, so a tool that claims to be
    harmless cannot carry a destructive command past Review.
