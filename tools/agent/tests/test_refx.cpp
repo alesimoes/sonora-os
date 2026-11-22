@@ -7,13 +7,16 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <cmath>
 #include <string>
+#include <vector>
 
 #include "../bridge/agent_session.h"
 #include "../bridge/engine_gate.h"
 #include "../policy/session_policy.h"
 #include "../ssp/about_provider.h"
 #include "../ssp/refx_provider.h"
+#include "../ssp/refx_style.h"
 #include "../ssp/registry.h"
 #include "../ssp/schema.h"
 #include "../ssp/schema_catalog.h"
@@ -28,9 +31,19 @@ namespace {
 
 const std::string kSha(64, 'a');
 
-Value report_with(const std::string& extra_key = std::string()) {
+// The vocal's reverb as the search leaves it (refx_slots.cpp), and a drums
+// step that must not be the one picked.
+const char* const kChain =
+    R"(,"chain":[{"role":"drums","plugin_id":"reverb","params":[{"id":"decay","value":0.6}]},)"
+    R"({"role":"vocal","plugin_id":"chorus","params":[]},)"
+    R"({"role":"vocal","plugin_id":"reverb","params":[{"id":"decay","value":1.5},)"
+    R"({"id":"low_ratio","value":1.1},{"id":"high_ratio","value":0.5},{"id":"predelay","value":10},)"
+    R"({"id":"size","value":70},{"id":"low_cut","value":150},{"id":"high_cut","value":20000},)"
+    R"({"id":"width","value":100},{"id":"mix","value":20}]}])";
+
+Value report_with(const std::string& extra_key = std::string(), const char* chain = kChain) {
     std::string text = R"({"format":"sonora.refx/1","reference":{"sha256":")" + kSha +
-                       R"(","duration_s":10,"sample_rate":48000,"tempo_bpm":100})";
+                       R"(","duration_s":10,"sample_rate":48000,"tempo_bpm":100})" + chain;
     if (!extra_key.empty()) text += ",\"" + extra_key + "\":\"x\"";
     return parse_or_null(text + "}");
 }
@@ -58,6 +71,21 @@ class FakeProposer final : public ssp::SpaceProposer {
 public:
     std::string style, reason;
     int calls = 0;
+    std::vector<sonora::api::RefStyleRegistration> registered;
+    std::string refuse_register;   // non-empty: the engine refuses with it
+    ssp::ToolResult register_style(const sonora::api::RefStyleRegistration& s,
+                                   const std::string&) override {
+        ssp::ToolResult res;
+        if (!refuse_register.empty()) {
+            res.is_error = true;
+            res.word = "refused";
+            res.message = refuse_register;
+            return res;
+        }
+        registered.push_back(s);
+        res.data = Value::object();
+        return res;
+    }
     ssp::ToolResult propose(const std::string& s, const std::string& r) override {
         ++calls;
         style = s;
@@ -214,6 +242,57 @@ int test_plan_from_refx() {
     return 0;
 }
 
+// ADR-0349: the analysis registers its reverb as refx:<report_id>, with the
+// report's numbers in the engine's units, nothing filled in.
+int test_analysis_registers_the_style() {
+    Rig rig;
+    const std::string id = "r" + kSha.substr(0, 12);
+    const ssp::ToolResult r = rig.call("analyze.reference_fx", R"({"reference":"/m/a.wav"})");
+    CHECK(!r.is_error && r.data.find("style_id") && r.data.find("style_id")->text() == "refx:" + id);
+    CHECK(r.data.find("style_refused") == nullptr);
+    CHECK(rig.proposer.registered.size() == 1);
+    const sonora::api::RefStyleRegistration& s = rig.proposer.registered.at(0);
+    CHECK(s.tag == id && s.decay_s == 1.5 && s.predelay_ms == 10.0 && s.size == 0.7 &&
+          s.low_cut_hz == 150.0 && s.high_cut_hz == 20000.0 && s.width == 1.0);
+    CHECK(std::fabs(s.wet_db - 20.0 * std::log10(0.2)) < 1e-12);
+    // The result still matches what the resource schema allows.
+    const Value schema = read_file(std::string(SSP_SCHEMA_DIR) + "/resource.refx_result.schema.json");
+    std::string why;
+    CHECK(ssp::validate(schema, r.data, why));
+    return 0;
+}
+
+// No reverb, a missing parameter, a 0 % mix or the engine's refusal: the
+// report still comes back, the reason says why, and plan.propose refuses
+// the id because the engine holds no style for it.
+int test_unregistered_style_is_said_and_not_planned() {
+    const std::string id = "r" + kSha.substr(0, 12);
+    const std::string plan = R"({"family":"space","from_refx":")" + id + R"("})";
+    const char* chains[] = {
+        "",
+        R"(,"chain":[{"role":"vocal","plugin_id":"reverb","params":[{"id":"decay","value":1.5}]}])",
+        R"(,"chain":[{"role":"vocal","plugin_id":"reverb","params":[{"id":"decay","value":1.5},)"
+        R"({"id":"predelay","value":10},{"id":"size","value":70},{"id":"low_cut","value":150},)"
+        R"({"id":"high_cut","value":9000},{"id":"width","value":100},{"id":"mix","value":0}]}])"};
+    for (const char* chain : chains) {
+        Rig rig;
+        rig.analyzer.report = report_with(std::string(), chain);
+        const ssp::ToolResult r = rig.call("analyze.reference_fx", R"({"reference":"/m/a.wav"})");
+        CHECK(!r.is_error && r.data.find("report") && r.data.find("style_id") == nullptr);
+        CHECK(r.data.find("style_refused") && !r.data.find("style_refused")->text().empty());
+        CHECK(rig.proposer.registered.empty());
+        const ssp::ToolResult p = rig.call("plan.propose", plan.c_str());
+        CHECK(p.is_error && p.word == ssp::kWordUnknownReport && rig.proposer.calls == 0);
+    }
+    Rig rig;
+    rig.proposer.refuse_register = "reference style value wet_db is not a finite number in [-60, 0]";
+    const ssp::ToolResult r = rig.call("analyze.reference_fx", R"({"reference":"/m/a.wav"})");
+    CHECK(!r.is_error && r.data.find("style_refused") &&
+          r.data.find("style_refused")->text() == rig.proposer.refuse_register);
+    CHECK(rig.call("plan.propose", plan.c_str()).word == ssp::kWordUnknownReport);
+    return 0;
+}
+
 int test_no_two_providers_claim_a_tool() {
     Rig rig;
     testing::StepClock clock;
@@ -244,6 +323,8 @@ int main() {
     failed += test_a_path_or_audio_field_never_leaves();
     failed += test_analyzer_failures_are_refusals();
     failed += test_plan_from_refx();
+    failed += test_analysis_registers_the_style();
+    failed += test_unregistered_style_is_said_and_not_planned();
     failed += test_no_two_providers_claim_a_tool();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);

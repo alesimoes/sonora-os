@@ -11,7 +11,7 @@ add_library(sonora_agent_tools_core STATIC
     ssp/read_views_time.cpp ssp/read_provider.cpp
     ssp/write_transport.cpp
     ssp/track_plan.cpp ssp/structure_plan.cpp ssp/write_track_provider.cpp
-    ssp/write_auto.cpp ssp/refx_provider.cpp
+    ssp/write_auto.cpp ssp/refx_provider.cpp ssp/refx_style.cpp
     policy/session_policy.cpp
     bridge/agent_session.cpp
     config/mcp_config.cpp)
@@ -31,9 +31,13 @@ target_link_libraries(sonora_agent_tools_socket PUBLIC sonora_agent_tools_core P
 add_library(sonora_agent_tools_write STATIC ssp/write_session.cpp)
 target_link_libraries(sonora_agent_tools_write PUBLIC sonora_agent_tools_core sonora_model)
 
+# The reference analyser as a child process (ADR-0339, ADR-0349).
+add_library(sonora_agent_tools_refx STATIC ssp/refx_process.cpp)
+target_link_libraries(sonora_agent_tools_refx PUBLIC sonora_agent_tools_core PRIVATE sonora_platform)
+
 add_executable(sonora-agent-tools main.cpp)
 target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_agent_tools_edit
-                      sonora_agent_tools_socket sonora_agent_tools_write)
+                      sonora_agent_tools_socket sonora_agent_tools_write sonora_agent_tools_refx)
 
 set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
@@ -43,6 +47,12 @@ foreach(_t mcp_server policy schema mcp_config read_tools write_mix refx)
     target_compile_definitions(agent_${_t}_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
     add_test(NAME agent_${_t} COMMAND agent_${_t}_test)
 endforeach()
+# The analyser as a child: a stand-in script plays sonora-analyze.
+add_executable(agent_refx_process_test tests/test_refx_process.cpp)
+target_link_libraries(agent_refx_process_test PRIVATE sonora_agent_tools_refx sonora_platform)
+target_compile_definitions(agent_refx_process_test PRIVATE
+                           FAKE_ANALYZE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fake-sonora-analyze.sh")
+add_test(NAME agent_refx_process COMMAND agent_refx_process_test)
 # The refx test also reads the report schema (the privacy rule, plan 3.3).
 target_compile_definitions(agent_refx_test PRIVATE
                            REFX_SCHEMA="${CMAKE_SOURCE_DIR}/docs/schemas/refx-1.schema.json")
