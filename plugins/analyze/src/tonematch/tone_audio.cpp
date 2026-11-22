@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "sonora/dsp/fft.h"
+#include "sonora/wav_reader.h"
 
 namespace sonora::analyze::tonematch {
 
@@ -58,6 +59,38 @@ bool normalise_rms(std::vector<float>& x, double target_db) {
     if (!std::isfinite(ms) || ms <= 1e-20) return false;
     const double g = std::pow(10.0, target_db / 20.0) / std::sqrt(ms);
     for (float& v : x) v = static_cast<float>(double(v) * g);
+    return true;
+}
+
+// Frames [first, first + count) of a WAV, summed to mono, at the file's rate.
+bool read_wav_mono(const std::string& path, double first_s, double last_s, MonoBuffer& out, std::string& error) {
+    sonora::WavReader r;
+    if (!r.open(path, error)) {
+        error = path + ": " + error;
+        return false;
+    }
+    const double rate = double(r.sample_rate());
+    const std::int64_t first = static_cast<std::int64_t>(first_s * rate);
+    std::int64_t last = last_s > 0.0 ? static_cast<std::int64_t>(last_s * rate) : r.frames();
+    if (first >= r.frames() || (last_s > 0.0 && last > r.frames())) {
+        error = path + ": the file is shorter than the part asked for";
+        return false;
+    }
+    last = std::min(last, r.frames());
+    const std::int64_t n = last - first;
+    const std::size_t ch = std::max<std::size_t>(r.channels(), 1);
+    std::vector<float> buf(static_cast<std::size_t>(n) * ch);
+    if (r.read(first, n, buf.data()) != n) {
+        error = path + ": read error";
+        return false;
+    }
+    out.sample_rate = rate;
+    out.samples.assign(static_cast<std::size_t>(n), 0.0f);
+    for (std::size_t i = 0; i < out.samples.size(); ++i) {
+        float s = 0.0f;
+        for (std::size_t c = 0; c < ch; ++c) s += buf[i * ch + c];
+        out.samples[i] = s / float(ch);
+    }
     return true;
 }
 

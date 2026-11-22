@@ -19,7 +19,7 @@ target_include_directories(sonora_analyze PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
 # The renderer drives the same processors the host does (ADR-0309 §4); the
 # notes come from common/pitch's YIN and the isolation from common/stems.
 target_link_libraries(sonora_analyze
-  PUBLIC sonora_native_eq sonora_native_multiband sonora_native_saturator sonora_native_cab sonora_native_amp sonora_audiofile
+  PUBLIC sonora_native_eq sonora_native_multiband sonora_native_gate sonora_native_transient sonora_native_compressor sonora_native_saturator sonora_native_cab sonora_native_amp sonora_audiofile
   PRIVATE sonora_native_ampcab_nam sonora_native_ampcab_cards sonora_pitch sonora_stems)
 
 get_filename_component(_tm_ampcab ${CMAKE_CURRENT_SOURCE_DIR}/../native/ampcab ABSOLUTE)
@@ -71,7 +71,7 @@ endfunction()
 sonora_tonematch_cli_test(analyze_cli_tonematch_usage 2 "usage: sonora-analyze tonematch")
 sonora_tonematch_cli_test(analyze_cli_tonematch_region 2 "the region must be 5 to 30 seconds"
   ref.wav --region 0:3 --di di.wav)
-sonora_tonematch_cli_test(analyze_cli_tonematch_kick 1 "class 'kick' is not available yet (ADR-0311)"
+sonora_tonematch_cli_test(analyze_cli_tonematch_kick 1 "class 'kick' is matched by tonematch-drum (ADR-0325)"
   ref.wav --region 0:10 --di di.wav --class kick)
 sonora_tonematch_cli_test(analyze_cli_tonematch_ml 1 "ml stem model not installed"
   ref.wav --region 0:10 --di di.wav --isolate ml)
