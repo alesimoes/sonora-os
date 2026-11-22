@@ -5,6 +5,10 @@ It is public and versioned; any MCP client may use it under the
 repository's licence. Decisions: ADR-0337 (protocol), ADR-0338 (safety), ADR-0341 (full
 coverage and policy profiles).
 
+For the server's launch, tool names, refusal words and acceptance checks see
+[mcp-server.md](mcp-server.md); to connect Claude or katana see [clients.md](clients.md). For the owner's view, see
+[docs/user/mix-agent.md](../../user/mix-agent.md).
+
 ## Transport
 
 MCP over stdio: the client launches `sonora-agent-tools`, which speaks
@@ -53,9 +57,20 @@ Sonora can take on a session (command catalogue ids, model operation
 kinds, engine wire requests), each either exposed by an ssp `tool` or
 `excluded` with a reason class (`out_of_scope_midi`,
 `out_of_scope_owner`, `view_only`, `system`, `engine_only`) and a `why`.
-`complete` stays `false` until the coverage test enumerates the catalogue
-against the table; from then a new engine command without a row fails
-the build.
+The coverage test (`agent_tools_coverage_test`) enumerates the
+catalogue, the model's operation kinds and the engine's request types and
+fails on one with no row, on a row for something that is gone, and on a
+catalogue id that is neither destructive nor explicitly harmless.
+`complete` stays `false` while hand-written tools of the later slices are
+missing (the test names them); the last slice sets it `true`.
+
+Every catalogue command without a hand-written tool has a generated one,
+`x-ssp-kind: command`: `target` for a track command, `argument` when the
+command reads one, `reason`, and `x-ssp-effects`, the model operations the
+engine makes when it runs the command. The files are written by
+`gen_ssp_command_tools <this directory>` and the test fails when they
+differ. A generated tool's `destructiveHint` is the policy's
+(`kAgentDestructiveCommands`), taken from the command id.
 
 ## Tools
 
@@ -66,7 +81,7 @@ with a range also carry an `out_of_range` example the policy refuses.
 | Kind | Tools |
 |---|---|
 | Read | `session.read`, `catalog.list`, `meters.read`, `transport.read`, `presets.list`, `presets.get`, `analysis.get` |
-| Write | `bus.add`, `aux.add`, `bus.remove`, `send.add`, `send.set`, `send.remove`, `insert.add`, `insert.move`, `insert.bypass`, `insert.set_params`, `insert.remove`, `strip.set`, `bus.set`, `route.set_output`, `group.set`, `vca.set`, `folder.set`, `strip.rename`, `strip.colour`, `preset.apply` |
+| Write | `bus.add`, `aux.add`, `bus.remove`, `send.add`, `send.set`, `send.remove`, `insert.add`, `insert.move`, `insert.bypass`, `insert.set_params`, `insert.remove`, `insert.replace`, `insert.active`, `insert.key`, `insert.state`, `monitor.set`, `route.set_hardware`, `strip.set`, `bus.set`, `route.set_output`, `group.set`, `vca.set`, `folder.set`, `strip.rename`, `strip.colour`, `preset.apply` |
 | Action | `analyze.run`, `plan.propose`, `measure.render` |
 | Session | `agent.begin`, `agent.diff`, `agent.commit`, `agent.rollback`, `agent.note` |
 | Resources | `ssp://about`, `ssp://session`, `ssp://catalog` |
@@ -113,7 +128,7 @@ says `full`.
 | Transport, record, save, bounce, import | run at once, outside the undo step | refused |
 | Destructive tools | run and audited; in review mode they wait for the operator | refused |
 
-In every profile: the token, the audit, one undo step per job, refuse
+In every profile: the token, the audit, one undo step per commit (a Full job is capped at 256 operations per commit, R-3), refuse
 never clamp, MIDI and forged takes refused, and the recording hold. While
 Sonora records, writes and commits wait, and the only command that runs
 is `transport.stop`, which keeps the take as the operator's Stop does.

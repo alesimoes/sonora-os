@@ -98,6 +98,11 @@ int test_space_inserts() {
     CHECK(model::get<AddInsert>(ins[0]->op).plugin.id == "urn:sonora:native:reverb");
     CHECK(model::get<AddInsert>(ins[1]->op).plugin.id == "urn:sonora:native:delay");
     CHECK(model::get<AddInsert>(ins[2]->op).plugin.id == "urn:sonora:native:reverb");
+    // The kick feeds the drum room: its low cut sits on ADR-0335's 250 Hz floor.
+    float room_low_cut = 0.0f;
+    for (const ParamValue& v : model::get<AddInsert>(ins[2]->op).params)
+        if (v.key == "low_cut") room_low_cut = v.value;
+    CHECK(room_low_cut >= 250.0f);
     CHECK(check_apply_and_undo(b.r, plan, true) == 0);
     return 0;
 }
@@ -152,10 +157,11 @@ int test_all_keeps_needs_and_ids_straight() {
     CHECK(b.ok);
     Plan all;
     CHECK(propose_mix_plan(MixPlanKind::All, b.r.h.current(), b.a, all, b.error));
-    // Five auxes (drums parallel, bass saturation, vocal reverb, vocal delay,
-    // drum room), each with its insert.
+    // Seven auxes (drums parallel, bass saturation, vocal reverb, vocal delay,
+    // drum room, and the ambience planner's drum plate and drum big space for
+    // the snare, ADR-0336), each with its insert.
     const auto ins = inserts_of(all);
-    CHECK(ins.size() == 5);
+    CHECK(ins.size() == 7);
     std::set<Id> used;
     for (std::size_t i = 0; i < all.steps.size(); ++i) {
         for (const std::size_t n : all.steps[i].needs) CHECK(n < i);

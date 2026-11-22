@@ -1,0 +1,9 @@
+{
+  "outputs": [
+    1,
+    2
+  ],
+  "gain_db": -6,
+  "pan_law_db": -3,
+  "reason": "quieter monitors"
+}

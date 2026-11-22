@@ -167,6 +167,31 @@ Rectangle {
                     onPicked: (i) => win.assistant.scope = i
                     onReset: win.assistant.scope = 0
                 }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Style"
+                    opacity: win.assistant.styleEnabled ? 1.0 : 0.4
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                ChoiceDropDown {
+                    key: "assistantStyle"
+                    width: 140; implicitHeight: 24; height: 24
+                    enabled: win.assistant.styleEnabled
+                    opacity: enabled ? 1.0 : 0.4
+                    labels: win.assistant.styles
+                    current: win.assistant.style
+                    popupParent: win
+                    onPicked: (i) => win.assistant.style = i
+                    onReset: win.assistant.style = 0
+                }
+                SButton {
+                    objectName: "assistantFromReference"
+                    text: win.assistant.referenceStyle.length > 0 ? "From reference *" : "From reference..."
+                    implicitWidth: 116; implicitHeight: 24
+                    visible: !!win.assistant.refx && win.assistant.styleEnabled
+                    onClicked: win.assistant.refx.open = !win.assistant.refx.open
+                }
             }
             Text {
                 objectName: "assistantStatus"
@@ -192,6 +217,15 @@ Rectangle {
             id: plan
             width: scroller.width
             spacing: Theme.space2
+
+            Loader {
+                active: !!win.assistant.refx && win.assistant.refx.open && win.assistant.styleEnabled
+                visible: active
+                x: Theme.space2
+                width: plan.width - 2 * Theme.space2
+                height: active && item ? item.implicitHeight : 0
+                sourceComponent: RefxPanel { refx: win.assistant.refx; shell: win.shell; width: plan.width - 2 * Theme.space2 }
+            }
 
             Column {
                 width: parent.width

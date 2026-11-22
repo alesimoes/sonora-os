@@ -175,6 +175,33 @@ inline bool parse_search(const Value& v, RefxSearchSummary& s, std::string& erro
     return true;
 }
 
+// The ADR-0350 amendment: optional, all three keys required when present,
+// and never a key beyond them (a `url` here is refused as unknown before the
+// privacy gate even sees it).
+inline bool parse_source(const Value& v, RefxSource& s, std::string& error) {
+    namespace tj = tonematch_json;
+    std::string kind, codec, policy;
+    if (!tj::keys_ok(v, {"kind", "codec_class", "grade_policy"}, {"kind", "codec_class", "grade_policy"}, kDoc,
+                     error) ||
+        !tj::read_string(v, "kind", kind, kDoc, error) || !tj::read_string(v, "codec_class", codec, kDoc, error) ||
+        !tj::read_string(v, "grade_policy", policy, kDoc, error))
+        return false;
+    if (!parse_refx_source_kind(kind, s.kind) || !parse_refx_codec_class(codec, s.codec_class) ||
+        !parse_refx_grade_policy(policy, s.grade_policy))
+        return bad(error, "unknown source kind '" + kind + "', codec_class '" + codec + "' or grade_policy '" +
+                              policy + "'");
+    if (!refx_source_consistent(s)) return bad(error, "a lossy or online source must use grade_policy lossy_v1");
+    return true;
+}
+
+inline Value source_json(const RefxSource& s) {
+    Value o = Value::object();
+    o.set("kind", Value::string(refx_source_kind_name(s.kind)));
+    o.set("codec_class", Value::string(refx_codec_class_name(s.codec_class)));
+    o.set("grade_policy", Value::string(refx_grade_policy_name(s.grade_policy)));
+    return o;
+}
+
 }  // namespace refx_json_detail
 
 inline json::Value refx_report_json(const RefxReport& r) {
@@ -236,6 +263,7 @@ inline json::Value refx_report_json(const RefxReport& r) {
     Value unreached = Value::array();
     for (const auto& u : r.unreached) unreached.push(Value::string(u));
     root.set("unreached", std::move(unreached));
+    if (r.source) root.set("source", source_json(*r.source));
     return root;
 }
 
@@ -247,7 +275,7 @@ inline bool parse_refx_report(std::string_view text, RefxReport& out, std::strin
     std::string format;
     RefxReport r;
     if (!tj::parse_root(text, root, kDoc, error) ||
-        !tj::keys_ok(root, {"format", "reference", "separation", "stems", "chain", "search", "unreached"},
+        !tj::keys_ok(root, {"format", "reference", "separation", "stems", "chain", "search", "unreached", "source"},
                      {"format", "reference", "separation", "stems", "chain", "search", "unreached"}, kDoc, error) ||
         !tj::read_string(root, "format", format, kDoc, error))
         return false;
@@ -273,6 +301,11 @@ inline bool parse_refx_report(std::string_view text, RefxReport& out, std::strin
     for (const auto& item : unreached->items()) {
         if (!item.is_string() || item.text().empty()) return bad(error, "an unreached entry is not a non-empty string");
         r.unreached.push_back(item.text());
+    }
+    if (const Value* src = root.find("source")) {
+        RefxSource s;
+        if (!parse_source(*src, s, error)) return false;
+        r.source = s;
     }
     out = std::move(r);
     return true;

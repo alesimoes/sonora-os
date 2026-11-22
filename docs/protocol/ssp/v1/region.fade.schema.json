@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/region.fade.schema.json",
+  "title": "region.fade",
+  "description": "Set a region's fade in or fade out.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetFade"
+  ],
+  "type": "object",
+  "properties": {
+    "playlist": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Playlist id as the session read issues it (pl:12)."
+    },
+    "region": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Region id as the session read issues it (rgn:40)."
+    },
+    "end": {
+      "type": "string",
+      "enum": [
+        "in",
+        "out"
+      ]
+    },
+    "length": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fade length in frames; 0 removes the fade."
+    },
+    "shape": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "equal_power",
+        "s_curve"
+      ],
+      "description": "linear when omitted."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "playlist",
+    "region",
+    "end",
+    "length",
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -16,8 +16,10 @@ namespace sonora::api::testing {
 bool FakeEngine::mix_assist_command(const CommandRequest& r, std::string& text) {
     if (r.command == kCommandProposeMixPlan) {
         MixPlanScope scope{};
-        if (!decode_mix_plan_scope(r.argument, scope, text)) return false;
+        std::string style;   // ADR-0336: accepted, the fake plans the same
+        if (!decode_mix_plan_request(r.argument, scope, style, text)) return false;
         mix_plan_scopes_.push_back(scope);
+        mix_plan_styles_.push_back(style);
         if (!mix_planned_) {
             text = "session is empty";
             return false;

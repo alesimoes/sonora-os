@@ -36,6 +36,11 @@ struct AuxBuilder {
 
     void add(const std::string& bus_name, const std::vector<const model::TrackEdit*>& members,
              float send_db, const std::string& why, ProcessorSetting proc);
+    // The same, with one send level per member (`levels_db` parallel to
+    // `members`): per-piece sends of the ambience and parallel planners.
+    void add_levels(const std::string& bus_name, const std::vector<const model::TrackEdit*>& members,
+                    const std::vector<float>& levels_db, const std::string& why,
+                    ProcessorSetting proc);
 };
 
 }  // namespace sonora::planner_detail

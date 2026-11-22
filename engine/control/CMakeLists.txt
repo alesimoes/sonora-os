@@ -12,6 +12,7 @@ add_library(sonora_control STATIC
   src/engine_control_server_standing.cpp
   src/engine_control_server_tonematch.cpp
   src/engine_control_server_greet.cpp
+  src/engine_control_server_bounce_inserts.cpp
   src/engine_control_strip_inserts.cpp
   src/bus_state_table.cpp
   src/engine_control_in_process.cpp
@@ -67,6 +68,7 @@ add_library(sonora_control STATIC
   src/preset_store.cpp
   src/consolidate.cpp
   src/bounce.cpp
+  src/bounce_offline_loop.cpp
   src/bounce_range.cpp
   src/bounce_realtime.cpp
   src/bounce_dropouts.cpp
@@ -74,6 +76,11 @@ add_library(sonora_control STATIC
   src/bounce_lossy.cpp
   src/bounce_job.cpp
   src/bounce_source.cpp
+  src/bounce_offline_inserts.cpp
+  src/bounce_render.cpp
+  src/render_chain_runner.cpp
+  src/render_hosting.cpp
+  src/render_host_process.cpp
   src/stems.cpp
   src/stems_job.cpp
   src/stems_commands.cpp
@@ -92,10 +99,23 @@ add_library(sonora_control STATIC
   src/mix_planner_space.cpp
   src/mix_planner_inserts.cpp
   src/mix_space.cpp
+  src/mix_space_plan.cpp
+  src/mix_space_styles.cpp
+  src/ref_style.cpp
   src/mix_analysis_runner.cpp
   src/mix_assist_plan.cpp
   src/mix_assist_service.cpp
   src/mix_assist_commands.cpp
+  src/agent_session.cpp
+  src/agent_session_stage.cpp
+  src/agent_session_hold.cpp
+  src/agent_param_limits.cpp
+  src/agent_session_measure.cpp
+  src/agent_measure.cpp
+  src/agent_files.cpp
+  src/agent_commands.cpp
+  src/agent_session_state.cpp
+  src/agent_import.cpp
   src/feature_extract.cpp
   src/space_measure.cpp
   src/server_client.cpp
@@ -111,7 +131,7 @@ target_include_directories(sonora_control PUBLIC include)
 # reached only through engine/core's PluginChainRunner. common/json reads
 # the probes' answers. common/session_files is what the saver thread writes
 # a session folder with (ADR-0015 update of 2026-10-25).
-target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform
+target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform sonora_audiofile
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
   sonora_editor_service_hosted sonora_sync sonora_clock_domain
   PRIVATE sonora_json)
@@ -265,6 +285,13 @@ if(UNIX)
   target_include_directories(test_bounce_range PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   add_test(NAME bounce_range COMMAND test_bounce_range)
   set_tests_properties(bounce_range PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # Offline bounce with plug-in inserts (ADR-0305) against in-process render
+  # hosts on a fake clock: PDC alignment, a slow plug-in, determinism, and
+  # the aborts (hang, crash, latency change) that name the plug-in.
+  add_executable(test_bounce_offline_inserts tests/test_bounce_offline_inserts.cpp)
+  target_link_libraries(test_bounce_offline_inserts PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_offline_inserts COMMAND test_bounce_offline_inserts)
 
   # Opus and Ogg bounces (ADR-0182): an Ogg stream from the render, or, in a
   # build without the codec, a refusal that names it and writes nothing.
@@ -635,6 +662,11 @@ add_executable(test_mix_space_contract tests/test_mix_space_contract.cpp)
 target_include_directories(test_mix_space_contract PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_mix_space_contract PRIVATE sonora_control)
 add_test(NAME mix_space_contract COMMAND test_mix_space_contract)
+# The ambience planner (plan ai.mix_space PR C): returns by sub-role, styles, limits.
+add_executable(test_mix_space_plan tests/test_mix_space_plan.cpp)
+target_include_directories(test_mix_space_plan PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_mix_space_plan PRIVATE sonora_control)
+add_test(NAME mix_space_plan COMMAND test_mix_space_plan)
 # The Mix Assistant's engine half (ADR-0307): the service on a History, the
 # bundle against the assistant's golden file, the commands through the server.
 add_executable(test_mix_assist_service tests/test_mix_assist_service.cpp)
@@ -691,3 +723,38 @@ add_test(NAME device_set_host COMMAND test_device_set_host)
 add_executable(test_device_set_runtime tests/test_device_set_runtime.cpp)
 target_link_libraries(test_device_set_runtime PRIVATE sonora_control sonora_backend_fake_devices)
 add_test(NAME device_set_runtime COMMAND test_device_set_runtime)
+
+# The mix agent's engine session (ADR-0337, ADR-0338, ADR-0341): the
+# operator-only gate, the profile grant, one undo per job, the recording
+# hold; the agent's trash and take-source guard.
+add_executable(test_agent_session tests/test_agent_session.cpp)
+target_link_libraries(test_agent_session PRIVATE sonora_control)
+add_test(NAME agent_session COMMAND test_agent_session)
+add_executable(test_agent_session_state tests/test_agent_session_state.cpp)
+target_link_libraries(test_agent_session_state PRIVATE sonora_control)
+target_include_directories(test_agent_session_state PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME agent_session_state COMMAND test_agent_session_state)
+add_executable(test_agent_files tests/test_agent_files.cpp)
+target_link_libraries(test_agent_files PRIVATE sonora_control)
+add_test(NAME agent_files COMMAND test_agent_files)
+# The held destructive command and the measure render on the session
+# (ADR-0341 amended, E2), the measure render itself, and the held command
+# through the whole server.
+add_executable(test_agent_hold tests/test_agent_hold.cpp)
+target_link_libraries(test_agent_hold PRIVATE sonora_control)
+add_test(NAME agent_hold COMMAND test_agent_hold)
+add_executable(test_agent_params tests/test_agent_params.cpp)
+target_link_libraries(test_agent_params PRIVATE sonora_control)
+add_test(NAME agent_params COMMAND test_agent_params)
+# Renders offline on a worker as an offline bounce does: serial, as bounce.
+add_executable(test_agent_measure tests/test_agent_measure.cpp)
+target_link_libraries(test_agent_measure PRIVATE sonora_control Threads::Threads)
+add_test(NAME agent_measure COMMAND test_agent_measure)
+set_tests_properties(agent_measure PROPERTIES RUN_SERIAL TRUE LABELS timing)
+add_executable(test_agent_server tests/test_agent_server.cpp)
+target_link_libraries(test_agent_server PRIVATE sonora_control Threads::Threads)
+add_test(NAME agent_server COMMAND test_agent_server)
+# T3f: the agent's import converts into a free name and applies one edit.
+add_executable(test_agent_import tests/test_agent_import.cpp)
+target_link_libraries(test_agent_import PRIVATE sonora_control)
+add_test(NAME agent_import COMMAND test_agent_import)

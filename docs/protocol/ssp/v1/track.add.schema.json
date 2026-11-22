@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/track.add.schema.json",
+  "title": "track.add",
+  "description": "Add audio tracks, mono or stereo, each with its own capture input; the session has no track limit. The next free input is taken unless input is given. Full profile only.",
+  "x-ssp-kind": "action",
+  "x-ssp-effects": [
+    "AddTrack"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "How many tracks; call again for more."
+    },
+    "channels": {
+      "type": "string",
+      "enum": [
+        "mono",
+        "stereo"
+      ],
+      "description": "Mono by default."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "One track: its name. Several: a prefix, numbered after the tracks the session has."
+    },
+    "input": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1024,
+      "description": "First capture input (1-based, as the operator sees In 3); a stereo track takes a pair. Omitted: the next free ones."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

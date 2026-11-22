@@ -41,6 +41,16 @@ class MixAssistantModel : public QObject {
     Q_PROPERTY(QString intent READ intent WRITE setIntent NOTIFY changed)
     Q_PROPERTY(int scope READ scope WRITE setScope NOTIFY changed)
     Q_PROPERTY(QStringList scopes READ scopes CONSTANT)
+    // ADR-0336: the space style, only for the scopes that plan a space (All,
+    // Space). Index 0 is Auto (the reference or the role default).
+    Q_PROPERTY(int style READ style WRITE setStyle NOTIFY changed)
+    Q_PROPERTY(QStringList styles READ styles CONSTANT)
+    Q_PROPERTY(bool styleEnabled READ styleEnabled NOTIFY changed)
+    // The style an owner's reference analysis registered ("refx:<tag>"), sent
+    // instead of the drop-down's choice until one is picked again; "" when none.
+    Q_PROPERTY(QString referenceStyle READ referenceStyle NOTIFY changed)
+    // The "From reference..." panel (RefxPanelModel); null where not built.
+    Q_PROPERTY(QObject* refx READ refx CONSTANT)
     Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     // "": plain, "secondary", "caution" or "alarm".
@@ -100,6 +110,20 @@ public:
     int scope() const { return scope_; }
     void setScope(int index);
     static QStringList scopes();
+    int style() const { return style_; }
+    void setStyle(int index);
+    static QStringList styles();
+    bool styleEnabled() const;
+    QString referenceStyle() const { return QString::fromStdString(ref_style_); }
+    QObject* refx() const { return refx_; }
+    void setRefx(QObject* panel) { refx_ = panel; }
+    // Plans with the registered style `refx:<tag>`: sets the scope to Space
+    // when it would not plan a space, and asks for the plan the ordinary way
+    // (visible diff, one Apply, one undo). False, with `said`, when no plan
+    // was asked for; the style stays chosen so Suggest can be pressed.
+    bool use_reference_style(const std::string& tag, std::string& said);
+    // A new session: the engine forgot its registered styles.
+    void forget_reference_style();
     QString state() const;
     QString status() const;
     QString statusKind() const;
@@ -149,6 +173,9 @@ private:
     bool open_ = false;
     QString intent_;
     int scope_ = 0;
+    int style_ = 0;
+    std::string ref_style_;
+    QObject* refx_ = nullptr;
     std::vector<Step> steps_;
     std::string held_;           // an apply's result, until the next Suggest
     const char* held_kind_ = "";

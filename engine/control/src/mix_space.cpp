@@ -121,12 +121,12 @@ SubRole sub_role_of(const std::string& track_name) {
     if (has(w, {"tom", "toms", "floor"})) return SubRole::Tom;
     if (has(w, {"oh", "overhead", "overheads", "cymbals"})) return SubRole::Overhead;
     if (has(w, {"room", "rooms", "amb", "ambience"})) return SubRole::Room;
+    // Guitar words first: "Gtr Dbl" is a doubled guitar, not a backing vocal.
+    const bool guitar = has(w, {"gtr", "guitar", "gt"});
+    if (guitar && has(w, {"lead", "solo", "ld"})) return SubRole::LeadGuitar;
+    if (guitar || has(w, {"rhythm", "rhy", "rtm"})) return SubRole::RhythmGuitar;
     if (has(w, {"bv", "bvs", "backing", "backs", "harmony", "harm", "choir", "double", "dbl"}))
         return SubRole::BackingVocal;
-    if (has(w, {"lead", "solo", "ld"}) && has(w, {"gtr", "guitar", "gt"}))
-        return SubRole::LeadGuitar;
-    if (has(w, {"rhythm", "rhy", "rtm"}) || has(w, {"gtr", "guitar", "gt"}))
-        return SubRole::RhythmGuitar;
     if (has(w, {"vox", "vocal", "vocals", "voice", "lead"})) return SubRole::LeadVocal;
     return SubRole::None;
 }
@@ -155,6 +155,7 @@ const char* space_rule_name(SpaceRule rule) {
     case SpaceRule::UnknownStyle: return "unknown_style";
     case SpaceRule::KindMismatch: return "kind_mismatch";
     case SpaceRule::NonFinite: return "non_finite";
+    case SpaceRule::NoTrack: return "no_track";
     }
     return "unknown";
 }
@@ -169,6 +170,12 @@ std::vector<SpaceViolation> validate_space(const SpaceProposal& proposal,
     for (const auto& r : proposal.returns) {
         check_return(r, limits, styles, out);
         for (const auto& s : r.sends) {
+            // Id 0 is no track: merging such sends would sum strangers.
+            if (s.track == 0) {
+                out.push_back({SpaceRule::NoTrack, r.bus_name, s.track_name,
+                               r.bus_name + ": " + s.track_name + " send names no track"});
+                continue;
+            }
             if (!std::isfinite(s.level_db)) continue;
             auto it = power.find(s.track);
             if (it == power.end()) {

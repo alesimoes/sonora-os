@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/marker.move.schema.json",
+  "title": "marker.move",
+  "description": "Move a marker (the start of a range marker) to a frame.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "MoveMarker"
+  ],
+  "type": "object",
+  "properties": {
+    "marker": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A marker id the engine issued (mrk:5)."
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "The new frame."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "marker",
+    "position",
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/insert.get.schema.json",
+  "title": "insert.get",
+  "description": "One insert with every parameter value, by the id mixer.read gave (ins:12/2: the strip's number and the slot; ins:master/0 on the master).",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "insert": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An insert id from mixer.read (ins:12/2)."
+    }
+  },
+  "required": [
+    "insert"
+  ],
+  "additionalProperties": false
+}

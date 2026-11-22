@@ -98,7 +98,8 @@ int usage() {
                "       sonora-analyze tonematch-drum <ref.wav> --class kick|snare --region S:E --track owner.wav "
                "--session DIR ...\n"
                "       sonora-analyze separate <wav> --out-dir DIR [--method auto|model|hpss] [--model NAME] ...\n"
-               "       sonora-analyze models --licences [--distributable] ...\n",
+               "       sonora-analyze models --licences [--distributable] ...\n"
+               "       sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b] [--dry ROLE=FILE] ...\n",
                stderr);
     return 2;
 }
@@ -251,6 +252,7 @@ const Command kCommands[] = {
     {"tonematch-drum", sonora::analyze::app::run_tonematch_drum_command},
     {"separate", sonora::analyze::app::run_separate_command},
     {"models", sonora::analyze::app::run_models_command},
+    {"reference-fx", sonora::analyze::app::run_reference_fx_command},
 };
 
 }  // namespace
