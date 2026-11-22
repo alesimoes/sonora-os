@@ -92,14 +92,14 @@ struct Rig {
     QTemporaryDir dir;
     QQuickView view;
 
-    static api::testing::FakeEngine::Config config(bool source, bool inserts) {
+    static api::testing::FakeEngine::Config config(bool source, bool with_inserts) {
         api::testing::FakeEngine::Config c;
         c.tracks = kTracks;
         if (!source) c.capabilities = {api::kCapabilityBounce, api::kCapabilityStems};
-        if (inserts) c.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
+        if (with_inserts) c.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
         return c;
     }
-    explicit Rig(bool source = true, bool inserts = false) : fake(config(source, inserts)) {
+    explicit Rig(bool source = true, bool with_inserts = false) : fake(config(source, with_inserts)) {
         session.setSessionsDir(dir.path());
         engine.setModelSink([this](const std::vector<api::ModelUpdate>& u,
                                    const std::vector<api::CommandReply>& r) {
