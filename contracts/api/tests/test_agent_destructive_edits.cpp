@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// ADR-0347, the amendment to ADR-0341 for the mix agent's MCP slices:
+// ADR-0348, the amendment to ADR-0341 for the mix agent's MCP slices:
 // agent.command's `target` (T3a, per-track arm), the region edits that can
 // cover their neighbours held for the operator in every mode (T3b), and
 // session.import as a mapped, destructive command (T3f). The wire, the

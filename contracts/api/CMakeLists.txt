@@ -216,8 +216,8 @@ add_executable(test_api_agent_policy_profile tests/test_agent_policy_profile.cpp
 target_link_libraries(test_api_agent_policy_profile PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_agent_policy_profile COMMAND test_api_agent_policy_profile)
 
-# ADR-0347: agent.command's target, the held region edits and the held
-# import (protocol 114).
+# ADR-0348: agent.command's target, the held region edits and the held
+# import (protocol 115).
 add_executable(test_api_agent_destructive_edits tests/test_agent_destructive_edits.cpp)
 target_link_libraries(test_api_agent_destructive_edits PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_agent_destructive_edits COMMAND test_api_agent_destructive_edits)

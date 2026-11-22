@@ -159,7 +159,7 @@ struct Rig {
     }
     bool commit() { return ok(call("agent.commit", R"({"summary":"edit"})")); }
     // A job that placed, moved or trimmed a region waits for the operator
-    // in Auto too (ADR-0347): the commit is answered, the live document
+    // in Auto too (ADR-0348): the commit is answered, the live document
     // changes only on agent.approve.
     bool commit_held_then_approved() {
         const std::size_t depth = doc.live.undo_depth();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // agent.command's argument and reply text (ADR-0341, protocol 111; the
-// optional `target` line, ADR-0347, protocol 114).
+// optional `target` line, ADR-0348, protocol 115).
 #include <cstdint>
 #include <utility>
 #include <vector>

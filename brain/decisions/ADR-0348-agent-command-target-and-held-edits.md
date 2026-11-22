@@ -1,4 +1,4 @@
-# ADR-0347: agent.command target, held region edits and a held import
+# ADR-0348: agent.command target, held region edits and a held import
 
 - Status: Accepted (contract). The engine's AgentSession follows in the
   amendment's engine slice; the fake (`FakeAgentSession`) is the reference.
@@ -6,7 +6,7 @@
 - Plan: `planning/plans/ai.agent_protocol.md` §14 (slices T3a, T3b, T3f)
 - Amends: ADR-0341 (an amendment asked of its owner by the MCP slices;
   ADR-0341 carries the pointer)
-- Protocol: 114 (112 and 113 are reserved for ADR-0343 and ADR-0345)
+- Protocol: 115 (112-114 are reserved for ADR-0343, ADR-0345 and ADR-0347)
 
 ## Summary
 
@@ -52,7 +52,7 @@ Three amendments the integration PR (#1208) found missing from ADR-0341:
 ## Wire
 
 `target` is a new key in `agent.command`'s text. A 111 decoder refuses an
-unknown key, and a 111 peer is refused at Hello, so 114 is needed.
+unknown key, and a 111 peer is refused at Hello, so 115 is needed.
 The lists change the engine's answers, not a layout.
 
 ## Unverified

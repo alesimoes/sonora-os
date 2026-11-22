@@ -390,9 +390,9 @@ namespace sonora::api {
 //   refuses by range. A peer of 110 is refused at Hello, so it is never
 //   sent agent.command or profile full. No message layout, state layout,
 //   session or window format change.
-// 112 and 113 are reserved by the coordinator for ADR-0343 (#1204) and
-//   ADR-0345 (#1206).
-// 114 (ADR-0347, amends ADR-0341; reserved by the coordinator):
+// 112, 113 and 114 are reserved for ADR-0343 (#1204), ADR-0345 (#1206)
+//   and ADR-0347 (#1214).
+// 115 (ADR-0348, amends ADR-0341; next free, for the coordinator to confirm):
 //   AgentCommand's optional `target` line (a track index for a
 //   CommandTarget::Track id; absent means none), which a 111 decoder
 //   refuses as an unknown key. kAgentDestructiveOps (PlaceRegion,
@@ -400,7 +400,7 @@ namespace sonora::api {
 //   the operator in every mode) and session.import_audio destructive and
 //   mapped from the ssp tool session.import change the engine's answers,
 //   not a layout. No message, state, session or window format change.
-constexpr uint32_t kProtocolVersion = 114;
+constexpr uint32_t kProtocolVersion = 115;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

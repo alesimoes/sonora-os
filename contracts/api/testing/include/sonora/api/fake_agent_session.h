@@ -97,7 +97,7 @@ private:
     bool measured_ = false;
     bool awaiting_review_ = false;
     // The job staged a kAgentDestructiveOps member: its commit waits for
-    // the operator in Auto too (ADR-0347).
+    // the operator in Auto too (ADR-0348).
     bool destructive_staged_ = false;
     // A destructive agent.command held for the operator (one at a time).
     bool command_held_ = false;

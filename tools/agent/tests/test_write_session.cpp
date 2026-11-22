@@ -207,7 +207,7 @@ int test_unclassified_commands_stay_closed() {
     return 0;
 }
 
-// ADR-0347: session.import is mapped and destructive, so the import waits
+// ADR-0348: session.import is mapped and destructive, so the import waits
 // for the operator in every mode and never runs on the agent's word.
 int test_import_is_held_for_the_operator() {
     CHECK(api::agent_command_mapped("session.import", "session.import_audio"));

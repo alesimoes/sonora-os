@@ -143,7 +143,7 @@ command cannot default to unreviewed in Review mode. Review reads `sample.*`
 as harmless because it never overwrites a file (section 5's wording "rewrite
 audio" is met by the new file); the owner may overrule by appending them.
 
-## Amendment, ADR-0347 (T3a, T3b, T3f; protocol 114)
+## Amendment, ADR-0348 (T3a, T3b, T3f; protocol 115)
 
 Asked by the MCP slices of the owner of this contract: `AgentCommand`
 gains an optional `target` (a track index for a `CommandTarget::Track`
@@ -154,4 +154,4 @@ section 5 holds a destructive command, because each can cover a recorded
 region next to it; and `session.import_audio` leaves the harmless table
 for `kAgentDestructiveCommands` (it reaches the operator's disk outside
 the undo step), with `session.import` mapped to it. Details and reasons in
-ADR-0347.
+ADR-0348.

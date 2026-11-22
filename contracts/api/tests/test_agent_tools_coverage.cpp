@@ -335,7 +335,7 @@ void check_classification() {
     for (const char* h : {"clip.gain_render", "edit.consolidate", "session.consolidate"}) {
         CHECK(tools::is_harmless(h));   // a new file, the old one stays in the pool
     }
-    // ADR-0347: an import reaches the operator's disk; it waits for approve.
+    // ADR-0348: an import reaches the operator's disk; it waits for approve.
     CHECK(agent_command_destructive("session.import_audio") &&
           !tools::is_harmless("session.import_audio"));
 }

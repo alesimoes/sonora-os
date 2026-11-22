@@ -107,7 +107,7 @@ inline constexpr const char* kAgentStopCommand = "transport.stop";
 // edit.strip_silence removes region stretches as edit.clear does, so it is
 // here; clip.gain_render, edit.consolidate, session.consolidate and the
 // sample.* edits write a new file and keep the old one in the pool, so they
-// are not (2026-11-21, C2 re-review). session.import_audio is (ADR-0347):
+// are not (2026-11-21, C2 re-review). session.import_audio is (ADR-0348):
 // it reads any absolute path on the machine and writes a converted copy
 // into the session folder, an act on the operator's disk the operator
 // approves, not a session edit an undo takes back.
@@ -119,7 +119,7 @@ inline constexpr const char* kAgentDestructiveCommands[] = {
 };
 
 // Model operations that can overwrite the material next to them: a region
-// placed, moved or trimmed over another covers it on the playlist (ADR-0347,
+// placed, moved or trimmed over another covers it on the playlist (ADR-0348,
 // slice T3b). Full admits them (kAgentForbiddenOps keeps Careful out); a job
 // that staged one commits only after the operator's agent.approve, in every
 // mode, as a destructive command is held (ADR-0341 §5). Append-only.
@@ -137,7 +137,7 @@ inline constexpr AgentCommandTool kAgentCommandTools[] = {
     {"session.save", "app.save"},
     {"session.save_as", "app.save_as"},
     {"bounce.mix", "mix.bounce"},
-    {"session.import", "session.import_audio"},   // ADR-0347
+    {"session.import", "session.import_audio"},   // ADR-0348
 };
 
 enum class AgentLimit : uint32_t {
@@ -220,7 +220,7 @@ bool agent_command_destructive(const std::string& command);
 // True when `op` (model::operation_name) is in kAgentDestructiveOps: a
 // job that staged one is held for review at commit whatever its mode.
 bool agent_op_destructive(const std::string& op);
-// Whether `target` fits `command`'s CommandTarget (ADR-0347): a Track id
+// Whether `target` fits `command`'s CommandTarget (ADR-0348): a Track id
 // needs a track index (>= 0), any other id takes none (-1). An id the
 // catalogue does not know is refused. False, `why` starting with
 // kAgentPolicy, otherwise. Whether the index names a track is the
