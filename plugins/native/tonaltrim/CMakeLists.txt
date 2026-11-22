@@ -58,3 +58,10 @@ add_test(NAME native_tonaltrim_target COMMAND test_native_tonaltrim_target)
 add_executable(test_native_tonaltrim_wire tests/test_wire.cpp)
 target_link_libraries(test_native_tonaltrim_wire PRIVATE sonora_native_tonaltrim)
 add_test(NAME native_tonaltrim_wire COMMAND test_native_tonaltrim_wire)
+
+# The telemetry and the trim layout the editor reads (ADR-0345, F2): the
+# frame against the core, what process() publishes, no allocation, and the
+# generated descriptor's ids.
+add_executable(test_native_tonaltrim_ui tests/test_ui.cpp)
+target_link_libraries(test_native_tonaltrim_ui PRIVATE sonora_native_tonaltrim sonora_json)
+add_test(NAME native_tonaltrim_ui COMMAND test_native_tonaltrim_ui)

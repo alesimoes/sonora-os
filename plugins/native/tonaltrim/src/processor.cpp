@@ -6,6 +6,8 @@
 #include "level_match.h"
 #include "sonora/native/processor_base.h"
 #include "sonora/native/tonaltrim.h"
+#include "sonora/native/tonaltrim_telemetry.h"
+#include "sonora/native/ui_hints.h"
 #include "sonora/dsp/smoothing.h"
 #include "sonora/tonaltrim/core.h"
 #include "sonora/tonaltrim/target.h"
@@ -55,9 +57,44 @@ static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and en
 
 const Descriptor kDesc = {"org.sonora.tonaltrim", "Sonora Tonal Trim", "EQ", 1, kParams, kParamCount, 1, 2, false};
 
+namespace ui = tonaltrim_ui;
+
+// The faceplate's sections follow the controls' roles; the ids are the
+// processor's (ADR-0345 section 4).
+const ParamHint kHints[] = {
+    {"depth", "trim", Widget::Knob, nullptr},   {"range", "trim", Widget::Knob, nullptr},
+    {"speed", "trim", Widget::Knob, nullptr},   {"tonal", "trim", Widget::Knob, nullptr},
+    {"low", "limits", Widget::Knob, nullptr},   {"high", "limits", Widget::Knob, nullptr},
+    {"stereo", "limits", Widget::Choice, nullptr}, {"match", "ab", Widget::Switch, nullptr},
+    {"target", "target", Widget::Choice, nullptr},
+};
+
+// In the order of tonaltrim_ui::kMeter*: the in/out peaks are published by
+// the base (publish_levels), the rest by on_publish().
+const MeterDecl kMeters[ui::kMeterCount] = {
+    kInputMeter,
+    kOutputMeter,
+    {"sat", "Saturation", "%", MeterKind::Other, 0.0f, 100.0f},
+    {"trim_rms", "Trim RMS", "dB", MeterKind::Other, 0.0f, 3.0f},
+    {"ab_comp", "A/B compensation", "dB", MeterKind::Other, -4.0f, 4.0f},
+};
+
+// x is the 24 band centres, 30 Hz to 16 kHz, ERB spaced (drawn on a log axis).
+const CurveDecl kCurves[ui::kCurveCount] = {
+    {"applied", "Applied trim", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -3.0f, 3.0f},
+    {"excess", "Excess", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -12.0f, 12.0f},
+};
+
+const TrimLayoutDecl kTrimLayout = {"depth", "range", "low", "high", nullptr, "applied", "excess",
+                                    "sat",   "trim_rms", ui::kPoints, "target"};
+
+const UiHints kUi = {kHints, sizeof(kHints) / sizeof(kHints[0]), kMeters, ui::kMeterCount,
+                     kCurves, ui::kCurveCount, nullptr, &kTrimLayout};
+
 class TonalTrim final : public ProcessorBase, public FileSlots {
 public:
     TonalTrim() : ProcessorBase(kDesc) {
+        publish_levels(ui::kMeterIn, ui::kMeterOut);
         // Control thread, once: the factory tilts are parsed here so render()
         // only ever copies finished arrays.
         tonaltrim::TargetShape s;
@@ -65,6 +102,7 @@ public:
         if (tonaltrim::factory_target("open", s)) open_ = s.db;
     }
 
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
     FileSlots* files() noexcept override { return this; }
     const FileSlots* files() const noexcept override { return this; }
     std::uint32_t slot_count() const noexcept override { return 1; }
@@ -95,6 +133,17 @@ protected:
     void on_reset() noexcept override {
         core_.reset();
         match_.reset();
+    }
+
+    // Once per process() call, after render(): fixed arrays, no allocation.
+    // Curves are published even when unchanged: 24 relaxed stores each.
+    void on_publish(Telemetry& t) noexcept override {
+        ui::make_frame(core_, smoother(kRange).current(), frame_);
+        t.curve(ui::kCurveApplied, frame_.applied.data(), ui::kPoints);
+        t.curve(ui::kCurveExcess, frame_.excess.data(), ui::kPoints);
+        t.meter(ui::kMeterSat, frame_.sat_percent);
+        t.meter(ui::kMeterTrimRms, frame_.trim_rms_db);
+        t.meter(ui::kMeterAbComp, ui::ab_comp_db(match_.gain(), match_mix_));
     }
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
@@ -183,6 +232,7 @@ private:
     }
 
     tonaltrim::TonalTrimCore core_;
+    ui::Frame frame_;
     LevelMatch match_;
     double match_mix_ = 0.0;
 
