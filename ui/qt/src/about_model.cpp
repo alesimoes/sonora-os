@@ -133,7 +133,9 @@ void AboutModel::onReply(const CommandOutcome& r) {
 
 AboutHost::AboutHost(QQuickItem* root, ShellModel& shell) : shell_(shell) {
     AboutModel::Link link;
-    link.connected = [&shell] { return !shell.engineAdapter().info().implemented_commands.empty(); };
+    // The link state the shell keeps from the adapter, not the command list:
+    // an engine with no implemented commands (a fake) is still attached.
+    link.connected = [&shell] { return shell.engineAlive(); };
     link.capabilities = [&shell] { return shell.engineAdapter().info().capabilities; };
     link.send_about = [&shell] { return shell.engineAdapter().send(api::kCommandAboutGet, CommandContext{}); };
     model_ = std::make_unique<AboutModel>(std::move(link));

@@ -523,7 +523,6 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
                                std::string(kCapabilityAbout)) != cfg_.capabilities.end();
     files_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                std::string(kCapabilityPluginFiles)) != cfg_.capabilities.end();
-    if (about_enabled_) hello_.implemented_commands.push_back(kCommandAboutGet);
     mix_ab_enabled_ = mix_assist_enabled_ &&
                       std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                 std::string(kCapabilityMixAbMatch)) != cfg_.capabilities.end();
