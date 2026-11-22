@@ -33,6 +33,7 @@
 #include "policy/session_policy.h"
 #include "ssp/about_provider.h"
 #include "ssp/read_provider.h"
+#include "ssp/refx_provider.h"
 #include "ssp/schema_catalog.h"
 #include "ssp/session_provider.h"
 #include "ssp/write_transport.h"
@@ -144,8 +145,11 @@ int main(int argc, char** argv) {
     ssp::WriteAutoProvider auto_tools(catalog, session);
     ssp::SessionWriteProvider write_session_tools(catalog, session);
     ssp::WriteTrackProvider track_tools(catalog, session);
+    ssp::UnavailableRefxAnalyzer refx_analyzer;
+    ssp::SessionSpaceProposer space_proposer(session);
+    ssp::RefxProvider refx_tools(catalog, refx_analyzer, space_proposer);
     ssp::Registry registry({&about, &session_tools, &command_tools, &read_tools, &transport_tools,
-                            &edit_tools, &auto_tools, &write_session_tools, &track_tools},
+                            &edit_tools, &auto_tools, &write_session_tools, &track_tools, &refx_tools},
                            gate);
     if (!registry.valid(why)) {
         std::cerr << "sonora-agent-tools: " << why << '\n';

@@ -61,7 +61,9 @@ ToolResult SessionProvider::call(const std::string& tool, const json::Value& arg
 std::vector<ToolSpec> CommandProvider::tools() const {
     std::vector<ToolSpec> out;
     for (ToolSpec& s : catalog_.commands())
-        if (s.kind != "transport") out.push_back(std::move(s));
+        // plan.propose takes typed fields (family, scope, from_refx), not an
+        // "argument" text: RefxProvider serves it.
+        if (s.kind != "transport" && s.name != "plan.propose") out.push_back(std::move(s));
     return out;
 }
 
@@ -69,7 +71,8 @@ ToolResult CommandProvider::call(const std::string& tool, const json::Value& arg
                                  const CallContext&) {
     const ToolSpec* spec = catalog_.find(tool);
     // A typed transport tool never runs here with its fields dropped.
-    if (!spec || spec->command.empty() || spec->kind == "transport") return unknown(tool);
+    if (!spec || spec->command.empty() || spec->kind == "transport" || tool == "plan.propose")
+        return unknown(tool);
     return session_.command(tool, spec->command, text_arg(args, "argument"),
                             text_arg(args, "reason"));
 }
