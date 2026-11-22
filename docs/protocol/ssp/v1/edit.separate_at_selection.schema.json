@@ -5,9 +5,6 @@
   "description": "Separate the region at the selection.",
   "x-ssp-kind": "command",
   "x-ssp-command": "edit.separate_at_selection",
-  "x-ssp-effects": [
-    "SplitRegion"
-  ],
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,

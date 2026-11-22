@@ -5,9 +5,6 @@
   "description": "Nudge forward by the nudge value.",
   "x-ssp-kind": "command",
   "x-ssp-command": "nudge.forward",
-  "x-ssp-effects": [
-    "MoveRegion"
-  ],
   "annotations": {
     "readOnlyHint": false,
     "destructiveHint": false,

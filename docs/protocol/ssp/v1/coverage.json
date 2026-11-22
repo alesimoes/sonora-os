@@ -118,7 +118,7 @@
     {
       "id": "MoveRegion",
       "source": "op",
-      "tool": "nudge.forward"
+      "tool": "region.move"
     },
     {
       "id": "PlaceMidiRegion",
@@ -129,7 +129,7 @@
     {
       "id": "PlaceRegion",
       "source": "op",
-      "tool": "edit.paste"
+      "tool": "region.place"
     },
     {
       "id": "RecordLoopTake",
@@ -147,6 +147,11 @@
       "id": "RemoveBus",
       "source": "op",
       "tool": "bus.remove"
+    },
+    {
+      "id": "RemoveCrossfade",
+      "source": "op",
+      "tool": "crossfade.remove"
     },
     {
       "id": "RemoveFolder",
@@ -214,9 +219,14 @@
       "tool": "clip.group"
     },
     {
+      "id": "SetCrossfade",
+      "source": "op",
+      "tool": "crossfade.set"
+    },
+    {
       "id": "SetFade",
       "source": "op",
-      "tool": "edit.fades"
+      "tool": "region.fade"
     },
     {
       "id": "SetFolder",
@@ -267,7 +277,7 @@
     {
       "id": "SetRegionGain",
       "source": "op",
-      "tool": "clip.gain"
+      "tool": "region.gain"
     },
     {
       "id": "SetRegionName",
@@ -307,17 +317,17 @@
     {
       "id": "ShiftRegions",
       "source": "op",
-      "tool": "edit.insert_time"
+      "tool": "region.shift"
     },
     {
       "id": "SplitRegion",
       "source": "op",
-      "tool": "edit.separate_at_selection"
+      "tool": "region.split"
     },
     {
       "id": "TrimRegion",
       "source": "op",
-      "tool": "edit.trim_start_to_insertion"
+      "tool": "region.trim"
     },
     {
       "id": "aaf.export",

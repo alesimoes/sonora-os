@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/region.gain.schema.json",
+  "title": "region.gain",
+  "description": "Set a clip's gain and replace its gain line (an omitted line makes the clip flat).",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetRegionGain"
+  ],
+  "type": "object",
+  "properties": {
+    "playlist": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Playlist id as the session read issues it (pl:12)."
+    },
+    "region": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Region id as the session read issues it (rgn:40)."
+    },
+    "gain_db": {
+      "type": "number",
+      "description": "Clip gain in dB."
+    },
+    "gain_line": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "db"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Frame inside the region, strictly increasing."
+          },
+          "db": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "playlist",
+    "region",
+    "gain_db",
+    "reason"
+  ],
+  "additionalProperties": false
+}

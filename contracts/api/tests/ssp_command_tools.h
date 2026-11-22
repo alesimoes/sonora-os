@@ -185,8 +185,6 @@ inline constexpr OpEffect kOpEffects[] = {
     {"AddTrack", "track.new"},
     {"DuplicatePlaylist", "track.playlist_duplicate"},
     {"DuplicateTrack", "track.duplicate"},
-    {"MoveRegion", "nudge.forward"},
-    {"PlaceRegion", "edit.paste"},
     {"RemoveFolder", "folder.dissolve"},
     {"RemoveGroup", "group.dissolve"},
     {"RemovePlaylist", "track.playlist_delete_unused"},
@@ -196,15 +194,10 @@ inline constexpr OpEffect kOpEffects[] = {
     {"ReorderTracks", "track.move_up"},
     {"SetActivePlaylist", "track.playlist_choose"},
     {"SetClipGroup", "clip.group"},
-    {"SetFade", "edit.fades"},
     {"SetPlaylistName", "track.playlist_rename"},
     {"SetRegionColour", "region.colour"},
-    {"SetRegionGain", "clip.gain"},
     {"SetRegionName", "region.rename"},
     {"SetRegionSources", "sample.edit"},
-    {"ShiftRegions", "edit.insert_time"},
-    {"SplitRegion", "edit.separate_at_selection"},
-    {"TrimRegion", "edit.trim_start_to_insertion"},
 };
 
 // Every catalogue id that is not in kAgentDestructiveCommands. Decided by
