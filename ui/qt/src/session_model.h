@@ -18,6 +18,7 @@
 #include <QStringList>
 #include <QVariantList>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -770,6 +771,13 @@ public:
     // Names, "<plug-in> on <strip>", of the active inserts on what a source
     // reaches: `kind` main, output or tracks, `ids` the ids it names.
     Q_INVOKABLE QStringList bounceActiveInserts(const QString& kind, const QVariantList& ids) const;
+    // ADR-0305: of those, the one-line reasons (api::plugin_offline_ok) for the
+    // active inserts that run in real time only, one per reason. Empty: the
+    // source renders offline. Needs the catalog (setBounceCatalog); a plug-in
+    // the catalog does not list counts as native, as the engine's check does.
+    Q_INVOKABLE QStringList bounceRealTimeOnlyInserts(const QString& kind,
+                                                      const QVariantList& ids) const;
+    void setBounceCatalog(const api::PluginCatalog& catalog);
     // The RANGE block (ADR-0302, session_model_bounce_range.cpp): `kind` whole,
     // selection, loop or custom; `tail` -1 follows the range, 0 off, 1 on; the
     // texts are the fields. Returns bounce_range.h's plan as a map (ok, why,
@@ -1136,6 +1144,12 @@ private:
     QString templates_dir_;
     QString engine_folder_;
     const std::set<model::Id>* missing_sources_ = nullptr;
+    // Catalog plug-ins that run in real time only, by format and id, with
+    // the reason an offline bounce names (ADR-0305).
+    std::map<std::string, std::string> realtime_only_;
+    void forBounceStrips(const QString& kind, const QVariantList& ids,
+                         const std::function<void(const std::vector<model::Insert>&,
+                                                  const std::string&)>& fn) const;
     bool engine_untitled_ = false;
     // What the saves of this window have hashed, so serialize() hashes only
     // what changed since (ADR-0015 §3).

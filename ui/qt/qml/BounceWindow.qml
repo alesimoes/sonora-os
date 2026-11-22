@@ -2,8 +2,9 @@
 //
 // File > Bounce Mix (ui.mixer.bounce): the mix, as playback plays it, written
 // to one stereo file in the session's Bounced Files folder. Offline renders
-// as fast as the disk allows and runs no plug-in inserts; Real time plays the
-// session and records the master, inserts included. Loudness normalise opens on at -12 LUFS
+// without playing it, running plug-in inserts in render hosts of its own when
+// the engine can (ADR-0305), else not at all; Real time plays the session and
+// records the master, inserts included. Loudness normalise opens on at -12 LUFS
 // (owner, 2026-11-20; the wire default stays -16). How it ended is a held notice in the footer, kept until it is
 // put away here; a refusal stays in the window until the next action.
 import QtQuick
@@ -83,9 +84,16 @@ Rectangle {
     property var tracksOn: []
     property bool each: false
     property var activeInserts: []
+    // Reasons (api::plugin_offline_ok) of the active inserts that run in real time only.
+    property var realTimeOnly: []
+    // True when Real time was chosen for the operator by offlineReason, so
+    // it goes back to Offline once the reason is gone.
+    property bool realTimeForced: false
     readonly property bool sourced: shell.bounceSourceAvailable
     readonly property bool eachOn: sourceKind !== "main" && each
     readonly property bool realTimeAllowed: sourceKind === "main"
+    readonly property string offlineReason: offlineReasonText()
+    readonly property bool offlineAllowed: offlineReason === ""
     readonly property bool legacyStems: shell.stemsAvailable && !shell.bounceSourceAvailable
 
     function refreshRange() {
@@ -131,13 +139,41 @@ Rectangle {
         // A bus that went away is not bounced from.
         outputsOn = outputsOn.filter(id => outputs.some(o => o.id === id))
         activeInserts = session.bounceActiveInserts(sourceKind, sourceIds())
+        realTimeOnly = session.bounceRealTimeOnlyInserts(sourceKind, sourceIds())
+        applyOfflineRule()
+    }
+    // Why Offline cannot render this source, "" when it can (ADR-0305).
+    function offlineReasonText() {
+        if (activeInserts.length === 0) return ""
+        if (eachOn) {
+            return "One file each renders without plug-in inserts: freeze or commit the tracks with active inserts first."
+        }
+        if (!shell.bounceInsertsOffline) {
+            return "Offline does not run plug-in inserts on this engine." + (realTimeAllowed ? " Real time is selected." : "")
+        }
+        return realTimeOnly.length > 0 ? realTimeOnly.join("; ") : ""
+    }
+    // Offline is the default; Real time only while Offline cannot render the
+    // source, and it returns to Offline when that stops being true.
+    function applyOfflineRule() {
+        if (!offlineAllowed && realTimeAllowed && !realTime) {
+            realTime = true
+            realTimeForced = true
+        } else if (offlineAllowed && realTimeForced) {
+            realTime = false
+            realTimeForced = false
+        }
+    }
+    function chooseMode(rt) {
+        realTimeForced = false
+        realTime = rt
     }
     function setSource(kind) {
         sourceKind = kind
         if (kind === "main") each = false
         else if (kind === "tracks" && tracksOn.length === 0) tracksOn = session.selectedTracks
         // Real time records the live main mix; it cannot render another source.
-        if (!realTimeAllowed) realTime = false
+        if (!realTimeAllowed) { realTime = false; realTimeForced = false }
         refreshSource()
     }
     function pickOutput(id) {
@@ -147,6 +183,7 @@ Rectangle {
         else if (outputsOn.indexOf(id) >= 0) outputsOn = outputsOn.filter(x => x !== id)
         else outputsOn = outputsOn.concat([id])
         realTime = false
+        realTimeForced = false
         refreshSource()
     }
     function toggleSourceTrack(i) {
@@ -177,12 +214,11 @@ Rectangle {
             ? n + " files, one per track, in a folder named after the file name, " + where + "."
             : "One file: the " + n + (n === 1 ? " track" : " tracks summed") + ", " + where + "."
     }
-    function insertWarning() {
-        if (realTime || activeInserts.length === 0) return ""
-        const shown = activeInserts.slice(0, 3).join(", ")
-        const more = activeInserts.length > 3 ? " and " + (activeInserts.length - 3) + " more" : ""
-        return "Offline skips the active insert" + (activeInserts.length === 1 ? "" : "s") + " " + shown + more
-               + ". Choose Real time to have them in the file."
+    // The speed row: only in Offline, from 10 % on, and only once measured.
+    function speedText() {
+        const x = win.shell.bounceSpeed
+        if (win.realTime || win.shell.bounceProgress < 0.1 || x <= 0) return ""
+        return "Offline " + x.toFixed(1) + "x real time"
     }
 
     Connections {
@@ -297,50 +333,7 @@ Rectangle {
 
         BounceRangeBlock { owner: win }
 
-        Overline { text: "RENDER" }
-        Row {
-            spacing: Theme.space2
-            SButton {
-                objectName: "bounceOffline"
-                text: "Offline"; implicitWidth: 120
-                active: !win.realTime
-                onClicked: win.realTime = false
-            }
-            SButton {
-                objectName: "bounceRealTime"
-                text: "Real time"; implicitWidth: 120
-                available: win.realTimeAllowed
-                active: win.realTime
-                onClicked: win.realTime = true
-            }
-        }
-        Text {
-            objectName: "bounceModeHelp"
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "Offline is faster than real time but does not run plug-in inserts. Real time plays the session and records what you hear, inserts included."
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-        }
-        Text {
-            objectName: "bounceRealTimeWhy"
-            visible: !win.realTimeAllowed
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "Real time records the live main mix, so a bus or tracks bounce renders offline only."
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-        BounceDropoutOption { owner: win }
-        Text {
-            objectName: "bounceInsertWarning"
-            visible: text.length > 0
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: win.insertWarning()
-            color: Theme.caution
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
+        BounceModeBlock { owner: win }
 
         BounceFileBlock { owner: win }
         Overline { text: "SAVE TO" }
@@ -404,6 +397,15 @@ Rectangle {
                 color: Theme.accent
             }
         }
+        Text {
+            objectName: "bounceSpeed"
+            visible: win.shell.bounceState === 0 && text.length > 0
+            width: parent.width
+            horizontalAlignment: Text.AlignRight
+            text: win.speedText()
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
+        }
 
         Row {
             spacing: Theme.space2
@@ -413,7 +415,7 @@ Rectangle {
                 text: win.realTime ? "Bounce in real time" : "Bounce"
                 implicitWidth: win.realTime ? 160 : 96
                 available: win.shell.bounceAvailable && !win.shell.bounceRunning && win.sourceReady()
-                           && win.range.ok
+                           && win.range.ok && (win.realTime || win.offlineAllowed)
                 onClicked: {
                     if (win.sourced) {
                         win.shell.startBounceFrom(win.realTime, win.file, win.bits, win.rate,
