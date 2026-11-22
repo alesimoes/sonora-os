@@ -91,7 +91,25 @@
         "seed": {"type": "integer"}
       }
     },
-    "unreached": {"type": "array", "items": {"type": "string", "minLength": 1}}
+    "unreached": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "source": {
+      "description": "ADR-0350 amendment, optional; absent = a local file. Never a URL or a path.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "codec_class", "grade_policy"],
+      "properties": {
+        "kind": {"enum": ["local", "online_lossy"]},
+        "codec_class": {"enum": ["lossless", "lossy", "unknown"]},
+        "grade_policy": {"enum": ["none", "lossy_v1"]}
+      },
+      "if": {
+        "anyOf": [
+          {"properties": {"kind": {"const": "online_lossy"}}},
+          {"properties": {"codec_class": {"enum": ["lossy", "unknown"]}}}
+        ]
+      },
+      "then": {"properties": {"grade_policy": {"const": "lossy_v1"}}}
+    }
   },
   "$defs": {
     "role": {"enum": ["drums", "kick", "snare", "toms", "cymbals", "bass", "vocal", "guitar", "keys", "other"]},

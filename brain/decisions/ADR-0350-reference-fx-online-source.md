@@ -1,7 +1,7 @@
 # ADR-0350: Reference FX online source - opt-in, external downloader, lossy-aware grades
 
-- Status: Proposed (plan only; the code and contract land with PR-A in
-  `planning/plans/ai.reference_fx_youtube.md`)
+- Status: Accepted (contract, PR-A of `planning/plans/ai.reference_fx_youtube.md`;
+  the downloader process, the lossy_v1 grades and the UI land with PR-B)
 - Date: 2026-11-22
 - Plan: `planning/plans/ai.reference_fx_youtube.md`
 - Composes with: ADR-0339 (report, privacy gate), ADR-0324 (grade vocabulary),
@@ -39,6 +39,59 @@ never leaves the machine"; #1183 removed network code from the assistant).
    no User-Agent, no telemetry, no update check.
 7. Out: other sites, playlists, subtitles, cookies, video, agent-triggered
    downloads, shipping the tool, any upload.
+
+## Contract as landed (PR-A)
+
+No protocol version, no session format change, no new module: the seam is
+neutral and header-only in `plugins/analyze` (no platform header, no network,
+no process). The process edge (`ui/refx_online`, PR-B) implements it.
+
+- `sonora/analyze/refx_online.h`
+  - UrlPolicy: `normalize_online_url(text, NormalizedUrl&) -> UrlRefusal`.
+    Accepts only `https://` on `youtube.com`, `www.youtube.com`,
+    `m.youtube.com`, `music.youtube.com` (path `/watch`, exactly one `v=`) and
+    `youtu.be/<id>`; the id is 11 of `[A-Za-z0-9_-]`. Output is always
+    `https://www.youtube.com/watch?v=<id>` plus the id (the only part a log
+    may show); `t`, `si`, `pp`, tracking and the fragment are dropped.
+    Refusals: Empty, TooLong (> 2048 bytes), ControlCharacter (any byte
+    <= 0x20 or 0x7f inside), Option (leading `-`), InsecureScheme (http),
+    BadScheme, BadHost (userinfo, port, look-alike or other host), Playlist
+    (`/playlist` or any `list=`), Channel (`/channel/`, `/c/`, `/user/`,
+    `/@`), Search (`/results`), BadPath, BadVideoId.
+  - OnlinePolicy: `OnlinePrefs{enabled=false, ack_version=0,
+    keep_audio=false, ytdlp_path}` and `online_allowed(prefs, current_ack)`:
+    off -> Disabled, `ack_version < kOnlineAckVersion` (1) -> NotAcknowledged.
+    Bumping `kOnlineAckVersion` with the dialogue text asks again.
+  - `open_online_fetch(prefs, link, out_dir, factory, out)`: policy, then
+    the link, then `OnlineFetcherFactory::create()`; a refusal at any step
+    creates nothing (the tests count creations).
+  - `online_fetch_argv(exe, out_dir, url)`: the fixed vector
+    `--no-playlist -f bestaudio -x --audio-format wav --ignore-config
+    --no-write-thumbnail --no-write-subs -o <dir>/ref.%(ext)s --progress
+    --newline -- <url>`; never cookies, user agent, referer, headers, proxy,
+    credentials or `--exec`.
+  - `OnlineFetcher { start(url, out_dir); poll() -> OnlineStatus{stage,
+    percent, error, exit_code, stderr_tail (<= 200 bytes, no URL),
+    output_file}; cancel(); }`; stages Idle, Downloading, Converting, Done,
+    Failed; errors Disabled, NotAcknowledged, ToolMissing, ToolTooOld,
+    InvalidUrl, Unavailable, Cancelled, ToolFailed.
+- `sonora/analyze/refx_online_fakes.h`: `FakeOnlineFetcher` (Ok, Fail,
+  Private, Hang; one step per poll, no clock) and `FakeOnlineFetcherFactory`
+  (counts creations, can simulate a missing tool).
+- `plugins/analyze/tests/data/fake-ytdlp.sh` (FakeYtdlp, for the edge's
+  tests via `SONORA_YTDLP`): `FAKE_YTDLP_MODE` = ok, fail, private, hang
+  (ignores SIGTERM, keeps a child), spam, argv-echo (`FAKE_YTDLP_ARGV_FILE`).
+- `sonora.refx/1` amendment (additive, ADR-0339): optional root object
+  `source: {kind: local|online_lossy, codec_class: lossless|lossy|unknown,
+  grade_policy: none|lossy_v1}`, exactly those three keys
+  (`sonora/analyze/refx_source.h`; `RefxReport::source` is a
+  `std::optional`). Absent = local; the writer then omits it, so existing
+  reports and readers are unchanged. An online source or a lossy/unknown
+  codec requires `lossy_v1` (parser, writer and schema `if/then`). No `url`
+  or path: the parser refuses unknown keys, the schema has
+  `additionalProperties: false`, and the privacy gate still refuses `url` at
+  any depth.
+- Test: `analyze_refx_online_contract` (label `analyze`).
 
 ## Rationale
 
