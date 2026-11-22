@@ -111,6 +111,10 @@ void ToneMatchModel::set_di(const std::string& path, double length_s) {
 void ToneMatchModel::clear_di() { set_di({}, 0.0); }
 
 bool ToneMatchModel::set_class(analyze::InstrumentClass c) {
+    // Kick and snare have profiles now (tonematch-drum, ADR-0325), but this
+    // window runs the guitar pass, which would judge a drum on pitch. The drum
+    // window is a later slice; until then it stays refused here.
+    if (c != analyze::InstrumentClass::Guitar) return false;
     analyze::InstrumentProfile p;
     std::string why;
     if (!analyze::instrument_profile(c, p, why)) return false;

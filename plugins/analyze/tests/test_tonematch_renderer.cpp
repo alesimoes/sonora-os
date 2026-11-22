@@ -124,7 +124,7 @@ void test_refusals() {
     const MonoBuffer in = impulse(1024, 10, 48000.0);
     check(!r.render(chain_of({step("saturator", {{"no_such", 1.0}})}), in, out, err) && err.find("no parameter 'no_such'") != std::string::npos,
           "an unknown parameter id is named");
-    check(!r.render(chain_of({step("reverb", {})}), in, out, err) && err.find("reverb") != std::string::npos, "a non-chain plugin is named");
+    check(!r.render(chain_of({step("tuner", {})}), in, out, err) && err.find("tuner") != std::string::npos, "a non-chain plugin is named");
     ProposalStep cab = step("cab", {});
     cab.ir_id = "missing";
     check(!r.render(chain_of({cab}), in, out, err) && err.find("missing") != std::string::npos, "an IR with no file is named");
