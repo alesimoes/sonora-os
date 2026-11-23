@@ -27,10 +27,11 @@ inline constexpr const char* kYtdlpMinVersion = "2024.10.07";
 inline constexpr int kProbeMaxPolls = 200;
 
 inline constexpr const char* kToolMissingMessage =
-    "Online references need yt-dlp, which Sonora does not include. Install it yourself "
-    "(for example from your distribution's packages) or set its path in Preferences.";
+    "Downloader not installed. Install with: sudo apt install yt-dlp ffmpeg "
+    "(or set its path in Preferences).";
 inline constexpr const char* kToolTooOldMessage =
-    "Your yt-dlp is too old for online references. Update it yourself, then try again.";
+    "Your yt-dlp is too old for online references. Update with: sudo apt install "
+    "--only-upgrade yt-dlp (or yt-dlp -U).";
 
 // The environment the lookup reads, injected so tests do not depend on the
 // machine's PATH.

@@ -278,7 +278,8 @@ void failures_are_said_in_words() {
         Rig r(an::FakeOnlineFetcher::Mode::Ok, /*tool=*/false);
         r.allow();
         r.run_fetch();
-        CHECK(r.online->notice().contains(QLatin1String("not found")));
+        CHECK(r.online->notice().contains(
+            QLatin1String("Downloader not installed. Install with: sudo apt install yt-dlp ffmpeg")));
         CHECK(r.online->notice().contains(QLatin1String("Preferences")));
         CHECK(!r.online->busy() && r.removed.size() == 1);
     }
@@ -288,7 +289,8 @@ void failures_are_said_in_words() {
         r.allow();
         r.run_fetch();
         CHECK(r.online->notice().contains(QLatin1String("too old")));
-        CHECK(r.online->notice().contains(QLatin1String("Update yt-dlp yourself")));
+        CHECK(r.online->notice().contains(
+            QLatin1String("Update with: sudo apt install --only-upgrade yt-dlp (or yt-dlp -U)")));
     }
 }
 

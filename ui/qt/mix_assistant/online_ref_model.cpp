@@ -183,18 +183,23 @@ void OnlineRefModel::fail_with(analyze::OnlineError e, const analyze::OnlineStat
     switch (e) {
         case E::Cancelled: hold(QStringLiteral("Cancelled. Nothing was kept."), "secondary"); break;
         case E::ToolMissing:
-            hold(QStringLiteral("The downloader was not found. Install yt-dlp yourself, or set its path in "
-                                "Preferences > Assistant."),
+            hold(QStringLiteral("Downloader not installed. Install with: sudo apt install yt-dlp ffmpeg "
+                                "(or set its path in Preferences > Assistant)."),
                  "alarm");
             break;
         case E::ToolTooOld:
-            hold(QStringLiteral("The downloader is too old. Update yt-dlp yourself, then try again."), "alarm");
+            hold(QStringLiteral("The downloader is too old. Update with: sudo apt install --only-upgrade yt-dlp "
+                                "(or yt-dlp -U)."),
+                 "alarm");
             break;
         case E::Unavailable:
             hold(QStringLiteral("The video is private, removed or not available in your region."), "alarm");
             break;
         case E::ToolFailed:
-            hold(QStringLiteral("The downloader failed (exit %1). %2").arg(st.exit_code).arg(qs(st.stderr_tail)),
+            hold(QStringLiteral("The downloader failed (exit %1). %2 Update with: sudo apt install --only-upgrade "
+                                "yt-dlp (or yt-dlp -U).")
+                     .arg(st.exit_code)
+                     .arg(qs(st.stderr_tail)),
                  "alarm");
             break;
         case E::Disabled:
