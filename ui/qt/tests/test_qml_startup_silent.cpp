@@ -6,6 +6,7 @@
 // line was CPU spent re-evaluating, and noise that hid the real ones.
 #include <QGuiApplication>
 #include <QQuickItem>
+#include <QQmlContext>
 #include <QQuickView>
 #include <QTest>
 #include <cstdio>
@@ -15,6 +16,7 @@
 #include "about_model.h"
 #include "control_adapter.h"
 #include "key_router.h"
+#include "missing_media_model.h"
 #include "peak_source.h"
 #include "qt_keys.h"
 #include "register_types.h"
@@ -67,7 +69,11 @@ int run() {
     ShellModel model(engine, router);
     model.tick();
 
+    // As main() sets it: the notification layer then loads the missing-media
+    // dialog, whose model a Loader once assigned undefined before the binding.
+    MissingMediaModel missing{MissingMediaModel::Hooks{}};
     QQuickView view;
+    view.rootContext()->setContextProperty(QStringLiteral("missingMedia"), &missing);
     view.resize(1280, 720);
     view.setInitialProperties({{QStringLiteral("shell"), QVariant::fromValue(&model)},
                                {QStringLiteral("session"), QVariant::fromValue(&session)}});

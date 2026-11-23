@@ -133,9 +133,14 @@ Item {
         onSkipRequested: (text) => { if (layer.missing) layer.missing.skipText(text) }
     }
     Loader {
+        id: missingHost
+        // Read here, not inside the component: in the dialog's own scope
+        // `layer` is the Item's layer group (QQuickItemLayer), which has no
+        // `missing`, so `model: layer.missing` assigned undefined.
+        readonly property QtObject dialogModel: layer.missing
         anchors.fill: parent
-        active: layer.missing !== null
-        sourceComponent: MissingMediaDialog { model: layer.missing }
+        active: dialogModel !== null
+        sourceComponent: MissingMediaDialog { model: missingHost.dialogModel }
     }
 
     // --- the toast stack: bottom right, the newest lowest ---
