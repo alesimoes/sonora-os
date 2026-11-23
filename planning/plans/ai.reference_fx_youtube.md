@@ -23,8 +23,10 @@ Princípios (todos vinculantes, cada um com teste):
    a versão e pergunta de novo.
 2. Só por ação explícita: um único link de vídeo colado + clique em "Baixar e analisar". Nunca
    automático, nunca lista/playlist/canal/busca, nunca cookies, login ou conta.
-3. O Sonora NÃO empacota, instala nem atualiza o baixador. Usa um executável externo que o usuário
-   instala: `SONORA_YTDLP` (caminho) ou `yt-dlp` no PATH. Falta -> mensagem clara com o que fazer,
+3. DECISÃO DO DONO (2026-11-22, substitui "não empacota"): o baixador (`yt-dlp`) e o `ffmpeg` são
+   INSTALADOS COMO DEPENDÊNCIA DE PACOTE (`Recommends` no .deb, lista de pacotes da ISO, oferta no
+   install.sh), nunca vendorizados nem embutidos no repositório, e a função segue DESLIGADA por padrão
+   em Preferências. Windows: fora (follow-up). O Sonora não atualiza o baixador. Usa o executável: `SONORA_YTDLP` (caminho) ou `yt-dlp` no PATH. Falta -> mensagem clara com o que fazer,
    sem link de download dentro do app. Nenhuma rede dentro do engine nem do `sonora-analyze`.
 4. O áudio vai para uma pasta de cache da sessão e é APAGADO ao fim (padrão) ou por escolha
    ("Manter até eu limpar"); nunca redistribuído, nunca enviado, nunca em preset/repo/log.
@@ -245,8 +247,13 @@ Desconhecido (a pesquisa mede, não se adivinha - para o `researcher`):
   ffmpeg: o usuário precisa tê-lo; o ffmpeg já vem na imagem?). Medir com 2-3 versões reais.
 - U2 licença do `yt-dlp` (declarada como domínio público/Unlicense; confirmar) e se chamá-lo como
   processo externo cria alguma obrigação: o Sonora não o distribui nem linka.
-- U3 distribuição: o `.deb`/ISO NÃO inclui o baixador; confirmar que nenhum pacote da imagem o
-  puxa por dependência (`grep` em `iso/`).
+- U3 distribuição (decidido 2026-11-22): o `.deb` recomenda `yt-dlp, ffmpeg` e a ISO os lista, como
+  pacotes da distribuição. Falta: tamanho real na ISO; instalador do Windows (follow-up: yt-dlp.exe
+  e ffmpeg pedem decisão de empacotamento e licença próprias).
+- U7 licenças: yt-dlp Unlicense (confirmar no pacote); ffmpeg LGPL ou GPL conforme a build do
+  Debian (não linkamos, só processo externo; confirmar que isso não gera obrigação).
+- U8 manutenção: a versão dos repositórios envelhece e o serviço muda. O aviso do painel diz como
+  atualizar: `sudo apt install --only-upgrade yt-dlp` (pacote) ou `yt-dlp -U` (cópia do usuário).
 - U4 qual codec/bitrate o serviço entrega hoje (Opus ~130 kbps / AAC ~128 kbps) e o corte de banda
   real, para calibrar os limiares de `lossy_v1` (medir com o fixture sintético codificado).
 - U5 a política de uso do serviço e o risco para o usuário (bloqueio de IP, captcha/"confirm you
@@ -257,7 +264,7 @@ Desconhecido (a pesquisa mede, não se adivinha - para o `researcher`):
 | Pergunta | Padrão recomendado |
 |---|---|
 | Q1 Apagar o áudio ao fim ou manter? | Apagar ao fim (padrão); "Manter até eu limpar" é opt-in por preferência |
-| Q2 Onde mora o executável? | `SONORA_YTDLP`, depois `online_references.ytdlp_path`, depois `yt-dlp` no PATH; nunca empacotado |
+| Q2 Onde mora o executável? | `SONORA_YTDLP`, depois `online_references.ytdlp_path`, depois `yt-dlp` no PATH; pacote da distribuição (ADR-0350), nunca vendorizado |
 | Q3 Herdar `http(s)_proxy` do ambiente? | Sim, herdar (é a rede do próprio usuário); o Sonora não configura proxy nem User-Agent; documentar |
 | Q4 Aceitar `music.youtube.com`/`youtu.be`? | Sim, só esses 4 hosts; qualquer outro site é recusado (fora do escopo) |
 | Q5 Guardar o link no preset exportado? | Não: só na biblioteca local do dono; preset com proveniência `owner_reference` sem URL |

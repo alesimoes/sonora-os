@@ -23,8 +23,12 @@ never leaves the machine"; #1183 removed network code from the assistant).
 2. Only by explicit user action on one video link; never automatic, never a
    playlist, channel or search, never cookies or login. Four fixed hosts; the
    link is normalised to `watch?v=<id>`; options and `list=` are refused.
-3. The downloader is NOT shipped, installed or updated by Sonora: an external
-   executable the user installs (`SONORA_YTDLP`, then pref, then `yt-dlp` on
+3. Owner decision 2026-11-22 (replaces "not shipped"): `yt-dlp` and `ffmpeg` are
+   installed as distribution package dependencies (`.deb` Recommends, ISO package
+   list, install.sh offer), never vendored or embedded in the repository; the
+   feature stays off by default in Preferences. Windows: follow-up. Sonora does
+   not update the tool; the panel's notice says how (`sudo apt install
+   --only-upgrade yt-dlp`, or `yt-dlp -U` for a user copy). Resolution: (`SONORA_YTDLP`, then pref, then `yt-dlp` on
    PATH). Run from the UI process as an argument vector (never a shell), fixed
    flags, `--ignore-config`, `--` before the URL, process group, cancellation by
    poll count, no root. The engine and `sonora-analyze` stay without network.
@@ -106,14 +110,17 @@ the user, and the network out of the engine.
   are the main review focus.
 - The downloader breaks whenever the service changes; the app only reports it.
 - Lossy sources produce lower grades by design.
+- Open: licences (yt-dlp Unlicense; ffmpeg LGPL/GPL per the Debian build), stale
+  repository versions, ISO size, Windows packaging.
 - Unverified (researcher): yt-dlp flags and output by version, its licence,
   real codec and band cut-off, whether the image pulls the tool in, service
   behaviour under captcha/blocks.
 
 ## Alternatives rejected
 
-- Bundling or auto-installing the downloader: Sonora would distribute it and own
-  its updates and legal exposure.
+- Vendoring or embedding the downloader binary/code: Sonora would distribute it and
+  own its updates and legal exposure. (Installing it as a distro package is the
+  decision above.)
 - A built-in HTTP client or library call in the engine: network inside the
   real-time product, against the "audio never leaves the machine" promise.
 - On by default or no acknowledgement: the risk must be a conscious choice.

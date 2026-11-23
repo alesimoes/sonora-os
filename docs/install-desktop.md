@@ -14,7 +14,11 @@ Download `sonora_<version>_amd64.deb` from the release page, then:
 
     sudo apt install ./sonora_<version>_amd64.deb
 
-`apt` resolves the runtime dependencies. Afterwards "Sonora" appears in the
+`apt` resolves the runtime dependencies and also installs `yt-dlp` and `ffmpeg`
+(Recommends) for the optional online reference, which stays off until enabled in
+Preferences. Skip them with `--no-install-recommends`. Update the downloader with
+`sudo apt install --only-upgrade yt-dlp`. The tarball's `install.sh` asks before
+installing them (`--with-deps` answers yes). The Windows installer does not carry them. Afterwards "Sonora" appears in the
 application menu under Audio, and `sonora` runs from a terminal.
 
 ## Option 2: the tarball and install.sh
