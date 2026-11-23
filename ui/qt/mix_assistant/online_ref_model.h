@@ -31,10 +31,10 @@
 
 namespace sonora::ui {
 
-// A WAV past this is refused before it is analysed (about an hour of stereo
-// 44.1 kHz). The edge that runs the downloader should also stop the download
+// A WAV past this is refused before it is analysed: the plan's limit (Q8, 20 min
+// or 200 MB), the same number as kTooLargeRefusal in ui_refx_online. The edge that runs the downloader should also stop the download
 // at the same size; this is the UI's own backstop.
-inline constexpr std::uint64_t kOnlineMaxAudioBytes = 640ull * 1024 * 1024;
+inline constexpr std::uint64_t kOnlineMaxAudioBytes = 200ull * 1024 * 1024;
 
 // What the model needs from the machine, so a test uses none of it.
 struct OnlineRefsEnv {

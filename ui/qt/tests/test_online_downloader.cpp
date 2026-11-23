@@ -115,6 +115,8 @@ void bind_fills_the_deps() {
     CHECK(deps.online_factory == &d);
     CHECK(deps.online_env.tool_version && deps.online_env.tool_version() == "yt-dlp");
     CHECK(default_fetcher_options().max_bytes == static_cast<long long>(kOnlineMaxAudioBytes));
+    // The plan (Q8) refuses past 200 MB, the number the refusal text names.
+    CHECK(kOnlineMaxAudioBytes == 200ull * 1024 * 1024);
     CHECK(default_fetcher_options().max_duration_s == 20.0 * 60.0);
 }
 
