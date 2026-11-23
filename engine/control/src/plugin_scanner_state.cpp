@@ -156,6 +156,12 @@ void PluginScanner::Worker::load() {
                (n == 1 ? "it is" : "they are") + " probed again");
         dirty = true;
     }
+    if (const std::size_t n = drop_uncategorised_lv2(cache)) {
+        notice(std::to_string(n) + " LV2 plug-in" + (n == 1 ? " was" : "s were") +
+               " cached without categories by a scan that could not see the LV2 specification; " +
+               (n == 1 ? "it is" : "they are") + " probed again");
+        dirty = true;
+    }
     // A cached bundle whose files changed since is dropped, so no chain
     // starts from what it used to be (the scan probes it). One bundle
     // at a time, with chain-start requests served between them (finding

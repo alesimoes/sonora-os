@@ -34,6 +34,16 @@ bool is_unreadable_answer_record(const plugin::probe::Record& r);
 // number of records found. Other entries, crashed plug-ins included, stay.
 std::size_t drop_unreadable_answers(PluginCatalogCache& cache);
 
+// A cache written by a scan that could not see the LV2 core specification
+// (an LV2_PATH without /usr/lib/lv2): lilv then knows no class but the root,
+// so every LV2 plug-in was cached without categories, and unchanged bundles
+// would keep them so for ever. When no usable LV2 record in the cache has a
+// category, every bundle holding an uncategorised one is dropped so the scan
+// probes it again. One categorised LV2 record proves the spec was seen, and
+// nothing is dropped: a plug-in whose class is only lv2:Plugin is then real,
+// not re-probed at every start. Returns the number of records found.
+std::size_t drop_uncategorised_lv2(PluginCatalogCache& cache);
+
 // The operator's retry of one plug-in at one channel count: forgets the
 // record, in the cache and in `run_only`, unless it is the operator's own
 // block (it is theirs to lift). True when anything was forgotten; `bundle`

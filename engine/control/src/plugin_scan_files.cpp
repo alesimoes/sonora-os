@@ -42,6 +42,28 @@ std::size_t drop_unreadable_answers(PluginCatalogCache& cache) {
     return found;
 }
 
+namespace {
+
+bool usable_lv2(const pr::Record& r) { return r.outcome == pr::Outcome::Ok && r.format == "lv2"; }
+
+bool uncategorised_lv2(const pr::Record& r) { return usable_lv2(r) && r.categories.empty(); }
+
+}  // namespace
+
+std::size_t drop_uncategorised_lv2(PluginCatalogCache& cache) {
+    for (const auto& [path, b] : cache.bundles)
+        for (const pr::Record& r : b.plugins)
+            if (usable_lv2(r) && !r.categories.empty()) return 0;
+    std::size_t found = 0;
+    for (auto it = cache.bundles.begin(); it != cache.bundles.end();) {
+        const std::size_t n = static_cast<std::size_t>(
+            std::count_if(it->second.plugins.begin(), it->second.plugins.end(), uncategorised_lv2));
+        found += n;
+        it = n ? cache.bundles.erase(it) : std::next(it);
+    }
+    return found;
+}
+
 bool forget_probe_record(PluginCatalogCache& cache, std::map<std::pair<std::string, uint16_t>, pr::Record>& run_only,
                          const std::string& uri, uint16_t channels, std::string& bundle) {
     const auto mine = [&](const pr::Record& r) {

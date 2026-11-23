@@ -13,6 +13,9 @@
 //                      bundle leaves the cache, the operator is told
 //   list_unreadable    the list of a bundle's plug-ins could not be read:
 //                      nothing is cached for it, the next start lists it
+//   uncategorised      a cache whose LV2 records all lack categories (scanned
+//                      without the LV2 spec) is probed again and gains
+//                      them; one with a categorised LV2 record is kept
 //   retry              the scan forgets a refused plug-in (not the
 //                      operator's block) and probes it again
 #include "plugin_scan_rig.h"
@@ -101,6 +104,50 @@ void test_list_unreadable() {
     check(entry(s, "urn:a") && entry(s, "urn:a")->usable, "and it loads");
 }
 
+std::string strip_categories(std::string text) {
+    const std::string cat = "\"categories\":[\"Utility\"]";
+    std::size_t n = 0;
+    for (std::size_t at; (at = text.find(cat)) != std::string::npos; ++n)
+        text.replace(at, cat.size(), "\"categories\":[]");
+    check(n > 0, "the cache holds the categories");
+    return text;
+}
+
+void test_uncategorised() {
+    std::printf("uncategorised\n");
+    Fixture fx("uncategorised");
+    const std::string a = fx.bundle("a.lv2"), b = fx.bundle("b.lv2");
+    fx.set_world({"plugin urn:a " + a + " lv2 1 1 ok", "plugin urn:b " + b + " lv2 1 1 ok"});
+    {
+        PluginScanner s(fx.config());
+        check(scanned(s), "the first scan completes");
+    }
+    const std::string good = slurp(fx.cache);
+    std::ofstream(fx.cache, std::ios::trunc) << strip_categories(good);
+    fx.clear_log();
+    {
+        PluginScanner s(fx.config());
+        check(scanned(s), "the next start scans");
+        check(!fx.log_lines("--probe urn:a").empty() && !fx.log_lines("--probe urn:b").empty(),
+              "every uncategorised LV2 plug-in is probed again");
+        const api::PluginInfo* ia = entry(s, "urn:a");
+        check(ia && ia->categories.size() == 1 && ia->categories[0] == "Utility", "and the client gets its categories");
+        check(any_says(notices(s), "without categories"), "the operator is told");
+    }
+    // A plug-in whose class is only lv2:Plugin, next to a categorised one:
+    // the spec was seen, nothing is probed again.
+    std::string one = good;
+    const std::string cat = "\"categories\":[\"Utility\"]";
+    one.replace(one.find(cat), cat.size(), "\"categories\":[]");
+    std::ofstream(fx.cache, std::ios::trunc) << one;
+    fx.clear_log();
+    PluginScanner s(fx.config());
+    check(scanned(s), "the third start scans");
+    check(fx.log_lines("--probe urn:a").empty() && fx.log_lines("--probe urn:b").empty(),
+          "a cache with a categorised LV2 record is kept");
+    check(!any_says(notices(s), "without categories"), "and nothing is said");
+}
+
 void test_retry() {
     std::printf("retry\n");
     Fixture fx("retry");
@@ -139,6 +186,7 @@ int main(int argc, char** argv) {
     test_stale_cache();
     test_bundles_unreadable();
     test_list_unreadable();
+    test_uncategorised();
     test_retry();
     if (failures) {
         std::printf("test_plugin_scan_stale: %d failure(s)\n", failures);
