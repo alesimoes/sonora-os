@@ -10,3 +10,4 @@ Terminal=false
 StartupNotify=true
 Categories=AudioVideo;Audio;Midi;
 Keywords=recording;multitrack;audio;midi;
+StartupWMClass=sonora-ui
