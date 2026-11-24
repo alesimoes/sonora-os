@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <QQuickView>
 #include <QtQml>
 
+#include "about_model.h"
 #include "insert_model.h"
 #include "loudness_model.h"
 #include "io_setup_model.h"
@@ -22,6 +24,10 @@
 #include "transport_varispeed.h"
 
 namespace sonora::ui {
+
+// Destroys the QML scene while the models it reads are still alive. Models
+// that die first leave every binding reading a null, one TypeError each.
+inline void release_scene(QQuickView& view) { view.setSource(QUrl()); }
 
 // The `Sonora` QML module: the scene-graph items (meter, timeline, ruler),
 // the two models as types QML can name but not create (there is exactly one
@@ -55,6 +61,7 @@ inline void register_types() {
                                                    QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<SendModel>("Sonora", 1, 0, "SendModel",
                                           QStringLiteral("made once, in main()"));
+    qmlRegisterType<AboutModel>("Sonora", 1, 0, "AboutModel");
     qmlRegisterType<TransportVarispeed>("Sonora", 1, 0, "TransportVarispeed");
     qmlRegisterType<NotificationFeed>("Sonora", 1, 0, "NotificationFeed");
     qmlRegisterType<StepSequencerModel>("Sonora", 1, 0, "StepSequencerModel");

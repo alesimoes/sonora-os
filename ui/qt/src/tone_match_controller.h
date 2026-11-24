@@ -28,6 +28,8 @@
 #include <memory>
 
 #include "insert_controller.h"
+#include "tone_match_drum_controller.h"
+#include "tone_match_neural_controller.h"
 #include "sonora/ui_tone_match/tone_match_model.h"
 
 class QQuickItem;
@@ -46,6 +48,18 @@ class ToneMatchController : public QObject {
     Q_PROPERTY(QVariantList minPeaks READ minPeaks NOTIFY referenceChanged)
     Q_PROPERTY(QVariantList maxPeaks READ maxPeaks NOTIFY referenceChanged)
     Q_PROPERTY(QString helpText READ helpText CONSTANT)
+    // The neural flow (docs/design/tone-match-neural.md): modes, tiers, the
+    // Tone tab and the library. Same window, same reference, region and DI.
+    Q_PROPERTY(QObject* neural READ neural CONSTANT)
+    // The drum flow (docs/design/tone-match-drum.md): Kick and Snare in the
+    // class row. `drumClass` is the operator's choice, "guitar" until changed.
+    Q_PROPERTY(QObject* drum READ drum CONSTANT)
+    Q_PROPERTY(QString drumClass READ drumClass NOTIFY changed)
+    Q_PROPERTY(bool drumMode READ drumMode NOTIFY changed)
+    // The one status line of the Match tab: the chain search's while it has a
+    // run or a result, else the neural flow's own, else the input guidance.
+    Q_PROPERTY(QString statusLine READ statusLine NOTIFY changed)
+    Q_PROPERTY(bool statusHeld READ statusHeld NOTIFY changed)
 
 public:
     using RunnerFactory = std::function<std::unique_ptr<ui_tone_match::ToneMatchRunner>(std::string& why)>;
@@ -65,6 +79,14 @@ public:
     QVariantList minPeaks() const { return min_peaks_; }
     QVariantList maxPeaks() const { return max_peaks_; }
     QString helpText() const;
+    ToneMatchNeuralController* neural() const { return neural_.get(); }
+    ToneMatchDrumController* drum() const { return drum_.get(); }
+    bool drumMode() const { return drum_->active(); }
+    QString drumClass() const;
+    QString statusLine() const;
+    bool statusHeld() const;
+    // Where the neural fit writes its model and the library looks.
+    void setSessionFolderSource(std::function<std::string()> folder);
 
     // A new window session on display track `track`: an empty model.
     Q_INVOKABLE void open(int track);
@@ -76,6 +98,8 @@ public:
     Q_INVOKABLE void dragEnd(double seconds);
     Q_INVOKABLE void setIsolationOn(bool on);
     Q_INVOKABLE void setBackendMl(bool ml);
+    // "guitar", "kick" or "snare"; refused while a search or a fit runs.
+    Q_INVOKABLE void setClass(const QString& cls);
     Q_INVOKABLE void match();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void apply();
@@ -102,6 +126,10 @@ public:
     void pollNow() { poll(); }
     bool probing() const { return probe_.valid(); }
     ui_tone_match::ToneMatchModel& model() { return *model_; }
+    // A chain search or a neural fit runs: the inputs are fixed meanwhile.
+    bool busy() const {
+        return runner_ != nullptr || (neural_ && neural_->running()) || (drum_ && drum_->running());
+    }
 
 signals:
     void changed();
@@ -113,6 +141,7 @@ private:
     void poll();
     void refresh();
     void set_notice(const std::string& text);
+    void overlay_drum_view();
     const ui_tone_match::CellParam* find_cell(const QString& key) const;
     void edit(const QString& key, double value);
     ui_tone_match::Config make_config() const;
@@ -121,6 +150,8 @@ private:
     RunnerFactory factory_;
     std::unique_ptr<ui_tone_match::ToneMatchModel> model_;
     std::unique_ptr<ui_tone_match::ToneMatchRunner> runner_;
+    std::unique_ptr<ToneMatchNeuralController> neural_;
+    std::unique_ptr<ToneMatchDrumController> drum_;
     std::future<ui_tone_match::ReferenceInfo> probe_;
     QTimer timer_;
     int track_ = -1;
@@ -135,6 +166,9 @@ private:
 };
 
 // Sets the window's `toneMatch` property; the caller keeps the result alive.
-std::unique_ptr<ToneMatchController> attach_tone_match(QQuickItem* root, InsertController& inserts);
+// `session_folder`: the engine's session folder, where the neural fit writes
+// its model; unset, the fit says there is nowhere to write.
+std::unique_ptr<ToneMatchController> attach_tone_match(QQuickItem* root, InsertController& inserts,
+                                                       std::function<std::string()> session_folder = {});
 
 }  // namespace sonora::ui

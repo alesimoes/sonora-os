@@ -19,12 +19,25 @@
 #include "sonora/analyze/tone_search.h"
 #include "sonora/analyze/tonematch_report.h"
 
+namespace sonora::stems {
+enum class StemKind;  // common/stems; kept out of this header
+}
+
 namespace sonora::analyze::tonematch {
 
 constexpr const char* kMlNotInstalled = "ml stem model not installed";
 
 // True when the ml mode can run; else `reason` starts with kMlNotInstalled.
 bool ml_isolation_available(std::string& reason);
+
+// One seam for every class: the local (HPSS) stem and the model stem to take.
+// The drum pass takes Percussive and Drums (ADR-0325 §2).
+bool isolate_stem(const MonoBuffer& region, IsolateMode mode, sonora::stems::StemKind local_kind,
+                  sonora::stems::StemKind model_kind, MonoBuffer& out, std::string& error);
+
+// The percussive stem (HPSS) or the drums stem of a model separator: the
+// drum pass's first step on a mix (ADR-0325 §2). HPSS caps the tier.
+bool isolate_drums(const MonoBuffer& region, IsolateMode mode, MonoBuffer& out, std::string& error);
 
 bool isolate_guitar(const MonoBuffer& region, IsolateMode mode, MonoBuffer& out, std::string& error);
 

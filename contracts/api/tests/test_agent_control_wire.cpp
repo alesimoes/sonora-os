@@ -32,7 +32,7 @@ bool mentions(const std::string& text, const std::string& what) {
 }
 
 void commands_and_version() {
-    CHECK(kProtocolVersion == 111);
+    CHECK(kProtocolVersion == 116);
     CHECK(std::string(kCapabilityAgentControl) == "agent.control");
     for (const char* c : {kCommandAgentBegin, kCommandAgentRead, kCommandAgentApply,
                           kCommandAgentDiff, kCommandAgentMeasure, kCommandAgentNote,
@@ -156,7 +156,7 @@ void full_coverage_round_trips() {
     AgentAudit ran2;
     CHECK(wire::decode(bytes, e, why) && agent_audit_from_event(e, ran2, why) && ran2 == ran);
     CHECK(static_cast<uint32_t>(AgentVerdict::Ran) == 5 && kLastAgentVerdict == 5);
-    CHECK(std::string(kAgentDestructive) == "agent: destructive, needs approval in review mode");
+    CHECK(std::string(kAgentDestructive) == "agent: destructive, held for the operator's approval");
 }
 
 void events_cross_the_wire() {

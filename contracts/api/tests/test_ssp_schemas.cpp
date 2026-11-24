@@ -49,6 +49,7 @@ const char* const kKnown[] = {"$schema", "$id", "title", "description", "type", 
                               "required", "additionalProperties", "enum", "const", "minimum",
                               "maximum", "minLength", "maxLength", "items", "minItems",
                               "maxItems", "x-ssp-kind", "x-ssp-op", "x-ssp-limit",
+                              "x-ssp-command", "x-ssp-effects", "x-ssp-runs",
                               "annotations"};
 
 // A keyword this checker would ignore would pass anything: refuse it.
@@ -152,11 +153,27 @@ bool valid(const Value& s, const Value& v) {
     return true;
 }
 
+bool listed(const std::string& id, const char* const* begin, const char* const* end);
+
 void check_ops(const std::string& tool, const Value& schema) {
     const Value* ops = schema.find("x-ssp-op");
     const Value* kind = schema.find("x-ssp-kind");
     CHECK(kind != nullptr);
     if (kind == nullptr) return;
+    if (kind->text() == "command") {
+        // Runs a catalogue command through agent.command (ADR-0341): no op
+        // of its own to stage, so no allow-list row; it carries the id.
+        const Value* cmd = schema.find("x-ssp-command");
+        CHECK(ops == nullptr && cmd != nullptr && sonora::find_command(cmd->text()) != nullptr);
+        CHECK(cmd == nullptr || cmd->text() == tool);
+        return;
+    }
+    if (kind->text() == "file") {
+        // A session, file or bounce tool (slice T3f): the one command it
+        // runs is named, so its destructiveness is the id's, as for "command".
+        CHECK(ops == nullptr && schema.find("x-ssp-runs") != nullptr);
+        return;
+    }
     if (kind->text() != "write") {
         CHECK(ops == nullptr);
         return;
@@ -165,6 +182,17 @@ void check_ops(const std::string& tool, const Value& schema) {
     if (ops == nullptr) return;
     for (const Value& op : ops->items()) {
         std::string why;
+        if (find_agent_op(op.text()) == nullptr) {
+            // Not on ADR-0338's Careful list (the forbidden ops, and the edit
+            // ops it never named): a Full-only tool (ADR-0341). Careful must
+            // refuse it, Full admit it.
+            CHECK(!check_agent_op(AgentProfile::Careful, op.text(), tool, why));
+            if (!check_agent_op(AgentProfile::Full, op.text(), tool, why)) {
+                std::fprintf(stderr, "%s: %s\n", tool.c_str(), why.c_str());
+                ++failures;
+            }
+            continue;
+        }
         if (!check_agent_op(AgentProfile::Careful, op.text(), tool, why)) {
             std::fprintf(stderr, "%s: %s\n", tool.c_str(), why.c_str());
             ++failures;
@@ -218,8 +246,27 @@ void check_annotations(const std::string& tool, const Value& schema) {
     CHECK(!open_world);
     if (kind->text() == "read") CHECK(ro && !destructive);
     if (kind->text() == "write") CHECK(!ro);
+    if (kind->text() == "command") {
+        // The id decides, as agent.command's check does (ADR-0341 section 5).
+        const Value* cmd = schema.find("x-ssp-command");
+        CHECK(cmd != nullptr && destructive == agent_command_destructive(cmd->text()));
+        return;
+    }
+    if (kind->text() == "file") {
+        const Value* runs = schema.find("x-ssp-runs");
+        CHECK(runs != nullptr && destructive == agent_command_destructive(runs->text()));
+        return;
+    }
     const bool removal = tool.size() > 7 && tool.compare(tool.size() - 7, 7, ".remove") == 0;
-    CHECK(destructive == removal);
+    // A write that overwrites what was there (insert.replace drops the old
+    // plug-in's state) is destructive as the C3 contract reads ADR-0341 §5;
+    // it is named here, as the destructive command ids are in the contract.
+    static const char* const kOverwritingWrites[] = {"insert.replace"};
+    const bool overwrites =
+        agent_command_destructive(tool) ||
+        std::any_of(std::begin(kOverwritingWrites), std::end(kOverwritingWrites),
+                    [&](const char* x) { return tool == x; });
+    CHECK(destructive == (removal || overwrites));
 }
 
 bool listed(const std::string& id, const char* const* begin, const char* const* end) {
@@ -267,7 +314,10 @@ void check_coverage(const fs::path& dir) {
             continue;
         }
         if (source == "op") {
+            // A write tool stages the op (x-ssp-op); a command tool makes it
+            // when the engine runs the command (x-ssp-effects, ADR-0341).
             const Value* ops = ts.find("x-ssp-op");
+            if (ops == nullptr) ops = ts.find("x-ssp-effects");
             CHECK(ops != nullptr && std::any_of(ops->items().begin(), ops->items().end(),
                                                 [&](const Value& o) { return o.text() == id; }));
         }

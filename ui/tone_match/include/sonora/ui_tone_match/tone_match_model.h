@@ -67,10 +67,24 @@ public:
     // --- DI, class, isolation ---
     void set_di(const std::string& path, double length_s);
     void clear_di();
-    // False for a class whose profile has not landed (kick, snare).
+    // False for kick and snare: they are the drum window's (DrumModel).
     bool set_class(analyze::InstrumentClass c);
     void set_isolation_on(bool on);
     void set_backend_ml(bool ml);
+
+    // What the neural fit (neural_model.h) reads of the same inputs, so the two
+    // flows share one reference, region and DI. `region_ok` is false until a
+    // usable reference has a confirmed region with signal in it.
+    struct Inputs {
+        bool region_ok = false;
+        std::string reference_path;
+        double region_start_s = 0.0, region_end_s = 0.0;
+        std::string di_path;
+        double di_length_s = 0.0;
+        double sample_rate = 0.0;
+    };
+    Inputs inputs() const;
+    bool running() const { return running_; }
 
     // --- running ---
     bool can_match() const;

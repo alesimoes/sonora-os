@@ -70,6 +70,24 @@ struct BandLayoutDecl {
     const char* curve;  // CurveDecl id behind the strip, or null
 };
 
+// The trim panel (ADR-0345), written into descriptor.json as "layout" with
+// kind "trim". Every field names a ParamInfo::id, CurveDecl::id, MeterDecl::id
+// or file slot id of the same processor; ceiling_param may be null. The
+// engine's reader checks them against the catalog (PluginTrimLayout).
+struct TrimLayoutDecl {
+    const char* depth_param;
+    const char* range_param;
+    const char* low_param;
+    const char* high_param;
+    const char* ceiling_param;  // null: no ceiling control
+    const char* applied_curve;
+    const char* excess_curve;
+    const char* sat_meter;
+    const char* rms_meter;
+    std::uint32_t bars;  // 1 .. 32
+    const char* target_slot;
+};
+
 struct UiHints {
     const ParamHint* params;
     std::uint32_t param_count;
@@ -78,6 +96,7 @@ struct UiHints {
     const CurveDecl* curves;
     std::uint32_t curve_count;
     const BandLayoutDecl* bands = nullptr;  // null: the generic panel
+    const TrimLayoutDecl* trim = nullptr;   // at most one of bands and trim
 };
 
 // The meters most processors share, so their ids and ranges agree: put them

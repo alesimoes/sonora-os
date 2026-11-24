@@ -391,6 +391,53 @@ int qml() {
     QQuickItem* browser = named(root, QStringLiteral("pluginBrowser"));
     CHECK(browser != nullptr && browser->isVisible());
     CHECK(browser->property("entries").toList().size() == 5);
+    // The plugins this mono track cannot take are counted, not silently gone.
+    CHECK(browser->property("hiddenCount").toInt() == 2);
+    QQuickItem* hiddenBar = named(root, QStringLiteral("pluginHidden"));
+    CHECK(hiddenBar != nullptr && hiddenBar->isVisible());
+    // Groups on the left are the ones with a result, each with its count.
+    const QVariantList groups = browser->property("groupRows").toList();
+    CHECK(groups.size() == 5 && groups[0].toMap()[QStringLiteral("name")].toString() == QStringLiteral("Dynamics")
+          && groups[0].toMap()[QStringLiteral("count")].toInt() == 1);
+    // Up and Down move the highlighted row; Ctrl+D stars it.
+    QQuickItem* plist = named(root, QStringLiteral("pluginList"));
+    CHECK(plist != nullptr && plist->property("currentIndex").toInt() == 0);
+    QTest::keyClick(&view, Qt::Key_Down);
+    CHECK(plist->property("currentIndex").toInt() == 1);
+    QTest::keyClick(&view, Qt::Key_Up);
+    CHECK(plist->property("currentIndex").toInt() == 0);
+    CHECK(browser->property("favouriteCount").toInt() == 0);
+    QTest::keyClick(&view, Qt::Key_D, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(browser->property("favouriteCount").toInt() == 1);
+    QTest::keyClick(&view, Qt::Key_D, Qt::ControlModifier);
+    QCoreApplication::processEvents();
+    CHECK(browser->property("favouriteCount").toInt() == 0);
+    // A search that matches only a group's name still finds its plugins, and
+    // the group list shrinks to the groups that have a result.
+    QQuickItem* psearch = named(root, QStringLiteral("pluginSearch"));
+    psearch->setProperty("text", QStringLiteral("dynamics"));
+    QCoreApplication::processEvents();
+    CHECK(browser->property("entries").toList().size() == 1);
+    CHECK(browser->property("groupRows").toList().size() == 1);
+    psearch->setProperty("text", QString());
+    QCoreApplication::processEvents();
+    CHECK(browser->property("entries").toList().size() == 5);
+    // A refused row's reason is held in a line, not flashed.
+    r.inserts.setShowAllFormats(true);
+    QCoreApplication::processEvents();
+    QVariantMap refused;
+    for (const QVariant& e : browser->property("entries").toList()) {
+        if (!e.toMap()[QStringLiteral("refusal")].toString().isEmpty()) { refused = e.toMap(); break; }
+    }
+    CHECK(!refused.isEmpty());
+    QMetaObject::invokeMethod(browser, "activate", Q_ARG(QVariant, QVariant(refused)));
+    QQuickItem* notice = named(root, QStringLiteral("pluginNotice"));
+    CHECK(notice != nullptr && notice->isVisible());
+    CHECK(browser->property("notice").toString() == refused[QStringLiteral("refusal")].toString());
+    r.inserts.setShowAllFormats(false);
+    QCoreApplication::processEvents();
+    CHECK(!notice->isVisible());
     // Favourites only: none yet, then the one starred.
     QQuickItem* fav = named(root, QStringLiteral("pluginFavourites"));
     CHECK(fav != nullptr && fav->isVisible());

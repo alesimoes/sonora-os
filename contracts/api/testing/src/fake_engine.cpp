@@ -515,10 +515,19 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
     mix_assist_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                     std::string(kCapabilityMixAssist)) != cfg_.capabilities.end();
     if (mix_assist_enabled_) {
-        for (const char* id : {kCommandProposeMixPlan, kCommandMixFeatures, kCommandApplyMixPlan}) {
+        for (const char* id : {kCommandProposeMixPlan, kCommandMixFeatures, kCommandApplyMixPlan,
+                               kCommandRegisterRefStyle}) {
             hello_.implemented_commands.push_back(id);
         }
     }
+    about_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                               std::string(kCapabilityAbout)) != cfg_.capabilities.end();
+    files_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                               std::string(kCapabilityPluginFiles)) != cfg_.capabilities.end();
+    mix_ab_enabled_ = mix_assist_enabled_ &&
+                      std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                std::string(kCapabilityMixAbMatch)) != cfg_.capabilities.end();
+    if (mix_ab_enabled_) hello_.implemented_commands.push_back(kCommandMixPlanAb);
     folder_ = cfg_.folder;
     folder_untitled_ = cfg_.folder_untitled;
     armed_.assign(cfg_.tracks, false);
@@ -1652,9 +1661,23 @@ void FakeEngine::handle(const std::string& bytes) {
         }
         if (mix_assist_enabled_ &&
             (r.command == kCommandProposeMixPlan || r.command == kCommandMixFeatures ||
-             r.command == kCommandApplyMixPlan)) {
+             r.command == kCommandApplyMixPlan || r.command == kCommandRegisterRefStyle ||
+             (mix_ab_enabled_ && r.command == kCommandMixPlanAb))) {
             std::string text;
             const bool ok = mix_assist_command(r, text);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
+            return;
+        }
+        if (files_enabled_ &&
+            (r.command == kCommandPluginFileSet || r.command == kCommandPluginFileGet)) {
+            std::string text;
+            const bool ok = files_command(r, text);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
+            return;
+        }
+        if (about_enabled_ && r.command == kCommandAboutGet) {
+            std::string text;
+            const bool ok = about_command(r, text);
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
             return;
         }

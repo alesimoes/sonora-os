@@ -52,7 +52,7 @@ void latency_identity(Suite& s) {
     const std::uint32_t blocks[] = {32u, 128u, 480u};
     for (double fs : measure::kRates) {
         for (std::uint32_t block : blocks) {
-            auto p = make_amp();
+            auto p = amp_load::make_loadable_amp();
             std::string msg;
             p->load_capture(at::identity(48000.0), msg);
             p->prepare(fs, block, 2);
@@ -78,7 +78,7 @@ void latency_identity(Suite& s) {
 // loading one does not move PDC. Exact.
 void passthrough(Suite& s) {
     for (double fs : measure::kRates) {
-        auto p = make_amp();
+        auto p = amp_load::make_loadable_amp();
         p->prepare(fs, 128, 2);
         const Chans x = measure::noise(fs, -6.0, 0.25, 5u);
         const Chans y = measure::render(*p, x);
@@ -94,7 +94,7 @@ void passthrough(Suite& s) {
 // The acceptance case: a 48 kHz LSTM in a 44.1 kHz session runs, reports
 // the resampler pair's latency, and plays at the level it has at 48 kHz.
 void resampled_capture(Suite& s) {
-    auto at441 = make_amp();
+    auto at441 = amp_load::make_loadable_amp();
     std::string msg;
     const auto r = at441->load_nam(at::lstm(1, 8), msg);
     at441->prepare(44100.0, 128, 2);
@@ -105,7 +105,7 @@ void resampled_capture(Suite& s) {
             at441->latency() == want && want > 0, "samples", std::to_string(want) + " samples");
     s.info("48 kHz capture in a 44.1 kHz session: latency", 1000.0 * at441->latency() / 44100.0, "ms");
 
-    auto at48 = make_amp();
+    auto at48 = amp_load::make_loadable_amp();
     at48->load_nam(at::lstm(1, 8), msg);
     at48->prepare(48000.0, 128, 2);
     const Chans y441 = measure::render(*at441, measure::sine(44100.0, 220.0, -12.0, 1.0));
@@ -137,7 +137,7 @@ void normalisation(Suite& s) {
         {"no loudness: unity", false, 0.0, 0.0},
     };
     for (const Case& c : cases) {
-        auto on = make_amp(), off = make_amp();
+        auto on = amp_load::make_loadable_amp(), off = amp_load::make_loadable_amp();
         std::string msg;
         on->load_capture(at::identity(fs, c.has, c.loudness), msg);
         off->load_capture(at::identity(fs, c.has, c.loudness), msg);
@@ -173,7 +173,7 @@ void change_of_capture(Suite& s) {
     const double fs = 48000.0;
     const std::vector<float> x = measure::sine(fs, 1000.0, -6.0, 1.0, 1)[0];
     auto steady = [&](bool second) {
-        auto p = make_amp();
+        auto p = amp_load::make_loadable_amp();
         std::string msg;
         p->load_capture(at::identity(fs, second, -12.0), msg);
         p->prepare(fs, 128, 1);
@@ -186,7 +186,7 @@ void change_of_capture(Suite& s) {
         return m;
     };
     const double ref_step = std::max(maxstep(ya, 20000, 40000), maxstep(yb, 20000, 40000));
-    auto p = make_amp();
+    auto p = amp_load::make_loadable_amp();
     std::string msg;
     p->load_capture(at::identity(fs), msg);
     p->prepare(fs, 128, 1);
@@ -213,7 +213,7 @@ void change_of_capture(Suite& s) {
 
 void dry_path(Suite& s) {
     const double fs = 44100.0;
-    auto p = make_amp();
+    auto p = amp_load::make_loadable_amp();
     std::string msg;
     p->load_nam(at::lstm(1, 8), msg);
     measure::apply(*p, {{"mix", 0.0f}});

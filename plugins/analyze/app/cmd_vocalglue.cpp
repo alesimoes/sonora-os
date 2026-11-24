@@ -6,6 +6,13 @@
 //                [--out key.json]
 // sonora-analyze vocalglue seat    --session S --track T [--ref r.wav
 //                --region A:B] [--out r.json]               (ADR-0312)
+//                [--at A:B] [--ab-dir D] [--ducking --duck-bus BUS] [--budget N]
+//
+// Seat: renders the vocal track and the sum of the other tracks of the session
+// over the analysed region (--at A:B, else the densest 30 s of the vocal),
+// measures nine relations and searches native settings toward the plan's
+// tolerances; the report holds before, after and the proposal. --ab-dir writes
+// the current and proposed mixes at matched loudness. The session is only read.
 //
 // Harmony: reads the vocal and the mix (read only), finds the key from the
 // audio, renders one mono WAV per voice from the singer's own voice (never a
@@ -36,6 +43,7 @@
 #include "shifter_provider.h"
 #include "sonora/analyze/key_detector.h"
 #include "sonora/analyze/vocal_glue_report.h"
+#include "seat_pipeline.h"
 #include "sonora/json/json.h"
 #include "vg_audio.h"
 
@@ -57,6 +65,7 @@ int usage(const char* why = nullptr) {
     if (why) std::fprintf(stderr, "sonora-analyze: vocalglue: %s\n", why);
     std::fputs(
         "usage: sonora-analyze vocalglue seat --session S --track T [--ref r.wav --region A:B] [--out r.json]\n"
+        "                                     [--at A:B] [--ab-dir D] [--ducking --duck-bus BUS] [--budget N]\n"
         "       sonora-analyze vocalglue harmony --vocal v.wav --mix m.wav --spec h.json --out-dir D [--out r.json]\n"
         "       sonora-analyze vocalglue harmony --vocal v.wav --mix m.wav --detect-key [--out key.json]\n",
         stderr);
@@ -91,6 +100,54 @@ bool parse_harmony_args(const std::vector<std::string>& args, Options& o, std::s
         return true;
     }
     if (o.spec.empty() || o.out_dir.empty()) return why = "--spec and --out-dir are required", false;
+    return true;
+}
+
+// "A:B" in seconds, B after A.
+bool parse_span(const std::string& v, double& a, double& b) {
+    const std::size_t c = v.find(':');
+    if (c == std::string::npos || c == 0 || c + 1 >= v.size()) return false;
+    char* end = nullptr;
+    a = std::strtod(v.substr(0, c).c_str(), &end);
+    if (*end != '\0') return false;
+    b = std::strtod(v.substr(c + 1).c_str(), &end);
+    return *end == '\0' && std::isfinite(a) && std::isfinite(b) && a >= 0.0 && b > a;
+}
+
+bool parse_seat_args(const std::vector<std::string>& args, SeatOptions& o, std::string& why) {
+    bool has_ref_region = false;
+    for (std::size_t i = 1; i < args.size(); ++i) {
+        const std::string& a = args[i];
+        if (a == "--ducking") {
+            o.ducking = true;
+            continue;
+        }
+        if (a.rfind("--", 0) != 0) return why = "unexpected word '" + a + "'", false;
+        if (i + 1 >= args.size()) return why = a + " needs a value", false;
+        const std::string& v = args[++i];
+        if (a == "--session") o.session = v;
+        else if (a == "--track") o.track = v;
+        else if (a == "--ref") o.ref = v;
+        else if (a == "--region") {
+            if (!parse_span(v, o.ref_from_s, o.ref_to_s)) return why = "--region needs A:B in seconds, B after A", false;
+            has_ref_region = true;
+        } else if (a == "--at") {
+            if (!parse_span(v, o.at_from_s, o.at_to_s)) return why = "--at needs A:B in seconds, B after A", false;
+        } else if (a == "--ab-dir") o.ab_dir = v;
+        else if (a == "--duck-bus") o.duck_bus = v;
+        else if (a == "--budget") {
+            char* end = nullptr;
+            const long b = std::strtol(v.c_str(), &end, 10);
+            if (*end != '\0' || b < 4 || b > kSeatSearchBudget) return why = "--budget needs a whole number from 4 to 300", false;
+            o.budget = static_cast<int>(b);
+        }
+        else if (a == "--out") o.out = v;
+        else return why = "unknown option " + a, false;
+    }
+    if (o.session.empty() || o.track.empty()) return why = "--session and --track are required", false;
+    if (o.ref.empty() == has_ref_region) return why = "--ref and --region go together", false;
+    if (o.ducking && o.duck_bus.empty()) return why = "--ducking needs --duck-bus", false;
+    if (!o.ducking && !o.duck_bus.empty()) return why = "--duck-bus needs --ducking", false;
     return true;
 }
 
@@ -251,7 +308,11 @@ int run_vocalglue_command(const std::vector<std::string>& args, const std::atomi
         if (!parse_harmony_args(args, o, why)) return usage(why.c_str());
         return run_harmony(o, cancel);
     }
-    if (args[0] == "seat") return fail("vocalglue: seat: not implemented");
+    if (args[0] == "seat") {
+        SeatOptions so;
+        if (!parse_seat_args(args, so, why)) return usage(why.c_str());
+        return run_seat(so, cancel);
+    }
     return usage("the subcommand is seat or harmony");
 }
 

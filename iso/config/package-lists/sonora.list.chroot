@@ -84,11 +84,6 @@ qt6-svg-plugins
 # FileDialog for File > Import > Session (native through the portal on a
 # desktop; the kiosk has none and keeps its own browser).
 qml6-module-qtquick-dialogs
-# The opt-in Claude layer (ADR-0307 section 6): https only, verified against
-# the system CA bundle. Without libssl the interface reports "this build has
-# no TLS"; without ca-certificates every certificate would be refused.
-libssl3t64
-ca-certificates
 libgl1-mesa-dri
 libglx-mesa0
 libegl-mesa0
@@ -127,3 +122,11 @@ libmp3lame0
 # 3.3.0, package name verified on packages.debian.org). Without it `sonora-analyze harmony`
 # refuses rather than writing copies.
 librubberband2
+
+# Optional online reference (ADR-0350): the downloader and the audio extractor
+# the panel calls as external processes; off by default in Preferences.
+# Size (apt-cache, unpacked): yt-dlp 11 MB plus python3 and its libraries
+# (the image has no python3 yet); ffmpeg 2.8 MB plus libav* and libplacebo/SDL2
+# dependencies (tens of MB). Measure with build-iso before release.
+yt-dlp
+ffmpeg

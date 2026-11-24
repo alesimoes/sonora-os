@@ -134,3 +134,22 @@ and testable without plugins or disk.
   systems refuse.
 - Per-family target schemas in the format: every new search would be a
   version bump.
+
+## Amendment 2026-11-22: to_plan, the strip model and the factory set (F1/F2)
+- `to_plan()` lives in `ui/presets` (`sonora_ui_presets`, Qt-free), not in
+  `common/presets`: it needs `common/model`. It writes one `Compound`
+  ("Preset: <name>") of `AddInsert`, the shape Tone Match's Apply writes, so a
+  preset and a search result are one undo step each. It refuses whole (missing
+  plugin, unknown parameter, too few free slots). A neural asset that is not
+  installed gives a warning and the native chain, never a substitute.
+- `PresetStrip` (same module) is the model of the widget the five AI windows
+  mount: list both tiers, select, apply, Save as (user tier only, a factory
+  source becomes `user`), Delete (user tier only). A refusal stays in
+  `status()` until the next action: a held notice, not a toast.
+- The factory set is defined in code (`factory_presets()`) and written by
+  `sonora_make_factory_presets OUT_DIR`, because a file's `sha256` can only be
+  computed by the codec; same build, same bytes. The three guitar entries are
+  hand-set starting points (`generator.tool` = `hand-authored`, no measured
+  targets, licence GPL-3.0-or-later, no third-party data) until the ADR-0309
+  search can render them from a licensed reference set; that replacement is a
+  deliberate regeneration with its reason in the commit.

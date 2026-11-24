@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "trim_view.h"
+
+#include <QString>
+#include <QStringList>
+#include <QVariantList>
+
+#include <algorithm>
+#include <cmath>
+
+#include "sonora/api/plugin_band_layout.h"
+#include "sonora/api/plugin_trim_layout.h"
+
+namespace sonora::ui {
+
+namespace {
+
+QString q(const std::string& s) { return QString::fromStdString(s); }
+QString k(const char* s) { return QString::fromLatin1(s); }
+
+const api::PluginParam* find_param(const api::PluginInfo& p, const std::string& key) {
+    for (const api::PluginParam& each : p.params)
+        if (each.key == key) return &each;
+    return nullptr;
+}
+
+const api::PluginMeterInfo* find_meter(const api::PluginInfo& p, const std::string& id) {
+    if (id.empty()) return nullptr;
+    for (const api::PluginMeterInfo& each : p.meters)
+        if (each.id == id) return &each;
+    return nullptr;
+}
+
+const api::PluginCurveInfo* find_curve(const api::PluginInfo& p, const std::string& id) {
+    if (id.empty()) return nullptr;
+    for (const api::PluginCurveInfo& each : p.curves)
+        if (each.id == id) return &each;
+    return nullptr;
+}
+
+const std::vector<float>* curve_of(const api::PluginTelemetry* f, const api::PluginCurveInfo* c) {
+    if (f == nullptr || c == nullptr || c->slot >= f->curves.size()) return nullptr;
+    return &f->curves[c->slot];
+}
+
+// One meter as the panel reads it. A value that was not published is not
+// valid: the lamp and the readout show "no value", never a quiet zero.
+QVariantMap meter_of(const api::PluginMeterInfo* m, const api::PluginTelemetry* f) {
+    QVariantMap v;
+    const bool valid = m != nullptr && f != nullptr && m->slot < f->meters.size() &&
+                       (f->meter_mask & (1u << m->slot)) != 0 && std::isfinite(f->meters[m->slot]);
+    v.insert(k("valid"), valid);
+    v.insert(k("present"), m != nullptr);
+    if (!valid) return v;
+    const double value = static_cast<double>(f->meters[m->slot]);
+    const double span = static_cast<double>(m->max) - static_cast<double>(m->min);
+    v.insert(k("value"), value);
+    v.insert(k("fraction"), span > 0.0 ? std::clamp((value - m->min) / span, 0.0, 1.0) : 0.0);
+    return v;
+}
+
+QVariantList floats(const std::vector<float>* v, std::size_t bars) {
+    QVariantList out;
+    if (v == nullptr) return out;
+    for (std::size_t i = 0; i < bars && i < v->size(); ++i) {
+        const float y = (*v)[i];
+        out << static_cast<double>(std::isfinite(y) ? y : 0.0f);
+    }
+    return out;
+}
+
+// Sat above this share of the bands lights the lamp at once; the warning
+// text waits for the history.
+constexpr double kLampFraction = 0.25;
+
+}  // namespace
+
+bool trim_layout_usable(const api::PluginInfo& p) {
+    return p.layout.kind == static_cast<uint32_t>(api::PluginLayoutKind::BandTrim) &&
+           api::trim_layout_problem(p).empty();
+}
+
+double trim_range_db(const api::PluginInfo& p, const TrimValueOf& value_of) {
+    const api::PluginParam* r = find_param(p, p.layout.trim.range_param);
+    return r != nullptr && value_of ? static_cast<double>(value_of(*r)) : 0.0;
+}
+
+bool trim_push_history(const api::PluginInfo& p, const TrimValueOf& value_of, const api::PluginTelemetry& frame,
+                       TrimSatHistory& history) {
+    if (!trim_layout_usable(p)) return false;
+    const std::vector<float>* applied = curve_of(&frame, find_curve(p, p.layout.trim.applied_curve));
+    if (applied == nullptr || applied->empty()) return false;
+    history.push(*applied, trim_range_db(p, value_of));
+    return true;
+}
+
+QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
+    QVariantMap out;
+    const bool usable = trim_layout_usable(p);
+    out.insert(k("active"), usable);
+    if (!usable) return out;
+    const api::PluginTrimLayout& t = p.layout.trim;
+    const std::size_t bars = t.bars;
+    const api::PluginCurveInfo* applied_info = find_curve(p, t.applied_curve);
+    const api::PluginCurveInfo* excess_info = find_curve(p, t.excess_curve);
+    const api::PluginParam* range = find_param(p, t.range_param);
+
+    out.insert(k("bars"), static_cast<int>(bars));
+    out.insert(k("live"), in.frame != nullptr);
+    out.insert(k("range"), range != nullptr && in.value_of ? static_cast<double>(in.value_of(*range)) : 0.0);
+    out.insert(k("rangeMax"), range != nullptr ? static_cast<double>(range->max) : 0.0);
+    out.insert(k("applied"), floats(curve_of(in.frame, applied_info), bars));
+    out.insert(k("excess"), floats(curve_of(in.frame, excess_info), bars));
+    out.insert(k("appliedLimit"), applied_info != nullptr ? static_cast<double>(applied_info->y_max) : 0.0);
+    out.insert(k("excessLimit"), excess_info != nullptr ? static_cast<double>(excess_info->y_max) : 0.0);
+
+    QVariantList sustained;
+    for (std::size_t i = 0; i < bars; ++i) sustained << (in.history != nullptr && in.history->bar_sustained(i));
+    out.insert(k("sustained"), sustained);
+
+    const QVariantMap sat = meter_of(find_meter(p, t.sat_meter), in.frame);
+    const QVariantMap rms = meter_of(find_meter(p, t.rms_meter), in.frame);
+    const api::PluginMeterInfo* rms_info = find_meter(p, t.rms_meter);
+    QVariantMap meters;
+    meters.insert(k("in"), meter_of(find_meter(p, "in"), in.frame));
+    meters.insert(k("out"), meter_of(find_meter(p, "out"), in.frame));
+    QVariantMap sat_out = sat;
+    sat_out.insert(k("lamp"), sat.value(k("valid")).toBool() && sat.value(k("fraction")).toDouble() >= kLampFraction);
+    meters.insert(k("sat"), sat_out);
+    meters.insert(k("rms"), rms);
+    const api::PluginMeterInfo* ab_info = find_meter(p, "ab_comp");
+    const QVariantMap ab = meter_of(ab_info, in.frame);
+    meters.insert(k("abComp"), ab);
+    out.insert(k("meters"), meters);
+
+    QString readout;
+    if (rms.value(k("valid")).toBool() && rms_info != nullptr)
+        readout = q(trim_rms_text(rms.value(k("value")).toDouble()));
+    out.insert(k("readout"), readout);
+    out.insert(k("abText"), ab.value(k("valid")).toBool() ? q(trim_ab_text(ab.value(k("value")).toDouble())) : QString());
+
+    const std::size_t held = in.history != nullptr ? in.history->sustained() : 0;
+    const bool can_raise = range != nullptr && in.value_of && static_cast<double>(in.value_of(*range)) < range->max;
+    QVariantMap warning;
+    warning.insert(k("on"), held >= kTrimWarnBands);
+    warning.insert(k("text"), held >= kTrimWarnBands ? q(trim_warning_text(held, bars, can_raise)) : QString());
+    out.insert(k("warning"), warning);
+
+    QVariantMap file;
+    file.insert(k("visible"), in.file != nullptr);
+    file.insert(k("slot"), q(t.target_slot));
+    file.insert(k("busy"), in.file_busy);
+    if (in.file != nullptr) {
+        file.insert(k("name"), q(in.file->name));
+        file.insert(k("path"), q(in.file->path));
+        QStringList ext;
+        for (const std::string& e : in.file->extensions) ext << q(e);
+        file.insert(k("extensions"), ext);
+    }
+    out.insert(k("file"), file);
+    return out;
+}
+
+}  // namespace sonora::ui

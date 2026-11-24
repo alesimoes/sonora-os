@@ -96,6 +96,23 @@ Value band_layout_json(const BandLayoutDecl& b) {
     return o;
 }
 
+Value trim_layout_json(const TrimLayoutDecl& t) {
+    Value o = Value::object();
+    o.set("kind", Value::string("trim"));
+    o.set("depth", Value::string(t.depth_param));
+    o.set("range", Value::string(t.range_param));
+    o.set("low", Value::string(t.low_param));
+    o.set("high", Value::string(t.high_param));
+    if (t.ceiling_param != nullptr) o.set("ceiling", Value::string(t.ceiling_param));
+    o.set("applied_curve", Value::string(t.applied_curve));
+    o.set("excess_curve", Value::string(t.excess_curve));
+    o.set("sat_meter", Value::string(t.sat_meter));
+    o.set("rms_meter", Value::string(t.rms_meter));
+    o.set("bars", Value::integer(t.bars));
+    o.set("target_slot", Value::string(t.target_slot));
+    return o;
+}
+
 std::string written(const Value& v) {
     std::string out, err;
     json::write(v, out, err);
@@ -193,7 +210,11 @@ std::string descriptor_json(const Descriptor& d, const FormatSymbol* symbols,
         }
         root.set("curves", std::move(curves));
     }
-    if (ui != nullptr && ui->bands != nullptr) root.set("layout", band_layout_json(*ui->bands));
+    if (ui != nullptr && ui->bands != nullptr) {
+        root.set("layout", band_layout_json(*ui->bands));
+    } else if (ui != nullptr && ui->trim != nullptr) {
+        root.set("layout", trim_layout_json(*ui->trim));
+    }
     if (files != nullptr && files->slot_count() > 0) {
         Value slots = Value::array();
         for (std::uint32_t i = 0; i < files->slot_count(); ++i) {

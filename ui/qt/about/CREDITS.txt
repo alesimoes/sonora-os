@@ -1,0 +1,15 @@
+Sonora is written by the Sonora contributors and released under the
+GNU General Public License, version 3 or later (GPL-3.0-or-later).
+
+Libraries it runs on, each under its own licence:
+
+  Qt 6 (Core, Gui, Qml, Quick, Network) LGPL-3.0-only
+  JACK / PipeWire JACK client library LGPL-2.1-or-later
+  ALSA library (alsa-lib)             LGPL-2.1-or-later
+  lilv (LV2 host library)             ISC
+  Rubber Band Library, when built in  GPL-2.0-or-later
+  Ogg, Vorbis                          BSD-3-Clause
+  Opus                                 BSD-3-Clause
+  TweetNaCl (Ed25519 verify, adapted) public domain
+
+The full list of third-party notices travels with each package.

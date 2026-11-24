@@ -89,4 +89,44 @@ inline std::string gain_stems_model(const std::vector<float>& gains, std::int64_
     return model;
 }
 
+// y = x * W + b, x: [1, N], W: [N, M] row-major, b: [M], one `Gemm`: a one-layer
+// stand-in for a `param_mlp_v1` model (no weights of any trained model).
+inline std::string linear_model(const std::vector<float>& w, const std::vector<float>& b, std::int64_t n) {
+    const std::int64_t m = static_cast<std::int64_t>(b.size());
+    auto tensor = [](const std::string& name, const std::vector<std::int64_t>& dims, const std::vector<float>& v) {
+        std::string t;
+        for (const std::int64_t d : dims) field_varint(t, 1, static_cast<std::uint64_t>(d));
+        field_varint(t, 2, 1);  // data_type FLOAT
+        field_bytes(t, 8, name);
+        std::string raw;
+        for (const float f : v) raw.append(reinterpret_cast<const char*>(&f), sizeof f);
+        field_bytes(t, 9, raw);
+        return t;
+    };
+    std::string node;  // y = Gemm(x, W, b)
+    field_bytes(node, 1, "x");
+    field_bytes(node, 1, "W");
+    field_bytes(node, 1, "b");
+    field_bytes(node, 2, "y");
+    field_bytes(node, 3, "gemm");
+    field_bytes(node, 4, "Gemm");
+
+    std::string graph;
+    field_bytes(graph, 1, node);
+    field_bytes(graph, 2, "linear");
+    field_bytes(graph, 5, tensor("W", {n, m}, w));
+    field_bytes(graph, 5, tensor("b", {m}, b));
+    field_bytes(graph, 11, value_info("x", {1, n}));
+    field_bytes(graph, 12, value_info("y", {1, m}));
+
+    std::string opset;
+    field_varint(opset, 2, 13);
+    std::string model;
+    field_varint(model, 1, 8);
+    field_bytes(model, 2, "sonora-test");
+    field_bytes(model, 7, graph);
+    field_bytes(model, 8, opset);
+    return model;
+}
+
 }  // namespace tiny_onnx

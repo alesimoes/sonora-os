@@ -88,8 +88,9 @@ void test_registry_and_profile() {
     InstrumentClass c;
     check(parse_instrument_class("kick", c) && c == InstrumentClass::Kick, "kick parses");
     check(!parse_instrument_class("bass", c), "an unknown class is refused");
-    check(!instrument_profile(InstrumentClass::Snare, out, error) && error.find("ADR-0311") != std::string::npos,
-          "a class without its profile is refused with the ADR named");
+    check(instrument_profile(InstrumentClass::Snare, out, error) && out.cls == InstrumentClass::Snare &&
+              out.chain_template.size() == 6,
+          "the snare profile is live (ADR-0325)");
     const SearchParam shape{"saturator", "shape", 0.0, 2.0, false, 3};
     check(denormalise(shape, 0.4) == 1.0 && denormalise(shape, 2.0) == 2.0, "choices round and clamp");
     const SearchParam freq{"eq", "bell1_freq", 20.0, 20000.0, true, 0};

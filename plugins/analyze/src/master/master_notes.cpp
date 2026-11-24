@@ -73,6 +73,22 @@ std::string note_for(const FeatureResidual& x, const MasterReport& r, const Mast
 
 }  // namespace
 
+// The crest of the mix itself, as a verdict of its own (a pass or fail row, as
+// the true peak's): the chain cannot cost a crest the mix no longer has, so
+// "crest_loss" is green on a crushed mix; this row is not. Distance is the
+// shortfall of peak-to-loudness under ADR-0046's dense limit.
+static FeatureResidual mix_crest_row(const MasterDiagnosis& before) {
+    FeatureResidual r;
+    r.family = "master";
+    r.value = "crest_mix";
+    r.distance = std::max(0.0, kDensePlrDb - before.plr_db) + 1e-9;
+    r.tolerance = 1e-6;
+    r.verdict = verdict_for(r.distance, r.tolerance);
+    r.note = fmt("the mix is already crushed (crest %.1f dB, peak to loudness %.1f dB, under %.0f dB): no master chain can give "
+                 "that back; fix it in the mix", before.crest_db, before.plr_db, kDensePlrDb);
+    return r;
+}
+
 void annotate_residuals(MasterReport& report, const MasterTolerances& tol) {
     for (FeatureResidual& x : report.proposal.residuals) {
         x.note = x.verdict == Verdict::Green ? std::string() : note_for(x, report, tol);
@@ -81,6 +97,7 @@ void annotate_residuals(MasterReport& report, const MasterTolerances& tol) {
         if (x.value == "crest_loss" && report.before.plr_db < kDensePlrDb)
             x.note += (x.note.empty() ? "" : "; ") + fmt("the mix itself is already dense (crest %.1f dB)", report.before.crest_db);
     }
+    if (report.before.plr_db < kDensePlrDb) report.proposal.residuals.push_back(mix_crest_row(report.before));
 }
 
 }  // namespace sonora::analyze::master

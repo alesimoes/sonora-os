@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/transport.locate.schema.json",
+  "title": "transport.locate",
+  "description": "Move the playhead to a frame.",
+  "x-ssp-kind": "transport",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "frame": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "The frame to move the playhead to, from 0."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "frame",
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -22,10 +22,10 @@
 
 namespace sonora::ui {
 
-// Builds the real transport for `model`. Called on the worker, and only once
-// the switch is on and a key is stored: while Claude is off nothing is
-// constructed (ADR-0155 §1). May return null where this build has no network
-// code; the request then answers NoTls, never clear text.
+// Builds the transport for `model`. Called on the worker, and only once the
+// switch is on and a key is stored. No build has network code (ADR-0332), so
+// the factory is empty and a request answers NoTls; the local engine replaces
+// this seam.
 using TransportFactory =
     std::function<std::unique_ptr<assistant::HttpTransport>(const std::string& model)>;
 

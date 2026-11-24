@@ -146,9 +146,12 @@ public:
     std::vector<std::string> categories(int track, bool show_all) const;
     // Indices into plugins(), in group order and by name inside a group: the
     // ones that fit `track` (or all of them with `show_all`), in `group`
-    // (empty: all) and whose name or vendor contains `search` (any case).
+    // (empty: all) and whose name, vendor, group or category contains `search` (any case).
     std::vector<int> browse(const std::string& group, const std::string& search, int track,
                             bool show_all) const;
+    // The plugins `browse` leaves out only because they do not fit `track`
+    // (the ones "Show all formats" would add), for the same group and search.
+    std::vector<int> hidden(const std::string& group, const std::string& search, int track) const;
     // Why plugin `index` cannot go on display track `track`; empty when it can.
     std::string refusal(int index, int track) const;
 

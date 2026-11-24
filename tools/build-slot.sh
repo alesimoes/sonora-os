@@ -280,12 +280,24 @@ hand_off() {
 
 # A directory with no owner file yet is a claim between mkdir and the write;
 # only when it stays that way for a minute was its owner killed in between.
+# Remove a slot whose owner is dead, unless the owner file changed while it
+# was probed (a docker inspect can take 30 s): the slot may be a new holder's.
+reap_slot() {
+  local d="$1" before
+  # A vanished owner file means the slot was released: nothing to reap (and
+  # under set -e a failing cat here would end the whole call).
+  before="$(cat "$d/owner" 2>/dev/null)" || return 0
+  alive "$d/owner" && return 0
+  [[ "$(cat "$d/owner" 2>/dev/null)" == "$before" ]] && rm -rf "$d"
+  return 0
+}
+
 reap() {
   local d t
   for d in "$DIR"/slot-*; do
     [[ -d "$d" ]] || continue
     if [[ -f "$d/owner" ]]; then
-      alive "$d/owner" || rm -rf "$d"
+      reap_slot "$d"
     elif [[ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]]; then
       rm -rf "$d"
     fi

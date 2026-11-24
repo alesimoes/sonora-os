@@ -3,7 +3,9 @@
 // A vertical fader for the generic plugin editor, for a parameter whose
 // plugin asked for one (ADR-0057, PluginWidget::Fader): a slot, a cap and the
 // lit part of the slot from `origin` to the value. Like the knob it keeps no
-// value of its own, drag moves it (Ctrl for a tenth), Alt-click resets.
+// value of its own, drag moves it (Shift or Ctrl for a tenth), Alt-click or a
+// double-click resets, the wheel moves it while the pointer is over it (Shift
+// for fine) unless something is open over the window (`wheelEnabled`).
 import QtQuick
 import Sonora
 
@@ -13,6 +15,9 @@ Item {
     property real origin: 0
     property real defaultPosition: 0
     property int travel: 72
+    property string valueText: ""
+    property string hintText: ""
+    property bool wheelEnabled: false
     signal begin()
     signal moved(real position)
     signal end()
@@ -21,7 +26,42 @@ Item {
     implicitWidth: 32
     implicitHeight: travel + 20
 
+    readonly property bool dragging: area.dragging
     readonly property real topPad: 10
+
+    property bool wheelOpen: false
+    property real wheelAt: 0
+    function wheelTurn(delta, modifiers) {
+        if (delta === 0) return
+        if (!wheelOpen) {
+            wheelOpen = true
+            fader.begin()
+            wheelAt = fader.position
+        }
+        const fine = (modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? 0.1 : 1.0
+        wheelAt = Math.max(0, Math.min(1, wheelAt + (delta / 120) * 0.01 * fine))
+        fader.moved(wheelAt)
+        wheelIdle.restart()
+    }
+    function finishWheel() {
+        wheelIdle.stop()
+        if (!wheelOpen) return
+        wheelOpen = false
+        fader.end()
+    }
+    Timer { id: wheelIdle; interval: 400; onTriggered: fader.finishWheel() }
+    WheelHandler {
+        objectName: "faderWheel"
+        enabled: fader.wheelEnabled && area.containsMouse
+        blocking: true
+        onWheel: (e) => fader.wheelTurn(e.angleDelta.y !== 0 ? e.angleDelta.y : e.angleDelta.x, e.modifiers)
+    }
+    Tip {
+        objectName: "faderTip"
+        y: -height - Theme.space1
+        text: fader.dragging ? fader.valueText : fader.hintText
+        shown: fader.dragging || (area.containsMouse && !fader.wheelOpen)
+    }
     function yAt(p) { return topPad + (1 - Math.max(0, Math.min(1, p))) * travel }
 
     Rectangle {
@@ -68,7 +108,9 @@ Item {
         property bool dragging: false
         property real lastY: 0
         property real at: 0
+        onDoubleClicked: fader.reset()
         onPressed: (m) => {
+            fader.finishWheel()
             if (m.modifiers & Qt.AltModifier) {
                 dragging = false
                 fader.reset()
@@ -81,7 +123,7 @@ Item {
         }
         onPositionChanged: (m) => {
             if (!pressed || !dragging) return
-            const scale = (m.modifiers & Qt.ControlModifier) ? 0.1 : 1.0
+            const scale = (m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? 0.1 : 1.0
             at = Math.max(0, Math.min(1, at + (lastY - m.y) / fader.travel * scale))
             lastY = m.y
             fader.moved(at)

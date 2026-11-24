@@ -119,6 +119,10 @@ void ShellModel::showRecoveryOffer(const QString& text, int count) {
 }
 
 void ShellModel::addNotice(const QString& n) {
+    // The engine says an autosave's caution again every period while its
+    // cause lasts; the panel holds that text once. Other notices are events:
+    // a second refusal is a second thing that happened, and is kept.
+    if (n.startsWith(QStringLiteral("Autosave")) && notices_.contains(n)) return;
     notices_ << n;
     emit noticesChanged();
 }
@@ -510,6 +514,7 @@ void ShellModel::startBounce(bool real_time, const QString& file, int bits, int 
     o.target_lufs = static_cast<double>(target_lufs);
     o.name = name.trimmed().toStdString();
     apply_bounce_range(o, start, end, preroll, bounceRangeAvailable());
+    if (!bounceRunning()) noteBounceStart(real_time, start, end, o.preroll > 0 ? preroll : 0);
     CommandContext ctx;
     ctx.argument = bounceArgument(o, real_time);
     const RouteResult r = router_.invoke("mix.bounce", ctx);
@@ -812,6 +817,7 @@ void ShellModel::takeEvents() {
                 bounce_progress_ = state == api::BounceState::Running
                                        ? std::min<qreal>(1.0, static_cast<qreal>(e.take) / 1000.0)
                                        : (wrote ? 1.0 : 0.0);
+                noteBounceProgress(state == api::BounceState::Running);
                 bounce_outcome_ = BounceOutcome::from_event(state, e.text, bounce_is_stems_, e.insert,
                                                             engine_.info().sample_rate);
                 bounce_open_note_.clear();

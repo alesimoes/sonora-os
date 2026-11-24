@@ -390,7 +390,37 @@ namespace sonora::api {
 //   refuses by range. A peer of 110 is refused at Hello, so it is never
 //   sent agent.command or profile full. No message layout, state layout,
 //   session or window format change.
-constexpr uint32_t kProtocolVersion = 111;
+// 112 (ADR-0343, the About window; reserved by the coordinator): command
+//   about.get beside the capability "about", whose Ok reply's message is
+//   encode_about_info() (api/about.h): version, build id, commit date,
+//   channel, protocol, licence. No message layout, state layout, session or
+//   window format change. A peer of another version is refused at Hello.
+// 113 (ADR-0345, the Tonal Trim editor; reserved by the coordinator):
+//   commands plugin.file.set and plugin.file.get beside the capability
+//   "plugin.files" (api/plugin_files.h), and PluginLayoutKind::BandTrim
+//   with PluginBandLayout::trim appended to a catalog entry's layout
+//   (api/plugin_trim_layout.h). A peer of another version is refused at
+//   Hello. No state layout, session or window format change.
+// 114 (ADR-0347, Mix Assistant notes and A/B; reserved by the coordinator,
+//   112 and 113 being taken): MixPlanStep's "note" lines, which a 111
+//   decoder refuses as an unknown tag, and command mix.plan.ab beside the
+//   capability mix.ab_match (api/mix_plan_ab.h). No message layout, state
+//   layout, session or window format change. A peer of another version is
+//   refused at Hello.
+// 115 (ADR-0348, amends ADR-0341; next free, for the coordinator to confirm):
+//   AgentCommand's optional `target` line (a track index for a
+//   CommandTarget::Track id; absent means none), which a 111 decoder
+//   refuses as an unknown key. kAgentDestructiveOps (PlaceRegion,
+//   MoveRegion, TrimRegion: the commit of a job that staged one waits for
+//   the operator in every mode) and session.import_audio destructive and
+//   mapped from the ssp tool session.import change the engine's answers,
+//   not a layout. No message, state, session or window format change.
+// 116 (ADR-0349, reference styles on the wire; 112 to 115 are taken): command mix.refx.register (api/refx_style.h), beside
+//   mix.plan.propose under mix.assist. Its argument is a tag and seven
+//   numbers; no report, audio or path. A peer of another version is refused
+//   at Hello, so a 111 engine is never sent it. No message layout, state
+//   layout, session or window format change.
+constexpr uint32_t kProtocolVersion = 116;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

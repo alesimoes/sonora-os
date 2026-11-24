@@ -17,6 +17,14 @@
 // the base) is the A/B switch. `match` moves the wet signal's level to the
 // dry one's, by the ratio of their 3 s mean powers, so that the louder of
 // the two does not win the comparison; it only ever acts on the wet path.
+//
+// Target. `target` picks the shape the correctors steer to: Neutral (pink
+// noise), two factory tilts, or File, the shape in the "target" file slot
+// (JSON, sonora/tonaltrim/target.h; the Master Assistant and a reference
+// write the same file). A file is parsed on the control thread that loads
+// it; a bad file is refused with its reason and the previous shape and path
+// stay. A change of choice or of file glides over 250 ms, never a
+// step. Loading a file does not select it: the host sets `target` to File.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +47,7 @@ enum : std::uint32_t {
     kHigh,    // Hz: bands centred above stay at 0 dB
     kStereo,  // choice: linked, mid/side
     kMatch,   // toggle: level-matched A/B
+    kTarget,  // choice: Neutral, Warm, Open, File (the "target" file slot)
     kParamCount,
 };
 }  // namespace tonaltrim_params

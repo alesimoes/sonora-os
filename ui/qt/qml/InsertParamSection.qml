@@ -14,6 +14,8 @@ Column {
     required property var inserts
     // Where a drop-down draws its list (an item that does not clip).
     property Item popupParent: null
+    property var shell: null
+    property bool wheelEnabled: true
     // The widest readout seen in this group, only ever growing, so a value
     // that gets longer while a knob is dragged does not reshuffle the grid.
     property real asked: 0
@@ -71,6 +73,8 @@ Column {
             InsertParamCell {
                 inserts: section.inserts
                 popupParent: section.popupParent
+                shell: section.shell
+                wheelEnabled: section.wheelEnabled
                 cellWidth: control === "choices" ? grid.width : section.cell
                 onReadoutNeedChanged: if (readoutNeed > section.asked) section.asked = readoutNeed
                 Component.onCompleted: if (readoutNeed > section.asked) section.asked = readoutNeed

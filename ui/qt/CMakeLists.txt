@@ -17,9 +17,10 @@ endif()
 
 # 6.7 for QSGTextNode (scene-graph text in the timeline and rulers) and
 # QFont::Tag (tabular figures). Debian trixie ships 6.8.
-find_package(Qt6 6.7 QUIET COMPONENTS Core Gui Qml Quick Test)
+# Network (qtbase) for the update check's edge only (ADR-0344).
+find_package(Qt6 6.7 QUIET COMPONENTS Core Gui Qml Quick Test Network)
 if(NOT Qt6_FOUND)
-  message(STATUS "ui/qt: Qt 6.7+ (Core Gui Qml Quick Test) not found; sonora-ui and its tests are skipped")
+  message(STATUS "ui/qt: Qt 6.7+ (Core Gui Qml Quick Test Network) not found; sonora-ui and its tests are skipped")
   return()
 endif()
 message(STATUS "ui/qt: building sonora-ui against Qt ${Qt6_VERSION}")
@@ -126,6 +127,8 @@ sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp src/insert_controller_chain.cpp
   src/insert_chooser.cpp src/plugin_groups.h src/plugin_groups.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
+  src/insert_chain_move.h src/insert_chain_move.cpp
+  src/insert_param_text.h src/insert_param_text.cpp
   src/insert_editor_controller.h src/insert_editor_controller.cpp
   src/insert_graphs.h src/insert_graphs.cpp
   src/send_controller.h src/send_controller.cpp
@@ -147,6 +150,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/bounce_outcome.h src/bounce_outcome.cpp
   src/bounce_reveal.h src/bounce_reveal.cpp
   src/shell_model_bounce_result.cpp
+  src/shell_model_bounce_speed.cpp
 )
 target_link_libraries(sonora_ui_shell PUBLIC sonora_ui_core)
 # bounce_reveal.cpp: Show in file manager over the session bus; without QtDBus
@@ -207,6 +211,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_open.cpp
   src/session_model_restore.cpp
   src/session_restore.cpp
+  src/autosave_stamp.cpp
   src/session_model_templates.cpp
   src/session_model_mix.cpp
   src/edit_preferences.cpp
@@ -228,8 +233,10 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_hold.cpp
   src/send_model.h src/send_model.cpp
   src/pdc_text.h src/pdc_text.cpp
-  src/insert_model.h src/insert_model.cpp src/insert_model_editor.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
+  src/insert_shortcuts.h src/insert_shortcuts.cpp
+  src/insert_model.h src/insert_model.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
   src/band_text.h src/band_text.cpp src/band_view.h src/band_view.cpp src/insert_model_bands.cpp
+  src/trim_text.h src/trim_text.cpp src/trim_view.h src/trim_view.cpp src/trim_files.h src/trim_files.cpp src/insert_model_trim.cpp
   src/panel_layout.h src/panel_layout.cpp src/panel_settings_qt.h src/panel_settings_qt.cpp
   src/loudness_model.h src/loudness_model.cpp
   src/step_sequencer_model.h src/step_sequencer_model.cpp
@@ -293,9 +300,9 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 set(SONORA_UI_QML_FILES
   qml/Main.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/RollDragArea.qml
-  qml/MixWindow.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
-  qml/InsertPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/BounceResult.qml qml/BounceDropoutOption.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
+  qml/MixWindow.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
+  qml/InsertPanel.qml qml/TrimPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/BounceLoudnessBlock.qml qml/BounceModeBlock.qml qml/BounceResult.qml qml/BounceDropoutOption.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
@@ -303,11 +310,48 @@ set(SONORA_UI_QML_FILES
   qml/Hint.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml
   qml/InterfacesPanel.qml qml/InterfacesNotices.qml
   qml/ToneMatchWindow.qml qml/ToneMatchReference.qml qml/ToneMatchMeterRow.qml qml/ChainStepCard.qml
+  qml/AiWindows.qml qml/MixBalanceWindow.qml qml/MixBalanceTarget.qml qml/MixBalanceReport.qml qml/MixBalanceCards.qml
+  qml/MixBalanceChip.qml qml/MixBalanceBandRow.qml qml/MixBalanceMetricRow.qml
+  qml/MasterAssistantWindow.qml qml/MasterTargetBlock.qml qml/MasterDiagnosis.qml qml/MasterCostPanel.qml
+  qml/MasterChainCard.qml qml/MasterChip.qml
+  qml/VocalGlueWindow.qml qml/VocalGlueSeat.qml qml/VocalGlueHarmony.qml qml/VocalGlueFeatureRow.qml
+  qml/VocalGlueSlider.qml qml/VocalGlueStepper.qml
+  qml/ToneMatchChainResults.qml qml/ToneMatchModeBlock.qml qml/ToneMatchFitProgress.qml qml/ToneMatchTierBadge.qml
+  qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml qml/ToneMatchDrumBlock.qml
+  qml/AboutWindow.qml
+  qml/UpdateStatusRow.qml qml/PreferencesUpdates.qml qml/UpdateFirstRunNotice.qml
 )
+# The About window's model (ADR-0343): common/version beside the engine's
+# about.get answer; the licence and the credits as resources.
+sonora_ui_library(sonora_ui_about QT SOURCES src/about_model.h src/about_model.cpp)
+target_link_libraries(sonora_ui_about PUBLIC sonora_ui_shell PRIVATE sonora_version sonora_api)
+qt_add_resources(sonora_ui_about sonora_about_texts
+  PREFIX /sonora
+  BASE ${PROJECT_SOURCE_DIR}
+  FILES ${PROJECT_SOURCE_DIR}/LICENSE
+)
+qt_add_resources(sonora_ui_about sonora_about_credits
+  PREFIX /sonora
+  FILES about/CREDITS.txt
+)
+
+# The update check (ADR-0344): the network edge (QNetworkAccessManager on a
+# thread of its own), the model behind Preferences > Updates and the About
+# line, and its wiring. Only the interface links Qt6::Network; the engine
+# never does.
+sonora_ui_library(sonora_ui_update_core QT SOURCES
+  src/update_model.h src/update_model.cpp
+  src/update_fetch_qt.h src/update_fetch_qt.cpp
+  src/update_settings_qt.h src/update_settings_qt.cpp
+  src/update_service_qt.h src/update_service_qt.cpp)
+target_link_libraries(sonora_ui_update_core PUBLIC sonora_update Qt6::Network)
+sonora_ui_library(sonora_ui_update QT SOURCES src/update_host.h src/update_host.cpp)
+target_link_libraries(sonora_ui_update PUBLIC sonora_ui_update_core sonora_ui_session PRIVATE sonora_version)
+
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_about sonora_ui_update sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -683,6 +727,43 @@ add_executable(test_ui_bounce_result tests/test_bounce_result.cpp)
 target_link_libraries(test_ui_bounce_result PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_bounce_result COMMAND test_ui_bounce_result)
 set_tests_properties(ui_bounce_result PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Setup > About Sonora (ADR-0343): both versions, the restart notice, an
+# engine without about.get read as unknown, the licence text.
+add_executable(test_ui_about_window tests/test_about_window.cpp)
+target_link_libraries(test_ui_about_window PRIVATE sonora_ui_qt sonora_version Qt6::Test)
+target_compile_definitions(test_ui_about_window PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_about_window COMMAND test_ui_about_window)
+set_tests_properties(ui_about_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# Setup > About Sonora is never hidden: with and without the host's model,
+# and the footer's version opens it.
+add_executable(test_ui_about_always_visible tests/test_about_always_visible.cpp)
+target_link_libraries(test_ui_about_always_visible PRIVATE sonora_ui_qt sonora_version Qt6::Test)
+target_compile_definitions(test_ui_about_always_visible PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_about_always_visible COMMAND test_ui_about_always_visible)
+set_tests_properties(ui_about_always_visible PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The shell opens, zooms and closes without one QML warning (binding loops,
+# TypeErrors from windows reading a model that is not there).
+add_executable(test_ui_qml_startup_silent tests/test_qml_startup_silent.cpp)
+target_link_libraries(test_ui_qml_startup_silent PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_qml_startup_silent PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_qml_startup_silent COMMAND test_ui_qml_startup_silent)
+set_tests_properties(ui_qml_startup_silent PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The update check's edge (ADR-0344): a loopback server captures the exact
+# request (GET, fixed User-Agent and Accept-Language, no cookie, body or
+# query), http refused off loopback, the size cap, an HTTP error.
+add_executable(test_ui_update_fetch tests/test_update_fetch.cpp)
+target_link_libraries(test_ui_update_fetch PRIVATE sonora_ui_update_core Qt6::Test)
+add_test(NAME ui_update_fetch COMMAND test_ui_update_fetch)
+set_tests_properties(ui_update_fetch PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The update model (ADR-0344): no traffic before the first-run answer or
+# while Off, "Check now" as consent, the states, the gate, never installs.
+add_executable(test_ui_update_model tests/test_update_model.cpp)
+target_link_libraries(test_ui_update_model PRIVATE sonora_ui_update_core sonora_update_fakes Qt6::Test)
+add_test(NAME ui_update_model COMMAND test_ui_update_model)
+set_tests_properties(ui_update_model PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Setup > Preferences: the window, the file it keeps, a bad file refused.
 add_executable(test_ui_preferences tests/test_preferences.cpp)
 target_link_libraries(test_ui_preferences PRIVATE sonora_ui_qt Qt6::Test)
@@ -839,6 +920,20 @@ add_executable(test_ui_insert_key tests/test_insert_key.cpp)
 target_link_libraries(test_ui_insert_key PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_key COMMAND test_ui_insert_key)
 
+# The slot.* keys (insert cursor, browse, bypass, remove, editor, reorder, A/B)
+# and the key maps that bind them.
+add_executable(test_ui_insert_shortcuts tests/test_insert_shortcuts.cpp)
+target_link_libraries(test_ui_insert_shortcuts PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_insert_shortcuts COMMAND test_ui_insert_shortcuts)
+set_tests_properties(ui_insert_shortcuts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# A value typed into a parameter's readout, the hint's range and default, and
+# Escape closing the insert panel through the window's key filter.
+add_executable(test_ui_insert_param_text tests/test_insert_param_text.cpp)
+target_link_libraries(test_ui_insert_param_text PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_insert_param_text COMMAND test_ui_insert_param_text)
+set_tests_properties(ui_insert_param_text PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # A new Sonora Tuner insert starts at the session key (ADR-0294).
 add_executable(test_ui_insert_tuner_seed tests/test_insert_tuner_seed.cpp)
 target_link_libraries(test_ui_insert_tuner_seed PRIVATE sonora_ui_qt Qt6::Test)
@@ -882,6 +977,13 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 add_executable(test_ui_band_text tests/test_band_text.cpp)
 target_link_libraries(test_ui_band_text PRIVATE sonora_ui_qt)
 add_test(NAME ui_band_text COMMAND test_ui_band_text)
+# The trim faceplate (ADR-0345): words and saturation memory, the view from a
+# fake telemetry, and the target file's visibility and refusals.
+foreach(_t trim_text trim_view trim_files)
+  add_executable(test_ui_${_t} tests/test_${_t}.cpp)
+  target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt)
+  add_test(NAME ui_${_t} COMMAND test_ui_${_t})
+endforeach()
 add_executable(test_ui_multiband_panel tests/test_multiband_panel.cpp)
 target_link_libraries(test_ui_multiband_panel PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_multiband_panel COMMAND test_ui_multiband_panel)
@@ -946,6 +1048,10 @@ add_executable(test_ui_session_restore tests/test_session_restore.cpp)
 target_link_libraries(test_ui_session_restore PRIVATE sonora_ui_session sonora_session_files Qt6::Test)
 add_test(NAME ui_session_restore COMMAND test_ui_session_restore)
 set_tests_properties(ui_session_restore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_autosave_stamp tests/test_autosave_stamp.cpp)
+target_link_libraries(test_ui_autosave_stamp PRIVATE sonora_ui_session Qt6::Test)
+add_test(NAME ui_autosave_stamp COMMAND test_ui_autosave_stamp)
+set_tests_properties(ui_autosave_stamp PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_open_dashboard tests/test_open_dashboard.cpp)
 target_link_libraries(test_ui_open_dashboard PRIVATE sonora_ui_session sonora_session_files)
@@ -1172,6 +1278,13 @@ add_test(NAME ui_mix_scroll COMMAND test_ui_mix_scroll)
 set_tests_properties(ui_mix_scroll PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
 
+# The wheel with a window open: no fader, pan or timeline moves under it.
+add_executable(test_ui_overlay_wheel tests/test_overlay_wheel.cpp)
+target_link_libraries(test_ui_overlay_wheel PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_overlay_wheel COMMAND test_ui_overlay_wheel)
+set_tests_properties(ui_overlay_wheel PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
 # Comping (ADR-0031, ADR-0049): take lanes under a track, a range dragged
 # across a lane and copied to the main playlist, Quick Swipe, a new comp,
 # Consolidate's request and its held notices; then the exit test, a Pro Tools
@@ -1240,6 +1353,11 @@ target_link_libraries(test_ui_knob_keys PRIVATE sonora_ui_qt Qt6::Test)
 set_target_properties(test_ui_knob_keys PROPERTIES AUTOMOC ON)
 add_test(NAME ui_knob_keys COMMAND test_ui_knob_keys)
 set_tests_properties(ui_knob_keys PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_insert_controls tests/test_insert_controls.cpp)
+target_link_libraries(test_ui_insert_controls PRIVATE sonora_ui_qt Qt6::Test)
+set_target_properties(test_ui_insert_controls PROPERTIES AUTOMOC ON)
+add_test(NAME ui_insert_controls COMMAND test_ui_insert_controls)
+set_tests_properties(ui_insert_controls PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Split into stems (ADR-0223): the controller on a fake importer, the real
 # importer on a ModelDocument. Cancel or failure adds no tracks.
@@ -1315,6 +1433,10 @@ set_tests_properties(ui_group_icons PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 # Missing audio files (ADR-0301): notice entries with Locate and Skip.
 include(missing_media.cmake)
 include(tone_match.cmake)
+include(mix_balance.cmake)
+include(master_assistant.cmake)
+include(vocal_glue.cmake)
+include(agent.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)

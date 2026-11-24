@@ -291,6 +291,22 @@ shows a track's other playlists as take lanes, `ctrl+alt+c` copies the range
 selected on a lane to the main playlist, `ctrl+alt+n` makes a new comp,
 `ctrl+alt+q` turns Quick Swipe on or off; all four are `"origin": "sonora"` in
 both profiles, since neither application documents a key for them.
+The `slot.*` commands drive the insert slots A to J of the selected strip
+from the keyboard; all are interface commands on a track, `"origin": "sonora"`
+in all three profiles (neither application has a key for a slot under a
+cursor), on `ctrl+alt+shift` plus: `i` `slot.browse` (choose a plug-in for the
+slot, replacing one that is there), `b` `slot.bypass`, `delete` `slot.remove`,
+`e` `slot.editor` (the plug-in's own editor), `a` `slot.compare` (A/B),
+`pageup` and `pagedown` `slot.move_up` and `slot.move_down` (swap with the
+neighbour, one undo step), `left` and `right` `slot.previous` and `slot.next`
+(the cursor, wrapping A to J). The cursor is drawn on the slot as a double
+outline, and starts unset in each session; the other keys act on the slot
+under it, and every action is the mouse's own, so a key and a click cannot
+disagree. What the mouse cannot say (an empty slot, no strip selected, a full
+chain) is refused and held as the routing notice, not the 2.5 s status line.
+Escape closes the insert chooser, else the insert panel, before the profile
+sees it (`tool.next` in `protools.json`); the window's key filter takes every
+key ahead of a focused item, so this is done there, not by the panel.
 A track command bound without a target acts on the selected track there, so
 `shift+r`, `shift+s` and `shift+m` work in the window and still report that
 they failed at a tty, which has no selection.

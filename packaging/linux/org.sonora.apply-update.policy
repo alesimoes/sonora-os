@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Installing a Sonora update needs an administrator every time: no
+     implicit grant, not even for an active session, so a click alone never
+     installs a package. The helper checks the package again itself. -->
+<policyconfig>
+  <vendor>SonoraOS</vendor>
+  <action id="org.sonora.apply-update">
+    <description>Install or roll back a Sonora update</description>
+    <message>Authentication is required to install a Sonora update</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/sonora/sonora-apply-update</annotate>
+  </action>
+</policyconfig>

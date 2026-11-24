@@ -2,9 +2,11 @@
 //
 // The reference block of the Tone Match window (docs/design/tone-match.md
 // 2.2): the reference file, its waveform with the two region handles, the
-// class and isolation choices, the DI take, Match and Stop, and the status
-// line. It draws the controller's view and sends its gestures back; what is
-// enabled, and every sentence, is decided by ToneMatchModel.
+// class and isolation choices, the DI take, and the native chain search's
+// Match and Stop. It draws the controller's view and sends its gestures back;
+// what is enabled, and every sentence, is decided by ToneMatchModel. The
+// neural flow's mode, budget and Match are in ToneMatchModeBlock, and the one
+// status line is the window's.
 import QtQuick
 import Sonora
 
@@ -15,6 +17,8 @@ Column {
     readonly property var en: v.enabled
     // "reference" or "di": which file the path field is asking for.
     property string asking: ""
+    // The word the class row chose: the isolation toggle names it.
+    readonly property string subject: tm.drumMode ? tm.drumClass.charAt(0).toUpperCase() + tm.drumClass.slice(1) : "Guitar"
     spacing: Theme.space2
     objectName: "toneMatchReference"
 
@@ -78,7 +82,10 @@ Column {
             Text {
                 visible: pathField.text.length === 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: block.asking === "di" ? "Path of the DI take, then Enter" : "Path of the reference file, then Enter"
+                text: block.asking === "di"
+                      ? (block.tm.drumMode ? "Path of your " + block.tm.drumClass + " track, then Enter"
+                                           : "Path of the DI take, then Enter")
+                      : "Path of the reference file, then Enter"
                 color: Theme.textTertiary
                 font: pathField.font
             }
@@ -237,10 +244,9 @@ Column {
                     width: 96
                     height: 28
                     text: modelData
-                    active: index === 0
-                    available: index === 0 && block.en.classSelect
-                    tip: index === 0 ? "" : block.v.kickSnareTip
-                    onClicked: {}
+                    active: block.tm.drumClass === modelData.toLowerCase()
+                    available: block.en.classSelect && !block.en.stop
+                    onClicked: if (available) block.tm.setClass(modelData.toLowerCase())
                 }
             }
         }
@@ -249,7 +255,7 @@ Column {
             spacing: Theme.space2
             SButton {
                 objectName: "toneIsolation"
-                text: block.v.isolationOn ? "[x] Guitar in a mix" : "[ ] Guitar in a mix"
+                text: (block.v.isolationOn ? "[x] " : "[ ] ") + block.subject + " in a mix"
                 available: block.en.isolation
                 onClicked: if (available) block.tm.setIsolationOn(!block.v.isolationOn)
             }
@@ -275,12 +281,14 @@ Column {
     }
 
     Item {
+        // The DI belongs to Isolated stem and Mix; Paired capture has a dry file instead.
+        visible: block.tm.drumMode || block.tm.neural.view.showDi || block.en.stop
         width: parent.width
-        height: 32
+        height: visible ? 32 : 0
         Text {
             objectName: "toneDiText"
             anchors { left: parent.left; right: diRow.left; verticalCenter: parent.verticalCenter; rightMargin: Theme.space2 }
-            text: "DI  " + block.v.diText
+            text: block.tm.drumMode ? block.v.diText : "DI  " + block.v.diText
             elide: Text.ElideRight
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textBody }
@@ -294,6 +302,7 @@ Column {
                 height: 32
                 width: 120
                 text: "Record DI"
+                visible: !block.tm.drumMode
                 available: block.en.recordDi
                 tip: block.en.recordDi ? "" : "Record a take with the transport, then Choose DI file."
                 onClicked: {}
@@ -301,17 +310,17 @@ Column {
             SButton {
                 objectName: "toneChooseDi"
                 height: 32
-                text: "Choose DI file..."
+                text: block.tm.drumMode ? "Choose track file..." : "Choose DI file..."
                 available: block.en.chooseDi
                 onClicked: if (available) block.asking = "di"
             }
             SButton {
                 objectName: "toneMatch"
                 height: 32
-                width: 96
-                text: "Match"
-                active: block.en.match
-                available: block.en.match
+                width: 128
+                text: block.tm.drumMode ? "Match" : "Native chain only"
+                active: block.tm.drumMode && block.en.match
+                available: block.en.match && (block.tm.drumMode || !block.tm.neural.running)
                 onClicked: if (available) block.tm.match()
             }
             SButton {
@@ -323,15 +332,5 @@ Column {
                 onClicked: block.tm.stop()
             }
         }
-    }
-
-    Text {
-        objectName: "toneStatus"
-        width: parent.width
-        height: 16
-        text: block.v.status
-        elide: Text.ElideRight
-        color: block.v.held ? Theme.caution : Theme.textSecondary
-        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
     }
 }

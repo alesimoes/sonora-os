@@ -23,6 +23,8 @@ assistant -> common/model
 # never links assistant/.
 assistant -> common/json
 ui/qt -> assistant
+# ADR-0350: the online reference seam (UrlPolicy, OnlinePolicy, fetcher interface).
+ui/qt -> plugins/analyze
 common/audiofile -> common/platform
 common/dsp -> common/base
 common/groove -> common/model
@@ -37,6 +39,8 @@ common/platform -> common/base
 common/presets -> common/base
 common/presets -> common/json
 common/presets -> common/platform
+# ADR-0344: the update manifest is strict JSON.
+common/update -> common/json
 common/session_files -> common/base
 common/session_files -> common/model
 common/session_files -> common/platform
@@ -76,6 +80,8 @@ engine/control -> common/json
 engine/control -> common/model
 engine/control -> common/platform
 engine/control -> common/session_files
+# ADR-0343: about.get answers from the single version source.
+engine/control -> common/version
 engine/control -> contracts/api
 engine/control -> contracts/backend
 engine/control -> contracts/plugin
@@ -127,6 +133,9 @@ plugins/native -> contracts/plugin
 ui/beat -> common/model
 ui/beat -> common/platform
 ui/beat -> plugins/analyze
+# ADR-0350: the online reference's downloader process, run from the UI.
+ui/refx_online -> common/platform
+ui/refx_online -> plugins/analyze
 ui/client -> common/model
 ui/client -> common/platform
 ui/client -> contracts/api
@@ -148,6 +157,10 @@ ui/qt -> common/loops
 ui/qt -> common/model
 ui/qt -> common/platform
 ui/qt -> common/session_files
+# ADR-0343: the About window reads the single version source.
+ui/qt -> common/version
+# ADR-0344: the update check runs in the interface (the Qt edge fetches).
+ui/qt -> common/update
 ui/qt -> interchange
 ui/qt -> common/stepseq
 ui/qt -> contracts/api
@@ -160,6 +173,8 @@ ui/qt -> ui/groove
 ui/qt -> ui/keymap
 ui/qt -> ui/pitch
 ui/qt -> ui/smart_controls
+# The app binds the downloader edge of online references (ADR-0350, plan ai.reference_fx_youtube).
+ui/qt -> ui/refx_online
 ui/pitch -> common/pitch
 ui/pitch -> contracts/api
 ui/smart_controls -> common/json

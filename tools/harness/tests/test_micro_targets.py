@@ -123,6 +123,18 @@ class Plan(unittest.TestCase):
         scope, names = self.names(["tools/test-other.sh"])
         self.assertEqual((scope, names), ("none", []))
 
+    def test_a_cmake_module_under_tools_builds_its_targets(self):
+        # tools/agent (sonora-agent-tools) is a module, not a script: its
+        # headers and test sources pick its targets by directory and source.
+        targets = TARGETS + [
+            T("sonora_agent_tools_core", "tools/agent", ["tools/agent/core/schema.cpp"]),
+            T("agent_schema_test", "tools/agent", ["tools/agent/tests/test_schema.cpp"],
+              ["sonora_agent_tools_core"], "EXECUTABLE")]
+        for f in ("tools/agent/core/schema.h", "tools/agent/core/schema.cpp"):
+            p = mt.plan([f], targets)
+            self.assertEqual(p["scope"], "targets", f)
+            self.assertEqual(p["targets"], ["agent_schema_test", "sonora_agent_tools_core"], f)
+
     def test_windows_and_dot_slash_paths_are_normalised(self):
         _, names = self.names(["./common\\dsp\\src\\biquad.cpp"])
         self.assertIn("sonora_dsp", names)

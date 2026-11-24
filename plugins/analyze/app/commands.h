@@ -42,5 +42,9 @@ int run_tonematch_drum_command(const std::vector<std::string>& args, const std::
 int run_separate_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Model manifest audit: `models --licences` (ADR-0328).
 int run_models_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Offline training pairs (chain settings -> features) for the tone parameter predictor (ADR-0310); `render-batch`.
+int run_render_batch_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Reference mix analysis: separate, measure width/reverb/modulation per stem, fit our chain (ADR-0339); `reference-fx`.
+int run_reference_fx_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app

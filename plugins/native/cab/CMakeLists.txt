@@ -29,5 +29,5 @@ if(TARGET sonora_audiofile AND SONORA_PLATFORM STREQUAL "linux")
   # response is a file slot, carried in the plugin state as a path. The
   # factory is in cab_file, which has the WAV reader.
   sonora_native_plugin(cab FACTORY make_cab_plugin DISPLAY "Sonora Cabinet" UID SNcb MONO_UID SMcb
-    LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx" FILES MEMORYLESS LINK sonora_native_cab_file)
+    LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES MEMORYLESS LINK sonora_native_cab_file)
 endif()

@@ -202,6 +202,20 @@ int chooser_fits_and_groups() {
     const std::vector<int> all = in_order(0, true);
     CHECK(all.size() == 7);
     CHECK(!r.ctl().refusal(kLimiter, 0).empty() && !r.ctl().refusal(kRefused, 0).empty());
+    // The search also reads the group heading and the declared categories:
+    // "dynamics" finds the compressor (and the limiter, hidden on mono), and
+    // "utility" the gain, whose name says neither.
+    const auto names_of = [&](const std::vector<int>& v) {
+        std::vector<std::string> out;
+        for (const int i : v) out.push_back(cat[static_cast<std::size_t>(i)].name);
+        return out;
+    };
+    CHECK((names_of(r.ctl().browse("", "dynamics", 0, false)) == std::vector<std::string>{"Fake Compressor"}));
+    CHECK(r.ctl().browse("", "dynamics", 0, true).size() == 2);
+    CHECK((r.ctl().hidden("", "dynamics", 0) == std::vector<int>{kLimiter}));
+    CHECK((names_of(r.ctl().browse("", "UTILITY", 0, false)) == std::vector<std::string>{"Fake Gain"}));
+    // Nothing is hidden by a search that matches only what fits.
+    CHECK(r.ctl().hidden("", "gain", 0).empty());
     // A stereo track, where the fake has one, lists only the stereo plugin.
     for (int t = 0; t < r.ctl().strip_count(); ++t) {
         if (!r.ctl().refusal(kLimiter, t).empty()) continue;
@@ -1005,13 +1019,21 @@ int qml() {
     CHECK(gr_meter != nullptr && gr_meter->isVisible() && gr_meter->property("valid").toBool() &&
           std::fabs(gr_meter->property("value").toReal() - 9.0) < 1e-3);
     CHECK(curve->property("points").toList().size() == 128);
-    // A/B compare is in the header: a click plays the other set.
-    QQuickItem* ab = named(root, QStringLiteral("insertPanelCompare"));
-    CHECK(ab != nullptr && ab->isVisible() && ab->property("text").toString() == QStringLiteral("A/B  A"));
-    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(ab));
+    // A/B compare is in the header as two buttons, the lit one is the set that
+    // plays: a click on the other plays it.
+    QQuickItem* ab_a = named(root, QStringLiteral("insertPanelCompareA"));
+    QQuickItem* ab_b = named(root, QStringLiteral("insertPanelCompareB"));
+    CHECK(ab_a != nullptr && ab_a->isVisible() && ab_a->property("text").toString() == QStringLiteral("A"));
+    CHECK(ab_b != nullptr && ab_b->isVisible() && ab_a->property("active").toBool() && !ab_b->property("active").toBool());
+    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(ab_b));
     r.settle();
     QTest::qWait(30);
-    CHECK(r.inserts.compareSlot() == QStringLiteral("B") && ab->property("active").toBool());
+    CHECK(r.inserts.compareSlot() == QStringLiteral("B") && ab_b->property("active").toBool() &&
+          !ab_a->property("active").toBool());
+    // The lit one does nothing when clicked again.
+    QTest::mouseClick(&view, Qt::LeftButton, {}, centre(ab_b));
+    r.settle();
+    CHECK(r.inserts.compareSlot() == QStringLiteral("B"));
     // A toggle is a switch that says what it is set to.
     r.inserts.openPanel(1, 2);
     QTest::qWait(30);

@@ -6,7 +6,7 @@
 // break. Never on the audio thread: everything here allocates, starts
 // processes or waits.
 //
-// The host speaks contracts/plugin/host_control.h (wire 6) on descriptor 3,
+// The host speaks contracts/plugin/host_control.h (wire 7) on descriptor 3,
 // with its regions at 4 and 5 (--control-fd 3 --shm-fd 4 --clock-fd 5; the
 // 2026-10-13 amendment of ADR-0012 §4): the engine writes EngineHello and
 // Load first, checks the host's Hello (versions, pid) and its Loaded (one
@@ -65,6 +65,11 @@ struct SupervisorConfig {
     uint64_t restart_window_ms = 60000;
     // Where `--version` output is captured at start-up.
     std::string scratch_dir = "/tmp";
+    // ADR-0305: the offline bounce's supervisor. Every host it spawns is
+    // told SetRenderMode{render = true} between EngineHello and Load, and
+    // gets a clock region of its own in WakeMode::Futex instead of the
+    // session's, so a submit wakes that host alone (HostProcess::render_clock).
+    bool render_mode = false;
 };
 
 // One chain as the scan and the model describe it.
@@ -139,6 +144,9 @@ public:
     bool has_telemetry() const { return telemetry_region_ != nullptr; }
     const plugin::Layout& layout() const { return layout_; }
     const plugin::ParamMap& map() const { return map_; }
+    // A render host's own clock (SupervisorConfig::render_mode): the engine
+    // bumps its tick and wakes it after each submit. Null for a live host.
+    plugin::ClockHeader* render_clock() { return render_clock_; }
     // chain + IPC block, through checked_latency, read after Ready. What the
     // plan builder puts in the InsertChain node for PDC (§7.3).
     uint32_t latency_frames() const { return latency_; }
@@ -225,13 +233,14 @@ public:
     // count are shown, not trusted.
     std::vector<std::string> take_messages();
     // Queues a message for the host. A request (GetState, DescribeValue,
-    // OpenEditor, Reconfigure) is remembered with the reply type that
+    // OpenEditor, Reconfigure, SetFile) is remembered with the reply type that
     // answers it, and only that reply is then accepted. False, with
     // `error`, for a request id already outstanding, or when the queue
     // would pass its cap: the caller then treats the host as not reading
     // its socket. A Reconfigure not answered within kReconfigureTimeoutMs,
-    // or an OpenEditor within kReplyTimeoutMs, of the first pump after it is
-    // a fault (pump() false): the host is hung, and its owner kills it.
+    // or an OpenEditor or SetFile within kReplyTimeoutMs, of the first pump
+    // after it is a fault (pump() false): the host is hung, and its owner
+    // kills it.
     bool send(const std::string& encoded, std::string& error);
     // For a poll set (M3 on #78): the engine's end of the socket, and
     // whether frames wait to be sent (poll it for POLLOUT then).
@@ -267,8 +276,8 @@ private:
     bool fault(std::string why);
     bool on_message(std::string_view m, uint64_t now_ms);
     bool hold(std::string_view m, bool unsolicited);
-    // A Reconfigure past kReconfigureTimeoutMs, or an OpenEditor past
-    // kReplyTimeoutMs, without its answer; `why` names which.
+    // A Reconfigure past kReconfigureTimeoutMs, or an OpenEditor or a
+    // SetFile past kReplyTimeoutMs, without its answer; `why` names which.
     bool reply_overdue(uint64_t now_ms, std::string& why);
     // A coalesced GestureEnd of (instance, param), held before a newer
     // message of that parameter passes (#78 note 1).
@@ -334,6 +343,8 @@ private:
 
     std::unique_ptr<platform::SharedRegion> region_;
     std::unique_ptr<platform::SharedRegion> telemetry_region_;
+    std::unique_ptr<platform::SharedRegion> render_clock_region_;
+    plugin::ClockHeader* render_clock_ = nullptr;
     uint32_t telemetry_instances_ = 0;
     std::unique_ptr<platform::ChildProcess> child_;
     void* base_ = nullptr;

@@ -38,6 +38,13 @@ Rectangle {
     property InsertModel inserts: null
     property SendModel sends: null
     property IoSetupModel io: null
+    // An overlay of the shell (a floating window, a dialog, a menu) is open
+    // over this window; set by Main.
+    property bool externalOverlay: false
+    // Any window or menu open over the strips, the shell's or this window's
+    // own (the plug-in chooser, a panel, a menu): the wheel then moves no
+    // fader, pan or strip, and what is open keeps it.
+    readonly property bool overlayOpen: externalOverlay || ownOverlays.open
     property MixModel mixer: null
     // The master's loudness (LoudnessModel); null where it is not wired.
     property LoudnessModel loudness: null
@@ -45,6 +52,10 @@ Rectangle {
     signal groupClicked(int group)
     // "Tone Match..." in a track's insert menu (ADR-0309): the display track.
     signal toneMatchRequested(int track)
+    // "Mix Balance..." in the group controls (ADR-0315).
+    signal mixBalanceRequested()
+    signal masterAssistantRequested()
+    signal vocalGlueRequested(int track)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
@@ -205,6 +216,11 @@ Rectangle {
         readonly property int sel: mix.session.selectedTrack
         readonly property int group: mix.mixer !== null && sel >= 0 && sel < mix.mixer.trackGroups.length
                                      ? mix.mixer.trackGroups[sel] : -1
+        SButton {
+            objectName: "mixBalanceOpen"
+            text: "Mix Balance..."; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
+            onClicked: mix.mixBalanceRequested()
+        }
         SButton {
             objectName: "mixGroupsToggle"
             text: "Groups"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
@@ -775,6 +791,9 @@ Rectangle {
                     { label: "Retry the chain", act: "retry", show: slotMenu.info.faulted === true },
                     { label: "Replace plugin", act: "replace", show: true },
                     { label: "Tone Match...", act: "tonematch", show: slotMenu.track < mix.session.trackCount },
+                    { label: "Master Assistant...", act: "master",
+                      show: !!mix.inserts && slotMenu.track === mix.inserts.strips.length - 1 },
+                    { label: "Vocal Glue...", act: "vocalglue", show: slotMenu.track < mix.session.trackCount },
                     { label: "Remove", act: "remove", show: true }
                 ]
                 SButton {
@@ -796,6 +815,8 @@ Rectangle {
                         case "retry": mix.shell.invoke("plugin.retry", t); break
                         case "replace": mix.inserts.openBrowser(t, s); break
                         case "tonematch": mix.toneMatchRequested(t); break
+                        case "master": mix.masterAssistantRequested(); break
+                        case "vocalglue": mix.vocalGlueRequested(t); break
                         case "remove": mix.inserts.remove(t, s); break
                         }
                     }
@@ -839,6 +860,8 @@ Rectangle {
         objectName: "insertPanel"
         anchors.fill: parent
         z: 35
+        // A menu or dialog over the window: no wheel turn changes a value.
+        externalOverlay: mix.externalOverlay
         visible: mix.inserts !== null && mix.inserts.panelOpen
         shell: mix.shell
         inserts: mix.inserts
@@ -852,4 +875,8 @@ Rectangle {
         active: mix.io !== null
         sourceComponent: InputPicker { io: mix.io; notice: true }
     }
+
+    // --- the wheel stops here while anything is open over the strips ----------
+    OverlayWatch { id: ownOverlays; scope: mix; minZ: 25 }
+    WheelShield { objectName: "mixWheelShield"; anchors.fill: parent; z: 24; active: mix.overlayOpen }
 }

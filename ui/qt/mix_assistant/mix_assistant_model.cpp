@@ -16,6 +16,19 @@ constexpr api::MixPlanScope kScopeOrder[] = {api::MixPlanScope::All, api::MixPla
                                              api::MixPlanScope::Buses,
                                              api::MixPlanScope::Parallel,
                                              api::MixPlanScope::Space};
+// The engine's space library ids (ADR-0336), in the drop-down's order after
+// Auto; the engine refuses an id it does not know, so a drift is loud.
+struct StyleChoice {
+    const char* id;
+    const char* label;
+};
+constexpr StyleChoice kStyles[] = {{"", "Auto"},
+                                   {"tight_room", "Tight Room"},
+                                   {"warm_plate", "Warm Plate"},
+                                   {"wide_hall", "Wide Hall"},
+                                   {"dark_chamber", "Dark Chamber"},
+                                   {"slap_and_echo", "Slap and Echo"}};
+constexpr int kStyleCount = static_cast<int>(sizeof kStyles / sizeof kStyles[0]);
 constexpr int kScopeCount = static_cast<int>(sizeof kScopeOrder / sizeof kScopeOrder[0]);
 
 QString key_of(assistant::Source source, const std::string& id) {
@@ -47,12 +60,52 @@ QStringList MixAssistantModel::scopes() {
             QStringLiteral("Parallel"), QStringLiteral("Space")};
 }
 
+QStringList MixAssistantModel::styles() {
+    QStringList out;
+    for (const StyleChoice& s : kStyles) out << QString::fromLatin1(s.label);
+    return out;
+}
+
+bool MixAssistantModel::styleEnabled() const {
+    return kScopeOrder[scope_] == api::MixPlanScope::All ||
+           kScopeOrder[scope_] == api::MixPlanScope::Space;
+}
+
+void MixAssistantModel::setStyle(int index) {
+    if (index < 0 || index >= kStyleCount || index == style_) return;
+    style_ = index;
+    ref_style_.clear();  // picking a library style takes the reference's place
+    emit changed();
+}
+
+bool MixAssistantModel::use_reference_style(const std::string& tag, std::string& said) {
+    ref_style_ = std::string(api::kRefxStylePrefix) + tag;
+    if (!styleEnabled()) setScope(kScopeCount - 1);  // Space is last
+    emit changed();
+    if (!canSuggest()) {
+        said = available() ? "the assistant is busy; press Suggest when it is done."
+                           : "the engine does not offer the assistant.";
+        return false;
+    }
+    suggest();
+    return true;
+}
+
+void MixAssistantModel::forget_reference_style() {
+    if (ref_style_.empty()) return;
+    ref_style_.clear();
+    emit changed();
+}
+
 bool MixAssistantModel::available() const {
     return hooks_.engine_offers && hooks_.engine_offers();
 }
 
 void MixAssistantModel::setOpen(bool on) {
     if (on == open_) return;
+    // A first look at Claude Code, off the UI thread, so the reason is known
+    // by the time the operator presses Suggest.
+    if (on && claude_status_) claude_status_->ensureChecked();
     // Closing drops what is in flight, and opening starts clean: a plan kept
     // from earlier would be a plan on a session that may have moved.
     reset();
@@ -185,7 +238,10 @@ void MixAssistantModel::suggest() {
     suggested_ = true;
     native_pending_ = true;
     propose_seq_ = hooks_.send(api::kCommandProposeMixPlan,
-                               api::encode_mix_plan_scope(kScopeOrder[scope_]));
+                               api::encode_mix_plan_request(
+                                   kScopeOrder[scope_],
+                                   styleEnabled() ? (ref_style_.empty() ? std::string(kStyles[style_].id) : ref_style_)
+                                                  : std::string()));
     if (propose_seq_ == 0) {
         native_pending_ = false;
         hold("The request to the engine was not sent.", "alarm");
@@ -194,7 +250,11 @@ void MixAssistantModel::suggest() {
     // Claude: the reason it will not answer is shown from the first press;
     // when it will, the features go out and the group waits.
     const assistant::Unavailable why = runner_.ready();
-    if (why != assistant::Unavailable::None) {
+    if (why != assistant::Unavailable::SwitchedOff && claude_status_ &&
+        !claude_status_->available()) {
+        // Only the Claude layer is unavailable; the native group is unaffected.
+        claude_line_ = QStringLiteral("Claude layer unavailable: ") + claude_status_->reason();
+    } else if (why != assistant::Unavailable::None) {
         claude_line_ = QString::fromUtf8(assistant::unavailable_text(why));
     } else {
         claude_group_ = true;

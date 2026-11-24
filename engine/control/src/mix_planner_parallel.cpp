@@ -7,6 +7,7 @@
 
 #include "mix_planner_common.h"
 #include "sonora/mix_planner.h"
+#include "sonora/mix_space.h"
 
 namespace sonora {
 
@@ -19,6 +20,27 @@ using planner_detail::pv;
 using planner_detail::round_half;
 using planner_detail::Strip;
 
+namespace {
+
+// Per-piece offsets on the crush send (plan ai.mix_space section 4): kick,
+// snare and room carry the body the squashed copy adds; overheads are
+// already ambient and would bring the cymbals up in the crush.
+float piece_offset_db(const std::string& name) {
+    switch (sub_role_of(name)) {
+    case SubRole::Overhead: return -4.0f;
+    case SubRole::Tom: return -2.0f;
+    default: return 0.0f;
+    }
+}
+
+bool has_room(const std::vector<Strip>& drums) {
+    for (const Strip& m : drums)
+        if (sub_role_of(m.track->name) == SubRole::Room) return true;
+    return false;
+}
+
+}  // namespace
+
 bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error) {
     suggestions_.clear();
     Plan plan;
@@ -29,7 +51,8 @@ bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error)
     AuxBuilder aux{at, plan, next, suggestions_, catalog_};
 
     const std::vector<Strip> drums = gather_audible(at, analysis_, Role::Drums);
-    if (drums.size() >= 2) {
+    // A room mic alone is the classic crush source; otherwise two pieces.
+    if (drums.size() >= 2 || has_room(drums)) {
         double rms_power = 0.0;
         double peak = -200.0;
         for (const Strip& m : drums) {
@@ -51,14 +74,21 @@ bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error)
                                {pv("threshold", static_cast<float>(threshold)), pv("ratio", 8.0f),
                                 pv("knee", 3.0f), pv("attack", 5.0f), pv("release", 80.0f),
                                 pv("auto_makeup", 1.0f), pv("mix", 100.0f)}};
-            add_aux(aux, "Drums Parallel", drums, send,
-                    std::to_string(drums.size()) + " drum tracks, crest " + num(crest) +
-                        " dB (peak " + num(peak) + ", RMS " + num(rms) + " dBFS): punch to keep, "
-                        "body to add",
-                    std::move(p));
+            std::vector<const TrackEdit*> tracks;
+            std::vector<float> levels;
+            for (const Strip& m : drums) {
+                tracks.push_back(m.track);
+                levels.push_back(std::max(-24.0f, send + piece_offset_db(m.track->name)));
+            }
+            aux.add_levels("Drums Parallel", tracks, levels,
+                           std::to_string(drums.size()) + " drum track" +
+                               (drums.size() == 1 ? "" : "s") + ", crest " + num(crest) +
+                               " dB (peak " + num(peak) + ", RMS " + num(rms) +
+                               " dBFS): punch to keep, body to add; overheads lower in the crush",
+                           std::move(p));
         }
     } else {
-        plan.notes.push_back({"Drums", "needs 2 drum tracks for parallel compression, found " +
+        plan.notes.push_back({"Drums", "needs 2 drum tracks or a room mic for parallel compression, found " +
                                            std::to_string(drums.size())});
     }
 

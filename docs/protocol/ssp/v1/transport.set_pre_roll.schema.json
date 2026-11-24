@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/transport.set_pre_roll.schema.json",
+  "title": "transport.set_pre_roll",
+  "description": "Set the pre-roll, in frames.",
+  "x-ssp-kind": "transport",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "frames": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 281474976710656,
+      "description": "The pre-roll length in frames."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "frames",
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -2,10 +2,18 @@
 # tests. Included from plugins/analyze/CMakeLists.txt. app/cmd_vocalglue.cpp
 # replaces its stub by existing (the stub's CLI test goes with it).
 target_sources(sonora_analyze PRIVATE
+  src/vocal_glue_planner.cpp
+  src/vocalglue/bed_render.cpp
   src/vocalglue/harmony_render.cpp
   src/vocalglue/key_scale.cpp
   src/vocalglue/note_segmenter.cpp
   src/vocalglue/pyin_track.cpp
+  src/vocalglue/seat_eval.cpp
+  src/vocalglue/seat_measure.cpp
+  src/vocalglue/seat_pipeline.cpp
+  src/vocalglue/seat_searcher.cpp
+  src/vocalglue/seat_space.cpp
+  src/vocalglue/seat_spectrum.cpp
   src/vocalglue/shifter_provider.cpp
   src/vocalglue/vg_audio.cpp
   src/vocalglue/vibrato.cpp)
@@ -13,6 +21,10 @@ target_sources(sonora_analyze PRIVATE
 target_include_directories(sonora_analyze PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/vocalglue)
 # vocal_glue.h takes common/pitch's PitchShifter; the notes come from its YIN.
 target_link_libraries(sonora_analyze PUBLIC sonora_pitch PRIVATE sonora_audiofile)
+# The Seat chain renders through the natives it proposes (the tonematch
+# renderer, generalised): the vocal's own, and the two sends' plugins.
+target_link_libraries(sonora_analyze PUBLIC sonora_native_compressor sonora_native_deesser
+  sonora_native_vocal_balance sonora_native_reverb sonora_native_delay)
 
 # The real pitch shifter is engine/pitch's Rubber Band one (GPL-2.0-or-later,
 # compatible with this GPL-3.0-or-later program), compiled from the same
@@ -57,6 +69,27 @@ target_include_directories(test_analyze_vocalglue_command PRIVATE app)
 sonora_vocalglue_test(vocalglue_budget test_vocalglue_budget.cpp)
 set_tests_properties(analyze_vocalglue_budget PROPERTIES LABELS "analyze;timing" RUN_SERIAL TRUE)
 
+# Seat (ADR-0312): features, the generalised renderer, the search (one ctest
+# entry per case: each renders hundreds of times), the plan, the session render
+# and the command, and the work-based time bar.
+sonora_vocalglue_test(vocalglue_seat_measure test_vocalglue_seat_measure.cpp)
+sonora_vocalglue_test(vocalglue_seat_renderer test_vocalglue_seat_renderer.cpp)
+sonora_vocalglue_test(vocalglue_seat_plan test_vocalglue_seat_plan.cpp)
+sonora_vocalglue_test(vocalglue_seat_session test_vocalglue_seat_session.cpp app/cmd_vocalglue.cpp)
+target_include_directories(test_analyze_vocalglue_seat_session PRIVATE app)
+target_link_libraries(test_analyze_vocalglue_seat_session PRIVATE sonora_model)
+add_executable(test_analyze_vocalglue_seat_search tests/test_vocalglue_seat_search.cpp)
+target_include_directories(test_analyze_vocalglue_seat_search PRIVATE tests)
+target_link_libraries(test_analyze_vocalglue_seat_search PRIVATE sonora_analyze sonora_audiofile sonora_json sonora_dsp sonora_pitch)
+foreach(_case level sibilance tonal masking masking_seeds honest determinism cancel)
+  add_test(NAME analyze_vocalglue_seat_search_${_case} COMMAND test_analyze_vocalglue_seat_search ${_case})
+  set_tests_properties(analyze_vocalglue_seat_search_${_case} PROPERTIES LABELS analyze)
+endforeach()
+sonora_vocalglue_test(vocalglue_seat_budget test_vocalglue_seat_budget.cpp)
+target_compile_definitions(test_analyze_vocalglue_seat_budget PRIVATE SONORA_SANITIZED=$<BOOL:${SONORA_SANITIZED}>)
+set_tests_properties(analyze_vocalglue_seat_budget PROPERTIES LABELS "analyze;timing" RUN_SERIAL TRUE)
+
 # The binary's own usage text with its exit code (the unit test sees the code).
 sonora_analyze_cli_test(analyze_cli_vocalglue_usage 2 "usage: sonora-analyze vocalglue" vocalglue)
-sonora_analyze_cli_test(analyze_cli_vocalglue_seat 1 "seat: not implemented" vocalglue seat)
+sonora_analyze_cli_test(analyze_cli_vocalglue_seat_usage 2 "usage: sonora-analyze vocalglue seat" vocalglue seat)
+sonora_analyze_cli_test(analyze_cli_vocalglue_seat_missing 1 "cannot open the session" vocalglue seat --session nothing.sonora --track 1)

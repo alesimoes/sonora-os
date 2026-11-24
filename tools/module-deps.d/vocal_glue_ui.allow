@@ -1,0 +1,5 @@
+ui/vocal_glue -> common/model
+ui/vocal_glue -> common/platform
+ui/vocal_glue -> plugins/analyze
+ui/vocal_glue -> ui/tone_match
+ui/qt -> ui/vocal_glue

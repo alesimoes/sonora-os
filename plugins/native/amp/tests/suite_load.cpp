@@ -148,7 +148,7 @@ void file_slot(Suite& s) {
 
 void deferred(Suite& s) {
     const double fs = 44100.0;
-    auto p = make_amp();
+    auto p = make_loadable_amp();
     p->prepare(fs, 128, 2);
     const std::uint32_t before = p->latency();
     std::string msg;
@@ -169,7 +169,7 @@ void deferred(Suite& s) {
 
 void concurrent_loads(Suite& s) {
     const double fs = 48000.0;
-    auto p = make_amp();
+    auto p = make_loadable_amp();
     std::string msg;
     p->load_capture(at::identity(fs), msg);
     p->prepare(fs, 128, 2);

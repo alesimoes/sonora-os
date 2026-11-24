@@ -111,6 +111,9 @@ void ToneMatchModel::set_di(const std::string& path, double length_s) {
 void ToneMatchModel::clear_di() { set_di({}, 0.0); }
 
 bool ToneMatchModel::set_class(analyze::InstrumentClass c) {
+    // This model runs the guitar pass, which would judge a drum on pitch. The
+    // window's class selector sends kick and snare to DrumModel instead.
+    if (c != analyze::InstrumentClass::Guitar) return false;
     analyze::InstrumentProfile p;
     std::string why;
     if (!analyze::instrument_profile(c, p, why)) return false;
@@ -164,6 +167,18 @@ State ToneMatchModel::input_state() const {
     if (backend_missing()) return State::NoModel;
     if (di_path_.empty()) return State::NoDi;
     return State::Ready;
+}
+
+ToneMatchModel::Inputs ToneMatchModel::inputs() const {
+    Inputs in;
+    in.region_ok = region_ready() && region_confirmed_ && !region_is_silent(ref_, region_start_, region_end_);
+    in.reference_path = have_ref_ ? ref_.path : std::string();
+    in.region_start_s = region_start_;
+    in.region_end_s = region_end_;
+    in.di_path = di_path_;
+    in.di_length_s = di_length_;
+    in.sample_rate = have_ref_ ? ref_.sample_rate : 0.0;
+    return in;
 }
 
 bool ToneMatchModel::can_match() const {
@@ -336,7 +351,6 @@ View ToneMatchModel::view() const {
     v.ml_available = cfg_.ml_installed;
     v.backend_text = backend_ml_ ? "ML stem model" : "HPSS (local)";
     v.backend_marked = backend_missing();
-    v.kick_snare_tooltip = "Kick and snare arrive with ADR-0311.";
 
     const bool report = is_report(result_);
     v.chain_title = running_ ? "PROPOSED CHAIN - best so far" : "PROPOSED CHAIN";

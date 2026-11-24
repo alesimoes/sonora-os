@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/session.relink.schema.json",
+  "title": "session.relink",
+  "description": "Point a missing source at a file found elsewhere.",
+  "x-ssp-kind": "write",
+  "x-ssp-op": [
+    "RelinkSource"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The source's model id."
+    },
+    "path": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 1024,
+      "description": "Absolute path of the file."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "source",
+    "path",
+    "reason"
+  ],
+  "additionalProperties": false
+}

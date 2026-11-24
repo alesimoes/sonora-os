@@ -391,6 +391,9 @@ jobs:
       - name: Policy check items match the image script
         run: tools/test-policycheck-qemu.sh --static
 
+      - name: Stage 1 QEMU checks and boot parameters match the image
+        run: tools/test-stage1-qemu.sh
+
       - name: Merge gate decisions, against a fake gh
         run: tools/test-merge-checks.sh
 

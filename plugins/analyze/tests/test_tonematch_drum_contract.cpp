@@ -69,10 +69,11 @@ void test_profiles() {
     CHECK(find_tol(kick_profile().tolerances, "sub", "level_db") != nullptr);
     CHECK(find_tol(snare_profile().tolerances, "sub", "level_db") == nullptr);
     CHECK(find_tol(snare_profile().tolerances, "ring", "level_db") != nullptr);
-    // Until the drum extractors land, the pipeline still refuses the class.
+    // The profiles are live (ADR-0325): the registry returns them.
     InstrumentProfile out;
     std::string error;
-    CHECK(!instrument_profile(InstrumentClass::Kick, out, error));
+    CHECK(instrument_profile(InstrumentClass::Kick, out, error) && out.cls == InstrumentClass::Kick);
+    CHECK(instrument_profile(InstrumentClass::Snare, out, error) && out.cls == InstrumentClass::Snare);
 }
 
 void test_gates() {

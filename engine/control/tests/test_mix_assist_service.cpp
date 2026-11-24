@@ -14,6 +14,7 @@
 #include "mix_planner_rig.h"
 #include "model_test.h"
 #include "sonora/api/mix_assist.h"
+#include "sonora/api/refx_style.h"
 #include "sonora/mix_assist_service.h"
 #include "sonora/model/op_codec.h"
 
@@ -98,6 +99,77 @@ int propose_gain_on_measured_session() {
     CHECK(fake.requests == 0);
     // A bad scope never reaches a planner.
     CHECK(!service.propose(r.h.current(), r.dir.string(), "which=loud", reply, why));
+    // ADR-0336: a style the library does not know is refused, never guessed.
+    CHECK(!service.propose(r.h.current(), r.dir.string(), "which=space;style=concert_hall",
+                           reply, why));
+    CHECK(mentions(why, "not in the library"));
+    // ADR-0346: a reference style is refused until a tool registers it, then
+    // it plans; a new session forgets it.
+    CHECK(!service.propose(r.h.current(), r.dir.string(), "which=space;style=refx:t1", reply, why));
+    CHECK(mentions(why, "not in the library"));
+    RefStyleValues values;
+    values.decay_s = 2.6;
+    CHECK(service.ref_styles().put("t1", values, why));
+    CHECK(service.propose(r.h.current(), r.dir.string(), "which=space;style=refx:t1", reply, why));
+    CHECK(!decoded(reply).steps.empty());
+    service.reset();
+    CHECK(!service.propose(r.h.current(), r.dir.string(), "which=space;style=refx:t1", reply, why));
+    // ADR-0349: mix.refx.register fills the same store from the wire; a
+    // value out of range is refused, not clamped, and registers nothing.
+    // The reset above dropped the measurement too; the planner needs it back.
+    fake.result = measure(r);
+    api::RefStyleRegistration w;
+    w.tag = "r0123456789ab";
+    w.decay_s = 1.5;
+    w.predelay_ms = 10.0;
+    w.size = 0.7;
+    w.low_cut_hz = 150.0;
+    w.high_cut_hz = 9000.0;
+    w.width = 1.0;
+    w.wet_db = -14.0;
+    api::RefStyleRegistration loud = w;
+    loud.wet_db = 3.0;
+    CHECK(!register_ref_style(service.ref_styles(), api::encode_ref_style(loud), reply, why));
+    CHECK(mentions(why, "wet_db"));
+    CHECK(service.ref_styles().all().empty());
+    CHECK(!register_ref_style(service.ref_styles(), "tag=x;path=/a.wav", reply, why));
+    CHECK(register_ref_style(service.ref_styles(), api::encode_ref_style(w), reply, why));
+    CHECK(reply == "refx:r0123456789ab plate");
+    SpaceStyle got;
+    CHECK(service.ref_styles().find("refx:r0123456789ab", got) && got.kind == SpaceKind::Plate &&
+          got.wet_db == -14.0 && got.decay_s == 1.5);
+    CHECK(service.propose(r.h.current(), r.dir.string(), "which=space;style=refx:r0123456789ab",
+                          reply, why));
+    service.reset();
+    CHECK(service.ref_styles().all().empty());
+    return 0;
+}
+
+// ADR-0347: the plan's notes reach the wire under the step naming their
+// subject, and one no step names under the last step.
+int notes_go_under_their_step() {
+    Rig r("_assist_notes");
+    const Id kick = r.add("Kick", tone(60, 0.5));
+    const Id vox = r.add("Vox", tone(440, 0.1));
+    CHECK(kick != 0 && vox != 0);
+    model::Plan plan;
+    plan.label = kMixAssistLabel;
+    plan.base_revision = r.h.current().revision;
+    for (const Id id : {kick, vox}) {
+        model::SetMix set{*r.h.current().mix.find(id)};
+        set.mix.gain_db -= 2.0f;
+        plan.steps.push_back({set, std::string("Trim ") + (id == kick ? "Kick" : "Vox"), "", {}});
+    }
+    plan.notes = {{"Track Kick", "kick: kept dry"}, {"Drum Plate", "refused (send_too_wet)"}};
+    api::MixPlanReply wire;
+    std::string why;
+    CHECK(to_wire_plan(r.h.current(), plan, api::MixPlanScope::Space, wire, why));
+    CHECK(wire.steps.size() == 2);
+    CHECK(wire.steps.at(0).notes == std::vector<std::string>{"Track Kick: kick: kept dry"});
+    CHECK(wire.steps.at(1).notes ==
+          std::vector<std::string>{"Drum Plate: refused (send_too_wet)"});
+    api::MixPlanReply back;
+    CHECK(api::decode_mix_plan_reply(api::encode_mix_plan_reply(wire), back, why) && back == wire);
     return 0;
 }
 
@@ -248,6 +320,7 @@ int reset_drops_receipt_and_analysis() {
 int main() {
     int failed = 0;
     failed += propose_gain_on_measured_session();
+    failed += notes_go_under_their_step();
     failed += propose_without_measurement_asks_for_one();
     failed += apply_is_one_undo_with_its_values();
     failed += stale_and_unrevertible_are_refused();

@@ -23,16 +23,26 @@
 //                            one Compound labelled agent_commit_label(n).
 //   Command "agent.rollback" encode_agent_session(): discards the copy.
 //   Command "agent.approve"  encode_agent_session(), the operator's: applies a
-//                            Review job's commit. Ok: encode_agent_commit_reply().
+//                            Review job's commit (Ok: encode_agent_commit_reply())
+//                            or runs the held destructive command once (Ok:
+//                            encode_agent_command_reply()).
 //   Command "agent.reject"   encode_agent_session(), the operator's: discards a
-//                            Review job; the document is untouched.
+//                            Review job (the document is untouched), or only
+//                            the held destructive command (the job runs on).
 //   Command "agent.command"  (protocol 111, ADR-0341) encode_agent_command():
+//                            `target` (115, ADR-0348) for a Track id;
 //                            one catalogue command that is not a document
 //                            edit (transport, record, locate, bounce, save,
 //                            import). Ok: encode_agent_command_reply(). Runs
 //                            the key router's handler at once, outside the
 //                            undo step, audited AgentVerdict::Ran; checked
 //                            with check_agent_command() (api/agent_policy.h).
+//                            A destructive id is held in every mode: Failed
+//                            kAgentDestructive, state AwaitingReview, audited
+//                            Staged; it runs only on the operator's approve,
+//                            which checks again: recording keeps it held
+//                            (kAgentRecording), a moved document drops it
+//                            (kAgentStale).
 //
 // Profiles (ADR-0341): AgentBegin.profile is Careful (ADR-0338's rails,
 // no agent.command) or Full (every tool of docs/protocol/ssp/v1/
@@ -93,7 +103,9 @@ inline constexpr const char* kAgentNoSession = "agent: no such agent session";
 inline constexpr const char* kAgentAwaitingReview = "agent: waiting for the operator's review";
 inline constexpr const char* kAgentOperatorOnly = "agent: only the operator approves or rejects";
 inline constexpr const char* kAgentUnmeasured = "agent: measure after the last change before commit";
-inline constexpr const char* kAgentDestructive = "agent: destructive, needs approval in review mode";
+// A hold, not a drop (owner, 2026-11-21): in every mode the command waits
+// for the operator's agent.approve (runs it once) or agent.reject.
+inline constexpr const char* kAgentDestructive = "agent: destructive, held for the operator's approval";
 
 enum class AgentMode : uint32_t { Auto = 0, Review = 1 };
 // ADR-0341. Careful is 0 so that a begin naming no profile keeps 110's
@@ -110,7 +122,7 @@ enum class AgentState : uint32_t {
     Stale = 3,           // the rebase failed; the agent must re-read
     Done = 4,            // committed
     RolledBack = 5,      // discarded, nothing applied
-    AwaitingReview = 6,  // a Review job's commit waits for approve or reject
+    AwaitingReview = 6,  // a Review commit, or a destructive command, waits for approve or reject
 };
 inline constexpr uint32_t kLastAgentState = static_cast<uint32_t>(AgentState::AwaitingReview);
 
@@ -230,9 +242,13 @@ struct AgentCommand {
     std::string command;
     std::string argument;
     std::string reason;   // the agent's one line, audited
+    // ADR-0348 (protocol 115): the track index a CommandTarget::Track id
+    // acts on (track.arm), as CommandRequest::target; -1, the default and
+    // not written, for any other id. check_agent_command_target() pairs it.
+    int32_t target = -1;
     bool operator==(const AgentCommand& o) const {
         return session == o.session && tool == o.tool && command == o.command &&
-               argument == o.argument && reason == o.reason;
+               argument == o.argument && reason == o.reason && target == o.target;
     }
 };
 

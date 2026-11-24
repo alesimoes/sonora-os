@@ -26,6 +26,7 @@ while IFS= read -r f || [[ -n "$f" ]]; do
     plugins/*) name=plugins ;;
     interchange/*) name=interchange ;;
     assistant/*) name=assistant ;;
+    tools/agent/*) name=agent ;;
     CMakeLists.txt|cmake/*|tools/*.cmake) name=whole-tree ;;
     packaging/linux/*|tools/lib-packaging-fakes.sh|tools/test-install-script.sh|tools/test-launcher-limits.sh|tools/run-sonora.sh) name=packaging ;;
     *) continue ;;

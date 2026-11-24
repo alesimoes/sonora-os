@@ -3,6 +3,8 @@
 // ADR-0338's pure checks over the tables of api/agent_policy.h.
 #include "sonora/api/agent_policy.h"
 
+#include "sonora/command.h"
+
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -111,6 +113,27 @@ bool agent_command_destructive(const std::string& command) {
                   std::end(kAgentDestructiveCommands));
 }
 
+bool agent_op_destructive(const std::string& op) {
+    return listed(op, std::begin(kAgentDestructiveOps), std::end(kAgentDestructiveOps));
+}
+
+bool check_agent_command_target(const std::string& command, int32_t target, std::string& why) {
+    const CommandSpec* spec = find_command(command);
+    if (spec == nullptr) {
+        why = std::string(kAgentPolicy) + ": unknown command " + command;
+        return false;
+    }
+    if (spec->target == CommandTarget::Track && target < 0) {
+        why = std::string(kAgentPolicy) + ": " + command + " needs a target track";
+        return false;
+    }
+    if (spec->target != CommandTarget::Track && target != -1) {
+        why = std::string(kAgentPolicy) + ": " + command + " takes no target";
+        return false;
+    }
+    return true;
+}
+
 bool agent_command_mapped(const std::string& tool, const std::string& command) {
     if (tool == command) return true;
     for (const AgentCommandTool& t : kAgentCommandTools) {
@@ -139,7 +162,9 @@ bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string
         why = std::string(kAgentRecording) + ": only " + kAgentStopCommand + " runs";
         return false;
     }
-    if (agent_command_destructive(command) && mode == AgentMode::Review) {
+    // Owner, 2026-11-21: approval always, Auto as Review.
+    (void)mode;
+    if (agent_command_destructive(command)) {
         why = std::string(kAgentDestructive) + ": " + command;
         return false;
     }

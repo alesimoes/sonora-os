@@ -41,7 +41,8 @@ enum class CommandDomain {
                 // track.height, track.hide, track.show_all, window.tracks_list,
                 // window.groups_list,
                 // app.save_as_template, app.new_from_template, marker.recall,
-                // edit.cursor_next_clip_boundary, edit.cursor_prev_clip_boundary
+                // edit.cursor_next_clip_boundary, edit.cursor_prev_clip_boundary,
+                // slot.* (the insert cursor and the keys that act on it)
 };
 
 struct CommandSpec {
@@ -537,6 +538,13 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"mix.features", CommandTarget::None, "Describe the session's mix as measurements"},
         {"mix.plan.apply", CommandTarget::None, "Apply a mix plan's checked steps as one undo",
          true},
+        // ADR-0347, protocol 114, api/mix_plan_ab.h: only with mix.ab_match.
+        {"mix.plan.ab", CommandTarget::None,
+         "Hear the mix with or without a plan at matched loudness", true},
+        // Protocol 116 (ADR-0349, api/refx_style.h): a reference style's
+        // numbers, so mix.plan.propose may name it as refx:<tag>.
+        {"mix.refx.register", CommandTarget::None,
+         "Register a reference style measured from a reference mix", true},
         // --- the mix agent's session (ADR-0337, protocol 110,
         // api/agent_control.h). Only an engine announcing agent.control
         // runs them, for a client holding the per-launch token. ---
@@ -552,12 +560,45 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"agent.reject", CommandTarget::None, "Discard the mix agent's reviewed changes", true},
         // Protocol 111 (ADR-0341): a non-document command the agent runs.
         {"agent.command", CommandTarget::None, "Run a command for the mix agent", true},
+        // Protocol 112 (ADR-0343, api/about.h): only an engine announcing
+        // "about" runs it; the reply's message is the about.info text.
+        {"about.get", CommandTarget::None, "Say which version and build the engine runs"},
+        // Protocol 113 (ADR-0345, api/plugin_files.h): only an engine
+        // announcing "plugin.files" runs them; the argument and the reply are
+        // the texts that header defines.
+        {"plugin.file.set", CommandTarget::None, "Load a file into a plug-in's file slot", true},
+        {"plugin.file.get", CommandTarget::None, "Say which files a plug-in's slots hold"},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter
         // bindings a profile marks "focus": "commands" run. Which keys mean
         // what is the interface's, never the session's.
         {"focus.commands", CommandTarget::None, "Toggle Commands Keyboard Focus",
+         false, CommandDomain::Interface},
+
+        // --- insert slots, from the keyboard ---
+        // The slot cursor is the interface's own (which of A..J the next key
+        // acts on); the inserts themselves are session state the interface
+        // edits through the document, one undo step each except bypass, which
+        // is mix state (ADR-0012 section 6.3). Target: the strip, as every
+        // track command; none means the selected track.
+        {"slot.next", CommandTarget::Track, "Move the insert cursor to the next slot",
+         false, CommandDomain::Interface},
+        {"slot.previous", CommandTarget::Track, "Move the insert cursor to the previous slot",
+         false, CommandDomain::Interface},
+        {"slot.browse", CommandTarget::Track, "Choose a plug-in for the insert slot",
+         false, CommandDomain::Interface},
+        {"slot.bypass", CommandTarget::Track, "Bypass or restore the insert in the slot",
+         false, CommandDomain::Interface},
+        {"slot.remove", CommandTarget::Track, "Remove the insert in the slot",
+         false, CommandDomain::Interface},
+        {"slot.editor", CommandTarget::Track, "Open or close the insert's own editor",
+         false, CommandDomain::Interface},
+        {"slot.move_up", CommandTarget::Track, "Move the insert one place earlier in the chain",
+         false, CommandDomain::Interface},
+        {"slot.move_down", CommandTarget::Track, "Move the insert one place later in the chain",
+         false, CommandDomain::Interface},
+        {"slot.compare", CommandTarget::Track, "Switch the insert between its A and B settings",
          false, CommandDomain::Interface},
 
         // --- windows ---

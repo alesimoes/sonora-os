@@ -19,12 +19,15 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 #include "insert_controller.h"
 #include "insert_editor_controller.h"
 #include "insert_graphs.h"
 #include "insert_key_controller.h"
 #include "panel_layout.h"
+#include "trim_files.h"
+#include "trim_text.h"
 
 namespace sonora::ui {
 
@@ -80,6 +83,9 @@ class InsertModel : public QObject {
     // apart from panelBands, which is rebuilt with every value that moves:
     // this changes only when the set of parameters does.
     Q_PROPERTY(QVariantList panelBandGlobals READ panelBandGlobals NOTIFY bandGlobalsChanged)
+    // The trim faceplate's view (trim_view.h, ADR-0345): {active: false} for a
+    // plug-in that declares no trim layout. Rebuilt with every frame.
+    Q_PROPERTY(QVariantMap panelTrim READ panelTrim NOTIFY trimChanged)
     Q_PROPERTY(QVariantList panelMeters READ panelMeters NOTIFY panelChanged)
     Q_PROPERTY(QVariantList panelCurves READ panelCurves NOTIFY panelChanged)
     // {id: {valid, value, fraction, text}}: only what the last frame
@@ -168,6 +174,7 @@ public:
     QString panelNote() const { return panel_note_; }
     QVariantList panelSections() const { return panel_sections_; }
     QVariantMap panelBands() const { return panel_bands_; }
+    QVariantMap panelTrim() const { return panel_trim_; }
     QVariantList panelBandGlobals() const { return panel_band_globals_; }
     QVariantList panelMeters() const { return panel_meters_; }
     QVariantList panelCurves() const { return panel_curves_; }
@@ -236,6 +243,9 @@ public:
     // for the chooser's track; `host` is "Windows (Wine)" for a plug-in
     // bridged by yabridge, empty for a native one.
     Q_INVOKABLE QVariantList browse(const QString& category, const QString& search) const;
+    // Catalog indices the chooser hides because they do not fit its track,
+    // for the same group and search; empty while every format is shown.
+    Q_INVOKABLE QVariantList hiddenIndexes(const QString& category, const QString& search) const;
     // Opens the chooser on a slot; on a slot that holds an insert it
     // replaces that insert.
     Q_INVOKABLE void openBrowser(int track, int slot);
@@ -246,12 +256,19 @@ public:
 
     Q_INVOKABLE void openPanel(int track, int slot);
     Q_INVOKABLE void closePanel();
+    // Escape: closes the chooser if it is open, else the panel. False when
+    // neither is, so the key goes on to the profile.
+    bool dismissTopmost();
     // The panel's controls: a slider gesture, a step chosen, the default.
     Q_INVOKABLE void paramBegin();
     Q_INVOKABLE void paramPosition(const QString& key, qreal position);
     Q_INVOKABLE void paramEnd();
     Q_INVOKABLE void paramStep(const QString& key, int step);
     Q_INVOKABLE void paramReset(const QString& key);
+    // A value typed into the readout: read with the parameter's own unit and
+    // range (insert_param_text.h), one gesture. False, with the reason held
+    // as the routing notice, when it cannot be read or is out of range.
+    Q_INVOKABLE bool paramSetText(const QString& key, const QString& text);
 
     // insert_model_bands.cpp: the banded panel's crossovers, by index (0 is
     // the lowest). Each keeps a third of an octave from its neighbours and
@@ -264,6 +281,16 @@ public:
     // A typed frequency ("150", "1.2k", "1200 Hz"). Empty when it was taken;
     // else why not, for the field to show while it stays open.
     Q_INVOKABLE QString bandCrossoverType(int index, const QString& text);
+
+    // insert_model_trim.cpp (ADR-0345): the target file of a trim panel. The
+    // link is where plugin.file.get / set go, and whether the engine announced
+    // plugin.files; with none the File button stays hidden. onTrimReply gets
+    // the reply of either command.
+    void setTrimLink(TrimFiles::Link link);
+    bool onTrimReply(uint64_t seq, bool ok, const std::string& message);
+    // `path` is absolute; empty returns the plug-in's default target.
+    Q_INVOKABLE void trimChooseFile(const QString& path);
+    Q_INVOKABLE void trimClearFile();
 
     Q_INVOKABLE QString latencyText(qreal frames) const;
     // short_plugin_name(), for a slot `chars` characters wide.
@@ -282,6 +309,7 @@ signals:
     void editorChanged();
     void graphLayoutChanged();
     void bandsChanged();
+    void trimChanged();
     void bandGlobalsChanged();
     void graphsVisibleChanged();
     void layoutChanged();
@@ -292,6 +320,10 @@ private:
     // insert_model_bands.cpp
     void refreshBands(const QVariantList& params);
     bool setCrossover(int index, double hz, bool end_gesture);
+    // insert_model_trim.cpp: rebuilds panelTrim; `push` adds the current
+    // frame to the saturation history first (a new frame, not a redraw).
+    void refreshTrim(bool push);
+    void resetTrimHistory();
     float valueOf(const api::PluginParam& p) const { return ctl_.value(panel_insert_, p); }
     // Meters and curves of the panel's insert from its latest frame.
     void refreshTelemetry();
@@ -335,6 +367,10 @@ private:
     QVariantMap panel_values_;
     QVariantList panel_sections_, panel_meters_, panel_curves_;
     QVariantMap panel_bands_;
+    QVariantMap panel_trim_;
+    TrimSatHistory trim_history_;
+    model::Id trim_history_insert_ = kNoId;
+    std::unique_ptr<TrimFiles> trim_files_;
     QVariantList panel_band_globals_;
     QVariantMap meter_values_, curve_data_;
     QString telemetry_state_ = QStringLiteral("none");

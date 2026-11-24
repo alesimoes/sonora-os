@@ -2,7 +2,7 @@
 #pragma once
 
 // ============================================================================
-//  HostControl, wire version 6 (ADR-0012 §4, §5.5; checklist item 1;
+//  HostControl, wire version 7 (ADR-0012 §4, §5.5; checklist item 1;
 //  ADR-0029 §6 for the plugin files a state names).
 //
 //  Owned jointly by plugin-engineer and rt-engineer (ADR-0007 §4.3, §6), like
@@ -92,7 +92,7 @@
 //  so either side can name a mismatch whatever changed after them.
 //
 // The start-up check (ADR-0012 §5.5): `sonora-plugin-host --version` prints
-// format_host_version_line, "sonora-plugin-host layout 1 clock 1 wire 6",
+// format_host_version_line, "sonora-plugin-host layout 1 clock 1 wire 7",
 // and the engine parses it with parse_host_version_line, which requires all
 // three; a mismatch disables plugin hosting for the run, loudly.
 //
@@ -317,7 +317,9 @@ namespace sonora::plugin::control {
 // #250 review).
 // 6: SetRenderMode, the offline bounce's logical-clock render mode
 // (ADR-0305, render_mode.h).
-inline constexpr uint32_t kHostWireVersion = 6;
+// 7: SetFile and FileSet, a plug-in's file slot set from the interface
+// (ADR-0345, set_file.h).
+inline constexpr uint32_t kHostWireVersion = 7;
 
 // --- caps (untrusted input is checked against these before anything is held)
 inline constexpr std::size_t kMaxIdBytes = 1024;            // LV2 URI; VST3 is 32 hex digits
@@ -410,6 +412,7 @@ enum class Type : uint8_t {
     Reconfigure = 7,
     Shutdown = 8,
     SetRenderMode = 9,  // wire 6, render_mode.h
+    SetFile = 10,       // wire 7, set_file.h
     // host -> engine
     Hello = 64,
     Loaded = 65,
@@ -425,15 +428,16 @@ enum class Type : uint8_t {
     LatencyChanged = 75,
     Reconfigured = 76,
     Fault = 77,
+    FileSet = 78,  // wire 7, set_file.h
 };
 
 // True for the types the engine sends; the host refuses any other.
 constexpr bool engine_to_host(Type t) {
-    return static_cast<uint8_t>(t) >= 1 && static_cast<uint8_t>(t) <= 9;
+    return static_cast<uint8_t>(t) >= 1 && static_cast<uint8_t>(t) <= 10;
 }
 // True for the types the host sends; the engine refuses any other.
 constexpr bool host_to_engine(Type t) {
-    return static_cast<uint8_t>(t) >= 64 && static_cast<uint8_t>(t) <= 77;
+    return static_cast<uint8_t>(t) >= 64 && static_cast<uint8_t>(t) <= 78;
 }
 
 enum class Format : uint8_t { Lv2 = 0, Vst3 = 1 };

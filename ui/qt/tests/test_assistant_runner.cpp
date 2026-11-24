@@ -21,12 +21,6 @@
 #include "assistant_runner.h"
 #include "sonora/assistant/key_store.h"
 
-// The transport's own default model, where this build has the network half.
-#if __has_include("messages_api.h")
-#include "messages_api.h"
-#define HAVE_MESSAGES_API 1
-#endif
-
 using namespace sonora;
 using namespace sonora::ui;
 using namespace assistant_rig;
@@ -157,10 +151,7 @@ void a_build_with_no_transport_says_it_has_no_tls() {
     CHECK(run_claude_job(k.job).why == assistant::Unavailable::NoTls);
 }
 
-void the_default_model_is_the_transports_own() {
-#ifdef HAVE_MESSAGES_API
-    CHECK(std::string(kDefaultAssistantModel) == assistant::kDefaultClaudeModel);
-#endif
+void the_default_model_is_the_prefs_default() {
     CHECK(MemoryAssistantPrefs().model() == kDefaultAssistantModel);
 }
 
@@ -288,7 +279,7 @@ int main(int argc, char** argv) {
     a_timeout_is_an_api_error();
     features_that_do_not_read_are_refused_by_name();
     a_build_with_no_transport_says_it_has_no_tls();
-    the_default_model_is_the_transports_own();
+    the_default_model_is_the_prefs_default();
     the_intent_is_cut_on_a_character();
     the_runner_with_the_switch_off_reads_nothing();
     the_runner_answers_on_the_interface_thread();

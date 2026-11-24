@@ -9,6 +9,7 @@ import QtQuick
 Item {
     id: edges
     property bool active: false
+    readonly property bool notAnOverlay: true  // borders, not a window: OverlayWatch
     readonly property int grip: 5
     readonly property var win: Window.window
     readonly property bool usable: active && win !== null

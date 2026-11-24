@@ -6,6 +6,8 @@ add_library(sonora_api STATIC
   src/engine_settings_wire.cpp
   src/plugin_telemetry_wire.cpp
   src/plugin_band_layout.cpp
+  src/plugin_trim_layout.cpp
+  src/plugin_files_wire.cpp
   src/meter_channel.cpp
   src/state_block.cpp
   src/state_view.cpp
@@ -16,9 +18,12 @@ add_library(sonora_api STATIC
   src/missing_media_wire.cpp
   src/autosave_restore_wire.cpp
   src/mix_assist_wire.cpp
+  src/mix_plan_ab_wire.cpp
+  src/refx_style_wire.cpp
   src/agent_control_wire.cpp
   src/agent_policy.cpp
   src/agent_command_wire.cpp
+  src/about_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -187,6 +192,15 @@ add_executable(test_api_mix_assist tests/test_mix_assist_wire.cpp)
 target_link_libraries(test_api_mix_assist PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_mix_assist COMMAND test_api_mix_assist)
 
+# Mix plan notes' sibling: A/B at matched loudness (ADR-0347, protocol 114).
+add_executable(test_api_mix_plan_ab tests/test_mix_plan_ab_wire.cpp)
+target_link_libraries(test_api_mix_plan_ab PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_mix_plan_ab COMMAND test_api_mix_plan_ab)
+# mix.refx.register, a reference style's numbers (ADR-0349, protocol 116).
+add_executable(test_api_refx_style tests/test_refx_style_wire.cpp)
+target_link_libraries(test_api_refx_style PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_refx_style COMMAND test_api_refx_style)
+
 # The banded panel layout hint on the wire, and the fake banded plug-in
 # (ADR-0308, protocol 107).
 add_executable(test_api_band_layout tests/test_band_layout_wire.cpp)
@@ -216,9 +230,47 @@ add_executable(test_api_agent_policy_profile tests/test_agent_policy_profile.cpp
 target_link_libraries(test_api_agent_policy_profile PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_agent_policy_profile COMMAND test_api_agent_policy_profile)
 
+# ADR-0348: agent.command's target, the held region edits and the held
+# import (protocol 115).
+add_executable(test_api_agent_destructive_edits tests/test_agent_destructive_edits.cpp)
+target_link_libraries(test_api_agent_destructive_edits PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_agent_destructive_edits COMMAND test_api_agent_destructive_edits)
+
 # ssp/1's public schemas against their examples and the policy (ADR-0337).
 # Test only: the schemas are JSON, read with common/json.
 add_executable(test_api_ssp_schemas tests/test_ssp_schemas.cpp)
 target_link_libraries(test_api_ssp_schemas PRIVATE sonora_api sonora_json)
 add_test(NAME api_ssp_schemas
          COMMAND test_api_ssp_schemas ${PROJECT_SOURCE_DIR}/docs/protocol/ssp/v1)
+
+# about.get and the about.info text (ADR-0343, protocol 112), and the fake
+# under its conformance check, opted in and not.
+add_executable(test_api_about tests/test_about_wire.cpp)
+target_link_libraries(test_api_about PRIVATE sonora_api_fake sonora_api_conformance sonora_model)
+add_test(NAME api_about COMMAND test_api_about)
+
+# plugin.file.set/get and the insert.info text (ADR-0345, protocol 113), and
+# the fake under its conformance check, opted in and not.
+add_executable(test_api_plugin_files tests/test_plugin_files_wire.cpp)
+target_link_libraries(test_api_plugin_files PRIVATE sonora_api_fake sonora_api_conformance sonora_model)
+add_test(NAME api_plugin_files COMMAND test_api_plugin_files)
+
+# The BandTrim layout kind on the wire (ADR-0345, protocol 113).
+add_executable(test_api_trim_layout tests/test_trim_layout_wire.cpp)
+target_link_libraries(test_api_trim_layout PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_trim_layout COMMAND test_api_trim_layout)
+
+# ADR-0341's coverage machinery: the schemas of the tools generated from the
+# command catalogue (gen_ssp_command_tools writes them into docs/protocol/
+# ssp/v1) and the test that fails when a catalogue command, a model operation
+# or an engine request is neither a tool nor excluded with a reason.
+add_library(sonora_ssp_command_tools STATIC tests/ssp_command_tools.cpp)
+target_include_directories(sonora_ssp_command_tools PUBLIC tests)
+target_link_libraries(sonora_ssp_command_tools PUBLIC sonora_api)
+add_executable(gen_ssp_command_tools tests/gen_ssp_command_tools.cpp)
+target_link_libraries(gen_ssp_command_tools PRIVATE sonora_ssp_command_tools)
+add_executable(agent_tools_coverage_test tests/test_agent_tools_coverage.cpp)
+target_link_libraries(agent_tools_coverage_test PRIVATE sonora_ssp_command_tools sonora_json
+                                                        sonora_model)
+add_test(NAME api_agent_tools_coverage
+         COMMAND agent_tools_coverage_test ${PROJECT_SOURCE_DIR}/docs/protocol/ssp/v1)

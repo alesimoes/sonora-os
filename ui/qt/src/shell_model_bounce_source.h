@@ -12,6 +12,7 @@
 #include "bounce_request.h"
 #include "bounce_source_request.h"
 #include "shell_model.h"
+#include "sonora/api/bounce.h"
 #include "sonora/api/bounce_source.h"
 
 namespace sonora::ui {
@@ -26,6 +27,11 @@ inline bool ShellModel::bounceRangeAvailable() const {
     return std::find(caps.begin(), caps.end(), api::kCapabilityBounceRange) != caps.end();
 }
 
+inline bool ShellModel::bounceInsertsOffline() const {
+    const auto& caps = engine_.info().capabilities;
+    return std::find(caps.begin(), caps.end(), api::kCapabilityBounceOfflineInserts) != caps.end();
+}
+
 inline void ShellModel::startBounceFrom(bool real_time, const QString& file, int bits, int rate,
                                         const QString& dither, bool normalise, qreal target_lufs,
                                         const QString& name, int kbps, int vbr,
@@ -38,6 +44,7 @@ inline void ShellModel::startBounceFrom(bool real_time, const QString& file, int
     o.target_lufs = static_cast<double>(target_lufs);
     o.name = name.trimmed().toStdString();
     apply_bounce_range(o, start, end, preroll, bounceRangeAvailable());
+    if (!bounceRunning()) noteBounceStart(real_time, start, end, o.preroll > 0 ? preroll : 0);
     apply_bounce_source(o, source, ids, each);
     if (o.source.kind != api::BounceSourceKind::Main && !bounceSourceAvailable()) {
         holdBounceRefusal(QStringLiteral("This engine bounces the main mix only."));

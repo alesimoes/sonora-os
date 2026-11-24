@@ -154,6 +154,7 @@ struct PluginScanner::Worker {
     std::string api_bytes;
     std::shared_ptr<const Catalog::Frames> api_frames;
     std::map<std::pair<uint32_t, std::string>, std::size_t> api_index;
+    std::map<std::pair<uint32_t, std::string>, std::vector<api::PluginFileSlotInfo>> file_slots;
     uint64_t generation = 0;
     uint64_t serial = 0;
     bool ready = false;

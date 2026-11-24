@@ -4,9 +4,8 @@
 // FakeEngine's wire and a FakeTransport (claude.assistant, slices U2 and U3):
 // Setup > Mix Assistant opens the window; Suggest shows the native steps badged
 // and says why Claude is off; Apply sends the checked members and the list
-// clears; Preferences has the Assistant tab with the switch off and the key
-// masked. Nothing opens a socket; the screens never touch the operator's
-// settings or key file.
+// clears; Preferences has the Assistant tab with the switch off. Nothing opens a socket; the screens never touch the
+// operator's settings.
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -26,6 +25,7 @@
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
+#include "sonora/assistant/fake_claude_engine.h"
 #include "sonora/assistant/key_store.h"
 #include "timeline_document.h"
 
@@ -99,11 +99,20 @@ int test_views() {
     fake.set_mix_plan(plan_for(session.controller().snapshot()));
 
     assistant::FakeTransport transport;
+    // The operator's Claude Code, scripted: logged out until the test says so.
+    auto fake_claude = std::make_unique<assistant::FakeClaudeEngine>();
+    assistant::FakeClaudeEngine* claude = fake_claude.get();
+    assistant::EngineStatus out;
+    out.installed = true;
+    out.version = "2.1.300";
+    out.reason = assistant::Unavailable::NotLoggedIn;
+    claude->set_status(out);
     AssistantDeps deps{std::make_unique<MemoryAssistantPrefs>(),
                        std::make_unique<assistant::MemoryKeyStore>(),
                        [&transport](const std::string&) -> std::unique_ptr<assistant::HttpTransport> {
                            return std::make_unique<Forward>(transport);
-                       }};
+                       },
+                       std::move(fake_claude)};
     AssistantUi ui(engine, session, model, std::move(deps));
 
     QQuickView view;
@@ -178,24 +187,34 @@ int test_views() {
     CHECK(page != nullptr && page->isVisible());
     CHECK(named(pwin, QStringLiteral("prefTab_audio_page")) != nullptr &&
           !named(pwin, QStringLiteral("prefTab_audio_page"))->isVisible());
-    CHECK(text_of(pwin, "assistantKeyText") == QStringLiteral("no key stored"));
     CHECK(text_of(pwin, "assistantOffLine") == QStringLiteral("Claude is off (Settings)"));
     CHECK(text_of(pwin, "assistantSwitchLabel").contains(QStringLiteral("never audio")));
     CHECK(!ui.page().enabled());
 
+    // The Claude Code row: probed when the page opens, off the UI thread; the
+    // help says what to do; Re-check asks again and the row follows.
+    CHECK(QTest::qWaitFor(
+        [&]() { return text_of(pwin, "claudeStateText") == QStringLiteral("Not logged in"); },
+        std::chrono::seconds(20)));
+    CHECK(text_of(pwin, "claudeHelpText").contains(QStringLiteral("Run `claude` in a terminal and log in")));
+    CHECK(claude->probes() == 1);
+    assistant::EngineStatus ready;
+    ready.installed = true;
+    ready.version = "2.1.300";
+    ready.logged_in = true;
+    ready.reason = assistant::Unavailable::None;
+    claude->set_status(ready);
+    click(view, named(pwin, QStringLiteral("claudeRecheck")));
+    CHECK(QTest::qWaitFor(
+        [&]() { return text_of(pwin, "claudeStateText") == QStringLiteral("Available"); },
+        std::chrono::seconds(20)));
+    CHECK(claude->probes() == 2);
+
     // The switch is the one thing that makes a request: flipping it is saved.
     click(view, named(pwin, QStringLiteral("assistantSwitch")));
     CHECK(ui.page().enabled());
-    CHECK(text_of(pwin, "assistantKeyLine") == QStringLiteral("Claude: no API key stored"));
-    CHECK(ui.page().replaceKey(QStringLiteral("sk-test-0123456789abcdef")));
-    CHECK(text_of(pwin, "assistantKeyText") == QStringLiteral("sk-...cdef"));
-    click(view, named(pwin, QStringLiteral("assistantReplace")));
-    QQuickItem* input = named(pwin, QStringLiteral("assistantKeyInput"));
-    CHECK(input != nullptr && input->isVisible());
-    click(view, named(pwin, QStringLiteral("assistantRemove")));
-    CHECK(text_of(pwin, "assistantKeyText") == QStringLiteral("no key stored"));
 
-    // "What is sent": a dry run through the engine, key excluded.
+    // "What is sent": a dry run through the engine.
     fake.set_mix_features(features(session.controller().snapshot()));
     click(view, named(pwin, QStringLiteral("assistantSentButton")));
     CHECK(QTest::qWaitFor(
@@ -206,7 +225,7 @@ int test_views() {
         std::chrono::seconds(20)));
     view.grabWindow();
     // The fake's features are the rig session's, not this one's: they read as
-    // a bundle either way, and the sheet shows a size and no key.
+    // a bundle either way, and the sheet shows a size.
     CHECK(ui.page().sheetOpen() && text_of(pwin, "assistantSheetSize").contains(QStringLiteral("KiB of 64 KiB")));
     CHECK(transport.calls() == 0);
     return failures == 0 ? 0 : 1;

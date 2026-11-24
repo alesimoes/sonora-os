@@ -28,10 +28,10 @@
 #include "commands.h"
 #include "sonora/analyze/instrument_profile.h"
 #include "sonora/analyze/tonematch_report.h"
-#include "sonora/wav_reader.h"
 #include "tone_audio.h"
 #include "tone_isolate.h"
 #include "tone_searcher.h"
+#include "warm_start_cli.h"
 #include "tonematch_pipeline.h"
 
 #ifndef SONORA_TONE_DEFAULT_CAPTURES
@@ -59,13 +59,15 @@ struct Options {
     bool have_region = false;
     InstrumentClass cls = InstrumentClass::Guitar;
     IsolateMode isolate = IsolateMode::Hpss;
+    WarmStartChoice warm;  // --warm-start auto (default) | off | <model>
 };
 
 int usage(const char* why = nullptr) {
     if (why) std::fprintf(stderr, "sonora-analyze: tonematch: %s\n", why);
     std::fputs(
         "usage: sonora-analyze tonematch <ref.wav> --region S:E --di di.wav"
-        " [--class guitar|kick|snare] [--isolate none|hpss|ml] [--out report.json]\n",
+        " [--class guitar|kick|snare] [--isolate none|hpss|ml]"
+        " [--warm-start auto|off|<model>] [--out report.json]\n",
         stderr);
     return 2;
 }
@@ -109,6 +111,8 @@ bool parse_args(const std::vector<std::string>& args, Options& o, std::string& w
             if (!parse_instrument_class(v, o.cls)) return why = "unknown class '" + v + "'", false;
         } else if (a == "--isolate") {
             if (!parse_isolate_mode(v, o.isolate)) return why = "unknown isolate mode '" + v + "'", false;
+        } else if (a == "--warm-start") {
+            if (!parse_warm_start_arg(v, o.warm)) return why = "--warm-start wants auto, off or a model name", false;
         } else {
             return why = "unknown option " + a, false;
         }
@@ -117,38 +121,6 @@ bool parse_args(const std::vector<std::string>& args, Options& o, std::string& w
     if (!(o.start_s >= 0.0) || !(o.end_s - o.start_s >= kTonematchRegionMinS) ||
         !(o.end_s - o.start_s <= kTonematchRegionMaxS))
         return why = "the region must be 5 to 30 seconds", false;
-    return true;
-}
-
-// Frames [first, first + count) of a WAV, summed to mono, at the file's rate.
-bool read_mono(const std::string& path, double first_s, double last_s, MonoBuffer& out, std::string& error) {
-    sonora::WavReader r;
-    if (!r.open(path, error)) {
-        error = path + ": " + error;
-        return false;
-    }
-    const double rate = double(r.sample_rate());
-    const std::int64_t first = static_cast<std::int64_t>(first_s * rate);
-    std::int64_t last = last_s > 0.0 ? static_cast<std::int64_t>(last_s * rate) : r.frames();
-    if (first >= r.frames() || (last_s > 0.0 && last > r.frames())) {
-        error = path + ": the file is shorter than the part asked for";
-        return false;
-    }
-    last = std::min(last, r.frames());
-    const std::int64_t n = last - first;
-    const std::size_t ch = std::max<std::size_t>(r.channels(), 1);
-    std::vector<float> buf(static_cast<std::size_t>(n) * ch);
-    if (r.read(first, n, buf.data()) != n) {
-        error = path + ": read error";
-        return false;
-    }
-    out.sample_rate = rate;
-    out.samples.assign(static_cast<std::size_t>(n), 0.0f);
-    for (std::size_t i = 0; i < out.samples.size(); ++i) {
-        float s = 0.0f;
-        for (std::size_t c = 0; c < ch; ++c) s += buf[i * ch + c];
-        out.samples[i] = s / float(ch);
-    }
     return true;
 }
 
@@ -194,6 +166,11 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
     if (!parse_args(args, o, why)) return usage(why.c_str());
 
     PipelineInput in;
+    // The drum classes have their own pass (tonematch-drum, ADR-0325): this one
+    // measures sustained notes, and a kick through it would be judged on pitch.
+    if (o.cls != InstrumentClass::Guitar)
+        return fail(std::string("tonematch: class '") + instrument_class_name(o.cls) +
+                    "' is matched by tonematch-drum (ADR-0325)");
     if (!instrument_profile(o.cls, in.profile, error)) return fail(error);
     // Before any file is read: a mode that cannot run must not cost the
     // operator a long analysis first (ADR-0066: no silent fallback).
@@ -209,8 +186,8 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
     in.budget = quick_mode() ? kSearchBudgetQuick : kSearchBudget;
 
     MonoBuffer region, di;
-    if (!read_mono(o.reference, o.start_s, o.end_s, region, error) ||
-        !read_mono(o.di, 0.0, 0.0, di, error))
+    if (!read_wav_mono(o.reference, o.start_s, o.end_s, region, error) ||
+        !read_wav_mono(o.di, 0.0, 0.0, di, error))
         return fail(error);
     if (double(di.samples.size()) / di.sample_rate < kMinDiSeconds)
         return fail(o.di + ": the DI is shorter than 2 seconds");
@@ -222,6 +199,19 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
     in.captures_installed = amp_captures_installed(SONORA_TONE_DEFAULT_CAPTURES, SONORA_TONE_DEFAULT_CARDS);
     if (cancel.load()) return 130;
 
+    // ADR-0310: off reads no manifest; auto and a named model degrade to the
+    // plain search with the reason in the report.
+    in.warm_mode = o.warm.mode;
+    std::unique_ptr<RunnerFactory> runners;
+    std::unique_ptr<ParamPredictor> predictor;
+    if (o.warm.mode != WarmStartMode::Off) {
+        ManifestArgs paths;
+        resolve_manifest_args(paths, running_exe_directory());
+        runners = make_runner_factory(1);
+        predictor = make_warm_start_predictor(o.warm, in.profile, guitar_seed_chain(in.profile), paths, *runners);
+        in.predictor = predictor.get();
+    }
+
     NativeChainRenderer renderer;
     CmaToneSearcher searcher;
     CommandProgress progress(cancel);
@@ -229,6 +219,7 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
     bool cancelled = false;
     if (!run_tonematch(in, renderer, searcher, progress, report, cancelled, error)) return fail(error);
     if (cancelled) return 130;
+    if (report.warm_start) std::fprintf(stderr, "tonematch: %s\n", warm_start_line(report.warm_start->outcome).c_str());
 
     std::string text;
     if (!tonematch_report_to_json(report, text, error) || !write_report(o, text, error)) return fail(error);

@@ -1,5 +1,10 @@
 # Mix Assistant window - visual spec (claude.assistant, slice D1)
 
+> Amended by ADR-0332 (R1, 2026-11-21): the API key row, its Replace/Remove
+> controls and the key texts below, and the TLS text, no longer exist. Sonora
+> holds no key and has no network code; this page is kept as written for the
+> rest of the layout.
+
 Plan: `planning/plans/claude.assistant.md` (sections 1, 2, 6, 8). Decisions:
 `brain/decisions/ADR-0307-mix-assistant-wire.md` (wire, protocol 106, TLS
 policy), `brain/decisions/ADR-0155-claude-assistant-contract.md` (opt-in, what
@@ -46,7 +51,7 @@ minimum 480. The intent block and the footer are fixed; the step list scrolls.
 +------------------------------------------------------+
 | WHAT DO YOU WANT?                                    |  overline 16
 | [vocal forward, drums wider, less mud___] [Suggest]  |  field 28, button 88 x 28
-| Scope [ All        v]                                |  drop-down 120 x 24
+| Scope [ All        v]  Style [ Auto       v]         |  drop-downs 120 x 24 and 140 x 24
 | Native planners run on this machine.                 |  status 20
 +------------------------------------------------------+
 | NATIVE                                    3 steps    |  overline 16
@@ -122,6 +127,7 @@ the reply parser's (`assistant/src/core/reply_parser.cpp`).
 |---|---|---|---|---|---|---|---|
 | 1 | Intent field | none sent as a parameter; text goes in `FeatureBundle.intent` (Claude request only) | 0 to 300 characters (proposed, open question 5); valid UTF-8 | text | n/a | fill x 28 | well `sunken`, text `text`, placeholder `textTertiary` |
 | 2 | Scope drop-down | `which` in `mix.plan.propose`: `gain`, `buses`, `parallel`, `space`, `all` | five choices; default `all` | label: All, Gain, Buses, Parallel, Space | n/a | 120 x 24 | fill `raised`, text `text` |
+| 2b | Style drop-down | `style` after `which` in `mix.plan.propose` (ADR-0336); sent only when Scope is All or Space | Auto, Tight Room, Warm Plate, Wide Hall, Dark Chamber, Slap and Echo; default Auto (id empty) | label | n/a | 140 x 24, dimmed to 40 % for other scopes | fill `raised`, text `text` |
 | 3 | Suggest | commands `mix.plan.propose` and, for Claude, `mix.features` | one press = one native request + at most one Claude request | n/a | n/a | 88 x 28 | fill `accent`, label `textOnAccent` |
 | 4 | Step checkbox | the step id, e.g. `gain.3` (stable within one reply) | checked 1, unchecked 0; default: Native checked, Claude unchecked (open question 2) | n/a | n/a | 16 x 16 in 24 x 24 | checked `accent`, tick `textOnAccent`; border `borderStrong` |
 | 5a | Diff row: track gain | `set_track_gain` `gain_db` | -144.0 to +24.0 | dB, one decimal; at or below -144.0 shows `-inf` | linear in dB | row 20 | subject `text`, before `textSecondary`, after `text` |

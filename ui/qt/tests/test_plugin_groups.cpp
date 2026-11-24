@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -51,6 +52,16 @@ int table() {
         {"Analyzer", "Utility/Analysis"}, {"Analysis", "Utility/Analysis"},
         {"Meter", "Utility/Analysis"}, {"Mastering", "Utility/Analysis"},
         {"Instrument", "Instruments"}, {"Synth", "Instruments"}, {"Generator", "Instruments"},
+        {"Amplifier", "Distortion/Saturation"}, {"Multiband", "Dynamics"},
+        {"Allpass", "EQ"}, {"Highpass", "EQ"}, {"Lowpass", "EQ"}, {"Bandpass", "EQ"},
+        {"Comb", "EQ"}, {"Parametric", "EQ"}, {"Granular", "Modulation"},
+        {"Spectral", "Modulation"}, {"Oscillator", "Instruments"},
+        {"Sampler", "Instruments"}, {"Drum", "Instruments"}, {"Mixer", "Utility/Analysis"},
+        {"Converter", "Utility/Analysis"}, {"Function", "Utility/Analysis"},
+        {"Constant", "Utility/Analysis"}, {"Envelope", "Utility/Analysis"},
+        {"Restoration", "Utility/Analysis"}, {"Mono", "Utility/Analysis"},
+        {"Stereo", "Utility/Analysis"}, {"Surround", "Utility/Analysis"},
+        {"Up-Downmix", "Utility/Analysis"}, {"Network", "Utility/Analysis"},
         {"Weird", "Other"}};
     for (const auto& c : cases) CHECK(group_of(with({c.first})) == c.second);
     // Any case; "Fx" ignored; first known label wins; none is Other.
@@ -77,11 +88,36 @@ int width_rule() {
     return 0;
 }
 
+// Plugin -> group the chooser must show it under (ADR-0249). Imager is
+// Spatial (the table's Modulation); Mastering and Mix Bus are Dynamics
+// (compressor/limiter chains); the Tuner is an analyser.
+const std::map<std::string, std::string>& expected() {
+    static const std::map<std::string, std::string> m = {
+        {"chorus", "Modulation"}, {"compressor", "Dynamics"}, {"deesser", "Dynamics"},
+        {"delay", "Delay"}, {"eq", "EQ"}, {"fet", "Dynamics"}, {"gate", "Dynamics"},
+        {"imager", "Modulation"}, {"limiter", "Dynamics"}, {"mastering", "Dynamics"},
+        {"mixbus", "Dynamics"}, {"multiband", "Dynamics"}, {"opto", "Dynamics"},
+        {"passiveeq", "EQ"}, {"phaser", "Modulation"}, {"reverb", "Reverb"},
+        {"saturator", "Distortion/Saturation"}, {"tape", "Distortion/Saturation"},
+        {"tonaltrim", "EQ"}, {"transformer", "Distortion/Saturation"},
+        {"transient", "Dynamics"}, {"tremolo", "Modulation"},
+        {"tube", "Distortion/Saturation"}, {"tuner", "Utility/Analysis"},
+        {"utility", "Utility/Analysis"}, {"varimu", "Dynamics"},
+        {"vocal_balance", "EQ"}, {"cab", "Distortion/Saturation"},
+        // No LV2/VST3 bundle yet (the bundle driver has no .nam state): the
+        // group they must declare when one lands.
+        {"amp", "Distortion/Saturation"}, {"tonematch", "Distortion/Saturation"},
+        {"tonematch_drum", "Dynamics"}};
+    return m;
+}
+const std::set<std::string> kBundleless = {"amp", "tonematch", "tonematch_drum"};
+
 // `LV2_CATEGORY "lv2:XPlugin" VST3_CATEGORIES "Fx|A|B"` out of the bundle's
 // CMakeLists, as the declared label lists the plugin host reports back.
 int native_bundles() {
     namespace fs = std::filesystem;
     int bundles = 0;
+    std::set<std::string> seen;
     for (const auto& dir : fs::directory_iterator(SONORA_NATIVE_PLUGINS_DIR)) {
         const fs::path file = dir.path() / "CMakeLists.txt";
         if (!fs::exists(file) || dir.path().filename() == "format") continue;
@@ -101,21 +137,40 @@ int native_bundles() {
             std::stringstream parts(vst3);
             for (std::string one; std::getline(parts, one, '|');) subs.push_back(one);
             ++bundles;
-            if (group_of(with({lv2})) == "Other") {
-                std::fprintf(stderr, "%s: LV2 class %s lands in Other\n",
-                             dir.path().filename().c_str(), lv2.c_str());
+            const std::string name = dir.path().filename().string();
+            // Both formats must land in the same, named group, and in the
+            // group this table expects: the browser must never show a native
+            // plugin under Other, nor in a group the owner would not look in.
+            const std::string lv2_group = group_of(with({lv2}));
+            std::vector<std::string> vst3_labels;
+            for (const std::string& sub : subs) vst3_labels.push_back(sub);
+            const std::string vst3_group = group_of(with(vst3_labels));
+            const auto want = expected().find(name);
+            if (want == expected().end()) {
+                std::fprintf(stderr, "%s: bundle not in the expected table\n", name.c_str());
                 return 1;
             }
-            // VST3 carries sub-categories; "Fx" alone (the cabinet) is fine
-            // because the host also reports the LV2 class, but any named one
-            // must be known to the table.
-            for (const std::string& sub : subs) {
-                if (sub != "Fx" && group_of(with({sub})) == "Other") {
-                    std::fprintf(stderr, "%s: VST3 sub-category %s lands in Other\n",
-                                 dir.path().filename().c_str(), sub.c_str());
-                    return 1;
-                }
+            if (lv2_group != want->second || vst3_group != want->second) {
+                std::fprintf(stderr, "%s: LV2 %s -> %s, VST3 %s -> %s, expected %s\n",
+                             name.c_str(), lv2.c_str(), lv2_group.c_str(), vst3.c_str(),
+                             vst3_group.c_str(), want->second.c_str());
+                return 1;
             }
+            seen.insert(name);
+        }
+    }
+    // Every plugin dir is either a bundle above or listed as not bundled yet.
+    for (const auto& kv : expected()) {
+        if (!seen.count(kv.first)) {
+            CHECK(kBundleless.count(kv.first) == 1);
+        }
+    }
+    for (const auto& dir : fs::directory_iterator(SONORA_NATIVE_PLUGINS_DIR)) {
+        const std::string n = dir.path().filename().string();
+        if (!fs::exists(dir.path() / "quality.json")) continue;
+        if (!expected().count(n)) {
+            std::fprintf(stderr, "%s: native plugin missing from the expected table\n", n.c_str());
+            return 1;
         }
     }
     CHECK(bundles >= 20);

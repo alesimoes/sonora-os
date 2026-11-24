@@ -190,6 +190,7 @@ constexpr int kTextCaption = 10;   // ruler labels, meter scales
 constexpr int kTextSmall = 11;     // button captions, secondary labels
 constexpr int kTextBody = 13;      // names, status
 constexpr int kTextTitle = 15;     // window tabs
+constexpr int kTextReadout = 20;   // readout tiles (Master Assistant), tabular numerals
 constexpr int kTextCounter = 28;   // the main counter, tabular numerals
 constexpr int kTextDisplay = 40;   // NO DATA over dead meters, and nothing else
 

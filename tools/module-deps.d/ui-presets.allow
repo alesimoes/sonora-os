@@ -1,0 +1,4 @@
+# ui/presets: the preset strip model (ADR-0330 F1/F2).
+ui/presets -> common/presets
+ui/presets -> common/model
+ui/presets -> plugins/analyze

@@ -174,6 +174,10 @@ set_target_properties(sonora_test_lv2 PROPERTIES
   CXX_VISIBILITY_PRESET hidden)
 configure_file(tests/lv2/manifest.ttl ${SONORA_TEST_BUNDLE}/manifest.ttl COPYONLY)
 configure_file(tests/lv2/sonora_test.ttl ${SONORA_TEST_BUNDLE}/sonora_test.ttl COPYONLY)
+# The files plugin's slot (urn:sonora:test#file) as a Sonora bundle declares
+# one (ADR-0345): the engine's plugin.file.* read the slots from it. One
+# descriptor serves the whole bundle; the slot means nothing to the others.
+configure_file(tests/lv2/descriptor.json ${SONORA_TEST_BUNDLE}/descriptor.json COPYONLY)
 
 add_executable(plugin_driver tests/plugin_driver.cpp)
 target_link_libraries(plugin_driver PRIVATE sonora_plugin_ipc sonora_plugin_host_control)
@@ -263,12 +267,12 @@ set(_plugin_tests
   plugin_host_crash plugin_host_crash_futex
   plugin_host_deadline plugin_host_deadline_futex
   plugin_host_nonfinite
-  plugin_host_gain_mono plugin_host_gain_stereo plugin_host_gain_futex
+  plugin_host_gain_mono plugin_host_gain_stereo plugin_host_gain_futex plugin_host_gain_pacing
   plugin_host_latency_pipelined plugin_host_latency_futex plugin_host_latency_chain
   plugin_host_bypass plugin_host_bypass_latency plugin_host_bypass_lv2_enabled plugin_host_swap
   plugin_host_rtt plugin_host_key
   plugin_host_control plugin_host_control_incompatible plugin_host_control_gain plugin_host_control_crash
-  plugin_host_control_latency_chain plugin_host_state_lv2 plugins_host_state_files
+  plugin_host_control_latency_chain plugin_host_state_lv2 plugins_host_state_files plugins_host_set_file
   plugin_host_worker plugin_host_worker_futex plugin_host_worker_control plugin_host_worker_restore
   plugin_host_worker_hang plugin_host_worker_slow_exit plugin_host_worker_flood)
 # HostControl (contracts/plugin host_control.h, ADR-0012 §4): the socket on
@@ -288,6 +292,7 @@ add_test(NAME plugin_host_state_lv2 COMMAND ${_drive} --scenario state --chain "
 # LV2 states that hold files (ADR-0029 §6): makePath, mapPath and freePath,
 # a scratch file saved into one session folder and restored from another.
 add_test(NAME plugins_host_state_files COMMAND ${_drive} --scenario state_files)
+add_test(NAME plugins_host_set_file COMMAND ${_drive} --scenario set_file)
 add_test(NAME plugin_host_refusals COMMAND ${_drive} --scenario refusals)
 add_test(NAME plugin_host_incompatible COMMAND ${_drive} --scenario incompatible)
 # The key channels: re-copied for every plugin, and a key input with no key
@@ -329,6 +334,9 @@ endif()
 add_test(NAME plugin_host_gain_mono COMMAND ${_drive} --scenario gain)
 add_test(NAME plugin_host_gain_stereo COMMAND ${_drive} --scenario gain --channels 2)
 add_test(NAME plugin_host_gain_futex COMMAND ${_drive} --scenario gain --wake futex)
+# The only gain test that holds the loop's pacing (under 5 % of blocks dropped):
+# a measure of the machine, so the three above judge levels and landing only.
+add_test(NAME plugin_host_gain_pacing COMMAND ${_drive} --scenario gain --pacing 1)
 add_test(NAME plugin_host_latency_pipelined COMMAND ${_drive} --scenario latency)
 add_test(NAME plugin_host_latency_futex COMMAND ${_drive} --scenario latency --wake futex)
 add_test(NAME plugin_host_latency_chain COMMAND ${_drive} --scenario latency

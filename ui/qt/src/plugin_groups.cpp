@@ -35,6 +35,19 @@ const Rule kRules[] = {
     {"analysis", "Utility/Analysis"}, {"meter", "Utility/Analysis"},
     {"mastering", "Utility/Analysis"},
     {"instrument", "Instruments"}, {"synth", "Instruments"}, {"generator", "Instruments"},
+    // Further LV2 classes and VST3 sub-categories (the rest of both specs'
+    // lists that have a clear home), so they do not pile up under Other.
+    {"amplifier", "Distortion/Saturation"}, {"multiband", "Dynamics"},
+    {"allpass", "EQ"}, {"bandpass", "EQ"}, {"highpass", "EQ"}, {"lowpass", "EQ"},
+    {"comb", "EQ"}, {"parametric", "EQ"},
+    {"granular", "Modulation"}, {"spectral", "Modulation"},
+    {"oscillator", "Instruments"}, {"sampler", "Instruments"}, {"drum", "Instruments"},
+    {"mixer", "Utility/Analysis"}, {"converter", "Utility/Analysis"},
+    {"function", "Utility/Analysis"}, {"constant", "Utility/Analysis"},
+    {"envelope", "Utility/Analysis"}, {"restoration", "Utility/Analysis"},
+    {"mono", "Utility/Analysis"}, {"stereo", "Utility/Analysis"},
+    {"surround", "Utility/Analysis"}, {"up-downmix", "Utility/Analysis"},
+    {"network", "Utility/Analysis"},
 };
 
 const char* group_for_label(const std::string& label) {

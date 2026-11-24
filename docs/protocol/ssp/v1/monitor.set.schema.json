@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/monitor.set.schema.json",
+  "title": "monitor.set",
+  "description": "The monitor bus: the two output numbers it plays on, its gain and its pan law. Refused when an output carries a hardware path.",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "SetMonitorBus"
+  ],
+  "type": "object",
+  "properties": {
+    "outputs": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 64,
+        "description": "A device output number, counted from 1 (output 8), never a device port name."
+      }
+    },
+    "gain_db": {
+      "type": "number",
+      "minimum": -144,
+      "maximum": 24,
+      "description": "dB; the model's range, refused outside, never clamped."
+    },
+    "pan_law_db": {
+      "type": "number",
+      "minimum": -12,
+      "maximum": 0,
+      "description": "dB at centre, 0 (balance) down to -12."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "outputs",
+    "gain_db",
+    "pan_law_db",
+    "reason"
+  ],
+  "additionalProperties": false
+}

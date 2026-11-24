@@ -14,7 +14,7 @@ using namespace sonora::plugin;
 using namespace sonora::plugin::control;
 using sonora::plugin::testing::FakeRenderHost;
 
-static_assert(kHostWireVersion == 6, "SetRenderMode is wire 6");
+static_assert(kHostWireVersion == 7, "SetRenderMode is wire 6; wire 7 (SetFile) keeps it");
 
 namespace {
 

@@ -75,6 +75,14 @@ bool add_bus_insert(Plan& plan, std::size_t needs_step, Id target, const Process
 
 void AuxBuilder::add(const std::string& bus_name, const std::vector<const TrackEdit*>& members,
                      float send_db, const std::string& why, ProcessorSetting proc) {
+    add_levels(bus_name, members, std::vector<float>(members.size(), send_db), why,
+               std::move(proc));
+}
+
+void AuxBuilder::add_levels(const std::string& bus_name,
+                            const std::vector<const TrackEdit*>& members,
+                            const std::vector<float>& levels_db, const std::string& why,
+                            ProcessorSetting proc) {
     if (find_bus_named(*at.edit, bus_name) != nullptr) {
         plan.notes.push_back({bus_name, "a bus of that name exists: not added again"});
         return;
@@ -84,7 +92,9 @@ void AuxBuilder::add(const std::string& bus_name, const std::vector<const TrackE
     ab.name = bus_name;
     const std::size_t bus_step = plan.steps.size();
     plan.steps.push_back({ab, "Add " + bus_name + " bus", why, {}});
-    for (const TrackEdit* m : members) {
+    for (std::size_t i = 0; i < members.size(); ++i) {
+        const TrackEdit* m = members[i];
+        const float send_db = i < levels_db.size() ? levels_db[i] : levels_db.back();
         std::uint8_t slot = 0;
         if (!has_send_slot(*m, plan, slot)) {
             plan.notes.push_back({"Track " + m->name, "no free send slot: no send to " + bus_name});

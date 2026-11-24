@@ -10,6 +10,7 @@
 #include <string>
 
 #include "sonora/api/mix_assist.h"
+#include "sonora/api/refx_style.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_server.h"
 #include "sonora/mix_analysis_runner.h"
@@ -25,7 +26,7 @@ void EngineControlServer::install_mix_assist_commands() {
     mix_assist_ = std::make_unique<MixAssistService>(*mix_analysis_);
     // In the registry only so Hello lists them; take_mix_assist() answers.
     for (const char* id : {api::kCommandProposeMixPlan, api::kCommandMixFeatures,
-                           api::kCommandApplyMixPlan}) {
+                           api::kCommandApplyMixPlan, api::kCommandRegisterRefStyle}) {
         registry_.install(id, ExplainingHandler([](const CommandContext&, std::string& why) {
                               why = "the Mix Assistant answers before the registry";
                               return false;
@@ -43,6 +44,11 @@ bool EngineControlServer::take_mix_assist(ClientId from, const api::CommandReque
         const bool ok = r.command == api::kCommandProposeMixPlan
                             ? mix_assist_->propose(doc, dir, r.argument, message, why)
                             : mix_assist_->features(doc, dir, message, why);
+        reply(from, r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? message : why);
+        return true;
+    }
+    if (r.command == api::kCommandRegisterRefStyle) {
+        const bool ok = register_ref_style(mix_assist_->ref_styles(), r.argument, message, why);
         reply(from, r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? message : why);
         return true;
     }

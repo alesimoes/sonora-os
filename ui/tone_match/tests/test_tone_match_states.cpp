@@ -383,15 +383,6 @@ int test_applied() {
     return 0;
 }
 
-int test_kick_and_snare_are_refused() {
-    ToneMatchModel m(config());
-    CHECK(!m.set_class(analyze::InstrumentClass::Kick));
-    CHECK(!m.set_class(analyze::InstrumentClass::Snare));
-    CHECK(m.set_class(analyze::InstrumentClass::Guitar));
-    CHECK_EQ_STR(m.view().kick_snare_tooltip, "Kick and snare arrive with ADR-0311.");
-    return 0;
-}
-
 int test_new_reference_clears_the_run_but_keeps_the_di() {
     ToneMatchModel m(config());
     make_ready(m);
@@ -488,7 +479,6 @@ int main() {
     rc |= test_edited_after_the_match();
     rc |= test_not_enough_slots();
     rc |= test_applied();
-    rc |= test_kick_and_snare_are_refused();
     rc |= test_new_reference_clears_the_run_but_keeps_the_di();
     rc |= test_changing_an_input_drops_the_result();
     rc |= test_region_handles_stop_at_their_limits();

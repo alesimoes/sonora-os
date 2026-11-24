@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/tracks.list.schema.json",
+  "title": "tracks.list",
+  "description": "Tracks, paged: kind (audio, midi, instrument), mono or stereo layout, inputs, monitor mode, mute, solo, record safe, output, folder, groups, VCAs, counts of playlists, inserts, sends and regions.",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "First item of the page; next_offset of the previous page."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "description": "Items per page; a page may hold fewer when its output is large."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

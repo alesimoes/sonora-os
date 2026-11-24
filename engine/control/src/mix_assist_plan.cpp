@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "sonora/mix_assist_service.h"
 #include "sonora/model/op_codec.h"
@@ -28,6 +29,29 @@ std::string step_id(api::MixPlanScope scope, std::size_t index) {
 bool encode_member(const model::Member& m, std::string& out, std::string& error) {
     const model::Operation op = m.visit([](const auto& leaf) { return model::Operation{leaf}; });
     return model::encode_operation(op, out, error);
+}
+
+// ADR-0347: a plan note goes under the first step whose title names its
+// subject ("Track Bass" -> a step titled "... Bass ..."), else under the
+// last step, so none is lost to a subject no step names. Past
+// kMaxMixPlanStepNotes on one step the rest are dropped: the wire refuses
+// more, and that many already reads as a list of refusals.
+void attach_notes(const std::vector<model::PlanNote>& notes, api::MixPlanReply& out) {
+    if (out.steps.empty()) return;
+    static const std::string kTrack = "Track ";
+    for (const model::PlanNote& n : notes) {
+        std::string name = n.subject;
+        if (name.compare(0, kTrack.size(), kTrack) == 0) name.erase(0, kTrack.size());
+        api::MixPlanStep* under = &out.steps.back();
+        for (api::MixPlanStep& s : out.steps) {
+            if (!name.empty() && s.title.find(name) != std::string::npos) {
+                under = &s;
+                break;
+            }
+        }
+        if (under->notes.size() == api::kMaxMixPlanStepNotes) continue;
+        under->notes.push_back(n.subject.empty() ? n.text : n.subject + ": " + n.text);
+    }
 }
 
 }  // namespace
@@ -59,6 +83,7 @@ bool to_wire_plan(const model::Snapshot& at, const model::Plan& plan, api::MixPl
         w.members.push_back(std::move(bytes));
         out.steps.push_back(std::move(w));
     }
+    attach_notes(plan.notes, out);
     for (const model::DiffLine& l : pv.lines) {
         if (out.diff.size() == api::kMaxMixPlanDiffLines) break;
         out.diff.push_back(diff_text(l));

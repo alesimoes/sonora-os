@@ -36,7 +36,11 @@ Column {
     readonly property bool anyData: anyValid || plainCurveData || hasCurve
     readonly property string emptyReason: tstate === "stopped" ? "the plug-in stopped publishing" : "waiting for the plug-in"
 
-    visible: meters.length > 0 || curves.length > 0
+    // Ids the panel's fixed level column already draws (PluginLevelMeters).
+    property var groupedIds: []
+    // Only what the plug-in declares is drawn here: with nothing to draw (its
+    // level meters live in the panel's own column) not even the hint stays.
+    visible: curves.length > 0 || meters.some(m => groupedIds.indexOf(m.id) < 0)
     height: visible ? implicitHeight : 0
 
     GraphFrame {
@@ -153,14 +157,6 @@ Column {
             points: pts
         }
     }
-    // Input and output levels, on the strips' scale with M / L R labels.
-    PluginLevelMeters {
-        id: levelMeters
-        objectName: "pluginLevelMeters"
-        meters: telemetry.meters
-        values: telemetry.inserts !== null ? telemetry.inserts.panelMeterValues : ({})
-        visible: telemetry.anyValid && groups.length > 0
-    }
     Repeater {
         model: telemetry.meters
         MeterBar {
@@ -175,7 +171,7 @@ Column {
             valid: now.valid === true
             // The LFO's phase is the dot of the shape graph, not a bar; the
             // gain reduction of a transfer curve is its bar.
-            visible: telemetry.anyValid && levelMeters.groupedIds.indexOf(modelData.id) < 0
+            visible: telemetry.anyValid && telemetry.groupedIds.indexOf(modelData.id) < 0
                      && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                      && !(telemetry.graphKind === "shape" && modelData.id === "phase")
             height: visible ? implicitHeight : 0

@@ -13,6 +13,7 @@
 
 #include "session_model.h"
 #include "session_model_support.h"
+#include "sonora/api/bounce_offline.h"
 
 namespace sonora::ui {
 
@@ -66,6 +67,10 @@ void add_active(const std::vector<Insert>& inserts, const std::string& strip, QS
     }
 }
 
+std::string catalog_key(model::PluginFormat f, const std::string& id) {
+    return std::to_string(static_cast<int>(f)) + ":" + id;
+}
+
 }  // namespace
 
 QVariantList SessionModel::bounceOutputs() const {
@@ -90,12 +95,15 @@ QVariantList SessionModel::bounceOutputs() const {
     return out;
 }
 
-QStringList SessionModel::bounceActiveInserts(const QString& kind, const QVariantList& ids) const {
+// Calls `fn(inserts, strip name)` for each strip a source reaches: the
+// tracks' own chains and the buses they pass through, each bus once.
+void SessionModel::forBounceStrips(
+    const QString& kind, const QVariantList& ids,
+    const std::function<void(const std::vector<Insert>&, const std::string&)>& fn) const {
     const Snapshot& s = ctl_.snapshot();
     const std::set<Id> named = ids_of(ids);
     const bool output = kind == QStringLiteral("output");
     const bool tracks = kind == QStringLiteral("tracks");
-    QStringList out;
     std::set<Id> seen_buses;
     for (const auto& t : s.edit->tracks) {
         if (!audible_audio(s, *t)) continue;
@@ -104,11 +112,46 @@ QStringList SessionModel::bounceActiveInserts(const QString& kind, const QVarian
                                    [&](Id id) { return goes_out_on(s, *t, id); })) {
             continue;
         }
-        add_active(t->inserts, t->name, out);
+        fn(t->inserts, t->name);
         for (const Bus* b : path_of(s, *t)) {
-            if (seen_buses.insert(b->id).second) add_active(b->inserts, b->name, out);
+            if (seen_buses.insert(b->id).second) fn(b->inserts, b->name);
         }
     }
+}
+
+QStringList SessionModel::bounceActiveInserts(const QString& kind, const QVariantList& ids) const {
+    QStringList out;
+    forBounceStrips(kind, ids, [&](const std::vector<Insert>& in, const std::string& strip) {
+        add_active(in, strip, out);
+    });
+    return out;
+}
+
+void SessionModel::setBounceCatalog(const api::PluginCatalog& catalog) {
+    realtime_only_.clear();
+    for (const api::PluginInfo& p : catalog.plugins) {
+        std::string why;
+        if (api::plugin_offline_ok(p, why)) continue;
+        const model::PluginFormat f = p.format == api::PluginFormat::Vst3 ? model::PluginFormat::Vst3
+                                                                              : model::PluginFormat::Lv2;
+        realtime_only_[catalog_key(f, p.id)] = why;
+    }
+    emit contentChanged();
+}
+
+QStringList SessionModel::bounceRealTimeOnlyInserts(const QString& kind,
+                                                    const QVariantList& ids) const {
+    QStringList out;
+    if (realtime_only_.empty()) return out;
+    forBounceStrips(kind, ids, [&](const std::vector<Insert>& inserts, const std::string&) {
+        for (const Insert& in : inserts) {
+            if (!in.active) continue;
+            const auto it = realtime_only_.find(catalog_key(in.plugin.format, in.plugin.id));
+            if (it == realtime_only_.end()) continue;
+            const QString why = q(it->second);
+            if (!out.contains(why)) out << why;
+        }
+    });
     return out;
 }
 

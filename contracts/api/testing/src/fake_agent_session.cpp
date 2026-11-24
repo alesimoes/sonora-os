@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <string>
 #include <utility>
 
 #include "sonora/model/op_codec.h"
@@ -47,9 +48,9 @@ bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
         return false;
     }
     if (r.command == kCommandAgentBegin) return begin(r.argument, text);
-    if (awaiting_review_ &&
+    if ((awaiting_review_ || command_held_) &&
         (r.command == kCommandAgentApply || r.command == kCommandAgentCommit ||
-         r.command == kCommandAgentMeasure)) {
+         r.command == kCommandAgentMeasure || r.command == kCommandAgentCommand)) {
         text = kAgentAwaitingReview;
         return false;
     }
@@ -103,6 +104,14 @@ bool FakeAgentSession::operator_command(const CommandRequest& r, std::string& te
     if (!decode_agent_session(r.argument, session, text) || !session_matches(session, text)) {
         return false;
     }
+    if (command_held_ && r.command == kCommandAgentApprove) return approve_command(text);
+    if (command_held_ && r.command == kCommandAgentReject) {
+        audit(AgentVerdict::Refused, "agent.reject", held_command_.reason,
+              held_command_.command);
+        discard_held("");
+        text.clear();
+        return true;
+    }
     if (!awaiting_review_) {
         text = std::string(kAgentNoSession) + ": nothing awaits review";
         return false;
@@ -149,6 +158,8 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     profile_ = b.profile;
     ran_.clear();
     awaiting_review_ = false;
+    command_held_ = false;
+    held_command_ = {};
     base_ = live_.current();
     staged_ = base_;
     members_.clear();
@@ -157,6 +168,7 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     usage_ = {};
     measured_ = false;
     held_ = false;
+    destructive_staged_ = false;
     AgentBeginReply reply;
     reply.session = "agent:" + std::to_string(number_);
     reply.base_revision = base_.revision;
@@ -171,13 +183,23 @@ const AgentBudget& FakeAgentSession::budget() const {
 }
 
 // Not part of the undo step and acted at once, as the engine runs the key
-// router's handler; the recording hold and Review's approval are
+// router's handler; the recording hold and the destructive hold are
 // check_agent_command()'s.
 bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
     AgentCommand c;
     if (!decode_agent_command(arg, c, text) || !session_matches(c.session, text)) return false;
-    if (!check_agent_budget(budget(), usage_, 0, false, text) ||
-        !check_agent_command(profile_, mode_, c.tool, c.command, recording_, text)) {
+    if (!check_agent_budget(budget(), usage_, 0, false, text)) {
+        audit(AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    if (!check_agent_command_target(c.command, c.target, text)) {
+        audit(AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    const bool allowed = check_agent_command(profile_, mode_, c.tool, c.command, recording_, text);
+    const bool hold = !allowed && text.compare(0, std::char_traits<char>::length(kAgentDestructive),
+                                               kAgentDestructive) == 0;
+    if (!allowed && !hold) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
@@ -188,10 +210,68 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
         return false;
     }
     ++usage_.calls;
+    if (hold) return hold_command(std::move(c), text);
+    return ran_command(std::move(c), script->second, text);
+}
+
+// The engine keeps the command, never runs it here: only the operator's
+// approve does. The reply stays Failed so an agent that ignores holds
+// cannot mistake it for done.
+bool FakeAgentSession::hold_command(AgentCommand c, std::string& text) {
+    audit(AgentVerdict::Staged, c.tool, c.reason, c.command);
+    command_held_ = true;
+    held_revision_ = live_.current().revision;
+    held_command_ = std::move(c);
+    set_state(AgentState::AwaitingReview, text);
+    return false;
+}
+
+// Approval is a second check, not a pass: the take or the document may
+// have changed while the command waited. Recording keeps it held (approve
+// again after the take); a changed document discards it (the agent re-reads).
+bool FakeAgentSession::approve_command(std::string& text) {
+    const AgentCommand& h = held_command_;
+    std::string why;
+    AgentUsage before = usage_;
+    --before.calls;   // charged when it was held
+    if (!check_agent_budget(budget(), before, 0, false, why) ||
+        (!check_agent_command(profile_, mode_, h.tool, h.command, recording_, why) &&
+         why.compare(0, std::char_traits<char>::length(kAgentDestructive), kAgentDestructive) !=
+             0)) {
+        audit(AgentVerdict::Refused, "agent.approve", h.reason, why);
+        text = why;
+        if (why.compare(0, std::char_traits<char>::length(kAgentRecording), kAgentRecording) != 0) {
+            discard_held(why);
+        }
+        return false;
+    }
+    if (live_.current().revision != held_revision_) {
+        text = std::string(kAgentStale) + ": the session changed while " + h.command + " waited";
+        audit(AgentVerdict::Refused, "agent.approve", h.reason, text);
+        discard_held(text);
+        return false;
+    }
+    command_held_ = false;
+    AgentCommand c = std::move(held_command_);
+    held_command_ = {};
+    const auto script = cfg_.commands.find(c.command);
+    const bool ok = ran_command(std::move(c), script->second, text);
+    set_state(AgentState::Running, "");
+    return ok;
+}
+
+void FakeAgentSession::discard_held(const std::string& why) {
+    command_held_ = false;
+    held_command_ = {};
+    set_state(AgentState::Running, why);
+}
+
+bool FakeAgentSession::ran_command(AgentCommand c, const std::string& message,
+                                   std::string& text) {
     audit(AgentVerdict::Ran, c.tool, c.reason, c.command);
     AgentCommandReply reply;
     reply.seq = seq_;
-    reply.message = script->second;
+    reply.message = message;
     ran_.push_back(std::move(c));
     text = encode_agent_command_reply(reply);
     return true;
@@ -244,6 +324,7 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
     std::vector<model::Member> added;
     std::vector<std::string> lines;
     std::set<model::Id> made;
+    bool destructive = false;
     for (const std::string& bytes : a.members) {
         model::Operation op;
         std::string why;
@@ -258,11 +339,13 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
             return false;
         }
         work = std::move(next);
+        if (agent_op_destructive(model::operation_name(op))) destructive = true;
         if (const model::Id id = created(op)) made.insert(id);
         lines.push_back(model::display_name(op));
         added.push_back(std::move(m));
     }
     staged_ = std::move(work);
+    destructive_staged_ = destructive_staged_ || destructive;
     created_.insert(made.begin(), made.end());
     usage_.ops += static_cast<uint32_t>(added.size());
     for (auto& m : added) members_.push_back(std::move(m));
@@ -288,7 +371,7 @@ bool FakeAgentSession::commit(const std::string& arg, std::string& text) {
     }
     if (!check_agent_commit(job_, measured_, text)) return false;
     summary_ = c.summary;
-    if (mode_ == AgentMode::Review) {
+    if (mode_ == AgentMode::Review || destructive_staged_) {
         awaiting_review_ = true;
         set_state(AgentState::AwaitingReview, summary_);
         AgentCommitReply reply;
@@ -376,6 +459,9 @@ void FakeAgentSession::set_state(AgentState s, const std::string& text) {
 void FakeAgentSession::close() {
     open_ = false;
     awaiting_review_ = false;
+    destructive_staged_ = false;
+    command_held_ = false;
+    held_command_ = {};
     members_.clear();
     diff_.clear();
     created_.clear();

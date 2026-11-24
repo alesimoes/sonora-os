@@ -33,7 +33,8 @@
 //                  session folder that no longer exists (the untitled folder
 //                  renamed at its first Save) is named by the same relative
 //                  path in the save folder, when the file is there.
-//   absolute_path  in restore(): "<session_dir>/<path>"; a path that escapes
+//   absolute_path  in restore(): "<session_dir>/<path>"; an empty path (a
+//                  slot at its default) comes back empty. A path that escapes
 //                  the folder, or passes a symlink in it (lstat on every
 //                  component), is refused (NULL). At save, a path into a
 //                  session folder that resolves outside it fails the save
@@ -126,6 +127,11 @@ public:
     }
     std::string refusal_text() const;
 
+    // Main thread: a file the operator chose for a slot (SetFile,
+    // set_file.h). Unlike an absolute path a restored state held, it is the
+    // operator's, so the next save copies it into Plugin Files by its hash.
+    void choose(const std::string& path);
+
     // The callbacks, public for the C trampolines in state_paths.cpp.
     char* make_path(const char* path);
     char* abstract_path(const char* absolute);
@@ -180,6 +186,7 @@ private:
     uint64_t save_started_ms_ = 0;
     std::map<std::string, Seen> seen_;           // by canonical path
     std::set<std::string> passed_through_;       // absolute paths absolute_path returned as given
+    std::set<std::string> chosen_;               // absolute paths the operator chose (choose())
     std::set<std::string> swept_;                // folders whose stale ".incoming-*" are gone
     const CopyLimits limits_;
     std::string last_refusal_;

@@ -152,6 +152,7 @@ int a_fresh_engine_restores_the_newer_autosave() {
     Launch l;
     CHECK(!l.file.isEmpty());
     QSignalSpy held(&l.r.session, &SessionModel::openNotice);
+    QSignalSpy said(&l.r.session, &SessionModel::notice);
     CHECK(l.r.doc.snapshot().edit->tracks.size() == 4);
     CHECK(l.launch.attempt() == LaunchOutcome::Opened);
     l.r.settle();
@@ -166,6 +167,10 @@ int a_fresh_engine_restores_the_newer_autosave() {
     // Never a Notification (held notice) for a restore.
     for (const QList<QVariant>& args : held) CHECK(args.value(0).toString().isEmpty());
     CHECK(l.r.shell.notices().isEmpty());
+    // The strip holds the words; the status line does not say them twice.
+    for (const QList<QVariant>& args : said) {
+        CHECK(!args.value(0).toString().startsWith(QStringLiteral("Restored from autosave")));
+    }
     return 0;
 }
 
@@ -306,6 +311,24 @@ int an_open_with_a_newer_autosave_holds_no_notice() {
     return 0;
 }
 
+// "Autosaved, but ..." comes with every autosave while its cause lasts; the
+// panel holds the text once, however often the engine says it.
+int a_repeated_engine_notice_is_held_once() {
+    Rig r;
+    r.shell.addNotice(QStringLiteral("Autosaved, but the backup folder is nearly full"));
+    r.shell.addNotice(QStringLiteral("Autosaved, but the backup folder is nearly full"));
+    r.shell.addNotice(QStringLiteral("Autosave failed: disk full"));
+    CHECK(r.shell.notices().size() == 2);
+    r.shell.dismissNotice(0);
+    r.shell.addNotice(QStringLiteral("Autosaved, but the backup folder is nearly full"));
+    CHECK(r.shell.notices().size() == 2);
+    // Any other event is kept each time: a second refusal did happen.
+    r.shell.addNotice(QStringLiteral("Sample edit refused: x"));
+    r.shell.addNotice(QStringLiteral("Sample edit refused: x"));
+    CHECK(r.shell.notices().size() == 4);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -319,6 +342,7 @@ int main(int argc, char** argv) {
     rc |= the_preferences_turn_it_off();
     rc |= nothing_remembered_and_not_ready_do_nothing();
     rc |= an_open_with_a_newer_autosave_holds_no_notice();
+    rc |= a_repeated_engine_notice_is_held_once();
     if (rc == 0) std::printf("ok\n");
     return rc;
 }

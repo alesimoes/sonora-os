@@ -2,7 +2,7 @@
 //
 // The real ChainRenderer (ADR-0309 §4): the operator's DI through the
 // proposal's steps on the track, in order, with the native processors of the
-// plugin suite (eq, multiband, saturator, amp, cab), the same code the host runs, driven
+// plugin suite (eq, multiband, gate, transient, compressor, saturator, amp, cab), the same code the host runs, driven
 // the way a host does it on this thread, in blocks of 256. Offline only: it
 // allocates, and it is never called from a `process`.
 //
@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "sonora/analyze/tone_search.h"
+#include "sonora/native/processor.h"
 
 namespace sonora::native {
 class Processor;
@@ -47,6 +48,10 @@ using PathResolver = std::function<std::string(const std::string& id)>;
 struct RenderResolvers {
     PathResolver capture_path;  // amp: id of a .nam capture -> file
     PathResolver ir_path;       // cab: id of an impulse response -> WAV file
+    // A processor the built-in list does not have (the reference FX pass adds
+    // reverb and chorus without changing what tonematch may render). Null for
+    // an unknown id; consulted only after the built-ins.
+    std::function<std::unique_ptr<native::Processor>(const std::string& plugin)> extra_processor;
 };
 
 class NativeChainRenderer final : public ChainRenderer {
@@ -69,9 +74,12 @@ public:
     // mono tonematch render and the stereo Master Assistant render (eq,
     // multiband, imager, mastering). `channels` is one vector per channel,
     // all of one length, rendered in place at `rate`; latency is compensated
-    // as in render(). `tap` may be null.
+    // as in render(). `tap` may be null. `key`, when given, is the side-chain
+    // every stage receives (Vocal Glue's ducking compressor, keyed by the
+    // vocal); null: no side-chain.
     bool render_planar(const ChainProposal& chain, std::vector<std::vector<float>>& channels, double rate,
-                       std::string& error, Tap* tap = nullptr);
+                       std::string& error, Tap* tap = nullptr,
+                       const std::vector<std::vector<float>>* key = nullptr);
 
     // How many times a stage had to be prepared (a test reads it to see the
     // reuse working).
@@ -81,7 +89,8 @@ private:
     struct Stage;
     bool configure(Stage& st, const ProposalStep& step, double rate, std::uint32_t channels, std::string& error);
     bool load_resource(Stage& st, const ProposalStep& step, std::string& error);
-    bool run(Stage& st, std::vector<std::vector<float>>& signal, std::string& error);
+    bool run(Stage& st, std::vector<std::vector<float>>& signal, const std::vector<std::vector<float>>* key,
+             std::string& error);
 
     RenderResolvers resolvers_;
     std::vector<std::unique_ptr<Stage>> stages_;

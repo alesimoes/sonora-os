@@ -15,6 +15,9 @@
 //             the step; the style is a pure function
 //   width     the handle clamps to 360..720 and is remembered; a folded
 //             section hides its cells and stays folded when the panel reopens
+//   header    the actions wrap at the narrowest width, Remove asks twice, a
+//             double-click on the handle restores the width, Escape closes,
+//             bypass dims the controls, an unnamed section has no heading
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
@@ -453,6 +456,62 @@ int width_and_sections() {
     return 0;
 }
 
+// The header never overflows at the narrowest panel, Escape closes, a
+// double-click on the handle restores the width, bypass dims the controls,
+// an unnamed section has no heading to fold, and Remove asks twice.
+int header_and_keys() {
+    Scene s;
+    CHECK(s.open());
+    s.show_panel(1, kPanelMinWidth);
+    QQuickItem* actions = named(s.root, k("insertPanelActions"));
+    CHECK(actions != nullptr && actions->width() > 0);
+    const QRectF bar = rect_in(s.root, actions);
+    for (QQuickItem* c : actions->childItems())
+        if (c->isVisible()) CHECK_AT(rect_in(s.root, c).right() <= bar.right() + kEps, c->objectName().toStdString());
+    CHECK(named(s.root, k("insertPanelPresetSlot")) != nullptr);
+    // No level meters declared: the column takes no room.
+    QQuickItem* levels = named(s.root, k("pluginLevelMeters"));
+    CHECK(levels != nullptr && !levels->isVisible());
+
+    // Unnamed section: no heading, so nothing to fold.
+    QQuickItem* last = named(s.root, k("sectionHeader_"));
+    CHECK(last != nullptr && !last->isVisible());
+
+    // Bypass dims the controls, they stay reachable.
+    QQuickItem* params = named(s.root, k("insertPanelParams"));
+    CHECK(params != nullptr && std::fabs(params->opacity() - 1.0) < 1e-6);
+    s.r.inserts.toggleBypass(0, 1);
+    QCoreApplication::processEvents();
+    CHECK(std::fabs(params->opacity() - 0.6) < 1e-6 && params->isEnabled());
+    s.r.inserts.toggleBypass(0, 1);
+
+    // The handle: a double-click restores the default width.
+    s.r.inserts.setPanelWidth(640);
+    QCoreApplication::processEvents();
+    s.view.grabWindow();
+    QQuickItem* handle = named(s.root, k("insertPanelResize"));
+    CHECK(handle != nullptr && s.r.inserts.panelWidth() == 640);
+    QTest::mouseDClick(&s.view, Qt::LeftButton, {}, centre(handle));
+    CHECK(s.r.inserts.panelWidth() == kPanelDefaultWidth);
+
+    // Remove asks twice and is lit only after the first click.
+    QQuickItem* remove = named(s.root, k("insertPanelRemove"));
+    CHECK(remove != nullptr && !remove->property("active").toBool());
+    QTest::mouseClick(&s.view, Qt::LeftButton, {}, centre(remove));
+    CHECK(remove->property("active").toBool() && s.r.inserts.controller().slot(0, 1).present);
+    QTest::mouseClick(&s.view, Qt::LeftButton, {}, centre(remove));
+    s.r.settle();
+    CHECK(!s.r.inserts.controller().slot(0, 1).present);
+
+    // Escape closes the panel.
+    s.show_panel(0, kPanelDefaultWidth);
+    CHECK(s.r.inserts.panelOpen());
+    CHECK(QTest::qWaitForWindowActive(&s.view));
+    QTest::keyClick(&s.view, Qt::Key_Escape);
+    CHECK(!s.r.inserts.panelOpen());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -462,6 +521,7 @@ int main(int argc, char** argv) {
     if (every_catalog_every_width() != 0) return 1;
     if (choices() != 0) return 1;
     if (width_and_sections() != 0) return 1;
+    if (header_and_keys() != 0) return 1;
     std::puts("PASS ui_insert_panel_layout");
     return 0;
 }

@@ -19,6 +19,17 @@ std::string lower(std::string s) {
     return s;
 }
 
+// What the search box looks at: the name and vendor, and also the group
+// heading and the declared categories, so "reverb" finds a plugin whose name
+// does not say so.
+bool matches(const api::PluginInfo& p, const std::string& needle) {
+    if (needle.empty()) return true;
+    const auto has = [&](const std::string& s) { return lower(s).find(needle) != std::string::npos; };
+    if (has(p.name) || has(p.vendor) || has(group_of(p))) return true;
+    return std::any_of(p.categories.begin(), p.categories.end(),
+                       [&](const std::string& c) { return c != "Fx" && has(c); });
+}
+
 }  // namespace
 
 // A plugin the chooser lists for `track`: one that fits it, or any plugin
@@ -54,10 +65,7 @@ std::vector<int> InsertController::browse(const std::string& group, const std::s
         if (!listed(p, t, show_all)) continue;
         const std::string g = group_of(p);
         if (!group.empty() && g != group) continue;
-        if (!needle.empty() && lower(p.name).find(needle) == std::string::npos &&
-            lower(p.vendor).find(needle) == std::string::npos) {
-            continue;
-        }
+        if (!matches(p, needle)) continue;
         keyed.emplace_back(static_cast<std::size_t>(std::find(names.begin(), names.end(), g) -
                                                     names.begin()),
                            static_cast<int>(i));
@@ -69,6 +77,16 @@ std::vector<int> InsertController::browse(const std::string& group, const std::s
     });
     std::vector<int> out;
     for (const auto& k : keyed) out.push_back(k.second);
+    return out;
+}
+
+std::vector<int> InsertController::hidden(const std::string& group, const std::string& search,
+                                          int t) const {
+    const std::vector<int> shown = browse(group, search, t, false);
+    std::vector<int> out;
+    for (const int i : browse(group, search, t, true)) {
+        if (std::find(shown.begin(), shown.end(), i) == shown.end()) out.push_back(i);
+    }
     return out;
 }
 

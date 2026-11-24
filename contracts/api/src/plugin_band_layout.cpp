@@ -29,7 +29,7 @@ bool has_curve(const PluginInfo& p, const std::string& id) {
     return false;
 }
 
-bool none_is_empty(const PluginBandLayout& l) {
+bool bands_are_empty(const PluginBandLayout& l) {
     return l.count_param.empty() && l.count_base == 0 && l.crossovers.empty() &&
            l.prefixes.empty() && l.gr_meters.empty() && l.names.empty() && l.curve.empty();
 }
@@ -102,8 +102,12 @@ std::string band_layout_problem(const PluginInfo& p) {
     std::string why;
     if (l.kind > kLastLayoutKind) why = "a kind this version does not define";
     else if (l.kind == uint32_t(PluginLayoutKind::None)) {
-        why = none_is_empty(l) ? "" : "fields under kind none";
+        why = bands_are_empty(l) && l.trim.empty() ? "" : "fields under kind none";
     }
+    else if (l.kind == uint32_t(PluginLayoutKind::BandTrim)) {
+        why = bands_are_empty(l) ? trim_layout_problem(p) : "band fields under kind band trim";
+    }
+    else if (!l.trim.empty()) why = "trim fields under kind bands";
     else why = bands_problem(p, l);
     return why.empty() ? why : p.name + " has a layout with " + why;
 }

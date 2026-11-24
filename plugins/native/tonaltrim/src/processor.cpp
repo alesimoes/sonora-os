@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <array>
 #include <cstdint>
+#include <string>
 
 #include "level_match.h"
 #include "sonora/native/processor_base.h"
 #include "sonora/native/tonaltrim.h"
+#include "sonora/native/tonaltrim_telemetry.h"
+#include "sonora/native/ui_hints.h"
+#include "sonora/dsp/smoothing.h"
 #include "sonora/tonaltrim/core.h"
+#include "sonora/tonaltrim/target.h"
+#include "sonora/tonaltrim/target_slot.h"
 
 namespace sonora::native {
 
@@ -13,6 +20,15 @@ namespace {
 using namespace tonaltrim_params;
 
 const char* const kStereoChoices[] = {"Linked", "Mid/Side"};
+const char* const kTargetChoices[] = {"Neutral", "Warm", "Open", "File"};
+enum TargetChoice : int { kNeutral = 0, kWarm, kOpen, kFile };
+
+// A change of target is a morph between two finished shapes: the decider's
+// own smoothing then only sees a slow drift of its excess, so a switch is
+// never a step in any band's gain.
+constexpr double kTargetGlideMs = 250.0;
+
+const FileSlotInfo kTargetSlotInfo = {"target", "Target shape", "json"};
 
 // Smoothing is 50 ms on the continuous controls: the core decides at hop
 // boundaries (2.67 ms) and smooths each band's gain itself, so a ramp here
@@ -34,20 +50,81 @@ const ParamInfo kParams[kParamCount] = {
      kStereoChoices, 2},
     {"match", "Level match", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 50.0f, true, false, false, "%.0f",
      nullptr, 0},
+    {"target", "Target", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 0.0f, 0.0f, true, false, false, "%.0f",
+     kTargetChoices, 4},
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
 const Descriptor kDesc = {"org.sonora.tonaltrim", "Sonora Tonal Trim", "EQ", 1, kParams, kParamCount, 1, 2, false};
 
-class TonalTrim final : public ProcessorBase {
+namespace ui = tonaltrim_ui;
+
+// The faceplate's sections follow the controls' roles; the ids are the
+// processor's (ADR-0345 section 4).
+const ParamHint kHints[] = {
+    {"depth", "trim", Widget::Knob, nullptr},   {"range", "trim", Widget::Knob, nullptr},
+    {"speed", "trim", Widget::Knob, nullptr},   {"tonal", "trim", Widget::Knob, nullptr},
+    {"low", "limits", Widget::Knob, nullptr},   {"high", "limits", Widget::Knob, nullptr},
+    {"stereo", "limits", Widget::Choice, nullptr}, {"match", "ab", Widget::Switch, nullptr},
+    {"target", "target", Widget::Choice, nullptr},
+};
+
+// In the order of tonaltrim_ui::kMeter*: the in/out peaks are published by
+// the base (publish_levels), the rest by on_publish().
+const MeterDecl kMeters[ui::kMeterCount] = {
+    kInputMeter,
+    kOutputMeter,
+    {"sat", "Saturation", "%", MeterKind::Other, 0.0f, 100.0f},
+    {"trim_rms", "Trim RMS", "dB", MeterKind::Other, 0.0f, 3.0f},
+    {"ab_comp", "A/B compensation", "dB", MeterKind::Other, -4.0f, 4.0f},
+};
+
+// x is the 24 band centres, 30 Hz to 16 kHz, ERB spaced (drawn on a log axis).
+const CurveDecl kCurves[ui::kCurveCount] = {
+    {"applied", "Applied trim", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -3.0f, 3.0f},
+    {"excess", "Excess", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -12.0f, 12.0f},
+};
+
+const TrimLayoutDecl kTrimLayout = {"depth", "range", "low", "high", nullptr, "applied", "excess",
+                                    "sat",   "trim_rms", ui::kPoints, "target"};
+
+const UiHints kUi = {kHints, sizeof(kHints) / sizeof(kHints[0]), kMeters, ui::kMeterCount,
+                     kCurves, ui::kCurveCount, nullptr, &kTrimLayout};
+
+class TonalTrim final : public ProcessorBase, public FileSlots {
 public:
-    TonalTrim() : ProcessorBase(kDesc) {}
+    TonalTrim() : ProcessorBase(kDesc) {
+        publish_levels(ui::kMeterIn, ui::kMeterOut);
+        // Control thread, once: the factory tilts are parsed here so render()
+        // only ever copies finished arrays.
+        tonaltrim::TargetShape s;
+        if (tonaltrim::factory_target("warm", s)) warm_ = s.db;
+        if (tonaltrim::factory_target("open", s)) open_ = s.db;
+    }
+
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    FileSlots* files() noexcept override { return this; }
+    const FileSlots* files() const noexcept override { return this; }
+    std::uint32_t slot_count() const noexcept override { return 1; }
+    const FileSlotInfo& slot(std::uint32_t) const noexcept override { return kTargetSlotInfo; }
+    bool load(std::uint32_t index, const std::string& path, std::string& error) override {
+        if (index != 0) {
+            error = "no such file slot";
+            return false;
+        }
+        return target_slot_.load(path, error);
+    }
+    std::string path(std::uint32_t) const override { return target_slot_.path(); }
 
 protected:
     bool on_prepare() override {
         if (!core_.prepare(sample_rate(), channels(), tonaltrim::Quality::Live)) return false;
         match_.prepare(sample_rate());
         match_mix_ = smoother(kMatch).current();
+        morph_.set_ramp_samples(static_cast<std::uint32_t>(kTargetGlideMs * 0.001 * sample_rate()));
+        goal_ = wanted_target(goal_);
+        from_ = cur_ = goal_;
+        morph_.reset(1.0);
         core_.set_params(current_params());
         set_latency(core_.latency());
         return true;
@@ -58,11 +135,23 @@ protected:
         match_.reset();
     }
 
+    // Once per process() call, after render(): fixed arrays, no allocation.
+    // Curves are published even when unchanged: 24 relaxed stores each.
+    void on_publish(Telemetry& t) noexcept override {
+        ui::make_frame(core_, smoother(kRange).current(), frame_);
+        t.curve(ui::kCurveApplied, frame_.applied.data(), ui::kPoints);
+        t.curve(ui::kCurveExcess, frame_.excess.data(), ui::kPoints);
+        t.meter(ui::kMeterSat, frame_.sat_percent);
+        t.meter(ui::kMeterTrimRms, frame_.trim_rms_db);
+        t.meter(ui::kMeterAbComp, ui::ab_comp_db(match_.gain(), match_mix_));
+    }
+
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                 std::uint32_t frames) noexcept override {
         // The smoothers advance by the chunk, so the core sees the value at
         // the chunk's end and takes it at its next hop boundary.
         advance(frames);
+        advance_target(frames);
         core_.set_params(current_params());
         core_.process(in, out, frames);
         apply_match(in, out, frames);
@@ -71,6 +160,36 @@ protected:
 private:
     void advance(std::uint32_t frames) noexcept {
         for (std::uint32_t i : {kDepth, kRange, kSpeed, kTonal, kLow, kHigh}) smoother(i).advance(frames);
+    }
+
+    using Shape = std::array<double, tonaltrim::kBands>;
+
+    // The shape the controls ask for now. A file being published at this
+    // instant is read next block: `keep` stands in.
+    Shape wanted_target(const Shape& keep) const noexcept {
+        switch (static_cast<int>(value(kTarget) + 0.5f)) {
+            case kWarm: return warm_;
+            case kOpen: return open_;
+            case kFile: {
+                Shape s;
+                return target_slot_.read(s) ? s : keep;
+            }
+            default: return Shape{};
+        }
+    }
+
+    void advance_target(std::uint32_t frames) noexcept {
+        const Shape want = wanted_target(goal_);
+        if (want != goal_) {
+            // Start from where the glide is now, so a second change mid-glide
+            // does not jump either.
+            from_ = cur_;
+            goal_ = want;
+            morph_.reset(0.0);
+            morph_.set_target(1.0);
+        }
+        const double m = morph_.advance(frames);
+        for (std::size_t b = 0; b < cur_.size(); ++b) cur_[b] = from_[b] + m * (goal_[b] - from_[b]);
     }
 
     tonaltrim::Params current_params() noexcept {
@@ -82,6 +201,7 @@ private:
         p.low_hz = smoother(kLow).current();
         p.high_hz = smoother(kHigh).current();
         p.mid_side = value(kStereo) > 0.5f;
+        p.target_db = cur_;
         return p;
     }
 
@@ -112,8 +232,17 @@ private:
     }
 
     tonaltrim::TonalTrimCore core_;
+    ui::Frame frame_;
     LevelMatch match_;
     double match_mix_ = 0.0;
+
+    tonaltrim::TargetSlot target_slot_;
+    Shape warm_{};
+    Shape open_{};
+    Shape from_{};
+    Shape goal_{};
+    Shape cur_{};
+    dsp::LinearSmoother morph_;
 };
 
 }  // namespace

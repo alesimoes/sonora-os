@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "trim_text.h"
+
+#include <cmath>
+#include <cstdio>
+
+namespace sonora::ui {
+
+namespace {
+
+std::string fixed1(double v) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.1f", v);
+    return buf;
+}
+
+}  // namespace
+
+void TrimSatHistory::push(const std::vector<float>& applied, double range_db) {
+    std::uint32_t mask = 0;
+    if (range_db > 0.0) {
+        const std::size_t n = applied.size() < 32 ? applied.size() : 32;
+        for (std::size_t i = 0; i < n; ++i)
+            if (std::isfinite(applied[i]) && std::fabs(static_cast<double>(applied[i])) >= range_db - kTrimPinMargin)
+                mask |= std::uint32_t{1} << i;
+    }
+    frames_[next_] = mask;
+    next_ = (next_ + 1) % kTrimHistoryFrames;
+    if (count_ < kTrimHistoryFrames) ++count_;
+}
+
+void TrimSatHistory::reset() {
+    for (auto& f : frames_) f = 0;
+    next_ = 0;
+    count_ = 0;
+}
+
+bool TrimSatHistory::bar_sustained(std::size_t i) const {
+    if (count_ < kTrimHistoryFrames || i >= 32) return false;
+    std::size_t held = 0;
+    for (std::uint32_t f : frames_)
+        if ((f >> i) & 1u) ++held;
+    return static_cast<double>(held) >= kTrimSustainShare * static_cast<double>(kTrimHistoryFrames);
+}
+
+std::size_t TrimSatHistory::sustained() const {
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < 32; ++i)
+        if (bar_sustained(i)) ++n;
+    return n;
+}
+
+std::string trim_db_text(double db) {
+    std::string t = fixed1(db);
+    if (t == "-0.0") t = "0.0";
+    if (!t.empty() && t[0] != '-' && t != "0.0") t = "+" + t;
+    return t + " dB";
+}
+
+std::string trim_warning_text(std::size_t sustained, std::size_t bars, bool can_raise) {
+    std::string t = "held at the Range: " + std::to_string(sustained) + " of " + std::to_string(bars) + " bands";
+    if (can_raise) t += ". Raise Range or lower Depth";
+    return t;
+}
+
+std::string trim_rms_text(double db) { return "trim " + fixed1(std::fabs(db)) + " dB"; }
+
+std::string trim_ab_text(double db) {
+    if (!(std::fabs(db) >= 0.05)) return std::string();
+    return "A/B " + trim_db_text(db);
+}
+
+}  // namespace sonora::ui

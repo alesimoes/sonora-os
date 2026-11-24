@@ -69,6 +69,16 @@ void add_foreign(History& h, std::uint8_t slot) {
     check(h.apply(Operation{op}, err), "foreign insert added: " + err);
 }
 
+void add_plugin(History& h, std::uint8_t slot, const char* id, const char* name) {
+    AddInsert op;
+    op.track = kMasterOutput;
+    op.insert = h.current().next_id;
+    op.slot = slot;
+    op.plugin = PluginRef{PluginFormat::Lv2, id, name, "1"};
+    std::string err;
+    check(h.apply(Operation{op}, err), std::string("insert added: ") + err);
+}
+
 std::vector<InsertMix> values_of(const Snapshot& s) {
     std::vector<InsertMix> v;
     for (const Insert& i : s.edit->master_inserts)
@@ -183,6 +193,88 @@ void test_slots_run_out() {
           "a Master with no room for the chain is refused");
 }
 
+// ADR-0011 §3.5 classes against the Master's budget (master_cpu.h): the chain
+// is refused when it, with what the Master already holds, costs too much.
+void test_cpu_budget() {
+    std::string err;
+    Plan plan;
+    {  // eq + imager + console (440/900 us) and a class C reverb (150/300): 590/1200, inside 600/1200
+        History h = fresh("cpu_fits");
+        add_plugin(h, 0, "urn:sonora:native:reverb", "Sonora Reverb");
+        check(MasterAssistantPlanner(report()).propose(h.current(), plan, err), "a chain that fits beside a reverb: " + err);
+        bool noted = false;
+        for (const auto& n : plan.notes) noted = noted || (n.subject == "Master CPU" && n.text.find("590") != std::string::npos);
+        check(noted, "the plan says what the Master costs (590 us of 600)");
+    }
+    {  // add a limiter (class C): 740/1500
+        History h = fresh("cpu_over");
+        add_plugin(h, 0, "urn:sonora:native:reverb", "Sonora Reverb");
+        add_plugin(h, 1, "urn:sonora:native:limiter", "Sonora Limiter");
+        check(!MasterAssistantPlanner(report()).propose(h.current(), plan, err) && err.find("budget") != std::string::npos &&
+                  err.find("740") != std::string::npos && err.find("Sonora Reverb") != std::string::npos,
+              "a Master with two class C inserts cannot take the chain: refused, and says what to remove: " + err);
+        check(h.current().edit->master_inserts.size() == 2, "nothing changed");
+    }
+    {  // the full assistant chain (eq, multiband, imager, console: 500/1050) beside one class C: 650/1350
+        MasterReport full = report();
+        full.proposal.steps.insert(full.proposal.steps.begin() + 1, step("multiband", {{"b1_ratio", 1.8}, {"b1_threshold", -24.0}}));
+        History h = fresh("cpu_full");
+        check(MasterAssistantPlanner(full).propose(h.current(), plan, err), "the full chain alone fits: " + err);
+        add_plugin(h, 0, "urn:sonora:native:reverb", "Sonora Reverb");
+        check(!MasterAssistantPlanner(full).propose(h.current(), plan, err) && err.find("650") != std::string::npos,
+              "the full chain beside a reverb is over the budget (650 us)");
+        // A bypassed insert costs nothing; a third-party one is named, not counted.
+        History g = fresh("cpu_third");
+        add_plugin(g, 0, "urn:lv2:vendor:thing", "Some Third-Party Thing");
+        check(MasterAssistantPlanner(full).propose(g.current(), plan, err), "a third-party insert is not counted: " + err);
+    }
+    {  // the previous assistant chain does not count against the new one
+        History h = fresh("cpu_replace");
+        Plan one;
+        MasterReport full = report();
+        full.proposal.steps.insert(full.proposal.steps.begin() + 1, step("multiband", {{"b1_ratio", 1.8}}));
+        check(MasterAssistantPlanner(full).propose(h.current(), one, err), "first full chain: " + err);
+        PlanReceipt r;
+        check(accept_plan(h, one, Selection::all(one), r, err), "accepted: " + err);
+        check(MasterAssistantPlanner(full).propose(h.current(), plan, err), "a re-run replaces the old chain, it is not added to it: " + err);
+    }
+}
+
+// "Dense" (PLR under 8 dB) is fix-in-the-mix for density alone: the chain still
+// applies when it leaves the dynamics alone, and is refused when it would limit.
+void test_dense_mix() {
+    std::string err;
+    Plan plan;
+    History h = fresh("dense");
+    MasterReport dense = report();
+    dense.fix_in_mix = true;
+    dense.dense_mix = true;
+    dense.fix_in_mix_reason = "the mix is already dense (peak to loudness 6.0 dB): there is no dynamics left to trade for loudness";
+    dense.before.integrated_lufs = -9.0;
+    dense.after.integrated_lufs = -12.0;
+    check(MasterAssistantPlanner(dense).propose(h.current(), plan, err), "a dense mix turned down to the target is applied: " + err);
+    bool noted = false;
+    for (const auto& n : plan.notes) noted = noted || (n.subject == "Dense mix" && n.text.find("-3.0") != std::string::npos);
+    check(noted, "and the plan says what the chain does to it (-3.0 dB)");
+    PlanReceipt rc;
+    const Snapshot before = h.current();
+    check(accept_plan(h, plan, Selection::all(plan), rc, err), "accepted: " + err);
+    check(undo_plan(h, rc, err) && *h.current().edit == *before.edit, "one undo");
+
+    MasterReport limits = dense;
+    limits.cost.gr_peak_db = 2.0;
+    check(!MasterAssistantPlanner(limits).propose(h.current(), plan, err) && err.find("gain reduction") != std::string::npos &&
+              err.find("fix in the mix") != std::string::npos,
+          "a dense mix whose chain would limit is refused, with the reason");
+    MasterReport crushes = dense;
+    crushes.cost.crest_before_db = 9.0;
+    crushes.cost.crest_after_db = 6.0;
+    check(!MasterAssistantPlanner(crushes).propose(h.current(), plan, err), "so is one that costs crest");
+    MasterReport other = dense;
+    other.dense_mix = false;  // fix in the mix for another reason (a band, the low end, the phase)
+    check(!MasterAssistantPlanner(other).propose(h.current(), plan, err), "a mix that is wrong in another way is never applied");
+}
+
 void test_loudness_owner_rule() {
     History h = fresh("owner");
     std::string err;
@@ -212,6 +304,8 @@ int main() {
     test_apply_and_undo();
     test_replace_and_foreign();
     test_slots_run_out();
+    test_cpu_budget();
+    test_dense_mix();
     test_loudness_owner_rule();
     if (g_failures) return 1;
     std::puts("analyze_master_plan: ok");

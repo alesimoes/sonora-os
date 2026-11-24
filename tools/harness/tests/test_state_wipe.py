@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 import support  # noqa: F401  (sets sys.path)
 from harness import selfupdate, selfupdate_runtime
@@ -123,15 +124,71 @@ class StateWipe(unittest.TestCase):
         self.assertEqual(len(os.listdir(base)),
                          selfupdate_runtime.KEEP_ASIDE)
 
+    def track(self, rel, text):
+        write(self.daemon, rel, text)
+        git(self.daemon, "add", "-f", rel)
+        git(self.daemon, "commit", "-qm", "track " + rel)
+
     def test_events_that_only_grew_are_not_rolled_back(self):
+        self.track(EVENTS, "other\n")
         write(self.daemon, EVENTS, "a\n")
         rt = selfupdate_runtime.Runtime(self.daemon, self.up.git, 1000)
         write(self.daemon, EVENTS, "a\nb\n")
         self.assertEqual(rt.restore(), [])
         self.assertEqual(read(self.daemon, EVENTS), "a\nb\n")
-        write(self.daemon, EVENTS, "other\n")   # git replaced it
+        write(self.daemon, EVENTS, "other\n")   # git put HEAD's copy there
         self.assertEqual(rt.restore(), [EVENTS])
         self.assertEqual(read(self.daemon, EVENTS), "a\n")
+
+    def test_a_file_another_writer_changed_is_not_reverted(self):
+        # the owner paused while the move ran: HEAD tracks another copy
+        pause = ODIR + "/paused.json"
+        self.track(pause, "old\n")
+        write(self.daemon, pause, "unpaused\n")
+        rt = selfupdate_runtime.Runtime(self.daemon, self.up.git, 1000)
+        write(self.daemon, pause, "paused\n")
+        self.assertEqual(rt.restore(), [])
+        self.assertEqual(read(self.daemon, pause), "paused\n")
+
+    def test_a_file_git_removed_is_put_back(self):
+        write(self.daemon, STATE, DOC)
+        rt = selfupdate_runtime.Runtime(self.daemon, self.up.git, 1000)
+        os.unlink(os.path.join(self.daemon, STATE))
+        self.assertEqual(rt.restore(), [STATE])
+        self.assertEqual(read(self.daemon, STATE), DOC)
+
+    def test_restore_uses_the_store_replace_retry(self):
+        write(self.daemon, STATE, DOC)
+        rt = selfupdate_runtime.Runtime(self.daemon, self.up.git, 1000)
+        os.unlink(os.path.join(self.daemon, STATE))
+        real, fails = os.replace, [2]
+
+        def flaky(a, b):
+            if fails[0]:
+                fails[0] -= 1
+                raise PermissionError("held by a reader")
+            return real(a, b)
+        with mock.patch("os.replace", flaky), \
+                mock.patch("harness.atomic_replace.time.sleep"):
+            self.assertEqual(rt.restore(), [STATE])
+        self.assertEqual(read(self.daemon, STATE), DOC)
+        self.assertEqual(fails[0], 0)
+
+    def test_no_restore_means_no_mark_dirty(self):
+        write(self.daemon, STATE, DOC)   # untracked: git leaves it alone
+        self.push_harness()
+        self.assertTrue(self.up.ready(1000))
+        self.assertNotIn("self_update_runtime_restored", self.store.kinds())
+        self.assertEqual(self.store.dirty, 0)
+
+    def test_only_runtime_files_stripped_is_not_an_alert(self):
+        self.planner_commits_runtime()
+        self.push_harness()
+        self.assertTrue(self.up.ready(1000))
+        self.assertIn("self_update_runtime_stripped", self.store.kinds())
+        self.assertNotIn("self_update_forced", self.store.kinds())
+        text = " ".join(r[2] for r in self.store.rows)
+        self.assertNotIn("touched more than plans", text)
 
 
 if __name__ == "__main__":

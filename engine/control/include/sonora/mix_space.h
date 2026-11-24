@@ -26,7 +26,7 @@ namespace sonora {
 
 // Bumped on any change a consumer of these types must notice (a field's
 // meaning or unit, a limit's default, an enumerator).
-constexpr int kMixSpaceContractVersion = 1;
+constexpr int kMixSpaceContractVersion = 2;   // 2: SpaceRule::NoTrack
 
 // --- sub-roles -------------------------------------------------------------------
 
@@ -142,6 +142,7 @@ enum class SpaceRule {
     UnknownStyle,
     KindMismatch,   // the return's kind is not its style's kind
     NonFinite,
+    NoTrack,        // a send with track id 0 (version 2)
 };
 const char* space_rule_name(SpaceRule rule);
 

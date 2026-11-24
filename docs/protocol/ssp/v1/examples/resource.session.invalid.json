@@ -1,12 +1,4 @@
 {
-  "sample_rate": 48000,
-  "strips": [
-    {
-      "id": "trk:1",
-      "role": "kick",
-      "data": {
-        "name": "Kick In"
-      }
-    }
-  ]
+  "strips": [],
+  "unexpected": 1
 }

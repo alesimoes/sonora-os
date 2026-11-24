@@ -25,7 +25,21 @@ Item {
     readonly property bool hot: hover.hovered || thumbArea.pressed
     readonly property real drawn: hot ? fat : slim
     height: 14
-    visible: viewSpan > 0 && content > viewSpan + 0.5
+    // Shown or not is state kept by a handler, not a binding on viewSpan and
+    // content: hiding the bar moves the lanes' bottom edge, which resizes the
+    // scene, which sets the viewport and re-notifies viewSpan and content
+    // while the binding is still being evaluated (a binding loop).
+    property bool needed: false
+    visible: needed
+    function refresh() {
+        const span = session.viewSpanFrames, whole = session.viewContentFrames
+        needed = span > 0 && whole > span + 0.5
+    }
+    Component.onCompleted: refresh()
+    Connections {
+        target: bar.session
+        function onHscrollChanged() { bar.refresh() }
+    }
     HoverHandler { id: hover }
 
     function moveTo(frame) {

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/region.shift.schema.json",
+  "title": "region.shift",
+  "description": "Move every region from a frame onward later or earlier by a delta, keeping order and gaps (ripple).",
+  "x-ssp-kind": "write",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "x-ssp-op": [
+    "ShiftRegions"
+  ],
+  "type": "object",
+  "properties": {
+    "playlist": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Playlist id as the session read issues it (pl:12)."
+    },
+    "from": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Regions starting at or after this frame move."
+    },
+    "delta": {
+      "type": "integer",
+      "description": "Frames, later when positive; not 0."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "playlist",
+    "from",
+    "delta",
+    "reason"
+  ],
+  "additionalProperties": false
+}

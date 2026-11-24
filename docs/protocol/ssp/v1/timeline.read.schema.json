@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/timeline.read.schema.json",
+  "title": "timeline.read",
+  "description": "The tempo map (bpm and meter by sample position) and the markers, each paged with the same offset and limit.",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "First item of the page; next_offset of the previous page."
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "description": "Items per page; a page may hold fewer when its output is large."
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

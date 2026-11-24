@@ -8,6 +8,7 @@
 
 #include "sonora/ui_tone_match/tone_match_apply.h"
 #include "sonora/wav_reader.h"
+#include "tone_match_resolver.h"
 #include "tone_match_view_map.h"
 
 namespace sonora::ui {
@@ -20,21 +21,6 @@ constexpr int kPollMs = 100;
 
 QString q(const std::string& s) { return QString::fromStdString(s); }
 
-// The plugin of a chain step, from the catalog, by the id the engine's own
-// native plugins carry (the same urn the mix planner writes).
-class InsertResolver final : public PluginResolver {
-public:
-    explicit InsertResolver(const InsertController& c) : c_(c) {}
-    bool resolve(const std::string& plugin_id, ResolvedPlugin& out, std::string& why) override {
-        if (c_.find_plugin_by_id("urn:sonora:native:" + plugin_id, out.ref, out.param_keys)) return true;
-        why = "The " + step_plugin_name(plugin_id) + " plugin is not installed here; nothing was applied.";
-        return false;
-    }
-
-private:
-    const InsertController& c_;
-};
-
 QString local_path(const QString& given) {
     const QUrl u(given);
     return u.isLocalFile() ? u.toLocalFile() : given;
@@ -45,6 +31,18 @@ QString local_path(const QString& given) {
 ToneMatchController::ToneMatchController(InsertController& inserts, RunnerFactory factory, QObject* parent)
     : QObject(parent), inserts_(inserts), factory_(std::move(factory)) {
     model_ = std::make_unique<ToneMatchModel>(make_config());
+    neural_ = std::make_unique<ToneMatchNeuralController>(inserts, ToneMatchNeuralController::RunnerFactory(), this);
+    neural_->bind(*model_, -1);
+    drum_ = std::make_unique<ToneMatchDrumController>(inserts, ToneMatchDrumController::RunnerFactory(), this);
+    drum_->bind(*model_, -1);
+    // statusLine reads the neural view: its changes are this object's.
+    connect(neural_.get(), &ToneMatchNeuralController::changed, this, &ToneMatchController::changed);
+    // The drum flow changes on its own (its poll, its stop): the shared rows
+    // it owns (status, held, stop) must follow it, not the last refresh().
+    connect(drum_.get(), &ToneMatchDrumController::changed, this, [this] {
+        if (drum_->active()) overlay_drum_view();
+        emit changed();
+    });
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
     refresh();
@@ -67,7 +65,12 @@ Config ToneMatchController::make_config() const {
     return c;
 }
 
+QString ToneMatchController::drumClass() const {
+    return drum_->active() ? drum_->view().value("cls").toString() : QStringLiteral("guitar");
+}
+
 QString ToneMatchController::title() const {
+    if (drum_->active()) return drum_->view().value("title").toString();
     const std::string name = track_ >= 0 ? inserts_.strip_name(track_) : std::string();
     return name.empty() ? QStringLiteral("Tone Match") : QStringLiteral("Tone Match  -  ") + q(name);
 }
@@ -82,9 +85,11 @@ QString ToneMatchController::helpText() const {
 }
 
 void ToneMatchController::open(int track) {
-    if (runner_) return;  // a search runs: the window cannot be reopened under it
+    if (busy()) return;  // a search or a fit runs: the window cannot be reopened under it
     track_ = track;
     model_ = std::make_unique<ToneMatchModel>(make_config());
+    neural_->bind(*model_, track_);
+    drum_->bind(*model_, track_);
     selected_ = -1;
     applied_slot_ = -1;
     notice_.clear();
@@ -106,7 +111,7 @@ void ToneMatchController::dismissNotice() {
 }
 
 void ToneMatchController::loadReference(const QString& given) {
-    if (runner_ || probe_.valid()) return;
+    if (busy() || probe_.valid()) return;
     const std::string path = local_path(given).toStdString();
     notice_.clear();
     probe_ = std::async(std::launch::async, [path] { return probe_reference(path); });
@@ -115,7 +120,7 @@ void ToneMatchController::loadReference(const QString& given) {
 }
 
 void ToneMatchController::chooseDi(const QString& given) {
-    if (runner_) return;
+    if (busy()) return;
     const std::string path = local_path(given).toStdString();
     WavReader wav;
     std::string error;
@@ -128,17 +133,26 @@ void ToneMatchController::chooseDi(const QString& given) {
     refresh();
 }
 
-void ToneMatchController::suggest() { model_->suggest_region(); refresh(); }
-void ToneMatchController::useRegion() { model_->use_region(); refresh(); }
-void ToneMatchController::dragStart(double s) { model_->drag_start(s); refresh(); }
-void ToneMatchController::dragEnd(double s) { model_->drag_end(s); refresh(); }
-void ToneMatchController::setIsolationOn(bool on) { model_->set_isolation_on(on); refresh(); }
-void ToneMatchController::setBackendMl(bool ml) { model_->set_backend_ml(ml); refresh(); }
+void ToneMatchController::suggest() { if (!busy()) model_->suggest_region(); refresh(); }
+void ToneMatchController::useRegion() { if (!busy()) model_->use_region(); refresh(); }
+void ToneMatchController::dragStart(double s) { if (!busy()) model_->drag_start(s); refresh(); }
+void ToneMatchController::dragEnd(double s) { if (!busy()) model_->drag_end(s); refresh(); }
+void ToneMatchController::setIsolationOn(bool on) { if (!busy()) model_->set_isolation_on(on); refresh(); }
+void ToneMatchController::setBackendMl(bool ml) { if (!busy()) model_->set_backend_ml(ml); refresh(); }
+void ToneMatchController::setClass(const QString& cls) {
+    if (busy()) return;
+    drum_->setClass(cls);
+    refresh();
+}
 void ToneMatchController::setAbMine(bool mine) { model_->set_ab_mine(mine); refresh(); }
 
 void ToneMatchController::match() {
+    if (drum_->active()) {
+        drum_->match();
+        return;
+    }
     ToneMatchRequest req;
-    if (runner_ || !model_->make_request(req)) return;
+    if (busy() || !model_->make_request(req)) return;
     std::string why;
     std::unique_ptr<ToneMatchRunner> r = factory_ ? factory_(why) : make_process_runner("", why);
     if (!r) {
@@ -158,6 +172,7 @@ void ToneMatchController::match() {
 }
 
 void ToneMatchController::stop() {
+    if (drum_->running()) drum_->stop();
     if (runner_) runner_->cancel();
 }
 
@@ -194,8 +209,13 @@ void ToneMatchController::poll() {
 }
 
 void ToneMatchController::apply() {
+    if (drum_->active()) {
+        drum_->apply();
+        applied_slot_ = drum_->appliedSlot();
+        return;
+    }
     if (!model_->view().enabled.apply) return;
-    InsertResolver resolver(inserts_);
+    TonePluginResolver resolver(inserts_);
     ApplyPlan plan;
     std::string why;
     const std::vector<uint8_t> room = inserts_.free_slots(track_);
@@ -265,11 +285,70 @@ void ToneMatchController::refresh() {
     cells_ = selected_ >= 0 ? model_->sections(static_cast<std::size_t>(selected_)) : std::vector<CellSection>();
     sections_ = tone_match_sections(cells_);
     values_ = tone_match_values(cells_);
+    drum_->refresh();  // the drum flow reads the same reference, region and track
+    if (drum_->active()) overlay_drum_view();
     emit changed();
+    neural_->refresh();  // the neural flow reads the same reference, region and DI
 }
 
-std::unique_ptr<ToneMatchController> attach_tone_match(QQuickItem* root, InsertController& inserts) {
+// While Kick or Snare is chosen the shared rows (status, buttons) are the
+// drum flow's, so one set of controls never answers for two flows.
+void ToneMatchController::overlay_drum_view() {
+    const QVariantMap d = drum_->view();
+    const QVariantMap de = d.value("enabled").toMap();
+    QVariantMap en = view_.value("enabled").toMap();
+    en["chooseFile"] = de.value("chooseFile");
+    en["handles"] = de.value("handles");
+    en["suggest"] = de.value("suggest");
+    en["useRegion"] = de.value("useRegion");
+    en["classSelect"] = de.value("classSelect");
+    en["isolation"] = de.value("isolation");
+    en["backend"] = de.value("backend");
+    en["chooseDi"] = de.value("chooseTrack");
+    en["match"] = de.value("match");
+    en["stop"] = de.value("stop");
+    en["ab"] = de.value("ab");
+    en["apply"] = de.value("apply");
+    en["cancel"] = de.value("cancel");
+    en["openInsertPanel"] = de.value("openInsertPanel");
+    en["close"] = de.value("close");
+    view_["enabled"] = en;
+    view_["status"] = d.value("status");
+    view_["held"] = d.value("held");
+    view_["diText"] = d.value("sourceText");
+    view_["cards"] = QVariantList();
+    view_["meters"] = QVariantList();
+    view_["showProgress"] = false;
+    view_["gainText"] = QString();
+    view_["abNote"] = d.value("abNote");
+}
+
+void ToneMatchController::setSessionFolderSource(std::function<std::string()> folder) {
+    neural_->setSessionFolderSource(std::move(folder));
+}
+
+// The chain search's line while it has a run or a result; else the neural
+// flow's own (its guidance and results); else the input guidance.
+QString ToneMatchController::statusLine() const {
+    if (drum_->active()) return view_.value("status").toString();
+    const bool chain_owns = model_->running() || model_->has_result() || probe_.valid();
+    const QString neural = neural_->view().value("status").toString();
+    if (chain_owns || neural.isEmpty()) return view_.value("status").toString();
+    return neural;
+}
+
+bool ToneMatchController::statusHeld() const {
+    if (drum_->active()) return view_.value("held").toBool();
+    const bool chain_owns = model_->running() || model_->has_result() || probe_.valid();
+    const QString neural = neural_->view().value("status").toString();
+    if (chain_owns || neural.isEmpty()) return view_.value("held").toBool();
+    return neural_->view().value("held").toBool();
+}
+
+std::unique_ptr<ToneMatchController> attach_tone_match(QQuickItem* root, InsertController& inserts,
+                                                       std::function<std::string()> session_folder) {
     auto c = std::make_unique<ToneMatchController>(inserts);
+    c->setSessionFolderSource(std::move(session_folder));
     root->setProperty("toneMatch", QVariant::fromValue(static_cast<QObject*>(c.get())));
     return c;
 }

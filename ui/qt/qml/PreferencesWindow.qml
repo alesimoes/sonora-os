@@ -20,6 +20,8 @@ Rectangle {
     // The page in view: audio, session, display or editing. Audio is first
     // because the device is the choice an interface owner comes here for.
     property string tab: "audio"
+    // The update check's model (ADR-0344); null in a scene without one.
+    property var updates: null
     // Absent in a scene that does not provide it: the rows then do not show.
     readonly property var engineValues: typeof engineSettings !== "undefined" ? engineSettings : null
     readonly property var deviceValues: typeof audioDevices !== "undefined" ? audioDevices : null
@@ -181,11 +183,11 @@ Rectangle {
         Row {
             spacing: Theme.space1
             Repeater {
-                model: [["audio", "Audio"], ["session", "Session"], ["display", "Display"], ["editing", "Editing"], ["assistant", "Assistant"]]
+                model: [["audio", "Audio"], ["session", "Session"], ["display", "Display"], ["editing", "Editing"], ["assistant", "Assistant"], ["updates", "Updates"]]
                 SButton {
                     required property var modelData
                     objectName: "prefTab_" + modelData[0]
-                    text: modelData[1]; implicitWidth: 80; implicitHeight: 26   // 5 x 80 + gaps = 416
+                    text: modelData[1]; implicitWidth: 68; implicitHeight: 26   // 6 x 68 + gaps = 428
                     active: win.tab === modelData[0]
                     onClicked: win.tab = modelData[0]
                 }
@@ -408,7 +410,6 @@ Rectangle {
                     }
                 }
             }
-
         }
         Column {
             objectName: "prefTab_display_page"
@@ -422,7 +423,6 @@ Rectangle {
                 options: ["Bars|Beats", "Min:Secs", "Timecode", "Samples"]
                 current: win.session.prefCounter
             }
-
         }
         Column {
             objectName: "prefTab_editing_page"
@@ -448,12 +448,21 @@ Rectangle {
                 options: ["GRID", "BAR", "1/4", "1/8", "1/16", "100 ms", "10 ms", "1 ms"]
                 current: win.session.prefNudge
             }
-
         }
         Loader {   // absent where the app does not provide the assistant (a scene, a test)
             objectName: "prefTab_assistant_page"; width: parent.width
             visible: win.tab === "assistant"; active: typeof assistantSettings !== "undefined"
             sourceComponent: AssistantPage { assistant: assistantSettings; shell: win.shell }
+        }
+        Loader {
+            objectName: "prefTab_updates_page"; width: parent.width
+            visible: win.tab === "updates"; active: win.updates !== null
+            sourceComponent: PreferencesUpdates { updates: win.updates }
+        }
+        Loader {   // online references: absent where the app does not provide them
+            objectName: "prefTab_online_refs"; width: parent.width
+            visible: win.tab === "assistant"; active: typeof onlineRefs !== "undefined"
+            sourceComponent: OnlineRefsSettings { online: onlineRefs; shell: win.shell }
         }
         Text {
             objectName: "prefEnginePending"

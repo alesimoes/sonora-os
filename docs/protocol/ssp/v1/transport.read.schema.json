@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/transport.read.schema.json",
   "title": "transport.read",
-  "description": "Playing, recording, armed, position. Read only.",
+  "description": "The saved transport settings (loop, punch, pre and post roll, count-off, record modes), sample rate and timecode. Live position, play and record state are not available yet (live.available false).",
   "x-ssp-kind": "read",
   "annotations": {
     "readOnlyHint": true,

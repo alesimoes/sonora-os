@@ -445,6 +445,51 @@
       "command": "region.rename",
       "verified": false,
       "comment": "Clip > Rename, Command+Shift+R: opens the Name dialog on the selected clip (a region here). Not yet checked against Avid's guides in brain/research/protools-logic-key-bindings.md (ADR-0023, update of 2026-11-02)."
+    },
+    "ctrl+alt+shift+i": {
+      "command": "slot.browse",
+      "origin": "sonora",
+      "comment": "Ours. Choose a plug-in for the selected insert slot (the cursor's; an occupied slot is replaced). Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+b": {
+      "command": "slot.bypass",
+      "origin": "sonora",
+      "comment": "Ours. Bypass or restore the insert under the cursor (the mouse's Ctrl-click). Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+delete": {
+      "command": "slot.remove",
+      "origin": "sonora",
+      "comment": "Ours. Remove the insert under the cursor; one undo step. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+e": {
+      "command": "slot.editor",
+      "origin": "sonora",
+      "comment": "Ours. Open or close the plug-in's own editor for the insert under the cursor. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+a": {
+      "command": "slot.compare",
+      "origin": "sonora",
+      "comment": "Ours. Switch the insert between its A and B settings. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+pageup": {
+      "command": "slot.move_up",
+      "origin": "sonora",
+      "comment": "Ours. Move the insert one slot earlier in the chain; a neighbour is swapped with it. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+pagedown": {
+      "command": "slot.move_down",
+      "origin": "sonora",
+      "comment": "Ours. Move the insert one slot later in the chain; a neighbour is swapped with it. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+left": {
+      "command": "slot.previous",
+      "origin": "sonora",
+      "comment": "Ours. Insert cursor to the previous slot (A to J, wrapping) on the selected track. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+alt+shift+right": {
+      "command": "slot.next",
+      "origin": "sonora",
+      "comment": "Ours. Insert cursor to the next slot (A to J, wrapping) on the selected track. Neither application has a key for the slot under a cursor; both use the mouse."
     }
   }
 }

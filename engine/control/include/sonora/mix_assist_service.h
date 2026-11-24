@@ -27,6 +27,7 @@
 #include "sonora/model/model.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/plan.h"
+#include "sonora/ref_style.h"
 
 namespace sonora {
 
@@ -44,7 +45,8 @@ struct MixAssistReceipt {
 model::Compound restore_values(const model::Snapshot& before, const model::Compound& apply);
 
 // A native plan as wire steps: id "<scope>.<n>", the planner's title and
-// reason (a step that needs earlier ones names them), one member, and the
+// reason (a step that needs earlier ones names them), one member, the plan's
+// notes under the step that names their subject (ADR-0347), and the
 // preview's diff lines. False, with `error`, when the plan does not preview
 // or a member does not encode.
 bool to_wire_plan(const model::Snapshot& at, const model::Plan& plan, api::MixPlanScope scope,
@@ -78,6 +80,9 @@ public:
     void forget() { receipt_.reset(); }
     // A session opened: no receipt, no analysis of the last one.
     void reset();
+    // ADR-0346: the reference styles a tool registered for this session;
+    // `;style=refx:<tag>` on propose reads them. reset() empties it.
+    RefStyleStore& ref_styles() { return ref_styles_; }
 
 private:
     std::shared_ptr<const MeasuredMix> measured(const model::Snapshot& at,
@@ -85,6 +90,7 @@ private:
 
     MixAnalysisRunner& analysis_;
     const PluginCatalog* catalog_;
+    RefStyleStore ref_styles_;
     std::optional<MixAssistReceipt> receipt_;
 };
 

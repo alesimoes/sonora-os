@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/track.split_mono.schema.json",
+  "title": "track.split_mono",
+  "description": "Split a stereo audio track into two mono tracks, panned hard left and right.",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "track.split_mono",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "argument": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "The command's argument, as its description says; omitted when it has a default."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

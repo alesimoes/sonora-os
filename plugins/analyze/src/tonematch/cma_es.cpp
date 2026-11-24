@@ -7,6 +7,16 @@
 #include <numeric>
 
 namespace sonora::analyze::tonematch {
+namespace {
+
+double mean_of(const std::vector<double>& v) {
+    if (v.empty()) return 0.3;
+    double s = 0.0;
+    for (double x : v) s += x;
+    return s / double(v.size());
+}
+
+}  // namespace
 
 CmaEs::CmaEs(std::vector<double> mean, double sigma, int population, std::uint64_t seed)
     : n_(static_cast<int>(mean.size())),
@@ -37,6 +47,17 @@ CmaEs::CmaEs(std::vector<double> mean, double sigma, int population, std::uint64
     c_.assign(std::size_t(n_), std::vector<double>(std::size_t(n_), 0.0));
     b_ = c_;
     for (int i = 0; i < n_; ++i) c_[std::size_t(i)][std::size_t(i)] = b_[std::size_t(i)][std::size_t(i)] = 1.0;
+}
+
+CmaEs::CmaEs(std::vector<double> mean, const std::vector<double>& sigmas, int population, std::uint64_t seed)
+    : CmaEs(std::move(mean), mean_of(sigmas), population, seed) {
+    if (sigmas.size() != std::size_t(n_)) return;
+    // C = diag((s / sigma)^2), B = I, D = s / sigma: the same decomposition
+    // eigen() would reach, so the first generation samples N(mean, diag(s^2)).
+    for (std::size_t i = 0; i < sigmas.size(); ++i) {
+        d_[i] = sigmas[i] / sigma_;
+        c_[i][i] = d_[i] * d_[i];
+    }
 }
 
 // Box-Muller from two uniforms built from the generator's raw 64-bit words.

@@ -30,6 +30,31 @@ constexpr Label kLabels[] = {
     {"input", "Input", "dB", 0.0, nullptr},
 };
 
+// The drum chain's gate, transient shaper and compressor (ADR-0325 §3): the
+// same ids mean different things per plugin, so the plugin is part of the key.
+struct PluginLabel {
+    const char* plugin;
+    const char* id;
+    const char* name;
+    const char* unit;
+    double fallback;  // the neutral setting: what a reset goes back to
+};
+
+constexpr PluginLabel kPluginLabels[] = {
+    {"gate", "threshold", "Threshold", "dB", -80.0},      {"gate", "range", "Range", "dB", 0.0},
+    {"gate", "attack", "Attack", "ms", 1.0},              {"gate", "hold", "Hold", "ms", 50.0},
+    {"gate", "release", "Release", "ms", 100.0},          {"transient", "attack", "Attack", "dB", 0.0},
+    {"transient", "sustain", "Sustain", "dB", 0.0},       {"compressor", "threshold", "Threshold", "dB", 0.0},
+    {"compressor", "ratio", "Ratio", "", 1.0},            {"compressor", "attack", "Attack", "ms", 10.0},
+    {"compressor", "release", "Release", "ms", 100.0},
+};
+
+const PluginLabel* find_plugin_label(const std::string& plugin, const std::string& id) {
+    for (const auto& l : kPluginLabels)
+        if (plugin == l.plugin && id == l.id) return &l;
+    return nullptr;
+}
+
 std::vector<std::string> split_labels(const char* list) {
     std::vector<std::string> out;
     if (!list) return out;
@@ -88,6 +113,12 @@ bool make_cell(const analyze::InstrumentProfile& profile, const std::string& plu
         out.unit = l.unit;
         out.default_value = l.fallback;
         out.labels = split_labels(l.choices);
+        return true;
+    }
+    if (const PluginLabel* l = find_plugin_label(plugin, q.id)) {
+        out.name = l->name;
+        out.unit = l->unit;
+        out.default_value = std::min(std::max(l->fallback, sp->min), sp->max);
         return true;
     }
     out.name = q.id;
@@ -178,6 +209,10 @@ std::string step_plugin_name(const std::string& plugin_id) {
     if (plugin_id == "saturator") return "Saturator";
     if (plugin_id == "amp") return "Amp";
     if (plugin_id == "cab") return "Cabinet";
+    if (plugin_id == "gate") return "Gate";
+    if (plugin_id == "transient") return "Transient shaper";
+    if (plugin_id == "compressor") return "Compressor";
+    if (plugin_id == "tonematch") return "Tone Match";
     return plugin_id;
 }
 
@@ -264,6 +299,7 @@ std::string format_param(const CellParam& p, double value) {
     }
     if (p.unit == "Hz") return plain("%.0f Hz", value);
     if (p.unit == "dB") return plain("%.1f dB", value);
+    if (p.unit == "ms") return plain("%.1f ms", value);
     return plain("%.2f", value);
 }
 

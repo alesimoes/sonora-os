@@ -20,15 +20,20 @@ NAM_VERSION = "0.5.4"
 MAX_BYTES = 2 * 1024 * 1024  # ADR-0321 §6: weights in git are at most 2 MB per file
 
 
-def export_nam(model, path, rate, name, loudness_db=None, note=""):
+def export_nam(model, path, rate, name, loudness_db=None, note="", version=NAM_VERSION, training=None):
+    """Writes the file; `version` is any 0.5.x or 0.6.x (the reader's range), `training` an optional metadata block."""
+    if not (version.startswith("0.5.") or version.startswith("0.6.")):
+        raise ValueError(f"the reader takes format 0.5.x or 0.6.x, not {version!r}")
     meta = {"name": name, "modeled_by": "Sonora training pipeline (ADR-0321)", "gear_type": "amp"}
+    if training:
+        meta["training"] = training
     if note:
         meta["notes"] = note
     if loudness_db is not None:
         meta["loudness"] = float(loudness_db)
     weights = flatten_weights(model)
     doc = {
-        "version": NAM_VERSION,
+        "version": version,
         "metadata": meta,
         "architecture": "LSTM",
         "config": {"num_layers": model.num_layers, "input_size": 1, "hidden_size": model.hidden_size},

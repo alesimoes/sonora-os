@@ -25,14 +25,24 @@ Rectangle {
     // Split into stems (ADR-0223); null where it is not wired, and then the
     // playlist menu does not offer it.
     property var stemSplit: null
-    // The Tone Match window's controller (ADR-0309); null where it is not
-    // wired, and then the insert menu does not open it.
-    property var toneMatch: null
+    // The AI windows' controllers (Tone Match ADR-0309, Mix Balance ADR-0315,
+    // Master Assistant ADR-0318); null where one is not wired.
+    property var toneMatch: null; property var mixBalance: null; property var masterAssistant: null
+    property var vocalGlue: null  // Vocal Glue controller (ADR-0312/0313), null where not wired
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
     // The Loops panel's model (ADR-0163); null where it is not wired.
     property var loopBrowser: null
+    // The About window's model (ADR-0343); null where it is not wired.
+    property var aboutModel: null
+    // Never null: without the host's model, a bare one (the interface's
+    // version, the engine "unknown") so Setup > About is always there.
+    readonly property var aboutShown: aboutModel !== null ? aboutModel : fallbackAbout
+    AboutModel { id: fallbackAbout }
+    // The update check (ADR-0344): Preferences > Updates, the About line and
+    // the first-run question; null in a scene without it.
+    property var updateModel: null
 
     width: 1280
     height: 720
@@ -42,6 +52,15 @@ Rectangle {
     // Setup > I/O Setup's model; null where it is not wired, and then the
     // menu item says so.
     property IoSetupModel io: null
+
+    // True while any window, dialog or menu of the shell is open: the Edit
+    // and Mix windows then ignore the wheel (WheelShield), whoever is under it.
+    OverlayWatch {
+        id: overlays
+        scope: root
+        skip: [body, transport, footer, notifications, offerBar]
+    }
+    readonly property bool overlayOpen: overlays.open
 
     CompactToolbar {
         id: transport
@@ -92,6 +111,7 @@ Rectangle {
             objectName: "editWindow"
             anchors { left: groupsList.right; right: parent.right; top: parent.top; bottom: parent.bottom }
             visible: root.session.window === "edit"
+            externalOverlay: root.overlayOpen
             shell: root.shell
             session: root.session
             io: root.io
@@ -109,6 +129,7 @@ Rectangle {
             objectName: "mixWindow"
             anchors.fill: parent
             visible: root.session.window === "mix"
+            externalOverlay: root.overlayOpen
             shell: root.shell
             session: root.session
             inserts: root.inserts
@@ -116,7 +137,10 @@ Rectangle {
             io: root.io
             mixer: root.mixer
             loudness: root.loudness
-            onToneMatchRequested: (track) => { if (toneMatchLoader.item) toneMatchLoader.item.show(track) }
+            onToneMatchRequested: (track) => aiWindows.showToneMatch(track)
+            onMixBalanceRequested: aiWindows.showMixBalance()
+            onMasterAssistantRequested: aiWindows.showMasterAssistant()
+            onVocalGlueRequested: (track) => aiWindows.showVocalGlue(track)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -325,6 +349,7 @@ Rectangle {
             objectName: "bounceWindow"
             shell: root.shell
             session: root.session
+            assistant: root.masterAssistant
             mover: bounceLoader
         }
     }
@@ -367,8 +392,29 @@ Rectangle {
             objectName: "preferencesWindow"
             shell: root.shell
             session: root.session
+            updates: root.updateModel
             mover: preferencesLoader
         }
+    }
+
+    // --- the About window (Setup > About Sonora…, ADR-0343) ---
+    Loader {
+        id: aboutLoader
+        objectName: "aboutLoader"
+        active: true
+        x: Math.max(0, (root.width - width) / 2)
+        y: body.y + Theme.space6
+        z: 8
+        sourceComponent: AboutWindow { objectName: "aboutWindow"; about: root.aboutShown; updates: root.updateModel; mover: aboutLoader }
+    }
+
+    // --- the update check's first-run question (ADR-0344), once ---
+    Loader {
+        objectName: "updateFirstRunLoader"
+        active: root.updateModel !== null && root.updateModel.askFirstRun
+        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.space6 }
+        z: 8
+        sourceComponent: UpdateFirstRunNotice { updates: root.updateModel }
     }
 
     // --- the I/O Setup window (Setup > I/O Setup…) ---------------------------
@@ -413,8 +459,8 @@ Rectangle {
                 Text {
                     objectName: "statusText"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - parent.spacing * 4 - restoredStrip.width - noticeBadge.width
-                           - focusButton.width - keysButton.width
+                    width: parent.width - parent.spacing * 6 - restoredStrip.width - savedStamp.width - noticeBadge.width
+                           - focusButton.width - versionButton.width - keysButton.width
                     elide: Text.ElideRight
                     text: root.shell.statusText.length > 0 ? root.shell.statusText
                           : (root.shell.notices.length > 0 ? "! " + root.shell.notices[0] : " ")
@@ -422,6 +468,17 @@ Rectangle {
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
                 }
                 RestoredStrip { id: restoredStrip; session: root.session }
+                Text {
+                    id: savedStamp
+                    objectName: "savedStamp"
+                    anchors.verticalCenter: parent.verticalCenter
+                    // The engine's last autosave, quietly: text only, no popup.
+                    text: root.session.autosaveStamp.text
+                    visible: text.length > 0
+                    width: visible ? implicitWidth : 0
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+                }
                 SButton {
                     id: noticeBadge
                     objectName: "noticeBadge"
@@ -443,6 +500,16 @@ Rectangle {
                     fontPx: Theme.textCaption
                     active: root.shell.commandsFocus
                     onClicked: root.shell.invoke("focus.commands", -1)
+                }
+                SButton {
+                    id: versionButton
+                    objectName: "versionButton"
+                    text: "Sonora " + root.aboutShown.uiVersion
+                    implicitHeight: 18
+                    fontPx: Theme.textCaption
+                    bold: false
+                    active: root.aboutShown.open
+                    onClicked: root.aboutShown.open = !root.aboutShown.open
                 }
                 SButton {
                     id: keysButton
@@ -1528,6 +1595,7 @@ Rectangle {
         shell: root.shell
     }
     InputOfferBar {
+        id: offerBar
         z: 8
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 48 }
         shell: root.shell
@@ -1667,17 +1735,14 @@ Rectangle {
         }
     }
 
-    // --- Tone Match (ADR-0309) ---------------------------------------------------
-    Loader {
-        id: toneMatchLoader
-        objectName: "toneMatchLoader"
+    // --- Tone Match (ADR-0309) and Mix Balance (ADR-0315) ---------------------------
+    AiWindows {
+        id: aiWindows
         anchors.fill: parent
         z: 12
-        active: root.toneMatch !== null
-        sourceComponent: ToneMatchWindow {
-            controller: root.toneMatch
-            onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
-        }
+        toneMatch: root.toneMatch; mixBalance: root.mixBalance; masterAssistant: root.masterAssistant
+        vocalGlue: root.vocalGlue
+        onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
 
     // --- Rename Playlist -----------------------------------------------------------
@@ -2026,6 +2091,7 @@ Rectangle {
         syncLoader: syncLoader
         interfacesLoader: interfacesLoader
         assistantLoader: assistantLoader
+        about: root.aboutShown
     }
 
     // --- Repeat: the number of copies ------------------------------------------

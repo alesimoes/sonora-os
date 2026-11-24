@@ -14,8 +14,8 @@
 # brain/research/plugin-licences-onnx.md lists: DPF's ISC text must travel with
 # any binary containing DPF code.
 #
-# The version is SONORA_VERSION if set, else git describe; a tree with no tag
-# reads 0.0.0-<commits>-g<sha>.
+# The version is tools/build-id.sh --version (SONORA_VERSION if set, else git
+# describe); a tree with no tag reads 0.0.0+g<sha> (ADR-0343).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,17 +32,8 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-version() {
-  if [[ -n "${SONORA_VERSION:-}" ]]; then printf '%s' "$SONORA_VERSION"; return; fi
-  local d
-  d="$(git describe --tags --always 2>/dev/null || echo unknown)"
-  if [[ "$d" =~ ^v?[0-9] ]]; then
-    printf '%s' "${d#v}"
-  else
-    printf '0.0.0-%s-g%s' "$(git rev-list --count HEAD 2>/dev/null || echo 0)" "$d"
-  fi
-}
-VER="$(version)"
+# The single formula (ADR-0343), SONORA_VERSION included.
+VER="$(bash "$(dirname "${BASH_SOURCE[0]}")/build-id.sh" --version)"
 NAME="sonora-plugins-${VER}-linux-x86_64"
 
 if ((BUILD)); then

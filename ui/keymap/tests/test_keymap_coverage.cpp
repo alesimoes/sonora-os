@@ -231,6 +231,28 @@ int main() {
             }
         }
     }
+    // The insert-slot keys (slot.*) are ours in every profile: each command
+    // is bound exactly once, as a chord of its own, in all three files.
+    {
+        const char* const slot_commands[] = {
+            "slot.next",   "slot.previous",  "slot.browse",    "slot.bypass", "slot.remove",
+            "slot.editor", "slot.move_up",   "slot.move_down", "slot.compare"};
+        for (const char* file : {"default.json", "protools.json", "logic.json"}) {
+            KeyMap map;
+            std::string err;
+            const std::string path = std::string(SONORA_KEYMAP_DIR) + "/" + file;
+            if (!KeyMap::load_file(path, map, err)) return 1;
+            for (const char* command : slot_commands) {
+                int bound = 0;
+                for (const Binding& b : map.bindings()) bound += b.command == command ? 1 : 0;
+                if (bound != 1) {
+                    std::fprintf(stderr, "FAIL %s binds %s %d times, not once\n", file, command,
+                                 bound);
+                    ++failures;
+                }
+            }
+        }
+    }
     std::printf("documented shortcuts checked: %d, pending a command: %d\n",
                 checked, pending);
     return failures == 0 ? 0 : 1;

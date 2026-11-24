@@ -44,14 +44,16 @@ std::string awkward_member() {
 MixPlanReply two_steps() {
     MixPlanReply r;
     r.base_revision = 41;
-    r.steps.push_back({"gain.1", "Trim Vox -2.5 dB", "peak -3.1 dBFS\tabove target", {"m1"}});
-    r.steps.push_back({"buses.1", "Add verb send on Vox", "", {"m2", awkward_member()}});
+    r.steps.push_back({"gain.1", "Trim Vox -2.5 dB", "peak -3.1 dBFS\tabove target", {"m1"}, {}});
+    r.steps.push_back({"buses.1", "Add verb send on Vox", "", {"m2", awkward_member()}, {}});
+    // ADR-0347: notes under a step, escaped like every field.
+    r.steps[0].notes = {"refused (send_too_wet): Vox -> Wide Hall", "tab\there"};
     r.diff = {"Vox fader -3.0 -> -5.5 dB", "Vox send A off -> -12.0 dB"};
     return r;
 }
 
 void commands_and_version() {
-    CHECK(kProtocolVersion == 111);
+    CHECK(kProtocolVersion == 116);
     CHECK(std::string(kCapabilityMixAssist) == "mix.assist");
     const sonora::CommandSpec* propose = sonora::find_command(kCommandProposeMixPlan);
     const sonora::CommandSpec* features = sonora::find_command(kCommandMixFeatures);
@@ -86,6 +88,38 @@ void scope_round_trips() {
     }
 }
 
+// ADR-0336: the optional space style after the scope.
+void style_request_round_trips() {
+    MixPlanScope back{};
+    std::string style = "x", why;
+    CHECK(encode_mix_plan_request(MixPlanScope::Space, "wide_hall") == "which=space;style=wide_hall");
+    CHECK(encode_mix_plan_request(MixPlanScope::All, "") == "which=all");
+    CHECK(decode_mix_plan_request("which=space;style=wide_hall", back, style, why) &&
+          back == MixPlanScope::Space && style == "wide_hall");
+    CHECK(decode_mix_plan_request("which=gain", back, style, why) && back == MixPlanScope::Gain &&
+          style.empty());
+    for (const char* bad : {"which=space;style=", "which=space;style=Wide Hall",
+                            "which=space;style=../x", "which=loud;style=wide_hall",
+                            "which=space;style=abcdefghijklmnopqrstuvwxyzabcdefg",
+                            "which=gain;style=wide_hall"}) {
+        why.clear();
+        CHECK(!decode_mix_plan_request(bad, back, style, why) && !why.empty());
+    }
+    // ADR-0346: a reference style id, never a path.
+    CHECK(decode_mix_plan_request("which=space;style=refx:ab12_c", back, style, why) &&
+          style == "refx:ab12_c");
+    CHECK(encode_mix_plan_request(MixPlanScope::All, "refx:t1") == "which=all;style=refx:t1");
+    CHECK(is_refx_style_id("refx:" + std::string(27, 'a')) &&
+          !is_refx_style_id("refx:" + std::string(28, 'a')));
+    for (const char* bad : {"which=space;style=refx:", "which=space;style=refx:A1",
+                            "which=space;style=refx:a/b", "which=space;style=refx:a.wav",
+                            "which=space;style=refx:a:b", "which=space;style=wide1",
+                            "which=gain;style=refx:a1"}) {
+        why.clear();
+        CHECK(!decode_mix_plan_request(bad, back, style, why) && !why.empty());
+    }
+}
+
 void reply_round_trips() {
     const MixPlanReply sent = two_steps();
     const std::string text = encode_mix_plan_reply(sent);
@@ -94,6 +128,9 @@ void reply_round_trips() {
     std::string why;
     CHECK(decode_mix_plan_reply(text, back, why) && back == sent);
     CHECK(back.steps[1].members[1] == awkward_member());
+    CHECK(text.find("member\tm1\nnote\trefused (send_too_wet): Vox -> Wide Hall\nnote\ttab\\there\n") !=
+          std::string::npos);
+    CHECK(back.steps[0].notes.size() == 2 && back.steps[1].notes.empty());
     // An empty plan is a revision and nothing else: the engine fails a
     // propose with no steps, but the text itself is well formed.
     MixPlanReply none;
@@ -124,14 +161,24 @@ void reply_refusals() {
     CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\nstep\ta\tt\tr\nmember\tm\n",
                   "repeated id"));
     CHECK(refused("revision\t1\nstep\ta\tt\nmember\tm\n", "does not write"));
-    CHECK(refused("revision\t1\nnote\tx\n", "does not write: note"));
+    CHECK(refused("revision\t1\nnote\tx\n", "outside a step"));
+    CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\nnote\t\n", "empty"));
+    CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\nnote\tn\nmember\tm2\n",
+                  "after its notes"));
+    CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\ndiff\tx\nnote\tn\n",
+                  "does not write"));
+    MixPlanReply chatty;
+    chatty.base_revision = 1;
+    chatty.steps.push_back({"a", "t", "", {"m"}, {}});
+    chatty.steps[0].notes.assign(kMaxMixPlanStepNotes + 1, "n");
+    CHECK(refused(encode_mix_plan_reply(chatty), "more notes"));
     CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\\q\n", "bad escape"));
     CHECK(refused("revision\t1\nstep\ta\tt\tr\nmember\tm\\\n", "bad escape"));
     // The diff follows every step.
     CHECK(refused("revision\t1\ndiff\tx\nstep\ta\tt\tr\nmember\tm\n", "does not write"));
     MixPlanReply big;
     for (std::size_t i = 0; i <= kMaxMixPlanMembers; ++i) {
-        big.steps.push_back({"s" + std::to_string(i), "t", "", {"m"}});
+        big.steps.push_back({"s" + std::to_string(i), "t", "", {"m"}, {}});
     }
     CHECK(refused(encode_mix_plan_reply(big), "more"));
 }
@@ -230,6 +277,7 @@ void fake_with_the_capability() {
 int main() {
     commands_and_version();
     scope_round_trips();
+    style_request_round_trips();
     reply_round_trips();
     reply_refusals();
     apply_round_trips();

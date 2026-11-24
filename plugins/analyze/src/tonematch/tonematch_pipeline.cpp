@@ -88,6 +88,13 @@ bool run_tonematch(const PipelineInput& in, ChainRenderer& renderer, ToneSearche
         if (in.model->predict_seed(reference, in.profile, predicted, model_note)) req.seed = std::move(predicted);
         else model_note = std::string("model '") + in.model->name() + "' not used: " + model_note;
     }
+    std::optional<WarmStartReport> warm_report;
+    if (in.warm_mode) {
+        WarmStartReport wr;
+        req.warm_start = resolve_warm_start(*in.warm_mode, in.predictor, in.profile, reference, wr.outcome, &req.seed);
+        if (const auto* timed = dynamic_cast<const QueryTimed*>(in.predictor)) wr.query_ms = timed->last_query_ms();
+        warm_report = std::move(wr);
+    }
     req.budget = in.budget;
     req.rng_seed = in.rng_seed;
     SearchResult res;
@@ -117,6 +124,7 @@ bool run_tonematch(const PipelineInput& in, ChainRenderer& renderer, ToneSearche
     r.reference_features = std::move(reference);
     r.result_features = std::move(res.features);
     r.proposal = std::move(res.proposal);
+    r.warm_start = std::move(warm_report);
     report = std::move(r);
     return true;
 }

@@ -133,7 +133,6 @@ struct View {
     bool backend_ml = false;
     bool ml_available = false;
     bool backend_marked = false;  // the combo's "not installed" mark
-    std::string kick_snare_tooltip;
 
     // results area
     bool show_progress = false;

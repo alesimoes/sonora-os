@@ -72,8 +72,10 @@
 #include <thread>
 #include <vector>
 
+#include "sonora/agent_session.h"
 #include "sonora/api/messages.h"
 #include "sonora/api/missing_media.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/render.h"
 #include "sonora/api/state_block.h"
 #include "sonora/api/telemetry_throttle.h"
@@ -317,6 +319,9 @@ public:
         // Combine to Stereo / Split to Mono (ADR-0279). Null: the model's
         // planner (model::ModelStereoPlanner).
         std::shared_ptr<const model::StereoPlanner> stereo_planner;
+        // The mix agent's per-launch token and whether it grants the Full
+        // profile (ADR-0341 section 1). No token: no agent.control.
+        AgentGrant agent;
     };
 
     static constexpr ClientId kFirstClient = 1;
@@ -551,6 +556,9 @@ private:
         // in `flush`, at the saver.
         uint64_t reading = 0;
         PluginHosting::Flush flush;
+        // Saved for a plugin.file.set (ADR-0345): its Ok carries the
+        // insert's insert.info, not an empty message.
+        model::Id file_insert = 0;
     };
     // By the server's own id, the saver job's: hosting_'s ids start again
     // with each activation.
@@ -758,6 +766,10 @@ private:
     void announce_bounce(api::BounceState state, uint32_t permille, uint64_t frames,
                          const std::string& text);
     void follow_bounce();
+    // How an offline bounce runs plug-in inserts (ADR-0305): the catalog of
+    // now, the host binary and the live block; null while plug-in hosting
+    // is not up, and an offline bounce with an insert is then refused.
+    std::shared_ptr<const OfflineInsertsEnv> offline_inserts_env() const;
     // mix.bounce each=1: the stems job on a plan from bounce_source.h.
     bool start_each_bounce(const model::Snapshot& now, const api::BounceOptions& o,
                            const StemsPlan& plan, std::string& why);
@@ -823,10 +835,59 @@ private:
     // ADR-0307): answered before the registry, whose Ok carries no message.
     void install_mix_assist_commands();
     bool take_mix_assist(ClientId from, const api::CommandRequest& r);
+    // plugin.file.set and plugin.file.get (engine_control_server_plugin_files.cpp,
+    // ADR-0345), installed with plug-in hosting: answered before the
+    // registry, as their Ok carries insert.info. A set goes to the insert's
+    // host as SetFile; once it loads the file, the insert's state is saved
+    // the way FlushPluginState saves it, so the file is copied into the
+    // session by hash, and only then is the set answered.
+    void install_plugin_file_commands();
+    bool take_plugin_files(ClientId from, const api::CommandRequest& r);
+    // The SetFiles the hosts answered: a refusal is answered at once, a load
+    // goes on to the state save.
+    void follow_file_sets();
+    // What `insert`'s slots hold now; false, with `why`, when no strip has
+    // it or its plug-in declares no slot.
+    bool plugin_insert_info(model::Id insert, api::InsertInfo& out, std::string& why) const;
+    struct PendingFileSet {
+        ClientId to = 0;
+        uint64_t seq = 0;
+        uint64_t generation = 0;
+        model::Id insert = 0;
+        std::string slot;
+        std::string path;
+    };
+    std::map<uint32_t, PendingFileSet> file_sets_;  // by hosting_'s request id
+    // (insert, slot) -> the path chosen this session, empty for the default.
+    // A slot absent here shows empty: what the state restored is the
+    // plug-in's own. Cleared when a session opens.
+    std::map<std::pair<model::Id, std::string>, std::string> file_paths_;
     // An Undo of the Mix Assistant's apply also puts its values back.
     bool undo_mix_assist(model::ReplicationUpdate& u, bool& ok, std::string& why);
     std::unique_ptr<MixAnalysisRunner> mix_analysis_;
     std::unique_ptr<MixAssistService> mix_assist_;
+    // about.get (about_command.cpp, ADR-0343): answered before the
+    // registry, whose Ok carries no message.
+    void install_about_command();
+    bool take_about(ClientId from, const api::CommandRequest& r);
+    // The mix agent's session (agent_commands.cpp, ADR-0337/0338/0341).
+    // Its edits and commands go through handle() as the pseudo client
+    // kAgentClient, whose reply is captured into agent_reply_ instead of
+    // sent, so they meet every check an interface's meet.
+    void install_agent_commands();
+    bool take_agent(ClientId from, const api::CommandRequest& r);
+    bool agent_handle(const std::string& request, std::string& message);
+    bool agent_run(const std::string& id, const std::string& argument, std::string& message);
+    bool agent_save(const std::string& id, const std::string& argument, std::string& message);
+    static constexpr ClientId kAgentClient = 0;
+    struct AgentReply {
+        bool active = false;
+        bool got = false;
+        DispatchResult result = DispatchResult::Ok;
+        std::string message;
+    } agent_reply_;
+    std::unique_ptr<AgentHost> agent_link_;
+    std::unique_ptr<AgentSession> agent_;
     // engine.rate.switch (rate_switch_commands.cpp, ADR-0270), when
     // Options::switch_rate is given.
     void install_rate_commands();

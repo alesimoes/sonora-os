@@ -8,7 +8,8 @@
 // row of choices for a few labelled steps. Values show with their unit.
 // Dragging a control sends PluginParameterChange while it moves and records
 // the end of the gesture in the session; Alt-click returns it to its
-// default.
+// default; a double-click does too, the wheel moves a control under the
+// pointer (Shift for fine) and a double-click on a readout types a value.
 //
 // What the plugin publishes is drawn by InsertTelemetry: the curves
 // (an EQ's response, a compressor's transfer curve) and the meters (gain
@@ -16,10 +17,13 @@
 // forwards, each graph with a title and named axes. Nothing with no data is
 // drawn (an empty plot reads as silence): one line says it is waiting. The
 // graphs sit above the controls while the plug-in runs and has data, and
-// below them otherwise; a faulted plug-in leads with its reason. The header carries bypass and
-// A/B compare: B starts as a copy of A, and each toggle plays the other set
+// below them otherwise; a faulted plug-in leads with its reason. The input
+// and output levels are a fixed column on the right of the scroll area, kept
+// (dimmed, "no data") when nothing arrives so nothing jumps. The header carries bypass and
+// A/B compare: B starts as a copy of A, and each switch plays the other set
 // as one undoable gesture. Presets are not here: the engine's preset store
-// has no interface message yet.
+// has no interface message yet; the row below Bypass and A/B is left for them
+// (insertPanelPresetSlot). Escape closes the panel.
 //
 // A plug-in that declares a band layout (a multiband) draws its parameters as
 // BandPanel: the crossover strip and one coloured column per band.
@@ -40,6 +44,35 @@ Item {
     readonly property var info: inserts !== null ? inserts.panelSlotInfo : ({})
     readonly property var editor: inserts !== null ? inserts.panelEditor : ({})
     readonly property bool banded: inserts !== null && inserts.panelBands.active === true
+    readonly property bool trimmed: inserts !== null && inserts.panelTrim.active === true
+    // Set by a window that has its own overlay (a menu, a dialog) open over
+    // this panel; with it no wheel turn changes a value.
+    property bool externalOverlay: false
+    readonly property bool overlayOpen: externalOverlay || stacked.open
+    // The width the handle returns to on a double-click (kPanelDefaultWidth).
+    readonly property int defaultWidth: 456
+    // A pointer gesture of the panel's own is under way: a click elsewhere
+    // does not close it.
+    readonly property bool gesturing: grab.pressed
+    // The first press of Remove arms it; the second does it.
+    property bool removeArmed: false
+    readonly property bool lit: info.bypass === true
+    focus: true
+    onVisibleChanged: {
+        removeArmed = false
+        if (visible) forceActiveFocus()
+    }
+    Connections {
+        target: panelRoot.inserts
+        function onPanelChanged() { panelRoot.removeArmed = false }
+    }
+    Keys.onEscapePressed: (e) => {
+        if (panelRoot.inserts === null) return
+        panelRoot.inserts.closePanel()
+        e.accepted = true
+    }
+    // Whatever is stacked over the panel in its window.
+    OverlayWatch { id: stacked; scope: panelRoot.parent; skip: [panelRoot]; minZ: panelRoot.z + 1 }
 
     // The engine computes the spectrum only for an editor that is on screen:
     // a hidden or minimised window stops it.
@@ -55,7 +88,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: panelRoot.inserts.closePanel()
+        onClicked: if (!panelRoot.gesturing) panelRoot.inserts.closePanel()
     }
 
     Rectangle {
@@ -92,6 +125,7 @@ Item {
                     startX = mapToItem(panelRoot, m.x, 0).x
                     startWidth = panel.width
                 }
+                onDoubleClicked: if (panelRoot.inserts !== null) panelRoot.inserts.setPanelWidth(panelRoot.defaultWidth)
                 onPositionChanged: (m) => {
                     if (pressed && panelRoot.inserts !== null)
                         panelRoot.inserts.setPanelWidth(Math.round(startWidth + startX - mapToItem(panelRoot, m.x, 0).x))
@@ -130,9 +164,10 @@ Item {
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }
-            Row {
+            Flow {
+                objectName: "insertPanelActions"
+                width: parent.width
                 spacing: Theme.space1
-                topPadding: Theme.space1
                 SButton {
                     objectName: "insertPanelBypass"
                     text: "Bypass"
@@ -141,15 +176,27 @@ Item {
                     activeColour: Theme.bypass
                     onClicked: panelRoot.inserts.toggleBypass(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot)
                 }
-                // A/B compare: the lit state is the second set.
+                // A/B compare: the lit letter is the set that plays. The engine
+                // only swaps (B starts as a copy of A); there is no copy A to B
+                // yet, so there is no button for it.
                 SButton {
-                    objectName: "insertPanelCompare"
-                    text: "A/B  " + (panelRoot.inserts !== null ? panelRoot.inserts.compareSlot : "A")
+                    objectName: "insertPanelCompareA"
+                    text: "A"
+                    implicitWidth: 28
                     implicitHeight: 22
-                    active: panelRoot.inserts !== null && panelRoot.inserts.compareSlot === "B"
-                    onClicked: panelRoot.inserts.toggleCompare()
+                    active: panelRoot.inserts !== null && panelRoot.inserts.compareSlot === "A"
+                    onClicked: if (!active) panelRoot.inserts.toggleCompare()
                 }
                 SButton {
+                    objectName: "insertPanelCompareB"
+                    text: "B"
+                    implicitWidth: 28
+                    implicitHeight: 22
+                    active: panelRoot.inserts !== null && panelRoot.inserts.compareSlot === "B"
+                    onClicked: if (!active) panelRoot.inserts.toggleCompare()
+                }
+                SButton {
+                    objectName: "insertPanelActive"
                     text: panelRoot.info.active === false ? "Make active" : "Make inactive"
                     implicitHeight: 22
                     onClicked: panelRoot.inserts.setActive(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot,
@@ -164,17 +211,23 @@ Item {
                     active: panelRoot.editor.state === "open" || panelRoot.editor.state === "opening"
                     onClicked: panelRoot.inserts.toggleEditor()
                 }
-                // Destructive, so apart from Editor and in the danger colour.
-                Item { width: Theme.space4; height: 1 }
+                // Not lit: a button that is always red is read as a warning
+                // that never goes. It asks twice, and the removal is an undo step.
                 SButton {
                     objectName: "insertPanelRemove"
-                    text: "Remove"
+                    text: panelRoot.removeArmed ? "Remove? Click again" : "Remove"
                     implicitHeight: 22
                     activeColour: Theme.alarm
-                    active: true
-                    onClicked: panelRoot.inserts.remove(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot)
+                    active: panelRoot.removeArmed
+                    onClicked: {
+                        if (!panelRoot.removeArmed) { panelRoot.removeArmed = true; return }
+                        panelRoot.removeArmed = false
+                        panelRoot.inserts.remove(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot)
+                    }
                 }
             }
+            // The preset strip goes here (its own row under Bypass and A/B).
+            Item { objectName: "insertPanelPresetSlot"; width: parent.width; height: 0 }
 
             EditorStatusBanner {
                 width: parent.width
@@ -235,11 +288,29 @@ Item {
             color: Theme.borderSubtle
         }
 
+        Item {
+            id: scrollArea
+            anchors { left: parent.left; right: parent.right; top: rule.bottom; bottom: parent.bottom
+                      margins: Theme.space4; topMargin: Theme.space3 }
+
+        // The levels keep their column whether or not data arrives, so the
+        // controls never shift when the first frame does.
+        PluginLevelMeters {
+            id: levels
+            objectName: "pluginLevelMeters"
+            anchors { right: parent.right; top: parent.top }
+            visible: groups.length > 0
+            meters: telemetry.meters
+            values: panelRoot.inserts !== null ? panelRoot.inserts.panelMeterValues : ({})
+            live: telemetry.anyValid && panelRoot.info.faulted !== true
+            meterHeight: Math.max(110, Math.min(220, scrollArea.height - chrome))
+        }
+
         Flickable {
             id: flick
             objectName: "insertPanelFlick"
-            anchors { left: parent.left; right: parent.right; top: rule.bottom; bottom: parent.bottom
-                      margins: Theme.space4; topMargin: Theme.space3 }
+            anchors { left: parent.left; right: levels.visible ? levels.left : parent.right; top: parent.top; bottom: parent.bottom
+                      rightMargin: levels.visible ? Theme.space3 : 0 }
             clip: true
             contentHeight: body.height
             boundsBehavior: Flickable.StopAtBounds
@@ -254,16 +325,20 @@ Item {
                 InsertTelemetry {
                     id: telemetry
                     inserts: panelRoot.inserts
+                    groupedIds: levels.groupedIds
                     width: flick.width
                     y: telemetry.anyData && panelRoot.info.faulted !== true ? 0 : params.height + Theme.space3
                 }
                 Column {
                     id: params
+                    objectName: "insertPanelParams"
                     width: flick.width
                     y: telemetry.anyData && panelRoot.info.faulted !== true ? telemetry.height + Theme.space3 : 0
                     // Visible but not reachable while the plug-in is not running.
                     enabled: panelRoot.info.faulted !== true
-                    opacity: enabled ? 1 : 0.45
+                    // Bypassed: still adjustable (the set is kept), but visibly
+                    // not what is heard.
+                    opacity: !enabled ? 0.45 : panelRoot.lit ? 0.6 : 1
                     spacing: Theme.space2
                     Text {
                         visible: text.length > 0
@@ -289,16 +364,30 @@ Item {
                             popupParent: panel
                         }
                     }
+                    // A plug-in that declares a trim layout (ADR-0345) gets the
+                    // trim faceplate above its generic sections.
+                    Loader {
+                        objectName: "insertTrimPanel"
+                        active: panelRoot.trimmed
+                        visible: active
+                        sourceComponent: TrimPanel {
+                            width: params.width
+                            inserts: panelRoot.inserts
+                        }
+                    }
                     Repeater {
                         model: panelRoot.inserts !== null && !panelRoot.banded ? panelRoot.inserts.panelSections : []
                         InsertParamSection {
                             inserts: panelRoot.inserts
                             popupParent: panel
+                            shell: panelRoot.shell
+                            wheelEnabled: !panelRoot.overlayOpen
                             width: params.width
                         }
                     }
                 }
             }
+        }
         }
     }
 }

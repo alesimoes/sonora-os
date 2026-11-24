@@ -30,6 +30,11 @@ Rectangle {
     readonly property bool dropTarget: dragHost !== null && dragHost.dragging
                                        && dragHost.targetTrack === track && dragHost.targetSlot === slot
 
+    // The slot.* keys' cursor (InsertShortcuts): the next key acts here.
+    readonly property var keyCursor: typeof insertShortcuts !== "undefined" ? insertShortcuts : null
+    readonly property bool cursorHere: keyCursor !== null && keyCursor.cursorTrack === track
+                                       && keyCursor.cursorSlot === slot
+
     objectName: "insert_" + track + "_" + slot
     height: Theme.insertSlotHeight
     radius: Theme.radiusSmall
@@ -42,6 +47,24 @@ Rectangle {
                   : present && info.faulted ? Theme.alarm
                   : Theme.borderSubtle
 
+    // The cursor is an outline, two rings thick, so it reads without colour:
+    // the accent outside, the text colour inside.
+    Rectangle {
+        objectName: "insertCursor_" + s.track + "_" + s.slot
+        visible: s.cursorHere
+        anchors.fill: parent
+        z: 5
+        radius: s.radius
+        color: "transparent"
+        border { width: 2; color: Theme.accent }
+        Rectangle {
+            anchors { fill: parent; margins: 2 }
+            radius: Math.max(0, s.radius - 2)
+            color: "transparent"
+            border { width: 1; color: Theme.text }
+        }
+    }
+
     // The light edge of a raised control, on a plugin that runs.
     Rectangle {
         visible: s.present && s.info.active && !s.info.bypass && !s.info.faulted
@@ -50,14 +73,27 @@ Rectangle {
         color: Theme.highlight
     }
 
-    // State at a glance: green runs, amber is bypassed, grey is inactive.
+    // State at a glance: a green dot runs; bypassed (B, amber) and inactive (a
+    // dash, grey) show a letter instead, so colour is not the only cue.
     Rectangle {
         id: stateDot
         objectName: "insertDot_" + s.track + "_" + s.slot
-        visible: s.present && !s.info.faulted
+        visible: s.present && !s.info.faulted && s.info.active && !s.info.bypass
         anchors { left: parent.left; leftMargin: Theme.space1; verticalCenter: parent.verticalCenter }
         width: 6; height: 6; radius: 3
         color: !s.info.active ? Theme.textTertiary : s.info.bypass ? Theme.caution : Theme.input
+    }
+
+    // The state in a letter as well as a colour: B bypassed, a dash inactive.
+    Text {
+        objectName: "insertState_" + s.track + "_" + s.slot
+        visible: s.present && !s.info.faulted && (!s.info.active || s.info.bypass)
+        anchors { left: parent.left; leftMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+        width: 8
+        horizontalAlignment: Text.AlignHCenter
+        text: !s.info.active ? "-" : "B"
+        color: !s.info.active ? Theme.textTertiary : Theme.caution
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.Bold }
     }
 
     Text {

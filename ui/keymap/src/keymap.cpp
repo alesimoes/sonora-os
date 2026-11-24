@@ -1132,6 +1132,15 @@ KeyMap KeyMap::built_in_default() {
     "ctrl+g": "group.new",
     "ctrl+alt+shift+up": { "command": "track.move_up", "origin": "sonora" },
     "ctrl+alt+shift+down": { "command": "track.move_down", "origin": "sonora" },
+    "ctrl+alt+shift+i": { "command": "slot.browse", "origin": "sonora" },
+    "ctrl+alt+shift+b": { "command": "slot.bypass", "origin": "sonora" },
+    "ctrl+alt+shift+delete": { "command": "slot.remove", "origin": "sonora" },
+    "ctrl+alt+shift+e": { "command": "slot.editor", "origin": "sonora" },
+    "ctrl+alt+shift+a": { "command": "slot.compare", "origin": "sonora" },
+    "ctrl+alt+shift+pageup": { "command": "slot.move_up", "origin": "sonora" },
+    "ctrl+alt+shift+pagedown": { "command": "slot.move_down", "origin": "sonora" },
+    "ctrl+alt+shift+left": { "command": "slot.previous", "origin": "sonora" },
+    "ctrl+alt+shift+right": { "command": "slot.next", "origin": "sonora" },
     "q": "app.quit"
   }
 })JSON";

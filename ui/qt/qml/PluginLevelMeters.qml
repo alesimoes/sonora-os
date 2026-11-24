@@ -17,6 +17,14 @@ Row {
     id: pl
     property var meters: []        // InsertModel.panelMeters
     property var values: ({})      // InsertModel.panelMeterValues
+    // The bars' height (the panel fits it to the room it has) and whether
+    // any level is arriving: with none, the column stays and is dimmed, each
+    // group reading "no data", so the layout does not jump when data starts.
+    property real meterHeight: 110
+    property bool live: true
+    // Height of everything in a group but its bars: the title and the readout.
+    readonly property real chrome: Theme.textCaption + Theme.textSmall + 12
+    opacity: live ? 1 : 0.45
 
     // channel: 0 unspecified, 1 mono, 2 left, 3 right (api::MeterChannel).
     function build(list) {
@@ -45,7 +53,6 @@ Row {
     // Every id a group draws; the panel does not draw these as rows too.
     readonly property var groupedIds: groups.reduce((a, g) => a.concat(g.ids), [])
     spacing: Theme.space3
-    height: visible ? implicitHeight : 0
 
     Repeater {
         model: pl.groups
@@ -64,7 +71,7 @@ Row {
             LevelMeter {
                 objectName: "pluginLevel_" + grp.modelData.ids[0]
                 width: implicitWidth
-                height: 110
+                height: pl.meterHeight
                 channels: grp.modelData.ids.length
                 barWidth: 8
                 monoWidth: 12
@@ -73,8 +80,18 @@ Row {
                 levels: grp.vals.map(v => v.valid === true ? v.value : -200)
                 levelsValid: grp.vals.every(v => v.valid === true)
             }
+            // The readout's width is reserved for the widest value it can show
+            // ("-00.0 dB" per channel), so the group, and the meters beside it,
+            // stop moving as the level crosses -10 dB or reads "no data".
+            TextMetrics {
+                id: widest
+                font: readout.font
+                text: grp.vals.map(() => "-00.0 dB").join("  ")
+            }
             Text {
+                id: readout
                 objectName: "pluginLevelReadout"
+                width: Math.max(implicitWidth, widest.width)
                 text: grp.vals.every(v => v.valid === true) ? grp.vals.map(v => v.text).join("  ") : "no data"
                 color: grp.vals.every(v => v.valid === true) ? Theme.text : Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }

@@ -24,6 +24,8 @@
 #include <memory>
 
 #include "assistant_hookup.h"
+#include "online_downloader.h"
+#include "refx_process_source.h"
 #include "audio_device_controls.h"
 #include "interfaces_hookup.h"
 #include "control_adapter.h"
@@ -39,6 +41,7 @@
 #include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
+#include "insert_shortcuts.h"
 #include "register_types.h"
 #include "render_path.h"
 #include "roll_drag.h"
@@ -51,7 +54,18 @@
 #ifdef SONORA_UI_TONE_MATCH
 #include "tone_match_controller.h"
 #endif
+#ifdef SONORA_UI_VOCAL_GLUE
+#include "vocal_glue_controller.h"
+#endif
+#ifdef SONORA_UI_MIX_BALANCE
+#include "mix_balance_controller.h"
+#endif
+#ifdef SONORA_UI_MASTER_ASSISTANT
+#include "master_assistant_controller.h"
+#endif
+#include "agent_panel_controller.h"
 #include "shell_model.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/fake_engine.h"
 #include "sonora/api/render.h"
 #include "sonora/client/socket_engine.h"
@@ -60,6 +74,8 @@
 #include "theme.h"
 #include "capture.h"
 #include "timeline_document.h"
+#include "about_model.h"
+#include "update_host.h"
 #include "loop_browser_host.h"
 #include "track_view_model.h"
 #include "track_views.h"
@@ -801,6 +817,8 @@ int main(int argc, char** argv) {
         return true;
     });
     session.installCommands(router.local());
+    InsertShortcuts insert_shortcuts(inserts, session);
+    insert_shortcuts.installCommands(router.local());
     // Where the counters are, read from the same session and the same
     // insertion point as SessionModel's.
     TransportModel transport(
@@ -944,8 +962,9 @@ int main(int argc, char** argv) {
         }
     }
     ShellModel::PluginSinks plugin_sinks;
-    plugin_sinks.catalog = [&inserts, &plugin_manager](const api::PluginCatalog& c) {
+    plugin_sinks.catalog = [&inserts, &plugin_manager, &session](const api::PluginCatalog& c) {
         inserts.onCatalog(c);
+        session.setBounceCatalog(c);
         plugin_manager.onCatalog(c);
     };
     plugin_sinks.fault = [&inserts](uint64_t insert, const std::string& text) {
@@ -967,6 +986,26 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityPluginGraphs) != caps.end();
         });
+    // The trim panel's target file (ADR-0345): plugin.file.get / set, offered
+    // only when the engine announced plugin.files.
+    {
+        TrimFiles::Link link;
+        link.available = [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityPluginFiles) != caps.end();
+        };
+        link.send = [&engine](const std::string& c, const std::string& argument) {
+            CommandContext ctx;
+            ctx.argument = argument;
+            return engine.send(c, ctx);
+        };
+        inserts.setTrimLink(std::move(link));
+        const auto reply = [&inserts](const CommandOutcome& r) {
+            inserts.onTrimReply(r.seq, r.result == DispatchResult::Ok, r.message);
+        };
+        model.setReplyHook(api::kCommandPluginFileGet, reply);
+        model.setReplyHook(api::kCommandPluginFileSet, reply);
+    }
     // First run, or the interface gone: with no device in use and some to
     // pick from, Preferences opens once on its own, at the device row.
     bool device_prompted = false;
@@ -1013,7 +1052,22 @@ int main(int argc, char** argv) {
     wire_interfaces(interfaces, engine, session, model);
     // Setup > Mix Assistant and Settings > Assistant (ADR-0307): native plans, and
     // Claude only when the operator turned it on and stored a key.
-    AssistantUi assistant_ui(engine, session, model);
+    AssistantDeps assistant_deps = default_assistant_deps();
+    // From reference... (ADR-0349): the analyzer as a child process and the
+    // style registered over the engine link; without the binary the panel
+    // says it is not installed.
+    if (const std::string refx_exe = find_refx_analyzer(); !refx_exe.empty())
+        assistant_deps.refx = std::make_unique<ProcessRefxSource>(
+            refx_exe, [&engine](const std::string& command, const std::string& argument) {
+                CommandContext ctx;
+                ctx.argument = argument;
+                return engine.send(command, ctx);
+            });
+    // Online references (ADR-0350): the user's yt-dlp, found again at each
+    // fetch; it reads the preferences the assistant then owns.
+    OnlineDownloader online_downloader(*assistant_deps.online_prefs);
+    bind_online_downloader(assistant_deps, online_downloader);
+    AssistantUi assistant_ui(engine, session, model, std::move(assistant_deps));
     session.setWindow(a.opt.window);
     if (!engine_notice.empty()) model.addNotice(QString::fromStdString(engine_notice));
     if (!keymap_dir_notice.empty()) model.addNotice(QString::fromStdString(keymap_dir_notice));
@@ -1060,12 +1114,16 @@ int main(int argc, char** argv) {
     // A context property, not a Main.qml property: only the plugin chooser
     // reaches it, and it opens the manager over itself.
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
+    view.rootContext()->setContextProperty(QStringLiteral("insertShortcuts"), &insert_shortcuts);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
     view.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
     view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
     view.rootContext()->setContextProperty(QStringLiteral("missingMedia"), &missing_media);
+    // The Mix Agent panel (ADR-0337): present only on an engine that announces agent.control.
+    sonora::ui::AgentPanelController agent_panel;
+    sonora::ui::attach_agent_panel(view.rootContext(), agent_panel, engine);
     assistant_ui.expose(view.rootContext());
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
@@ -1092,15 +1150,39 @@ int main(int argc, char** argv) {
 #ifdef SONORA_UI_TONE_MATCH
     // Tone Match (ADR-0309): the insert menu opens it; the analyzer runs as a
     // separate process, polled from the interface thread.
-    const auto tone_match = sonora::ui::attach_tone_match(view.rootObject(), inserts.controller());
+    const auto tone_match = sonora::ui::attach_tone_match(
+        view.rootObject(), inserts.controller(), [&session] { return session.engineFolder().toStdString(); });
+#endif
+#ifdef SONORA_UI_MIX_BALANCE
+    // Mix Balance (ADR-0315): the Mix window opens it; the analyzer runs as a
+    // separate process, polled from the interface thread.
+    const auto mix_balance = sonora::ui::attach_mix_balance(view.rootObject(), inserts.controller());
+#endif
+#ifdef SONORA_UI_MASTER_ASSISTANT
+    // Master Assistant (ADR-0318): the Master strip's insert menu opens it; the
+    // Bounce window reads its loudness rule through the same object.
+    const auto master_assistant = sonora::ui::attach_master_assistant(view.rootObject(), inserts.controller());
+#endif
+#ifdef SONORA_UI_VOCAL_GLUE
+    // Vocal Glue (ADR-0312/0313): the insert menu opens it; the analyzer runs as a
+    // separate process, polled from the interface thread. No preview player is
+    // wired: Preview is off in the window and says so.
+    sonora::ui::VocalGlueController::Hooks vocal_glue_hooks;
+    vocal_glue_hooks.session_folder = [&session] { return session.engineFolder().toStdString(); };
+    const auto vocal_glue = sonora::ui::attach_vocal_glue(view.rootObject(), inserts.controller(),
+                                                          session.controller(), std::move(vocal_glue_hooks));
 #endif
 #ifdef SONORA_UI_PITCH_ENTRY
     const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());
 #endif
     const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
+    sonora::ui::AboutHost about_host(view.rootObject(), model);
+    // Off and silent until the first-run question is answered (ADR-0344).
+    sonora::ui::UpdateHost update_host(view.rootObject(), model, session);
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     model.setHoldCancel([&mixer]() { return mixer.cancelHold(); });
+    model.setEscapeDismiss([&inserts]() { return inserts.dismissTopmost(); });
     // One line, for the boot-time check (ADR-0010 migration, stage 1).
     QObject::connect(&view, &QQuickWindow::frameSwapped, &view,
                      [&since_start]() {
@@ -1215,5 +1297,10 @@ int main(int argc, char** argv) {
             app.quit();
         });
     }
-    return app.exec();
+    const int rc = app.exec();
+    // The models above are destroyed before `view`; the QML still reading them
+    // would then report a TypeError for every binding on each. Tear the scene
+    // down while they are alive.
+    release_scene(view);
+    return rc;
 }

@@ -62,6 +62,8 @@
 #include <utility>
 #include <vector>
 
+#include "sonora/api/about.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
@@ -71,8 +73,10 @@
 #include "sonora/api/ltc_sync.h"
 #include "sonora/api/missing_media.h"
 #include "sonora/api/mix_assist.h"
+#include "sonora/api/mix_plan_ab.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_graphs.h"
+#include "sonora/api/refx_style.h"
 #include "sonora/api/render.h"
 #include "sonora/api/stems.h"
 #include "sonora/api/engine_control.h"
@@ -109,6 +113,20 @@ PluginInfo fake_band_plugin();
 // stereo pair (Left, Right), a mono output, and gain reduction. Not in
 // fake_catalog(), for the same reason as fake_band_plugin(); script it in.
 PluginInfo fake_meter_channel_plugin();
+
+// A corrective EQ that declares the trim panel (ADR-0345): depth, range,
+// low, high and target parameters, the applied and excess curves of 24
+// points, in/out/sat/trim_rms meters and the target file slot "target".
+// Not in fake_catalog(), like fake_band_plugin(); script it in.
+PluginInfo fake_trim_plugin();
+
+// The file slots of an insert of fake_trim_plugin() with model id `insert`
+// (ADR-0345): one slot "target" taking .json, at its default.
+InsertInfo fake_trim_insert_files(uint64_t insert);
+
+// What a dev build's engine would say about itself (ADR-0343): a fixed
+// version and build id, so an interface test reads stable text.
+AboutInfo fake_about_info();
 
 // Device names for `outputs` outputs, as a rack interface reports them
 // (ADR-0273): "Line Out 1" to "Line Out 10", "Phones L" and "Phones R",
@@ -149,7 +167,19 @@ public:
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
                                                 kCapabilityPluginEditor, kCapabilityPluginGraphs,
-                                                kCapabilityBounceSource};
+                                                kCapabilityBounceSource, kCapabilityAbout};
+        // What about.get answers (ADR-0343) when `capabilities` holds
+        // kCapabilityAbout (on by default, as the engine announces it),
+        // `protocol` replaced by Hello's.
+        AboutInfo about = fake_about_info();
+        // The inserts plugin.file.set and plugin.file.get (ADR-0345) know,
+        // answered when `capabilities` holds kCapabilityPluginFiles (not by
+        // default, as for about.get). Each set that loads moves the slot's
+        // path here; a refused one leaves it.
+        std::vector<InsertInfo> insert_files;
+        // Non-empty: every plugin.file.set with a non-empty path fails with
+        // these words, as a plug-in refusing the file would.
+        std::string file_load_refusal;
         // Refuses track.combine_stereo and track.split_mono with this reason,
         // as the engine refuses one that would change audio (ADR-0279). The
         // commands are announced beside kCapabilityStereoCombine only.
@@ -380,7 +410,16 @@ public:
     void set_mix_plan(MixPlanReply plan) { mix_plan_ = std::move(plan); mix_planned_ = true; }
     void set_mix_features(std::string json) { mix_features_ = std::move(json); }
     const std::vector<MixPlanScope>& mix_plan_scopes() const { return mix_plan_scopes_; }
+    const std::vector<std::string>& mix_plan_styles() const { return mix_plan_styles_; }
+    // mix.refx.register (ADR-0349): every style the interface registered.
+    const std::vector<RefStyleRegistration>& ref_styles() const { return ref_styles_; }
     const std::vector<MixPlanApply>& mix_plan_applied() const { return mix_plan_applied_; }
+    // mix.plan.ab (ADR-0347), with kCapabilityMixAbMatch beside
+    // kCapabilityMixAssist: refused with kMixPlanStale unless its revision
+    // is the scripted plan's; side B answers the scripted trim (matched),
+    // side A trim 0. Each accepted request is recorded; nothing is heard.
+    void set_mix_ab_trim_cdb(int32_t cdb) { mix_ab_trim_cdb_ = cdb; }
+    const std::vector<MixPlanAb>& mix_plan_abs() const { return mix_plan_abs_; }
     // The session's saved file, as a restore Load or a Load of a file left
     // it; empty for a new or untitled session.
     const std::string& saved_file() const { return saved_file_; }
@@ -704,13 +743,26 @@ private:
     void note_opened();
     bool discard_autosave(std::string& why);
     bool mix_assist_enabled_ = false;
+    bool mix_ab_enabled_ = false;
+    int32_t mix_ab_trim_cdb_ = 0;
+    std::vector<MixPlanAb> mix_plan_abs_;
     bool mix_planned_ = false;
     MixPlanReply mix_plan_;
     std::string mix_features_;
     std::vector<MixPlanScope> mix_plan_scopes_;
+    std::vector<std::string> mix_plan_styles_;
+    std::vector<RefStyleRegistration> ref_styles_;
     std::vector<MixPlanApply> mix_plan_applied_;
     // Ok with `text` as the reply's message, or false with `text` the reason.
     bool mix_assist_command(const CommandRequest& r, std::string& text);
+    // about.get (fake_engine_about.cpp, ADR-0343), with Config::capabilities
+    // holding kCapabilityAbout.
+    bool about_enabled_ = false;
+    bool about_command(const CommandRequest& r, std::string& text) const;
+    // plugin.file.set and plugin.file.get (fake_engine_files.cpp, ADR-0345),
+    // with Config::capabilities holding kCapabilityPluginFiles.
+    bool files_enabled_ = false;
+    bool files_command(const CommandRequest& r, std::string& text);
 };
 
 }  // namespace sonora::api::testing

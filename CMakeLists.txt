@@ -108,6 +108,10 @@ enable_testing()
 add_subdirectory(common/base)
 # Strict JSON for the session file and the key maps (ADR-0009 §5), layer 0.
 add_subdirectory(common/json)
+# The version, build id and channel (ADR-0343), and the update check's
+# interfaces and fakes (ADR-0344); neutral, standard C++ only.
+add_subdirectory(common/version)
+add_subdirectory(common/update)
 if(SONORA_PLATFORM STREQUAL "linux" OR SONORA_PORTABLE_UI)
 add_subdirectory(common/midi)
 # The session document (ADR-0009), layer 1 beside common/audiofile. It links
@@ -157,7 +161,7 @@ sonora_define_portable_target()
 # id/usermod/ulimit, no sudo. Label packaging; the container test
 # (tools/test-deb-container.sh) is nightly only and not a ctest.
 if(UNIX)
-  foreach(_pt test-install-script test-launcher-limits)
+  foreach(_pt test-install-script test-launcher-limits test-apply-update)
     add_test(NAME packaging_${_pt}
              COMMAND bash ${CMAKE_SOURCE_DIR}/tools/${_pt}.sh)
     set_tests_properties(packaging_${_pt} PROPERTIES
@@ -231,6 +235,8 @@ endif()
 if(NOT SONORA_PLATFORM STREQUAL "linux" OR SONORA_PLUGINS_ONLY)
   sonora_label_module_tests(common/base base)
   sonora_label_module_tests(common/json json)
+  sonora_label_module_tests(common/version version)
+  sonora_label_module_tests(common/update update)
   sonora_label_module_tests(common/platform platform)
   sonora_label_module_tests(common/dsp dsp)
   sonora_label_module_tests(plugins/native native)
@@ -256,6 +262,8 @@ add_subdirectory(engine/core)
 add_subdirectory(interchange)
 # The opt-in Claude layer (ADR-0155), on common/model; the engine never links it.
 add_subdirectory(assistant)
+# sonora-agent-tools, the ssp/1 MCP tool server (ai.agent_protocol, ADR-0337).
+add_subdirectory(tools/agent)
 add_subdirectory(drivers/support)
 add_subdirectory(drivers/jack)
 # ALSA direct (ADR-0053). Its logic builds and tests everywhere; libasound is optional.
@@ -307,6 +315,30 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/tone_match/CMakeLists.txt AND NOT TARGET sonora_ui_tone_match)
   add_subdirectory(ui/tone_match)
 endif()
+# The Mix Balance window's Qt-free half (ADR-0315); ui/qt adds it first where Qt is found.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/mix_balance/CMakeLists.txt AND NOT TARGET sonora_ui_mix_balance)
+  add_subdirectory(ui/mix_balance)
+endif()
+# The Master Assistant window's Qt-free half (ADR-0318); needs the Tone Match half above.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/master_assistant/CMakeLists.txt AND NOT TARGET sonora_ui_master_assistant)
+  add_subdirectory(ui/master_assistant)
+endif()
+# The Vocal Glue window's Qt-free half (ADR-0312/0313); ui/qt adds it first where Qt is found.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/vocal_glue/CMakeLists.txt AND NOT TARGET sonora_ui_vocal_glue)
+  add_subdirectory(ui/vocal_glue)
+endif()
+# The Mix Agent panel's Qt-free half (ai.agent_protocol U1); ui/qt adds it first where Qt is found.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/agent/CMakeLists.txt AND NOT TARGET sonora_ui_agent)
+  add_subdirectory(ui/agent)
+endif()
+# The preset strip's Qt-free half (ADR-0330, ai.presets_agent F1/F2).
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/presets/CMakeLists.txt)
+  add_subdirectory(ui/presets)
+endif()
+# Online references: the user's downloader, run from the UI (ADR-0350).
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/refx_online/CMakeLists.txt AND NOT TARGET sonora_ui_refx_online)
+  add_subdirectory(ui/refx_online)
+endif()
 # The elastic audio editor and its command (ADR-0136).
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/elastic/CMakeLists.txt)
   add_subdirectory(ui/elastic)
@@ -319,6 +351,8 @@ endif()
 # are labelled here too; the early return above covers the neutral build.
 sonora_label_module_tests(common/base base)
 sonora_label_module_tests(common/json json)
+sonora_label_module_tests(common/version version)
+sonora_label_module_tests(common/update update)
 sonora_label_module_tests(common/platform platform)
 sonora_label_module_tests(common/dsp dsp)
 sonora_label_module_tests(plugins/native native)
@@ -350,6 +384,7 @@ sonora_label_module_tests(drivers/ltc drivers)
 sonora_label_module_tests(drivers/surfaces drivers)
 sonora_label_module_tests(interchange interchange)
 sonora_label_module_tests(assistant assistant)
+sonora_label_module_tests(tools/agent agent)
 sonora_label_module_tests(plugins/analyze analyze)
 sonora_label_module_tests(ui/keymap ui)
 sonora_label_module_tests(ui/tui ui)
@@ -359,6 +394,12 @@ sonora_label_module_tests(ui/groove ui)
 sonora_label_module_tests(ui/stems ui)
 sonora_label_module_tests(ui/beat ui)
 sonora_label_module_tests(ui/tone_match ui)
+sonora_label_module_tests(ui/mix_balance ui)
+sonora_label_module_tests(ui/master_assistant ui)
+sonora_label_module_tests(ui/vocal_glue ui)
+sonora_label_module_tests(ui/agent ui)
+sonora_label_module_tests(ui/presets ui)
+sonora_label_module_tests(ui/refx_online ui)
 sonora_label_module_tests(ui/smart_controls ui)
 # One literal line per elastic module: tools/check-test-labels.sh greps for it.
 if(EXISTS ${CMAKE_SOURCE_DIR}/common/stretch/CMakeLists.txt)

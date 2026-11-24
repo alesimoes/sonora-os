@@ -27,6 +27,10 @@ class CmaEs {
 public:
     // `mean` in [0, 1]^n, `sigma` the initial step (0.3 spans a third of the box).
     CmaEs(std::vector<double> mean, double sigma, int population, std::uint64_t seed);
+    // A step per axis (ADR-0310: a predictor's confidence): the initial
+    // covariance is diag(sigmas^2), so a confident axis starts narrow and an
+    // unsure one wide. `sigmas` has one entry per axis, each in (0, 1].
+    CmaEs(std::vector<double> mean, const std::vector<double>& sigmas, int population, std::uint64_t seed);
 
     int dimension() const { return n_; }
     int population() const { return lambda_; }

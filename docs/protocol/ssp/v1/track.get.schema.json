@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/track.get.schema.json",
+  "title": "track.get",
+  "description": "One track with its playlists (id, name, which is active, region and crossfade counts).",
+  "x-ssp-kind": "read",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "track": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A track id the engine issued, as listed by tracks.list (trk:12)."
+    }
+  },
+  "required": [
+    "track"
+  ],
+  "additionalProperties": false
+}

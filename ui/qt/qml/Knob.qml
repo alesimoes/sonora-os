@@ -3,8 +3,11 @@
 // A rotary control for the generic plugin editor: a ring of dots lit from
 // the origin to the value, as a hardware encoder's LED collar, around a
 // cap with a pointer. Vertical drag moves it, 200 px for the whole travel;
-// Ctrl held drags at a tenth of that for fine work (Pro Tools' fine
-// adjust); Alt-click returns it to its default.
+// Shift or Ctrl held drags at a tenth of that for fine work (Pro Tools' fine
+// adjust). Alt-click or a double-click returns it to its default. The wheel
+// moves it while the pointer is over it (Shift for fine), unless something
+// is open over the window (`wheelEnabled`); one run of wheel turns is one
+// undo step.
 //
 // The knob keeps no value of its own: it reports positions and draws the
 // one it is given, so what it shows is what the model last accepted.
@@ -25,6 +28,14 @@ Item {
     // What a screen reader says; the panel names the parameter.
     property string accessibleName: ""
     property string accessibleValue: Math.round(position * 100) + " %"
+    // The value as the panel prints it, shown while dragging; and what is
+    // known of the parameter (default, range), shown on hover.
+    property string valueText: ""
+    property string hintText: ""
+    // The owner turns it on and keeps it off while an overlay is open: no wheel
+    // turn may change a value then. Off by default, so a knob in a layout that
+    // does not watch overlays never moves on a wheel.
+    property bool wheelEnabled: false
     signal begin()
     signal moved(real position)
     signal end()
@@ -52,6 +63,39 @@ Item {
         knob.begin()
         knob.moved(next)
         knob.end()
+    }
+
+    function fineScale(modifiers) {
+        return (modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) ? 0.1 : 1.0
+    }
+
+    // A run of wheel turns is one gesture: it opens on the first turn and
+    // closes when the wheel has been still for a moment.
+    property bool wheelOpen: false
+    function wheelTurn(delta, modifiers) {
+        if (delta === 0) return
+        if (!wheelOpen) {
+            wheelOpen = true
+            knob.begin()
+            wheelAt = knob.position
+        }
+        wheelAt = Math.max(0, Math.min(1, wheelAt + (delta / 120) * 0.01 * fineScale(modifiers)))
+        knob.moved(wheelAt)
+        wheelIdle.restart()
+    }
+    property real wheelAt: 0
+    function finishWheel() {
+        wheelIdle.stop()
+        if (!wheelOpen) return
+        wheelOpen = false
+        knob.end()
+    }
+    Timer { id: wheelIdle; interval: 400; onTriggered: knob.finishWheel() }
+    WheelHandler {
+        objectName: "knobWheel"
+        enabled: knob.wheelEnabled && area.containsMouse
+        blocking: true
+        onWheel: (e) => knob.wheelTurn(e.angleDelta.y !== 0 ? e.angleDelta.y : e.angleDelta.x, e.modifiers)
     }
 
     function stepSize(modifiers) {
@@ -155,6 +199,13 @@ Item {
         color: Theme.automationTrim
     }
 
+    Tip {
+        objectName: "knobTip"
+        y: -height - Theme.space1
+        text: knob.dragging ? knob.valueText : knob.hintText
+        shown: knob.dragging || (area.containsMouse && !knob.wheelOpen)
+    }
+
     MouseArea {
         id: area
         anchors.fill: parent
@@ -164,7 +215,9 @@ Item {
         property bool dragging: false
         property real lastY: 0
         property real at: 0
+        onDoubleClicked: knob.reset()
         onPressed: (m) => {
+            knob.finishWheel()
             if (m.modifiers & Qt.AltModifier) {
                 dragging = false
                 knob.reset()
@@ -178,7 +231,7 @@ Item {
         }
         onPositionChanged: (m) => {
             if (!pressed || !dragging) return
-            const scale = (m.modifiers & Qt.ControlModifier) ? 0.1 : 1.0
+            const scale = knob.fineScale(m.modifiers)
             at = Math.max(0, Math.min(1, at + (lastY - m.y) / 200 * scale))
             lastY = m.y
             knob.moved(at)

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <string>
 
+#include "sonora/api/about.h"
 #include "sonora/api/audio_device.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
@@ -15,9 +16,11 @@
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/mix_assist.h"
 #include "sonora/api/plugin_editor.h"
+#include "sonora/api/plugin_files.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 #include "sonora/audio_backend.h"
+#include "sonora/api/agent_control.h"
 #include "sonora/engine_control_server.h"
 #include "sonora/plugin_editors.h"
 #include "sonora/plugin_hosting.h"
@@ -55,6 +58,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityPluginEditor);
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
     hello.capabilities.push_back(api::kCapabilityBounceSource);
+    hello.capabilities.push_back(api::kCapabilityAbout);
     hello.capabilities.push_back(api::kCapabilityBounceDropouts);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
@@ -64,6 +68,14 @@ void EngineControlServer::greet(ClientId id) {
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
     if (mix_assist_) hello.capabilities.push_back(api::kCapabilityMixAssist);
+    // ADR-0305: claimed only when an offline bounce can spawn render hosts
+    // (offline_inserts_env()'s condition); without hosting the bounce check
+    // refuses inserts, and a client must not offer them.
+    if (hosting_ && hosting_->ok() && scanner_) hello.capabilities.push_back(api::kCapabilityBounceOfflineInserts);
+    if (agent_ && agent_->enabled()) hello.capabilities.push_back(api::kCapabilityAgentControl);
+    // With plug-in hosting the file commands are installed (ADR-0345).
+    if (registry_.implemented(api::kCommandPluginFileSet))
+        hello.capabilities.push_back(api::kCapabilityPluginFiles);
     std::string bytes;
     api::wire::encode(hello, bytes);
     send_to(client, bytes);
