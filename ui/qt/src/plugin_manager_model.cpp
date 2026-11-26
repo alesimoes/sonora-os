@@ -6,6 +6,7 @@
 #include <cctype>
 #include <set>
 
+#include "plugin_format_choice.h"
 #include "sonora/api/plugin_refusal.h"
 
 namespace sonora::ui {
@@ -66,7 +67,15 @@ void PluginManagerModel::onCatalog(const api::PluginCatalog& c) {
 void PluginManagerModel::rebuild() {
     all_.clear();
     all_.reserve(catalog_.plugins.size());
+    // A plug-in built as LV2 and VST3 is one row, in the format Sonora
+    // prefers; its format cell names both.
+    const std::vector<bool> yields = format_twin_yields(catalog_.plugins);
+    std::set<std::string> has_twin;
     for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
+        if (yields[i]) has_twin.insert(format_twin_key(catalog_.plugins[i]));
+    }
+    for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
+        if (yields[i]) continue;
         const api::PluginInfo& p = catalog_.plugins[i];
         Row r;
         r.key = plugin_key(p.format, p.id);
@@ -74,7 +83,8 @@ void PluginManagerModel::rebuild() {
         r.name = p.name.empty() ? p.id : p.name;
         r.vendor = p.vendor;
         r.version = p.version;
-        r.format = p.format == api::PluginFormat::Vst3 ? "VST3" : "LV2";
+        r.format = has_twin.count(format_twin_key(p)) != 0 ? "LV2 + VST3"
+                   : p.format == api::PluginFormat::Vst3  ? "VST3" : "LV2";
         r.category = joined(shown_categories(p));
         r.bridge = p.bridge == api::PluginBridge::Yabridge ? "Windows (Wine)" : "";
         r.usable = p.usable;

@@ -36,6 +36,7 @@
 #include "mix_model.h"
 #include "peak_source.h"
 #include "plugin_favourites.h"
+#include "plugin_format_choice.h"
 #include "plugin_manager_model.h"
 #include "register_types.h"
 #include "replica_document.h"
@@ -471,6 +472,36 @@ int qml() {
     return 0;
 }
 
+
+// One plug-in built as LV2 and VST3 is listed once, as LV2; the VST3 stands
+// in only when the LV2 one is refused; a mono build is another plug-in.
+int format_twins() {
+    const auto make = [](api::PluginFormat f, const char* name, uint32_t in, bool usable) {
+        api::PluginInfo p;
+        p.format = f;
+        p.id = std::string(name) + (f == api::PluginFormat::Lv2 ? "-lv2" : "-vst3");
+        p.name = name;
+        p.vendor = "Sonora";
+        p.inputs = p.outputs = in;
+        p.usable = usable;
+        return p;
+    };
+    using F = api::PluginFormat;
+    const std::vector<api::PluginInfo> plugins = {
+        make(F::Lv2, "Sonora EQ", 2, true),   make(F::Vst3, "Sonora EQ", 2, true),    // 0, 1
+        make(F::Vst3, "Sonora EQ", 1, true),                                           // 2: mono, alone
+        make(F::Lv2, "Sonora Tape", 2, false), make(F::Vst3, "Sonora Tape", 2, true),  // 3, 4
+        make(F::Vst3, "Third Party", 2, true),                                         // 5: no twin
+    };
+    const std::vector<bool> y = format_twin_yields(plugins);
+    CHECK(!y[0] && y[1]);    // LV2 kept, VST3 yields
+    CHECK(!y[2]);            // a mono build is not the stereo one's twin
+    CHECK(y[3] && !y[4]);    // the LV2 twin is refused: the VST3 stands in
+    CHECK(!y[5]);
+    std::printf("  format twins: ok\n");
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -483,6 +514,7 @@ int main(int argc, char** argv) {
     failed += blocked_and_gone();
     failed += refusals_held();
     failed += favourites();
+    failed += format_twins();
     failed += qml();
     if (failed == 0) std::printf("test_plugin_manager: all passed\n");
     return failed == 0 ? 0 : 1;
