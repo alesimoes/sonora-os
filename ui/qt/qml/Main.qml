@@ -474,8 +474,7 @@ Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     // The engine's last autosave, quietly: text only, no popup.
                     text: root.session.autosaveStamp.text
-                    visible: text.length > 0
-                    width: visible ? implicitWidth : 0
+                    visible: text.length > 0   // a Row skips what is not visible
                     color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
                 }

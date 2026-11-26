@@ -179,15 +179,24 @@ Column {
             valueText: now.valid === true ? now.text : ""
         }
     }
-    // The one line that stands in for every empty graph and meter.
-    Text {
-        objectName: "insertPanelNoData"
-        visible: !telemetry.anyData || telemetry.tstate === "stopped"
+    // The one line that stands in for every empty graph and meter. Its box
+    // keeps two lines whatever the state, so the panel below does not jump
+    // when it flips between live, waiting and stopped.
+    Item {
         width: parent.width
-        wrapMode: Text.Wrap
-        text: telemetry.tstate === "stopped" ? "Graphs and meters stopped: the plug-in is no longer publishing."
-                                            : "Graphs and meters appear when the plug-in publishes data (waiting for it)."
-        color: telemetry.tstate === "stopped" ? Theme.caution : Theme.textTertiary
-        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        height: Math.ceil(Theme.textSmall * 2.6)
+        Text {
+            objectName: "insertPanelNoData"
+            visible: !telemetry.anyData || telemetry.tstate === "stopped"
+            width: parent.width
+            wrapMode: Text.Wrap
+            elide: Text.ElideRight
+            maximumLineCount: 2
+            text: telemetry.tstate === "stopped"
+                  ? "Graphs and meters paused: no data from the plug-in for 1 s. Nothing is published while audio is not running."
+                  : "Graphs and meters appear when the plug-in publishes data (waiting for it)."
+            color: telemetry.tstate === "stopped" ? Theme.caution : Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
     }
 }

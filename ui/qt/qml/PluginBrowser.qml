@@ -77,6 +77,8 @@ Item {
     onBaseEntriesChanged: {
         if (category.length > 0 && !groupRows.some(g => g.name === category)) category = ""
     }
+    // The list rows live in their own scope, where `search` is not visible.
+    function focusSearch() { search.forceActiveFocus() }
     onVisibleChanged: {
         if (visible) {
             category = ""
@@ -360,7 +362,7 @@ Item {
                     onClicked: {
                         list.currentIndex = row.index
                         browser.activate(row.modelData)
-                        search.forceActiveFocus()
+                        browser.focusSearch()
                     }
                 }
                 Item {
