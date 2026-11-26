@@ -17,6 +17,10 @@
 # get one id. No git, or no commit: version 0.0.0+unknown, build id
 # "unknown", and the build goes on.
 
+# Script mode (cmake -P) has no cmake_minimum_required, so IN_LIST below is
+# not an operator there unless this policy is set (the image build failed on it).
+cmake_policy(SET CMP0057 NEW)
+
 set(SONORA_CHANNELS deb windows image dev tgz)
 set(_SONORA_VERSION_SCRIPT "${CMAKE_CURRENT_LIST_FILE}")
 
