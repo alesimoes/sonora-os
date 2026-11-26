@@ -7,6 +7,7 @@
 // comes from RefxPanelModel; the audio never leaves the machine and the
 // panel only shows numbers.
 import QtQuick
+import QtQuick.Dialogs
 import Sonora
 
 Column {
@@ -45,7 +46,7 @@ Column {
         spacing: Theme.space2
         visible: panel.refx.available
         Rectangle {
-            width: panel.width - 200 - 2 * Theme.space2
+            width: panel.width - 300 - 3 * Theme.space2
             height: 28
             radius: Theme.radiusSmall
             color: Theme.sunken
@@ -74,6 +75,14 @@ Column {
                     font: pathInput.font
                 }
             }
+        }
+        SButton {
+            objectName: "refxBrowse"
+            text: "Browse..."
+            implicitWidth: 92; implicitHeight: 28
+            available: !panel.refx.running
+            onClicked: if (available) refxFileDialog.open()
+            Accessible.name: "Choose a reference file"
         }
         SButton {
             objectName: "refxAnalyse"
@@ -333,5 +342,14 @@ Column {
             available: panel.refx.canApply
             onClicked: if (available) panel.refx.apply()
         }
+    }
+
+    FileDialog {
+        id: refxFileDialog
+        objectName: "refxFileDialog"
+        title: "Reference audio"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["Audio (*.wav *.bwf)"]
+        onAccepted: panel.refx.path = selectedFile.toString().replace(/^file:\/\//, "")
     }
 }

@@ -7,6 +7,7 @@
 // controller's view and sends gestures back; what is enabled, and every
 // sentence, is decided by MixBalanceModel.
 import QtQuick
+import QtQuick.Dialogs
 import Sonora
 
 Column {
@@ -85,32 +86,57 @@ Column {
             onClicked: if (available) block.asking = true
         }
     }
-    Rectangle {  // the path field: the appliance has no file manager
+    // The path field with its Browse button beside it: typing a path stays
+    // for the appliance, which has no file manager; the desktop opens one.
+    Row {
         visible: block.asking
         width: parent.width
         height: visible ? 28 : 0
-        radius: Theme.radiusSmall
-        color: Theme.sunken
-        border.color: Theme.accent
-        TextInput {
-            id: pathField
-            objectName: "mixPathField"
-            anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.text
-            clip: true
-            selectByMouse: true
-            focus: block.asking
-            font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-            onAccepted: block.submitPath()
-            Keys.onEscapePressed: block.asking = false
-            Text {
-                visible: pathField.text.length === 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Path of the reference file, then Enter"
-                color: Theme.textTertiary
-                font: pathField.font
+        spacing: Theme.space2
+        Rectangle {
+            width: parent.width - 96 - Theme.space2
+            height: 28
+            radius: Theme.radiusSmall
+            color: Theme.sunken
+            border.color: Theme.accent
+            TextInput {
+                id: pathField
+                objectName: "mixPathField"
+                anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                verticalAlignment: TextInput.AlignVCenter
+                color: Theme.text
+                clip: true
+                selectByMouse: true
+                focus: block.asking
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                onAccepted: block.submitPath()
+                Keys.onEscapePressed: block.asking = false
+                Text {
+                    visible: pathField.text.length === 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Path of the reference file, then Enter"
+                    color: Theme.textTertiary
+                    font: pathField.font
+                }
             }
+        }
+        SButton {
+            objectName: "mixBrowseFile"
+            width: 96; height: 28
+            text: "Browse..."
+            onClicked: referenceDialog.open()
+            Accessible.name: "Browse for the reference file"
+        }
+    }
+    FileDialog {
+        id: referenceDialog
+        objectName: "mixReferenceDialog"
+        title: "Reference audio"
+        fileMode: FileDialog.OpenFile
+        nameFilters: ["Audio (*.wav *.bwf *.flac *.aif *.aiff *.ogg *.mp3)", "All files (*)"]
+        onAccepted: {
+            block.mb.loadReference(selectedFile.toString())
+            block.asking = false
         }
     }
     Text {
