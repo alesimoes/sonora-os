@@ -4,6 +4,8 @@ A Debian-based Linux distribution that boots straight into a multitrack
 recording engine. No desktop, no login, no launching an application: power on
 and the machine is a recorder. Runs from a USB stick.
 
+![SonoraOS edit window with the transport panel open](docs/images/sonora-ui-transport-modes.png)
+
 Progress: see [`planning/PROGRESS.md`](planning/PROGRESS.md), regenerated on
 `main` by CI after each merge from `planning/progress.json`.
 
