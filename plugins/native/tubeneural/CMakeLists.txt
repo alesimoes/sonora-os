@@ -66,15 +66,16 @@ sonora_native_plugin(tubeneural FACTORY make_tubeneural DISPLAY "Sonora Tube Dri
   LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY
   LINK sonora_native_amp sonora_native_ampcab_nam)
 
-# Still red, 2026-11-29: native_host_fixture_tubeneural at 44.1 kHz (and the
-# 12 hosted renders that wait for it). With the host's 512 samples of preroll
-# the reference differs from the golden file by 0.023 there; 0 at 48 and
-# 96 kHz. 512 is not a whole number of the 147-sample period of the 44.1 to
-# 48 kHz conversion, so the signal falls elsewhere on the network's 48 kHz
-# grid, and a network is not linear (tests/test_preroll.cpp holds the whole
-# periods exact and prints this case). The fixture's own declaration for a
-# render that moves with the preroll is Target::preroll_free = false; it is
-# not set here, by instruction, until its owner decides.
+# native_host_fixture_tubeneural at 44.1 kHz (and the 12 hosted renders that
+# wait for it): with the host's 512 samples of preroll the reference differs
+# from the golden file by 0.023 there; 0 at 48 and 96 kHz. 512 is not a whole
+# number of the 147-sample period of the 44.1 to 48 kHz conversion, so the
+# signal falls elsewhere on the network's 48 kHz grid, and a network is not
+# linear (tests/test_preroll.cpp holds the whole periods exact and prints this
+# case). The fixture declares the render as preroll-dependent
+# (Target::preroll_free = false, tests/host_fixture.inc), by the owner's
+# decision of 2026-11-29: the golden-file comparison after the preroll is
+# printed, the hosted render is still compared with its own reference.
 
 # A host's preroll (silence before the first block) only delays the render.
 add_executable(test_native_tubeneural_preroll tests/test_preroll.cpp)
