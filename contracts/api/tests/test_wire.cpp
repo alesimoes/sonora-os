@@ -504,6 +504,7 @@ void version_check() {
     // 114: mix_space notes and A/B (ADR-0347).
     // 115: AgentCommand target and destructive ops (ADR-0348).
     // 116: mix.refx.register (ADR-0349).
+    // 117: four telemetry curves per plug-in (ADR-0352).
     CHECK(kProtocolVersion == 117);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
@@ -518,7 +519,7 @@ void version_check() {
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 116 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 117 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
