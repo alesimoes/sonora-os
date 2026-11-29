@@ -399,7 +399,7 @@ void version_check() {
     // lost lines (ADR-0289 amendment): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(101, kStateLayoutVersion),
                    "the engine speaks control protocol version 101 and this interface "
-                   "speaks version 116"));
+                   "speaks version 117"));
     CHECK(wire::version_mismatch(kProtocolVersion, kStateLayoutVersion).empty());
     const std::string p = wire::version_mismatch(kProtocolVersion + 1, kStateLayoutVersion);
     CHECK(mentions(p, "refusing to connect"));
@@ -504,7 +504,7 @@ void version_check() {
     // 114: mix_space notes and A/B (ADR-0347).
     // 115: AgentCommand target and destructive ops (ADR-0348).
     // 116: mix.refx.register (ADR-0349).
-    CHECK(kProtocolVersion == 116);
+    CHECK(kProtocolVersion == 117);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -530,22 +530,22 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 116"));
+                   "speaks version 117"));
     // A protocol 98 replica would refuse an overlapping SetGroup, or expand a
     // move through one group only (ADR-0287): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(98, kStateLayoutVersion),
                    "the engine speaks control protocol version 98 and this interface "
-                   "speaks version 116"));
+                   "speaks version 117"));
     // A protocol 100 peer would refuse a DeviceSet event as an unknown kind
     // (ADR-0289): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(100, kStateLayoutVersion),
                    "the engine speaks control protocol version 100 and this interface "
-                   "speaks version 116"));
+                   "speaks version 117"));
     // A protocol 102 peer would refuse a MissingMedia event and RelinkSource
     // as unknown kinds (ADR-0301): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(102, kStateLayoutVersion),
                    "the engine speaks control protocol version 102 and this interface "
-                   "speaks version 116"));
+                   "speaks version 117"));
     CHECK(wire::version_mismatch(kProtocolVersion, kStateLayoutVersion).empty());
 }
 

@@ -54,7 +54,8 @@ int test_embedded(Variant scope, const char* file) {
         probe.profile = p.rt;
         const ProfileRt s = sanitize(probe).profile;
         CHECK(s.target_db == p.rt.target_db && s.side_db == p.rt.side_db);
-        for (double v : p.rt.target_db) CHECK(std::isfinite(v) && std::fabs(v) <= 24.0);
+        for (double v : p.rt.target_db) CHECK(std::isfinite(v) && std::fabs(v) <= 48.0);
+        CHECK(!p.source.empty());
         for (double v : p.rt.side_db) CHECK(std::isfinite(v) && v <= 0.0);
     }
     std::printf("%s: %u profiles, in the choice's order\n", file, count);
@@ -62,7 +63,7 @@ int test_embedded(Variant scope, const char* file) {
 }
 
 const char* kGood = R"({"schema": 1, "scope": "track", "profiles": [{
-  "id": "x", "name": {"en": "X", "pt": "X"},
+  "id": "x", "name": {"en": "X", "pt": "X"}, "source": "test",
   "spectrum": {"hz": [100, 1000], "db": [0, -6]},
   "side": {"hz": [100, 1000], "db": [-20, -10]},
   "band_hz": [50, 8000], "tonal": 0.8, "air_max_db": 2,

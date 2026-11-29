@@ -4,8 +4,9 @@
 #
 # Three layers, so each is tested without the next:
 #   _core  the audio-thread engine (neutral C++17, no JSON, no host);
-#   _data  profiles and tips: data files, their parsers and the tips engine
-#          (offline code; the data is compiled in);
+#   _data  profiles: data files and their parser (offline code; the data is
+#          compiled in). The tips engine that reads the telemetry is in
+#          plugins/analyze (finisher_tips), where the interface may reach it;
 #   the SDK processor on top of both.
 add_library(sonora_native_finisher_core STATIC
   src/config.cpp
@@ -24,13 +25,10 @@ function(_finisher_embed out_var path)
 endfunction()
 _finisher_embed(FINISHER_PROFILES_MASTER_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_master.json)
 _finisher_embed(FINISHER_PROFILES_TRACK_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_track.json)
-_finisher_embed(FINISHER_TIPS_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/tips.json)
 configure_file(src/embedded_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp @ONLY)
 
 add_library(sonora_native_finisher_data STATIC
   src/profile.cpp
-  src/tips.cpp
-  src/tip_rules.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp)
 target_include_directories(sonora_native_finisher_data PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_json)
@@ -54,16 +52,19 @@ foreach(_t spectral open stereo dynamics determinism)
   add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
 endforeach()
 
-foreach(_t profiles tips)
-  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
-  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
-  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
-  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
-endforeach()
+add_executable(test_native_finisher_profiles tests/test_profiles.cpp)
+target_include_directories(test_native_finisher_profiles PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_profiles PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_profiles COMMAND test_native_finisher_profiles)
 target_compile_definitions(test_native_finisher_profiles PRIVATE
   FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-target_compile_definitions(test_native_finisher_tips PRIVATE
-  FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+
+# The master profiles against published spectral slopes, through audio
+# synthesised in the test; the track profiles' limits against fundamentals.
+add_executable(test_native_finisher_profile_validation tests/test_profile_validation.cpp)
+target_include_directories(test_native_finisher_profile_validation PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_profile_validation PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_profile_validation COMMAND test_native_finisher_profile_validation)
 
 # The processors as a host drives them: no allocation in process(), the
 # telemetry frame, the descriptor's ids, non-finite input. Both variants.

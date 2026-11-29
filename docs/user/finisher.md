@@ -1,5 +1,7 @@
 # Finisher and Finisher Track
 
+Em português: [finisher.pt.md](finisher.pt.md).
+
 ## What they are
 
 Sonora Finisher is the last insert of the Master. It listens to the mix in
@@ -10,21 +12,29 @@ is the same engine for one instrument, on its track, with a profile per
 instrument.
 
 Both are adaptive DSP built on Tonal Trim's blocks (ADR-0333), not a learned
-model. Every correction is decided from the input alone (feed-forward), so
-nothing hunts, and every one has a ceiling. What is beyond a ceiling is not
-corrected harder: it becomes a tip telling you what to fix in the mix.
+model. Every correction is decided from the input alone, so nothing hunts,
+and every one has a ceiling. What is beyond a ceiling is not corrected
+harder: it becomes a tip telling you what to fix in the mix.
 
-## Status
+## How to use it
 
-Both plug-ins are built, tested and installed with the native suite; the
-browser lists Finisher under Dynamics and Finisher Track under EQ (from
-their LV2 class). Each measured inside its CPU class (ADR-0011 section 3.5:
-Finisher 71 us Live and 101 us High per 128-sample block against class D's
-400 us; Finisher Track 53 us against class C's 150 us; figures and machine
-in each `quality.json`). They have no dedicated faceplate yet: the generic
-Insert panel and Tonal Trim's trim panel draw them. The tips engine is a
-library with tests; no screen shows the tips yet. No stage has been judged
-by ear: what is stated here was measured on synthetic signals.
+1. Put **Finisher** in the last insert slot of the Master, after the
+   limiter. Pick the **Profile** nearest the music (Balanced if unsure).
+2. Play the loudest section for ten seconds: the corrections settle over
+   about three.
+3. Compare with **A/B** (bypass) and turn **Level match** on, so the louder
+   side does not win.
+4. Read the meters: *Muffled / open* under zero means the top is short of
+   the profile; *Saturation* says how many bands sit at the Range, where the
+   mix wants more than the Finisher gives.
+5. Open **Finisher tips** (the pill in the bottom-right corner). Fix what
+   it lists in the mix, most pressing first, rather than raising Amount or
+   Range. **Show** takes you to the strip and plug-in a tip is about.
+6. For per-instrument advice, put **Finisher Track** on the tracks that
+   matter (bass, lead vocal, guitars, drums bus) with the instrument's
+   profile. The tips then name the track that causes a problem in the mix.
+7. Leave **Ceiling on**. The Finisher is not the limiter and does not make
+   a mix loud; the ceiling only catches what its own lifts add.
 
 ## What each stage does, and its ceiling
 
@@ -33,13 +43,24 @@ by ear: what is stated here was measured on synthetic signals.
 | Spectral balance | steers the 3 s average spectrum to the profile's target | Range, 6 dB at most per band |
 | Open | a shelf from 3 kHz (full at 8 kHz) when the highs sit under the mids | the profile's air, 4 dB at most |
 | Width (Finisher) | per band, moves the Side towards the profile's Side-over-Mid level | 3 dB per band; never a lift under 120 Hz |
-| Ambience (Finisher) | lifts the Side above 300 Hz, where the room and reverb of a mix sit | 2 dB; no reverb is added |
+| Ambience (Finisher) | lifts the Side above 300 Hz, where the room and reverb of a mix sit | 2 dB |
 | Balance (Finisher) | re-centres a mix that leans left or right | 3 dB, split between the channels |
 | Dynamics | holds peaks that stand over the programme's own 3 s level | the profile's, 6 dB at most |
-| Ceiling (Finisher) | look-ahead limiter after everything: nothing lifted leaves over it | the Ceiling control |
+| Ceiling (Finisher) | look-ahead, sample-peak safety net after everything | the Ceiling control |
 
 Spectral balance, Open and Width end in one linear-phase filter, so the
 phase is untouched and L and R never shift against each other.
+
+### Ambience adds no reverb
+
+Ambience raises what is already in the Side of your mix above 300 Hz: the
+rooms, the reverbs and the stereo returns you put there. It does not
+generate reverberation, and it never will on the last insert of a master: a
+reverb there puts every instrument of a finished mix in one new room, blurs
+the low end and cannot be undone downstream. If the mix is dry, add reverb
+on a send in the mix (Sonora Reverb), where each source gets its own amount;
+then use Ambience for the last touch. On a mono mix Ambience does nothing,
+because there is no Side to lift.
 
 ## Controls
 
@@ -68,45 +89,78 @@ Every amount at 0 (and the ceiling off) is the input, delayed by the latency.
 Profiles are data files compiled into the plug-ins
 (`plugins/native/finisher/data/profiles_master.json`, `profiles_track.json`):
 a spectral target relative to pink noise, a Side-over-Mid target, band
-limits, the air ceiling and the compressor's law.
+limits, the air ceiling and the compressor's law. Each names its source.
 
-- Finisher: Balanced, Warm, Bright, Acoustic, Electronic, Rock.
-- Finisher Track: Vocal, Electric guitar, Acoustic guitar, Bass, Drums,
-  Keys, Strings and pads.
+- **Finisher**: Balanced, Warm, Bright, Acoustic, Electronic, Rock. Their
+  spectral slopes are the ones published for pop, soul, disco, folk,
+  electronic and rock in Pestana, Ma, Reiss, Barbosa and Black, "Spectral
+  characteristics of popular commercial recordings 1950-2010" (AES 135th
+  Convention, 2013, Table 2), with that paper's overall contour: about
+  5 dB per octave from 100 Hz to 4 kHz, steeper above, a low cut around
+  60 Hz. A test rebuilds that contour as noise and checks the Finisher
+  leaves it alone. The low-end points and the width targets are ours.
+- **Finisher Track**: Vocal, Electric guitar, Acoustic guitar, Bass, Drums,
+  Keys, Strings and pads. These curves are our own starting shapes, not
+  taken from published data; only their band limits are checked (they hold
+  each instrument's fundamentals).
 
-The curves are starting values of ours, not fitted to any product or
-recording and not yet checked against a set of reference mixes. The target
-file slot takes the same JSON as Tonal Trim's (`{"bands_hz": [...], "db":
-[...]}`), which the Master Assistant and a reference analysis write.
+The target file slot takes the same JSON as Tonal Trim's (`{"bands_hz":
+[...], "db": [...]}`), which the Master Assistant and a reference analysis
+write: use it when you want your own reference instead of a profile.
+
+## Tips: what they mean
+
+The tips are read from the meters and curves each Finisher publishes, twice
+a second, and never change the mix by themselves. Each has who, where, and
+when it applies, about how many dB.
+
+| Tip | Means | Do |
+|---|---|---|
+| *X dominates 60-150 Hz: reduce about N dB* | the mix has too much there and track X shows the same excess against its own profile | cut X there, or lower it |
+| *The low end is too heavy* (no track named) | too much there, and no track with a Finisher Track explains it | look at bass and kick; put Finisher Track on them to be told which |
+| *X builds up at 180-450 Hz*, *X is harsh at 2-5 kHz* | an excess in the mud or harshness range | cut X there |
+| *X is muffled above 4 kHz: open about N dB* | X is short of top end against its profile | brighten X; the Finisher is adding air meanwhile |
+| *X is thin / lacks presence* | a range is short | add it on X |
+| *The mix is narrow / very wide* | the Side sits far under, or close to, the Mid | pan, widen or raise stereo returns; or check mono and bring the centre forward |
+| *The mix leans left / right by N dB* | one channel is louder over 3 s | move a panned part or level the sides |
+| *Peaks stand far over the programme* | the compressor is holding 3 dB or more | compress the peaky tracks, not the master |
+| *The Finisher is at its limit in N % of the bands* | the mix is far from the profile | fix the mix, or pick the profile that fits |
+| *X is very uneven*, *X is far from its profile* | a track's own compressor or correction is working hard | compress or ride X; check its profile |
+
+A tip stays three seconds after its cause goes, so the list does not
+flicker. With no Finisher on the Master, only the tracks' own tips show.
+The language follows the system's (Portuguese or English).
 
 ## Latency
 
 Exact and reported to the engine, so delay compensation is sample-accurate.
-At 48 kHz: Finisher Track 256 samples; Finisher 256 plus the ceiling's
-look-ahead in Live and 1024 more in High. Quality changes the latency, so it
-applies at the next prepare, never while playing.
+At 48 kHz: Finisher Track 256 samples; Finisher 328 in Live and 1352 in
+High. Quality changes the latency, so it applies at the next prepare, never
+while playing.
 
 ## Meters and curves
 
-Two curves of 24 points (what is applied; measured minus target) and eight
-meters: input, output, gain reduction, L/R balance, width (Side over Mid),
-muffled/open, saturation (share of bands at the Range ceiling) and trim RMS.
-
-## Tips
-
-The tips engine (`sonora/finisher/tips.h`) reads the master's telemetry and,
-when the tracks carry a Finisher Track, theirs. It returns a short ordered
-list, in English or Portuguese, each naming who, where and by about how
-much, for example "Baixo 1 domina 60-150 Hz: reduza cerca de 2 dB ali" or
-"Guitarra está abafado acima de 4 kHz: abra cerca de 2 dB". A master problem
-is pinned on a track only when that track shows the same problem against
-its own profile; otherwise the tip is about the mix. The rules are data
-(`plugins/native/finisher/data/tips.json`).
+Four curves of 24 points (applied to the Mid; measured minus target; applied
+to the Side; the target) and eight meters: gain reduction, input, output,
+L/R balance, width (Side over Mid), muffled/open, saturation (share of bands
+at the Range ceiling) and trim RMS. The generic panel and Tonal Trim's trim
+panel draw them; a dedicated faceplate is not made yet.
 
 ## Limits
 
-- It does not make a mix loud: use the limiter before it, and leave the
-  Finisher's Ceiling as the safety net for what it lifts.
-- Ambience does not add reverb.
+- **Not judged by ear.** Everything stated here was measured on synthetic
+  signals. That a mix steered to a profile *sounds* right, that the default
+  Amount and Open are tasteful, that the compressor is transparent on real
+  programme: only listening can say, and nobody has listened yet.
+- The master targets are averages of commercial recordings from 1950 to
+  2010. The paper itself says recent decades are brighter; a modern master
+  may read a little bright against Balanced. Pick Bright or Electronic, or
+  load your own reference as the target file.
+- The instrument profiles are starting shapes, not measurements.
+- It does not make a mix loud. Use the limiter before it.
+- The ceiling is sample-peak, not true-peak: inter-sample overs of a few
+  tenths of a dB can pass. True peak is the limiter's job.
+- Ambience does not add reverb (above).
 - Finisher Track analyses the sum of its two channels: content that is only
   out of phase between L and R is not seen.
+- Tips name a track only when that track carries a Finisher Track.

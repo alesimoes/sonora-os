@@ -29,6 +29,9 @@ struct Profile {
     std::string id;  // stable: sessions and tips name it
     std::string name_en;
     std::string name_pt;
+    // Where the spectral target comes from: a published figure (named, with
+    // the number used) or "ours". Shown by an editor, checked by the tests.
+    std::string source;
     Variant scope = Variant::Master;
     ProfileRt rt;
 };

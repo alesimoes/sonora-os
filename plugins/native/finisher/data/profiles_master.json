@@ -5,9 +5,10 @@
     {
       "id": "balanced",
       "name": {"en": "Balanced", "pt": "Equilibrado"},
-      "spectrum": {"hz": [30, 50, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-4, 0, 1, 0, 0, -0.5, -1.5, -3, -6]},
+      "source": "Pestana et al., AES 135 (2013) paper 8960, Table 2: Pop, spectral slope -0.9433 (-2.67 dB/oct re pink, 100 Hz-10 kHz); low end and side: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-14, -5, -1, 0.0, -3.2, -8.0, -10.4, -12.8, -18.0, -23.2]},
       "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -20, -14, -12, -10, -9]},
-      "band_hz": [30, 16000],
+      "band_hz": [40, 16000],
       "tonal": 0.8,
       "air_max_db": 3,
       "dynamics": {"threshold_db": 6, "ratio": 1.5, "attack_ms": 30, "release_ms": 250, "max_gr_db": 3}
@@ -15,9 +16,10 @@
     {
       "id": "warm",
       "name": {"en": "Warm", "pt": "Quente"},
-      "spectrum": {"hz": [30, 50, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-3, 1, 2, 1, 0, -1, -2.5, -4.5, -8]},
+      "source": "Pestana et al., AES 135 (2013) paper 8960, Table 2: Soul, spectral slope -1.0303 (-3.19 dB/oct re pink, 100 Hz-10 kHz); low end and side: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-12, -4, -1, 0.0, -3.9, -9.7, -12.7, -15.6, -21.3, -27.1]},
       "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -22, -15, -13, -12, -11]},
-      "band_hz": [30, 16000],
+      "band_hz": [40, 16000],
       "tonal": 0.85,
       "air_max_db": 2,
       "dynamics": {"threshold_db": 6, "ratio": 1.4, "attack_ms": 40, "release_ms": 300, "max_gr_db": 3}
@@ -25,9 +27,10 @@
     {
       "id": "bright",
       "name": {"en": "Bright", "pt": "Brilhante"},
-      "spectrum": {"hz": [30, 50, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-5, -0.5, 0.5, 0, 0, 0, -0.5, -1.5, -4]},
+      "source": "Pestana et al., AES 135 (2013) paper 8960, Table 2: Disco, spectral slope -0.8042 (-1.83 dB/oct re pink, 100 Hz-10 kHz); low end and side: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-14, -5, -1, 0.0, -2.1, -5.2, -6.8, -8.4, -12.7, -17.1]},
       "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -20, -13, -11, -9, -8]},
-      "band_hz": [30, 16000],
+      "band_hz": [40, 16000],
       "tonal": 0.8,
       "air_max_db": 4,
       "dynamics": {"threshold_db": 6, "ratio": 1.5, "attack_ms": 30, "release_ms": 200, "max_gr_db": 3}
@@ -35,9 +38,10 @@
     {
       "id": "acoustic",
       "name": {"en": "Acoustic", "pt": "Acústico"},
-      "spectrum": {"hz": [30, 50, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-8, -3, 0, 0.5, 0, -0.5, -2, -4, -7]},
+      "source": "Pestana et al., AES 135 (2013) paper 8960, Table 2: Folk, spectral slope -1.1824 (-4.11 dB/oct re pink, 100 Hz-10 kHz); low end and side: ours",
+      "spectrum": {"hz": [50, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-12, -7, -2, 0.0, -5.1, -12.8, -16.6, -20.5, -27.1, -33.8]},
       "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -22, -13, -11, -10, -9]},
-      "band_hz": [40, 16000],
+      "band_hz": [50, 16000],
       "tonal": 0.9,
       "air_max_db": 2.5,
       "dynamics": {"threshold_db": 8, "ratio": 1.3, "attack_ms": 40, "release_ms": 350, "max_gr_db": 2}
@@ -45,7 +49,8 @@
     {
       "id": "electronic",
       "name": {"en": "Electronic", "pt": "Eletrônico"},
-      "spectrum": {"hz": [30, 50, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [0, 2.5, 2, 0, 0, -0.5, -1, -2, -4.5]},
+      "source": "Pestana et al., AES 135 (2013) paper 8960, Table 2: Elect., spectral slope -0.7461 (-1.48 dB/oct re pink, 100 Hz-10 kHz); low end and side: ours",
+      "spectrum": {"hz": [30, 40, 60, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-6, -2, 0.5, 0.0, -1.6, -4.1, -5.3, -6.5, -10.5, -14.5]},
       "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-36, -24, -13, -10, -8, -7]},
       "band_hz": [30, 16000],
       "tonal": 0.75,
@@ -55,9 +60,10 @@
     {
       "id": "rock",
       "name": {"en": "Rock", "pt": "Rock"},
-      "spectrum": {"hz": [30, 50, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-5, -0.5, 1, 0.5, 0.5, 0.5, -1, -3, -6.5]},
+      "source": "Pestana et al., AES 135 (2013) paper 8960, Table 2: Rock, spectral slope -0.9793 (-2.89 dB/oct re pink, 100 Hz-10 kHz); low end and side: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-14, -5, -1, 0.0, -3.5, -8.7, -11.3, -14.0, -19.4, -24.8]},
       "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -20, -12, -10, -9, -9]},
-      "band_hz": [30, 16000],
+      "band_hz": [40, 16000],
       "tonal": 0.8,
       "air_max_db": 3,
       "dynamics": {"threshold_db": 5, "ratio": 1.6, "attack_ms": 30, "release_ms": 220, "max_gr_db": 4}

@@ -119,6 +119,8 @@ protected:
         ui::make_frame(core_, smoother(kRange).current(), frame_);
         t.curve(ui::kCurveApplied, frame_.applied.data(), ui::kPoints);
         t.curve(ui::kCurveExcess, frame_.excess.data(), ui::kPoints);
+        t.curve(ui::kCurveSide, frame_.side.data(), ui::kPoints);
+        t.curve(ui::kCurveTarget, frame_.target.data(), ui::kPoints);
         t.meter(ui::kMeterGr, ui::finite_or_zero(core_.dynamics().take_peak_reduction_db() + guard_gr_db_));
         t.meter(ui::kMeterBalance, frame_.balance_db);
         t.meter(ui::kMeterWidth, frame_.width_db);

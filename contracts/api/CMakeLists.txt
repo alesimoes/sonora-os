@@ -161,6 +161,11 @@ add_executable(test_api_plugin_graphs tests/test_plugin_graphs_wire.cpp)
 target_link_libraries(test_api_plugin_graphs PRIVATE sonora_api)
 add_test(NAME api_plugin_graphs COMMAND test_api_plugin_graphs)
 
+# Four published curves per plug-in (ADR-0352, protocol 117).
+add_executable(test_api_plugin_curves tests/test_plugin_curves_wire.cpp)
+target_link_libraries(test_api_plugin_curves PRIVATE sonora_api)
+add_test(NAME api_plugin_curves COMMAND test_api_plugin_curves)
+
 # Direct hardware outputs (ADR-0273, protocol 96): Hello's output names, the
 # device report's, the fake's at 10, 12 and 20 outputs, RouteToHardware.
 add_executable(test_api_direct_hw_wire tests/test_direct_hw_wire.cpp)

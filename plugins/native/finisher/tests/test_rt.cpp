@@ -5,7 +5,7 @@
 //      call, with parameter events, a profile change, a target-file load
 //      from another "thread" and the telemetry publish all in play, for
 //      both variants, mono and stereo;
-//   2. the telemetry frame is complete and consistent: two 24-point curves,
+//   2. the telemetry frame is complete and consistent: four 24-point curves,
 //      eight meters, the applied curve inside the plugin's ceiling, the
 //      muffled source read as muffled, the leaning one as leaning;
 //   3. the ceiling holds: with the guard on no output sample passes it,
@@ -65,14 +65,17 @@ Chans programme(double seconds, std::uint32_t channels) {
     const auto n = static_cast<std::size_t>(seconds * kFs);
     Chans x(channels, std::vector<float>(n));
     std::uint32_t s = 12345;
-    double lp[2] = {0.0, 0.0};
+    double lp[2] = {0.0, 0.0}, lp2[2] = {0.0, 0.0};
     for (std::size_t i = 0; i < n; ++i) {
         const double burst = (i / 9600) % 4 == 0 ? 3.0 : 1.0;
         for (std::uint32_t c = 0; c < channels; ++c) {
             s = s * 1664525u + 1013904223u;
             const double w = (s >> 8) * (1.0 / 8388608.0) - 1.0;
-            lp[c] += 0.05 * (w - lp[c]);  // a one-pole low-pass near 390 Hz
-            x[c][i] = static_cast<float>(0.5 * burst * lp[c] * (c == 1 ? 0.6 : 1.0));
+            // Two one-poles near 390 Hz (-12 dB/octave above): duller than
+            // any profile's target, so it reads as muffled.
+            lp[c] += 0.05 * (w - lp[c]);
+            lp2[c] += 0.05 * (lp[c] - lp2[c]);
+            x[c][i] = static_cast<float>(1.0 * burst * lp2[c] * (c == 1 ? 0.6 : 1.0));
         }
     }
     return x;
@@ -155,7 +158,14 @@ int test_telemetry() {
     const Driven d = drive(*p, x, [](std::size_t, std::vector<ParamEvent>&) {});
     CHECK(d.read && d.allocations == 0);
     const auto& s = d.snap;
-    CHECK(s.curve_points[ui::kCurveApplied] == ui::kPoints && s.curve_points[ui::kCurveExcess] == ui::kPoints);
+    for (std::uint32_t c = 0; c < ui::kCurveCount; ++c) CHECK(s.curve_points[c] == ui::kPoints);
+    // The Side curve is the Mid one plus an offset inside its ceiling; the
+    // target is a bounded shape.
+    for (std::uint32_t b = 0; b < ui::kPoints; ++b) {
+        const float d = s.curves[ui::kCurveSide][b] - s.curves[ui::kCurveApplied][b];
+        CHECK(std::isfinite(d) && std::fabs(d) <= static_cast<float>(fin::kMaxSideDb) + 0.05f);
+        CHECK(std::fabs(s.curves[ui::kCurveTarget][b]) <= ui::kTargetLimitDb);
+    }
     for (std::uint32_t m = 0; m < ui::kMeterCount; ++m) CHECK((s.meter_mask >> m) & 1u);
     double sum2 = 0.0, peak = 0.0;
     for (std::uint32_t b = 0; b < ui::kPoints; ++b) {
@@ -282,9 +292,12 @@ int test_descriptor(fin::Variant variant) {
     const auto& m = d.find("meters")->items();
     CHECK(m.size() == ui::kMeterCount);
     CHECK(m.size() <= sonora::plugin::kMaxTelemetryMeters);
-    const char* ids[] = {"in", "out", "gr", "balance", "width", "open", "sat", "trim_rms"};
+    const char* ids[] = {"gr", "in", "out", "balance", "width", "open", "sat", "trim_rms"};
     for (std::uint32_t i = 0; i < ui::kMeterCount; ++i) CHECK(m[i].find("id")->text() == ids[i]);
-    CHECK(d.find("curves")->items().size() == ui::kCurveCount);
+    const auto& curves = d.find("curves")->items();
+    CHECK(curves.size() == ui::kCurveCount && curves.size() <= sonora::plugin::kMaxTelemetryCurves);
+    const char* curve_ids[] = {"applied", "excess", "side", "target"};
+    for (std::uint32_t i = 0; i < ui::kCurveCount; ++i) CHECK(curves[i].find("id")->text() == curve_ids[i]);
     for (std::uint32_t i = 0; i < p->ui_hints()->param_count; ++i) CHECK(has_id(params, p->ui_hints()->params[i].id));
     // Every parameter but bypass has a place in the editor.
     for (std::uint32_t i = 1; i < p->descriptor().param_count; ++i) {

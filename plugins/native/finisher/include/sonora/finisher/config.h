@@ -118,7 +118,8 @@ struct Plan {
     tonaltrim::Geometry geo;
     std::uint32_t period = 1;
     std::uint32_t channels = 2;
-    std::uint32_t slots = 1;     // FIR curves: 2 = Mid and Side
+    // Not "slots": that is a keyword to Qt, whose code includes this header.
+    std::uint32_t curves = 1;    // FIR curves: 2 = Mid and Side
     std::uint32_t analyses = 1;  // analysis FFTs per cycle
     bool mid_side = false;
 };

@@ -223,7 +223,7 @@ void FinisherCore::run_hop() noexcept SONORA_RT {
     if (two && phase == s.analyse1) analyse(1);
     if (phase == (two ? s.analyse1 : s.analyse0)) decide();
     if (phase == s.design0) fir_.set_gains(0, mid_);
-    if (plan_.slots == 2 && phase == s.design1) fir_.set_gains(1, side_);
+    if (plan_.curves == 2 && phase == s.design1) fir_.set_gains(1, side_);
     apply_filters();
     finish_hop();
     ++hops_;

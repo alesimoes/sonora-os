@@ -29,6 +29,7 @@ Rectangle {
     // Master Assistant ADR-0318); null where one is not wired.
     property var toneMatch: null; property var mixBalance: null; property var masterAssistant: null
     property var vocalGlue: null  // Vocal Glue controller (ADR-0312/0313), null where not wired
+    property var finisherTips: null  // FinisherTipsController, null where not wired
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
     // item is hidden when the engine does not advertise pitch edit.
     property var pitchPanel: null
@@ -1742,6 +1743,12 @@ Rectangle {
         toneMatch: root.toneMatch; mixBalance: root.mixBalance; masterAssistant: root.masterAssistant
         vocalGlue: root.vocalGlue
         onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
+    }
+    // The Finisher's tips: a pill in the corner, a list when open (FinisherTipsPanel.qml).
+    FinisherTipsPanel {
+        objectName: "finisherTipsPanel"; tips: root.finisherTips; z: 11
+        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.space * 2 }
+        onShowStrip: (strip, slot, isTrack) => { if (isTrack && root.session) root.session.selectTrack(strip); if (root.inserts) root.inserts.openPanel(strip, slot) }
     }
 
     // --- Rename Playlist -----------------------------------------------------------

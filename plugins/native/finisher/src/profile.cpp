@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-#include "json_reader.h"
+#include "sonora/finisher/json_reader.h"
 #include "sonora/tonaltrim/bands.h"
 
 namespace sonora::finisher {
@@ -65,10 +65,12 @@ bool read_dynamics(Reader& r, const Value& parent, DynamicsSpec& d) {
 
 bool read_profile(Reader& r, const Value& v, Variant scope, Profile& p) {
     if (!v.is_object()) return r.fail("a profile is not an object");
-    if (!r.only(v, {"id", "name", "spectrum", "side", "band_hz", "tonal", "air_max_db", "dynamics"}, "profile"))
+    if (!r.only(v, {"id", "name", "source", "spectrum", "side", "band_hz", "tonal", "air_max_db", "dynamics"},
+                "profile"))
         return false;
     p.scope = scope;
     if (!r.text(v, "id", p.id) || p.id.empty()) return r.fail("a profile has no id");
+    if (!r.text(v, "source", p.source) || p.source.empty()) return r.fail("profile \"" + p.id + "\" names no source");
     const Value* name = r.object(v, "name");
     if (name == nullptr || !r.only(*name, {"en", "pt"}, "name") || !r.text(*name, "en", p.name_en) ||
         !r.text(*name, "pt", p.name_pt))

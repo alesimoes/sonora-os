@@ -68,7 +68,7 @@ bool make_plan(double rate, std::uint32_t channels, Quality quality, Variant var
         return false;
     out.channels = channels;
     out.mid_side = !track && channels == 2;
-    out.slots = out.mid_side ? 2 : 1;
+    out.curves = out.mid_side ? 2 : 1;
     // Track analyses the sum of its channels: one FFT, whatever the layout.
     out.analyses = out.mid_side ? 2 : 1;
     // Live decides every 5.3 ms; High and Track every 10.7 ms. The tonal

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Reads data/tips.json into TipRules. Strict (json_reader.h): a rule with a
+// Reads data/finisher_tips.json into TipRules. Strict (sonora/finisher/json_reader.h): a rule with a
 // missing or mistyped field is an error naming it.
 #include <cmath>
 
-#include "json_reader.h"
-#include "sonora/finisher/tips.h"
+#include "sonora/finisher/json_reader.h"
+#include "sonora/analyze/finisher_tips.h"
 
-namespace sonora::finisher {
+namespace sonora::analyze::finisher_tips {
 
 namespace {
 
-using detail::Reader;
+using finisher::detail::Reader;
 using json::Value;
 
 bool read_metric(Reader& r, const std::string& s, Metric& m) {
@@ -133,4 +133,4 @@ const TipRules& factory_tip_rules() {
     return rules;
 }
 
-}  // namespace sonora::finisher
+}  // namespace sonora::analyze::finisher_tips

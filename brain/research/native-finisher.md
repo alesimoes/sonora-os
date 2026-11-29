@@ -56,16 +56,27 @@ propose settings; none runs in the audio loop.
    Track analyses the channels' sum and filters both with one curve.
 9. **Profiles and tips are data** (ADR-0172's idea): JSON compiled in as
    byte arrays, strict parsers, tests that hold the files, the choice
-   tables and the embedded copies together.
+   tables and the embedded copies together. The tips engine is in
+   `plugins/analyze` (`sonora/analyze/finisher_tips.h`): the interface
+   calls it, and ui/qt may reach plugins/analyze, not plugins/native.
 10. **Tips name a track only on evidence.** A master band problem is pinned
     on a track when that track's own Finisher shows the same-sign excess
     against its own profile; otherwise the tip is about the mix.
 
 ## Supposed, not measured
 
-- The profile curves are our own starting values from the general shape of
-  long-term spectra in the literature. They are not validated against a
-  corpus of reference mixes, nor by listening.
+- The master profiles' spectral slopes are the published ones of Pestana,
+  Ma, Reiss, Barbosa and Black, "Spectral characteristics of popular
+  commercial recordings 1950-2010", AES 135th Convention, 2013, paper 8960
+  (Table 2: pop, soul, disco, folk, electronic, rock; and the conclusion's
+  contour). Only those numbers are used, cited; the paper is copyright AES
+  and none of its text, figures or data is in the tree.
+  `plugins/native/finisher/tools/gen_master_profiles.py` turns them into
+  the data file's points; `native_finisher_profile_validation` checks the
+  slopes and runs noise built with that contour through the core. The
+  low-end points, the Side targets and every track profile are ours and
+  unvalidated. Averages of 1950-2010 are darker than a current master; not
+  validated by listening.
 - No listening test of any stage. Everything asserted is a measurement on
   synthetic signals.
 - CPU class: measured with the harness (`--cpu`, 60 s, code-path figure) on
@@ -81,11 +92,11 @@ propose settings; none runs in the audio loop.
 
 ## Open follow-ups
 
-- An editor screen for the tips, and the wiring that collects each
-  instance's telemetry into `Snapshot`s (`finisher_snapshot.h`).
 - A dedicated faceplate (profile selector with the target drawn, Side
-  curve, balance and width meters). The telemetry block holds 2 curves and
-  8 meters; the Side curve and the target need a contract amendment.
+  curve, balance and width meters). The curves are published since
+  ADR-0352 (four per plug-in); the faceplate waits for the Face* components.
+- The tips panel shows by itself in a corner; a menu entry or a place in
+  the Mix window is the interface owner's to choose.
 - Profile suggestion in an editor (`suggest_profile` exists and is tested).
 - Validate the profile curves against our own or licensed reference mixes
   (ADR-0011 4.6 provenance), then revisit the defaults.

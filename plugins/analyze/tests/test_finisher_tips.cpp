@@ -12,17 +12,24 @@
 //   6. tips are ordered by severity, capped, and not said twice;
 //   7. a mono instance gets no stereo tips; a broken rule file is refused;
 //   8. a snapshot is made from published telemetry.
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
 #include <string>
 
-#include "check.h"
-#include "sonora/finisher/tips.h"
-#include "sonora/native/finisher_snapshot.h"
+#include "sonora/analyze/finisher_tips.h"
 #include "sonora/tonaltrim/bands.h"
 
-using namespace sonora::finisher;
+using namespace sonora::analyze::finisher_tips;
+
+#define CHECK(cond)                                                               \
+    do {                                                                          \
+        if (!(cond)) {                                                            \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            return 1;                                                             \
+        }                                                                         \
+    } while (0)
 
 namespace {
 
@@ -62,7 +69,7 @@ void print(const char* what, const std::vector<Tip>& tips) {
 }
 
 int test_rules_data() {
-    std::ifstream f(std::string(FINISHER_DATA_DIR) + "/tips.json", std::ios::binary);
+    std::ifstream f(std::string(FINISHER_TIPS_JSON), std::ios::binary);
     std::ostringstream disk;
     disk << f.rdbuf();
     CHECK(!disk.str().empty() && disk.str() == std::string(embedded_tip_rules_json()));
@@ -245,24 +252,38 @@ int test_refusals() {
 }
 
 int test_snapshot_from_telemetry() {
-    namespace ui = sonora::native::finisher_ui;
-    float meters[ui::kMeterCount] = {};
-    meters[ui::kMeterGr] = 1.5f;
-    meters[ui::kMeterBalance] = -0.75f;
-    meters[ui::kMeterWidth] = -9.0f;
-    meters[ui::kMeterOpen] = -4.0f;
-    meters[ui::kMeterSat] = 12.5f;
-    float applied[ui::kPoints], excess[ui::kPoints];
-    for (std::uint32_t b = 0; b < ui::kPoints; ++b) {
+    float applied[kBands], excess[kBands];
+    for (std::uint32_t b = 0; b < kBands; ++b) {
         applied[b] = 0.25f * static_cast<float>(b);
         excess[b] = -0.5f * static_cast<float>(b);
     }
-    const Snapshot s = ui::make_snapshot(meters, applied, excess, false, true, "Bateria", "drums");
+    SnapshotInput in;
+    in.name = "Bateria";
+    in.master = false;
+    in.profile_index = 4;  // Drums, by the track data file's order
+    in.applied = applied;
+    in.excess = excess;
+    in.balance_db = -0.75;
+    in.width_db = -9.0;
+    in.open_db = -4.0;
+    in.reduction_db = 1.5;
+    in.sat_percent = 12.5;
+    Snapshot s;
+    CHECK(make_snapshot(in, s));
     CHECK(s.name == "Bateria" && s.profile == "drums" && !s.master && s.stereo);
     CHECK(s.reduction_db == 1.5 && s.balance_db == -0.75 && s.width_db == -9.0 && s.open_db == -4.0 &&
           s.sat_percent == 12.5);
     CHECK(s.applied_db[4] == 1.0 && s.excess_db[4] == -2.0);
     CHECK(band_mean(s.excess_db, 1.0, 30000.0) == -0.5 * 11.5);
+    // The master has no name; an unknown profile index is an empty id; a
+    // missing curve is refused; a NaN meter reads 0.
+    in.master = true;
+    in.profile_index = 0;
+    in.open_db = std::nan("");
+    CHECK(make_snapshot(in, s) && s.name.empty() && s.profile == "balanced" && s.open_db == 0.0);
+    CHECK(profile_id(true, 99).empty() && profile_id(false, 3) == "bass");
+    in.excess = nullptr;
+    CHECK(!make_snapshot(in, s));
     return 0;
 }
 

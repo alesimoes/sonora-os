@@ -7,10 +7,14 @@
 // (ADR-0011 section 4.1: suggestions are shown, the operator acts).
 //
 // Input: snapshots, one for the master and one per track that carries a
-// Finisher Track, each made from that instance's published telemetry (the
-// two 24-band curves and the meters; finisher_telemetry.h). Rules: DATA
-// (data/tips.json, compiled in; ADR-0172's idea), with the texts in English
-// and Portuguese. Output: tips ordered by severity, each naming who, where
+// Finisher Track, each made from that instance's published telemetry
+// (make_snapshot() below takes the curves and meters by name, as an editor
+// reads them from the catalog). Rules: DATA (data/finisher_tips.json,
+// compiled in; ADR-0172's idea), with the texts in English and Portuguese.
+//
+// It lives in plugins/analyze, not beside the processor, because the
+// interface calls it and ui/qt may reach plugins/analyze but not
+// plugins/native (ADR-0007's graph, tools/module-deps.allow). Output: tips ordered by severity, each naming who, where
 // and by about how much.
 //
 // Offline code: it allocates and builds strings, so it runs on the message
@@ -24,7 +28,10 @@
 
 #include "sonora/finisher/config.h"
 
-namespace sonora::finisher {
+namespace sonora::analyze::finisher_tips {
+
+using finisher::BandArray;
+using finisher::kBands;
 
 // One Finisher instance, as its editor sees it.
 struct Snapshot {
@@ -102,9 +109,27 @@ std::string_view embedded_tip_rules_json();
 // 0 when none is.
 double band_mean(const BandArray& curve, double lo_hz, double hi_hz);
 
+// What an editor read from one instance's telemetry, by the ids the
+// processor declares (curves "applied" and "excess", meters "balance",
+// "width", "open", "gr", "sat"). profile_index: the `profile` choice.
+struct SnapshotInput {
+    std::string name;  // the strip's name; ignored for the master
+    bool master = true;
+    bool stereo = true;
+    int profile_index = 0;
+    const float* applied = nullptr;  // kBands values
+    const float* excess = nullptr;   // kBands values
+    double balance_db = 0.0, width_db = 0.0, open_db = 0.0, reduction_db = 0.0, sat_percent = 0.0;
+};
+// The id of profile `index` of the master or track set ("balanced",
+// "bass"); empty when the set has no such profile.
+std::string profile_id(bool master, int index);
+// False when a curve is missing; a non-finite value becomes 0.
+bool make_snapshot(const SnapshotInput& in, Snapshot& out);
+
 std::vector<Tip> make_tips(const Snapshot& master, const std::vector<Snapshot>& tracks, const TipRules& rules,
                            Lang lang);
 // Track-only: the tips of one instrument, when there is no master instance.
 std::vector<Tip> make_track_tips(const std::vector<Snapshot>& tracks, const TipRules& rules, Lang lang);
 
-}  // namespace sonora::finisher
+}  // namespace sonora::analyze::finisher_tips

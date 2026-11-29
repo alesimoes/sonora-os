@@ -1,0 +1,168 @@
+# Finisher e Finisher Track
+
+In English: [finisher.md](finisher.md).
+
+## O que são
+
+O Sonora Finisher é o último insert da Master. Ele ouve a mix em 24 bandas e
+a mantém em um alvo: o equilíbrio tonal, os agudos quando a mix está
+abafada, a largura do lateral (Side) contra o Mid por banda, o balanço L/R e
+os picos que ficam acima do programa. O Sonora Finisher Track é o mesmo
+motor para um instrumento, na pista dele, com um perfil por instrumento.
+
+Os dois são DSP adaptativo construído sobre os blocos do Tonal Trim
+(ADR-0333), não um modelo aprendido. Toda correção é decidida só a partir da
+entrada, então nada oscila, e toda correção tem um teto. O que passa do teto
+não é corrigido com mais força: vira uma dica dizendo o que arrumar na mix.
+
+## Como usar
+
+1. Coloque o **Finisher** no último slot de insert da Master, depois do
+   limiter. Escolha o **Profile** mais próximo da música (Balanced na
+   dúvida).
+2. Toque o trecho mais forte por dez segundos: as correções assentam em
+   cerca de três.
+3. Compare com **A/B** (bypass) e ligue **Level match**, para o lado mais
+   alto não ganhar a comparação.
+4. Leia os medidores: *Muffled / open* abaixo de zero quer dizer que falta
+   agudo em relação ao perfil; *Saturation* diz quantas bandas estão no
+   Range, onde a mix pede mais do que o Finisher dá.
+5. Abra as **Dicas do Finisher** (a pílula no canto inferior direito).
+   Corrija na mix o que ela lista, o mais urgente primeiro, em vez de subir
+   Amount ou Range. **Mostrar** leva à pista e ao plug-in de que a dica fala.
+6. Para dicas por instrumento, coloque o **Finisher Track** nas pistas que
+   importam (baixo, voz principal, guitarras, bus da bateria) com o perfil
+   do instrumento. As dicas passam a dizer qual pista causa o problema.
+7. Deixe **Ceiling on** ligado. O Finisher não é o limiter e não deixa a mix
+   alta; o teto só segura o que as próprias correções somam.
+
+## O que cada estágio faz, e o seu teto
+
+| Estágio | Faz | Teto |
+|---|---|---|
+| Equilíbrio espectral | leva o espectro médio de 3 s ao alvo do perfil | Range, no máximo 6 dB por banda |
+| Open | um shelf a partir de 3 kHz (cheio em 8 kHz) quando os agudos ficam abaixo dos médios | o ar do perfil, no máximo 4 dB |
+| Width (Finisher) | por banda, leva o Side ao nível Side/Mid do perfil | 3 dB por banda; nunca sobe abaixo de 120 Hz |
+| Ambience (Finisher) | sobe o Side acima de 300 Hz, onde ficam a sala e o reverb da mix | 2 dB |
+| Balance (Finisher) | recentra uma mix que pende para um lado | 3 dB, divididos entre os canais |
+| Dynamics | segura picos acima do nível de 3 s do próprio programa | o do perfil, no máximo 6 dB |
+| Ceiling (Finisher) | rede de segurança com look-ahead, pico de amostra, depois de tudo | o controle Ceiling |
+
+Equilíbrio espectral, Open e Width terminam em um único filtro de fase
+linear: a fase não muda e L e R nunca se deslocam um contra o outro.
+
+### Ambience não adiciona reverb
+
+Ambience sobe o que já existe no lateral da sua mix acima de 300 Hz: as
+salas, os reverbs e os retornos estéreo que você pôs lá. Ele não gera
+reverberação, e não vai gerar no último insert de uma master: um reverb ali
+coloca todos os instrumentos de uma mix pronta em uma sala nova, embola o
+grave e não pode ser desfeito depois. Se a mix está seca, adicione reverb em
+um send na mix (Sonora Reverb), onde cada fonte recebe a sua dose; depois
+use Ambience para o toque final. Em uma mix mono Ambience não faz nada,
+porque não há lateral para subir.
+
+## Controles
+
+| Controle | Faixa | Padrão | Faz |
+|---|---|---|---|
+| Amount | 0 a 100 % | 60 | escala a correção espectral |
+| Range | 0,5 a 6 dB | 4 | o teto da correção espectral de qualquer banda |
+| Speed | 0,5 a 4x | 1 | divide as constantes de tempo |
+| Low limit, High limit | 30 Hz a 16 kHz | 30 / 16000 | bandas fora ficam intocadas (o perfil também tem limites) |
+| Open | 0 a 100 % | 50 | quanto ar uma fonte abafada recebe |
+| Dynamics | 0 a 100 % | 30 | escala a razão de compressão do perfil |
+| Level match | off, on | off | no A/B, iguala o nível processado ao original |
+| Target | Profile, File | Profile | File: o alvo espectral é o arquivo de alvo carregado |
+| Profile | veja abaixo | primeiro | o que "equilibrado" significa para este programa ou instrumento |
+| Width | 0 a 100 % | 50 | só no Finisher |
+| Ambience | 0 a 100 % | 0 | só no Finisher |
+| Balance | 0 a 100 % | 100 | só no Finisher |
+| Ceiling on, Ceiling | on/off, -6 a 0 dB | on, -0,3 | só no Finisher |
+| Quality | Live, High | Live | só no Finisher; vale quando o motor prepara o insert de novo |
+| A/B (bypass) | | | processado contra original, com latência compensada |
+
+Todas as quantidades em 0 (e o teto desligado) dão a entrada, atrasada pela
+latência.
+
+## Perfis
+
+Os perfis são arquivos de dados compilados nos plug-ins
+(`plugins/native/finisher/data/profiles_master.json`, `profiles_track.json`):
+um alvo espectral relativo ao ruído rosa, um alvo Side/Mid, limites de
+banda, o teto de ar e a lei do compressor. Cada um diz a sua fonte.
+
+- **Finisher**: Balanced, Warm, Bright, Acoustic, Electronic, Rock. As
+  inclinações espectrais são as publicadas para pop, soul, disco, folk,
+  eletrônica e rock em Pestana, Ma, Reiss, Barbosa e Black, "Spectral
+  characteristics of popular commercial recordings 1950-2010" (AES 135th
+  Convention, 2013, Tabela 2), com o contorno geral do artigo: cerca de
+  5 dB por oitava de 100 Hz a 4 kHz, mais inclinado acima, corte de graves
+  perto de 60 Hz. Um teste reconstrói esse contorno como ruído e verifica
+  que o Finisher o deixa em paz. Os pontos de grave e os alvos de largura
+  são nossos.
+- **Finisher Track**: Vocal, Electric guitar, Acoustic guitar, Bass, Drums,
+  Keys, Strings and pads. Essas curvas são formas iniciais nossas, não
+  tiradas de dados publicados; só os limites de banda são verificados
+  (contêm as fundamentais de cada instrumento).
+
+O slot de arquivo de alvo aceita o mesmo JSON do Tonal Trim (`{"bands_hz":
+[...], "db": [...]}`), que o Master Assistant e a análise de referência
+escrevem: use quando quiser a sua própria referência em vez de um perfil.
+
+## Dicas: o que significam
+
+As dicas são lidas dos medidores e curvas que cada Finisher publica, duas
+vezes por segundo, e nunca mudam a mix sozinhas. Cada uma diz quem, onde e,
+quando faz sentido, cerca de quantos dB.
+
+| Dica | Significa | Faça |
+|---|---|---|
+| *X domina 60–150 Hz: reduza cerca de N dB* | a mix tem excesso ali e a pista X mostra o mesmo excesso contra o próprio perfil | corte X ali, ou abaixe a pista |
+| *O grave está pesado demais* (sem pista) | há excesso ali e nenhuma pista com Finisher Track o explica | olhe baixo e bumbo; ponha Finisher Track neles para saber qual |
+| *X está embolando em 180–450 Hz*, *X está áspero em 2–5 kHz* | excesso na região de embolo ou de aspereza | corte X ali |
+| *X está abafado acima de 4 kHz: abra cerca de N dB* | falta agudo em X contra o perfil | abra X; enquanto isso o Finisher soma ar |
+| *X está magro / falta presença* | falta uma região | some em X |
+| *A mix está estreita / larga demais* | o lateral está muito abaixo, ou perto, do Mid | abra o pan, as dobras ou os retornos estéreo; ou confira em mono e traga o centro |
+| *A mix pende para a esquerda / direita em N dB* | um canal está mais alto em 3 s | mova algo no pan ou iguale os lados |
+| *Os picos estão muito acima do programa* | o compressor está segurando 3 dB ou mais | comprima as pistas com pico, não a master |
+| *O Finisher está no limite em N % das bandas* | a mix está longe do perfil | corrija a mix, ou escolha o perfil certo |
+| *X está muito irregular*, *X está longe do perfil* | o compressor ou a correção da pista está trabalhando muito | comprima ou automatize X; confira o perfil |
+
+Uma dica fica três segundos depois que a causa some, para a lista não
+piscar. Sem Finisher na Master, aparecem só as dicas das pistas. O idioma
+segue o do sistema (português ou inglês).
+
+## Latência
+
+Exata e informada ao motor, então a compensação de atraso é precisa à
+amostra. Em 48 kHz: Finisher Track 256 amostras; Finisher 328 em Live e
+1352 em High. Quality muda a latência, por isso só vale na próxima
+preparação, nunca tocando.
+
+## Medidores e curvas
+
+Quatro curvas de 24 pontos (aplicado no Mid; medido menos alvo; aplicado no
+Side; o alvo) e oito medidores: redução de ganho, entrada, saída, balanço
+L/R, largura (Side/Mid), abafado/aberto, saturação (parte das bandas no teto
+do Range) e RMS da correção. O painel genérico e o painel de trim do Tonal
+Trim os desenham; ainda não há faceplate dedicado.
+
+## Limites
+
+- **Não foi julgado de ouvido.** Tudo o que está aqui foi medido em sinais
+  sintéticos. Que uma mix levada a um perfil *soe* bem, que os padrões de
+  Amount e Open sejam de bom gosto, que o compressor seja transparente em
+  programa real: só ouvindo, e ninguém ouviu ainda.
+- Os alvos da master são médias de gravações comerciais de 1950 a 2010. O
+  próprio artigo diz que as décadas recentes são mais brilhantes; uma master
+  moderna pode ler um pouco brilhante contra Balanced. Escolha Bright ou
+  Electronic, ou carregue a sua referência como arquivo de alvo.
+- Os perfis de instrumento são formas iniciais, não medições.
+- Ele não deixa a mix alta. Use o limiter antes dele.
+- O teto é de pico de amostra, não true-peak: picos entre amostras de alguns
+  décimos de dB podem passar. True peak é trabalho do limiter.
+- Ambience não adiciona reverb (acima).
+- O Finisher Track analisa a soma dos dois canais: conteúdo que só existe
+  fora de fase entre L e R não é visto.
+- As dicas só nomeiam uma pista quando ela tem um Finisher Track.

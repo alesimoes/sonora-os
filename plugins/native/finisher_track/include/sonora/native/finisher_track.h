@@ -15,7 +15,7 @@
 // Parameters: the first eleven of finisher_params (bypass .. profile), the
 // same ids and indices. Its telemetry is the Finisher's, so an editor turns
 // each track's into a Snapshot and hands them to the master's tips
-// (sonora/native/finisher_snapshot.h, sonora/finisher/tips.h).
+// (sonora/analyze/finisher_tips.h: make_snapshot, make_tips).
 #pragma once
 
 #include <memory>

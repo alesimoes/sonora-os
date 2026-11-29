@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "sonora/finisher/tips.h"
+#include "sonora/analyze/finisher_tips.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 
+#include "sonora/finisher/profile.h"
 #include "sonora/tonaltrim/bands.h"
 
-namespace sonora::finisher {
+namespace sonora::analyze::finisher_tips {
 
 double band_mean(const BandArray& curve, double lo_hz, double hi_hz) {
     const BandArray centres = tonaltrim::band_centres();
@@ -90,13 +91,15 @@ std::string render(const TipText& t, Lang lang, const std::string& who, const Ti
     return s;
 }
 
-double suggested_amount(const TipRule& r, double v, double past, const TipRules& rules) {
+double suggested_amount(const TipRule& r, double v, const TipRules& rules) {
     double raw = 0.0;
     switch (r.metric) {
         case Metric::BandExcess:
         case Metric::Open:
         case Metric::Balance: raw = std::fabs(v) * r.fraction; break;
-        case Metric::Width: raw = past * r.fraction; break;
+        // Width, peaks and "at its limit" are told in words: there is no
+        // one fader to move by a number of dB.
+        case Metric::Width:
         case Metric::Reduction:
         case Metric::Saturation: return 0.0;
     }
@@ -145,7 +148,7 @@ void add_master_tips(const Snapshot& master, const std::vector<Snapshot>& tracks
         t.severity = severity(r, past, rules);
         t.lo_hz = r.lo_hz;
         t.hi_hz = r.hi_hz;
-        t.amount_db = suggested_amount(r, v, past, rules);
+        t.amount_db = suggested_amount(r, v, rules);
         const Snapshot* who = r.metric == Metric::BandExcess ? blame(r, v, tracks, rules) : nullptr;
         if (who != nullptr) {
             t.target = who->name.empty() ? who->profile : who->name;
@@ -173,7 +176,7 @@ void add_track_tips(const std::vector<Snapshot>& tracks, const TipRules& rules, 
             t.severity = severity(r, past, rules);
             t.lo_hz = r.lo_hz;
             t.hi_hz = r.hi_hz;
-            t.amount_db = suggested_amount(r, v, past, rules);
+            t.amount_db = suggested_amount(r, v, rules);
             // The master rule that named this track for this band already
             // says it, with the mix as its reason.
             if (r.metric == Metric::BandExcess && already_said(out, t)) continue;
@@ -191,6 +194,33 @@ std::vector<Tip> ranked(std::vector<Tip> tips, const TipRules& rules) {
 
 }  // namespace
 
+std::string profile_id(bool master, int index) {
+    const auto& set = finisher::factory_profiles(master ? finisher::Variant::Master : finisher::Variant::Track);
+    return index >= 0 && static_cast<std::size_t>(index) < set.size() ? set[static_cast<std::size_t>(index)].id
+                                                                       : std::string();
+}
+
+bool make_snapshot(const SnapshotInput& in, Snapshot& out) {
+    if (in.applied == nullptr || in.excess == nullptr) return false;
+    const auto finite = [](double v) { return std::isfinite(v) ? v : 0.0; };
+    Snapshot s;
+    s.name = in.master ? std::string() : in.name;
+    s.profile = profile_id(in.master, in.profile_index);
+    s.master = in.master;
+    s.stereo = in.stereo;
+    for (std::uint32_t b = 0; b < kBands; ++b) {
+        s.applied_db[b] = finite(in.applied[b]);
+        s.excess_db[b] = finite(in.excess[b]);
+    }
+    s.balance_db = finite(in.balance_db);
+    s.width_db = finite(in.width_db);
+    s.open_db = finite(in.open_db);
+    s.reduction_db = finite(in.reduction_db);
+    s.sat_percent = finite(in.sat_percent);
+    out = std::move(s);
+    return true;
+}
+
 std::vector<Tip> make_tips(const Snapshot& master, const std::vector<Snapshot>& tracks, const TipRules& rules,
                            Lang lang) {
     std::vector<Tip> tips;
@@ -205,4 +235,4 @@ std::vector<Tip> make_track_tips(const std::vector<Snapshot>& tracks, const TipR
     return ranked(std::move(tips), rules);
 }
 
-}  // namespace sonora::finisher
+}  // namespace sonora::analyze::finisher_tips

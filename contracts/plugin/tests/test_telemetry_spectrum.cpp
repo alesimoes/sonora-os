@@ -63,7 +63,7 @@ bool v1_reader_accepts(const void* base) {
 
 void version_two() {
     Region r;
-    CHECK(kTelemetryVersion == 2);
+    CHECK(kTelemetryVersion == 3);
     CHECK(!v1_reader_accepts(r.base));
     uint32_t n = 0;
     CHECK(telemetry_header_valid(r.base, n));

@@ -94,11 +94,12 @@ const ParamHint kTrackHints[] = {
     {"target", "target", Widget::Choice, nullptr},  {"match", "ab", Widget::Switch, nullptr},
 };
 
-// In the order of finisher_ui::kMeter*: in/out are published by the base.
+// In the order of finisher_ui::kMeter*: gain reduction, input and output
+// first (the contract's fixed slots); in/out are published by the base.
 const MeterDecl kMeters[ui::kMeterCount] = {
+    kGainReductionMeter,
     kInputMeter,
     kOutputMeter,
-    kGainReductionMeter,
     {"balance", "L/R balance", "dB", MeterKind::Other, -6.0f, 6.0f},
     {"width", "Width (Side/Mid)", "dB", MeterKind::Other, -40.0f, 6.0f},
     {"open", "Muffled / open", "dB", MeterKind::Other, -12.0f, 12.0f},
@@ -110,6 +111,8 @@ const MeterDecl kMeters[ui::kMeterCount] = {
 const CurveDecl kCurves[ui::kCurveCount] = {
     {"applied", "Applied correction", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -8.0f, 8.0f},
     {"excess", "Measured minus target", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -12.0f, 12.0f},
+    {"side", "Applied to the Side", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -11.0f, 11.0f},
+    {"target", "Target (re pink)", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -24.0f, 24.0f},
 };
 
 // The trim panel Tonal Trim introduced draws both Finishers as they are.
