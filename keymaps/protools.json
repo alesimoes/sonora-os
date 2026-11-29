@@ -490,6 +490,60 @@
       "command": "slot.next",
       "origin": "sonora",
       "comment": "Ours. Insert cursor to the next slot (A to J, wrapping) on the selected track. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "cmd+up": {
+      "command": "track.height",
+      "argument": "up",
+      "verified": false,
+      "comment": "Track Height: the selected tracks one height taller (mini, small, medium, large, jumbo, extreme). Start+Up/Down on Windows (Control+Up/Down on a Mac); not yet checked against the vendor guide."
+    },
+    "cmd+down": {
+      "command": "track.height",
+      "argument": "down",
+      "verified": false,
+      "comment": "Track Height: the selected tracks one height smaller. Start+Up/Down on Windows (Control+Up/Down on a Mac); not yet checked against the vendor guide."
+    },
+    "cmd+1": {
+      "command": "track.height",
+      "argument": "mini",
+      "origin": "sonora",
+      "comment": "Ours. Track Height: the selected tracks at mini. The application picks a named height from the track menu only."
+    },
+    "cmd+2": {
+      "command": "track.height",
+      "argument": "small",
+      "origin": "sonora",
+      "comment": "Ours. Track Height: the selected tracks at small. The application picks a named height from the track menu only."
+    },
+    "cmd+3": {
+      "command": "track.height",
+      "argument": "medium",
+      "origin": "sonora",
+      "comment": "Ours. Track Height: the selected tracks at medium. The application picks a named height from the track menu only."
+    },
+    "cmd+4": {
+      "command": "track.height",
+      "argument": "large",
+      "origin": "sonora",
+      "comment": "Ours. Track Height: the selected tracks at large. The application picks a named height from the track menu only."
+    },
+    "cmd+5": {
+      "command": "track.height",
+      "argument": "jumbo",
+      "origin": "sonora",
+      "comment": "Ours. Track Height: the selected tracks at jumbo. The application picks a named height from the track menu only."
+    },
+    "cmd+6": {
+      "command": "track.height",
+      "argument": "extreme",
+      "origin": "sonora",
+      "comment": "Ours. Track Height: the selected tracks at extreme. The application picks a named height from the track menu only."
+    },
+    "cmd+0": {
+      "command": "track.height",
+      "argument": "fit",
+      "origin": "sonora",
+      "comment": "Ours. Track Height: the selected tracks share the height of the track area (fit to window)."
     }
   }
 }

@@ -24,7 +24,7 @@ Rectangle {
     border.color: Theme.borderStrong
     visible: win.views.open
 
-    readonly property var presets: ["small", "medium", "large", "jumbo"]
+    readonly property var presets: ["mini", "small", "medium", "large", "jumbo", "extreme"]
 
     MouseArea { anchors.fill: parent }
 
@@ -147,10 +147,17 @@ Rectangle {
                         SButton {
                             required property string modelData
                             objectName: "trackListHeight" + entry.modelData.index + "_" + modelData
-                            text: modelData.charAt(0).toUpperCase()
+                            // Two heights start with M: mini is "Mi", extreme "X".
+                            text: modelData === "mini" ? "Mi" : modelData === "extreme" ? "X"
+                                  : modelData.charAt(0).toUpperCase()
+                            tip: modelData.charAt(0).toUpperCase() + modelData.slice(1) + ". Ctrl or Alt: every track"
+                            tipDelay: 700
                             implicitWidth: 22; implicitHeight: 20; fontPx: Theme.textSmall
                             active: entry.modelData.height === modelData
-                            onClicked: win.views.setHeightHeld(entry.modelData.index, modelData)
+                            onClicked: (m) => {
+                                if (m.modifiers & (Qt.ControlModifier | Qt.AltModifier)) win.views.setAllHeightsHeld(modelData)
+                                else win.views.setHeightHeld(entry.modelData.index, modelData)
+                            }
                         }
                     }
                 }

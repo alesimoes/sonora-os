@@ -170,7 +170,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_listing.h src/session_listing.cpp
   src/paste_bring_in.h src/paste_bring_in.cpp
   src/window_layouts.h src/window_layouts.cpp
-  src/track_views.h src/track_views.cpp src/track_row_geometry.h
+  src/track_views.h src/track_views.cpp src/track_row_geometry.h src/track_view_heights.cpp
   src/track_view_model.h src/track_view_model.cpp
   src/track_selection_targets.h src/track_selection_targets.cpp
   src/preferences.h src/preferences.cpp
@@ -299,7 +299,7 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
+  qml/Main.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/TrackHeightMenu.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/MixToolbar.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/StripPan.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceBridge.qml qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/TrimPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
@@ -685,6 +685,17 @@ add_executable(test_ui_track_views tests/test_track_views.cpp)
 target_include_directories(test_ui_track_views PRIVATE src)
 target_link_libraries(test_ui_track_views PRIVATE sonora_ui_qt)
 add_test(NAME ui_track_views COMMAND test_ui_track_views)
+# Track heights (ADR-0106): the geometry, the presets and commands through the
+# model, the heights kept across runs, and the keys of the shipped profiles.
+foreach(_t track_height_geometry track_height_presets track_height_persistence track_height_keymap)
+  add_executable(test_ui_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_ui_${_t} PRIVATE src)
+  target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt)
+  add_test(NAME ui_${_t} COMMAND test_ui_${_t})
+  set_tests_properties(ui_${_t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endforeach()
+target_compile_definitions(test_ui_track_height_keymap PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 
 # The Edit track header (usability pass 1, group E): a stereo region in two
 # lanes from Medium height, and the track list's per-session Header chips.
@@ -975,6 +986,16 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # The banded (multiband) panel, ADR-0308: the words and limits of the crossover
 # strip without a window, then the view model and the QML against FakeEngine's
 # banded plug-in.
+# What the interface says about its own controls, one test per area: the
+# hardware-style faceplates, the generic insert panel, a Mix strip, the track
+# heights of the Edit window, and the tooltip every one of them uses.
+foreach(_t faceplates insert_panel_clarity mix_strip_clarity edit_track_heights tip)
+  add_executable(test_ui_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_ui_${_t} PRIVATE src tests)
+  target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)
+  add_test(NAME ui_${_t} COMMAND test_ui_${_t})
+  set_tests_properties(ui_${_t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endforeach()
 add_executable(test_ui_band_text tests/test_band_text.cpp)
 target_link_libraries(test_ui_band_text PRIVATE sonora_ui_qt)
 add_test(NAME ui_band_text COMMAND test_ui_band_text)

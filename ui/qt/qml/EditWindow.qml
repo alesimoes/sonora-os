@@ -30,6 +30,8 @@ Item {
     // 4 Sends, 8 Fader; I/O alone where the model is not wired.
     readonly property int headerViews: typeof trackViews !== "undefined" && trackViews !== null
                                        ? trackViews.headerViews : 1
+    // The TrackViewModel itself, for the track heights; null where it is not wired.
+    readonly property var trackViewModel: typeof trackViews !== "undefined" ? trackViews : null
     // Ruler scale for the roll drag. SessionModel does not expose the view's
     // frames-per-pixel yet, so this is the area's default, not the zoom.
     property real rollPixelsPerSecond: 100
@@ -127,6 +129,10 @@ Item {
                 TrackHeader {
                     owner: edit
                     onInputPickRequested: (at, r) => inputPickerHost.item.open(at, r)
+                    onHeightMenuRequested: (t, x, y) => {
+                        const p = edit.mapFromItem(null, x, y)
+                        heightMenu.openAt(t, p.x, p.y)
+                    }
                 }
             }
         }
@@ -356,6 +362,20 @@ Item {
         z: 51
         active: edit.visible && edit.sends !== null && edit.sends.chooserOpen
         sourceComponent: SendChooser { sends: edit.sends }
+    }
+
+    // --- the named track heights, under a header's height button or edge ------
+    MouseArea {
+        anchors.fill: parent
+        visible: heightMenu.visible
+        z: 11
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: heightMenu.visible = false
+    }
+    TrackHeightMenu {
+        id: heightMenu
+        z: 12
+        views: edit.trackViewModel
     }
 
     // --- the wheel stops here while anything is open over the tracks ----------

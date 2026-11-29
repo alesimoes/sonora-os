@@ -81,6 +81,19 @@ that is also the first chord of a sequence; two identical sequences; one
 sequence that starts another; `<digits>` first, last, twice, or followed by
 a keypad digit; a placeholder on a command without an argument.
 
+### Track Height
+
+`track.height` takes the height as its argument and, bound without a
+`target`, acts on the selected tracks: one of `mini`, `small`, `medium`,
+`large`, `jumbo`, `extreme`; `up` or `down` for one height taller or smaller;
+`fit` for the selected tracks sharing the track area. Both shipped profiles
+bind the nine (`protools.json`: Start+Up/Down, Start+1..6, Start+0;
+`logic.json`: Control+Option+Command+Down/Up, +1..6, +0). The step keys are
+the vendors' and unverified; the named heights and fit are ours, since both
+applications pick a named height from a menu. A height is how the operator
+looks at a session: per machine, never in the session, never an undo step
+(ADR-0106).
+
 ## Loading fails loudly
 
 A profile that names a command the engine has never heard of, misspells a key,

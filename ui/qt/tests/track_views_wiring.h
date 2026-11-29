@@ -42,7 +42,9 @@ struct TrackViewsWiring {
                      const QList<bool> armed = shell.armed();
                      return shell.engineAlive() && i >= 0 && i < armed.size() && armed[i];
                  },
-                 [&session]() { return session.controller().selected_tracks(); }}) {
+                 [&session]() { return session.controller().selected_tracks(); },
+                 [&session]() { return session.controller().view().track_height; },
+                 [&session]() { return session.controller().view().height; }}) {
         session.controller().set_row_policy(&model);
         QObject::connect(&model, &TrackViewModel::changed, &session,
                          &SessionModel::documentUpdated);

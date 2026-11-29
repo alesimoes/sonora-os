@@ -14,7 +14,9 @@ namespace sonora::ui {
 
 namespace {
 
-bool is_plain(const TrackView& v) { return v.height == TrackHeight::Medium && !v.hidden; }
+bool is_plain(const TrackView& v) {
+    return v.height == TrackHeight::Medium && !v.hidden && !(v.scale > 0.0);
+}
 
 }  // namespace
 
@@ -56,6 +58,9 @@ bool TrackViews::load(std::string& why) {
                 continue;
             }
             v.hidden = o.value(QStringLiteral("hidden")).toBool(false);
+            // A file of an older build has no scale: the preset stands.
+            const double scale = o.value(QStringLiteral("scale")).toDouble(0.0);
+            v.scale = scale > 0.0 ? scale : 0.0;
             if (!is_plain(v)) views_[s.key().toStdString()][track] = v;
         }
     }
@@ -117,10 +122,10 @@ void TrackViews::save() {
     for (const auto& [id, tracks] : views_) {
         QJsonObject o;
         for (const auto& [track, v] : tracks) {
-            o.insert(QString::number(track),
-                     QJsonObject{{QStringLiteral("height"),
-                                  QString::fromLatin1(track_height_name(v.height))},
-                                 {QStringLiteral("hidden"), v.hidden}});
+            QJsonObject entry{{QStringLiteral("height"), QString::fromLatin1(track_height_name(v.height))},
+                              {QStringLiteral("hidden"), v.hidden}};
+            if (v.scale > 0.0) entry.insert(QStringLiteral("scale"), v.scale);
+            o.insert(QString::number(track), entry);
         }
         sessions.insert(QString::fromStdString(id), o);
     }
