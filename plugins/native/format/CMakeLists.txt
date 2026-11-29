@@ -289,6 +289,16 @@ function(_sonora_native_bundle name suffix channels uid display)
   add_test(NAME native_format_options_lv2_${b}
            COMMAND ${drive} --lv2 $<TARGET_FILE:sonora-${b}-lv2> --bundle ${lv2_bundle}/
                    --inputs ${inputs} --outputs ${SONORA_CHANNELS} ${state_args} --scenario options)
+  # The class E gate below applies to the LV2 bundle too: "options" compares
+  # a burst with a fresh instance, and a capture refused on a busy machine
+  # plays the dry input, which carries no state (failed so under the micro
+  # build's parallel ctest, 2026-11-29).
+  if(b MATCHES "^tubeneural")
+    foreach(t native_format_lazy_lv2_${b} native_format_options_lv2_${b})
+      set_property(TEST ${t} APPEND PROPERTY LABELS timing)
+      set_tests_properties(${t} PROPERTIES RUN_SERIAL TRUE)
+    endforeach()
+  endif()
   if(P_FILES)
     # The file the state names, through state:mapPath and the Worker.
     # SLOT_KIND json|nam / SLOT_ID <id>: the slot is a JSON shape or a .nam
