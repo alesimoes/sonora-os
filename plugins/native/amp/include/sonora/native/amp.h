@@ -66,11 +66,14 @@ constexpr double kMaxTrimDb = 24.0;
 
 // A build instrumented by a sanitizer runs the kernel several times slower,
 // so it is given twice the class bars (owner, 2026-11-12). The shipped build
-// is never instrumented, so the product's bars do not move.
+// is never instrumented, so the product's bars do not move. The real-time
+// sanitizer is one of them (2026-11-29): under it the eco network of the drum
+// plug-in took 254 us against 250 and the tube network's bundle renders were
+// refused, with no real-time report in either.
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
 #define SONORA_AMP_INSTRUMENTED 1
 #elif defined(__has_feature)
-#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(realtime_sanitizer)
 #define SONORA_AMP_INSTRUMENTED 1
 #endif
 #endif
