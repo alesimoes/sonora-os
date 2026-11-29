@@ -121,7 +121,7 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # layout gets a key input with as many channels as its main input.
 option(SONORA_INSTALL_EXPERIMENTAL "Install bundles marked EXPERIMENTAL" OFF)
 function(sonora_native_plugin name)
-  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND" "LINK;STATE_PARAMS" ${ARGN})
+  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
   foreach(uid "${P_UID}" "${P_MONO_UID}")
     string(LENGTH "${uid}" uid_len)
     if(NOT uid_len EQUAL 4)
@@ -282,7 +282,8 @@ function(_sonora_native_bundle name suffix channels uid display)
                    --inputs ${inputs} --outputs ${SONORA_CHANNELS} ${state_args} --scenario options)
   if(P_FILES)
     # The file the state names, through state:mapPath and the Worker.
-    # SLOT_KIND json / SLOT_ID <id>: the slot is a JSON shape, not a WAV.
+    # SLOT_KIND json|nam / SLOT_ID <id>: the slot is a JSON shape or a .nam
+    # network, not a WAV.
     set(slot_args)
     if(P_SLOT_ID)
       list(APPEND slot_args --slot-id ${P_SLOT_ID})
@@ -290,6 +291,10 @@ function(_sonora_native_bundle name suffix channels uid display)
     if(P_SLOT_KIND)
       list(APPEND slot_args --slot-kind ${P_SLOT_KIND})
     endif()
+    # SLOT_FILES <a> <b>: the two files a "nam" slot is driven with.
+    foreach(sf ${P_SLOT_FILES})
+      list(APPEND slot_args --slot-file ${sf})
+    endforeach()
     add_test(NAME native_format_state_lv2_${b}
              COMMAND ${drive} --lv2 $<TARGET_FILE:sonora-${b}-lv2> --bundle ${lv2_bundle}/
                      --inputs ${inputs} --outputs ${SONORA_CHANNELS} --state 1 --uri ${SONORA_LV2_URI}

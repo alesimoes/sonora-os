@@ -753,6 +753,19 @@ if(_native)
       endif()
     endif()
   endforeach()
+  # Tone Match's Apply through the real host: the model on the "model" file
+  # slot is heard, saved into the session and played again after a reopen
+  # (plugin_driver.cpp, scenario_tone_apply). Every block is waited for.
+  get_property(_tone_models GLOBAL PROPERTY SONORA_NATIVE_TONEMATCH_SLOT_FILES)
+  if(_tone_models)
+    list(GET _tone_models 0 _tone_model)
+    get_property(_uri GLOBAL PROPERTY SONORA_NATIVE_tonematch_LV2_URI)
+    add_test(NAME native_lv2_tonematch_apply
+             COMMAND $<TARGET_FILE:plugin_driver> --host $<TARGET_FILE:sonora-plugin-host>
+                     --bundle ${SONORA_NATIVE_LV2_DIR}/sonora-tonematch.lv2 --scenario tone_apply
+                     --chain ${_uri} --channels 2 --input ${_tone_model})
+    list(APPEND _native_tests native_lv2_tonematch_apply)
+  endif()
   # The renders wait for every block (scenario_render) and the state round
   # trips check bytes, not time: parallel. The reconfigure plays periodic
   # blocks and wants 70 of 100 back after the re-activation: alone.

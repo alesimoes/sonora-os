@@ -53,6 +53,23 @@ target_link_libraries(test_native_tonematch_assets PRIVATE sonora_native_tonemat
 target_compile_definitions(test_native_tonematch_assets PRIVATE SONORA_TONEMATCH_TEST_DATA="${_tm_data}")
 add_test(NAME native_tonematch_assets COMMAND test_native_tonematch_assets)
 
-# No LV2/VST3 bundle yet, as the amp: the bundle driver has no .nam state
-# scenario, and the asset's session copy comes with the session half
-# (plan §4). Until then the processor is measured here and not installed.
+# The LV2 and VST3 bundles, stereo and mono. The model is the "model" file
+# slot (tonematch.h): the bundle driver's state scenario loads two of the
+# suite's small test networks, named by their sha256 as a session asset is,
+# and proves the slot through the audio. STATE_PARAMS: with no model and its
+# defaults the processor is the input itself at 48 kHz, so the reset checks
+# get a low shelf (+6 dB) and an output trim to see.
+set(_tm_slot ${CMAKE_CURRENT_BINARY_DIR}/slot)
+set(_tm_slot_files)
+foreach(_net tiny mixed)
+  file(SHA256 ${_tm_data}/${_net}.nam _sha)
+  configure_file(${_tm_data}/${_net}.nam ${_tm_slot}/${_sha}.nam COPYONLY)
+  list(APPEND _tm_slot_files ${_tm_slot}/${_sha}.nam)
+endforeach()
+# For the host's end-to-end Apply test (plugins/host/CMakeLists.txt).
+set_property(GLOBAL PROPERTY SONORA_NATIVE_TONEMATCH_SLOT_FILES ${_tm_slot_files})
+sonora_native_plugin(tonematch FACTORY make_tonematch DISPLAY "Sonora Tone Match" UID SNtm MONO_UID SMtm
+  LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES SLOT_ID model SLOT_KIND nam
+  SLOT_FILES ${_tm_slot_files} STATE_PARAMS "5=6" "9=-6"
+  LINK sonora_native_amp sonora_native_cab sonora_native_ampcab_nam sonora_native_tonematch_assets
+       sonora_native_tonematch_contract sonora_native_ampcab_cards sonora_sha256)

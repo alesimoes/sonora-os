@@ -70,6 +70,7 @@ bool is_response(const std::vector<float>& ir, int index, float gain, const char
 int lv2_state(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri) {
     CHECK(uri != nullptr && g_state_ports);
     if (g_slot_json) return lv2_state_json(path, bundle, inputs, outputs, uri);
+    if (g_slot_nam) return lv2_state_nam(path, bundle, inputs, outputs, uri);
     char tmpl[] = "/tmp/sonora_state_XXXXXX";
     CHECK(mkdtemp(tmpl) != nullptr);
     StateHost host;

@@ -3181,6 +3181,131 @@ int scenario_set_file(const Args& a) {
     return 0;
 }
 
+// Tone Match's Apply, end to end through the real host and the real bundle
+// (plan ai.tone_match_neural, ADR-0345): the insert is loaded with no model
+// and passes its input; SetFile on the "model" slot with a session asset
+// (--input <sha256>.nam) makes the network heard; GetState copies the model
+// into the session's Plugin Files by its hash; and a new host loaded from
+// that state plays the same audio. Every block is waited for (round_trip),
+// so nothing here depends on the machine's timing.
+int scenario_tone_apply(const Args& a) {
+    namespace fs = std::filesystem;
+    Args ca = a;
+    ca.control = true;
+    if (a.chain.size() != 1 || a.input.empty()) {
+        std::printf("tone_apply: needs --chain URI and --input <sha256>.nam\n");
+        return 1;
+    }
+    Clock clock;
+    if (!clock.create(wake_of(a, plugin::WakeMode::Futex), {}, kRate)) return 1;
+    const fs::path base = fs::temp_directory_path() / ("sonora-tone-apply-" + std::to_string(getpid()));
+    const fs::path sess = base / "Session", scratch = base / "scratch";
+    std::error_code ec;
+    fs::remove_all(base, ec);
+    for (const fs::path& d : {scratch, sess}) fs::create_directories(d, ec);
+    std::printf("tone_apply: %s with %s\n", a.chain[0].c_str(), a.input.c_str());
+
+    // 32 blocks of silence (a model taken over mid-stream is cross-faded in,
+    // and a network settles to its idle state), then 64 of a decaying 220 Hz
+    // note. `out` is the first channel of the note's blocks.
+    constexpr uint64_t kSilent = 32, kNote = 64;
+    // `callback` runs on across a host's renders: a callback number is never reused.
+    const auto render = [&](Host& host, uint64_t& callback, std::vector<float>& out) {
+        std::vector<std::vector<float>> in(a.channels, std::vector<float>(kBlock)),
+            got(a.channels, std::vector<float>(kBlock));
+        std::vector<const float*> ip(a.channels);
+        std::vector<float*> op(a.channels);
+        for (uint32_t c = 0; c < a.channels; ++c) ip[c] = in[c].data(), op[c] = got[c].data();
+        out.clear();
+        for (uint64_t b = 0; b < kSilent + kNote; ++b) {
+            for (uint32_t i = 0; i < kBlock; ++i) {
+                const double n = double((b - kSilent) * kBlock + i);
+                const float v = b < kSilent ? 0.f
+                                            : float(0.5 * std::exp(-n / 4000.0) *
+                                                    std::sin(2.0 * 3.14159265358979323846 * 220.0 * n / kRate));
+                for (uint32_t c = 0; c < a.channels; ++c) in[c][i] = v;
+            }
+            uint64_t rtt = 0;
+            if (!host.round_trip(ip.data(), op.data(), kBlock, callback++, monotonic_ns() + 5'000'000'000ull, rtt))
+                return false;
+            if (b >= kSilent) out.insert(out.end(), got[0].begin(), got[0].end());
+        }
+        return true;
+    };
+    const auto furthest = [](const std::vector<float>& x, const std::vector<float>& y) {
+        double w = x.size() == y.size() ? 0.0 : 1e9;
+        for (std::size_t i = 0; i < x.size() && i < y.size(); ++i) {
+            const double d = std::fabs(double(x[i]) - double(y[i]));
+            w = std::isfinite(d) ? std::max(w, d) : 1e9;
+        }
+        return w;
+    };
+    const auto rms = [](const std::vector<float>& x) {
+        double e = 0.0;
+        for (const float v : x) e += double(v) * v;
+        return x.empty() ? 0.0 : std::sqrt(e / double(x.size()));
+    };
+
+    Host::StartOptions o;
+    o.channels = a.channels;
+    o.load = [&](pc::Load& l) {
+        l.session_dir = sess.string();
+        l.instances[0].scratch_dir = scratch.string();
+    };
+    Host h;
+    if (int r = start_ready(h, ca, clock, a.chain, o)) return r;
+    std::vector<float> dry, wet, restored;
+    uint64_t at = 0, at2 = 0;
+    check(render(h, at, dry), "with no model every block comes back");
+    check(rms(dry) > 1e-3, "and the insert passes its input (a missing model is never silence)");
+
+    pc::FileSet set;
+    h.queue(pc::SetFile{1, 0, "model", a.input});
+    check(h.expect_message(pc::Type::FileSet, set, pc::kReplyTimeoutMs) && set.request == 1 && set.ok,
+          "SetFile of the session's model on the \"model\" slot: FileSet ok");
+    if (!set.ok) std::printf("  refused: %s\n", set.text.c_str());
+    check(render(h, at, wet), "with the model every block comes back");
+    const double heard = furthest(wet, dry);
+    std::printf("  note: rms %.4g without the model, %.4g with it, max difference %.4g\n", rms(dry), rms(wet), heard);
+    check(rms(wet) > 1e-4, "the model plays: its output is not silence");
+    check(heard > 1e-3 && heard < 1e8, "and it is the network that is heard, not the input passed through");
+    check(h.h->instances[0].nonfinite_samples.load() == 0, "no NaN or Inf from the plugin");
+
+    pc::State st;
+    h.queue(pc::GetState{2, 0, sess.string(), 0});
+    check(h.expect_message(pc::Type::State, st, pc::kStateReplyTimeoutMs) && st.status == pc::StateStatus::Ok,
+          "GetState into the session: Ok");
+    const fs::path model(a.input);
+    const std::string sha = model.stem().string();
+    check(st.files.size() == 1 && st.files[0].sha256 == sha &&
+              st.files[0].path == pc::plugin_file_path(sha, model.filename().string()),
+          "the state names the model, copied into Plugin Files under its own hash and name");
+    check(fs::exists(sess / pc::plugin_file_path(sha, model.filename().string()), ec),
+          "and the copy is in the session folder");
+
+    pc::FileSet bad;
+    h.queue(pc::SetFile{3, 0, "model", (base / (std::string(64, 'f') + ".nam")).string()});
+    check(h.expect_message(pc::Type::FileSet, bad, pc::kReplyTimeoutMs) && bad.request == 3 && !bad.ok &&
+              !bad.text.empty(),
+          "SetFile of a model that is not there: refused with the reason");
+    std::printf("  refusal: %s\n", bad.text.c_str());
+    h.stop();
+
+    // Reopen: only the session folder serves the model now.
+    Host::StartOptions o2 = o;
+    o2.states = {st.bytes};
+    Host second;
+    if (int r = start_ready(second, ca, clock, a.chain, o2)) return r;
+    check(second.loaded().instances[0].state == pc::StateResult::Restored, "a new host loaded from the state: Restored");
+    check(render(second, at2, restored), "the reopened insert returns every block");
+    const double apart = furthest(restored, wet);
+    std::printf("  reopened: max difference from the applied render %.4g\n", apart);
+    check(apart <= 1e-5, "and plays what the applied model played");
+    second.stop();
+    fs::remove_all(base, ec);
+    return 0;
+}
+
 // A state restored through the worker (LV2 worker 1.2): the test plugin's
 // restore() schedules the gain its saved instance had applied, from the
 // schedule feature restore() is handed, and the new host's first blocks
@@ -3840,6 +3965,7 @@ int main(int argc, char** argv) {
     else if (a.scenario == "state") r = scenario_state(a);
     else if (a.scenario == "state_files") r = scenario_state_files(a);
     else if (a.scenario == "set_file") r = scenario_set_file(a);
+    else if (a.scenario == "tone_apply") r = scenario_tone_apply(a);
     else if (a.scenario == "gesture") r = scenario_gesture(a);
     else if (a.scenario == "reconfigure") r = scenario_reconfigure(a);
     else if (a.scenario == "editor") r = scenario_editor(a);

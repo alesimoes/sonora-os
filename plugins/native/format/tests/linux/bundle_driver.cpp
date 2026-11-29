@@ -49,6 +49,9 @@
 //                        json (--slot-id ID) the file is a JSON shape and the
 //                        proof is in the audio: a loaded shape changes the
 //                        sound, a bad file (not JSON) keeps the previous one.
+//                        With --slot-kind nam (--slot-file A --slot-file B)
+//                        the file is a network named by its sha256, proven
+//                        the same way.
 //   --scenario setup     (VST3) setupProcessing() with a new rate and block
 //                        size between two process() calls, on an active
 //                        component and on one the host deactivated first,
@@ -102,6 +105,10 @@ bool g_memoryless = false;  // --memoryless 1, see carries_state()
 // it through the audio (lv2_state_json) instead of an impulse response.
 std::string g_slot_id = "ir";
 bool g_slot_json = false;
+// --slot-kind nam --slot-file PATH (twice): the file slot is a Tone Match
+// model, a .nam named by its sha256; the two files are the build's.
+bool g_slot_nam = false;
+std::vector<std::string> g_slot_files;
 // --state-param INDEX=VALUE (repeatable): a plain value for the processor's
 // parameter INDEX (its Descriptor index, bypass = 0), applied to every
 // instance the driver makes, so a processor whose defaults leave no signal
@@ -146,7 +153,11 @@ int main(int argc, char** argv) {
             g_state_params.emplace_back(static_cast<uint32_t>(index), std::strtod(eq + 1, nullptr));
         }
         else if (std::strcmp(argv[i], "--slot-id") == 0) g_slot_id = argv[i + 1];
-        else if (std::strcmp(argv[i], "--slot-kind") == 0) g_slot_json = std::strcmp(argv[i + 1], "json") == 0;
+        else if (std::strcmp(argv[i], "--slot-kind") == 0) {
+            g_slot_json = std::strcmp(argv[i + 1], "json") == 0;
+            g_slot_nam = std::strcmp(argv[i + 1], "nam") == 0;
+        }
+        else if (std::strcmp(argv[i], "--slot-file") == 0) g_slot_files.emplace_back(argv[i + 1]);
         else if (std::strcmp(argv[i], "--telemetry") == 0) g_telemetry = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--uri") == 0) uri = argv[i + 1];
         else if (std::strcmp(argv[i], "--vst3") == 0) vst3 = argv[i + 1];
@@ -171,7 +182,7 @@ int main(int argc, char** argv) {
         r = lv2_state(lv2, bundle, inputs, outputs, uri);
     else
         std::fprintf(stderr, "usage: %s (--vst3 BINARY --scenario lazy|oversize|threads|late|nokey|wide|setup |"
-                             " --lv2 BINARY --bundle DIR [--inputs N --outputs N] --scenario lazy|options|state [--state 1 --uri URI --slot-id ID --slot-kind wav|json])\n",
+                             " --lv2 BINARY --bundle DIR [--inputs N --outputs N] --scenario lazy|options|state [--state 1 --uri URI --slot-id ID --slot-kind wav|json|nam --slot-file PATH])\n",
                      argv[0]);
     if (r == 0) std::printf("bundle_driver %s: pass\n", scenario.c_str());
     return r;

@@ -60,6 +60,8 @@ extern bool g_state_ports;
 extern bool g_memoryless;
 extern std::string g_slot_id;
 extern bool g_slot_json;
+extern bool g_slot_nam;
+extern std::vector<std::string> g_slot_files;
 extern std::vector<std::pair<uint32_t, double>> g_state_params;
 extern bool g_telemetry;
 extern void* g_telemetry_offer;
@@ -75,5 +77,6 @@ int lv2_lazy(const char* path, const char* bundle, uint32_t inputs, uint32_t out
 int lv2_options(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs);
 int lv2_state(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
 int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
+int lv2_state_nam(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
 
 }  // namespace bundle_driver
