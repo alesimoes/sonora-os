@@ -105,6 +105,9 @@ int racks() {
         CHECK(info.params.size() == r.controls.size() + 1);
         CHECK(products.insert(r.product).second);
         CHECK(r.units >= 2 && r.units <= 4);
+        // A big knob has its scale printed, and a dial its values.
+        for (const FaceControl& c : r.controls)
+            if (c.kind == FaceControlKind::BigKnob || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 4);
         // A selector prints one position per step of its choice.
         for (const FaceControl& c : r.controls)
             if (c.kind == FaceControlKind::Selector || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 2);

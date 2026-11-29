@@ -19,14 +19,30 @@ namespace {
 
 using Marks = std::vector<std::string>;
 
-const Marks kTen = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
-const Marks kGain24 = {"-24", "-12", "0", "+12", "+24"};
-const Marks kSlopes = {"6", "12", "18", "24", "36", "48"};
-// The delay's note values, as its choice lists them (T triplet, D dotted).
-const Marks kNotes = {"1/64", "1/32T", "1/32", "1/16T", "1/32D", "1/16", "1/8T", "1/16D", "1/8",
-                      "1/4T", "1/8D", "1/4", "1/2T", "1/4D", "1/2", "1/1T", "1/2D", "1/1"};
+// Functions, not constants: a scene registers itself during static
+// initialisation and asks for the table then, before this file's own
+// constants would have been built (the scales came out empty on the panel).
 
-FaceControl big(const char* key, const char* label, Marks marks = kTen) {
+const Marks& ten() {
+    static const Marks marks = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
+    return marks;
+}
+const Marks& gain24() {
+    static const Marks marks = {"-24", "-12", "0", "+12", "+24"};
+    return marks;
+}
+const Marks& slopes() {
+    static const Marks marks = {"6", "12", "18", "24", "36", "48"};
+    return marks;
+}
+// The delay's note values, as its choice lists them (T triplet, D dotted).
+const Marks& note_values() {
+    static const Marks marks = {"1/64", "1/32T", "1/32", "1/16T", "1/32D", "1/16", "1/8T", "1/16D", "1/8",
+                      "1/4T", "1/8D", "1/4", "1/2T", "1/4D", "1/2", "1/1T", "1/2D", "1/1"};
+    return marks;
+}
+
+FaceControl big(const char* key, const char* label, Marks marks = ten()) {
     return {key, label, FaceControlKind::BigKnob, 0, std::move(marks)};
 }
 FaceControl small(const char* key, const char* label, int row = 1) {
@@ -40,7 +56,7 @@ FaceControl select(const char* key, const char* label, Marks positions, int row 
 }
 // A rotary switch of many positions, its values printed along the radius.
 FaceControl notes(const char* key, const char* label, int row = 0) {
-    return {key, label, FaceControlKind::Dial, row, kNotes};
+    return {key, label, FaceControlKind::Dial, row, note_values()};
 }
 
 }  // namespace
@@ -60,12 +76,12 @@ const std::vector<FaceRack>& face_racks() {
         // columns with their slope switches, output and mode in the Q row's ends.
         {"eq", "Sonora EQ", "SN-QUADRA", "PARAMETRIC EQUALIZER", 0xff2f3a48, 0xff232c38, 0xffe6e8ea, "paint", 4,
          "pointer", false,
-         {big("hpf_freq", "HIGH-PASS"), big("low_shelf_gain", "LOW", kGain24), big("bell1_gain", "BELL 1", kGain24),
-          big("bell2_gain", "BELL 2", kGain24), big("bell3_gain", "BELL 3", kGain24), big("bell4_gain", "BELL 4", kGain24),
-          big("high_shelf_gain", "HIGH", kGain24), big("lpf_freq", "LOW-PASS"),
-          select("hpf_slope", "dB / OCT", kSlopes), small("low_shelf_freq", "FREQ"), small("bell1_freq", "FREQ"),
+         {big("hpf_freq", "HIGH-PASS"), big("low_shelf_gain", "LOW", gain24()), big("bell1_gain", "BELL 1", gain24()),
+          big("bell2_gain", "BELL 2", gain24()), big("bell3_gain", "BELL 3", gain24()), big("bell4_gain", "BELL 4", gain24()),
+          big("high_shelf_gain", "HIGH", gain24()), big("lpf_freq", "LOW-PASS"),
+          select("hpf_slope", "dB / OCT", slopes()), small("low_shelf_freq", "FREQ"), small("bell1_freq", "FREQ"),
           small("bell2_freq", "FREQ"), small("bell3_freq", "FREQ"), small("bell4_freq", "FREQ"),
-          small("high_shelf_freq", "FREQ"), select("lpf_slope", "dB / OCT", kSlopes),
+          small("high_shelf_freq", "FREQ"), select("lpf_slope", "dB / OCT", slopes()),
           small("output", "OUTPUT", 2), small("low_shelf_q", "Q", 2), small("bell1_q", "Q", 2), small("bell2_q", "Q", 2),
           small("bell3_q", "Q", 2), small("bell4_q", "Q", 2), small("high_shelf_q", "Q", 2),
           select("mode", "MODE", {"ZERO LAT", "ANALOG"}, 2),
