@@ -71,6 +71,8 @@ inline api::PluginInfo entry(const char* native, const char* name, std::vector<a
     info.vendor = "Sonora";
     info.version = "1.0.0";
     info.inputs = info.outputs = 2;
+    // The bundle's own enable switch, first, as the plug-in host lists it for an LV2 bundle.
+    params.insert(params.begin(), toggle("lv2_enabled", "Enabled", 1.0f, ""));
     for (uint32_t i = 0; i < params.size(); ++i) params[i].index = i;
     info.params = std::move(params);
     if (dynamics)

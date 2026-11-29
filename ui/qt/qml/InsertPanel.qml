@@ -72,9 +72,12 @@ Item {
     readonly property var shownSections: {
         const all = inserts !== null && !banded ? inserts.panelSections : []
         if (!faceOn) return all
+        // The bundle's own enable switch (LV2's "lv2_enabled", a "bypass") is
+        // the faceplate's IN or POWER, through the insert's bypass.
+        const carried = face.covered.concat(["lv2_enabled", "bypass"])
         const out = []
         for (let i = 0; i < all.length; ++i) {
-            const rest = all[i].params.filter(p => face.covered.indexOf(p.key) < 0)
+            const rest = all[i].params.filter(p => carried.indexOf(p.key) < 0)
             if (rest.length > 0) out.push({ name: all[i].name, params: rest })
         }
         return out

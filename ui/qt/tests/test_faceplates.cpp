@@ -66,7 +66,7 @@ int choosing() {
     CHECK(faceplate_for(mono) != nullptr);
     // A parameter the panel carries is missing: no faceplate, the generic panel.
     api::PluginInfo cut = facecat::opto();
-    cut.params.erase(cut.params.begin());
+    cut.params.erase(cut.params.begin() + 1);   // peak_reduction (the first is the bundle's enable switch)
     CHECK(faceplate_for(cut) == nullptr);
     CHECK(faceplate_for(plain()) == nullptr);
     // Our names only on the panels.
@@ -101,6 +101,8 @@ int racks() {
         api::PluginInfo cut = info;
         cut.params.pop_back();
         CHECK(faceplate_for(cut) == nullptr);
+        // The entry has one parameter more than the faceplate needs: the bundle's enable switch.
+        CHECK(info.params.size() == r.controls.size() + 1);
         CHECK(products.insert(r.product).second);
         CHECK(r.units >= 2 && r.units <= 4);
         // A selector prints one position per step of its choice.
@@ -184,6 +186,8 @@ int panel() {
     CHECK(face->width() > kPanelDefaultWidth);
     // Nothing it carries is listed again under it; quality is in the title strip.
     CHECK(named(r.root, k("param_quality")) == nullptr && named(r.root, k("param_gain")) == nullptr);
+    // Nor the bundle's own enable switch: POWER is that, through the insert's bypass.
+    CHECK(named(r.root, k("param_lv2_enabled")) == nullptr);
     QQuickItem* quality = named(r.root, k("insertPanelQuality"));
     CHECK(quality != nullptr && quality->isVisible() && quality->property("current").toInt() == 0);
     r.inserts.paramStep(k("quality"), 2);
@@ -259,6 +263,7 @@ int panel() {
     click(r, named(r.root, k("choice_panelView_1")));
     r.polish();
     CHECK(named(r.root, k("faceplate_lume")) == nullptr && named(r.root, k("param_gain")) != nullptr);
+    CHECK(named(r.root, k("param_lv2_enabled")) != nullptr && named(r.root, k("param_quality")) != nullptr);
     // The choice is the panel's: opened again, it leads with the faceplate.
     r.inserts.closePanel();
     r.polish();
