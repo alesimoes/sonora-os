@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Track view (ADR-0106): the height preset of each track's row and whether
+// Track view (ADR-0106): the height of each track's row (one of six presets,
+// or a height of its own left by a drag of the row's lower edge) and whether
 // it is hidden, kept per session id. Interface state, never the session's:
 // how the operator looks at a session is not in the session. Per-session
 // state resets when a session opens: a store hands out a view only for the
@@ -17,23 +18,27 @@
 
 namespace sonora::ui {
 
-enum class TrackHeight { Small, Medium, Large, Jumbo };
+// Smallest first: stepping a height up or down walks this order.
+enum class TrackHeight { Mini, Small, Medium, Large, Jumbo, Extreme };
+constexpr TrackHeight kTrackHeights[] = {TrackHeight::Mini,  TrackHeight::Small, TrackHeight::Medium,
+                                         TrackHeight::Large, TrackHeight::Jumbo, TrackHeight::Extreme};
 
 inline const char* track_height_name(TrackHeight h) {
     switch (h) {
+        case TrackHeight::Mini: return "mini";
         case TrackHeight::Small: return "small";
         case TrackHeight::Medium: return "medium";
         case TrackHeight::Large: return "large";
         case TrackHeight::Jumbo: return "jumbo";
+        case TrackHeight::Extreme: return "extreme";
     }
     return "medium";
 }
 
-// False for anything but the four names: an unknown preset is refused, not
+// False for anything but the six names: an unknown preset is refused, not
 // guessed.
 inline bool parse_track_height(const std::string& name, TrackHeight& out) {
-    for (TrackHeight h : {TrackHeight::Small, TrackHeight::Medium, TrackHeight::Large,
-                          TrackHeight::Jumbo}) {
+    for (TrackHeight h : kTrackHeights) {
         if (name == track_height_name(h)) {
             out = h;
             return true;
@@ -45,6 +50,9 @@ inline bool parse_track_height(const std::string& name, TrackHeight& out) {
 struct TrackView {
     TrackHeight height = TrackHeight::Medium;
     bool hidden = false;
+    // A height of the row's own, as a scale of the base row, left by a drag;
+    // 0 while the row is at its preset. Last, so {height, hidden} still builds one.
+    double scale = 0.0;
 };
 
 // Keyed by session id, then track id.

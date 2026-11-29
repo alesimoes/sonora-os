@@ -36,6 +36,22 @@ Column {
     readonly property bool anyData: anyValid || plainCurveData || hasCurve
     readonly property string emptyReason: tstate === "stopped" ? "the plug-in stopped publishing" : "waiting for the plug-in"
 
+    // What a meter bar is called, and the width of the longest such name
+    // (within reason): every bar gets it, so none is cut and all line up.
+    function meterLabel(m) {
+        return m.kind === "gain_reduction" ? "GR" : m.kind === "input" ? "IN" : m.kind === "output" ? "OUT" : m.name
+    }
+    FontMetrics {
+        id: labelMetrics
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
+    }
+    readonly property real meterLabelWidth: {
+        let widest = 24
+        for (let i = 0; i < meters.length; ++i)
+            widest = Math.max(widest, Math.ceil(labelMetrics.advanceWidth(meterLabel(meters[i]))) + 2)
+        return Math.min(112, widest)
+    }
+
     // Ids the panel's fixed level column already draws (PluginLevelMeters).
     property var groupedIds: []
     // Only what the plug-in declares is drawn here: with nothing to draw (its
@@ -79,12 +95,18 @@ Column {
         yAxis: "output level (dB)"
         note: "bar: gain reduction (dB)"
         Row {
+            id: dynamicsRow
             objectName: "dynamicsGraphs"
             spacing: 8
+            // As wide as the panel gives, between its design size and a cap
+            // past which it would push the controls off; as tall as it takes
+            // for the plot to stay square, a dB across being a dB up.
+            readonly property real curveWidth: Math.max(212, Math.min(340, telemetry.width - spacing - 44))
             TransferCurveView {
                 objectName: "transferCurve"
                 visible: telemetry.graphKind === "transfer"
-                height: visible ? implicitHeight : 0
+                width: dynamicsRow.curveWidth
+                height: visible ? width - 12 : 0
                 curve: telemetry.graphCurve
                 live: telemetry.graph.live === true
                 hasLevel: telemetry.graph.hasIn === true && telemetry.graph.hasOut === true
@@ -103,7 +125,7 @@ Column {
             GainReductionMeter {
                 objectName: "grMeter"
                 visible: telemetry.graph.hasGr === true
-                height: visible ? implicitHeight : 0
+                height: visible ? dynamicsRow.curveWidth - 12 : 0
                 valid: visible
                 value: telemetry.graph.gr !== undefined ? telemetry.graph.gr : 0
             }
@@ -129,7 +151,8 @@ Column {
         yAxis: "gain reduction (dB, 0 to 24)"
         GainReductionHistory {
             objectName: "grHistory"
-            anchors.right: parent.right
+            // As wide as the graph above it: four seconds read better long.
+            width: parent.width
             height: visible ? implicitHeight : 0
             history: telemetry.graph.grHistory !== undefined ? telemetry.graph.grHistory : []
         }
@@ -163,8 +186,8 @@ Column {
             required property var modelData
             objectName: "meter_" + modelData.id
             width: telemetry.width
-            label: modelData.kind === "gain_reduction" ? "GR" : modelData.kind === "input" ? "IN"
-                   : modelData.kind === "output" ? "OUT" : modelData.name
+            label: telemetry.meterLabel(modelData)
+            labelWidth: telemetry.meterLabelWidth
             kind: modelData.kind
             readonly property var now: telemetry.inserts.panelMeterValues[modelData.id] !== undefined
                                        ? telemetry.inserts.panelMeterValues[modelData.id] : ({ valid: false })
@@ -179,16 +202,31 @@ Column {
             valueText: now.valid === true ? now.text : ""
         }
     }
-    // The one line that stands in for every empty graph and meter. Its box
-    // keeps two lines whatever the state, so the panel below does not jump
-    // when it flips between live, waiting and stopped.
+    // The one line that stands in for every empty graph and meter. With
+    // nothing drawn it has a box of two lines; once graphs are drawn the box
+    // is gone (it used to stay, an empty band over the controls), and the
+    // "paused" notice lies over the foot of the last graph instead, so the
+    // controls do not jump when the data stops or comes back.
     Item {
+        id: noData
+        objectName: "insertPanelNoDataBox"
+        readonly property bool over: telemetry.anyData
         width: parent.width
-        height: Math.ceil(Theme.textSmall * 2.6)
+        height: over ? 0 : Math.ceil(Theme.textSmall * 2.6)
+        Rectangle {
+            visible: noData.over && noDataText.visible
+            anchors { fill: noDataText; margins: -Theme.space1 }
+            radius: Theme.radiusSmall
+            color: Theme.panel
+            border.color: Theme.caution
+        }
         Text {
+            id: noDataText
             objectName: "insertPanelNoData"
             visible: !telemetry.anyData || telemetry.tstate === "stopped"
-            width: parent.width
+            y: noData.over ? -height - Theme.space2 - telemetry.spacing : 0
+            x: noData.over ? Theme.space1 : 0
+            width: parent.width - 2 * x
             wrapMode: Text.Wrap
             elide: Text.ElideRight
             maximumLineCount: 2

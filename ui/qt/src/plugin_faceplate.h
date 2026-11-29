@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Which hardware-style faceplate the insert panel draws for a plug-in: one
+// of our own native processors, and only when the catalog entry has every
+// parameter the panel puts under the hand. Anything else gets the generic
+// panel: a faceplate with a knob that moves nothing would be a control that
+// lies.
+//
+// Three are drawn each in a file of its own, from the pictures in
+// docs/images/plugins/mockups ("lume", "talon", "aurea"). Ten more are a
+// rack panel laid out from a table (plugin_face_racks.cpp, kind "rack").
+// The names are ours (SN-...); no brand, no model.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "sonora/api/messages.h"
+
+namespace sonora::ui {
+
+// Dial: a rotary switch of many positions (a note value), printed along the radius.
+enum class FaceControlKind { BigKnob, SmallKnob, Toggle, Selector, Dial };
+
+struct FaceControl {
+    const char* key;    // PluginParam::key
+    const char* label;  // printed under it
+    FaceControlKind kind;
+    int row;            // 0 the big knobs, 1 to 3 under them
+    // A big knob: its printed scale, least first. A selector: its positions.
+    std::vector<std::string> marks;
+};
+
+// A rack faceplate, as a table.
+struct FaceRack {
+    const char* native;   // the processor's directory under plugins/native
+    const char* name;     // its catalog name, for a format whose id is not the URI
+    const char* product;  // the name printed on the panel
+    const char* line;     // what it is, under the name
+    std::uint32_t top, bottom, ink;  // panel paint, top and bottom, and lettering (ARGB)
+    const char* finish;   // "paint", "brushed", "hammer" or "grain"
+    int units;            // 2, 3 or 4 rack units high
+    const char* look;     // its big knobs: "pointer", "knurled" or "fluted"
+    bool meter;           // a gain-reduction meter, when the plug-in publishes one
+    std::vector<FaceControl> controls;
+};
+
+struct Faceplate {
+    std::string kind;      // what InsertModel::panelFaceplate says: "lume", "talon", "aurea", "rack"
+    std::string native;
+    std::string name;
+    std::string product;
+    std::vector<std::string> required;  // PluginParam::key of every control on it
+    const FaceRack* rack = nullptr;     // the table, for kind "rack"
+};
+
+const std::vector<FaceRack>& face_racks();
+
+// Every faceplate there is, in a fixed order: the three drawn ones, then the racks.
+const std::vector<Faceplate>& faceplates();
+
+// The faceplate of `p`, or nullptr: not one of ours, or a parameter the
+// panel needs is not in the entry.
+const Faceplate* faceplate_for(const api::PluginInfo& p);
+
+// One letter per kind, as the panel's table carries it: K, k, T, S, D.
+const char* face_control_letter(FaceControlKind kind);
+
+}  // namespace sonora::ui

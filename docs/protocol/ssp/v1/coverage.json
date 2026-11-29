@@ -1280,6 +1280,24 @@
       "why": "Changes how the operator looks at the session, not the session."
     },
     {
+      "id": "track.height_down",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "track.height_fit",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "track.height_up",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
       "id": "track.hide",
       "source": "command",
       "excluded": "view_only",

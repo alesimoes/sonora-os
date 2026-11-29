@@ -1,0 +1,356 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The hardware-style faceplates of the insert panel (plugin_faceplate.h,
+// FaceplateView.qml):
+//   - which catalog entry gets which faceplate, and that an entry missing a
+//     parameter the panel carries, or any other plug-in, gets none;
+//   - the panel leads with the faceplate, widens for it, and lists under it
+//     only the parameters it does not carry; "Controls" brings the generic
+//     sections back, and a plug-in with no faceplate never sees the switch;
+//   - each kind of control moves its parameter through the model: a knob by
+//     a drag (and one printed against its parameter the other way), a bat
+//     toggle, the ratio buttons with Shift for "all buttons", a selector by
+//     its printed position and by its handle, the POWER switch as bypass;
+//   - the meter says NO DATA until a frame arrives, then reads it.
+#include <QGuiApplication>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <sstream>
+
+#include "clarity_rig.h"
+#include "plugin_faceplate.h"
+#include "scenes/faceplate_catalog.h"
+
+using namespace sonora;
+using namespace sonora::ui;
+using namespace sonora::ui::test;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            return 1;                                                            \
+        }                                                                        \
+    } while (0)
+
+namespace {
+
+api::PluginInfo plain() {
+    api::PluginInfo p = facecat::entry("x", "Plain", {facecat::knob("gain", "Gain", -12.0f, 12.0f, 0.0f, "dB", "")},
+                                       false);
+    p.id = "urn:other:plain";
+    p.vendor = "Someone";
+    return p;
+}
+
+int choosing() {
+    const Faceplate* f = faceplate_for(facecat::opto());
+    CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "SN-LUME");
+    CHECK(std::string(faceplate_for(facecat::fet())->kind) == "talon");
+    CHECK(std::string(faceplate_for(facecat::passiveeq())->kind) == "aurea");
+    // A format whose id is not the URI: the vendor and the name decide.
+    api::PluginInfo vst = facecat::fet();
+    vst.id = "ABCDEF0123456789";
+    CHECK(faceplate_for(vst) != nullptr);
+    vst.vendor = "Someone else";
+    CHECK(faceplate_for(vst) == nullptr);
+    // The mono bundle a mono track gets ("<name>-mono", "... (mono)") has the same faceplate.
+    api::PluginInfo mono = facecat::opto();
+    mono.id = "urn:sonora:native:opto-mono";
+    mono.name = "Sonora Opto (mono)";
+    CHECK(faceplate_for(mono) != nullptr && faceplate_for(mono)->kind == "lume");
+    mono.id = "0123456789ABCDEF";
+    CHECK(faceplate_for(mono) != nullptr);
+    // A parameter the panel carries is missing: no faceplate, the generic panel.
+    api::PluginInfo cut = facecat::opto();
+    cut.params.erase(cut.params.begin() + 1);   // peak_reduction (the first is the bundle's enable switch)
+    CHECK(faceplate_for(cut) == nullptr);
+    CHECK(faceplate_for(plain()) == nullptr);
+    // Our names only on the panels.
+    for (const Faceplate& each : faceplates()) CHECK(std::string(each.product).rfind("SN-", 0) == 0);
+    return 0;
+}
+
+std::string slurp_sources(const std::string& native) {
+    std::string all;
+    const auto dir = std::filesystem::path(SONORA_SOURCE_DIR) / "plugins" / "native" / native / "src";
+    for (const auto& f : std::filesystem::directory_iterator(dir)) {
+        std::ifstream in(f.path());
+        std::stringstream s;
+        s << in.rdbuf();
+        all += s.str();
+    }
+    return all;
+}
+
+// The rack faceplates: every one is chosen for its processor, refused when a
+// control's parameter is missing, and every key a faceplate (drawn or rack)
+// puts under the hand is a parameter id in that processor's own source: a
+// table that drifted from the processor would fall back to the generic panel
+// for ever, silently.
+int racks() {
+    CHECK(face_racks().size() == 10);
+    std::set<std::string> products;
+    for (const FaceRack& r : face_racks()) {
+        const api::PluginInfo info = facecat::rack_entry(r);
+        const Faceplate* f = faceplate_for(info);
+        CHECK(f != nullptr && f->kind == "rack" && f->rack == &r && f->required.size() == r.controls.size());
+        api::PluginInfo cut = info;
+        cut.params.pop_back();
+        CHECK(faceplate_for(cut) == nullptr);
+        // The entry has one parameter more than the faceplate needs: the bundle's enable switch.
+        CHECK(info.params.size() == r.controls.size() + 1);
+        CHECK(products.insert(r.product).second);
+        CHECK(r.units >= 2 && r.units <= 4);
+        // A big knob has its scale printed, and a dial its values.
+        for (const FaceControl& c : r.controls)
+            if (c.kind == FaceControlKind::BigKnob || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 4);
+        // A selector prints one position per step of its choice.
+        for (const FaceControl& c : r.controls)
+            if (c.kind == FaceControlKind::Selector || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 2);
+    }
+    // The equalizer, the delay and the units with a side-chain carry every
+    // parameter of their processor: nothing of theirs is left to the generic
+    // list alone (bypass is the panel's IN, quality the title strip's menu).
+    for (const char* whole : {"eq", "delay", "gate", "deesser", "compressor", "reverb", "limiter", "saturator", "cab"}) {
+        const std::string source = slurp_sources(whole);
+        const FaceRack* rack = nullptr;
+        for (const FaceRack& r : face_racks())
+            if (std::string(r.native) == whole) rack = &r;
+        CHECK(rack != nullptr);
+        std::set<std::string> carried = {"bypass", "quality"};
+        for (const FaceControl& c : rack->controls) carried.insert(c.key);
+        // Every parameter id the processor's kParams table names: {"id", "Name", Unit::... or helper("id", "Name"...
+        std::size_t at = source.find("kParams[");
+        CHECK(at != std::string::npos);
+        const std::size_t end = source.find("};", at);
+        const std::string table = source.substr(at, end - at);
+        std::size_t q = 0;
+        while ((q = table.find("\"", q)) != std::string::npos) {
+            const std::size_t close = table.find("\"", q + 1);
+            const std::string word = table.substr(q + 1, close - q - 1);
+            // An id is the first string of an entry: after "{" or "(" and before a comma and a display name.
+            const bool first = q > 0 && (table[q - 1] == '{' || table[q - 1] == '(');
+            if (first && !word.empty() && carried.count(word) == 0) {
+                std::fprintf(stderr, "FAIL %s (%s) does not carry the parameter \"%s\"\n", rack->product, whole,
+                             word.c_str());
+                return 1;
+            }
+            q = close + 1;
+        }
+    }
+    for (const Faceplate& f : faceplates()) {
+        const std::string source = slurp_sources(f.native);
+        CHECK(!source.empty());
+        for (const std::string& key : f.required) {
+            if (source.find("\"" + key + "\"") == std::string::npos) {
+                std::fprintf(stderr, "FAIL %s: plugins/native/%s has no parameter \"%s\"\n", f.product.c_str(),
+                             f.native.c_str(), key.c_str());
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+double position(ClarityRig& r, const char* key) {
+    return r.inserts.panelValues().value(k(key)).toMap().value(k("position")).toDouble();
+}
+int step(ClarityRig& r, const char* key) {
+    return r.inserts.panelValues().value(k(key)).toMap().value(k("step")).toInt();
+}
+void click(ClarityRig& r, QQuickItem* item, Qt::KeyboardModifiers mods = {}) {
+    QTest::mouseClick(&r.view, Qt::LeftButton, mods, centre(item));
+    r.settle();
+}
+void drag_up(ClarityRig& r, QQuickItem* item, int by) {
+    const QPoint from = centre(item);
+    QTest::mousePress(&r.view, Qt::LeftButton, {}, from);
+    QTest::mouseMove(&r.view, from - QPoint(0, by / 2));
+    QTest::mouseMove(&r.view, from - QPoint(0, by));
+    QTest::mouseRelease(&r.view, Qt::LeftButton, {}, from - QPoint(0, by));
+    r.settle();
+}
+
+int panel() {
+    ClarityRig r(2, {facecat::opto(), facecat::fet(), facecat::passiveeq(), plain(),
+                     facecat::rack_entry(face_racks().front())});
+    CHECK(r.open("mix", 1600, 900));
+
+    // SN-Lume leads its panel, which is as wide as a panel gets.
+    r.show_panel(0);
+    CHECK(r.inserts.panelFaceplate() == k("lume"));
+    QQuickItem* lume = named(r.root, k("faceplate_lume"));
+    QQuickItem* face = named(r.root, k("faceplateView"));
+    CHECK(lume != nullptr && lume->isVisible() && face != nullptr && face->height() > 100);
+    CHECK(face->width() > kPanelDefaultWidth);
+    // Nothing it carries is listed again under it; quality is in the title strip.
+    CHECK(named(r.root, k("param_quality")) == nullptr && named(r.root, k("param_gain")) == nullptr);
+    // Nor the bundle's own enable switch: POWER is that, through the insert's bypass.
+    CHECK(named(r.root, k("param_lv2_enabled")) == nullptr);
+    QQuickItem* quality = named(r.root, k("insertPanelQuality"));
+    CHECK(quality != nullptr && quality->isVisible() && quality->property("current").toInt() == 0);
+    r.inserts.paramStep(k("quality"), 2);
+    r.settle();
+    CHECK(quality->property("current").toInt() == 2);
+    // The panel has a finish of its own, drawn over the paint.
+    QQuickItem* finish = named(lume, k("facePanelFinish"));
+    CHECK(finish != nullptr && finish->isVisible());
+    // It never runs past the panel's edge, whatever the scale.
+    CHECK(std::fabs(rect_in(r.root, lume).width() - face->width()) < 1.0);
+
+    // A knob: a drag up turns the parameter up.
+    const double gain = position(r, "gain");
+    drag_up(r, named(r.root, k("faceKnob_gain")), 40);
+    CHECK(position(r, "gain") > gain + 0.05);
+    // A double-click types a value on the knob itself; text that is no value stays open, marked.
+    QQuickItem* gain_knob = named(r.root, k("faceKnob_gain"));
+    QQuickItem* typer = named(r.root, k("faceTyper_gain"));
+    QQuickItem* typed = named(r.root, k("faceTyperInput_gain"));
+    CHECK(typer != nullptr && typed != nullptr && !typer->isVisible());
+    CHECK(QTest::qWaitForWindowActive(&r.view));
+    QTest::mouseDClick(&r.view, Qt::LeftButton, {}, centre(gain_knob));
+    r.settle();
+    CHECK(typer->isVisible() && typed->hasActiveFocus());
+    CHECK(typed->property("text").toString() == r.inserts.panelValues().value(k("gain")).toMap().value(k("text")).toString());
+    typed->setProperty("text", k("not a value"));
+    QTest::keyClick(&r.view, Qt::Key_Return);
+    r.settle();
+    CHECK(typer->isVisible() && typer->property("bad").toBool());
+    typed->setProperty("text", k("20"));
+    QTest::keyClick(&r.view, Qt::Key_Return);
+    r.settle();
+    CHECK(!typer->isVisible());
+    CHECK(r.inserts.panelValues().value(k("gain")).toMap().value(k("text")).toString().contains(k("20")));
+
+    // A bat toggle flips its two-step parameter, and back.
+    CHECK(step(r, "mode") == 0);
+    click(r, named(r.root, k("faceToggleArea_mode")));
+    CHECK(step(r, "mode") == 1);
+    click(r, named(r.root, k("faceToggleArea_mode")));
+    CHECK(step(r, "mode") == 0);
+
+    // The meter: no frame, no reading; a frame, and it names what it reads.
+    QQuickItem* state = named(r.root, k("faceVuState"));
+    QQuickItem* vu = named(r.root, k("faceVu"));
+    CHECK(state != nullptr && vu != nullptr);
+    CHECK(state->property("text").toString() == k("NO DATA") && !vu->property("valid").toBool());
+    api::PluginTelemetry t;
+    t.insert = r.inserts.controller().slot(0, 0).insert;
+    t.sequence = 1;
+    t.meter_mask = 0b111;
+    t.meters = {6.0f, -12.0f, -16.0f};
+    r.inserts.onTelemetry(t);
+    QCoreApplication::processEvents();
+    CHECK(vu->property("valid").toBool() && std::fabs(vu->property("value").toDouble() + 6.0) < 0.01);
+    CHECK(state->property("text").toString() == k("GAIN REDUCTION"));
+    // The selector turns the meter to the output against +4 dBu, then +10
+    // (0 dBu at -18 dBFS: -16 dBFS is 2 dBu).
+    click(r, named(r.root, k("faceMeterSelect")));
+    CHECK(std::fabs(vu->property("value").toDouble() + 2.0) < 0.01);
+    CHECK(state->property("text").toString().contains(k("+4")));
+    click(r, named(r.root, k("faceMeterSelect_0")));
+    CHECK(std::fabs(vu->property("value").toDouble() + 8.0) < 0.01);
+    click(r, named(r.root, k("faceMeterSelect_1")));
+    CHECK(state->property("text").toString() == k("GAIN REDUCTION"));
+
+    // POWER is the insert's bypass.
+    CHECK(!r.inserts.panelSlotInfo().value(k("bypass")).toBool());
+    click(r, named(named(r.root, k("facePower")), k("faceToggleArea_host")));
+    CHECK(r.inserts.panelSlotInfo().value(k("bypass")).toBool());
+
+    // "Controls": the faceplate goes, every parameter is listed again.
+    click(r, named(r.root, k("choice_panelView_1")));
+    r.polish();
+    CHECK(named(r.root, k("faceplate_lume")) == nullptr && named(r.root, k("param_gain")) != nullptr);
+    CHECK(named(r.root, k("param_lv2_enabled")) != nullptr && named(r.root, k("param_quality")) != nullptr);
+    // The choice is the panel's: opened again, it leads with the faceplate.
+    r.inserts.closePanel();
+    r.polish();
+
+    // SN-Talon: the ratio buttons, Shift for every button in, and a knob
+    // printed against its parameter.
+    r.show_panel(1);
+    CHECK(r.inserts.panelFaceplate() == k("talon") && named(r.root, k("faceplate_talon")) != nullptr);
+    click(r, named(r.root, k("faceButton_ratio_2")));
+    CHECK(step(r, "ratio") == 2);
+    click(r, named(r.root, k("faceButton_ratio_0")), Qt::ShiftModifier);
+    CHECK(step(r, "ratio") == 4);
+    const double attack = position(r, "attack");
+    drag_up(r, named(r.root, k("faceKnob_attack")), 30);
+    CHECK(position(r, "attack") < attack - 0.05);
+    r.inserts.closePanel();
+    r.polish();
+
+    // SN-Aurea: a selector by its printed position, then by its handle.
+    r.show_panel(2);
+    CHECK(r.inserts.panelFaceplate() == k("aurea") && named(r.root, k("faceplate_aurea")) != nullptr);
+    click(r, named(r.root, k("faceSelectorMark_hf_freq_4")));
+    CHECK(step(r, "hf_freq") == 4);
+    QQuickItem* low = named(r.root, k("faceSelector_lf_freq"));
+    const QPoint right_half = low->mapToScene(QPointF(low->width() * 0.8, low->height() / 2)).toPoint();
+    QTest::mouseClick(&r.view, Qt::LeftButton, {}, right_half);
+    r.settle();
+    CHECK(step(r, "lf_freq") == 1);
+    // It has no meter of its own: nothing to read as silence.
+    CHECK(named(r.root, k("faceVu")) == nullptr);
+    // The mains knob makes the insert inactive, and active again; the fuse is a part.
+    CHECK(named(r.root, k("faceFuse")) != nullptr);
+    CHECK(r.inserts.panelSlotInfo().value(k("active")).toBool());
+    click(r, named(r.root, k("faceMainsArea")));
+    CHECK(!r.inserts.panelSlotInfo().value(k("active")).toBool());
+    click(r, named(r.root, k("faceMainsArea")));
+    CHECK(r.inserts.panelSlotInfo().value(k("active")).toBool());
+    r.inserts.closePanel();
+    r.polish();
+
+    // A rack faceplate: laid out from its table, its name on it, its meter
+    // there because the entry declares a gain reduction, a knob under the hand.
+    r.show_panel(4);
+    const FaceRack& first = face_racks().front();
+    CHECK(r.inserts.panelFaceplate() == k("rack"));
+    QQuickItem* rack = named(r.root, k("faceplate_rack"));
+    CHECK(rack != nullptr && rack->isVisible());
+    CHECK(named(rack, k("faceRackProduct"))->property("text").toString() == k(first.product));
+    CHECK(named(rack, k("faceVu"))->isVisible() == first.meter);
+    for (const FaceControl& c : first.controls) {
+        QQuickItem* control = named(rack, (c.kind == FaceControlKind::Toggle ? k("faceToggle_")
+                                           : c.kind == FaceControlKind::Selector || c.kind == FaceControlKind::Dial
+                                                 ? k("faceSelector_") : k("face_")) +
+                                              k(c.key));
+        CHECK(control != nullptr && control->isVisible());
+        // Every control is on the panel, none past its edge.
+        const QRectF at = rect_in(r.root, control), panel_at = rect_in(r.root, rack);
+        CHECK(at.left() >= panel_at.left() - 0.6 && at.right() <= panel_at.right() + 0.6 &&
+              at.top() >= panel_at.top() - 0.6 && at.bottom() <= panel_at.bottom() + 0.6);
+    }
+    const std::string first_knob = first.controls.front().key;
+    const double before = position(r, first_knob.c_str());
+    drag_up(r, named(rack, k("faceKnob_") + k(first_knob.c_str())), 40);
+    CHECK(position(r, first_knob.c_str()) > before + 0.05);
+    r.inserts.closePanel();
+    r.polish();
+
+    // Any other plug-in: no faceplate, no switch, the generic panel as before.
+    r.show_panel(3);
+    CHECK(r.inserts.panelFaceplate().isEmpty());
+    CHECK(named(r.root, k("faceplateView"))->height() == 0);
+    CHECK(!named(r.root, k("insertPanelView"))->isVisible());
+    CHECK(named(r.root, k("param_gain")) != nullptr && named(r.root, k("param_gain"))->isVisible());
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    sonora::ui::register_types();
+    if (choosing() || racks()) return 1;
+    std::printf("  choosing: ok\n");
+    if (panel()) return 1;
+    std::printf("faceplates: ok\n");
+    return 0;
+}

@@ -81,6 +81,15 @@ protected:
     void buildContent(Scene& out) override;
     void buildOverlay(std::vector<SceneRect>& out) override;
     void sizeChanged() override;
+    void geometryChange(const QRectF& now, const QRectF& before) override;
+
+private:
+    // True while a layout is resizing the item: the session then takes the
+    // new size at once and tells QML of it one turn of the event loop later
+    // (SessionModel::viewportResized), because what QML does with the news
+    // (the scroll bar, the sample bar) moves the very layout that is
+    // resizing the item, which it reports as a binding loop on its height.
+    bool resizing_ = false;
 };
 
 // One ruler: timecode, bars|beats or min:secs.

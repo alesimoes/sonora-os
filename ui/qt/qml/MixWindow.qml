@@ -195,7 +195,8 @@ Rectangle {
     Text {
         id: note
         objectName: "mixNote"
-        anchors { left: mixGroups.right; right: groupControls.left; top: parent.top; margins: Theme.space3; leftMargin: Theme.space4 }
+        anchors { left: mixGroups.right; right: parent.right; top: parent.top; margins: Theme.space3; leftMargin: Theme.space4
+                  rightMargin: parent.width - toolbar.leftEdge + Theme.space3 }
         elide: Text.ElideRight
         text: (mix.inserts !== null && mix.inserts.pluginsDisabled
                ? "This engine hosts no plugins yet: inserts are kept with the session and do not run. "
@@ -204,169 +205,12 @@ Rectangle {
         color: Theme.caution
         font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
     }
-    // Groups (ADR-0041): Group makes one of the selected tracks; the others
-    // act on the group of the selected track and say so when it is in none.
-    Row {
-        id: groupControls
-        objectName: "groupControls"
-        anchors { right: viewControls.left; rightMargin: Theme.space3; top: parent.top; topMargin: Theme.space1 }
-        spacing: 2
-        visible: mix.mixer !== null
-        width: visible ? implicitWidth : 0
-        readonly property int sel: mix.session.selectedTrack
-        readonly property int group: mix.mixer !== null && sel >= 0 && sel < mix.mixer.trackGroups.length
-                                     ? mix.mixer.trackGroups[sel] : -1
-        SButton {
-            objectName: "mixBalanceOpen"
-            text: "Mix Balance..."; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            onClicked: mix.mixBalanceRequested()
-        }
-        SButton {
-            objectName: "mixGroupsToggle"
-            text: "Groups"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.session.groupsListOpen
-            onClicked: mix.session.groupsListOpen = !mix.session.groupsListOpen
-        }
-        SButton {
-            objectName: "groupNew"
-            text: "Group"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            onClicked: mix.shell.invoke("group.new", -1)
-        }
-        SButton {
-            objectName: "groupSuspend"
-            text: "Suspend"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: groupControls.group >= 0 && mix.mixer.groupSuspended[groupControls.group] === true
-            onClicked: mix.shell.invoke("group.toggle_suspend", groupControls.sel)
-        }
-        SButton {
-            objectName: "groupMode"
-            text: groupControls.group >= 0 && mix.mixer.groupSummaries[groupControls.group].indexOf("Absolute") >= 0
-                  ? "Absolute" : "Relative"
-            implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            onClicked: mix.mixer.setGroupRelative(groupControls.sel, text === "Absolute")
-        }
-        SButton {
-            objectName: "groupDissolve"
-            text: "Ungroup"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            onClicked: mix.shell.invoke("group.dissolve", groupControls.sel)
-        }
-    }
-    // The views: which sections of a strip are drawn (MixModel, ui-design.md
-    // "Mixer strip anatomy"). A collapsed section gives its height to the fader.
-    Row {
-        id: viewControls
-        objectName: "viewControls"
-        anchors { right: sendControls.left; rightMargin: Theme.space3; top: parent.top; topMargin: Theme.space1 }
-        spacing: 2
-        visible: mix.mixer !== null
-        width: visible ? implicitWidth : 0
-        SButton {
-            objectName: "meterPoint"
-            text: mix.mixer !== null && mix.mixer.meterPoint === "pre" ? "Pre" : "Post"
-            implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.mixer !== null && mix.mixer.meterPoint === "pre"
-            onClicked: mix.mixer.meterPoint = mix.mixer.meterPoint === "pre" ? "post" : "pre"
-        }
-        SButton {
-            objectName: "viewIO"
-            text: "I/O"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.mixer !== null && mix.mixer.showIO
-            onClicked: mix.mixer.showIO = !mix.mixer.showIO
-        }
-        SButton {
-            objectName: "viewInsertsAE"
-            text: "Ins A-E"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.mixer !== null && mix.mixer.showInsertsAE
-            onClicked: mix.mixer.showInsertsAE = !mix.mixer.showInsertsAE
-        }
-        SButton {
-            objectName: "viewInsertsFJ"
-            text: "Ins F-J"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.mixer !== null && mix.mixer.showInsertsFJ
-            onClicked: mix.mixer.showInsertsFJ = !mix.mixer.showInsertsFJ
-        }
-        SButton {
-            id: stripsButton
-            objectName: "stripsButton"
-            text: "Strips"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            implicitWidth: 50 + (mix.hiddenCount > 0 ? 18 : 0)
-            labelOffset: mix.hiddenCount > 0 ? -9 : 0
-            active: stripsPopup.visible
-            onClicked: stripsPopup.toggle()
-            Rectangle {
-                objectName: "hiddenBadge"
-                visible: mix.hiddenCount > 0
-                anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                width: 14; height: 14; radius: 7
-                color: Theme.caution
-                Text {
-                    anchors.centerIn: parent
-                    text: mix.hiddenCount
-                    color: Theme.window
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption - 1; weight: Font.DemiBold }
-                }
-            }
-        }
-        Item { width: Theme.space2; height: 1 }
-        // Of the selected tracks (ADR-0048); a refusal is held.
-        SButton {
-            objectName: "newVca"
-            text: "+ VCA"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            onClicked: mix.mixer.newVca("")
-        }
-        SButton {
-            objectName: "newFolder"
-            text: "Folder"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            onClicked: mix.mixer.newFolder("")
-        }
-        SButton {
-            objectName: "viewLoudness"
-            visible: mix.loudness !== null
-            text: "Loudness"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.loudness !== null && mix.loudness.panelOpen
-            onClicked: mix.loudness.togglePanel()
-        }
-    }
-    Row {
-        id: sendControls
-        objectName: "sendControls"
-        // Not anchored to `compensation`: its width would be bound to its
-        // own visibility (a binding loop); the margin is its room.
-        anchors { right: parent.right; top: parent.top; topMargin: Theme.space1
-                  rightMargin: Theme.space4 + (compensation.visible ? compensation.implicitWidth + Theme.space3 : 0) }
-        spacing: 2
-        visible: mix.sends !== null
-        width: visible ? implicitWidth : 0
-        // The sends' own switch: A-E or F-J, and a click on the one in use
-        // collapses the sends.
-        SButton {
-            objectName: "sendBankAE"
-            text: "Sends A-E"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.sends !== null && mix.sends.bank === 0 && (mix.mixer === null || mix.mixer.showSends)
-            onClicked: mix.pickSends(0)
-        }
-        SButton {
-            objectName: "sendBankFJ"
-            text: "Sends F-J"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            active: mix.sends !== null && mix.sends.bank === 5 && (mix.mixer === null || mix.mixer.showSends)
-            onClicked: mix.pickSends(5)
-        }
-        Item { width: Theme.space2; height: 1 }
-        SButton {
-            objectName: "newBus"
-            text: "+ Bus"; implicitHeight: 20; fontPx: Theme.textCaption; bold: false
-            onClicked: mix.sends.newBus()
-        }
-    }
-    Text {
-        id: compensation
-        objectName: "compensation"
-        anchors { right: parent.right; top: parent.top; margins: Theme.space3; rightMargin: Theme.space4 }
-        visible: mix.inserts !== null
-        text: mix.inserts !== null ? mix.inserts.compensationText : ""
-        color: mix.inserts !== null && mix.inserts.compensationShort ? Theme.alarm : Theme.textSecondary
-        font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 }
-               weight: mix.inserts !== null && mix.inserts.compensationShort ? Font.DemiBold : Font.Normal }
+    MixToolbar {
+        id: toolbar
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: rowBottom
+        mix: mix
+        stripsPopup: stripsPopup
     }
 
     // Fixed widths, never the window divided by the count: past what fits
@@ -411,42 +255,7 @@ Rectangle {
             strips.contentX = Math.max(0, Math.min(Math.max(0, strips.contentWidth - strips.width), strips.contentX + dx))
             strips.contentY = Math.max(0, Math.min(Math.max(0, strips.contentHeight - strips.height), strips.contentY + dy))
         }
-        // True where the pointer is over something that takes the wheel
-        // itself (a fader, a pan, a button, a field): the wheel then changes
-        // that control and never moves the strips.
-        function overControl(p) {
-            let it = strips.contentItem
-            let x = p.x, y = p.y
-            for (let n = 0; n < 32; ++n) {
-                const c = it.childAt(x, y)
-                if (c === null) return false
-                if (c.acceptedButtons !== undefined || c.cursorPosition !== undefined) return true
-                const q = it.mapToItem(c, x, y)
-                it = c; x = q.x; y = q.y
-            }
-            return false
-        }
-
-        // The wheel moves the strips sideways as a mixer's does, Shift too;
-        // Ctrl (or a plain wheel when only the height overflows) moves them
-        // up and down. A touchpad's pixel deltas are used as they come.
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: (e) => {
-                if (strips.overControl(Qt.point(e.x, e.y))) return
-                const px = e.pixelDelta
-                const hasPx = px.x !== 0 || px.y !== 0
-                let dx = hasPx ? -px.x : -e.angleDelta.x
-                let dy = hasPx ? -px.y : -e.angleDelta.y
-                const wide = strips.contentWidth > strips.width + 0.5
-                const tall = strips.contentHeight > strips.height + 0.5
-                if (dx === 0 && dy !== 0) {
-                    const vertical = (e.modifiers & Qt.ControlModifier) !== 0 || (tall && !wide)
-                    if (!vertical) { dx = dy; dy = 0 }
-                }
-                strips.scrollBy(dx, dy)
-            }
-        }
+        StripsWheel { flick: strips }
         Repeater {
             id: stripRepeater
             model: mix.session.trackNames
@@ -519,33 +328,11 @@ Rectangle {
                 info: modelData
             }
         }
-        Repeater {
-            model: mix.mixer !== null ? mix.mixer.folderCards : []
-            FolderCard {
-                required property var modelData
-                x: mix.column(modelData.slot) * strips.stripWidth
-                width: strips.stripWidth - 2
-                height: strips.contentHeight
-                mixer: mix.mixer
-                info: modelData
-            }
-        }
-        Repeater {
-            model: mix.vcaList
-            VcaStrip {
-                required property int index
-                required property var modelData
-                vcaIndex: index
-                faderTop: bus.faderZone.y
-                visible: !mix.isHidden("v" + index)
-                x: mix.column(mix.slotCount + mix.auxCount + index) * strips.stripWidth
-                width: strips.stripWidth - 2
-                height: strips.contentHeight
-                shell: mix.shell
-                session: mix.session
-                mixer: mix.mixer
-                info: modelData
-            }
+        MixVcaStrips {
+            mix: mix
+            stripWidth: strips.stripWidth
+            stripHeight: strips.contentHeight
+            faderTop: bus.faderZone.y
         }
     }
 
@@ -605,132 +392,16 @@ Rectangle {
     }
 
     // --- dragging an insert between slots and strips -------------------------
-    Item {
+    InsertDragLayer {
         id: dragLayer
-        objectName: "insertDragLayer"
         anchors.fill: parent
         z: 20
-        property bool dragging: false
-        property bool copying: false
-        property int fromTrack: -1
-        property int fromSlot: -1
-        property int targetTrack: -1
-        property int targetSlot: -1
-        property string name
-        property real gx: 0
-        property real gy: 0
-
-        function beginDrag(track, slot, name) {
-            hint.visible = false
-            fromTrack = track; fromSlot = slot; dragLayer.name = name
-            targetTrack = -1; targetSlot = -1
-            dragging = true
-        }
-        function slotIn(st, x, y) {
-            if (st === null || !st.visible) return -1
-            const f = dragLayer.mapToItem(st.insertFrame, x, y)
-            if (f.x < 0 || f.y < 0 || f.x >= st.insertFrame.width || f.y >= st.insertFrame.height) return -1
-            const col = st.insertColumn
-            const p = dragLayer.mapToItem(col, x, y)
-            if (p.x < 0 || p.y < 0 || p.x >= col.width || p.y >= col.height) return -1
-            const c = col.childAt(p.x, p.y)
-            return c !== null && c.slot !== undefined ? c.slot : -1
-        }
-        function slotUnder(x, y) {
-            // The Master's slots, outside the scrolling strips (ADR-0244).
-            const m = slotIn(bus, x, y)
-            if (m >= 0) return { track: bus.insertStrip, slot: m }
-            // Strips scrolled out of view, and slots scrolled out of their
-            // frame, are not drop targets: the pointer is over something else.
-            const v = dragLayer.mapToItem(strips, x, y)
-            if (v.x < 0 || v.y < 0 || v.x >= strips.width || v.y >= strips.height)
-                return { track: -1, slot: -1 }
-            for (let i = 0; i < stripRepeater.count; ++i) {
-                const s = slotIn(stripRepeater.itemAt(i), x, y)
-                if (s >= 0) return { track: i, slot: s }
-            }
-            // The returns' rows follow the tracks' in InsertModel::strips.
-            for (let a = 0; a < auxRepeater.count; ++a) {
-                const st = auxRepeater.itemAt(a)
-                const s = slotIn(st, x, y)
-                if (s >= 0) return { track: st.strip, slot: s }
-            }
-            return { track: -1, slot: -1 }
-        }
-        function dragTo(x, y, alt) {
-            gx = x; gy = y; copying = alt
-            const t = slotUnder(x, y)
-            targetTrack = t.track; targetSlot = t.slot
-        }
-        function endDrag(alt) {
-            const ft = fromTrack, fs = fromSlot, tt = targetTrack, ts = targetSlot
-            dragging = false
-            fromTrack = fromSlot = targetTrack = targetSlot = -1
-            if (tt >= 0 && mix.inserts !== null) mix.inserts.dropInsert(ft, fs, tt, ts, alt)
-        }
-        function cancelDrag() {
-            dragging = false
-            fromTrack = fromSlot = targetTrack = targetSlot = -1
-        }
-        function openMenu(track, slot, x, y) {
-            hint.visible = false
-            slotMenu.show(track, slot, x, y)
-        }
-        function showHint(track, slot, text, x, y, alarm) {
-            if (dragging) return
-            hint.track = track; hint.slot = slot
-            hint.text = text; hint.alarm = alarm
-            hint.x = Math.max(Theme.space1, Math.min(x, mix.width - hint.width - Theme.space1))
-            hint.y = y + 2
-            hint.visible = true
-        }
-        function hideHint(track, slot) {
-            if (hint.track === track && hint.slot === slot) hint.visible = false
-        }
-
-        Rectangle {
-            id: hint
-            objectName: "insertHint"
-            property int track: -1
-            property int slot: -1
-            property string text
-            property bool alarm: false
-            visible: false
-            width: Math.min(280, hintText.implicitWidth + 2 * Theme.space2)
-            height: hintText.implicitHeight + 2 * Theme.space1
-            radius: Theme.radiusSmall
-            color: hint.alarm ? Theme.alarmSurface : Theme.panel
-            border.color: hint.alarm ? Theme.alarm : Theme.borderStrong
-            Text {
-                id: hintText
-                x: Theme.space2; y: Theme.space1
-                width: Math.min(implicitWidth, 280 - 2 * Theme.space2)
-                wrapMode: Text.Wrap
-                text: hint.text
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-        }
-
-        Rectangle {
-            objectName: "insertDragGhost"
-            visible: dragLayer.dragging
-            x: dragLayer.gx + Theme.space2
-            y: dragLayer.gy + Theme.space1
-            width: ghostText.implicitWidth + 2 * Theme.space2
-            height: Theme.insertSlotHeight + Theme.space1
-            radius: Theme.radiusSmall
-            color: Theme.raised
-            border.color: Theme.accent
-            opacity: 0.92
-            Text {
-                id: ghostText
-                anchors.centerIn: parent
-                text: (dragLayer.copying ? "Copy " : "Move ") + dragLayer.name
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
-            }
-        }
+        mix: mix
+        bus: bus
+        strips: strips
+        stripRepeater: stripRepeater
+        auxRepeater: auxRepeater
+        slotMenu: slotMenu
     }
 
     // --- the Strips menu: every strip listed, hidden or not (ADR-0130) ----
@@ -743,7 +414,7 @@ Rectangle {
     StripsPopup {
         id: stripsPopup
         host: mix
-        opener: stripsButton
+        opener: toolbar.stripsButton
     }
 
     // --- the slot menu: right-click on a slot ---------------------------------
@@ -754,75 +425,9 @@ Rectangle {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: slotMenu.visible = false
     }
-    Rectangle {
+    InsertSlotMenu {
         id: slotMenu
-        objectName: "insertMenu"
-        property int track: -1
-        property int slot: -1
-        readonly property var info: mix.inserts !== null && track >= 0 && track < mix.inserts.strips.length
-                                    ? mix.inserts.strips[track].slots[slot] : ({ present: false })
-        function show(t, s, x, y) {
-            track = t; slot = s
-            if (!info.present) {
-                mix.inserts.openBrowser(t, s)
-                return
-            }
-            slotMenu.x = Math.min(x, mix.width - width - Theme.space2)
-            slotMenu.y = Math.min(y, mix.height - height - Theme.space2)
-            visible = true
-        }
-        visible: false
-        z: 30
-        width: 172
-        height: menuColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-
-        Column {
-            id: menuColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Repeater {
-                model: [
-                    { label: "Parameters", act: "panel", show: true },
-                    { label: slotMenu.info.bypass ? "Bypass off" : "Bypass", act: "bypass", show: true },
-                    { label: slotMenu.info.active ? "Make inactive" : "Make active", act: "active", show: true },
-                    { label: "Retry the chain", act: "retry", show: slotMenu.info.faulted === true },
-                    { label: "Replace plugin", act: "replace", show: true },
-                    { label: "Tone Match...", act: "tonematch", show: slotMenu.track < mix.session.trackCount },
-                    { label: "Master Assistant...", act: "master",
-                      show: !!mix.inserts && slotMenu.track === mix.inserts.strips.length - 1 },
-                    { label: "Vocal Glue...", act: "vocalglue", show: slotMenu.track < mix.session.trackCount },
-                    { label: "Remove", act: "remove", show: true }
-                ]
-                SButton {
-                    required property var modelData
-                    visible: modelData.show
-                    width: menuColumn.width
-                    implicitHeight: 22
-                    bold: false
-                    fontPx: Theme.textSmall
-                    text: modelData.label
-                    available: modelData.act !== "retry" || mix.shell.implemented("plugin.retry")
-                    onClicked: {
-                        const t = slotMenu.track, s = slotMenu.slot
-                        slotMenu.visible = false
-                        switch (modelData.act) {
-                        case "panel": mix.inserts.openPanel(t, s); break
-                        case "bypass": mix.inserts.toggleBypass(t, s); break
-                        case "active": mix.inserts.setActive(t, s, !slotMenu.info.active); break
-                        case "retry": mix.shell.invoke("plugin.retry", t); break
-                        case "replace": mix.inserts.openBrowser(t, s); break
-                        case "tonematch": mix.toneMatchRequested(t); break
-                        case "master": mix.masterAssistantRequested(); break
-                        case "vocalglue": mix.vocalGlueRequested(t); break
-                        case "remove": mix.inserts.remove(t, s); break
-                        }
-                    }
-                }
-            }
-        }
+        mix: mix
     }
 
     // --- the bus chooser and the send window ---------------------------------
@@ -858,7 +463,9 @@ Rectangle {
     }
     InsertPanel {
         objectName: "insertPanel"
-        anchors.fill: parent
+        // Under the window's own row of buttons, which stays in reach (the
+        // panel used to lie over its right end).
+        anchors { fill: parent; topMargin: toolbar.rowBottom }
         z: 35
         // A menu or dialog over the window: no wheel turn changes a value.
         externalOverlay: mix.externalOverlay

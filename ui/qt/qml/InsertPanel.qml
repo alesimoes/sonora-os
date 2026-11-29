@@ -31,6 +31,11 @@
 // A faulted insert shows the engine's reason at the top with what can be
 // done about it: retry the chain, take the insert out of it, or remove it.
 //
+// One of our own processors with a designed faceplate (SN-Lume, SN-Talon,
+// SN-Aurea; FaceplateView) leads with it, across the panel, which widens for
+// it; the generic sections under it list only what the faceplate does not
+// carry, and "Controls" in the header swaps the faceplate for all of them.
+//
 // Editor opens the plug-in's own window through the engine (ADR-0088); the
 // banner under the header says whether it is opening or open, or why it
 // cannot open or closed, and these controls stay as its stand-in.
@@ -57,9 +62,30 @@ Item {
     // The first press of Remove arms it; the second does it.
     property bool removeArmed: false
     readonly property bool lit: info.bypass === true
+    // The faceplate of the plug-in, and whether it is the view chosen. The
+    // choice is the panel's and starts again as "faceplate" when it opens.
+    readonly property string faceplate: inserts !== null ? inserts.panelFaceplate : ""
+    property bool faceChosen: true
+    readonly property bool faceOn: faceplate !== "" && faceChosen && info.faulted !== true
+    // The sections the generic panel lists: all of them, or under a
+    // faceplate only the parameters it does not carry.
+    readonly property var shownSections: {
+        const all = inserts !== null && !banded ? inserts.panelSections : []
+        if (!faceOn) return all
+        // The bundle's own enable switch (LV2's "lv2_enabled", a "bypass") is
+        // the faceplate's IN or POWER, through the insert's bypass.
+        const carried = face.covered.concat(["lv2_enabled", "bypass"])
+        const out = []
+        for (let i = 0; i < all.length; ++i) {
+            const rest = all[i].params.filter(p => carried.indexOf(p.key) < 0)
+            if (rest.length > 0) out.push({ name: all[i].name, params: rest })
+        }
+        return out
+    }
     focus: true
     onVisibleChanged: {
         removeArmed = false
+        faceChosen = true
         if (visible) forceActiveFocus()
     }
     Connections {
@@ -95,7 +121,10 @@ Item {
         id: panel
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: Theme.space3 }
         // Dragged by its left edge, remembered, never wider than the window leaves.
-        width: Math.min(panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth,
+        // A faceplate is a rack unit, 900 wide at its design size: it gets the
+        // widest panel there is, whatever the handle was left at.
+        width: Math.min(Math.max(panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth,
+                                 panelRoot.faceOn ? Theme.insertPanelMaxWidth : 0),
                         parent.width - 2 * Theme.space6)
         radius: Theme.radius
         color: Theme.panel
@@ -135,6 +164,8 @@ Item {
 
         Column {
             id: head
+            // Over the scroll area, so a button's tooltip is not drawn under it.
+            z: 2
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
             spacing: Theme.space1
             Item {
@@ -153,6 +184,7 @@ Item {
                     id: doneButton
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     text: "Done"
+                    tip: "Close the panel (Esc)"
                     implicitHeight: 22
                     onClicked: panelRoot.inserts.closePanel()
                 }
@@ -171,6 +203,8 @@ Item {
                 SButton {
                     objectName: "insertPanelBypass"
                     text: "Bypass"
+                    tip: active ? "Bypassed: the signal passes unprocessed. Click to hear the plug-in"
+                                : "Pass the signal unprocessed; the settings are kept"
                     implicitHeight: 22
                     active: panelRoot.info.bypass === true
                     activeColour: Theme.bypass
@@ -179,9 +213,11 @@ Item {
                 // A/B compare: the lit letter is the set that plays. The engine
                 // only swaps (B starts as a copy of A); there is no copy A to B
                 // yet, so there is no button for it.
+                Item { width: Theme.space1; height: 22 }  // sets the compare pair apart
                 SButton {
                     objectName: "insertPanelCompareA"
                     text: "A"
+                    tip: active ? "Settings A are playing" : "Play settings A"
                     implicitWidth: 28
                     implicitHeight: 22
                     active: panelRoot.inserts !== null && panelRoot.inserts.compareSlot === "A"
@@ -190,14 +226,18 @@ Item {
                 SButton {
                     objectName: "insertPanelCompareB"
                     text: "B"
+                    tip: active ? "Settings B are playing" : "Play settings B (starts as a copy of A)"
                     implicitWidth: 28
                     implicitHeight: 22
                     active: panelRoot.inserts !== null && panelRoot.inserts.compareSlot === "B"
                     onClicked: if (!active) panelRoot.inserts.toggleCompare()
                 }
+                Item { width: Theme.space1; height: 22 }
                 SButton {
                     objectName: "insertPanelActive"
                     text: panelRoot.info.active === false ? "Make active" : "Make inactive"
+                    tip: panelRoot.info.active === false ? "Load the plug-in again and process with it"
+                                                         : "Unload the plug-in but keep its slot and settings"
                     implicitHeight: 22
                     onClicked: panelRoot.inserts.setActive(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot,
                                                            panelRoot.info.active === false)
@@ -207,6 +247,7 @@ Item {
                     objectName: "insertPanelEditor"
                     visible: panelRoot.editor.available === true
                     text: "Editor"
+                    tip: active ? "Close the plug-in's own window" : "Open the plug-in's own window"
                     implicitHeight: 22
                     active: panelRoot.editor.state === "open" || panelRoot.editor.state === "opening"
                     onClicked: panelRoot.inserts.toggleEditor()
@@ -216,6 +257,7 @@ Item {
                 SButton {
                     objectName: "insertPanelRemove"
                     text: panelRoot.removeArmed ? "Remove? Click again" : "Remove"
+                    tip: "Take the plug-in out of the chain (can be undone)"
                     implicitHeight: 22
                     activeColour: Theme.alarm
                     active: panelRoot.removeArmed
@@ -224,6 +266,43 @@ Item {
                         panelRoot.removeArmed = false
                         panelRoot.inserts.remove(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot)
                     }
+                }
+            }
+            // Faceplate or the plain controls, for a plug-in that has both; and,
+            // with the faceplate, the one setting no faceplate carries: quality.
+            Row {
+                visible: panelRoot.faceplate !== ""
+                height: visible ? implicitHeight : 0
+                spacing: Theme.space3
+                ChoiceSegments {
+                    objectName: "insertPanelView"
+                    width: 220
+                    key: "panelView"
+                    labels: ["Faceplate", "Controls"]
+                    current: panelRoot.faceChosen ? 0 : 1
+                    onPicked: (i) => panelRoot.faceChosen = i === 0
+                }
+                Text {
+                    visible: quality.visible
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Quality"
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                ChoiceDropDown {
+                    id: quality
+                    objectName: "insertPanelQuality"
+                    readonly property var spec: (panelRoot.inserts !== null ? panelRoot.inserts.panelParams : [])
+                                                .find(p => p.key === "quality")
+                    visible: panelRoot.faceOn && spec !== undefined
+                    width: 190
+                    key: "quality"
+                    labels: spec !== undefined ? spec.labels : []
+                    current: visible && panelRoot.inserts.panelValues["quality"] !== undefined
+                             ? panelRoot.inserts.panelValues["quality"].step : -1
+                    popupParent: panel
+                    onPicked: (i) => panelRoot.inserts.paramStep("quality", i)
+                    onReset: panelRoot.inserts.paramReset("quality")
                 }
             }
             // The preset strip goes here (its own row under Bypass and A/B).
@@ -281,9 +360,21 @@ Item {
             }
         }
 
+        // The faceplate, across the panel; bypassed, it dims as the controls do.
+        FaceplateView {
+            id: face
+            anchors { left: parent.left; right: parent.right; top: head.bottom
+                      leftMargin: Theme.space4; rightMargin: Theme.space4; topMargin: visible ? Theme.space3 : 0 }
+            visible: panelRoot.faceOn
+            inserts: panelRoot.inserts
+            kind: panelRoot.faceOn ? panelRoot.faceplate : ""
+            shell: panelRoot.shell
+            wheelEnabled: !panelRoot.overlayOpen
+            opacity: panelRoot.lit ? 0.75 : 1
+        }
         Rectangle {
             id: rule
-            anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Theme.space3 }
+            anchors { left: parent.left; right: parent.right; top: face.bottom; topMargin: Theme.space3 }
             height: 1
             color: Theme.borderSubtle
         }
@@ -389,7 +480,7 @@ Item {
                         }
                     }
                     Repeater {
-                        model: panelRoot.inserts !== null && !panelRoot.banded ? panelRoot.inserts.panelSections : []
+                        model: panelRoot.shownSections
                         InsertParamSection {
                             inserts: panelRoot.inserts
                             popupParent: panel

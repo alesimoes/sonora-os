@@ -30,6 +30,8 @@ Item {
     // 4 Sends, 8 Fader; I/O alone where the model is not wired.
     readonly property int headerViews: typeof trackViews !== "undefined" && trackViews !== null
                                        ? trackViews.headerViews : 1
+    // The TrackViewModel itself, for the track heights; null where it is not wired.
+    readonly property var trackViewModel: typeof trackViews !== "undefined" ? trackViews : null
     // Ruler scale for the roll drag. SessionModel does not expose the view's
     // frames-per-pixel yet, so this is the area's default, not the zoom.
     property real rollPixelsPerSecond: 100
@@ -73,285 +75,17 @@ Item {
     property int dropBefore: -1
 
     // --- rulers ---------------------------------------------------------------
-    Column {
+    EditRulers {
         id: rulers
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        Repeater {
-            model: ["Timecode", "Bars|Beats", "Min:Secs"]
-            Item {
-                required property int index
-                required property string modelData
-                width: rulers.width
-                height: Theme.rulerHeight
-                Rectangle {
-                    width: Theme.trackHeaderWidth; height: parent.height
-                    color: Theme.panel
-                    Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.borderSubtle }
-                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.borderSubtle }
-                    Text {
-                        anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-                        text: modelData
-                        color: Theme.textSecondary
-                        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
-                    }
-                }
-                Ruler {
-                    objectName: "ruler" + index
-                    x: Theme.trackHeaderWidth
-                    width: parent.width - Theme.trackHeaderWidth
-                    height: parent.height
-                    session: edit.session
-                    format: index
-                    MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
-                    // Loop (neutral) and punch (record colour) ranges, hidden when unset.
-                    Rectangle {
-                        objectName: "loopBand" + index
-                        visible: edit.transport !== null && edit.transport.loopSet
-                        x: visible ? edit.transport.loopStartSeconds * edit.rollPixelsPerSecond : 0
-                        width: visible ? (edit.transport.loopEndSeconds - edit.transport.loopStartSeconds) * edit.rollPixelsPerSecond : 0
-                        height: 4
-                        anchors.bottom: parent.bottom
-                        color: Theme.textSecondary
-                        opacity: 0.8
-                    }
-                    Rectangle {
-                        objectName: "punchBand" + index
-                        visible: edit.transport !== null && edit.transport.punchSet
-                        x: visible ? edit.transport.punchStartSeconds * edit.rollPixelsPerSecond : 0
-                        width: visible ? (edit.transport.punchEndSeconds - edit.transport.punchStartSeconds) * edit.rollPixelsPerSecond : 0
-                        height: 4
-                        anchors.top: parent.top
-                        color: Theme.record
-                        opacity: 0.8
-                    }
-                    // Option-drag sets pre/post-roll; plain press falls through above.
-                    RollDragArea {
-                        anchors.fill: parent
-                        session: edit.session
-                        maths: edit.rollMaths
-                        pixelsPerSecond: edit.rollPixelsPerSecond
-                    }
-                }
-            }
-        }
-        // Tempo and Meter, from the session's tempo map: what the bars and
-        // the grid above and below are read through. A click puts the
-        // insertion point there, as on the time rulers; a change is edited
-        // with Tempo… in the Edit menu.
-        Repeater {
-            model: ["Tempo", "Meter"]
-            Item {
-                required property int index
-                required property string modelData
-                width: rulers.width
-                height: Theme.rulerHeight
-                Rectangle {
-                    width: Theme.trackHeaderWidth; height: parent.height
-                    color: Theme.panel
-                    Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.borderSubtle }
-                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.borderSubtle }
-                    Text {
-                        anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-                        text: modelData
-                        color: Theme.textSecondary
-                        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
-                    }
-                }
-                ConductorRuler {
-                    id: conductorRuler
-                    objectName: index === 0 ? "tempoRuler" : "meterRuler"
-                    x: Theme.trackHeaderWidth
-                    width: parent.width - Theme.trackHeaderWidth
-                    height: parent.height
-                    session: edit.session
-                    kind: index
-                    MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
-                    // Editing on the ruler (ADR-0140), ui/conductor/qt's editor laid
-                    // over it; where that module is not built, the click above stays.
-                    Component.onCompleted: {
-                        if (editorQml === "") return
-                        const e = Qt.createQmlObject(editorQml, conductorRuler, "qrc:/sonora/qml/ConductorRulerEdit.qml")
-                        e.objectName = objectName + "Edit"
-                        e.session = edit.session
-                        e.shell = edit.shell
-                        e.ruler = conductorRuler
-                        e.host = edit
-                    }
-                }
-            }
-        }
-        // The tempo track (tempo.track): the map as a line, a ramp a slope.
-        // Edited with Tempo… (tempo.edit) at the insertion point or on the
-        // selected range; a click puts the insertion point there.
-        Item {
-            objectName: "tempoTrack"
-            visible: edit.session.tempoTrackShown
-            width: rulers.width
-            height: visible ? 56 : 0
-            Rectangle {
-                width: Theme.trackHeaderWidth; height: parent.height
-                color: Theme.panel
-                Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.borderSubtle }
-                Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.borderSubtle }
-                Text {
-                    anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-                    text: "Tempo Track"
-                    color: Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
-                }
-            }
-            ConductorRuler {
-                objectName: "tempoTrackLine"
-                x: Theme.trackHeaderWidth
-                width: parent.width - Theme.trackHeaderWidth
-                height: parent.height
-                session: edit.session
-                kind: 2
-                MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
-            }
-        }
-        // Markers: a click on one recalls it, Alt-click clears it, as
-        // Option-click does in Pro Tools; "+" adds one, as Enter does.
-        Item {
-            width: rulers.width
-            height: Theme.rulerHeight
-            Rectangle {
-                width: Theme.trackHeaderWidth; height: parent.height
-                color: Theme.panel
-                Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: Theme.borderSubtle }
-                Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.borderSubtle }
-                SButton {
-                    objectName: "markerAdd"
-                    anchors { left: parent.left; leftMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-                    text: "+"; implicitWidth: 20; implicitHeight: 16; fontPx: Theme.textSmall
-                    onClicked: edit.shell.invoke("marker.add", -1)
-                }
-                Text {
-                    anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-                    text: "Markers"
-                    color: Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
-                }
-            }
-            MarkerRuler {
-                objectName: "markerRuler"
-                x: Theme.trackHeaderWidth
-                width: parent.width - Theme.trackHeaderWidth
-                height: parent.height
-                session: edit.session
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: (m) => edit.session.markerRulerClick(m.x, (m.modifiers & Qt.AltModifier) !== 0)
-                }
-            }
-        }
+        edit: edit
     }
 
     // --- Sample Edit panel (ADR-0096) ------------------------------------------
-    // Under the timeline while it shows samples: the engine's sample.* edits
-    // on the range, each the command its key sends. A button is live only
-    // while the range lies inside one clip, the one thing every verb needs;
-    // the reason is written beside them rather than left for a click to find.
-    // A refusal from the engine is a held notice (ShellModel), not this bar.
-    Rectangle {
+    SampleEditBar {
         id: samplePanel
-        objectName: "samplePanel"
-        visible: edit.session.sampleView
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: visible ? Theme.toolbarHeight : 0
-        color: Theme.panel
-        Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.borderSubtle }
-
-        // trackRows is read so a clip moved under the range re-asks: it
-        // changes with every revision, sampleEditable with the selection.
-        readonly property bool editable: { void edit.session.trackRows; return edit.session.sampleEditable }
-
-        function run(command, withLevel) {
-            if (!editable) return
-            if (withLevel) edit.shell.invokeWith(command, -1, levelInput.text)
-            else edit.shell.invoke(command, -1)
-        }
-
-        Row {
-            id: sampleRow
-            anchors { left: parent.left; leftMargin: Theme.space4; verticalCenter: parent.verticalCenter }
-            spacing: Theme.space2
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                rightPadding: Theme.space2
-                text: "SAMPLE EDIT"
-                color: Theme.textTertiary
-                font { family: Theme.fontFamily; pixelSize: Theme.textCaption; letterSpacing: 0.6 }
-            }
-            Repeater {
-                model: [["Repair", "sample.repair"], ["Silence", "sample.silence"],
-                        ["Reverse", "sample.reverse"], ["Invert", "sample.invert"],
-                        ["Fade In", "sample.fade_in"], ["Fade Out", "sample.fade_out"]]
-                SButton {
-                    required property var modelData
-                    objectName: "sample_" + modelData[1].slice(7)
-                    text: modelData[0]
-                    implicitWidth: 62
-                    enabled: samplePanel.editable
-                    available: samplePanel.editable
-                    onClicked: samplePanel.run(modelData[1], false)
-                }
-            }
-            Rectangle { width: 1; height: 20; anchors.verticalCenter: parent.verticalCenter; color: Theme.borderSubtle }
-            // The level Gain changes by and Normalize brings the peak to.
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 64; height: 24
-                radius: Theme.radiusSmall
-                color: Theme.window
-                border.color: levelInput.activeFocus ? Theme.accent : Theme.borderSubtle
-                opacity: samplePanel.editable ? 1.0 : 0.45
-                TextInput {
-                    id: levelInput
-                    objectName: "sampleLevelInput"
-                    anchors { fill: parent; leftMargin: Theme.space2; rightMargin: 22 }
-                    verticalAlignment: TextInput.AlignVCenter
-                    horizontalAlignment: TextInput.AlignRight
-                    clip: true
-                    enabled: samplePanel.editable
-                    text: "-3"
-                    color: Theme.text
-                    selectionColor: Theme.selectionFill
-                    selectedTextColor: Theme.text
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                    // Typing "-3" must not reach the key map and nudge a clip.
-                    onActiveFocusChanged: edit.shell.setTextEntry(activeFocus)
-                    Keys.onEscapePressed: focus = false
-                }
-                Text {
-                    anchors { right: parent.right; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-                    text: "dB"
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-                }
-            }
-            Repeater {
-                model: [["Gain", "sample.gain"], ["Normalize", "sample.normalize"]]
-                SButton {
-                    required property var modelData
-                    objectName: "sample_" + modelData[1].slice(7)
-                    text: modelData[0]
-                    implicitWidth: 72
-                    enabled: samplePanel.editable
-                    available: samplePanel.editable
-                    onClicked: samplePanel.run(modelData[1], true)
-                }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                leftPadding: Theme.space2
-                visible: !samplePanel.editable
-                text: "Select a range inside one clip"
-                color: Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-        }
+        edit: edit
     }
 
     // --- tracks ---------------------------------------------------------------
@@ -395,6 +129,10 @@ Item {
                 TrackHeader {
                     owner: edit
                     onInputPickRequested: (at, r) => inputPickerHost.item.open(at, r)
+                    onHeightMenuRequested: (t, x, y) => {
+                        const p = edit.mapFromItem(null, x, y)
+                        heightMenu.openAt(t, p.x, p.y)
+                    }
                 }
             }
         }
@@ -624,6 +362,20 @@ Item {
         z: 51
         active: edit.visible && edit.sends !== null && edit.sends.chooserOpen
         sourceComponent: SendChooser { sends: edit.sends }
+    }
+
+    // --- the named track heights, under a header's height button or edge ------
+    MouseArea {
+        anchors.fill: parent
+        visible: heightMenu.visible
+        z: 11
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: heightMenu.visible = false
+    }
+    TrackHeightMenu {
+        id: heightMenu
+        z: 12
+        views: edit.trackViewModel
     }
 
     // --- the wheel stops here while anything is open over the tracks ----------

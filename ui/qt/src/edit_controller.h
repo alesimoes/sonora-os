@@ -302,6 +302,9 @@ public:
     void vertical_zoom(bool in);
     void scroll_by(double dx_px, double dy_px);
     void scroll_to_frame(double left_frame);
+    // Scrolls up or down so that track's row is at the top of the track
+    // area, as far as the content allows.
+    void scroll_to_row(int index);
     // Page-scrolls so `playhead` stays on screen while the transport rolls.
     // Returns true when the view moved.
     bool follow(model::Frames playhead);
@@ -1112,6 +1115,9 @@ private:
                             std::string& why);
     std::vector<AutomationClip> auto_clips_;
     std::set<model::Id> autolanes_open_;
+    // Tracks whose lanes the operator closed while their row was tall enough
+    // to disclose them on its own (RowSpec::lanes): they stay closed there.
+    std::set<model::Id> autolanes_closed_;
     std::set<model::Id> comp_lanes_open_;
     LaneSelection lane_sel_;
     bool quick_swipe_ = false;

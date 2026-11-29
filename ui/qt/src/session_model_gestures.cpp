@@ -39,6 +39,19 @@ void SessionModel::setViewport(qreal width, qreal height) {
     sync();
 }
 
+void SessionModel::viewportResized(qreal width, qreal height) {
+    ctl_.set_viewport(width, height);
+    if (viewport_sync_pending_) return;
+    viewport_sync_pending_ = true;
+    QMetaObject::invokeMethod(
+        this,
+        [this]() {
+            viewport_sync_pending_ = false;
+            sync();
+        },
+        Qt::QueuedConnection);
+}
+
 void SessionModel::press(qreal x, qreal y) {
     std::string why;
     const bool ok = ctl_.press(x, y, why);

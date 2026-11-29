@@ -24,7 +24,8 @@ using namespace sonora::ui;
     } while (0)
 
 static int commands() {
-    for (const char* id : {"track.height", "track.hide", "track.show_all", "window.tracks_list"}) {
+    for (const char* id : {"track.height", "track.height_up", "track.height_down", "track.height_fit",
+                           "track.hide", "track.show_all", "window.tracks_list"}) {
         const CommandSpec* s = find_command(id);
         CHECK(s != nullptr);
         CHECK(s->domain == CommandDomain::Interface);
@@ -32,6 +33,10 @@ static int commands() {
     }
     CHECK(find_command("track.height")->takes_argument);
     CHECK(find_command("track.height")->target == CommandTarget::Track);
+    // The step and fit ids carry no argument: a key binds the command itself (ADR-0351).
+    for (const char* id : {"track.height_up", "track.height_down", "track.height_fit"}) {
+        CHECK(!find_command(id)->takes_argument && find_command(id)->target == CommandTarget::Track);
+    }
     CHECK(find_command("track.hide")->target == CommandTarget::Track);
     CHECK(find_command("track.show_all")->target == CommandTarget::None);
     return 0;

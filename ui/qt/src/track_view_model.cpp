@@ -10,7 +10,7 @@ namespace sonora::ui {
 
 namespace {
 
-constexpr const char* kPresets = "small, medium, large or jumbo";
+constexpr const char* kPresets = "mini, small, medium, large, jumbo or extreme (or up, down, fit)";
 
 std::string preset_help(const std::string& given) {
     return "\"" + given + "\" is not a track height; use " + kPresets + ". No height changed.";
@@ -28,13 +28,31 @@ void TrackViewModel::installCommands(CommandRegistry& local) {
     });
     local.install("track.height",
                   ExplainingHandler([this](const CommandContext& c, std::string& why) {
-                      if (!c.has_target()) {
+                      // On its target, or without one on the selected tracks.
+                      const std::vector<int> rows =
+                          targets_for(c, src_.selected ? src_.selected() : std::vector<int>{});
+                      if (rows.empty()) {
                           why = "select a track first, then give its height: " +
                                 std::string(kPresets);
                           return false;
                       }
-                      return setHeight(c.target, c.argument, why);
+                      return setHeights(rows, c.argument, why);
                   }));
+    // The same three under ids of their own (ADR-0351), so a key map binds a
+    // command and not an argument; track.height keeps taking them as words.
+    for (const char* word : {"up", "down", "fit"}) {
+        const std::string argument = word;
+        local.install("track.height_" + argument,
+                      ExplainingHandler([this, argument](const CommandContext& c, std::string& why) {
+                          const std::vector<int> rows =
+                              targets_for(c, src_.selected ? src_.selected() : std::vector<int>{});
+                          if (rows.empty()) {
+                              why = "select a track first";
+                              return false;
+                          }
+                          return setHeights(rows, argument, why);
+                      }));
+    }
     local.install("track.hide", ExplainingHandler([this](const CommandContext& c, std::string& why) {
                       std::vector<int> rows =
                           targets_for(c, src_.selected ? src_.selected() : std::vector<int>{});
@@ -140,7 +158,7 @@ bool TrackViewModel::active() const {
     cache_active_ = false;
     for (int i = 0; i < n && !cache_active_; ++i) {
         const TrackView v = view(i);
-        cache_active_ = v.hidden || v.height != TrackHeight::Medium;
+        cache_active_ = v.hidden || v.height != TrackHeight::Medium || v.scale > 0.0;
     }
     cache_session_ = id;
     cache_count_ = n;
@@ -151,7 +169,8 @@ bool TrackViewModel::active() const {
 RowSpec TrackViewModel::row(int index, std::uint64_t track) const {
     const TrackView v = store_.get(src_.session_id(), static_cast<std::uint32_t>(track));
     RowSpec s;
-    s.scale = height_scale(v.height);
+    s.scale = row_scale(v);
+    s.lanes = s.scale >= kAutoLanesScale - 1e-9;
     // Whatever the store says, an armed track stays on screen.
     s.hidden = v.hidden && !armed(index);
     return s;
@@ -160,12 +179,20 @@ RowSpec TrackViewModel::row(int index, std::uint64_t track) const {
 bool TrackViewModel::setHeight(int index, const std::string& preset, std::string& why) {
     TrackHeight h;
     if (!valid(index, why)) return false;
-    if (!parse_track_height(preset, h)) {
+    TrackView v = view(index);
+    if (preset == "up" || preset == "down") {
+        h = step_height(v, preset == "up" ? 1 : -1);
+        if (!(v.scale > 0.0) && h == v.height) {
+            why = src_.name(index) + " is already at the " + (preset == "up" ? "tallest" : "smallest") +
+                  " height. No height changed.";
+            return false;
+        }
+    } else if (!parse_track_height(preset, h)) {
         why = preset_help(preset);
         return false;
     }
-    TrackView v = view(index);
     v.height = h;
+    v.scale = 0.0;
     write(index, v);
     return true;
 }
@@ -293,6 +320,8 @@ QVariantList TrackViewModel::rows() const {
         m.insert(QStringLiteral("index"), i);
         m.insert(QStringLiteral("name"), QString::fromStdString(src_.name(i)));
         m.insert(QStringLiteral("height"), QString::fromLatin1(track_height_name(v.height)));
+        // A drag left the row a height of its own, near that preset.
+        m.insert(QStringLiteral("custom"), v.scale > 0.0);
         m.insert(QStringLiteral("hidden"), v.hidden);
         m.insert(QStringLiteral("armed"), armed(i));
         out.append(m);

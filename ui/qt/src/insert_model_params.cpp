@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// InsertModel: a parameter value typed into its readout.
+// InsertModel: the panel's parameters under the hand. A value typed into its
+// readout, a control dragged, stepped or returned to its default (one
+// gesture, one undo step), and the A/B compare of the two sets.
 #include "insert_model.h"
+
+#include <algorithm>
+
 #include "insert_param_text.h"
 
 namespace sonora::ui {
+
+using namespace model;
 
 namespace {
 QString q(const std::string& s) { return QString::fromStdString(s); }
@@ -35,6 +42,74 @@ bool InsertModel::paramSetText(const QString& key, const QString& text) {
         return ok;
     }
     return false;
+}
+
+QString InsertModel::compareSlot() const {
+    return panel_insert_ == kNoId ? QStringLiteral("A") : QString(QChar::fromLatin1(ctl_.compare_slot(panel_insert_)));
+}
+
+void InsertModel::toggleCompare() {
+    if (panel_insert_ == kNoId) return;
+    std::string why;
+    const bool ok = ctl_.compare_toggle(panel_insert_, why);
+    report(ok, why);
+    emit compareChanged();
+}
+
+void InsertModel::paramBegin() {
+    if (panel_insert_ == kNoId) return;
+    std::string why;
+    if (!ctl_.param_begin(panel_insert_, why)) report(false, why);
+}
+
+void InsertModel::paramPosition(const QString& key, qreal position) {
+    if (panel_insert_ == kNoId) return;
+    const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
+    if (p == nullptr) return;
+    for (const api::PluginParam& each : p->params) {
+        if (q(each.key) != key) continue;
+        std::string why;
+        if (!ctl_.param_set(panel_insert_, each.key, param_value_at(each, static_cast<float>(position)),
+                            why)) {
+            report(false, why);
+        }
+        refreshPanel();
+        return;
+    }
+}
+
+void InsertModel::paramEnd() {
+    std::string why;
+    report(ctl_.param_end(why), why);
+}
+
+void InsertModel::paramStep(const QString& key, int step) {
+    if (panel_insert_ == kNoId) return;
+    const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
+    if (p == nullptr) return;
+    for (const api::PluginParam& each : p->params) {
+        if (q(each.key) != key) continue;
+        std::string why;
+        // A choice is a gesture of one: the change, then its record.
+        const bool ok = ctl_.param_set(panel_insert_, each.key, param_step_value(each, step), why) &&
+                        ctl_.param_end(why);
+        report(ok, why);
+        return;
+    }
+}
+
+void InsertModel::paramReset(const QString& key) {
+    if (panel_insert_ == kNoId) return;
+    const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
+    if (p == nullptr) return;
+    for (const api::PluginParam& each : p->params) {
+        if (q(each.key) != key) continue;
+        std::string why;
+        const bool ok = ctl_.param_set(panel_insert_, each.key, each.default_value, why) &&
+                        ctl_.param_end(why);
+        report(ok, why);
+        return;
+    }
 }
 
 }  // namespace sonora::ui

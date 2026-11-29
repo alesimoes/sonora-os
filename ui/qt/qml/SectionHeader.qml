@@ -15,16 +15,20 @@ Item {
     property string note: ""
 
     visible: shown
-    height: shown ? 9 : 0
+    // A pixel more than the capitals and the words a pixel up, or their feet sit on the rule and
+    // the caption runs into the first row under it.
+    height: shown ? 10 : 0
 
     Text {
-        anchors { left: parent.left; leftMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: Theme.space1; verticalCenter: parent.verticalCenter
+                  verticalCenterOffset: -1 }
         text: h.label.toUpperCase()
         color: Theme.textTertiary
         font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
     }
     Text {
-        anchors { right: parent.right; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter
+                  verticalCenterOffset: -1 }
         visible: h.note.length > 0
         text: h.note
         color: Theme.textTertiary

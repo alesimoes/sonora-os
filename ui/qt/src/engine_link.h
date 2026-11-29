@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Which engine the interface talks to, and the link to it (out of main()):
+// the real engine when one listens on the control socket; the provider's
+// fake otherwise, said on screen, so nobody mistakes its synthetic tones for
+// their inputs. The kiosk never falls back: it waits for the real one, on a
+// page of its own (engine_wait.h).
+#pragma once
+
+#include <QGuiApplication>
+#include <QString>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "app_options.h"
+#include "sonora/api/fake_engine.h"
+#include "sonora/client/socket_engine.h"
+
+namespace sonora::ui {
+
+struct EngineLink {
+    std::unique_ptr<api::EngineControl> backend;
+    // Whichever of the two the backend is; the other is null.
+    api::testing::FakeEngine* fake = nullptr;
+    client::SocketEngine* socket = nullptr;
+    // What the operator is told about the choice, when it is not the real engine.
+    std::string notice;
+};
+
+// Fills `link`. Returns -1 to go on, or the process's exit status: the
+// kiosk's wait ended in a refusal, which `refuse` showed (its return value).
+int open_engine_link(const Options& opt, EngineLink& link, const std::function<int(const QString&)>& refuse);
+
+}  // namespace sonora::ui

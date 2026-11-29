@@ -35,16 +35,20 @@ Rectangle {
     readonly property bool cursorHere: keyCursor !== null && keyCursor.cursorTrack === track
                                        && keyCursor.cursorSlot === slot
 
+    // What an empty slot shows under the pointer.
+    readonly property string emptyHint: width >= 76 ? "+ Insert " + info.letter : "+ " + info.letter
+
     objectName: "insert_" + track + "_" + slot
     height: Theme.insertSlotHeight
     radius: Theme.radiusSmall
-    color: !present ? Theme.sunken
+    color: !present ? (area.containsMouse ? Theme.panel : Theme.sunken)
            : info.faulted ? Theme.alarmSurface
            : !info.active ? Theme.panel
            : (area.containsMouse ? Theme.hover : Theme.raised)
     border.width: 1
     border.color: dropTarget ? Theme.accent
                   : present && info.faulted ? Theme.alarm
+                  : !present && area.containsMouse ? Theme.accent
                   : Theme.borderSubtle
 
     // The cursor is an outline, two rings thick, so it reads without colour:
@@ -105,11 +109,12 @@ Rectangle {
         // A DemiBold caption letter is up to about 6.5 px wide: the name, or
         // its short form (short_plugin_name) where the strip is too narrow.
         readonly property int chars: Math.floor(width / 6.5) - (s.present && s.info.faulted ? 2 : 0)
-        // An empty slot is a blank well; its letter shows under the pointer.
-        text: !s.present ? (area.containsMouse ? s.info.letter : "")
+        // An empty slot is a blank well; under the pointer it says what a
+        // click does ("+ Insert A", or "+ A" on a narrow strip).
+        text: !s.present ? (area.containsMouse ? s.emptyHint : "")
               : (s.info.faulted ? "! " : "")
                 + (s.inserts !== null ? s.inserts.shortName(s.info.name, chars) : s.info.name)
-        color: !s.present ? Theme.textTertiary
+        color: !s.present ? Theme.accent
                : s.info.faulted ? Theme.alarm
                : !s.info.active ? Theme.textSecondary
                : s.info.bypass ? Theme.textSecondary
@@ -126,6 +131,7 @@ Rectangle {
         id: area
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: s.present ? Qt.ArrowCursor : Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         property point pressAt
         property bool dragged: false

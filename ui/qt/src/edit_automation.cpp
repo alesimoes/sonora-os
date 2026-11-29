@@ -24,6 +24,7 @@ std::string lane_label(const TrackEdit& t, AutomationParam p) {
 
 void EditController::refresh_rows() const {
     const bool sized = rows_ != nullptr && rows_->active();
+    // A sized row may disclose its lanes on its own, so `sized` alone keeps the vectors.
     if (autolanes_open_.empty() && comp_lanes_open_.empty() && !sized) {
         view_.heights.clear();
         view_.tops.clear();
@@ -41,8 +42,11 @@ void EditController::refresh_rows() const {
         view_.tops[i] = y;
         const RowSpec spec = sized ? rows_->row(static_cast<int>(i), ts[i]->id) : RowSpec{};
         // A hidden track takes none of its lanes' room either.
-        const bool open = !spec.hidden && autolanes_open_.count(ts[i]->id) != 0 &&
-                          ts[i]->kind != TrackKind::Midi;
+        // Open: the operator opened them, or the row is tall enough to show
+        // them on its own and the operator has not closed them there.
+        const bool open = !spec.hidden && ts[i]->kind != TrackKind::Midi &&
+                          (autolanes_open_.count(ts[i]->id) != 0 ||
+                           (spec.lanes && autolanes_closed_.count(ts[i]->id) == 0));
         view_.open[i] = open ? 1 : 0;
         view_.lanes[i] = !spec.hidden && comp_lanes_open_.count(ts[i]->id) != 0
                              ? static_cast<std::uint8_t>(take_lane_ids(static_cast<int>(i)).size())
@@ -57,7 +61,11 @@ void EditController::refresh_rows() const {
 
 bool EditController::autolanes_shown(int index) const {
     const TrackEdit* t = track(index);
-    return t != nullptr && autolanes_open_.count(t->id) != 0 && t->kind != TrackKind::Midi;
+    if (t == nullptr || t->kind == TrackKind::Midi) return false;
+    if (autolanes_open_.count(t->id) != 0) return true;
+    // Disclosed by the row's own height (RowSpec::lanes), unless closed there.
+    return rows_ != nullptr && rows_->active() && rows_->row(index, t->id).lanes &&
+           autolanes_closed_.count(t->id) == 0;
 }
 
 bool EditController::toggle_autolanes(int index, std::string& why) {
@@ -70,10 +78,16 @@ bool EditController::toggle_autolanes(int index, std::string& why) {
         why = t->name + " is a MIDI track; it has no audio automation to show";
         return false;
     }
-    if (autolanes_open_.erase(t->id) == 0) {
-        autolanes_open_.insert(t->id);
-    } else if (sel_.track == index) {
-        sel_.autolane = sel_.point = -1;
+    if (autolanes_shown(index)) {
+        // Closing: what the operator opened is forgotten; lanes the row's
+        // height opened are closed for that track until it opens them again.
+        const bool by_height = autolanes_open_.erase(t->id) == 0;
+        if (by_height || autolanes_shown(index)) autolanes_closed_.insert(t->id);
+        if (sel_.track == index) sel_.autolane = sel_.point = -1;
+    } else {
+        // Opening: at a tall height it is the height's again; else the operator's.
+        const bool was_closed = autolanes_closed_.erase(t->id) != 0;
+        if (!was_closed || !autolanes_shown(index)) autolanes_open_.insert(t->id);
     }
     drag_ = Drag{};
     refresh_rows();

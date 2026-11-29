@@ -16,6 +16,13 @@ Rectangle {
     // Medium and taller: the name has a row of its own and the chips another.
     // Small keeps the single top row, the name giving way to the buttons.
     readonly property bool roomy: height >= 60
+    // Mini and small: one row, the name and R I S M, nothing that would be
+    // cut (the two rows of a taller header ran into each other at this height).
+    readonly property bool compact: height < 46
+    // Jumbo and taller: the row has the room, so the fader is there without
+    // asking the track list's Header chips for it.
+    readonly property bool tall: height >= 170
+    signal heightMenuRequested(int track, real x, real y)
     // In a group: the buttons say how to move this track alone.
     readonly property bool grouped: (owner.session.trackGroupTags[index] || []).length > 0
     // Large and taller: the bands the track list's Header chips switch on.
@@ -24,12 +31,15 @@ Rectangle {
     readonly property bool showChips: !roomy || !large || (views & 1) !== 0
     readonly property bool showInserts: large && (views & 2) !== 0
     readonly property bool showSends: large && (views & 4) !== 0
-    readonly property bool showFader: large && (views & 8) !== 0
+    readonly property bool showFader: large && ((views & 8) !== 0 || tall)
     readonly property int chipsY: 22
     readonly property int controlsY: !roomy ? height - 21
         : large ? chipsY + (showChips ? 21 : 0) : height - 21
     readonly property int faderY: controlsY + 22
-    readonly property int insertsY: faderY + (showFader ? 13 : 0)
+    // The pan, under the fader, where the row is tall enough for both.
+    readonly property bool showPan: tall
+    readonly property int panY: faderY + (showFader ? 15 : 0)
+    readonly property int insertsY: panY + (showPan ? 32 : 0)
     readonly property int sendsY: insertsY + (showInserts ? 16 : 0)
     readonly property string kind: row.kind !== undefined ? row.kind : "audio"
     readonly property bool stereo: (row.channels || 1) >= 2
@@ -43,7 +53,10 @@ Rectangle {
     height: row.height !== undefined ? row.height : owner.session.trackHeight
     visible: row.hidden !== true && y + height >= 0 && y <= parent.height
     color: selected ? Theme.raised : Theme.panel
-    z: headerAutoMode.open ? 100 : 0
+    // Over the rows below while a list or a tooltip of its own drops there.
+    z: headerAutoMode.open ? 100 : controlsRow.hovered || takesButton.hovered || autoLanes.hovered ? 1 : 0
+    // The one-letter buttons say what they are to a pointer that rests on them.
+    readonly property int tipDelay: 700
 
     // Right-click, as Pro Tools' track name menu: the track
     // is selected and the Track menu acts on it.
@@ -140,11 +153,12 @@ Rectangle {
         id: headerName
         objectName: "trackName" + header.index
         x: Theme.space3 + (header.roomy ? Theme.kindBadgeSize + Theme.space1 : 0)
-        y: header.roomy ? 2 : Theme.space2
+        y: header.compact ? Math.max(0, Math.round((header.height - height) / 2)) : header.roomy ? 2 : Theme.space2
         // Gives way first: the buttons after it keep their labels. From
         // Medium height it has the row to itself, up to the playlist menu.
-        width: Math.max(0, (header.roomy ? (headerGroups.visible ? headerGroups.x : playlistSelector.x)
-                                         : inButton.x) - Theme.space1 - x)
+        width: Math.max(0, (header.compact ? controlsRow.x
+                            : header.roomy ? (headerGroups.visible ? headerGroups.x : playlistSelector.x)
+                                           : inButton.x) - Theme.space1 - x)
         elide: Text.ElideRight
         text: header.modelData
         color: header.selected ? Theme.textOnAccent : Theme.textSecondary
@@ -156,13 +170,15 @@ Rectangle {
     SButton {
         id: takesButton
         objectName: "takes" + header.index
-        visible: (header.row.takes || 0) > 0
+        visible: (header.row.takes || 0) > 0 && !header.compact
         x: autoLanes.x - width - (visible ? Theme.space1 : 0)
         y: Theme.space2 - 2
         implicitWidth: visible ? 22 : 0; implicitHeight: 20
         fontPx: Theme.textCaption
         active: header.row.lanesShown === true
         text: "\u2261" + (header.row.takes || 0)
+        tip: (active ? "Hide" : "Show") + " the takes as lanes under the track"
+        tipDelay: header.tipDelay
         onClicked: owner.shell.invoke("comp.toggle_lanes", header.index)
     }
     // The disclosure triangle: this track's automation lanes
@@ -171,7 +187,7 @@ Rectangle {
     SButton {
         id: autoLanes
         objectName: "autolanes" + header.index
-        visible: header.row.canShow === true
+        visible: header.row.canShow === true && !header.compact
         // Hidden, it gives its room to the playlist menu.
         x: parent.width - Theme.space3 - 14 - (visible ? 18 : 0)
         y: Theme.space2 - 2
@@ -179,6 +195,8 @@ Rectangle {
         fontPx: Theme.textCaption
         active: header.row.shown === true
         text: header.row.shown === true ? "▾" : "▸"
+        tip: (active ? "Hide" : "Show") + " the automation lanes"
+        tipDelay: header.tipDelay
         onClicked: owner.session.toggleAutolanes(header.index)
     }
     // Top row, right to left: the disclosure triangle, the
@@ -188,7 +206,7 @@ Rectangle {
         id: inButton
         objectName: "editTrackInput" + header.index
         compact: true
-        visible: header.showChips && info !== null && info.audio === true
+        visible: header.showChips && !header.compact && info !== null && info.audio === true
         x: header.roomy ? Theme.space3 : outButton.x - Theme.space1 - width
         y: header.roomy ? header.chipsY : Theme.space2 - 2
         width: visible ? Math.min(implicitWidth, header.roomy ? 84 : 48) : 0; implicitHeight: 20
@@ -200,11 +218,11 @@ Rectangle {
         id: outButton
         objectName: "editTrackOutput" + header.index
         compact: true
-        visible: header.showChips && info !== null && info.sends === true
+        visible: header.showChips && !header.compact && info !== null && info.sends === true
         x: header.roomy ? (inButton.visible ? inButton.x + inButton.width + Theme.space1 : Theme.space3)
                         : playlistSelector.x - Theme.space1 - width
         y: header.roomy ? header.chipsY : Theme.space2 - 2
-        width: Math.min(implicitWidth, header.roomy ? 96 : 58); implicitHeight: 20
+        width: Math.min(implicitWidth, header.roomy ? 78 : 58); implicitHeight: 20
         sends: owner.sends
         io: owner.io
         row: header.index
@@ -215,6 +233,7 @@ Rectangle {
     SButton {
         id: playlistSelector
         objectName: "playlistSelector" + header.index
+        visible: !header.compact
         readonly property string hint: "Playlist: " + (owner.session.playlistNames[header.index] || "")
         x: takesButton.x - Theme.space1 - width
         y: Theme.space2 - 2
@@ -265,13 +284,18 @@ Rectangle {
     }
     Row {
         id: controlsRow
-        x: Theme.space3
-        y: header.controlsY
+        // Compact: at the right of the one row, level with the name.
+        x: header.compact ? header.width - 14 - Theme.space1 - width : Theme.space3
+        y: header.compact ? Math.max(1, Math.round((header.height - 20) / 2)) : header.controlsY
         spacing: Theme.space1
+        readonly property bool hovered: armButton.hovered || inputButton.hovered
+                                        || soloButton.hovered || muteButton.hovered
         RecordArmButton {
+            id: armButton
             implicitWidth: 24; implicitHeight: 20
             objectName: "arm" + header.index
-            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
+            tip: header.grouped ? "Record enable. Ctrl+Shift: this track only" : "Record enable"
+            tipDelay: header.tipDelay
             armed: header.armed
             safe: owner.session.recordSafes[header.index] === true
             padlockName: "editRecordSafe" + header.index
@@ -280,6 +304,9 @@ Rectangle {
                                                   owner.session.selectedTracksFor(header.index))
         }
         SButton {
+            id: inputButton
+            tip: "Input monitor: hear the input, not the track"
+            tipDelay: header.tipDelay
             text: "I"; implicitWidth: 24; implicitHeight: 20
             objectName: "editInput" + header.index
             active: owner.session.inputMonitors[header.index] === true
@@ -287,21 +314,25 @@ Rectangle {
             onClicked: (m) => owner.session.inputClick(header.index, m.modifiers)
         }
         SoloButton {
+            id: soloButton
+            tipDelay: header.tipDelay
             implicitWidth: 24; implicitHeight: 20
             soloed: owner.session.solos[header.index] === true
             safe: owner.session.soloSafes[header.index] === true
             padlockName: "editSoloSafe" + header.index
             objectName: "editSolo" + header.index
-            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
+            tip: "Solo. Alt: every track. Ctrl: solo safe" + (header.grouped ? ". Ctrl+Shift: this track only" : "")
             onClicked: (m) => {
                 if (owner.mixer === null || !owner.mixer.soloClick(header.index, m.modifiers))
                     owner.shell.invoke("track.toggle_solo", header.index)
             }
         }
         SButton {
+            id: muteButton
             text: "M"; implicitWidth: 24; implicitHeight: 20
             objectName: "editMute" + header.index
-            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
+            tip: "Mute" + (header.grouped ? ". Ctrl+Shift: this track only" : "")
+            tipDelay: header.tipDelay
             active: owner.session.mutes[header.index] === true
             activeColour: Theme.mute
             onClicked: owner.shell.invoke("track.toggle_mute", header.index)
@@ -311,7 +342,7 @@ Rectangle {
         AutomationModeButton {
             id: headerAutoMode
             objectName: "editAutoMode" + header.index
-            visible: owner.mixer !== null
+            visible: owner.mixer !== null && !header.compact
             width: 38; height: 20
             shell: owner.shell
             mixer: owner.mixer
@@ -320,67 +351,34 @@ Rectangle {
                   ? owner.session.automationModes[header.index] : "Read"
         }
         Text {
+            visible: !header.compact
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: Theme.space1
             // No unit: the automation selector took its room.
             text: owner.session.gainText(owner.session.gains[header.index] || 0)
-            color: header.selected ? Theme.textSecondary : Theme.textTertiary
+            // A value, not a caption: it keeps a value's contrast.
+            color: header.selected ? Theme.text : Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
     }
     // Large and taller, what the track list's Header chips switched on: a
     // mini fader, the inserts A-E and the sends A-E. The inserts and sends
     // are read here and edited in Mix, which owns the browsers they open.
-    Item {
-        id: miniFader
-        objectName: "headerFader" + header.index
+    HeaderFader {
         visible: header.showFader
         x: Theme.space3; y: header.faderY
-        width: header.bandWidth; height: 10
-        readonly property real db: owner.session.gains[header.index] || 0
-        readonly property real pos: Math.max(0, Math.min(1, owner.session.faderPosition(db)))
-        Rectangle {
-            x: 0; y: 3; width: parent.width; height: 4; radius: 2
-            color: Theme.sunken; border.color: Theme.borderSubtle
-        }
-        Rectangle {
-            x: 0; y: 3; width: miniFader.pos * parent.width; height: 4; radius: 2
-            color: Theme.accent
-        }
-        Rectangle {
-            x: miniFader.pos * (parent.width - width); y: 0; width: 8; height: 10; radius: 2
-            color: faderArea.pressed ? Theme.hover : Theme.raised
-            border.color: Theme.borderStrong
-        }
-        MouseArea {
-            id: faderArea
-            anchors.fill: parent
-            property real lastX: 0
-            property bool riding: false
-            onPressed: (m) => {
-                lastX = m.x
-                if (m.modifiers & Qt.AltModifier) owner.session.resetGain(header.index, m.modifiers)
-                else if (owner.mixer !== null) {
-                    riding = true
-                    owner.mixer.beginRide(header.index, m.modifiers)
-                }
-            }
-            onPositionChanged: (m) => {
-                if (!pressed || (m.modifiers & Qt.AltModifier)) return
-                const fine = owner.session.fineAdjust(m.modifiers)
-                // Right is louder: the Mix fader's drag, turned on its side.
-                if (riding) owner.mixer.ride(header.index, lastX - m.x, width, fine)
-                else owner.session.faderDrag(header.index, lastX - m.x, width, fine, m.modifiers)
-                lastX = m.x
-            }
-            function finish() {
-                if (riding) owner.mixer.endRide(header.index)
-                riding = false
-            }
-            onReleased: finish()
-            onCanceled: finish()
-            Component.onDestruction: finish()
-        }
+        width: header.bandWidth
+        owner: header.owner
+        track: header.index
+    }
+    HeaderPan {
+        visible: header.showPan
+        x: Theme.space3; y: header.panY
+        width: header.bandWidth
+        owner: header.owner
+        track: header.index
+        stereo: header.stereo
+        selected: header.selected
     }
     Row {
         objectName: "headerInserts" + header.index
@@ -429,5 +427,31 @@ Rectangle {
         leftName: "editMeter" + header.index
         anchors { right: parent.right; rightMargin: Theme.space2; top: parent.top; bottom: parent.bottom; margins: Theme.space1 }
         width: 6
+    }
+    // The height button, where a roomy header has the room for it, and the
+    // lower edge: drag it for any height, right-click it for the named ones.
+    SButton {
+        objectName: "trackHeightButton" + header.index
+        visible: header.roomy && owner.trackViewModel !== null
+        x: header.width - 14 - Theme.space1 - width
+        y: header.chipsY
+        implicitWidth: 18; implicitHeight: 20
+        bold: false
+        fontPx: Theme.textCaption
+        text: "\u2195"
+        tip: "Track height"
+        tipDelay: header.tipDelay
+        onClicked: {
+            const p = mapToItem(null, 0, height)
+            header.heightMenuRequested(header.index, p.x, p.y)
+        }
+    }
+    TrackHeightEdge {
+        objectName: "trackHeightEdge" + header.index
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        views: owner.trackViewModel
+        track: header.index
+        rowHeight: header.height
+        onMenuRequested: (x, y) => header.heightMenuRequested(header.index, x, y)
     }
 }

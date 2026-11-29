@@ -79,6 +79,10 @@
 #include "capture.h"
 #include "timeline_document.h"
 #include "about_model.h"
+#include "run_modes.h"
+#include "engine_link.h"
+#include "app_options.h"
+#include "demo_session.h"
 #include "update_host.h"
 #include "loop_browser_host.h"
 #include "track_view_model.h"
@@ -95,361 +99,6 @@ using namespace sonora;
 using namespace sonora::ui;
 
 namespace {
-
-struct Options {
-    QString keymap;
-    QString keymap_dir;
-    const ShotScene* scene = nullptr;
-    int tracks = 18;
-    int meter_hz = 0;  // 0: 60, or 30 on a software rasteriser
-    bool kiosk = false;
-    QSize capture_size;  // valid: screenshot mode at this many pixels
-    double measure_s = 0;
-    double warmup_s = 2;
-    QString measure_label;
-    QString screenshot;
-    double after_s = 3;
-    double engine_dies_after_s = -1;
-    bool no_meters = false;
-    bool demo = false;
-    bool demo_on_engine = false;
-    QString window = QStringLiteral("edit");
-    QString sessions_dir;
-    QString engine_socket;
-    bool fake_engine = false;
-    QString open_file;
-    // ADR-0015 §4: the most a Snapshot's MIDI chunk table, and a Load's
-    // sequence files, may hold; this interface's own cap, not the engine's.
-    uint64_t max_snapshot_mib = 512;
-};
-
-// The demo session's aux buses and sends (ADR-0022), on any engine: a
-// reverb and a delay bus, most tracks sending to the reverb post-fader,
-// one pre-fader send to the delay, and the delay feeding the reverb, so the
-// Mix window shows each kind of send; and a Drums bus its first two tracks
-// output to.
-void add_demo_sends(model::Snapshot& s) {
-    const auto apply = [&s](const model::Operation& op) {
-        model::Snapshot after;
-        std::string why;
-        if (model::apply(s, op, after, why)) {
-            s = std::move(after);
-        } else {
-            std::fprintf(stderr, "sonora-ui: the demo sends: %s\n", why.c_str());
-        }
-    };
-    const model::Id verb = s.next_id;
-    apply(model::AddBus{verb, "Verb", model::BusMix{0, -4.0f, 0.0f, false}});
-    const model::Id delay = s.next_id;
-    apply(model::AddBus{delay, "Delay", model::BusMix{0, -8.0f, 0.0f, false}});
-    const auto send = [&](model::Id strip, uint8_t slot, model::Id bus, float db, bool pre) {
-        model::AddSend op;
-        op.strip = strip;
-        op.send = s.next_id;
-        op.slot = slot;
-        op.bus = bus;
-        op.mix.level_db = db;
-        op.mix.pre = pre;
-        apply(op);
-    };
-    const auto& tracks = s.edit->tracks;
-    std::vector<model::Id> audio;
-    for (const auto& t : tracks) {
-        if (t->kind != model::TrackKind::Midi) audio.push_back(t->id);
-    }
-    for (std::size_t i = 0; i < audio.size() && i < 6; ++i) {
-        send(audio[i], 0, verb, -12.0f + static_cast<float>(i), false);
-    }
-    if (audio.size() > 3) send(audio[3], 1, delay, -10.0f, true);
-    send(delay, 0, verb, -6.0f, false);
-    // A subgroup (ADR-0024): the first two tracks output to a Drums bus,
-    // which plays on the Master.
-    const model::Id drums = s.next_id;
-    apply(model::AddBus{drums, "Drums", model::BusMix{}});
-    for (std::size_t i = 0; i < audio.size() && i < 2; ++i) apply(model::SetOutput{audio[i], drums});
-}
-
-// The demo session's inserts, on the fake engine's catalog (fake_catalog()):
-// a few plugins on the drums, the bass and the vocal; one bypassed, one
-// inactive, one whose plugin is not installed. Returns the insert the demo
-// scripts a crash for, so the Mix window shows a fault.
-// The cabinet as the plugin host describes it (plugins/native/cab, state
-// version 2): Output, Mix, and the Trim and Normalise toggles. Only the
-// scene "mix-panel-cab" adds it, to show those two switches in the generic editor.
-api::PluginInfo demo_cabinet_info() {
-    api::PluginInfo c;
-    c.format = api::PluginFormat::Lv2;
-    c.id = "urn:sonora:cab";
-    c.name = "Sonora Cabinet";
-    c.vendor = "Sonora";
-    c.version = "1.0.0";
-    c.categories = {"Amp"};
-    c.inputs = c.outputs = 1;
-    const auto param = [&c](const char* key, const char* name, float lo, float hi, float def,
-                            uint32_t flags, const char* unit, uint32_t steps) {
-        api::PluginParam p;
-        p.index = static_cast<uint32_t>(c.params.size());
-        p.key = key;
-        p.name = name;
-        p.min = lo;
-        p.max = hi;
-        p.default_value = def;
-        p.flags = flags;
-        p.unit = unit;
-        p.steps = steps;
-        c.params.push_back(std::move(p));
-    };
-    param("output", "Output", -24.0f, 12.0f, 0.0f, api::kParamAutomatable, "dB", 0);
-    param("mix", "Mix", 0.0f, 100.0f, 100.0f, api::kParamAutomatable, "%", 0);
-    param("trim", "Trim", 0.0f, 1.0f, 0.0f, api::kParamToggle, "", 2);
-    param("normalise", "Normalise", 0.0f, 1.0f, 0.0f, api::kParamToggle, "", 2);
-    return c;
-}
-
-void add_demo_cabinet(model::Snapshot& s) {
-    if (s.edit->tracks.size() < 5) return;
-    const api::PluginInfo info = demo_cabinet_info();
-    model::AddInsert op;
-    op.track = s.edit->tracks[4]->id;
-    op.insert = s.next_id;
-    op.slot = 0;
-    op.plugin.format = model::PluginFormat::Lv2;
-    op.plugin.id = info.id;
-    op.plugin.name = info.name;
-    op.plugin.version = info.version;
-    op.params = {{"trim", 1.0f}};
-    model::Snapshot after;
-    std::string why;
-    if (model::apply(s, op, after, why)) {
-        s = std::move(after);
-    } else {
-        std::fprintf(stderr, "sonora-ui: the demo cabinet: %s\n", why.c_str());
-    }
-}
-
-model::Id add_demo_inserts(model::Snapshot& s) {
-    const auto catalog = api::testing::fake_catalog();
-    const auto ref = [&catalog](std::size_t i) {
-        model::PluginRef r;
-        r.format = catalog[i].format == api::PluginFormat::Vst3 ? model::PluginFormat::Vst3
-                                                                : model::PluginFormat::Lv2;
-        r.id = catalog[i].id;
-        r.name = catalog[i].name;
-        r.version = catalog[i].version;
-        return r;
-    };
-    constexpr std::size_t kGain = 0, kComp = 2;
-    model::Id crashed = 0;
-    const auto apply = [&s](const model::Operation& op) {
-        model::Snapshot after;
-        std::string why;
-        if (model::apply(s, op, after, why)) {
-            s = std::move(after);
-        } else {
-            std::fprintf(stderr, "sonora-ui: the demo inserts: %s\n", why.c_str());
-        }
-    };
-    const auto add = [&](std::size_t track, uint8_t slot, model::PluginRef plugin,
-                         std::vector<model::ParamValue> params = {}) {
-        if (track >= s.edit->tracks.size()) return model::Id{0};
-        model::AddInsert op;
-        op.track = s.edit->tracks[track]->id;
-        op.insert = s.next_id;
-        op.slot = slot;
-        op.plugin = std::move(plugin);
-        op.params = std::move(params);
-        apply(op);
-        return op.insert;
-    };
-    add(0, 0, ref(kComp), {{"0", 0.32f}, {"1", 0.6f}, {"7", 0.5f}});
-    add(0, 1, ref(kGain), {{"gain", -3.0f}});
-    add(1, 0, ref(kGain), {{"gain", 2.5f}});
-    apply(model::SetInsertBypass{add(1, 1, ref(kComp)), true});
-    apply(model::SetInsertActive{add(2, 0, ref(kGain)), false});
-    crashed = add(3, 0, ref(kComp));
-    add(8, 0, ref(kComp), {{"0", 0.4f}, {"1", 0.3f}});
-    add(9, 0, ref(kGain));
-    add(14, 0, ref(kComp), {{"0", 0.28f}, {"1", 0.45f}, {"7", 1.0f}});
-    add(14, 1, ref(kGain), {{"gain", 1.5f}});
-    apply(model::SetInsertBypass{add(14, 2, ref(kGain)), true});
-    model::PluginRef missing;
-    missing.format = model::PluginFormat::Lv2;
-    missing.id = "urn:example:plate-reverb";
-    missing.name = "Plate Reverb";
-    missing.version = "1.4.0";
-    add(15, 0, missing);
-    return crashed;
-}
-
-// A tempo map for the demo, for the Transport window's screenshot: 120 bpm
-// 4/4 to bar 17, 96 bpm from there, 3/4 at 96 from bar 25. Regions stay
-// where they are in samples (session-format.md, "tempo"); only the bar
-// lines move.
-void add_demo_tempo_map(model::Snapshot& s) {
-    const model::Frames rate = s.settings.sample_rate;
-    const model::Frames bar120 = rate * 2;       // 4 beats at 120 bpm
-    const model::Frames bar96 = rate * 5 / 2;    // 4 beats at 96 bpm
-    model::SetSettings op;
-    op.settings = s.settings;
-    op.settings.tempo = {model::TempoEntry{0, 120.0f, {{4, 4}}},
-                         model::TempoEntry{16 * bar120, 96.0f, {{4, 4}}},
-                         model::TempoEntry{16 * bar120 + 8 * bar96, 96.0f, {{3, 4}}}};
-    model::Snapshot after;
-    std::string why;
-    if (model::apply(s, op, after, why)) {
-        s = std::move(after);
-        s.revision = 0;
-    } else {
-        std::fprintf(stderr, "sonora-ui: the demo tempo map: %s\n", why.c_str());
-    }
-}
-
-bool parse(QGuiApplication& app, Options& o) {
-    QCommandLineParser p;
-    p.setApplicationDescription(QStringLiteral("SonoraOS interface"));
-    p.addHelpOption();
-    const QCommandLineOption keymap({QStringLiteral("keymap")},
-                                    QStringLiteral("Key map profile (JSON)."),
-                                    QStringLiteral("path"));
-    const QCommandLineOption keymap_dir_opt(
-        {QStringLiteral("keymap-dir")},
-        QStringLiteral("Folder of key map profiles the Keys menu offers (default "
-                       "$SONORA_KEYMAP_DIR, else --keymap's folder, else "
-                       "share/sonora/keymaps)."),
-        QStringLiteral("path"));
-    const QCommandLineOption scene({QStringLiteral("scene")},
-                                   QStringLiteral("With --demo, set up this screenshot scene "
-                                                  "(ui/qt/src/scenes/)."),
-                                   QStringLiteral("name"));
-    const QCommandLineOption list_scenes(
-        {QStringLiteral("list-scenes")},
-        QStringLiteral("Print each scene's name and its other arguments, and exit."));
-    p.addOptions({keymap_dir_opt, scene, list_scenes});
-    const QCommandLineOption tracks({QStringLiteral("tracks")},
-                                    QStringLiteral("Tracks the fake engine offers (default 18)."),
-                                    QStringLiteral("n"));
-    const QCommandLineOption hz({QStringLiteral("meter-hz")},
-                                QStringLiteral("Meter rate; default 60, 30 on a software rasteriser."),
-                                QStringLiteral("hz"));
-    const QCommandLineOption kiosk({QStringLiteral("kiosk")},
-                                   QStringLiteral("As under the kiosk compositor: no fixed size; the compositor maximizes the window."));
-    const QCommandLineOption capture(
-        {QStringLiteral("capture-size")},
-        QStringLiteral("Screenshot mode: a window of WxH pixels (under QT_SCALE_FACTOR), "
-                       "without the software-rendering banner."),
-        QStringLiteral("WxH"));
-    const QCommandLineOption measure({QStringLiteral("measure")},
-                                     QStringLiteral("Measure for N seconds after warm-up, print, exit."),
-                                     QStringLiteral("seconds"));
-    const QCommandLineOption label({QStringLiteral("measure-label")},
-                                   QStringLiteral("Label printed with the measurement."),
-                                   QStringLiteral("text"));
-    const QCommandLineOption shot({QStringLiteral("screenshot")},
-                                  QStringLiteral("Save the window to a PNG and exit."),
-                                  QStringLiteral("path"));
-    const QCommandLineOption after({QStringLiteral("after")},
-                                   QStringLiteral("Seconds before --screenshot (default 3)."),
-                                   QStringLiteral("seconds"));
-    const QCommandLineOption dies({QStringLiteral("engine-dies-after")},
-                                  QStringLiteral("Stop the fake engine's heartbeat after N s."),
-                                  QStringLiteral("seconds"));
-    const QCommandLineOption nometers({QStringLiteral("no-meters")},
-                                      QStringLiteral("Hide the meters (baseline for --measure)."));
-    const QCommandLineOption demo({QStringLiteral("demo")},
-                                  QStringLiteral("Open a demo session of synthetic regions, arm "
-                                                 "tracks 1-8 and start a take, through the same "
-                                                 "commands their keys send."));
-    const QCommandLineOption demo_on_engine(
-        {QStringLiteral("demo-on-engine")},
-        QStringLiteral("Implies --demo, and loads the demo onto the engine at --engine-socket "
-                       "(required) instead of the built-in fake. That Load REPLACES the engine's "
-                       "session: use it only on a throwaway engine."));
-    const QCommandLineOption window({QStringLiteral("window")},
-                                    QStringLiteral("Window to open on: edit (default) or mix."),
-                                    QStringLiteral("name"));
-    const QCommandLineOption sessions({QStringLiteral("sessions-dir")},
-                                      QStringLiteral("Folder File > Save and Open use "
-                                                     "(default $SONORA_SESSIONS_DIR, else ~/Sessions)."),
-                                      QStringLiteral("path"));
-    const QCommandLineOption socket({QStringLiteral("engine-socket")},
-                                    QStringLiteral("The engine's control socket (default "
-                                                   "$XDG_RUNTIME_DIR/sonora/engine.sock)."),
-                                    QStringLiteral("path"));
-    const QCommandLineOption fake({QStringLiteral("fake-engine")},
-                                  QStringLiteral("Run on the built-in fake engine even when a real "
-                                                 "one is listening."));
-    const QCommandLineOption open({QStringLiteral("open")},
-                                  QStringLiteral("Open this session file once the window is up, "
-                                                 "as File > Open does (with --demo, instead of "
-                                                 "starting a take)."),
-                                  QStringLiteral("file"));
-    const QCommandLineOption max_snapshot(
-        {QStringLiteral("max-snapshot-mib")},
-        QStringLiteral("The most MIDI a session the engine sends, or one File > Open sends it, "
-                       "may hold, in MiB (default 512)."),
-        QStringLiteral("mib"));
-    p.addOptions({keymap, tracks, hz, kiosk, capture, measure, label, shot, after, dies, nometers, demo,
-                  demo_on_engine, window, sessions, socket, fake, open, max_snapshot});
-    p.process(app);
-
-    o.keymap = p.value(keymap);
-    o.keymap_dir = p.value(keymap_dir_opt);
-    if (p.isSet(tracks)) o.tracks = p.value(tracks).toInt();
-    if (p.isSet(hz)) o.meter_hz = p.value(hz).toInt();
-    o.kiosk = p.isSet(kiosk);
-    if (p.isSet(capture) && !parse_capture_size(p.value(capture), o.capture_size)) {
-        std::fprintf(stderr, "sonora-ui: --capture-size must be WxH, 640x360 or more\n");
-        return false;
-    }
-    if (p.isSet(measure)) o.measure_s = p.value(measure).toDouble();
-    o.measure_label = p.value(label);
-    o.screenshot = p.value(shot);
-    if (p.isSet(after)) o.after_s = p.value(after).toDouble();
-    if (p.isSet(dies)) o.engine_dies_after_s = p.value(dies).toDouble();
-    o.no_meters = p.isSet(nometers);
-    o.demo_on_engine = p.isSet(demo_on_engine);
-    o.demo = p.isSet(demo) || o.demo_on_engine;
-    if (o.demo_on_engine && !p.isSet(socket)) {
-        std::fprintf(stderr, "sonora-ui: --demo-on-engine needs --engine-socket, the throwaway "
-                             "engine to load the demo onto; it never picks the default one\n");
-        return false;
-    }
-    if (p.isSet(window)) o.window = p.value(window);
-    o.sessions_dir = p.value(sessions);
-    o.engine_socket = p.value(socket);
-    o.fake_engine = p.isSet(fake);
-    o.open_file = p.value(open);
-    if (p.isSet(scene)) {
-        o.scene = find_scene(p.value(scene));
-        if (o.scene == nullptr) {
-            std::fprintf(stderr, "sonora-ui: no scene %s; --list-scenes lists them\n",
-                         qPrintable(p.value(scene)));
-            return false;
-        }
-        if (!o.demo) {
-            std::fprintf(stderr, "sonora-ui: --scene needs --demo\n");
-            return false;
-        }
-        if (!p.isSet(window)) o.window = o.scene->window;
-    }
-    if (p.isSet(max_snapshot)) {
-        bool ok = false;
-        o.max_snapshot_mib = p.value(max_snapshot).toULongLong(&ok);
-        if (!ok || o.max_snapshot_mib == 0) {
-            std::fprintf(stderr, "sonora-ui: --max-snapshot-mib must be a positive number\n");
-            return false;
-        }
-    }
-    if (o.window != QStringLiteral("edit") && o.window != QStringLiteral("mix")) {
-        std::fprintf(stderr, "sonora-ui: --window must be edit or mix\n");
-        return false;
-    }
-    if (o.tracks < 1 || o.tracks > 64) {
-        std::fprintf(stderr, "sonora-ui: --tracks must be 1..64\n");
-        return false;
-    }
-    return true;
-}
 
 // Exit status for "this display cannot run the interface". The unit lists it
 // in RestartPreventExitStatus=, so the failure goes to OnFailure= (the unit
@@ -512,7 +161,7 @@ int main(int argc, char** argv) {
     since_start.start();
 
     App a;
-    if (!parse(app, a.opt)) return 2;
+    if (!parse_options(app, a.opt)) return 2;
     // The kiosk has no fallback path inside the UI: a Qt that came up on xcb
     // or offscreen means the compositor is not there, and retrying cannot
     // help. The unit goes to the terminal UI instead (ADR-0010 section 4).
@@ -541,75 +190,17 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "sonora-ui: %s\n", keymap_dir_notice.c_str());
     }
 
-    // The real engine when one listens; the fake otherwise, said on screen,
-    // so nobody mistakes the fake's synthetic tones for their inputs. The
-    // kiosk never falls back: it waits for the real one (engine_wait.h).
-    const std::string endpoint = a.opt.engine_socket.isEmpty()
-                                     ? platform::default_control_endpoint()
-                                     : a.opt.engine_socket.toStdString();
-    std::unique_ptr<api::EngineControl> backend;
-    api::testing::FakeEngine* fake = nullptr;
-    client::SocketEngine* socket = nullptr;
-    std::string engine_notice;
-    const EngineChoice choice = choose_engine(
-        {a.opt.fake_engine, a.opt.demo, a.opt.kiosk, a.opt.demo_on_engine,
-         !endpoint.empty() && platform::endpoint_live(endpoint)});
-    if (choice == EngineChoice::WaitForSocket) {
-        std::unique_ptr<client::SocketEngine> s;
-        EngineWaiter waiter(QString::fromStdString(endpoint),
-                            [&endpoint]() { return platform::endpoint_live(endpoint); },
-                            socket_attacher(endpoint, 5000, s));
-        QQuickView wait_view;
-        const EngineWaiter::Step got = waiter.run(500, [&]() {
-            std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
-            register_types();   // the page's Theme
-            QString why;
-            if (!load_engine_wait_page(wait_view, waiter, why)) {
-                std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(why));
-            }
-            if (!a.opt.kiosk) wait_view.resize(1280, 720);
-            wait_view.show();
-        });
-        if (got == EngineWaiter::Step::Refused) {
-            std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(waiter.refusal()));
-            return show_refusal(app, a.opt, waiter.refusal());
-        }
-        socket = s.get();
-        backend = std::move(s);
-        std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());
-    } else if (choice == EngineChoice::Socket) {
-        client::SocketEngine::Options so;
-        so.endpoint = endpoint;
-        if (a.opt.kiosk) so.connect_timeout_ms = client::kKioskConnectTimeoutMs;
-        auto s = std::make_unique<client::SocketEngine>(so);
-        socket = s.get();
-        backend = std::move(s);
-        std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());
-    } else {
-        api::testing::FakeEngine::Config fake_config;
-        fake_config.tracks = static_cast<uint32_t>(a.opt.tracks);
-        // A loopback cable, out_2 into the last input, so the Latency window
-        // measures something here as on a patched interface.
-        fake_config.latency_cable = {2, fake_config.tracks, 287};
-        // Process Selection With (ADR-0087) on the demo; the fake reads insert=.
-        fake_config.capabilities.push_back(api::kCapabilityRenderInsert);
-        if (a.opt.scene != nullptr && a.opt.scene->cabinet) {
-            fake_config.plugins = api::testing::fake_catalog();
-            fake_config.plugins.push_back(demo_cabinet_info());
-        }
-        auto f = std::make_unique<api::testing::FakeEngine>(fake_config);
-        fake = f.get();
-        backend = std::move(f);
-        if (!a.opt.fake_engine) {
-            engine_notice = a.opt.demo ? "--demo runs on the built-in fake engine, never on the "
-                                         "engine at " + endpoint + "; synthetic inputs."
-                                       : "No engine is running" +
-                                             (endpoint.empty() ? std::string() : " at " + endpoint) +
-                                             ": this is the built-in fake engine, with synthetic "
-                                             "inputs.";
-            std::fprintf(stderr, "sonora-ui: %s\n", engine_notice.c_str());
-        }
+    // The real engine when one listens; the fake otherwise (engine_link.h).
+    EngineLink engine_link_;
+    if (const int status = open_engine_link(
+            a.opt, engine_link_, [&app, &a](const QString& reason) { return show_refusal(app, a.opt, reason); });
+        status >= 0) {
+        return status;
     }
+    const std::unique_ptr<api::EngineControl>& backend = engine_link_.backend;
+    api::testing::FakeEngine* const fake = engine_link_.fake;
+    client::SocketEngine* const socket = engine_link_.socket;
+    const std::string& engine_notice = engine_link_.notice;
     ControlAdapter engine(*backend);
     std::string error;
     if (!engine.connect(error)) {
@@ -940,7 +531,10 @@ int main(int argc, char** argv) {
              const QList<bool> armed = model.armed();
              return model.engineAlive() && i >= 0 && i < armed.size() && armed[i];
          },
-         [&session]() { return session.controller().selected_tracks(); }});
+         [&session]() { return session.controller().selected_tracks(); },
+         [&session]() { return session.controller().view().track_height; },
+         [&session]() { return session.controller().view().height; },
+         [&session](int row) { session.controller().scroll_to_row(row); }});
     track_views.installCommands(router.local());
     session.controller().set_row_policy(&track_views);
     QObject::connect(&track_views, &TrackViewModel::changed, &session, &SessionModel::documentUpdated);
@@ -1247,35 +841,7 @@ int main(int argc, char** argv) {
     }
 
     if (a.opt.demo) {
-        for (int t = 0; t < 8 && t < a.opt.tracks; ++t) model.invoke(QStringLiteral("track.toggle_arm"), t);
-        // Not in a scene that says so (ShotScene::take), nor under --open: a
-        // session does not open over a take.
-        if ((a.opt.scene == nullptr || a.opt.scene->take) && a.opt.open_file.isEmpty()) {
-            model.invoke(QStringLiteral("transport.record"), -1);
-        }
-        // Once the window has its size: the whole session in view, and the
-        // snare's second region selected, so a screenshot shows what a
-        // selected region looks like.
-        QTimer::singleShot(200, &app, [&session, &model, &inserts, &sends, &transport, &a, &view,
-                                       fake, demo_crash]() {
-            // The fake engine has the demo session by now; a crash on Tom 1's
-            // compressor shows what a fault looks like.
-            if (fake != nullptr && demo_crash != 0) {
-                fake->script_insert_fault(
-                    demo_crash, "its host crashed (SIGSEGV); the chain plays dry until Retry");
-            }
-            ShotContext scene{session, model, inserts, sends, transport, view};
-            if (a.opt.scene != nullptr && a.opt.scene->setup) a.opt.scene->setup(scene);
-            model.invoke(QStringLiteral("zoom.fit_session"), -1);
-            const int track = std::min(1, session.trackCount() - 1);
-            const auto* p =
-                active_playlist(session.controller().snapshot().edit->tracks[track].get());
-            if (p && p->regions.size() > 1) session.controller().select_region(p->regions[1].id);
-            model.invoke(QStringLiteral("track.select"), track);
-            scene.track = track;
-            scene.playlist = p;
-            if (a.opt.scene != nullptr && a.opt.scene->apply) a.opt.scene->apply(scene);
-        });
+        start_demo(app, a.opt, ShotContext{session, model, inserts, sends, transport, view}, fake, demo_crash);
     }
     // After the demo has set its view, so what is shown is the file's.
     if (!a.opt.open_file.isEmpty()) {
@@ -1300,43 +866,8 @@ int main(int argc, char** argv) {
         if (a.opt.open_file.isEmpty() && a.opt.screenshot.isEmpty()) launch->start_polling(100, 100);
     }
 
-    std::unique_ptr<FrameMeter> meter;
-    TickStats ticks;
-    if (a.opt.measure_s > 0) {
-        const auto frames = static_cast<std::size_t>(a.opt.measure_s * 240) + 64;
-        meter = std::make_unique<FrameMeter>(frames);
-        meter->attach(&view);
-        QTimer::singleShot(static_cast<int>(a.opt.warmup_s * 1000), &app, [&]() {
-            ticks.tick_ns.reserve(frames);
-            ticks.interval_ns.reserve(frames);
-            model.setTickStats(&ticks);
-            meter->begin();
-        });
-        QTimer::singleShot(static_cast<int>((a.opt.warmup_s + a.opt.measure_s) * 1000), &app,
-                           [&]() {
-                               model.setTickStats(nullptr);
-                               const QString r = meter->report(
-                                   ticks, a.opt.measure_label, a.opt.no_meters ? 0 : model.attachedMeters(),
-                                   model.meterHz(), model.renderPath());
-                               std::fputs(qPrintable(r), stdout);
-                               std::fflush(stdout);
-                               if (a.opt.screenshot.isEmpty()) app.quit();
-                           });
-    }
-    if (!a.opt.screenshot.isEmpty()) {
-        const double at = a.opt.measure_s > 0 ? a.opt.warmup_s + a.opt.measure_s + 0.2 : a.opt.after_s;
-        QTimer::singleShot(static_cast<int>(at * 1000), &app, [&]() {
-            const QImage img = view.grabWindow();
-            if (img.isNull() || !img.save(a.opt.screenshot)) {
-                std::fprintf(stderr, "sonora-ui: could not save %s\n", qPrintable(a.opt.screenshot));
-                app.exit(1);
-                return;
-            }
-            std::fprintf(stderr, "sonora-ui: saved %s (%dx%d)\n", qPrintable(a.opt.screenshot),
-                         img.width(), img.height());
-            app.quit();
-        });
-    }
+    RunModes run_modes;
+    arm_run_modes(app, a.opt, view, model, run_modes);
     const int rc = app.exec();
     // The models above are destroyed before `view`; the QML still reading them
     // would then report a TypeError for every binding on each. Tear the scene

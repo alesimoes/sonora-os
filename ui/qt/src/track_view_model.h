@@ -36,6 +36,13 @@ struct TrackViewSource {
     std::function<bool(int)> armed;
     // The tracks selected, ascending; left empty a command acts on its target.
     std::function<std::vector<int>()> selected;
+    // The height of a plain row and of the track area, in pixels; left
+    // empty, a drag and "fit" are refused (a test without a view).
+    std::function<double()> base_height;
+    std::function<double()> view_height;
+    // Scrolls the track area so that row is at its top; left empty, "fit"
+    // sizes the rows and leaves the view where it was.
+    std::function<void(int)> reveal;
 };
 
 class TrackViewModel : public QObject, public RowPolicy {
@@ -65,8 +72,14 @@ public:
     int hiddenCount() const;
     QString notice() const;
 
-    // False, with the reason in `why`, when nothing changed.
+    // False, with the reason in `why`, when nothing changed. `preset` is one
+    // of the six names, or "up" / "down" (one preset from where the row is).
     bool setHeight(int index, const std::string& preset, std::string& why);
+    // track_view_heights.cpp. The same for several rows; "fit" shares the
+    // track area between them. True when at least one row changed.
+    bool setHeights(const std::vector<int>& rows, const std::string& preset, std::string& why);
+    // A height of the row's own, in pixels, clamped between mini and extreme.
+    bool setHeightPx(int index, double px, std::string& why);
     bool hide(int index, std::string& why);
     // Hides every track of `rows` that is not armed. An armed one stays and
     // `why` names them; true when at least one was hidden.
@@ -80,6 +93,13 @@ public:
 
     // For the window: the same, with a refusal held in `notice`.
     Q_INVOKABLE bool setHeightHeld(int index, const QString& preset);
+    // Every track at once (Ctrl-click on a height), and the selected ones.
+    Q_INVOKABLE bool setAllHeightsHeld(const QString& preset);
+    Q_INVOKABLE bool setSelectedHeightsHeld(int index, const QString& preset);
+    // The drag of a row's lower edge: silent, the edge simply stops at the limits.
+    Q_INVOKABLE void dragHeight(int index, qreal px);
+    // "mini" to "extreme": the preset the row's height is nearest to.
+    Q_INVOKABLE QString heightOf(int index) const;
     Q_INVOKABLE bool setHiddenHeld(int index, bool hidden);
     Q_INVOKABLE bool showAllHeld();
     Q_INVOKABLE bool showOnlyHeld(const QList<int>& keep);

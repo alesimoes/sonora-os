@@ -226,8 +226,16 @@ void TimelineItem::buildContent(Scene& out) { session_->buildTimeline(out); }
 
 void TimelineItem::buildOverlay(std::vector<SceneRect>& out) { session_->buildOverlay(out); }
 
+void TimelineItem::geometryChange(const QRectF& now, const QRectF& before) {
+    resizing_ = true;
+    SceneItem::geometryChange(now, before);
+    resizing_ = false;
+}
+
 void TimelineItem::sizeChanged() {
-    if (session_ && isComponentComplete()) session_->setViewport(width(), height());
+    if (!session_ || !isComponentComplete()) return;
+    if (resizing_) session_->viewportResized(width(), height());
+    else session_->setViewport(width(), height());
 }
 
 // --- ruler ---

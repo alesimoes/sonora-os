@@ -1,7 +1,15 @@
 # Plugin editor mockups (style proposal, round 4)
 
-Images only, for the owner to approve the look before any editor code is
-written. Each picture is the editor window itself: a flat front view of a
+The look the three faceplates were approved from. They are now drawn in the
+application, in QML and from scratch, by `ui/qt/qml/FaceplateLume.qml`,
+`FaceplateTalon.qml` and `FaceplateAurea.qml` over the shared parts
+(`FacePanel`, `FaceKnob`, `FaceToggle`, `FaceButtons`, `FaceSelector`,
+`FaceVu`); `ui/qt/src/plugin_faceplate.h` says which catalog entry gets
+which. Where the code and a picture differ, the differences are listed under
+"What the application draws differently" at the end.
+
+The pictures were made first, for the owner to approve the look before any
+editor code was written. Each picture is the editor window itself: a flat front view of a
 classic unit's panel, 900 px wide at 1x (the PNGs are rendered at 2x). Open
 `index.html` in this folder (a local file, no network, no scripts) to see all
 three large, with their control tables.
@@ -207,3 +215,66 @@ Not drawn in this round; each would need the owner to pick the unit first.
 
 `python tools/gen_faceplates.py .` then `python tools/render.py` (headless
 Chrome) then `python tools/gen_docs.py .` from this folder.
+
+## What the application draws differently
+
+- The meter selector of SN-Lume (GAIN REDUCTION / OUTPUT +10 / OUTPUT +4)
+  and the METER column of SN-Talon (GR / +8 / +4 / OFF) are as the pictures
+  print them. A plug-in meters dBFS, so the dial says the alignment it
+  takes: 0 dBu at -18 dBFS ("OUT +4 (0 dBu = -18 dBFS)").
+- With no telemetry the needle lies on its left stop and the dial says
+  NO DATA: a needle resting at a value would read as a signal.
+- POWER (SN-Lume), BYPASS (SN-Talon) and IN (SN-Aurea) are the insert's
+  bypass, the same switch as the panel's Bypass button. SN-Aurea's mains
+  knob (OFF / ON) makes the insert inactive or active, as "Make inactive"
+  does; its fuse holder is drawn, and is a part, not a control.
+- `quality` is a menu in the panel's title strip, beside the Faceplate /
+  Controls switch, as the pictures say.
+- A double-click on a faceplate knob types a value, as the pictures say
+  (Alt-click is the default; on the generic panel a double-click still is).
+- Finish: SN-Lume's matte grain, SN-Talon's brushed aluminium and SN-Aurea's
+  hammer finish are drawn procedurally (`FacePanel.finish`), from a fixed
+  seed; they are not the pictures' textures pixel for pixel.
+
+## Rack faceplates without a picture
+
+Ten more of our processors have a faceplate with no picture here: a rack
+panel laid out from a table (`ui/qt/src/plugin_face_racks.cpp`, drawn by
+`ui/qt/qml/FaceplateRack.qml` with the same parts). Each takes after a kind
+of hardware in colour, finish, knob style and the order of its controls;
+none is a copy of a unit, and every name is ours. A parameter a table does
+not carry is listed under the panel by the generic view.
+
+| Name | Processor | Takes after | Panel |
+|---|---|---|---|
+| SN-Vero | `compressor` | a console bus compressor | 2U charcoal, brushed, knurled knobs, meter |
+| SN-Quadra | `eq` | a console parametric equalizer | 4U blue-grey paint, a column per band (gain, frequency, Q, IN), a filter each side |
+| SN-Aula | `reverb` | a plate and chamber unit | 3U cream, matte grain, fluted knobs |
+| SN-Brasa | `saturator` | a valve line stage | 2U black hammer finish, cream pointers, two rotary switches |
+| SN-Teto | `limiter` | a mastering peak limiter | 2U brushed silver, meter |
+| SN-Eco | `delay` | a tape echo | 4U sage green, matte grain, pointer knobs, two note dials |
+| SN-Porta | `gate` | a console noise gate | 3U black paint, meter |
+| SN-Sibila | `deesser` | a broadcast de-esser | 2U blue-grey paint, meter |
+| SN-Chama | `amp` | an amplifier head's control strip | 2U brushed gold, pointer knobs |
+| SN-Caixa | `cab` | a cabinet's rear panel | 2U oxblood hammer finish |
+
+SN-Quadra and SN-Eco are four units high, to carry everything: the
+equalizer's two filters with their slopes, a Q per band, output and mode;
+the delay's two note dials (eighteen values each, printed along the
+radius). Every rack carries every parameter of its processor
+(`ui_faceplates` reads each processor's parameter table and fails on one
+that is missing), except `bypass`, which is the panel's IN switch, and
+`quality`, which is the title strip's menu. The generic view ("Controls")
+always has everything too.
+
+SN-Chama has no bundle to appear on yet: `plugins/native/amp` builds a
+library and no LV2 or VST3 bundle, so no engine lists it.
+
+## Textures
+
+The pictures in this folder carry no bitmap texture of their own or under a
+licence: they are SVG drawn by the scripts in `tools/`, and their grain,
+brushing and hammer finish are SVG filters (`feTurbulence`), which Qt Quick
+does not render. So the application's finishes are procedural too
+(`FacePanel.finish`): brushed, hammer and grain, drawn once per panel on a
+canvas from a fixed seed. No texture file is shipped.
