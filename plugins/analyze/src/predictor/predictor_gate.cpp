@@ -173,7 +173,7 @@ std::string header_line(const Job& job) {
     std::string seeds;
     for (const std::uint64_t s : job.rng_seeds) seeds += (seeds.empty() ? "" : ",") + std::to_string(s);
     char buf[160];
-    std::snprintf(buf, sizeof buf, ","source":{"kind":"synthetic","seconds":%.6g,"seed":%llu}}",
+    std::snprintf(buf, sizeof buf, ",\"source\":{\"kind\":\"synthetic\",\"seconds\":%.6g,\"seed\":%llu}}",
                   job.source.seconds, static_cast<unsigned long long>(job.source.seed));
     return "{\"schema\":" + std::to_string(kRowsSchema) + ",\"class\":\"" + instrument_class_name(job.cls) +
            "\",\"seed\":" + std::to_string(job.seed) + ",\"first\":" + std::to_string(job.first) +

@@ -179,6 +179,7 @@ int lv2_options(const char* path, const char* bundle, uint32_t inputs, uint32_t 
             in->run(kProofWarmUp, nullptr);
         }
         fresh48.reactivate();
+        drive(fresh48.b, kQuiet);  // the warm-up left its input at silence
     }
     drive(again.b, kLoud);
     drive(kept.b, kLoud);
