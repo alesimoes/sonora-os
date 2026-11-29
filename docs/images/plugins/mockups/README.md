@@ -1,7 +1,15 @@
 # Plugin editor mockups (style proposal, round 4)
 
-Images only, for the owner to approve the look before any editor code is
-written. Each picture is the editor window itself: a flat front view of a
+The look the three faceplates were approved from. They are now drawn in the
+application, in QML and from scratch, by `ui/qt/qml/FaceplateLume.qml`,
+`FaceplateTalon.qml` and `FaceplateAurea.qml` over the shared parts
+(`FacePanel`, `FaceKnob`, `FaceToggle`, `FaceButtons`, `FaceSelector`,
+`FaceVu`); `ui/qt/src/plugin_faceplate.h` says which catalog entry gets
+which. Where the code and a picture differ, the differences are listed under
+"What the application draws differently" at the end.
+
+The pictures were made first, for the owner to approve the look before any
+editor code was written. Each picture is the editor window itself: a flat front view of a
 classic unit's panel, 900 px wide at 1x (the PNGs are rendered at 2x). Open
 `index.html` in this folder (a local file, no network, no scripts) to see all
 three large, with their control tables.
@@ -207,3 +215,22 @@ Not drawn in this round; each would need the owner to pick the unit first.
 
 `python tools/gen_faceplates.py .` then `python tools/render.py` (headless
 Chrome) then `python tools/gen_docs.py .` from this folder.
+
+## What the application draws differently
+
+- The meter selector of SN-Lume and the METER column of SN-Talon choose
+  between gain reduction and the output level (and, on SN-Talon, off): the
+  pictures print "+10 / +4" and "+8 / +4", reference levels in dBu that a
+  plug-in's dBFS meter cannot honour without a calibration nobody has set.
+  The dial says what 0 VU is ("OUTPUT, 0 VU = -18 dBFS").
+- With no telemetry the needle lies on its left stop and the dial says
+  NO DATA: a needle resting at a value would read as a signal.
+- POWER (SN-Lume), BYPASS (SN-Talon) and IN (SN-Aurea) are the insert's
+  bypass, the same switch as the panel's Bypass button. SN-Aurea's mains
+  knob and fuse holder are not drawn: a control that does nothing is worse
+  than none.
+- `quality` has no control on a faceplate, as the pictures say; it is listed
+  under the faceplate by the generic panel, not in a title-strip menu.
+- A value is typed in the generic view ("Controls"), not by a double-click
+  on a faceplate knob, which returns the knob to its default as everywhere.
+- Panel finish is a painted gradient: no brushed grain or hammer texture.

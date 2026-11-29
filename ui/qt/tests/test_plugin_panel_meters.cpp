@@ -12,6 +12,7 @@
 #include <QQuickView>
 #include <QTemporaryDir>
 #include <QTest>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -176,6 +177,9 @@ int panel() {
     }
     QQuickItem* line = named(root, k("insertPanelNoData"));
     CHECK(line != nullptr && line->isVisible());
+    // While nothing is drawn the line has a box of its own.
+    QQuickItem* box = named(root, k("insertPanelNoDataBox"));
+    CHECK(box != nullptr && box->height() > 0);
 
     // Data: the graph appears, named, with its axes.
     api::PluginTelemetry t = frame_for(r.comp, 1);
@@ -195,6 +199,29 @@ int panel() {
     QQuickItem* tele = named(root, k("insertPanelTelemetry"));
     QQuickItem* param = first_prefixed(root, k("param_"));
     CHECK(tele != nullptr && param != nullptr);
+    // With graphs drawn the box is gone: no blank band over the controls.
+    view.grabWindow();
+    CHECK(box->height() == 0);
+    // The transfer curve takes the width the panel gives (within its design
+    // size and its cap) and stays square in dB: the plot is as tall as wide.
+    QQuickItem* tc = named(root, k("transferCurve"));
+    QQuickItem* grm = named(root, k("grMeter"));
+    CHECK(tc != nullptr && grm != nullptr);
+    const auto expected = [&]() { return std::max(212.0, std::min(340.0, tele->width() - 8.0 - 44.0)); };
+    CHECK(std::fabs(tc->width() - expected()) < 0.6 && std::fabs(tc->height() - (tc->width() - 12.0)) < 0.6);
+    CHECK(std::fabs(tc->property("plotW").toDouble() - tc->property("plotH").toDouble()) < 0.6);
+    CHECK(std::fabs(grm->height() - tc->height()) < 0.6);
+    const double narrow = tc->width();
+    r.inserts.setPanelWidth(720);
+    QCoreApplication::processEvents();
+    view.grabWindow();
+    CHECK(tc->width() > narrow && std::fabs(tc->width() - expected()) < 0.6);
+    // The history under it is as wide as the frame.
+    QQuickItem* hist = named(root, k("grHistory"));
+    CHECK(hist != nullptr && std::fabs(hist->width() - tele->width()) < 0.6);
+    r.inserts.setPanelWidth(456);
+    QCoreApplication::processEvents();
+    view.grabWindow();
     CHECK(scene_y(tele) < scene_y(param));
     CHECK(param->isEnabled());
 
