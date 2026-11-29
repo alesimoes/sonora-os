@@ -15,6 +15,7 @@ sonora_ui_library(sonora_ui_tonematch QT SOURCES
   src/tone_match_resolver.h
   src/tone_match_neural_controller.h src/tone_match_neural_controller.cpp
   src/tone_match_neural_map.h src/tone_match_neural_map.cpp
+  src/tone_shelf_controller.h src/tone_shelf_controller.cpp
   src/tone_match_drum_controller.h src/tone_match_drum_controller.cpp
   src/tone_match_drum_map.h src/tone_match_drum_map.cpp)
 target_link_libraries(sonora_ui_tonematch PUBLIC sonora_ui_tone_match sonora_ui_inserts sonora_session_files)
@@ -32,11 +33,15 @@ set_tests_properties(ui_tone_match PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offsc
 # The neural flow on the same rig: a scripted trainer and real session
 # folders: a reference to Apply as one undo step, Cancel and the refusals
 # (neural), the library and the window's tabs (neural_library); the drum flow
-# (drum): Kick and Snare in the class row, the run, the hit strips and Apply.
-foreach(_t neural neural_library drum)
+# (drum): Kick and Snare in the class row, the run, the hit strips and Apply;
+# the shared tone library section of the Library tab (shelf).
+foreach(_t neural neural_library shelf drum)
   add_executable(test_ui_tone_match_${_t} tests/test_tone_match_${_t}.cpp)
   target_link_libraries(test_ui_tone_match_${_t} PRIVATE sonora_ui_qt)
   add_test(NAME ui_tone_match_${_t} COMMAND test_ui_tone_match_${_t})
   set_tests_properties(ui_tone_match_${_t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                        FAIL_REGULAR_EXPRESSION "Binding loop")
 endforeach()
+# The suite's small test networks, as files to import.
+target_compile_definitions(test_ui_tone_match_shelf PRIVATE
+  SONORA_SHELF_TEST_DATA="${CMAKE_SOURCE_DIR}/plugins/native/ampcab/tests/data")

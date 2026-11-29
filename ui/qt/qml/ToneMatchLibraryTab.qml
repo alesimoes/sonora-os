@@ -166,4 +166,7 @@ Column {
             }
         }
     }
+
+    // --- what the operator imported: captures and responses, outside any session ---
+    ToneMatchShelf { width: lib.width; ctl: lib.nc.shelf }
 }

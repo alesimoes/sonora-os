@@ -317,7 +317,7 @@ set(SONORA_UI_QML_FILES
   qml/VocalGlueWindow.qml qml/VocalGlueSeat.qml qml/VocalGlueHarmony.qml qml/VocalGlueFeatureRow.qml
   qml/VocalGlueSlider.qml qml/VocalGlueStepper.qml
   qml/ToneMatchChainResults.qml qml/ToneMatchModeBlock.qml qml/ToneMatchFitProgress.qml qml/ToneMatchTierBadge.qml
-  qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml qml/ToneMatchDrumBlock.qml
+  qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml qml/ToneMatchShelf.qml qml/ToneMatchDrumBlock.qml
   qml/AboutWindow.qml
   qml/UpdateStatusRow.qml qml/PreferencesUpdates.qml qml/UpdateFirstRunNotice.qml
 )

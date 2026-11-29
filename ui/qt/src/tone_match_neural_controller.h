@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "insert_controller.h"
+#include "tone_shelf_controller.h"
 #include "sonora/ui_tone_match/model_slot.h"
 #include "sonora/ui_tone_match/neural_model.h"
 #include "sonora/ui_tone_match/tone_library.h"
@@ -45,6 +46,7 @@ class ToneMatchNeuralController : public QObject {
     Q_PROPERTY(QString notice READ notice NOTIFY changed)
     Q_PROPERTY(int appliedSlot READ appliedSlot NOTIFY changed)
     Q_PROPERTY(bool running READ running NOTIFY changed)
+    Q_PROPERTY(QObject* shelf READ shelf CONSTANT)
 
 public:
     using RunnerFactory = std::function<std::unique_ptr<ui_tone_match::NeuralRunner>(std::string& why)>;
@@ -62,6 +64,9 @@ public:
     QString notice() const { return notice_; }
     int appliedSlot() const { return applied_slot_; }
     bool running() const { return runner_ != nullptr; }
+    // The shared tone library section of the Library tab.
+    QObject* shelf() const { return shelf_; }
+    ToneShelfController* shelfController() const { return shelf_; }
 
     // A new window session over `base` (the chain flow's model, which outlives
     // the binding): nothing of a previous fit or session stays.
@@ -150,6 +155,7 @@ private:
     int applied_slot_ = -1;
     // The insert the last Apply made and the model it waits for.
     ui_tone_match::ModelSlotApply slot_apply_;
+    ToneShelfController* shelf_ = nullptr;  // a child: goes with this object
     uint64_t applied_insert_ = 0;
     std::string applied_model_;
     int layout_revision_ = 0;

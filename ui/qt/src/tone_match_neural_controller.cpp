@@ -42,6 +42,7 @@ ToneMatchNeuralController::ToneMatchNeuralController(InsertController& inserts, 
     lib_ = ToneLibrary(default_library_paths(std::string()));
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
+    shelf_ = new ToneShelfController([this] { return plugin_files_named(inserts_.snapshot()); }, this);
 }
 
 ToneMatchNeuralController::~ToneMatchNeuralController() = default;
@@ -331,6 +332,7 @@ void ToneMatchNeuralController::setAbSource(int source) {
 }
 
 void ToneMatchNeuralController::refreshLibrary() {
+    shelf_->refresh();
     if (!model_) return;
     lib_.set_session_dir(folder());
     model_->set_usable_base_models(lib_.usable_base_models());
