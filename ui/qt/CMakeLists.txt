@@ -234,7 +234,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/send_model.h src/send_model.cpp
   src/pdc_text.h src/pdc_text.cpp
   src/insert_shortcuts.h src/insert_shortcuts.cpp
-  src/insert_model.h src/insert_model.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
+  src/insert_model.h src/insert_model.cpp src/insert_model_detail.h src/insert_model_panel.cpp src/insert_model_telemetry.cpp src/insert_model_browser.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
   src/band_text.h src/band_text.cpp src/band_view.h src/band_view.cpp src/insert_model_bands.cpp
   src/trim_text.h src/trim_text.cpp src/trim_view.h src/trim_view.cpp src/trim_files.h src/trim_files.cpp src/insert_model_trim.cpp
   src/plugin_faceplate.h src/plugin_faceplate.cpp
