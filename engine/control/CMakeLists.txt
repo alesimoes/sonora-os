@@ -528,6 +528,11 @@ add_executable(measure_mix_move tests/measure_mix_move.cpp)
 target_link_libraries(measure_mix_move PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME mix_move_bench COMMAND measure_mix_move)
 set_tests_properties(mix_move_bench PROPERTIES RUN_SERIAL TRUE LABELS perf)
+# An insert's bypass, parameters and state name build no plan either
+# (keeps_plan(), revision_kind.h); with a real host further down.
+add_executable(test_insert_value_revision tests/test_insert_value_revision.cpp)
+target_link_libraries(test_insert_value_revision PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME insert_value_revision COMMAND test_insert_value_revision)
 # The plan's peak chunk demand in one sweep, against its definition.
 add_executable(test_plan_demand tests/test_plan_demand.cpp)
 target_link_libraries(test_plan_demand PRIVATE sonora_control)
@@ -609,6 +614,12 @@ if(TARGET sonora-plugin-host)
                    --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
   list(APPEND _ph_tests plugin_files_server)
   add_dependencies(measure_control_latency sonora-plugin-host sonora_test_lv2)
+  # A bypass and a value heard through the running chain, no plan built.
+  add_dependencies(test_insert_value_revision sonora-plugin-host sonora_test_lv2)
+  add_test(NAME insert_value_revision_hosted
+           COMMAND $<TARGET_FILE:test_insert_value_revision> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
+  list(APPEND _ph_tests insert_value_revision_hosted)
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
 
 namespace sonora {
 
@@ -25,6 +26,10 @@ struct TrackSweep {
     std::size_t starts_in = 0;      // first that starts at or after p
     std::size_t ends_past = 0;      // first that ends after p + w
     std::size_t starts_past = 0;    // first that starts at or after p + w
+    // The track's demand at the last position asked, which holds for every
+    // position before `until`: most positions are another track's edges.
+    uint64_t value = 0;
+    int64_t until = std::numeric_limits<int64_t>::min();
 
     TrackSweep(const std::vector<PlanSegment>& segs, uint32_t chunk) {
         const std::size_t n = segs.size();
@@ -41,29 +46,49 @@ struct TrackSweep {
         }
     }
 
-    uint64_t cut(std::size_t i, int64_t p, int64_t w, uint32_t chunk) const {
-        return chunks_for(channels[i], std::min(p + w, end[i]) - std::max(p, start[i]), chunk);
+    // A segment an edge of the window cuts. Its chunk count steps as the
+    // window slides: `until` is brought back to the next step.
+    uint64_t cut(std::size_t i, int64_t p, int64_t w, uint32_t chunk) {
+        const int64_t c = chunk;
+        const bool by_start = start[i] < p;
+        const bool by_end = end[i] > p + w;
+        const int64_t overlap = std::min(p + w, end[i]) - std::max(p, start[i]);
+        if (by_start && !by_end) {
+            // Shrinks a frame per frame: one chunk fewer once it is a
+            // multiple of the chunk.
+            until = std::min(until, p + (overlap - 1) % c + 1);
+        } else if (by_end && !by_start) {
+            // Grows a frame per frame: one more once it passes a multiple.
+            until = std::min(until, p + (overlap + c - 1) / c * c - overlap + 1);
+        }
+        // Cut by both it covers the window whole until a cursor moves.
+        return chunks_for(channels[i], overlap, chunk);
     }
 
     // `p` never less than the one before. `w` at least 1, so a segment that
     // ends after p and starts before p + w overlaps the window.
-    uint64_t demand(int64_t p, int64_t w, uint32_t chunk) {
+    void move_to(int64_t p, int64_t w, uint32_t chunk) {
         const std::size_t n = start.size();
         while (ends_after < n && end[ends_after] <= p) ++ends_after;
         while (starts_in < n && start[starts_in] < p) ++starts_in;
         while (ends_past < n && end[ends_past] <= p + w) ++ends_past;
         while (starts_past < n && start[starts_past] < p + w) ++starts_past;
-        uint64_t total = 0;
+        // The first position each cursor moves at.
+        until = std::numeric_limits<int64_t>::max();
+        if (ends_after < n) until = std::min(until, end[ends_after]);
+        if (starts_in < n) until = std::min(until, start[starts_in] + 1);
+        if (ends_past < n) until = std::min(until, end[ends_past] - w);
+        if (starts_past < n) until = std::min(until, start[starts_past] - w + 1);
+        value = 0;
         if (starts_in < ends_past) {
             // [starts_in, ends_past) lie whole in the window; those before
             // are cut by its start, those after by its end.
-            total = whole[ends_past] - whole[starts_in];
-            for (std::size_t i = ends_after; i < starts_in; ++i) total += cut(i, p, w, chunk);
-            for (std::size_t i = ends_past; i < starts_past; ++i) total += cut(i, p, w, chunk);
+            value = whole[ends_past] - whole[starts_in];
+            for (std::size_t i = ends_after; i < starts_in; ++i) value += cut(i, p, w, chunk);
+            for (std::size_t i = ends_past; i < starts_past; ++i) value += cut(i, p, w, chunk);
         } else {
-            for (std::size_t i = ends_after; i < starts_past; ++i) total += cut(i, p, w, chunk);
+            for (std::size_t i = ends_after; i < starts_past; ++i) value += cut(i, p, w, chunk);
         }
-        return total;
     }
 };
 
@@ -103,9 +128,14 @@ uint64_t peak_chunk_demand(const std::vector<std::vector<PlanSegment>>& tracks, 
     std::sort(positions.begin(), positions.end());
     positions.erase(std::unique(positions.begin(), positions.end()), positions.end());
     uint64_t peak = 0;
+    uint64_t total = 0;
     for (const int64_t p : positions) {
-        uint64_t total = 0;
-        for (TrackSweep& t : sweeps) total += t.demand(p, window, chunk);
+        for (TrackSweep& t : sweeps) {
+            if (p < t.until) continue;
+            total -= t.value;
+            t.move_to(p, window, chunk);
+            total += t.value;
+        }
         peak = std::max(peak, total);
     }
     return peak;

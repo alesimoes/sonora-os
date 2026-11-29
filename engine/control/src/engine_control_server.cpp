@@ -3049,8 +3049,9 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         // of track order or of the track set counts too: engine track i
         // plays the document's track i in display order.
         bool mix_changed = false;
-        // ADR-0296: an Apply that changes only values the atomics carry.
-        bool mix_only_edit = false;
+        // ADR-0296: an Apply that changes only values the atomics or a
+        // running chain's store carry (revision_kind.h).
+        bool keeps_plan_edit = false;
         const std::vector<model::Id> order_before = track_order(document_->current());
         const std::vector<model::Id> sends_before = send_layout(document_->current());
         const model::MixState mix_before = document_->current().mix;
@@ -3061,7 +3062,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 if (!model::decode_operation(m.op, op, why)) break;
                 if (!relinks_into_folder(op, why)) break;
                 if (scanner_) as_scanned(op, *scanner_->catalog());
-                mix_only_edit = mix_only(op);
+                keeps_plan_edit = keeps_plan(op);
                 // Asked of each member of a compound with the state the
                 // members before it made (ADR-0009 update 2026-10-14).
                 bool no_host = false;
@@ -3246,7 +3247,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 withdraw_orphans();
                 offer_orphans();
             }
-            if (!mix_only_edit) {
+            if (!keeps_plan_edit) {
                 show_document(mix_changed);
             } else if (mix_changed) {
                 apply_mix();
@@ -3750,11 +3751,15 @@ void EngineControlServer::tick() {
     if (hosting_) {
         PluginHosting::PollResult r =
             hosting_->poll(steady_ms_now(), document_->current(), playback_->oldest_live_epoch());
+        // A value moved in a plug-in's own window is in no plan
+        // (revision_kind.h): only something that is asks for a build.
+        bool replan = r.replan;
         if (!r.ops.empty()) {
+            for (const model::Operation& op : r.ops) replan = replan || !keeps_plan(op);
             apply_hosting_ops(r.ops);
             hosting_->show(document_->current(), false);
         }
-        if (r.replan || !r.ops.empty()) show_document(false);
+        if (replan) show_document(false);
         // Not standing (ADR-0012 change G): the count stays in the state
         // block for whoever attaches later.
         for (std::string& text : hosting_->take_notices()) {

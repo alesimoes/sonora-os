@@ -44,13 +44,20 @@ bool near(float a, float b) { return std::fabs(a - b) < 1e-6f; }
 struct Row {
     std::size_t index;
     bool mix_only;
+    bool keeps_plan;
     const char* name;
 };
 
 template <typename T>
 Row row(const char* name) {
     const model::Operation op{T{}};
-    return {op.index(), sonora::mix_only(op), name};
+    return {op.index(), sonora::mix_only(op), sonora::keeps_plan(op), name};
+}
+
+// keeps_plan()'s own three: an insert's values, which no plan holds.
+bool insert_value(const char* name) {
+    const std::string n = name;
+    return n == "SetInsertBypass" || n == "SetInsertParams" || n == "SetInsertState";
 }
 
 #define ROW(T, want) std::make_pair(row<model::T>(#T), want)
@@ -92,6 +99,11 @@ int test_allow_list_table() {
         if (r.mix_only != want) {
             std::fprintf(stderr, "  %s: mix_only %d, the table says %d\n", r.name, r.mix_only,
                          want);
+            return 1;
+        }
+        if (r.keeps_plan != (want || insert_value(r.name))) {
+            std::fprintf(stderr, "  %s: keeps_plan %d, the table says %d\n", r.name, r.keeps_plan,
+                         want || insert_value(r.name));
             return 1;
         }
     }

@@ -65,20 +65,22 @@ struct Player {
     bool paced = false;
     std::vector<float> left;   // the last block's output 0
     uint64_t blocks = 0;
-    std::chrono::steady_clock::time_point due = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point last = std::chrono::steady_clock::now();
 
     explicit Player(mix_move::Rig& r, bool pace = false) : rig(r), paced(pace) {}
 
     bool block() {
-        if (paced) {
-            const auto now = std::chrono::steady_clock::now();
-            if (due < now) due = now;
-            std::this_thread::sleep_until(due);
-            due += std::chrono::nanoseconds(1000000000ull * mix_move::kQuantum / mix_move::kRate);
-        }
         // The window is 0.1 s, 37 blocks: the reader is given its turn
         // well inside it, so no block plays a chunk that is not there.
         if (blocks % 8 == 0 && !rig.reader_turn()) return false;
+        if (paced) {
+            // A whole quantum after the block before, however long the
+            // caller or the reader took: two blocks back to back are one
+            // the host had no time to answer, played as silence.
+            std::this_thread::sleep_until(
+                last + std::chrono::nanoseconds(1000000000ull * mix_move::kQuantum / mix_move::kRate));
+            last = std::chrono::steady_clock::now();
+        }
         left.clear();
         if (rig.audio.run_blocks(1) != 1) return false;
         ++blocks;

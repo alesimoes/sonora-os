@@ -12,6 +12,7 @@
 #include "sonora/key_edges.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/musical_map.h"
+#include "sonora/plan_demand.h"
 #include "plan_builder_regions.h"
 
 namespace sonora {
@@ -27,25 +28,6 @@ static_assert(static_cast<uint8_t>(model::FadeShape::Linear) ==
               static_cast<uint8_t>(model::FadeShape::SCurve) ==
                   static_cast<uint8_t>(FadeCurve::SCurve),
               "the builder casts one to the other");
-
-// Chunks a window starting at `p` needs, summed over every track: per
-// segment overlapping it, channels x (ceil(overlap / C) + 1).
-uint64_t demand_at(const std::vector<std::vector<PlanSegment>>& tracks, int64_t p, int64_t w,
-                   uint32_t chunk) {
-    uint64_t total = 0;
-    for (const auto& segs : tracks) {
-        // Ends never decrease along a track: the first that ends after p.
-        auto it = std::partition_point(segs.begin(), segs.end(),
-                                       [p](const PlanSegment& s) { return s.end <= p; });
-        for (; it != segs.end() && it->start < p + w; ++it) {
-            const int64_t overlap = std::min(p + w, it->end) - std::max(p, it->start);
-            if (overlap <= 0) continue;
-            total += static_cast<uint64_t>(it->channels) *
-                     (static_cast<uint64_t>((overlap + chunk - 1) / chunk) + 1);
-        }
-    }
-    return total;
-}
 
 float lane_value(float v, const LaneTarget& t) { return std::min(std::max(v, t.min), t.max); }
 
@@ -540,17 +522,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         if (t < limits.engine_tracks) report.track_latency[t] = n.latency_frames;
     }
 
-    // Peak demand: the sum changes only where a window edge crosses a
-    // segment edge, so those positions are the candidates.
-    const int64_t w = limits.window_frames;
-    uint64_t peak = demand_at(per_track, 0, w, chunk);
-    for (const auto& segs : per_track) {
-        for (const PlanSegment& s : segs) {
-            for (int64_t p : {s.start, s.start - w + 1, s.end - w, s.end - 1}) {
-                if (p >= 0) peak = std::max(peak, demand_at(per_track, p, w, chunk));
-            }
-        }
-    }
+    const uint64_t peak = peak_chunk_demand(per_track, limits.window_frames, chunk);
     plan->peak_chunk_demand = peak;
     report.peak_chunk_demand = peak;
     report.over_half_pool = peak * 2 > limits.pool_chunks;
