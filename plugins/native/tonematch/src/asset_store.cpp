@@ -145,6 +145,34 @@ bool read_asset(const std::string& session_dir, const ToneModelAsset& asset, amp
     return true;
 }
 
+AssetFiles asset_files(const std::string& nam_path, const std::string& card_hint, const std::string& eco_hint) {
+    AssetFiles out;
+    const fs::path p(nam_path);
+    const std::string sha = p.stem().string();
+    if (p.extension() != ".nam" || !is_sha256(sha)) return out;
+    const std::string card_name = sha + ".card.json";
+    TonematchBlock block;
+    for (const fs::path& c : {p.parent_path() / card_name, fs::path(card_hint)}) {
+        std::string card, ignored;
+        if (c.filename().string() != card_name || !read_bytes(c, card, &ignored) ||
+            !parse_card(card, block, &ignored))
+            continue;
+        out.card_path = c.string();
+        break;
+    }
+    if (out.card_path.empty() || !is_sha256(block.eco_variant_sha256) || block.eco_variant_sha256 == sha)
+        return out;
+    out.eco_sha256 = block.eco_variant_sha256;
+    const std::string eco_name = out.eco_sha256 + ".nam";
+    for (const fs::path& e : {p.parent_path() / eco_name, fs::path(eco_hint)}) {
+        std::error_code ec;
+        if (e.filename().string() != eco_name || !fs::is_regular_file(e, ec)) continue;
+        out.eco_path = e.string();
+        break;
+    }
+    return out;
+}
+
 bool asset_from_path(const std::string& nam_path, ToneModelAsset& out, std::string* error) {
     const fs::path p(nam_path);
     if (p.extension() != ".nam") return fail(error, "not a .nam file");
@@ -153,12 +181,9 @@ bool asset_from_path(const std::string& nam_path, ToneModelAsset& out, std::stri
     ToneModelAsset a;
     a.sha256 = sha;
     a.relative_path = model_relative_path(sha);
-    std::string card;
-    TonematchBlock block;
-    std::string ignored;
-    if (read_bytes(p.parent_path() / (sha + ".card.json"), card, &ignored) && parse_card(card, block, &ignored) &&
-        is_sha256(block.eco_variant_sha256) && block.eco_variant_sha256 != sha) {
-        a.eco_sha256 = block.eco_variant_sha256;
+    const AssetFiles files = asset_files(nam_path, {}, {});
+    if (!files.eco_sha256.empty()) {
+        a.eco_sha256 = files.eco_sha256;
         a.eco_relative_path = model_relative_path(a.eco_sha256);
     }
     out = a;

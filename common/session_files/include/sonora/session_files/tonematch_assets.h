@@ -111,6 +111,7 @@ std::set<std::string> tonematch_files_named(const std::string& folder, const mod
 // Every model the document's plugin states name, read from
 // "<folder>/Plugin State/". A state file that cannot be read names nothing
 // here: its own loss is the plugin host's notice.
+// Also the models a state holds as plugin files (tonematch_plugin_files.h).
 std::set<std::string> tonematch_models_named(const std::string& folder, const model::Snapshot& document);
 
 // The card of any model in "<folder>/assets/tonematch/" marks it
@@ -123,6 +124,8 @@ bool session_has_nc_asset(const std::string& folder);
 // missing or corrupt asset its plugin states name, by its file (the plugin passes audio
 // through without it), and one line when the session holds a
 // personal-non-commercial model (use is allowed; distribution is not).
+// Both places a model may be are read: "assets/tonematch" named by a state's
+// bytes, and "Plugin Files" named by a state's files.
 std::vector<std::string> tonematch_open_notices(const std::string& folder, const model::Snapshot& document);
 
 }  // namespace sonora::session_files

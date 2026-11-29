@@ -6,7 +6,7 @@
 add_library(sonora_session_files STATIC src/session_folder.cpp src/session_import.cpp
             src/session_import_plan_ops.cpp src/session_import_copy.cpp src/session_plugin_verify.cpp
             src/paste_sources.cpp src/tonematch_assets.cpp
-            src/tonematch_asset_kinds.cpp)
+            src/tonematch_asset_kinds.cpp src/tonematch_plugin_files.cpp)
 target_include_directories(sonora_session_files PUBLIC include)
 target_link_libraries(sonora_session_files PUBLIC sonora_model PRIVATE sonora_platform sonora_sha256)
 
@@ -58,6 +58,13 @@ if(UNIX)
   target_include_directories(test_session_tonematch_assets PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
   target_link_libraries(test_session_tonematch_assets PRIVATE sonora_session_files sonora_sha256)
   add_test(NAME session_tonematch_assets COMMAND test_session_tonematch_assets)
+
+  # A Tone Match model held as plugin files (what Apply leaves): missing,
+  # corrupt and NC at open, read from the state's file list.
+  add_executable(test_session_tonematch_plugin_files tests/test_tonematch_plugin_files.cpp)
+  target_include_directories(test_session_tonematch_plugin_files PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+  target_link_libraries(test_session_tonematch_plugin_files PRIVATE sonora_session_files sonora_sha256)
+  add_test(NAME session_tonematch_plugin_files COMMAND test_session_tonematch_plugin_files)
 
   # Tone Match Drum assets (ADR-0325 §2, slice D2b): the Voice pair and the
   # drum card travel too; NC from a separator; missing or corrupt Voice.
