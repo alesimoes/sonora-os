@@ -163,7 +163,6 @@ std::set<std::string> tonematch_references(std::string_view state) {
         std::string sha;
         if (tonematch_asset_kind(file, &kind, &sha) && kind == ToneMatchAssetKind::Model) out.insert(sha);
     }
-    for (const ToneMatchPluginModel& m : tonematch_plugin_models(document)) out.insert(m.sha256);
     return out;
 }
 
