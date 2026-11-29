@@ -8,6 +8,17 @@ add_library(sonora_control STATIC
   src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
+  src/engine_control_server_clients.cpp
+  src/engine_control_server_dispatch.cpp
+  src/engine_control_server_document.cpp
+  src/engine_control_server_follow.cpp
+  src/engine_control_server_load.cpp
+  src/engine_control_server_loop.cpp
+  src/engine_control_server_plugins.cpp
+  src/engine_control_server_refusals.cpp
+  src/engine_control_server_render.cpp
+  src/engine_control_server_save.cpp
+  src/engine_control_server_snapshots.cpp
   src/engine_control_server_missing.cpp
   src/engine_control_server_standing.cpp
   src/engine_control_server_tonematch.cpp
