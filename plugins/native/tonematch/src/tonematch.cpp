@@ -59,6 +59,19 @@ void TonematchImpl::jump_eq() noexcept {
     for (int b = 0; b < TrimEq::kBands; ++b) eq_.jump(b, value(kBands[b]));
 }
 
+// A value set while nothing ramps (a host's value before the first block, a
+// restored state) jumps its smoother (ProcessorBase::apply_value). The EQ's
+// own coefficient ramp jumps with it: left to the next block's target() it
+// swept from flat to the setting over that block, so an instance started
+// with a setting did not sound like one reset at it
+// (native_format_options_lv2_tonematch).
+void TonematchImpl::on_param(std::uint32_t index, bool jump) noexcept {
+    if (!jump) return;
+    for (int b = 0; b < TrimEq::kBands; ++b) {
+        if (kBands[b] == index) eq_.jump(b, value(index));
+    }
+}
+
 void TonematchImpl::on_reset() noexcept {
     amp_->reset();
     cab_->reset();

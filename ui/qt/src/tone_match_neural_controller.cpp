@@ -289,6 +289,7 @@ bool ToneMatchNeuralController::submit(const tonematch::ToneModelAsset& asset, c
     applied_slot_ = room.empty() ? -1 : room.front();
     applied_insert_ = plan.insert;
     applied_model_ = plan.model_path;
+    applied_shas_.insert(asset.sha256);
     return true;
 }
 
@@ -378,8 +379,17 @@ bool ToneMatchNeuralController::renameTone(const QString& sha_q, const QString& 
 
 // The shas the session's plugins name: a tone one of them uses is not deleted.
 std::set<std::string> ToneMatchNeuralController::models_in_use() const {
+    // Three ways a model is in use: a state document of an older session
+    // names it; an insert's saved state holds it as a plugin file (what Apply
+    // leads to, under the same sha256: both are content addresses); or the
+    // insert Apply just made is still in the document or its history, and
+    // the engine has not saved its state yet.
     const std::string dir = folder();
-    return dir.empty() ? std::set<std::string>() : session_files::tonematch_models_named(dir, inserts_.snapshot());
+    std::set<std::string> out =
+        dir.empty() ? std::set<std::string>() : session_files::tonematch_models_named(dir, inserts_.snapshot());
+    for (const std::string& sha : plugin_files_named(inserts_.snapshot())) out.insert(sha);
+    out.insert(applied_shas_.begin(), applied_shas_.end());
+    return out;
 }
 
 bool ToneMatchNeuralController::deleteTone(const QString& sha_q) {

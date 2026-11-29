@@ -45,6 +45,7 @@ public:
 protected:
     bool on_prepare() override;
     void on_reset() noexcept override;
+    void on_param(std::uint32_t index, bool jump) noexcept override;
     void render(const float* const* in, float* const* out, const float* const* sidechain,
                 std::uint32_t sidechain_channels, std::uint32_t frames) noexcept override;
 

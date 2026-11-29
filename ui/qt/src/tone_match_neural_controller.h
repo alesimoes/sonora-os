@@ -158,6 +158,9 @@ private:
     ToneShelfController* shelf_ = nullptr;  // a child: goes with this object
     uint64_t applied_insert_ = 0;
     std::string applied_model_;
+    // Every model an Apply of this run put on a strip, undo included: a redo
+    // would bring back an insert whose model was deleted.
+    std::set<std::string> applied_shas_;
     int layout_revision_ = 0;
     bool gpu_ = true;
     bool preview_ = false;
