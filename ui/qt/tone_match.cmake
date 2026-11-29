@@ -23,6 +23,9 @@ sonora_ui_library(sonora_ui_tonematch QT SOURCES
 target_link_libraries(sonora_ui_tonematch PUBLIC sonora_ui_tone_match sonora_ui_inserts sonora_session_files)
 target_compile_definitions(sonora_ui_tonematch PUBLIC SONORA_UI_TONE_MATCH=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_tonematch)
+# The picker's and the missing-model dialog's wiring (tone_slots_hookup.h):
+# the application's, since it names the shell and the session.
+target_sources(sonora-ui PRIVATE src/tone_slots_hookup.h src/tone_slots_hookup.cpp)
 
 # The controller over a real insert chain and a scripted analyzer: a file to
 # Apply, Apply as one undo step, the refusals, and the window's QML.
