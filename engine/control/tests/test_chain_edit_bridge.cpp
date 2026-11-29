@@ -3,8 +3,9 @@
 // ADR-0012, amendment of 2026-11-29, on real plug-in hosts: a chain rebuilt
 // by an edit while it plays is bridged from the old host to the new one.
 //
-//   bridge  an insert added, moved, switched off and on, and removed with
-//           another left: no block of the track's output falls below level
+//   bridge  an insert added, moved, switched off and on, removed with
+//           another left, and the last one removed (its host played out
+//           into the dry signal): no block of the track's output falls below level
 //           (there were one or two silent ones per edit), and no step
 //           between neighbouring samples is larger than the signal's own
 //           plus what a one-block crossfade adds (a click is).
@@ -20,8 +21,7 @@
 #include <thread>
 #include <vector>
 
-#include "heard_rig.h"
-#include "sonora/api/state_block.h"
+#include "chain_edit_rig.h"
 
 #define CHECK(cond)                                                                      \
     do {                                                                                 \
@@ -37,41 +37,11 @@ namespace model = sonora::model;
 using heard::Player;
 using mix_move::Rig;
 
-struct Args {
-    std::string host, scenario;
-    std::vector<std::string> bundles;
-};
-
-mix_move::fs::path temp(const char* name) {
-    const auto d = mix_move::fs::temp_directory_path() / name;
-    mix_move::fs::remove_all(d);
-    return d;
-}
-
-sonora::EngineControlServer::Options hosted(const Args& a) {
-    sonora::EngineControlServer::Options opts;
-    opts.plugin_host = a.host;
-    opts.plugin_bundles = a.bundles;
-    opts.plugin_scan_at_start = false;
-    return opts;
-}
-
-uint32_t running(Rig& rig) {
-    const auto t = rig.engine->state().track(0);
-    uint32_t mask = 0;
-    for (uint32_t s = 0; s < sonora::api::kInsertSlots; ++s) {
-        if ((t.inserts[s].flags & sonora::api::kInsertRunning) != 0) mask |= 1u << s;
-    }
-    return mask;
-}
-
-bool up(Rig& rig, Player& play) {
-    return play.until(
-               [&](Player&) {
-                   return running(rig) != 0 && rig.engine->state().track(0).latency_frames != 0;
-               },
-               8000) > 0;
-}
+using chain_edit::Args;
+using chain_edit::hosted;
+using chain_edit::running;
+using chain_edit::temp;
+using chain_edit::up;
 
 int scenario_bridge(const Args& a) {
     // A sine, and the test plug-in with no delay line of its own (one with
@@ -90,33 +60,14 @@ int scenario_bridge(const Args& a) {
     const float loud = 0.25f * heard::kSourcePeak;
     CHECK(play.until([&](Player& p) { return heard::peak(p.left) > loud; }, 2000) > 0);
 
-    // The largest step between neighbouring samples, across block edges
-    // too. The source's own largest step, read over a second of the chain
-    // playing undisturbed, is the limit: a splice that clicks is a step the
-    // signal does not make.
-    float before = 0.0f;
-    bool have_before = false;
-    const auto step = [&](const std::vector<float>& block) {
-        float worst = 0.0f;
-        for (const float x : block) {
-            if (have_before) worst = std::max(worst, std::fabs(x - before));
-            before = x;
-            have_before = true;
-        }
-        return worst;
-    };
-    float own = 0.0f, level = 0.0f;
-    for (int n = 0; n < 375; ++n) {
-        CHECK(play.block());
-        own = std::max(own, step(play.left));
-        level = std::max(level, heard::peak(play.left));
-    }
-    // A crossfade across one block between two streams anywhere in the
-    // signal's range adds at most 2 x level / block to a step; a tenth more
-    // for rounding. A hard splice is a step of the order of the level.
-    const float limit = own + 1.1f * 2.0f * level / static_cast<float>(mix_move::kQuantum);
-    std::printf("  the signal's own largest step %g, the limit %g\n", own, limit);
-    CHECK(own > 0.0f);
+    // The source's own largest step, read over a second of the chain
+    // playing undisturbed, sets the limit: a splice that clicks is a step
+    // the signal does not make.
+    chain_edit::Steps step;
+    chain_edit::Limit measured;
+    CHECK(chain_edit::measure(play, step, measured));
+    const float limit = measured.value();
+    std::printf("  the signal's own largest step %g, the limit %g\n", measured.own, limit);
 
     const model::Id track = rig.start.edit->tracks[0]->id;
     const model::Id second = rig.start.next_id;
@@ -163,6 +114,14 @@ int scenario_bridge(const Args& a) {
     CHECK(edit("remove one", model::Operation{model::RemoveInsert{second}}, below));
     CHECK(below == 0);
     CHECK(worst <= limit);
+    // The last one: no new host to bridge to, so the old one is played out
+    // into the dry signal (there was a cut at the block edge, a step of the
+    // order of the level: the chain is a block late and the dry path is not).
+    CHECK(edit("remove the last one", model::Operation{model::RemoveInsert{first}}, below));
+    CHECK(below == 0);
+    CHECK(worst <= limit);
+    CHECK(running(rig) == 0);
+    CHECK(rig.engine->state().track(0).latency_frames == 0);
     CHECK(rig.session.transport().state() == sonora::TransportState::Rolling);
     CHECK(rig.session.playback_misses() == 0);
     return 0;
@@ -217,12 +176,7 @@ int scenario_stress(const Args& a) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    Args a;
-    for (int i = 1; i + 1 < argc; i += 2) {
-        if (std::strcmp(argv[i], "--host") == 0) a.host = argv[i + 1];
-        else if (std::strcmp(argv[i], "--bundle") == 0) a.bundles.push_back(argv[i + 1]);
-        else if (std::strcmp(argv[i], "--scenario") == 0) a.scenario = argv[i + 1];
-    }
+    const Args a = chain_edit::parse(argc, argv);
     if (a.host.empty()) {
         std::fprintf(stderr, "usage: --host HOST --bundle BUNDLE --scenario bridge|stress\n");
         return 2;
