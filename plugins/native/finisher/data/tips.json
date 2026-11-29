@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "max_tips": 6,
+  "blame_min_db": 0.5,
+  "max_amount_db": 6,
+  "rules": [
+    {
+      "id": "sub_excess", "scope": "master", "metric": "band_excess", "op": "above",
+      "band_hz": [30, 60], "threshold": 2, "weight": 1.1, "fraction": 0.75,
+      "profiles": ["bass", "drums", "keys"],
+      "text": {"en": "{who} carries too much sub below {hi} Hz: cut about {amount} dB there or raise its high-pass filter",
+               "pt": "{who} tem sub demais abaixo de {hi} Hz: corte cerca de {amount} dB ali ou suba o filtro passa-altas"},
+      "text_master": {"en": "Too much sub below {hi} Hz in the mix: high-pass what does not need it, or cut about {amount} dB on the bass instruments",
+                      "pt": "Sub demais abaixo de {hi} Hz na mix: use passa-altas no que não precisa, ou corte cerca de {amount} dB nos instrumentos graves"}
+    },
+    {
+      "id": "low_excess", "scope": "master", "metric": "band_excess", "op": "above",
+      "band_hz": [60, 150], "threshold": 1.5, "weight": 1.3, "fraction": 0.75,
+      "profiles": ["bass", "drums", "keys"],
+      "text": {"en": "{who} dominates {lo}-{hi} Hz: reduce it about {amount} dB there",
+               "pt": "{who} domina {lo}–{hi} Hz: reduza cerca de {amount} dB ali"},
+      "text_master": {"en": "The low end ({lo}-{hi} Hz) is too heavy: take about {amount} dB off the bass or the kick",
+                      "pt": "O grave ({lo}–{hi} Hz) está pesado demais: tire cerca de {amount} dB do baixo ou do bumbo"}
+    },
+    {
+      "id": "low_missing", "scope": "master", "metric": "band_excess", "op": "below",
+      "band_hz": [60, 150], "threshold": -2, "weight": 1.1, "fraction": 0.75,
+      "profiles": ["bass", "drums"],
+      "text": {"en": "{who} is thin at {lo}-{hi} Hz: add about {amount} dB there",
+               "pt": "{who} está magro em {lo}–{hi} Hz: some cerca de {amount} dB ali"},
+      "text_master": {"en": "The mix lacks low end at {lo}-{hi} Hz: bring up the bass or the kick about {amount} dB",
+                      "pt": "Falta grave em {lo}–{hi} Hz na mix: suba o baixo ou o bumbo cerca de {amount} dB"}
+    },
+    {
+      "id": "mud", "scope": "master", "metric": "band_excess", "op": "above",
+      "band_hz": [180, 450], "threshold": 1.5, "weight": 1.2, "fraction": 0.75,
+      "profiles": ["guitar_electric", "guitar_acoustic", "keys", "vocal", "strings"],
+      "text": {"en": "{who} builds up at {lo}-{hi} Hz: cut about {amount} dB there",
+               "pt": "{who} está embolando em {lo}–{hi} Hz: corte cerca de {amount} dB ali"},
+      "text_master": {"en": "The mix is muddy at {lo}-{hi} Hz: cut about {amount} dB on the instruments that overlap there",
+                      "pt": "A mix está embolada em {lo}–{hi} Hz: corte cerca de {amount} dB nos instrumentos que se somam ali"}
+    },
+    {
+      "id": "harsh", "scope": "master", "metric": "band_excess", "op": "above",
+      "band_hz": [2000, 5000], "threshold": 1.5, "weight": 1.2, "fraction": 0.75,
+      "profiles": ["guitar_electric", "vocal", "drums", "keys"],
+      "text": {"en": "{who} is harsh at {lo_khz}-{hi_khz} kHz: cut about {amount} dB there",
+               "pt": "{who} está áspero em {lo_khz}–{hi_khz} kHz: corte cerca de {amount} dB ali"},
+      "text_master": {"en": "The mix is harsh at {lo_khz}-{hi_khz} kHz: cut about {amount} dB on the brightest midrange sources",
+                      "pt": "A mix está áspera em {lo_khz}–{hi_khz} kHz: corte cerca de {amount} dB nas fontes com mais médio-agudo"}
+    },
+    {
+      "id": "presence_missing", "scope": "master", "metric": "band_excess", "op": "below",
+      "band_hz": [2000, 5000], "threshold": -2, "weight": 1.0, "fraction": 0.75,
+      "profiles": ["vocal", "guitar_electric", "guitar_acoustic", "keys"],
+      "text": {"en": "{who} lacks presence at {lo_khz}-{hi_khz} kHz: add about {amount} dB there",
+               "pt": "Falta presença em {who} em {lo_khz}–{hi_khz} kHz: some cerca de {amount} dB ali"},
+      "text_master": {"en": "The mix lacks presence at {lo_khz}-{hi_khz} kHz: bring the lead sources forward about {amount} dB there",
+                      "pt": "Falta presença em {lo_khz}–{hi_khz} kHz na mix: traga as fontes principais cerca de {amount} dB ali"}
+    },
+    {
+      "id": "muffled", "scope": "master", "metric": "band_excess", "op": "below",
+      "band_hz": [4000, 16000], "threshold": -2, "weight": 1.3, "fraction": 0.75,
+      "profiles": ["guitar_electric", "guitar_acoustic", "vocal", "drums", "keys", "strings"],
+      "text": {"en": "{who} is muffled above {lo_khz} kHz: open it about {amount} dB",
+               "pt": "{who} está abafado acima de {lo_khz} kHz: abra cerca de {amount} dB"},
+      "text_master": {"en": "The mix is muffled above {lo_khz} kHz: open the brightest sources about {amount} dB (the Finisher is adding air meanwhile)",
+                      "pt": "A mix está abafada acima de {lo_khz} kHz: abra as fontes mais brilhantes cerca de {amount} dB (o Finisher está somando ar enquanto isso)"}
+    },
+    {
+      "id": "bright", "scope": "master", "metric": "band_excess", "op": "above",
+      "band_hz": [6000, 16000], "threshold": 2, "weight": 1.0, "fraction": 0.75,
+      "profiles": ["drums", "vocal", "guitar_acoustic", "strings"],
+      "text": {"en": "{who} is too bright above {lo_khz} kHz: cut about {amount} dB there",
+               "pt": "{who} está brilhante demais acima de {lo_khz} kHz: corte cerca de {amount} dB ali"},
+      "text_master": {"en": "The mix is too bright above {lo_khz} kHz: tame the cymbals and the sibilance about {amount} dB",
+                      "pt": "A mix está brilhante demais acima de {lo_khz} kHz: segure pratos e sibilância cerca de {amount} dB"}
+    },
+    {
+      "id": "narrow", "scope": "master", "metric": "width", "op": "below",
+      "threshold": -16, "weight": 0.8, "fraction": 0.5, "profiles": [],
+      "text": {"en": "The mix is narrow (the Side sits {value} dB under the Mid): open the sides, pan doubled parts wider or raise the stereo returns",
+               "pt": "A mix está estreita (o lateral está {value} dB abaixo do Mid): abra o lateral, espalhe mais as dobras no pan ou suba os retornos estéreo"}
+    },
+    {
+      "id": "too_wide", "scope": "master", "metric": "width", "op": "above",
+      "threshold": -3, "weight": 0.9, "fraction": 0.5, "profiles": [],
+      "text": {"en": "The mix is very wide (the Side is only {value} dB under the Mid): check it in mono and bring the centre forward",
+               "pt": "A mix está larga demais (o lateral está só {value} dB abaixo do Mid): confira em mono e traga o centro para a frente"}
+    },
+    {
+      "id": "leans_left", "scope": "master", "metric": "balance", "op": "above",
+      "threshold": 1, "weight": 1.0, "fraction": 1, "profiles": [],
+      "text": {"en": "The mix leans left by {value} dB: move a panned part or bring the right side up about {amount} dB",
+               "pt": "A mix pende para a esquerda em {value} dB: mova algo no pan ou suba o lado direito cerca de {amount} dB"}
+    },
+    {
+      "id": "leans_right", "scope": "master", "metric": "balance", "op": "below",
+      "threshold": -1, "weight": 1.0, "fraction": 1, "profiles": [],
+      "text": {"en": "The mix leans right by {value} dB: move a panned part or bring the left side up about {amount} dB",
+               "pt": "A mix pende para a direita em {value} dB: mova algo no pan ou suba o lado esquerdo cerca de {amount} dB"}
+    },
+    {
+      "id": "peaky", "scope": "master", "metric": "reduction", "op": "above",
+      "threshold": 3, "weight": 0.8, "fraction": 0, "profiles": [],
+      "text": {"en": "Peaks stand far over the programme (the Finisher holds {value} dB): compress the peakiest tracks rather than the master",
+               "pt": "Os picos estão muito acima do programa (o Finisher segura {value} dB): comprima as pistas com mais pico em vez do master"}
+    },
+    {
+      "id": "at_limit", "scope": "master", "metric": "saturation", "op": "above",
+      "threshold": 25, "weight": 0.9, "fraction": 0, "profiles": [],
+      "text": {"en": "The Finisher is at its limit in {value} % of the bands: the mix is far from this profile, fix the mix or pick another profile",
+               "pt": "O Finisher está no limite em {value} % das bandas: a mix está longe deste perfil, corrija a mix ou escolha outro perfil"}
+    },
+    {
+      "id": "track_muffled", "scope": "track", "metric": "band_excess", "op": "below",
+      "band_hz": [4000, 12000], "threshold": -2, "weight": 1.0, "fraction": 0.75,
+      "profiles": ["vocal", "guitar_electric", "guitar_acoustic", "drums", "keys", "strings"],
+      "text": {"en": "{who} is muffled above {lo_khz} kHz: open it about {amount} dB",
+               "pt": "{who} está abafado acima de {lo_khz} kHz: abra cerca de {amount} dB"}
+    },
+    {
+      "id": "track_boomy", "scope": "track", "metric": "band_excess", "op": "above",
+      "band_hz": [60, 200], "threshold": 2, "weight": 1.0, "fraction": 0.75,
+      "profiles": ["vocal", "guitar_electric", "guitar_acoustic", "keys", "strings"],
+      "text": {"en": "{who} is boomy at {lo}-{hi} Hz: cut about {amount} dB there or high-pass it",
+               "pt": "{who} está com grave sobrando em {lo}–{hi} Hz: corte cerca de {amount} dB ali ou use um passa-altas"}
+    },
+    {
+      "id": "bass_heavy", "scope": "track", "metric": "band_excess", "op": "above",
+      "band_hz": [60, 150], "threshold": 1.5, "weight": 1.1, "fraction": 0.75,
+      "profiles": ["bass"],
+      "text": {"en": "{who} dominates {lo}-{hi} Hz: reduce it about {amount} dB there",
+               "pt": "{who} domina {lo}–{hi} Hz: reduza cerca de {amount} dB ali"}
+    },
+    {
+      "id": "bass_thin", "scope": "track", "metric": "band_excess", "op": "below",
+      "band_hz": [40, 100], "threshold": -2, "weight": 1.0, "fraction": 0.75,
+      "profiles": ["bass"],
+      "text": {"en": "{who} is thin at {lo}-{hi} Hz: add about {amount} dB there",
+               "pt": "{who} está magro em {lo}–{hi} Hz: some cerca de {amount} dB ali"}
+    },
+    {
+      "id": "track_mud", "scope": "track", "metric": "band_excess", "op": "above",
+      "band_hz": [200, 450], "threshold": 2, "weight": 0.9, "fraction": 0.75, "profiles": [],
+      "text": {"en": "{who} builds up at {lo}-{hi} Hz: cut about {amount} dB there",
+               "pt": "{who} está embolando em {lo}–{hi} Hz: corte cerca de {amount} dB ali"}
+    },
+    {
+      "id": "track_harsh", "scope": "track", "metric": "band_excess", "op": "above",
+      "band_hz": [2000, 5000], "threshold": 2, "weight": 0.9, "fraction": 0.75, "profiles": [],
+      "text": {"en": "{who} is harsh at {lo_khz}-{hi_khz} kHz: cut about {amount} dB there",
+               "pt": "{who} está áspero em {lo_khz}–{hi_khz} kHz: corte cerca de {amount} dB ali"}
+    },
+    {
+      "id": "track_uneven", "scope": "track", "metric": "reduction", "op": "above",
+      "threshold": 4, "weight": 0.7, "fraction": 0, "profiles": [],
+      "text": {"en": "{who} is very uneven (the Finisher holds {value} dB): compress it or ride its level",
+               "pt": "{who} está muito irregular (o Finisher segura {value} dB): comprima ou automatize o volume"}
+    },
+    {
+      "id": "track_at_limit", "scope": "track", "metric": "saturation", "op": "above",
+      "threshold": 30, "weight": 0.7, "fraction": 0, "profiles": [],
+      "text": {"en": "{who} is far from its profile ({value} % of the bands at the limit): check the profile or EQ the source",
+               "pt": "{who} está longe do perfil ({value} % das bandas no limite): confira o perfil ou equalize a fonte"}
+    }
+  ]
+}

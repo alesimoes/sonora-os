@@ -1,0 +1,94 @@
+# Sonora Finisher: the adaptive last stage of the master, built on Tonal
+# Trim's blocks (ADR-0333), and the code its per-track variant shares
+# (plugins/native/finisher_track, configured after this directory).
+#
+# Three layers, so each is tested without the next:
+#   _core  the audio-thread engine (neutral C++17, no JSON, no host);
+#   _data  profiles and tips: data files, their parsers and the tips engine
+#          (offline code; the data is compiled in);
+#   the SDK processor on top of both.
+add_library(sonora_native_finisher_core STATIC
+  src/config.cpp
+  src/stages.cpp
+  src/core.cpp)
+target_include_directories(sonora_native_finisher_core PUBLIC include)
+target_link_libraries(sonora_native_finisher_core PUBLIC sonora_native_tonaltrim_core sonora_dsp)
+
+# data/*.json as byte arrays in a generated source; edited data re-runs CMake.
+function(_finisher_embed out_var path)
+  file(READ ${path} _hex HEX)
+  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
+  set(${out_var} "${_bytes}" PARENT_SCOPE)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${path})
+endfunction()
+_finisher_embed(FINISHER_PROFILES_MASTER_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_master.json)
+_finisher_embed(FINISHER_PROFILES_TRACK_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_track.json)
+_finisher_embed(FINISHER_TIPS_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/tips.json)
+configure_file(src/embedded_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp @ONLY)
+
+add_library(sonora_native_finisher_data STATIC
+  src/profile.cpp
+  src/tips.cpp
+  src/tip_rules.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp)
+target_include_directories(sonora_native_finisher_data PUBLIC include PRIVATE src)
+target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_json)
+
+# Both variants' processor class and tables. The ceiling is common/dsp's
+# look-ahead limiter; the file slot and the level match are Tonal Trim's.
+add_library(sonora_native_finisher STATIC src/processor.cpp src/param_tables.cpp)
+target_include_directories(sonora_native_finisher PUBLIC include PRIVATE src)
+target_link_libraries(sonora_native_finisher
+  PUBLIC sonora_native_sdk sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_target
+  PRIVATE sonora_dsp)
+
+# One executable per behaviour area; labelled `native` by the root's
+# sonora_label_module_tests(plugins/native native). The signal helpers and
+# CHECK macros are Tonal Trim's.
+set(_finisher_test_includes ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/../tonaltrim/tests)
+foreach(_t spectral open stereo dynamics determinism)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher_core)
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+
+foreach(_t profiles tips)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+target_compile_definitions(test_native_finisher_profiles PRIVATE
+  FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+target_compile_definitions(test_native_finisher_tips PRIVATE
+  FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+
+# The processors as a host drives them: no allocation in process(), the
+# telemetry frame, the descriptor's ids, non-finite input. Both variants.
+add_executable(test_native_finisher_rt tests/test_rt.cpp)
+target_include_directories(test_native_finisher_rt PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_rt PRIVATE sonora_native_finisher sonora_json)
+add_test(NAME native_finisher_rt COMMAND test_native_finisher_rt)
+
+# The ADR-0011 3.5 CPU figure is a tool run by hand (wall clock); ctest only
+# keeps it building and running.
+add_executable(bench_native_finisher tests/bench_finisher.cpp)
+target_include_directories(bench_native_finisher PRIVATE ${_finisher_test_includes})
+target_link_libraries(bench_native_finisher PRIVATE sonora_native_finisher_core sonora_native_tonaltrim_core)
+add_test(NAME native_finisher_bench_smoke COMMAND bench_native_finisher --smoke)
+
+add_library(sonora_native_finisher_suite STATIC tests/suite.cpp)
+target_link_libraries(sonora_native_finisher_suite PUBLIC sonora_native_finisher sonora_dsp_measure)
+
+sonora_native_quality_test(finisher)
+
+# EXPERIMENTAL (ADR-0011 3.5): built, tested and golden-checked, not
+# installed, until bench_native_finisher prints its class figures on an idle
+# machine (quality.json has the class and what was measured so far).
+sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "Sonora Finisher" UID SNfi MONO_UID SMfi
+  LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering" FILES SLOT_ID target SLOT_KIND json
+  STATE_PARAMS "1=100"
+  LINK sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_core
+       sonora_native_tonaltrim_target
+  EXPERIMENTAL TELEMETRY)

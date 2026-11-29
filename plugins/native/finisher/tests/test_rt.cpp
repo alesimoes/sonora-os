@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The two Finisher processors as a host drives them.
+//   1. process() never allocates: operator new is counted around every
+//      call, with parameter events, a profile change, a target-file load
+//      from another "thread" and the telemetry publish all in play, for
+//      both variants, mono and stereo;
+//   2. the telemetry frame is complete and consistent: two 24-point curves,
+//      eight meters, the applied curve inside the plugin's ceiling, the
+//      muffled source read as muffled, the leaning one as leaning;
+//   3. the ceiling holds: with the guard on no output sample passes it,
+//      whatever the stages lift;
+//   4. non-finite input never reaches the output;
+//   5. PDC: the declared latency per variant and quality;
+//   6. the generated descriptor carries the trim layout and names only ids
+//      the processor has.
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <limits>
+#include <memory>
+#include <new>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "sonora/finisher/processor.h"
+#include "sonora/json/json.h"
+#include "sonora/native/finisher.h"
+#include "sonora/native/finisher_telemetry.h"
+#include "sonora/native/processor_base.h"
+#include "sonora/native/state.h"
+#include "sonora/plugin/telemetry.h"
+
+using namespace sonora::native;
+using namespace sonora::native::finisher_params;
+namespace ui = sonora::native::finisher_ui;
+namespace fin = sonora::finisher;
+
+namespace {
+std::atomic<bool> g_counting{false};
+std::atomic<long> g_allocations{0};
+}  // namespace
+
+void* operator new(std::size_t n) {
+    if (g_counting.load(std::memory_order_relaxed)) g_allocations.fetch_add(1, std::memory_order_relaxed);
+    if (void* p = std::malloc(n == 0 ? 1 : n)) return p;
+    throw std::bad_alloc();
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+
+namespace {
+
+constexpr double kFs = 48000.0;
+constexpr std::uint32_t kBlock = 128;
+using Chans = std::vector<std::vector<float>>;
+
+// A muffled, left-leaning, bursty programme: something for every stage.
+Chans programme(double seconds, std::uint32_t channels) {
+    const auto n = static_cast<std::size_t>(seconds * kFs);
+    Chans x(channels, std::vector<float>(n));
+    std::uint32_t s = 12345;
+    double lp[2] = {0.0, 0.0};
+    for (std::size_t i = 0; i < n; ++i) {
+        const double burst = (i / 9600) % 4 == 0 ? 3.0 : 1.0;
+        for (std::uint32_t c = 0; c < channels; ++c) {
+            s = s * 1664525u + 1013904223u;
+            const double w = (s >> 8) * (1.0 / 8388608.0) - 1.0;
+            lp[c] += 0.12 * (w - lp[c]);  // a one-pole low-pass near 900 Hz
+            x[c][i] = static_cast<float>(0.25 * burst * lp[c] * (c == 1 ? 0.6 : 1.0));
+        }
+    }
+    return x;
+}
+
+sonora::native::Telemetry& telemetry_of(Processor& p) {
+    auto* base = dynamic_cast<ProcessorBase*>(&p);
+    if (base == nullptr) std::abort();
+    return base->telemetry();
+}
+
+struct Driven {
+    Chans y;
+    long allocations = 0;
+    sonora::plugin::TelemetrySnapshot snap;
+    bool read = false;
+};
+
+// Blocks of kBlock; `events(block_index, out)` may add parameter events.
+template <typename Events>
+Driven drive(Processor& p, const Chans& x, Events&& events) {
+    Driven d;
+    const auto channels = static_cast<std::uint32_t>(x.size());
+    d.y.assign(channels, std::vector<float>(x[0].size()));
+    const Transport tr;
+    std::vector<ParamEvent> ev;
+    ev.reserve(8);
+    g_allocations.store(0);
+    std::size_t block = 0;
+    for (std::size_t pos = 0; pos + kBlock <= x[0].size(); pos += kBlock, ++block) {
+        const float* in[2] = {&x[0][pos], &x[channels - 1][pos]};
+        float* out[2] = {&d.y[0][pos], &d.y[channels - 1][pos]};
+        ev.clear();
+        events(block, ev);
+        const AudioBuffers io{in, out, nullptr, channels, 0, kBlock};
+        g_counting.store(true);
+        p.process(io, ev.data(), static_cast<std::uint32_t>(ev.size()), tr);
+        g_counting.store(false);
+    }
+    d.allocations = g_allocations.load();
+    d.read = telemetry_of(p).read(d.snap);
+    return d;
+}
+
+int test_no_allocation(fin::Variant variant, std::uint32_t channels) {
+    auto p = fin::make_processor(variant);
+    CHECK(p->prepare(kFs, kBlock, channels));
+    p->set_param(kDepth, 100.0f);
+    p->set_param(kMatch, 1.0f);
+    const Chans x = programme(4.0, channels);
+    const std::uint32_t profiles = p->descriptor().params[kProfile].choice_count;
+    const Driven d = drive(*p, x, [&](std::size_t block, std::vector<ParamEvent>& ev) {
+        // Sweeps, a profile change every 100 blocks, the target switched to
+        // File and back: everything a session automates.
+        if (block % 7 == 0) ev.push_back({16, kRange, 0.5f + static_cast<float>(block % 50) * 0.1f});
+        if (block % 11 == 0) ev.push_back({64, kOpen, static_cast<float>(block % 100)});
+        if (block % 100 == 0) ev.push_back({0, kProfile, static_cast<float>((block / 100) % profiles)});
+        if (block % 250 == 0) ev.push_back({32, kTarget, static_cast<float>((block / 250) % 2)});
+        if (variant == fin::Variant::Master && block % 13 == 0)
+            ev.push_back({100, kWidth, static_cast<float>(block % 100)});
+    });
+    std::printf("%s, %u ch: %ld allocations in %zu process() calls\n",
+                variant == fin::Variant::Track ? "Finisher Track" : "Finisher", channels, d.allocations,
+                x[0].size() / kBlock);
+    CHECK(d.allocations == 0);
+    CHECK(d.read);
+    for (const auto& ch : d.y)
+        for (float v : ch) CHECK(std::isfinite(v));
+    return 0;
+}
+
+int test_telemetry() {
+    auto p = make_finisher();
+    CHECK(p->prepare(kFs, kBlock, 2));
+    p->set_param(kDepth, 100.0f);
+    p->set_param(kRange, 2.0f);
+    const Chans x = programme(8.0, 2);
+    const Driven d = drive(*p, x, [](std::size_t, std::vector<ParamEvent>&) {});
+    CHECK(d.read && d.allocations == 0);
+    const auto& s = d.snap;
+    CHECK(s.curve_points[ui::kCurveApplied] == ui::kPoints && s.curve_points[ui::kCurveExcess] == ui::kPoints);
+    for (std::uint32_t m = 0; m < ui::kMeterCount; ++m) CHECK((s.meter_mask >> m) & 1u);
+    double sum2 = 0.0, peak = 0.0;
+    for (std::uint32_t b = 0; b < ui::kPoints; ++b) {
+        const float g = s.curves[ui::kCurveApplied][b];
+        // Range 2 dB plus the profile's air: never past the two together.
+        CHECK(std::isfinite(g) && std::fabs(g) <= 2.0f + static_cast<float>(fin::kMaxAirDb) + 1e-4f);
+        CHECK(std::isfinite(s.curves[ui::kCurveExcess][b]) && std::fabs(s.curves[ui::kCurveExcess][b]) <= ui::kExcessLimitDb);
+        sum2 += static_cast<double>(g) * g;
+        peak = std::fmax(peak, std::fabs(g));
+    }
+    std::printf("telemetry: openness %.1f dB, balance %.1f dB, width %.1f dB, GR %.2f dB, sat %.0f %%, trim RMS %.2f dB\n",
+                s.meters[ui::kMeterOpen], s.meters[ui::kMeterBalance], s.meters[ui::kMeterWidth],
+                s.meters[ui::kMeterGr], s.meters[ui::kMeterSat], s.meters[ui::kMeterTrimRms]);
+    CHECK(peak > 1.0);                                // the muffled programme is being corrected
+    CHECK(s.meters[ui::kMeterOpen] < -3.0f);          // and reads as muffled
+    CHECK(std::fabs(s.meters[ui::kMeterBalance] - 4.4f) < 0.6f);  // R is 0.6 of L: 4.4 dB
+    // Independent channels: as much Side as Mid, bar the 4.4 dB lean.
+    CHECK(std::fabs(s.meters[ui::kMeterWidth]) < 3.0f);
+    CHECK(s.meters[ui::kMeterGr] >= 0.0f && s.meters[ui::kMeterGr] <= 24.0f);
+    CHECK(s.meters[ui::kMeterSat] > 0.0f && s.meters[ui::kMeterSat] <= 100.0f);
+    CHECK(std::fabs(s.meters[ui::kMeterTrimRms] - std::sqrt(sum2 / ui::kPoints)) < 1e-5);
+    CHECK(s.meters[ui::kMeterIn] > -60.0f && s.meters[ui::kMeterOut] > -60.0f);
+    CHECK(telemetry_of(*p).rejected() == 0);
+
+    // Silence: finite zeros where a level has nothing to say.
+    auto q = make_finisher();
+    CHECK(q->prepare(kFs, kBlock, 2));
+    const Chans z(2, std::vector<float>(static_cast<std::size_t>(kFs), 0.0f));
+    const Driven dz = drive(*q, z, [](std::size_t, std::vector<ParamEvent>&) {});
+    CHECK(dz.read);
+    for (std::uint32_t b = 0; b < ui::kPoints; ++b) CHECK(dz.snap.curves[ui::kCurveApplied][b] == 0.0f);
+    CHECK(dz.snap.meters[ui::kMeterGr] == 0.0f && dz.snap.meters[ui::kMeterSat] == 0.0f);
+    CHECK(telemetry_of(*q).rejected() == 0);
+    return 0;
+}
+
+// Loud programme, every lift engaged: the guard keeps the ceiling.
+int test_ceiling() {
+    for (float ceiling : {-0.3f, -3.0f}) {
+        auto p = make_finisher();
+        CHECK(p->prepare(kFs, kBlock, 2));
+        p->set_param(kDepth, 100.0f);
+        p->set_param(kRange, 6.0f);
+        p->set_param(kOpen, 100.0f);
+        p->set_param(kCeiling, ceiling);
+        Chans x = programme(6.0, 2);
+        for (auto& ch : x)
+            for (float& v : ch) v = std::fmax(-1.0f, std::fmin(1.0f, v * 6.0f));  // hot, clipped at full scale
+        const Driven d = drive(*p, x, [](std::size_t, std::vector<ParamEvent>&) {});
+        double peak = 0.0;
+        for (const auto& ch : d.y)
+            for (float v : ch) peak = std::fmax(peak, std::fabs(v));
+        const double limit = std::pow(10.0, ceiling / 20.0);
+        std::printf("ceiling %.1f dB: output peak %.3f dBFS, guard reduction meter %.2f dB\n", ceiling,
+                    20.0 * std::log10(peak), d.snap.meters[ui::kMeterGr]);
+        CHECK_LE(peak, limit, "output peak against the ceiling");
+        CHECK(peak > limit * 0.7);  // it limits, it does not just turn down
+    }
+    return 0;
+}
+
+int test_nonfinite() {
+    for (fin::Variant v : {fin::Variant::Master, fin::Variant::Track}) {
+        auto p = fin::make_processor(v);
+        CHECK(p->prepare(kFs, kBlock, 2));
+        Chans x = programme(2.0, 2);
+        for (std::size_t i = 30000; i < 30300; ++i) {
+            x[0][i] = std::numeric_limits<float>::quiet_NaN();
+            x[1][i] = std::numeric_limits<float>::infinity();
+        }
+        x[0][50000] = std::numeric_limits<float>::max();
+        const Driven d = drive(*p, x, [](std::size_t, std::vector<ParamEvent>&) {});
+        for (const auto& ch : d.y)
+            for (float s : ch) CHECK(std::isfinite(s));
+        CHECK(d.allocations == 0);
+    }
+    return 0;
+}
+
+int test_latency() {
+    auto live = make_finisher();
+    CHECK(live->prepare(kFs, kBlock, 2));
+    auto high = make_finisher();
+    high->set_param(kQuality, 1.0f);
+    CHECK(high->prepare(kFs, kBlock, 2));
+    auto track = fin::make_processor(fin::Variant::Track);
+    CHECK(track->prepare(kFs, kBlock, 2));
+    std::printf("latency at 48 kHz: Finisher Live %u, High %u, Finisher Track %u samples\n", live->latency(),
+                high->latency(), track->latency());
+    CHECK(track->latency() == 256);                  // hop + half the 256-tap FIR
+    CHECK(live->latency() > 256 && live->latency() <= 256 + 96);  // + the ceiling's look-ahead
+    CHECK(high->latency() - live->latency() == 1280 - 256);       // High's FIR and look-ahead
+    // Guard off keeps the same delay: latency never changes while playing.
+    const std::uint32_t before = live->latency();
+    live->set_param(kGuard, 0.0f);
+    CHECK(live->latency() == before);
+    return 0;
+}
+
+bool has_id(const sonora::json::Value* list, const std::string& id) {
+    if (list == nullptr) return false;
+    for (const auto& v : list->items()) {
+        const sonora::json::Value* i = v.find("id");
+        if (i != nullptr && i->text() == id) return true;
+    }
+    return false;
+}
+
+int test_descriptor(fin::Variant variant) {
+    auto p = fin::make_processor(variant);
+    const std::string text = descriptor_json(p->descriptor(), nullptr, 0, p->files(), p->ui_hints());
+    sonora::json::Value d;
+    sonora::json::Error err;
+    CHECK(sonora::json::parse(text, d, err));
+    const auto* layout = d.find("layout");
+    CHECK(layout != nullptr && layout->find("kind")->text() == "trim");
+    const auto* params = d.find("params");
+    for (const char* k : {"depth", "range", "low", "high"}) CHECK(has_id(params, layout->find(k)->text()));
+    CHECK(has_id(d.find("curves"), layout->find("applied_curve")->text()));
+    CHECK(has_id(d.find("curves"), layout->find("excess_curve")->text()));
+    CHECK(has_id(d.find("meters"), layout->find("sat_meter")->text()));
+    CHECK(has_id(d.find("meters"), layout->find("rms_meter")->text()));
+    CHECK(has_id(d.find("files"), layout->find("target_slot")->text()));
+    const auto& m = d.find("meters")->items();
+    CHECK(m.size() == ui::kMeterCount);
+    CHECK(m.size() <= sonora::plugin::kMaxTelemetryMeters);
+    const char* ids[] = {"in", "out", "gr", "balance", "width", "open", "sat", "trim_rms"};
+    for (std::uint32_t i = 0; i < ui::kMeterCount; ++i) CHECK(m[i].find("id")->text() == ids[i]);
+    CHECK(d.find("curves")->items().size() == ui::kCurveCount);
+    for (std::uint32_t i = 0; i < p->ui_hints()->param_count; ++i) CHECK(has_id(params, p->ui_hints()->params[i].id));
+    // Every parameter but bypass has a place in the editor.
+    for (std::uint32_t i = 1; i < p->descriptor().param_count; ++i) {
+        bool hinted = false;
+        for (std::uint32_t h = 0; h < p->ui_hints()->param_count; ++h)
+            hinted = hinted || std::string(p->ui_hints()->params[h].id) == p->descriptor().params[i].id;
+        CHECK(hinted);
+    }
+    // The profile choice has one entry per profile of the data file.
+    std::uint32_t count = 0;
+    fin::profile_choice_ids(variant, count);
+    CHECK(p->descriptor().params[kProfile].choice_count == count);
+    const bool track = variant == fin::Variant::Track;
+    CHECK(p->descriptor().param_count == (track ? kCommonCount : kMasterCount));
+    CHECK(std::string(p->descriptor().id) == (track ? "org.sonora.finisher_track" : "org.sonora.finisher"));
+    return 0;
+}
+
+// A target file loaded from a control thread is taken without a lock; a bad
+// one is refused and changes nothing.
+int test_target_file() {
+    auto p = make_finisher();
+    CHECK(p->prepare(kFs, kBlock, 2));
+    FileSlots* files = p->files();
+    CHECK(files != nullptr && files->slot_count() == 1 && std::string(files->slot(0).id) == "target");
+    std::string error;
+    CHECK(!files->load(0, "/nonexistent/finisher-target.json", error));
+    CHECK(!error.empty() && files->path(0).empty());
+    CHECK(!files->load(1, "", error));
+    CHECK(files->load(0, "", error));  // clearing is always possible
+    return 0;
+}
+
+}  // namespace
+
+int main() {
+    int r = 0;
+    for (fin::Variant v : {fin::Variant::Master, fin::Variant::Track})
+        for (std::uint32_t ch : {2u, 1u}) r = r != 0 ? r : test_no_allocation(v, ch);
+    r = r != 0 ? r : test_telemetry();
+    r = r != 0 ? r : test_ceiling();
+    r = r != 0 ? r : test_nonfinite();
+    r = r != 0 ? r : test_latency();
+    r = r != 0 ? r : test_descriptor(fin::Variant::Master);
+    r = r != 0 ? r : test_descriptor(fin::Variant::Track);
+    r = r != 0 ? r : test_target_file();
+    if (r == 0) std::printf("test_native_finisher_rt: pass\n");
+    return r;
+}

@@ -1,0 +1,20 @@
+{
+  "processor": "org.sonora.finisher",
+  "class": "D",
+  "note": "Sonora Finisher, the master's last stage, built on Tonal Trim's blocks (ADR-0333). Bars set before the first run; the slice's report has the measured figures. identity_abs: every amount at 0 (and the ceiling off) is the input delayed by the latency. ceiling_excess_db: worst octave-band |gain| over the Range on white noise (far from any target, so the spectral corrector saturates), with the other stages off, allowing the octave filter's own scatter. acts_min_db: the same noise is moved at least this much at Range 6 dB, so the ceiling is not met by doing nothing and the range beyond Tonal Trim's 3 dB is real. guard_over_db: hot white noise with every lift engaged, output sample peak over the Ceiling control (0: never over). block_diff: output identical for any host block (0: bit for bit). match_db / match_off_min_db: the level-matched A/B, as Tonal Trim's. CPU: class D (ADR-0011 3.5, the chain class: one instance on the master does the work of an EQ, an imager, a compressor and a ceiling). Not yet shown on an idle machine, so the bundle is EXPERIMENTAL (built, tested, not installed).",
+  "identity_abs": 1e-6,
+  "ceiling_excess_db": 0.15,
+  "acts_min_db": 3.5,
+  "guard_over_db": 0.0,
+  "block_diff": 0.0,
+  "match_db": 0.05,
+  "match_off_min_db": 0.5,
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["depth", "range", "speed", "low", "high", "open", "dynamics", "match", "target", "profile", "width", "ambience", "balance", "guard", "ceiling"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 400.0,
+    "max_us": 800.0
+  }
+}
