@@ -143,23 +143,6 @@ Rectangle {
     // draws the drop line and moves the tracks on release.
     signal nameDragged(real x)
     signal nameDropped()
-    readonly property var masterPairs: io !== null && isBus ? io.pairs : []
-    readonly property string masterPairText: {
-        for (let i = 0; i < masterPairs.length; ++i) {
-            if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) return masterPairs[i].text
-        }
-        return io !== null ? "Out " + (io.masterPair + 1) + "-" + (io.masterPair + 2) : "Out 1-2"
-    }
-    function nextMasterPair() {
-        const n = masterPairs.length
-        let at = 0
-        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === io.masterPair && masterPairs[i].width === 2) at = i
-        for (let k = 1; k <= n; ++k) {
-            const p = masterPairs[(at + k) % n]
-            if (p.width !== 2) continue
-            if (!p.taken || p.pair === io.masterPair) { io.setMasterPair(p.pair); return }
-        }
-    }
     // The one-letter buttons say what they are, but only to a pointer that
     // rests on them: thirty strips of instant bubbles would hide the mixer.
     readonly property int tipDelay: 700

@@ -20,6 +20,26 @@ Item {
     readonly property real chrome: insertsHeader.height + sendsHeader.height + sendsHeader.anchors.topMargin
                                    + outputHeader.height + outputHeader.anchors.topMargin
 
+    // The Master's output pair (IoSetupModel, SetMonitorBus): a click takes
+    // the next pair no output path plays on; a refusal is a held notice.
+    readonly property var masterPairs: strip.io !== null && strip.isBus ? strip.io.pairs : []
+    readonly property string masterPairText: {
+        for (let i = 0; i < masterPairs.length; ++i) {
+            if (masterPairs[i].pair === strip.io.masterPair && masterPairs[i].width === 2) return masterPairs[i].text
+        }
+        return strip.io !== null ? "Out " + (strip.io.masterPair + 1) + "-" + (strip.io.masterPair + 2) : "Out 1-2"
+    }
+    function nextMasterPair() {
+        const n = masterPairs.length
+        let at = 0
+        for (let i = 0; i < n; ++i) if (masterPairs[i].pair === strip.io.masterPair && masterPairs[i].width === 2) at = i
+        for (let k = 1; k <= n; ++k) {
+            const p = masterPairs[(at + k) % n]
+            if (p.width !== 2) continue
+            if (!p.taken || p.pair === strip.io.masterPair) { strip.io.setMasterPair(p.pair); return }
+        }
+    }
+
     SectionHeader {
         id: insertsHeader
         objectName: strip.isBus ? "masterInsertsHeader" : "insertsHeader" + strip.track
@@ -174,8 +194,8 @@ Item {
         visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
         bold: false
         fontPx: Theme.textCaption
-        text: strip.isBus ? strip.masterPairText : outputLabel.label
-        available: !strip.isBus || strip.masterPairs.length > 1
-        onClicked: strip.isBus ? strip.nextMasterPair() : strip.sends.openOutputChooser(strip.track)
+        text: strip.isBus ? sections.masterPairText : outputLabel.label
+        available: !strip.isBus || sections.masterPairs.length > 1
+        onClicked: strip.isBus ? sections.nextMasterPair() : strip.sends.openOutputChooser(strip.track)
     }
 }
