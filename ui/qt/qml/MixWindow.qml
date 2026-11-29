@@ -255,42 +255,7 @@ Rectangle {
             strips.contentX = Math.max(0, Math.min(Math.max(0, strips.contentWidth - strips.width), strips.contentX + dx))
             strips.contentY = Math.max(0, Math.min(Math.max(0, strips.contentHeight - strips.height), strips.contentY + dy))
         }
-        // True where the pointer is over something that takes the wheel
-        // itself (a fader, a pan, a button, a field): the wheel then changes
-        // that control and never moves the strips.
-        function overControl(p) {
-            let it = strips.contentItem
-            let x = p.x, y = p.y
-            for (let n = 0; n < 32; ++n) {
-                const c = it.childAt(x, y)
-                if (c === null) return false
-                if (c.acceptedButtons !== undefined || c.cursorPosition !== undefined) return true
-                const q = it.mapToItem(c, x, y)
-                it = c; x = q.x; y = q.y
-            }
-            return false
-        }
-
-        // The wheel moves the strips sideways as a mixer's does, Shift too;
-        // Ctrl (or a plain wheel when only the height overflows) moves them
-        // up and down. A touchpad's pixel deltas are used as they come.
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onWheel: (e) => {
-                if (strips.overControl(Qt.point(e.x, e.y))) return
-                const px = e.pixelDelta
-                const hasPx = px.x !== 0 || px.y !== 0
-                let dx = hasPx ? -px.x : -e.angleDelta.x
-                let dy = hasPx ? -px.y : -e.angleDelta.y
-                const wide = strips.contentWidth > strips.width + 0.5
-                const tall = strips.contentHeight > strips.height + 0.5
-                if (dx === 0 && dy !== 0) {
-                    const vertical = (e.modifiers & Qt.ControlModifier) !== 0 || (tall && !wide)
-                    if (!vertical) { dx = dy; dy = 0 }
-                }
-                strips.scrollBy(dx, dy)
-            }
-        }
+        StripsWheel { flick: strips }
         Repeater {
             id: stripRepeater
             model: mix.session.trackNames
@@ -363,33 +328,11 @@ Rectangle {
                 info: modelData
             }
         }
-        Repeater {
-            model: mix.mixer !== null ? mix.mixer.folderCards : []
-            FolderCard {
-                required property var modelData
-                x: mix.column(modelData.slot) * strips.stripWidth
-                width: strips.stripWidth - 2
-                height: strips.contentHeight
-                mixer: mix.mixer
-                info: modelData
-            }
-        }
-        Repeater {
-            model: mix.vcaList
-            VcaStrip {
-                required property int index
-                required property var modelData
-                vcaIndex: index
-                faderTop: bus.faderZone.y
-                visible: !mix.isHidden("v" + index)
-                x: mix.column(mix.slotCount + mix.auxCount + index) * strips.stripWidth
-                width: strips.stripWidth - 2
-                height: strips.contentHeight
-                shell: mix.shell
-                session: mix.session
-                mixer: mix.mixer
-                info: modelData
-            }
+        MixVcaStrips {
+            mix: mix
+            stripWidth: strips.stripWidth
+            stripHeight: strips.contentHeight
+            faderTop: bus.faderZone.y
         }
     }
 
