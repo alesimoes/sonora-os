@@ -89,9 +89,10 @@ api::ModelUpdate to_wire(const model::ReplicationUpdate& u) {
 // How long the control thread sleeps when nothing arrives: the period of
 // the take-failure and fatal checks, as the terminal loop's frame was.
 constexpr auto kIdle = std::chrono::milliseconds(50);
-// While the controller waits on the disk reader (a plan, a locate, a roll
-// or a take): a roll asked for starts within this of its window becoming
-// resident.
+// While the controller waits for a plan, a locate, a roll or a take. The
+// reader's window ends the sleep itself (DiskReader::on_progress); this is
+// the bound for what only the audio thread moves and may not signal (a
+// locate applied, a block begun that frees a retired plan).
 constexpr auto kBusy = std::chrono::milliseconds(2);
 
 // The commands whose reply waits for the residency gate (ADR-0009, update
@@ -2394,6 +2395,9 @@ void EngineControlServer::start_threads() {
     // the heartbeat is not "never published".
     publisher_->publish_once();
     publisher_->start();
+    // The publish gate, a locate and a roll wait on the reader's window:
+    // its pass ends the control thread's sleep, where a 2 ms look did.
+    session_.reader().on_progress([this] { wake_.notify(); });
     {
         std::lock_guard<std::mutex> lock(mutex_);
         stopping_ = false;
@@ -2437,6 +2441,7 @@ void EngineControlServer::stop() {
     wake_.notify();
     room_.notify_all();
     if (thread_.joinable()) thread_.join();
+    session_.reader().on_progress({});
     {
         std::lock_guard<std::mutex> lock(jobs_mutex_);
         jobs_stop_ = true;

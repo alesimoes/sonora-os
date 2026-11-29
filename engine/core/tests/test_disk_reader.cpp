@@ -428,10 +428,59 @@ int test_stress_with_reader() {
     return 0;
 }
 
+// on_progress(): told once per pass that moved adopted(), resident() or
+// playing_resident(), after the new values are readable, and never again
+// once the listener is taken back. The control thread sleeps on it instead
+// of looking every 2 ms.
+int test_progress_is_told() {
+    const std::string path = "test_disk_reader_told.wav";
+    CHECK(write_source(path, 3, 1, 40 * kChunk));
+    PlanExchange x;
+    Transport t(48000);
+    DiskReader r(config(64, 8 * kChunk), x, t);
+    uint32_t slot = 99;
+    std::string error;
+    CHECK(r.add_source(path, slot, error));
+    SegmentSpec s;
+    s.start = 0;
+    s.end = 30 * kChunk;
+    s.channels = 1;
+    PlaybackPlan* p = make_plan(x.next_epoch(), 1, {s}, kChunk);
+
+    int told = 0;
+    uint64_t resident_when_told = 0;
+    r.on_progress([&] {
+        ++told;
+        resident_when_told = r.resident();
+    });
+    const uint64_t gen = r.serve(nullptr, p);
+    CHECK(told == 0);
+    r.run_pass();
+    CHECK(told == 1);
+    CHECK(resident_when_told == gen);
+    // A pass that moves nothing says nothing.
+    r.run_pass();
+    r.run_pass();
+    CHECK(told == 1);
+    const uint64_t gen2 = r.serve(p, nullptr);
+    r.run_pass();
+    CHECK(told == 2);
+    CHECK(r.adopted() == gen2);
+
+    r.on_progress({});
+    r.serve(nullptr, nullptr);
+    r.run_pass();
+    CHECK(told == 2);
+    sonora::destroy_plan(p);
+    std::remove(path.c_str());
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     if (test_window_becomes_resident()) return 1;
+    if (test_progress_is_told()) return 1;
     if (test_pool_too_small_stays_pending()) return 1;
     if (test_eviction_waits_for_a_block()) return 1;
     if (test_locate_window()) return 1;

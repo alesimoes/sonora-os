@@ -50,6 +50,21 @@ void DiskReader::stop() {
     thread_.join();
 }
 
+void DiskReader::on_progress(std::function<void()> listener) {
+    std::lock_guard<std::mutex> lock(listener_mutex_);
+    listener_ = std::move(listener);
+}
+
+void DiskReader::tell_progress() {
+    const uint64_t now[3] = {adopted_.load(std::memory_order_relaxed),
+                             resident_.load(std::memory_order_relaxed),
+                             playing_resident_.load(std::memory_order_relaxed)};
+    if (now[0] == told_[0] && now[1] == told_[1] && now[2] == told_[2]) return;
+    for (int i = 0; i < 3; ++i) told_[i] = now[i];
+    std::lock_guard<std::mutex> lock(listener_mutex_);
+    if (listener_) listener_();
+}
+
 void DiskReader::wake() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -465,6 +480,7 @@ void DiskReader::pass(const Request& req) {
     }
     // Release: what this pass linked is visible to whoever sees the count.
     passes_.fetch_add(1, std::memory_order_release);
+    tell_progress();
 }
 
 }  // namespace sonora

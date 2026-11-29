@@ -6,6 +6,7 @@
 // the times depend on the machine. Built with the tests so it cannot rot.
 //
 //   measure_control_latency [--host HOST --bundle BUNDLE] [--only mix|edits|hosted]
+//                           [--plugin URI]
 //
 //   mix     a live fader move (ParameterChange) and a mute (SetMix): the
 //           reply, and the frame of the output where it starts and settles.
@@ -17,6 +18,8 @@
 //           bypass to the sound, and adding, moving, switching off and
 //           removing an insert while it plays: when the reply, the host and
 //           the plan that plays it came, and how many blocks went quiet.
+//           --plugin: the insert added is that mono LV2 plug-in (one of
+//           --bundle's, a Sonora native say) instead of the test one.
 //
 // What it does not see: the client's own time, the socket (the engine is in
 // process here), and everything after the engine's output (the server's
@@ -339,11 +342,13 @@ struct Hosted {
     }
 };
 
-bool measure_hosted(const std::string& host, const std::vector<std::string>& bundles) {
+bool measure_hosted(const std::string& host, const std::vector<std::string>& bundles,
+                    const std::string& plugin) {
     sonora::EngineControlServer::Options opts;
     opts.plugin_host = host;
     opts.plugin_bundles = bundles;
-    opts.plugin_scan_at_start = false;
+    // A plug-in no chain has started is added from the scan's catalog.
+    opts.plugin_scan_at_start = !plugin.empty();
     model::Id a = 0;
     // 80 s of source at the quantum's pace.
     Rig rig(temp("sonora_measure_latency_hosted"), 1, 16000,
@@ -413,13 +418,41 @@ bool measure_hosted(const std::string& host, const std::vector<std::string>& bun
     if (!param(0.0f) || h.blocks_until(true) < 0) return fail("the gain did not come back");
 
     const model::Id track = rig.start.edit->tracks[0]->id;
-    const model::Id b = rig.start.next_id;
+    model::Id b = rig.start.next_id;
+    const auto add_b = [&] {
+        model::AddInsert op = heard::gain_insert(track, b, 1, 0.0f);
+        if (!plugin.empty()) {
+            op.plugin = model::PluginRef{model::PluginFormat::Lv2, plugin, plugin, ""};
+            op.params.clear();
+        }
+        return model::Operation{op};
+    };
+    if (!plugin.empty()) {
+        // Once before the watched run: refused until the scan has it, then
+        // its first load of the run (the probe, the library off the disk).
+        bool added = false;
+        for (int n = 0; n < 4000 && !added; ++n) {
+            const auto* r = rig.await(rig.submit(add_b()));
+            added = r != nullptr && r->result == sonora::DispatchResult::Ok;
+            for (int k = 0; k < 8 && !added; ++k) play.block();
+        }
+        if (!added) return fail("the scan never offered the plug-in");
+        const auto t0 = Clock::now();
+        if (play.until([&](Player&) { return (h.running() & 2u) != 0; }, 8000) < 0) {
+            return fail("the plug-in never ran");
+        }
+        std::printf("  %s, first load of the run: running %.1f ms after its reply\n",
+                    plugin.c_str(), ms_since(t0));
+        if (!rig.apply(model::Operation{model::RemoveInsert{b}})) return fail("remove");
+        for (int k = 0; k < 400; ++k) play.block();
+        ++b;
+    }
     bool ok = true;
     ok = ok && h.watch("rename the track (SetTrackName: a plan with the same chain)", [&] {
         return rig.submit(model::Operation{model::SetTrackName{track, "renamed"}});
     });
     ok = ok && h.watch("add a second insert (AddInsert, slot B)", [&] {
-        return rig.submit(model::Operation{heard::gain_insert(track, b, 1, 0.0f)});
+        return rig.submit(add_b());
     });
     ok = ok && h.watch("reorder (MoveInsert, slot A to slot E, after B)", [&] {
         return rig.submit(model::Operation{model::MoveInsert{a, track, 4}});
@@ -443,12 +476,13 @@ bool measure_hosted(const std::string& host, const std::vector<std::string>& bun
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string host, only;
+    std::string host, only, plugin;
     std::vector<std::string> bundles;
     for (int i = 1; i + 1 < argc; i += 2) {
         if (std::strcmp(argv[i], "--host") == 0) host = argv[i + 1];
         else if (std::strcmp(argv[i], "--bundle") == 0) bundles.push_back(argv[i + 1]);
         else if (std::strcmp(argv[i], "--only") == 0) only = argv[i + 1];
+        else if (std::strcmp(argv[i], "--plugin") == 0) plugin = argv[i + 1];
     }
     const auto wanted = [&](const char* part) { return only.empty() || only == part; };
     bool ok = true;
@@ -464,7 +498,7 @@ int main(int argc, char** argv) {
         if (host.empty()) {
             std::printf("hosted: not run (no --host and --bundle)\n");
         } else {
-            ok = measure_hosted(host, bundles) && ok;
+            ok = measure_hosted(host, bundles, plugin) && ok;
         }
     }
     return ok ? 0 : 1;
