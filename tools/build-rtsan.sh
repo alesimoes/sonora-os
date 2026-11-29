@@ -148,6 +148,8 @@ if [[ "${SONORA_RTSAN_IMAGE_BUILT:-}" != "1" ]]; then
     "$(host_path "$ROOT/tools")"
 fi
 # The build directory is container-specific; keep it apart from build-container.
+# LANG as the micro build's container has it: under the image's "C" locale Qt
+# warns that it is not UTF-8, which a test of a silent start takes for a fault.
 # Unlimited memlock, as tools/build-engine.sh gives the same tests. jackd2
 # keeps its shared memory in /dev/shm, more than Docker's 64 MB default.
 # SYS_NICE and an rtprio limit: tools/rtsan-jack.sh runs jackd2 at
@@ -160,6 +162,6 @@ if [[ "$(uname -s)" == Linux && "${SONORA_RTSAN_LIVE:-1}" == 0 ]]; then
   as_caller=(--user "$(id -u):$(id -g)" -e HOME=/tmp)
 fi
 docker run --rm --ulimit memlock=-1:-1 --shm-size=512m "${as_caller[@]}" \
-  --cap-add=SYS_NICE --ulimit rtprio=95:95 -e SONORA_RTSAN_CONTAINER=1 \
+  --cap-add=SYS_NICE --ulimit rtprio=95:95 -e SONORA_RTSAN_CONTAINER=1 -e LANG=C.UTF-8 \
   -e SONORA_RTSAN_LIVE -e SONORA_RTSAN_TARGETS -e SONORA_STOCK_OPTIONAL -v "$(host_path "$ROOT"):/src" -w /src "$IMAGE" \
   bash /src/tools/build-rtsan.sh --native "$@"

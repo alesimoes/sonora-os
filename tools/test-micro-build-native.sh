@@ -101,6 +101,8 @@ SONORA_BUILD_MODE=docker SONORA_HEAVY_DIR="$tmp/lock" SONORA_RTSAN_IMAGE_BUILT=1
 r=0; { ((rc == 0)) && [[ ! -e "$tmp/cmake.log" ]]; } || r=1; check $r "rtsan in docker mode does not build on the host"
 r=0; { grep -q "^run .*-e SONORA_RTSAN_TARGETS .*sonora-rtsan:trixie bash /src/tools/build-rtsan.sh --native -R \^x\$\$" "$tmp/docker.log"; } || r=1
 check $r "rtsan in docker mode runs in the sonora-rtsan image, same tests"
+r=0; { grep -q "^run .*-e LANG=C.UTF-8 .*sonora-rtsan:trixie" "$tmp/docker.log"; } || r=1
+check $r "the rtsan container has a UTF-8 locale"
 # shellcheck disable=SC2016  # the literal text of the script is what is looked for
 r=0; { grep -q 'SONORA_BUILD_MODE="\$MODE" .*build-rtsan.sh' "$ROOT/tools/micro-build.sh"; } || r=1
 check $r "the micro build hands its mode to the rtsan stage"
