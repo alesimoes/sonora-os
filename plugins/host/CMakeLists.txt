@@ -712,10 +712,14 @@ if(_native)
       # A capture is timed against the class E budget when it loads and is
       # refused on a machine too busy to meet it (plugins/native/amp loader),
       # which plays the bundle as a different render. That is the gate doing
-      # its job, so these renders need a machine that is not busy: alone
-      # under `ctest -j`, with the timing label. Measured 2026-11-29: the
-      # capture takes 50 us per block idle and 257-411 us with every core
-      # loaded, against a 250 us budget; 9 of 9 pass alone, 5 fail in parallel.
+      # its job, so the hosted bundle is rendered alone under `ctest -j`, with
+      # the timing label. Measured 2026-11-29: the capture takes 50 us per
+      # block idle and 257-411 us with every core loaded, against a 250 us
+      # budget. The five LV2 renders that failed deterministically in the
+      # micro build were not this: the REFERENCE they are compared with was
+      # rendered by the fixture beside other fixtures, was refused there and
+      # came out as the dry input; tubeneural/tests/host_fixture.inc now loads
+      # the reference whatever the load, and the hosted plug-in keeps its gate.
       if(n STREQUAL "tubeneural")
         set_tests_properties(native_lv2_${n}_${_case} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
         if(VST3SDK_INCLUDE_DIR)
