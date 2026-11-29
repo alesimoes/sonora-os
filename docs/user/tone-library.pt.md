@@ -16,12 +16,37 @@ Verificado em 2026-11-29.
 | Parte | Estado |
 |---|---|
 | Pasta da biblioteca, importar, validar, listar, buscar, renomear, remover | funciona, pelo terminal (`sonora-tonelib`) |
-| Botão **Import...** e arrastar e soltar na aba Library do Tone Match | ainda não existe |
+| **Import...**, **Import folder...** e arrastar e soltar na aba Library do Tone Match, com licença e origem | pronto e testado automaticamente; ainda não conferido na tela por uma pessoa |
+| Buscar, renomear, **Remove** (pergunta antes quando a sessão usa o item) e **Re-link...** na mesma aba | idem |
 | Escolher um item da biblioteca no painel do amp ou da caixa | ainda não existe |
-| Aviso de "modelo faltando" quando a sessão cita um arquivo que esta máquina não tem | ainda não existe (a biblioteca já sabe religar um arquivo pelo sha256) |
+| Aviso ao abrir a sessão quando ela cita um arquivo que esta máquina não tem | ainda não existe (o **Re-link...** da aba Library faz isso à mão) |
 
-Ou seja: hoje você monta e organiza a biblioteca, mas nenhum painel escolhe
-itens dela ainda. Esta página muda quando os botões chegarem.
+Ou seja: hoje você monta e organiza a biblioteca pela janela ou pelo terminal,
+mas nenhum painel de amp ou de caixa escolhe itens dela ainda.
+
+## Na janela do Tone Match
+
+1. Abra o Tone Match numa pista de guitarra e escolha a aba **Library**. Vá
+   até **IMPORTED CAPTURES AND RESPONSES**, no fim.
+2. Diga qual é a licença: **Own** (gravação sua), **CC**, **MIT**, **Other**
+   ou **Unknown**. Você pode escrever uma nota ("CC BY 4.0") e de onde os
+   arquivos vieram. Isso fica gravado em cada item. Se não souber, deixe
+   **Unknown**.
+3. Traga os arquivos, de um destes três jeitos:
+   - **Import...**: escolha um ou vários arquivos `.nam` e `.wav`.
+   - **Import folder...**: escolha uma pasta; todo `.nam` e `.wav` dela e das
+     subpastas é importado.
+   - Solte arquivos ou uma pasta na caixa "Drop .nam and .wav files".
+4. Um relatório lista cada arquivo. Um arquivo recusado diz o motivo e o que
+   fazer (veja "O que é verificado"). O relatório fica até você clicar em
+   **Dismiss**.
+5. Abaixo ficam **Amp captures** e **Cabinet responses**. Digite em **Search
+   by name** para filtrar. Para renomear, clique no nome, digite e tecle Enter.
+6. **Remove** apaga o item. Se um insert da sessão aberta usa o item, o Sonora
+   pergunta antes: **Remove** ou **Keep**. A sessão guarda a própria cópia e
+   continua tocando aqui.
+7. Um item marcado FILE MISSING mostra **Re-link...**. Aponte o arquivo; ele
+   só é aceito se for exatamente o mesmo arquivo.
 
 ## Onde ficam os arquivos
 

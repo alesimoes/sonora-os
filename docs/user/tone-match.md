@@ -78,11 +78,43 @@ Checked on 2026-11-29. What works and what does not, in order:
 | The window's MODE block, Match, progress, RESULT, Library and Tone tabs | built, tested with a scripted trainer |
 | `sonora-analyze tonematch-neural` | runs; needs the trainer (below) |
 | A kept model saved in the session (`assets/tonematch/<sha256>.nam` and `.card.json`) | works |
-| The Sonora Tone Match plug-in loading that model and playing it | works in the plug-in's own tests only |
-| **Apply** putting the model on your track | **does not work yet**: the Sonora Tone Match plug-in is not in the installed plug-in set |
+| The Sonora Tone Match plug-in (LV2 and VST3) loading that model and playing it | works; tested in Sonora's plug-in host |
+| **Apply** putting the model on your track | built and tested in parts (below); not yet checked by ear in the running application |
 
-So today a neural fit can run and be saved, but you cannot hear it on a track
-from the window. Use **Native chain instead** to apply the chain result.
+So a neural fit can now be applied from the window. What "tested in parts"
+means: the window's steps are tested against a scripted engine, and the
+plug-in is tested in the real plug-in host (the model loads, plays, is saved
+with the session and plays the same after reopening). Nobody has yet run the
+whole path in the application and listened. If Apply fails for you, the notice
+on screen says why; **Native chain instead** still applies the chain result.
+
+### Apply
+
+1. Stop the transport. A model cannot be loaded while a take is recording.
+2. Press **Apply**. Sonora adds one insert, **Sonora Tone Match**, with the
+   ten values of the Tone tab. This is one undo step.
+3. As soon as the insert is running, Sonora loads the fitted model into it.
+   You do nothing; it usually takes under a second.
+4. Sonora keeps a copy of the model in the session's `Plugin Files` folder, so
+   the session still plays on another machine.
+
+If the model cannot be loaded, a notice stays on screen. It starts with "The
+model was not loaded into Tone Match:" and gives the reason. The insert stays
+on the track and passes the signal through unchanged, never silence.
+
+| The notice says | What to do |
+|---|---|
+| plugin.files is not offered | The engine is older than the window. Update Sonora, then press Apply again. |
+| the plug-in is not running | The insert is down or the plug-in is missing. Check the insert slot, then Undo and Apply again. |
+| stop the take first | Stop recording, then Undo and Apply again. |
+| over the class E budget | The model is too heavy for this machine in real time. Fit again with **Fast**, or use **Native chain instead**. |
+
+In every case the fitted model is still in the session folder
+(`assets/tonematch`), and Undo removes the insert.
+
+Known limit: the copy in `Plugin Files` does not carry the Eco variant. After
+you reopen the session, a machine too slow for the full model passes the
+signal through and says why, instead of falling back to Eco.
 
 ### What you need first (once per machine)
 
@@ -142,6 +174,19 @@ pass failed (a file cannot be read, no trainer), 2 usage, 130 cancelled.
 `tonematch --warm-start auto` can start the chain search from a small model's
 guess (ADR-0310). No such model exists yet, so every report says
 `warm_start: none (no model)`, and the search runs as it always did.
+
+Checked on 2026-11-29. What is there and what is missing:
+
+| Part | State |
+|---|---|
+| `--warm-start auto` as the default, and the report line | works |
+| ONNX Runtime in the application build (`tools/build.sh`) | on |
+| The program that trains the small model | not written (`training/predictor/` holds only the data layout) |
+| A trained model in the model list | none; none is in the repository |
+
+A model is added only after a measurement shows it saves at least 30 % of the
+search's work and never ends with a worse result (ADR-0310). Until then
+nothing changes for you: the search decides the result, with or without it.
 
 ### Licence of a fitted model
 

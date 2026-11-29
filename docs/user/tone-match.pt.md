@@ -35,12 +35,43 @@ Verificado em 2026-11-29. O que funciona e o que não funciona, em ordem:
 | Bloco MODE, Match, progresso, RESULT, abas Library e Tone | pronto, testado com um treinador simulado |
 | `sonora-analyze tonematch-neural` | roda; precisa do treinador (abaixo) |
 | Modelo aprovado salvo na sessão (`assets/tonematch/<sha256>.nam` e `.card.json`) | funciona |
-| O plug-in Sonora Tone Match carregar esse modelo e tocar | funciona só nos testes do próprio plug-in |
-| **Apply** pôr o modelo na sua pista | **ainda não funciona**: o plug-in Sonora Tone Match não está no conjunto instalado |
+| O plug-in Sonora Tone Match (LV2 e VST3) carregar esse modelo e tocar | funciona; testado no host de plug-ins do Sonora |
+| **Apply** pôr o modelo na sua pista | pronto e testado por partes (abaixo); ainda não conferido de ouvido no aplicativo rodando |
 
-Ou seja: hoje um ajuste neural pode rodar e ser salvo, mas você não consegue
-ouvi-lo na pista pela janela. Use **Native chain instead** para aplicar o
-resultado da cadeia.
+Ou seja: agora o ajuste neural pode ser aplicado pela janela. "Testado por
+partes" quer dizer: os passos da janela são testados contra um motor simulado,
+e o plug-in é testado no host de plug-ins de verdade (o modelo carrega, toca,
+é salvo com a sessão e toca igual depois de reabrir). Ninguém ainda rodou o
+caminho inteiro no aplicativo e ouviu. Se o Apply falhar, o aviso na tela diz
+o motivo; **Native chain instead** continua aplicando o resultado da cadeia.
+
+### Apply
+
+1. Pare o transporte. Um modelo não pode ser carregado durante uma gravação.
+2. Clique em **Apply**. O Sonora adiciona um insert, **Sonora Tone Match**,
+   com os dez valores da aba Tone. É um único passo de desfazer.
+3. Assim que o insert estiver rodando, o Sonora carrega nele o modelo
+   ajustado. Você não faz nada; costuma levar menos de um segundo.
+4. O Sonora guarda uma cópia do modelo na pasta `Plugin Files` da sessão, para
+   a sessão tocar também em outra máquina.
+
+Se o modelo não puder ser carregado, um aviso fica na tela. Ele começa com
+"The model was not loaded into Tone Match:" e traz o motivo. O insert continua
+na pista e deixa o sinal passar sem alteração, nunca silêncio.
+
+| O aviso diz | O que fazer |
+|---|---|
+| plugin.files is not offered | O motor é mais antigo que a janela. Atualize o Sonora e clique em Apply de novo. |
+| the plug-in is not running | O insert caiu ou o plug-in não está instalado. Confira o slot do insert, depois desfaça e aplique de novo. |
+| stop the take first | Pare a gravação, depois desfaça e aplique de novo. |
+| over the class E budget | O modelo é pesado demais para esta máquina em tempo real. Ajuste de novo com **Fast**, ou use **Native chain instead**. |
+
+Em todos os casos o modelo ajustado continua na pasta da sessão
+(`assets/tonematch`), e Desfazer remove o insert.
+
+Limite conhecido: a cópia em `Plugin Files` não leva a variante Eco. Depois de
+reabrir a sessão, uma máquina lenta demais para o modelo completo deixa o
+sinal passar e diz o motivo, em vez de cair para o Eco.
 
 ### O que é preciso antes (uma vez por máquina)
 
@@ -86,6 +117,19 @@ uma chave "Live" separada: auto é o modo para gravar.
 `tonematch --warm-start auto` poderia começar a busca pelo palpite de um
 modelo pequeno (ADR-0310). Esse modelo ainda não existe; todo relatório diz
 `warm_start: none (no model)` e a busca roda como sempre.
+
+Verificado em 2026-11-29. O que existe e o que falta:
+
+| Parte | Estado |
+|---|---|
+| `--warm-start auto` como padrão, e a linha no relatório | funciona |
+| ONNX Runtime no build do aplicativo (`tools/build.sh`) | ligado |
+| O programa que treina o modelo pequeno | não foi escrito (`training/predictor/` só tem o formato dos dados) |
+| Um modelo treinado na lista de modelos | nenhum; não há nenhum no repositório |
+
+Um modelo só entra depois de uma medição mostrar que ele poupa pelo menos
+30 % do trabalho da busca e nunca termina com resultado pior (ADR-0310). Até
+lá nada muda para você: quem decide o resultado é a busca, com ou sem ele.
 
 ### Licença de um modelo ajustado
 

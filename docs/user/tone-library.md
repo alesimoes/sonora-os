@@ -16,12 +16,35 @@ Checked on 2026-11-29.
 | Part | State |
 |---|---|
 | The library folder, import, checks, list, search, rename, remove | works, from a terminal (`sonora-tonelib`) |
-| **Import...** button and drag and drop in the Tone Match Library tab | not built yet |
+| **Import...**, **Import folder...** and drag and drop in the Tone Match Library tab, with the licence and origin | built and tested automatically; not yet checked on screen by a person |
+| Search, rename, **Remove** (asks first when the session uses the item) and **Re-link...** in the same tab | same |
 | Choosing a library item in an amp or cabinet panel | not built yet |
-| "Missing model" prompt when a session names a file this machine lacks | not built yet (the library can already re-link a file by its sha256) |
+| A prompt at session open when the session names a file this machine lacks | not built yet (**Re-link...** in the Library tab does it by hand) |
 
-So today you can build and manage your library, but no panel picks from it
-yet. This page will change when the buttons arrive.
+So today you can build and manage your library from the window or a terminal,
+but no amp or cabinet panel picks from it yet.
+
+## In the Tone Match window
+
+1. Open Tone Match on a guitar track and choose the **Library** tab. Go to
+   **IMPORTED CAPTURES AND RESPONSES** at the bottom.
+2. Say what the licence is: **Own**, **CC**, **MIT**, **Other** or
+   **Unknown**. You may add a note ("CC BY 4.0") and where the files came
+   from. This is written on each item. If you do not know, leave **Unknown**.
+3. Bring the files in, any of three ways:
+   - **Import...**: choose one or several `.nam` and `.wav` files.
+   - **Import folder...**: choose a folder; every `.nam` and `.wav` in it and
+     in its subfolders is imported.
+   - Drop files or a folder on the box that says "Drop .nam and .wav files".
+4. A report lists every file. A refused file says why and what to do next
+   (see "What is checked"). The report stays until you press **Dismiss**.
+5. Below are **Amp captures** and **Cabinet responses**. Type in **Search by
+   name** to filter. To rename, click the name, type, press Enter.
+6. **Remove** deletes the item. If an insert of the open session uses it,
+   Sonora asks first: **Remove** or **Keep**. The session keeps its own copy,
+   so it still plays here.
+7. An item marked FILE MISSING shows **Re-link...**. Point at the file; it is
+   taken only if it is exactly the same file.
 
 ## Where the files are
 
