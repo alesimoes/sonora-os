@@ -109,9 +109,11 @@ struct Rig {
         return c;
     }
 
-    // `edit` turns the cut document into the one the server starts from.
+    // `edit` turns the cut document into the one the server starts from;
+    // `opts` is the server's own, the document apart (a plug-in host, say).
     template <typename Edit>
-    Rig(const fs::path& d, int tracks, int regions, Edit edit, uint32_t max_sources = 0)
+    Rig(const fs::path& d, int tracks, int regions, Edit edit, uint32_t max_sources = 0,
+        sonora::EngineControlServer::Options opts = {})
         : dir(d), session(config(d, tracks, max_sources)), audio(fake()) {
         std::string error;
         const auto fail = [&error](const char* what) {
@@ -142,7 +144,6 @@ struct Rig {
         }
         start = cut(doc.current(), regions);
         edit(start);
-        sonora::EngineControlServer::Options opts;
         opts.initial_document = std::make_shared<sonora::model::Snapshot>(start);
         engine = std::make_unique<sonora::InProcessEngine>(session, &audio, opts);
         ok = engine->connect(error);

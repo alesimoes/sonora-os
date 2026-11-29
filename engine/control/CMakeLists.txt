@@ -19,6 +19,7 @@ add_library(sonora_control STATIC
   src/control_socket_server.cpp
   src/plan_builder.cpp
   src/plan_builder_regions.cpp
+  src/plan_demand.cpp
   src/bus_order.cpp
   src/key_edges.cpp
   src/playback_controller.cpp
@@ -527,6 +528,15 @@ add_executable(measure_mix_move tests/measure_mix_move.cpp)
 target_link_libraries(measure_mix_move PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME mix_move_bench COMMAND measure_mix_move)
 set_tests_properties(mix_move_bench PROPERTIES RUN_SERIAL TRUE LABELS perf)
+# The plan's peak chunk demand in one sweep, against its definition.
+add_executable(test_plan_demand tests/test_plan_demand.cpp)
+target_link_libraries(test_plan_demand PRIVATE sonora_control)
+add_test(NAME plan_demand COMMAND test_plan_demand)
+# From a control to the sound, in milliseconds and blocks: by hand (the
+# times are the machine's), built with the tests so it cannot rot.
+add_executable(measure_control_latency tests/measure_control_latency.cpp)
+target_link_libraries(measure_control_latency PRIVATE
+  sonora_control sonora_backend_fake Threads::Threads)
 
 add_executable(test_playback_control tests/test_playback_control.cpp)
 target_link_libraries(test_playback_control PRIVATE sonora_control)
@@ -598,6 +608,7 @@ if(TARGET sonora-plugin-host)
            COMMAND $<TARGET_FILE:test_plugin_files_server> --host $<TARGET_FILE:sonora-plugin-host>
                    --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
   list(APPEND _ph_tests plugin_files_server)
+  add_dependencies(measure_control_latency sonora-plugin-host sonora_test_lv2)
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>
