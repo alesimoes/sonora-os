@@ -106,6 +106,8 @@ const std::map<std::string, std::string>& expected() {
         {"vocal_balance", "EQ"}, {"cab", "Distortion/Saturation"},
         {"tubeneural", "Distortion/Saturation"}, {"tonematch", "Distortion/Saturation"},
         {"amp", "Distortion/Saturation"},
+        // Master and per-track finishers: the group their LV2 class gives.
+        {"finisher", "Dynamics"}, {"finisher_track", "EQ"},
         // No LV2/VST3 bundle yet: the group they must declare when one lands.
         {"tonematch_drum", "Dynamics"}};
     return m;

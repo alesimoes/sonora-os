@@ -34,7 +34,7 @@ Item {
         id: pill
         objectName: "finisherTipsPill"
         visible: panel.live && !panel.tips.expanded
-        implicitWidth: pillText.implicitWidth + 2 * Theme.space
+        implicitWidth: pillText.implicitWidth + 2 * Theme.space2
         implicitHeight: 24
         width: implicitWidth
         height: implicitHeight
@@ -62,7 +62,7 @@ Item {
         objectName: "finisherTipsList"
         visible: panel.live && panel.tips.expanded
         width: 420
-        implicitHeight: column.implicitHeight + 2 * Theme.space
+        implicitHeight: column.implicitHeight + 2 * Theme.space2
         height: implicitHeight
         radius: Theme.radius
         color: Theme.raised
@@ -70,10 +70,10 @@ Item {
 
         Column {
             id: column
-            x: Theme.space
-            y: Theme.space
-            width: parent.width - 2 * Theme.space
-            spacing: Theme.space
+            x: Theme.space2
+            y: Theme.space2
+            width: parent.width - 2 * Theme.space2
+            spacing: Theme.space2
 
             Item {
                 width: parent.width
@@ -113,19 +113,19 @@ Item {
                     required property int index
                     objectName: "finisherTip_" + index
                     width: column.width
-                    height: body.implicitHeight + Theme.space
+                    height: body.implicitHeight + Theme.space2
                     radius: Theme.radius
                     color: Theme.sunken
                     border.color: Theme.borderSubtle
 
                     Column {
                         id: body
-                        x: Theme.space
-                        y: Theme.space / 2
-                        width: parent.width - 2 * Theme.space - showButton.width - Theme.space
+                        x: Theme.space2
+                        y: Theme.space2 / 2
+                        width: parent.width - 2 * Theme.space2 - showButton.width - Theme.space2
                         spacing: 2
                         Row {
-                            spacing: Theme.space
+                            spacing: Theme.space2
                             Text {
                                 objectName: "finisherTipTarget_" + row.index
                                 text: row.modelData.target
@@ -154,7 +154,7 @@ Item {
                         id: showButton
                         objectName: "finisherTipShow_" + row.index
                         anchors.right: parent.right
-                        anchors.rightMargin: Theme.space
+                        anchors.rightMargin: Theme.space2
                         anchors.verticalCenter: parent.verticalCenter
                         width: 72
                         height: 22
