@@ -63,6 +63,9 @@ Owner owner_of(const model::Snapshot& doc, model::Id insert) {
         for (const model::Insert& i : track->inserts)
             if (i.id == insert) return {track->name, i.plugin.name};
     }
+    for (const model::Bus& bus : doc.edit->buses)
+        for (const model::Insert& i : bus.inserts)
+            if (i.id == insert) return {bus.name, i.plugin.name};
     return {};
 }
 

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "control_adapter.h"
+#include "insert_controller.h"
 #include "insert_model.h"
 #include "session_model.h"
 #include "shell_model.h"
@@ -32,6 +33,25 @@ TrimFiles::Link file_link(ControlAdapter& engine, SessionModel& session) {
     return link;
 }
 
+// The insert a panel at (track, slot) shows, through the controller's own
+// mapping of strips to the document (a track's inserts, then a bus's).
+bool panel_insert(const InsertController& ctl, int track, int slot, uint64_t& insert, std::string& plugin) {
+    const model::Snapshot& doc = ctl.snapshot();
+    if (!doc.edit) return false;
+    const auto is_it = [&](const model::Insert& i) {
+        int t = -1, s = -1;
+        if (!ctl.locate(i.id, t, s) || t != track || s != slot) return false;
+        insert = i.id;
+        plugin = i.plugin.id;
+        return true;
+    };
+    for (const auto& t : doc.edit->tracks)
+        if (t && std::any_of(t->inserts.begin(), t->inserts.end(), is_it)) return true;
+    for (const model::Bus& b : doc.edit->buses)
+        if (std::any_of(b.inserts.begin(), b.inserts.end(), is_it)) return true;
+    return false;
+}
+
 }  // namespace
 
 std::unique_ptr<ToneSlots> wire_tone_slots(
@@ -39,12 +59,8 @@ std::unique_ptr<ToneSlots> wire_tone_slots(
     std::function<void(uint64_t seq, bool ok, const std::string& message)> unclaimed_set) {
     auto slots = std::make_unique<ToneSlots>();
     slots->picker = std::make_unique<ToneSlotPickerController>([&inserts](uint64_t& insert, std::string& plugin) {
-        if (!inserts.panelOpen()) return false;
-        const model::Insert* i = inserts.controller().insert_at(inserts.panelTrack(), inserts.panelSlot());
-        if (i == nullptr) return false;
-        insert = i->id;
-        plugin = i->plugin.id;
-        return true;
+        return inserts.panelOpen() &&
+               panel_insert(inserts.controller(), inserts.panelTrack(), inserts.panelSlot(), insert, plugin);
     });
     slots->picker->setLink(file_link(engine, session));
     slots->missing = std::make_unique<MissingModelsController>(MissingModelsController::Source{
