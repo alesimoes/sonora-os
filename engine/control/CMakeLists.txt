@@ -558,7 +558,8 @@ target_link_libraries(test_plan_demand PRIVATE sonora_control)
 add_test(NAME plan_demand COMMAND test_plan_demand)
 # From a control to the sound, in milliseconds and blocks: by hand (the
 # times are the machine's), built with the tests so it cannot rot.
-add_executable(measure_control_latency tests/measure_control_latency.cpp)
+add_executable(measure_control_latency tests/measure_control_latency.cpp
+  tests/measure_control_hosted.cpp)
 target_link_libraries(measure_control_latency PRIVATE
   sonora_control sonora_backend_fake Threads::Threads)
 
