@@ -36,6 +36,22 @@ Column {
     readonly property bool anyData: anyValid || plainCurveData || hasCurve
     readonly property string emptyReason: tstate === "stopped" ? "the plug-in stopped publishing" : "waiting for the plug-in"
 
+    // What a meter bar is called, and the width of the longest such name
+    // (within reason): every bar gets it, so none is cut and all line up.
+    function meterLabel(m) {
+        return m.kind === "gain_reduction" ? "GR" : m.kind === "input" ? "IN" : m.kind === "output" ? "OUT" : m.name
+    }
+    FontMetrics {
+        id: labelMetrics
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
+    }
+    readonly property real meterLabelWidth: {
+        let widest = 24
+        for (let i = 0; i < meters.length; ++i)
+            widest = Math.max(widest, Math.ceil(labelMetrics.advanceWidth(meterLabel(meters[i]))) + 2)
+        return Math.min(112, widest)
+    }
+
     // Ids the panel's fixed level column already draws (PluginLevelMeters).
     property var groupedIds: []
     // Only what the plug-in declares is drawn here: with nothing to draw (its
@@ -170,8 +186,8 @@ Column {
             required property var modelData
             objectName: "meter_" + modelData.id
             width: telemetry.width
-            label: modelData.kind === "gain_reduction" ? "GR" : modelData.kind === "input" ? "IN"
-                   : modelData.kind === "output" ? "OUT" : modelData.name
+            label: telemetry.meterLabel(modelData)
+            labelWidth: telemetry.meterLabelWidth
             kind: modelData.kind
             readonly property var now: telemetry.inserts.panelMeterValues[modelData.id] !== undefined
                                        ? telemetry.inserts.panelMeterValues[modelData.id] : ({ valid: false })

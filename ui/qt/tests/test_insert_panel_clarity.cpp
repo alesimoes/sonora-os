@@ -39,6 +39,10 @@ api::PluginInfo band_like() {
                                knob("out", "Output", -12.0f, 12.0f, 0.0f, "dB", "Output")},
                               false);
     p.id = "urn:other:band";
+    api::PluginMeterInfo sat = meter("sat", "Saturation", api::PluginMeterKind::Other, 0.0f, 1.0f);
+    sat.unit = "";
+    sat.slot = static_cast<uint32_t>(p.meters.size());
+    p.meters.push_back(sat);
     return p;
 }
 
@@ -91,6 +95,20 @@ int panel() {
     QTest::mouseMove(&r.view, centre(heading));
     QCoreApplication::processEvents();
     CHECK(!edge->isVisible() && !tip->isVisible());
+
+    // A meter with a long name of its own is not cut, and the bars line up.
+    api::PluginTelemetry t;
+    t.insert = r.inserts.controller().slot(0, 0).insert;
+    t.sequence = 1;
+    t.meter_mask = 0b111;
+    t.meters = {-12.0f, -14.0f, 0.4f};
+    r.inserts.onTelemetry(t);
+    r.polish();
+    QQuickItem* long_bar = named(r.root, k("meter_sat"));
+    CHECK(long_bar != nullptr && long_bar->isVisible());
+    QQuickItem* long_name = named(long_bar, k("meterBarName"));
+    CHECK(long_name != nullptr && !long_name->property("truncated").toBool());
+    CHECK(long_name->width() >= long_name->property("contentWidth").toDouble() - 0.6);
 
     // Every header button says what it does.
     for (const char* name : {"insertPanelBypass", "insertPanelCompareA", "insertPanelCompareB", "insertPanelActive",

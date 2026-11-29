@@ -17,6 +17,9 @@ Item {
     property bool valid: false
     property real fraction: 0         // 0..1 along the meter's range
     property string valueText: ""
+    // The room for the name: the panel gives every bar the widest name's, so
+    // a long one ("Saturation") is not cut and the wells still line up.
+    property real labelWidth: 28
     implicitHeight: 18
 
     readonly property bool fromRight: kind === "gain_reduction"
@@ -29,14 +32,16 @@ Item {
     Text {
         id: name
         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-        width: 28
+        objectName: "meterBarName"
+        width: bar.labelWidth
+        elide: Text.ElideRight
         text: bar.label
         color: Theme.textSecondary
         font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
     }
     Rectangle {
         id: well
-        anchors { left: name.right; right: readout.left; rightMargin: Theme.space1
+        anchors { left: name.right; leftMargin: Theme.space1; right: readout.left; rightMargin: Theme.space1
                   verticalCenter: parent.verticalCenter }
         height: 10
         radius: 2
