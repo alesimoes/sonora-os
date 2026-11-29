@@ -251,54 +251,11 @@ Rectangle {
         // and the VCA tag (the names of the VCAs that hold the track), side
         // by side. Every strip, the Master's included, has the row once the
         // session has a VCA or a folder, so every fader starts at one height.
-        Item {
-            id: tagRow
+        StripTagRow {
+            strip: strip
             visible: strip.tagsShown
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width - 2 * Theme.space2
-            height: 12
-            Rectangle {
-                visible: strip.folderIndex >= 0
-                objectName: strip.isBus ? "" : "folderTag" + strip.track
-                x: 0
-                width: strip.vcaNames !== "" ? tagRow.width / 2 - 1 : tagRow.width
-                height: 12
-                radius: Theme.radiusSmall
-                color: Theme.sunken
-                border.color: Theme.borderStrong
-                Text {
-                    anchors { fill: parent; leftMargin: 2; rightMargin: 2 }
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                    text: strip.folderIndex < 0 ? "" : "\u25BE " + strip.mixer.folders[strip.folderIndex].name
-                    color: Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: strip.folderIndex >= 0
-                    onClicked: strip.mixer.toggleFolderOpen(strip.folderIndex)
-                }
-            }
-            Rectangle {
-                visible: strip.vcaNames !== ""
-                objectName: strip.isBus ? "" : "vcaTag" + strip.track
-                x: strip.folderIndex >= 0 ? tagRow.width / 2 + 1 : 0
-                width: strip.folderIndex >= 0 ? tagRow.width / 2 - 1 : tagRow.width
-                height: 12
-                radius: Theme.radiusSmall
-                color: Theme.caution
-                Text {
-                    anchors { fill: parent; leftMargin: 2; rightMargin: 2 }
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                    text: strip.vcaNames
-                    color: Theme.textOnAccent
-                    font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
-                }
-            }
         }
 
         // Where a console reads "input": the track's real input, a click
@@ -541,83 +498,16 @@ Rectangle {
     }
 
     // --- readout and name ---
-    Rectangle {
+    StripGainReadout {
         id: readout
         anchors { horizontalCenter: parent.horizontalCenter; bottom: nameplate.top; bottomMargin: Theme.space2 }
         width: parent.width - 2 * Theme.space1
-        height: 18
-        radius: Theme.radiusSmall
-        color: Theme.sunken
-        ValueField {
-            id: gainField
-            objectName: strip.isBus ? "busGainValue" : "gainValue" + strip.track
-            anchors.fill: parent
-            shell: strip.shell
-            // The trim is said as an offset ("trim +2.5"), never as a level.
-            text: !strip.trimMode ? strip.session.gainText(strip.shownGain)
-                  : strip.trimLane ? "trim lane"
-                  : "trim " + strip.session.gainText(strip.shownTrim)
-            textColour: strip.trimMode ? Theme.automationTrim
-                        : strip.shownGain > 0.05 ? Theme.caution : Theme.text
-            // A typed value is a volume; the trim is ridden, not typed.
-            editable: strip.mixer !== null && !strip.trimMode
-            onSubmitted: (t) => { if (strip.mixer.setGainText(strip.track, t)) gainField.finish() }
-        }
-        // The unit, beside the number and not in it: the field's text stays
-        // what is typed. Not on a narrow strip, nor over a trim's own words.
-        Text {
-            objectName: strip.isBus ? "busGainUnit" : "gainUnit" + strip.track
-            visible: !gainField.editing && !strip.trimMode && strip.width >= 80
-            anchors { right: parent.right; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter }
-            text: "dB"
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textOverline }
-        }
+        strip: strip
     }
-    Rectangle {
+    StripNamePlate {
         id: nameplate
-        objectName: strip.isBus ? "" : "stripNamePlate" + strip.track
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space1 }
-        height: 22
-        radius: Theme.radiusSmall
-        // As the Edit window's name plate: the accent, so a selected strip
-        // is seen across a row of thirty.
-        color: strip.selected ? Theme.accent : Theme.raised
-        // The group's colour along the top edge; the name keeps its colour (ADR-0297).
-        Rectangle {
-            objectName: strip.isBus ? "" : "stripGroupBar" + strip.track
-            visible: stripTags.barColour >= 0
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: 4
-            color: stripTags.barColour >= 0 ? Theme.paletteColour(stripTags.barColour) : "transparent"
-        }
-        Text {
-            anchors.fill: parent
-            anchors.margins: 2
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            text: strip.name
-            color: strip.selected ? Theme.textOnAccent : Theme.text
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
-        }
-        MouseArea {
-            objectName: strip.isBus ? "" : "stripName" + strip.track
-            anchors.fill: parent
-            enabled: !strip.isBus
-            property real pressX: 0
-            property bool dragged: false
-            onPressed: (mouse) => { pressX = mouse.x; dragged = false }
-            onPositionChanged: (mouse) => {
-                if (!dragged && Math.abs(mouse.x - pressX) < 6) return
-                dragged = true
-                strip.nameDragged(mapToItem(strip.parent, mouse.x, 0).x)
-            }
-            onReleased: if (dragged) strip.nameDropped()
-            // Pro Tools' name click: Shift extends, Ctrl toggles.
-            onClicked: (mouse) => { if (!dragged) strip.session.clickTrack(strip.track, mouse.modifiers) }
-            // As on the Edit window's track name: a double-click renames.
-            onDoubleClicked: strip.shell.invoke("track.rename", strip.track)
-        }
+        strip: strip
+        barColour: stripTags.barColour
     }
 }
