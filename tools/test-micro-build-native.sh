@@ -103,8 +103,8 @@ r=0; { grep -q "^run .*-e SONORA_RTSAN_TARGETS .*sonora-rtsan:trixie bash /src/t
 check $r "rtsan in docker mode runs in the sonora-rtsan image, same tests"
 r=0; { grep -q "^run .*-e LANG=C.UTF-8 .*sonora-rtsan:trixie" "$tmp/docker.log"; } || r=1
 check $r "the rtsan container has a UTF-8 locale"
-# shellcheck disable=SC2016  # the literal text of the script is what is looked for
-r=0; { grep -q 'SONORA_BUILD_MODE="\$MODE" .*build-rtsan.sh' "$ROOT/tools/micro-build.sh"; } || r=1
+# The script's own text: the stage is handed the mode, not left to look at the host.
+r=0; { grep -q "SONORA_BUILD_MODE=\"\\\$MODE\" .*build-rtsan.sh" "$ROOT/tools/micro-build.sh"; } || r=1
 check $r "the micro build hands its mode to the rtsan stage"
 ((fail)) && { cat "$tmp/log" >&2; exit 1; }
 echo "test-micro-build-native: all passed"
