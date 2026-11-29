@@ -51,9 +51,10 @@ O que fazer: feche outros programas pesados, depois pare e inicie a reprodução
 
 ## CPU e latência
 
-- CPU: medido na máquina de desenvolvimento com blocos de 128 amostras a
-  48 kHz: cerca de 72 microssegundos por bloco só para a rede (ADR-0322). Uma
-  instância por pista é tranquilo; muitas instâncias somam.
+- CPU: medido na máquina de desenvolvimento (i7-11800H) com blocos de 128
+  amostras a 48 kHz, estéreo: cerca de 61 microssegundos por bloco para o
+  plug-in inteiro, contra um limite de 250. Uma instância por pista é
+  tranquilo; muitas instâncias somam.
 - Latência: 0 amostras a 48 kHz. Em qualquer outra taxa de sessão o plug-in
   converte para 48 kHz e volta, o que soma um atraso fixo (90 amostras a
   44,1 kHz, 178 amostras a 96 kHz). O Sonora compensa esse atraso.

@@ -49,9 +49,10 @@ the session). The plug-in tries again each time the engine restarts it.
 
 ## CPU and latency
 
-- CPU: measured on the development machine at 128-sample blocks, 48 kHz:
-  about 72 microseconds per block for the network alone (ADR-0322). One
-  instance per track is fine; many instances add up.
+- CPU: measured on the development machine (i7-11800H) at 128-sample blocks,
+  48 kHz, stereo: about 61 microseconds per block for the whole plug-in,
+  against a limit of 250. One instance per track is fine; many instances add
+  up.
 - Latency: 0 samples at 48 kHz. At any other session rate the plug-in
   resamples to 48 kHz and back, which adds a fixed delay (90 samples at
   44.1 kHz, 178 samples at 96 kHz). Sonora compensates for it.
