@@ -55,6 +55,8 @@ int heights() {
     QQuickItem* h0 = header(r, 0);
     QQuickItem* h1 = header(r, 1);
     CHECK(h0 != nullptr && h1 != nullptr && near(h0->height(), base) && near(h1->y() - h0->y(), base));
+    // The edge is there to be dragged (without it, nothing below can be asked).
+    CHECK(named(r.root, k("trackHeightEdge0")) != nullptr && named(r.root, k("trackHeightEdge1")) != nullptr);
 
     // The lower edge: any height, and the row below follows.
     drag_edge(r, 0, 40);
