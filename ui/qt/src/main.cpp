@@ -1152,6 +1152,30 @@ int main(int argc, char** argv) {
     // separate process, polled from the interface thread.
     const auto tone_match = sonora::ui::attach_tone_match(
         view.rootObject(), inserts.controller(), [&session] { return session.engineFolder().toStdString(); });
+    // Apply's model reaches the plugin as its "model" file slot (ADR-0345).
+    // plugin.file.set has one reply hook: the trim panel's is asked first.
+    {
+        sonora::ui_tone_match::ModelSlotApply::Link link;
+        link.available = [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityPluginFiles) != caps.end();
+        };
+        link.send = [&engine](uint64_t insert, const std::string& slot, const std::string& path) {
+            api::PluginFileSet m;
+            m.insert = insert;
+            m.slot = slot;
+            m.path = path;
+            CommandContext ctx;
+            ctx.argument = api::encode_plugin_file_set(m);
+            return engine.send(api::kCommandPluginFileSet, ctx);
+        };
+        auto* neural = tone_match->neural();
+        neural->setFileLink(std::move(link));
+        model.setReplyHook(api::kCommandPluginFileSet, [&inserts, neural](const CommandOutcome& r) {
+            const bool ok = r.result == DispatchResult::Ok;
+            if (!inserts.onTrimReply(r.seq, ok, r.message)) neural->onFileReply(r.seq, ok, r.message);
+        });
+    }
 #endif
 #ifdef SONORA_UI_MIX_BALANCE
     // Mix Balance (ADR-0315): the Mix window opens it; the analyzer runs as a
