@@ -1,0 +1,273 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <string>
+
+#include "param_tables.h"
+#include "sonora/dsp/smoothing.h"
+#include "sonora/finisher/ceiling.h"
+#include "sonora/finisher/core.h"
+#include "sonora/finisher/processor.h"
+#include "sonora/finisher/profile.h"
+#include "sonora/native/finisher.h"
+#include "sonora/native/finisher_telemetry.h"
+#include "sonora/native/processor_base.h"
+#include "sonora/tonaltrim/level_match.h"
+#include "sonora/tonaltrim/target_slot.h"
+
+namespace sonora::native {
+
+namespace {
+
+using namespace finisher_params;
+namespace ui = finisher_ui;
+using finisher::ProfileRt;
+using finisher::Variant;
+
+// A change of profile or of target file is a morph between two finished
+// profiles: the deciders then see a drift, never a step.
+constexpr double kProfileGlideMs = 250.0;
+// The ceiling's look-ahead. 1.5 ms is enough for the gain to arrive without
+// a corner at audio rates and adds 72 samples at 48 kHz.
+constexpr double kGuardLookaheadSeconds = 0.0015;
+constexpr double kGuardReleaseSeconds = 0.10;
+// Guard off keeps the delay line (the latency never changes while playing):
+// a ceiling no sample reaches.
+constexpr double kGuardOffCeiling = 1.0e6;
+// The compressor (6 dB at most) and the trim together stay inside this.
+constexpr double kMatchMaxGain = 2.5119;  // 8 dB
+
+const FileSlotInfo kTargetSlotInfo = {"target", "Target shape", "json"};
+
+ProfileRt lerp(const ProfileRt& a, const ProfileRt& b, double m) noexcept {
+    const auto mix = [m](double x, double y) { return x + m * (y - x); };
+    ProfileRt o;
+    for (std::uint32_t i = 0; i < finisher::kBands; ++i) {
+        o.target_db[i] = mix(a.target_db[i], b.target_db[i]);
+        o.side_db[i] = mix(a.side_db[i], b.side_db[i]);
+    }
+    o.low_hz = mix(a.low_hz, b.low_hz);
+    o.high_hz = mix(a.high_hz, b.high_hz);
+    o.tonal_weight = mix(a.tonal_weight, b.tonal_weight);
+    o.air_max_db = mix(a.air_max_db, b.air_max_db);
+    o.dynamics.threshold_db = mix(a.dynamics.threshold_db, b.dynamics.threshold_db);
+    o.dynamics.ratio = mix(a.dynamics.ratio, b.dynamics.ratio);
+    o.dynamics.attack_ms = mix(a.dynamics.attack_ms, b.dynamics.attack_ms);
+    o.dynamics.release_ms = mix(a.dynamics.release_ms, b.dynamics.release_ms);
+    o.dynamics.max_gr_db = mix(a.dynamics.max_gr_db, b.dynamics.max_gr_db);
+    return o;
+}
+
+class Finisher final : public ProcessorBase, public FileSlots {
+public:
+    explicit Finisher(Variant variant)
+        : ProcessorBase(finisher_tables::descriptor(variant)), variant_(variant) {
+        publish_levels(ui::kMeterIn, ui::kMeterOut);
+        // Control thread, once: the data file is parsed here, so render()
+        // only ever copies finished values.
+        const auto& set = finisher::factory_profiles(variant);
+        profile_count_ = static_cast<std::uint32_t>(std::min(set.size(), profiles_.size()));
+        for (std::uint32_t i = 0; i < profile_count_; ++i) profiles_[i] = set[i].rt;
+    }
+
+    const UiHints* ui_hints() const noexcept override { return &finisher_tables::ui_hints(variant_); }
+    FileSlots* files() noexcept override { return this; }
+    const FileSlots* files() const noexcept override { return this; }
+    std::uint32_t slot_count() const noexcept override { return 1; }
+    const FileSlotInfo& slot(std::uint32_t) const noexcept override { return kTargetSlotInfo; }
+    bool load(std::uint32_t index, const std::string& path, std::string& error) override {
+        if (index != 0) {
+            error = "no such file slot";
+            return false;
+        }
+        return target_slot_.load(path, error);
+    }
+    std::string path(std::uint32_t) const override { return target_slot_.path(); }
+
+protected:
+    bool on_prepare() override {
+        const auto quality = master() && value(kQuality) > 0.5f ? finisher::Quality::High : finisher::Quality::Live;
+        if (!core_.prepare(sample_rate(), channels(), quality, variant_)) return false;
+        std::uint32_t latency = core_.latency();
+        if (master()) {
+            const auto ahead = static_cast<std::uint32_t>(std::lround(kGuardLookaheadSeconds * sample_rate()));
+            if (!guard_.prepare(sample_rate(), channels(), ahead, kGuardReleaseSeconds)) return false;
+            latency += guard_.latency();
+        }
+        match_.prepare(sample_rate(), kMatchMaxGain);
+        match_mix_ = smoother(kMatch).current();
+        morph_.set_ramp_samples(static_cast<std::uint32_t>(kProfileGlideMs * 0.001 * sample_rate()));
+        goal_ = wanted_profile(goal_);
+        from_ = cur_ = goal_;
+        morph_.reset(1.0);
+        core_.set_params(current_params());
+        set_latency(latency);
+        return true;
+    }
+
+    void on_reset() noexcept override {
+        core_.reset();
+        match_.reset();
+        if (master()) guard_.reset();
+        guard_gr_db_ = 0.0;
+    }
+
+    // Once per process() call, after render(): fixed arrays, no allocation.
+    void on_publish(Telemetry& t) noexcept override {
+        ui::make_frame(core_, smoother(kRange).current(), frame_);
+        t.curve(ui::kCurveApplied, frame_.applied.data(), ui::kPoints);
+        t.curve(ui::kCurveExcess, frame_.excess.data(), ui::kPoints);
+        t.curve(ui::kCurveSide, frame_.side.data(), ui::kPoints);
+        t.curve(ui::kCurveTarget, frame_.target.data(), ui::kPoints);
+        t.meter(ui::kMeterGr, ui::finite_or_zero(core_.dynamics().take_peak_reduction_db() + guard_gr_db_));
+        t.meter(ui::kMeterBalance, frame_.balance_db);
+        t.meter(ui::kMeterWidth, frame_.width_db);
+        t.meter(ui::kMeterOpen, frame_.open_db);
+        t.meter(ui::kMeterSat, frame_.sat_percent);
+        t.meter(ui::kMeterTrimRms, frame_.trim_rms_db);
+        guard_gr_db_ = 0.0;
+    }
+
+    void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
+                std::uint32_t frames) noexcept override {
+        // The smoothers advance by the chunk, so the core sees the value at
+        // the chunk's end and takes it at its next hop boundary.
+        for (std::uint32_t i : {kDepth, kRange, kSpeed, kLow, kHigh, kOpen, kDynamics}) smoother(i).advance(frames);
+        if (master())
+            for (std::uint32_t i : {kWidth, kAmbience, kBalance, kCeiling}) smoother(i).advance(frames);
+        advance_profile(frames);
+        core_.set_params(current_params());
+        core_.process(in, out, frames);
+        apply_match(in, out, frames);
+        if (master()) apply_guard(out, frames);
+    }
+
+private:
+    bool master() const noexcept { return variant_ == Variant::Master; }
+
+    // The profile the controls ask for now. A target file being published
+    // at this instant is read next block: `keep` stands in.
+    ProfileRt wanted_profile(const ProfileRt& keep) const noexcept {
+        if (profile_count_ == 0) return ProfileRt{};
+        const auto index = std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), profile_count_ - 1);
+        ProfileRt p = profiles_[index];
+        if (value(kTarget) > 0.5f) {
+            finisher::BandArray shape;
+            if (target_slot_.read(shape)) p.target_db = shape;
+            else p.target_db = keep.target_db;
+        }
+        return p;
+    }
+
+    static bool same(const ProfileRt& a, const ProfileRt& b) noexcept {
+        return a.target_db == b.target_db && a.side_db == b.side_db && a.low_hz == b.low_hz &&
+               a.high_hz == b.high_hz && a.tonal_weight == b.tonal_weight && a.air_max_db == b.air_max_db &&
+               a.dynamics.threshold_db == b.dynamics.threshold_db && a.dynamics.ratio == b.dynamics.ratio &&
+               a.dynamics.attack_ms == b.dynamics.attack_ms && a.dynamics.release_ms == b.dynamics.release_ms &&
+               a.dynamics.max_gr_db == b.dynamics.max_gr_db;
+    }
+
+    void advance_profile(std::uint32_t frames) noexcept {
+        const ProfileRt want = wanted_profile(goal_);
+        if (!same(want, goal_)) {
+            // From where the glide is now, so a second change mid-glide
+            // does not jump either.
+            from_ = cur_;
+            goal_ = want;
+            morph_.reset(0.0);
+            morph_.set_target(1.0);
+        }
+        const double m = morph_.advance(frames);
+        cur_ = m >= 1.0 ? goal_ : lerp(from_, goal_, m);
+    }
+
+    finisher::Params current_params() noexcept {
+        finisher::Params p;
+        p.depth = smoother(kDepth).current() * 0.01;
+        p.range_db = smoother(kRange).current();
+        p.speed = smoother(kSpeed).current();
+        p.low_hz = smoother(kLow).current();
+        p.high_hz = smoother(kHigh).current();
+        p.open = smoother(kOpen).current() * 0.01;
+        p.dynamics = smoother(kDynamics).current() * 0.01;
+        if (master()) {
+            p.width = smoother(kWidth).current() * 0.01;
+            p.ambience = smoother(kAmbience).current() * 0.01;
+            p.balance = smoother(kBalance).current() * 0.01;
+        } else {
+            p.width = p.ambience = p.balance = 0.0;
+        }
+        p.profile = cur_;
+        return p;
+    }
+
+    void apply_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
+        const std::uint32_t chs = channels();
+        const double m0 = match_mix_;
+        const double m1 = smoother(kMatch).advance(frames);
+        match_mix_ = m1;
+        if (m0 <= 0.0 && m1 <= 0.0) {
+            // Off: the means still run, so switching on finds a settled gain.
+            for (std::uint32_t i = 0; i < frames; ++i) match_.next(mean_square(in, i, chs), mean_square(out, i, chs));
+            return;
+        }
+        const double step = (m1 - m0) / static_cast<double>(frames);
+        double m = m0;
+        for (std::uint32_t i = 0; i < frames; ++i) {
+            const double g = match_.next(mean_square(in, i, chs), mean_square(out, i, chs));
+            m += step;
+            const float k = static_cast<float>(1.0 + m * (g - 1.0));
+            for (std::uint32_t c = 0; c < chs; ++c) out[c][i] *= k;
+        }
+    }
+
+    // Last in the chain: whatever the stages above lifted, no sample leaves
+    // over the ceiling.
+    void apply_guard(float* const* out, std::uint32_t frames) noexcept {
+        const bool on = value(kGuard) > 0.5f;
+        const double ceiling_db = smoother(kCeiling).current();
+        guard_.set_ceiling(on ? std::pow(10.0, ceiling_db / 20.0) : kGuardOffCeiling);
+        guard_.process(out, frames);
+        guard_gr_db_ = std::max(guard_gr_db_, guard_.take_reduction_db());
+    }
+
+    static double mean_square(const float* const* x, std::uint32_t i, std::uint32_t chs) noexcept {
+        double s = 0.0;
+        for (std::uint32_t c = 0; c < chs; ++c) s += static_cast<double>(x[c][i]) * x[c][i];
+        return s / static_cast<double>(chs);
+    }
+
+    const Variant variant_;
+    finisher::FinisherCore core_;
+    finisher::Ceiling guard_;
+    double guard_gr_db_ = 0.0;
+    ui::Frame frame_;
+    LevelMatch match_;
+    double match_mix_ = 0.0;
+
+    tonaltrim::TargetSlot target_slot_;
+    std::array<ProfileRt, finisher::kMaxProfiles> profiles_{};
+    std::uint32_t profile_count_ = 0;
+    ProfileRt from_, goal_, cur_;
+    dsp::LinearSmoother morph_;
+};
+
+}  // namespace
+
+}  // namespace sonora::native
+
+namespace sonora::finisher {
+
+std::unique_ptr<native::Processor> make_processor(Variant variant) {
+    return std::make_unique<native::Finisher>(variant);
+}
+
+}  // namespace sonora::finisher
+
+namespace sonora::native {
+
+std::unique_ptr<Processor> make_finisher() { return finisher::make_processor(finisher::Variant::Master); }
+
+}  // namespace sonora::native

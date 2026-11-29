@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The plugin TELEMETRY region, layout version 2 (ADR-0057, ADR-0272): what a plugin
+// The plugin TELEMETRY region, layout version 3 (ADR-0057, ADR-0272, ADR-0352): what a plugin
 // shows its editor that is not a parameter -- gain reduction, input and
 // output level, and a magnitude-response curve -- carried from the plugin's
 // process() to the engine's control thread, read-only on the engine's side.
@@ -54,10 +54,12 @@ namespace sonora::plugin {
 
 // Moves with any change to the structs below; the header carries it and a
 // reader refuses a region of another version.
-inline constexpr uint32_t kTelemetryVersion = 2;
+inline constexpr uint32_t kTelemetryVersion = 3;
 inline constexpr uint32_t kTelemetryMagic = 0x4D454C53;  // "SLEM"
 inline constexpr uint32_t kMaxTelemetryMeters = 8;
-inline constexpr uint32_t kMaxTelemetryCurves = 2;
+// Version 3 (ADR-0352): four curves, so a processor can show what it applies
+// to the Mid and to the Side, what it found and what it aims at.
+inline constexpr uint32_t kMaxTelemetryCurves = 4;
 inline constexpr uint32_t kMaxCurvePoints = 128;
 inline constexpr uint32_t kMaxTelemetryNodes = 16;
 // What a node stands for (ADR-0272). Append-only; api::PluginNodeKind has

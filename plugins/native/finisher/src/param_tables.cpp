@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "param_tables.h"
+
+#include "sonora/finisher/processor.h"
+#include "sonora/native/finisher.h"
+#include "sonora/native/finisher_telemetry.h"
+#include "sonora/native/processor_base.h"
+
+namespace sonora::native::finisher_tables {
+
+namespace {
+
+using namespace finisher_params;
+namespace ui = finisher_ui;
+
+const char* const kTargetChoices[] = {"Profile", "File"};
+const char* const kQualityChoices[] = {"Live", "High"};
+
+// The `profile` choices. The names are the data files' English names and
+// the ids below are their ids, in the files' order: the choice index is the
+// profile's place in the file (test_profiles checks both against the data).
+// A profile added to a file is appended here; ids are never reordered,
+// since a saved session stores the index.
+const char* const kMasterProfiles[] = {"Balanced", "Warm", "Bright", "Acoustic", "Electronic", "Rock"};
+const char* const kMasterProfileIds[] = {"balanced", "warm", "bright", "acoustic", "electronic", "rock"};
+const char* const kTrackProfiles[] = {"Vocal",  "Electric guitar", "Acoustic guitar", "Bass",
+                                      "Drums",  "Keys",            "Strings and pads"};
+const char* const kTrackProfileIds[] = {"vocal", "guitar_electric", "guitar_acoustic", "bass",
+                                        "drums", "keys",            "strings"};
+constexpr std::uint32_t kMasterProfileCount = sizeof(kMasterProfiles) / sizeof(kMasterProfiles[0]);
+constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTrackProfiles[0]);
+
+// 50 ms on the continuous controls: the core takes values at hop
+// boundaries and smooths every correction itself, so the ramp only keeps a
+// sweep from being a step at the deciders' input.
+#define FIN_PARAM(id, name, unit, taper, lo, hi, def, fmt) \
+    {id, name, unit, taper, lo, hi, def, 50.0f, true, false, false, fmt, nullptr, 0}
+#define FIN_TOGGLE(id, name, def) \
+    {id, name, Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, def, 50.0f, true, false, false, "%.0f", nullptr, 0}
+#define FIN_CHOICE(id, name, choices, count) \
+    {id, name, Unit::Choice, Taper::Stepped, 0.0f, static_cast<float>((count)-1), 0.0f, 0.0f, true, false, false, \
+     "%.0f", choices, count}
+
+#define FIN_COMMON(profiles, profile_count)                                                              \
+    kBypassParam,                                                                                        \
+    FIN_PARAM("depth", "Amount", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 60.0f, "%.0f %%"),         \
+    FIN_PARAM("range", "Range", Unit::Decibel, Taper::Linear, 0.5f, 6.0f, 4.0f, "%.1f dB"),             \
+    FIN_PARAM("speed", "Speed", Unit::Ratio, Taper::Log, 0.5f, 4.0f, 1.0f, "%.2fx"),                    \
+    FIN_PARAM("low", "Low limit", Unit::Hertz, Taper::Log, 30.0f, 16000.0f, 30.0f, "%.0f Hz"),          \
+    FIN_PARAM("high", "High limit", Unit::Hertz, Taper::Log, 30.0f, 16000.0f, 16000.0f, "%.0f Hz"),     \
+    FIN_PARAM("open", "Open", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),            \
+    FIN_PARAM("dynamics", "Dynamics", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 30.0f, "%.0f %%"),    \
+    FIN_TOGGLE("match", "Level match", 0.0f),                                                            \
+    FIN_CHOICE("target", "Target", kTargetChoices, 2),                                                   \
+    FIN_CHOICE("profile", "Profile", profiles, profile_count)
+
+const ParamInfo kMasterParams[kMasterCount] = {
+    FIN_COMMON(kMasterProfiles, kMasterProfileCount),
+    FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
+    FIN_PARAM("ambience", "Ambience", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, "%.0f %%"),
+    FIN_PARAM("balance", "Balance", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, "%.0f %%"),
+    FIN_TOGGLE("guard", "Ceiling on", 1.0f),
+    FIN_PARAM("ceiling", "Ceiling", Unit::Decibel, Taper::Linear, -6.0f, 0.0f, -0.3f, "%.1f dB"),
+    // Applies at the next prepare(): High changes the latency.
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f",
+     kQualityChoices, 2},
+};
+
+const ParamInfo kTrackParams[kCommonCount] = {
+    FIN_COMMON(kTrackProfiles, kTrackProfileCount),
+};
+
+const Descriptor kMasterDesc = {"org.sonora.finisher", "Sonora Finisher", "Dynamics", 1,
+                                kMasterParams,         kMasterCount,      1,          2, false};
+const Descriptor kTrackDesc = {"org.sonora.finisher_track", "Sonora Finisher Track", "EQ", 1,
+                               kTrackParams,                kCommonCount,            1,    2, false};
+
+const ParamHint kMasterHints[] = {
+    {"depth", "balance", Widget::Knob, nullptr},    {"range", "balance", Widget::Knob, nullptr},
+    {"speed", "balance", Widget::Knob, nullptr},    {"open", "balance", Widget::Knob, nullptr},
+    {"low", "limits", Widget::Knob, nullptr},       {"high", "limits", Widget::Knob, nullptr},
+    {"dynamics", "dynamics", Widget::Knob, nullptr}, {"guard", "dynamics", Widget::Switch, nullptr},
+    {"ceiling", "dynamics", Widget::Knob, nullptr}, {"width", "stereo", Widget::Knob, nullptr},
+    {"ambience", "stereo", Widget::Knob, nullptr},  {"balance", "stereo", Widget::Knob, nullptr},
+    {"profile", "target", Widget::Choice, nullptr}, {"target", "target", Widget::Choice, nullptr},
+    {"match", "ab", Widget::Switch, nullptr},       {"quality", "ab", Widget::Choice, nullptr},
+};
+
+const ParamHint kTrackHints[] = {
+    {"depth", "balance", Widget::Knob, nullptr},    {"range", "balance", Widget::Knob, nullptr},
+    {"speed", "balance", Widget::Knob, nullptr},    {"open", "balance", Widget::Knob, nullptr},
+    {"low", "limits", Widget::Knob, nullptr},       {"high", "limits", Widget::Knob, nullptr},
+    {"dynamics", "dynamics", Widget::Knob, nullptr}, {"profile", "target", Widget::Choice, nullptr},
+    {"target", "target", Widget::Choice, nullptr},  {"match", "ab", Widget::Switch, nullptr},
+};
+
+// In the order of finisher_ui::kMeter*: gain reduction, input and output
+// first (the contract's fixed slots); in/out are published by the base.
+const MeterDecl kMeters[ui::kMeterCount] = {
+    kGainReductionMeter,
+    kInputMeter,
+    kOutputMeter,
+    {"balance", "L/R balance", "dB", MeterKind::Other, -6.0f, 6.0f},
+    {"width", "Width (Side/Mid)", "dB", MeterKind::Other, -40.0f, 6.0f},
+    {"open", "Muffled / open", "dB", MeterKind::Other, -12.0f, 12.0f},
+    {"sat", "Saturation", "%", MeterKind::Other, 0.0f, 100.0f},
+    {"trim_rms", "Trim RMS", "dB", MeterKind::Other, 0.0f, 8.0f},
+};
+
+// x is the 24 band centres, 30 Hz to 16 kHz, ERB spaced (drawn on a log axis).
+const CurveDecl kCurves[ui::kCurveCount] = {
+    {"applied", "Applied correction", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -8.0f, 8.0f},
+    {"excess", "Measured minus target", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -12.0f, 12.0f},
+    {"side", "Applied to the Side", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -11.0f, 11.0f},
+    {"target", "Target (re pink)", "Hz", "dB", ui::kPoints, true, 30.0f, 16000.0f, -24.0f, 24.0f},
+};
+
+// The trim panel Tonal Trim introduced draws both Finishers as they are.
+const TrimLayoutDecl kTrimLayout = {"depth", "range", "low", "high", nullptr, "applied", "excess",
+                                    "sat",   "trim_rms", ui::kPoints, "target"};
+
+const UiHints kMasterUi = {kMasterHints, sizeof(kMasterHints) / sizeof(kMasterHints[0]), kMeters, ui::kMeterCount,
+                           kCurves,      ui::kCurveCount, nullptr, &kTrimLayout};
+const UiHints kTrackUi = {kTrackHints, sizeof(kTrackHints) / sizeof(kTrackHints[0]), kMeters, ui::kMeterCount,
+                          kCurves,     ui::kCurveCount, nullptr, &kTrimLayout};
+
+}  // namespace
+
+const Descriptor& descriptor(finisher::Variant variant) noexcept {
+    return variant == finisher::Variant::Track ? kTrackDesc : kMasterDesc;
+}
+
+const UiHints& ui_hints(finisher::Variant variant) noexcept {
+    return variant == finisher::Variant::Track ? kTrackUi : kMasterUi;
+}
+
+const char* const* profile_ids(finisher::Variant variant, std::uint32_t& count) noexcept {
+    const bool track = variant == finisher::Variant::Track;
+    count = track ? kTrackProfileCount : kMasterProfileCount;
+    return track ? kTrackProfileIds : kMasterProfileIds;
+}
+
+}  // namespace sonora::native::finisher_tables
+
+namespace sonora::finisher {
+
+const char* const* profile_choice_ids(Variant variant, std::uint32_t& count) noexcept {
+    return native::finisher_tables::profile_ids(variant, count);
+}
+
+}  // namespace sonora::finisher

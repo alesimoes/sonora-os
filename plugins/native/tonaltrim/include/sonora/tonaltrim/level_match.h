@@ -20,7 +20,11 @@ namespace sonora::native {
 
 class LevelMatch {
 public:
-    void prepare(double rate) noexcept {
+    // max_gain: the widest correction either way (linear). Tonal Trim moves
+    // at most 3 dB per band, so 4 dB keeps a fault from being amplified; a
+    // processor that also changes the dynamics passes its own bound.
+    void prepare(double rate, double max_gain = kDefaultMaxGain) noexcept {
+        max_gain_ = max_gain > 1.0 ? max_gain : kDefaultMaxGain;
         mean_coef_ = 1.0 - std::exp(-1.0 / (kMeanSeconds * rate));
         glide_coef_ = 1.0 - std::exp(-1.0 / (kGlideSeconds * rate));
         reset();
@@ -40,7 +44,7 @@ public:
             target_ = 1.0;
             if (p_wet_ > kFloor && p_dry_ > kFloor) {
                 const double r = std::sqrt(p_dry_ / p_wet_);
-                target_ = std::min(kMaxGain, std::max(1.0 / kMaxGain, r));
+                target_ = std::min(max_gain_, std::max(1.0 / max_gain_, r));
             }
         }
         gain_ += glide_coef_ * (target_ - gain_);
@@ -54,9 +58,8 @@ private:
     static constexpr std::uint32_t kGrid = 64;
     // -100 dB re full scale: under it a ratio of two near-zero powers is noise.
     static constexpr double kFloor = 1e-10;
-    // The trim is at most 3 dB per band, so it cannot move the broadband
-    // power by more than that; 4 dB keeps a fault from being amplified.
-    static constexpr double kMaxGain = 1.5849;  // 4 dB
+    static constexpr double kDefaultMaxGain = 1.5849;  // 4 dB
+    double max_gain_ = kDefaultMaxGain;
     double mean_coef_ = 0.0, glide_coef_ = 0.0;
     double p_dry_ = 0.0, p_wet_ = 0.0;
     double target_ = 1.0, gain_ = 1.0;

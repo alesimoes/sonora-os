@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "scope": "track",
+  "profiles": [
+    {
+      "id": "vocal",
+      "name": {"en": "Vocal", "pt": "Voz"},
+      "source": "Ours: a starting shape, not taken from published data; the band limits hold the instrument's equal-tempered fundamentals",
+      "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [-8, -2, 0, 0, 1, -1, -4, -9]},
+      "side": {"hz": [100, 1000, 8000], "db": [-24, -18, -15]},
+      "band_hz": [80, 16000],
+      "tonal": 0.8,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 4, "ratio": 2.5, "attack_ms": 15, "release_ms": 150, "max_gr_db": 5}
+    },
+    {
+      "id": "guitar_electric",
+      "name": {"en": "Electric guitar", "pt": "Guitarra"},
+      "source": "Ours: a starting shape, not taken from published data; the band limits hold the instrument's equal-tempered fundamentals",
+      "spectrum": {"hz": [80, 150, 400, 1000, 2500, 5000, 8000, 10000], "db": [-6, 0, 1, 0, 1, -3, -10, -16]},
+      "side": {"hz": [100, 1000, 8000], "db": [-24, -16, -14]},
+      "band_hz": [80, 10000],
+      "tonal": 0.8,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 6, "ratio": 1.6, "attack_ms": 25, "release_ms": 200, "max_gr_db": 3}
+    },
+    {
+      "id": "guitar_acoustic",
+      "name": {"en": "Acoustic guitar", "pt": "Violão"},
+      "source": "Ours: a starting shape, not taken from published data; the band limits hold the instrument's equal-tempered fundamentals",
+      "spectrum": {"hz": [80, 120, 250, 1000, 3000, 6000, 10000, 16000], "db": [-4, 0, 0, -1, 0, -1, -3, -8]},
+      "side": {"hz": [100, 1000, 8000], "db": [-24, -15, -12]},
+      "band_hz": [80, 16000],
+      "tonal": 0.85,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 5, "ratio": 2, "attack_ms": 20, "release_ms": 180, "max_gr_db": 4}
+    },
+    {
+      "id": "bass",
+      "name": {"en": "Bass", "pt": "Baixo"},
+      "source": "Ours: a starting shape, not taken from published data; the band limits hold the instrument's equal-tempered fundamentals",
+      "spectrum": {"hz": [30, 50, 100, 250, 500, 1000, 2500, 5000], "db": [-3, 0, 1, -2, -5, -8, -12, -20]},
+      "side": {"hz": [100, 1000, 5000], "db": [-40, -30, -24]},
+      "band_hz": [30, 5000],
+      "tonal": 0.85,
+      "air_max_db": 0,
+      "dynamics": {"threshold_db": 3, "ratio": 3, "attack_ms": 25, "release_ms": 200, "max_gr_db": 6}
+    },
+    {
+      "id": "drums",
+      "name": {"en": "Drums", "pt": "Bateria"},
+      "source": "Ours: a starting shape, not taken from published data; the band limits hold the instrument's equal-tempered fundamentals",
+      "spectrum": {"hz": [30, 60, 120, 400, 1000, 4000, 8000, 16000], "db": [-6, 1, 0, -3, -3, -1, -1, -5]},
+      "side": {"hz": [100, 1000, 8000], "db": [-30, -14, -9]},
+      "band_hz": [30, 16000],
+      "tonal": 0.9,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 8, "ratio": 1.5, "attack_ms": 30, "release_ms": 150, "max_gr_db": 4}
+    },
+    {
+      "id": "keys",
+      "name": {"en": "Keys", "pt": "Teclas"},
+      "source": "Ours: a starting shape, not taken from published data; the band limits hold the instrument's equal-tempered fundamentals",
+      "spectrum": {"hz": [40, 80, 250, 1000, 3000, 6000, 10000, 14000], "db": [-5, -1, 0, 0, -1, -3, -6, -10]},
+      "side": {"hz": [100, 1000, 8000], "db": [-24, -12, -10]},
+      "band_hz": [30, 14000],
+      "tonal": 0.85,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 6, "ratio": 1.6, "attack_ms": 25, "release_ms": 220, "max_gr_db": 3}
+    },
+    {
+      "id": "strings",
+      "name": {"en": "Strings and pads", "pt": "Cordas e pads"},
+      "source": "Ours: a starting shape, not taken from published data; the band limits hold the instrument's equal-tempered fundamentals",
+      "spectrum": {"hz": [60, 120, 300, 1000, 3000, 6000, 10000, 14000], "db": [-5, -1, 0.5, 0, -1, -3, -6, -11]},
+      "side": {"hz": [100, 1000, 8000], "db": [-22, -10, -8]},
+      "band_hz": [60, 14000],
+      "tonal": 0.9,
+      "air_max_db": 2,
+      "dynamics": {"threshold_db": 8, "ratio": 1.3, "attack_ms": 40, "release_ms": 350, "max_gr_db": 2}
+    }
+  ]
+}

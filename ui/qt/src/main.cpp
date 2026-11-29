@@ -63,6 +63,9 @@
 #ifdef SONORA_UI_MASTER_ASSISTANT
 #include "master_assistant_controller.h"
 #endif
+#ifdef SONORA_UI_FINISHER_TIPS
+#include "finisher_tips_controller.h"
+#endif
 #include "agent_panel_controller.h"
 #include "shell_model.h"
 #include "sonora/api/plugin_files.h"
@@ -1162,6 +1165,10 @@ int main(int argc, char** argv) {
     // Master Assistant (ADR-0318): the Master strip's insert menu opens it; the
     // Bounce window reads its loudness rule through the same object.
     const auto master_assistant = sonora::ui::attach_master_assistant(view.rootObject(), inserts.controller());
+#endif
+#ifdef SONORA_UI_FINISHER_TIPS
+    // The Finisher's tips (plugins/analyze finisher_tips): read from the inserts' telemetry, twice a second.
+    const auto finisher_tips = sonora::ui::attach_finisher_tips(view.rootObject(), inserts.controller());
 #endif
 #ifdef SONORA_UI_VOCAL_GLUE
     // Vocal Glue (ADR-0312/0313): the insert menu opens it; the analyzer runs as a

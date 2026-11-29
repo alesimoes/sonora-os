@@ -15,6 +15,7 @@ contract, or only a command, says so.
 | [Mix Assistant and the Claude option](mix-assistant.md) | native suggestions, and the opt-in Claude layer (ADR-0307, ADR-0155) |
 | [Tone Match](tone-match.md) | match a guitar chain to a reference, and what it cannot do (ADR-0309) |
 | [Tonal Trim](tonal-trim.md) | adaptive +/-3 dB master EQ, its controls, latency and limits (ADR-0333) |
+| [Finisher and Finisher Track](finisher.md) ([português](finisher.pt.md)) | the adaptive last stage of the master and its per-instrument variant: how to use it, stages, ceilings, profiles, what the tips mean, limits |
 | [Command-line analysis](command-line-analysis.md) | `sonora-analyze vocalglue harmony`, `master`, `mixbalance` |
 | [Model licences](model-licences.md) | the "NC model" label, personal use only (ADR-0321) |
 

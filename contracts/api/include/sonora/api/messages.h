@@ -420,7 +420,12 @@ namespace sonora::api {
 //   numbers; no report, audio or path. A peer of another version is refused
 //   at Hello, so a 111 engine is never sent it. No message layout, state
 //   layout, session or window format change.
-constexpr uint32_t kProtocolVersion = 116;
+// 117 (ADR-0352, four published curves): wire::kMaxPluginCurves goes from 2
+//   to 4, with the telemetry region's kMaxTelemetryCurves (layout version 3).
+//   A 116 decoder refuses a PluginInfo or a PluginTelemetry with a third
+//   curve, hence the bump; a peer of another version is refused at Hello.
+//   No message layout, state layout, session or window format change.
+constexpr uint32_t kProtocolVersion = 117;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -1061,7 +1066,7 @@ struct PluginTelemetry {
     uint32_t sequence = 0;   // the plugin's frame count; a repeat is not sent
     uint32_t meter_mask = 0; // bit n: meters[n] is a published value
     std::vector<float> meters;               // by PluginMeterInfo::slot, at most 8
-    std::vector<std::vector<float>> curves;  // by PluginCurveInfo::slot, at most 2
+    std::vector<std::vector<float>> curves;  // by PluginCurveInfo::slot, at most 4
     // Protocol 95 (ADR-0272), each empty when not sent. The spectrum of the
     // insert's input and output, kSpectrumBins values in dB full scale on
     // log-spaced centres (api/plugin_graphs.h); sent only

@@ -95,6 +95,20 @@ void round_trip() {
     b->set_curve(0, curve, kMaxCurvePoints + 50);
     b->end_write();
     CHECK(b->read(s) && s.sequence == 4 && s.curve_points[0] == kMaxCurvePoints);
+    // Layout version 3 (ADR-0352): four curves, each with its own length.
+    CHECK(kTelemetryVersion == 3 && kMaxTelemetryCurves == 4);
+    float side[24], target[24];
+    for (int i = 0; i < 24; ++i) {
+        side[i] = float(i) * 0.25f;
+        target[i] = -float(i);
+    }
+    b->begin_write();
+    b->set_curve(2, side, 24);
+    b->set_curve(3, target, 24);
+    b->end_write();
+    CHECK(b->read(s));
+    CHECK(s.curve_points[2] == 24 && s.curve_points[3] == 24 && s.curve_points[1] == kMaxCurvePoints);
+    CHECK(s.curves[2][23] == 5.75f && s.curves[3][23] == -23.0f && s.curves[1][127] == 63.5f);
     // Blocks are independent.
     CHECK(!telemetry_block(r.base, 1)->read(s));
 }
