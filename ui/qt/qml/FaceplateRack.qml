@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// A hardware-style faceplate laid out from a table (plugin_face_racks.cpp,
+// InsertModel.panelFaceSpec): a rack panel in the unit's colour and finish,
+// its name plate at the left with the IN switch and the pilot lamp, its
+// controls in up to three rows across the middle (big knobs with their
+// printed scales, small knobs, bat toggles, rotary selectors), and, for a
+// dynamics unit that publishes its gain reduction, a meter at the right.
+// The parts are the designed faceplates' (FaceKnob, FaceToggle, FaceSelector,
+// FaceVu): one hand, one look, whichever unit is in the rack.
+//
+// spec: {product, line, top, bottom, ink, finish, units, look, meter,
+//        controls: [{key, label, kind ("K" big knob, "k" small knob, "T"
+//        toggle, "S" selector), row, marks}], covered}
+import QtQuick
+import Sonora
+
+FacePanel {
+    id: rack
+    required property FaceBridge face
+    required property var spec
+    property bool bypassed: false
+    signal bypassClicked()
+    readonly property var covered: spec.covered !== undefined ? spec.covered : []
+    readonly property var controls: spec.controls !== undefined ? spec.controls : []
+    // A meter only for a unit that says it publishes its gain reduction: a
+    // dial that could never move would read as a unit that never works.
+    readonly property bool metered: spec.meter === true && face.declares("gain_reduction")
+
+    // Where the rows of controls run, and where each row sits.
+    readonly property real fieldLeft: 196
+    readonly property real fieldRight: metered ? width - earWidth - 16 - 170 - 14 : width - earWidth - 18
+    readonly property var rowsUsed: {
+        const seen = []
+        for (let i = 0; i < controls.length; ++i) if (seen.indexOf(controls[i].row) < 0) seen.push(controls[i].row)
+        seen.sort()
+        return seen
+    }
+    function rowY(row) {
+        const n = rowsUsed.length, at = rowsUsed.indexOf(row)
+        const marks = [[0.5], [0.34, 0.77], [0.25, 0.57, 0.84]][Math.max(0, Math.min(2, n - 1))]
+        return height * marks[Math.max(0, Math.min(marks.length - 1, at))]
+    }
+    function inRow(row) { return controls.filter(c => c.row === row) }
+    function slotX(row, index) {
+        const n = Math.max(1, inRow(row).length)
+        return fieldLeft + (index + 0.5) * (fieldRight - fieldLeft) / n
+    }
+    readonly property int bigSize: spec.units === 2 ? 42 : 48
+    readonly property int smallSize: spec.units === 2 ? 24 : 28
+
+    objectName: "faceplate_rack"
+    height: spec.units === 2 ? 166 : 249
+    paintTop: spec.top
+    paintBottom: spec.bottom
+    ink: spec.ink
+    finish: spec.finish !== undefined ? spec.finish : "paint"
+    screws: [[38, 12], [38, height - 12], [width - 38, 12], [width - 38, height - 12]]
+
+    // The name plate: ours, in the panel's own ink.
+    Column {
+        x: 40; y: rack.height * 0.16
+        width: 148
+        spacing: 3
+        Text {
+            objectName: "faceRackProduct"
+            text: rack.spec.product
+            color: rack.ink
+            font { family: Theme.fontFamily; pixelSize: 17; weight: Font.Black; letterSpacing: 1.6 }
+        }
+        Rectangle { width: 120; height: 1.5; color: rack.ink; opacity: 0.7 }
+        Text {
+            text: rack.spec.line
+            color: rack.ink
+            font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
+        }
+        Text {
+            text: "SONORA ENGINEERING"
+            color: rack.ink; opacity: 0.8
+            font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1.4 }
+        }
+    }
+    // IN: the insert's bypass; the lamp is lit while the unit is in circuit.
+    FaceToggle {
+        objectName: "facePower"
+        face: rack.face
+        x: 62 - width / 2; y: rack.height - height - 10
+        up: !rack.bypassed
+        upLabel: "IN"; ink: rack.ink; labelPx: 8
+        hint: rack.bypassed ? "Out of circuit (bypassed). Click to put it in" : "In circuit. Click to bypass"
+        onFlipped: rack.bypassClicked()
+    }
+    Rectangle {
+        objectName: "faceLamp"
+        x: 110; y: rack.height - 46; width: 14; height: 14; radius: 7
+        color: "#c8cbce"; border.color: "#6b6e72"
+        Rectangle {
+            anchors.centerIn: parent
+            width: 9; height: 9; radius: 4.5
+            color: rack.bypassed ? "#5a1512" : "#e8402f"
+            border.color: rack.bypassed ? "#3a0d0b" : "#ff8a7a"
+        }
+    }
+
+    Repeater {
+        model: rack.controls
+        Item {
+            id: slot
+            required property var modelData
+            required property int index
+            readonly property int place: rack.inRow(modelData.row).findIndex(c => c.key === modelData.key)
+            readonly property bool big: modelData.kind === "K"
+            x: rack.slotX(modelData.row, place)
+            y: rack.rowY(modelData.row)
+            Loader {
+                sourceComponent: slot.modelData.kind === "T" ? toggle : slot.modelData.kind === "S" ? selector : knob
+            }
+            Component {
+                id: knob
+                Item {
+                    FaceKnob {
+                        face: rack.face; param: slot.modelData.key
+                        x: -size / 2; y: -size / 2 - (slot.big ? 6 : 4)
+                        look: slot.big ? rack.spec.look : "mini"
+                        size: slot.big ? rack.bigSize : rack.smallSize
+                        marks: slot.big ? slot.modelData.marks : []
+                        ticks: slot.big
+                        markPx: 7; markRadius: size / 2 + 11; ink: rack.ink
+                        pointerColour: rack.spec.look === "knurled" && slot.big ? "#2a2a2c" : "#f4f1e6"
+                    }
+                    Text {
+                        x: -width / 2
+                        y: (slot.big ? rack.bigSize / 2 + 14 : rack.smallSize / 2 + 3)
+                        text: slot.modelData.label
+                        color: rack.ink
+                        font { family: Theme.fontFamily; pixelSize: slot.big ? 8 : 7; letterSpacing: 1.2
+                               weight: slot.big ? Font.Bold : Font.DemiBold }
+                    }
+                }
+            }
+            Component {
+                id: toggle
+                FaceToggle {
+                    face: rack.face; param: slot.modelData.key
+                    x: -width / 2; y: -height / 2
+                    mini: true
+                    downLabel: slot.modelData.label; ink: rack.ink; labelPx: 7
+                }
+            }
+            Component {
+                id: selector
+                Item {
+                    FaceSelector {
+                        face: rack.face; param: slot.modelData.key
+                        size: 30
+                        x: -size / 2; y: -size / 2 + 4
+                        marks: slot.modelData.marks; spread: 50; ink: rack.ink; markPx: 7
+                    }
+                    Text {
+                        x: -width / 2; y: 24
+                        text: slot.modelData.label
+                        color: rack.ink
+                        font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1.2; weight: Font.DemiBold }
+                    }
+                }
+            }
+        }
+    }
+
+    FaceVu {
+        objectName: "faceVu"
+        visible: rack.metered
+        x: rack.width - rack.earWidth - 16 - width
+        y: (rack.height - height) / 2
+        width: 170; height: 95
+        wordmark: rack.spec.product
+        readonly property var gr: rack.face.meter("gain_reduction")
+        valid: gr.valid === true
+        value: -gr.value
+        caption: "GAIN REDUCTION"
+    }
+}

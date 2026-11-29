@@ -11,7 +11,9 @@
 //
 // BANDWIDTH is printed 0 (sharp) to 10 (broad) and turns against the
 // parameter, whose greatest Q is the sharpest. IN is the insert's bypass:
-// up, the equalizer is in circuit and the lamp is lit.
+// up, the equalizer is in circuit. The mains knob (OFF / ON) makes the
+// insert inactive or active; the lamp is lit while it is on and in circuit.
+// The fuse holder beside it is the panel's, a part and not a control.
 import QtQuick
 import Sonora
 
@@ -20,6 +22,10 @@ FacePanel {
     required property FaceBridge face
     property bool bypassed: false
     signal bypassClicked()
+    // The insert is active (its plug-in loaded): the mains knob. Off, the
+    // unit is out of the rack's power, as "Make inactive" in the header.
+    property bool powered: true
+    signal powerClicked()
     readonly property var covered: ["lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten",
                                     "hf_atten_freq", "iron", "drive", "output"]
     readonly property color cream: "#efe6c8"
@@ -30,6 +36,7 @@ FacePanel {
     paintTop: "#628396"
     paintBottom: "#4f7083"
     ink: cream
+    finish: "hammer"
     screws: [[67, 45], [840, 46], [37, 214], [829, 214]]
 
     // Rack slots in the four corners of the one sheet.
@@ -203,8 +210,64 @@ FacePanel {
         Rectangle {
             anchors.centerIn: parent
             width: 10; height: 10; radius: 5
-            color: aurea.bypassed ? "#5a1512" : "#e8402f"
-            border.color: aurea.bypassed ? "#3a0d0b" : "#ff8a7a"
+            color: aurea.bypassed || !aurea.powered ? "#5a1512" : "#e8402f"
+            border.color: aurea.bypassed || !aurea.powered ? "#3a0d0b" : "#ff8a7a"
+        }
+    }
+    // The fuse holder: a knurled cap with a coin slot.
+    Rectangle {
+        objectName: "faceFuse"
+        x: 711 - 12; y: 183 - 12; width: 24; height: 24; radius: 12
+        border.color: "#000000"
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "#34343a" }
+            GradientStop { position: 1.0; color: "#0c0c0e" }
+        }
+        Rectangle { anchors.centerIn: parent; width: 14; height: 2.5; radius: 1; color: "#000000" }
+    }
+    // The mains knob.
+    Item {
+        id: mains
+        objectName: "faceMains"
+        x: 771 - 14; y: 187 - 14; width: 28; height: 28
+        Text {
+            x: -22; y: -20
+            text: "OFF"; color: aurea.cream
+            opacity: aurea.powered ? 0.7 : 1
+            font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1; weight: aurea.powered ? Font.Normal : Font.Bold }
+        }
+        Text {
+            x: 30; y: -12
+            text: "ON"; color: aurea.cream
+            opacity: aurea.powered ? 1 : 0.7
+            font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1; weight: aurea.powered ? Font.Bold : Font.Normal }
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            border.color: "#000000"
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#333335" }
+                GradientStop { position: 1.0; color: "#0b0b0b" }
+            }
+            rotation: aurea.powered ? 60 : -45
+            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 1; width: 2.5; height: 13; radius: 1; color: "#f4f1e6" }
+        }
+        MouseArea {
+            id: mainsArea
+            objectName: "faceMainsArea"
+            anchors { fill: parent; margins: -6 }
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: aurea.powerClicked()
+        }
+        Tip {
+            scale: 1 / aurea.face.drawScale
+            transformOrigin: Item.Top
+            text: aurea.powered ? "On. Click to make the insert inactive (the plug-in is unloaded, its settings kept)"
+                                : "Off: the insert is inactive. Click to load it again"
+            shown: mainsArea.containsMouse
+            delay: 500
         }
     }
 }

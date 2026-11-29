@@ -19,15 +19,25 @@ bool is_native(const api::PluginInfo& p, const Faceplate& f) {
     return p.vendor == "Sonora" && p.name == f.name;
 }
 
-}  // namespace
-
-const std::vector<Faceplate>& faceplates() {
-    static const std::vector<Faceplate> all = {
+std::vector<Faceplate> build() {
+    std::vector<Faceplate> all = {
         {"lume", "opto", "Sonora Opto", "SN-LUME", {"peak_reduction", "gain", "mode"}},
         {"talon", "fet", "Sonora FET", "SN-TALON", {"input", "output", "attack", "release", "ratio"}},
         {"aurea", "passiveeq", "Sonora Passive EQ", "SN-AUREA",
          {"lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten", "hf_atten_freq"}},
     };
+    for (const FaceRack& r : face_racks()) {
+        Faceplate f{"rack", r.native, r.name, r.product, {}, &r};
+        for (const FaceControl& c : r.controls) f.required.emplace_back(c.key);
+        all.push_back(std::move(f));
+    }
+    return all;
+}
+
+}  // namespace
+
+const std::vector<Faceplate>& faceplates() {
+    static const std::vector<Faceplate> all = build();
     return all;
 }
 
@@ -39,6 +49,16 @@ const Faceplate* faceplate_for(const api::PluginInfo& p) {
         return whole ? &f : nullptr;
     }
     return nullptr;
+}
+
+const char* face_control_letter(FaceControlKind kind) {
+    switch (kind) {
+        case FaceControlKind::BigKnob: return "K";
+        case FaceControlKind::SmallKnob: return "k";
+        case FaceControlKind::Toggle: return "T";
+        case FaceControlKind::Selector: return "S";
+    }
+    return "k";
 }
 
 }  // namespace sonora::ui

@@ -41,6 +41,11 @@ Item {
     property bool plain: false
     // A faceplate is drawn scaled; its tooltip is not.
     property real tipScale: 1
+    // A double-click asks for a value to be typed (a faceplate knob, which
+    // has no readout to click) instead of returning to the default, which
+    // Alt-click and Home still do.
+    property bool typeOnDoubleClick: false
+    signal typeRequested()
     signal begin()
     signal moved(real position)
     signal end()
@@ -225,7 +230,7 @@ Item {
         property bool dragging: false
         property real lastY: 0
         property real at: 0
-        onDoubleClicked: knob.reset()
+        onDoubleClicked: knob.typeOnDoubleClick ? knob.typeRequested() : knob.reset()
         onPressed: (m) => {
             knob.finishWheel()
             if (m.modifiers & Qt.AltModifier) {

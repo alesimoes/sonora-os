@@ -10,7 +10,8 @@
 // ATTACK and RELEASE are printed 1 to 7 and turn against their parameters (7
 // is the fastest, the least time), as on such a unit. Shift-click on a ratio
 // button is "all buttons" (every block in). The METER column is a view of
-// the meter, not a parameter; BYPASS is the insert's.
+// the meter, not a parameter: gain reduction, the output against +8 or +4
+// dBu, or off. BYPASS is the insert's.
 import QtQuick
 import Sonora
 
@@ -19,9 +20,11 @@ FacePanel {
     required property FaceBridge face
     property bool bypassed: false
     signal bypassClicked()
-    readonly property var covered: ["input", "output", "attack", "release", "ratio", "link", "external_sc", "mix"]
-    // What the needle reads: 0 gain reduction, 1 output level, 2 off.
+    readonly property var covered: ["input", "output", "attack", "release", "ratio", "link", "external_sc", "mix",
+                                    "quality"]
+    // What the needle reads: 0 gain reduction, 1 output against +8 dBu, 2 against +4, 3 off.
     property int meterView: 0
+    readonly property int meterRef: meterView === 1 ? 8 : 4
     readonly property color white: "#f3f6fa"
 
     objectName: "faceplate_talon"
@@ -29,6 +32,7 @@ FacePanel {
     paintTop: "#d7d9db"
     paintBottom: "#bfc1c4"
     ink: "#26282a"
+    finish: "brushed"
     screws: [[43, 14], [43, 152], [476, 14], [476, 152]]
 
     // The engraved outlines of the two sections on the silver.
@@ -143,10 +147,11 @@ FacePanel {
         x: 502; y: 30; width: 180; height: 96
         readonly property var gr: talon.face.meter("gain_reduction")
         readonly property var out: talon.face.meter("output")
-        off: talon.meterView === 2
+        off: talon.meterView === 3
         valid: talon.meterView === 0 ? gr.valid === true : out.valid === true
-        value: talon.meterView === 0 ? -gr.value : out.value + 18
-        caption: talon.meterView === 0 ? "GAIN REDUCTION" : "OUTPUT, 0 VU = -18 dBFS"
+        value: talon.meterView === 0 ? -gr.value : talon.face.outputVu(out.value, talon.meterRef)
+        caption: talon.meterView === 0 ? "GAIN REDUCTION"
+                                       : "OUT +" + talon.meterRef + " (0 dBu = -18 dBFS)"
     }
     Text {
         x: 502; y: 134
@@ -168,9 +173,9 @@ FacePanel {
         name: "meter"
         x: 704; y: 28
         labelsLeft: false
-        labels: ["GR", "OUT", "OFF"]
-        steps: [0, 1, 2]
-        redValue: 2
+        labels: ["GR", "+8", "+4", "OFF"]
+        steps: [0, 1, 2, 3]
+        redValue: 3
         labelPx: 8
         ink: talon.white
         pressed: (value) => talon.meterView === value

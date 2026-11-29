@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// InsertModel: the hardware-style faceplate of the panel's plug-in
+// (plugin_faceplate.h): its kind, and for a rack faceplate the table
+// FaceplateRack.qml lays it out from.
+#include <QColor>
+
+#include "insert_model.h"
+#include "plugin_faceplate.h"
+
+namespace sonora::ui {
+
+namespace {
+
+QVariantMap rack_map(const FaceRack& r) {
+    QVariantMap m;
+    m.insert(QStringLiteral("product"), QString::fromLatin1(r.product));
+    m.insert(QStringLiteral("line"), QString::fromLatin1(r.line));
+    m.insert(QStringLiteral("top"), QColor::fromRgba(r.top));
+    m.insert(QStringLiteral("bottom"), QColor::fromRgba(r.bottom));
+    m.insert(QStringLiteral("ink"), QColor::fromRgba(r.ink));
+    m.insert(QStringLiteral("finish"), QString::fromLatin1(r.finish));
+    m.insert(QStringLiteral("units"), r.units);
+    m.insert(QStringLiteral("look"), QString::fromLatin1(r.look));
+    m.insert(QStringLiteral("meter"), r.meter);
+    QVariantList controls;
+    QStringList covered;
+    for (const FaceControl& c : r.controls) {
+        QVariantMap one;
+        one.insert(QStringLiteral("key"), QString::fromLatin1(c.key));
+        one.insert(QStringLiteral("label"), QString::fromLatin1(c.label));
+        one.insert(QStringLiteral("kind"), QString::fromLatin1(face_control_letter(c.kind)));
+        one.insert(QStringLiteral("row"), c.row);
+        QStringList marks;
+        for (const std::string& mark : c.marks) marks.append(QString::fromStdString(mark));
+        one.insert(QStringLiteral("marks"), marks);
+        controls.append(one);
+        covered.append(QString::fromLatin1(c.key));
+    }
+    // The title strip's menu carries it (InsertPanel.qml), not the list under the panel.
+    covered.append(QStringLiteral("quality"));
+    m.insert(QStringLiteral("controls"), controls);
+    m.insert(QStringLiteral("covered"), covered);
+    return m;
+}
+
+}  // namespace
+
+void InsertModel::refreshFaceplate(const api::PluginInfo* plugin) {
+    const Faceplate* face = plugin != nullptr ? faceplate_for(*plugin) : nullptr;
+    panel_faceplate_ = face != nullptr ? QString::fromStdString(face->kind) : QString();
+    panel_face_spec_ = face != nullptr && face->rack != nullptr ? rack_map(*face->rack) : QVariantMap();
+}
+
+}  // namespace sonora::ui

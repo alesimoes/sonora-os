@@ -218,19 +218,46 @@ Chrome) then `python tools/gen_docs.py .` from this folder.
 
 ## What the application draws differently
 
-- The meter selector of SN-Lume and the METER column of SN-Talon choose
-  between gain reduction and the output level (and, on SN-Talon, off): the
-  pictures print "+10 / +4" and "+8 / +4", reference levels in dBu that a
-  plug-in's dBFS meter cannot honour without a calibration nobody has set.
-  The dial says what 0 VU is ("OUTPUT, 0 VU = -18 dBFS").
+- The meter selector of SN-Lume (GAIN REDUCTION / OUTPUT +10 / OUTPUT +4)
+  and the METER column of SN-Talon (GR / +8 / +4 / OFF) are as the pictures
+  print them. A plug-in meters dBFS, so the dial says the alignment it
+  takes: 0 dBu at -18 dBFS ("OUT +4 (0 dBu = -18 dBFS)").
 - With no telemetry the needle lies on its left stop and the dial says
   NO DATA: a needle resting at a value would read as a signal.
 - POWER (SN-Lume), BYPASS (SN-Talon) and IN (SN-Aurea) are the insert's
   bypass, the same switch as the panel's Bypass button. SN-Aurea's mains
-  knob and fuse holder are not drawn: a control that does nothing is worse
-  than none.
-- `quality` has no control on a faceplate, as the pictures say; it is listed
-  under the faceplate by the generic panel, not in a title-strip menu.
-- A value is typed in the generic view ("Controls"), not by a double-click
-  on a faceplate knob, which returns the knob to its default as everywhere.
-- Panel finish is a painted gradient: no brushed grain or hammer texture.
+  knob (OFF / ON) makes the insert inactive or active, as "Make inactive"
+  does; its fuse holder is drawn, and is a part, not a control.
+- `quality` is a menu in the panel's title strip, beside the Faceplate /
+  Controls switch, as the pictures say.
+- A double-click on a faceplate knob types a value, as the pictures say
+  (Alt-click is the default; on the generic panel a double-click still is).
+- Finish: SN-Lume's matte grain, SN-Talon's brushed aluminium and SN-Aurea's
+  hammer finish are drawn procedurally (`FacePanel.finish`), from a fixed
+  seed; they are not the pictures' textures pixel for pixel.
+
+## Rack faceplates without a picture
+
+Ten more of our processors have a faceplate with no picture here: a rack
+panel laid out from a table (`ui/qt/src/plugin_face_racks.cpp`, drawn by
+`ui/qt/qml/FaceplateRack.qml` with the same parts). Each takes after a kind
+of hardware in colour, finish, knob style and the order of its controls;
+none is a copy of a unit, and every name is ours. A parameter a table does
+not carry is listed under the panel by the generic view.
+
+| Name | Processor | Takes after | Panel |
+|---|---|---|---|
+| SN-Vero | `compressor` | a console bus compressor | 2U charcoal, brushed, knurled knobs, meter |
+| SN-Quadra | `eq` | a console parametric equalizer | 3U blue-grey paint, a column per band: gain, frequency, IN |
+| SN-Aula | `reverb` | a plate and chamber unit | 3U cream, matte grain, fluted knobs |
+| SN-Brasa | `saturator` | a valve line stage | 2U black hammer finish, cream pointers, two rotary switches |
+| SN-Teto | `limiter` | a mastering peak limiter | 2U brushed silver, meter |
+| SN-Eco | `delay` | a tape echo | 3U sage green, matte grain, pointer knobs |
+| SN-Porta | `gate` | a console noise gate | 3U black paint, meter |
+| SN-Sibila | `deesser` | a broadcast de-esser | 2U blue-grey paint, meter |
+| SN-Chama | `amp` | an amplifier head's control strip | 2U brushed gold, pointer knobs |
+| SN-Caixa | `cab` | a cabinet's rear panel | 2U oxblood hammer finish |
+
+Not on any faceplate, and so listed under it: the EQ's filters and Q's, the
+delay's note values, a few side-chain details. The generic view
+("Controls") always has everything.

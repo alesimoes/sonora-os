@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The sheet metal of a hardware-style faceplate: a rack panel 900 wide at
-// its design size, 3U (249) or 2U (166) high, painted or brushed top to
-// bottom, with its rack ears (a strip each side with two bolts) when the
+// its design size, 3U (249) or 2U (166) high, painted top to bottom and
+// given its finish (flat paint, the fine horizontal grain of brushed
+// aluminium, the dimples of a hammer finish, or the faint grain of matte
+// paint; drawn once, from a fixed seed, so a panel looks the same each time), with its rack ears (a strip each side with two bolts) when the
 // unit has them, and slotted panel screws where the panel says. Everything
 // the unit carries is a child, placed in design pixels.
 import QtQuick
@@ -18,6 +20,8 @@ Rectangle {
     property var screws: []
     // The lettering colour of the panel, for its children.
     property color ink: "#2a2c2e"
+    // "paint", "brushed", "hammer" or "grain".
+    property string finish: "paint"
     width: 900
     height: 249
     radius: 3
@@ -25,6 +29,43 @@ Rectangle {
     gradient: Gradient {
         GradientStop { position: 0.0; color: panel.paintTop }
         GradientStop { position: 1.0; color: panel.paintBottom }
+    }
+
+    Canvas {
+        id: surface
+        objectName: "facePanelFinish"
+        anchors.fill: parent
+        visible: panel.finish !== "paint"
+        renderTarget: Canvas.Image
+        onVisibleChanged: requestPaint()
+        property string finish: panel.finish
+        onFinishChanged: requestPaint()
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            // A small generator with a fixed seed: the same panel every time.
+            let seed = 20261129
+            const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
+            if (panel.finish === "brushed") {
+                for (let y = 0; y < height; ++y) {
+                    const shade = rnd()
+                    ctx.fillStyle = shade > 0.5 ? Qt.rgba(1, 1, 1, 0.05 + 0.07 * rnd()) : Qt.rgba(0, 0, 0, 0.03 + 0.05 * rnd())
+                    const from = rnd() * width * 0.3
+                    ctx.fillRect(from, y, width - from - rnd() * width * 0.3, 1)
+                }
+            } else if (panel.finish === "hammer") {
+                for (let i = 0; i < 1500; ++i) {
+                    const x = rnd() * width, y = rnd() * height, r = 1.5 + rnd() * 3.5
+                    ctx.fillStyle = rnd() > 0.5 ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.07)
+                    ctx.beginPath(); ctx.ellipse(x - r, y - r * 0.7, 2 * r, 1.4 * r); ctx.fill()
+                }
+            } else if (panel.finish === "grain") {
+                for (let i = 0; i < 5000; ++i) {
+                    ctx.fillStyle = rnd() > 0.5 ? Qt.rgba(1, 1, 1, 0.05) : Qt.rgba(0, 0, 0, 0.05)
+                    ctx.fillRect(rnd() * width, rnd() * height, 1, 1)
+                }
+            }
+        }
     }
 
     // The ears: the same sheet, set off by a hairline, two rack bolts each.

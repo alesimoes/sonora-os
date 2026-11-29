@@ -5,8 +5,8 @@
 // flat grey-green 3U panel, one big pointer knob each side of a centred VU,
 // bat toggles at the corners. Our own name and lettering; nothing here is a
 // brand's. The controls are the panel's parameters (FaceBridge); the meter
-// selector is a view of the meter, not a parameter, and POWER is the
-// insert's bypass.
+// selector is a view of the meter, not a parameter (gain reduction, or the
+// output level against +10 or +4 dBu), and POWER is the insert's bypass.
 import QtQuick
 import Sonora
 
@@ -17,14 +17,17 @@ FacePanel {
     property bool bypassed: false
     signal bypassClicked()
     // Every parameter this panel carries: the generic panel lists the rest.
-    readonly property var covered: ["peak_reduction", "gain", "mode", "link", "external_sc", "emphasis", "mix"]
-    // What the needle reads: 0 gain reduction, 1 output level.
+    readonly property var covered: ["peak_reduction", "gain", "mode", "link", "external_sc", "emphasis", "mix",
+                                    "quality"]
+    // What the needle reads: 0 gain reduction, 1 output against +10 dBu, 2 against +4.
     property int meterView: 0
+    readonly property int meterRef: meterView === 1 ? 10 : 4
 
     objectName: "faceplate_lume"
     paintTop: "#cdd2cf"
     paintBottom: "#bcc2bf"
     ink: "#2a2c2e"
+    finish: "grain"
     screws: [[68, 20], [840, 18], [547, 40], [53, 229], [320, 229], [584, 229], [863, 229], [452, 174]]
 
     // The wordmark: ours, plain, one straight rule.
@@ -91,9 +94,10 @@ FacePanel {
         readonly property var gr: lume.face.meter("gain_reduction")
         readonly property var out: lume.face.meter("output")
         valid: lume.meterView === 0 ? gr.valid === true : out.valid === true
-        // Output: 0 VU at -18 dBFS, which the dial says.
-        value: lume.meterView === 0 ? -gr.value : out.value + 18
-        caption: lume.meterView === 0 ? "GAIN REDUCTION" : "OUTPUT, 0 VU = -18 dBFS"
+        // Output: 0 VU at +10 or +4 dBu, 0 dBu being -18 dBFS, which the dial says.
+        value: lume.meterView === 0 ? -gr.value : lume.face.outputVu(out.value, lume.meterRef)
+        caption: lume.meterView === 0 ? "GAIN REDUCTION"
+                                      : "OUT +" + lume.meterRef + " (0 dBu = -18 dBFS)"
     }
 
     FaceToggle {
@@ -135,51 +139,15 @@ FacePanel {
         font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.6 }
     }
 
-    // The meter selector: a view of the meter, two printed positions.
-    Item {
-        id: selector
-        objectName: "faceMeterSelect"
-        x: 776 - 26; y: 88 - 26; width: 52; height: 52
-        Text {
-            x: -34; y: -22
-            text: "GAIN REDUCTION"; color: lume.ink
-            opacity: lume.meterView === 0 ? 1 : 0.7
-            font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1
-                   weight: lume.meterView === 0 ? Font.Bold : Font.Normal }
-        }
-        Text {
-            x: 56; y: -22
-            text: "OUTPUT"; color: lume.ink
-            opacity: lume.meterView === 1 ? 1 : 0.7
-            font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1
-                   weight: lume.meterView === 1 ? Font.Bold : Font.Normal }
-        }
-        Rectangle {
-            anchors.centerIn: parent
-            width: 52; height: 52; radius: 26
-            border.color: "#000000"
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#3a3a3c" }
-                GradientStop { position: 1.0; color: "#0a0a0a" }
-            }
-            rotation: lume.meterView === 0 ? -35 : 35
-            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: -3; width: 8; height: 11; radius: 1; color: "#101010" }
-            Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: -1; width: 2.5; height: 24; radius: 1; color: "#f4f1e6" }
-        }
-        MouseArea {
-            id: selectorArea
-            anchors { fill: parent; margins: -8 }
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: lume.meterView = lume.meterView === 0 ? 1 : 0
-        }
-        Tip {
-            scale: 1 / lume.face.drawScale
-            transformOrigin: Item.Top
-            text: "The meter shows " + (lume.meterView === 0 ? "gain reduction" : "the output level") + ". Click to change"
-            shown: selectorArea.containsMouse
-            delay: 500
-        }
+    // The meter selector: gain reduction, or the output against +10 or +4 dBu.
+    FaceMeterSelect {
+        face: lume.face
+        x: 776 - 26; y: 88 - 26
+        labels: ["OUTPUT +10", "GAIN REDUCTION", "OUTPUT +4"]
+        // Printed left to right; the meter's views are 0 GR, 1 +10, 2 +4.
+        current: lume.meterView === 0 ? 1 : lume.meterView === 1 ? 0 : 2
+        ink: lume.ink
+        onPicked: (index) => lume.meterView = index === 1 ? 0 : index === 0 ? 1 : 2
     }
     FaceToggle {
         objectName: "facePower"

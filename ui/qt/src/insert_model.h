@@ -72,6 +72,10 @@ class InsertModel : public QObject {
     // The hardware-style faceplate of the panel's plug-in ("lume", "talon",
     // "aurea"; plugin_faceplate.h), or "" for the generic panel alone.
     Q_PROPERTY(QString panelFaceplate READ panelFaceplate NOTIFY panelChanged)
+    // The table a "rack" faceplate is laid out from (FaceplateRack.qml):
+    // {product, line, top, bottom, ink, finish, units, look, meter,
+    //  controls: [{key, label, kind, row, marks}], covered}; empty otherwise.
+    Q_PROPERTY(QVariantMap panelFaceSpec READ panelFaceSpec NOTIFY panelChanged)
     // The same controls grouped as the plugin declares (ADR-0057):
     // [{name, params: [panelParams entries]}], in the order each section
     // first appears; a plugin that declares none has one section, unnamed.
@@ -176,6 +180,7 @@ public:
     QVariantMap panelValues() const { return panel_values_; }
     QString panelNote() const { return panel_note_; }
     QString panelFaceplate() const { return panel_faceplate_; }
+    QVariantMap panelFaceSpec() const { return panel_face_spec_; }
     QVariantList panelSections() const { return panel_sections_; }
     QVariantMap panelBands() const { return panel_bands_; }
     QVariantMap panelTrim() const { return panel_trim_; }
@@ -390,6 +395,9 @@ private:
     // The panel's insert's catalog id: the kind its folded sections are kept under.
     QString panel_kind_;
     QString panel_faceplate_;
+    QVariantMap panel_face_spec_;
+    // insert_model_faceplate.cpp: the two above, from the panel's catalog entry.
+    void refreshFaceplate(const api::PluginInfo* plugin);
     MemoryPanelSettings memory_settings_;
     PanelSettings* settings_ = &memory_settings_;
     int layout_revision_ = 0;

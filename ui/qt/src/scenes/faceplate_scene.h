@@ -41,4 +41,22 @@ inline api::PluginTelemetry dynamics_frame(double t) {
     return f;
 }
 
+// The rack faceplate of the processor in plugins/native/<native>, live.
+inline void show_rack_faceplate(ShotContext& c, const char* native) {
+    for (const FaceRack& r : face_racks()) {
+        if (std::string(r.native) != native) continue;
+        const bool metered = r.meter;
+        show_faceplate(c, facecat::rack_entry(r), [metered](double t) {
+            api::PluginTelemetry f = dynamics_frame(t);
+            if (!metered) {
+                f.meter_mask = 0b11;
+                f.meters.erase(f.meters.begin());
+            }
+            return f;
+        });
+        return;
+    }
+    std::fprintf(stderr, "sonora-ui: scene: no rack faceplate for %s\n", native);
+}
+
 }  // namespace sonora::ui

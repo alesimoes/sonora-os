@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "plugin_faceplate.h"
 #include "sonora/api/messages.h"
 
 namespace sonora::ui::facecat {
@@ -122,6 +123,23 @@ inline api::PluginInfo passiveeq() {
                   knob("drive", "Drive", 0.0f, 24.0f, 6.0f, "dB", "Output"),
                   knob("output", "Output", -12.0f, 12.0f, 0.0f, "dB", "Output")},
                  false);
+}
+
+// The catalog entry of a rack faceplate's processor, from the faceplate's
+// own table: a parameter per control, of the control's kind. The ranges are
+// placeholders (0 to 1); the keys, the kinds and the choices' labels are the
+// table's, which ui_faceplates checks against the processors' sources.
+inline api::PluginInfo rack_entry(const FaceRack& r) {
+    std::vector<api::PluginParam> params;
+    for (const FaceControl& c : r.controls) {
+        switch (c.kind) {
+            case FaceControlKind::Toggle: params.push_back(toggle(c.key, c.label, 0.0f, "")); break;
+            case FaceControlKind::Selector: params.push_back(choice(c.key, c.label, c.marks, "")); break;
+            case FaceControlKind::BigKnob:
+            case FaceControlKind::SmallKnob: params.push_back(knob(c.key, c.label, 0.0f, 1.0f, 0.5f, "", "")); break;
+        }
+    }
+    return entry(r.native, r.name, std::move(params), r.meter);
 }
 
 }  // namespace sonora::ui::facecat

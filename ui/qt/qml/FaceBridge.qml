@@ -15,6 +15,8 @@ QtObject {
     // drawn at 1/drawScale of that, so its words keep their size.
     property real drawScale: 1
     property bool wheelEnabled: true
+    // The window's shell, so a typed value keeps the keys off the key map.
+    property var shell: null
 
     readonly property var values: inserts !== null ? inserts.panelValues : ({})
     readonly property var specs: {
@@ -30,7 +32,7 @@ QtObject {
         const m = spec(key)
         const parts = [m.name + ": " + now(key).text]
         if (m.defaultText !== undefined && m.defaultText !== "") parts.push("Default " + m.defaultText)
-        parts.push("Double-click or Alt-click: default. Wheel: adjust, Shift: fine")
+        parts.push("Double-click: type a value. Alt-click: default. Wheel: adjust, Shift: fine")
         return parts.join("\n")
     }
 
@@ -43,6 +45,16 @@ QtObject {
     // The first meter of a kind ("gain_reduction", "input", "output"):
     // {valid, value}; no such meter, or no frame yet, is not valid.
     readonly property var meterValues: inserts !== null ? inserts.panelMeterValues : ({})
+    // An output level on a VU printed for a line level of `dbu`: the dial's
+    // 0 is that level, taking 0 dBu as -18 dBFS (the alignment the dials say).
+    function outputVu(dbfs, dbu) { return dbfs + 18 - dbu }
+
+    // Whether the plug-in declares a meter of that kind at all.
+    function declares(kind) {
+        const list = inserts !== null ? inserts.panelMeters : []
+        for (let i = 0; i < list.length; ++i) if (list[i].kind === kind) return true
+        return false
+    }
     function meter(kind) {
         const list = inserts !== null ? inserts.panelMeters : []
         for (let i = 0; i < list.length; ++i) {

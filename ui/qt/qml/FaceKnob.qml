@@ -4,7 +4,8 @@
 // pointer knob, a knurled cylinder with a metal cap, a fluted bakelite skirt
 // or a small trimmer), with its scale printed on the panel round it; the
 // hand is Knob.qml's, in its `plain` mode, so the drag, the wheel, the keys,
-// Alt-click and the tooltip are the generic panel's and are tested there.
+// Alt-click and the tooltip are the generic panel's and are tested there. A
+// double-click types a value (FaceTyper): a panel has no readout to click.
 //
 // `invert` turns the printed scale round against the parameter (a control
 // printed 1 to 7 whose 7 is the parameter's least value).
@@ -36,6 +37,8 @@ Item {
     readonly property real angle: -135 + 270 * Math.max(0, Math.min(1, shown))
 
     objectName: "face_" + param
+    // Over the controls beside it while a value is being typed.
+    z: typer.visible ? 50 : 0
     width: size
     height: size
     visible: face.has(param)
@@ -176,5 +179,14 @@ Item {
         onMoved: (p) => fk.face.move(fk.param, fk.invert ? 1 - p : p)
         onEnd: fk.face.end()
         onReset: fk.face.reset(fk.param)
+        typeOnDoubleClick: true
+        onTypeRequested: typer.begin()
+    }
+    FaceTyper {
+        id: typer
+        face: fk.face
+        param: fk.param
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: fk.height / 2 - height / 2
     }
 }

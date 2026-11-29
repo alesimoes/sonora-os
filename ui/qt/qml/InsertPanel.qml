@@ -265,16 +265,42 @@ Item {
                     }
                 }
             }
-            // Faceplate or the plain controls, for a plug-in that has both.
-            ChoiceSegments {
-                objectName: "insertPanelView"
+            // Faceplate or the plain controls, for a plug-in that has both; and,
+            // with the faceplate, the one setting no faceplate carries: quality.
+            Row {
                 visible: panelRoot.faceplate !== ""
-                width: 220
                 height: visible ? implicitHeight : 0
-                key: "panelView"
-                labels: ["Faceplate", "Controls"]
-                current: panelRoot.faceChosen ? 0 : 1
-                onPicked: (i) => panelRoot.faceChosen = i === 0
+                spacing: Theme.space3
+                ChoiceSegments {
+                    objectName: "insertPanelView"
+                    width: 220
+                    key: "panelView"
+                    labels: ["Faceplate", "Controls"]
+                    current: panelRoot.faceChosen ? 0 : 1
+                    onPicked: (i) => panelRoot.faceChosen = i === 0
+                }
+                Text {
+                    visible: quality.visible
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Quality"
+                    color: Theme.textSecondary
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                ChoiceDropDown {
+                    id: quality
+                    objectName: "insertPanelQuality"
+                    readonly property var spec: (panelRoot.inserts !== null ? panelRoot.inserts.panelParams : [])
+                                                .find(p => p.key === "quality")
+                    visible: panelRoot.faceOn && spec !== undefined
+                    width: 190
+                    key: "quality"
+                    labels: spec !== undefined ? spec.labels : []
+                    current: visible && panelRoot.inserts.panelValues["quality"] !== undefined
+                             ? panelRoot.inserts.panelValues["quality"].step : -1
+                    popupParent: panel
+                    onPicked: (i) => panelRoot.inserts.paramStep("quality", i)
+                    onReset: panelRoot.inserts.paramReset("quality")
+                }
             }
             // The preset strip goes here (its own row under Bypass and A/B).
             Item { objectName: "insertPanelPresetSlot"; width: parent.width; height: 0 }
@@ -339,6 +365,7 @@ Item {
             visible: panelRoot.faceOn
             inserts: panelRoot.inserts
             kind: panelRoot.faceOn ? panelRoot.faceplate : ""
+            shell: panelRoot.shell
             wheelEnabled: !panelRoot.overlayOpen
             opacity: panelRoot.lit ? 0.75 : 1
         }
