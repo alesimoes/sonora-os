@@ -10,8 +10,13 @@
 //   3. reset() returns to the state of a fresh instance;
 //   4. silence in is exact silence out; in a pause the fast spectral gains
 //      let go and the slow stages (air, width) hold what they had;
-//   5. non-finite input never reaches the output.
+//   5. non-finite input never reaches the output;
+//   6. a silent preroll of whole hops only delays the output: the work grid
+//      restarts at the first sound after an idle history, so a host that ran
+//      one more silent block before the programme hears the same thing.
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <limits>
 
@@ -182,6 +187,38 @@ int test_nonfinite() {
     return 0;
 }
 
+int test_silent_preroll() {
+    const Stereo x = busy_signal(2.0);
+    for (fin::Variant v : {fin::Variant::Master, fin::Variant::Track}) {
+        for (std::uint32_t channels : {2u, 1u}) {
+            fin::FinisherCore direct;
+            CHECK(direct.prepare(kFs, channels, fin::Quality::Live, v));
+            direct.set_params(busy_params());
+            Stereo want;
+            run(direct, x, want, [] { return 256u; });
+            // 1, 2 and 3 hops: none a whole cycle of either variant's grid.
+            for (std::uint32_t hops = 1; hops <= 3; ++hops) {
+                fin::FinisherCore late;
+                CHECK(late.prepare(kFs, channels, fin::Quality::Live, v));
+                late.set_params(busy_params());
+                const std::size_t pre = static_cast<std::size_t>(hops) * late.plan().geo.hop;
+                Stereo xp(pre + x.l.size()), got;
+                std::copy(x.l.begin(), x.l.end(), xp.l.begin() + static_cast<std::ptrdiff_t>(pre));
+                std::copy(x.r.begin(), x.r.end(), xp.r.begin() + static_cast<std::ptrdiff_t>(pre));
+                run(late, xp, got, [] { return 256u; });
+                std::size_t bad = 0;
+                for (std::size_t i = 0; i < x.l.size(); ++i)
+                    if (got.l[pre + i] != want.l[i] || got.r[pre + i] != want.r[i]) ++bad;
+                if (bad != 0)
+                    std::printf("variant %d, %u ch, %u silent hop(s) first: %zu samples differ\n",
+                                static_cast<int>(v), channels, hops, bad);
+                CHECK(bad == 0);
+            }
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -191,6 +228,7 @@ int main() {
     r = r != 0 ? r : test_reset();
     r = r != 0 ? r : test_silence();
     r = r != 0 ? r : test_nonfinite();
+    r = r != 0 ? r : test_silent_preroll();
     if (r == 0) std::printf("test_native_finisher_determinism: pass\n");
     return r;
 }

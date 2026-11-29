@@ -69,6 +69,7 @@ void FinisherCore::reset() noexcept SONORA_RT {
     side_.fill(0.0);
     prev_gain_l_ = prev_gain_r_ = 1.0;
     hops_ = 0;
+    silent_run_ = plan_.geo.history;
 }
 
 void FinisherCore::set_params(const Params& p) noexcept SONORA_RT {
@@ -212,8 +213,34 @@ void FinisherCore::finish_hop() noexcept SONORA_RT {
     for (std::uint32_t c = 0; c < plan_.channels; ++c) std::copy(rows[c], rows[c] + hop, sched_.hop_out(c));
 }
 
+// The work grid (which hop analyses, decides, designs) is counted from the
+// first sound after an idle history, not from reset: otherwise a host that
+// ran one more silent block before the programme (a preroll, a warm-up, a
+// state restored a block later) put the analyses on other hops and heard a
+// slightly different sound (bundle driver, state scenario: Track's 4-hop
+// cycle against a 2-hop block). From reset the grid is where it always
+// was; through a pause the decisions keep their cadence, so the release
+// times are unchanged, and only the onset after it re-aligns the cycle.
+void FinisherCore::align_grid() noexcept SONORA_RT {
+    const std::uint32_t hop = plan_.geo.hop;
+    bool zero = true;
+    for (std::uint32_t c = 0; c < plan_.channels && zero; ++c) {
+        const double* x = sched_.hop_in(c);
+        for (std::uint32_t i = 0; i < hop; ++i) {
+            if (x[i] != 0.0) {
+                zero = false;
+                break;
+            }
+        }
+    }
+    const std::uint32_t full = plan_.geo.history;
+    if (!zero && silent_run_ >= full) hops_ = 0;
+    silent_run_ = zero ? std::min(full, silent_run_ + hop) : 0;
+}
+
 void FinisherCore::run_hop() noexcept SONORA_RT {
     take_params();
+    align_grid();
     if (plan_.mid_side) measure_balance();
     push_history();
     const Schedule s = schedule_for(plan_.period);

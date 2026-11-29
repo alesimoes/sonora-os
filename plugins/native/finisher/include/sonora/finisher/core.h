@@ -66,6 +66,7 @@ public:
 private:
     void run_hop() noexcept SONORA_RT;
     void take_params() noexcept SONORA_RT;
+    void align_grid() noexcept SONORA_RT;
     void measure_balance() noexcept SONORA_RT;
     void push_history() noexcept SONORA_RT;
     void analyse(std::uint32_t which) noexcept SONORA_RT;
@@ -94,6 +95,9 @@ private:
     bool has_pending_ = false;
     double prev_gain_l_ = 1.0, prev_gain_r_ = 1.0;
     std::uint64_t hops_ = 0;
+    // Exact-zero input samples in a row, capped at the history length: at
+    // the cap the history is all zero and nothing before it can be heard.
+    std::uint32_t silent_run_ = 0;
 };
 
 }  // namespace sonora::finisher
