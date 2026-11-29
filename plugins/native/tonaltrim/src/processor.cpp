@@ -3,13 +3,13 @@
 #include <cstdint>
 #include <string>
 
-#include "level_match.h"
 #include "sonora/native/processor_base.h"
 #include "sonora/native/tonaltrim.h"
 #include "sonora/native/tonaltrim_telemetry.h"
 #include "sonora/native/ui_hints.h"
 #include "sonora/dsp/smoothing.h"
 #include "sonora/tonaltrim/core.h"
+#include "sonora/tonaltrim/level_match.h"
 #include "sonora/tonaltrim/target.h"
 #include "sonora/tonaltrim/target_slot.h"
 
