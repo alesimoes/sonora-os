@@ -112,9 +112,9 @@ on the track and passes the signal through unchanged, never silence.
 In every case the fitted model is still in the session folder
 (`assets/tonematch`), and Undo removes the insert.
 
-Known limit: the copy in `Plugin Files` does not carry the Eco variant. After
-you reopen the session, a machine too slow for the full model passes the
-signal through and says why, instead of falling back to Eco.
+The copy in `Plugin Files` holds three files: the model, its card and its Eco
+variant. So after you reopen the session, or open it on a slower machine, the
+plug-in still falls back to Eco by itself when the full model is too heavy.
 
 ### What you need first (once per machine)
 

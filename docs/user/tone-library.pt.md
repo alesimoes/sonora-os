@@ -18,11 +18,13 @@ Verificado em 2026-11-29.
 | Pasta da biblioteca, importar, validar, listar, buscar, renomear, remover | funciona, pelo terminal (`sonora-tonelib`) |
 | **Import...**, **Import folder...** e arrastar e soltar na aba Library do Tone Match, com licença e origem | pronto e testado automaticamente; ainda não conferido na tela por uma pessoa |
 | Buscar, renomear, **Remove** (pergunta antes quando a sessão usa o item) e **Re-link...** na mesma aba | idem |
-| Escolher um item da biblioteca no painel do amp ou da caixa | ainda não existe |
-| Aviso ao abrir a sessão quando ela cita um arquivo que esta máquina não tem | ainda não existe (o **Re-link...** da aba Library faz isso à mão) |
+| Escolher um item da biblioteca no painel do **Sonora Amp** ou do **Sonora Cabinet** | pronto e testado automaticamente com um motor simulado; ainda não conferido na tela por uma pessoa |
+| Diálogo ao abrir a sessão quando ela cita uma captura ou resposta que não tem | idem |
 
-Ou seja: hoje você monta e organiza a biblioteca pela janela ou pelo terminal,
-mas nenhum painel de amp ou de caixa escolhe itens dela ainda.
+Ou seja: você monta a biblioteca, escolhe itens dela no amp e na caixa, e
+conserta uma sessão que perdeu um arquivo. O que ninguém fez ainda foi usar
+essas duas telas novas à mão no aplicativo em execução; se uma delas falhar, o
+terminal e a aba Library continuam fazendo tudo, menos a escolha.
 
 ## Na janela do Tone Match
 
@@ -47,6 +49,59 @@ mas nenhum painel de amp ou de caixa escolhe itens dela ainda.
    continua tocando aqui.
 7. Um item marcado FILE MISSING mostra **Re-link...**. Aponte o arquivo; ele
    só é aceito se for exatamente o mesmo arquivo.
+
+## No painel do amp ou da caixa
+
+1. Ponha o **Sonora Amp** ou o **Sonora Cabinet** numa pista e abra o insert.
+2. No alto do painel está **AMP CAPTURE** (ou **CABINET RESPONSE**). Ali
+   aparece o que está carregado: no começo, "Loaded: None".
+3. A lista mostra as capturas da sua biblioteca (no amp) ou as respostas (na
+   caixa), com o formato e a licença que você anotou. Digite em **Search by
+   name** para filtrar.
+4. Clique num item. Enquanto o plugin carrega, a linha diz "Loading..."; depois
+   diz "Loaded:" e o nome do item, que fica contornado.
+5. **None** descarrega. O amp ou a caixa passam o sinal sem alteração.
+
+Se a lista estiver vazia, o painel avisa e diz onde importar: Tone Match, aba
+**Library**. Item acinzentado é item com o arquivo ausente: refaça o vínculo
+nessa aba. Se o plugin recusar um arquivo, um aviso fica na tela com o motivo,
+e o que estava carregado antes continua tocando.
+
+| O aviso diz | O que fazer |
+|---|---|
+| over the class E budget | A captura é pesada demais para esta máquina em tempo real. Escolha uma mais leve. |
+| stop the take first | Pare a gravação e escolha de novo. |
+| this engine does not offer it | O motor é mais antigo que a janela. Atualize o Sonora. |
+
+Ao salvar, a sessão guarda a própria cópia do arquivo escolhido, com o sha256
+como nome, em `Plugin Files`. Assim a sessão toca numa máquina que não tem a
+sua biblioteca.
+
+## Quando falta um arquivo da sessão
+
+Se você abre uma sessão e uma captura ou resposta que ela usa não está na pasta
+da sessão (a pasta foi copiada sem `Plugin Files`, ou um arquivo foi apagado),
+a sessão abre e toca assim mesmo. Os plugins afetados passam o sinal sem
+alteração, e um diálogo lista o que falta: a pista, o plugin e o nome do
+arquivo.
+
+Para cada item você pode:
+
+- **Use "nome" from the library**: aparece quando a sua biblioteca tem
+  exatamente o mesmo arquivo. Um clique.
+- **Locate...**: apontar o arquivo no disco.
+- **Locate and add to library...**: o mesmo, e o arquivo também entra na sua
+  biblioteca (licença marcada como desconhecida; ajuste na aba Library).
+- **Later**: fechar o diálogo. Nada muda; os plugins continuam passando o
+  sinal.
+
+Um arquivo só é aceito quando é exatamente o que a sessão usava (o Sonora
+compara o sha256). Um arquivo diferente é recusado com "is not the file this
+session used". Para usar outra captura de propósito, abra o insert e escolha no
+painel.
+
+Depois que o arquivo é aceito, o item sai da lista. Salve a sessão para ela
+voltar a guardar a própria cópia.
 
 ## Onde ficam os arquivos
 

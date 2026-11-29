@@ -18,11 +18,13 @@ Checked on 2026-11-29.
 | The library folder, import, checks, list, search, rename, remove | works, from a terminal (`sonora-tonelib`) |
 | **Import...**, **Import folder...** and drag and drop in the Tone Match Library tab, with the licence and origin | built and tested automatically; not yet checked on screen by a person |
 | Search, rename, **Remove** (asks first when the session uses the item) and **Re-link...** in the same tab | same |
-| Choosing a library item in an amp or cabinet panel | not built yet |
-| A prompt at session open when the session names a file this machine lacks | not built yet (**Re-link...** in the Library tab does it by hand) |
+| Choosing a library item in the **Sonora Amp** or **Sonora Cabinet** panel | built and tested automatically with a scripted engine; not yet checked on screen by a person |
+| A dialog at session open when the session names a capture or response it does not hold | same |
 
-So today you can build and manage your library from the window or a terminal,
-but no amp or cabinet panel picks from it yet.
+So you can build your library, choose from it in the amp and the cabinet, and
+repair a session that lost a file. What nobody has done yet is use these two
+new screens by hand in the running application; if one misbehaves, the
+terminal tool and the Library tab still do everything except the choosing.
 
 ## In the Tone Match window
 
@@ -45,6 +47,59 @@ but no amp or cabinet panel picks from it yet.
    so it still plays here.
 7. An item marked FILE MISSING shows **Re-link...**. Point at the file; it is
    taken only if it is exactly the same file.
+
+## In the amp or the cabinet panel
+
+1. Put **Sonora Amp** or **Sonora Cabinet** on a track and open the insert.
+2. At the top of the panel is **AMP CAPTURE** (or **CABINET RESPONSE**). It
+   says what is loaded: "Loaded: None" at first.
+3. The list shows your library's captures (for the amp) or responses (for the
+   cabinet), with the format and the licence you wrote. Type in **Search by
+   name** to narrow it.
+4. Click an item. While the plug-in loads it the line says "Loading..."; then
+   it says "Loaded:" and the item's name, and the item is outlined.
+5. **None** unloads it. The amp or cabinet then passes the signal through.
+
+If the list is empty, the panel says so and where to import: Tone Match,
+**Library** tab. If an item is greyed, its file is missing: re-link it in that
+tab. If the plug-in refuses a file, a notice stays on screen with the reason,
+and what was loaded before keeps playing.
+
+| The notice says | What to do |
+|---|---|
+| over the class E budget | The capture is too heavy for this machine in real time. Choose a lighter one. |
+| stop the take first | Stop recording, then choose again. |
+| this engine does not offer it | The engine is older than the window. Update Sonora. |
+
+When you save, the session keeps its own copy of the chosen file, named by its
+sha256, in `Plugin Files`. So the session plays on a machine that does not
+have your library.
+
+## When a session's file is missing
+
+If you open a session and a capture or response it uses is not in the session
+folder (the folder was copied without `Plugin Files`, or a file was deleted),
+the session still opens and plays. The affected plug-ins pass their signal
+through, and a dialog lists what is missing: the track, the plug-in and the
+file name.
+
+For each item you can:
+
+- **Use "name" from the library**: shown when your library has exactly the
+  same file. One click.
+- **Locate...**: point at the file on disk.
+- **Locate and add to library...**: the same, and the file is also added to
+  your library (licence marked unknown; edit it in the Library tab).
+- **Later**: close the dialog. Nothing changes; the plug-ins keep passing the
+  signal through.
+
+A file is accepted only when it is exactly the file the session used (Sonora
+compares the sha256). A different file is refused with "is not the file this
+session used". To use a different capture on purpose, open the insert and
+choose it in the panel instead.
+
+After a file is accepted the item leaves the list. Save the session so it
+keeps its copy again.
 
 ## Where the files are
 

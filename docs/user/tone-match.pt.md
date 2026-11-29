@@ -69,9 +69,10 @@ na pista e deixa o sinal passar sem alteração, nunca silêncio.
 Em todos os casos o modelo ajustado continua na pasta da sessão
 (`assets/tonematch`), e Desfazer remove o insert.
 
-Limite conhecido: a cópia em `Plugin Files` não leva a variante Eco. Depois de
-reabrir a sessão, uma máquina lenta demais para o modelo completo deixa o
-sinal passar e diz o motivo, em vez de cair para o Eco.
+A cópia em `Plugin Files` guarda três arquivos: o modelo, o cartão dele e a
+variante Eco. Assim, depois de reabrir a sessão, ou de abri-la numa máquina
+mais lenta, o plugin continua caindo para o Eco sozinho quando o modelo
+completo é pesado demais.
 
 ### O que é preciso antes (uma vez por máquina)
 
