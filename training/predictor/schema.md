@@ -57,3 +57,34 @@ result is bit-identical to the search without a predictor.
   the console prints the `warm_start: ...` line.
 - Tests build their own graph bytes (`tests/tiny_onnx.h`); no trained weight
   and no dataset is committed.
+
+## Trainer (`training/predictor`, slices P3 and P5)
+
+`tools/train.sh predictor data|fit|gate|register|all CONFIG`; everything goes
+to `training/out/predictor/<name>-<config hash>/` and nothing is committed
+from there.
+
+- **Data.** One `render-batch` job per seeded synthetic clip, with
+  `"measure": "reference"`: each render is measured as the product measures a
+  reference region (48 kHz, HPSS, no note hint from the DI), because that is
+  the vector the runtime sends. Training, validation and gate clips have
+  different seeds, and so do their settings.
+- **Output rows.** The runtime writes output row i into every step of the
+  chain that has that plug-in and parameter, so the guitar chain's two EQs
+  share the EQ rows. Each row is trained on the last step that has it (the
+  post-EQ). A row the chain does not search (`amp.input` while no capture
+  seeds the amp) is trained on 0.5 and masked out of the loss.
+- **Loss.** Gaussian negative log-likelihood of the normalised setting under
+  (output, exp(log-sigma)); log-sigma is clamped to [`log_sigma_min`, 0).
+- **File.** The ONNX graph is written field by field (`onnx_write.py`, opset
+  13: Sub, Mul, Gemm, Relu, Sigmoid, Softplus, Neg, Max, Concat) and checked
+  against PyTorch on validation rows; `fit.json` holds the config hash, the
+  dataset hashes, the metric and the file's sha256.
+- **Gate.** `sonora-analyze predictor-gate` runs the product's pipeline
+  without and with the head on held-out targets, same generator seed; the
+  decision is `gate.py`'s: median saving of evaluations to the off run's
+  final verdict at least `min_median_saving` (0.30), no pair ending worse,
+  every pair actually warm-started. `gate.json` records it.
+- **Register.** Copies the file into `plugins/native/models/`, adds the
+  manifest entry and writes `brain/models/<name>.md`, and refuses unless
+  `gate.json` of this exact model and configuration passed.
