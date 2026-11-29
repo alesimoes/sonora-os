@@ -22,7 +22,7 @@ using namespace fin_test;
 namespace {
 
 struct Stats {
-    double mean = 0.0, p999 = 0.0, max = 0.0;
+    double mean = 0.0, p50 = 0.0, p99 = 0.0, p999 = 0.0, max = 0.0;
     std::size_t blocks = 0;
 };
 
@@ -44,14 +44,20 @@ Stats measure(const Stereo& in, std::uint32_t block, Process&& process) {
     for (double v : us) s.mean += v;
     s.mean /= static_cast<double>(us.size());
     std::sort(us.begin(), us.end());
-    s.p999 = us[static_cast<std::size_t>(0.999 * static_cast<double>(us.size() - 1))];
+    const auto at = [&us](double q) { return us[static_cast<std::size_t>(q * static_cast<double>(us.size() - 1))]; };
+    s.p50 = at(0.5);
+    s.p99 = at(0.99);
+    s.p999 = at(0.999);
     s.max = us.back();
     return s;
 }
 
+// The class bar is on p99.9 and max. The median and p99 are printed beside
+// them because on a machine that is not idle the top of the distribution
+// is the scheduler's, and the lower figures still show the code's own cost.
 void print(const char* what, const Stats& s, const char* bar) {
-    std::printf("%-28s %zu blocks of 128: mean %6.1f us, p99.9 %7.1f us, max %7.1f us  (%s)\n", what, s.blocks,
-                s.mean, s.p999, s.max, bar);
+    std::printf("%-24s mean %6.1f, p50 %6.1f, p99 %6.1f, p99.9 %7.1f, max %7.1f us  (%s)\n", what, s.mean, s.p50,
+                s.p99, s.p999, s.max, bar);
 }
 
 }  // namespace

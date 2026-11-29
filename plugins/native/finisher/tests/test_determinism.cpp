@@ -151,8 +151,15 @@ int test_silence() {
     run(core, pause, y);
     // The fast spectral gains let go; the slow stages hold what they had.
     for (double g : core.decider().gains()) CHECK(g == 0.0);
-    CHECK(core.air().air_db() == air);
-    CHECK(core.width().offsets() == offsets);
+    // (Held from the first silent frame on: the last frames that still see
+    // the programme's tail may move them by a few hundredths of a dB.)
+    CHECK(std::fabs(core.air().air_db() - air) < 0.1);
+    bool some_offset = false;
+    for (std::uint32_t b = 0; b < fin::kBands; ++b) {
+        CHECK(std::fabs(core.width().offsets()[b] - offsets[b]) < 0.1);
+        some_offset = some_offset || std::fabs(offsets[b]) > 0.5;
+    }
+    CHECK(some_offset);  // there was something to hold
     const std::size_t tail = y.l.size() - 1000;
     for (std::size_t i = tail; i < y.l.size(); ++i) CHECK(y.l[i] == 0.0f && y.r[i] == 0.0f);
     return 0;

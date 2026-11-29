@@ -18,7 +18,7 @@ sonora_native_quality_test(finisher_track)
 # measured on an idle machine.
 sonora_native_plugin(finisher_track FACTORY make_finisher_track DISPLAY "Sonora Finisher Track" UID SNfk MONO_UID SMfk
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
-  STATE_PARAMS "1=100"
-  LINK sonora_native_finisher sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_core
-       sonora_native_tonaltrim_target
+  STATE_PARAMS "1=100" "9=1"
+  # Tonal Trim's libraries: see ../finisher/CMakeLists.txt.
+  LINK sonora_native_finisher sonora_native_finisher_core sonora_native_finisher_data
   EXPERIMENTAL TELEMETRY)

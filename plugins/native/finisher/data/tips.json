@@ -3,6 +3,7 @@
   "max_tips": 6,
   "blame_min_db": 0.5,
   "max_amount_db": 6,
+  "severity_scale": {"band_excess": 1, "open": 1, "width": 4, "balance": 1, "reduction": 2, "saturation": 25},
   "rules": [
     {
       "id": "sub_excess", "scope": "master", "metric": "band_excess", "op": "above",

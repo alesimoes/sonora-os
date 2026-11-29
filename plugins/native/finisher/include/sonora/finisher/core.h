@@ -75,7 +75,6 @@ private:
     double* history(std::uint32_t c) noexcept { return hist_.data() + c * plan_.geo.history; }
 
     Plan plan_;
-    Variant variant_ = Variant::Master;
     tonaltrim::HopScheduler sched_;
     tonaltrim::Analyzer analyzer_;
     tonaltrim::Decider decider_;

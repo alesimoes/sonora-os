@@ -34,7 +34,6 @@ Schedule schedule_for(std::uint32_t period) noexcept SONORA_RT {
 
 bool FinisherCore::prepare(double rate, std::uint32_t channels, Quality quality, Variant variant) {
     if (!make_plan(rate, channels, quality, variant, plan_)) return false;
-    variant_ = variant;
     const tonaltrim::Geometry& g = plan_.geo;
     if (!analyzer_.prepare(rate, g.analysis_n)) return false;
     if (!fir_.prepare(rate, g.fir_taps, g.conv_n, g.hop)) return false;

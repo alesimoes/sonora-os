@@ -10,6 +10,7 @@
 add_library(sonora_native_finisher_core STATIC
   src/config.cpp
   src/stages.cpp
+  src/ceiling.cpp
   src/core.cpp)
 target_include_directories(sonora_native_finisher_core PUBLIC include)
 target_link_libraries(sonora_native_finisher_core PUBLIC sonora_native_tonaltrim_core sonora_dsp)
@@ -34,8 +35,8 @@ add_library(sonora_native_finisher_data STATIC
 target_include_directories(sonora_native_finisher_data PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_json)
 
-# Both variants' processor class and tables. The ceiling is common/dsp's
-# look-ahead limiter; the file slot and the level match are Tonal Trim's.
+# Both variants' processor class and tables. The file slot and the level
+# match are Tonal Trim's.
 add_library(sonora_native_finisher STATIC src/processor.cpp src/param_tables.cpp)
 target_include_directories(sonora_native_finisher PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher
@@ -88,7 +89,11 @@ sonora_native_quality_test(finisher)
 # machine (quality.json has the class and what was measured so far).
 sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "Sonora Finisher" UID SNfi MONO_UID SMfi
   LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering" FILES SLOT_ID target SLOT_KIND json
-  STATE_PARAMS "1=100"
-  LINK sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_core
-       sonora_native_tonaltrim_target
+  # Amount 100 % and Target = File, so the driver's state scenario hears the
+  # shape it loads into the slot.
+  STATE_PARAMS "1=100" "9=1"
+  # Tonal Trim's libraries are linked in too, but its directory comes later
+  # (alphabetical) and LINK needs existing targets; its own
+  # sonora_native_plugin() call makes them position-independent.
+  LINK sonora_native_finisher_core sonora_native_finisher_data
   EXPERIMENTAL TELEMETRY)

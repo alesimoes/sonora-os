@@ -41,7 +41,8 @@ struct Snapshot {
     bool stereo = true;         // false: balance and width mean nothing
 };
 
-enum class Metric { BandExcess, Open, Width, Balance, Reduction, Saturation };
+enum class Metric { BandExcess = 0, Open, Width, Balance, Reduction, Saturation };
+inline constexpr std::size_t kMetricCount = 6;
 enum class Op { Above, Below, AbsAbove };
 enum class Scope { Master, Track };
 
@@ -69,6 +70,11 @@ struct TipRule {
 struct TipRules {
     std::vector<TipRule> rules;
     std::size_t max_tips = 6;
+    // Severity = weight x (1 + how far past the threshold / this). The
+    // metrics have different units (dB of a band, dB of width, percent of
+    // bands): this is how much of each counts as one step worse, so a tip
+    // in percent does not outrank every tip in dB. Indexed by Metric.
+    std::array<double, kMetricCount> severity_scale{{1.0, 1.0, 1.0, 1.0, 1.0, 1.0}};
     // A track is named as the cause of a master band problem only when its
     // own excess there has the same sign and at least this size.
     double blame_min_db = 0.5;

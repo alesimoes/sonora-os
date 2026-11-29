@@ -14,6 +14,7 @@
 //   5. PDC: the declared latency per variant and quality;
 //   6. the generated descriptor carries the trim layout and names only ids
 //      the processor has.
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -70,8 +71,8 @@ Chans programme(double seconds, std::uint32_t channels) {
         for (std::uint32_t c = 0; c < channels; ++c) {
             s = s * 1664525u + 1013904223u;
             const double w = (s >> 8) * (1.0 / 8388608.0) - 1.0;
-            lp[c] += 0.12 * (w - lp[c]);  // a one-pole low-pass near 900 Hz
-            x[c][i] = static_cast<float>(0.25 * burst * lp[c] * (c == 1 ? 0.6 : 1.0));
+            lp[c] += 0.05 * (w - lp[c]);  // a one-pole low-pass near 390 Hz
+            x[c][i] = static_cast<float>(0.5 * burst * lp[c] * (c == 1 ? 0.6 : 1.0));
         }
     }
     return x;
@@ -106,6 +107,8 @@ Driven drive(Processor& p, const Chans& x, Events&& events) {
         float* out[2] = {&d.y[0][pos], &d.y[channels - 1][pos]};
         ev.clear();
         events(block, ev);
+        // The SDK takes events sorted by offset.
+        std::sort(ev.begin(), ev.end(), [](const ParamEvent& a, const ParamEvent& b) { return a.offset < b.offset; });
         const AudioBuffers io{in, out, nullptr, channels, 0, kBlock};
         g_counting.store(true);
         p.process(io, ev.data(), static_cast<std::uint32_t>(ev.size()), tr);

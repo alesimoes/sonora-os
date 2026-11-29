@@ -1,0 +1,88 @@
+# Sonora Finisher and Finisher Track: design note
+
+Owner's ask (2026-11-29): one plug-in at the END of the master that leaves
+the mix sounding finished (ambience, dynamics, L/R balance, Mid/Side, no
+frequency out of balance, opening a muffled mix, real-time dB moves per
+frequency), able to SUGGEST what to fix earlier in the mix, and the same
+plug-in PER TRACK for one instrument. Built outside the plan process on the
+owner's instruction; this note stands where an ADR would, until one is
+numbered. Code: `plugins/native/finisher`, `plugins/native/finisher_track`.
+User page: `docs/user/finisher.md`.
+
+## What existed, and what it did not cover
+
+Tonal Trim (ADR-0333) already did the real-time spectral part: 24 ERB
+bands, a fixed 128-sample hop grid, a slow and a peak corrector, a
+linear-phase FIR, a target shape from a file. By its own decision it stops
+at 3 dB per band (1.5 dB for the Side), has no dynamics, no balance, no
+width target (its Mid/Side mode trims two shapes, it does not steer the
+Side's level against the Mid), no air stage, no profiles per genre or
+instrument, no track variant, and no tips. The Master Assistant (ADR-0318),
+Mix Balance (ADR-0315) and the reference tools are offline analyses that
+propose settings; none runs in the audio loop.
+
+## Decisions
+
+1. **Reuse, not rewrite.** The Finisher core wires Tonal Trim's own
+   `HopScheduler`, `Analyzer`, `Decider` and `FirApplier`. Tonal Trim is
+   untouched apart from `level_match.h` moving to its public include with a
+   settable bound. The 3 dB ceiling stays Tonal Trim's: the Finisher gives
+   the decider its own cap (6 dB) at `prepare()` and bypasses
+   `tonaltrim::sanitize` with its own.
+2. **Feed-forward only.** Spectral balance, air, width, balance and the
+   compressor's programme level are all decided from the INPUT's analysis.
+   No correction is measured after itself, so nothing can hunt; the tests
+   assert the settled spread of each.
+3. **One FIR for three stages.** Spectral gain, the air shelf and the
+   per-band Side offset are summed in dB and realised by the same
+   linear-phase FIR (Mid curve, Side curve). Latency is Tonal Trim's.
+4. **Ceilings.** Range 6 dB; air 4 dB; total per band 8 dB; Side against
+   Mid 3 dB, never a lift under 120 Hz; balance 3 dB; gain reduction 6 dB;
+   ambience 2 dB. Beyond a ceiling the answer is a tip, not more gain.
+5. **Ambience is a Side lift, not a reverb.** A reverberator on the last
+   insert of a master invents a space on finished material and costs class C
+   by itself. The room of a mix lives in its Side; lifting it above 300 Hz
+   is what a mastering engineer does for "more air around it". A light
+   reverb stays the reverb plug-in's job, on a send.
+6. **The compressor's threshold rides the programme** (3 s mean power), so
+   it is level-independent and never reduces a steady signal.
+7. **A sample-peak look-ahead ceiling** (common/dsp `LookaheadGain`) ends
+   the master variant: what the stages lift cannot leave over the level the
+   limiter before it set. Not true peak: the interpolating detector costs
+   more than the rest of the plug-in; true peak is the limiter's bar.
+8. **CPU: spread the work.** Analysis and FIR design run once per cycle of
+   2 hops (Live) or 4 (High, Track), each task on its own hop; the curves
+   are rounded to 1/32 dB so a micro-dB drift does not force a redesign.
+   Track analyses the channels' sum and filters both with one curve.
+9. **Profiles and tips are data** (ADR-0172's idea): JSON compiled in as
+   byte arrays, strict parsers, tests that hold the files, the choice
+   tables and the embedded copies together.
+10. **Tips name a track only on evidence.** A master band problem is pinned
+    on a track when that track's own Finisher shows the same-sign excess
+    against its own profile; otherwise the tip is about the mix.
+
+## Supposed, not measured
+
+- The profile curves are our own starting values from the general shape of
+  long-term spectra in the literature. They are not validated against a
+  corpus of reference mixes, nor by listening.
+- No listening test of any stage. Everything asserted is a measurement on
+  synthetic signals.
+- CPU class: only means measured, on a loaded machine (see the slice's
+  report). Both bundles are `EXPERIMENTAL` until an idle-machine run.
+- The level match is mean power, not BS.1770 loudness (as Tonal Trim's).
+- The ceiling is sample peak; inter-sample overs up to the usual few tenths
+  of a dB are possible after it.
+- MSVC and Clang builds, RTSan, the LV2/VST3 validators: not run here.
+
+## Open follow-ups
+
+- An editor screen for the tips, and the wiring that collects each
+  instance's telemetry into `Snapshot`s (`finisher_snapshot.h`).
+- A dedicated faceplate (profile selector with the target drawn, Side
+  curve, balance and width meters). The telemetry block holds 2 curves and
+  8 meters; the Side curve and the target need a contract amendment.
+- Profile suggestion in an editor (`suggest_profile` exists and is tested).
+- Validate the profile curves against our own or licensed reference mixes
+  (ADR-0011 4.6 provenance), then revisit the defaults.
+- Idle-machine CPU run, then drop `EXPERIMENTAL`.

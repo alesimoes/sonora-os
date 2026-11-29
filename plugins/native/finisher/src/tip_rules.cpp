@@ -71,6 +71,20 @@ bool read_rule(Reader& r, const Value& v, TipRule& out) {
     return true;
 }
 
+// One positive number per metric, by the metric's name in the rules.
+bool read_scale(Reader& r, const Value& root, TipRules& rules) {
+    const char* const names[kMetricCount] = {"band_excess", "open", "width", "balance", "reduction", "saturation"};
+    const Value* o = r.object(root, "severity_scale");
+    if (o == nullptr ||
+        !r.only(*o, {"band_excess", "open", "width", "balance", "reduction", "saturation"}, "severity_scale"))
+        return false;
+    for (std::size_t m = 0; m < kMetricCount; ++m) {
+        if (!r.number(*o, names[m], rules.severity_scale[m])) return false;
+        if (!(rules.severity_scale[m] > 0.0)) return r.fail(std::string("\"severity_scale\".") + names[m] + " must be positive");
+    }
+    return true;
+}
+
 TipRules parse_embedded() {
     TipRules rules;
     std::string error;
@@ -86,9 +100,11 @@ bool parse_tip_rules(std::string_view text, TipRules& out, std::string& error) {
     TipRules rules;
     double schema = 0.0, max_tips = 0.0;
     const Value* list = nullptr;
-    if (r.parse(text, root) && r.only(root, {"schema", "max_tips", "blame_min_db", "max_amount_db", "rules"}, "document") &&
+    if (r.parse(text, root) &&
+        r.only(root, {"schema", "max_tips", "blame_min_db", "max_amount_db", "severity_scale", "rules"}, "document") &&
         r.number(root, "schema", schema) && r.number(root, "max_tips", max_tips) &&
-        r.number(root, "blame_min_db", rules.blame_min_db) && r.number(root, "max_amount_db", rules.max_amount_db))
+        r.number(root, "blame_min_db", rules.blame_min_db) && r.number(root, "max_amount_db", rules.max_amount_db) &&
+        read_scale(r, root, rules))
         list = r.array(root, "rules");
     if (list != nullptr) {
         if (schema != 1.0) r.fail("unsupported schema");

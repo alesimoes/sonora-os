@@ -6,8 +6,8 @@
 #include <string>
 
 #include "param_tables.h"
-#include "sonora/dsp/limiter.h"
 #include "sonora/dsp/smoothing.h"
+#include "sonora/finisher/ceiling.h"
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/finisher/profile.h"
@@ -92,13 +92,8 @@ protected:
         if (!core_.prepare(sample_rate(), channels(), quality, variant_)) return false;
         std::uint32_t latency = core_.latency();
         if (master()) {
-            const auto ahead = std::max<std::uint32_t>(
-                dsp::LookaheadLimiter::kGuard + 1,
-                static_cast<std::uint32_t>(std::lround(kGuardLookaheadSeconds * sample_rate())));
-            if (!guard_.prepare(sample_rate(), channels(), ahead)) return false;
-            guard_.set_true_peak(false);
-            guard_.set_linked(true);
-            guard_.set_release(kGuardReleaseSeconds);
+            const auto ahead = static_cast<std::uint32_t>(std::lround(kGuardLookaheadSeconds * sample_rate()));
+            if (!guard_.prepare(sample_rate(), channels(), ahead, kGuardReleaseSeconds)) return false;
             latency += guard_.latency();
         }
         match_.prepare(sample_rate(), kMatchMaxGain);
@@ -233,7 +228,7 @@ private:
         const double ceiling_db = smoother(kCeiling).current();
         guard_.set_ceiling(on ? std::pow(10.0, ceiling_db / 20.0) : kGuardOffCeiling);
         guard_.process(out, frames);
-        guard_gr_db_ = std::max(guard_gr_db_, -guard_.take_gain_reduction_db());
+        guard_gr_db_ = std::max(guard_gr_db_, guard_.take_reduction_db());
     }
 
     static double mean_square(const float* const* x, std::uint32_t i, std::uint32_t chs) noexcept {
@@ -244,7 +239,7 @@ private:
 
     const Variant variant_;
     finisher::FinisherCore core_;
-    dsp::LookaheadLimiter guard_;
+    finisher::Ceiling guard_;
     double guard_gr_db_ = 0.0;
     ui::Frame frame_;
     LevelMatch match_;

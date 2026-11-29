@@ -46,6 +46,10 @@ double past_threshold(const TipRule& r, double v) {
     return 0.0;
 }
 
+double severity(const TipRule& r, double past, const TipRules& rules) {
+    return r.weight * (1.0 + past / rules.severity_scale[static_cast<std::size_t>(r.metric)]);
+}
+
 bool applies(const TipRule& r, const Snapshot& s) {
     const bool needs_stereo = r.metric == Metric::Width || r.metric == Metric::Balance;
     return !(needs_stereo && !s.stereo);
@@ -138,7 +142,7 @@ void add_master_tips(const Snapshot& master, const std::vector<Snapshot>& tracks
         Tip t;
         t.rule = r.id;
         t.value = v;
-        t.severity = r.weight * (1.0 + past);
+        t.severity = severity(r, past, rules);
         t.lo_hz = r.lo_hz;
         t.hi_hz = r.hi_hz;
         t.amount_db = suggested_amount(r, v, past, rules);
@@ -166,7 +170,7 @@ void add_track_tips(const std::vector<Snapshot>& tracks, const TipRules& rules, 
             t.rule = r.id;
             t.target = s.name.empty() ? s.profile : s.name;
             t.value = v;
-            t.severity = r.weight * (1.0 + past);
+            t.severity = severity(r, past, rules);
             t.lo_hz = r.lo_hz;
             t.hi_hz = r.hi_hz;
             t.amount_db = suggested_amount(r, v, past, rules);

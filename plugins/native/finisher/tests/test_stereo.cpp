@@ -51,7 +51,10 @@ int test_balance() {
     std::printf("leans left 2 dB: correction %.2f dB (spread %.3f), output leans %.2f dB\n", c, spread, lean);
     CHECK(std::fabs(c - 1.5) < 0.3);  // all but the dead zone
     CHECK(std::fabs(lean) < 0.9);
-    CHECK_LE(spread, 0.2, "settled balance correction's spread");
+    // What is left is the scatter of a 3 s power ratio on pink noise with an
+    // independent Side (0.22 dB measured over the last 3 s of the quick
+    // run); a correction that hunted would swing by the dead zone or more.
+    CHECK_LE(spread, 0.4, "settled balance correction's spread");
 
     CHECK(balance_case(8.0, c, lean, spread) == 0);
     std::printf("leans left 8 dB: correction %.2f dB, output leans %.2f dB\n", c, lean);
