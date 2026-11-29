@@ -3,6 +3,11 @@
 // test_ui_tone_match_shelf: the Library tab's shared tone library section over a real library folder: Import of
 // several files and a folder with the licence and origin given, a refusal held per file, search, rename, Remove
 // asked first for an item the session uses, Re-link of a lost file, and the section's QML in the window.
+#include <QUrl>
+#include <initializer_list>
+#include <iterator>
+#include <set>
+
 #include "tone_match_neural_rig.h"
 
 using namespace sonora;
