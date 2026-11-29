@@ -290,7 +290,7 @@ struct Hosted {
         const uint64_t seq = send();
         bool replied = false;
         int idle = 0, gaps = 0, silent = 0;
-        double gap_from = 0.0, gap_to = 0.0;
+        double gap_from = 0.0, gap_to = 0.0, bound = 0.0;
         double last = 0.0;
         for (int n = 0; n < 6000 && idle < 300; ++n, ++idle) {
             if (!play.block()) return false;
@@ -318,21 +318,23 @@ struct Hosted {
             }
             if (const uint32_t now = running(); now != mask) {
                 std::printf("    +%7.1f ms  slots running 0x%x -> 0x%x\n", t, mask, now);
+                bound = t;
                 mask = now;
                 idle = 0;
                 last = t;
             }
             if (const uint32_t now = rig.engine->state().track(0).latency_frames; now != latency) {
                 std::printf("    +%7.1f ms  track latency %u -> %u frames\n", t, latency, now);
+                bound = t;
                 latency = now;
                 idle = 0;
                 last = t;
             }
         }
         if (!replied || !rig.sync()) return false;
-        std::printf("    settled +%.1f ms; %llu plans built; %u chain blocks missed; %d blocks "
-                    "below level",
-                    last, static_cast<unsigned long long>(rig.plans() - plans_before),
+        std::printf("    new chain bound +%.1f ms; settled (old host let go) +%.1f ms; %llu plans "
+                    "built; %u chain blocks missed; %d blocks below level",
+                    bound, last, static_cast<unsigned long long>(rig.plans() - plans_before),
                     misses() - missed_before, gaps);
         if (gaps != 0) {
             std::printf(" (%d of them silent), from +%.1f to +%.1f ms", silent, gap_from, gap_to);

@@ -435,6 +435,12 @@ void PluginHosting::abandon_pending(Chain& c) {
     c.pending_state_lost.clear();
 }
 
+bool PluginHosting::bridging() const {
+    for (const auto& [track, c] : chains_)
+        if (c->prev_slot != kNone) return true;
+    return false;
+}
+
 void PluginHosting::release_prev(Chain& c) {
     c.prev_slot = kNone;
     c.prev_named = false;

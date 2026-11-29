@@ -2732,7 +2732,8 @@ void EngineControlServer::run() {
             std::lock_guard<std::mutex> lock(mutex_);
             if (stopping_) return;
             work = snapshot_ready_ || save_ready_ || !inbound_.empty();
-            period_ms = int((playback_busy() || sending_snapshot_ ? kBusy : kIdle).count());
+            const bool bridging = hosting_ && hosting_->bridging();
+            period_ms = int((playback_busy() || sending_snapshot_ || bridging ? kBusy : kIdle).count());
             // A chase decodes and acts every LtcSyncControl::kTickMs.
             if (ltc_ && ltc_->active()) {
                 period_ms = std::min(period_ms, int(LtcSyncControl::kTickMs));

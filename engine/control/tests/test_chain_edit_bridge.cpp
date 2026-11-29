@@ -5,7 +5,9 @@
 //
 //   bridge  an insert added, moved, switched off and on, and removed with
 //           another left: no block of the track's output falls below level
-//           (there were one or two silent ones per edit).
+//           (there were one or two silent ones per edit), and no step
+//           between neighbouring samples is larger than the signal's own
+//           plus what a one-block crossfade adds (a click is).
 //   stress  inserts added and removed as fast as their hosts come up while
 //           blocks run on another thread: the callback reads the replaced
 //           channel through its plan while the control thread reclaims
@@ -72,10 +74,15 @@ bool up(Rig& rig, Player& play) {
 }
 
 int scenario_bridge(const Args& a) {
+    // A sine, and the test plug-in with no delay line of its own (one with
+    // look-ahead starts on its own silence, which is its step, not ours).
+    mix_move::smooth_source() = true;
+    const char* const plugin = heard::kLinearGainPlugin;
     model::Id first = 0;
     // 80 s of source at the quantum's pace.
     Rig rig(temp("sonora_test_chain_edit_bridge"), 1, 16000,
-            [&](model::Snapshot& s) { first = heard::add_gain_insert(s, 0, 0.0f); }, 0, hosted(a));
+            [&](model::Snapshot& s) { first = heard::add_gain_insert(s, 0, 1.0f, plugin); }, 0,
+            hosted(a));
     CHECK(rig.ok && first != 0);
     Player play(rig, true);
     CHECK(up(rig, play));
@@ -83,19 +90,50 @@ int scenario_bridge(const Args& a) {
     const float loud = 0.25f * heard::kSourcePeak;
     CHECK(play.until([&](Player& p) { return heard::peak(p.left) > loud; }, 2000) > 0);
 
+    // The largest step between neighbouring samples, across block edges
+    // too. The source's own largest step, read over a second of the chain
+    // playing undisturbed, is the limit: a splice that clicks is a step the
+    // signal does not make.
+    float before = 0.0f;
+    bool have_before = false;
+    const auto step = [&](const std::vector<float>& block) {
+        float worst = 0.0f;
+        for (const float x : block) {
+            if (have_before) worst = std::max(worst, std::fabs(x - before));
+            before = x;
+            have_before = true;
+        }
+        return worst;
+    };
+    float own = 0.0f, level = 0.0f;
+    for (int n = 0; n < 375; ++n) {
+        CHECK(play.block());
+        own = std::max(own, step(play.left));
+        level = std::max(level, heard::peak(play.left));
+    }
+    // A crossfade across one block between two streams anywhere in the
+    // signal's range adds at most 2 x level / block to a step; a tenth more
+    // for rounding. A hard splice is a step of the order of the level.
+    const float limit = own + 1.1f * 2.0f * level / static_cast<float>(mix_move::kQuantum);
+    std::printf("  the signal's own largest step %g, the limit %g\n", own, limit);
+    CHECK(own > 0.0f);
+
     const model::Id track = rig.start.edit->tracks[0]->id;
     const model::Id second = rig.start.next_id;
     // The blocks below level from the request until 0.8 s after its reply:
     // the new host, the plan that swaps to it, the one that lets the old
     // host go, and that host's retirement are all inside.
+    float worst = 0.0f;
     const auto edit = [&](const char* what, const model::Operation& op, int& below) {
         below = 0;
+        worst = 0.0f;
         const uint64_t seq = rig.submit(op);
         bool replied = false;
         int after = 0;
         for (int n = 0; n < 4000 && after < 300; ++n) {
             if (!play.block()) return false;
             if (heard::peak(play.left) < loud) ++below;
+            worst = std::max(worst, step(play.left));
             if (!replied) {
                 const auto* r = rig.find(seq);
                 if (r != nullptr && r->result != sonora::DispatchResult::Ok) return false;
@@ -104,22 +142,27 @@ int scenario_bridge(const Args& a) {
                 ++after;
             }
         }
-        std::printf("  %s: %d blocks below level\n", what, below);
+        std::printf("  %s: %d blocks below level, largest step %g\n", what, below, worst);
         return replied;
     };
     int below = 0;
-    CHECK(edit("add a second insert", model::Operation{heard::gain_insert(track, second, 1, 0.0f)},
+    CHECK(edit("add a second insert", model::Operation{heard::gain_insert(track, second, 1, 1.0f, plugin)},
                below));
     CHECK(below == 0);
+    CHECK(worst <= limit);
     CHECK((running(rig) & 3u) == 3u);
     CHECK(edit("move the first after it", model::Operation{model::MoveInsert{first, track, 4}}, below));
     CHECK(below == 0);
+    CHECK(worst <= limit);
     CHECK(edit("switch one off", model::Operation{model::SetInsertActive{second, false}}, below));
     CHECK(below == 0);
+    CHECK(worst <= limit);
     CHECK(edit("switch it on", model::Operation{model::SetInsertActive{second, true}}, below));
     CHECK(below == 0);
+    CHECK(worst <= limit);
     CHECK(edit("remove one", model::Operation{model::RemoveInsert{second}}, below));
     CHECK(below == 0);
+    CHECK(worst <= limit);
     CHECK(rig.session.transport().state() == sonora::TransportState::Rolling);
     CHECK(rig.session.playback_misses() == 0);
     return 0;

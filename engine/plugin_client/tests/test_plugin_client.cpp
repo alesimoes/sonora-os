@@ -428,6 +428,62 @@ void a_bridge_waits_for_the_new_host_and_never_reads_a_retired_slot() {
     for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f * (float(i) / float(kBlock)));
 }
 
+// A host that dies in the middle of a bridge. The old one: its block never
+// comes, the new one's is played as it is, nothing waits. The new one: the
+// old keeps playing for kBridgeBlocks callbacks, then fades out as any
+// miss does, and from there the new host's misses are counted.
+void a_host_that_dies_in_a_bridge_stalls_nothing() {
+    {
+        Rig rig;
+        ScriptedHost old_host(1, {0}), new_host(1, {0});
+        const plugin::ParamMap map = map_of({0});
+        const InsertChainRef old_ref = rig.bind(old_host, 0, 0, 1, map);
+        Mono m;
+        m.constant(0.25f);
+        for (int i = 0; i < 3; ++i) {
+            rig.step(old_ref, m);
+            old_host.complete();
+        }
+        InsertChainRef new_ref = rig.bind(new_host, 1, 1, 1, map);
+        new_ref.prev_slot = old_ref.channel_slot;
+        new_ref.prev_generation = old_ref.channel_generation;
+        CHECK(rig.step(new_ref, m) == Outcome::Collected);
+        // The old host is gone before its next block.
+        new_host.complete(0.5f);
+        CHECK(rig.step(new_ref, m) == Outcome::Collected);
+        for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.125f);
+        CHECK(rig.client.node_status(new_ref.node_state).silent_blocks == 0);
+    }
+    {
+        Rig rig;
+        ScriptedHost old_host(1, {0}), new_host(1, {0});
+        const plugin::ParamMap map = map_of({0});
+        const InsertChainRef old_ref = rig.bind(old_host, 0, 0, 1, map);
+        Mono m;
+        m.constant(0.25f);
+        for (int i = 0; i < 3; ++i) {
+            rig.step(old_ref, m);
+            old_host.complete();
+        }
+        InsertChainRef new_ref = rig.bind(new_host, 1, 1, 1, map);
+        new_ref.prev_slot = old_ref.channel_slot;
+        new_ref.prev_generation = old_ref.channel_generation;
+        // The new host never answers its first block.
+        for (uint32_t k = 0; k < kBridgeBlocks; ++k) {
+            CHECK(rig.step(new_ref, m) == Outcome::Collected);
+            for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f);
+            old_host.complete();
+        }
+        CHECK(rig.client.slot_status(new_ref.channel_slot).misses == 0);
+        CHECK(rig.step(new_ref, m) == Outcome::Missed);
+        CHECK(m.out[0] == 0.25f * 63.f / 64.f);
+        CHECK(rig.client.slot_status(new_ref.channel_slot).misses == 1);
+        const uint64_t old_blocks = old_host.h->submitted_block.load();
+        rig.step(new_ref, m);
+        CHECK(old_host.h->submitted_block.load() == old_blocks);
+    }
+}
+
 void a_plan_naming_a_reassigned_slot_reads_and_writes_nothing() {
     Rig rig;
     ScriptedHost first(1, {1}), second(1, {1});
@@ -1039,6 +1095,7 @@ int main() {
     a_swap_back_to_the_previous_channel_is_not_a_miss();
     an_edit_swap_bridges_from_the_old_channel_to_the_new();
     a_bridge_waits_for_the_new_host_and_never_reads_a_retired_slot();
+    a_host_that_dies_in_a_bridge_stalls_nothing();
     retire_moves_the_generation();
     sizes_from_the_control_thread_are_clamped();
     detach_clock_waits_for_the_callback_in_progress();

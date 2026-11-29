@@ -382,6 +382,15 @@ private:
     void drop_chain(Chain& c);
     // The chain `c`'s running one replaced is named in no plan from here on.
     void release_prev(Chain& c);
+
+public:
+    // A chain edit's bridge is in flight: the replaced host waits for the
+    // blocks the swap plan must play, which only the audio thread counts
+    // and may not signal, so the control thread looks on its short period
+    // instead of its idle one.
+    bool bridging() const;
+
+private:
     void recompute_faults(const model::Snapshot& doc);
     // The running host's Loaded: instances whose saved state it refused.
     void note_refused_states(Chain& c, const model::Snapshot& doc);
