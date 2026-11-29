@@ -416,7 +416,7 @@ void InsertModel::refreshPanel() {
                         .arg(QString::fromLatin1(format_name(p->format)), q(p->version), q(p->vendor));
         if (p->bridge != api::PluginBridge::None) subtitle += QStringLiteral(" · ") + runs_under(p->bridge);
     }
-    if (v.latency_frames > 0) subtitle += QStringLiteral(" · %1 samples").arg(v.latency_frames);
+    if (v.latency_frames > 0) subtitle += QStringLiteral(" · latency %1 samples").arg(v.latency_frames);
 
     QVariantList params, sections, meters, curves;
     QVariantMap values;

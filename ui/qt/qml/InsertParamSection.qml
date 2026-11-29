@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // One named group of an insert's controls (ADR-0304): a heading that folds the
-// group shut, and a grid of equal columns of InsertParamCell. The columns are
+// group shut (a chevron, the whole row the target), and a grid of equal columns of InsertParamCell. The columns are
 // as many as fit at the least width a cell needs; that width grows, up to a
 // cap, for a group whose readouts are wide. A choice takes a whole row. Every
 // cell is as tall as its content, so rows never overlap.
@@ -30,31 +30,53 @@ Column {
     objectName: "section_" + modelData.name
     spacing: 0
 
-    Item {
+    // The heading is the fold control: the whole row is the target, it lights
+    // under the pointer, and a folded group says how much it hides.
+    Rectangle {
         id: header
         objectName: "sectionHeader_" + section.modelData.name
         visible: section.named
         width: parent.width
-        height: visible ? title.implicitHeight + Theme.space2 : 0
+        height: visible ? 24 : 0
+        radius: Theme.radiusSmall
+        color: headerArea.containsMouse ? Theme.raised : "transparent"
+        Icon {
+            id: chevron
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            width: 14; height: 14
+            name: "chevron-down"
+            rotation: section.collapsed ? -90 : 0
+            color: headerArea.containsMouse ? Theme.text : Theme.textSecondary
+        }
         Text {
             id: title
-            anchors { left: parent.left; right: chevron.left; verticalCenter: parent.verticalCenter }
+            anchors { left: chevron.right; leftMargin: 2; right: folded.left; rightMargin: Theme.space1
+                      verticalCenter: parent.verticalCenter }
             elide: Text.ElideRight
             text: section.modelData.name.toUpperCase()
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.Bold; letterSpacing: 0.6 }
+            color: headerArea.containsMouse || !section.collapsed ? Theme.text : Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.Bold; letterSpacing: 0.6 }
         }
         Text {
-            id: chevron
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: section.collapsed ? "+" : "-"
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.Bold }
+            id: folded
+            objectName: "sectionFolded_" + section.modelData.name
+            anchors { right: parent.right; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+            width: visible ? implicitWidth : 0
+            visible: section.collapsed
+            text: section.modelData.params.length === 1 ? "1 control hidden"
+                                                        : section.modelData.params.length + " controls hidden"
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }
         MouseArea {
+            id: headerArea
             anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: section.inserts.setSectionCollapsed(section.modelData.name, !section.collapsed)
         }
+        Accessible.role: Accessible.Button
+        Accessible.name: section.modelData.name + (section.collapsed ? ", folded" : ", open")
     }
     Rectangle {
         visible: section.named
@@ -62,6 +84,8 @@ Column {
         height: visible ? 1 : 0
         color: Theme.borderSubtle
     }
+    // Air between the rule and the first row of controls.
+    Item { visible: section.named && !section.collapsed; width: 1; height: visible ? Theme.space1 : 0 }
     Flow {
         id: grid
         objectName: "sectionBody_" + section.modelData.name

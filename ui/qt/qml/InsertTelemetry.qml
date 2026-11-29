@@ -129,7 +129,8 @@ Column {
         yAxis: "gain reduction (dB, 0 to 24)"
         GainReductionHistory {
             objectName: "grHistory"
-            anchors.right: parent.right
+            // As wide as the graph above it: four seconds read better long.
+            width: parent.width
             height: visible ? implicitHeight : 0
             history: telemetry.graph.grHistory !== undefined ? telemetry.graph.grHistory : []
         }

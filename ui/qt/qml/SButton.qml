@@ -31,7 +31,12 @@ Rectangle {
     property int elideMode: Text.ElideRight
     // A tooltip under the button while the pointer is over it; none when empty.
     property string tip
+    // How long the pointer rests before the tooltip shows (ms); 0: at once.
+    property int tipDelay: 0
     signal clicked(var mouse)
+    // The pointer is over it: a host raises itself so the tooltip is not
+    // drawn under its neighbour.
+    readonly property bool hovered: area.containsMouse
 
     implicitWidth: Math.max(implicitHeight, label.implicitWidth + 2 * Theme.space2)
     implicitHeight: 24
@@ -71,5 +76,5 @@ Rectangle {
         hoverEnabled: true
         onClicked: (mouse) => b.clicked(mouse)
     }
-    Tip { text: b.tip; shown: area.containsMouse }
+    Tip { text: b.tip; shown: area.containsMouse; delay: b.tipDelay }
 }

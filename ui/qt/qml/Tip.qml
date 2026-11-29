@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // A tooltip bubble under its parent. `shown` is a plain property, so a test
-// forces it instead of waiting on a hover delay.
+// forces it instead of waiting on a hover delay; `delay` is opt-in, for rows
+// of small buttons where a bubble at every pass of the pointer would be noise.
 import QtQuick
 import Sonora
 
@@ -9,9 +10,25 @@ Rectangle {
     id: tip
     property string text
     property bool shown: false
-    visible: shown && text.length > 0
+    // Shown only after the pointer has rested this long (ms). 0: at once.
+    property int delay: 0
+    property bool rested: false
+    onShownChanged: {
+        rested = false
+        if (shown && delay > 0) rest.restart(); else rest.stop()
+    }
+    Timer { id: rest; interval: tip.delay; onTriggered: tip.rested = true }
+    visible: shown && text.length > 0 && (delay <= 0 || rested)
     z: 100
-    x: Math.max(2 - parent.x, (parent.width - width) / 2)
+    // Centred under the parent, but never past the window's right edge (a
+    // button at the edge of a side panel) nor past the left of its row. Read
+    // when it shows: mapToItem does not follow a later move.
+    x: {
+        const centred = Math.max(2 - parent.x, (parent.width - width) / 2)
+        const room = shown && tip.Window.window !== null ? tip.Window.width : 0
+        if (room <= 0) return centred
+        return Math.min(centred, room - 2 - width - parent.mapToItem(null, 0, 0).x)
+    }
     y: parent.height + Theme.space1
     width: label.implicitWidth + 2 * Theme.space2
     height: label.implicitHeight + Theme.space2

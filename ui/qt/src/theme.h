@@ -209,7 +209,7 @@ constexpr int kMarkerFlagWidth = 9;
 constexpr int kMarkerHitSlop = 3;
 constexpr int kInsertSlotHeight = 16;
 // The generic Insert panel (ADR-0304; panel_layout.h has the same widths).
-constexpr int kInsertCellMin = 88;    // one control cell: a 64 px knob and its margin
+constexpr int kInsertCellMin = 74;    // one control cell: a 64 px knob and its margin; four across the default panel
 constexpr int kInsertCellMax = 132;   // a cell grows to fit its readout, no further
 constexpr int kInsertPanelMinWidth = 360;
 constexpr int kInsertPanelMaxWidth = 720;

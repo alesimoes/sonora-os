@@ -167,6 +167,9 @@ Item {
             property real marker: view.shownThreshold
             onMarkerChanged: requestPaint()
             onHeightChanged: requestPaint()
+            // A canvas hidden when it was made never painted: without this the
+            // handle stays an unpainted block over the curve once the data comes.
+            onVisibleChanged: requestPaint()
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()

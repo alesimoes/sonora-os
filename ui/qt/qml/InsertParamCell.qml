@@ -6,7 +6,8 @@
 // wraps to two lines and, only when it is still cut, a tooltip carries it whole.
 // Double-click on a knob or a fader returns it to its default; double-click on
 // its readout types a value with its unit (InsertModel.paramSetText, when the
-// model has it). A readout is never cut: the section widens its cells for it (readoutNeed)
+// model has it); under the pointer the readout shows a field's edge and says so.
+// A readout is never cut: the section widens its cells for it (readoutNeed)
 // and the text shrinks only when even that is not enough.
 import QtQuick
 import Sonora
@@ -182,6 +183,18 @@ Item {
             visible: cell.measured
             width: parent.width
             height: readout.implicitHeight
+            // The readout is a field: under the pointer it shows its edge, so
+            // it reads as something to type into before the double-click.
+            Rectangle {
+                objectName: "readoutEdge_" + cell.modelData.key
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 2, metrics.width + 2 * Theme.space2)
+                height: parent.height + 2
+                radius: Theme.radiusSmall
+                visible: readoutArea.containsMouse && readoutArea.enabled
+                color: Theme.sunken
+                border.color: Theme.borderStrong
+            }
             Text {
                 id: readout
                 objectName: "readout_" + cell.modelData.key
@@ -197,10 +210,18 @@ Item {
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
             }
             MouseArea {
+                id: readoutArea
                 objectName: "readoutArea_" + cell.modelData.key
                 anchors.fill: parent
                 enabled: cell.canType && !typer.visible
+                hoverEnabled: true
+                cursorShape: Qt.IBeamCursor
                 onDoubleClicked: cell.beginTyping()
+            }
+            Tip {
+                objectName: "readoutTip_" + cell.modelData.key
+                text: "Double-click to type a value"
+                shown: readoutArea.containsMouse && readoutArea.enabled
             }
             TextInput {
                 id: typer

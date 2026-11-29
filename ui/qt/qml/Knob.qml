@@ -170,7 +170,8 @@ Item {
         width: knob.diameter - 6
         height: width
         radius: width / 2
-        border.color: area.containsMouse || knob.dragging ? Theme.borderStrong : Theme.borderSubtle
+        // Three states that differ: at rest, under the pointer, in the hand.
+        border.color: knob.dragging ? knob.accent : area.containsMouse ? Theme.textTertiary : Theme.borderStrong
         gradient: Gradient {
             GradientStop { position: 0.0; color: area.containsMouse || knob.dragging ? Theme.hover : Theme.raised }
             GradientStop { position: 1.0; color: Theme.panel }
@@ -182,9 +183,9 @@ Item {
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 4
-                width: 2
+                width: 3
                 height: cap.height / 2 - 6
-                radius: 1
+                radius: 1.5
                 color: Theme.text
             }
         }
