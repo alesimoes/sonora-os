@@ -2,7 +2,7 @@
 //
 // Tone Match's one class, split by thread: tonematch.cpp is the audio
 // thread (render, reset), loader.cpp the control threads (loads with the
-// eco fallback, prepare, the file slot, status).
+// eco fallback, prepare, the file slots, status).
 #pragma once
 
 #include <atomic>
@@ -17,6 +17,7 @@
 #include "sonora/native/cab.h"
 #include "sonora/native/files.h"
 #include "sonora/native/tonematch.h"
+#include "sonora/tonematch/asset_store.h"
 #include "stages.h"
 
 namespace sonora::native::tonematch {
@@ -37,14 +38,15 @@ public:
 
     FileSlots* files() noexcept override { return this; }
     const FileSlots* files() const noexcept override { return this; }
-    std::uint32_t slot_count() const noexcept override { return 1; }
-    const FileSlotInfo& slot(std::uint32_t) const noexcept override;
+    std::uint32_t slot_count() const noexcept override { return kSlotCount; }
+    const FileSlotInfo& slot(std::uint32_t index) const noexcept override;
     bool load(std::uint32_t index, const std::string& path, std::string& error) override;
     std::string path(std::uint32_t) const override;
 
 protected:
     bool on_prepare() override;
     void on_reset() noexcept override;
+    void on_param(std::uint32_t index, bool jump) noexcept override;
     void render(const float* const* in, float* const* out, const float* const* sidechain,
                 std::uint32_t sidechain_channels, std::uint32_t frames) noexcept override;
 
@@ -52,6 +54,12 @@ private:
     // loader.cpp; load_mutex_ held. Tries the variants the control allows,
     // in order; the amp's hand-over publishes the first that fits class E.
     LoadResult try_variants(std::string& message);
+    // loader.cpp; file_mutex_ held.
+    LoadResult load_asset_with(const std::string& nam_path, const ::sonora::tonematch::AssetFiles& files,
+                               std::string& message);
+    LoadResult attach_eco(const ::sonora::tonematch::AssetFiles& files);
+    bool load_model_slot(const std::string& path, std::string& error);
+    bool load_companion_slot(std::uint32_t index, const std::string& path, std::string& error);
     void size_buffers(std::uint32_t latency);
     // tonematch.cpp: the EQ at its controls' targets, no ramp.
     void jump_eq() noexcept SONORA_RT;
@@ -63,6 +71,8 @@ private:
 
     mutable std::mutex file_mutex_;  // control threads; held across a whole file load
     std::string path_;
+    std::string eco_slot_, card_slot_;         // what the two companion slots were given
+    ::sonora::tonematch::AssetFiles used_;    // the companions found for path_
 
     mutable std::mutex load_mutex_;  // control threads only; never taken by render()
     std::shared_ptr<const ampcab::NamModel> model_, eco_;

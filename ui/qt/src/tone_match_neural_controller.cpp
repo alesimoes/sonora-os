@@ -42,6 +42,7 @@ ToneMatchNeuralController::ToneMatchNeuralController(InsertController& inserts, 
     lib_ = ToneLibrary(default_library_paths(std::string()));
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
+    shelf_ = new ToneShelfController([this] { return plugin_files_named(inserts_.snapshot()); }, this);
 }
 
 ToneMatchNeuralController::~ToneMatchNeuralController() = default;
@@ -61,6 +62,7 @@ void ToneMatchNeuralController::bind(ToneMatchModel& base, int track) {
     track_ = track;
     model_ = std::make_unique<NeuralModel>(base, make_config());
     applied_slot_ = -1;
+    slot_apply_.reset();  // a model still on its way belongs to the window that closed
     notice_.clear();
     collapsed_.clear();
     lib_.set_session_dir(folder());
@@ -186,9 +188,42 @@ void ToneMatchNeuralController::stop() {
     if (runner_) runner_->cancel();
 }
 
+void ToneMatchNeuralController::setFileLink(ModelSlotApply::Link link) {
+    link.hold = [this](const std::string& text) { set_notice(text); };
+    slot_apply_.set_link(std::move(link));
+}
+
+bool ToneMatchNeuralController::onFileReply(uint64_t seq, bool ok, const std::string& message) {
+    if (!slot_apply_.on_reply(seq, ok, message)) return false;
+    refresh();
+    return true;
+}
+
+// The insert is made with its values; the model goes in when the strip
+// shows it running (the engine refuses a file for a chain still starting).
+void ToneMatchNeuralController::load_model_into_insert() {
+    const std::string dir = folder();
+    const std::string path = dir.empty() ? std::string() : (std::filesystem::path(dir) / applied_model_).string();
+    if (!slot_apply_.begin(applied_insert_, path)) return;
+    follow_apply();
+    if (slot_apply_.pending()) timer_.start();
+}
+
+void ToneMatchNeuralController::follow_apply() {
+    if (slot_apply_.state() != ModelSlotApply::State::Waiting) return;
+    int track = -1, slot = -1;
+    if (!inserts_.locate(slot_apply_.insert(), track, slot)) {
+        slot_apply_.on_slot(false, false, false, std::string());
+        return;
+    }
+    const SlotView v = inserts_.slot(track, slot);
+    slot_apply_.on_slot(v.present, v.running, v.faulted && !v.restarting, v.fault);
+}
+
 void ToneMatchNeuralController::poll() {
+    follow_apply();
     if (!runner_) {
-        timer_.stop();
+        if (!slot_apply_.pending()) timer_.stop();
         return;
     }
     NeuralProgress p;
@@ -198,7 +233,7 @@ void ToneMatchNeuralController::poll() {
     if (done) {
         model_->finish(o);
         runner_.reset();
-        timer_.stop();
+        if (!slot_apply_.pending()) timer_.stop();
         after_fit();
     }
     refresh();
@@ -242,17 +277,19 @@ bool ToneMatchNeuralController::submit(const tonematch::ToneModelAsset& asset, c
         return false;
     }
     TonePluginResolver resolver(inserts_);
-    auto writer = make_folder_state_writer(dir);
     const std::vector<uint8_t> room = inserts_.free_slots(track_);
-    ApplyPlan plan;
+    NeuralApplyPlan plan;
     std::string why;
-    if (!build_neural_apply_plan(asset, values, resolver, *writer, inserts_.track_op_id(track_), room,
+    if (!build_neural_apply_plan(asset, values, resolver, inserts_.track_op_id(track_), room,
                                  [this] { return inserts_.reserve_id(); }, plan, why) ||
-        !inserts_.submit(model::Operation(plan.compound), why)) {
+        !inserts_.submit(model::Operation(plan.plan.compound), why)) {
         set_notice(why);
         return false;
     }
     applied_slot_ = room.empty() ? -1 : room.front();
+    applied_insert_ = plan.insert;
+    applied_model_ = plan.model_path;
+    applied_shas_.insert(asset.sha256);
     return true;
 }
 
@@ -261,6 +298,7 @@ void ToneMatchNeuralController::apply() {
     if (!submit(model_->tone().asset, model_->values())) return;
     model_->mark_applied();
     notice_.clear();
+    load_model_into_insert();
     refresh();
 }
 
@@ -271,6 +309,7 @@ void ToneMatchNeuralController::keepBest() {
     if (!submit(model_->report()->model, tone_defaults())) return;
     model_->mark_applied();
     notice_.clear();
+    load_model_into_insert();
     refresh();
 }
 
@@ -294,6 +333,7 @@ void ToneMatchNeuralController::setAbSource(int source) {
 }
 
 void ToneMatchNeuralController::refreshLibrary() {
+    shelf_->refresh();
     if (!model_) return;
     lib_.set_session_dir(folder());
     model_->set_usable_base_models(lib_.usable_base_models());
@@ -339,8 +379,17 @@ bool ToneMatchNeuralController::renameTone(const QString& sha_q, const QString& 
 
 // The shas the session's plugins name: a tone one of them uses is not deleted.
 std::set<std::string> ToneMatchNeuralController::models_in_use() const {
+    // Three ways a model is in use: a state document of an older session
+    // names it; an insert's saved state holds it as a plugin file (what Apply
+    // leads to, under the same sha256: both are content addresses); or the
+    // insert Apply just made is still in the document or its history, and
+    // the engine has not saved its state yet.
     const std::string dir = folder();
-    return dir.empty() ? std::set<std::string>() : session_files::tonematch_models_named(dir, inserts_.snapshot());
+    std::set<std::string> out =
+        dir.empty() ? std::set<std::string>() : session_files::tonematch_models_named(dir, inserts_.snapshot());
+    for (const std::string& sha : plugin_files_named(inserts_.snapshot())) out.insert(sha);
+    out.insert(applied_shas_.begin(), applied_shas_.end());
+    return out;
 }
 
 bool ToneMatchNeuralController::deleteTone(const QString& sha_q) {

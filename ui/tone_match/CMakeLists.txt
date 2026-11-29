@@ -24,6 +24,10 @@ add_library(sonora_ui_tone_match STATIC
   include/sonora/ui_tone_match/neural_fakes.h
   include/sonora/ui_tone_match/neural_model.h
   include/sonora/ui_tone_match/neural_apply.h
+  include/sonora/ui_tone_match/model_slot.h
+  include/sonora/ui_tone_match/shared_shelf.h
+  include/sonora/ui_tone_match/slot_picker.h
+  include/sonora/ui_tone_match/missing_models.h
   include/sonora/ui_tone_match/tone_params.h
   include/sonora/ui_tone_match/drum_view.h
   include/sonora/ui_tone_match/drum_runner.h
@@ -39,6 +43,10 @@ add_library(sonora_ui_tone_match STATIC
   src/neural_model.cpp
   src/neural_view_build.cpp
   src/neural_apply.cpp
+  src/model_slot.cpp
+  src/shared_shelf.cpp
+  src/slot_picker.cpp
+  src/missing_models.cpp
   src/tone_params.cpp
   src/drum_runner.cpp
   src/drum_meters.cpp
@@ -54,10 +62,10 @@ add_library(sonora_ui_tone_match STATIC
   src/reference_probe.cpp)
 target_include_directories(sonora_ui_tone_match PUBLIC include)
 target_link_libraries(sonora_ui_tone_match PUBLIC sonora_analyze sonora_model sonora_platform sonora_audiofile
-  sonora_native_tonematch_contract sonora_json sonora_sha256 Threads::Threads)
+  sonora_native_tonematch_contract sonora_native_ampcab_library sonora_json sonora_sha256 Threads::Threads)
 target_compile_features(sonora_ui_tone_match PUBLIC cxx_std_17)
 
-foreach(_t states parts runner neural_features neural_states neural_modes neural_runner tone_library tone_apply drum_model drum_runner)
+foreach(_t states parts runner neural_features neural_states neural_modes neural_runner tone_library tone_apply model_slot shared_shelf slot_picker missing_models drum_model drum_runner)
   if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_tone_match_${_t}.cpp)
     set(_src tests/test_tone_match_${_t}.cpp)
   else()
@@ -67,4 +75,9 @@ foreach(_t states parts runner neural_features neural_states neural_modes neural
   target_link_libraries(test_ui_tone_match_${_t} PRIVATE sonora_ui_tone_match)
   add_test(NAME ui_tone_match_${_t} COMMAND test_ui_tone_match_${_t})
   set_tests_properties(ui_tone_match_${_t} PROPERTIES LABELS ui)
+endforeach()
+# The suite's small test networks, as files to import.
+foreach(_t shared_shelf slot_picker missing_models)
+  target_compile_definitions(test_ui_tone_match_${_t} PRIVATE
+    SONORA_SHELF_TEST_DATA="${CMAKE_SOURCE_DIR}/plugins/native/ampcab/tests/data")
 endforeach()

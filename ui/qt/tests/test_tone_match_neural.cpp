@@ -31,24 +31,91 @@ void a_fit_walks_from_files_to_apply_as_one_undo_step() {
     CHECK(r.nview().value("features").toList().size() == 1);
     CHECK(r.inserts_on_track() == 0);  // a fit writes nothing to the strip
 
+    // The engine's side of plugin.file.set, scripted.
+    struct Sent {
+        uint64_t insert;
+        std::string slot, path;
+    };
+    std::vector<Sent> sent;
+    tmn::ModelSlotApply::Link link;
+    link.available = [] { return true; };
+    link.send = [&sent](uint64_t insert, const std::string& slot, const std::string& path) {
+        sent.push_back({insert, slot, path});
+        return uint64_t(77);
+    };
+    r.nc()->setFileLink(std::move(link));
+
     r.nc()->apply();
     CHECK(r.nstate() == "applied");
     CHECK(r.inserts_on_track() == 1);
     const auto ins = r.doc.snapshot().edit->tracks[0]->inserts[0];
     CHECK(ins.plugin.id == "urn:sonora:native:tonematch");
+    // No state document rides in the insert: a hosted plugin restores only
+    // its own format's state. The model follows as the "model" file slot.
     const model::InsertMix* applied_mix = r.doc.snapshot().mix.find_insert(ins.id);
-    CHECK(applied_mix != nullptr && applied_mix->state.has_value());
-    if (applied_mix == nullptr || !applied_mix->state) return;
-    const model::StateRef& ref = *applied_mix->state;
-    CHECK(ref.file == "Plugin State/" + ref.sha256 + ".state");
-    // The saved state is on disk, names the model by its content address and parses.
-    const std::string bytes = read_file(r.session / ref.file);
-    CHECK(sha256_hex(bytes) == ref.sha256);
-    tmc::PluginState st;
-    CHECK(tmc::parse_state(bytes, st).empty() && st.has_model && st.model.sha256 == r.model_sha);
+    CHECK(applied_mix == nullptr || !applied_mix->state.has_value());
+    CHECK(!fs::exists(r.session / "Plugin State"));
+    CHECK(r.nc()->modelSlotState() == tmn::ModelSlotApply::State::Waiting);
+    r.nc()->pollNow();
+    CHECK(sent.empty());  // the chain is still starting: nothing is asked of the engine yet
+    // The engine publishes the insert running: the model is sent, once.
+    EngineFrame frame;
+    frame.tracks.resize(2);
+    frame.tracks[0].inserts[static_cast<std::size_t>(r.nc()->appliedSlot())].flags =
+        kSlotPresent | kSlotActive | kSlotRunning;
+    r.inserts.set_frame(frame, true);
+    r.nc()->pollNow();
+    r.nc()->pollNow();
+    CHECK(sent.size() == 1);
+    if (sent.size() != 1) return;
+    CHECK(sent[0].insert == ins.id && sent[0].slot == "model");
+    CHECK(sent[0].path == (r.session / "assets" / "tonematch" / (r.model_sha + ".nam")).string());
+    CHECK(!r.nc()->onFileReply(5, true, ""));  // the trim panel's reply is not this one
+    CHECK(r.nc()->onFileReply(77, true, "{}"));
+    CHECK(r.nc()->modelSlotState() == tmn::ModelSlotApply::State::Loaded && r.nc()->notice().isEmpty());
     std::string why;
     CHECK(r.doc.undo(why));
     CHECK(r.inserts_on_track() == 0);  // one Undo, the whole apply
+}
+
+// The plugin refuses the model (over class E here, the file gone): the
+// insert stays, and the reason is held with what to do, not a status line.
+void a_refused_model_is_a_held_notice() {
+    Rig r;
+    r.get_ready();
+    r.nc()->match();
+    CHECK(r.run_to_end());
+    tmn::ModelSlotApply::Link link;
+    link.available = [] { return true; };
+    link.send = [](uint64_t, const std::string&, const std::string&) { return uint64_t(9); };
+    r.nc()->setFileLink(std::move(link));
+    r.nc()->apply();
+    EngineFrame frame;
+    frame.tracks.resize(2);
+    frame.tracks[0].inserts[static_cast<std::size_t>(r.nc()->appliedSlot())].flags =
+        kSlotPresent | kSlotActive | kSlotRunning;
+    r.inserts.set_frame(frame, true);
+    r.nc()->pollNow();
+    CHECK(r.nc()->onFileReply(9, false, "model not loaded: it is over the class E budget on this machine"));
+    CHECK(r.nc()->modelSlotState() == tmn::ModelSlotApply::State::Failed);
+    CHECK(r.nc()->notice().startsWith("The model was not loaded into Tone Match: model not loaded: it is over"));
+    CHECK(r.nc()->notice().contains("passes the input"));
+    CHECK(r.inserts_on_track() == 1);  // the insert and its values stay; Undo is the operator's
+}
+
+// An engine that does not offer plugin.files: said at once, held.
+void an_engine_without_plugin_files_is_said_on_apply() {
+    Rig r;
+    r.get_ready();
+    r.nc()->match();
+    CHECK(r.run_to_end());
+    tmn::ModelSlotApply::Link link;
+    link.available = [] { return false; };
+    link.send = [](uint64_t, const std::string&, const std::string&) { return uint64_t(1); };
+    r.nc()->setFileLink(std::move(link));
+    r.nc()->apply();
+    CHECK(r.nc()->modelSlotState() == tmn::ModelSlotApply::State::Failed);
+    CHECK(r.nc()->notice().contains("plugin.files is not offered"));
 }
 
 void cancel_leaves_the_session_untouched_and_keep_best_writes_on_press() {
@@ -173,17 +240,14 @@ void the_tone_tab_edits_are_staged_until_apply() {
     CHECK(r.inserts_on_track() == 1);
     const model::Insert& ins = r.doc.snapshot().edit->tracks[0]->inserts[0];
     const model::InsertMix* mix = r.doc.snapshot().mix.find_insert(ins.id);
-    CHECK(mix != nullptr && mix->state.has_value());
-    if (mix == nullptr || !mix->state) return;
+    CHECK(mix != nullptr && !mix->state.has_value());  // the values are parameters, not a state document
+    if (mix == nullptr) return;
     bool input = false, variant = false;
     for (const auto& p : mix->params) {
         input = input || (p.key == "input_db" && p.value == 24.0f);
         variant = variant || (p.key == "model_variant" && p.value == 2.0f);
     }
     CHECK(input && variant);  // the values shown, including the edits
-    tmc::PluginState st;
-    CHECK(tmc::parse_state(read_file(r.session / mix->state->file), st).empty());
-    CHECK(st.params[static_cast<std::size_t>(tmc::Param::InputDb)] == 24.0f);
 }
 
 void a_new_window_session_starts_empty() {
@@ -205,6 +269,8 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     a_fit_walks_from_files_to_apply_as_one_undo_step();
+    a_refused_model_is_a_held_notice();
+    an_engine_without_plugin_files_is_said_on_apply();
     cancel_leaves_the_session_untouched_and_keep_best_writes_on_press();
     a_cancel_that_did_not_beat_the_baseline_offers_nothing();
     the_refusals_leave_the_strip_as_it_was();

@@ -140,6 +140,12 @@ struct Rig {
         n->setLibraryPaths({session.string(), base.string(), presets.string()});
         n->setSessionFolderSource([this] { return session.string(); });
         n->setGpuAvailable(true);
+        // An engine that offers plugin.files and takes every request; a test
+        // that looks at the model's file slot sets its own link.
+        tmn::ModelSlotApply::Link files;
+        files.available = [] { return true; };
+        files.send = [](uint64_t, const std::string&, const std::string&) { return uint64_t(1); };
+        n->setFileLink(std::move(files));
         auto out = outcome;
         auto count = runs;
         n->setRunnerFactory([out, count](std::string&) -> std::unique_ptr<tmn::NeuralRunner> {

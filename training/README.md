@@ -135,3 +135,15 @@ Weights in git are at most 2 MB per file; datasets are never committed (the
 generator and its signal list are, and the card records their sha256).
 Non-commercial data or weights stay out of git and out of any image that is
 distributed (ADR-0321 §5).
+
+## The tone parameter predictor (ADR-0310)
+
+    SONORA_ANALYZE=build/sonora-analyze tools/train.sh predictor all configs/predictor_guitar.json
+
+`all` renders the synthetic rows, trains on the CPU, exports the ONNX file and
+runs the ship gate; it exits 3 when the gate did not pass. `register` (a step
+of its own, never part of `all`) writes the card and the manifest entry, and
+refuses a head whose `gate.json` did not pass. `sonora-analyze` must be built
+with ONNX Runtime (`-DSONORA_WITH_ONNX=ON`) for the gate, since the gate runs
+the model the way the product does. The layout and the rules are in
+`predictor/schema.md`.

@@ -78,3 +78,13 @@ else()
   sonora_tmn_cli_test(analyze_cli_tonematch_neural_no_trainer 1 "is not installed here"
     ref.wav --region 0:10 --di di.wav --session s)
 endif()
+
+# A trainer that is missing or was never set up is reported with the step
+# that fixes it (trainer_posix.h, kTrainerNotSetUp).
+add_executable(test_analyze_trainer_setup ${CMAKE_CURRENT_LIST_DIR}/../tests/test_trainer_setup.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/../app/trainer_posix.cpp)
+target_include_directories(test_analyze_trainer_setup PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../app)
+target_link_libraries(test_analyze_trainer_setup PRIVATE sonora_analyze)
+add_test(NAME analyze_trainer_setup
+         COMMAND test_analyze_trainer_setup ${CMAKE_CURRENT_LIST_DIR}/../tests/data/trainer_not_set_up.sh)
+set_tests_properties(analyze_trainer_setup PROPERTIES LABELS analyze)

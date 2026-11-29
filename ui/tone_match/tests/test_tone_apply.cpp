@@ -105,118 +105,60 @@ struct FakeResolver final : PluginResolver {
     }
 };
 
-struct FakeWriter final : StateWriter {
-    bool fail = false;
-    int writes = 0;
-    std::string bytes;
-    bool write(const std::string& b, model::StateRef& ref, std::string& why) override {
-        if (fail) {
-            why = "Cannot write the plugin state.";
-            return false;
-        }
-        ++writes;
-        bytes = b;
-        ref.sha256 = sonora_sha(b);
-        ref.file = model::plugin_state_file(ref.sha256);
-        ref.bytes = b.size();
-        return true;
-    }
-    static std::string sonora_sha(const std::string& b) { return std::string(64, b.empty() ? '0' : 'a'); }
-};
-
 int test_apply_is_one_insert_one_undo_step() {
     FakeResolver res;
-    FakeWriter w;
     ToneValues v = tone_defaults();
     v[static_cast<std::size_t>(tmc::Param::InputDb)] = 3.5f;
-    ApplyPlan plan;
+    NeuralApplyPlan plan;
     std::string why;
     model::Id next = 100;
     const auto asset = tmc::fakes::fake_asset();
-    CHECK(build_neural_apply_plan(asset, v, res, w, 7, {2, 3}, [&next] { return next++; }, plan, why));
+    CHECK(build_neural_apply_plan(asset, v, res, 7, {2, 3}, [&next] { return next++; }, plan, why));
     CHECK(res.asked == "tonematch");
-    CHECK_EQ_STR(plan.compound.label, "Tone Match: guitar");
-    CHECK(plan.compound.ops.size() == 1);
-    const auto* add = plan.compound.ops[0].get_if<model::AddInsert>();
+    CHECK_EQ_STR(plan.plan.compound.label, "Tone Match: guitar");
+    CHECK(plan.plan.compound.ops.size() == 1);
+    const auto* add = plan.plan.compound.ops[0].get_if<model::AddInsert>();
     CHECK(add != nullptr);
     CHECK(add->track == 7 && add->slot == 2 && add->insert == 100);
     CHECK(add->params.size() == tmc::kParamCount);
-    CHECK(add->state.has_value() && add->state->sha256.size() == 64 && w.writes == 1);
-    // The saved state names the model by its content address and holds the values.
-    tmc::PluginState parsed;
-    CHECK(tmc::parse_state(w.bytes, parsed).empty());
-    CHECK(parsed.has_model && parsed.model == asset);
-    CHECK(parsed.params[static_cast<std::size_t>(tmc::Param::InputDb)] == 3.5f);
-    CHECK(w.bytes.find("assets/tonematch/") != std::string::npos);
+    // No saved state: a hosted plugin would refuse a document that is not
+    // its own format's. The value rides as a parameter and the model follows
+    // as the plugin's file slot (test_model_slot.cpp).
+    CHECK(!add->state.has_value());
+    bool input_seen = false;
+    for (const auto& kv : add->params) input_seen |= kv.key == "input_db" && kv.value == 3.5f;
+    CHECK(input_seen);
+    CHECK(plan.insert == 100 && plan.model_path == asset.relative_path);
+    CHECK(plan.model_path.find("assets/tonematch/") == 0);
     return 0;
 }
 
 int test_every_refusal_leaves_the_strip_as_it_was() {
     FakeResolver res;
-    FakeWriter w;
-    ApplyPlan plan;
+    NeuralApplyPlan plan;
     std::string why;
     model::Id next = 1;
     auto id = [&next] { return next++; };
     // No free slot.
-    CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, w, 1, {}, id, plan, why));
+    CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, 1, {}, id, plan, why));
     CHECK_EQ_STR(why, "Needs 1 free insert slot; this track has 0.");
     // An invalid asset (a path that is not the content address).
     tmc::ToneModelAsset bad = tmc::fakes::fake_asset();
     bad.relative_path = "../../etc/passwd";
-    CHECK(!build_neural_apply_plan(bad, tone_defaults(), res, w, 1, {0}, id, plan, why));
+    CHECK(!build_neural_apply_plan(bad, tone_defaults(), res, 1, {0}, id, plan, why));
     CHECK(why.find("The model is not usable") == 0);
     // The plugin is not installed.
     res.installed = false;
-    CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, w, 1, {0}, id, plan, why));
-    CHECK_EQ_STR(why, "The Tone Match plugin is not installed here; nothing was applied.");
+    CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, 1, {0}, id, plan, why));
+    CHECK_EQ_STR(why, "The Tone Match plugin is not installed here; nothing was applied. The fitted model is kept in "
+                      "the session folder (assets/tonematch).");
     // A parameter the installed plugin does not have.
     res.installed = true;
     res.keys.pop_back();
-    CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, w, 1, {0}, id, plan, why));
+    CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, 1, {0}, id, plan, why));
     CHECK(why.find("has no parameter 'mix'") != std::string::npos);
-    CHECK(w.writes == 0);  // a state file is only left by an Apply that goes ahead
-    // The state cannot be written.
-    res.keys.push_back("mix");
-    w.fail = true;
-    CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, w, 1, {0}, id, plan, why));
-    CHECK_EQ_STR(why, "Cannot write the plugin state.");
-    CHECK(plan.compound.ops.empty());
+    CHECK(plan.plan.compound.ops.empty());
     CHECK(next == 1);  // no id was spent
-    return 0;
-}
-
-struct Dir {
-    fs::path path;
-    Dir() {
-        std::error_code ec;
-        path = fs::temp_directory_path(ec) / ("sonora-tmn-apply-" + std::to_string(::getpid()));
-        fs::create_directories(path, ec);
-    }
-    ~Dir() {
-        std::error_code ec;
-        fs::remove_all(path, ec);
-    }
-};
-
-int test_the_folder_writer_is_content_addressed_and_never_rewrites() {
-    Dir d;
-    auto w = make_folder_state_writer(d.path.string());
-    model::StateRef a, b;
-    std::string why;
-    CHECK(w->write("state bytes", a, why));
-    CHECK(a.file == "Plugin State/" + a.sha256 + ".state" && a.bytes == 11 && a.sha256.size() == 64);
-    const fs::path p = d.path / a.file;
-    CHECK(fs::exists(p) && fs::file_size(p) == 11);
-    const auto stamp = fs::last_write_time(p);
-    CHECK(w->write("state bytes", b, why) && b == a);
-    CHECK(fs::last_write_time(p) == stamp);
-    std::error_code ec;
-    for (const auto& e : fs::directory_iterator(d.path / "Plugin State", ec))
-        CHECK(e.path().extension() == ".state");  // no .partial left behind
-    // A folder that cannot be created is a refusal, not a crash.
-    auto none = make_folder_state_writer("/proc/no-such/session");
-    CHECK(!none->write("x", a, why) && !why.empty());
     return 0;
 }
 
@@ -229,7 +171,6 @@ int main() {
     rc |= test_values_are_clamped_and_stepped_values_snap();
     rc |= test_apply_is_one_insert_one_undo_step();
     rc |= test_every_refusal_leaves_the_strip_as_it_was();
-    rc |= test_the_folder_writer_is_content_addressed_and_never_rewrites();
     if (!rc) std::puts("ui_tone_match tone apply: ok");
     return rc;
 }

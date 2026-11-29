@@ -87,7 +87,9 @@ add_custom_target(sonora_native_bundles ALL)
 # another thread do not race. Run per bundle below, and by the sanitizer
 # jobs. ENABLE_EXPORTS: the bundle must bind to the driver's counting
 # operator new.
-add_executable(sonora_native_bundle_driver tests/linux/bundle_driver.cpp)
+add_executable(sonora_native_bundle_driver tests/linux/bundle_driver.cpp
+  tests/linux/driver_vst3.cpp tests/linux/driver_vst3_bus.cpp tests/linux/driver_lv2.cpp
+  tests/linux/driver_lv2_state.cpp tests/linux/driver_lv2_heard.cpp)
 target_include_directories(sonora_native_bundle_driver SYSTEM PRIVATE ${SONORA_DPF_DIR}/distrho/src)
 target_link_libraries(sonora_native_bundle_driver PRIVATE ${CMAKE_DL_LIBS} Threads::Threads sonora_plugin_protocol)
 set_target_properties(sonora_native_bundle_driver PROPERTIES ENABLE_EXPORTS ON)
@@ -113,13 +115,16 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # state that reset() cleared" proof is waived for it (bundle_driver.cpp).
 # STATE_PARAMS: "<Descriptor index>=<value>" pairs the driver sets before
 # its reset checks, for a processor whose defaults keep no signal memory.
+# PROOF_FILE <path>: loaded into slot SLOT_ID before the driver's reset
+# checks, for a processor that keeps no signal memory until its file is
+# loaded (the amp); the checks then run with it, they are not waived.
 # TELEMETRY: the processor publishes through native::Telemetry; the LV2 driver
 # then checks the host hand-over lands (--telemetry 1).
 # SIDECHAIN: the processor takes a key (Descriptor::sidechain), and each
 # layout gets a key input with as many channels as its main input.
 option(SONORA_INSTALL_EXPERIMENTAL "Install bundles marked EXPERIMENTAL" OFF)
 function(sonora_native_plugin name)
-  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND" "LINK;STATE_PARAMS" ${ARGN})
+  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
   foreach(uid "${P_UID}" "${P_MONO_UID}")
     string(LENGTH "${uid}" uid_len)
     if(NOT uid_len EQUAL 4)
@@ -267,6 +272,12 @@ function(_sonora_native_bundle name suffix channels uid display)
   foreach(sp ${P_STATE_PARAMS})
     list(APPEND memoryless_args --state-param ${sp})
   endforeach()
+  # PROOF_FILE <path>: a file the driver loads into the slot (SLOT_ID) before
+  # its reset proofs, for a processor whose signal memory is in its file
+  # (tests/linux/proof_file.h).
+  if(P_PROOF_FILE)
+    list(APPEND memoryless_args --proof-file ${P_PROOF_FILE} --slot-id ${P_SLOT_ID} --uri ${SONORA_LV2_URI})
+  endif()
   list(APPEND state_args ${memoryless_args})
   if(P_TELEMETRY)
     list(APPEND state_args --telemetry 1)
@@ -280,7 +291,8 @@ function(_sonora_native_bundle name suffix channels uid display)
                    --inputs ${inputs} --outputs ${SONORA_CHANNELS} ${state_args} --scenario options)
   if(P_FILES)
     # The file the state names, through state:mapPath and the Worker.
-    # SLOT_KIND json / SLOT_ID <id>: the slot is a JSON shape, not a WAV.
+    # SLOT_KIND json|nam / SLOT_ID <id>: the slot is a JSON shape or a .nam
+    # network, not a WAV.
     set(slot_args)
     if(P_SLOT_ID)
       list(APPEND slot_args --slot-id ${P_SLOT_ID})
@@ -288,6 +300,10 @@ function(_sonora_native_bundle name suffix channels uid display)
     if(P_SLOT_KIND)
       list(APPEND slot_args --slot-kind ${P_SLOT_KIND})
     endif()
+    # SLOT_FILES <a> <b>: the two files a "nam" slot is driven with.
+    foreach(sf ${P_SLOT_FILES})
+      list(APPEND slot_args --slot-file ${sf})
+    endforeach()
     add_test(NAME native_format_state_lv2_${b}
              COMMAND ${drive} --lv2 $<TARGET_FILE:sonora-${b}-lv2> --bundle ${lv2_bundle}/
                      --inputs ${inputs} --outputs ${SONORA_CHANNELS} --state 1 --uri ${SONORA_LV2_URI}

@@ -36,6 +36,10 @@ public:
     void process(const float* in, float* out, std::uint32_t frames) noexcept SONORA_RT;
 
 private:
+    // reset()'s second half: the second stage's history filled with the
+    // network's idle output (chain.cpp says why).
+    void prime_down() noexcept SONORA_RT;
+
     std::unique_ptr<NeuralModel> model_;
     dsp::RatePlan plan_;
     dsp::Resampler up_, down_;

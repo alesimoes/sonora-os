@@ -5,7 +5,8 @@
 Some neural models and datasets are free to use only for personal,
 non-commercial work. The owner's rule (2026-11-20) allows them on the owner's
 own machine, with strict labelling (ADR-0321). This page is the policy as it
-stands on main. ADR-0328 is not on main, so it is not described here.
+stands on main. Files you import yourself are covered in
+[Shared tone library](tone-library.md).
 
 ## The rules
 

@@ -1,0 +1,18 @@
+{
+  "processor": "org.sonora.tubeneural",
+  "class": "E",
+  "note": "ADR-0322, ADR-0011 3.3 and 3.5. The capture's own bars (error to signal 0.0032, third octaves within 0.27 dB, THD within 0.89 dB of the tube stage, golden, export parity) are measured on the kernel by native_neural_selfcapture; this file holds the plugin around it. Measured 2026-11-29, i7-11800H, Release, GCC, SONORA_DSP_QUICK=1: the wet path is the Amp processor's with the same file loaded, difference 0 at 44.1, 48 and 96 kHz (native_tubeneural_capture); latency 0 at 48 kHz, 90 at 44.1, 164 at 88.2 and 178 samples at 96 kHz, measured equal to reported on the network path, the dry path and the bypass; zipper residue -125 dBFS or lower (bar -78); 1 kHz at -6 dBFS comes out at -12.3 dBFS rms with 26 % THD. A capture over class E at load is refused: the input passes and the status says why. The zipper tone is -24 dBFS: a drive's distortion of a loud tone is the effect, not a step (as the tube and the amp). golden_abs 1e-5: a recurrent network over libm across compilers. CPU (sonora-dsp-measure --cpu --cpu-seconds 60, under the machine lock, load average 8, golden settings, stereo in, 48 kHz): p50 61.1 us, p99.9 61.9 us, max 63.6 us per 128-sample block (per-block minimum of 5 runs; a single run read p99.9 110.8 us and max 152.5 us with the host's scheduling). Load-time timing in the same job: p99.9 57 us at 48 kHz, 79 us at 44.1 kHz, 44 us at 96 kHz. Under load 9 to 18 the same timing read 122 to 195 us and once a 3125 us maximum, which refuses the capture for that start. Start-up: the amp chain primes its second resampler stage with the network's idle output (1.3e-3), so leading silence only delays the render where it is a whole number of the conversion's periods (native_tubeneural_preroll); at 44.1 and 88.2 kHz any other length moves the render by about 0.02 on wide-band material.",
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper_tone_dbfs": -24.0,
+  "zipper": [
+    "input",
+    "output",
+    "mix"
+  ],
+  "golden_abs": 1e-05,
+  "cpu": {
+    "p999_us": 250.0,
+    "max_us": 500.0
+  }
+}

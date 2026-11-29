@@ -375,6 +375,19 @@ Item {
                             inserts: panelRoot.inserts
                         }
                     }
+                    // Sonora's amp and cabinet choose their capture or response
+                    // from the shared tone library here (docs/user/tone-library.md).
+                    Loader {
+                        id: libraryHost
+                        objectName: "insertLibraryHost"
+                        readonly property var pickerCtl: typeof toneSlotPicker !== "undefined" ? toneSlotPicker : null
+                        active: pickerCtl !== null && pickerCtl.view.visible === true
+                        visible: active
+                        sourceComponent: InsertLibraryPicker {
+                            width: params.width
+                            ctl: libraryHost.pickerCtl
+                        }
+                    }
                     Repeater {
                         model: panelRoot.inserts !== null && !panelRoot.banded ? panelRoot.inserts.panelSections : []
                         InsertParamSection {

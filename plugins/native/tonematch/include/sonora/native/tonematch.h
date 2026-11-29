@@ -25,9 +25,14 @@
 // "no model installed" or why. The audio thread only reads a pointer.
 //
 // The model is a session asset (sonora/tonematch/asset_store.h): the state
-// carries its sha256 and session-relative path, never the weights. The one
-// file slot, "model", takes the asset's absolute path; its eco variant is
-// found from the card beside it.
+// carries its sha256 and session-relative path, never the weights. The
+// "model" file slot takes the asset's absolute path; its card and its eco
+// variant are found beside it. Two more slots, "eco" and "card", report
+// where those two were found, so a host that saves the state copies all
+// three: Sonora's "Plugin Files/<sha256>/" keeps one file per folder, and a
+// reopened session finds the eco variant through these slots instead of
+// beside the model. They are taken in any order, and only under the names
+// the model and its card give them (asset_store.h asset_files()).
 #pragma once
 
 #include <cstddef>
@@ -90,6 +95,9 @@ struct Status {
 };
 
 constexpr const char* kNoModelText = "no model installed";
+
+// File slots, by index. Append-only, like parameters.
+enum : std::uint32_t { kModelSlot = 0, kEcoSlot, kCardSlot, kSlotCount };
 }  // namespace tonematch
 
 class Tonematch : public ProcessorBase {

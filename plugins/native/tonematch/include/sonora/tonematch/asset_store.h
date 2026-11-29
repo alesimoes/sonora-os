@@ -64,6 +64,21 @@ bool read_asset(const std::string& session_dir, const ToneModelAsset& asset, amp
 // content address.
 bool asset_from_path(const std::string& nam_path, ToneModelAsset& out, std::string* error);
 
+// Where the card and the eco variant of the model at `nam_path` are. In a
+// session's "assets/tonematch" they sit beside it. A plugin state saved by a
+// host does not keep them together (Sonora's "Plugin Files/<sha256>/" holds
+// one file per folder), so the plugin names them in slots of their own and
+// passes those paths here as hints. A hint is taken only under the name the
+// model gives its card ("<model sha>.card.json") and the card gives its eco
+// variant ("<eco sha>.nam"): a file left over from another model is never
+// used. Empty strings for what is not found; `nam_path` needs no file.
+struct AssetFiles {
+    std::string card_path;
+    std::string eco_path;
+    std::string eco_sha256;
+};
+AssetFiles asset_files(const std::string& nam_path, const std::string& card_hint, const std::string& eco_hint);
+
 // The card's licence label. Unclear means excluded (ADR-0011 §4.6): a
 // missing, unreadable or invalid card reads as non-commercial.
 LicenceLabel asset_licence(const std::string& session_dir, std::string_view sha);

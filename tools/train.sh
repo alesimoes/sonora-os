@@ -14,8 +14,11 @@
 #   tools/train.sh drumtone-base CLASS [--steps N]   identity-distil the base feather net of a class (training/drumtone/base)
 #   tools/train.sh tonematch ARGS   Tone Match fit (ADR-0323/0324): capture, isolated stem or mix; `--job FILE` is the analyze command's form
 #   tools/train.sh library ACTION   the base-model library of Tone Match: build | check
+#   tools/train.sh predictor ACTION CONFIG   the tone parameter predictor (ADR-0310): data | fit | gate | register | all; needs sonora-analyze built (SONORA_ANALYZE)
 #   tools/train.sh test             pytest of training/tests (CPU, quick)
 #   tools/train.sh status           what is installed and which device training would use
+#
+# Exit 78: not set up (no virtualenv, neural-render not built); 1: a failure.
 #
 # Environment: NEURAL_RENDER, the path of the neural-render binary (default:
 # the first one found under build*/ or .micro-build/).
@@ -32,9 +35,12 @@ PIP_URL="https://files.pythonhosted.org/packages/07/25/ee8c38ae72d66b844ce8eb971
 PIP_SHA256="f3b60b20ffaadd4415ed7957212a38ac63fa4c5fa375bd0f4a797777940fad13"
 
 die() { echo "train.sh: $*" >&2; exit 1; }
+# 78 (EX_CONFIG): nothing failed, the trainer was never set up. sonora-analyze
+# tells the operator which step is missing (plugins/analyze/app/trainer_posix.h).
+not_set_up() { echo "train.sh: $*" >&2; exit 78; }
 
 venv_python() {
-  [[ -x "$VENV/bin/python" ]] || die "no virtualenv: run 'tools/train.sh setup' first"
+  [[ -x "$VENV/bin/python" ]] || not_set_up "no virtualenv: run 'tools/train.sh setup' first"
   echo "$VENV/bin/python"
 }
 
@@ -84,7 +90,7 @@ find_render() {
   if [[ -n "${NEURAL_RENDER:-}" ]]; then echo "$NEURAL_RENDER"; return; fi
   local f
   f="$(find "$ROOT"/build* "$ROOT"/.micro-build -name neural-render -type f -perm -u+x 2>/dev/null | head -1 || true)"
-  [[ -n "$f" ]] || die "neural-render not built: set NEURAL_RENDER or build the target (tools/micro-build.sh)"
+  [[ -n "$f" ]] || not_set_up "neural-render not built: set NEURAL_RENDER or build the target (tools/micro-build.sh)"
   echo "$f"
 }
 
@@ -116,8 +122,9 @@ case "${1:-}" in
   card) shift; run_module sonora_train.card "$@" ;;
   tonematch) shift; CUDA_VISIBLE_DEVICES="" run_module tonematch.cli "$@" ;;
   library) shift; CUDA_VISIBLE_DEVICES="" run_module tonematch.library "$@" ;;
+  predictor) shift; py="$(venv_python)"; (cd "$TRAIN" && CUDA_VISIBLE_DEVICES="" exec "$py" -m predictor.cli "$@") ;;
   drumtone) shift; run_drum_module drumtone.cli "$@" ;;
   drumtone-base) shift; run_drum_module drumtone.base "$@" ;;
   test) shift; run_module pytest -q tests "$@" ;;
-  *) sed -n 3,22p "${BASH_SOURCE[0]}"; exit 2 ;;
+  *) sed -n 3,25p "${BASH_SOURCE[0]}"; exit 2 ;;
 esac

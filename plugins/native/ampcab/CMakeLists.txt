@@ -6,6 +6,9 @@
 add_library(sonora_native_ampcab_nam STATIC src/nam_file.cpp)
 target_include_directories(sonora_native_ampcab_nam PUBLIC include)
 target_link_libraries(sonora_native_ampcab_nam PUBLIC sonora_dsp PRIVATE sonora_json)
+# Linked into shared objects: the amp's bundles (plugins/native/amp, read
+# before this file, so it cannot set the property itself) and Tone Match's.
+set_property(TARGET sonora_native_ampcab_nam PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 add_executable(test_native_ampcab tests/test_nam.cpp)
 target_link_libraries(test_native_ampcab PRIVATE sonora_native_ampcab_nam)
@@ -43,4 +46,32 @@ add_test(NAME native_ampcab_card_training COMMAND test_native_ampcab_card_traini
 # file, so the slices after the contract never edit this one.
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/cmake/cards.cmake)
     include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/cards.cmake)
+endif()
+
+# The shared tone library (owner, 2026-11-29): captures and cabinet responses
+# the operator imports once per machine, content-addressed with a card,
+# outside every session (shared_library.h). Control-thread code, never
+# reached from a `process`. Nothing here reads the library at build time: it
+# holds third-party files that are never packaged.
+add_library(sonora_native_ampcab_library STATIC src/shared_library.cpp src/shared_library_check.cpp)
+target_include_directories(sonora_native_ampcab_library PUBLIC include)
+target_link_libraries(sonora_native_ampcab_library PRIVATE sonora_native_ampcab_nam sonora_json sonora_sha256)
+
+# One test per area: what import accepts, stores once and refuses; and an
+# entry in use (two tracks, a missing file, rename, remove).
+add_executable(test_native_ampcab_library_import tests/test_shared_library_import.cpp)
+target_link_libraries(test_native_ampcab_library_import PRIVATE sonora_native_ampcab_library sonora_sha256)
+add_test(NAME native_ampcab_library_import
+         COMMAND test_native_ampcab_library_import ${CMAKE_CURRENT_SOURCE_DIR}/tests/data)
+add_executable(test_native_ampcab_library_use tests/test_shared_library_use.cpp)
+target_link_libraries(test_native_ampcab_library_use PRIVATE sonora_native_ampcab_library sonora_native_amp)
+add_test(NAME native_ampcab_library_use
+         COMMAND test_native_ampcab_library_use ${CMAKE_CURRENT_SOURCE_DIR}/tests/data)
+
+# The library from a terminal, until the window's Import button exists. With
+# the application, not in the plugin archive (the bundles are that product).
+add_executable(sonora-tonelib tools/tonelib.cpp)
+target_link_libraries(sonora-tonelib PRIVATE sonora_native_ampcab_library)
+if(NOT SONORA_PLUGINS_ONLY)
+  install(TARGETS sonora-tonelib RUNTIME DESTINATION bin)
 endif()

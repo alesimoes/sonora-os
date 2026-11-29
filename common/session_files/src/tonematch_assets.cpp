@@ -2,6 +2,7 @@
 //
 // The Tone Match assets' copy and checks (tonematch_assets.h).
 #include "sonora/session_files/tonematch_assets.h"
+#include "sonora/session_files/tonematch_plugin_files.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -332,6 +333,7 @@ std::set<std::string> tonematch_models_named(const std::string& folder, const mo
         std::string sha;
         if (tonematch_asset_kind(file, &kind, &sha) && kind == ToneMatchAssetKind::Model) out.insert(sha);
     }
+    for (const ToneMatchPluginModel& m : tonematch_plugin_models(document)) out.insert(m.sha256);
     return out;
 }
 
@@ -363,7 +365,10 @@ std::vector<std::string> tonematch_open_notices(const std::string& folder, const
                           ? what + path + " is missing from the session" + effect
                           : what + path + " does not match its content (corrupt or replaced)" + effect);
     }
-    if (session_has_nc_asset(folder)) {
+    // A model Apply loaded through the plugin's file slots is named by the
+    // state's files, not by its bytes (tonematch_plugin_files.h).
+    for (std::string& line : tonematch_plugin_file_notices(folder, document)) out.push_back(std::move(line));
+    if (session_has_nc_asset(folder) || session_has_nc_plugin_model(folder, document)) {
         out.push_back("Tone Match: this session holds a model for personal, non-commercial use only; "
                       "use it freely, but do not distribute what it renders");
     }

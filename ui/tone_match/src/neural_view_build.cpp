@@ -51,7 +51,9 @@ std::string failure_text(const std::string& message) {
         return "Fit failed: the base amp models (training/base_library, the .nam files and their manifest) are "
                "missing or do not match their manifest. Install them, or use Apply native chain instead.";
     if (message.find("trainer") != std::string::npos && message.find("not installed") != std::string::npos)
-        return "Fit failed: the trainer is not installed on this machine. Use Apply native chain instead.";
+        return "Fit failed: the trainer is not installed on this machine. It is not part of the installed package: "
+               "in Sonora's source tree run tools/train.sh setup (about 3 GB), then start Sonora with "
+               "SONORA_TRAIN_SH set to the full path of tools/train.sh. Until then use Apply native chain.";
     return "Fit failed: " + message;
 }
 

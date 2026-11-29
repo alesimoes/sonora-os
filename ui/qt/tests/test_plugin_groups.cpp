@@ -104,13 +104,13 @@ const std::map<std::string, std::string>& expected() {
         {"tube", "Distortion/Saturation"}, {"tuner", "Utility/Analysis"},
         {"utility", "Utility/Analysis"}, {"varimu", "Dynamics"},
         {"vocal_balance", "EQ"}, {"cab", "Distortion/Saturation"},
-        // No LV2/VST3 bundle yet (the bundle driver has no .nam state): the
-        // group they must declare when one lands.
-        {"amp", "Distortion/Saturation"}, {"tonematch", "Distortion/Saturation"},
+        {"tubeneural", "Distortion/Saturation"}, {"tonematch", "Distortion/Saturation"},
+        {"amp", "Distortion/Saturation"},
+        // No LV2/VST3 bundle yet: the group they must declare when one lands.
         {"tonematch_drum", "Dynamics"}};
     return m;
 }
-const std::set<std::string> kBundleless = {"amp", "tonematch", "tonematch_drum"};
+const std::set<std::string> kBundleless = {"tonematch_drum"};
 
 // `LV2_CATEGORY "lv2:XPlugin" VST3_CATEGORIES "Fx|A|B"` out of the bundle's
 // CMakeLists, as the declared label lists the plugin host reports back.

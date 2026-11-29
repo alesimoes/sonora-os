@@ -56,7 +56,12 @@ std::string default_trainer_script() {
 
 bool PosixTrainerRunner::available(std::string& why) const {
     if (access(script_.c_str(), X_OK) != 0) {
-        why = "the trainer '" + script_ + "' is not installed here (set SONORA_TRAIN_SH)";
+        // The trainer is not in the installed package (PyTorch, about 3 GB):
+        // say where it comes from, not only that it is missing.
+        why = "the trainer '" + script_ +
+              "' is not installed here (set SONORA_TRAIN_SH): the neural fit needs Sonora's source tree; run "
+              "'tools/train.sh setup' there, then start Sonora with SONORA_TRAIN_SH set to the full path of "
+              "tools/train.sh";
         return false;
     }
     return true;
@@ -121,7 +126,11 @@ bool PosixTrainerRunner::run(const std::string& job_file, const std::atomic<bool
     if (WIFEXITED(status)) {
         const int code = WEXITSTATUS(status);
         if (code == 0 || (termed && code == 130)) return true;
-        error = code == 127 ? "the trainer could not be run" : "the trainer exited with status " + std::to_string(code);
+        if (code == kTrainerNotSetUp)
+            error = "the trainer is not installed here: its environment is not set up; run 'tools/train.sh setup' "
+                    "(about 3 GB) and build neural-render in Sonora's source tree";
+        else
+            error = code == 127 ? "the trainer could not be run" : "the trainer exited with status " + std::to_string(code);
         return false;
     }
     if (termed && WIFSIGNALED(status)) return true;  // it died of the cancel itself
