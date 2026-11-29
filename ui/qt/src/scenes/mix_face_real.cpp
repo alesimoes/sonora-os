@@ -157,6 +157,9 @@ ShotScene real(const Faceplate& face) {
     for (char& ch : product) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
     s.name = QStringLiteral("mix-face-real-") + QString::fromStdString(product);
     s.window = QStringLiteral("mix");
+    // No take: the engine starts no plug-in scan while it records, so a
+    // rolling demo would keep its catalog empty for as long as the scene waits.
+    s.take = false;
     const Faceplate copy = face;
     s.apply = [copy](ShotContext& c) {
         auto run = std::make_shared<Run>();
