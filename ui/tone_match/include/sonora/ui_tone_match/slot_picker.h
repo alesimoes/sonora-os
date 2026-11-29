@@ -56,8 +56,9 @@ bool picker_target(const std::string& plugin_id, ampcab::LibraryKind& kind, std:
 // Plugin Files, or the library's "<sha256>.<ext>". Empty when it names none.
 std::string sha_of_slot_path(const std::string& path);
 
-// `slots`: what plugin.file.get answered for the insert.
+// `file_slots`: what plugin.file.get answered for the insert. (Not `slots`: a
+// Qt translation unit that includes this header defines that word away.)
 PickerView build_picker(const SharedShelf& shelf, const std::string& plugin_id,
-                        const std::vector<PickerSlot>& slots, const std::string& query);
+                        const std::vector<PickerSlot>& file_slots, const std::string& query);
 
 }  // namespace sonora::ui_tone_match

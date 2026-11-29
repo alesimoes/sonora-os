@@ -57,19 +57,19 @@ bool panel_insert(const InsertController& ctl, int track, int slot, uint64_t& in
 std::unique_ptr<ToneSlots> wire_tone_slots(
     ControlAdapter& engine, ShellModel& model, SessionModel& session, InsertModel& inserts, QQmlContext* context,
     std::function<void(uint64_t seq, bool ok, const std::string& message)> unclaimed_set) {
-    auto slots = std::make_unique<ToneSlots>();
-    slots->picker = std::make_unique<ToneSlotPickerController>([&inserts](uint64_t& insert, std::string& plugin) {
+    auto wired = std::make_unique<ToneSlots>();
+    wired->picker = std::make_unique<ToneSlotPickerController>([&inserts](uint64_t& insert, std::string& plugin) {
         return inserts.panelOpen() &&
                panel_insert(inserts.controller(), inserts.panelTrack(), inserts.panelSlot(), insert, plugin);
     });
-    slots->picker->setLink(file_link(engine, session));
-    slots->missing = std::make_unique<MissingModelsController>(MissingModelsController::Source{
+    wired->picker->setLink(file_link(engine, session));
+    wired->missing = std::make_unique<MissingModelsController>(MissingModelsController::Source{
         [&session] { return session.engineFolder().toStdString(); },
         [&inserts]() -> const model::Snapshot& { return inserts.controller().snapshot(); }});
-    slots->missing->setLink(file_link(engine, session));
+    wired->missing->setLink(file_link(engine, session));
 
-    ToneSlotPickerController* picker = slots->picker.get();
-    MissingModelsController* missing = slots->missing.get();
+    ToneSlotPickerController* picker = wired->picker.get();
+    MissingModelsController* missing = wired->missing.get();
     QObject::connect(&inserts, &InsertModel::panelChanged, picker, &ToneSlotPickerController::refresh);
     QObject::connect(&session, &SessionModel::sessionOpened, picker, &ToneSlotPickerController::reset);
     QObject::connect(&session, &SessionModel::sessionOpened, missing, &MissingModelsController::sessionOpened);
@@ -90,7 +90,7 @@ std::unique_ptr<ToneSlots> wire_tone_slots(
                                return;
                            if (unclaimed) unclaimed(r.seq, ok, r.message);
                        });
-    return slots;
+    return wired;
 }
 
 }  // namespace sonora::ui

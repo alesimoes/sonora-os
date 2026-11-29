@@ -61,6 +61,6 @@ RelinkAnswer relink_from_file(const MissingModel& m, const std::string& chosen, 
 
 // Which of the insert's slots the file goes back into: the one that names
 // it, else the first that takes its extension. Empty when none does.
-std::string slot_for(const MissingModel& m, const std::vector<PickerSlot>& slots);
+std::string slot_for(const MissingModel& m, const std::vector<PickerSlot>& file_slots);
 
 }  // namespace sonora::ui_tone_match
