@@ -94,8 +94,10 @@ int test_matches_the_amp(const std::string& dir, double rate) {
     const std::vector<float> ours = run(*p, in, 1);
     const std::vector<float> theirs = run(*amp, in, 1);
     const double diff = largest_difference(ours, theirs);
-    std::printf("tubeneural: %.0f Hz session, latency %u samples, largest difference from the amp %.2e\n", rate,
-                p->latency(), diff);
+    const tn::Status st = p->status();
+    std::printf("tubeneural: %.0f Hz session, latency %u samples, largest difference from the amp %.2e; load-time "
+                "timing of a 128-sample block here: p99.9 %.0f us, max %.0f us (class E: 250, 500)\n",
+                rate, p->latency(), diff, st.p999_us, st.max_us);
     CHECK(diff <= 1e-6);
     CHECK(largest_difference(ours, in) > 1e-3);  // and it is not the input
     return 0;

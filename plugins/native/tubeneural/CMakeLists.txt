@@ -65,3 +65,16 @@ add_test(NAME native_tubeneural_rt COMMAND test_native_tubeneural_rt)
 sonora_native_plugin(tubeneural FACTORY make_tubeneural DISPLAY "Sonora Tube Drive (neural)" UID SNtn MONO_UID SMtn
   LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY
   LINK sonora_native_amp sonora_native_ampcab_nam)
+
+# Known red, 2026-11-29 (found, not waived; each needs its owner's decision):
+# - native_format_options_lv2_tubeneural and native_format_setup_vst3_tubeneural
+#   (stereo only): the bundle driver's burst is one sine with the second
+#   channel inverted (bundle_driver.cpp, drive()); this processor sums its
+#   input to mono, hears silence, and so the driver's "the burst left state"
+#   precondition cannot hold. The mono bundle passes both.
+# - native_host_fixture_tubeneural (and the 12 hosted renders that depend on
+#   it): with the host's 512-sample preroll the reference differs from the
+#   golden files where the resampler pair runs (0.023 at 44.1 kHz, 8.5e-4 at
+#   96 kHz; 0 at 48 kHz and 0 at every rate with no preroll).
+# Also seen once: a load-time timing with a 3125 us maximum on a host at load
+# 9 to 18 (two runs of 400 blocks, amp.h), which refuses a capture that fits.
