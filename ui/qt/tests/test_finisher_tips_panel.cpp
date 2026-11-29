@@ -120,6 +120,13 @@ int run() {
     CHECK(c.expanded());
     CHECK(settles([&] { return list->isVisible(); }));
     CHECK(!pill->isVisible());
+    // The rows are placed by the Column on its next polish, not when the list
+    // turns visible: wait until the last row sits below the first.
+    CHECK(settles([&] {
+        QQuickItem* first_row = find(panel, QStringLiteral("finisherTip_0"));
+        QQuickItem* last_row = find(panel, QStringLiteral("finisherTip_%1").arg(c.count() - 1));
+        return first_row != nullptr && last_row != nullptr && last_row->y() > first_row->y();
+    }));
 
     // 3. The rows, most pressing first, as the controller has them.
     for (int i = 0; i < c.count(); ++i) {
@@ -169,6 +176,17 @@ int run() {
         return b != nullptr && b->property("text").toString() == "Show";
     }));
     CHECK(find(panel, "finisherTipText_0")->property("text").toString().contains("dominates"));
+    // The English rows wrap differently, so the panel is placed again on the next
+    // polish: click the fold button where it settles, not where it was.
+    QPointF last(-1, -1);
+    int still = 0;
+    CHECK(settles([&] {
+        QQuickItem* f = find(panel, "finisherTipsFold");
+        const QPointF p = f != nullptr ? f->mapToScene(QPointF()) : QPointF(-2, -2);
+        still = (p == last) ? still + 1 : 0;
+        last = p;
+        return still >= 3;
+    }));
     click(window, find(panel, "finisherTipsFold"));
     CHECK(!c.expanded());
     delete made;
