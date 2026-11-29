@@ -187,6 +187,7 @@ void EditController::document_replaced() {
     tempo_redo_.clear();
     sel_ = Selection{};
     autolanes_open_.clear();
+    autolanes_closed_.clear();
     comp_lanes_open_.clear();
     lane_sel_ = LaneSelection{};
     if (!snapshot().edit->tracks.empty()) sel_.track = 0;
@@ -336,6 +337,13 @@ void EditController::vertical_zoom(bool in) {
 void EditController::scroll_by(double dx_px, double dy_px) {
     view_.scroll += dx_px * view_.fpp;
     view_.scroll_y += dy_px;
+    clamp_scroll();
+}
+
+void EditController::scroll_to_row(int index) {
+    refresh_rows();
+    if (index < 0) return;
+    view_.scroll_y = view_.y_of_track(index) + view_.scroll_y;
     clamp_scroll();
 }
 

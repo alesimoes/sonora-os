@@ -938,7 +938,8 @@ int main(int argc, char** argv) {
          },
          [&session]() { return session.controller().selected_tracks(); },
          [&session]() { return session.controller().view().track_height; },
-         [&session]() { return session.controller().view().height; }});
+         [&session]() { return session.controller().view().height; },
+         [&session](int row) { session.controller().scroll_to_row(row); }});
     track_views.installCommands(router.local());
     session.controller().set_row_policy(&track_views);
     QObject::connect(&track_views, &TrackViewModel::changed, &session, &SessionModel::documentUpdated);

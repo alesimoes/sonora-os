@@ -35,6 +35,11 @@ bool TrackViewModel::setHeights(const std::vector<int>& rows, const std::string&
             v.height = nearest_height(scale);
             write(i, v);
         }
+        // The rows that were fitted are the ones in view: the first at the top.
+        if (src_.reveal) {
+            src_.reveal(shown.front());
+            touched();
+        }
         return true;
     }
     // One row: its own refusal, word for word.

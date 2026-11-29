@@ -623,9 +623,18 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Track view (ADR-0106): how tall a track's row is and whether it is
         // shown. The operator's look at the session, kept by the interface per
         // session id; the engine is not asked. track.height takes the preset
-        // name small, medium, large or jumbo.
+        // name mini, small, medium, large, jumbo or extreme (and, as words,
+        // up, down and fit). The three below are those words under ids of
+        // their own (ADR-0351), so a key map binds a command, not an argument;
+        // without a target each acts on the selected tracks.
         {"track.height", CommandTarget::Track, "Set a track's row height to a preset",
          true, CommandDomain::Interface},
+        {"track.height_up", CommandTarget::Track, "Make the selected tracks one height taller",
+         false, CommandDomain::Interface},
+        {"track.height_down", CommandTarget::Track, "Make the selected tracks one height smaller",
+         false, CommandDomain::Interface},
+        {"track.height_fit", CommandTarget::Track,
+         "Fit the selected tracks in the height of the track area", false, CommandDomain::Interface},
         {"track.hide", CommandTarget::Track, "Hide a track from the Edit and Mix windows",
          false, CommandDomain::Interface},
         {"track.show_all", CommandTarget::None, "Show every hidden track again",

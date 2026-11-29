@@ -18,7 +18,13 @@ namespace sonora::ui {
 struct RowSpec {
     double scale = 1.0;  // of the base row height
     bool hidden = false;
+    // The row is tall enough that its automation lanes are disclosed with
+    // it (jumbo and taller), unless the operator closed them there.
+    bool lanes = false;
 };
+
+// From this scale a row discloses its automation lanes on its own.
+constexpr double kAutoLanesScale = 2.8;
 
 constexpr double height_scale(TrackHeight h) {
     switch (h) {

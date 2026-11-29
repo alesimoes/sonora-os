@@ -12,6 +12,10 @@ import Sonora
 Item {
     id: pan
     required property Item strip
+    // Where the pan is drawn a second time for the same track (the Edit
+    // header), its parts are named with this in front, so each can be found.
+    property string tag: ""
+    function named(part) { return strip.isBus ? "" : (tag === "" ? part : tag + part.charAt(0).toUpperCase() + part.slice(1)) + strip.track }
     height: 30
     Rectangle {
         id: panTrack
@@ -30,7 +34,7 @@ Item {
         Rectangle { x: panTrack.width / 2; width: 1; height: parent.height; color: Theme.textTertiary }
     }
     Item {
-        objectName: strip.stereo ? "balanceMarks" + strip.track : ""
+        objectName: strip.stereo ? pan.named("balanceMarks") : ""
         visible: strip.stereo
         anchors.fill: parent
         Rectangle { x: parent.width / 2; width: 2; height: 12; color: Theme.textSecondary }
@@ -45,7 +49,7 @@ Item {
     }
     ValueField {
         id: panField
-        objectName: strip.isBus ? "" : "panValue" + strip.track
+        objectName: pan.named("panValue")
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
         width: Math.min(parent.width, 44)
         height: 16
@@ -57,7 +61,7 @@ Item {
         onSubmitted: (t) => { if (strip.mixer.setPanText(strip.track, t)) panField.finish() }
     }
     MouseArea {
-        objectName: strip.isBus ? "" : "panArea" + strip.track
+        objectName: pan.named("panArea")
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: 14
         property real lastX: 0

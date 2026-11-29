@@ -106,6 +106,48 @@ int heights() {
     // At jumbo and taller the header has its fader without being asked.
     CHECK(named(r.root, k("headerFader2"))->isVisible() && !named(r.root, k("headerFader0"))->isVisible());
 
+    // ... and its pan, the Mix strip's own control under another name.
+    QQuickItem* pan = named(r.root, k("headerPan2"));
+    CHECK(pan != nullptr && pan->isVisible() && named(pan, k("headerPanArea2")) != nullptr);
+    CHECK(!named(r.root, k("headerPan0"))->isVisible());
+    CHECK(rect_in(r.root, pan).bottom() <= rect_in(r.root, header(r, 2)).bottom() + 0.6);
+    CHECK(rect_in(r.root, pan).top() >= rect_in(r.root, named(r.root, k("headerFader2"))).bottom() - 0.6);
+
+    // A tall row discloses its automation lanes with it; made small, they go.
+    const auto shown = [&](int i) { return r.session.trackRows().at(i).toMap().value(k("shown")).toBool(); };
+    CHECK(shown(2) && !shown(0));
+    CHECK(r.views.model.setHeight(2, "medium", why));
+    r.polish();
+    CHECK(!shown(2));
+    // Lanes the operator opened stay open through tall and back.
+    r.session.toggleAutolanes(0);
+    r.polish();
+    CHECK(shown(0));
+    CHECK(r.views.model.setHeight(0, "jumbo", why));
+    r.polish();
+    CHECK(shown(0));
+    CHECK(r.views.model.setHeight(0, "medium", why));
+    r.polish();
+    CHECK(shown(0));
+    r.session.toggleAutolanes(0);
+    r.polish();
+    CHECK(!shown(0));
+    // Lanes the operator closed on a tall row stay closed there, and open again when asked.
+    CHECK(r.views.model.setHeight(2, "jumbo", why));
+    r.polish();
+    CHECK(shown(2));
+    r.session.toggleAutolanes(2);
+    r.polish();
+    CHECK(!shown(2));
+    CHECK(r.views.model.setHeight(2, "extreme", why));
+    r.polish();
+    CHECK(!shown(2));
+    r.session.toggleAutolanes(2);
+    r.polish();
+    CHECK(shown(2));
+    CHECK(r.views.model.setHeight(2, "jumbo", why));
+    r.polish();
+
     // Ctrl-click on a height: every track.
     QTest::mouseClick(&r.view, Qt::RightButton, {}, centre(named(r.root, k("trackHeightEdge0"))));
     r.polish();
@@ -118,6 +160,14 @@ int heights() {
     CHECK(named(r.root, k("editInput0"))->property("tip").toString().startsWith(k("Input monitor")));
     CHECK(named(r.root, k("editSolo0"))->property("tip").toString().startsWith(k("Solo")));
     CHECK(named(r.root, k("arm0"))->property("tipDelay").toInt() >= 500);
+
+    // Fit: the selected tracks share the track area and come to its top.
+    CHECK(r.session.controller().select_tracks({2, 3}));
+    r.settle();
+    CHECK(r.router.local().dispatch("track.height_fit", CommandContext{}) == DispatchResult::Ok);
+    r.polish();
+    CHECK(near(header(r, 2)->y(), 0.0));
+    CHECK(near(header(r, 2)->height(), header(r, 3)->height()) && header(r, 2)->height() > base);
     return 0;
 }
 

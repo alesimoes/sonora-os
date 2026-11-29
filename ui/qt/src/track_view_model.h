@@ -40,6 +40,9 @@ struct TrackViewSource {
     // empty, a drag and "fit" are refused (a test without a view).
     std::function<double()> base_height;
     std::function<double()> view_height;
+    // Scrolls the track area so that row is at its top; left empty, "fit"
+    // sizes the rows and leaves the view where it was.
+    std::function<void(int)> reveal;
 };
 
 class TrackViewModel : public QObject, public RowPolicy {

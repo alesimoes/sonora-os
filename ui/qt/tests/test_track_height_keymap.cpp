@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Track Height keys of the shipped profiles (keymaps/protools.json,
-// keymaps/logic.json): each profile loads, binds a chord to track.height for
-// one step up, one step down, each of the six named heights and "fit", and
-// every argument a profile sends is one the command takes. A key that named
+// keymaps/logic.json): each profile loads, binds a chord to track.height_up,
+// track.height_down and track.height_fit (ids of their own, ADR-0351) and to
+// track.height with each of the six named heights, and every argument a
+// profile sends is one the command takes. A key that named
 // a height the command refuses would be a key that only ever complains.
 #include <QCoreApplication>
 #include <cstdio>
@@ -46,10 +47,13 @@ int check(const Expected& e) {
         std::fprintf(stderr, "FAIL %s: %s\n", e.file, err.c_str());
         return 1;
     }
-    std::vector<std::pair<std::string, std::string>> want = {{e.up, "up"}, {e.down, "down"}, {e.fit, "fit"}};
+    // chord, command, argument
+    struct Want { std::string chord, command, argument; };
+    std::vector<Want> want = {{e.up, "track.height_up", ""}, {e.down, "track.height_down", ""},
+                              {e.fit, "track.height_fit", ""}};
     int n = 1;
     for (TrackHeight h : kTrackHeights)
-        want.push_back({std::string(e.preset_prefix) + std::to_string(n++), track_height_name(h)});
+        want.push_back({std::string(e.preset_prefix) + std::to_string(n++), "track.height", track_height_name(h)});
 
     // The command as the interface installs it, over three tracks, two selected.
     FakeTrackViewStore store;
@@ -65,19 +69,22 @@ int check(const Expected& e) {
     model.installCommands(local);
 
     std::set<std::string> seen;
-    for (const auto& [chord, argument] : want) {
+    for (const Want& w : want) {
+        const std::string& chord = w.chord;
+        const std::string& argument = w.argument;
         const Binding* b = map.resolve(chord);
-        if (b == nullptr || b->command != "track.height" || b->ctx.argument != argument) {
-            std::fprintf(stderr, "FAIL %s: %s is not track.height %s\n", e.file, chord.c_str(), argument.c_str());
+        if (b == nullptr || b->command != w.command || b->ctx.argument != argument) {
+            std::fprintf(stderr, "FAIL %s: %s is not %s %s\n", e.file, chord.c_str(), w.command.c_str(),
+                         argument.c_str());
             return 1;
         }
         // A key acts on the selection: it carries no track of its own.
         CHECK(!b->ctx.has_target());
-        seen.insert(argument);
+        seen.insert(w.command + " " + argument);
         // From medium, every argument does something; then back to medium.
         std::string why;
         CHECK(model.setHeights({0, 1}, "medium", why));
-        CHECK(local.dispatch("track.height", b->ctx) == DispatchResult::Ok);
+        CHECK(local.dispatch(w.command, b->ctx) == DispatchResult::Ok);
         CHECK(model.heightOf(0) != QStringLiteral("medium") || argument == "medium");
         // The track outside the selection is never touched by a key.
         CHECK(model.heightOf(2) == QStringLiteral("medium"));
@@ -85,8 +92,8 @@ int check(const Expected& e) {
     CHECK(seen.size() == 9);
     // No profile binds an argument the command does not take.
     for (const Binding& b : map.bindings()) {
-        if (b.command != "track.height") continue;
-        CHECK(seen.count(b.ctx.argument) == 1);
+        if (b.command.rfind("track.height", 0) != 0) continue;
+        CHECK(seen.count(b.command + " " + b.ctx.argument) == 1);
     }
     return 0;
 }

@@ -25,6 +25,7 @@
 #include "peak_source.h"
 #include "register_types.h"
 #include "replica_document.h"
+#include "send_model.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
@@ -66,6 +67,7 @@ struct ClarityRig {
                      [this](const std::string& c, const CommandContext& ctx) { return engine.send(c, ctx); }};
     ShellModel shell{engine, router};
     InsertModel inserts{doc, session};
+    SendModel sends{doc, session};
     MixModel mixer{session, MixModel::GainSender(), []() { return 0u; }, true};
     MemoryPanelSettings settings;
     TrackViewsWiring views{session, shell};
@@ -119,7 +121,8 @@ struct ClarityRig {
         view.setInitialProperties({{k("shell"), QVariant::fromValue(&shell)},
                                    {k("session"), QVariant::fromValue(&session)},
                                    {k("inserts"), QVariant::fromValue(&inserts)},
-                                   {k("mixer"), QVariant::fromValue(&mixer)}});
+                                   {k("mixer"), QVariant::fromValue(&mixer)},
+                                   {k("sends"), QVariant::fromValue(&sends)}});
         view.setSource(QUrl(QStringLiteral("qrc:/sonora/qml/Main.qml")));
         for (const auto& e : view.errors()) std::fprintf(stderr, "%s\n", qPrintable(e.toString()));
         if (view.status() != QQuickView::Ready) return false;

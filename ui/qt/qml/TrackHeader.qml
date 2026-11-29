@@ -36,7 +36,10 @@ Rectangle {
     readonly property int controlsY: !roomy ? height - 21
         : large ? chipsY + (showChips ? 21 : 0) : height - 21
     readonly property int faderY: controlsY + 22
-    readonly property int insertsY: faderY + (showFader ? 13 : 0)
+    // The pan, under the fader, where the row is tall enough for both.
+    readonly property bool showPan: tall
+    readonly property int panY: faderY + (showFader ? 15 : 0)
+    readonly property int insertsY: panY + (showPan ? 32 : 0)
     readonly property int sendsY: insertsY + (showInserts ? 16 : 0)
     readonly property string kind: row.kind !== undefined ? row.kind : "audio"
     readonly property bool stereo: (row.channels || 1) >= 2
@@ -367,6 +370,15 @@ Rectangle {
         width: header.bandWidth
         owner: header.owner
         track: header.index
+    }
+    HeaderPan {
+        visible: header.showPan
+        x: Theme.space3; y: header.panY
+        width: header.bandWidth
+        owner: header.owner
+        track: header.index
+        stereo: header.stereo
+        selected: header.selected
     }
     Row {
         objectName: "headerInserts" + header.index

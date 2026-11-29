@@ -44,7 +44,8 @@ struct TrackViewsWiring {
                  },
                  [&session]() { return session.controller().selected_tracks(); },
                  [&session]() { return session.controller().view().track_height; },
-                 [&session]() { return session.controller().view().height; }}) {
+                 [&session]() { return session.controller().view().height; },
+                 [&session](int row) { session.controller().scroll_to_row(row); }}) {
         session.controller().set_row_policy(&model);
         QObject::connect(&model, &TrackViewModel::changed, &session,
                          &SessionModel::documentUpdated);

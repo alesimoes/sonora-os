@@ -35,6 +35,7 @@ struct World {
     int count = 4;
     std::vector<int> selected;
     double base = 64.0, area = 640.0;
+    int revealed = -1;
     FakeTrackViewStore store;
     TrackViewSource source() {
         return {[this] { return session; },
@@ -44,7 +45,8 @@ struct World {
                 [](int) { return false; },
                 [this] { return selected; },
                 [this] { return base; },
-                [this] { return area; }};
+                [this] { return area; },
+                [this](int row) { revealed = row; }};
     }
     double scale(const TrackViewModel& m, int i) { return m.row(i, std::uint64_t(100 + i)).scale; }
 };
@@ -167,10 +169,37 @@ static int command() {
     CHECK(local.dispatch("track.height", c) == DispatchResult::Ok && near(w.scale(m, 0), kMaxRowScale));
     c.argument = "enormous";
     CHECK(local.dispatch("track.height", c) != DispatchResult::Ok);
+    // The same steps under ids of their own (ADR-0351): no argument, the selection.
+    CommandContext plain;
+    std::string why;
+    CHECK(m.setHeights({0, 1, 2, 3}, "medium", why));
+    CHECK(local.dispatch("track.height_up", plain) == DispatchResult::Ok);
+    CHECK(m.heightOf(0) == QStringLiteral("large") && m.heightOf(1) == QStringLiteral("large") &&
+          m.heightOf(2) == QStringLiteral("medium"));
+    CHECK(local.dispatch("track.height_down", plain) == DispatchResult::Ok && m.heightOf(0) == QStringLiteral("medium"));
+    CHECK(local.dispatch("track.height_fit", plain) == DispatchResult::Ok && near(w.scale(m, 1), kMaxRowScale));
+    // "fit" brings the first of the fitted rows to the top of the track area.
+    CHECK(w.revealed == 0);
+    w.selected = {};
+    CHECK(local.dispatch("track.height_up", plain) != DispatchResult::Ok);
     return 0;
 }
 
 // Per-session state resets when a session opens: another session id reads plain.
+// Jumbo and taller rows disclose their automation lanes with them.
+static int lanes_with_height() {
+    World w;
+    TrackViewModel m(w.store, w.source());
+    std::string why;
+    CHECK(!m.row(0, 100).lanes);
+    CHECK(m.setHeight(0, "large", why) && !m.row(0, 100).lanes);
+    CHECK(m.setHeight(0, "jumbo", why) && m.row(0, 100).lanes);
+    CHECK(m.setHeight(0, "extreme", why) && m.row(0, 100).lanes);
+    m.dragHeight(0, 64.0 * 2.0);
+    CHECK(!m.row(0, 100).lanes);
+    return 0;
+}
+
 static int per_session() {
     World w;
     TrackViewModel m(w.store, w.source());
@@ -185,7 +214,7 @@ static int per_session() {
 
 int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
-    if (names() || up_and_down() || several() || fit_and_drag() || command() || per_session()) return 1;
+    if (names() || up_and_down() || several() || fit_and_drag() || command() || lanes_with_height() || per_session()) return 1;
     std::printf("track height presets: ok\n");
     return 0;
 }

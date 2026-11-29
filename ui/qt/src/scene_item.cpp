@@ -226,8 +226,26 @@ void TimelineItem::buildContent(Scene& out) { session_->buildTimeline(out); }
 
 void TimelineItem::buildOverlay(std::vector<SceneRect>& out) { session_->buildOverlay(out); }
 
-void TimelineItem::sizeChanged() {
+void TimelineItem::geometryChange(const QRectF& now, const QRectF& before) {
+    resizing_ = true;
+    SceneItem::geometryChange(now, before);
+    resizing_ = false;
+}
+
+void TimelineItem::reportSize() {
+    report_pending_ = false;
     if (session_ && isComponentComplete()) session_->setViewport(width(), height());
+}
+
+void TimelineItem::sizeChanged() {
+    if (!resizing_) {
+        reportSize();
+        return;
+    }
+    // One report for a run of resizes, with the size the item ended at.
+    if (report_pending_) return;
+    report_pending_ = true;
+    QMetaObject::invokeMethod(this, &TimelineItem::reportSize, Qt::QueuedConnection);
 }
 
 // --- ruler ---

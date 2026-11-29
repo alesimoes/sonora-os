@@ -38,6 +38,21 @@ void TrackViewModel::installCommands(CommandRegistry& local) {
                       }
                       return setHeights(rows, c.argument, why);
                   }));
+    // The same three under ids of their own (ADR-0351), so a key map binds a
+    // command and not an argument; track.height keeps taking them as words.
+    for (const char* word : {"up", "down", "fit"}) {
+        const std::string argument = word;
+        local.install("track.height_" + argument,
+                      ExplainingHandler([this, argument](const CommandContext& c, std::string& why) {
+                          const std::vector<int> rows =
+                              targets_for(c, src_.selected ? src_.selected() : std::vector<int>{});
+                          if (rows.empty()) {
+                              why = "select a track first";
+                              return false;
+                          }
+                          return setHeights(rows, argument, why);
+                      }));
+    }
     local.install("track.hide", ExplainingHandler([this](const CommandContext& c, std::string& why) {
                       std::vector<int> rows =
                           targets_for(c, src_.selected ? src_.selected() : std::vector<int>{});
@@ -155,6 +170,7 @@ RowSpec TrackViewModel::row(int index, std::uint64_t track) const {
     const TrackView v = store_.get(src_.session_id(), static_cast<std::uint32_t>(track));
     RowSpec s;
     s.scale = row_scale(v);
+    s.lanes = s.scale >= kAutoLanesScale - 1e-9;
     // Whatever the store says, an armed track stays on screen.
     s.hidden = v.hidden && !armed(index);
     return s;

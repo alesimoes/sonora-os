@@ -312,14 +312,12 @@
       "comment": "Ours. Insert cursor to the next slot (A to J, wrapping) on the selected track. Neither application has a key for the slot under a cursor; both use the mouse."
     },
     "ctrl+alt+cmd+down": {
-      "command": "track.height",
-      "argument": "up",
+      "command": "track.height_up",
       "verified": false,
       "comment": "Track Height: the selected tracks one height taller (mini, small, medium, large, jumbo, extreme). Individual Track Zoom In/Out; not yet checked against the vendor guide."
     },
     "ctrl+alt+cmd+up": {
-      "command": "track.height",
-      "argument": "down",
+      "command": "track.height_down",
       "verified": false,
       "comment": "Track Height: the selected tracks one height smaller. Individual Track Zoom In/Out; not yet checked against the vendor guide."
     },
@@ -360,8 +358,7 @@
       "comment": "Ours. Track Height: the selected tracks at extreme. The application picks a named height from the track menu only."
     },
     "ctrl+alt+cmd+0": {
-      "command": "track.height",
-      "argument": "fit",
+      "command": "track.height_fit",
       "origin": "sonora",
       "comment": "Ours. Track Height: the selected tracks share the height of the track area (fit to window)."
     }

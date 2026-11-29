@@ -7,8 +7,8 @@
 //   - R, I, S and M are wider than they were, say what they are after a
 //     rest, and the strip under the pointer rises over its neighbours so the
 //     tooltip is not cut;
-//   - an empty insert slot answers the pointer: it lights and says what a
-//     click does;
+//   - an empty insert slot, and an empty send slot, answers the pointer: it
+//     lights and says what a click does;
 //   - the section captions have their pixel of air;
 //   - the open insert panel starts under the window's own row of buttons.
 #include <QGuiApplication>
@@ -89,6 +89,20 @@ int strip() {
     QTest::mouseMove(&r.view, centre(slot));
     QCoreApplication::processEvents();
     CHECK(slot->property("color").value<QColor>() != rest);
+    QTest::mouseMove(&r.view, centre(zone));
+    QCoreApplication::processEvents();
+
+    // An empty send slot does the same, in its own words.
+    QQuickItem* send = named(r.root, k("send_0_1"));
+    CHECK(send != nullptr && send->isVisible() && !send->property("present").toBool());
+    CHECK(send->property("emptyHint").toString() == k("+ Send B"));
+    const QColor send_rest = send->property("color").value<QColor>();
+    const QColor send_edge = send->property("border").value<QObject*>()->property("color").value<QColor>();
+    QTest::mouseMove(&r.view, centre(send) + QPoint(1, 0));
+    QTest::mouseMove(&r.view, centre(send));
+    QCoreApplication::processEvents();
+    CHECK(send->property("color").value<QColor>() != send_rest);
+    CHECK(send->property("border").value<QObject*>()->property("color").value<QColor>() != send_edge);
     QTest::mouseMove(&r.view, centre(zone));
 
     // The captions stand clear of their rule.
