@@ -76,6 +76,10 @@ public:
     // the question to put to the operator. `text` is the refusal otherwise.
     ShelfRemove remove(const std::string& sha256, const std::set<std::string>& in_use, bool confirmed,
                        std::string& text) const;
+    // The library's own copy of an item, for a plugin's file slot. False with
+    // `why` when the item is not listed or its file is gone.
+    bool file_of(const std::string& sha256, std::string& path, std::string& name, std::string& why) const;
+
     // The operator points at a file for an item this machine lost: taken
     // only when its bytes are that item's.
     ShelfImportLine relink(const std::string& sha256, const std::string& path) const;

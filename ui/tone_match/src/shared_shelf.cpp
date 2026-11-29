@@ -153,6 +153,19 @@ std::vector<ShelfRow> SharedShelf::rows(ampcab::LibraryKind kind, const std::str
     return out;
 }
 
+bool SharedShelf::file_of(const std::string& sha256, std::string& path, std::string& name,
+                          std::string& why) const {
+    if (!available()) return why = kNoFolder, false;
+    ampcab::LibraryEntry e;
+    if (!lib_.find(sha256, e)) return why = "This item is not in the library any more.", false;
+    name = e.name;
+    if (!e.present)
+        return why = "\"" + e.name + "\" is listed but its file is missing. Re-link it in Tone Match, Library tab.",
+               false;
+    path = e.path;
+    return true;
+}
+
 bool SharedShelf::rename(const std::string& sha256, const std::string& name, std::string& why) const {
     if (!available()) return why = kNoFolder, false;
     return lib_.rename(sha256, name, why);
