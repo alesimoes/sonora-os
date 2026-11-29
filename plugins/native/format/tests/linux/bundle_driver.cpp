@@ -331,13 +331,20 @@ struct Block {
     v3_audio_bus_buffers out_bus{};
     Changes out_changes{&kChangesVt, nullptr, 0};
 
+    // The odd channels are inverted, so a swapped or summed pair shows, and
+    // at half the level, so the pair's sum is not silence: with equal levels
+    // a processor that works on the sum of its channels (a mono amplifier
+    // model in a stereo bundle, a mid/side stage) heard nothing, and every
+    // scenario that needs the signal to leave state proved nothing for it.
+    static constexpr float kOddChannel = 0.5f;
+
     Block(int32_t frames, int32_t inputs, int32_t outputs)
         : in(static_cast<std::size_t>(inputs), std::vector<float>(static_cast<std::size_t>(frames))),
           out(static_cast<std::size_t>(outputs), std::vector<float>(static_cast<std::size_t>(frames), 7.0f)) {
         for (std::size_t c = 0; c < in.size(); ++c) {
             for (int32_t i = 0; i < frames; ++i)
                 in[c][static_cast<std::size_t>(i)] =
-                    (c & 1 ? -0.25f : 0.25f) * std::sin(0.01f * static_cast<float>(i));
+                    (c & 1 ? -kOddChannel * 0.25f : 0.25f) * std::sin(0.01f * static_cast<float>(i));
             ins.push_back(in[c].data());
         }
         for (auto& o : out) outs.push_back(o.data());
@@ -384,7 +391,7 @@ constexpr float kLoud = 0.9f;
 void drive(Block& b, float gain) {
     for (std::size_t c = 0; c < b.in.size(); ++c) {
         for (std::size_t i = 0; i < b.in[c].size(); ++i)
-            b.in[c][i] = (c & 1 ? -gain : gain) * std::sin(0.01f * static_cast<float>(i));
+            b.in[c][i] = (c & 1 ? -Block::kOddChannel * gain : gain) * std::sin(0.01f * static_cast<float>(i));
     }
 }
 

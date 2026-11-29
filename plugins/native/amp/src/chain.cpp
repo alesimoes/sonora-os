@@ -53,9 +53,37 @@ void ModelChain::reset() noexcept {
     if (plan_.resample) {
         up_.reset();
         down_.reset();
+        prime_down();
         std::fill(fifo_.begin(), fifo_.end(), 0.0f);
     }
     fill_ = 0;
+}
+
+// A network's output for silence is not zero in general (a drive's capture
+// idles at a small offset: 1.3e-3 for the tube-drive network). Left with an
+// empty history, the second stage met that offset as a step when the stream
+// started, and the first latency's worth of output was its filter's
+// start-up: a render that depended on whether silence came first. So the
+// stage's history is filled with the idle output, as if the stream had
+// always been silent. A whole number of its input periods (`down` inputs
+// make `up` outputs) is pushed, so its phase is where reset() left it; the
+// network is run from its prewarmed state, which silence does not move, and
+// is put back there. Fixed arithmetic over buffers sized in build().
+void ModelChain::prime_down() noexcept {
+    const std::uint32_t period = down_.down();
+    // The stage takes at most what the first one makes per call; the total,
+    // not the call, is what must be whole periods.
+    const std::uint32_t chunk = static_cast<std::uint32_t>(capture_.size());
+    if (!model_ || chunk == 0 || period == 0) return;
+    std::uint32_t left = (down_.taps() / period + 2) * period;
+    while (left > 0) {
+        const std::uint32_t n = std::min(left, chunk);
+        std::fill(capture_.begin(), capture_.begin() + n, 0.0f);
+        model_->process(capture_.data(), capture_.data(), static_cast<int>(n));
+        down_.process(capture_.data(), n, fifo_.data(), static_cast<std::uint32_t>(fifo_.size()));
+        left -= n;
+    }
+    model_->reset();
 }
 
 void ModelChain::process(const float* in, float* out, std::uint32_t frames) noexcept {
