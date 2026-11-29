@@ -14,7 +14,18 @@ Rectangle {
     required property Item edit
     id: samplePanel
     objectName: "samplePanel"
-    visible: edit.session.sampleView
+    // Set, not bound: the bar's height resizes the timeline, the timeline
+    // tells the session its new viewport, and that notifies the very property
+    // this would be bound to (a binding loop at every change of zoom level).
+    // An assignment of the value it already has changes nothing and ends there.
+    property bool shown: false
+    function readShown() { shown = edit.session.sampleView }
+    Component.onCompleted: readShown()
+    Connections {
+        target: samplePanel.edit.session
+        function onViewChanged() { samplePanel.readShown() }
+    }
+    visible: shown
     height: visible ? Theme.toolbarHeight : 0
     color: Theme.panel
     Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top } height: 1; color: Theme.borderSubtle }
