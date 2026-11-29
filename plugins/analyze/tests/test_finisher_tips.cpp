@@ -299,6 +299,6 @@ int main() {
     r = r != 0 ? r : test_cap_and_order();
     r = r != 0 ? r : test_refusals();
     r = r != 0 ? r : test_snapshot_from_telemetry();
-    if (r == 0) std::printf("test_native_finisher_tips: pass\n");
+    if (r == 0) std::printf("test_analyze_finisher_tips: pass\n");
     return r;
 }
