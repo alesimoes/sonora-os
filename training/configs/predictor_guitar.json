@@ -11,8 +11,8 @@
   "clip_seconds": 3.0,
   "train_clips": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116],
   "val_clips": [201, 202, 203, 204],
-  "pairs_per_clip": 2000,
-  "val_pairs_per_clip": 500,
+  "pairs_per_clip": 1500,
+  "val_pairs_per_clip": 400,
   "settings_seed": 7310,
   "val_settings_seed": 7311
  },
