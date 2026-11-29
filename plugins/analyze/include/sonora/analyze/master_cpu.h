@@ -48,7 +48,7 @@ struct CpuClassOf {
 // Every processor that has a quality.json (held equal by test_master_cpu).
 constexpr CpuClassOf kNativeCpuClasses[] = {
     {"amp", 'E'},       {"cab", 'E'},        {"chorus", 'A'},    {"compressor", 'A'},    {"deesser", 'A'},
-    {"delay", 'A'},     {"eq", 'A'},         {"fet", 'A'},       {"gate", 'A'},          {"imager", 'A'},
+    {"delay", 'A'},     {"eq", 'A'},         {"fet", 'A'},       {"finisher", 'D'},  {"finisher_track", 'C'},       {"gate", 'A'},          {"imager", 'A'},
     {"limiter", 'C'},   {"mastering", 'D'},  {"mixbus", 'B'},    {"multiband", 'B'},     {"opto", 'A'},
     {"passiveeq", 'A'}, {"phaser", 'A'},     {"reverb", 'C'},    {"saturator", 'B'},     {"tape", 'B'},
     {"tonaltrim", 'C'}, {"tonematch", 'E'}, {"tonematch_drum", 'E'}, {"transformer", 'B'}, {"transient", 'A'}, {"tremolo", 'A'},      {"tube", 'B'},
