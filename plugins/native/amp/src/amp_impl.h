@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "chain.h"
@@ -35,6 +36,7 @@ public:
     std::string notice() const override;
     Status status() const override;
     void set_budget(Budget budget) override { budget_ = budget; }
+    void set_timing_clock(std::shared_ptr<TimingClock> clock) override { clock_ = std::move(clock); }
 
     FileSlots* files() noexcept override { return this; }
     const FileSlots* files() const noexcept override { return this; }
@@ -64,6 +66,7 @@ private:
     void advance_phase(std::uint32_t frames) noexcept;
 
     Budget budget_;
+    std::shared_ptr<TimingClock> clock_ = system_timing_clock();
 
     mutable std::mutex file_mutex_;  // control threads; held across a whole file load
     std::string path_;

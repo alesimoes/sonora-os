@@ -129,6 +129,7 @@ plugins/native -> common/base
 plugins/native -> common/dsp
 plugins/native -> common/json
 plugins/native -> common/model
+plugins/native -> common/platform   # thread_clock only: the amp's load-time timing on the thread's CPU clock (ADR-0011 §3.5)
 plugins/native -> contracts/plugin
 ui/beat -> common/model
 ui/beat -> common/platform

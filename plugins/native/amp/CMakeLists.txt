@@ -4,9 +4,9 @@
 # timed against class E at load and normalised from its metadata. The
 # capture is a file slot ("model", .nam) read by ampcab's reader, which is
 # neutral C++ (sonora_json), so the slot exists in every build.
-add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp src/model.cpp)
+add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp src/model.cpp src/timing_clock.cpp)
 target_include_directories(sonora_native_amp PUBLIC include)
-target_link_libraries(sonora_native_amp PUBLIC sonora_native_sdk sonora_dsp PRIVATE sonora_native_ampcab_nam)
+target_link_libraries(sonora_native_amp PUBLIC sonora_native_sdk sonora_dsp PRIVATE sonora_native_ampcab_nam sonora_platform_thread_clock)
 
 add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp)
 target_link_libraries(sonora_native_amp_suite PUBLIC sonora_native_amp sonora_dsp_measure sonora_native_ampcab_nam)
@@ -14,6 +14,12 @@ target_compile_definitions(sonora_native_amp_suite PRIVATE
     SONORA_AMP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data")
 
 sonora_native_quality_test(amp)
+
+# The load-time timing's clock (amp_timing_clock.h): a preempted thread is not
+# a capture over budget, a real cost still is, and the wall-clock fallback.
+add_executable(test_native_amp_timing_clock tests/test_timing_clock.cpp)
+target_link_libraries(test_native_amp_timing_clock PRIVATE sonora_native_amp sonora_native_ampcab_nam)
+add_test(NAME native_amp_timing_clock COMMAND test_native_amp_timing_clock)
 
 
 # The LV2 and VST3 bundles, stereo and mono. The capture is the "model" file

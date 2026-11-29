@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "sonora/native/amp_model.h"
+#include "sonora/native/amp_timing_clock.h"
 #include "sonora/dsp/resample.h"
 #include "sonora/rt.h"
 
@@ -51,7 +52,8 @@ private:
 };
 
 // The cost of a chain on this machine, ADR-0011 §3.5's way: per-block
-// wall-clock time of `blocks` blocks of `block` frames of a guitar-like
+// CPU time of the timing thread (amp_timing_clock.h says why not wall time;
+// the wall clock only where there is no thread clock) of `blocks` blocks of `block` frames of a guitar-like
 // test signal, the per-block minimum of `passes` runs, as p99.9 and max.
 struct ChainCost {
     double p999_us = 0.0;
@@ -59,8 +61,11 @@ struct ChainCost {
     // A run's total time was already over blocks x abort_max_us, so its
     // mean, and therefore its max, was over the bar: the timing stopped.
     bool stopped_early = false;
+    // Timed on the thread's CPU clock; false: the wall-clock fallback.
+    bool cpu_timed = false;
 };
 // Not real-time; leaves the chain reset.
-ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int passes, double abort_max_us);
+ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int passes, double abort_max_us,
+                     TimingClock& clock);
 
 }  // namespace sonora::native::amp
