@@ -107,6 +107,19 @@ protected:
         return true;
     }
 
+    // A jump (prepare, set_param: a state restore, the values a format
+    // adapter hands over before the first block) lands the profile at once,
+    // as the base lands the smoothers. Without it an instance restored with
+    // Target on File glided 250 ms from the profile's shape to the file's,
+    // and sounded unlike one prepared with the same values (the bundle
+    // driver's options, setup and state scenarios; test_reprepare).
+    void on_param(std::uint32_t index, bool jump) noexcept SONORA_RT override {
+        if (!jump || (index != kProfile && index != kTarget)) return;
+        goal_ = wanted_profile(goal_);
+        from_ = cur_ = goal_;
+        morph_.reset(1.0);
+    }
+
     void on_reset() noexcept override {
         core_.reset();
         match_.reset();
