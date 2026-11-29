@@ -51,8 +51,10 @@ void PluginChainRunner::run_keyed(const PlanNode& node, const float* const in[2]
         if (event_count) events_dropped_.store(events_dropped() + event_count, std::memory_order_relaxed);
         return;
     }
-    const plugin_client::InsertChainRef ref{node.channel_slot, node.channel_generation, node.param_store,
-                                            node.node_state, node.channels, node.key_channels};
+    plugin_client::InsertChainRef ref{node.channel_slot, node.channel_generation, node.param_store,
+                                      node.node_state, node.channels, node.key_channels};
+    ref.prev_slot = node.prev_channel_slot;
+    ref.prev_generation = node.prev_channel_generation;
     const plugin_client::Outcome o =
         client_.process_chain(ref, in, out, frames, event_count ? events : nullptr, event_count, key);
     if (node.channels == 1) std::memcpy(out[1], out[0], bytes);

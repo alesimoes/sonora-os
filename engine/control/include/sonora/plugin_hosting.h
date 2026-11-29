@@ -380,6 +380,8 @@ private:
     void abandon_pending(Chain& c);
     // A chain leaving (track gone, nothing left to run, a session opened).
     void drop_chain(Chain& c);
+    // The chain `c`'s running one replaced is named in no plan from here on.
+    void release_prev(Chain& c);
     void recompute_faults(const model::Snapshot& doc);
     // The running host's Loaded: instances whose saved state it refused.
     void note_refused_states(Chain& c, const model::Snapshot& doc);
@@ -466,6 +468,11 @@ private:
         uint32_t store;
         uint32_t node;
         uint64_t first_epoch_without = 0;  // 0: not yet built without it
+        // The track whose running chain replaced this one and still names
+        // it in its plans as the previous binding (ADR-0012, amendment of
+        // 2026-11-29); 0 once it does not. A plan naming it so is not one
+        // built without it.
+        uint64_t prev_of = 0;
     };
     std::vector<Retiring> retiring_;
     std::vector<std::unique_ptr<plugin_client::SupervisedChain>> stopping_;

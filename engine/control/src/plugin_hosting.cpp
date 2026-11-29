@@ -233,6 +233,15 @@ struct PluginHosting::Chain {
     // whether resolve() named the store in the plan being built.
     uint64_t store_epoch = 0;
     bool named = false;
+    // The channel the running chain replaced by an edit (kNone: none): the
+    // plans built name it as the previous binding, so the audio thread can
+    // play it into the new one, until the first plan with the running
+    // store has played a few blocks (ADR-0012, amendment of 2026-11-29).
+    uint32_t prev_slot = kNone;
+    uint32_t prev_generation = 0;
+    bool prev_named = false;     // resolve() named it in the plan being built
+    uint64_t prev_blocks = 0;    // blocks begun when that plan was first seen playing
+    uint64_t prev_ms = 0;        // and when; 0: not seen yet
     // Values wait for store_epoch: post_values again once it is known.
     bool need_post = false;
 
@@ -426,7 +435,17 @@ void PluginHosting::abandon_pending(Chain& c) {
     c.pending_state_lost.clear();
 }
 
+void PluginHosting::release_prev(Chain& c) {
+    c.prev_slot = kNone;
+    c.prev_named = false;
+    c.prev_blocks = 0;
+    c.prev_ms = 0;
+    for (Retiring& r : retiring_)
+        if (r.prev_of == c.track) r.prev_of = 0;
+}
+
 void PluginHosting::drop_chain(Chain& c) {
+    release_prev(c);
     fail_state_requests(c.track, "its chain was removed or rebuilt before it answered");
     editors_gone(c, "its plug-in chain was removed", true);
     abandon_pending(c);
@@ -936,7 +955,17 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                     close_gestures(c, doc, result.ops);
                     fail_state_requests(c.track, "its chain was rebuilt (an edit) before it answered");
                     editors_gone(c, "its plug-in chain was rebuilt by an edit", true);
+                    // An older one still named is named no more: a node
+                    // bridges from the channel it replaces, not from that
+                    // one's predecessor.
+                    release_prev(c);
+                    if (c.running && !c.running->down()) {
+                        const plugin_client::InsertChainRef old = c.running->node();
+                        c.prev_slot = old.channel_slot;
+                        c.prev_generation = old.channel_generation;
+                    }
                     retire(std::move(c.running), c.store, c.node);
+                    if (c.prev_slot != kNone) retiring_.back().prev_of = c.track;
                     c.running = std::move(c.pending);
                     c.store = c.pstore;
                     c.node = c.pnode;
@@ -1026,6 +1055,23 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
             }
             if (c.need_post) post_values(c, doc);
             flush_retry(c);
+            // The swap plan has played its bridge (two blocks; three asked,
+            // or a quarter second of an engine whose backend is stopped):
+            // one more plan, the first without the replaced chain, which
+            // then leaves by epoch as any other.
+            if (c.prev_slot != kNone && c.store_epoch != 0) {
+                const PlaybackPlan* playing = session_.plans().current();
+                if (playing != nullptr && playing->epoch >= c.store_epoch) {
+                    const uint64_t blocks = session_.plans().blocks();
+                    if (c.prev_ms == 0) {
+                        c.prev_blocks = blocks;
+                        c.prev_ms = now_ms != 0 ? now_ms : 1;
+                    } else if (blocks >= c.prev_blocks + 3 || now_ms - c.prev_ms >= 250) {
+                        release_prev(c);
+                        result.replan = true;
+                    }
+                }
+            }
             if (c.restart_swapped && c.restart_retire_epoch != 0 && oldest_live_epoch >= c.restart_retire_epoch) {
                 c.running->retired();
                 c.restart_swapped = false;
@@ -1109,6 +1155,11 @@ void PluginHosting::resolve(const model::TrackEdit& track, uint32_t, ChainBindin
         b.node_state = r.node_state;
         b.latency_frames = c.running->latency_frames();
         c.named = true;
+        if (c.prev_slot != kNone) {
+            b.prev_channel_slot = c.prev_slot;
+            b.prev_channel_generation = c.prev_generation;
+            c.prev_named = true;
+        }
         return;
     }
     if (c.running) {
@@ -1159,9 +1210,15 @@ bool PluginHosting::resolve_lane(const model::TrackEdit& track, model::Id insert
 
 void PluginHosting::built(uint64_t epoch) {
     last_built_epoch_ = epoch;
-    for (Retiring& r : retiring_)
-        if (r.first_epoch_without == 0) r.first_epoch_without = epoch;
+    for (Retiring& r : retiring_) {
+        if (r.first_epoch_without != 0) continue;
+        // Named in this plan as a previous binding: not built without it.
+        const auto owner = r.prev_of != 0 ? chains_.find(r.prev_of) : chains_.end();
+        if (owner != chains_.end() && owner->second->prev_named) continue;
+        r.first_epoch_without = epoch;
+    }
     for (auto& [track, c] : chains_) {
+        c->prev_named = false;
         if (c->restart_swapped && c->restart_retire_epoch == 0) c->restart_retire_epoch = epoch;
         // The first plan with the running store: changes for it are tagged
         // from here on (post_epoch).

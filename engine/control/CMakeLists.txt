@@ -620,6 +620,26 @@ if(TARGET sonora-plugin-host)
            COMMAND $<TARGET_FILE:test_insert_value_revision> --host $<TARGET_FILE:sonora-plugin-host>
                    --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
   list(APPEND _ph_tests insert_value_revision_hosted)
+  # The same with the plug-in that reports a latency: the host's read of
+  # that port raced its run() (plugins/host lv2_host.cpp), and under TSan
+  # each report cost the host its blocks until it stayed down.
+  add_test(NAME insert_value_revision_hosted_latency
+           COMMAND $<TARGET_FILE:test_insert_value_revision> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --plugin latency)
+  list(APPEND _ph_tests insert_value_revision_hosted_latency)
+  # A chain edit is bridged from the old host to the new one (ADR-0012,
+  # amendment of 2026-11-29): nothing silent, and edits against running
+  # blocks.
+  add_executable(test_chain_edit_bridge tests/test_chain_edit_bridge.cpp)
+  target_link_libraries(test_chain_edit_bridge PRIVATE
+    sonora_control sonora_backend_fake Threads::Threads)
+  add_dependencies(test_chain_edit_bridge sonora-plugin-host sonora_test_lv2)
+  foreach(scenario bridge stress)
+    add_test(NAME chain_edit_${scenario}
+             COMMAND $<TARGET_FILE:test_chain_edit_bridge> --host $<TARGET_FILE:sonora-plugin-host>
+                     --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario ${scenario})
+    list(APPEND _ph_tests chain_edit_${scenario})
+  endforeach()
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>

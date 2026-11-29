@@ -18,6 +18,7 @@
 #include <lv2/worker/worker.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -493,11 +494,12 @@ public:
         }
         if (info_.latency_port >= 0) {
             const float v = controls_[static_cast<std::size_t>(info_.latency_port)];
-            latency_ = (std::isfinite(v) && v > 0.f) ? static_cast<uint32_t>(std::lround(v)) : 0;
+            latency_.store((std::isfinite(v) && v > 0.f) ? static_cast<uint32_t>(std::lround(v)) : 0,
+                           std::memory_order_relaxed);
         }
     }
 
-    uint32_t latency() const noexcept SONORA_RT override { return latency_; }
+    uint32_t latency() const noexcept SONORA_RT override { return latency_.load(std::memory_order_relaxed); }
     uint64_t work_refused() const noexcept override { return worker_ ? worker_->refused() : 0; }
 
     // The latency port is an output written in run(), so the new latency is
@@ -752,7 +754,9 @@ private:
         std::vector<uint64_t> words;  // 8-byte aligned, as atoms require
     };
     std::vector<AtomBuffer> atoms_;  // replica-major, one per atom port
-    uint32_t latency_ = 0;
+    // Written by run() on the processing thread, read by the main thread
+    // for Loaded and Reconfigured: one word, no ordering with anything else.
+    std::atomic<uint32_t> latency_{0};
     // An instance that failed half way through init was never activated,
     // and LV2 forbids deactivating it.
     bool active_ = false;

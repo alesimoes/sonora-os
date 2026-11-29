@@ -1730,3 +1730,64 @@ Each has the measurement that settles it and who takes it.
    Fail: an amendment makes §1.3 the decision.
 8. **Other bare-metal follow-up**: Unverified 3 and 4, then amendments for
    depth 0 and the chains-per-host question if the figures call for them.
+
+## Amendment 2026-11-29: a chain edit bridges from the old host to the new one
+
+**Why.** A chain rebuilt by an edit (insert added, moved, switched, removed
+with others left) gets a new host, slot, store and node. The plan that named
+the new slot cut the old chain's output at a block edge, played one block of
+silence (depth 1: the new channel has nothing to collect yet) and ramped the
+next one in. Measured with `measure_control_latency`: 1 to 2 blocks below
+level on every such edit.
+
+**The bridge.** The plan's InsertChain node carries, besides its binding, the
+binding it replaces: `prev_channel_slot` / `prev_channel_generation`
+(`ChainBinding`, `PlanNode`, `InsertChainRef::prev_slot` / `prev_generation`;
+none by default). A node that meets a new channel with a previous one named:
+
+1. callback K (first of the new plan): collects the old channel's block K-1
+   and plays it, and submits block K to both channels;
+2. callback K+1: collects block K from both and plays a linear crossfade,
+   old to new, across the block; the old channel is not touched again.
+
+If the new host has no block yet the old one is played and submitted again,
+for at most `kBridgeBlocks` (8) callbacks; if the old one has none the node
+falls back to today's fade-out and ramp-in. The old channel is sent no
+parameter changes. No miss is counted against either host for a bridged
+block.
+
+**Life of the old host.** One rule, the existing one, widened: *a slot is
+retired (new generation, host stopped, region released) only after every
+plan that names it, as its binding or as its previous binding, has been
+retired.* PluginHosting names the retiring chain as `prev` in the plans it
+builds after the swap, does not count such a plan as "built without it", and
+once the swap plan has played three blocks (or 250 ms with no block, an
+engine whose backend is stopped) drops the name and asks for one more plan.
+That plan is the first without the old chain; the old one leaves by epoch
+exactly as before. Cost: one more plan build per chain edit, and the old
+host lives a few blocks longer.
+
+**Why this is safe.** The audio thread reaches a slot only through the node
+of the plan it acquired for the block. `PlanExchange::reclaim_where` frees a
+retired plan only when no hold is taken and a block has begun since it was
+retired (`blocks_ != blocks_at_retire`), i.e. when no callback can still be
+running it; `PlaybackController::oldest_live_epoch()` covers the playing,
+the pending and every retired plan not yet freed; PluginHosting retires a
+chain only when that epoch has passed the first plan without it. So while
+any callback can read a node naming the old slot, the slot's generation and
+region stand. No new lifetime mechanism, no handshake, nothing the audio
+thread waits for. `slot_current()` is still checked before the previous slot
+is read, as for the binding (H1).
+
+**Why the audio thread allocates nothing.** The crossfade needs the old
+block beside the new one: one scratch area of `max_chain_channels x
+block_frames` floats per PluginClient, sized in its constructor like
+`alias_scratch_`, used by one node at a time (nodes run in sequence within a
+callback). The second submit is the existing copy into a mapped region. No
+lock, no log, no wait.
+
+**Not covered.** A chain whose last insert is removed has no new host to
+bridge to (the dry path takes over at the block edge, as before). A restart
+after a crash keeps its node and its fade. The two hosts' latencies may
+differ: for the one crossfaded block the old output is late or early by the
+difference.

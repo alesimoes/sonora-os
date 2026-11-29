@@ -81,6 +81,9 @@ int test_insert_values_build_no_plan() {
 
 struct Args {
     std::string host;
+    // The test plug-in with a latency port and a gain in dB, instead of
+    // the linear one.
+    bool latency = false;
     std::vector<std::string> bundles;
 };
 
@@ -111,7 +114,8 @@ int test_hosted_values_heard_without_a_plan(const Args& a) {
     // TSan, whose report costs the host its blocks.
     Rig rig(temp("sonora_test_insert_value_hosted"), 1, 8000,
             [&](model::Snapshot& s) {
-                insert = add_gain_insert(s, 0, 0.0f, heard::kLinearGainPlugin);
+                insert = a.latency ? add_gain_insert(s, 0, -90.0f)
+                                   : add_gain_insert(s, 0, 0.0f, heard::kLinearGainPlugin);
             },
             0, opts);
     CHECK(rig.ok && insert != 0);
@@ -138,7 +142,7 @@ int test_hosted_values_heard_without_a_plan(const Args& a) {
     CHECK(bypassed > 0);
     CHECK(rig.apply(model::Operation{model::SetInsertBypass{insert, false}}));
     CHECK(quiet_run(rig, play, quiet, 16));
-    CHECK(rig.apply(model::Operation{model::SetInsertParams{insert, {{"gain", 1.0f}}}}));
+    CHECK(rig.apply(model::Operation{model::SetInsertParams{insert, {{"gain", a.latency ? 0.0f : 1.0f}}}}));
     const int raised = play.until(is_loud, 2000);
     CHECK(raised > 0);
     CHECK(rig.sync());
@@ -156,6 +160,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i + 1 < argc; i += 2) {
         if (std::strcmp(argv[i], "--host") == 0) a.host = argv[i + 1];
         else if (std::strcmp(argv[i], "--bundle") == 0) a.bundles.push_back(argv[i + 1]);
+        else if (std::strcmp(argv[i], "--plugin") == 0) a.latency = std::strcmp(argv[i + 1], "latency") == 0;
     }
     const int failed = a.host.empty() ? test_insert_values_build_no_plan()
                                       : test_hosted_values_heard_without_a_plan(a);

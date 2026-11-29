@@ -334,6 +334,100 @@ void a_swap_fades_out_ramps_in_and_is_not_a_miss() {
     CHECK(rig.client.slot_status(old_ref.channel_slot).misses == 0);
 }
 
+// ADR-0012, amendment of 2026-11-29: a chain rebuilt by an edit comes on a
+// new slot, store and node, its plan naming the channel it replaces. The
+// first callback plays the old channel's block and feeds both, the second
+// crossfades old to new, and nothing is silent or counted as a miss.
+void an_edit_swap_bridges_from_the_old_channel_to_the_new() {
+    Rig rig;
+    ScriptedHost old_host(1, {0}), new_host(1, {0});
+    const plugin::ParamMap map = map_of({0});
+    const InsertChainRef old_ref = rig.bind(old_host, 0, 0, 1, map);
+    Mono m;
+    m.constant(0.25f);
+    for (int i = 0; i < 3; ++i) {
+        rig.step(old_ref, m);
+        old_host.complete();
+    }
+    InsertChainRef new_ref = rig.bind(new_host, 1, 1, 1, map);
+    new_ref.prev_slot = old_ref.channel_slot;
+    new_ref.prev_generation = old_ref.channel_generation;
+
+    // K: the old channel's block, whole; both channels given this one.
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f);
+    CHECK(old_host.h->submitted_block.load() == 4);
+    CHECK(new_host.h->submitted_block.load() == 1);
+    old_host.complete();
+    new_host.complete(0.5f);
+
+    // K + 1: old to new across the block.
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) {
+        const float t = float(i + 1) / float(kBlock);
+        CHECK(std::fabs(m.out[i] - (0.25f * (1.f - t) + 0.125f * t)) < 1e-6f);
+    }
+    // The old channel is left alone from here on.
+    CHECK(old_host.h->submitted_block.load() == 4);
+    new_host.complete(0.5f);
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.125f);
+    CHECK(old_host.h->submitted_block.load() == 4);
+    CHECK(rig.client.node_status(new_ref.node_state).silent_blocks == 0);
+    CHECK(rig.client.slot_status(new_ref.channel_slot).misses == 0);
+    CHECK(rig.client.slot_status(old_ref.channel_slot).misses == 0);
+}
+
+// A new host that is late keeps the old one playing, a block at a time, and
+// the crossfade comes when its first block does; an old channel that has
+// been retired is never read, and the node falls back to its ramp.
+void a_bridge_waits_for_the_new_host_and_never_reads_a_retired_slot() {
+    Rig rig;
+    ScriptedHost old_host(1, {0}), new_host(1, {0});
+    const plugin::ParamMap map = map_of({0});
+    const InsertChainRef old_ref = rig.bind(old_host, 0, 0, 1, map);
+    Mono m;
+    m.constant(0.25f);
+    for (int i = 0; i < 3; ++i) {
+        rig.step(old_ref, m);
+        old_host.complete();
+    }
+    InsertChainRef new_ref = rig.bind(new_host, 1, 1, 1, map);
+    new_ref.prev_slot = old_ref.channel_slot;
+    new_ref.prev_generation = old_ref.channel_generation;
+    for (int k = 0; k < 3; ++k) {
+        // The new host has not answered: the old one is heard.
+        CHECK(rig.step(new_ref, m) == Outcome::Collected);
+        for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f);
+        old_host.complete();
+    }
+    // Its first block came late and is discarded, as any late block; the
+    // next one is on time and is crossfaded into.
+    new_host.complete(0.5f);
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f);
+    old_host.complete();
+    new_host.complete(0.5f);
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    CHECK(std::fabs(m.out[kBlock - 1] - 0.125f) < 1e-6f);
+    CHECK(m.out[0] > 0.24f);
+    CHECK(rig.client.node_status(new_ref.node_state).silent_blocks == 0);
+
+    // Another edit, whose plan names a slot already retired (a plan the
+    // builder would not make): its region is not touched.
+    ScriptedHost third(1, {0});
+    InsertChainRef third_ref = rig.bind(third, 2, 2, 1, map);
+    third_ref.prev_slot = old_ref.channel_slot;
+    third_ref.prev_generation = old_ref.channel_generation;
+    rig.client.retire(old_ref.channel_slot);
+    const uint64_t old_blocks = old_host.h->submitted_block.load();
+    CHECK(rig.step(third_ref, m) == Outcome::Missed);
+    CHECK(old_host.h->submitted_block.load() == old_blocks);
+    third.complete();
+    CHECK(rig.step(third_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f * (float(i) / float(kBlock)));
+}
+
 void a_plan_naming_a_reassigned_slot_reads_and_writes_nothing() {
     Rig rig;
     ScriptedHost first(1, {1}), second(1, {1});
@@ -943,6 +1037,8 @@ int main() {
     a_keyed_chain_submits_the_key_last_and_plays_only_the_signal();
     a_key_aliasing_the_output_is_submitted_before_the_collect();
     a_swap_back_to_the_previous_channel_is_not_a_miss();
+    an_edit_swap_bridges_from_the_old_channel_to_the_new();
+    a_bridge_waits_for_the_new_host_and_never_reads_a_retired_slot();
     retire_moves_the_generation();
     sizes_from_the_control_thread_are_clamped();
     detach_clock_waits_for_the_callback_in_progress();
