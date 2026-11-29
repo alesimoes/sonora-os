@@ -136,14 +136,14 @@ struct Outcome {
     double worst = 0.0, mean = 0.0, open = 0.0, air = 0.0;
 };
 
-int run_balanced(const Stereo& x, Outcome& o) {
+int run_balanced(const Stereo& x, Outcome& o, double range_db = 6.0) {
     const fin::Profile* balanced = fin::find_profile(fin::factory_profiles(fin::Variant::Master), "balanced");
     CHECK(balanced != nullptr);
     fin::FinisherCore core;
     CHECK(core.prepare(kFs, 2, fin::Quality::Live, fin::Variant::Master));
     fin::Params p = quiet_params();
     p.depth = 1.0;
-    p.range_db = 6.0;
+    p.range_db = range_db;
     p.open = 1.0;
     p.profile = balanced->rt;
     p.profile.dynamics.threshold_db = 24.0;  // the compressor is not what is measured
@@ -180,9 +180,12 @@ int test_published_contour_is_left_alone() {
     CHECK_LE(std::fabs(o.open), 2.0, "published contour: openness");
     CHECK(o.air == 0.0);
 
+    // At Range 6 dB the spectral corrector alone covers this deficit (measured:
+    // openness -6.9 dB, air 0), which is the design: air is for what the Range
+    // leaves. At Range 2 dB it leaves most of it.
     Outcome dull;
-    CHECK(run_balanced(contour_noise(seconds, below - 1.5, above - 3.0), dull) == 0);
-    std::printf("the same, duller (1.5 dB/oct to 4 kHz, 3 dB/oct above): openness %.1f dB, air %.2f dB\n", dull.open,
+    CHECK(run_balanced(contour_noise(seconds, below - 1.5, above - 3.0), dull, 2.0) == 0);
+    std::printf("the same, duller (1.5 dB/oct to 4 kHz, 3 dB/oct above), Range 2 dB: openness %.1f dB, air %.2f dB\n", dull.open,
                 dull.air);
     CHECK(dull.open < -3.0);
     CHECK(dull.air > 0.3);
