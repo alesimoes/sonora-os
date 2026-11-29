@@ -50,6 +50,8 @@ struct ClarityRig {
     static api::testing::FakeEngine::Config config(int tracks, std::vector<api::PluginInfo> plugins) {
         api::testing::FakeEngine::Config c;
         c.tracks = static_cast<uint32_t>(tracks);
+        // Mono: the engine refuses a stereo plug-in on a mono track, and the rig's tracks are mono.
+        for (api::PluginInfo& p : plugins) p.inputs = p.outputs = 1;
         if (!plugins.empty()) c.plugins = std::move(plugins);
         return c;
     }
@@ -106,7 +108,10 @@ struct ClarityRig {
         if (!engine.connect(error)) return false;
         settle();
         for (int i = 0; i < plugin_count; ++i)
-            if (!inserts.controller().add(0, i, i, why)) return false;
+            if (!inserts.controller().add(0, i, i, why)) {
+                std::fprintf(stderr, "cannot add plug-in %d: %s\n", i, why.c_str());
+                return false;
+            }
         settle();
         if (!doc.synced()) return false;
         view.resize(width, height);

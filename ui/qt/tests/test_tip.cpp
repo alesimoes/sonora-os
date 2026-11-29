@@ -105,7 +105,7 @@ int run() {
     QQuickItem* slow = named(root, QStringLiteral("slow"));
     slow->setProperty("shown", true);
     CHECK(!slow->isVisible());
-    QTRY_VERIFY_WITH_TIMEOUT(slow->isVisible(), 5000);
+    CHECK(QTest::qWaitFor([&]() { return slow->isVisible(); }, 5000));
     // Leaving hides it at once and starts the rest again.
     slow->setProperty("shown", false);
     CHECK(!slow->isVisible() && !slow->property("rested").toBool());
