@@ -87,7 +87,9 @@ add_custom_target(sonora_native_bundles ALL)
 # another thread do not race. Run per bundle below, and by the sanitizer
 # jobs. ENABLE_EXPORTS: the bundle must bind to the driver's counting
 # operator new.
-add_executable(sonora_native_bundle_driver tests/linux/bundle_driver.cpp)
+add_executable(sonora_native_bundle_driver tests/linux/bundle_driver.cpp
+  tests/linux/driver_vst3.cpp tests/linux/driver_vst3_bus.cpp tests/linux/driver_lv2.cpp
+  tests/linux/driver_lv2_state.cpp tests/linux/driver_lv2_heard.cpp)
 target_include_directories(sonora_native_bundle_driver SYSTEM PRIVATE ${SONORA_DPF_DIR}/distrho/src)
 target_link_libraries(sonora_native_bundle_driver PRIVATE ${CMAKE_DL_LIBS} Threads::Threads sonora_plugin_protocol)
 set_target_properties(sonora_native_bundle_driver PROPERTIES ENABLE_EXPORTS ON)
