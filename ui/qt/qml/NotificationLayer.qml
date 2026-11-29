@@ -142,6 +142,15 @@ Item {
         active: dialogModel !== null
         sourceComponent: MissingMediaDialog { model: missingHost.dialogModel }
     }
+    Loader {
+        id: missingModelsHost
+        // A capture or a response the session names and does not hold
+        // (MissingModelsDialog.qml). The same scope rule as above.
+        readonly property QtObject dialogModel: typeof missingModels !== "undefined" ? missingModels : null
+        anchors.fill: parent
+        active: dialogModel !== null && dialogModel.open
+        sourceComponent: MissingModelsDialog { model: missingModelsHost.dialogModel }
+    }
 
     // --- the toast stack: bottom right, the newest lowest ---
     // Anchored one on the next rather than in a Column: a toast that appears

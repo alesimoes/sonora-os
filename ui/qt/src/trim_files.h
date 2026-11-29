@@ -47,6 +47,16 @@ public:
     // The slot to offer, or null: hidden until a get answered with it.
     const api::PluginFileSlotInfo* slot(uint64_t insert, const std::string& id) const;
     bool visible(uint64_t insert, const std::string& id) const { return slot(insert, id) != nullptr; }
+    // Every slot the engine answered for `insert`, or null before its answer.
+    const api::InsertInfo* info(uint64_t insert) const {
+        const auto it = known_.find(insert);
+        return it == known_.end() ? nullptr : &it->second;
+    }
+    // Forgets one insert, so the next request() asks again (its files changed).
+    void forget(uint64_t insert) {
+        known_.erase(insert);
+        asked_.erase(insert);
+    }
     // True while a set is waiting for its answer.
     bool busy(uint64_t insert) const;
     // The last answer changed what is known (the panel redraws).

@@ -53,6 +53,8 @@
 #include "stem_split_controller.h"
 #ifdef SONORA_UI_TONE_MATCH
 #include "tone_match_controller.h"
+#include "missing_models_controller.h"
+#include "tone_slot_picker_controller.h"
 #endif
 #ifdef SONORA_UI_VOCAL_GLUE
 #include "vocal_glue_controller.h"
@@ -1174,6 +1176,61 @@ int main(int argc, char** argv) {
         model.setReplyHook(api::kCommandPluginFileSet, [&inserts, neural](const CommandOutcome& r) {
             const bool ok = r.result == DispatchResult::Ok;
             if (!inserts.onTrimReply(r.seq, ok, r.message)) neural->onFileReply(r.seq, ok, r.message);
+        });
+    }
+    // The tone library in an amp or cabinet panel, and the dialog for a
+    // capture or response the session names and does not hold
+    // (docs/user/tone-library.md). Both speak plugin.file.get / set, whose one
+    // reply hook each is shared: the trim panel is asked first, then these.
+    const auto file_link = [&engine, &session]() {
+        TrimFiles::Link link;
+        link.available = [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityPluginFiles) != caps.end();
+        };
+        link.send = [&engine](const std::string& c, const std::string& argument) {
+            CommandContext ctx;
+            ctx.argument = argument;
+            return engine.send(c, ctx);
+        };
+        link.hold = [&session](const std::string& text) { emit session.heldNotice(QString::fromStdString(text)); };
+        return link;
+    };
+    sonora::ui::ToneSlotPickerController slot_picker([&inserts](uint64_t& insert, std::string& plugin) {
+        if (!inserts.panelOpen()) return false;
+        const sonora::model::Insert* i = inserts.controller().insert_at(inserts.panelTrack(), inserts.panelSlot());
+        if (i == nullptr) return false;
+        insert = i->id;
+        plugin = i->plugin.id;
+        return true;
+    });
+    slot_picker.setLink(file_link());
+    QObject::connect(&inserts, &InsertModel::panelChanged, &slot_picker, &sonora::ui::ToneSlotPickerController::refresh);
+    QObject::connect(&session, &SessionModel::sessionOpened, &slot_picker, &sonora::ui::ToneSlotPickerController::reset);
+    sonora::ui::MissingModelsController missing_models(
+        {[&session] { return session.engineFolder().toStdString(); },
+         [&inserts]() -> const sonora::model::Snapshot& { return inserts.controller().snapshot(); }});
+    missing_models.setLink(file_link());
+    QObject::connect(&session, &SessionModel::sessionOpened, &missing_models,
+                     &sonora::ui::MissingModelsController::sessionOpened);
+    QObject::connect(&inserts, &InsertModel::changed, &missing_models,
+                     &sonora::ui::MissingModelsController::documentChanged);
+    view.rootContext()->setContextProperty(QStringLiteral("toneSlotPicker"), &slot_picker);
+    view.rootContext()->setContextProperty(QStringLiteral("missingModels"), &missing_models);
+    {
+        auto* neural = tone_match->neural();
+        model.setReplyHook(api::kCommandPluginFileGet, [&inserts, &slot_picker, &missing_models](const CommandOutcome& r) {
+            const bool ok = r.result == DispatchResult::Ok;
+            if (inserts.onTrimReply(r.seq, ok, r.message) || slot_picker.onReply(r.seq, ok, r.message)) return;
+            missing_models.onReply(r.seq, ok, r.message);
+        });
+        model.setReplyHook(api::kCommandPluginFileSet,
+                           [&inserts, &slot_picker, &missing_models, neural](const CommandOutcome& r) {
+            const bool ok = r.result == DispatchResult::Ok;
+            if (inserts.onTrimReply(r.seq, ok, r.message) || slot_picker.onReply(r.seq, ok, r.message) ||
+                missing_models.onReply(r.seq, ok, r.message))
+                return;
+            neural->onFileReply(r.seq, ok, r.message);
         });
     }
 #endif
