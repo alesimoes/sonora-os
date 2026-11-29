@@ -115,22 +115,27 @@ uma chave "Live" separada: auto é o modo para gravar.
 
 ### Warm start (inativo)
 
-`tonematch --warm-start auto` poderia começar a busca pelo palpite de um
-modelo pequeno (ADR-0310). Esse modelo ainda não existe; todo relatório diz
-`warm_start: none (no model)` e a busca roda como sempre.
+O `tonematch --warm-start auto` pode começar a busca da cadeia pelo palpite de
+um modelo pequeno (ADR-0310). Nenhum modelo desses acompanha o Sonora: todo
+relatório diz `warm_start: none (no model)`, e a busca roda como sempre rodou.
 
 Verificado em 2026-11-29. O que existe e o que falta:
 
 | Parte | Estado |
 |---|---|
-| `--warm-start auto` como padrão, e a linha no relatório | funciona |
+| `--warm-start auto` como padrão, e a linha do relatório | funciona |
 | ONNX Runtime no build do aplicativo (`tools/build.sh`) | ligado |
-| O programa que treina o modelo pequeno | não foi escrito (`training/predictor/` só tem o formato dos dados) |
-| Um modelo treinado na lista de modelos | nenhum; não há nenhum no repositório |
+| O programa que treina o modelo pequeno (`tools/train.sh predictor`) | escrito; roda a partir do código-fonte do Sonora |
+| Um modelo treinado na lista de modelos | **nenhum**: o que treinamos não passou no teste |
 
-Um modelo só entra depois de uma medição mostrar que ele poupa pelo menos
-30 % do trabalho da busca e nunca termina com resultado pior (ADR-0310). Até
-lá nada muda para você: quem decide o resultado é a busca, com ou sem ele.
+Um modelo só entra depois que uma medição mostra que ele economiza pelo menos
+30 % do trabalho da busca e nunca termina com resultado pior (ADR-0310).
+Treinamos um com sons feitos pelos próprios plugins do Sonora e medimos em 150
+buscas. Por essa regra ele economizou 0 %, então não entrou. Em nenhuma busca
+ele piorou o resultado. Os números estão em
+`brain/research/2026-11-29-tone-predictor-gate.md`.
+
+Para você nada muda: quem decide o resultado é a busca, com ou sem modelo.
 
 ### Licença de um modelo ajustado
 

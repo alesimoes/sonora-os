@@ -172,7 +172,7 @@ pass failed (a file cannot be read, no trainer), 2 usage, 130 cancelled.
 ### Warm start (not active)
 
 `tonematch --warm-start auto` can start the chain search from a small model's
-guess (ADR-0310). No such model exists yet, so every report says
+guess (ADR-0310). No such model ships: every report says
 `warm_start: none (no model)`, and the search runs as it always did.
 
 Checked on 2026-11-29. What is there and what is missing:
@@ -181,12 +181,17 @@ Checked on 2026-11-29. What is there and what is missing:
 |---|---|
 | `--warm-start auto` as the default, and the report line | works |
 | ONNX Runtime in the application build (`tools/build.sh`) | on |
-| The program that trains the small model | not written (`training/predictor/` holds only the data layout) |
-| A trained model in the model list | none; none is in the repository |
+| The program that trains the small model (`tools/train.sh predictor`) | written; runs from Sonora's source tree |
+| A trained model in the model list | **none**: the one we trained did not pass its test |
 
 A model is added only after a measurement shows it saves at least 30 % of the
-search's work and never ends with a worse result (ADR-0310). Until then
-nothing changes for you: the search decides the result, with or without it.
+search's work and never ends with a worse result (ADR-0310). We trained one on
+sounds made by Sonora's own plug-ins and measured it on 150 searches. It saved
+0 % by that rule, so it was not added. It never made a result worse. The
+figures are in `brain/research/2026-11-29-tone-predictor-gate.md`.
+
+Nothing changes for you: the search decides the result, with or without a
+model.
 
 ### Licence of a fitted model
 
