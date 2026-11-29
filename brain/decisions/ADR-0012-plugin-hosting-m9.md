@@ -1786,8 +1786,44 @@ block_frames` floats per PluginClient, sized in its constructor like
 callback). The second submit is the existing copy into a mapped region. No
 lock, no log, no wait.
 
-**Not covered.** A chain whose last insert is removed has no new host to
-bridge to (the dry path takes over at the block edge, as before). A restart
-after a crash keeps its node and its fade. The two hosts' latencies may
-differ: for the one crossfaded block the old output is late or early by the
-difference.
+**The last insert (the tail).** A chain whose last insert is removed, or
+switched off, has no new host to bridge to: the plan dropped the node and
+the dry path took over at a block edge, a step of the order of the level
+(the chain is a block late, the dry path is not). Now the strip keeps an
+InsertChain node for a few blocks more, bound to no channel
+(`channel_slot` none, latency 0, so it is laid out and compensated as the
+dry path it becomes) and naming the channel the chain had as
+`prev_channel_slot`, with that chain's own `node_state`. The session hands
+such a node to `ChainRunner::tail()`, `PluginClient::process_tail()`:
+
+1. callback K: collects the old channel's block K-1 and plays it, and
+   submits block K to it;
+2. callback K+1: collects block K and plays a linear crossfade from it to
+   the node's input, the dry signal, across the block;
+3. from K+2 the node's output is its input.
+
+If the old channel has no block (late, crashed, removed) the crossfade is
+from the last sample heard instead, in that same callback: never silence,
+never a wait, no miss charged. The builder learns of a tail through a
+resolver of its own, `TailResolver` (`PluginHosting::resolve_tail`), asked
+for every strip the ChainResolver bound to no channel or was not asked
+about; the ChainResolver's protocol is unchanged.
+
+Its life is the rule above, unchanged: the tail's host is a retiring chain
+that a plan still names, here as a previous binding with no binding beside
+it. PluginHosting keeps the tail (`tails_`, by strip) from `show()` until
+the first plan naming it has played three blocks (or 250 ms with no block),
+then drops it and asks for one more plan, the first without the host. A
+tail no build names (the strip is gone from the document, or bound again)
+is dropped at that build. Tails are emptied when a session opens. Cost:
+one more plan build per removal, and the host lives a few blocks longer.
+
+**Not covered.** A strip's first insert: its node ramps in on the new
+host's first block, as before. A restart after a crash keeps its node and
+its fade. Latencies may differ across a bridge or a tail: for the one
+crossfaded block the old output is late by the difference, and where other
+chains have latency the strip's edge into the bus changes its delay line
+with the plan, as at any change of the compensation. A callback the runner
+does not take (another size than the hosts') plays a tail as the dry signal.
+A host killed inside a bridge: `chain_edit_crash` (the replaced one, the
+one played out, the new one).

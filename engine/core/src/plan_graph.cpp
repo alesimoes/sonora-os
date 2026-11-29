@@ -123,6 +123,13 @@ void write_chain(PlaybackPlan& plan, uint32_t n, uint32_t& e, uint32_t from, uin
         ch.param_store = c.param_store;
         ch.node_state = c.node_state;
         ch.latency_frames = c.latency_frames;
+    } else if (c.channel_slot == kNoChannelSlot && c.prev_channel_slot != kNoChannelSlot &&
+               c.node_state != kNoNodeState) {
+        // The tail of a chain whose last insert left: unbound, latency 0,
+        // with the channel to play out and the node it played through.
+        ch.prev_channel_slot = c.prev_channel_slot;
+        ch.prev_channel_generation = c.prev_channel_generation;
+        ch.node_state = c.node_state;
     }
     ch.channels = channels;
     ch.chain_id = c.chain_id;

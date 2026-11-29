@@ -399,4 +399,105 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
     return outcome;
 }
 
+void PluginClient::process_tail(const InsertChainRef& ref, const float* const* in, float* const* out,
+                                uint32_t frames) noexcept SONORA_RT {
+    if (frames == 0 || ref.channels == 0) return;
+    const std::size_t bytes = std::size_t(frames) * sizeof(float);
+    const auto dry = [&]() noexcept {
+        for (uint32_t c = 0; c < ref.channels; ++c) {
+            if (in[c] == nullptr) std::memset(out[c], 0, bytes);
+            else if (in[c] != out[c]) std::memmove(out[c], in[c], bytes);
+        }
+    };
+    if (ref.node_state >= config_.max_nodes || ref.channels > config_.max_chain_channels ||
+        frames > config_.block_frames) {
+        dry();
+        return;
+    }
+    Node& node = nodes_[ref.node_state];
+    if (node.processed_callback == callback_) {
+        node.repeat_calls.bump();
+        dry();
+        return;
+    }
+    node.processed_callback = callback_;
+    // The first callback of the plan without the chain: the node still
+    // says which channel it last played.
+    if (node.bound_slot != kNoSlot) {
+        node.bound_slot = kNoSlot;
+        node.bound_generation = 0;
+        node.bridge_left = 2;
+    }
+    if (node.bridge_left == 0) {
+        dry();
+        return;
+    }
+
+    // The plan owns ref.prev_slot as it would a binding (ADR-0012,
+    // amendment of 2026-11-29), so its region stands while this runs.
+    Slot* old = nullptr;
+    if (ref.prev_slot < config_.max_channels &&
+        plugin::slot_current(slots_[ref.prev_slot].generation, ref.prev_generation)) {
+        Slot& o = slots_[ref.prev_slot];
+        // A keyed chain's planes past the signal get a silent key below.
+        const bool fits = o.layout.channels >= ref.channels && frames <= o.layout.max_frames &&
+                          frames == o.eng.block_frames;
+        if (fits && !o.removed.load(std::memory_order_relaxed)) old = &o;
+    }
+    bool have = false;
+    if (old != nullptr) {
+        if (plugin::channel_idle(*old->header, old->eng) && old->last == LastSubmit::Submitted &&
+            old->submitted_callback + 1 == callback_) {
+            uint32_t bad = 0;
+            for (uint32_t c = 0; c < ref.channels; ++c) {
+                bad += plugin::collect_output(bridge_scratch_.data() + std::size_t(c) * config_.block_frames,
+                                              plugin::output_plane(old->region, old->layout, c), frames);
+            }
+            have = bad == 0;
+        }
+        old->last = LastSubmit::None;
+    }
+
+    if (node.bridge_left == 2 && have) {
+        // Its block for the last callback is what is heard, and it is given
+        // this one: the crossfade's other half. `have` says it is idle. The
+        // input goes to the region before `out`, which may be it, is written.
+        for (uint32_t c = 0; c < old->layout.channels; ++c) {
+            float* dst = plugin::input_plane(old->region, old->layout, c);
+            if (c < ref.channels && in[c] != nullptr) std::memcpy(dst, in[c], bytes);
+            else std::memset(dst, 0, bytes);
+        }
+        plugin::next_block(old->eng);
+        plugin::submit_block(*old->header, old->eng, frames);
+        old->submitted_callback = callback_;
+        old->last = LastSubmit::Submitted;
+        submitted_any_ = true;
+        for (uint32_t c = 0; c < ref.channels; ++c) {
+            std::memcpy(out[c], bridge_scratch_.data() + std::size_t(c) * config_.block_frames, bytes);
+            node.last[c] = out[c][frames - 1];
+        }
+        node.playing = true;
+        node.bridge_left = 1;
+        return;
+    }
+
+    // Into the dry input across this block: from the old channel's block,
+    // or from the last sample heard when it has none.
+    for (uint32_t c = 0; c < ref.channels; ++c) {
+        const float* from = bridge_scratch_.data() + std::size_t(c) * config_.block_frames;
+        const float held = node.last[c];
+        const float* d = in[c];
+        float* o = out[c];
+        for (uint32_t i = 0; i < frames; ++i) {
+            const float t = float(i + 1) / float(frames);
+            o[i] = (have ? from[i] : held) * (1.f - t) + (d != nullptr ? d[i] : 0.f) * t;
+        }
+        node.last[c] = o[frames - 1];
+    }
+    // "Never played": a chain bound to this node later ramps in from 0.
+    node.playing = false;
+    node.fade_pos = kFadeFrames;
+    node.bridge_left = 0;
+}
+
 }  // namespace sonora::plugin_client

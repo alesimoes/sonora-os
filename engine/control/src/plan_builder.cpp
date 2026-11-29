@@ -108,6 +108,24 @@ void plan_gain_line(const model::Region& r, std::vector<PlanAutoPoint>& out) {
     }
 }
 
+namespace {
+
+// An unbound strip whose last chain's host still plays (TailResolver) gets a
+// chain node all the same, with no channel: the tail.
+void bind_tail(const TailResolver& tails, model::Id strip, ChainBinding& b) {
+    if (!tails || b.channel_slot != kNoChannelSlot) return;
+    ChainBinding asked;
+    if (!tails(strip, asked)) return;
+    if (asked.prev_channel_slot == kNoChannelSlot || asked.node_state == kNoNodeState) return;
+    b.active = true;
+    b.chain_id = strip;
+    b.node_state = asked.node_state;
+    b.prev_channel_slot = asked.prev_channel_slot;
+    b.prev_channel_generation = asked.prev_channel_generation;
+}
+
+}  // namespace
+
 bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
                 const SourceSlot& source_slot, uint64_t epoch, PlaybackPlan*& out,
                 PlanReport& report, std::string& error) {
@@ -128,6 +146,14 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
                 const SourceSlot& source_slot, const ChainResolver& chains,
                 const LaneResolver& lanes, PlanContinuity& continuity, uint64_t epoch,
                 PlaybackPlan*& out, PlanReport& report, std::string& error) {
+    return build_plan(snapshot, limits, source_slot, chains, lanes, TailResolver(), continuity,
+                      epoch, out, report, error);
+}
+
+bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
+                const SourceSlot& source_slot, const ChainResolver& chains,
+                const LaneResolver& lanes, const TailResolver& tails, PlanContinuity& continuity,
+                uint64_t epoch, PlaybackPlan*& out, PlanReport& report, std::string& error) {
     out = nullptr;
     report = PlanReport{};
     const auto& tracks = snapshot.edit->tracks;
@@ -229,13 +255,17 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         b.stable_key = key->second;
         b.active = std::any_of(t.inserts.begin(), t.inserts.end(),
                                [](const model::Insert& in) { return in.active; });
-        if (!b.active) continue;
+        if (!b.active) {
+            bind_tail(tails, t.id, b);
+            continue;
+        }
         b.chain_id = t.id;
         if (chains) chains(t, static_cast<uint32_t>(ti), b);
         // The resolver binds a chain; it decides neither whether there is
         // one nor the track's key.
         b.active = true;
         b.stable_key = key->second;
+        bind_tail(tails, t.id, b);
     }
 
     // Sends and aux buses (ADR-0022 §5). Engine bus b is the document's bus
@@ -319,12 +349,16 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     for (uint32_t b = 0; b < bus_count; ++b) {
         ChainBinding& c = bus_chains[b];
         c.stable_key = bus_keys[b];
-        if (!has_active(buses[b].inserts)) continue;
+        if (!has_active(buses[b].inserts)) {
+            bind_tail(tails, buses[b].id, c);
+            continue;
+        }
         c.active = true;
         c.chain_id = buses[b].id;
         if (chains) chains(*model::bus_chain_track(buses[b]), limits.engine_tracks + b, c);
         c.active = true;
         c.stable_key = bus_keys[b];
+        bind_tail(tails, buses[b].id, c);
     }
     ChainBinding master_chain;
     if (has_active(snapshot.edit->master_inserts)) {
@@ -336,6 +370,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         }
         master_chain.active = true;
     }
+    bind_tail(tails, model::kMasterChain, master_chain);
     mix.bus_chains = bus_chains.data();
     mix.master_chain = &master_chain;
     const GraphSize graph = mix_graph_size(limits.engine_tracks, bindings.data(), mix);

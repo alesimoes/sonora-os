@@ -874,6 +874,7 @@ void EngineControlServer::after_deactivate() {
     // the runner, the hosts and their regions may go.
     playback_->set_chain_resolver(ChainResolver());
     playback_->set_lane_resolver(LaneResolver());
+    playback_->set_tail_resolver(TailResolver());
     drop_reading_flushes();
     // Their hosts go now; as for the flushes above, no reply would leave.
     file_sets_.clear();
@@ -910,6 +911,8 @@ void EngineControlServer::start_hosting() {
     playback_->set_chain_resolver([this](const model::TrackEdit& t, uint32_t engine_track, ChainBinding& b) {
         hosting_->resolve(t, engine_track, b);
     });
+    playback_->set_tail_resolver(
+        [this](model::Id strip, ChainBinding& b) { return hosting_->resolve_tail(strip, b); });
     playback_->set_lane_resolver(
         [this](const model::TrackEdit& t, model::Id insert, const std::string& key, LaneTarget& target) {
             return hosting_->resolve_lane(t, insert, key, target);

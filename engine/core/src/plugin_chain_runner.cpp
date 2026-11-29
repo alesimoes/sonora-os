@@ -21,6 +21,22 @@ void PluginChainRunner::skip(const PlanNode& node, float* const out[2], uint32_t
     if (node.channels == 1) std::memcpy(out[1], out[0], bytes);
 }
 
+void PluginChainRunner::tail(const PlanNode& node, const float* const in[2], float* const out[2],
+                             uint32_t frames) noexcept SONORA_RT {
+    const std::size_t bytes = std::size_t(frames) * sizeof(float);
+    if (node.node_state == kNoNodeState || node.channels == 0 || node.channels > 2) {
+        if (in[0] != out[0]) std::memmove(out[0], in[0], bytes);
+        if (in[1] != out[1]) std::memmove(out[1], in[1], bytes);
+        return;
+    }
+    plugin_client::InsertChainRef ref{plugin_client::kNoSlot, 0, plugin_client::kNoStore, node.node_state,
+                                      node.channels, 0};
+    ref.prev_slot = node.prev_channel_slot;
+    ref.prev_generation = node.prev_channel_generation;
+    client_.process_tail(ref, in, out, frames);
+    if (node.channels == 1) std::memcpy(out[1], out[0], bytes);
+}
+
 void PluginChainRunner::run(const PlanNode& node, const float* const in[2], float* const out[2],
                             uint32_t frames, const ChainParamEvent* events,
                             uint32_t event_count) noexcept SONORA_RT {

@@ -97,6 +97,8 @@ struct InsertChainRef {
     // while that channel's host still lives (ADR-0012, amendment of
     // 2026-11-29): the node plays it until the new channel's first block
     // and crossfades into that. kNoSlot: none, a cut and a ramp as before.
+    // With channel_slot kNoSlot it is the tail of a chain whose last insert
+    // left (process_tail): node_state is then the replaced chain's own.
     uint32_t prev_slot = kNoSlot;
     uint32_t prev_generation = 0;
 };
@@ -246,6 +248,18 @@ public:
     Outcome process_chain(const InsertChainRef& node, const float* const* in, float* const* out,
                           uint32_t frames, const ParamEvent* events, uint32_t event_count,
                           const float* const* key = nullptr) noexcept SONORA_RT;
+    // A node whose chain is gone (its last insert removed) while the host
+    // that ran it still lives: ref.channel_slot is kNoSlot, ref.prev_slot
+    // that host's channel and ref.node_state the node it played through.
+    // Its first callback plays the old channel's last block and gives it
+    // one more; the second crossfades that block into the dry input; from
+    // then on `out` is `in`. An old channel with no block (late, crashed,
+    // retired) is crossfaded from the node's last sample instead, in the
+    // same callback. Never silence, never a miss charged, nothing waited
+    // for. Same call rules as process_chain; a second call in a callback,
+    // or a reference that cannot be indexed, plays the dry input.
+    void process_tail(const InsertChainRef& ref, const float* const* in, float* const* out,
+                      uint32_t frames) noexcept SONORA_RT;
     // §7.2 step 3: one tick if anything was submitted, and the wake only
     // behind kHostWakeEnabled.
     void end_callback() noexcept SONORA_RT;

@@ -196,7 +196,22 @@ struct Rig {
         client.end_callback();
         return o;
     }
+    void tail(const InsertChainRef& r, Mono& m) {
+        client.begin_callback(0);
+        client.process_tail(r, m.ip, m.op, kBlock);
+        client.end_callback();
+    }
 };
+
+// The reference of the node `r` played through once its chain is gone.
+InsertChainRef tail_of(const InsertChainRef& r) {
+    InsertChainRef t;
+    t.node_state = r.node_state;
+    t.channels = r.channels;
+    t.prev_slot = r.channel_slot;
+    t.prev_generation = r.channel_generation;
+    return t;
+}
 
 plugin::ParamMap map_of(std::vector<uint32_t> counts) {
     return plugin::make_param_map(counts.data(), uint32_t(counts.size()));
@@ -481,6 +496,81 @@ void a_host_that_dies_in_a_bridge_stalls_nothing() {
         const uint64_t old_blocks = old_host.h->submitted_block.load();
         rig.step(new_ref, m);
         CHECK(old_host.h->submitted_block.load() == old_blocks);
+    }
+}
+
+// The last insert removed (process_tail): the host's last block is heard
+// whole, it is given one more, and that one is crossfaded into the dry
+// input; then the node is the input. No block is silent and none is a miss.
+void a_removed_chain_is_played_out_into_the_dry_signal() {
+    Rig rig;
+    ScriptedHost host(1, {0});
+    const plugin::ParamMap map = map_of({0});
+    const InsertChainRef ref = rig.bind(host, 0, 0, 1, map);
+    Mono m;
+    m.constant(0.5f);
+    for (int i = 0; i < 3; ++i) {
+        rig.step(ref, m);
+        host.complete(0.5f);
+    }
+    const InsertChainRef tail = tail_of(ref);
+    rig.tail(tail, m);
+    for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f);
+    CHECK(host.h->submitted_block.load() == 4);
+    CHECK(same(host.input(0), m.in.data(), kBlock));
+    host.complete(0.5f);
+    rig.tail(tail, m);
+    for (uint32_t i = 0; i < kBlock; ++i) {
+        const float t = float(i + 1) / float(kBlock);
+        CHECK(std::fabs(m.out[i] - (0.25f * (1.f - t) + 0.5f * t)) < 1e-6f);
+    }
+    CHECK(host.h->submitted_block.load() == 4);
+    for (int k = 0; k < 3; ++k) {
+        m.fill(uint64_t(k));
+        rig.tail(tail, m);
+        CHECK(same(m.out.data(), m.in.data(), kBlock));
+    }
+    CHECK(host.h->submitted_block.load() == 4);
+    CHECK(rig.client.node_status(ref.node_state).silent_blocks == 0);
+    CHECK(rig.client.slot_status(ref.channel_slot).misses == 0);
+}
+
+// A tail whose host has no block (it died, or is late) or whose slot was
+// retired: the last sample heard is crossfaded into the dry input in that
+// same callback, the region is not touched, and nothing waits. In place too.
+void a_tail_with_no_host_block_fades_from_the_last_sample() {
+    for (int retired = 0; retired < 2; ++retired) {
+        Rig rig;
+        ScriptedHost host(1, {0});
+        const plugin::ParamMap map = map_of({0});
+        const InsertChainRef ref = rig.bind(host, 0, 0, 1, map);
+        Mono m;
+        m.constant(0.5f);
+        for (int i = 0; i < 3; ++i) {
+            rig.step(ref, m);
+            host.complete(0.5f);
+        }
+        // Its fourth block is never completed.
+        rig.step(ref, m);
+        CHECK(m.out[kBlock - 1] == 0.25f);
+        if (retired) rig.client.retire(ref.channel_slot);
+        const uint64_t blocks = host.h->submitted_block.load();
+        const InsertChainRef tail = tail_of(ref);
+        // In place: the input plane is the output plane.
+        std::vector<float> io(kBlock, 0.5f);
+        const float* ip[1] = {io.data()};
+        float* op[1] = {io.data()};
+        rig.client.begin_callback(0);
+        rig.client.process_tail(tail, ip, op, kBlock);
+        rig.client.end_callback();
+        for (uint32_t i = 0; i < kBlock; ++i) {
+            const float t = float(i + 1) / float(kBlock);
+            CHECK(std::fabs(io[i] - (0.25f * (1.f - t) + 0.5f * t)) < 1e-6f);
+        }
+        rig.tail(tail, m);
+        CHECK(same(m.out.data(), m.in.data(), kBlock));
+        CHECK(host.h->submitted_block.load() == blocks);
+        CHECK(rig.client.node_status(ref.node_state).silent_blocks == 0);
     }
 }
 
@@ -1096,6 +1186,8 @@ int main() {
     an_edit_swap_bridges_from_the_old_channel_to_the_new();
     a_bridge_waits_for_the_new_host_and_never_reads_a_retired_slot();
     a_host_that_dies_in_a_bridge_stalls_nothing();
+    a_removed_chain_is_played_out_into_the_dry_signal();
+    a_tail_with_no_host_block_fades_from_the_last_sample();
     retire_moves_the_generation();
     sizes_from_the_control_thread_are_clamped();
     detach_clock_waits_for_the_callback_in_progress();

@@ -2006,6 +2006,11 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                         }
                         runner_->run_keyed(node, in, key, out, n, events, k);
                     }
+                } else if (node.channel_slot == kNoChannelSlot && runner_ != nullptr &&
+                           node.prev_channel_slot != kNoChannelSlot) {
+                    // The chain's last insert left: its host is played out
+                    // into the dry signal (ADR-0012, amendment of 2026-11-29).
+                    runner_->tail(node, in, out, n);
                 } else if (node.channel_slot == kNoChannelSlot) {
                     // Unbound: laid out with latency 0, so dry is aligned.
                     if (in[0] != L) std::memcpy(L, in[0], n * sizeof(float));

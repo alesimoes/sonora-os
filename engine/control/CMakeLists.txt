@@ -640,6 +640,18 @@ if(TARGET sonora-plugin-host)
                      --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario ${scenario})
     list(APPEND _ph_tests chain_edit_${scenario})
   endforeach()
+  # The same with a host process killed inside the bridge: the replaced one,
+  # the one played out after the last insert left, and the new one.
+  add_executable(test_chain_edit_crash tests/test_chain_edit_crash.cpp)
+  target_link_libraries(test_chain_edit_crash PRIVATE
+    sonora_control sonora_backend_fake Threads::Threads)
+  add_dependencies(test_chain_edit_crash sonora-plugin-host sonora_test_lv2)
+  foreach(scenario old tail new)
+    add_test(NAME chain_edit_crash_${scenario}
+             COMMAND $<TARGET_FILE:test_chain_edit_crash> --host $<TARGET_FILE:sonora-plugin-host>
+                     --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario ${scenario})
+    list(APPEND _ph_tests chain_edit_crash_${scenario})
+  endforeach()
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>

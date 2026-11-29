@@ -153,6 +153,9 @@ public:
 
     // PlaybackController's ChainResolver.
     void resolve(const model::TrackEdit& track, uint32_t engine_track, ChainBinding& binding);
+    // PlaybackController's TailResolver: the host of the chain the strip
+    // had, while it is played out.
+    bool resolve_tail(model::Id strip, ChainBinding& binding);
     // PlaybackController's LaneResolver: the key against the instance table
     // of the host resolve() binds, never the catalog's, so the index is the
     // one the bound store has. False while no running host has the insert,
@@ -379,13 +382,19 @@ private:
     // poll(); its store and node state are free at once.
     void abandon_pending(Chain& c);
     // A chain leaving (track gone, nothing left to run, a session opened).
-    void drop_chain(Chain& c);
+    // `play_out`: the document still has the strip, so its running host is
+    // kept as the strip's tail (tails_).
+    void drop_chain(Chain& c, bool play_out = false);
+    void release_tail(model::Id track);
+    // Tails whose first plan has played: let go, one more plan asked for.
+    bool finish_tails(uint64_t now_ms);
     // The chain `c`'s running one replaced is named in no plan from here on.
     void release_prev(Chain& c);
 
 public:
     // A chain edit's bridge is in flight: the replaced host waits for the
-    // blocks the swap plan must play, which only the audio thread counts
+    // blocks the swap plan must play (or a removed chain's host is being
+    // played out), which only the audio thread counts
     // and may not signal, so the control thread looks on its short period
     // instead of its idle one.
     bool bridging() const;
@@ -482,7 +491,24 @@ private:
         // 2026-11-29); 0 once it does not. A plan naming it so is not one
         // built without it.
         uint64_t prev_of = 0;
+        // The same for the strip that names it as its tail (tails_).
+        uint64_t tail_of = 0;
     };
+    // A chain whose last insert left while its host ran (ADR-0012, amendment
+    // of 2026-11-29, "the last insert"): by strip, the channel and node the
+    // plans name on an unbound node so the audio thread plays the host out
+    // into the dry signal. Kept until the first such plan has played a few
+    // blocks; emptied when a session opens.
+    struct Tail {
+        uint32_t slot = 0;
+        uint32_t generation = 0;
+        uint32_t node = 0;
+        bool named = false;     // resolve() named it in the plan being built
+        uint64_t epoch = 0;     // the first plan that named it; 0: none yet
+        uint64_t blocks = 0;    // blocks begun when that plan was first seen playing
+        uint64_t ms = 0;        // and when; 0: not seen yet
+    };
+    std::map<model::Id, Tail> tails_;
     std::vector<Retiring> retiring_;
     std::vector<std::unique_ptr<plugin_client::SupervisedChain>> stopping_;
     // Operations from show() (gestures a dropped chain left open), handed

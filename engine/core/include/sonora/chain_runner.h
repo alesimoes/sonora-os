@@ -63,7 +63,9 @@
 // never process_chain.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 #include "sonora/playback_plan.h"
 #include "sonora/plugin_client/plugin_client.h"
@@ -112,6 +114,19 @@ public:
     // review item 4). Outside begin/end, possibly more than once per
     // callback (slices). Nothing of a host is touched.
     virtual void skip(const PlanNode& node, float* const out[2], uint32_t frames) noexcept SONORA_RT = 0;
+    // A node bound to no channel that names the one its chain had
+    // (node.prev_channel_slot, with channel_slot kNoChannelSlot): the last
+    // insert was removed and the host that ran the chain still lives. The
+    // runner plays that host out into `in`, the dry signal, so the removal
+    // is not a cut. Between begin() and end(), once per callback. A runner
+    // with no host to play out passes the input through.
+    virtual void tail(const PlanNode& node, const float* const in[2], float* const out[2],
+                      uint32_t frames) noexcept SONORA_RT {
+        (void)node;
+        const std::size_t bytes = std::size_t(frames) * sizeof(float);
+        if (in[0] != out[0]) std::memmove(out[0], in[0], bytes);
+        if (in[1] != out[1]) std::memmove(out[1], in[1], bytes);
+    }
     // The one callback size this runner takes, or 0 for any up to
     // PlaybackConfig::max_block_frames. A callback of another size calls
     // none of begin, run and end: its bound chains play silence, counted in

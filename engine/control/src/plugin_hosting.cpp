@@ -438,7 +438,48 @@ void PluginHosting::abandon_pending(Chain& c) {
 bool PluginHosting::bridging() const {
     for (const auto& [track, c] : chains_)
         if (c->prev_slot != kNone) return true;
+    // A tail no plan names yet waits for a build, not for blocks.
+    for (const auto& [track, t] : tails_)
+        if (t.epoch != 0) return true;
     return false;
+}
+
+void PluginHosting::release_tail(model::Id track) {
+    if (tails_.erase(track) == 0) return;
+    for (Retiring& r : retiring_)
+        if (r.tail_of == track) r.tail_of = 0;
+}
+
+bool PluginHosting::resolve_tail(model::Id strip, ChainBinding& b) {
+    const auto it = tails_.find(strip);
+    if (it == tails_.end()) return false;
+    b.prev_channel_slot = it->second.slot;
+    b.prev_channel_generation = it->second.generation;
+    b.node_state = it->second.node;
+    it->second.named = true;
+    return true;
+}
+
+bool PluginHosting::finish_tails(uint64_t now_ms) {
+    const PlaybackPlan* playing = session_.plans().current();
+    const uint64_t blocks = session_.plans().blocks();
+    bool replan = false;
+    for (auto it = tails_.begin(); it != tails_.end();) {
+        Tail& t = it->second;
+        const model::Id track = it->first;
+        ++it;
+        if (t.epoch == 0 || playing == nullptr || playing->epoch < t.epoch) continue;
+        if (t.ms == 0) {
+            t.blocks = blocks;
+            t.ms = now_ms != 0 ? now_ms : 1;
+        } else if (blocks >= t.blocks + 3 || now_ms - t.ms >= 250) {
+            // Two blocks play it out; as for a bridge, three asked, or a
+            // quarter second of an engine whose backend is stopped.
+            release_tail(track);
+            replan = true;
+        }
+    }
+    return replan;
 }
 
 void PluginHosting::release_prev(Chain& c) {
@@ -450,12 +491,23 @@ void PluginHosting::release_prev(Chain& c) {
         if (r.prev_of == c.track) r.prev_of = 0;
 }
 
-void PluginHosting::drop_chain(Chain& c) {
+void PluginHosting::drop_chain(Chain& c, bool play_out) {
     release_prev(c);
+    release_tail(c.track);
+    const bool tail = play_out && c.running && !c.running->down();
+    if (tail) {
+        const plugin_client::InsertChainRef old = c.running->node();
+        Tail t;
+        t.slot = old.channel_slot;
+        t.generation = old.channel_generation;
+        t.node = old.node_state;
+        tails_[c.track] = t;
+    }
     fail_state_requests(c.track, "its chain was removed or rebuilt before it answered");
     editors_gone(c, "its plug-in chain was removed", true);
     abandon_pending(c);
     retire(std::move(c.running), c.store, c.node);
+    if (tail) retiring_.back().tail_of = c.track;
     c.store = c.node = kNone;
     c.running_spec.clear();
     c.running_doc.clear();
@@ -702,6 +754,9 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
         // leave by epoch; their open gestures belong to the old document.
         for (auto& [track, c] : chains_) drop_chain(*c);
         chains_.clear();
+        // The new session's strips are its own: none is played out.
+        tails_.clear();
+        for (Retiring& r : retiring_) r.tail_of = 0;
         loading_total_ = 0;
         // Keyed by insert id too: the new document's insert of the same id
         // is another insert, with nothing refused yet (#115 review).
@@ -773,7 +828,7 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
         if (want.empty()) {
             // No instance left: no chain, dry, its faults shown (change B).
             close_gestures(c, doc, deferred_ops_);
-            drop_chain(c);
+            drop_chain(c, true);
             c.start_failed.clear();
             c.failed_spec.clear();
             continue;
@@ -809,7 +864,9 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
         }
         Chain& c = *it->second;
         close_gestures(c, doc, deferred_ops_);
-        drop_chain(c);
+        // A strip still in the document names the tail in the next
+        // build; one that is gone never does, and built() lets it go.
+        drop_chain(c, true);
         it = chains_.erase(it);
     }
     recompute_faults(doc);
@@ -1105,6 +1162,8 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
         for (auto& [track, cp] : chains_) post_values(*cp, doc, true);
     }
 
+    if (finish_tails(now_ms)) result.replan = true;
+
     // Retiring by epoch (item 2).
     for (auto it = retiring_.begin(); it != retiring_.end();) {
         Retiring& r = *it;
@@ -1221,7 +1280,21 @@ void PluginHosting::built(uint64_t epoch) {
         // Named in this plan as a previous binding: not built without it.
         const auto owner = r.prev_of != 0 ? chains_.find(r.prev_of) : chains_.end();
         if (owner != chains_.end() && owner->second->prev_named) continue;
+        const auto tail = r.tail_of != 0 ? tails_.find(r.tail_of) : tails_.end();
+        if (tail != tails_.end() && tail->second.named) continue;
         r.first_epoch_without = epoch;
+    }
+    // A tail no build named (its strip is gone, or bound again) is over.
+    for (auto it = tails_.begin(); it != tails_.end();) {
+        Tail& t = it->second;
+        const model::Id track = it->first;
+        ++it;
+        if (!t.named) {
+            release_tail(track);
+            continue;
+        }
+        t.named = false;
+        if (t.epoch == 0) t.epoch = epoch;
     }
     for (auto& [track, c] : chains_) {
         c->prev_named = false;
