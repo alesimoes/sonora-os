@@ -240,17 +240,14 @@ void the_tone_tab_edits_are_staged_until_apply() {
     CHECK(r.inserts_on_track() == 1);
     const model::Insert& ins = r.doc.snapshot().edit->tracks[0]->inserts[0];
     const model::InsertMix* mix = r.doc.snapshot().mix.find_insert(ins.id);
-    CHECK(mix != nullptr && mix->state.has_value());
-    if (mix == nullptr || !mix->state) return;
+    CHECK(mix != nullptr && !mix->state.has_value());  // the values are parameters, not a state document
+    if (mix == nullptr) return;
     bool input = false, variant = false;
     for (const auto& p : mix->params) {
         input = input || (p.key == "input_db" && p.value == 24.0f);
         variant = variant || (p.key == "model_variant" && p.value == 2.0f);
     }
     CHECK(input && variant);  // the values shown, including the edits
-    tmc::PluginState st;
-    CHECK(tmc::parse_state(read_file(r.session / mix->state->file), st).empty());
-    CHECK(st.params[static_cast<std::size_t>(tmc::Param::InputDb)] == 24.0f);
 }
 
 void a_new_window_session_starts_empty() {
