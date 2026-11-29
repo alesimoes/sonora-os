@@ -43,7 +43,10 @@ Rectangle {
     height: row.height !== undefined ? row.height : owner.session.trackHeight
     visible: row.hidden !== true && y + height >= 0 && y <= parent.height
     color: selected ? Theme.raised : Theme.panel
-    z: headerAutoMode.open ? 100 : 0
+    // Over the rows below while a list or a tooltip of its own drops there.
+    z: headerAutoMode.open ? 100 : controlsRow.hovered || takesButton.hovered || autoLanes.hovered ? 1 : 0
+    // The one-letter buttons say what they are to a pointer that rests on them.
+    readonly property int tipDelay: 700
 
     // Right-click, as Pro Tools' track name menu: the track
     // is selected and the Track menu acts on it.
@@ -163,6 +166,8 @@ Rectangle {
         fontPx: Theme.textCaption
         active: header.row.lanesShown === true
         text: "\u2261" + (header.row.takes || 0)
+        tip: (active ? "Hide" : "Show") + " the takes as lanes under the track"
+        tipDelay: header.tipDelay
         onClicked: owner.shell.invoke("comp.toggle_lanes", header.index)
     }
     // The disclosure triangle: this track's automation lanes
@@ -179,6 +184,8 @@ Rectangle {
         fontPx: Theme.textCaption
         active: header.row.shown === true
         text: header.row.shown === true ? "▾" : "▸"
+        tip: (active ? "Hide" : "Show") + " the automation lanes"
+        tipDelay: header.tipDelay
         onClicked: owner.session.toggleAutolanes(header.index)
     }
     // Top row, right to left: the disclosure triangle, the
@@ -268,10 +275,14 @@ Rectangle {
         x: Theme.space3
         y: header.controlsY
         spacing: Theme.space1
+        readonly property bool hovered: armButton.hovered || inputButton.hovered
+                                        || soloButton.hovered || muteButton.hovered
         RecordArmButton {
+            id: armButton
             implicitWidth: 24; implicitHeight: 20
             objectName: "arm" + header.index
-            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
+            tip: header.grouped ? "Record enable. Ctrl+Shift: this track only" : "Record enable"
+            tipDelay: header.tipDelay
             armed: header.armed
             safe: owner.session.recordSafes[header.index] === true
             padlockName: "editRecordSafe" + header.index
@@ -280,6 +291,9 @@ Rectangle {
                                                   owner.session.selectedTracksFor(header.index))
         }
         SButton {
+            id: inputButton
+            tip: "Input monitor: hear the input, not the track"
+            tipDelay: header.tipDelay
             text: "I"; implicitWidth: 24; implicitHeight: 20
             objectName: "editInput" + header.index
             active: owner.session.inputMonitors[header.index] === true
@@ -287,21 +301,25 @@ Rectangle {
             onClicked: (m) => owner.session.inputClick(header.index, m.modifiers)
         }
         SoloButton {
+            id: soloButton
+            tipDelay: header.tipDelay
             implicitWidth: 24; implicitHeight: 20
             soloed: owner.session.solos[header.index] === true
             safe: owner.session.soloSafes[header.index] === true
             padlockName: "editSoloSafe" + header.index
             objectName: "editSolo" + header.index
-            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
+            tip: "Solo. Alt: every track. Ctrl: solo safe" + (header.grouped ? ". Ctrl+Shift: this track only" : "")
             onClicked: (m) => {
                 if (owner.mixer === null || !owner.mixer.soloClick(header.index, m.modifiers))
                     owner.shell.invoke("track.toggle_solo", header.index)
             }
         }
         SButton {
+            id: muteButton
             text: "M"; implicitWidth: 24; implicitHeight: 20
             objectName: "editMute" + header.index
-            tip: header.grouped ? "Ctrl+Shift: this track only" : ""
+            tip: "Mute" + (header.grouped ? ". Ctrl+Shift: this track only" : "")
+            tipDelay: header.tipDelay
             active: owner.session.mutes[header.index] === true
             activeColour: Theme.mute
             onClicked: owner.shell.invoke("track.toggle_mute", header.index)
@@ -324,7 +342,8 @@ Rectangle {
             leftPadding: Theme.space1
             // No unit: the automation selector took its room.
             text: owner.session.gainText(owner.session.gains[header.index] || 0)
-            color: header.selected ? Theme.textSecondary : Theme.textTertiary
+            // A value, not a caption: it keeps a value's contrast.
+            color: header.selected ? Theme.text : Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
     }
