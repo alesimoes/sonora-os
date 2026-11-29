@@ -1,0 +1,29 @@
+{
+ "name": "param_predictor_guitar",
+ "class": "guitar",
+ "seed": 20261129,
+ "profile_rows": [
+  "saturator.drive", "saturator.shape", "saturator.mode", "saturator.focus", "saturator.tone", "amp.input",
+  "eq.bell1_freq", "eq.bell1_gain", "eq.bell2_freq", "eq.bell2_gain",
+  "eq.bell3_freq", "eq.bell3_gain", "eq.bell4_freq", "eq.bell4_gain"
+ ],
+ "data": {
+  "clip_seconds": 3.0,
+  "train_clips": [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116],
+  "val_clips": [201, 202, 203, 204],
+  "pairs_per_clip": 2000,
+  "val_pairs_per_clip": 500,
+  "settings_seed": 7310,
+  "val_settings_seed": 7311
+ },
+ "model": {"hidden": [256, 256]},
+ "train": {"epochs": 60, "batch": 256, "lr": 0.001, "weight_decay": 0.0001, "threads": 8, "log_sigma_min": -3.0},
+ "gate": {
+  "targets": 50,
+  "clips": [301, 302, 303, 304, 305],
+  "settings_seed": 7399,
+  "rng_seeds": [1, 2, 3],
+  "budget": 400,
+  "min_median_saving": 0.3
+ }
+}
