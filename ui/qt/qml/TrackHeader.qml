@@ -361,56 +361,12 @@ Rectangle {
     // Large and taller, what the track list's Header chips switched on: a
     // mini fader, the inserts A-E and the sends A-E. The inserts and sends
     // are read here and edited in Mix, which owns the browsers they open.
-    Item {
-        id: miniFader
-        objectName: "headerFader" + header.index
+    HeaderFader {
         visible: header.showFader
         x: Theme.space3; y: header.faderY
-        width: header.bandWidth; height: 10
-        readonly property real db: owner.session.gains[header.index] || 0
-        readonly property real pos: Math.max(0, Math.min(1, owner.session.faderPosition(db)))
-        Rectangle {
-            x: 0; y: 3; width: parent.width; height: 4; radius: 2
-            color: Theme.sunken; border.color: Theme.borderSubtle
-        }
-        Rectangle {
-            x: 0; y: 3; width: miniFader.pos * parent.width; height: 4; radius: 2
-            color: Theme.accent
-        }
-        Rectangle {
-            x: miniFader.pos * (parent.width - width); y: 0; width: 8; height: 10; radius: 2
-            color: faderArea.pressed ? Theme.hover : Theme.raised
-            border.color: Theme.borderStrong
-        }
-        MouseArea {
-            id: faderArea
-            anchors.fill: parent
-            property real lastX: 0
-            property bool riding: false
-            onPressed: (m) => {
-                lastX = m.x
-                if (m.modifiers & Qt.AltModifier) owner.session.resetGain(header.index, m.modifiers)
-                else if (owner.mixer !== null) {
-                    riding = true
-                    owner.mixer.beginRide(header.index, m.modifiers)
-                }
-            }
-            onPositionChanged: (m) => {
-                if (!pressed || (m.modifiers & Qt.AltModifier)) return
-                const fine = owner.session.fineAdjust(m.modifiers)
-                // Right is louder: the Mix fader's drag, turned on its side.
-                if (riding) owner.mixer.ride(header.index, lastX - m.x, width, fine)
-                else owner.session.faderDrag(header.index, lastX - m.x, width, fine, m.modifiers)
-                lastX = m.x
-            }
-            function finish() {
-                if (riding) owner.mixer.endRide(header.index)
-                riding = false
-            }
-            onReleased: finish()
-            onCanceled: finish()
-            Component.onDestruction: finish()
-        }
+        width: header.bandWidth
+        owner: header.owner
+        track: header.index
     }
     Row {
         objectName: "headerInserts" + header.index
