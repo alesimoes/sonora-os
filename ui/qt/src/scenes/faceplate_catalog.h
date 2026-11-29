@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The catalog entries of the three native processors that have a faceplate,
+// as the plugin host describes them: the parameter keys, ranges, steps and
+// labels of plugins/native/{opto,fet,passiveeq}/src (their kParams tables).
+// The faceplate scenes and the faceplate tests share them, so a picture and
+// a test are of the same panel. Not the processors themselves: nothing here
+// makes sound.
+#pragma once
+
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "sonora/api/messages.h"
+
+namespace sonora::ui::facecat {
+
+inline api::PluginParam knob(const char* key, const char* name, float lo, float hi, float def, const char* unit,
+                             const char* section) {
+    api::PluginParam p;
+    p.key = key;
+    p.name = name;
+    p.min = lo;
+    p.max = hi;
+    p.default_value = def;
+    p.flags = api::kParamAutomatable;
+    p.unit = unit;
+    p.section = section;
+    p.widget = static_cast<uint32_t>(api::PluginWidget::Knob);
+    return p;
+}
+
+inline api::PluginParam toggle(const char* key, const char* name, float def, const char* section) {
+    api::PluginParam p = knob(key, name, 0.0f, 1.0f, def, "", section);
+    p.flags |= api::kParamToggle;
+    p.steps = 2;
+    p.labels = {"off", "on"};
+    p.widget = static_cast<uint32_t>(api::PluginWidget::Switch);
+    return p;
+}
+
+inline api::PluginParam choice(const char* key, const char* name, std::vector<std::string> labels,
+                               const char* section) {
+    api::PluginParam p = knob(key, name, 0.0f, static_cast<float>(labels.size() - 1), 0.0f, "", section);
+    p.flags |= api::kParamEnum;
+    p.steps = static_cast<uint32_t>(labels.size());
+    p.labels = std::move(labels);
+    p.widget = static_cast<uint32_t>(api::PluginWidget::Choice);
+    return p;
+}
+
+inline api::PluginMeterInfo meter(const char* id, const char* name, api::PluginMeterKind kind, float lo, float hi) {
+    api::PluginMeterInfo m;
+    m.id = id;
+    m.name = name;
+    m.kind = static_cast<uint32_t>(kind);
+    m.unit = "dB";
+    m.min = lo;
+    m.max = hi;
+    return m;
+}
+
+inline api::PluginInfo entry(const char* native, const char* name, std::vector<api::PluginParam> params,
+                             bool dynamics) {
+    api::PluginInfo info;
+    info.format = api::PluginFormat::Lv2;
+    info.id = std::string("urn:sonora:native:") + native;
+    info.name = name;
+    info.vendor = "Sonora";
+    info.version = "1.0.0";
+    info.inputs = info.outputs = 2;
+    for (uint32_t i = 0; i < params.size(); ++i) params[i].index = i;
+    info.params = std::move(params);
+    if (dynamics)
+        info.meters.push_back(meter("gr", "Gain reduction", api::PluginMeterKind::GainReduction, 0.0f, 24.0f));
+    info.meters.push_back(meter("in", "Input", api::PluginMeterKind::InputLevel, -60.0f, 0.0f));
+    info.meters.push_back(meter("out", "Output", api::PluginMeterKind::OutputLevel, -60.0f, 0.0f));
+    for (uint32_t i = 0; i < info.meters.size(); ++i) info.meters[i].slot = i;
+    return info;
+}
+
+const std::vector<std::string> kQualities = {"eco (no latency)", "standard (4x)", "high (8x)"};
+
+inline api::PluginInfo opto() {
+    return entry("opto", "Sonora Opto",
+                 {knob("peak_reduction", "Peak reduction", 0.0f, 100.0f, 70.0f, "%", "Compression"),
+                  knob("gain", "Gain", -12.0f, 40.0f, 0.0f, "dB", "Compression"),
+                  choice("mode", "Mode", {"compress", "limit"}, "Mode"),
+                  knob("emphasis", "Side-chain emphasis", 0.0f, 100.0f, 0.0f, "%", "Side-chain"),
+                  toggle("link", "Stereo link", 1.0f, "Stereo"), knob("mix", "Mix", 0.0f, 100.0f, 100.0f, "%", "Stereo"),
+                  toggle("external_sc", "External key", 0.0f, "Side-chain"),
+                  choice("quality", "Quality", kQualities, "Quality")},
+                 true);
+}
+
+inline api::PluginInfo fet() {
+    return entry("fet", "Sonora FET",
+                 {knob("input", "Input", -24.0f, 24.0f, 0.0f, "dB", "Level"),
+                  knob("output", "Output", -24.0f, 24.0f, 0.0f, "dB", "Level"),
+                  knob("attack", "Attack", 0.1034f, 5.6034f, 0.5f, "ms", "Timing"),
+                  knob("release", "Release", 59.4f, 1159.4f, 250.0f, "ms", "Timing"),
+                  choice("ratio", "Ratio", {"4:1", "8:1", "12:1", "20:1", "all buttons"}, "Ratio"),
+                  toggle("link", "Stereo link", 1.0f, "Stereo"), knob("mix", "Mix", 0.0f, 100.0f, 100.0f, "%", "Stereo"),
+                  toggle("external_sc", "External key", 0.0f, "Side-chain"),
+                  choice("quality", "Quality", kQualities, "Quality")},
+                 true);
+}
+
+inline api::PluginInfo passiveeq() {
+    return entry("passiveeq", "Sonora Passive EQ",
+                 {knob("lf_boost", "Low boost", 0.0f, 14.0f, 0.0f, "dB", "Low"),
+                  knob("lf_atten", "Low cut", 0.0f, 16.0f, 0.0f, "dB", "Low"),
+                  choice("lf_freq", "Low frequency", {"20 Hz", "30 Hz", "60 Hz", "100 Hz"}, "Low"),
+                  knob("hf_boost", "High boost", 0.0f, 16.0f, 0.0f, "dB", "High"),
+                  knob("hf_q", "High bandwidth (Q)", 0.3f, 3.0f, 0.8f, "", "High"),
+                  choice("hf_freq", "High boost frequency",
+                         {"3 kHz", "4 kHz", "5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"}, "High"),
+                  knob("hf_atten", "High cut", 0.0f, 20.0f, 0.0f, "dB", "High cut"),
+                  choice("hf_atten_freq", "High cut frequency", {"5 kHz", "10 kHz", "20 kHz"}, "High cut"),
+                  choice("iron", "Iron", {"off", "on"}, "Output"),
+                  knob("drive", "Drive", 0.0f, 24.0f, 6.0f, "dB", "Output"),
+                  knob("output", "Output", -12.0f, 12.0f, 0.0f, "dB", "Output")},
+                 false);
+}
+
+}  // namespace sonora::ui::facecat

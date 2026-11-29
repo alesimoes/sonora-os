@@ -3,6 +3,7 @@
 #include "band_view.h"
 #include "insert_panel_lists.h"
 #include "pdc_text.h"
+#include "plugin_faceplate.h"
 #include "plugin_groups.h"
 
 #include <QLocale>
@@ -398,6 +399,7 @@ void InsertModel::refreshPanel() {
     const bool was_open = panel_insert_ != kNoId;
     locatePanel();
     if (panel_insert_ == kNoId) {
+        panel_faceplate_.clear();
         refreshBands({});
         refreshGraphs();
         refreshTrim(false);
@@ -407,6 +409,8 @@ void InsertModel::refreshPanel() {
     const SlotView v = ctl_.slot(panel_track_, panel_slot_);
     const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
     panel_kind_ = p != nullptr ? q(p->id) : QString();
+    const Faceplate* face = p != nullptr ? faceplate_for(*p) : nullptr;
+    panel_faceplate_ = face != nullptr ? QString::fromLatin1(face->kind) : QString();
 
     QString title = q(v.name);
     QString subtitle = QStringLiteral("%1 · Insert %2")

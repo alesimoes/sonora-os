@@ -36,6 +36,11 @@ Item {
     // turn may change a value then. Off by default, so a knob in a layout that
     // does not watch overlays never moves on a wheel.
     property bool wheelEnabled: false
+    // A faceplate draws its own knob under this one and keeps only the hand:
+    // the drag, the wheel, the keys, the focus ring and the tooltip.
+    property bool plain: false
+    // A faceplate is drawn scaled; its tooltip is not.
+    property real tipScale: 1
     signal begin()
     signal moved(real position)
     signal end()
@@ -136,7 +141,7 @@ Item {
 
     // The collar.
     Repeater {
-        model: knob.dots
+        model: knob.plain ? 0 : knob.dots
         Rectangle {
             required property int index
             readonly property real at: index / (knob.dots - 1)
@@ -156,6 +161,7 @@ Item {
     // The default: a faint dot just outside the ring, so it never hides a
     // lit one.
     Rectangle {
+        visible: !knob.plain
         readonly property real rad: knob.angleAt(knob.defaultPosition) * Math.PI / 180
         readonly property real ring: knob.width / 2 + 2
         width: 3; height: 3; radius: 1.5
@@ -166,6 +172,7 @@ Item {
 
     Rectangle {
         id: cap
+        visible: !knob.plain
         anchors.centerIn: parent
         width: knob.diameter - 6
         height: width
@@ -203,6 +210,8 @@ Item {
     Tip {
         objectName: "knobTip"
         y: -height - Theme.space1
+        scale: knob.tipScale
+        transformOrigin: Item.Bottom
         text: knob.dragging ? knob.valueText : knob.hintText
         shown: knob.dragging || (area.containsMouse && !knob.wheelOpen)
     }
