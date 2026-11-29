@@ -103,8 +103,9 @@ Item {
     SectionHeader {
         id: sendsHeader
         objectName: strip.isBus ? "" : "sendsHeader" + strip.track
+        // Clear of the chain's delay line above it.
         anchors { left: parent.left; right: parent.right; top: insertArea.bottom
-                  topMargin: 0 }
+                  topMargin: insertArea.visible ? 3 : 0 }
         label: "Sends"
         shown: sendArea.visible
         note: strip.sends !== null && strip.sends.bank === 5 ? "F-J" : "A-E"

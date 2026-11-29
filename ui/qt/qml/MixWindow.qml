@@ -858,7 +858,9 @@ Rectangle {
     }
     InsertPanel {
         objectName: "insertPanel"
-        anchors.fill: parent
+        // Under the window's own row of buttons, which stays in reach (the
+        // panel used to lie over its right end).
+        anchors { fill: parent; topMargin: viewControls.y + viewControls.height }
         z: 35
         // A menu or dialog over the window: no wheel turn changes a value.
         externalOverlay: mix.externalOverlay

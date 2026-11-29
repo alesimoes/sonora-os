@@ -51,7 +51,13 @@ Rectangle {
     // A desktop window without a frame (ADR-0250): the bar then carries the
     // window controls and drags the window. The kiosk never sets the flag.
     readonly property var win: Window.window
-    readonly property bool frameless: win !== null && (win.flags & Qt.FramelessWindowHint) !== 0
+    // Read when the window is known, not bound: QWindow::flags has no change
+    // signal, so a binding on it warns at every start (ui_qml_startup_silent)
+    // and would never run again anyway. main.cpp sets the flag before the load.
+    property bool frameless: false
+    function readFrameless() { frameless = win !== null && (win.flags & Qt.FramelessWindowHint) !== 0 }
+    onWinChanged: readFrameless()
+    Component.onCompleted: readFrameless()
     readonly property int dropouts: shell.engineAlive ? shell.xruns + shell.overruns : 0
 
     height: collapsed ? Theme.barCollapsedHeight : Theme.barHeight

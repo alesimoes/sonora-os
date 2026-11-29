@@ -195,7 +195,7 @@ Rectangle {
         : Math.min(insertCount, Theme.stripMinSlots) * Theme.insertSlotHeight + 2 + 12
     readonly property real outputRow: viewIO ? 16 : 0
     readonly property real room: height - (Theme.space2 + top.height) - 2 * Theme.space2
-                                 - faderFloor - (Theme.space3 + Theme.space2)
+                                 - faderFloor - (Theme.space2 + Theme.space2)
                                  - outputRow - sections.chrome - (18 + Theme.space2 + 22 + Theme.space1)
     readonly property real sendsHeight: sendsFull
     // Both banks collapsed with a plugin in one: the area is only the "+N" chip's row.
@@ -441,7 +441,7 @@ Rectangle {
         anchors {
             left: parent.left; right: parent.right
             top: sections.bottom; bottom: readout.top
-            topMargin: Theme.space3; bottomMargin: Theme.space2
+            topMargin: Theme.space2; bottomMargin: Theme.space2
         }
         readonly property real capH: 26
         readonly property real travel: height - capH
@@ -562,6 +562,16 @@ Rectangle {
             // A typed value is a volume; the trim is ridden, not typed.
             editable: strip.mixer !== null && !strip.trimMode
             onSubmitted: (t) => { if (strip.mixer.setGainText(strip.track, t)) gainField.finish() }
+        }
+        // The unit, beside the number and not in it: the field's text stays
+        // what is typed. Not on a narrow strip, nor over a trim's own words.
+        Text {
+            objectName: strip.isBus ? "busGainUnit" : "gainUnit" + strip.track
+            visible: !gainField.editing && !strip.trimMode && strip.width >= 80
+            anchors { right: parent.right; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+            text: "dB"
+            color: Theme.textTertiary
+            font { family: Theme.fontFamily; pixelSize: Theme.textOverline }
         }
     }
     Rectangle {

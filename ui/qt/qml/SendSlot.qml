@@ -19,11 +19,14 @@ Rectangle {
     objectName: "send_" + stripIndex + "_" + slot
     height: Theme.insertSlotHeight
     radius: Theme.radiusSmall
-    color: !present ? Theme.sunken
+    color: !present ? (area.containsMouse ? Theme.panel : Theme.sunken)
            : info.mute ? Theme.panel
            : (area.containsMouse ? Theme.hover : Theme.raised)
     border.width: 1
-    border.color: present && info.mute ? Theme.mute : Theme.borderSubtle
+    border.color: present && info.mute ? Theme.mute
+                  : !present && area.containsMouse ? Theme.accent : Theme.borderSubtle
+    // What an empty slot shows under the pointer: what a click does.
+    readonly property string emptyHint: width >= 76 ? "+ Send " + info.letter : "+ " + info.letter
 
     Text {
         id: busName
@@ -36,8 +39,8 @@ Rectangle {
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: s.present ? Text.AlignLeft : Text.AlignHCenter
         elide: Text.ElideRight
-        text: !s.present ? (area.containsMouse ? s.info.letter : "") : (s.info.pre ? "P " : "") + s.info.bus
-        color: !s.present ? Theme.textTertiary : s.info.mute ? Theme.textSecondary : Theme.text
+        text: !s.present ? (area.containsMouse ? s.emptyHint : "") : (s.info.pre ? "P " : "") + s.info.bus
+        color: !s.present ? Theme.accent : s.info.mute ? Theme.textSecondary : Theme.text
         font { family: Theme.fontFamily; pixelSize: Theme.textCaption
                weight: s.present ? Font.DemiBold : Font.Normal }
     }
@@ -67,6 +70,7 @@ Rectangle {
         id: area
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: s.present ? Qt.ArrowCursor : Qt.PointingHandCursor
         onClicked: if (s.sends !== null) s.sends.slotClicked(s.stripIndex, s.slot)
     }
 }
