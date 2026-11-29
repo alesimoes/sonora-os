@@ -16,6 +16,11 @@ namespace sonora::analyze::app {
 // launcher runs it). The script is run as `<script> tonematch --job <file>`.
 std::string default_trainer_script();
 
+// tools/train.sh's exit status when what it needs was never set up (no
+// virtualenv, neural-render not built): sysexits.h's EX_CONFIG. The run then
+// fails with the step that fixes it, not with a bare status.
+constexpr int kTrainerNotSetUp = 78;
+
 class PosixTrainerRunner final : public neural::TrainerRunner {
 public:
     explicit PosixTrainerRunner(std::string script) : script_(std::move(script)) {}

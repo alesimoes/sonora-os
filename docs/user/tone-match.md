@@ -67,13 +67,91 @@ cannot reach. The tolerances are written in ADR-0309.
 The reference name is only echoed back. It is never parsed or matched against
 a list.
 
-## "Approximate"
+## Neural fit (the MODE block)
 
-The saved card format of the neural Tone Match defines four levels: Exact (a
-capture of the real chain), Matched (from an isolated guitar), Approximate
-(from a full mix) and Not reached (ADR-0323). A match from a mix can never be
-better than Approximate. The window you can use today does not show these
-labels, and no neural model ships yet: `tonematch-neural` is not implemented.
+Português: [tone-match.pt.md](tone-match.pt.md)
+
+Checked on 2026-11-29. What works and what does not, in order:
+
+| Step | State |
+|---|---|
+| The window's MODE block, Match, progress, RESULT, Library and Tone tabs | built, tested with a scripted trainer |
+| `sonora-analyze tonematch-neural` | runs; needs the trainer (below) |
+| A kept model saved in the session (`assets/tonematch/<sha256>.nam` and `.card.json`) | works |
+| The Sonora Tone Match plug-in loading that model and playing it | works in the plug-in's own tests only |
+| **Apply** putting the model on your track | **does not work yet**: the Sonora Tone Match plug-in is not in the installed plug-in set |
+
+So today a neural fit can run and be saved, but you cannot hear it on a track
+from the window. Use **Native chain instead** to apply the chain result.
+
+### What you need first (once per machine)
+
+The trainer is not in the installed package (it needs PyTorch, about 3 GB). It
+runs from Sonora's source tree:
+
+1. `tools/train.sh setup` (downloads about 3 GB into `training/.venv`).
+2. Build `neural-render` (`tools/micro-build.sh`), then
+   `tools/train.sh library build` to make the base models.
+3. Start Sonora with `SONORA_TRAIN_SH` set to the full path of
+   `tools/train.sh`.
+
+Without step 1 or 3 the window says "Fit failed: the trainer is not installed
+on this machine" and names these steps. The fit itself runs on the CPU. No
+trained Tone Match model ships with Sonora, and none is in the repository.
+
+### In the window
+
+1. Choose the reference, the region and the DI as above.
+2. Under **MODE** choose one:
+   - **Paired capture**: also give "Dry of the same take" (**Choose file...**).
+     Up to Exact capture.
+   - **Isolated stem**: the reference is a guitar alone. Up to Matched.
+   - **Mix**: the reference is a full mix. Up to Approximate.
+3. **Budget**: **Fast** or **Best**. "Stop when good enough" ends the fit early.
+4. Press **Match** (**Start on CPU** when the window asks you to confirm).
+   **Cancel** stops; **Keep best so far** keeps the best model, when one beat
+   the chain.
+5. **RESULT** says "Kept: neural model" or "Kept: native chain". The network is
+   kept only when it scores better than the chain. It is never worse.
+
+The four levels are Exact (a capture of the real chain), Matched (from an
+isolated guitar), Approximate (from a full mix) and Not reached (ADR-0323).
+
+### Live and Eco
+
+The plug-in's **Model** control has three positions: **auto**, **model** and
+**eco**. The full model is used for the best sound. Eco is a smaller network
+made by the same fit, for a machine where the full one is too heavy for
+real-time use. In auto, the plug-in times the full model when it loads and
+falls back to Eco by itself; when neither fits, the signal passes through and
+the status says why. Sonora has no separate "Live" switch: auto is the mode to
+record with.
+
+### Command line
+
+    sonora-analyze tonematch-neural <ref.wav> --region S:E --di di.wav
+                   [--dry dry.wav] [--mode auto|capture|isolated|mix]
+                   [--budget fast|best] [--good-enough on|off]
+                   --session DIR [--out report.json]
+
+Exit 0 means a report was written ("not reached" is still a report), 1 the
+pass failed (a file cannot be read, no trainer), 2 usage, 130 cancelled.
+
+### Warm start (not active)
+
+`tonematch --warm-start auto` can start the chain search from a small model's
+guess (ADR-0310). No such model exists yet, so every report says
+`warm_start: none (no model)`, and the search runs as it always did.
+
+### Licence of a fitted model
+
+The model's card records how it was made. It is marked personal,
+non-commercial, and the window shows **NC model**, when a non-commercial
+separation model or non-commercial base weights took part in the fit. The
+label says nothing about the reference recording itself: whether you may
+imitate or publish a tone taken from someone else's record is for you to
+check. Sonora stores none of the reference's audio, only its sha256. See
+[Model licences](model-licences.md).
 
 ## Limits
 

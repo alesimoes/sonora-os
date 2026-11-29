@@ -215,6 +215,17 @@ void a_missing_plugin_refuses_the_whole_apply() {
     CHECK(r.state() != "applied");
 }
 
+// The "?" text is where the operator learns the neural flow and what it
+// needs on this machine: the modes, where a kept model goes, the trainer's
+// setup step and the variable that points Sonora at it.
+void the_help_explains_the_neural_fit() {
+    Rig r;
+    const QString help = r.c->helpText();
+    for (const char* said : {"Paired capture", "Isolated stem", "Mix", "Match", "assets/tonematch",
+                             "tools/train.sh setup", "SONORA_TRAIN_SH", "Native chain instead"})
+        CHECK(help.contains(QLatin1String(said)));
+}
+
 void stop_then_the_window_keeps_nothing() {
     Rig r;
     r.get_ready();
@@ -285,6 +296,7 @@ int main(int argc, char** argv) {
     an_edit_is_what_apply_writes();
     too_few_slots_refuses_and_changes_nothing();
     a_missing_plugin_refuses_the_whole_apply();
+    the_help_explains_the_neural_fit();
     stop_then_the_window_keeps_nothing();
     a_new_session_of_the_window_starts_empty();
     the_qml_shows_what_the_controller_says();

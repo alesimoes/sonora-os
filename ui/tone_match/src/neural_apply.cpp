@@ -84,7 +84,11 @@ bool build_neural_apply_plan(const tonematch::ToneModelAsset& asset, const ToneV
         return false;
     }
     ResolvedPlugin rp;
-    if (!resolver.resolve("tonematch", rp, why)) return false;
+    if (!resolver.resolve("tonematch", rp, why)) {
+        // Only Apply is refused: the fit is not lost, and the operator is told where it is.
+        why += " The fitted model is kept in the session folder (assets/tonematch).";
+        return false;
+    }
 
     model::AddInsert op;
     op.track = track;

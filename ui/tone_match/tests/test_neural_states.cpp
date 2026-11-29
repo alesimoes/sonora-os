@@ -190,6 +190,9 @@ int test_interrupted_and_failed() {
     f.message = "tonematch-neural: the trainer 'tools/train.sh' is not installed here (set SONORA_TRAIN_SH)";
     r.fit(f);
     CHECK(r.nm->view().status.find("trainer is not installed") != std::string::npos);
+    // And the step that installs it, not only that it is missing.
+    CHECK(r.nm->view().status.find("tools/train.sh setup") != std::string::npos);
+    CHECK(r.nm->view().status.find("SONORA_TRAIN_SH") != std::string::npos);
     return 0;
 }
 

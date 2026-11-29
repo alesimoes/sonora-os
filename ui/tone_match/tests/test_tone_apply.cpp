@@ -169,7 +169,8 @@ int test_every_refusal_leaves_the_strip_as_it_was() {
     // The plugin is not installed.
     res.installed = false;
     CHECK(!build_neural_apply_plan(tmc::fakes::fake_asset(), tone_defaults(), res, w, 1, {0}, id, plan, why));
-    CHECK_EQ_STR(why, "The Tone Match plugin is not installed here; nothing was applied.");
+    CHECK_EQ_STR(why, "The Tone Match plugin is not installed here; nothing was applied. The fitted model is kept in "
+                      "the session folder (assets/tonematch).");
     // A parameter the installed plugin does not have.
     res.installed = true;
     res.keys.pop_back();

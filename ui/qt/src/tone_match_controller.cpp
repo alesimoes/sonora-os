@@ -81,7 +81,17 @@ QString ToneMatchController::helpText() const {
         "using the chain's own native processors. It does not reproduce the mix bus, the room, the "
         "microphone blend, the guitar, the strings or your hands. When a feature stays red, the window "
         "says what the chain cannot reach. Nothing is hidden: every value of the proposed chain is a "
-        "normal insert parameter you can edit.");
+        "normal insert parameter you can edit.\n\n"
+        // The neural flow, and what it needs: without this the operator met
+        // "trainer is not installed" with no way to learn why (owner, 2026-11-29).
+        "Neural fit: under MODE choose Paired capture (reference plus the dry DI of the same take), "
+        "Isolated stem or Mix, then press Match. A small amp network is trained on this machine, measured "
+        "against the native chain, and kept only when it scores better; a kept model is saved in the session "
+        "folder under assets/tonematch with its card. Cancel keeps nothing unless you press Keep best so far.\n\n"
+        "The fit needs the trainer, which is not in the installed package: in Sonora's source tree run "
+        "tools/train.sh setup (about 3 GB) and tools/train.sh library build, then start Sonora with "
+        "SONORA_TRAIN_SH set to the full path of tools/train.sh. Without it the window says so and "
+        "Native chain instead still works. Steps and limits: docs/user/tone-match.md.");
 }
 
 void ToneMatchController::open(int track) {

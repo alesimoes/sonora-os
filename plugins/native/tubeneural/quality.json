@@ -1,0 +1,18 @@
+{
+  "processor": "org.sonora.tubeneural",
+  "class": "E",
+  "note": "ADR-0322, ADR-0011 3.3 and 3.5. The capture's own bars (error to signal 0.0032, third octaves within 0.27 dB, THD within 0.89 dB of the tube stage, golden, export parity) are measured on the kernel by native_neural_selfcapture; this file holds the plugin around it. The wet path is the Amp processor's with the same file loaded, sample for sample (native_tubeneural_capture, 1e-6 at 44.1, 48 and 96 kHz). Latency: 0 at 48 kHz, the resampler pair's group delay at any other rate (amp.h), measured equal to reported on the wet path, the dry path and the bypass. A capture over class E at load is refused: the input passes and the status says why. The zipper tone is -24 dBFS: a drive's distortion of a loud tone is the effect, not a step (as the tube and the amp). golden_abs 1e-5: a recurrent network over libm across compilers. CPU: held by --cpu to class E for the whole plugin.",
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper_tone_dbfs": -24.0,
+  "zipper": [
+    "input",
+    "output",
+    "mix"
+  ],
+  "golden_abs": 1e-05,
+  "cpu": {
+    "p999_us": 250.0,
+    "max_us": 500.0
+  }
+}
