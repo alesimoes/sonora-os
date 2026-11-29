@@ -115,7 +115,7 @@ inline sonora::model::Snapshot document_with(const std::vector<std::vector<sonor
                                             files};
         doc.mix.inserts.push_back(mix);
     }
-    edit->tracks.push_back(track);
+    edit->tracks.push_back(std::make_shared<const sonora::model::TrackEdit>(std::move(track)));
     doc.edit = edit;
     return doc;
 }

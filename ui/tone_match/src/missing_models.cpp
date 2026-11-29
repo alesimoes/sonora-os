@@ -58,9 +58,11 @@ struct Owner {
 
 Owner owner_of(const model::Snapshot& doc, model::Id insert) {
     if (!doc.edit) return {};
-    for (const auto& track : doc.edit->tracks)
-        for (const model::Insert& i : track.inserts)
-            if (i.id == insert) return {track.name, i.plugin.name};
+    for (const auto& track : doc.edit->tracks) {
+        if (!track) continue;
+        for (const model::Insert& i : track->inserts)
+            if (i.id == insert) return {track->name, i.plugin.name};
+    }
     return {};
 }
 
