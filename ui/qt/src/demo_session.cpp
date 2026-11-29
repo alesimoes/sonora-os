@@ -217,11 +217,15 @@ void start_demo(QGuiApplication& app, const Options& opt, ShotContext scene, api
         ShotContext scene = scene_at_start;
         if (opt.scene != nullptr && opt.scene->setup) opt.scene->setup(scene);
         model.invoke(QStringLiteral("zoom.fit_session"), -1);
+        // A session with no track yet (a real engine that has not taken the
+        // demo): nothing to select, and the scene's hook still runs.
         const int track = std::min(1, session.trackCount() - 1);
-        const auto* p =
-            active_playlist(session.controller().snapshot().edit->tracks[track].get());
-        if (p && p->regions.size() > 1) session.controller().select_region(p->regions[1].id);
-        model.invoke(QStringLiteral("track.select"), track);
+        const model::Playlist* p = nullptr;
+        if (track >= 0) {
+            p = active_playlist(session.controller().snapshot().edit->tracks[static_cast<std::size_t>(track)].get());
+            if (p && p->regions.size() > 1) session.controller().select_region(p->regions[1].id);
+            model.invoke(QStringLiteral("track.select"), track);
+        }
         scene.track = track;
         scene.playlist = p;
         if (opt.scene != nullptr && opt.scene->apply) opt.scene->apply(scene);
