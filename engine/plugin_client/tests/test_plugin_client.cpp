@@ -514,6 +514,8 @@ void a_removed_chain_is_played_out_into_the_dry_signal() {
         host.complete(0.5f);
     }
     const InsertChainRef tail = tail_of(ref);
+    // The channel's first callback had nothing to collect: that one is its.
+    const uint64_t silent = rig.client.node_status(ref.node_state).silent_blocks;
     rig.tail(tail, m);
     for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f);
     CHECK(host.h->submitted_block.load() == 4);
@@ -531,7 +533,7 @@ void a_removed_chain_is_played_out_into_the_dry_signal() {
         CHECK(same(m.out.data(), m.in.data(), kBlock));
     }
     CHECK(host.h->submitted_block.load() == 4);
-    CHECK(rig.client.node_status(ref.node_state).silent_blocks == 0);
+    CHECK(rig.client.node_status(ref.node_state).silent_blocks == silent);
     CHECK(rig.client.slot_status(ref.channel_slot).misses == 0);
 }
 
@@ -556,6 +558,7 @@ void a_tail_with_no_host_block_fades_from_the_last_sample() {
         if (retired) rig.client.retire(ref.channel_slot);
         const uint64_t blocks = host.h->submitted_block.load();
         const InsertChainRef tail = tail_of(ref);
+        const uint64_t silent = rig.client.node_status(ref.node_state).silent_blocks;
         // In place: the input plane is the output plane.
         std::vector<float> io(kBlock, 0.5f);
         const float* ip[1] = {io.data()};
@@ -570,7 +573,7 @@ void a_tail_with_no_host_block_fades_from_the_last_sample() {
         rig.tail(tail, m);
         CHECK(same(m.out.data(), m.in.data(), kBlock));
         CHECK(host.h->submitted_block.load() == blocks);
-        CHECK(rig.client.node_status(ref.node_state).silent_blocks == 0);
+        CHECK(rig.client.node_status(ref.node_state).silent_blocks == silent);
     }
 }
 

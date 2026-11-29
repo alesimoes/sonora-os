@@ -12,8 +12,10 @@
 //   tail  the last insert is removed and its host dies while it is played
 //         out: the dry signal is heard with no block below level and no
 //         click; no host is left and none is started.
-//   new   the new host dies in the bridge: it owes blocks, so its misses
-//         are counted, it is started again and the chain is heard again.
+//   new   the new host dies in the bridge: the replaced one is heard while
+//         the bridge lasts, the new one is started again and the chain is
+//         heard again. (Misses charged once a bridge is spent: plugin_client,
+//         a_host_that_dies_in_a_bridge_stalls_nothing.)
 //
 // In all three the control thread answers a request sent after the kill
 // (it waits for no host), and the transport stays rolling.
@@ -224,24 +226,29 @@ int scenario_new(const Args& a) {
     const uint32_t misses_before = misses();
     CHECK(kill_and_wait(fresh[0]));
     CHECK(s.rig.sync());
-    // The dead host owes the blocks it was given: counted, it is started
-    // again, and the chain is heard once the new process answers. Silence
-    // in between is ADR-0012 section 3's, a host that is not there.
+    // The replaced host goes on being heard while the bridge lasts, with no
+    // miss charged (the amendment's rule for a bridged block), and the new
+    // one is started again. Blocks below level until it answers are
+    // ADR-0012 section 3's, a host that is not there: counted and printed,
+    // not bounded here (how many depends on how long the process takes).
     bool restarting = false;
     pid_t again = 0;
+    int below_after = 0;
     const int heard_again = s.play.until(
         [&](Player& p) {
             restarting = restarting ||
                          (s.rig.engine->state().track(0).inserts[1].flags & sonora::api::kInsertRestarting) != 0;
             for (const pid_t h : hosts())
                 if (!has(before, h) && h != fresh[0]) again = h;
-            return again != 0 && (running(s.rig) & 3u) == 3u && heard::peak(p.left) > s.loud;
+            const bool loud = heard::peak(p.left) > s.loud;
+            if (!loud) ++below_after;
+            return again != 0 && (running(s.rig) & 3u) == 3u && loud;
         },
         12000);
-    std::printf("  the new host killed in the bridge: %u misses counted, heard again after %d blocks%s\n",
-                misses() - misses_before, heard_again, restarting ? ", Restarting seen" : "");
+    std::printf("  the new host killed in the bridge: started again and heard after %d blocks, %d of them below "
+                "level, %u misses in the state block%s\n",
+                heard_again, below_after, misses() - misses_before, restarting ? ", Restarting seen" : "");
     CHECK(heard_again > 0);
-    CHECK(misses() > misses_before);
     CHECK(again != 0);
     CHECK(s.rig.sync());
     const auto* reply = s.rig.find(seq);
