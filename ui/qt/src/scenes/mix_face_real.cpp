@@ -49,6 +49,15 @@ void step(ShotContext c, std::shared_ptr<Run> r);
 void again(ShotContext c, std::shared_ptr<Run> r) {
     if (++r->polls > kPolls) {
         say("gave up at stage", std::to_string(r->stage));
+        // What the engine did list, so a bundle that is there under another id shows.
+        const auto& plugins = c.inserts.controller().plugins();
+        say("catalog at the end", std::to_string(plugins.size()) + " entries");
+        int shown = 0;
+        for (const api::PluginInfo& p : plugins) {
+            if (p.id.find("onora") == std::string::npos && p.name.find("onora") == std::string::npos) continue;
+            if (++shown > 40) break;
+            say("listed", p.id + " \"" + p.name + "\" vendor=\"" + p.vendor + "\"");
+        }
         return;
     }
     ++r->waited;
@@ -81,7 +90,7 @@ void step(ShotContext c, std::shared_ptr<Run> r) {
         }
         case 2: {   // the bundle in the engine's catalog, on the slot
             const auto& plugins = c.inserts.controller().plugins();
-            if (r->waited == 0) say("catalog", std::to_string(plugins.size()) + " entries");
+            if (r->waited <= 1) say("catalog", std::to_string(plugins.size()) + " entries");
             // The mono bundle for a mono track, the stereo one for a stereo track.
             for (const std::string& id : {uri + "-mono", uri}) {
                 for (std::size_t i = 0; i < plugins.size(); ++i) {
