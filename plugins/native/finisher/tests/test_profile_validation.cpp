@@ -14,10 +14,11 @@
 // text or data of the paper is in the tree.
 //   1. each master profile's target regresses to its genre's published
 //      slope, and the Balanced one shows the 5 dB/octave and the steeper top;
-//   2. noise synthesised HERE with that contour (first-order shelves on pink
-//      noise: an independent construction, not the profile's points) goes
-//      through the Finisher untouched: no band moved by more than its noise,
-//      no air;
+//   2. pink noise filtered HERE to that contour (from a formula of the
+//      published numbers, not from the profile's data points) goes through
+//      the Finisher untouched: no band moved by more than its noise, no
+//      air. This catches a data file or an interpolation that drifts from
+//      the published numbers; it cannot catch a wrong reading of the paper;
 //   3. the same noise made 3 dB/octave duller reads as muffled and is
 //      opened; plain pink noise, brighter than any published contour, reads
 //      as bright and gets no air.
@@ -35,6 +36,7 @@
 #include "fin_signals.h"
 #include "sonora/finisher/profile.h"
 #include "sonora/tonaltrim/bands.h"
+#include "sonora/tonaltrim/fir_applier.h"
 
 using namespace fin_test;
 
@@ -95,38 +97,36 @@ int test_published_slopes() {
     return 0;
 }
 
-// y = x + (g - 1) * highpass(x): a first-order high shelf of `db` at `hz`.
-class Shelf {
-public:
-    Shelf(double hz, double db) : a_(1.0 - std::exp(-2.0 * tt_test::kPi * hz / kFs)), g_(std::pow(10.0, db / 20.0)) {}
-    double next(double x) {
-        low_ += a_ * (x - low_);
-        return x + (g_ - 1.0) * (x - low_);
-    }
+// The published contour at a frequency, dB re pink noise, 0 at 100 Hz:
+// `below` dB/octave from 100 Hz to 4 kHz, `above` beyond, and under 80 Hz a
+// 12 dB/octave low cut ("a severe low-cut around 60 Hz").
+double contour_db(double hz, double below, double above) {
+    if (hz < 80.0) return 12.0 * std::log2(hz / 80.0);
+    if (hz <= 100.0) return 0.0;
+    if (hz <= 4000.0) return below * std::log2(hz / 100.0);
+    return below * std::log2(40.0) + above * std::log2(hz / 4000.0);
+}
 
-private:
-    double a_, g_, low_ = 0.0;
-};
-
-// Pink noise tilted by `below` dB/octave from 100 Hz to 4 kHz and `above`
-// beyond, with a third-order low cut at 45 Hz: the published contour, built
-// from half-octave-spaced first-order shelves.
+// Pink noise filtered to that contour by a 512-tap linear-phase FIR (Tonal
+// Trim's applier, used here only as a filter): the contour comes from the
+// formula above, not from the profile's data points.
 Stereo contour_noise(double seconds, double below, double above) {
+    constexpr std::uint32_t kHop = 128, kTaps = 512, kConv = 1024;
     Stereo x = pink_ms(seconds, -12.0);
+    sonora::tonaltrim::FirApplier fir;
+    if (!fir.prepare(kFs, kTaps, kConv, kHop)) return x;
+    const fin::BandArray hz = sonora::tonaltrim::band_centres();
+    fin::BandArray db{};
+    for (std::uint32_t b = 0; b < fin::kBands; ++b) db[b] = contour_db(hz[b], below, above);
+    fir.set_gains(0, db);
+    fir.commit();
     for (std::vector<float>* ch : {&x.l, &x.r}) {
-        std::vector<Shelf> shelves;
-        for (double hz = 100.0 * std::sqrt(2.0); hz < 20000.0; hz *= 2.0)
-            shelves.emplace_back(hz, hz < 4000.0 ? below : above);
-        const double cut = std::exp(-2.0 * tt_test::kPi * 45.0 / kFs);
-        double lp[3] = {0.0, 0.0, 0.0};
-        for (float& s : *ch) {
-            double v = s;
-            for (double& l : lp) {  // three one-pole high-passes
-                l = cut * l + (1.0 - cut) * v;
-                v -= l;
-            }
-            for (Shelf& sh : shelves) v = sh.next(v);
-            s = static_cast<float>(v);
+        std::vector<double> history(kConv, 0.0), out(kHop);
+        for (std::size_t at = 0; at + kHop <= ch->size(); at += kHop) {
+            std::copy(history.begin() + kHop, history.end(), history.begin());
+            for (std::uint32_t i = 0; i < kHop; ++i) history[kConv - kHop + i] = (*ch)[at + i];
+            fir.apply(0, history.data(), out.data());
+            for (std::uint32_t i = 0; i < kHop; ++i) (*ch)[at + i] = static_cast<float>(out[i]);
         }
     }
     return x;
