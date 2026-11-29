@@ -3,6 +3,7 @@
 // VST3 scenarios nokey, wide and setup: the buses a host hands over and
 // setupProcessing() between two process() calls (bundle_driver.cpp).
 #include "driver_block.h"
+#include "proof_file.h"
 
 namespace bundle_driver {
 
@@ -255,12 +256,20 @@ Vst3Render vst3_render_changed(const char* path, double rate0, int32_t max0, int
         if (v3_cpp_obj(p.comp)->set_active(p.comp, on) != V3_OK) return false;
         return !on || v3_cpp_obj(p.proc)->set_processing(p.proc, true) == V3_OK;
     };
-    if (!p.open(path) || !p.setup(rate0, max0) || !p.state_param_queues() || !active(true)) {
+    if (!p.open(path) || (proof_file_wanted() && !vst3_load_proof_file(p)) || !p.setup(rate0, max0) ||
+        !p.state_param_queues() || !active(true)) {
         p.close();
         return r;
     }
     Block b(max0 > max1 ? max0 : max1, p);
     bool ok = true;
+    if (proof_file_wanted()) {
+        // proof_file.h: silence until the file is handed over; the reference
+        // render (no burst, no change) is reset as the others are.
+        drive(b, 0.0f);
+        for (int k = 0; k < kProofWarmUp; ++k) ok = ok && b.run(p, max0, nullptr) == V3_OK;
+        if (burst == 0 && how == Change::None) ok = ok && active(false) && active(true);
+    }
     if (!p.queues.empty()) {
         // g_state_params, handed over in the first block of silence, then
         // silence enough (20 ms smoothing) that every instance, fresh or

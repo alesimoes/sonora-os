@@ -115,6 +115,13 @@ std::vector<std::string> g_slot_files;
 // memory (a flat EQ, a compressor below its threshold) still gives the
 // "the burst left state that reset() cleared" check something to see.
 std::vector<std::pair<uint32_t, double>> g_state_params;
+// --proof-file PATH: a file loaded into the slot (--slot-id) of every instance
+// of the reset proofs, for a processor that keeps no signal memory until its
+// file is loaded (the amp with no capture is a gain; with a network it has
+// the network's receptive field). See proof_file.h.
+std::string g_proof_file;
+// --uri: the plugin's URI, the prefix of an LV2 state key.
+std::string g_uri;
 // --telemetry 1: the processor publishes through native::Telemetry, so the
 // host's hand-over (sonora_host_telemetry_take) must land in its block.
 bool g_telemetry = false;
@@ -159,7 +166,8 @@ int main(int argc, char** argv) {
         }
         else if (std::strcmp(argv[i], "--slot-file") == 0) g_slot_files.emplace_back(argv[i + 1]);
         else if (std::strcmp(argv[i], "--telemetry") == 0) g_telemetry = std::atoi(argv[i + 1]) != 0;
-        else if (std::strcmp(argv[i], "--uri") == 0) uri = argv[i + 1];
+        else if (std::strcmp(argv[i], "--proof-file") == 0) g_proof_file = argv[i + 1];
+        else if (std::strcmp(argv[i], "--uri") == 0) g_uri = uri = argv[i + 1];
         else if (std::strcmp(argv[i], "--vst3") == 0) vst3 = argv[i + 1];
         else if (std::strcmp(argv[i], "--lv2") == 0) lv2 = argv[i + 1];
         else if (std::strcmp(argv[i], "--bundle") == 0) bundle = argv[i + 1];

@@ -16,6 +16,14 @@ target_compile_definitions(sonora_native_amp_suite PRIVATE
 sonora_native_quality_test(amp)
 
 
-# The LV2 and VST3 bundles come with the bundle driver's .nam state
-# scenario (the cabinet's writes a WAV); until then the processor is
-# measured here and not installed.
+# The LV2 and VST3 bundles, stereo and mono. The capture is the "model" file
+# slot (amp.h): the bundle driver's state scenario loads two of the suite's
+# small test networks and proves the slot through the audio. PROOF_FILE: with
+# no capture the amp is a gain at 48 kHz and keeps no signal memory, so the
+# driver's reset proofs run with a network loaded (format/tests/linux/
+# proof_file.h); nothing is waived.
+set(_amp_data ${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data)
+sonora_native_plugin(amp FACTORY make_amp DISPLAY "Sonora Amp" UID SNam MONO_UID SMam
+  LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES SLOT_ID model SLOT_KIND nam
+  SLOT_FILES ${_amp_data}/tiny.nam ${_amp_data}/mixed.nam PROOF_FILE ${_amp_data}/tiny.nam
+  LINK sonora_native_ampcab_nam)

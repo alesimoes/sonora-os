@@ -64,6 +64,8 @@ extern bool g_slot_nam;
 extern std::vector<std::string> g_slot_files;
 extern std::vector<std::pair<uint32_t, double>> g_state_params;
 extern bool g_telemetry;
+extern std::string g_proof_file;
+extern std::string g_uri;
 extern void* g_telemetry_offer;
 
 int vst3_lazy(const char* path);

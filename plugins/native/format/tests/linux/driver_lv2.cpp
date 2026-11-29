@@ -2,6 +2,7 @@
 //
 // LV2 scenarios lazy and options (bundle_driver.cpp).
 #include "driver_lv2.h"
+#include "proof_file.h"
 
 namespace bundle_driver {
 
@@ -170,6 +171,15 @@ int lv2_options(const char* path, const char* bundle, uint32_t inputs, uint32_t 
     Lv2Instance kept(path, bundle, inputs, outputs, 48000.0, kMax, kMax);
     Lv2Instance fresh48(path, bundle, inputs, outputs, 48000.0, kMax, kMax);
     CHECK(again.ok() && kept.ok() && fresh48.ok());
+    if (proof_file_wanted()) {
+        // proof_file.h: the file, then silence until it is handed over.
+        for (Lv2Instance* in : {&again, &kept, &fresh48}) {
+            CHECK(lv2_load_proof_file(*in));
+            drive(in->b, 0.0f);
+            in->run(kProofWarmUp, nullptr);
+        }
+        fresh48.reactivate();
+    }
     drive(again.b, kLoud);
     drive(kept.b, kLoud);
     again.run(kBurst, nullptr);
