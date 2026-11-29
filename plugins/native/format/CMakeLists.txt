@@ -319,6 +319,13 @@ function(_sonora_native_bundle name suffix channels uid display)
   foreach(scenario ${scenarios})
     add_test(NAME native_format_${scenario}_vst3_${b}
              COMMAND ${drive} --vst3 $<TARGET_FILE:sonora-${b}-vst3> ${memoryless_args} --scenario ${scenario})
+    # The capture's load-time timing gate (class E) refuses it on a busy
+    # machine, so the bundle plays another render: alone, with the timing
+    # label (see the same note in plugins/host/CMakeLists.txt).
+    if(b MATCHES "^tubeneural")
+      set_property(TEST native_format_${scenario}_vst3_${b} APPEND PROPERTY LABELS timing)
+      set_tests_properties(native_format_${scenario}_vst3_${b} PROPERTIES RUN_SERIAL TRUE)
+    endif()
   endforeach()
 
   if(SONORA_LV2LINT)

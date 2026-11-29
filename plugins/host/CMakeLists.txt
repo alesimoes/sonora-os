@@ -709,6 +709,19 @@ if(_native)
         list(APPEND _native_tests native_vst3_${n}_${_case})
         set_tests_properties(native_vst3_${n}_${_case} PROPERTIES FIXTURES_REQUIRED native_fixture_${n})
       endif()
+      # A capture is timed against the class E budget when it loads and is
+      # refused on a machine too busy to meet it (plugins/native/amp loader),
+      # which plays the bundle as a different render. That is the gate doing
+      # its job, so these renders need a machine that is not busy: alone
+      # under `ctest -j`, with the timing label. Measured 2026-11-29: the
+      # capture takes 50 us per block idle and 257-411 us with every core
+      # loaded, against a 250 us budget; 9 of 9 pass alone, 5 fail in parallel.
+      if(n STREQUAL "tubeneural")
+        set_tests_properties(native_lv2_${n}_${_case} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
+        if(VST3SDK_INCLUDE_DIR)
+          set_tests_properties(native_vst3_${n}_${_case} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
+        endif()
+      endif()
     endforeach()
 
     # HostControl round trips with the bundle as a file (contracts/plugin
