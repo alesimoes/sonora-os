@@ -293,7 +293,7 @@ function(_sonora_native_bundle name suffix channels uid display)
   # a burst with a fresh instance, and a capture refused on a busy machine
   # plays the dry input, which carries no state (failed so under the micro
   # build's parallel ctest, 2026-11-29).
-  if(b MATCHES "^tubeneural")
+  if(b MATCHES "^(tubeneural|amp(-mono)?$)")
     foreach(t native_format_lazy_lv2_${b} native_format_options_lv2_${b})
       set_property(TEST ${t} APPEND PROPERTY LABELS timing)
       set_tests_properties(${t} PROPERTIES RUN_SERIAL TRUE)
@@ -332,7 +332,11 @@ function(_sonora_native_bundle name suffix channels uid display)
     # The capture's load-time timing gate (class E) refuses it on a busy
     # machine, so the bundle plays another render: alone, with the timing
     # label (see the same note in plugins/host/CMakeLists.txt).
-    if(b MATCHES "^tubeneural")
+    # The amp bundle too: its proofs run with a network loaded (PROOF_FILE), and
+    # setupProcessing() times it again, so under the real-time sanitizer's
+    # parallel ctest the re-activated instance was refused where the fresh one
+    # was not (native_format_setup_vst3_amp, 2026-11-29; 6 of 6 pass alone).
+    if(b MATCHES "^(tubeneural|amp(-mono)?$)")
       set_property(TEST native_format_${scenario}_vst3_${b} APPEND PROPERTY LABELS timing)
       set_tests_properties(native_format_${scenario}_vst3_${b} PROPERTIES RUN_SERIAL TRUE)
     endif()
