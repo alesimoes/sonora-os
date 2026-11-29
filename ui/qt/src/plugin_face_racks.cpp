@@ -21,6 +21,10 @@ using Marks = std::vector<std::string>;
 
 const Marks kTen = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
 const Marks kGain24 = {"-24", "-12", "0", "+12", "+24"};
+const Marks kSlopes = {"6", "12", "18", "24", "36", "48"};
+// The delay's note values, as its choice lists them (T triplet, D dotted).
+const Marks kNotes = {"1/64", "1/32T", "1/32", "1/16T", "1/32D", "1/16", "1/8T", "1/16D", "1/8",
+                      "1/4T", "1/8D", "1/4", "1/2T", "1/4D", "1/2", "1/1T", "1/2D", "1/1"};
 
 FaceControl big(const char* key, const char* label, Marks marks = kTen) {
     return {key, label, FaceControlKind::BigKnob, 0, std::move(marks)};
@@ -33,6 +37,10 @@ FaceControl toggle(const char* key, const char* label, int row = 1) {
 }
 FaceControl select(const char* key, const char* label, Marks positions, int row = 1) {
     return {key, label, FaceControlKind::Selector, row, std::move(positions)};
+}
+// A rotary switch of many positions, its values printed along the radius.
+FaceControl notes(const char* key, const char* label, int row = 0) {
+    return {key, label, FaceControlKind::Dial, row, kNotes};
 }
 
 }  // namespace
@@ -47,15 +55,23 @@ const std::vector<FaceRack>& face_racks() {
           small("knee", "KNEE"), small("mix", "MIX"), small("sc_hpf_freq", "SC HPF"), small("link", "LINK"),
           toggle("auto_makeup", "AUTO"), toggle("sc_hpf_on", "SC HPF"), toggle("external_sc", "EXT KEY"),
           select("detector", "DETECTOR", {"PEAK", "RMS"})}},
-        // A console equalizer: a column a band, gain over frequency over its switch.
-        {"eq", "Sonora EQ", "SN-QUADRA", "PARAMETRIC EQUALIZER", 0xff2f3a48, 0xff232c38, 0xffe6e8ea, "paint", 3,
+        // A console equalizer, four units high: a column a band, gain over
+        // frequency over Q over its switch, the two filters in the outer
+        // columns with their slope switches, output and mode in the Q row's ends.
+        {"eq", "Sonora EQ", "SN-QUADRA", "PARAMETRIC EQUALIZER", 0xff2f3a48, 0xff232c38, 0xffe6e8ea, "paint", 4,
          "pointer", false,
-         {big("low_shelf_gain", "LOW", kGain24), big("bell1_gain", "BELL 1", kGain24), big("bell2_gain", "BELL 2", kGain24),
-          big("bell3_gain", "BELL 3", kGain24), big("bell4_gain", "BELL 4", kGain24), big("high_shelf_gain", "HIGH", kGain24),
-          small("low_shelf_freq", "FREQ"), small("bell1_freq", "FREQ"), small("bell2_freq", "FREQ"),
-          small("bell3_freq", "FREQ"), small("bell4_freq", "FREQ"), small("high_shelf_freq", "FREQ"),
-          toggle("low_shelf_on", "IN", 2), toggle("bell1_on", "IN", 2), toggle("bell2_on", "IN", 2),
-          toggle("bell3_on", "IN", 2), toggle("bell4_on", "IN", 2), toggle("high_shelf_on", "IN", 2)}},
+         {big("hpf_freq", "HIGH-PASS"), big("low_shelf_gain", "LOW", kGain24), big("bell1_gain", "BELL 1", kGain24),
+          big("bell2_gain", "BELL 2", kGain24), big("bell3_gain", "BELL 3", kGain24), big("bell4_gain", "BELL 4", kGain24),
+          big("high_shelf_gain", "HIGH", kGain24), big("lpf_freq", "LOW-PASS"),
+          select("hpf_slope", "dB / OCT", kSlopes), small("low_shelf_freq", "FREQ"), small("bell1_freq", "FREQ"),
+          small("bell2_freq", "FREQ"), small("bell3_freq", "FREQ"), small("bell4_freq", "FREQ"),
+          small("high_shelf_freq", "FREQ"), select("lpf_slope", "dB / OCT", kSlopes),
+          small("output", "OUTPUT", 2), small("low_shelf_q", "Q", 2), small("bell1_q", "Q", 2), small("bell2_q", "Q", 2),
+          small("bell3_q", "Q", 2), small("bell4_q", "Q", 2), small("high_shelf_q", "Q", 2),
+          select("mode", "MODE", {"ZERO LAT", "ANALOG"}, 2),
+          toggle("hpf_on", "IN", 3), toggle("low_shelf_on", "IN", 3), toggle("bell1_on", "IN", 3),
+          toggle("bell2_on", "IN", 3), toggle("bell3_on", "IN", 3), toggle("bell4_on", "IN", 3),
+          toggle("high_shelf_on", "IN", 3), toggle("lpf_on", "IN", 3)}},
         // A plate: a pale cream panel, big decay, the colour of the tail below.
         {"reverb", "Sonora Reverb", "SN-AULA", "PLATE & CHAMBER", 0xffd9d3c2, 0xffc7c0ad, 0xff2a2c2e, "grain", 3,
          "fluted", false,
@@ -75,26 +91,29 @@ const std::vector<FaceRack>& face_racks() {
          {big("input", "INPUT", {"0", "+6", "+12", "+18", "+24"}), big("ceiling", "CEILING", {"-12", "-9", "-6", "-3", "0"}),
           big("release", "RELEASE"), small("lookahead", "LOOK-AHEAD"), toggle("true_peak", "TRUE PEAK"),
           select("link", "CHANNELS", {"DUAL", "LINK"})}},
-        // A tape echo: sage green, chicken-head pointers.
-        {"delay", "Sonora Delay", "SN-ECO", "TAPE ECHO", 0xff8fa08c, 0xff7a8b78, 0xff1f2420, "grain", 3, "pointer",
+        // A tape echo: sage green, chicken-head pointers, a note dial a side.
+        {"delay", "Sonora Delay", "SN-ECO", "TAPE ECHO", 0xff8fa08c, 0xff7a8b78, 0xff1f2420, "grain", 4, "pointer",
          false,
-         {big("time_l", "TIME LEFT"), big("time_r", "TIME RIGHT"), big("feedback", "REPEATS"), big("mix", "MIX"),
-          small("tempo", "TEMPO"), small("hpf", "LOW CUT"), small("lpf", "HIGH CUT"), toggle("sync", "SYNC"),
-          toggle("link", "LINK"), toggle("pingpong", "PING-PONG")}},
+         {notes("note_l", "NOTE LEFT"), big("time_l", "TIME LEFT"), big("feedback", "REPEATS"), big("mix", "MIX"),
+          big("time_r", "TIME RIGHT"), notes("note_r", "NOTE RIGHT"),
+          small("tempo", "TEMPO", 2), small("hpf", "LOW CUT", 2), small("lpf", "HIGH CUT", 2), toggle("sync", "SYNC", 2),
+          toggle("link", "LINK", 2), toggle("pingpong", "PING-PONG", 2)}},
         // A console gate: black, a meter, timing below.
         {"gate", "Sonora Gate", "SN-PORTA", "NOISE GATE", 0xff24272b, 0xff17191c, 0xffe6e8ea, "paint", 3, "knurled",
          true,
          {big("threshold", "THRESHOLD", {"-80", "-60", "-40", "-20", "0"}), big("range", "RANGE", {"-80", "-60", "-40", "-20", "0"}),
           big("attack", "ATTACK"), big("hold", "HOLD"), big("release", "RELEASE"), small("ratio", "RATIO"),
           small("knee", "KNEE"), small("hysteresis", "HYST"), small("key_hpf_freq", "KEY HPF"),
-          small("key_lpf_freq", "KEY LPF"), toggle("key_hpf_on", "HPF"), toggle("key_lpf_on", "LPF"),
-          toggle("listen", "LISTEN"), select("mode", "MODE", {"GATE", "EXP"})}},
+          small("key_lpf_freq", "KEY LPF"), small("link", "LINK"),
+          toggle("key_hpf_on", "HPF", 2), toggle("key_lpf_on", "LPF", 2), toggle("external_sc", "EXT KEY", 2),
+          toggle("listen", "LISTEN", 2), select("mode", "MODE", {"GATE", "EXP"}, 2)}},
         // A de-esser: blue-grey, frequency first.
         {"deesser", "Sonora De-esser", "SN-SIBILA", "DE-ESSER", 0xff4a5a6b, 0xff3b4958, 0xffeef1f4, "paint", 2,
          "knurled", true,
          {big("frequency", "FREQUENCY"), big("threshold", "THRESHOLD", {"-60", "-40", "-20", "0"}),
           big("range", "RANGE", {"0", "10", "20", "30", "40"}), small("q", "WIDTH"), small("ratio", "RATIO"),
-          small("attack", "ATTACK"), small("release", "RELEASE"), small("output", "OUTPUT"), toggle("listen", "LISTEN"),
+          small("knee", "KNEE"), small("attack", "ATTACK"), small("release", "RELEASE"), small("link", "LINK"),
+          small("output", "OUTPUT"), toggle("listen", "LISTEN"),
           select("mode", "MODE", {"BAND", "WIDE"})}},
         // An amplifier head: tolex black with a gold strip, chicken heads.
         {"amp", "Sonora Amp", "SN-CHAMA", "AMPLIFIER", 0xff8c7440, 0xff735e31, 0xff17130c, "brushed", 2, "pointer",

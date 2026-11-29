@@ -134,7 +134,8 @@ inline api::PluginInfo rack_entry(const FaceRack& r) {
     for (const FaceControl& c : r.controls) {
         switch (c.kind) {
             case FaceControlKind::Toggle: params.push_back(toggle(c.key, c.label, 0.0f, "")); break;
-            case FaceControlKind::Selector: params.push_back(choice(c.key, c.label, c.marks, "")); break;
+            case FaceControlKind::Selector:
+            case FaceControlKind::Dial: params.push_back(choice(c.key, c.label, c.marks, "")); break;
             case FaceControlKind::BigKnob:
             case FaceControlKind::SmallKnob: params.push_back(knob(c.key, c.label, 0.0f, 1.0f, 0.5f, "", "")); break;
         }

@@ -397,7 +397,7 @@ endif()
 # the executable, not the static library, where the linker would drop a file
 # nothing names; and globbed, so a new scene is a new file and nothing else.
 file(GLOB SONORA_UI_SCENES CONFIGURE_DEPENDS src/scenes/*.cpp)
-add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp
+add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp src/engine_link.h src/engine_link.cpp
                ${SONORA_UI_SCENES})
 # ui/client: the socket to the real engine (M7). FakeEngine stays for when
 # none is running, and for the tests.
@@ -997,6 +997,12 @@ foreach(_t faceplates insert_panel_clarity mix_strip_clarity edit_track_heights 
   add_test(NAME ui_${_t} COMMAND test_ui_${_t})
   set_tests_properties(ui_${_t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endforeach()
+# The composition root (main.cpp and what it was split into): the whole
+# process on the fake engine with the demo session, one frame saved, exit 0.
+add_test(NAME ui_app_smoke COMMAND sonora-ui --demo --fake-engine --capture-size 640x360
+         --screenshot ${CMAKE_CURRENT_BINARY_DIR}/ui_app_smoke.png --after 1)
+set_tests_properties(ui_app_smoke PROPERTIES TIMEOUT 120 ENVIRONMENT
+  "QT_QPA_PLATFORM=offscreen;HOME=${CMAKE_CURRENT_BINARY_DIR}/ui_app_smoke_home;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/ui_app_smoke_home")
 # Its table of controls is checked against the processors' own parameter ids.
 target_compile_definitions(test_ui_faceplates PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_executable(test_ui_band_text tests/test_band_text.cpp)

@@ -19,6 +19,8 @@ Item {
     property int size: 46
     // The arc the positions are printed on, in degrees either side of up.
     property real spread: 62
+    // Many positions: each printed along the radius, so they do not run into each other.
+    property bool radial: false
     readonly property int count: marks.length
     readonly property int step: Math.max(0, face.now(param).step)
     function degOf(i) { return count < 2 ? 0 : -spread + 2 * spread * i / (count - 1) }
@@ -98,12 +100,14 @@ Item {
             required property int index
             required property var modelData
             readonly property real rad: sel.degOf(index) * Math.PI / 180
-            readonly property real ring: sel.size * 0.5 + 13
+            readonly property real ring: sel.size * 0.5 + (sel.radial ? 18 : 13)
             x: sel.width / 2 + ring * Math.sin(rad)
             y: sel.height / 2 - ring * Math.cos(rad)
             Text {
                 id: markText
                 anchors.centerIn: parent
+                // Along the radius, turned so it is never upside down.
+                rotation: !sel.radial ? 0 : sel.degOf(mark.index) > 0 ? sel.degOf(mark.index) - 90 : sel.degOf(mark.index) + 90
                 text: mark.modelData
                 color: sel.ink
                 opacity: sel.step === mark.index ? 1 : 0.75
@@ -113,7 +117,7 @@ Item {
             MouseArea {
                 objectName: "faceSelectorMark_" + sel.param + "_" + mark.index
                 anchors.centerIn: parent
-                width: Math.max(16, markText.implicitWidth + 4); height: 16
+                width: sel.radial ? 12 : Math.max(16, markText.implicitWidth + 4); height: sel.radial ? 12 : 16
                 cursorShape: Qt.PointingHandCursor
                 onClicked: sel.face.pick(sel.param, mark.index)
             }

@@ -75,6 +75,7 @@
 #include "capture.h"
 #include "timeline_document.h"
 #include "about_model.h"
+#include "engine_link.h"
 #include "app_options.h"
 #include "demo_session.h"
 #include "update_host.h"
@@ -184,75 +185,17 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "sonora-ui: %s\n", keymap_dir_notice.c_str());
     }
 
-    // The real engine when one listens; the fake otherwise, said on screen,
-    // so nobody mistakes the fake's synthetic tones for their inputs. The
-    // kiosk never falls back: it waits for the real one (engine_wait.h).
-    const std::string endpoint = a.opt.engine_socket.isEmpty()
-                                     ? platform::default_control_endpoint()
-                                     : a.opt.engine_socket.toStdString();
-    std::unique_ptr<api::EngineControl> backend;
-    api::testing::FakeEngine* fake = nullptr;
-    client::SocketEngine* socket = nullptr;
-    std::string engine_notice;
-    const EngineChoice choice = choose_engine(
-        {a.opt.fake_engine, a.opt.demo, a.opt.kiosk, a.opt.demo_on_engine,
-         !endpoint.empty() && platform::endpoint_live(endpoint)});
-    if (choice == EngineChoice::WaitForSocket) {
-        std::unique_ptr<client::SocketEngine> s;
-        EngineWaiter waiter(QString::fromStdString(endpoint),
-                            [&endpoint]() { return platform::endpoint_live(endpoint); },
-                            socket_attacher(endpoint, 5000, s));
-        QQuickView wait_view;
-        const EngineWaiter::Step got = waiter.run(500, [&]() {
-            std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
-            register_types();   // the page's Theme
-            QString why;
-            if (!load_engine_wait_page(wait_view, waiter, why)) {
-                std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(why));
-            }
-            if (!a.opt.kiosk) wait_view.resize(1280, 720);
-            wait_view.show();
-        });
-        if (got == EngineWaiter::Step::Refused) {
-            std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(waiter.refusal()));
-            return show_refusal(app, a.opt, waiter.refusal());
-        }
-        socket = s.get();
-        backend = std::move(s);
-        std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());
-    } else if (choice == EngineChoice::Socket) {
-        client::SocketEngine::Options so;
-        so.endpoint = endpoint;
-        if (a.opt.kiosk) so.connect_timeout_ms = client::kKioskConnectTimeoutMs;
-        auto s = std::make_unique<client::SocketEngine>(so);
-        socket = s.get();
-        backend = std::move(s);
-        std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());
-    } else {
-        api::testing::FakeEngine::Config fake_config;
-        fake_config.tracks = static_cast<uint32_t>(a.opt.tracks);
-        // A loopback cable, out_2 into the last input, so the Latency window
-        // measures something here as on a patched interface.
-        fake_config.latency_cable = {2, fake_config.tracks, 287};
-        // Process Selection With (ADR-0087) on the demo; the fake reads insert=.
-        fake_config.capabilities.push_back(api::kCapabilityRenderInsert);
-        if (a.opt.scene != nullptr && a.opt.scene->cabinet) {
-            fake_config.plugins = api::testing::fake_catalog();
-            fake_config.plugins.push_back(demo_cabinet_info());
-        }
-        auto f = std::make_unique<api::testing::FakeEngine>(fake_config);
-        fake = f.get();
-        backend = std::move(f);
-        if (!a.opt.fake_engine) {
-            engine_notice = a.opt.demo ? "--demo runs on the built-in fake engine, never on the "
-                                         "engine at " + endpoint + "; synthetic inputs."
-                                       : "No engine is running" +
-                                             (endpoint.empty() ? std::string() : " at " + endpoint) +
-                                             ": this is the built-in fake engine, with synthetic "
-                                             "inputs.";
-            std::fprintf(stderr, "sonora-ui: %s\n", engine_notice.c_str());
-        }
+    // The real engine when one listens; the fake otherwise (engine_link.h).
+    EngineLink engine_link_;
+    if (const int status = open_engine_link(
+            a.opt, engine_link_, [&app, &a](const QString& reason) { return show_refusal(app, a.opt, reason); });
+        status >= 0) {
+        return status;
     }
+    const std::unique_ptr<api::EngineControl>& backend = engine_link_.backend;
+    api::testing::FakeEngine* const fake = engine_link_.fake;
+    client::SocketEngine* const socket = engine_link_.socket;
+    const std::string& engine_notice = engine_link_.notice;
     ControlAdapter engine(*backend);
     std::string error;
     if (!engine.connect(error)) {

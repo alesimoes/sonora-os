@@ -248,16 +248,33 @@ not carry is listed under the panel by the generic view.
 | Name | Processor | Takes after | Panel |
 |---|---|---|---|
 | SN-Vero | `compressor` | a console bus compressor | 2U charcoal, brushed, knurled knobs, meter |
-| SN-Quadra | `eq` | a console parametric equalizer | 3U blue-grey paint, a column per band: gain, frequency, IN |
+| SN-Quadra | `eq` | a console parametric equalizer | 4U blue-grey paint, a column per band (gain, frequency, Q, IN), a filter each side |
 | SN-Aula | `reverb` | a plate and chamber unit | 3U cream, matte grain, fluted knobs |
 | SN-Brasa | `saturator` | a valve line stage | 2U black hammer finish, cream pointers, two rotary switches |
 | SN-Teto | `limiter` | a mastering peak limiter | 2U brushed silver, meter |
-| SN-Eco | `delay` | a tape echo | 3U sage green, matte grain, pointer knobs |
+| SN-Eco | `delay` | a tape echo | 4U sage green, matte grain, pointer knobs, two note dials |
 | SN-Porta | `gate` | a console noise gate | 3U black paint, meter |
 | SN-Sibila | `deesser` | a broadcast de-esser | 2U blue-grey paint, meter |
 | SN-Chama | `amp` | an amplifier head's control strip | 2U brushed gold, pointer knobs |
 | SN-Caixa | `cab` | a cabinet's rear panel | 2U oxblood hammer finish |
 
-Not on any faceplate, and so listed under it: the EQ's filters and Q's, the
-delay's note values, a few side-chain details. The generic view
-("Controls") always has everything.
+SN-Quadra and SN-Eco are four units high, to carry everything: the
+equalizer's two filters with their slopes, a Q per band, output and mode;
+the delay's two note dials (eighteen values each, printed along the
+radius). Every rack carries every parameter of its processor
+(`ui_faceplates` reads each processor's parameter table and fails on one
+that is missing), except `bypass`, which is the panel's IN switch, and
+`quality`, which is the title strip's menu. The generic view ("Controls")
+always has everything too.
+
+SN-Chama has no bundle to appear on yet: `plugins/native/amp` builds a
+library and no LV2 or VST3 bundle, so no engine lists it.
+
+## Textures
+
+The pictures in this folder carry no bitmap texture of their own or under a
+licence: they are SVG drawn by the scripts in `tools/`, and their grain,
+brushing and hammer finish are SVG filters (`feTurbulence`), which Qt Quick
+does not render. So the application's finishes are procedural too
+(`FacePanel.finish`): brushed, hammer and grain, drawn once per panel on a
+canvas from a fixed seed. No texture file is shipped.

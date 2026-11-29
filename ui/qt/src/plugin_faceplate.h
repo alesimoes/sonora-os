@@ -20,13 +20,14 @@
 
 namespace sonora::ui {
 
-enum class FaceControlKind { BigKnob, SmallKnob, Toggle, Selector };
+// Dial: a rotary switch of many positions (a note value), printed along the radius.
+enum class FaceControlKind { BigKnob, SmallKnob, Toggle, Selector, Dial };
 
 struct FaceControl {
     const char* key;    // PluginParam::key
     const char* label;  // printed under it
     FaceControlKind kind;
-    int row;            // 0 the big knobs, 1 and 2 under them
+    int row;            // 0 the big knobs, 1 to 3 under them
     // A big knob: its printed scale, least first. A selector: its positions.
     std::vector<std::string> marks;
 };
@@ -39,7 +40,7 @@ struct FaceRack {
     const char* line;     // what it is, under the name
     std::uint32_t top, bottom, ink;  // panel paint, top and bottom, and lettering (ARGB)
     const char* finish;   // "paint", "brushed", "hammer" or "grain"
-    int units;            // 2 or 3 rack units high
+    int units;            // 2, 3 or 4 rack units high
     const char* look;     // its big knobs: "pointer", "knurled" or "fluted"
     bool meter;           // a gain-reduction meter, when the plug-in publishes one
     std::vector<FaceControl> controls;
@@ -63,7 +64,7 @@ const std::vector<Faceplate>& faceplates();
 // panel needs is not in the entry.
 const Faceplate* faceplate_for(const api::PluginInfo& p);
 
-// One letter per kind, as the panel's table carries it: K, k, T, S.
+// One letter per kind, as the panel's table carries it: K, k, T, S, D.
 const char* face_control_letter(FaceControlKind kind);
 
 }  // namespace sonora::ui

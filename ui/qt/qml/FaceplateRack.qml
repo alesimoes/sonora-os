@@ -3,15 +3,16 @@
 // A hardware-style faceplate laid out from a table (plugin_face_racks.cpp,
 // InsertModel.panelFaceSpec): a rack panel in the unit's colour and finish,
 // its name plate at the left with the IN switch and the pilot lamp, its
-// controls in up to three rows across the middle (big knobs with their
-// printed scales, small knobs, bat toggles, rotary selectors), and, for a
+// controls in up to four rows across the middle (big knobs with their
+// printed scales, small knobs, bat toggles, rotary selectors, a dial of many
+// positions printed along its radius), and, for a
 // dynamics unit that publishes its gain reduction, a meter at the right.
 // The parts are the designed faceplates' (FaceKnob, FaceToggle, FaceSelector,
 // FaceVu): one hand, one look, whichever unit is in the rack.
 //
 // spec: {product, line, top, bottom, ink, finish, units, look, meter,
 //        controls: [{key, label, kind ("K" big knob, "k" small knob, "T"
-//        toggle, "S" selector), row, marks}], covered}
+//        toggle, "S" selector, "D" dial), row, marks}], covered}
 import QtQuick
 import Sonora
 
@@ -38,7 +39,7 @@ FacePanel {
     }
     function rowY(row) {
         const n = rowsUsed.length, at = rowsUsed.indexOf(row)
-        const marks = [[0.5], [0.34, 0.77], [0.25, 0.57, 0.84]][Math.max(0, Math.min(2, n - 1))]
+        const marks = [[0.5], [0.34, 0.77], [0.25, 0.57, 0.84], [0.17, 0.43, 0.64, 0.86]][Math.max(0, Math.min(3, n - 1))]
         return height * marks[Math.max(0, Math.min(marks.length - 1, at))]
     }
     function inRow(row) { return controls.filter(c => c.row === row) }
@@ -46,11 +47,11 @@ FacePanel {
         const n = Math.max(1, inRow(row).length)
         return fieldLeft + (index + 0.5) * (fieldRight - fieldLeft) / n
     }
-    readonly property int bigSize: spec.units === 2 ? 42 : 48
+    readonly property int bigSize: spec.units === 2 ? 42 : spec.units === 4 ? 44 : 48
     readonly property int smallSize: spec.units === 2 ? 24 : 28
 
     objectName: "faceplate_rack"
-    height: spec.units === 2 ? 166 : 249
+    height: spec.units === 2 ? 166 : spec.units === 4 ? 332 : 249
     paintTop: spec.top
     paintBottom: spec.bottom
     ink: spec.ink
@@ -113,7 +114,8 @@ FacePanel {
             x: rack.slotX(modelData.row, place)
             y: rack.rowY(modelData.row)
             Loader {
-                sourceComponent: slot.modelData.kind === "T" ? toggle : slot.modelData.kind === "S" ? selector : knob
+                sourceComponent: slot.modelData.kind === "T" ? toggle : slot.modelData.kind === "S" ? selector
+                                 : slot.modelData.kind === "D" ? dial : knob
             }
             Component {
                 id: knob
@@ -145,6 +147,24 @@ FacePanel {
                     x: -width / 2; y: -height / 2
                     mini: true
                     downLabel: slot.modelData.label; ink: rack.ink; labelPx: 7
+                }
+            }
+            Component {
+                id: dial
+                Item {
+                    FaceSelector {
+                        face: rack.face; param: slot.modelData.key
+                        size: 40
+                        x: -size / 2; y: -size / 2
+                        marks: slot.modelData.marks; spread: 150; radial: true
+                        ink: rack.ink; markPx: 6
+                    }
+                    Text {
+                        x: -width / 2; y: 50
+                        text: slot.modelData.label
+                        color: rack.ink
+                        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.2; weight: Font.Bold }
+                    }
                 }
             }
             Component {

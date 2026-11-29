@@ -102,10 +102,40 @@ int racks() {
         cut.params.pop_back();
         CHECK(faceplate_for(cut) == nullptr);
         CHECK(products.insert(r.product).second);
-        CHECK(r.units == 2 || r.units == 3);
+        CHECK(r.units >= 2 && r.units <= 4);
         // A selector prints one position per step of its choice.
         for (const FaceControl& c : r.controls)
-            if (c.kind == FaceControlKind::Selector) CHECK(c.marks.size() >= 2);
+            if (c.kind == FaceControlKind::Selector || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 2);
+    }
+    // The equalizer, the delay and the units with a side-chain carry every
+    // parameter of their processor: nothing of theirs is left to the generic
+    // list alone (bypass is the panel's IN, quality the title strip's menu).
+    for (const char* whole : {"eq", "delay", "gate", "deesser", "compressor", "reverb", "limiter", "saturator", "cab"}) {
+        const std::string source = slurp_sources(whole);
+        const FaceRack* rack = nullptr;
+        for (const FaceRack& r : face_racks())
+            if (std::string(r.native) == whole) rack = &r;
+        CHECK(rack != nullptr);
+        std::set<std::string> carried = {"bypass", "quality"};
+        for (const FaceControl& c : rack->controls) carried.insert(c.key);
+        // Every parameter id the processor's kParams table names: {"id", "Name", Unit::... or helper("id", "Name"...
+        std::size_t at = source.find("kParams[");
+        CHECK(at != std::string::npos);
+        const std::size_t end = source.find("};", at);
+        const std::string table = source.substr(at, end - at);
+        std::size_t q = 0;
+        while ((q = table.find("\"", q)) != std::string::npos) {
+            const std::size_t close = table.find("\"", q + 1);
+            const std::string word = table.substr(q + 1, close - q - 1);
+            // An id is the first string of an entry: after "{" or "(" and before a comma and a display name.
+            const bool first = q > 0 && (table[q - 1] == '{' || table[q - 1] == '(');
+            if (first && !word.empty() && carried.count(word) == 0) {
+                std::fprintf(stderr, "FAIL %s (%s) does not carry the parameter \"%s\"\n", rack->product, whole,
+                             word.c_str());
+                return 1;
+            }
+            q = close + 1;
+        }
     }
     for (const Faceplate& f : faceplates()) {
         const std::string source = slurp_sources(f.native);
@@ -280,7 +310,8 @@ int panel() {
     CHECK(named(rack, k("faceVu"))->isVisible() == first.meter);
     for (const FaceControl& c : first.controls) {
         QQuickItem* control = named(rack, (c.kind == FaceControlKind::Toggle ? k("faceToggle_")
-                                           : c.kind == FaceControlKind::Selector ? k("faceSelector_") : k("face_")) +
+                                           : c.kind == FaceControlKind::Selector || c.kind == FaceControlKind::Dial
+                                                 ? k("faceSelector_") : k("face_")) +
                                               k(c.key));
         CHECK(control != nullptr && control->isVisible());
         // Every control is on the panel, none past its edge.

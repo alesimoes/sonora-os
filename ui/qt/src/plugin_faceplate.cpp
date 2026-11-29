@@ -62,6 +62,7 @@ const char* face_control_letter(FaceControlKind kind) {
         case FaceControlKind::SmallKnob: return "k";
         case FaceControlKind::Toggle: return "T";
         case FaceControlKind::Selector: return "S";
+        case FaceControlKind::Dial: return "D";
     }
     return "k";
 }
