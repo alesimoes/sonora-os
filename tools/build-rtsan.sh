@@ -77,18 +77,34 @@ native_build() {
   # tools/rtsan.supp is for audited exceptions and holds none: the one there
   # is, wake_all's futex wake (ADR-0012 A1/A3), is a scope in its source.
   # The symbolizer turns the report's addresses into our function names.
-  RTSAN_OPTIONS="halt_on_error=true:suppressions=$ROOT/tools/rtsan.supp" \
-  RTSAN_SYMBOLIZER_PATH="/usr/bin/llvm-symbolizer-$CLANG_VERSION" \
-  SONORA_DSP_QUICK=1 \
-    ctest --test-dir "$build" --output-on-failure -j"$(nproc)" --no-tests=ignore "$@"
+  local rtsan_env=(RTSAN_OPTIONS="halt_on_error=true:suppressions=$ROOT/tools/rtsan.supp"
+                   RTSAN_SYMBOLIZER_PATH="/usr/bin/llvm-symbolizer-$CLANG_VERSION" SONORA_DSP_QUICK=1)
+  if [[ -n "${SONORA_RTSAN_TESTS:-}" ]]; then
+    # The micro build's tests by name, in chunks (one -R of them all did not
+    # compile and ran nothing). Each ctest call replaces LastTest.log, so
+    # each chunk's is appended for the report scan below, then removed: a
+    # chunk that runs nothing must not re-read the previous one.
+    local last="$build/Testing/Temporary/LastTest.log" chunk_log
+    : >"$build/rtsan-ctest.log"
+    rm -f "$last"
+    chunk_log="$(mktemp)"
+    export CTEST_NAMES_AFTER_CHUNK="if [[ -f '$last' ]]; then cat '$last' >>'$build/rtsan-ctest.log'; rm -f '$last'; fi"
+    # shellcheck disable=SC2016  # expanded by the inner shell, from its arguments
+    env "${rtsan_env[@]}" bash -c '. "$1/tools/lib/ctest-names.sh"; shift; ctest_names "$@"' _ "$ROOT" \
+      "$build" "$ROOT/$SONORA_RTSAN_TESTS" "$chunk_log" --output-on-failure -j"$(nproc)" --no-tests=ignore "$@"
+    unset CTEST_NAMES_AFTER_CHUNK
+    rm -f "$chunk_log"
+  else
+    env "${rtsan_env[@]}" ctest --test-dir "$build" --output-on-failure -j"$(nproc)" --no-tests=ignore "$@"
+    cp "$build/Testing/Temporary/LastTest.log" "$build/rtsan-ctest.log"
+  fi
   # A test can pass with a report in its output: one whose child process
   # RTSan halts while the test expects that child to die (plugin_host_deadline
   # passed with sonora-plugin-host aborted on its plugin's nanosleep). So any
   # report in any test's output fails the run, except in the tests labelled
   # rtsan-report, whose pass condition is the report.
   # Every test's full output is in LastTest.log, which the next ctest call
-  # overwrites.
-  cp "$build/Testing/Temporary/LastTest.log" "$build/rtsan-ctest.log"
+  # overwrites: copied (or appended per chunk) above.
   local expected reported
   expected="$(ctest --test-dir "$build" -N -L rtsan-report | sed -n 's/^ *Test *#[0-9]*: //p')"
   reported="$(awk '/^[0-9]+\/[0-9]+ Testing: / { name = $3 }
@@ -163,5 +179,5 @@ if [[ "$(uname -s)" == Linux && "${SONORA_RTSAN_LIVE:-1}" == 0 ]]; then
 fi
 docker run --rm --ulimit memlock=-1:-1 --shm-size=512m "${as_caller[@]}" \
   --cap-add=SYS_NICE --ulimit rtprio=95:95 -e SONORA_RTSAN_CONTAINER=1 -e LANG=C.UTF-8 \
-  -e SONORA_RTSAN_LIVE -e SONORA_RTSAN_TARGETS -e SONORA_STOCK_OPTIONAL -v "$(host_path "$ROOT"):/src" -w /src "$IMAGE" \
+  -e SONORA_RTSAN_LIVE -e SONORA_RTSAN_TARGETS -e SONORA_RTSAN_TESTS -e SONORA_STOCK_OPTIONAL -v "$(host_path "$ROOT"):/src" -w /src "$IMAGE" \
   bash /src/tools/build-rtsan.sh --native "$@"

@@ -179,9 +179,15 @@ if [[ "$RTSAN" == 1 ]]; then
     echo "micro-build: rtsan skipped (nothing built)"
   else
     targets=$(plan_field "$OUT/plan.json" '" ".join(d["targets"])') || exit 1
-    regex=$(plan_field "$OUT/plan.json" 'd.get("ctest_regex") or ""') || exit 1
     args=()
-    [[ "$scope" == all ]] || { export SONORA_RTSAN_TARGETS="$targets"; args=(-R "${regex:-^$}"); }
+    if [[ "$scope" != all ]]; then
+      export SONORA_RTSAN_TARGETS="$targets"
+      # The plan's tests by name, run in chunks (tools/lib/ctest-names.sh):
+      # one -R of them all did not compile and RTSan ran nothing. The path
+      # is relative to the checkout, which the container mounts at /src.
+      plan_field "$OUT/plan.json" '"\n".join(d.get("tests") or [])' >"$OUT/rtsan-names.txt" || exit 1
+      export SONORA_RTSAN_TESTS=.micro-build/rtsan-names.txt
+    fi
     echo "micro-build: rtsan: building and running the tests of: $targets"
     start=$SECONDS
     # The RTSan image has no stock LV2 bundles; a root build file change runs every

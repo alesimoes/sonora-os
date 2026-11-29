@@ -36,6 +36,8 @@ if command -v mold >/dev/null; then
         -DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=mold)
 fi
 JUNIT="$(dirname "$PLAN")/ctest.xml"
+# shellcheck source=tools/lib/ctest-names.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/ctest-names.sh"
 
 # Each phase's wall time (tools/micro-build.sh prints the ones outside).
 phase_t=$SECONDS
@@ -110,10 +112,14 @@ case "$scope" in
       echo "micro-build: no library or test target to build"
     fi
     if ((${#tests[@]})); then
-      regex=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["ctest_regex"])' "$PLAN")
-      echo "micro-build: ctest -R '$regex'"
-      QT_QPA_PLATFORM=offscreen ctest --test-dir "$BUILD" --output-on-failure \
-        -j"$(nproc)" -LE slow -R "$regex"
+      # By name, in chunks: one -R of the whole plan does not compile and
+      # ran nothing (tools/lib/ctest-names.sh).
+      names="$(dirname "$PLAN")/ctest-names.txt"
+      printf '%s\n' "${tests[@]}" >"$names"
+      echo "micro-build: ctest, ${#tests[@]} test(s) by name"
+      : >"$BUILD/micro-ctest.log"
+      QT_QPA_PLATFORM=offscreen ctest_names "$BUILD" "$names" "$BUILD/micro-ctest.log" \
+        --output-on-failure -j"$(nproc)" -LE slow
       phase test
     else
       echo "micro-build: no test runs an affected target"
