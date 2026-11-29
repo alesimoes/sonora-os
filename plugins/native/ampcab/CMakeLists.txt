@@ -6,6 +6,9 @@
 add_library(sonora_native_ampcab_nam STATIC src/nam_file.cpp)
 target_include_directories(sonora_native_ampcab_nam PUBLIC include)
 target_link_libraries(sonora_native_ampcab_nam PUBLIC sonora_dsp PRIVATE sonora_json)
+# Linked into shared objects: the amp's bundles (plugins/native/amp, read
+# before this file, so it cannot set the property itself) and Tone Match's.
+set_property(TARGET sonora_native_ampcab_nam PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 add_executable(test_native_ampcab tests/test_nam.cpp)
 target_link_libraries(test_native_ampcab PRIVATE sonora_native_ampcab_nam)
