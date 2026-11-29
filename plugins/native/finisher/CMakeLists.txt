@@ -84,9 +84,10 @@ target_link_libraries(sonora_native_finisher_suite PUBLIC sonora_native_finisher
 
 sonora_native_quality_test(finisher)
 
-# EXPERIMENTAL (ADR-0011 3.5): built, tested and golden-checked, not
-# installed, until bench_native_finisher prints its class figures on an idle
-# machine (quality.json has the class and what was measured so far).
+# Installed (not EXPERIMENTAL): the harness's code-path CPU figure (ADR-0011
+# 3.5: per-block minimum of five renders, `sonora-dsp-measure --processor
+# finisher --cpu`) is inside class D in both qualities; quality.json's note
+# has the figures and the machine.
 sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "Sonora Finisher" UID SNfi MONO_UID SMfi
   LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering" FILES SLOT_ID target SLOT_KIND json
   # Amount 100 % and Target = File, so the driver's state scenario hears the
@@ -96,4 +97,4 @@ sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "Sonora Finisher" UI
   # (alphabetical) and LINK needs existing targets; its own
   # sonora_native_plugin() call makes them position-independent.
   LINK sonora_native_finisher_core sonora_native_finisher_data
-  EXPERIMENTAL TELEMETRY)
+  TELEMETRY)

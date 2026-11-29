@@ -16,12 +16,15 @@ corrected harder: it becomes a tip telling you what to fix in the mix.
 
 ## Status
 
-Both plug-ins are built and tested but marked EXPERIMENTAL: they are not
-installed in the image, and so not listed in the plug-in browser, until a
-measurement on an idle machine shows each inside its CPU class (ADR-0011
-section 3.5). They have no dedicated faceplate yet: the generic Insert panel
-and Tonal Trim's trim panel draw them. The tips engine is a library with
-tests; no screen shows the tips yet.
+Both plug-ins are built, tested and installed with the native suite; the
+browser lists Finisher under Dynamics and Finisher Track under EQ (from
+their LV2 class). Each measured inside its CPU class (ADR-0011 section 3.5:
+Finisher 71 us Live and 101 us High per 128-sample block against class D's
+400 us; Finisher Track 53 us against class C's 150 us; figures and machine
+in each `quality.json`). They have no dedicated faceplate yet: the generic
+Insert panel and Tonal Trim's trim panel draw them. The tips engine is a
+library with tests; no screen shows the tips yet. No stage has been judged
+by ear: what is stated here was measured on synthetic signals.
 
 ## What each stage does, and its ceiling
 

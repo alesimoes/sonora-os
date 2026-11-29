@@ -14,11 +14,11 @@ target_link_libraries(sonora_native_finisher_track_suite PUBLIC sonora_native_fi
 
 sonora_native_quality_test(finisher_track)
 
-# EXPERIMENTAL (ADR-0011 3.5): as the Finisher, until its class figure is
-# measured on an idle machine.
+# Installed (not EXPERIMENTAL): the harness's code-path CPU figure is inside
+# class C (quality.json's note has the figures and the machine).
 sonora_native_plugin(finisher_track FACTORY make_finisher_track DISPLAY "Sonora Finisher Track" UID SNfk MONO_UID SMfk
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
   STATE_PARAMS "1=100" "9=1"
   # Tonal Trim's libraries: see ../finisher/CMakeLists.txt.
   LINK sonora_native_finisher sonora_native_finisher_core sonora_native_finisher_data
-  EXPERIMENTAL TELEMETRY)
+  TELEMETRY)

@@ -58,6 +58,10 @@ int finisher(const measure::Args& args) {
     measure::check_zipper(s, golden);
     measure::check_golden(s, golden);
     measure::check_cpu(s, golden, "");
+    // High is the other selectable quality: it is held to the same class.
+    Config high = golden;
+    high.push_back({"quality", 1.0f});
+    measure::check_cpu(s, high, ", High");
     return s.finish();
 }
 

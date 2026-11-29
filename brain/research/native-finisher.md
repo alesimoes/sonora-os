@@ -68,8 +68,12 @@ propose settings; none runs in the audio loop.
   corpus of reference mixes, nor by listening.
 - No listening test of any stage. Everything asserted is a measurement on
   synthetic signals.
-- CPU class: only means measured, on a loaded machine (see the slice's
-  report). Both bundles are `EXPERIMENTAL` until an idle-machine run.
+- CPU class: measured with the harness (`--cpu`, 60 s, code-path figure) on
+  the reference laptop at load average 1.7-2.0: Finisher Live p99.9 71.3 /
+  max 72.7 us, High 101.4 / 103.2 us (class D: 400 / 800); Finisher Track
+  53.1 / 53.3 us (class C: 150 / 300). Not a bare-metal RT run (ADR-0011
+  Unverified 4 stays open for every processor), and native GCC, not the
+  container the CI uses.
 - The level match is mean power, not BS.1770 loudness (as Tonal Trim's).
 - The ceiling is sample peak; inter-sample overs up to the usual few tenths
   of a dB are possible after it.
@@ -85,4 +89,6 @@ propose settings; none runs in the audio loop.
 - Profile suggestion in an editor (`suggest_profile` exists and is tested).
 - Validate the profile curves against our own or licensed reference mixes
   (ADR-0011 4.6 provenance), then revisit the defaults.
-- Idle-machine CPU run, then drop `EXPERIMENTAL`.
+- The bundle driver, lv2lint and the VST3 validator on the four new
+  bundles (the driver does not configure in a plugins-only tree).
+- Number this note as an ADR.

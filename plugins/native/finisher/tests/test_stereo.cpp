@@ -65,9 +65,26 @@ int test_balance() {
     std::printf("leans right 2 dB: correction %.2f dB, output leans %.2f dB\n", c, lean);
     CHECK(std::fabs(c + 1.5) < 0.3);
 
+    // Centred, with an independent Side: the 3 s L/R ratio of such a mix
+    // wanders by a few tenths of a dB and may touch the 0.5 dB dead zone,
+    // so the correction is tiny, not identically zero.
     CHECK(balance_case(0.0, c, lean, spread) == 0);
-    std::printf("centred: correction %.3f dB\n", c);
-    CHECK(c == 0.0);
+    std::printf("centred, wide: correction %.4f dB\n", c);
+    CHECK_LE(std::fabs(c), 0.1, "centred mix: balance correction");
+
+    // L = R: nothing to measure, nothing applied, exactly.
+    fin::FinisherCore core;
+    CHECK(core.prepare(kFs, 2, fin::Quality::Live, fin::Variant::Master));
+    fin::Params p = quiet_params();
+    p.balance = 1.0;
+    core.set_params(p);
+    Stereo mono = pink_ms(4.0, -12.0);
+    mono.r = mono.l;
+    Stereo y;
+    run(core, mono, y);
+    CHECK(core.balance().correction_db() == 0.0 && core.balance().gain_l() == 1.0 && core.balance().gain_r() == 1.0);
+    const std::size_t lat = core.latency();
+    for (std::size_t i = lat; i < mono.l.size(); ++i) CHECK(y.l[i] == y.r[i]);
     return 0;
 }
 
