@@ -32,6 +32,12 @@ struct ChainBinding {
     uint32_t param_store = kNoParamStore;
     uint32_t node_state = kNoNodeState;
     uint32_t latency_frames = 0;
+    // The channel this binding replaces, while its host still lives
+    // (ADR-0012, amendment of 2026-11-29); kNoChannelSlot for none. With
+    // channel_slot kNoChannelSlot and a node_state it is a tail: the chain
+    // is gone and its host is played out into the dry signal.
+    uint32_t prev_channel_slot = kNoChannelSlot;
+    uint32_t prev_channel_generation = 0;
 };
 
 // The plan sizes for `tracks` tracks of which `chains` carry an active

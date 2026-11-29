@@ -6,6 +6,7 @@
 #pragma once
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -35,6 +36,14 @@ inline std::string source_path(int track) {
     return "Audio Files/mix_src_" + std::to_string(track + 1) + ".wav";
 }
 
+// A test that listens for clicks sets it before it makes its rig: the
+// sources are then a 220 Hz sine of 0.14, with no step of their own (the
+// default pattern jumps by most of its range every few samples).
+inline bool& smooth_source() {
+    static bool on = false;
+    return on;
+}
+
 inline bool write_source(const fs::path& dir, int regions, int track) {
     fs::create_directories(dir / "Audio Files");
     const fs::path p = dir / source_path(track);
@@ -44,7 +53,10 @@ inline bool write_source(const fs::path& dir, int regions, int track) {
     for (int r = 0; r < regions; ++r) {
         for (int64_t f = 0; f < kRegionFrames; ++f) {
             buf[static_cast<std::size_t>(f)] =
-                0.25f * static_cast<float>((f * 7 + r * 13 + track * 5) % 101) / 101.0f - 0.1f;
+                smooth_source()
+                    ? 0.14f * std::sin(6.2831853f * 220.0f *
+                                       static_cast<float>((r * kRegionFrames + f) % kRate) / kRate)
+                    : 0.25f * static_cast<float>((f * 7 + r * 13 + track * 5) % 101) / 101.0f - 0.1f;
         }
         if (!w.write(buf.data(), buf.size())) return false;
     }
@@ -109,9 +121,11 @@ struct Rig {
         return c;
     }
 
-    // `edit` turns the cut document into the one the server starts from.
+    // `edit` turns the cut document into the one the server starts from;
+    // `opts` is the server's own, the document apart (a plug-in host, say).
     template <typename Edit>
-    Rig(const fs::path& d, int tracks, int regions, Edit edit, uint32_t max_sources = 0)
+    Rig(const fs::path& d, int tracks, int regions, Edit edit, uint32_t max_sources = 0,
+        sonora::EngineControlServer::Options opts = {})
         : dir(d), session(config(d, tracks, max_sources)), audio(fake()) {
         std::string error;
         const auto fail = [&error](const char* what) {
@@ -142,7 +156,6 @@ struct Rig {
         }
         start = cut(doc.current(), regions);
         edit(start);
-        sonora::EngineControlServer::Options opts;
         opts.initial_document = std::make_shared<sonora::model::Snapshot>(start);
         engine = std::make_unique<sonora::InProcessEngine>(session, &audio, opts);
         ok = engine->connect(error);

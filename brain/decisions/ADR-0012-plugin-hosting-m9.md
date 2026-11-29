@@ -1730,3 +1730,100 @@ Each has the measurement that settles it and who takes it.
    Fail: an amendment makes §1.3 the decision.
 8. **Other bare-metal follow-up**: Unverified 3 and 4, then amendments for
    depth 0 and the chains-per-host question if the figures call for them.
+
+## Amendment 2026-11-29: a chain edit bridges from the old host to the new one
+
+**Why.** A chain rebuilt by an edit (insert added, moved, switched, removed
+with others left) gets a new host, slot, store and node. The plan that named
+the new slot cut the old chain's output at a block edge, played one block of
+silence (depth 1: the new channel has nothing to collect yet) and ramped the
+next one in. Measured with `measure_control_latency`: 1 to 2 blocks below
+level on every such edit.
+
+**The bridge.** The plan's InsertChain node carries, besides its binding, the
+binding it replaces: `prev_channel_slot` / `prev_channel_generation`
+(`ChainBinding`, `PlanNode`, `InsertChainRef::prev_slot` / `prev_generation`;
+none by default). A node that meets a new channel with a previous one named:
+
+1. callback K (first of the new plan): collects the old channel's block K-1
+   and plays it, and submits block K to both channels;
+2. callback K+1: collects block K from both and plays a linear crossfade,
+   old to new, across the block; the old channel is not touched again.
+
+If the new host has no block yet the old one is played and submitted again,
+for at most `kBridgeBlocks` (8) callbacks; if the old one has none the node
+falls back to today's fade-out and ramp-in. The old channel is sent no
+parameter changes. No miss is counted against either host for a bridged
+block.
+
+**Life of the old host.** One rule, the existing one, widened: *a slot is
+retired (new generation, host stopped, region released) only after every
+plan that names it, as its binding or as its previous binding, has been
+retired.* PluginHosting names the retiring chain as `prev` in the plans it
+builds after the swap, does not count such a plan as "built without it", and
+once the swap plan has played three blocks (or 250 ms with no block, an
+engine whose backend is stopped) drops the name and asks for one more plan.
+That plan is the first without the old chain; the old one leaves by epoch
+exactly as before. Cost: one more plan build per chain edit, and the old
+host lives a few blocks longer.
+
+**Why this is safe.** The audio thread reaches a slot only through the node
+of the plan it acquired for the block. `PlanExchange::reclaim_where` frees a
+retired plan only when no hold is taken and a block has begun since it was
+retired (`blocks_ != blocks_at_retire`), i.e. when no callback can still be
+running it; `PlaybackController::oldest_live_epoch()` covers the playing,
+the pending and every retired plan not yet freed; PluginHosting retires a
+chain only when that epoch has passed the first plan without it. So while
+any callback can read a node naming the old slot, the slot's generation and
+region stand. No new lifetime mechanism, no handshake, nothing the audio
+thread waits for. `slot_current()` is still checked before the previous slot
+is read, as for the binding (H1).
+
+**Why the audio thread allocates nothing.** The crossfade needs the old
+block beside the new one: one scratch area of `max_chain_channels x
+block_frames` floats per PluginClient, sized in its constructor like
+`alias_scratch_`, used by one node at a time (nodes run in sequence within a
+callback). The second submit is the existing copy into a mapped region. No
+lock, no log, no wait.
+
+**The last insert (the tail).** A chain whose last insert is removed, or
+switched off, has no new host to bridge to: the plan dropped the node and
+the dry path took over at a block edge, a step of the order of the level
+(the chain is a block late, the dry path is not). Now the strip keeps an
+InsertChain node for a few blocks more, bound to no channel
+(`channel_slot` none, latency 0, so it is laid out and compensated as the
+dry path it becomes) and naming the channel the chain had as
+`prev_channel_slot`, with that chain's own `node_state`. The session hands
+such a node to `ChainRunner::tail()`, `PluginClient::process_tail()`:
+
+1. callback K: collects the old channel's block K-1 and plays it, and
+   submits block K to it;
+2. callback K+1: collects block K and plays a linear crossfade from it to
+   the node's input, the dry signal, across the block;
+3. from K+2 the node's output is its input.
+
+If the old channel has no block (late, crashed, removed) the crossfade is
+from the last sample heard instead, in that same callback: never silence,
+never a wait, no miss charged. The builder learns of a tail through a
+resolver of its own, `TailResolver` (`PluginHosting::resolve_tail`), asked
+for every strip the ChainResolver bound to no channel or was not asked
+about; the ChainResolver's protocol is unchanged.
+
+Its life is the rule above, unchanged: the tail's host is a retiring chain
+that a plan still names, here as a previous binding with no binding beside
+it. PluginHosting keeps the tail (`tails_`, by strip) from `show()` until
+the first plan naming it has played three blocks (or 250 ms with no block),
+then drops it and asks for one more plan, the first without the host. A
+tail no build names (the strip is gone from the document, or bound again)
+is dropped at that build. Tails are emptied when a session opens. Cost:
+one more plan build per removal, and the host lives a few blocks longer.
+
+**Not covered.** A strip's first insert: its node ramps in on the new
+host's first block, as before. A restart after a crash keeps its node and
+its fade. Latencies may differ across a bridge or a tail: for the one
+crossfaded block the old output is late by the difference, and where other
+chains have latency the strip's edge into the bus changes its delay line
+with the plan, as at any change of the compensation. A callback the runner
+does not take (another size than the hosts') plays a tail as the dry signal.
+A host killed inside a bridge: `chain_edit_crash` (the replaced one, the
+one played out, the new one).

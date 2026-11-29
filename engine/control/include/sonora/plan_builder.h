@@ -58,6 +58,14 @@ struct BuildLimits {
 using ChainResolver = std::function<void(const model::TrackEdit& track, uint32_t engine_track,
                                          ChainBinding& binding)>;
 
+// The host a strip with no chain bound is to play out into its dry signal
+// (ADR-0012, amendment of 2026-11-29, "the last insert"): asked for every
+// track, return and the Master (model::kMasterChain) the ChainResolver
+// bound to no channel or was not asked about. True with the binding's
+// prev_channel_slot, prev_channel_generation and node_state set: the strip
+// then gets an InsertChain node with no channel and latency 0, its tail.
+using TailResolver = std::function<bool(model::Id strip, ChainBinding& binding)>;
+
 // Where a plugin lane lands in the chain the resolver bound (ADR-0027 §5):
 // the instance's position in that chain and the dense index its host's scan
 // gave the key, with the parameter's range, to which the builder clamps the
@@ -177,6 +185,11 @@ struct PlanReport {
 // store, and only when `lanes` resolves its key; more than
 // limits.max_plugin_lanes carried is refused. Without `lanes` no plugin lane
 // is played.
+bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
+                const SourceSlot& source_slot, const ChainResolver& chains,
+                const LaneResolver& lanes, const TailResolver& tails, PlanContinuity& continuity,
+                uint64_t epoch, PlaybackPlan*& out, PlanReport& report, std::string& error);
+// No strip has a tail.
 bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
                 const SourceSlot& source_slot, const ChainResolver& chains,
                 const LaneResolver& lanes, PlanContinuity& continuity, uint64_t epoch,

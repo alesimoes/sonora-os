@@ -146,7 +146,7 @@ bool PlaybackController::show(const model::Snapshot& snapshot, std::string& erro
         return registered(s, out, e);
     };
     PlanContinuity continuity = playing_continuity_;
-    if (!build_plan(snapshot, limits_, slot, resolver_, lane_resolver_, continuity,
+    if (!build_plan(snapshot, limits_, slot, resolver_, lane_resolver_, tail_resolver_, continuity,
                     session_.plans().next_epoch(), plan, report, error)) {
         return false;
     }

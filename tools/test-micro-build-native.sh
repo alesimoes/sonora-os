@@ -88,5 +88,23 @@ SONORA_BUILD_MODE=docker SONORA_HEAVY_DIR="$tmp/lock" SONORA_CCACHE_DIR="$tmp/cc
 r=0; { ((rc == 0)); } || r=1; check $r "docker mode passes against a fake docker"
 r=0; { grep -q "^run .*sonora-build:trixie tools/micro-build-entrypoint.sh$" "$tmp/docker.log"; } || r=1
 check $r "docker mode runs the entrypoint in the image"
+
+# --- the RTSan stage follows the mode, not what the host happens to have ---------------
+# A host with clang-22 used to run the stage natively in docker mode, without
+# the image's third-party plugins. Fake toolchain: a native run would call cmake.
+for t in clang++-22 pkg-config; do printf '#!/bin/sh\nexit 0\n' >"$tmp/fakedocker/$t"; chmod +x "$tmp/fakedocker/$t"; done
+printf '#!/bin/sh\necho "cmake $*" >>"%s"\nexit 1\n' "$tmp/cmake.log" >"$tmp/fakedocker/cmake"; chmod +x "$tmp/fakedocker/cmake"
+: >"$tmp/docker.log"
+SONORA_BUILD_MODE=docker SONORA_HEAVY_DIR="$tmp/lock" SONORA_RTSAN_IMAGE_BUILT=1 SONORA_RTSAN_LIVE=0 \
+  SONORA_RTSAN_TARGETS="t_a t_b" PATH="$tmp/fakedocker:$PATH" \
+  "$ROOT/tools/build-rtsan.sh" -R '^x$' >"$tmp/log" 2>&1; rc=$?
+r=0; { ((rc == 0)) && [[ ! -e "$tmp/cmake.log" ]]; } || r=1; check $r "rtsan in docker mode does not build on the host"
+r=0; { grep -q "^run .*-e SONORA_RTSAN_TARGETS .*sonora-rtsan:trixie bash /src/tools/build-rtsan.sh --native -R \^x\$\$" "$tmp/docker.log"; } || r=1
+check $r "rtsan in docker mode runs in the sonora-rtsan image, same tests"
+r=0; { grep -q "^run .*-e LANG=C.UTF-8 .*sonora-rtsan:trixie" "$tmp/docker.log"; } || r=1
+check $r "the rtsan container has a UTF-8 locale"
+# The script's own text: the stage is handed the mode, not left to look at the host.
+r=0; { grep -q "SONORA_BUILD_MODE=\"\\\$MODE\" .*build-rtsan.sh" "$ROOT/tools/micro-build.sh"; } || r=1
+check $r "the micro build hands its mode to the rtsan stage"
 ((fail)) && { cat "$tmp/log" >&2; exit 1; }
 echo "test-micro-build-native: all passed"

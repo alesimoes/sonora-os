@@ -88,3 +88,33 @@ posted the notice again: 250 notices for 250 moves.
   the fast path; until then it costs a rebuild, as today.
 - `engine_control_server.cpp` (over 3 700 lines) grows by a few lines at
   the call site; splitting it is a refactor of its own, not this change.
+
+## Update 2026-11-29: an insert's values keep the plan too
+`keeps_plan(op)` (same header) is `mix_only(op)` plus `SetInsertBypass`,
+`SetInsertParams` and `SetInsertState`, with the same rule for a compound.
+The Apply path skips `show_document()` on `keeps_plan`, and so do the
+operations `PluginHosting::poll()` returns for a value moved in a plug-in's
+own window; `apply_mix()` still runs when the mix changed.
+
+Why these three are safe: `build_plan()` reads an insert for `active` alone
+and never reads `MixState::inserts`; a chain's identity
+(`PluginHosting::document_members()`) is its inserts and their plug-ins, so
+none of the three starts or stops a host; the bypass and the values reach the
+running chain through `PluginHosting::show()` -> `post_values()` and the
+parameter ring, which needs no new plan (a chain not yet in a plan posts once
+`built()` names it, as before). `SetInsertActive`, `AddInsert`,
+`RemoveInsert`, `MoveInsert`, `ReplaceInsert` and `SetInsertKey` change the
+chain node or its binding and stay off the list.
+
+Measured (`measure_control_latency`, Release, drivers/fake, Rolling): ten
+bypasses on 100 x 200 took the control thread 4.2 to 4.4 s and built ten
+plans; now 0.7 ms and none. Tests: `insert_value_revision` (plan counts),
+`insert_value_revision_hosted` (the bypass and the value are heard through
+the chain that was running, no plan built), and the allow-list table in
+`mix_only_revision`, which carries a `keeps_plan` column.
+
+In the same change `build_plan()` takes its peak chunk demand from
+`peak_chunk_demand()` (`plan_demand.h`): one ordered sweep with per-track
+cursors instead of a search per window position and track, the same value
+(`plan_demand` test against the old definition). A structural edit on
+100 x 200 went from 439-442 ms to 12-19 ms from request to its plan playing.

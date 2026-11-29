@@ -33,6 +33,7 @@ PluginClient::PluginClient(const ClientConfig& config)
       store_values_(std::size_t(config_.max_stores) * config_.store_slots, 0.f),
       node_samples_(std::size_t(config_.max_nodes) * config_.max_chain_channels * 2, 0.f),
       alias_scratch_(std::size_t(config_.max_chain_channels) * config_.block_frames, 0.f),
+      bridge_scratch_(std::size_t(config_.max_chain_channels) * config_.block_frames, 0.f),
       alias_in_(config_.max_chain_channels, nullptr) {
     for (uint32_t i = 0; i < config_.max_stores; ++i)
         stores_[i].values = store_values_.data() + std::size_t(i) * config_.store_slots;
@@ -130,6 +131,7 @@ void PluginClient::reset_node(uint32_t node) {
     n.bound_slot = kNoSlot;
     n.bound_generation = 0;
     n.processed_callback = 0;
+    n.bridge_left = 0;
     n.silent_blocks.reset();
     n.generation_faults.reset();
     n.shape_faults.reset();

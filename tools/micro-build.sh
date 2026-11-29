@@ -186,7 +186,8 @@ if [[ "$RTSAN" == 1 ]]; then
     start=$SECONDS
     # The RTSan image has no stock LV2 bundles; a root build file change runs every
     # test there (plugins/host/CMakeLists.txt: optional in the PR micro build only).
-    if ! SONORA_STOCK_OPTIONAL=1 SONORA_RTSAN_LIVE=0 "$ROOT/tools/build-rtsan.sh" "${args[@]}"; then
+    # In this run's mode: a host that has clang-22 does not have the image's plugins.
+    if ! SONORA_BUILD_MODE="$MODE" SONORA_STOCK_OPTIONAL=1 SONORA_RTSAN_LIVE=0 "$ROOT/tools/build-rtsan.sh" "${args[@]}"; then
       echo "micro-build: FAIL rtsan ($((SECONDS - start)) s)"
       exit 1
     fi

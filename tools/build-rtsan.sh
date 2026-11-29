@@ -4,7 +4,10 @@
 # SONORA_RT function is [[clang::nonblocking]] in this build, so a test that
 # drives one into malloc, a mutex or a blocking call fails with RTSan's
 # report. Runs natively where clang-22 is installed, in a container
-# (tools/Dockerfile.rtsan) elsewhere. CI's rtsan job runs it. In the
+# (tools/Dockerfile.rtsan) elsewhere; SONORA_BUILD_MODE=docker|native says
+# which, whatever the host has (tools/micro-build.sh passes its own mode: the
+# third-party plugins its tests load are in the image, not on a host that
+# merely has the compiler). CI's rtsan job runs it. In the
 # container, tools/rtsan-jack.sh then runs the JACK backend against live
 # servers; SONORA_RTSAN_LIVE=0 skips that, =1 asks for it natively.
 #
@@ -47,6 +50,14 @@ filter_existing_targets() {
 native_build() {
   local build="$1"
   shift
+  # One directory serves the host and the container, whose source paths
+  # differ (/src); cmake refuses a tree configured for the other one.
+  local home
+  home="$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$build/CMakeCache.txt" 2>/dev/null || true)"
+  if [[ -n "$home" && "$home" != "$ROOT" ]]; then
+    echo "build-rtsan: $build was configured for $home, not $ROOT; starting it again"
+    rm -rf "$build"
+  fi
   cmake -S "$ROOT" -B "$build" -DCMAKE_BUILD_TYPE=RelWithDebInfo \
     -DCMAKE_CXX_COMPILER="clang++-$CLANG_VERSION" \
     -DSONORA_RTSAN=ON
@@ -108,13 +119,21 @@ if [[ "${1:-}" == "--native" ]]; then
   exit 0
 fi
 
-if [[ "$(uname -s)" == "Linux" ]] && command -v "clang++-$CLANG_VERSION" >/dev/null && \
-   command -v cmake >/dev/null && pkg-config --exists jack 2>/dev/null; then
-  native_build "$ROOT/build-rtsan" "$@"
-  exit 0
-fi
-
-echo "Building in a container (no clang++-$CLANG_VERSION with JACK headers found)."
+host_can_build() {
+  [[ "$(uname -s)" == "Linux" ]] && command -v "clang++-$CLANG_VERSION" >/dev/null && \
+    command -v cmake >/dev/null && pkg-config --exists jack 2>/dev/null
+}
+case "${SONORA_BUILD_MODE:-auto}" in
+  native) native_build "$ROOT/build-rtsan" "$@"; exit 0 ;;
+  docker) echo "Building in a container (SONORA_BUILD_MODE=docker)." ;;
+  *)
+    if host_can_build; then
+      native_build "$ROOT/build-rtsan" "$@"
+      exit 0
+    fi
+    echo "Building in a container (no clang++-$CLANG_VERSION with JACK headers found)."
+    ;;
+esac
 command -v docker >/dev/null || {
   echo "error: docker is not installed, and this host cannot build natively." >&2
   exit 1
@@ -129,11 +148,20 @@ if [[ "${SONORA_RTSAN_IMAGE_BUILT:-}" != "1" ]]; then
     "$(host_path "$ROOT/tools")"
 fi
 # The build directory is container-specific; keep it apart from build-container.
+# LANG as the micro build's container has it: under the image's "C" locale Qt
+# warns that it is not UTF-8, which a test of a silent start takes for a fault.
 # Unlimited memlock, as tools/build-engine.sh gives the same tests. jackd2
 # keeps its shared memory in /dev/shm, more than Docker's 64 MB default.
 # SYS_NICE and an rtprio limit: tools/rtsan-jack.sh runs jackd2 at
 # SCHED_FIFO, as the appliance runs its server (PR #77 RT audit B1).
-docker run --rm --ulimit memlock=-1:-1 --shm-size=512m \
-  --cap-add=SYS_NICE --ulimit rtprio=95:95 -e SONORA_RTSAN_CONTAINER=1 \
+# On Linux the tree is a bind mount: root's files in it cannot be removed by
+# the caller afterwards, so the container runs as the caller. Not when
+# tools/rtsan-jack.sh is to run: it writes to /etc and starts servers.
+as_caller=()
+if [[ "$(uname -s)" == Linux && "${SONORA_RTSAN_LIVE:-1}" == 0 ]]; then
+  as_caller=(--user "$(id -u):$(id -g)" -e HOME=/tmp)
+fi
+docker run --rm --ulimit memlock=-1:-1 --shm-size=512m "${as_caller[@]}" \
+  --cap-add=SYS_NICE --ulimit rtprio=95:95 -e SONORA_RTSAN_CONTAINER=1 -e LANG=C.UTF-8 \
   -e SONORA_RTSAN_LIVE -e SONORA_RTSAN_TARGETS -e SONORA_STOCK_OPTIONAL -v "$(host_path "$ROOT"):/src" -w /src "$IMAGE" \
   bash /src/tools/build-rtsan.sh --native "$@"

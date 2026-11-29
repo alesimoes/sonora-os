@@ -12,13 +12,14 @@
 #include "sonora/key_edges.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/musical_map.h"
+#include "sonora/plan_demand.h"
 #include "plan_builder_regions.h"
 
 namespace sonora {
+
 namespace {
 
 std::string str(uint64_t v) { return std::to_string(v); }
-
 
 static_assert(static_cast<uint8_t>(model::FadeShape::Linear) ==
                   static_cast<uint8_t>(FadeCurve::Linear) &&
@@ -27,25 +28,6 @@ static_assert(static_cast<uint8_t>(model::FadeShape::Linear) ==
               static_cast<uint8_t>(model::FadeShape::SCurve) ==
                   static_cast<uint8_t>(FadeCurve::SCurve),
               "the builder casts one to the other");
-
-// Chunks a window starting at `p` needs, summed over every track: per
-// segment overlapping it, channels x (ceil(overlap / C) + 1).
-uint64_t demand_at(const std::vector<std::vector<PlanSegment>>& tracks, int64_t p, int64_t w,
-                   uint32_t chunk) {
-    uint64_t total = 0;
-    for (const auto& segs : tracks) {
-        // Ends never decrease along a track: the first that ends after p.
-        auto it = std::partition_point(segs.begin(), segs.end(),
-                                       [p](const PlanSegment& s) { return s.end <= p; });
-        for (; it != segs.end() && it->start < p + w; ++it) {
-            const int64_t overlap = std::min(p + w, it->end) - std::max(p, it->start);
-            if (overlap <= 0) continue;
-            total += static_cast<uint64_t>(it->channels) *
-                     (static_cast<uint64_t>((overlap + chunk - 1) / chunk) + 1);
-        }
-    }
-    return total;
-}
 
 float lane_value(float v, const LaneTarget& t) { return std::min(std::max(v, t.min), t.max); }
 
@@ -65,66 +47,21 @@ std::size_t plan_points(const model::AutomationLane& l, const LaneTarget& t) {
     return n;
 }
 
+// An unbound strip whose last chain's host still plays (TailResolver) gets a
+// chain node all the same, with no channel: the tail.
+void bind_tail(const TailResolver& tails, model::Id strip, ChainBinding& b) {
+    if (!tails || b.channel_slot != kNoChannelSlot) return;
+    ChainBinding asked;
+    if (!tails(strip, asked)) return;
+    if (asked.prev_channel_slot == kNoChannelSlot || asked.node_state == kNoNodeState) return;
+    b.active = true;
+    b.chain_id = strip;
+    b.node_state = asked.node_state;
+    b.prev_channel_slot = asked.prev_channel_slot;
+    b.prev_channel_generation = asked.prev_channel_generation;
+}
+
 }  // namespace
-
-std::vector<ClickSegment> click_segments(const model::SessionSettings& settings) {
-    std::vector<ClickSegment> out;
-    model::MusicalMap map;
-    std::string why;
-    if (!map.build(settings, why)) return out;
-    const auto& entries = map.entries();
-    const std::size_t reachable = map.reachable();
-    out.reserve(reachable);
-    for (std::size_t k = 0; k < reachable; ++k) {
-        const model::MusicalMap::Entry& e = entries[k];
-        const model::Ticks bt = e.beat_ticks;
-        if (bt <= 0 || e.beats == 0) continue;
-        // A tempo change alone carries the bar in progress on (session-
-        // format.md, "How the map is counted"), so its first beat is the
-        // next on that bar's grid; a meter change starts a bar at its tick.
-        const model::Ticks into = e.tick - e.bar_tick;
-        const model::Ticks first = e.bar_tick + (into + bt - 1) / bt * bt;
-        ClickSegment c;
-        c.at = e.at;
-        c.first_tick = static_cast<uint64_t>(first - e.tick);
-        c.beat_ticks = static_cast<uint64_t>(bt);
-        c.num = e.num;
-        c.den = e.den;
-        c.beats_per_bar = e.beats;
-        c.first_beat = static_cast<uint32_t>(((first - e.bar_tick) / bt) % e.beats);
-        if (k + 1 < reachable) {
-            const model::Ticks end = entries[k + 1].tick;
-            c.beats = first < end ? static_cast<uint64_t>((end - first + bt - 1) / bt) : 0;
-        } else {
-            c.beats = first <= model::kMaxMusical
-                          ? static_cast<uint64_t>((model::kMaxMusical - first) / bt + 1)
-                          : 0;
-        }
-        c.first_frame = c.beats != 0 ? click_beat_frame(c, 0) : e.at;
-        out.push_back(c);
-    }
-    return out;
-}
-
-float pan_exponent_for(float pan_law_db) {
-    if (!(pan_law_db >= model::kMinPanLawDb)) pan_law_db = model::kMinPanLawDb;
-    if (pan_law_db > 0.0f) pan_law_db = 0.0f;
-    // 0.5 ^ e = 10 ^ (law / 20)
-    return static_cast<float>(pan_law_db / (20.0 * std::log10(0.5)));
-}
-
-static_assert(kAutoMinGainDb == model::kMinGainDb && kAutoMaxGainDb == model::kMaxGainDb,
-              "a lane and a fader clamp to the same range");
-static_assert(kAutoMinTrimDb == model::kMinTrimDb && kAutoMaxTrimDb == model::kMaxTrimDb,
-              "the engine clamps a live trim to the range a trim lane holds");
-
-float gain_of_db(float db) { return auto_gain_of_db(db); }
-
-void plan_gain_line(const model::Region& r, std::vector<PlanAutoPoint>& out) {
-    for (const model::GainPoint& p : r.gain_line) {
-        out.push_back(PlanAutoPoint{p.at, gain_of_db(p.db)});
-    }
-}
 
 bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
                 const SourceSlot& source_slot, uint64_t epoch, PlaybackPlan*& out,
@@ -146,6 +83,14 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
                 const SourceSlot& source_slot, const ChainResolver& chains,
                 const LaneResolver& lanes, PlanContinuity& continuity, uint64_t epoch,
                 PlaybackPlan*& out, PlanReport& report, std::string& error) {
+    return build_plan(snapshot, limits, source_slot, chains, lanes, TailResolver(), continuity,
+                      epoch, out, report, error);
+}
+
+bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
+                const SourceSlot& source_slot, const ChainResolver& chains,
+                const LaneResolver& lanes, const TailResolver& tails, PlanContinuity& continuity,
+                uint64_t epoch, PlaybackPlan*& out, PlanReport& report, std::string& error) {
     out = nullptr;
     report = PlanReport{};
     const auto& tracks = snapshot.edit->tracks;
@@ -247,13 +192,17 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         b.stable_key = key->second;
         b.active = std::any_of(t.inserts.begin(), t.inserts.end(),
                                [](const model::Insert& in) { return in.active; });
-        if (!b.active) continue;
+        if (!b.active) {
+            bind_tail(tails, t.id, b);
+            continue;
+        }
         b.chain_id = t.id;
         if (chains) chains(t, static_cast<uint32_t>(ti), b);
         // The resolver binds a chain; it decides neither whether there is
         // one nor the track's key.
         b.active = true;
         b.stable_key = key->second;
+        bind_tail(tails, t.id, b);
     }
 
     // Sends and aux buses (ADR-0022 §5). Engine bus b is the document's bus
@@ -337,12 +286,16 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     for (uint32_t b = 0; b < bus_count; ++b) {
         ChainBinding& c = bus_chains[b];
         c.stable_key = bus_keys[b];
-        if (!has_active(buses[b].inserts)) continue;
+        if (!has_active(buses[b].inserts)) {
+            bind_tail(tails, buses[b].id, c);
+            continue;
+        }
         c.active = true;
         c.chain_id = buses[b].id;
         if (chains) chains(*model::bus_chain_track(buses[b]), limits.engine_tracks + b, c);
         c.active = true;
         c.stable_key = bus_keys[b];
+        bind_tail(tails, buses[b].id, c);
     }
     ChainBinding master_chain;
     if (has_active(snapshot.edit->master_inserts)) {
@@ -354,6 +307,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         }
         master_chain.active = true;
     }
+    bind_tail(tails, model::kMasterChain, master_chain);
     mix.bus_chains = bus_chains.data();
     mix.master_chain = &master_chain;
     const GraphSize graph = mix_graph_size(limits.engine_tracks, bindings.data(), mix);
@@ -540,17 +494,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         if (t < limits.engine_tracks) report.track_latency[t] = n.latency_frames;
     }
 
-    // Peak demand: the sum changes only where a window edge crosses a
-    // segment edge, so those positions are the candidates.
-    const int64_t w = limits.window_frames;
-    uint64_t peak = demand_at(per_track, 0, w, chunk);
-    for (const auto& segs : per_track) {
-        for (const PlanSegment& s : segs) {
-            for (int64_t p : {s.start, s.start - w + 1, s.end - w, s.end - 1}) {
-                if (p >= 0) peak = std::max(peak, demand_at(per_track, p, w, chunk));
-            }
-        }
-    }
+    const uint64_t peak = peak_chunk_demand(per_track, limits.window_frames, chunk);
     plan->peak_chunk_demand = peak;
     report.peak_chunk_demand = peak;
     report.over_half_pool = peak * 2 > limits.pool_chunks;

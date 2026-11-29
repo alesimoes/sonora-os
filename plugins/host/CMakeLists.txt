@@ -74,7 +74,7 @@ endif()
 target_include_directories(sonora_plugin_sandbox PUBLIC src)
 
 add_executable(sonora-plugin-host src/main.cpp src/processor.h src/chain.cpp src/chain.h
-               src/lv2_host.cpp src/lv2_host.h src/lv2_worker.cpp src/lv2_worker.h
+               src/lv2_host.cpp src/lv2_host.h src/lv2_world.cpp src/lv2_worker.cpp src/lv2_worker.h
                src/state_paths.cpp src/state_paths.h src/control.cpp src/control.h
                src/lv2_presets.cpp src/lv2_presets.h src/render_setup.cpp src/render_setup.h)
 target_link_libraries(sonora-plugin-host PRIVATE sonora_plugin_sandbox sonora_vstpreset sonora_plugin_ipc sonora_plugin_loader

@@ -154,6 +154,53 @@ int test_bus_and_master_chains_are_bound() {
     return 0;
 }
 
+// ADR-0012, amendment of 2026-11-29: a strip with no active insert whose
+// last chain's host still plays gets a chain node with no channel, latency
+// 0, naming that host's channel and node, so the audio thread plays it out
+// into the dry signal. The chain resolver is not asked about such a strip.
+int test_a_strip_with_no_chain_names_its_tail() {
+    History h(new_session(SessionSettings{}));
+    std::string error;
+    CHECK(session(h, error));
+    CHECK(h.apply(SetInsertActive{kVoxInsert, false}, error));
+    CHECK(h.apply(SetInsertActive{kBusInsert, false}, error));
+    CHECK(h.apply(SetInsertActive{kMasterInsert, false}, error));
+    int asked = 0;
+    const sonora::ChainResolver bind = [&](const TrackEdit&, uint32_t, sonora::ChainBinding&) { ++asked; };
+    bool with_node = true;
+    const sonora::TailResolver tails = [&](Id strip, sonora::ChainBinding& b) {
+        if (strip != kVox && strip != kBus) return false;
+        b.prev_channel_slot = strip == kVox ? 5 : 6;
+        b.prev_channel_generation = 7;
+        if (with_node) b.node_state = strip == kVox ? 3 : 4;
+        return true;
+    };
+    sonora::PlanContinuity continuity(8);
+    PlaybackPlan* plan = nullptr;
+    sonora::PlanReport report;
+    CHECK(sonora::build_plan(h.current(), limits(), kNoSources, bind, sonora::LaneResolver(), tails,
+                             continuity, 1, plan, report, error));
+    CHECK(asked == 0);
+    const PlanNode* vox = chain_of(*plan, ChainStrip::Track);
+    const PlanNode* bus = chain_of(*plan, ChainStrip::Bus);
+    CHECK(vox != nullptr && vox->chain_id == kVox && vox->channel_slot == sonora::kNoChannelSlot);
+    CHECK(vox->prev_channel_slot == 5 && vox->prev_channel_generation == 7 && vox->node_state == 3);
+    CHECK(vox->latency_frames == 0 && vox->param_store == sonora::kNoParamStore);
+    CHECK(bus != nullptr && bus->chain_id == kBus && bus->channel_slot == sonora::kNoChannelSlot);
+    CHECK(bus->prev_channel_slot == 6 && bus->node_state == 4 && bus->latency_frames == 0);
+    CHECK(chain_of(*plan, ChainStrip::Master) == nullptr);
+    CHECK(report.bus_latency[0] == 0 && report.track_latency[0] == 0);
+    sonora::destroy_plan(plan);
+
+    // A tail with no node to play through is no node at all.
+    with_node = false;
+    CHECK(sonora::build_plan(h.current(), limits(), kNoSources, bind, sonora::LaneResolver(), tails,
+                             continuity, 2, plan, report, error));
+    CHECK(chain_of(*plan, ChainStrip::Track) == nullptr && chain_of(*plan, ChainStrip::Bus) == nullptr);
+    sonora::destroy_plan(plan);
+    return 0;
+}
+
 int test_bus_rows_reach_the_state_block() {
     constexpr uint32_t kBuses = 3;
     sonora::api::StateBlockMemory memory(1, kBuses);
@@ -205,6 +252,7 @@ int main() {
         failed += f();
     };
     t(test_bus_and_master_chains_are_bound);
+    t(test_a_strip_with_no_chain_names_its_tail);
     t(test_bus_rows_reach_the_state_block);
     if (failed != 0) {
         std::fprintf(stderr, "test_strip_chain_plan: %d of %d failed\n", failed, run);

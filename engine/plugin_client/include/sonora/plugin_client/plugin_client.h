@@ -50,6 +50,9 @@ namespace sonora::plugin_client {
 // ADR-0012 §3: a missed block fades the last sample played out over this
 // many frames (auditor L4). Below a quantum of 64 the fade spans blocks.
 inline constexpr uint32_t kFadeFrames = 64;
+// Callbacks a node keeps the channel it replaces playing while the new
+// one's first block has not come (InsertChainRef::prev_slot).
+inline constexpr uint32_t kBridgeBlocks = 8;
 // ADR-0012 §3: this many consecutive counted misses remove the channel.
 inline constexpr uint32_t kMaxConsecutiveMisses = 8;
 inline constexpr uint32_t kNoSlot = 0xFFFFFFFFu;
@@ -90,6 +93,14 @@ struct InsertChainRef {
     // only: a plan built from a newer generation than an excuse was given
     // under ends the excuse (excuse()). 0 where the builder has none.
     uint32_t latency_generation = 0;
+    // The channel this one replaces after a chain edit, for the plans built
+    // while that channel's host still lives (ADR-0012, amendment of
+    // 2026-11-29): the node plays it until the new channel's first block
+    // and crossfades into that. kNoSlot: none, a cut and a ramp as before.
+    // With channel_slot kNoSlot it is the tail of a chain whose last insert
+    // left (process_tail): node_state is then the replaced chain's own.
+    uint32_t prev_slot = kNoSlot;
+    uint32_t prev_generation = 0;
 };
 
 // A parameter change the audio thread has for a node this callback: from an
@@ -237,6 +248,18 @@ public:
     Outcome process_chain(const InsertChainRef& node, const float* const* in, float* const* out,
                           uint32_t frames, const ParamEvent* events, uint32_t event_count,
                           const float* const* key = nullptr) noexcept SONORA_RT;
+    // A node whose chain is gone (its last insert removed) while the host
+    // that ran it still lives: ref.channel_slot is kNoSlot, ref.prev_slot
+    // that host's channel and ref.node_state the node it played through.
+    // Its first callback plays the old channel's last block and gives it
+    // one more; the second crossfades that block into the dry input; from
+    // then on `out` is `in`. An old channel with no block (late, crashed,
+    // retired) is crossfaded from the node's last sample instead, in the
+    // same callback. Never silence, never a miss charged, nothing waited
+    // for. Same call rules as process_chain; a second call in a callback,
+    // or a reference that cannot be indexed, plays the dry input.
+    void process_tail(const InsertChainRef& ref, const float* const* in, float* const* out,
+                      uint32_t frames) noexcept SONORA_RT;
     // §7.2 step 3: one tick if anything was submitted, and the wake only
     // behind kHostWakeEnabled.
     void end_callback() noexcept SONORA_RT;
@@ -275,6 +298,9 @@ private:
     std::vector<float> store_values_;  // max_stores * store_slots
     std::vector<float> node_samples_;  // max_nodes * max_chain_channels * 2
     std::vector<float> alias_scratch_;  // max_chain_channels * block_frames
+    // The replaced channel's block beside the new one's, for one node at a
+    // time (nodes run in sequence): max_chain_channels * block_frames.
+    std::vector<float> bridge_scratch_;
     std::vector<const float*> alias_in_;  // max_chain_channels planes into it
     std::vector<uint32_t> free_slots_;  // control thread only
 

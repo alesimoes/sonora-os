@@ -8,6 +8,17 @@ add_library(sonora_control STATIC
   src/varispeed_command.cpp
   src/state_publisher.cpp
   src/engine_control_server.cpp
+  src/engine_control_server_clients.cpp
+  src/engine_control_server_dispatch.cpp
+  src/engine_control_server_document.cpp
+  src/engine_control_server_follow.cpp
+  src/engine_control_server_load.cpp
+  src/engine_control_server_loop.cpp
+  src/engine_control_server_plugins.cpp
+  src/engine_control_server_refusals.cpp
+  src/engine_control_server_render.cpp
+  src/engine_control_server_save.cpp
+  src/engine_control_server_snapshots.cpp
   src/engine_control_server_missing.cpp
   src/engine_control_server_standing.cpp
   src/engine_control_server_tonematch.cpp
@@ -18,7 +29,9 @@ add_library(sonora_control STATIC
   src/engine_control_in_process.cpp
   src/control_socket_server.cpp
   src/plan_builder.cpp
+  src/plan_builder_convert.cpp
   src/plan_builder_regions.cpp
+  src/plan_demand.cpp
   src/bus_order.cpp
   src/key_edges.cpp
   src/playback_controller.cpp
@@ -32,6 +45,13 @@ add_library(sonora_control STATIC
   src/closed_take.cpp
   src/orphan_offer.cpp
   src/plugin_hosting.cpp
+  src/plugin_hosting_editors.cpp
+  src/plugin_hosting_faults.cpp
+  src/plugin_hosting_poll.cpp
+  src/plugin_hosting_probes.cpp
+  src/plugin_hosting_show.cpp
+  src/plugin_hosting_flush.cpp
+  src/plugin_hosting_values.cpp
   src/plugin_editors.cpp
   src/plugin_hosting_state.cpp
   src/plugin_hosting_files.cpp
@@ -527,6 +547,21 @@ add_executable(measure_mix_move tests/measure_mix_move.cpp)
 target_link_libraries(measure_mix_move PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME mix_move_bench COMMAND measure_mix_move)
 set_tests_properties(mix_move_bench PROPERTIES RUN_SERIAL TRUE LABELS perf)
+# An insert's bypass, parameters and state name build no plan either
+# (keeps_plan(), revision_kind.h); with a real host further down.
+add_executable(test_insert_value_revision tests/test_insert_value_revision.cpp)
+target_link_libraries(test_insert_value_revision PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME insert_value_revision COMMAND test_insert_value_revision)
+# The plan's peak chunk demand in one sweep, against its definition.
+add_executable(test_plan_demand tests/test_plan_demand.cpp)
+target_link_libraries(test_plan_demand PRIVATE sonora_control)
+add_test(NAME plan_demand COMMAND test_plan_demand)
+# From a control to the sound, in milliseconds and blocks: by hand (the
+# times are the machine's), built with the tests so it cannot rot.
+add_executable(measure_control_latency tests/measure_control_latency.cpp
+  tests/measure_control_hosted.cpp)
+target_link_libraries(measure_control_latency PRIVATE
+  sonora_control sonora_backend_fake Threads::Threads)
 
 add_executable(test_playback_control tests/test_playback_control.cpp)
 target_link_libraries(test_playback_control PRIVATE sonora_control)
@@ -598,6 +633,45 @@ if(TARGET sonora-plugin-host)
            COMMAND $<TARGET_FILE:test_plugin_files_server> --host $<TARGET_FILE:sonora-plugin-host>
                    --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
   list(APPEND _ph_tests plugin_files_server)
+  add_dependencies(measure_control_latency sonora-plugin-host sonora_test_lv2)
+  # A bypass and a value heard through the running chain, no plan built.
+  add_dependencies(test_insert_value_revision sonora-plugin-host sonora_test_lv2)
+  add_test(NAME insert_value_revision_hosted
+           COMMAND $<TARGET_FILE:test_insert_value_revision> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
+  list(APPEND _ph_tests insert_value_revision_hosted)
+  # The same with the plug-in that reports a latency: the host's read of
+  # that port raced its run() (plugins/host lv2_host.cpp), and under TSan
+  # each report cost the host its blocks until it stayed down.
+  add_test(NAME insert_value_revision_hosted_latency
+           COMMAND $<TARGET_FILE:test_insert_value_revision> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --plugin latency)
+  list(APPEND _ph_tests insert_value_revision_hosted_latency)
+  # A chain edit is bridged from the old host to the new one (ADR-0012,
+  # amendment of 2026-11-29): nothing silent, and edits against running
+  # blocks.
+  add_executable(test_chain_edit_bridge tests/test_chain_edit_bridge.cpp)
+  target_link_libraries(test_chain_edit_bridge PRIVATE
+    sonora_control sonora_backend_fake Threads::Threads)
+  add_dependencies(test_chain_edit_bridge sonora-plugin-host sonora_test_lv2)
+  foreach(scenario bridge stress)
+    add_test(NAME chain_edit_${scenario}
+             COMMAND $<TARGET_FILE:test_chain_edit_bridge> --host $<TARGET_FILE:sonora-plugin-host>
+                     --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario ${scenario})
+    list(APPEND _ph_tests chain_edit_${scenario})
+  endforeach()
+  # The same with a host process killed inside the bridge: the replaced one,
+  # the one played out after the last insert left, and the new one.
+  add_executable(test_chain_edit_crash tests/test_chain_edit_crash.cpp)
+  target_link_libraries(test_chain_edit_crash PRIVATE
+    sonora_control sonora_backend_fake Threads::Threads)
+  add_dependencies(test_chain_edit_crash sonora-plugin-host sonora_test_lv2)
+  foreach(scenario old tail new)
+    add_test(NAME chain_edit_crash_${scenario}
+             COMMAND $<TARGET_FILE:test_chain_edit_crash> --host $<TARGET_FILE:sonora-plugin-host>
+                     --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario ${scenario})
+    list(APPEND _ph_tests chain_edit_crash_${scenario})
+  endforeach()
   add_dependencies(test_control_process_with sonora-plugin-host)
   add_test(NAME control_process_with_host
            COMMAND $<TARGET_FILE:test_control_process_with> --host $<TARGET_FILE:sonora-plugin-host>

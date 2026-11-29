@@ -153,6 +153,11 @@ struct PlanNode {
     // memory, and a plan names them as they were when it was built.
     uint32_t channel_slot = kNoChannelSlot;
     uint32_t channel_generation = 0;
+    // The channel this node's replaces while that one's host lives (ADR-0012,
+    // amendment of 2026-11-29): owned by the plan like channel_slot, so the
+    // slot stands until every plan naming it either way is retired.
+    uint32_t prev_channel_slot = kNoChannelSlot;
+    uint32_t prev_channel_generation = 0;
     uint32_t param_store = kNoParamStore;   // auditor A2.5
     // The node's miss fade and ramp state, kept for the chain across plans
     // like a delay line (rt-engineer M5 on PR #45).

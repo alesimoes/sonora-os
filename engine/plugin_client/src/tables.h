@@ -74,6 +74,8 @@ struct PluginClient::Node {
     uint32_t bound_slot = kNoSlot;
     uint32_t bound_generation = 0;
     uint64_t processed_callback = 0;  // the callback it last ran in (once per callback)
+    // Callbacks left to play the channel this node's replaces; 0: none.
+    uint32_t bridge_left = 0;
     RtCounter silent_blocks, generation_faults, shape_faults, repeat_calls, events_dropped;
 };
 

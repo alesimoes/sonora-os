@@ -25,6 +25,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -150,6 +151,12 @@ public:
     }
     // Wakes the thread now rather than at its next tick.
     void wake();
+    // Called on the reader's thread (or run_pass()'s caller) after a pass
+    // that moved adopted(), resident() or playing_resident(), so whoever
+    // gates on them can sleep until then instead of looking on a period.
+    // Any thread sets it; empty takes it back, and once that returns the
+    // old listener is not running and will not be called.
+    void on_progress(std::function<void()> listener);
 
     // After AudioBackend::deactivate() has returned: no block runs, so every
     // buffer unlinked so far is reusable now. Waits for the thread's next
@@ -312,6 +319,13 @@ private:
     std::vector<std::pair<std::string, std::string>> renames_;
     std::atomic<bool> renamed_{false};
     void apply_renames();
+
+    // Never touched by the audio thread. Its own lock: the listener runs
+    // under it, and must not meet serve() holding mutex_.
+    std::mutex listener_mutex_;
+    std::function<void()> listener_;
+    uint64_t told_[3] = {0, 0, 0};   // reader thread: what the listener last heard
+    void tell_progress();
 
     std::thread thread_;
     std::atomic<bool> running_{false};
