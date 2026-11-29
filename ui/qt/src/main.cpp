@@ -75,6 +75,7 @@
 #include "capture.h"
 #include "timeline_document.h"
 #include "about_model.h"
+#include "run_modes.h"
 #include "engine_link.h"
 #include "app_options.h"
 #include "demo_session.h"
@@ -800,35 +801,7 @@ int main(int argc, char** argv) {
     }
 
     if (a.opt.demo) {
-        for (int t = 0; t < 8 && t < a.opt.tracks; ++t) model.invoke(QStringLiteral("track.toggle_arm"), t);
-        // Not in a scene that says so (ShotScene::take), nor under --open: a
-        // session does not open over a take.
-        if ((a.opt.scene == nullptr || a.opt.scene->take) && a.opt.open_file.isEmpty()) {
-            model.invoke(QStringLiteral("transport.record"), -1);
-        }
-        // Once the window has its size: the whole session in view, and the
-        // snare's second region selected, so a screenshot shows what a
-        // selected region looks like.
-        QTimer::singleShot(200, &app, [&session, &model, &inserts, &sends, &transport, &a, &view,
-                                       fake, demo_crash]() {
-            // The fake engine has the demo session by now; a crash on Tom 1's
-            // compressor shows what a fault looks like.
-            if (fake != nullptr && demo_crash != 0) {
-                fake->script_insert_fault(
-                    demo_crash, "its host crashed (SIGSEGV); the chain plays dry until Retry");
-            }
-            ShotContext scene{session, model, inserts, sends, transport, view};
-            if (a.opt.scene != nullptr && a.opt.scene->setup) a.opt.scene->setup(scene);
-            model.invoke(QStringLiteral("zoom.fit_session"), -1);
-            const int track = std::min(1, session.trackCount() - 1);
-            const auto* p =
-                active_playlist(session.controller().snapshot().edit->tracks[track].get());
-            if (p && p->regions.size() > 1) session.controller().select_region(p->regions[1].id);
-            model.invoke(QStringLiteral("track.select"), track);
-            scene.track = track;
-            scene.playlist = p;
-            if (a.opt.scene != nullptr && a.opt.scene->apply) a.opt.scene->apply(scene);
-        });
+        start_demo(app, a.opt, ShotContext{session, model, inserts, sends, transport, view}, fake, demo_crash);
     }
     // After the demo has set its view, so what is shown is the file's.
     if (!a.opt.open_file.isEmpty()) {
@@ -853,43 +826,8 @@ int main(int argc, char** argv) {
         if (a.opt.open_file.isEmpty() && a.opt.screenshot.isEmpty()) launch->start_polling(100, 100);
     }
 
-    std::unique_ptr<FrameMeter> meter;
-    TickStats ticks;
-    if (a.opt.measure_s > 0) {
-        const auto frames = static_cast<std::size_t>(a.opt.measure_s * 240) + 64;
-        meter = std::make_unique<FrameMeter>(frames);
-        meter->attach(&view);
-        QTimer::singleShot(static_cast<int>(a.opt.warmup_s * 1000), &app, [&]() {
-            ticks.tick_ns.reserve(frames);
-            ticks.interval_ns.reserve(frames);
-            model.setTickStats(&ticks);
-            meter->begin();
-        });
-        QTimer::singleShot(static_cast<int>((a.opt.warmup_s + a.opt.measure_s) * 1000), &app,
-                           [&]() {
-                               model.setTickStats(nullptr);
-                               const QString r = meter->report(
-                                   ticks, a.opt.measure_label, a.opt.no_meters ? 0 : model.attachedMeters(),
-                                   model.meterHz(), model.renderPath());
-                               std::fputs(qPrintable(r), stdout);
-                               std::fflush(stdout);
-                               if (a.opt.screenshot.isEmpty()) app.quit();
-                           });
-    }
-    if (!a.opt.screenshot.isEmpty()) {
-        const double at = a.opt.measure_s > 0 ? a.opt.warmup_s + a.opt.measure_s + 0.2 : a.opt.after_s;
-        QTimer::singleShot(static_cast<int>(at * 1000), &app, [&]() {
-            const QImage img = view.grabWindow();
-            if (img.isNull() || !img.save(a.opt.screenshot)) {
-                std::fprintf(stderr, "sonora-ui: could not save %s\n", qPrintable(a.opt.screenshot));
-                app.exit(1);
-                return;
-            }
-            std::fprintf(stderr, "sonora-ui: saved %s (%dx%d)\n", qPrintable(a.opt.screenshot),
-                         img.width(), img.height());
-            app.quit();
-        });
-    }
+    RunModes run_modes;
+    arm_run_modes(app, a.opt, view, model, run_modes);
     const int rc = app.exec();
     // The models above are destroyed before `view`; the QML still reading them
     // would then report a TypeError for every binding on each. Tear the scene

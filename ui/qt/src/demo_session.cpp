@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "demo_session.h"
 
+#include <QTimer>
 #include <algorithm>
 #include <cstdio>
 #include <string>
@@ -192,6 +193,39 @@ void add_demo_tempo_map(model::Snapshot& s) {
     } else {
         std::fprintf(stderr, "sonora-ui: the demo tempo map: %s\n", why.c_str());
     }
+}
+
+void start_demo(QGuiApplication& app, const Options& opt, ShotContext scene, api::testing::FakeEngine* fake,
+                model::Id demo_crash) {
+    for (int t = 0; t < 8 && t < opt.tracks; ++t) scene.model.invoke(QStringLiteral("track.toggle_arm"), t);
+    // Not in a scene that says so (ShotScene::take), nor under --open: a
+    // session does not open over a take.
+    if ((opt.scene == nullptr || opt.scene->take) && opt.open_file.isEmpty()) {
+        scene.model.invoke(QStringLiteral("transport.record"), -1);
+    }
+    // Once the window has its size: the whole session in view, and the
+    // snare's second region selected, so a screenshot shows what a
+    // selected region looks like.
+    QTimer::singleShot(200, &app, [scene_at_start = scene, &session = scene.session, &model = scene.model, &opt,
+                                   fake, demo_crash]() {
+        // The fake engine has the demo session by now; a crash on Tom 1's
+        // compressor shows what a fault looks like.
+        if (fake != nullptr && demo_crash != 0) {
+            fake->script_insert_fault(
+                demo_crash, "its host crashed (SIGSEGV); the chain plays dry until Retry");
+        }
+        ShotContext scene = scene_at_start;
+        if (opt.scene != nullptr && opt.scene->setup) opt.scene->setup(scene);
+        model.invoke(QStringLiteral("zoom.fit_session"), -1);
+        const int track = std::min(1, session.trackCount() - 1);
+        const auto* p =
+            active_playlist(session.controller().snapshot().edit->tracks[track].get());
+        if (p && p->regions.size() > 1) session.controller().select_region(p->regions[1].id);
+        model.invoke(QStringLiteral("track.select"), track);
+        scene.track = track;
+        scene.playlist = p;
+        if (opt.scene != nullptr && opt.scene->apply) opt.scene->apply(scene);
+    });
 }
 
 }  // namespace sonora::ui

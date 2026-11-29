@@ -397,7 +397,7 @@ endif()
 # the executable, not the static library, where the linker would drop a file
 # nothing names; and globbed, so a new scene is a new file and nothing else.
 file(GLOB SONORA_UI_SCENES CONFIGURE_DEPENDS src/scenes/*.cpp)
-add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp src/engine_link.h src/engine_link.cpp
+add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp src/engine_link.h src/engine_link.cpp src/run_modes.h src/run_modes.cpp
                ${SONORA_UI_SCENES})
 # ui/client: the socket to the real engine (M7). FakeEngine stays for when
 # none is running, and for the tests.
