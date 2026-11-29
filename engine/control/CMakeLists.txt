@@ -44,6 +44,13 @@ add_library(sonora_control STATIC
   src/closed_take.cpp
   src/orphan_offer.cpp
   src/plugin_hosting.cpp
+  src/plugin_hosting_editors.cpp
+  src/plugin_hosting_faults.cpp
+  src/plugin_hosting_poll.cpp
+  src/plugin_hosting_probes.cpp
+  src/plugin_hosting_show.cpp
+  src/plugin_hosting_flush.cpp
+  src/plugin_hosting_values.cpp
   src/plugin_editors.cpp
   src/plugin_hosting_state.cpp
   src/plugin_hosting_files.cpp
