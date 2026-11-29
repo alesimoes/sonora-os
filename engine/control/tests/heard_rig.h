@@ -29,25 +29,27 @@ inline float peak(const std::vector<float>& v) {
 // The test bundle's mono plug-in with a "gain" in dB (-90 .. 24) and 100
 // frames of look-ahead.
 constexpr const char* kGainPlugin = "urn:sonora:test#lookahead";
+// Its mono plug-in with a linear "gain" (0 .. 1) and no latency port.
+constexpr const char* kLinearGainPlugin = "urn:sonora:test#worker";
 
 inline sonora::model::AddInsert gain_insert(sonora::model::Id track, sonora::model::Id insert,
-                                            uint8_t slot, float gain_db) {
+                                            uint8_t slot, float gain,
+                                            const char* plugin = kGainPlugin) {
     sonora::model::AddInsert op;
     op.track = track;
     op.insert = insert;
     op.slot = slot;
-    op.plugin = sonora::model::PluginRef{sonora::model::PluginFormat::Lv2, kGainPlugin,
-                                         kGainPlugin, "test"};
-    op.params = {{"gain", gain_db}};
+    op.plugin = sonora::model::PluginRef{sonora::model::PluginFormat::Lv2, plugin, plugin, "test"};
+    op.params = {{"gain", gain}};
     return op;
 }
 
 // It on slot A of `track` of a document not yet given to a server. The
 // insert's id, 0 when the model refuses it.
 inline sonora::model::Id add_gain_insert(sonora::model::Snapshot& s, std::size_t track,
-                                         float gain_db) {
+                                         float gain, const char* plugin = kGainPlugin) {
     const sonora::model::AddInsert op =
-        gain_insert(s.edit->tracks[track]->id, s.next_id, 0, gain_db);
+        gain_insert(s.edit->tracks[track]->id, s.next_id, 0, gain, plugin);
     sonora::model::Snapshot after;
     std::string why;
     if (!sonora::model::apply(s, sonora::model::Operation{op}, after, why)) {

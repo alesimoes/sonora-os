@@ -106,9 +106,14 @@ int test_hosted_values_heard_without_a_plan(const Args& a) {
     opts.plugin_bundles = a.bundles;
     opts.plugin_scan_at_start = false;
     model::Id insert = 0;
-    // 40 s of source: the whole test plays well inside it.
+    // 40 s of source: the whole test plays well inside it. The plug-in
+    // with no latency port: the host's read of one races its run() under
+    // TSan, whose report costs the host its blocks.
     Rig rig(temp("sonora_test_insert_value_hosted"), 1, 8000,
-            [&](model::Snapshot& s) { insert = add_gain_insert(s, 0, -90.0f); }, 0, opts);
+            [&](model::Snapshot& s) {
+                insert = add_gain_insert(s, 0, 0.0f, heard::kLinearGainPlugin);
+            },
+            0, opts);
     CHECK(rig.ok && insert != 0);
     Player play(rig, true);
     // The host up and the playing plan binding its chain: the track then
@@ -123,7 +128,7 @@ int test_hosted_values_heard_without_a_plan(const Args& a) {
     const float quiet = 0.01f * heard::kSourcePeak;
     const auto is_loud = [&](Player& p) { return heard::peak(p.left) > loud; };
 
-    // Seeded at -90 dB.
+    // Seeded at a gain of 0.
     CHECK(quiet_run(rig, play, quiet, 16));
     CHECK(rig.sync());
     const uint64_t before = rig.plans();
@@ -133,7 +138,7 @@ int test_hosted_values_heard_without_a_plan(const Args& a) {
     CHECK(bypassed > 0);
     CHECK(rig.apply(model::Operation{model::SetInsertBypass{insert, false}}));
     CHECK(quiet_run(rig, play, quiet, 16));
-    CHECK(rig.apply(model::Operation{model::SetInsertParams{insert, {{"gain", 0.0f}}}}));
+    CHECK(rig.apply(model::Operation{model::SetInsertParams{insert, {{"gain", 1.0f}}}}));
     const int raised = play.until(is_loud, 2000);
     CHECK(raised > 0);
     CHECK(rig.sync());

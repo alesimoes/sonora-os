@@ -260,6 +260,18 @@ int test_heard_as_a_full_build() {
 
 // --- a rider that leaves ----------------------------------------------------
 
+// The server takes one request per client in turn, so the rig's sync is
+// answered between a second client's requests, not after them: what that
+// client asked for is waited on, a sync at a time, never read after one.
+template <typename Pred>
+bool eventually(Rig& rig, Pred pred) {
+    for (int i = 0; i < 10000; ++i) {
+        if (!rig.sync()) return false;
+        if (pred()) return true;
+    }
+    return false;
+}
+
 int test_forget_restores_gain_pan_trim() {
     Rig rig(temp("sonora_test_mix_only_forget"), 2, 4);
     CHECK(rig.ok);
@@ -289,12 +301,13 @@ int test_forget_restores_gain_pan_trim() {
     CHECK(send(ParamId::Gain, 0.25f, Gesture::Move));
     CHECK(send(ParamId::Pan, -0.8f, Gesture::Move));
     CHECK(send(ParamId::VolumeTrim, 2.0f, Gesture::Move));
-    CHECK(rig.sync());
     const sonora::Track& t = *rig.session.tracks()[0];
-    CHECK(near(t.gain(), 0.25f) && near(t.pan(), -0.8f) && near(t.trim(), 2.0f));
+    CHECK(eventually(rig, [&] {
+        return near(t.gain(), 0.25f) && near(t.pan(), -0.8f) && near(t.trim(), 2.0f);
+    }));
 
     server.detach(id);
-    CHECK(rig.sync());
+    CHECK(eventually(rig, [&] { return near(t.trim(), 1.0f) && t.touched() == 0; }));
     const model::TrackMix& m = *rig.start.mix.find(rig.start.edit->tracks[0]->id);
     std::printf("after the rider left: gain %g (document %g), pan %g (document %g), trim %g\n",
                 t.gain(), gain_of(m.gain_db), t.pan(), m.pan, t.trim());
