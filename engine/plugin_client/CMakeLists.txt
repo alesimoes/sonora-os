@@ -32,7 +32,9 @@ target_link_libraries(sonora_plugin_client PUBLIC sonora_plugin_protocol sonora_
 
 # The audio thread's half against a scripted in-process host: no process,
 # no plugin, any OS.
-add_executable(test_plugin_client tests/test_plugin_client.cpp)
+add_executable(test_plugin_client tests/test_plugin_client.cpp
+  tests/test_plugin_client_bridge.cpp tests/test_plugin_client_control.cpp
+  tests/test_plugin_client_params.cpp tests/test_plugin_client_planes.cpp)
 target_link_libraries(test_plugin_client PRIVATE sonora_plugin_client sonora_platform)
 add_test(NAME plugin_client COMMAND test_plugin_client)
 
