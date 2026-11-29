@@ -232,20 +232,10 @@ void TimelineItem::geometryChange(const QRectF& now, const QRectF& before) {
     resizing_ = false;
 }
 
-void TimelineItem::reportSize() {
-    report_pending_ = false;
-    if (session_ && isComponentComplete()) session_->setViewport(width(), height());
-}
-
 void TimelineItem::sizeChanged() {
-    if (!resizing_) {
-        reportSize();
-        return;
-    }
-    // One report for a run of resizes, with the size the item ended at.
-    if (report_pending_) return;
-    report_pending_ = true;
-    QMetaObject::invokeMethod(this, &TimelineItem::reportSize, Qt::QueuedConnection);
+    if (!session_ || !isComponentComplete()) return;
+    if (resizing_) session_->viewportResized(width(), height());
+    else session_->setViewport(width(), height());
 }
 
 // --- ruler ---

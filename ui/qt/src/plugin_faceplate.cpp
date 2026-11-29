@@ -13,10 +13,15 @@ bool has_param(const api::PluginInfo& p, const std::string& key) {
     return std::any_of(p.params.begin(), p.params.end(), [&](const api::PluginParam& q) { return q.key == key; });
 }
 
-// A VST3 entry's id is a class id, so there the vendor and the name decide.
+// Every processor ships as two bundles, stereo and mono
+// (plugins/native/format/CMakeLists.txt: "<name>" and "<name>-mono", the
+// second named "... (mono)"); a mono track gets the mono one, and its
+// faceplate is the same. A VST3 entry's id is a class id, so there the
+// vendor and the name decide.
 bool is_native(const api::PluginInfo& p, const Faceplate& f) {
-    if (p.id == std::string(kNativeUri) + f.native) return true;
-    return p.vendor == "Sonora" && p.name == f.name;
+    const std::string uri = std::string(kNativeUri) + f.native;
+    if (p.id == uri || p.id == uri + "-mono") return true;
+    return p.vendor == "Sonora" && (p.name == f.name || p.name == f.name + " (mono)");
 }
 
 std::vector<Faceplate> build() {

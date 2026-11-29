@@ -57,6 +57,13 @@ int choosing() {
     CHECK(faceplate_for(vst) != nullptr);
     vst.vendor = "Someone else";
     CHECK(faceplate_for(vst) == nullptr);
+    // The mono bundle a mono track gets ("<name>-mono", "... (mono)") has the same faceplate.
+    api::PluginInfo mono = facecat::opto();
+    mono.id = "urn:sonora:native:opto-mono";
+    mono.name = "Sonora Opto (mono)";
+    CHECK(faceplate_for(mono) != nullptr && faceplate_for(mono)->kind == "lume");
+    mono.id = "0123456789ABCDEF";
+    CHECK(faceplate_for(mono) != nullptr);
     // A parameter the panel carries is missing: no faceplate, the generic panel.
     api::PluginInfo cut = facecat::opto();
     cut.params.erase(cut.params.begin());

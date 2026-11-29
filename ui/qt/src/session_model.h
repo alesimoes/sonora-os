@@ -651,6 +651,10 @@ public:
 
     // --- Edit window: track-area pixels ---
     Q_INVOKABLE void setViewport(qreal width, qreal height);
+    // The same from inside a layout pass (the timeline being resized): the
+    // view takes the size now, so whoever asks next gets it, and QML hears of
+    // it one turn of the event loop later, once, after the layout is done.
+    void viewportResized(qreal width, qreal height);
     Q_INVOKABLE void press(qreal x, qreal y);
     Q_INVOKABLE void drag(qreal x, qreal y);
     Q_INVOKABLE void release(qreal x, qreal y);
@@ -1253,6 +1257,8 @@ private:
     void followRateSwitch();
     void runRateOpen();
     bool rate_retry_queued_ = false;
+    // A sync asked from inside a layout pass, to run after it (viewportResized).
+    bool viewport_sync_pending_ = false;
     SendCommand send_command_;
     std::function<bool()> consolidate_batch_;
     ReadTransport read_transport_;

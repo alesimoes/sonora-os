@@ -84,14 +84,12 @@ protected:
     void geometryChange(const QRectF& now, const QRectF& before) override;
 
 private:
-    // The size is told to the session at once when the item is made or given
-    // its session, and one turn of the event loop later when a layout
-    // resized it: the session's answer (viewChanged) moves the very layout
-    // that was resizing the item (the scroll bar, the sample bar), which QML
-    // reports as a binding loop on the item's height.
-    void reportSize();
+    // True while a layout is resizing the item: the session then takes the
+    // new size at once and tells QML of it one turn of the event loop later
+    // (SessionModel::viewportResized), because what QML does with the news
+    // (the scroll bar, the sample bar) moves the very layout that is
+    // resizing the item, which it reports as a binding loop on its height.
     bool resizing_ = false;
-    bool report_pending_ = false;
 };
 
 // One ruler: timecode, bars|beats or min:secs.
