@@ -20,6 +20,7 @@
 
 #include "sonora/analyze/instrument_profile.h"
 #include "sonora/analyze/tone_search.h"
+#include "tone_searcher.h"
 
 namespace sonora::analyze::render_batch {
 
@@ -47,6 +48,11 @@ struct Job {
     std::uint64_t seed = kDefaultSeed;
     std::int64_t first = 0;
     std::int64_t count = 0;
+    // "measure": "reference": each render is measured the way the product
+    // measures a reference region (48 kHz, the guitar isolated by HPSS, no
+    // note hint from the DI), which is what the predictor is asked with.
+    // The default measures it as the search measures a candidate.
+    bool as_reference = false;
     bool synthetic = true;
     SyntheticSource synthetic_source;
     WavClip wav;
@@ -60,6 +66,12 @@ bool parse_job(const std::string& text, Job& out, std::string& error);
 // The clip the batch renders: the synthetic plucked source (seeded, free of
 // any recording) or a WAV's mono sum.
 bool make_clip(const Job& job, MonoBuffer& out, std::string& error);
+
+// The chain row `index` of a job with `seed` runs: uniform in the search box,
+// stepped choices rounded; `u` gets the normalised values that ran. The
+// predictor's gate draws its held-out targets with the same sampler.
+ChainProposal sample_chain(std::uint64_t seed, std::int64_t index, const std::vector<tonematch::SearchDim>& dims,
+                           const ChainProposal& base, std::vector<double>& u);
 
 struct Sink {
     std::function<bool(const std::string& line)> write_line;  // one JSON line, no newline

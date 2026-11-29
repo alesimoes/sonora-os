@@ -9,6 +9,7 @@
 #include "sonora/wav_reader.h"
 #include "tone_audio.h"
 #include "tone_extractor.h"
+#include "tone_isolate.h"
 #include "tone_searcher.h"
 #include "tonematch_pipeline.h"
 
@@ -139,6 +140,7 @@ Value header_json(const Job& job, const std::vector<tm::SearchDim>& dims, const 
     h.set("seed", Value::integer(static_cast<std::int64_t>(job.seed)));
     h.set("first", Value::integer(job.first));
     h.set("count", Value::integer(job.count));
+    if (job.as_reference) h.set("measure", Value::string("reference"));
     Value du = Value::array();
     for (const auto& d : dims)
         du.push(Value::string(std::to_string(d.step) + ":" + d.range.plugin_id + "." + d.range.param_id));
@@ -232,6 +234,10 @@ bool parse_job(const std::string& text, Job& out, std::string& error) {
         } else if (k == "count") {
             if (!v.to_int64(job.count) || job.count < 1 || job.count > kMaxPairs)
                 return error = "job: count must be 1 to 10000000", false;
+        } else if (k == "measure") {
+            if (!v.is_string() || (v.text() != "candidate" && v.text() != "reference"))
+                return error = "job: measure must be candidate or reference", false;
+            job.as_reference = v.text() == "reference";
         } else if (k == "source") {
             if (!parse_source(v, job, error)) return false;
         } else {
@@ -251,6 +257,18 @@ bool make_clip(const Job& job, MonoBuffer& out, std::string& error) {
     return true;
 }
 
+ChainProposal sample_chain(std::uint64_t seed, std::int64_t index, const std::vector<tm::SearchDim>& dims,
+                           const ChainProposal& base, std::vector<double>& u) {
+    SplitMix rng(seed ^ (0xa24baed4963ee407ull * (std::uint64_t(index) + 1)));
+    u.assign(dims.size(), 0.0);
+    for (double& x : u) x = rng.uniform();
+    const ChainProposal chain = tm::decode_point(dims, base, u);
+    // Stepped choices are rounded by denormalise: record the value that ran.
+    for (std::size_t j = 0; j < dims.size(); ++j)
+        u[j] = normalise_param(dims[j].range, chain.steps[dims[j].step].params[dims[j].param].value);
+    return chain;
+}
+
 bool run_batch(const Job& job, const MonoBuffer& clip, ChainRenderer& renderer, FeatureExtractor& extractor,
                const Sink& sink, Stats& stats, bool& cancelled, std::string& error) {
     cancelled = false;
@@ -262,7 +280,7 @@ bool run_batch(const Job& job, const MonoBuffer& clip, ChainRenderer& renderer, 
 
     // Measured as the search measures its candidates: the notes come from the
     // clip, not from the rendered audio.
-    if (auto* te = dynamic_cast<tm::ToneFeatureExtractor*>(&extractor)) {
+    if (auto* te = dynamic_cast<tm::ToneFeatureExtractor*>(&extractor); te != nullptr && !job.as_reference) {
         MonoBuffer c48;
         if (!tm::resample_mono(clip, tm::kAnalysisRate, c48, error)) return false;
         te->set_note_hint(tm::di_note_hint(c48));
@@ -274,18 +292,20 @@ bool run_batch(const Job& job, const MonoBuffer& clip, ChainRenderer& renderer, 
             return true;
         }
         const std::int64_t index = job.first + k;
-        SplitMix rng(job.seed ^ (0xa24baed4963ee407ull * (std::uint64_t(index) + 1)));
-        std::vector<double> u(dims.size());
-        for (double& x : u) x = rng.uniform();
-        const ChainProposal chain = tm::decode_point(dims, seed, u);
-        // Stepped choices are rounded by denormalise: record the value that ran.
-        for (std::size_t j = 0; j < dims.size(); ++j)
-            u[j] = normalise_param(dims[j].range, chain.steps[dims[j].step].params[dims[j].param].value);
+        std::vector<double> u;
+        const ChainProposal chain = sample_chain(job.seed, index, dims, seed, u);
 
         MonoBuffer rendered;
         FeatureSet fs;
-        if (!renderer.render(chain, clip, rendered, error) || !extractor.extract(rendered, profile, fs, error))
-            return false;
+        if (!renderer.render(chain, clip, rendered, error)) return false;
+        if (job.as_reference) {
+            MonoBuffer r48, isolated;
+            if (!tm::resample_mono(rendered, tm::kAnalysisRate, r48, error) ||
+                !tm::isolate_guitar(r48, IsolateMode::Hpss, isolated, error))
+                return false;
+            rendered = std::move(isolated);
+        }
+        if (!extractor.extract(rendered, profile, fs, error)) return false;
         if (k == 0 && !emit(sink, header_json(job, dims, fs), error)) return false;
         if (!emit(sink, row_json(index, u, fs), error)) return false;
         ++stats.pairs;
