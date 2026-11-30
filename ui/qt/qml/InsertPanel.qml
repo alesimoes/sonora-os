@@ -56,9 +56,41 @@ Item {
     readonly property bool overlayOpen: externalOverlay || stacked.open
     // The width the handle returns to on a double-click (kPanelDefaultWidth).
     readonly property int defaultWidth: 456
+    // Floating: the panel lifted off the right edge into a window of its own over
+    // the mixer (moved by its title, sized by its corner), so the strips stay in
+    // reach while a plug-in is being worked. The place and size are kept for the
+    // session and used again each time it is floated or reopened.
+    property bool floating: false
+    property real floatX: -1
+    property real floatY: 0
+    property real floatWidth: 0
+    property real floatHeight: 0
+    readonly property real floatMinWidth: 320
+    readonly property real floatMinHeight: 240
+    function clampFloat() {
+        floatWidth = Math.max(floatMinWidth, Math.min(floatWidth, width - 2 * Theme.space3))
+        floatHeight = Math.max(floatMinHeight, Math.min(floatHeight, height - 2 * Theme.space3))
+        floatX = Math.max(0, Math.min(floatX, width - floatWidth))
+        floatY = Math.max(0, Math.min(floatY, height - floatHeight))
+    }
+    function detach() {
+        if (floatWidth <= 0) {
+            floatWidth = panel.width
+            floatHeight = Math.min(panel.height, Math.round(height * 0.78))
+        }
+        if (floatX < 0) {
+            floatX = panel.x - Theme.space6
+            floatY = panel.y + Theme.space6
+        }
+        clampFloat()
+        floating = true
+    }
+    function dock() { floating = false }
+    onWidthChanged: if (floating) clampFloat()
+    onHeightChanged: if (floating) clampFloat()
     // A pointer gesture of the panel's own is under way: a click elsewhere
     // does not close it.
-    readonly property bool gesturing: grab.pressed
+    readonly property bool gesturing: grab.pressed || titleDrag.pressed || corner.pressed
     // The first press of Remove arms it; the second does it.
     property bool removeArmed: false
     readonly property bool lit: info.bypass === true
@@ -111,31 +143,48 @@ Item {
     }
 
     // Behind the panel: a click closes it, the mixer stays visible.
+    // Floating, there is no backdrop: a click on the mixer reaches the mixer.
     MouseArea {
         anchors.fill: parent
+        enabled: !panelRoot.floating
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: if (!panelRoot.gesturing) panelRoot.inserts.closePanel()
     }
 
     Rectangle {
         id: panel
-        anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: Theme.space3 }
-        // Dragged by its left edge, remembered, never wider than the window leaves.
-        // A faceplate is a rack unit, 900 wide at its design size: it gets the
-        // widest panel there is, whatever the handle was left at.
-        width: Math.min(Math.max(panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth,
-                                 panelRoot.faceOn ? Theme.insertPanelMaxWidth : 0),
-                        parent.width - 2 * Theme.space6)
+        // Docked: dragged by its left edge, remembered, never wider than the window
+        // leaves. A faceplate is a rack unit, 900 wide at its design size: it gets
+        // the widest panel there is, whatever the handle was left at. Floating: the
+        // place and size the operator gave it.
+        readonly property real dockedWidth: Math.min(Math.max(panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth,
+                                                              panelRoot.faceOn ? Theme.insertPanelMaxWidth : 0),
+                                                     parent.width - 2 * Theme.space6)
+        width: panelRoot.floating ? panelRoot.floatWidth : dockedWidth
+        height: panelRoot.floating ? panelRoot.floatHeight : parent.height - 2 * Theme.space3
+        x: panelRoot.floating ? panelRoot.floatX : parent.width - width - Theme.space3
+        y: panelRoot.floating ? panelRoot.floatY : Theme.space3
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
         MouseArea { anchors.fill: parent }  // a click inside does not close it
+        // Lifted off the mixer.
+        Rectangle {
+            visible: panelRoot.floating
+            z: -1
+            x: 3; y: 5
+            width: parent.width; height: parent.height
+            radius: parent.radius
+            color: Theme.shadow
+            opacity: 0.45
+        }
 
         // The edge toward the mixer: a soft shadow, and the handle that sets
         // the panel's width (ADR-0304).
         Item {
             id: edge
             objectName: "insertPanelResize"
+            visible: !panelRoot.floating
             anchors { right: parent.left; top: parent.top; bottom: parent.bottom }
             width: 10
             Rectangle {
@@ -162,6 +211,43 @@ Item {
             }
         }
 
+        // Floating: the corner sets the size, and the panel keeps inside the window.
+        Item {
+            id: cornerGrip
+            objectName: "insertPanelCorner"
+            visible: panelRoot.floating
+            z: 5
+            anchors { right: parent.right; bottom: parent.bottom }
+            width: 18; height: 18
+            Text {
+                anchors { right: parent.right; bottom: parent.bottom; margins: 2 }
+                text: "◢"
+                color: corner.containsMouse || corner.pressed ? Theme.accent : Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+            MouseArea {
+                id: corner
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.SizeFDiagCursor
+                property point start
+                property real startW: 0
+                property real startH: 0
+                onPressed: (m) => {
+                    start = mapToItem(panelRoot, m.x, m.y)
+                    startW = panelRoot.floatWidth
+                    startH = panelRoot.floatHeight
+                }
+                onPositionChanged: (m) => {
+                    if (!pressed) return
+                    const p = mapToItem(panelRoot, m.x, m.y)
+                    panelRoot.floatWidth = startW + p.x - start.x
+                    panelRoot.floatHeight = startH + p.y - start.y
+                    panelRoot.clampFloat()
+                }
+            }
+        }
+
         Column {
             id: head
             // Over the scroll area, so a button's tooltip is not drawn under it.
@@ -174,11 +260,45 @@ Item {
                 Text {
                     id: titleText
                     objectName: "insertPanelTitle"
-                    anchors { left: parent.left; right: doneButton.left; rightMargin: Theme.space2 }
+                    anchors { left: parent.left; right: floatButton.left; rightMargin: Theme.space2 }
                     elide: Text.ElideRight
                     text: panelRoot.inserts !== null ? panelRoot.inserts.panelTitle : ""
                     color: Theme.text
                     font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
+                }
+                // The title is the handle while floating; a double-click docks it.
+                MouseArea {
+                    id: titleDrag
+                    objectName: "insertPanelDrag"
+                    anchors { left: parent.left; right: floatButton.left; top: parent.top; bottom: parent.bottom }
+                    enabled: panelRoot.floating
+                    cursorShape: panelRoot.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
+                    property point start
+                    property real startX: 0
+                    property real startY: 0
+                    onPressed: (m) => {
+                        start = mapToItem(panelRoot, m.x, m.y)
+                        startX = panelRoot.floatX
+                        startY = panelRoot.floatY
+                    }
+                    onPositionChanged: (m) => {
+                        if (!pressed) return
+                        const p = mapToItem(panelRoot, m.x, m.y)
+                        panelRoot.floatX = startX + p.x - start.x
+                        panelRoot.floatY = startY + p.y - start.y
+                        panelRoot.clampFloat()
+                    }
+                    onDoubleClicked: panelRoot.dock()
+                }
+                SButton {
+                    id: floatButton
+                    objectName: "insertPanelFloat"
+                    anchors { right: doneButton.left; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+                    text: panelRoot.floating ? "Dock" : "Float"
+                    tip: panelRoot.floating ? "Put the panel back on the right edge"
+                                            : "Lift the panel off the edge: move it by its title, size it by its corner"
+                    implicitHeight: 22
+                    onClicked: panelRoot.floating ? panelRoot.dock() : panelRoot.detach()
                 }
                 SButton {
                     id: doneButton
