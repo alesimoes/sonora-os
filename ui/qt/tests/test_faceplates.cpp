@@ -92,7 +92,7 @@ std::string slurp_sources(const std::string& native) {
 // table that drifted from the processor would fall back to the generic panel
 // for ever, silently.
 int racks() {
-    CHECK(face_racks().size() == 10);
+    CHECK(face_racks().size() == 22);
     std::set<std::string> products;
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);
