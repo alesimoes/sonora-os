@@ -2,7 +2,6 @@
 #include "chain.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -126,11 +125,19 @@ ChainCost summarise(std::vector<double> us) {
     return c;
 }
 
-}  // namespace
+// One source for a whole timing, so no block's delta mixes two clocks.
+// False when the CPU clock stopped answering midway: the caller starts over
+// on the wall clock.
+bool read_ns(TimingClock& clock, bool cpu, std::int64_t* ns) {
+    if (!cpu) {
+        *ns = clock.wall_ns();
+        return true;
+    }
+    return clock.thread_cpu_ns(ns);
+}
 
-ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int passes, double abort_max_us) {
-    using Clock = std::chrono::steady_clock;
-    block = std::min(block, chain.max_frames());
+bool time_with(ModelChain& chain, std::uint32_t block, int blocks, int passes, double abort_max_us,
+               TimingClock& clock, bool cpu, ChainCost* out) {
     std::vector<float> x(block), y(block);
     std::vector<double> best(static_cast<std::size_t>(blocks), std::numeric_limits<double>::infinity());
     std::vector<double> run;
@@ -144,23 +151,39 @@ ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int pas
         double total = 0.0;
         for (int b = 0; b < blocks; ++b) {
             fill_block(x, n, lcg, rate);
-            const auto t0 = Clock::now();
+            std::int64_t t0 = 0, t1 = 0;
+            if (!read_ns(clock, cpu, &t0)) return false;
             chain.process(x.data(), y.data(), block);
-            const auto t1 = Clock::now();
-            const double us = std::chrono::duration<double, std::micro>(t1 - t0).count();
+            if (!read_ns(clock, cpu, &t1)) return false;
+            const double us = static_cast<double>(t1 - t0) / 1000.0;
             run.push_back(us);
             best[static_cast<std::size_t>(b)] = std::min(best[static_cast<std::size_t>(b)], us);
             total += us;
             if (total > static_cast<double>(blocks) * abort_max_us) {
-                ChainCost c = summarise(run);
-                c.stopped_early = true;
-                chain.reset();
-                return c;
+                *out = summarise(run);
+                out->stopped_early = true;
+                out->cpu_timed = cpu;
+                return true;
             }
         }
     }
+    *out = summarise(best);
+    out->cpu_timed = cpu;
+    return true;
+}
+
+}  // namespace
+
+ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int passes, double abort_max_us,
+                     TimingClock& clock) {
+    block = std::min(block, chain.max_frames());
+    ChainCost c;
+    std::int64_t probe = 0;
+    const bool cpu = clock.thread_cpu_ns(&probe);
+    if (!cpu || !time_with(chain, block, blocks, passes, abort_max_us, clock, true, &c))
+        time_with(chain, block, blocks, passes, abort_max_us, clock, false, &c);
     chain.reset();
-    return summarise(best);
+    return c;
 }
 
 }  // namespace sonora::native::amp

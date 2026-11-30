@@ -37,7 +37,8 @@ std::string figure(double us) {
 std::string over_budget(const ChainCost& c, const Budget& b) {
     return "capture refused: on this machine it takes " + figure(c.p999_us) + " us per 128-sample block (p99.9) and " +
            figure(c.max_us) + " us at most, over the class E budget of " + figure(b.p999_us) + " us and " +
-           figure(b.max_us) + " us" + (c.stopped_early ? " (timing stopped once the budget was clearly exceeded)" : "");
+           figure(b.max_us) + " us" + (c.stopped_early ? " (timing stopped once the budget was clearly exceeded)" : "") +
+           (c.cpu_timed ? "" : " (timed on the wall clock: this platform has no per-thread CPU clock)");
 }
 
 double trim_db_of(const CaptureSource& src) {
@@ -63,7 +64,7 @@ bool AmpImpl::build_slot(const CaptureSource& src, double session_rate, std::uin
         message = "capture refused: " + err;
         return false;
     }
-    const ChainCost cost = time_chain(*chain, kTimedBlock, kTimedBlocks, kTimedRuns, budget_.max_us);
+    const ChainCost cost = time_chain(*chain, kTimedBlock, kTimedBlocks, kTimedRuns, budget_.max_us, *clock_);
     if (cost.p999_us > budget_.p999_us || cost.max_us > budget_.max_us) {
         message = over_budget(cost, budget_);
         return false;
@@ -78,6 +79,7 @@ bool AmpImpl::build_slot(const CaptureSource& src, double session_rate, std::uin
     status.capture_rate = src.rate;
     status.p999_us = cost.p999_us;
     status.max_us = cost.max_us;
+    status.cpu_timed = cost.cpu_timed;
     return true;
 }
 

@@ -42,6 +42,7 @@
 #include <string>
 
 #include "sonora/native/amp_model.h"
+#include "sonora/native/amp_timing_clock.h"
 #include "sonora/native/processor_base.h"
 
 namespace sonora::native {
@@ -110,6 +111,7 @@ struct Status {
     double trim_db = 0.0;        // the normalisation applied, 0 when off or unknown
     double capture_rate = 0.0;
     double p999_us = 0.0, max_us = 0.0;  // its load-time timing
+    bool cpu_timed = false;  // on the loading thread's CPU clock; false: the wall-clock fallback
 };
 }  // namespace amp
 
@@ -139,6 +141,9 @@ public:
     // The budget a capture is held to. Before the amp is shared with
     // another thread. Class E unless a test says otherwise.
     virtual void set_budget(amp::Budget budget) = 0;
+    // The clocks that timing reads (amp_timing_clock.h). Same rule as
+    // set_budget; the system's unless a test injects one.
+    virtual void set_timing_clock(std::shared_ptr<amp::TimingClock> clock) = 0;
 
 protected:
     Amp(const Descriptor& d) : ProcessorBase(d) {}

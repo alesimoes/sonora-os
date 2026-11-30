@@ -567,6 +567,12 @@ we can explain with one we cannot.
   capture whose architecture costs more than class E on this machine is
   **refused with a message**. It is never loaded and allowed to miss
   deadlines in a session.
+  The benchmark reads the loading thread's own CPU time
+  (`CLOCK_THREAD_CPUTIME_ID`), not the wall clock, so a thread preempted
+  by other load is not mistaken for a costly capture; where the platform
+  has no per-thread CPU clock of block resolution (Windows today) it falls
+  back to the wall clock and the status and any refusal say so
+  (2026-11-29). The bars are unchanged.
 - Shipped captures use the smaller NAM-class architectures by default.
   Which sizes fit is Unverified 9.
 - Guitar tracks are typically few, so class E is sized for about four

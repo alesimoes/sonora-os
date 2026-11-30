@@ -37,6 +37,16 @@ if(SONORA_PLATFORM_IMPL STREQUAL "unsupported")
   endif()
 endif()
 target_include_directories(sonora_platform PUBLIC include)
+
+# The calling thread's CPU clock alone, position-independent, so a plugin
+# bundle (a shared object) can link it without the rest of the OS seam:
+# the amp times a capture with it (plugins/native/amp, ADR-0011 §3.5).
+add_library(sonora_platform_thread_clock STATIC
+  include/sonora/platform/thread_clock.h
+  src/${SONORA_PLATFORM_IMPL}/thread_clock.cpp
+)
+target_include_directories(sonora_platform_thread_clock PUBLIC include)
+set_target_properties(sonora_platform_thread_clock PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # sonora_base for SONORA_RT, which wake.h's wake_all() carries (ADR-0012, A3).
 target_link_libraries(sonora_platform PUBLIC sonora_base Threads::Threads)
 
