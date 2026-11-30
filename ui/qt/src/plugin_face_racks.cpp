@@ -107,6 +107,7 @@ const std::vector<FaceRack>& face_racks() {
     static const std::vector<FaceRack> all = [] {
         std::vector<FaceRack> v = core_racks();
         for (FaceRack& r : more_racks()) v.push_back(std::move(r));
+        for (FaceRack& r : rest_racks()) v.push_back(std::move(r));
         return v;
     }();
     return all;

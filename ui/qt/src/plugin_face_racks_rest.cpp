@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The third table of rack faceplates (see plugin_face_racks.cpp): the units
+// that also have an editor of their own (mastering, multiband, tone match,
+// finishers, tuner, tonal trim, mix bus). The faceplate carries the controls
+// a hand reaches for; every other parameter stays in the generic list below
+// it. Our own names, no brand.
+#include "plugin_face_rack_parts.h"
+
+namespace sonora::ui {
+
+using namespace rackparts;
+
+std::vector<FaceRack> rest_racks() {
+    const Marks db12 = {"-12", "-6", "0", "+6", "+12"};
+    const Marks db24 = {"-24", "-12", "0", "+12", "+24"};
+    const Marks db9 = {"-9", "-6", "-3", "0", "+3", "+6", "+9"};
+    const Marks pct200 = {"0", "50", "100", "150", "200"};
+    const Marks thr60 = {"-60", "-40", "-20", "0"};
+    const Marks profiles_master = {"BALANCED", "WARM", "BRIGHT", "ACOUSTIC", "ELECTRONIC", "ROCK"};
+    return {
+        // The mastering console: four units, the tone row over the dynamics and the limiter.
+        {"mastering", "Sonora Mastering Console", "SN-CUME", "MASTERING CONSOLE", 0xff2c3138, 0xff1f2328, 0xffe6e8ea,
+         "brushed", 4, "knurled", false,
+         {big("low_gain", "LOW", db9), big("lowmid_gain", "LOW-MID", db9), big("highmid_gain", "HIGH-MID", db9),
+          big("high_gain", "HIGH", db9), big("comp_threshold", "THRESHOLD", {"-40", "-30", "-20", "-10", "0"}),
+          big("ceiling", "CEILING", {"-6", "-4", "-2", "0"}),
+          small("lowmid_freq", "FREQ"), small("highmid_freq", "FREQ"), small("comp_ratio", "RATIO"),
+          small("comp_attack", "ATTACK"), small("comp_release", "RELEASE"), small("comp_mix", "COMP MIX"),
+          small("sat_drive", "DRIVE"), small("sat_mix", "SATURATION"),
+          small("width", "WIDTH", 2), small("gain", "GAIN", 2), small("limit_release", "LIM REL", 2),
+          small("target_lufs", "TARGET", 2), toggle("auto_level", "AUTO LEVEL", 2),
+          select("latency", "LATENCY", {"ZERO", "TRUE PEAK"}, 2)}},
+        // A four-band dynamics unit: a column a band, threshold over ratio, timing and solo.
+        {"multiband", "Sonora Multiband", "SN-QUATRO", "MULTIBAND DYNAMICS", 0xff343b33, 0xff262c25, 0xffe6ece4,
+         "paint", 4, "knurled", false,
+         {big("b1_threshold", "BAND 1", thr60), big("b2_threshold", "BAND 2", thr60), big("b3_threshold", "BAND 3", thr60),
+          big("b4_threshold", "BAND 4", thr60), big("out_gain", "OUTPUT", db12),
+          small("b1_ratio", "RATIO"), small("b2_ratio", "RATIO"), small("b3_ratio", "RATIO"), small("b4_ratio", "RATIO"),
+          small("b1_makeup", "MAKE-UP"), small("b2_makeup", "MAKE-UP"), small("b3_makeup", "MAKE-UP"),
+          small("b4_makeup", "MAKE-UP"),
+          small("b1_attack", "ATTACK", 2), small("b2_attack", "ATTACK", 2), small("b3_attack", "ATTACK", 2),
+          small("b4_attack", "ATTACK", 2), small("b1_release", "RELEASE", 2), small("b2_release", "RELEASE", 2),
+          small("b3_release", "RELEASE", 2), small("b4_release", "RELEASE", 2),
+          toggle("b1_solo", "SOLO", 3), toggle("b2_solo", "SOLO", 3), toggle("b3_solo", "SOLO", 3),
+          toggle("b4_solo", "SOLO", 3), small("x1", "X-OVER 1", 3), small("x2", "X-OVER 2", 3),
+          small("x3", "X-OVER 3", 3)}},
+        // The mix bus compressor: glue grey, a meter, ratio on a switch.
+        {"mixbus", "Sonora Mix Bus", "SN-BARRA", "MIX BUS COMPRESSOR", 0xff5b6068, 0xff464a51, 0xffeceef0, "brushed", 3,
+         "knurled", true,
+         {big("threshold", "THRESHOLD", {"-40", "-30", "-20", "-10", "0"}), big("attack", "ATTACK"),
+          big("release", "RELEASE"), big("makeup", "MAKE-UP", {"-6", "0", "+6", "+12", "+18"}),
+          small("knee", "KNEE"), small("mix", "MIX"), small("width", "WIDTH"), small("colour", "COLOUR"),
+          small("sag", "SAG"), small("sc_hpf_freq", "SC HPF"), toggle("auto_release", "AUTO REL"),
+          toggle("sc_hpf_on", "SC HPF"), select("ratio", "RATIO", {"1.5", "2", "4", "10"})}},
+        // Tone match for a guitar: ink blue, the four-band trim under the in and out.
+        {"tonematch", "Sonora Tone Match", "SN-ESPELHO", "TONE MATCH", 0xff2f4252, 0xff233140, 0xffe6edf2, "paint", 3,
+         "pointer", false,
+         {big("input_db", "INPUT", db24), big("output_db", "OUTPUT", {"-24", "-12", "0", "+12"}), big("mix", "MIX"),
+          small("eq_low_db", "LOW"), small("eq_low_mid_db", "LOW-MID"), small("eq_high_mid_db", "HIGH-MID"),
+          small("eq_high_db", "HIGH"), small("gate_threshold_db", "GATE"), toggle("cab_ir", "CAB IR"),
+          select("model_variant", "MODEL", {"AUTO", "MODEL", "ECO"})}},
+        // Tone match for drums: a full channel strip, gate, shaper, compressor, equalizer, voice blend.
+        {"tonematch_drum", "Sonora Tone Match Drum", "SN-TAMBOR", "DRUM TONE MATCH", 0xff4b3a30, 0xff382b23, 0xfff0e3d4,
+         "hammer", 4, "knurled", false,
+         {big("input_db", "INPUT", db24), big("shape_amount", "SHAPE"), big("sat_drive_db", "DRIVE", {"0", "12", "24", "36"}),
+          big("output_db", "OUTPUT", {"-24", "-12", "0", "+12"}), big("mix", "MIX"),
+          small("gate_threshold_db", "GATE"), small("gate_range_db", "RANGE"), small("gate_release_ms", "G REL"),
+          small("transient_attack_db", "ATTACK"), small("transient_sustain_db", "SUSTAIN"),
+          small("comp_threshold_db", "THRESH"), small("comp_ratio", "RATIO"), small("comp_attack_ms", "C ATK"),
+          small("comp_release_ms", "C REL", 2), small("eq1_gain_db", "EQ 1", 2), small("eq2_gain_db", "EQ 2", 2),
+          small("eq3_gain_db", "EQ 3", 2), small("eq4_gain_db", "EQ 4", 2), small("voice_blend", "BLEND", 2),
+          small("voice_sensitivity", "SENS", 2), small("voice_delay_ms", "DELAY", 2),
+          small("eq1_freq_hz", "FREQ 1", 3), small("eq2_freq_hz", "FREQ 2", 3), small("eq3_freq_hz", "FREQ 3", 3),
+          small("eq4_freq_hz", "FREQ 4", 3), toggle("voice_polarity", "POLARITY", 3), toggle("aligned", "ALIGNED", 3),
+          select("timbre_variant", "TIMBRE", {"1", "2", "3", "4"}, 3)}},
+        // A tonal trim: paper white, depth first, the band limits below.
+        {"tonaltrim", "Sonora Tonal Trim", "SN-AJUSTE", "TONAL TRIM", 0xffdcd9cf, 0xffc4c1b7, 0xff25272a, "grain", 2,
+         "fluted", false,
+         {big("depth", "DEPTH"), big("range", "RANGE"), big("speed", "SPEED"), big("tonal", "TONAL / PEAKS"),
+          small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), toggle("match", "LEVEL MATCH"),
+          select("stereo", "STEREO", {"LINKED", "M/S"}), select("target", "TARGET", {"NEUTRAL", "WARM", "OPEN", "FILE"})}},
+        // A pitch corrector: deep green, the key and scale on rotary switches.
+        {"tuner", "Sonora Tuner", "SN-AFINA", "PITCH CORRECTOR", 0xff2f5a45, 0xff234434, 0xffe9f2ec, "paint", 3,
+         "pointer", false,
+         {big("speed", "RETUNE", {"0", "100", "200", "300", "400"}), big("amount", "AMOUNT"),
+          small("reference", "A4 REF"),
+          select("key", "KEY", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}),
+          select("scale", "SCALE", {"CHROM", "MAJOR", "MINOR", "HARM", "MAJ PENT", "MIN PENT"}),
+          select("range", "VOICE", {"LOW", "MID", "HIGH"})}},
+        // The master finisher: warm graphite, the profile on a switch, a ceiling.
+        {"finisher", "Sonora Finisher", "SN-ACABA", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 3,
+         "knurled", false,
+         {big("depth", "AMOUNT"), big("range", "RANGE"), big("speed", "SPEED"), big("open", "OPEN"),
+          big("dynamics", "DYNAMICS"), small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), small("width", "WIDTH"),
+          small("ambience", "AMBIENCE"), small("balance", "BALANCE"),
+          small("ceiling", "CEILING"), toggle("match", "LEVEL MATCH", 2), toggle("guard", "CEILING ON", 2),
+          select("target", "TARGET", {"PROFILE", "FILE"}, 2), select("profile", "PROFILE", profiles_master, 2)}},
+        // The track finisher: the same hand on a single track.
+        {"finisher_track", "Sonora Finisher Track", "SN-LAPIDA", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
+         "grain", 2, "knurled", false,
+         {big("depth", "AMOUNT"), big("range", "RANGE"), big("speed", "SPEED"), big("open", "OPEN"),
+          big("dynamics", "DYNAMICS"), small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"),
+          toggle("match", "LEVEL MATCH"), select("target", "TARGET", {"PROFILE", "FILE"}),
+          select("profile", "PROFILE",
+                 {"VOCAL", "E-GUITAR", "A-GUITAR", "BASS", "DRUMS", "KEYS", "STRINGS"})}},
+    };
+}
+
+}  // namespace sonora::ui

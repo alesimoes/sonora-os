@@ -58,6 +58,8 @@ struct Faceplate {
 const std::vector<FaceRack>& face_racks();
 // The second table (plugin_face_racks_more.cpp): the modulation, tone and utility units.
 std::vector<FaceRack> more_racks();
+// The third (plugin_face_racks_rest.cpp): the units that also have an editor of their own.
+std::vector<FaceRack> rest_racks();
 
 // Every faceplate there is, in a fixed order: the three drawn ones, then the racks.
 const std::vector<Faceplate>& faceplates();

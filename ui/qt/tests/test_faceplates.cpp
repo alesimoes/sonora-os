@@ -75,7 +75,8 @@ int choosing() {
 }
 
 std::string slurp_sources(const std::string& native) {
-    std::string all;
+    // The track finisher's parameters are declared with the master's (finisher/src/param_tables.cpp).
+    std::string all = native == "finisher_track" ? slurp_sources("finisher") : std::string();
     const auto dir = std::filesystem::path(SONORA_SOURCE_DIR) / "plugins" / "native" / native / "src";
     for (const auto& f : std::filesystem::directory_iterator(dir)) {
         std::ifstream in(f.path());
@@ -92,7 +93,7 @@ std::string slurp_sources(const std::string& native) {
 // table that drifted from the processor would fall back to the generic panel
 // for ever, silently.
 int racks() {
-    CHECK(face_racks().size() == 22);
+    CHECK(face_racks().size() == 31);
     std::set<std::string> products;
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);
@@ -146,7 +147,11 @@ int racks() {
         const std::string source = slurp_sources(f.native);
         CHECK(!source.empty());
         for (const std::string& key : f.required) {
-            if (source.find("\"" + key + "\"") == std::string::npos) {
+            // A key a macro builds ("b1" "_threshold", the multiband's bands) is found as its prefix and its suffix.
+            const std::size_t us = key.find('_');
+            const bool built = us != std::string::npos && source.find("\"" + key.substr(0, us) + "\"") != std::string::npos &&
+                               source.find("\"" + key.substr(us) + "\"") != std::string::npos;
+            if (!built && source.find("\"" + key + "\"") == std::string::npos) {
                 std::fprintf(stderr, "FAIL %s: plugins/native/%s has no parameter \"%s\"\n", f.product.c_str(),
                              f.native.c_str(), key.c_str());
                 return 1;
