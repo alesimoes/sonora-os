@@ -434,8 +434,10 @@ Rectangle {
         objectName: "trackHeightButton" + header.index
         visible: header.roomy && owner.trackViewModel !== null
         x: header.width - 14 - Theme.space1 - width
-        y: header.chipsY
-        implicitWidth: 18; implicitHeight: 20
+        // Under the name row's buttons, not on top of them: they end below
+        // chipsY once the spacing is wider than 4 px.
+        y: Math.max(header.chipsY, playlistSelector.y + playlistSelector.height + 1)
+        implicitWidth: 18; implicitHeight: 18
         bold: false
         fontPx: Theme.textCaption
         text: "\u2195"

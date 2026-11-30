@@ -98,6 +98,13 @@ int heights() {
     QQuickItem* button = named(r.root, k("trackHeightButton2"));
     QQuickItem* menu = named(r.root, k("trackHeightMenu"));
     CHECK(button != nullptr && button->isVisible() && menu != nullptr && !menu->isVisible());
+    // The button sits under the name row's buttons, never over them.
+    for (const char* above : {"autolanes2", "playlistSelector2", "takes2"}) {
+        QQuickItem* other = named(r.root, k(above));
+        if (other != nullptr && other->isVisible() && other->width() > 0) {
+            CHECK(!overlap(rect_in(r.root, button), rect_in(r.root, other)));
+        }
+    }
     QTest::mouseClick(&r.view, Qt::LeftButton, {}, centre(button));
     r.polish();
     CHECK(menu->isVisible() && menu->property("current").toString() == k("medium"));
