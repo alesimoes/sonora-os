@@ -512,6 +512,72 @@ int header_and_keys() {
     return 0;
 }
 
+// The panel lifted off the right edge: it moves by its title, is sized by its
+// corner, leaves the mixer clickable, and docks back where it was.
+int floating_panel() {
+    Scene s;
+    CHECK(s.open());
+    s.show_panel(1, kPanelDefaultWidth);
+    QQuickItem* panel = named(s.root, k("insertPanelResize"))->parentItem();
+    QQuickItem* button = named(s.root, k("insertPanelFloat"));
+    CHECK(panel != nullptr && button != nullptr);
+    const QRectF window = rect_in(s.root, s.root);
+    const QRectF docked = rect_in(s.root, panel);
+    const auto settle = [&] {
+        QCoreApplication::processEvents();
+        s.view.grabWindow();
+    };
+
+    QTest::mouseClick(&s.view, Qt::LeftButton, {}, centre(button));
+    settle();
+    const QRectF lifted = rect_in(s.root, panel);
+    CHECK(inside(lifted, window) && std::fabs(lifted.left() - docked.left()) > 1.0 && !named(s.root, k("insertPanelResize"))->isVisible());
+    CHECK(named(s.root, k("insertPanelCorner"))->isVisible() && button->property("text").toString() == k("Dock"));
+
+    // The title moves it, and it stays inside the window.
+    QQuickItem* title = named(s.root, k("insertPanelDrag"));
+    const QPoint from = centre(title);
+    QTest::mousePress(&s.view, Qt::LeftButton, {}, from);
+    QTest::mouseMove(&s.view, from + QPoint(-40, 10));
+    QTest::mouseMove(&s.view, from + QPoint(-100, 30));
+    QTest::mouseRelease(&s.view, Qt::LeftButton, {}, from + QPoint(-100, 30));
+    settle();
+    const QRectF moved = rect_in(s.root, panel);
+    CHECK(std::fabs(moved.left() - (lifted.left() - 100)) < 1.5 && std::fabs(moved.top() - (lifted.top() + 30)) < 1.5);
+    QTest::mousePress(&s.view, Qt::LeftButton, {}, centre(title));
+    QTest::mouseMove(&s.view, centre(title) + QPoint(-5000, -5000));
+    QTest::mouseRelease(&s.view, Qt::LeftButton, {}, centre(title) + QPoint(-5000, -5000));
+    settle();
+    CHECK(inside(rect_in(s.root, panel), window));
+
+    // The corner sizes it, never under the minimum.
+    const QRectF before = rect_in(s.root, panel);
+    QQuickItem* corner = named(s.root, k("insertPanelCorner"));
+    const QPoint grip = centre(corner);
+    QTest::mousePress(&s.view, Qt::LeftButton, {}, grip);
+    QTest::mouseMove(&s.view, grip + QPoint(-30, -20));
+    QTest::mouseMove(&s.view, grip + QPoint(-60, -40));
+    QTest::mouseRelease(&s.view, Qt::LeftButton, {}, grip + QPoint(-60, -40));
+    settle();
+    const QRectF sized = rect_in(s.root, panel);
+    CHECK(std::fabs(sized.width() - (before.width() - 60)) < 1.5 && std::fabs(sized.height() - (before.height() - 40)) < 1.5);
+    CHECK(sized.left() == before.left() || std::fabs(sized.left() - before.left()) < 1.5);
+
+    // A click on the mixer beside it does not close it.
+    CHECK(s.r.inserts.panelOpen());
+    QTest::mouseClick(&s.view, Qt::LeftButton, {}, QPoint(30, static_cast<int>(rect_in(s.root, panel).center().y())));
+    settle();
+    CHECK(s.r.inserts.panelOpen());
+
+    // Dock: back on the right edge, as it was.
+    QTest::mouseClick(&s.view, Qt::LeftButton, {}, centre(button));
+    settle();
+    const QRectF back = rect_in(s.root, panel);
+    CHECK(std::fabs(back.left() - docked.left()) < 1.5 && std::fabs(back.width() - docked.width()) < 1.5);
+    CHECK(named(s.root, k("insertPanelResize"))->isVisible() && !named(s.root, k("insertPanelCorner"))->isVisible());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -522,6 +588,7 @@ int main(int argc, char** argv) {
     if (choices() != 0) return 1;
     if (width_and_sections() != 0) return 1;
     if (header_and_keys() != 0) return 1;
+    if (floating_panel() != 0) return 1;
     std::puts("PASS ui_insert_panel_layout");
     return 0;
 }
