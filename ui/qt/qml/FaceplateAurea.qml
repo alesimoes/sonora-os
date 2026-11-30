@@ -61,17 +61,17 @@ FacePanel {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "PROGRAM EQUALIZER"; color: aurea.cream
-            font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.2 }
+            font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2 }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "SONORA ENGINEERING"; color: aurea.cream
-            font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.2 }
+            font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2 }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "NATIVE SERIES"; color: aurea.cream
-            font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1.2 }
+            font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.2 }
         }
     }
 
@@ -85,14 +85,14 @@ FacePanel {
             Text {
                 x: slot.modelData.cx - width / 2; y: 4
                 text: slot.modelData.name; color: aurea.cream
-                font { family: Theme.fontFamily; pixelSize: 8; weight: Font.DemiBold; letterSpacing: 1.4 }
+                font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; letterSpacing: 1.4 }
             }
             FaceKnob {
                 face: aurea.face; param: slot.modelData.key
                 x: slot.modelData.cx - size / 2; y: 73 - size / 2
                 look: "fluted"; size: 62
                 marks: aurea.ten; ticks: false
-                markPx: 10; markRadius: 46; ink: aurea.cream
+                markPx: 11; markRadius: 46; ink: aurea.cream
             }
         }
     }
@@ -100,12 +100,12 @@ FacePanel {
     Text {
         x: 341 - width / 2; y: 122
         text: "CPS"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.4 }
     }
     Text {
         x: 607 - width / 2; y: 116
         text: "KCS"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.4 }
     }
 
     // Our additions, small, under the nameplate.
@@ -117,7 +117,7 @@ FacePanel {
     Text {
         x: 75 - width / 2; y: 225
         text: "DRIVE"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.2 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2 }
     }
     FaceKnob {
         face: aurea.face; param: "output"
@@ -127,19 +127,19 @@ FacePanel {
     Text {
         x: 129 - width / 2; y: 225
         text: "OUTPUT"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.2 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2 }
     }
     FaceToggle {
         face: aurea.face; param: "iron"; mini: true
         x: 181 - width / 2; y: 136
-        upLabel: "IRON"; ink: aurea.cream; labelPx: 8
+        upLabel: "IRON"; ink: aurea.cream; labelPx: 10
     }
     FaceToggle {
         objectName: "facePower"
         face: aurea.face
         x: 230 - width / 2; y: 132
         up: !aurea.bypassed
-        upLabel: "IN"; ink: aurea.cream; labelPx: 8
+        upLabel: "IN"; ink: aurea.cream; labelPx: 10
         hint: aurea.bypassed ? "Out of circuit (bypassed). Click to put it in" : "In circuit. Click to bypass"
         onFlipped: aurea.bypassClicked()
     }
@@ -147,60 +147,60 @@ FacePanel {
     FaceSelector {
         face: aurea.face; param: "lf_freq"
         x: 345 - size / 2; y: 183 - size / 2
-        marks: ["20", "30", "60", "100"]; spread: 55; ink: aurea.cream; markPx: 9
+        marks: ["20", "30", "60", "100"]; spread: 55; ink: aurea.cream; markPx: 11
     }
     Text {
         x: 345 - width / 2; y: 230
         text: "LOW FREQUENCY"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; weight: Font.DemiBold; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; letterSpacing: 1.4 }
     }
     FaceKnob {
         face: aurea.face; param: "hf_q"; invert: true
         x: 477 - size / 2; y: 176 - size / 2
         look: "fluted"; size: 58
         marks: aurea.ten; ticks: false
-        markPx: 9; markRadius: 43; ink: aurea.cream
+        markPx: 11; markRadius: 43; ink: aurea.cream
     }
     Text {
         x: 425 - width / 2; y: 222
         text: "SHARP"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1 }
+        font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1 }
     }
     Text {
         x: 529 - width / 2; y: 222
         text: "BROAD"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1 }
+        font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1 }
     }
     Text {
         x: 477 - width / 2; y: 230
         text: "BANDWIDTH"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; weight: Font.DemiBold; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; letterSpacing: 1.4 }
     }
     FaceSelector {
         face: aurea.face; param: "hf_freq"
         x: 607 - size / 2; y: 183 - size / 2
-        marks: ["3", "4", "5", "8", "10", "12", "16"]; spread: 100; ink: aurea.cream; markPx: 9
+        marks: ["3", "4", "5", "8", "10", "12", "16"]; spread: 100; ink: aurea.cream; markPx: 11
     }
     Text {
         x: 607 - width / 2; y: 230
         text: "HIGH FREQUENCY"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; weight: Font.DemiBold; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; letterSpacing: 1.4 }
     }
 
     Text {
         x: 774 - width / 2; y: 5
         text: "ATTEN SEL"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; weight: Font.DemiBold; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; letterSpacing: 1.4 }
     }
     FaceSelector {
         face: aurea.face; param: "hf_atten_freq"
         x: 774 - size / 2; y: 72 - size / 2
-        marks: ["5", "10", "20"]; spread: 45; ink: aurea.cream; markPx: 9
+        marks: ["5", "10", "20"]; spread: 45; ink: aurea.cream; markPx: 11
     }
     Text {
         x: 774 - width / 2; y: 116
         text: "KCS"; color: aurea.cream
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.4 }
     }
     // The pilot lamp: lit while the equalizer is in circuit.
     Rectangle {
@@ -234,13 +234,13 @@ FacePanel {
             x: -22; y: -20
             text: "OFF"; color: aurea.cream
             opacity: aurea.powered ? 0.7 : 1
-            font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1; weight: aurea.powered ? Font.Normal : Font.Bold }
+            font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1; weight: aurea.powered ? Font.Normal : Font.Bold }
         }
         Text {
             x: 30; y: -12
             text: "ON"; color: aurea.cream
             opacity: aurea.powered ? 1 : 0.7
-            font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1; weight: aurea.powered ? Font.Bold : Font.Normal }
+            font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1; weight: aurea.powered ? Font.Bold : Font.Normal }
         }
         Rectangle {
             anchors.fill: parent

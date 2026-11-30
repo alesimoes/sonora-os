@@ -68,7 +68,7 @@ Item {
                 text: mark.modelData
                 color: sel.ink
                 opacity: sel.current === mark.index ? 1 : 0.7
-                font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1
+                font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1
                        weight: sel.current === mark.index ? Font.Bold : Font.Normal }
             }
             MouseArea {
