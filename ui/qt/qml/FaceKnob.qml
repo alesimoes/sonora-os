@@ -23,7 +23,7 @@ Item {
     // What is printed round it, least first, over the 270 degrees of travel.
     property var marks: []
     property color ink: "#2a2c2e"
-    property int markPx: 11
+    property int markPx: 12
     property real markRadius: size * 0.5 + 14
     // Numerals set along the radius (turned with it) or upright.
     property bool radialMarks: false

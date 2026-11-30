@@ -26,7 +26,7 @@ const char* choice_style_name(ChoiceStyle style);
 // The panel's width, dragged by its left edge; the Theme tokens
 // insertPanelMinWidth / insertPanelMaxWidth carry the same numbers to QML.
 constexpr int kPanelMinWidth = 360;
-constexpr int kPanelMaxWidth = 720;
+constexpr int kPanelMaxWidth = 900;   // a faceplate's design width: drawn 1:1
 constexpr int kPanelDefaultWidth = 456;
 int clamp_panel_width(int requested);
 

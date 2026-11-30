@@ -73,12 +73,12 @@ FacePanel {
         Text {
             text: rack.spec.line
             color: rack.ink
-            font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
+            font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.6 }
         }
         Text {
             text: "SONORA ENGINEERING"
             color: rack.ink; opacity: 0.8
-            font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1.4 }
+            font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.4 }
         }
     }
     // IN: the insert's bypass; the lamp is lit while the unit is in circuit.
@@ -87,7 +87,7 @@ FacePanel {
         face: rack.face
         x: 62 - width / 2; y: rack.height - height - 10
         up: !rack.bypassed
-        upLabel: "IN"; ink: rack.ink; labelPx: 8
+        upLabel: "IN"; ink: rack.ink; labelPx: 10
         hint: rack.bypassed ? "Out of circuit (bypassed). Click to put it in" : "In circuit. Click to bypass"
         onFlipped: rack.bypassClicked()
     }
@@ -127,7 +127,7 @@ FacePanel {
                         size: slot.big ? rack.bigSize : rack.smallSize
                         marks: slot.big ? slot.modelData.marks : []
                         ticks: slot.big
-                        markPx: 7; markRadius: size / 2 + 11; ink: rack.ink
+                        markPx: 9; markRadius: size / 2 + 11; ink: rack.ink
                         pointerColour: rack.spec.look === "knurled" && slot.big ? "#2a2a2c" : "#f4f1e6"
                     }
                     Text {
@@ -135,7 +135,7 @@ FacePanel {
                         y: (slot.big ? rack.bigSize / 2 + 14 : rack.smallSize / 2 + 3)
                         text: slot.modelData.label
                         color: rack.ink
-                        font { family: Theme.fontFamily; pixelSize: slot.big ? 8 : 7; letterSpacing: 1.2
+                        font { family: Theme.fontFamily; pixelSize: slot.big ? 10 : 9; letterSpacing: 1.2
                                weight: slot.big ? Font.Bold : Font.DemiBold }
                     }
                 }
@@ -146,7 +146,7 @@ FacePanel {
                     face: rack.face; param: slot.modelData.key
                     x: -width / 2; y: -height / 2
                     mini: true
-                    downLabel: slot.modelData.label; ink: rack.ink; labelPx: 7
+                    downLabel: slot.modelData.label; ink: rack.ink; labelPx: 9
                 }
             }
             Component {
@@ -157,13 +157,13 @@ FacePanel {
                         size: 40
                         x: -size / 2; y: -size / 2
                         marks: slot.modelData.marks; spread: 150; radial: true
-                        ink: rack.ink; markPx: 6
+                        ink: rack.ink; markPx: 8
                     }
                     Text {
                         x: -width / 2; y: 50
                         text: slot.modelData.label
                         color: rack.ink
-                        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.2; weight: Font.Bold }
+                        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2; weight: Font.Bold }
                     }
                 }
             }
@@ -174,13 +174,13 @@ FacePanel {
                         face: rack.face; param: slot.modelData.key
                         size: 30
                         x: -size / 2; y: -size / 2 + 4
-                        marks: slot.modelData.marks; spread: 50; ink: rack.ink; markPx: 7
+                        marks: slot.modelData.marks; spread: 50; ink: rack.ink; markPx: 9
                     }
                     Text {
                         x: -width / 2; y: 24
                         text: slot.modelData.label
                         color: rack.ink
-                        font { family: Theme.fontFamily; pixelSize: 7; letterSpacing: 1.2; weight: Font.DemiBold }
+                        font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.2; weight: Font.DemiBold }
                     }
                 }
             }

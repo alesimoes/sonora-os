@@ -42,14 +42,14 @@ FacePanel {
         x: 79; y: 73
         text: "SONORA ENGINEERING"
         color: "#8f1f24"
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.6 }
     }
     Text {
         x: 226; y: 46
         text: "LEVELING AMPLIFIER\nOPTO SERIES"
         lineHeight: 1.5
         color: lume.ink
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1 }
     }
     // The neutral round emblem over the meter.
     Rectangle {
@@ -58,7 +58,7 @@ FacePanel {
         Text {
             anchors.centerIn: parent
             text: "SN"; color: "#f1f2f3"
-            font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold }
+            font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold }
         }
     }
 
@@ -83,7 +83,7 @@ FacePanel {
     Text {
         x: 248 - width / 2; y: 207
         text: "GAIN"; color: lume.ink
-        font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 11; letterSpacing: 1.6 }
     }
 
     FaceVu {
@@ -103,7 +103,7 @@ FacePanel {
     FaceToggle {
         face: lume.face; param: "external_sc"; mini: true
         x: 404 - width / 2; y: 180
-        upLabel: "EXT KEY"; ink: lume.ink; labelPx: 8
+        upLabel: "EXT KEY"; ink: lume.ink; labelPx: 10
     }
     FaceKnob {
         face: lume.face; param: "emphasis"
@@ -113,7 +113,7 @@ FacePanel {
     Text {
         x: 452 - width / 2; y: 222
         text: "EMPHASIS"; color: lume.ink
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1 }
     }
     FaceKnob {
         face: lume.face; param: "mix"
@@ -123,7 +123,7 @@ FacePanel {
     Text {
         x: 500 - width / 2; y: 222
         text: "MIX"; color: lume.ink
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1 }
     }
 
     FaceKnob {
@@ -136,7 +136,7 @@ FacePanel {
     Text {
         x: 651 - width / 2; y: 207
         text: "PEAK REDUCTION"; color: lume.ink
-        font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 11; letterSpacing: 1.6 }
     }
 
     // The meter selector: gain reduction, or the output against +10 or +4 dBu.

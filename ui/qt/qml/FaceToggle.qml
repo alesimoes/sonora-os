@@ -18,7 +18,7 @@ Item {
     property string upLabel: ""
     property string downLabel: ""
     property color ink: "#2a2c2e"
-    property int labelPx: 9
+    property int labelPx: 11
     property bool mini: false
     // What a hover says when the switch is not a parameter.
     property string hint: ""

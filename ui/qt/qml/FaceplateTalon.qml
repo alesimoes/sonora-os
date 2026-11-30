@@ -41,12 +41,12 @@ FacePanel {
     Text {
         x: 66; y: 13
         text: "SN-TALON"; color: talon.ink
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.6 }
     }
     Text {
         x: 150; y: 13
         text: "PEAK LIMITER"; color: talon.ink
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 2.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 2.4 }
     }
 
     FaceKnob {
@@ -54,12 +54,12 @@ FacePanel {
         x: 112 - size / 2; y: 88 - size / 2
         look: "knurled"; size: 50
         marks: ["-24", "-12", "0", "+12", "+24"]
-        markPx: 7; markRadius: 44; ink: talon.ink
+        markPx: 9; markRadius: 44; ink: talon.ink
     }
     Text {
         x: 112 - width / 2; y: 141
         text: "INPUT"; color: talon.ink
-        font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 2.2 }
+        font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold; letterSpacing: 2.2 }
     }
     // The single pilot hole between the two.
     Rectangle { x: 180; y: 84; width: 4; height: 4; radius: 2; color: "#3a3d40" }
@@ -68,43 +68,43 @@ FacePanel {
         x: 252 - size / 2; y: 88 - size / 2
         look: "knurled"; size: 50
         marks: ["-24", "-12", "0", "+12", "+24"]
-        markPx: 7; markRadius: 44; ink: talon.ink
+        markPx: 9; markRadius: 44; ink: talon.ink
     }
     Text {
         x: 252 - width / 2; y: 141
         text: "OUTPUT"; color: talon.ink
-        font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 2.2 }
+        font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold; letterSpacing: 2.2 }
     }
 
     Text {
         x: 372 - width / 2; y: 11
         text: "ATTACK"; color: talon.ink
-        font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 1.6 }
     }
     FaceKnob {
         face: talon.face; param: "attack"; invert: true
         x: 372 - size / 2; y: 55 - size / 2
         look: "knurled"; size: 28
         marks: ["1", "2", "3", "4", "5", "6", "7"]
-        markPx: 7; markRadius: 25; ink: talon.ink
+        markPx: 9; markRadius: 25; ink: talon.ink
     }
     Text {
         x: 372 - width / 2; y: 85
         text: "RELEASE"; color: talon.ink
-        font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 1.6 }
     }
     FaceKnob {
         face: talon.face; param: "release"; invert: true
         x: 372 - size / 2; y: 126 - size / 2
         look: "knurled"; size: 28
         marks: ["1", "2", "3", "4", "5", "6", "7"]
-        markPx: 7; markRadius: 25; ink: talon.ink
+        markPx: 9; markRadius: 25; ink: talon.ink
     }
 
     Text {
         x: 432; y: 13
         text: "RATIO"; color: talon.ink
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.6 }
     }
     FaceButtons {
         name: "ratio"
@@ -156,7 +156,7 @@ FacePanel {
     Text {
         x: 502; y: 134
         text: "PEAK LIMITING AMPLIFIER"; color: talon.white
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 2 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 2 }
     }
     Text {
         x: 502; y: 143
@@ -167,7 +167,7 @@ FacePanel {
     Text {
         x: 701; y: 13
         text: "METER"; color: talon.white
-        font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.6 }
     }
     FaceButtons {
         name: "meter"
@@ -176,7 +176,7 @@ FacePanel {
         labels: ["GR", "+8", "+4", "OFF"]
         steps: [0, 1, 2, 3]
         redValue: 3
-        labelPx: 8
+        labelPx: 10
         ink: talon.white
         pressed: (value) => talon.meterView === value
         onPicked: (value, modifiers) => talon.meterView = value
@@ -185,12 +185,12 @@ FacePanel {
     FaceToggle {
         face: talon.face; param: "link"
         x: 788 - width / 2; y: 16
-        downLabel: "LINK"; ink: talon.white; labelPx: 8
+        downLabel: "LINK"; ink: talon.white; labelPx: 10
     }
     FaceToggle {
         face: talon.face; param: "external_sc"
         x: 836 - width / 2; y: 16
-        downLabel: "KEY"; ink: talon.white; labelPx: 8
+        downLabel: "KEY"; ink: talon.white; labelPx: 10
     }
     FaceToggle {
         objectName: "facePower"
@@ -198,7 +198,7 @@ FacePanel {
         x: 788 - width / 2; y: 88
         // Up is bypassed here: the lever says BYPASS, not POWER.
         up: talon.bypassed
-        downLabel: "BYPASS"; ink: talon.white; labelPx: 8
+        downLabel: "BYPASS"; ink: talon.white; labelPx: 10
         hint: talon.bypassed ? "Bypassed. Click to process" : "Processing. Click to bypass"
         onFlipped: talon.bypassClicked()
     }
@@ -210,6 +210,6 @@ FacePanel {
     Text {
         x: 836 - width / 2; y: 141
         text: "MIX"; color: talon.white
-        font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold; letterSpacing: 1.6 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 1.6 }
     }
 }

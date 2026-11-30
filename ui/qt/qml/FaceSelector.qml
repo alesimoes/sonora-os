@@ -15,7 +15,7 @@ Item {
     // What is printed at each step, in order.
     property var marks: []
     property color ink: "#efe6c8"
-    property int markPx: 11
+    property int markPx: 12
     property int size: 46
     // The arc the positions are printed on, in degrees either side of up.
     property real spread: 62

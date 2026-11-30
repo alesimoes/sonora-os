@@ -212,7 +212,7 @@ constexpr int kInsertSlotHeight = 16;
 constexpr int kInsertCellMin = 74;    // one control cell: a 64 px knob and its margin; four across the default panel
 constexpr int kInsertCellMax = 132;   // a cell grows to fit its readout, no further
 constexpr int kInsertPanelMinWidth = 360;
-constexpr int kInsertPanelMaxWidth = 720;
+constexpr int kInsertPanelMaxWidth = 900;
 constexpr int kKindBadgeSize = 16;
 // The banded panel (multiband-faceplate.md section 3), in dp.
 constexpr int kBandStripHeight = 120;   // names row 16, plot 88, axis row 16
