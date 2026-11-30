@@ -12,57 +12,15 @@
 // parameter is linear, so that what is printed is true at every mark; a
 // parameter with a logarithmic taper gets the plain 0 to 10 of a hardware
 // scale, and its value is the tooltip's and the generic view's.
-#include "plugin_faceplate.h"
+#include "plugin_face_rack_parts.h"
 
 namespace sonora::ui {
 namespace {
 
-using Marks = std::vector<std::string>;
+using namespace rackparts;
 
-// Functions, not constants: a scene registers itself during static
-// initialisation and asks for the table then, before this file's own
-// constants would have been built (the scales came out empty on the panel).
-
-const Marks& ten() {
-    static const Marks marks = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
-    return marks;
-}
-const Marks& gain24() {
-    static const Marks marks = {"-24", "-12", "0", "+12", "+24"};
-    return marks;
-}
-const Marks& slopes() {
-    static const Marks marks = {"6", "12", "18", "24", "36", "48"};
-    return marks;
-}
-// The delay's note values, as its choice lists them (T triplet, D dotted).
-const Marks& note_values() {
-    static const Marks marks = {"1/64", "1/32T", "1/32", "1/16T", "1/32D", "1/16", "1/8T", "1/16D", "1/8",
-                      "1/4T", "1/8D", "1/4", "1/2T", "1/4D", "1/2", "1/1T", "1/2D", "1/1"};
-    return marks;
-}
-
-FaceControl big(const char* key, const char* label, Marks marks = ten()) {
-    return {key, label, FaceControlKind::BigKnob, 0, std::move(marks)};
-}
-FaceControl small(const char* key, const char* label, int row = 1) {
-    return {key, label, FaceControlKind::SmallKnob, row, {}};
-}
-FaceControl toggle(const char* key, const char* label, int row = 1) {
-    return {key, label, FaceControlKind::Toggle, row, {}};
-}
-FaceControl select(const char* key, const char* label, Marks positions, int row = 1) {
-    return {key, label, FaceControlKind::Selector, row, std::move(positions)};
-}
-// A rotary switch of many positions, its values printed along the radius.
-FaceControl notes(const char* key, const char* label, int row = 0) {
-    return {key, label, FaceControlKind::Dial, row, note_values()};
-}
-
-}  // namespace
-
-const std::vector<FaceRack>& face_racks() {
-    static const std::vector<FaceRack> all = {
+std::vector<FaceRack> core_racks() {
+    return {
         // A bus compressor: charcoal panel, a meter, a row of stepped-looking knobs.
         {"compressor", "Sonora Compressor", "SN-VERO", "BUS COMPRESSOR", 0xff3a3d42, 0xff2a2c30, 0xffe6e8ea, "brushed",
          2, "knurled", true,
@@ -142,6 +100,15 @@ const std::vector<FaceRack>& face_racks() {
          {big("output", "OUTPUT", {"-24", "-12", "0", "+12"}), small("mix", "MIX"), toggle("trim", "TRIM"),
           toggle("normalise", "NORMALISE")}},
     };
+}
+}  // namespace
+
+const std::vector<FaceRack>& face_racks() {
+    static const std::vector<FaceRack> all = [] {
+        std::vector<FaceRack> v = core_racks();
+        for (FaceRack& r : more_racks()) v.push_back(std::move(r));
+        return v;
+    }();
     return all;
 }
 
