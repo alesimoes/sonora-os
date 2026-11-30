@@ -18,7 +18,9 @@ endif()
 # 6.7 for QSGTextNode (scene-graph text in the timeline and rulers) and
 # QFont::Tag (tabular figures). Debian trixie ships 6.8.
 # Network (qtbase) for the update check's edge only (ADR-0344).
-find_package(Qt6 6.7 QUIET COMPONENTS Core Gui Qml Quick Test Network)
+# ShaderTools (qsb) bakes the faceplate finish shader (shaders/); without it
+# the faceplates draw their finish on a Canvas, as they did before.
+find_package(Qt6 6.7 QUIET COMPONENTS Core Gui Qml Quick Test Network OPTIONAL_COMPONENTS ShaderTools)
 if(NOT Qt6_FOUND)
   message(STATUS "ui/qt: Qt 6.7+ (Core Gui Qml Quick Test Network) not found; sonora-ui and its tests are skipped")
   return()
@@ -357,6 +359,16 @@ qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
 )
+# The faceplate finish (brushed metal, hammer, matte grain), baked for every
+# graphics API by qsb. QML reads it as qrc:/sonora/shaders/<name>.frag.qsb.
+if(Qt6ShaderTools_FOUND)
+  qt_add_shaders(sonora_ui_qml sonora_face_shaders
+    PREFIX /sonora/shaders
+    BASE shaders
+    FILES shaders/face_finish.frag)
+else()
+  message(STATUS "ui/qt: Qt ShaderTools not found; faceplates keep the Canvas finish")
+endif()
 # The toolbar's SVGs (ui/qt/icons, ADR-0250); QML reaches them as ../icons/x.svg.
 file(GLOB SONORA_UI_ICON_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS icons/*.svg)
 qt_add_resources(sonora_ui_qml sonora_icons

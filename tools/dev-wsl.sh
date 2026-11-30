@@ -106,7 +106,7 @@ check_wslg() {
 PACKAGES=(
   build-essential cmake pkg-config ca-certificates locales
   libjack-jackd2-dev
-  qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools
+  qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools qt6-shadertools-dev
   qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts
   qml6-module-qtquick-controls qt6-wayland
   libgl1-mesa-dri libglx-mesa0 libegl-mesa0 fonts-inter
