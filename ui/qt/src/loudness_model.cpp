@@ -59,6 +59,10 @@ void LoudnessModel::onFrame(const EngineFrame& f, bool alive) {
     if (same) return;
     alive_ = alive;
     r_ = n;
+    // The stereo image rides in the same reading (state block layout 12).
+    correlation_ = n.correlation;
+    balance_lr_ = n.balance_lr_db;
+    balance_ms_ = n.balance_ms_db;
     emit changed();
 }
 

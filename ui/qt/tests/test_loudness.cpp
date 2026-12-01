@@ -92,6 +92,16 @@ int history() {
     CHECK(s.model.correlation() > 1.0 && s.model.balanceMs() < -199.0);
     s.model.setStereo(0.5f, 1.0f, -8.0f);
     CHECK(std::fabs(s.model.correlation() - 0.5) < 1e-6 && std::fabs(s.model.balanceLr() - 1.0) < 1e-6);
+    // A live frame carries the stereo image; a dead engine takes it back to "none yet".
+    EngineFrame live;
+    live.master_loudness.correlation = -0.25f;
+    live.master_loudness.balance_lr_db = -2.0f;
+    live.master_loudness.balance_ms_db = -6.0f;
+    s.model.onFrame(live, true);
+    CHECK(std::fabs(s.model.correlation() + 0.25) < 1e-6);
+    CHECK(std::fabs(s.model.balanceLr() + 2.0) < 1e-6 && std::fabs(s.model.balanceMs() + 6.0) < 1e-6);
+    s.model.onFrame(live, false);
+    CHECK(s.model.correlation() > 1.0 && s.model.balanceMs() < -199.0);
     // The screen opens and closes.
     CHECK(!s.model.screenOpen());
     s.model.toggleScreen();
