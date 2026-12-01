@@ -133,10 +133,10 @@ inline api::PluginInfo tape() {
                   knob("output", "Output", -24.0f, 12.0f, 0.0f, "dB", "Level"),
                   choice("speed", "Speed", {"7.5 in/s", "15 in/s", "30 in/s"}, "Transport"),
                   choice("eq", "EQ standard", {"NAB", "IEC"}, "Transport"),
-                  knob("bump", "Head bump", 0.0f, 100.0f, 30.0f, "%", "Tone"),
-                  toggle("motion", "Motion", 0.0f, "Motion"), knob("wow", "Wow", 0.0f, 1.0f, 0.05f, "%", "Motion"),
-                  knob("flutter", "Flutter", 0.0f, 1.0f, 0.03f, "%", "Motion"),
-                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off"}, "Quality")},
+                  knob("bump", "Head bump", 0.0f, 100.0f, 50.0f, "%", "Tone"),
+                  toggle("motion", "Motion", 0.0f, "Motion"), knob("wow", "Wow", 0.0f, 0.3f, 0.05f, "%", "Motion"),
+                  knob("flutter", "Flutter", 0.0f, 0.2f, 0.03f, "%", "Motion"),
+                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"}, "Quality")},
                  false);
 }
 
@@ -153,7 +153,7 @@ inline api::PluginInfo echo() {
                   toggle("pingpong", "Ping-pong", 0.0f, "Repeats"), knob("hpf", "Feedback high-pass", 20.0f, 2000.0f, 20.0f, "Hz", "Repeats"),
                   knob("lpf", "Feedback low-pass", 1000.0f, 20000.0f, 20000.0f, "Hz", "Repeats"),
                   knob("mix", "Mix", 0.0f, 100.0f, 30.0f, "%", "Output"),
-                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off"}, "Quality")},
+                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"}, "Quality")},
                  false);
 }
 

@@ -367,6 +367,63 @@ int echo_panel() {
     return 0;
 }
 
+// AS-TAPE: every parameter of the tape machine is on its own panel, inside
+// it; the record and repro meters read the input and the output; wow and
+// flutter are dim while Motion is off, and the motion lamp says so.
+int tape_panel() {
+    ClarityRig r(1, {facecat::tape()});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    QQuickItem* plate = named(r.root, k("faceplate_tape"));
+    CHECK(r.inserts.panelFaceplate() == k("tape") && plate != nullptr);
+    const QRectF panel_at = rect_in(r.root, plate);
+    for (const char* key : {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality"}) {
+        CHECK(named(r.root, k("param_") + k(key)) == nullptr);
+        QQuickItem* c = named(plate, k("face_") + k(key));
+        if (c == nullptr) c = named(plate, k("faceSelector_") + k(key));
+        if (c == nullptr) c = named(plate, k("faceToggle_") + k(key));
+        CHECK(c != nullptr && c->isVisible());
+        const QRectF at = rect_in(r.root, c);
+        CHECK(at.left() >= panel_at.left() - 0.6 && at.right() <= panel_at.right() + 0.6 &&
+              at.top() >= panel_at.top() - 0.6 && at.bottom() <= panel_at.bottom() + 0.6);
+    }
+    // Two meters: no frame, no reading; a frame, each reads its own level.
+    QQuickItem* in = named(plate, k("faceVuIn"));
+    QQuickItem* out = named(plate, k("faceVu"));
+    CHECK(in != nullptr && out != nullptr && !in->property("valid").toBool() && !out->property("valid").toBool());
+    api::PluginTelemetry t;
+    t.insert = r.inserts.controller().slot(0, 0).insert;
+    t.sequence = 1;
+    t.meter_mask = 0b11;
+    t.meters = {-20.0f, -10.0f};
+    r.inserts.onTelemetry(t);
+    QCoreApplication::processEvents();
+    CHECK(in->property("valid").toBool() && std::fabs(in->property("value").toDouble() + 6.0) < 0.01);
+    CHECK(out->property("valid").toBool() && std::fabs(out->property("value").toDouble() - 4.0) < 0.01);
+    // Motion off: wow and flutter dim, the lamp dark; on: both lit.
+    QQuickItem* wow = named(plate, k("face_wow"));
+    QQuickItem* lamp = named(plate, k("faceMotionLamp"));
+    CHECK(step(r, "motion") == 0 && wow->opacity() < 0.5 && !lamp->property("lit").toBool());
+    click(r, named(plate, k("faceToggleArea_motion")));
+    CHECK(step(r, "motion") == 1 && wow->opacity() > 0.99 && lamp->property("lit").toBool());
+    // The selectors by their printed positions, a knob by a drag.
+    click(r, named(plate, k("faceSelectorMark_speed_2")));
+    CHECK(step(r, "speed") == 2);
+    click(r, named(plate, k("faceSelectorMark_eq_1")));
+    CHECK(step(r, "eq") == 1);
+    click(r, named(plate, k("faceSelectorMark_quality_1")));
+    CHECK(step(r, "quality") == 1);
+    const double drive = position(r, "drive");
+    drag_up(r, named(plate, k("faceKnob_drive")), 40);
+    CHECK(position(r, "drive") > drive + 0.05);
+    // The IN switch is the insert's bypass, and the pilot lamp follows it.
+    CHECK(named(plate, k("faceLamp"))->property("lit").toBool());
+    click(r, named(named(plate, k("facePower")), k("faceToggleArea_host")));
+    CHECK(r.inserts.panelSlotInfo().value(k("bypass")).toBool());
+    CHECK(!named(plate, k("faceLamp"))->property("lit").toBool());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -374,7 +431,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || echo_panel()) return 1;
+    if (panel() || echo_panel() || tape_panel()) return 1;
     std::printf("faceplates: ok\n");
     return 0;
 }

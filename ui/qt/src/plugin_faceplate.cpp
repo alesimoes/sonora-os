@@ -30,7 +30,7 @@ std::vector<Faceplate> build() {
         {"talon", "fet", "AS-1175", "AS-1175", {"input", "output", "attack", "release", "ratio"}},
         {"aurea", "passiveeq", "AS-PASSIVE EQ", "AS-PASSIVE EQ",
          {"lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten", "hf_atten_freq"}},
-        {"tape", "tape", "AS-TAPE", "AS-TAPE", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq"}},
+        {"tape", "tape", "AS-TAPE", "AS-TAPE", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality"}},
         {"echo", "delay", "AS-ECHO", "AS-ECHO",
          {"sync", "time_l", "note_l", "link", "time_r", "note_r", "tempo", "feedback", "pingpong", "hpf", "lpf", "mix"}},
     };
