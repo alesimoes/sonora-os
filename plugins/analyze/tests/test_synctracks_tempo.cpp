@@ -299,6 +299,7 @@ void s29() {
             std::printf("    all loose: %s\n", run1.ok ? "a reference was chosen" : run1.error.c_str());
             if (run1.ok)
                 std::printf("    chosen %s, tightness %.2f\n", run1.report.units[run1.diag.reference].name.c_str(), run1.diag.reference_tightness);
+            for (const auto& u : run1.report.units) std::printf("    %s: %d onsets\n", u.name.c_str(), u.onsets);
             CHECK(!run1.ok && run1.error.find("no track is steady enough to follow") != std::string::npos);
         }
     }
