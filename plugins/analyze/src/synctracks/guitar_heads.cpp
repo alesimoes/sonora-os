@@ -128,7 +128,8 @@ std::vector<Head> attacks(const GuitarCurves& c, const std::vector<float>& pt, c
         // 3.3 dB): a pick of 3 dB counts when an XF peak stands within 4 ms.
         bool xf_near = false;
         for (int x : xf_peaks) xf_near = xf_near || std::abs(x - pk[i]) <= std::max(1, int(0.004 * fr));
-        if (best >= kPickDb || (best >= kStrumFloorDb && xf_near)) {
+        if (best >= kPickDb) {  // the XF-near rule is printed off: it cost G11 precision 1.00 -> 0.44
+            (void)xf_near;
             Head h;
             const int first = pk[i];
             h.frame = half_rise(c.band_db, first, std::max(2, int(0.004 * fr)));

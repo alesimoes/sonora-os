@@ -206,3 +206,47 @@ Measured on the synthetic suites (SONORA_DSP_QUICK=1); none loosens a threshold.
   own onsets.
 - I2 (validation 4), as the designer restated it, is now checked: exact
   wherever no fade touches [t - delay, t], and bounded inside a fade.
+
+### Guitar amendments (owner, 2026-12-01; brain/research/sync-tracks-guitar.md)
+
+- **A1 `offset_only` accepted.** A unit too weak to cut gets one constant,
+  whole-unit shift, no cuts, and the figure is always reported; on by
+  default. *Status on branch `sync-guitar`: decided, not implemented yet.*
+- **A2 S12 restated.** S12a: `gtr` high gain, picked ringing chords, the
+  2 ms bound of S11 unchanged. S12b (= G11): the constant-level, no-pick
+  signal must be detected and never wrongly corrected (every moved note
+  within 6 ms of the truth, or the unit left alone).
+- **A3 the `kappa` switch, measured (step 0, M-G0).** `kappa = P99.5/P75`
+  of the mean-removed rectified flux over active frames, printed by
+  `test_analyze_synctracks_gtrgen`:
+
+  | material | kappa | rho (flux autocorr. first max 5..45 ms) |
+  |---|---|---|
+  | click / DI / clean chugs | > 1e3 | 0.00 / 0.10 / 0.15 |
+  | burst, kit | 15.3, 18.4 | 0 |
+  | bass pluck / soft | 522 / 8.5 | 0 / 0.31 |
+  | old `guitar` pick / no pick / minor | 5.7 / 5.1 / 11.5 | 0.09 / 0.10 / 0.06 |
+  | pad | 8.5 | 0 |
+  | `gtr` high chugs / power riff / strums | 15.2 / 7.8 / 7.1 | 0.23 / 0.21 / 0.18 |
+  | `gtr` clean strums | 28.3 | 0.33 |
+  | `gtr` high held E chord | 20.0 | 0 |
+
+  **There is no gap.** Nothing reads below 4 (the addendum expected about
+  1 for the failing guitar); the old guitar (5.1 to 5.7) and the pad and
+  soft bass (8.5) are a factor 1.5 apart, not the factor 2 each side the
+  addendum requires, and the held high-gain chord that floods the clean
+  detector with false onsets (249 for one strum) reads 20, as high as the
+  kit. The periodicity figure `rho` does not separate them either. So the
+  threshold stays at the addendum's 4, the switch is wired
+  (`detect_onsets`), and on every synthetic material measured it selects
+  the clean path: clean units are byte-identical (asserted against
+  `detect_onsets_clean`). The guitar detectors are built and measured
+  directly; a different selector is a designer decision (candidates in
+  the research note), not a tuned number.
+- **A4 the flicker diagnosis, measured.** On the old generator the flux
+  autocorrelation of a held E5 chord peaks first at 12.0 ms (A5: 9.3 ms):
+  locked to the chord, but at the root period (12.1 / 9.1 ms), not the
+  predicted f/2 (24.3 / 18.2 ms) [the hop is 1.33 ms]. On `gtr` (whole-frame
+  string delays detune the fifth) the held chord has no clean period (20 ms,
+  rho 0): the flicker there is not periodic, which is why `XF` alone does
+  not explain the clean detector's 249 false onsets on it.
