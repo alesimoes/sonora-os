@@ -67,7 +67,8 @@ void check_sustained(Material m) {
         std::printf("    join %zu at %.3f s: %s, %.1f ms, level %.2f dB, step %.2fx, kink %.2fx (report %.2f dB, %.2fx)\n", k,
                     double(u->joins[k].at) / kRate, join_case_name(d->joins[k].kase), ms(double(u->joins[k].crossfade)),
                     f.level, f.jump, f.kink, u->joins[k].level_db, u->joins[k].jump);
-        CHECK(f.level <= 1.5 && f.jump <= 2.0 && f.kink <= 3.0);
+        CHECK(f.level <= 1.5 && f.jump <= 2.0 && f.kink <= 2.2);  // I4 on synthetic signals
+        CHECK(u->joins[k].shape == SyncFade::s_curve);
         CHECK(std::fabs(f.level - u->joins[k].level_db) <= 0.2);
     }
     const std::int64_t from = std::int64_t(sc.beats.front()) + std::int64_t(0.1 * kRate);
@@ -94,6 +95,7 @@ void s13() {
     const auto src = onsets_of(x);
     for (const auto& j : u->joins) {
         CHECK(j.transient);
+        CHECK(j.shape == SyncFade::s_curve);
         CHECK(j.crossfade >= std::int64_t(0.003 * kRate) && j.crossfade <= std::int64_t(0.010 * kRate));
         const double end = double(j.at - j.crossfade / 2 + j.crossfade);
         // the attack it precedes, as it sounds first
@@ -124,8 +126,9 @@ void s13_sustained() {
     for (const auto& j : d->joins) {
         ++counts[int(j.kase)];
         CHECK(j.join.crossfade > 0);
+        CHECK(j.join.shape == SyncFade::s_curve);
         if (j.kase == JoinCase::in_phase)
-            CHECK(j.join.shape == SyncFade::linear && j.join.crossfade >= std::int64_t(0.02 * kRate) &&
+            CHECK(j.join.crossfade >= std::int64_t(0.02 * kRate) &&
                   j.join.crossfade <= std::int64_t(0.08 * kRate));
         if (j.kase == JoinCase::splice) CHECK(j.join.crossfade <= std::int64_t(0.004 * kRate));
     }
@@ -199,7 +202,38 @@ void s15() {
 
 }  // namespace
 
+// S10b: the kink measure itself (design 7.6). A 5 ms join inside a steady
+// low note, the two sides T0/6 apart (rho = cos 60 deg = 0.5): the S-curve
+// reads within its bound of 2, the linear fade's corners still over 2.5.
+void s10b() {
+    std::printf("S10b: kink of a 5 ms join on a 41 Hz and a 60 Hz note, rho 0.5\n");
+    for (const double hz : {41.0, 60.0}) {
+        const std::size_t n = std::size_t(kRate);
+        std::vector<float> x(n);
+        for (std::size_t t = 0; t < n; ++t) x[t] = float(0.5 * std::sin(2.0 * 3.14159265358979323846 * hz * double(t) / kRate));
+        SyncUnit u;
+        u.segments.resize(2);
+        u.segments[1].offset = std::int64_t(std::llround(kRate / hz / 6.0));
+        u.segments[1].start = std::int64_t(kRate / 2);
+        SyncJoin j;
+        j.at = std::int64_t(kRate / 2);
+        j.left_offset = 0;
+        j.right_offset = u.segments[1].offset;
+        j.crossfade = std::int64_t(0.005 * kRate);
+        double k[2] = {0.0, 0.0};
+        for (int shape = 0; shape < 2; ++shape) {
+            j.shape = shape == 0 ? SyncFade::s_curve : SyncFade::linear;
+            u.joins = {j};
+            k[shape] = measure(x, virtual_apply(x, u), j).kink;
+        }
+        std::printf("    %.0f Hz: S-curve kink %.2f, linear kink %.2f\n", hz, k[0], k[1]);
+        CHECK(k[0] <= 2.0);
+        CHECK(k[1] > 2.5);
+    }
+}
+
 int main() {
+    s10b();
     check_sustained(Material::bass);
     check_sustained(Material::guitar);
     s13();

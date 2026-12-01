@@ -88,7 +88,7 @@ Value join_json(const SyncJoin& j) {
     o.set("left_offset", Value::integer(j.left_offset));
     o.set("right_offset", Value::integer(j.right_offset));
     o.set("crossfade", Value::integer(j.crossfade));
-    o.set("shape", Value::string(j.shape == SyncFade::linear ? "linear" : "equal_power"));
+    o.set("shape", Value::string(j.shape == SyncFade::s_curve ? "s_curve" : j.shape == SyncFade::linear ? "linear" : "equal_power"));
     o.set("transient", Value::boolean(j.transient));
     o.set("level_db", num(j.level_db));
     o.set("jump", num(j.jump));
@@ -136,6 +136,7 @@ bool read_join(const Value& v, SyncJoin& j, std::string& error) {
         return false;
     if (shape == "linear") j.shape = SyncFade::linear;
     else if (shape == "equal_power") j.shape = SyncFade::equal_power;
+    else if (shape == "s_curve") j.shape = SyncFade::s_curve;
     else return error = "sync report: join 'shape' unknown", false;
     return o.no_unknown();
 }

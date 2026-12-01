@@ -94,7 +94,7 @@ analyze::SyncUnit moving(const std::string& name, std::uint64_t track) {
     j.left_offset = offsets[0];
     j.right_offset = offsets[1];
     j.crossfade = kRate / 50;
-    j.shape = analyze::SyncFade::linear;
+    j.shape = analyze::SyncFade::s_curve;
     u.joins.push_back(j);
     return u;
 }

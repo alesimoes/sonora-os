@@ -31,7 +31,10 @@ struct SyncSegment {
     int matches = 0;          // onsets matched to the reference inside it
 };
 
-enum class SyncFade { linear, equal_power };
+// Every join the analysis writes is an S-curve, the raised cosine
+// g_in = 0.5 - 0.5 * cos(pi * x) (design 7.3, ruling of 2026-12-01);
+// linear and equal_power are still read from older reports.
+enum class SyncFade { linear, equal_power, s_curve };
 
 // The join between segment k-1 (offset `left_offset`) and segment k
 // (`right_offset`), at `at` on the final timeline, with a crossfade centred
@@ -43,7 +46,7 @@ struct SyncJoin {
     std::int64_t left_offset = 0;
     std::int64_t right_offset = 0;
     std::int64_t crossfade = 0;  // frames
-    SyncFade shape = SyncFade::equal_power;
+    SyncFade shape = SyncFade::s_curve;
     bool transient = false;      // a strong attack follows: the short crossfade
     double level_db = 0.0;
     double jump = 0.0;

@@ -39,30 +39,68 @@ Onset before(const std::vector<Onset>& on, std::size_t o) {
     return far;
 }
 
+// A join of piece k is a case-S candidate (7.4 rule 1) when no attack
+// follows it and its sides are not already in phase.
+bool splice_join(const Members& audio, double rate, const std::vector<Onset>& on, std::size_t o, std::int64_t dA,
+                 std::int64_t dB) {
+    return o < on.size() && !on[o].transient && join_rho(audio, rate, on[o], before(on, o), dA, dB) < 0.7;
+}
+
+// eps_k of 7.4 for piece i: zero when the fit left it in place (rule 2);
+// else one value for its case-S joins, the left against the neighbour's
+// applied shift and the right against its wanted one (rule 4):
+// maximise min rho - 0.15 * |eps| / cap_k over |eps| <= cap_k.
+std::int64_t piece_slack(const Members& audio, const std::vector<Onset>& on, const UnitSettings& s,
+                         const std::vector<Piece>& pieces, const std::vector<std::int64_t>& applied, std::size_t i,
+                         double phase_slack) {
+    const std::int64_t want = pieces[i].shift;
+    if (want == 0 || phase_slack <= 0.0) return 0;
+    const bool left = i > 0 && splice_join(audio, s.rate, on, pieces[i].onset, applied[i - 1], want);
+    const bool right = i + 1 < pieces.size() && splice_join(audio, s.rate, on, pieces[i + 1].onset, want, pieces[i + 1].shift);
+    if (!left && !right) return 0;
+    const std::size_t at_onset = left ? pieces[i].onset : pieces[i + 1].onset;
+    const std::int64_t cap = slack_cap(audio, s.rate, on[at_onset], phase_slack);
+    if (cap < 1) return 0;
+    // A step of cap/48 turns the phase of a 41 Hz note by under 2 degrees.
+    const std::int64_t step = std::max<std::int64_t>(1, cap / 48);
+    std::int64_t best = 0;
+    double bv = -1e300;
+    for (std::int64_t e = -(cap / step) * step; e <= cap; e += step) {
+        double r = 1e300;
+        if (left) r = std::min(r, join_rho(audio, s.rate, on[pieces[i].onset], before(on, pieces[i].onset), applied[i - 1], want + e));
+        if (right)
+            r = std::min(r, join_rho(audio, s.rate, on[pieces[i + 1].onset], before(on, pieces[i + 1].onset), want + e,
+                                     pieces[i + 1].shift));
+        const double v = r - 0.15 * double(std::llabs(e)) / double(cap);
+        if (v > bv || (v == bv && std::llabs(e) < std::llabs(best))) bv = v, best = e;
+    }
+    return best;
+}
+
 // Plans the joins left to right. A join that leaves no room, fails the gate
 // or would not keep the segments in order merges its two pieces (7.2, 7.6),
 // and planning starts over: the merged piece's shift moved both its joins.
-// A join may move its incoming piece by the phase slack (7.4); each join then
-// uses its left neighbour's applied shift, and the applied shifts replace the
-// wanted ones only once a pass completes, so a restart never compounds them.
-// The slack is bounded by the tolerance less 0.25 ms, so a moved attack stays
-// inside it.
+// Each piece takes its phase slack (7.4) before its left join is planned,
+// so every join uses its left neighbour's applied shift. The applied shifts
+// replace the wanted ones only once a pass completes, so a restart never
+// compounds them; `slack` keeps eps_k per piece.
 void plan_joins(const Members& audio, const std::vector<Onset>& on, const std::vector<Match>& m,
-                const UnitSettings& s, std::vector<Piece>& pieces, std::vector<JoinPlan>& joins, int& skipped) {
-    Gate gate = s.gate;
-    gate.phase_slack = std::max(0.0, std::min(0.006 * s.rate, effective_tolerance(s.fit) - 0.00025 * s.rate));
+                const UnitSettings& s, std::vector<Piece>& pieces, std::vector<JoinPlan>& joins, int& skipped,
+                std::vector<std::int64_t>& slack) {
+    const double phase_slack = s.gate.phase_slack > 0.0 ? s.gate.phase_slack : 0.006 * s.rate;
     std::vector<std::int64_t> applied;
     for (bool again = true; again;) {
         again = false;
         joins.clear();
         applied.assign(pieces.size(), 0);
         for (std::size_t i = 0; i < pieces.size(); ++i) applied[i] = pieces[i].shift;
-        for (std::size_t i = 1; i < pieces.size(); ++i) {
+        for (std::size_t i = 0; i < pieces.size() && !again; ++i) {
+            applied[i] = pieces[i].shift + piece_slack(audio, on, s, pieces, applied, i, phase_slack);
+            if (i == 0) continue;
             const std::size_t o = pieces[i].onset;
             JoinPlan j;
-            bool ok = o < on.size() && plan_join(audio, s.rate, on[o], before(on, o), applied[i - 1], pieces[i].shift, j, gate);
+            bool ok = o < on.size() && plan_join(audio, s.rate, on[o], before(on, o), applied[i - 1], applied[i], j, s.gate);
             if (ok) {
-                applied[i] = j.join.right_offset;
                 const std::int64_t a0 = j.join.at - j.join.crossfade / 2;
                 const std::int64_t seg = j.join.at - applied[i];
                 const std::int64_t prev_seg = joins.empty() ? 0 : joins.back().join.at - applied[i - 1];
@@ -78,10 +116,10 @@ void plan_joins(const Members& audio, const std::vector<Onset>& on, const std::v
             ++skipped;
             merge_pieces(pieces, i - 1, m, s.fit);
             again = true;
-            break;
         }
     }
-    for (std::size_t i = 0; i < pieces.size() && i < applied.size(); ++i) pieces[i].shift = applied[i];
+    slack.assign(pieces.size(), 0);
+    for (std::size_t i = 0; i < pieces.size(); ++i) slack[i] = applied[i] - pieces[i].shift, pieces[i].shift = applied[i];
 }
 
 double unit_confidence(const UnitStats& st, const std::vector<Piece>& p, bool ambiguous) {
@@ -142,7 +180,7 @@ void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std
     wanted_shifts(d.matches, d.stats, s.shift);
     d.pieces = fit_pieces(onsets, d.matches, grid, s.fit);
     d.wanted_cuts = int(d.pieces.size()) - 1;
-    plan_joins(audio, onsets, d.matches, s, d.pieces, d.joins, d.skipped_joins);
+    plan_joins(audio, onsets, d.matches, s, d.pieces, d.joins, d.skipped_joins, d.slack);
     after_stats(d.matches, d.pieces, d.stats, s, d);
     d.confidence = unit_confidence(d.stats, d.pieces, d.lag.ambiguous);
     u.confidence = d.confidence;

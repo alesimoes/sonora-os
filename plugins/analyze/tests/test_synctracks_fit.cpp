@@ -163,8 +163,21 @@ void s10(Material m) {
     CHECK(u && u->applied && c);
     if (!u || !c) return;
     const double fixed = ms(n[late].dev + shift_at(*u, n[late].at()) - shift_at(*c, n[late].at() - frames(35.0)));
-    std::printf("    the late note's residual %.2f ms; %zu joins\n", fixed, u->joins.size());
-    CHECK(std::fabs(fixed) <= 1.5);
+    // Design 7.4: case-T joins take no slack; a case-S join may move the
+    // corrected piece by the reported eps, and only that piece.
+    const UnitDiagnostics* d = p.run.diag_of("unit");
+    CHECK(d != nullptr);
+    double eps = 0.0;
+    bool all_t = true;
+    if (d) {
+        for (const auto e : d->slack) eps = std::max(eps, std::fabs(ms(double(e))));
+        for (const auto& j : d->joins) all_t = all_t && j.kase == JoinCase::transient;
+    }
+    std::printf("    the late note's residual %.2f ms; %zu joins; slack %.2f ms\n", fixed, u->joins.size(), eps);
+    CHECK(std::fabs(fixed) <= 1.5 + (all_t ? 0.0 : eps));
+    int moving = 0;
+    for (const auto& sg : u->segments) moving += sg.offset != 0;
+    CHECK(moving == 1);
     bool before = false, after = false;
     for (const auto& j : u->joins) {
         before = before || join_note(n, j) == late;
