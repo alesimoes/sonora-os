@@ -141,8 +141,8 @@ bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool
     dsp::RealFft fft;
     if (!fft.prepare(N)) return true;
     const int bins = N / 2;
-    std::vector<double> win(std::size_t(N)), frame(std::size_t(N)), prev(std::size_t(bins), 0.0),
-        cur(std::size_t(bins), 0.0);
+    const std::size_t n_win = std::size_t(N), n_bins = std::size_t(bins);
+    std::vector<double> win(n_win, 0.0), frame(n_win, 0.0), prev(n_bins, 0.0), cur(n_bins, 0.0);
     double wsum = 0.0;
     for (int i = 0; i < N; ++i) wsum += win[std::size_t(i)] = 0.5 - 0.5 * std::cos(2.0 * kPi * i / N);
     std::vector<std::complex<double>> spec(std::size_t(bins) + 1);
