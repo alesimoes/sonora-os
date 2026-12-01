@@ -7,6 +7,7 @@
 // Tracks are generated on each render, so the test itself holds none.
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <string>
 
@@ -55,6 +56,9 @@ int main() {
     for (int k = 0; k < kTracks; ++k) units.push_back({std::to_string(k), {std::uint64_t(k + 1)}});
     SyncSettings s;
     s.reference = "1";
+    // The budget is for 4 cores: SONORA_SYNC_THREADS=3 under taskset -c 0-3
+    // reproduces the default pool there on a bigger machine.
+    if (const char* t = std::getenv("SONORA_SYNC_THREADS")) s.threads = std::atoi(t);
     SyncReport rep;
     std::string error;
     using clock = std::chrono::steady_clock;

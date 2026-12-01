@@ -9,9 +9,14 @@
 
 namespace sonora::analyze::synctracks {
 
+// The design's min(cores - 1, 8) capped at 6 for memory: each worker holds
+// a unit's audio and its pass-2 work, about 115 MB for a five-minute mono
+// unit, and 8 workers peaked at 1002 MB on the 40 x 5 min budget session
+// (i7-11800H, 2026-12-01) against the 1 GB budget; 3 workers on 4 cores
+// took 105 s and 460 MB.
 int default_sync_threads() {
     const int cores = int(std::thread::hardware_concurrency());
-    return std::clamp(cores - 1, 1, 8);
+    return std::clamp(cores - 1, 1, 6);
 }
 
 namespace {

@@ -11,8 +11,9 @@
 
 namespace sonora::analyze::synctracks {
 
-// min(cores - 1, 8), at least 1: the calling thread stays free for the
-// in-order consumer (the mix accumulator, progress).
+// min(cores - 1, 6), at least 1: the calling thread stays free for the
+// in-order consumer (the mix accumulator, progress); 6, not the design's 8,
+// keeps the peak under 1 GB (work_pool.cpp).
 int default_sync_threads();
 
 // Runs work(i) for every i in [0, n) on `threads` threads, and consume(i)

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <numeric>
+#include <utility>
 
 #include "sonora/model/stereo_pair.h"
 
@@ -104,11 +105,14 @@ bool SessionUnitRenderer::render(const UnitSpec& unit, std::vector<std::vector<f
     // Rendered a frame long and cut back, so the rounding of seconds never
     // leaves the last frame out.
     const double to_s = double(frames_ + 1) / rate();
-    std::vector<float> one;
+    // One buffer per member, moved in: a copy would cost another 58 MB per
+    // five-minute member on every worker.
+    members.reserve(unit.track_ids.size());
     for (auto id : unit.track_ids) {
+        std::vector<float> one;
         if (!bed_.render_track(model::Id(id), 0.0, to_s, one, error)) return false;
         one.resize(std::size_t(frames_), 0.0f);
-        members.push_back(one);
+        members.push_back(std::move(one));
     }
     return true;
 }
