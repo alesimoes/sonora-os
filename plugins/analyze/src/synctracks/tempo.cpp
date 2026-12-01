@@ -195,7 +195,9 @@ TempoEstimate fuse_tempo(const std::vector<TempoSource>& sources, double rate, c
     Line l = fit_line(t.beats, p0);
     if (!(l.period > 0.0)) return t;
     const double m = double(t.beats.size());
-    const double sigma_p = l.sd * std::sqrt(12.0 / (m * (m * m - 1.0)));
+    // 5.3: sd_e floored at the detector's resolution, so a noiseless signal
+    // cannot claim zero uncertainty and snap to any round value near it.
+    const double sigma_p = std::max(l.sd, ms_to_frames(rate, 0.25)) * std::sqrt(12.0 / (m * (m * m - 1.0)));
     t.found = true;
     t.period = l.period;
     t.t0 = l.t0;
@@ -207,11 +209,15 @@ TempoEstimate fuse_tempo(const std::vector<TempoSource>& sources, double rate, c
     if (l.drift <= ms20 && l.sd <= ms8) t.klass = TempoClass::click;
     else t.klass = locally_steady(t.beats, l.n) ? TempoClass::steady : TempoClass::variable;
     if (t.klass != TempoClass::click) return t;
-    const bool at_session = session.set && std::fabs(t.bpm / session.bpm - 1.0) <= 0.002;
+    // 5.3 rounding: B (the session tempo, else the nearest 0.5) replaces the
+    // measurement only inside its own uncertainty and when fixing the period
+    // to B adds at most 2 ms of drift: 97.3 is not 97.5, a true 120 is 120.
+    const bool at_session = session.set && session.bpm > 0.0;
     const double snap = at_session ? session.bpm : std::round(t.bpm * 2.0) / 2.0;
+    if (std::fabs(t.bpm - snap) > 3.0 * t.sigma_bpm) return t;
     const double ps = 60.0 * rate / snap;
     const double t0s = intercept(t.beats, l.n, ps);
-    if (drift_of(residuals(t.beats, l.n, t0s, ps)) <= ms20) {
+    if (drift_of(residuals(t.beats, l.n, t0s, ps)) <= l.drift + ms_to_frames(rate, 2.0)) {
         t.snapped = true;
         t.bpm = snap;
         t.period = ps;

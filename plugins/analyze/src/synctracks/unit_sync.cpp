@@ -122,11 +122,11 @@ void plan_joins(const Members& audio, const std::vector<Onset>& on, const std::v
     for (std::size_t i = 0; i < pieces.size(); ++i) slack[i] = applied[i] - pieces[i].shift, pieces[i].shift = applied[i];
 }
 
-double unit_confidence(const UnitStats& st, const std::vector<Piece>& p, bool ambiguous) {
+double unit_confidence(const UnitStats& st, const std::vector<Piece>& p, double lag_factor) {
     double w = 0.0, wc = 0.0;
     for (const Piece& x : p) w += x.weight, wc += x.weight * x.conf;
     const double mean = w > 0.0 ? wc / w : 0.0;
-    return std::clamp(st.share * mean * (ambiguous ? 0.5 : 1.0), 0.0, 1.0);
+    return std::clamp(st.share * mean * lag_factor, 0.0, 1.0);
 }
 
 void after_stats(const std::vector<Match>& m, const std::vector<Piece>& p, const UnitStats& st, const UnitSettings& s,
@@ -167,8 +167,8 @@ void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std
     d.strong = strong_count(onsets);
     if (too_few(onsets, d.strong, grid)) return left_alone(u, "too few clear notes: left alone");
     d.lag = coarse_lag(onsets, targets, s.rate, s.max_lag);
-    if (d.lag.beyond || d.lag.at_edge)
-        return left_alone(u, "about " + ms_text(d.lag.beyond ? d.lag.beyond_lag : d.lag.lag, s.rate) +
+    if (d.lag.beyond)
+        return left_alone(u, "about " + ms_text(d.lag.beyond_lag, s.rate) +
                                  " ms off as a whole: move it by hand, then run again");
     MatchSettings ms{s.max_lag, s.rate};
     d.matches = match_unit(onsets, targets, d.lag, grid, ms);
@@ -182,7 +182,7 @@ void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std
     d.wanted_cuts = int(d.pieces.size()) - 1;
     plan_joins(audio, onsets, d.matches, s, d.pieces, d.joins, d.skipped_joins, d.slack);
     after_stats(d.matches, d.pieces, d.stats, s, d);
-    d.confidence = unit_confidence(d.stats, d.pieces, d.lag.ambiguous);
+    d.confidence = unit_confidence(d.stats, d.pieces, d.lag.conf_factor);
     u.confidence = d.confidence;
     const double tol = effective_tolerance(s.fit);
     // I10, measured on the weighted RMS rather than the median: a single

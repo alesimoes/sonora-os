@@ -19,18 +19,28 @@ constexpr float kPeakFloor = 0.2f;
 // Below this full-scale RMS over a window the input counts as silent, so
 // noise at -90 dBFS never becomes onsets.
 constexpr double kSilentRms = 3e-5;
+// 4.2b (M12): onsets are timed on the flux above 1.5 kHz, where an attack
+// is over within a hop or two, when that band has its own peak this near.
+constexpr double kHighBandHz = 1500.0;
+constexpr double kHighNearSeconds = 0.008;
+constexpr float kHighMinScale = 0.3f;
 
 // The flux less its local mean, rectified, over the mean of its top 5 %.
-bool normalise(const std::vector<float>& f, double frame_rate, std::vector<float>& o) {
+// `signed_out`, if given, receives the same residual before rectifying,
+// on the same scale: the noise gate's statistics.
+bool normalise(const std::vector<float>& f, double frame_rate, std::vector<float>& o,
+               std::vector<float>* signed_out = nullptr) {
     const std::size_t n = f.size();
     o.assign(n, 0.0f);
+    std::vector<float> res(n, 0.0f);
     if (n < 3) return false;
     const std::size_t half = std::max<std::size_t>(2, std::size_t(kMeanSeconds * frame_rate));
     std::vector<double> cum(n + 1, 0.0);
     for (std::size_t i = 0; i < n; ++i) cum[i + 1] = cum[i] + f[i];
     for (std::size_t i = 0; i < n; ++i) {
         const std::size_t a = i > half ? i - half : 0, b = std::min(n, i + half + 1);
-        o[i] = static_cast<float>(std::max(0.0, f[i] - (cum[b] - cum[a]) / double(b - a)));
+        res[i] = static_cast<float>(f[i] - (cum[b] - cum[a]) / double(b - a));
+        o[i] = std::max(0.0f, res[i]);
     }
     std::vector<float> sorted(o);
     const std::size_t top = std::max<std::size_t>(1, n / 20);
@@ -54,9 +64,16 @@ bool normalise(const std::vector<float>& f, double frame_rate, std::vector<float
     }
     if (!(floor_scale > 1e-6)) return false;
     for (std::size_t i = 0; i < n; ++i) o[i] = static_cast<float>(std::min(4.0, double(o[i]) / double(scale[i])));
+    if (signed_out) {
+        signed_out->resize(n);
+        for (std::size_t i = 0; i < n; ++i) (*signed_out)[i] = static_cast<float>(double(res[i]) / double(scale[i]));
+    }
     return true;
 }
 
+// On the signed residual: the rectified one is zero over half its frames,
+// so its median and MAD were 0 and the gate fell to the 0.2 floor, letting
+// the beating of a pad or a held chord through as onsets (S19 pad: 242).
 float median_abs_gate(const std::vector<float>& o) {
     std::vector<float> tmp(o);
     std::nth_element(tmp.begin(), tmp.begin() + std::ptrdiff_t(tmp.size() / 2), tmp.end());
@@ -130,6 +147,46 @@ Shape member_shape(const std::vector<float>& x, double rate, double peak) {
     return s;
 }
 
+// The parabola's vertex through f[t-1..t+1], in hops from t (4.2).
+double vertex(const std::vector<float>& f, int t) {
+    if (t < 1 || std::size_t(t) + 1 >= f.size()) return 0.0;
+    const double a = f[std::size_t(t - 1)], b = f[std::size_t(t)], c = f[std::size_t(t + 1)];
+    const double den = a - 2.0 * b + c;
+    return den < 0.0 ? std::clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0.0;
+}
+
+// Where the flux crosses half its rise to the maximum at t, in hops,
+// interpolated. The maximum itself comes later the longer the note rings
+// (the window keeps filling): in the control table the parabola vertex put
+// a click 1.9 ms before a snare with the same start; the rising edge
+// depends on the attack only.
+double rising_edge(const std::vector<float>& f, int t, int near) {
+    if (t < 1 || std::size_t(t) >= f.size()) return double(t);
+    const int from = std::max(0, t - near);
+    float base = f[std::size_t(t)];
+    for (int k = from; k <= t; ++k) base = std::min(base, f[std::size_t(k)]);
+    const double level = base + 0.5 * (double(f[std::size_t(t)]) - base);
+    for (int k = t; k > from; --k) {
+        const double lo = f[std::size_t(k - 1)], hi = f[std::size_t(k)];
+        if (lo < level && hi >= level) return double(k - 1) + (level - lo) / (hi - lo);
+    }
+    return double(t) + vertex(f, t);
+}
+
+// 4.2b: the largest local maximum of the normalised high-band flux within
+// `near` hops of the full-band peak at t, if it reaches 0.3 of its own
+// local scale; else -1.
+int high_peak(const std::vector<float>& o, int t, int near) {
+    const int n = int(o.size());
+    int best = -1;
+    for (int k = std::max(1, t - near); k <= std::min(n - 2, t + near); ++k) {
+        const float v = o[std::size_t(k)];
+        if (v < kHighMinScale || v < o[std::size_t(k - 1)] || v < o[std::size_t(k + 1)]) continue;
+        if (best < 0 || v > o[std::size_t(best)]) best = k;
+    }
+    return best;
+}
+
 }  // namespace
 
 FluxParams flux_params(double rate) {
@@ -138,8 +195,19 @@ FluxParams flux_params(double rate) {
     return {2048, 256};
 }
 
+int high_band_first_bin(double rate) {
+    const FluxParams fp = flux_params(rate);
+    return std::max(1, int(std::ceil(kHighBandHz * fp.window / rate)));
+}
+
 bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& f) {
+    return onset_flux(x, rate, cancel, f, nullptr);
+}
+
+bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& f,
+                std::vector<float>* high) {
     f.clear();
+    if (high) high->clear();
     const FluxParams fp = flux_params(rate);
     const int N = fp.window, H = fp.hop;
     if (x.size() < std::size_t(N)) return true;
@@ -153,6 +221,9 @@ bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool
     std::vector<std::complex<double>> spec(std::size_t(bins) + 1);
     const std::size_t n = (x.size() - std::size_t(N)) / std::size_t(H) + 1;
     f.assign(n, 0.0f);
+    if (high) high->assign(n, 0.0f);
+    // spec[k + 1] is bin k + 1, so the band from bin b starts at index b - 1.
+    const int hi_from = std::min(bins - 1, high_band_first_bin(rate) - 1);
     for (std::size_t t = 0; t < n; ++t) {
         if ((t & 1023u) == 0 && cancel && cancel->load()) return false;
         const float* p = &x[t * std::size_t(H)];
@@ -163,28 +234,37 @@ bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool
         }
         const bool silent = std::sqrt(e / N) < kSilentRms;
         fft.forward(frame.data(), spec.data());
-        double s = 0.0;
+        double s = 0.0, s_hi = 0.0;
         for (int k = 0; k < bins; ++k) {
             cur[std::size_t(k)] = silent ? 0.0 : std::log1p(kLogGain * std::abs(spec[std::size_t(k) + 1]) / wsum);
-            if (t > 0) s += std::max(0.0, cur[std::size_t(k)] - prev[std::size_t(k)]);
+            const double rise = t > 0 ? std::max(0.0, cur[std::size_t(k)] - prev[std::size_t(k)]) : 0.0;
+            s += rise;
+            if (k >= hi_from) s_hi += rise;
         }
         f[t] = static_cast<float>(s / bins);
+        if (high) (*high)[t] = static_cast<float>(s_hi / (bins - hi_from));
         std::swap(prev, cur);
     }
     return true;
 }
 
-std::vector<Onset> pick_onsets(const std::vector<float>& f, double rate) {
+std::vector<Onset> pick_onsets(const std::vector<float>& f, double rate) { return pick_onsets(f, nullptr, rate); }
+
+std::vector<Onset> pick_onsets(const std::vector<float>& f, const std::vector<float>* high, double rate) {
     std::vector<Onset> out;
     const FluxParams fp = flux_params(rate);
     const double frame_rate = rate / fp.hop;
     std::vector<float> o;
-    if (!normalise(f, frame_rate, o)) return out;
+    std::vector<float> residual;
+    if (!normalise(f, frame_rate, o, &residual)) return out;
     const int n = int(o.size());
     const int half = std::max(2, int(kPeakSeconds * frame_rate));
     // The noise gate: a peak must stand 8 MADs above the function's median,
     // so the steady flicker of a noisy sustained part is never an onset.
-    const float gate = median_abs_gate(o);
+    const float gate = median_abs_gate(residual);
+    std::vector<float> o_hi;
+    const bool use_high = high && high->size() == f.size() && normalise(*high, frame_rate, o_hi);
+    const int near = std::max(1, int(std::lround(kHighNearSeconds * frame_rate)));
     for (int t = 1; t + 1 < n; ++t) {
         const float v = o[std::size_t(t)];
         if (v < gate) continue;
@@ -196,15 +276,14 @@ std::vector<Onset> pick_onsets(const std::vector<float>& f, double rate) {
         if (!top) continue;
         // The parabola through the raw flux (4.2), so the local mean does
         // not bend it. The window's centre names the frame.
-        const double a = f[std::size_t(t - 1)], b = f[std::size_t(t)], c = f[std::size_t(t + 1)];
-        const double den = a - 2.0 * b + c;
-        const double shift = den < 0.0 ? std::clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0.0;
+        const int th = use_high ? high_peak(o_hi, t, near) : -1;
         Onset on;
-        on.peak = (t + shift) * fp.hop + 0.5 * fp.window;
+        on.high_band = th >= 0;
+        on.peak = (on.high_band ? rising_edge(*high, th, near) : rising_edge(f, t, near)) * fp.hop + 0.5 * fp.window;
         on.strength = std::min(1.0f, v);
         on.start = on.peak - rate * 0.005;
         on.end = on.peak + rate * 0.005;
-        on.sigma = float(rate * 0.003);
+        on.sigma = float(rate * (on.high_band ? 0.003 : 0.006));
         out.push_back(on);
     }
     return out;
@@ -230,21 +309,22 @@ void shape_onsets(const std::vector<const std::vector<float>*>& members, double 
         // A heuristic until M-A calibrates it: 0.5 ms for a 3 ms kick
         // attack, about 3 ms for a 20 ms bass attack.
         o.sigma = float(std::max(rate * 0.0003, (loud.t_max - loud.start) / 6.0));
+        if (!o.high_band) o.sigma *= 2.0f;  // 4.2b: timed on the full band
     }
 }
 
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
                    std::vector<Onset>& out) {
     out.clear();
-    std::vector<float> sum, f;
+    std::vector<float> sum, sum_hi, f, f_hi;
     std::vector<const std::vector<float>*> ptrs;
     for (const auto& m : members) {
-        if (!onset_flux(m, rate, cancel, f)) return false;
-        if (sum.size() < f.size()) sum.resize(f.size(), 0.0f);
-        for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i];
+        if (!onset_flux(m, rate, cancel, f, &f_hi)) return false;
+        if (sum.size() < f.size()) sum.resize(f.size(), 0.0f), sum_hi.resize(f.size(), 0.0f);
+        for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i], sum_hi[i] += f_hi[i];
         ptrs.push_back(&m);
     }
-    out = pick_onsets(sum, rate);
+    out = pick_onsets(sum, &sum_hi, rate);
     shape_onsets(ptrs, rate, out);
     return true;
 }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Sync Tracks, offsets that hold (validation S1 to S5) and parts that
-// must not be pulled to a wrong lag (S20, S21; design 6.2, M8).
+// must not be pulled to a wrong lag (S20a-d, S21; design 6.2, M8).
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -17,6 +18,69 @@ std::vector<double> offsets_ms() {
 }
 
 double worst_s1 = 0.0, worst_s2 = 0.0;
+
+// Validation section 5, control table (design 4.2b, M12): the same true
+// starts in every material; the onset position must not depend on it.
+double median_offset(const std::vector<Onset>& on, const Notes& n) {
+    std::vector<double> d;
+    for (const Note& x : n) {
+        double best = 1e18;
+        for (const Onset& o : on)
+            if (std::fabs(o.peak - x.at()) < std::fabs(best)) best = o.peak - x.at();
+        if (std::fabs(best) < frames(20.0)) d.push_back(ms(best));
+    }
+    if (d.empty()) return 1e9;
+    std::nth_element(d.begin(), d.begin() + std::ptrdiff_t(d.size() / 2), d.end());
+    return d[d.size() / 2];
+}
+
+std::vector<Onset> picked(const std::vector<float>& x, int band) {
+    std::vector<float> f, hi;
+    onset_flux(x, kRate, nullptr, f, &hi);
+    if (band == 0) return pick_onsets(f, kRate);   // full band, position and detection
+    if (band == 1) return pick_onsets(hi, kRate);  // high band alone
+    const int bins = flux_params(kRate).window / 2, b0 = high_band_first_bin(kRate) - 1;
+    std::vector<float> lo(f.size());
+    for (std::size_t i = 0; i < f.size(); ++i) lo[i] = (f[i] * bins - hi[i] * float(bins - b0)) / float(b0);
+    return pick_onsets(lo, kRate);
+}
+
+void control_table() {
+    std::printf("Control table: onset position less the true start, median ms\n");
+    const Scene sc = make_scene();
+    const Notes n = eighths(sc.beats);
+    const char* names[] = {"click", "burst", "kick", "snare", "hat", "bass"};
+    std::vector<double> placed;
+    for (int m = 0; m < 6; ++m) {
+        auto x = silence(sc.seconds);
+        Notes v = n;
+        switch (m) {
+        case 0: click(x, v); break;
+        case 1: burst(x, v, 71); break;
+        case 2: for (Note& k : v) k.tau = 0.12; burst(x, v, 72, true); break;
+        case 3: for (Note& k : v) k.tau = 0.12; burst(x, v, 73); break;
+        case 4: for (Note& k : v) k.tau = 0.03; burst(x, v, 74); break;
+        default: bass(x, v, true, 75); break;
+        }
+        const double used = median_offset(onsets_of(x), n);
+        std::printf("    %-6s detector %+6.2f   full band %+6.2f   high band %+6.2f   low band %+6.2f\n", names[m], used,
+                    median_offset(picked(x, 0), n), median_offset(picked(x, 1), n), median_offset(picked(x, 2), n));
+        if (m < 5) placed.push_back(used);
+    }
+    const double spread = *std::max_element(placed.begin(), placed.end()) - *std::min_element(placed.begin(), placed.end());
+    std::printf("    click to hat spread %.2f ms (bass printed, not asserted)\n", spread);
+    CHECK(spread <= 1.5);
+    // A held, saturated chord has no onset of its own (validation S12):
+    // the detector must find the chord changes and nothing between them.
+    const Notes ch = at_fractions(sc.beats, {0.0, 0.5}, 1);
+    Notes two;
+    for (std::size_t i = 0; i < ch.size(); i += 4) two.push_back(ch[i]);
+    auto g = silence(sc.seconds);
+    guitar(g, two, false, 76);
+    const std::size_t found = count_strong(onsets_of(g), kStrongOnset);
+    std::printf("    guitar: %zu strong onsets for %zu chords\n", found, two.size());
+    CHECK(found + 1 >= two.size() && found <= two.size() + 1);
+}
 
 void s1() {
     std::printf("S1: click eighths against a click reference\n");
@@ -67,12 +131,13 @@ void s2() {
 }
 
 void s3() {
-    std::printf("S3: burst, piecewise +12 / -8 @ bar 5 / +20 @ bar 11 / 0 @ bar 14\n");
-    const Scene sc = make_scene(120.0, 1, 30.0);
+    // Validation S3 (revised): 12 bars, three bars per offset.
+    std::printf("S3: burst, 12 bars, piecewise +12 / -8 @ bar 4 / +20 @ bar 7 / 0 @ bar 10\n");
+    const Scene sc = make_scene(120.0, 1, 25.0);
     const double bar = 4.0 * 0.5 * kRate;
     const auto truth = [&](double t) {
         const double b = (t - sc.beats.front()) / bar;  // bars from 0
-        return b < 4.0 ? 12.0 : b < 10.0 ? -8.0 : b < 13.0 ? 20.0 : 0.0;
+        return b < 3.0 ? 12.0 : b < 6.0 ? -8.0 : b < 9.0 ? 20.0 : 0.0;
     };
     Notes n = sixteenths(sc.beats);
     levels(n, 6.0, 32);
@@ -145,24 +210,87 @@ void s5() {
     }
 }
 
-void s20() {
-    // The beats are accented: unaccented sixteenths 85 ms late are the same
-    // signal as sixteenths 40 ms early, except at the ends (see the report).
-    std::printf("S20: burst sixteenths, accented beats, offset +85 ms (beyond the span)\n");
-    const Scene sc = make_scene();
-    Notes n = sixteenths(sc.beats);
-    for (std::size_t i = 0; i < n.size(); ++i) n[i].level = i % 4 == 0 ? 1.0 : 0.5;
-    offset(n, 85.0);
+double reason_ms(const SyncUnit& u) {
+    double v = -1.0;
+    return std::sscanf(u.reason.c_str(), "about %lf", &v) == 1 ? v : -1.0;
+}
+
+Run alias_run(const Scene& sc, const Notes& n, std::uint64_t seed) {
     Renderer r;
     r.add("kit", sc.ref);
-    r.add("unit", render_notes(Material::burst, n, sc.seconds, 201));
-    const Run run1 = run(r, with_reference(r, "kit"));
+    r.add("unit", render_notes(Material::burst, n, sc.seconds, seed));
+    return run(r, with_reference(r, "kit"));
+}
+
+void print_lag(const Run& run1) {
     describe(run1, "unit");
+    if (const UnitDiagnostics* d = run1.diag_of("unit"))
+        std::printf("    coarse lag %+.2f ms (peak %.2f, factor %.2f%s), beyond %d at %+.2f ms\n", ms(d->lag.lag), d->lag.peak,
+                    d->lag.conf_factor, d->lag.ambiguous ? ", ambiguous" : "", d->lag.beyond, ms(d->lag.beyond_lag));
+}
+
+// Design 6.2 "Which peak": unaccented sixteenths 85 ms late are the same
+// signal as 40 ms early except at the ends; that is applied.
+void s20a() {
+    std::printf("S20a: unaccented burst sixteenths, offset +85 ms\n");
+    const Scene sc = make_scene();
+    Notes n = sixteenths(sc.beats);
+    offset(n, 85.0);
+    const Run run1 = alias_run(sc, n, 201);
+    print_lag(run1);
     const SyncUnit* u = run1.unit("unit");
     const UnitDiagnostics* d = run1.diag_of("unit");
-    if (d) std::printf("    coarse lag %+.2f ms (peak %.2f), beyond %d at %+.2f ms\n", ms(d->lag.lag), d->lag.peak, d->lag.beyond, ms(d->lag.beyond_lag));
-    CHECK(u && !u->applied);
-    CHECK(u && (u->reason.find("off as a whole") != std::string::npos || u->reason.find("confidence") != std::string::npos));
+    CHECK(u && u->applied && !u->segments.empty());
+    if (!u || u->segments.empty() || !d) return;
+    const double err = std::fabs(ms(double(u->segments[0].offset)) - 40.0);
+    std::printf("    shift %+.2f ms, error %.3f ms\n", ms(double(u->segments[0].offset)), err);
+    CHECK(err <= 1.0);
+    CHECK(d->lag.conf_factor == 1.0 && !d->lag.ambiguous);
+}
+
+// Accents make the true lag the strongest peak, outside the span: refused.
+void s20b() {
+    std::printf("S20b: accented burst bassline, offset +85 ms\n");
+    const Scene sc = make_scene();
+    Notes n = bassline(sc.beats, 202);
+    levels(n, 6.0, 203);
+    offset(n, 85.0);
+    const Run run1 = alias_run(sc, n, 204);
+    print_lag(run1);
+    const SyncUnit* u = run1.unit("unit");
+    CHECK(u && !u->applied && u->reason.find("off as a whole") != std::string::npos);
+    CHECK(u && std::fabs(reason_ms(*u) - 85.0) <= 3.0);
+}
+
+// Two aliases about equally far, one early, one late: ambiguous, no move.
+void s20c() {
+    std::printf("S20c: unaccented burst thirty-seconds, offset +31 ms\n");
+    const Scene sc = make_scene();
+    Notes n = at_fractions(sc.beats, {0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875}, 1);
+    for (Note& x : n) x.tau = 0.02;
+    offset(n, 31.0);
+    const Run run1 = alias_run(sc, n, 205);
+    print_lag(run1);
+    const SyncUnit* u = run1.unit("unit");
+    const UnitDiagnostics* d = run1.diag_of("unit");
+    CHECK(u && d && d->lag.ambiguous);
+    if (!u) return;
+    double worst = 0.0;
+    for (const auto& seg : u->segments) worst = std::max(worst, std::fabs(ms(double(seg.offset))));
+    std::printf("    largest shift %.2f ms\n", worst);
+    CHECK(!u->applied || worst <= 5.0);
+}
+
+// A jittered part has one broad, rippled peak: not ambiguous.
+void s20d() {
+    std::printf("S20d: S6 burst (jitter 12 ms): one broad peak\n");
+    const Scene sc = make_scene();
+    Notes n = bassline(sc.beats, 61);
+    jitter(n, 12.0, 40.0, 62);
+    const Run run1 = alias_run(sc, n, 63);
+    print_lag(run1);
+    const UnitDiagnostics* d = run1.diag_of("unit");
+    CHECK(d && !d->lag.ambiguous && !d->lag.beyond);
 }
 
 void s21() {
@@ -192,12 +320,16 @@ void s21() {
 }  // namespace
 
 int main() {
+    control_table();
     s1();
     s2();
     s3();
     s4();
     s5();
-    s20();
+    s20a();
+    s20b();
+    s20c();
+    s20d();
     s21();
     std::printf("worst shift error: S1 %.3f ms, S2 %.3f ms\n", worst_s1, worst_s2);
     return finish("analyze_synctracks_offsets");

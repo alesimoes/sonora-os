@@ -40,6 +40,7 @@ struct Onset {
     float strength = 0.0f;    // 0..1; >= 0.3 is "strong"
     float sigma = 0.0f;       // timing uncertainty, frames
     bool transient = false;   // a sharp rise in level follows (9 dB)
+    bool high_band = false;   // placed from the high-band flux (4.2b); else sigma is doubled
 };
 
 constexpr float kStrongOnset = 0.3f;
@@ -48,9 +49,21 @@ constexpr float kStrongOnset = 0.3f;
 // was set.
 bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& flux);
 
+// The same frames, with the high band's flux (bins from 1.5 kHz, 4.2b) as
+// well, in one pass. `high` may be null.
+bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& flux,
+                std::vector<float>* high);
+
+// First bin of the high band at this rate (4.2b).
+int high_band_first_bin(double rate);
+
 // Peaks of a flux curve (one track's, or the sum of a unit's members'),
 // with `start`/`end` at the soft defaults until shape_onsets runs.
 std::vector<Onset> pick_onsets(const std::vector<float>& flux, double rate);
+
+// Detection on `flux`, position from `high` where it has its own peak
+// near (4.2b, M12). `high` may be null: full-band positions.
+std::vector<Onset> pick_onsets(const std::vector<float>& flux, const std::vector<float>* high, double rate);
 
 // Attack geometry from the members' audio (4.3): `start` the earliest and
 // `end` the latest over the members that show the onset, `transient` and

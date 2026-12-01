@@ -4,9 +4,10 @@
 //
 //  1. Coarse lag: the gross lag of the unit against the target, from the
 //     correlation of the two onset envelopes, so a part that sits 30 ms
-//     late as a whole pairs its notes with the right targets. A unit whose
-//     correlation has a second peak as high (a repeating pattern a period
-//     away) is ambiguous: lag 0, confidence halved.
+//     late as a whole pairs its notes with the right targets. Searched over
+//     twice the span: a clearly stronger peak outside it refuses the unit;
+//     among equal aliases inside, the smallest move wins, or, two about
+//     equally far, the unit is ambiguous: lag 0, confidence halved.
 //  2. Pairs: each strong onset with the nearest target in a window of
 //     0.45 of the local target spacing, kept when mutual. A pair is
 //     rejected for being ambiguous (a second candidate nearly as near),
@@ -34,7 +35,7 @@ struct CoarseLag {
     double lag = 0.0;            // frames; positive: the unit is late
     double peak = 0.0;           // normalised correlation at the lag
     bool ambiguous = false;
-    bool at_edge = false;        // within 5 ms of the span's edge
+    double conf_factor = 1.0;    // 6.2 rules 4 and 5: 0.75 nearest of equal aliases, 0.5 ambiguous
     bool beyond = false;         // the correlation peaks outside the span
     double beyond_lag = 0.0;     // where, frames
 };
@@ -56,6 +57,7 @@ struct Match {
     double weight = 0.0;    // h_i * c_i / sigma_i^2
     bool head = false;      // the target is on a beat
     double want = 0.0;      // u_i: the shift this note wants, frames
+    double sigma = 0.0;     // the onset's timing uncertainty, frames (6.4 gate)
 };
 
 struct MatchSettings {
