@@ -6,8 +6,8 @@
 // panel: a faceplate with a knob that moves nothing would be a control that
 // lies.
 //
-// Three are drawn each in a file of its own, from the pictures in
-// docs/images/plugins/mockups ("lume", "talon", "aurea"). Ten more are a
+// Four are drawn each in a file of its own ("lume", "talon" and "aurea" from the
+// pictures in docs/images/plugins/mockups, "tape" the machine itself). The rest are a
 // rack panel laid out from a table (plugin_face_racks.cpp, kind "rack").
 // The names are ours (SN-...); no brand, no model.
 #pragma once

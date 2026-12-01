@@ -30,6 +30,7 @@ std::vector<Faceplate> build() {
         {"talon", "fet", "Sonora FET", "SN-TALON", {"input", "output", "attack", "release", "ratio"}},
         {"aurea", "passiveeq", "Sonora Passive EQ", "SN-AUREA",
          {"lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten", "hf_atten_freq"}},
+        {"tape", "tape", "Sonora Tape", "SN-FITA", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq"}},
     };
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};

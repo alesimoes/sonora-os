@@ -127,6 +127,19 @@ inline api::PluginInfo passiveeq() {
                  false);
 }
 
+inline api::PluginInfo tape() {
+    return entry("tape", "Sonora Tape",
+                 {knob("drive", "Drive", -12.0f, 24.0f, 0.0f, "dB", "Level"),
+                  knob("output", "Output", -24.0f, 12.0f, 0.0f, "dB", "Level"),
+                  choice("speed", "Speed", {"7.5 in/s", "15 in/s", "30 in/s"}, "Transport"),
+                  choice("eq", "EQ standard", {"NAB", "IEC"}, "Transport"),
+                  knob("bump", "Head bump", 0.0f, 100.0f, 30.0f, "%", "Tone"),
+                  toggle("motion", "Motion", 0.0f, "Motion"), knob("wow", "Wow", 0.0f, 1.0f, 0.05f, "%", "Motion"),
+                  knob("flutter", "Flutter", 0.0f, 1.0f, 0.03f, "%", "Motion"),
+                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off"}, "Quality")},
+                 false);
+}
+
 // The catalog entry of a rack faceplate's processor, from the faceplate's
 // own table: a parameter per control, of the control's kind. The ranges are
 // placeholders (0 to 1); the keys, the kinds and the choices' labels are the

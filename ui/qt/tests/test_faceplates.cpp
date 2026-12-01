@@ -51,6 +51,7 @@ int choosing() {
     CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "SN-LUME");
     CHECK(std::string(faceplate_for(facecat::fet())->kind) == "talon");
     CHECK(std::string(faceplate_for(facecat::passiveeq())->kind) == "aurea");
+    CHECK(std::string(faceplate_for(facecat::tape())->kind) == "tape");
     // A format whose id is not the URI: the vendor and the name decide.
     api::PluginInfo vst = facecat::fet();
     vst.id = "ABCDEF0123456789";
@@ -93,7 +94,7 @@ std::string slurp_sources(const std::string& native) {
 // table that drifted from the processor would fall back to the generic panel
 // for ever, silently.
 int racks() {
-    CHECK(face_racks().size() == 31);
+    CHECK(face_racks().size() == 30);
     std::set<std::string> products;
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);

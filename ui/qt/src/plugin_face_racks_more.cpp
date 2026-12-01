@@ -34,12 +34,6 @@ std::vector<FaceRack> more_racks() {
          "pointer", false,
          {big("rate", "SPEED"), big("depth", "INTENSITY"), small("spread", "SPREAD"),
           select("mode", "MODE", {"TREM", "PAN"}), select("shape", "WAVE", {"SINE", "TRI", "SQUARE"})}},
-        // A tape machine: olive grey, drive, output and head bump over the transport switches.
-        {"tape", "Sonora Tape", "SN-FITA", "TAPE MACHINE", 0xff6b7364, 0xff565d50, 0xffe9ecdf, "brushed", 3,
-         "knurled", false,
-         {big("drive", "RECORD", {"-12", "0", "+12", "+24"}), big("output", "REPRO", out24), big("bump", "HEAD BUMP"),
-          small("wow", "WOW"), small("flutter", "FLUTTER"), toggle("motion", "MOTION"),
-          select("speed", "IPS", {"7.5", "15", "30"}), select("eq", "EQ", {"NAB", "IEC"})}},
         // A line transformer: steel blue, drive into the iron.
         {"transformer", "Sonora Transformer", "SN-NUCLEO", "IRON TRANSFORMER", 0xff4b5f7a, 0xff3a4b61, 0xffeef1f6, "brushed", 2,
          "knurled", false,

@@ -13,7 +13,7 @@ import Sonora
 Item {
     id: view
     property InsertModel inserts: null
-    // "lume", "talon", "aurea", "rack" or "" (none).
+    // "lume", "talon", "aurea", "tape", "rack" or "" (none).
     property string kind: ""
     // The window's shell, so a value typed on a knob keeps the keys to itself.
     property var shell: null
@@ -44,7 +44,8 @@ Item {
         transformOrigin: Item.TopLeft
         scale: view.drawScale
         sourceComponent: view.kind === "lume" ? lume : view.kind === "talon" ? talon
-                         : view.kind === "aurea" ? aurea : view.kind === "rack" ? rack : null
+                         : view.kind === "aurea" ? aurea : view.kind === "tape" ? tape
+                         : view.kind === "rack" ? rack : null
     }
     Component {
         id: lume
@@ -63,6 +64,10 @@ Item {
             powered: view.powered
             onPowerClicked: view.togglePower()
         }
+    }
+    Component {
+        id: tape
+        FaceplateTape { face: bridge; bypassed: view.info.bypass === true; onBypassClicked: view.toggleBypass() }
     }
     Component {
         id: rack
