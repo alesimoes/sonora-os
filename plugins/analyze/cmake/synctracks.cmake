@@ -26,3 +26,11 @@ endforeach()
 
 sonora_analyze_cli_test(analyze_cli_synctracks_usage 2 "usage: sonora-analyze sync-tracks" sync-tracks)
 sonora_analyze_cli_test(analyze_cli_synctracks_missing 1 "sonora-analyze:" sync-tracks --session /nonexistent-sync-session)
+
+# The owner's budget: 40 tracks x 5 min in 180 s, under 1 GB. Wall clock by
+# explicit request, so it is `slow;timing`, serial, out of the quick gate.
+add_executable(test_analyze_synctracks_budget tests/test_synctracks_budget.cpp)
+target_include_directories(test_analyze_synctracks_budget PRIVATE tests)
+target_link_libraries(test_analyze_synctracks_budget PRIVATE sonora_analyze sonora_dsp)
+add_test(NAME analyze_synctracks_budget COMMAND test_analyze_synctracks_budget)
+set_tests_properties(analyze_synctracks_budget PROPERTIES LABELS "analyze;slow;timing" RUN_SERIAL TRUE)
