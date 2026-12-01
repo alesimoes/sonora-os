@@ -196,10 +196,15 @@ void measure_join(const Members& members, double rate, JoinPlan& p) {
         // 20 ms windows: shorter ones read a bass cycle's phase as a level change.
         const std::int64_t w = std::max<std::int64_t>(4, ms(rate, 20.0)), hop = std::max<std::int64_t>(1, ms(rate, 5.0));
         for (std::int64_t t = a0 - w; t + w <= a1 + w; t += hop) {
-            double ey = 0.0, ea = 0.0, eb = 0.0;
-            for (std::int64_t i = t; i < t + w; ++i) ey += y(i) * y(i), ea += A(i) * A(i), eb += B(i) * B(i);
-            const double u = gain_b(t + w / 2);
-            const double expect = std::sqrt(((1.0 - u) * ea + u * eb) / double(w));
+            // The level expected of the two sides, interpolated sample by
+            // sample: a window that reaches past the fade must not expect the
+            // side that no longer plays there.
+            double ey = 0.0, ex = 0.0;
+            for (std::int64_t i = t; i < t + w; ++i) {
+                const double u = gain_b(i);
+                ey += y(i) * y(i), ex += (1.0 - u) * A(i) * A(i) + u * B(i) * B(i);
+            }
+            const double expect = std::sqrt(ex / double(w));
             if (expect < 1e-5) continue;
             worst_level = std::max(worst_level, std::fabs(20.0 * std::log10(std::max(std::sqrt(ey / double(w)), 1e-9) / expect)));
         }

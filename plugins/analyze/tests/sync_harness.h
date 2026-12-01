@@ -112,6 +112,11 @@ inline void describe(const Run& run, const std::string& name) {
     std::printf("    %s: %s, confidence %.2f, %zu piece(s)%s%s\n", name.c_str(),
                 u->reference ? "reference" : u->applied ? "moves" : "left alone", u->confidence, u->segments.size(),
                 u->reason.empty() ? "" : ": ", u->reason.c_str());
+    if (const UnitDiagnostics* d = run.diag_of(name); d && !u->reference)
+        std::printf("      strong %zu, matched %zu, share %.2f, lag %+.2f ms%s, bias %+.2f ms, spread %.2f ms, dev %.2f -> %.2f ms, "
+                    "cuts wanted %d, skipped %d\n",
+                    d->strong, d->matches.size(), d->stats.share, ms(d->lag.lag), d->lag.ambiguous ? " (ambiguous)" : "",
+                    ms(d->stats.bias), ms(d->stats.spread), ms(d->stats.dev), ms(d->dev_after), d->wanted_cuts, d->skipped_joins);
 }
 
 // The shift the report gives a source frame: the last segment starting at
@@ -177,10 +182,12 @@ inline JoinFigures measure(const std::vector<float>& x, const std::vector<double
     const auto Y = [&](std::int64_t t) { return t >= 0 && t < std::int64_t(y.size()) ? y[std::size_t(t)] : 0.0; };
     const std::int64_t w = std::int64_t(0.02 * kRate), hop = std::int64_t(0.005 * kRate), m1 = std::int64_t(0.001 * kRate);
     for (std::int64_t t = a0 - w; t + w <= a1 + w; t += hop) {
-        double ey = 0, ea = 0, eb = 0;
-        for (std::int64_t i = t; i < t + w; ++i) ey += Y(i) * Y(i), ea += A(i) * A(i), eb += B(i) * B(i);
-        const double u = std::clamp(double(t + w / 2 - a0) / double(j.crossfade), 0.0, 1.0);
-        const double e = std::sqrt(((1 - u) * ea + u * eb) / double(w));
+        double ey = 0, ex = 0;
+        for (std::int64_t i = t; i < t + w; ++i) {
+            const double u = std::clamp(double(i - a0) / double(j.crossfade), 0.0, 1.0);
+            ey += Y(i) * Y(i), ex += (1 - u) * A(i) * A(i) + u * B(i) * B(i);
+        }
+        const double e = std::sqrt(ex / double(w));
         if (e > 1e-5) f.level = std::max(f.level, std::fabs(20.0 * std::log10(std::max(std::sqrt(ey / double(w)), 1e-9) / e)));
     }
     double sy = 0, sab = 0, ky = 0, kab = 0;
