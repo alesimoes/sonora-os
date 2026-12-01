@@ -107,7 +107,7 @@ Item {
     Tip {
         scale: 1 / tg.face.drawScale
         transformOrigin: Item.Top
-        text: tg.param !== "" ? tg.face.spec(tg.param).name + ": " + tg.face.now(tg.param).text : tg.hint
+        text: tg.param !== "" ? tg.face.spec(tg.param).name + ": " + tg.face.now(tg.param).text + (tg.face.help(tg.param) !== "" ? "\n" + tg.face.help(tg.param) : "") : tg.hint
         shown: area.containsMouse
         delay: 500
     }

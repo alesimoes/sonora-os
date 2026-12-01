@@ -11,6 +11,7 @@
 // and the text shrinks only when even that is not enough.
 import QtQuick
 import Sonora
+import "FaceHelp.js" as Words
 
 Item {
     id: cell
@@ -29,6 +30,8 @@ Item {
     readonly property string hint: {
         const m = modelData
         const parts = []
+        const what = Words.help(m.key, inserts !== null && inserts.panelValues["scale"] !== undefined ? "tuner" : "")
+        if (what !== "") parts.push(what)
         if (m.defaultText !== undefined && m.defaultText !== "") parts.push("Default " + m.defaultText)
         if (m.minText !== undefined && m.maxText !== undefined && m.minText !== "")
             parts.push("Range " + m.minText + " to " + m.maxText)

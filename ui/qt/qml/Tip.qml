@@ -29,15 +29,33 @@ Rectangle {
         if (room <= 0) return centred
         return Math.min(centred, room - 2 - width - parent.mapToItem(null, 0, 0).x)
     }
-    y: parent.height + Theme.space1
-    width: label.implicitWidth + 2 * Theme.space2
+    // A long explanation wraps at a readable width instead of running across
+    // the window; it drops below its parent, or goes above when the window
+    // has no room under it, so it never leaves the screen.
+    readonly property real maxLabel: 260
+    y: {
+        const below = parent.height + Theme.space1
+        if (!shown || tip.Window.window === null) return below
+        const top = parent.mapToItem(null, 0, 0).y
+        const need = height * tip.scale
+        return top + parent.height + need + 4 > tip.Window.height && top - need - 4 > 0 ? -height - Theme.space1 : below
+    }
+    width: Math.min(measure.implicitWidth, maxLabel) + 2 * Theme.space2
     height: label.implicitHeight + Theme.space2
     radius: Theme.radius
     color: Theme.raised
     border.color: Theme.borderSubtle
     Text {
+        id: measure
+        visible: false
+        text: tip.text
+        font: label.font
+    }
+    Text {
         id: label
         anchors.centerIn: parent
+        width: Math.min(measure.implicitWidth, tip.maxLabel)
+        wrapMode: Text.Wrap
         text: tip.text
         color: Theme.text
         font { family: Theme.fontFamily; pixelSize: Theme.textSmall }

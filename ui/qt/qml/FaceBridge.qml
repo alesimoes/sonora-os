@@ -7,6 +7,7 @@
 // what the model last accepted, as on the generic panel).
 import QtQuick
 import Sonora
+import "FaceHelp.js" as Words
 
 QtObject {
     id: bridge
@@ -28,9 +29,13 @@ QtObject {
     function has(key) { return specs[key] !== undefined }
     function now(key) { return values[key] !== undefined ? values[key] : ({ text: "", position: 0, step: -1 }) }
     function spec(key) { return specs[key] !== undefined ? specs[key] : ({ name: key, origin: 0, defaultPosition: 0, labels: [] }) }
+    // What the control does, in words; empty for a parameter nobody wrote one for.
+    function help(key) { return Words.help(key, has("scale") ? "tuner" : "") }
     function hint(key) {
         const m = spec(key)
         const parts = [m.name + ": " + now(key).text]
+        const what = help(key)
+        if (what !== "") parts.push(what)
         if (m.defaultText !== undefined && m.defaultText !== "") parts.push("Default " + m.defaultText)
         parts.push("Double-click: type a value. Alt-click: default. Wheel: adjust, Shift: fine")
         return parts.join("\n")

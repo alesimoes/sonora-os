@@ -127,7 +127,7 @@ Item {
     Tip {
         scale: 1 / sel.face.drawScale
         transformOrigin: Item.Top
-        text: sel.face.spec(sel.param).name + ": " + sel.face.now(sel.param).text
+        text: sel.face.spec(sel.param).name + ": " + sel.face.now(sel.param).text + (sel.face.help(sel.param) !== "" ? "\n" + sel.face.help(sel.param) : "")
         shown: handArea.containsMouse
         delay: 500
     }

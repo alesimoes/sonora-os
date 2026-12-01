@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// What each control of a faceplate does, in plain words, by parameter key:
+// the tooltip prints it under the value. The tone-matching units (tone match,
+// drum tone match, tonal trim, the finishers) first, then the shared ones.
+.pragma library
+
+const words = {
+    // --- shared by the tone-matching units ---
+    input_db: "Level going into the unit. Turn it down if the meter or the sound clips, up if the effect hears too little.",
+    output_db: "Level coming out of the unit, after the processing. Use it to match the loudness with the bypassed sound.",
+    mix: "Blend of the processed sound with the original: 0 is all original, 100 is all processed.",
+    depth: "How much of the correction is applied. Low is a light touch; high moves the tone all the way to the target.",
+    range: "How far, in dB, the unit may boost or cut any single band. A small range keeps it safe and natural.",
+    speed: "How fast the correction follows the sound. Slow is smooth and steady; fast reacts to every change.",
+    tonal: "Gives more weight to the musical, sustained notes and less to short peaks, so the tone follows the notes, not the noise.",
+    target: "The tone the unit steers towards: Neutral (flat balance), Warm (more low end, softer top), Open (more air and presence) or File (a reference you load).",
+    low: "Lowest frequency the unit is allowed to correct. Below it nothing is touched.",
+    high: "Highest frequency the unit is allowed to correct. Above it nothing is touched.",
+    match: "Level match: keeps the loudness the same with the unit in or out, so you judge the tone, not the volume.",
+    stereo: "Linked: both sides get the same correction. M/S: the centre and the sides are corrected on their own.",
+    // --- tone match (guitar) ---
+    eq_low_db: "Boost or cut of the low end (bass, body) after the match.",
+    eq_low_mid_db: "Boost or cut of the low-mids (warmth, mud). Cut here to clear a boxy sound.",
+    eq_high_mid_db: "Boost or cut of the high-mids (bite, presence). Boost for definition, cut for a smoother sound.",
+    eq_high_db: "Boost or cut of the highs (air, sparkle, fizz).",
+    gate_threshold_db: "Noise gate: the level under which the sound is muted. Raise it until the hiss between notes is gone, no further.",
+    cab_ir: "Adds the speaker cabinet's response, so the match sounds like a miked cab. Turn it off if a cabinet follows this unit.",
+    model_variant: "Which engine does the match: Auto picks for you, Model is the most accurate, Eco is lighter on the processor.",
+    // --- drum tone match ---
+    shape_amount: "Drum shaper: how much the unit reshapes the hit's attack and decay to look like the target.",
+    sat_drive_db: "Saturation: warm distortion that thickens the drum. Low adds weight, high adds grit.",
+    gate_range_db: "Gate range: how far the gate turns the sound down between hits. Large is a clean cut; small keeps some ring.",
+    gate_release_ms: "Gate release: how long the gate takes to close after a hit. Short is tight; long lets the drum ring.",
+    transient_attack_db: "Boost or cut of the first instant of the hit (the stick or beater click). Boost for punch.",
+    transient_sustain_db: "Boost or cut of the ring after the hit. Cut to dry out a boomy drum, boost for more body.",
+    comp_threshold_db: "Compressor: the level above which the drum is turned down. Lower means more compression.",
+    comp_ratio: "Compressor: how strongly the loud part is turned down. 2:1 is gentle, 10:1 is heavy.",
+    comp_attack_ms: "Compressor attack: how fast it grabs the hit. Slow lets the click through, fast softens it.",
+    comp_release_ms: "Compressor release: how fast it lets go. Fast brings the ring back quickly; slow is smoother.",
+    eq1_gain_db: "Equalizer band 1: boost or cut at the frequency set by FREQ 1.",
+    eq2_gain_db: "Equalizer band 2: boost or cut at the frequency set by FREQ 2.",
+    eq3_gain_db: "Equalizer band 3: boost or cut at the frequency set by FREQ 3.",
+    eq4_gain_db: "Equalizer band 4: boost or cut at the frequency set by FREQ 4.",
+    eq1_freq_hz: "Centre frequency of equalizer band 1 (low end).",
+    eq2_freq_hz: "Centre frequency of equalizer band 2 (low-mids).",
+    eq3_freq_hz: "Centre frequency of equalizer band 3 (high-mids).",
+    eq4_freq_hz: "Centre frequency of equalizer band 4 (top end).",
+    voice_blend: "Blends in the matched drum sample under your hit, to thicken it. 0 is only your drum.",
+    voice_sensitivity: "How easily a hit triggers the blended sample. Raise it if soft hits are missed, lower it if the bleed triggers.",
+    voice_delay_ms: "Delays the blended sample so it lines up with your drum's own hit.",
+    voice_polarity: "Flips the polarity of the blended sample. Use it if the drum gets thinner when the sample comes in.",
+    aligned: "Lines the sample up in time with your drum automatically, so they add instead of cancelling.",
+    timbre_variant: "Picks one of four tone families for the target drum sound. Try them and keep the one that fits.",
+    // --- finishers ---
+    profile: "The finish applied to the whole mix: each position is a ready-made balance of tone, width and dynamics.",
+    open: "Opens the top end and the air of the mix.",
+    dynamics: "How much the unit tames the dynamics (loud against quiet) of the mix.",
+    width: "Stereo width: below the middle narrows towards mono, above widens.",
+    ambience: "Adds a little room and space around the mix.",
+    balance: "Tilts the tone between dark (low end) and bright (top end).",
+    ceiling: "The highest level the output may reach. Keep it a little under 0 dB so nothing clips.",
+    guard: "Turns the output ceiling on, so the level never passes it.",
+    // --- tuner ---
+    amount: "How much of the pitch is pulled to the note: 0 leaves it as sung, 100 snaps it fully.",
+    key: "The key of the song; only notes of its scale are used as targets.",
+    scale: "The kind of scale the notes are taken from (chromatic uses every note).",
+    reference: "The tuning of A4 in Hz; 440 is the usual standard.",
+    range_voice: "The pitch range of the voice or instrument."
+};
+
+function help(key, plugin) {
+    if (key === "range" && plugin === "tuner") return words.range_voice;
+    return words[key] !== undefined ? words[key] : "";
+}
