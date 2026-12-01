@@ -24,6 +24,7 @@ constexpr double kSilentRms = 3e-5;
 constexpr double kHighBandHz = 1500.0;
 constexpr double kHighNearSeconds = 0.008;
 constexpr float kHighMinScale = 0.3f;
+constexpr int kHighWindowDivisor = 4;
 
 // The flux less its local mean, rectified, over the mean of its top 5 %.
 // `signed_out`, if given, receives the same residual before rectifying,
@@ -195,14 +196,37 @@ FluxParams flux_params(double rate) {
     return {2048, 256};
 }
 
-int high_band_first_bin(double rate) {
-    const FluxParams fp = flux_params(rate);
-    return std::max(1, int(std::ceil(kHighBandHz * fp.window / rate)));
-}
-
 bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& f) {
     return onset_flux(x, rate, cancel, f, nullptr);
 }
+
+namespace {
+
+// One frame's log magnitudes (4.1) into `cur`, bins 1..n/2.
+void log_spectrum(dsp::RealFft& fft, const float* p, const std::vector<double>& win, double wsum, bool silent,
+                  std::vector<double>& frame, std::vector<std::complex<double>>& spec, std::vector<double>& cur) {
+    const std::size_t n = win.size();
+    for (std::size_t i = 0; i < n; ++i) frame[i] = p[i] * win[i];
+    fft.forward(frame.data(), spec.data());
+    for (std::size_t k = 0; k < cur.size(); ++k)
+        cur[k] = silent ? 0.0 : std::log1p(kLogGain * std::abs(spec[k + 1]) / wsum);
+}
+
+double rise(const std::vector<double>& cur, const std::vector<double>& prev, std::size_t from) {
+    double s = 0.0;
+    for (std::size_t k = from; k < cur.size(); ++k) s += std::max(0.0, cur[k] - prev[k]);
+    return s;
+}
+
+struct Window {
+    std::vector<double> w;
+    double sum = 0.0;
+    explicit Window(int n) : w(std::size_t(n)) {
+        for (int i = 0; i < n; ++i) sum += w[std::size_t(i)] = 0.5 - 0.5 * std::cos(2.0 * kPi * i / n);
+    }
+};
+
+}  // namespace
 
 bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& f,
                 std::vector<float>* high) {
@@ -211,39 +235,37 @@ bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool
     const FluxParams fp = flux_params(rate);
     const int N = fp.window, H = fp.hop;
     if (x.size() < std::size_t(N)) return true;
-    dsp::RealFft fft;
-    if (!fft.prepare(N)) return true;
-    const int bins = N / 2;
-    const std::size_t n_win = std::size_t(N), n_bins = std::size_t(bins);
-    std::vector<double> win(n_win, 0.0), frame(n_win, 0.0), prev(n_bins, 0.0), cur(n_bins, 0.0);
-    double wsum = 0.0;
-    for (int i = 0; i < N; ++i) wsum += win[std::size_t(i)] = 0.5 - 0.5 * std::cos(2.0 * kPi * i / N);
-    std::vector<std::complex<double>> spec(std::size_t(bins) + 1);
+    // 4.2b timing band: a window a quarter as long on the same centres, so a
+    // note's ringing fills it within a hop and its decay cannot move the
+    // flux maximum (the control table: a 10.7 ms window put a click 1.7 to
+    // 1.9 ms before a snare with the same start).
+    const int Nh = std::max(16, N / kHighWindowDivisor);
+    dsp::RealFft fft, fft_hi;
+    if (!fft.prepare(std::uint32_t(N))) return true;
+    const bool with_high = high && fft_hi.prepare(std::uint32_t(Nh));
+    const Window win(N), win_hi(Nh);
+    std::vector<double> frame(std::size_t(N)), frame_hi(std::size_t(Nh));
+    std::vector<double> prev(std::size_t(N / 2), 0.0), cur(prev.size(), 0.0);
+    std::vector<double> prev_hi(std::size_t(Nh / 2), 0.0), cur_hi(prev_hi.size(), 0.0);
+    std::vector<std::complex<double>> spec(std::size_t(N / 2) + 1), spec_hi(std::size_t(Nh / 2) + 1);
+    // Bin b of an n-point frame sits at b * rate / n; cur[k] is bin k + 1.
+    const std::size_t hi_from = std::size_t(std::max(0, int(std::ceil(kHighBandHz * Nh / rate)) - 1));
     const std::size_t n = (x.size() - std::size_t(N)) / std::size_t(H) + 1;
     f.assign(n, 0.0f);
-    if (high) high->assign(n, 0.0f);
-    // spec[k + 1] is bin k + 1, so the band from bin b starts at index b - 1.
-    const int hi_from = std::min(bins - 1, high_band_first_bin(rate) - 1);
+    if (with_high) high->assign(n, 0.0f);
     for (std::size_t t = 0; t < n; ++t) {
         if ((t & 1023u) == 0 && cancel && cancel->load()) return false;
         const float* p = &x[t * std::size_t(H)];
         double e = 0.0;
-        for (int i = 0; i < N; ++i) {
-            frame[std::size_t(i)] = p[i] * win[std::size_t(i)];
-            e += double(p[i]) * p[i];
-        }
+        for (int i = 0; i < N; ++i) e += double(p[i]) * p[i];
         const bool silent = std::sqrt(e / N) < kSilentRms;
-        fft.forward(frame.data(), spec.data());
-        double s = 0.0, s_hi = 0.0;
-        for (int k = 0; k < bins; ++k) {
-            cur[std::size_t(k)] = silent ? 0.0 : std::log1p(kLogGain * std::abs(spec[std::size_t(k) + 1]) / wsum);
-            const double rise = t > 0 ? std::max(0.0, cur[std::size_t(k)] - prev[std::size_t(k)]) : 0.0;
-            s += rise;
-            if (k >= hi_from) s_hi += rise;
-        }
-        f[t] = static_cast<float>(s / bins);
-        if (high) (*high)[t] = static_cast<float>(s_hi / (bins - hi_from));
+        log_spectrum(fft, p, win.w, win.sum, silent, frame, spec, cur);
+        if (t > 0) f[t] = static_cast<float>(rise(cur, prev, 0) / double(cur.size()));
         std::swap(prev, cur);
+        if (!with_high) continue;
+        log_spectrum(fft_hi, p + (N - Nh) / 2, win_hi.w, win_hi.sum, silent, frame_hi, spec_hi, cur_hi);
+        if (t > 0) (*high)[t] = static_cast<float>(rise(cur_hi, prev_hi, hi_from) / double(cur_hi.size() - hi_from));
+        std::swap(prev_hi, cur_hi);
     }
     return true;
 }

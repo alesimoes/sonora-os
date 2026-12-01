@@ -38,11 +38,7 @@ std::vector<Onset> picked(const std::vector<float>& x, int band) {
     std::vector<float> f, hi;
     onset_flux(x, kRate, nullptr, f, &hi);
     if (band == 0) return pick_onsets(f, kRate);   // full band, position and detection
-    if (band == 1) return pick_onsets(hi, kRate);  // high band alone
-    const int bins = flux_params(kRate).window / 2, b0 = high_band_first_bin(kRate) - 1;
-    std::vector<float> lo(f.size());
-    for (std::size_t i = 0; i < f.size(); ++i) lo[i] = (f[i] * bins - hi[i] * float(bins - b0)) / float(b0);
-    return pick_onsets(lo, kRate);
+    return pick_onsets(hi, kRate);                 // timing band alone
 }
 
 void control_table() {
@@ -63,8 +59,8 @@ void control_table() {
         default: bass(x, v, true, 75); break;
         }
         const double used = median_offset(onsets_of(x), n);
-        std::printf("    %-6s detector %+6.2f   full band %+6.2f   high band %+6.2f   low band %+6.2f\n", names[m], used,
-                    median_offset(picked(x, 0), n), median_offset(picked(x, 1), n), median_offset(picked(x, 2), n));
+        std::printf("    %-6s detector %+6.2f   full band %+6.2f   timing band %+6.2f\n", names[m], used,
+                    median_offset(picked(x, 0), n), median_offset(picked(x, 1), n));
         if (m < 5) placed.push_back(used);
     }
     const double spread = *std::max_element(placed.begin(), placed.end()) - *std::min_element(placed.begin(), placed.end());
@@ -79,6 +75,19 @@ void control_table() {
     guitar(g, two, false, 76);
     const std::size_t found = count_strong(onsets_of(g), kStrongOnset);
     std::printf("    guitar: %zu strong onsets for %zu chords\n", found, two.size());
+    std::vector<float> f;
+    onset_flux(g, kRate, nullptr, f);
+    std::vector<float> sorted(f);
+    std::sort(sorted.begin(), sorted.end());
+    const double med = sorted[sorted.size() / 2], p95 = sorted[sorted.size() * 95 / 100];
+    const int hop = flux_params(kRate).hop, half = flux_params(kRate).window / 2;
+    for (std::size_t c = 0; c < std::min<std::size_t>(4, two.size()); ++c) {
+        const std::int64_t at = (std::int64_t(two[c].at()) - half) / hop;
+        double peak = 0.0;
+        for (std::int64_t k = at - 8; k <= at + 8; ++k)
+            if (k >= 0 && k < std::int64_t(f.size())) peak = std::max(peak, double(f[std::size_t(k)]));
+        std::printf("    guitar chord %zu: flux peak %.4f, median %.4f, p95 %.4f\n", c, peak, med, p95);
+    }
     CHECK(found + 1 >= two.size() && found <= two.size() + 1);
 }
 

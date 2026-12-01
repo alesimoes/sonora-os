@@ -49,13 +49,10 @@ constexpr float kStrongOnset = 0.3f;
 // was set.
 bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& flux);
 
-// The same frames, with the high band's flux (bins from 1.5 kHz, 4.2b) as
-// well, in one pass. `high` may be null.
+// The same frames, with the timing band's flux as well (4.2b: from
+// 1.5 kHz, a quarter-length window on the same centres). `high` may be null.
 bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool>* cancel, std::vector<float>& flux,
                 std::vector<float>* high);
-
-// First bin of the high band at this rate (4.2b).
-int high_band_first_bin(double rate);
 
 // Peaks of a flux curve (one track's, or the sum of a unit's members'),
 // with `start`/`end` at the soft defaults until shape_onsets runs.
