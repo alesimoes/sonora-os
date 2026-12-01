@@ -54,4 +54,9 @@ inline FaceControl notes(const char* key, const char* label, int row = 0) {
     return {key, label, FaceControlKind::Dial, row, note_values()};
 }
 
+// A rotary switch of many positions with its own names, printed along the radius.
+inline FaceControl wheel(const char* key, const char* label, Marks positions, int row = 0) {
+    return {key, label, FaceControlKind::Dial, row, std::move(positions)};
+}
+
 }  // namespace sonora::ui::rackparts

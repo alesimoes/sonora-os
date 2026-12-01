@@ -60,7 +60,7 @@ FacePanel {
 
     // The name plate: ours, in the panel's own ink.
     Column {
-        x: 40; y: rack.height * 0.16
+        x: 40; y: rack.height < 200 ? 10 : rack.height * 0.16
         width: 148
         spacing: 3
         Text {
@@ -85,7 +85,7 @@ FacePanel {
     FaceToggle {
         objectName: "facePower"
         face: rack.face
-        x: 62 - width / 2; y: rack.height - height - 10
+        x: 62 - width / 2; y: rack.height - height - (rack.height < 200 ? 2 : 10)
         up: !rack.bypassed
         upLabel: "IN"; ink: rack.ink; labelPx: 10
         hint: rack.bypassed ? "Out of circuit (bypassed). Click to put it in" : "In circuit. Click to bypass"
@@ -174,7 +174,8 @@ FacePanel {
                         face: rack.face; param: slot.modelData.key
                         size: 30
                         x: -size / 2; y: -size / 2 + 4
-                        marks: slot.modelData.marks; spread: 50; ink: rack.ink; markPx: 9
+                        marks: slot.modelData.marks; spread: slot.modelData.marks.length > 4 ? 80 : 50; ink: rack.ink
+                        markPx: slot.modelData.marks.length > 4 ? 8 : 9
                     }
                     Text {
                         x: -width / 2; y: 24
