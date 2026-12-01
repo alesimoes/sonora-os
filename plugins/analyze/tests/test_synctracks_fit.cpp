@@ -54,7 +54,12 @@ void s6(Material m) {
     if (!u || !u->applied) return;
     const Residuals r = residuals(n, *u, rel ? p.control.unit("unit") : nullptr, rel ? &n : nullptr);
     print_residuals(material_name(m), r);
-    if (rel) {
+    // Validation S6: burst holds 1.5 ms / 90 % within 3 ms, measured against
+    // its control as well; only bass and guitar get 4 ms / 85 % within 8 ms.
+    if (m == Material::burst) {
+        CHECK(r.median <= 1.5);
+        CHECK(r.within3 >= 0.9);
+    } else if (rel) {
         CHECK(r.median <= 4.0);
         CHECK(r.within8 >= 0.85);
     } else {
@@ -131,6 +136,21 @@ void s7(bool keep) {
     }
 }
 
+// Prints the piece holding `at` and its matches, for a note a check failed on.
+void explain_piece(const Run& run, double at) {
+    const UnitDiagnostics* d = run.diag_of("unit");
+    if (!d || d->pieces.empty()) return;
+    std::size_t k = 0;
+    for (std::size_t j = 0; j < d->pieces.size(); ++j)
+        if (d->pieces[j].start <= at) k = j;
+    const auto& pc = d->pieces[k];
+    std::printf("      piece %zu shift %+.2f:", k, ms(double(pc.shift)));
+    for (std::size_t j = pc.m_lo; j < pc.m_hi; ++j)
+        std::printf(" [%.3f s d%+.1f w%+.1f c%.2f]", d->matches[j].at / 48000.0, ms(d->matches[j].delta),
+                    ms(d->matches[j].want), d->matches[j].conf);
+    std::printf("\n");
+}
+
 void s8() {
     std::printf("S8: strength 0.5\n");
     const Scene sc = make_scene();
@@ -145,7 +165,14 @@ void s8() {
     const auto alone = standalone(n, kMinPiece);
     double worst = 0.0;
     for (std::size_t i = 0; i < n.size(); ++i)
-        if (alone[i]) worst = std::max(worst, std::fabs(ms(n[i].dev + shift_at(*u, n[i].at())) - 0.5 * ms(n[i].dev)));
+        if (alone[i]) {
+            const double err = std::fabs(ms(n[i].dev + shift_at(*u, n[i].at())) - 0.5 * ms(n[i].dev));
+            if (err > 1.5)
+                std::printf("    note %zu at %.3f s: deviation %+.2f ms, shift %+.2f ms\n", i, n[i].at() / 48000.0,
+                            ms(n[i].dev), ms(double(shift_at(*u, n[i].at()))));
+            if (err > 1.5) explain_piece(p.run, n[i].at());
+            worst = std::max(worst, err);
+        }
     std::printf("    worst |residual - deviation/2| %.2f ms\n", worst);
     CHECK(worst <= 1.5);
 }
@@ -170,7 +197,12 @@ void s9() {
     double worst = 0.0;
     for (std::size_t i = 0; i < n.size(); ++i)
         if (alone[i] && std::fabs(ms(n[i].dev)) > 8.0) {
-            worst = std::max(worst, std::fabs(ms(n[i].dev + shift_at(*u, n[i].at()))));
+            const double err = std::fabs(ms(n[i].dev + shift_at(*u, n[i].at())));
+            if (err > 1.5) {
+                std::printf("    note %zu: deviation %+.2f ms, residual %+.2f ms\n", i, ms(n[i].dev), err);
+                explain_piece(p.run, n[i].at());
+            }
+            worst = std::max(worst, err);
         }
     std::printf("    worst residual of notes over 8 ms: %.2f ms\n", worst);
     CHECK(worst <= 1.5);
