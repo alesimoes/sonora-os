@@ -183,7 +183,7 @@ v1 analysis. Section numbers refer to that design.
    `min_piece_beats`, on the command line (`--strength`, `--tolerance`,
    `--keep-feel`, `--min-piece-beats`) and in the window.
 
-### Integration deviations (2026-12-01, pending the designer's validation)
+### Integration deviations (2026-12-01; validated by the designer in 54fa0e7e2)
 
 Measured on the synthetic suites (SONORA_DSP_QUICK=1); none loosens a threshold.
 
@@ -206,3 +206,50 @@ Measured on the synthetic suites (SONORA_DSP_QUICK=1); none loosens a threshold.
   own onsets.
 - I2 (validation 4), as the designer restated it, is now checked: exact
   wherever no fade touches [t - delay, t], and bounded inside a fade.
+
+The designer validated the fit, merge, grid-line and tightness deviations
+above (54fa0e7e2): clear match c >= 0.5 stands under 0.25 w_typ; no merge
+leaves a clear note beyond the tolerance; grid targets from a trimmed
+least-squares line; tightness against a 9-beat local line.
+
+### Rulings implemented (54fa0e7e2) and new deviations (pending the designer)
+
+- S8: strength scales each piece after the fit, d_k = round(strength * D_k);
+  u_i has no strength term and every fit and clean-up decision is taken on
+  D_k. Measured: same 25 cuts at 0.5 and 1.0, every piece within 0 frames
+  of round(D/2).
+- S19: the 6.3 rhythm test (R_m against min(0.8, max(0.35, sqrt(10/n))))
+  replaces the spread veto. Poisson refused on 20 of 20 seeds; pad R_m 0.17,
+  poisson 0.25; S6 R_m 0.79.
+- S29: a reference qualifies by spread_ms <= 15 and cover >= 0.5; with
+  none, the pass stops and, in the click class, suggests the Grid reference
+  (no automatic switch). Loose units refused at 120 and 80 bpm.
+- S9 (b): a piece holding a clear note more than the tolerance from its
+  shift is split at the candidate inside it that leaves both halves longest
+  (both >= L_min). Without it, a clear note with a large sigma (2.4 ms early)
+  rode a -5.4 ms piece and ended 7.8 ms off. Measured after: worst 3.11 ms
+  (bound 5.25), share 0.91.
+- Deviation, matching (6.3): a soft onset under half the strength of the
+  onset just before it and within 50 ms of it is that note's decay bump and
+  is neither matched nor counted in the share's base. A burst's 0.31 bump
+  37 ms after a note 9.1 ms early took its target at +28.4 ms (the S8 4.56 ms
+  and the S9 14.54 ms both came from it).
+- S21 (4.2b): the fine position is now taken on linear timing-band
+  magnitudes, and satellites (linear peak under 0.1 of the largest within
+  +-40 ms) are demoted below strong. **Not enough, evidence for the
+  designer:** the bleed matched as notes is the kit's off-beat hats (x.25 s),
+  230 ms from any bass note, so no louder onset lies within 40 ms of them.
+  Five such matches at delta -0.03 ms cut the unit into nine pieces; slack
+  on case-S joins (+1.5, +1.67, +6.0 ms) then puts the middle note at
+  -18.08 ms (bound -20 +- 1.5). Without the bleed: -19.44 ms (passes).
+  A broadband 2 ms RMS rise was tried as the satellite measure and failed
+  too (a 41-60 Hz bass ripples 2 ms RMS by more than the hat's rise). Asked:
+  a rule for bleed far from the unit's notes.
+- S6b and S27: with the generators as written, no note is free (S6b's dense
+  part; S27's swung eighths sit 0.31 and 0.19 beat apart, under L_min = 0.75
+  beat), so the free-note bounds have nothing to measure. The tests fail on
+  "no free note" rather than pass vacuously. Measured otherwise: S6b all
+  notes dev 9.06 -> 0.01 ms; S27 grid keeps the swing (off-beat median
+  0.620, bound 0.62 +- 0.01). Asked: which notes the bound is meant for.
+- S26/S26b (accumulation class test, `human` generator, phase bound) are
+  not implemented yet.
