@@ -60,9 +60,12 @@ void i4_i7_i8_i10(const Case& c, double min_piece) {
     const UnitDiagnostics* d = c.run.diag_of("unit");
     if (!u || !d || !u->applied) { CHECK(false); return; }
     for (std::size_t k = 0; k < u->joins.size(); ++k) {
-        CHECK(u->joins[k].level_db <= 3.0 && u->joins[k].jump <= 3.0 && d->joins[k].kink <= 4.0);
+        // I4: under the gate (3 dB, 3x, kink 2.5), and on these synthetic
+        // signals under 1.5 dB, 2x and kink 2.2, every join an S-curve.
+        CHECK(u->joins[k].level_db <= 3.0 && u->joins[k].jump <= 3.0 && d->joins[k].kink <= 2.5);
+        CHECK(u->joins[k].shape == SyncFade::s_curve);
         const JoinFigures f = measure(c.x, virtual_apply(c.x, *u), u->joins[k]);
-        CHECK(f.level <= 3.0 && f.jump <= 3.0 && f.kink <= 4.0);
+        CHECK(f.level <= 1.5 && f.jump <= 2.0 && f.kink <= 2.2);
         CHECK(std::fabs(f.level - u->joins[k].level_db) <= 0.2);
         CHECK(std::fabs(f.jump - u->joins[k].jump) <= 0.1 * std::max(1.0, u->joins[k].jump));
     }

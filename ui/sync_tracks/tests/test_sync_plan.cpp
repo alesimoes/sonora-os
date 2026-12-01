@@ -74,7 +74,7 @@ analyze::SyncUnit moving_unit(const std::string& name, std::vector<std::uint64_t
             j.left_offset = offsets[i - 1];
             j.right_offset = offsets[i];
             j.crossfade = kRate / 50;  // 20 ms
-            j.shape = analyze::SyncFade::linear;
+            j.shape = analyze::SyncFade::s_curve;
             u.joins.push_back(j);
         }
     }
@@ -150,6 +150,7 @@ int test_apply_undo_redo() {
     for (const Crossfade& x : bass.crossfades) {
         const Region* l = find(bass, x.left);
         CHECK(l && l->end() == 6 * kRate + 4800 && x.length > 0);
+        CHECK(x.shape == sonora::model::FadeShape::SCurve);  // the report's s_curve plays as the engine's S-curve
     }
     // Group members: the same layout, region for region.
     const Playlist& d1 = active_playlist(after, s.tracks[1]);

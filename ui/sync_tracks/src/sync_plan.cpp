@@ -15,6 +15,15 @@ using detail::UnitCuts;
 
 namespace {
 
+model::FadeShape to_fade_shape(analyze::SyncFade f) {
+    switch (f) {
+    case analyze::SyncFade::linear: return model::FadeShape::Linear;
+    case analyze::SyncFade::equal_power: return model::FadeShape::EqualPower;
+    case analyze::SyncFade::s_curve: return model::FadeShape::SCurve;
+    }
+    return model::FadeShape::SCurve;
+}
+
 const model::TrackEdit* find_track(const model::Snapshot& s, model::Id id) {
     if (!s.edit) return nullptr;
     for (const auto& t : s.edit->tracks)
@@ -140,7 +149,7 @@ struct TrackBuild {
             x.align = model::Align::Centre;
             if (pa.origin == pb.origin && pb.stretch == pa.stretch + 1 && pb.stretch - 1 < u.joins.size()) {
                 const auto& j = u.joins[pb.stretch - 1];
-                x.shape = j.shape == analyze::SyncFade::linear ? model::FadeShape::Linear : model::FadeShape::EqualPower;
+                x.shape = to_fade_shape(j.shape);
                 x.length = fit_crossfade(j.crossfade, a, b, pl.regions[pa.origin], pl.regions[pb.origin]);
                 if (x.length > 0) {
                     op.crossfades.push_back(x);

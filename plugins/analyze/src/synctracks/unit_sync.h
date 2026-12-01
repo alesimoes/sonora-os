@@ -43,6 +43,7 @@ struct UnitDiagnostics {
     std::vector<Match> matches;
     std::vector<Piece> pieces;
     std::vector<JoinPlan> joins;
+    std::vector<std::int64_t> slack;  // eps_k per piece (7.4): applied shift - wanted shift, frames
 };
 
 void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std::vector<Target>& targets,

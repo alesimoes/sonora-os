@@ -12,6 +12,10 @@ constexpr double kPi = 3.14159265358979323846;
 
 std::int64_t ms(double rate, double m) { return std::int64_t(std::llround(rate * m / 1000.0)); }
 
+// The incoming gain at fade position u (7.3): the S-curve is the engine's
+// FadeCurve::SCurve, the raised cosine with zero slope at both ends.
+double fade_in(SyncFade f, double u) { return f == SyncFade::s_curve ? 0.5 - 0.5 * std::cos(kPi * u) : u; }
+
 double at(const std::vector<float>& x, std::int64_t i) {
     return i >= 0 && i < std::int64_t(x.size()) ? double(x[std::size_t(i)]) : 0.0;
 }
@@ -99,7 +103,7 @@ bool transient_option(const Sides& s, const Pooled& pool, const Geometry& g, dou
     for (std::int64_t j = std::max(g.j_lo(L), late - ms(rate, 1.0)); j < late; ++j)
         if (const double v = mismatch(s, j, 0, rate); v < bv) bv = v, best = j;
     const double r = rho_at(pool, best, L, rate);
-    out = make(JoinCase::transient, best, L, r >= 0.41 ? SyncFade::linear : SyncFade::equal_power, r, s.dA, s.dB);
+    out = make(JoinCase::transient, best, L, SyncFade::s_curve, r, s.dA, s.dB);
     return true;
 }
 
@@ -112,7 +116,7 @@ bool splice_option(const Sides& s, const Pooled& pool, const Geometry& g, double
     double bv = 1e300;
     for (std::int64_t j = hi; j >= lo; --j)  // ties go late, nearer the masking attack
         if (const double v = mismatch(s, j, half, rate); v < bv) bv = v, best = j;
-    out = make(JoinCase::splice, best, L, SyncFade::linear, rho_at(pool, best, L, rate), s.dA, s.dB);
+    out = make(JoinCase::splice, best, L, SyncFade::s_curve, rho_at(pool, best, L, rate), s.dA, s.dB);
     return true;
 }
 
@@ -126,7 +130,7 @@ std::vector<JoinPlan> phase_options(const Sides& s, const Pooled& pool, const Ge
         double br = -2.0;
         for (std::int64_t j = hi; j >= lo; --j)
             if (const double r = rho_at(pool, j, L, rate); r > br) br = r, best = j;
-        if (br >= 0.7) v.push_back(make(JoinCase::in_phase, best, L, SyncFade::linear, br, s.dA, s.dB));
+        if (br >= 0.7) v.push_back(make(JoinCase::in_phase, best, L, SyncFade::s_curve, br, s.dA, s.dB));
     }
     return v;
 }
@@ -148,15 +152,20 @@ const char* join_case_name(JoinCase c) {
 
 namespace {
 
+Geometry geometry(double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB) {
+    Geometry g;
+    g.lo = std::int64_t(std::ceil(p.end + double(std::max(dA, dB)))) + ms(rate, 2.0);
+    g.hi = std::int64_t(std::floor(o.start + double(std::min(dA, dB)))) - ms(rate, 1.0);
+    g.j_min = std::int64_t(std::floor(o.start + double(std::min(dA, dB)))) - ms(rate, 30.0);
+    return g;
+}
+
 // One placement of the incoming piece (dB fixed): the options of 7.3, the
 // first measured, then one retry (7.6). False when nothing fits or passes;
 // `out` then holds the first option, if any.
 bool place(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
            const Gate& gate, JoinPlan& out) {
-    Geometry g;
-    g.lo = std::int64_t(std::ceil(p.end + double(std::max(dA, dB)))) + ms(rate, 2.0);
-    g.hi = std::int64_t(std::floor(o.start + double(std::min(dA, dB)))) - ms(rate, 1.0);
-    g.j_min = std::int64_t(std::floor(o.start + double(std::min(dA, dB)))) - ms(rate, 30.0);
+    const Geometry g = geometry(rate, o, p, dA, dB);
     if (g.hi - g.lo < ms(rate, 3.0)) return false;
     const Sides s{members, dA, dB};
     const Pooled pool(s, g.lo - ms(rate, 50.0), g.hi + ms(rate, 50.0));
@@ -207,75 +216,45 @@ std::int64_t local_period(const Members& members, double rate, double onset_star
     return bv > 0.3 ? best : 0;
 }
 
-// Phase slack (7.4, WSOLA's tolerance search, Verhelst and Roelands 1993):
-// the incoming piece may move by eps, |eps| <= the cap, so that it meets the
-// outgoing audio in phase on sustained material. eps is ranked by
-// rho(J; dB + eps) - 0.15 * |eps| / cap at the latest feasible J, and the
-// best few are placed and gated as any join; the attack moves with the
-// piece, so its timing error is |eps|, which the caller bounds.
-bool slack_search(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
-                  const Gate& gate, JoinPlan& out) {
-    std::int64_t cap = std::int64_t(std::floor(gate.phase_slack));
+}  // namespace
+
+std::int64_t slack_cap(const Members& members, double rate, const Onset& o, double phase_slack) {
+    std::int64_t cap = std::int64_t(std::floor(phase_slack));
     if (const std::int64_t period = local_period(members, rate, o.start); period > 0) cap = std::min(cap, period / 2 + 1);
-    if (cap < 1) return false;
-    struct Cand { double score; std::int64_t eps; };
-    std::vector<Cand> c;
-    for (std::int64_t eps = -cap; eps <= cap; ++eps) {
-        if (eps == 0) continue;
-        const std::int64_t b = dB + eps;
-        const std::int64_t hi = std::int64_t(std::floor(o.start + double(std::min(dA, b)))) - ms(rate, 1.0);
-        const std::int64_t L = ms(rate, 10.0);
-        const Sides s{members, dA, b};
-        const Pooled pool(s, hi - L, hi);
-        c.push_back({pool.rho(hi - L, hi) - 0.15 * double(std::llabs(eps)) / double(cap), eps});
-    }
-    // The best few by score, tried smallest move first: a join that clears
-    // the synthetic bar with less slack moves the attack less.
-    std::sort(c.begin(), c.end(), [](const Cand& x, const Cand& y) { return x.score > y.score; });
-    if (c.size() > 6) c.resize(6);
-    std::sort(c.begin(), c.end(), [](const Cand& x, const Cand& y) { return std::llabs(x.eps) < std::llabs(y.eps); });
-    bool found = false;
-    for (const Cand& k : c) {
-        JoinPlan x;
-        if (!place(members, rate, o, p, dA, dB + k.eps, gate, x)) continue;
-        if (!found || x.kink < out.kink) out = x, found = true;
-        if (x.kink <= 0.75 * gate.kink) break;
-    }
-    return found;
+    return std::max<std::int64_t>(0, cap);
 }
 
-}  // namespace
+double join_rho(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB) {
+    const Geometry g = geometry(rate, o, p, dA, dB);
+    if (members.empty() || g.hi - g.lo < ms(rate, 3.0)) return -1.0;
+    const Sides s{members, dA, dB};
+    const Pooled pool(s, g.lo - ms(rate, 50.0), g.hi + ms(rate, 50.0));
+    const std::int64_t L = std::min(g.hi - g.lo, ms(rate, 4.0));
+    double best = -2.0;
+    for (std::int64_t j = g.j_lo(L); j <= g.j_hi(L); ++j) best = std::max(best, rho_at(pool, j, L, rate));
+    return best;
+}
 
 bool plan_join(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
                JoinPlan& out, const Gate& gate) {
     if (members.empty()) return false;
-    const bool placed = place(members, rate, o, p, dA, dB, gate, out);
-    // A short fade (T or S) across a phase offset passes the gate with a
-    // slope break the synthetic bar (3x, three quarters of the gate) still
-    // hears; the slack is then tried too and the smaller kink kept. An
-    // in-phase join needs no slack.
-    if (placed && (out.kase == JoinCase::in_phase || out.kink <= 0.75 * gate.kink)) return true;
-    JoinPlan moved;
-    if (slack_search(members, rate, o, p, dA, dB, gate, moved) && (!placed || moved.kink < out.kink)) {
-        out = moved;
-        return true;
-    }
-    return placed;
+    return place(members, rate, o, p, dA, dB, gate, out);
 }
 
 void measure_join(const Members& members, double rate, JoinPlan& p) {
     SyncJoin& j = p.join;
     const std::int64_t L = std::max<std::int64_t>(1, j.crossfade);
     const std::int64_t a0 = j.at - j.crossfade / 2, a1 = a0 + L;
-    const auto gain_b = [&](std::int64_t t) { return std::clamp(double(t - a0) / double(L), 0.0, 1.0); };
+    const auto pos = [&](std::int64_t t) { return std::clamp(double(t - a0) / double(L), 0.0, 1.0); };
     double worst_level = 0.0, worst_jump = 0.0, worst_kink = 0.0;
     for (const auto& x : members) {
         const auto A = [&](std::int64_t t) { return at(x, t - j.left_offset); };
         const auto B = [&](std::int64_t t) { return at(x, t - j.right_offset); };
         const auto y = [&](std::int64_t t) {
-            const double u = gain_b(t);
-            if (j.shape == SyncFade::linear) return (1.0 - u) * A(t) + u * B(t);
-            return std::cos(0.5 * kPi * u) * A(t) + std::sin(0.5 * kPi * u) * B(t);
+            const double u = pos(t);
+            if (j.shape == SyncFade::equal_power) return std::cos(0.5 * kPi * u) * A(t) + std::sin(0.5 * kPi * u) * B(t);
+            const double g = fade_in(j.shape, u);
+            return (1.0 - g) * A(t) + g * B(t);
         };
         // 20 ms windows: shorter ones read a bass cycle's phase as a level change.
         const std::int64_t w = std::max<std::int64_t>(4, ms(rate, 20.0)), hop = std::max<std::int64_t>(1, ms(rate, 5.0));
@@ -285,7 +264,7 @@ void measure_join(const Members& members, double rate, JoinPlan& p) {
             // side that no longer plays there.
             double ey = 0.0, ex = 0.0;
             for (std::int64_t i = t; i < t + w; ++i) {
-                const double u = gain_b(i);
+                const double u = fade_in(j.shape == SyncFade::equal_power ? SyncFade::linear : j.shape, pos(i));
                 ey += y(i) * y(i), ex += (1.0 - u) * A(i) * A(i) + u * B(i) * B(i);
             }
             const double expect = std::sqrt(ex / double(w));
@@ -299,8 +278,17 @@ void measure_join(const Members& members, double rate, JoinPlan& p) {
             ky = std::max(ky, std::fabs(y(t) - 2.0 * y(t - 1) + y(t - 2)));
             kab = std::max({kab, std::fabs(A(t) - 2.0 * A(t - 1) + A(t - 2)), std::fabs(B(t) - 2.0 * B(t - 1) + B(t - 2))});
         }
+        // K_fade (7.6, ruling of 2026-12-01): the curvature any smooth fade
+        // of length L must have between sides D0 apart in value and D1 in
+        // slope; exact for the S-curve, so a clean S-curve join reads <= 2.
+        double d0 = 0.0, d1 = 0.0;
+        for (std::int64_t t = a0; t < a1; ++t) {
+            d0 = std::max(d0, std::fabs(B(t) - A(t)));
+            d1 = std::max(d1, std::fabs((B(t) - B(t - 1)) - (A(t) - A(t - 1))));
+        }
+        const double kref = std::max(kab, kPi * d1 / double(L) + kPi * kPi * d0 / (2.0 * double(L) * double(L)));
         if (sab > 1e-6) worst_jump = std::max(worst_jump, sy / sab);
-        if (kab > 1e-6) worst_kink = std::max(worst_kink, ky / kab);
+        if (kref > 1e-9) worst_kink = std::max(worst_kink, ky / kref);
     }
     j.level_db = worst_level;
     j.jump = worst_jump;

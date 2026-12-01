@@ -134,6 +134,17 @@ inline double sample(const std::vector<float>& x, std::int64_t i) {
     return i >= 0 && i < std::int64_t(x.size()) ? double(x[std::size_t(i)]) : 0.0;
 }
 
+// The incoming and outgoing gains at fade position u in [0, 1], as design
+// 7.3 and the engine's FadeCurve define each shape.
+inline void fade_gains(SyncFade f, double u, double& out, double& in) {
+    if (f == SyncFade::equal_power) {
+        out = std::cos(0.5 * sync_synth::kPi * u), in = std::sin(0.5 * sync_synth::kPi * u);
+        return;
+    }
+    in = f == SyncFade::s_curve ? 0.5 - 0.5 * std::cos(sync_synth::kPi * u) : u;
+    out = 1.0 - in;
+}
+
 // Each output frame: x(t - d_k) on piece k, the reported crossfade at each
 // join (gain of the incoming side u = clamp((t - a0) / L, 0, 1)).
 inline std::vector<double> virtual_apply(const std::vector<float>& x, const SyncUnit& u) {
@@ -151,8 +162,9 @@ inline std::vector<double> virtual_apply(const std::vector<float>& x, const Sync
             const double g = std::clamp(double(t - (j.at - j.crossfade / 2)) / double(j.crossfade), 0.0, 1.0);
             if (g < 1.0) {
                 const double a = sample(x, t - j.left_offset), b = sample(x, t - j.right_offset);
-                v = j.shape == SyncFade::linear ? (1.0 - g) * a + g * b
-                                                : std::cos(0.5 * sync_synth::kPi * g) * a + std::sin(0.5 * sync_synth::kPi * g) * b;
+                double go = 0.0, gi = 0.0;
+                fade_gains(j.shape, g, go, gi);
+                v = go * a + gi * b;
             }
         }
         y[std::size_t(t)] = v;
@@ -184,7 +196,9 @@ inline JoinFigures measure(const std::vector<float>& x, const std::vector<double
     for (std::int64_t t = a0 - w; t + w <= a1 + w; t += hop) {
         double ey = 0, ex = 0;
         for (std::int64_t i = t; i < t + w; ++i) {
-            const double u = std::clamp(double(i - a0) / double(j.crossfade), 0.0, 1.0);
+            double go = 0.0, u = 0.0;
+            fade_gains(j.shape == SyncFade::equal_power ? SyncFade::linear : j.shape,
+                       std::clamp(double(i - a0) / double(j.crossfade), 0.0, 1.0), go, u);
             ey += Y(i) * Y(i), ex += (1 - u) * A(i) * A(i) + u * B(i) * B(i);
         }
         const double e = std::sqrt(ex / double(w));
@@ -197,8 +211,18 @@ inline JoinFigures measure(const std::vector<float>& x, const std::vector<double
         ky = std::max(ky, std::fabs(Y(t) - 2 * Y(t - 1) + Y(t - 2)));
         kab = std::max({kab, std::fabs(A(t) - 2 * A(t - 1) + A(t - 2)), std::fabs(B(t) - 2 * B(t - 1) + B(t - 2))});
     }
+    // K_fade (design 7.6): the curvature any smooth fade of length L must
+    // have between sides that differ by D0 in value and D1 in slope.
+    double d0 = 0, d1 = 0;
+    for (std::int64_t t = a0; t < a1; ++t) {
+        d0 = std::max(d0, std::fabs(B(t) - A(t)));
+        d1 = std::max(d1, std::fabs((B(t) - B(t - 1)) - (A(t) - A(t - 1))));
+    }
+    const double L = double(std::max<std::int64_t>(1, j.crossfade));
+    const double kfade = sync_synth::kPi * d1 / L + sync_synth::kPi * sync_synth::kPi * d0 / (2.0 * L * L);
+    const double kref = std::max(kab, kfade);
     f.jump = sab > 1e-6 ? sy / sab : 0.0;
-    f.kink = kab > 1e-6 ? ky / kab : 0.0;
+    f.kink = kref > 1e-9 ? ky / kref : 0.0;
     return f;
 }
 

@@ -12,23 +12,27 @@
 //
 // Which fade (7.3), from rho, the normalised correlation of the two sides
 // over the fade span (never less than 10 ms):
-//   T  a transient follows: 3 to 5 ms, as late as allowed, linear when
-//      rho >= 0.41 (where it holds 1 dB), else equal power
-//   P  in phase (rho >= 0.7): linear, the longest of 80/60/40/20 ms that fits
-//   S  splice: 4 ms linear where the two sides agree in value and slope
+//   T  a transient follows: 3 to 5 ms, as late as allowed
+//   P  in phase (rho >= 0.7): the longest of 80/60/40/20 ms that fits
+//   S  splice: 4 ms where the two sides agree in value and slope
+// Every join is an S-curve, g_in = 0.5 - 0.5 * cos(pi * x) (ruling of
+// 2026-12-01): equal gain like linear, but with no slope corner at the ends.
 // A group unit's members share one J, L and shape; rho and the value match
 // are pooled over them (7.5).
 //
 // Gate (7.6, M3): each join is rendered as it will play, per member, and
 // measured: the level deviation (20 ms windows), the largest sample step
-// and the largest second difference ("kink"), each against the two sides.
-// Over 3 dB, 3x or 4x it is retried once with the next option, then not
+// and the largest second difference ("kink"), the last against the larger of
+// the sides' own and K_fade = pi*D1/L + pi^2*D0/(2*L^2), what a smooth fade
+// of length L must have (<= 2 for a clean S-curve join).
+// Over 3 dB, 3x or kink 2.5 it is retried once with the next option, then not
 // made: the caller merges the pieces and counts a skipped join.
 //
 // The rendered join (also the report's meaning): with a0 = at - crossfade/2
 // (integer division), the incoming gain at frame t is u = clamp((t - a0) /
-// crossfade, 0, 1): linear gives (1 - u, u), equal power (cos, sin) of
-// u * pi/2. Before a0 only the outgoing side plays, from a0 + crossfade on
+// crossfade, 0, 1): the S-curve gives g = 0.5 - 0.5 * cos(pi * u) and
+// (1 - g, g); linear (1 - u, u) and equal power (cos, sin) of u * pi/2 are
+// still measured for older reports. Before a0 only the outgoing side plays, from a0 + crossfade on
 // only the incoming side.
 #pragma once
 
@@ -54,19 +58,25 @@ struct JoinPlan {
 struct Gate {
     double level_db = 3.0;
     double jump = 3.0;
-    double kink = 4.0;
-    // Phase slack (7.4), frames: how far a join that fails the gate may move
-    // the incoming piece to meet the outgoing audio in phase. 0 turns it off.
-    // The applied shift is then join.right_offset, not the piece's wanted one.
+    double kink = 2.5;
+    // Phase slack (7.4), frames: the most a corrected piece may move to meet
+    // its case-S neighbours in phase; 0 means the default, 6 ms.
     double phase_slack = 0.0;
 };
 
 using Members = std::vector<std::vector<float>>;
 
-// False when the geometry leaves no room, or no option passes the gate,
-// with or without the phase slack.
+// False when the geometry leaves no room, or no option passes the gate.
 bool plan_join(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
                JoinPlan& out, const Gate& gate = Gate{});
+
+// The best rho of the two sides over the join's search range (4 ms fade,
+// 10 ms window); -1 when the geometry leaves no room. 7.4 maximises it.
+double join_rho(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB);
+
+// cap_k of 7.4: the slack, at most half the local period (from the 30 ms
+// before o.start) plus one frame.
+std::int64_t slack_cap(const Members& members, double rate, const Onset& o, double phase_slack);
 
 // The measurement of 7.6 on a planned join, the worst over the members.
 void measure_join(const Members& members, double rate, JoinPlan& j);
