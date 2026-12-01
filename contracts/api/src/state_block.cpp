@@ -25,6 +25,9 @@ void store_meter(MeterState& to, const MeterFields& from) {
     to.range_lu.store(from.range_lu, rel);
     to.true_peak_max_db.store(from.true_peak_max_db, rel);
     to.nonfinite.store(from.nonfinite, rel);
+    to.correlation.store(from.correlation, rel);
+    to.balance_lr_db.store(from.balance_lr_db, rel);
+    to.balance_ms_db.store(from.balance_ms_db, rel);
 }
 
 void init_meter(MeterState& m) {

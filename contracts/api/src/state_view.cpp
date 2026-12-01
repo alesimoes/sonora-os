@@ -360,6 +360,9 @@ MeterFields load_meter(const MeterState& m) {
     f.range_lu = m.range_lu.load(std::memory_order_acquire);
     f.true_peak_max_db = m.true_peak_max_db.load(std::memory_order_acquire);
     f.nonfinite = m.nonfinite.load(std::memory_order_acquire);
+    f.correlation = m.correlation.load(std::memory_order_acquire);
+    f.balance_lr_db = m.balance_lr_db.load(std::memory_order_acquire);
+    f.balance_ms_db = m.balance_ms_db.load(std::memory_order_acquire);
     return f;
 }
 }  // namespace

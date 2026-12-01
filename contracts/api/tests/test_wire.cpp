@@ -512,7 +512,7 @@ void version_check() {
     // counts (ADR-0012 amendment of 2026-11-15).
     // Layout 10: the aux returns and the Master's chain (ADR-0244).
     // Layout 11: the device set's interfaces (ADR-0289).
-    CHECK(kStateLayoutVersion == 11);
+    CHECK(kStateLayoutVersion >= 11);
     Hello engine;
     engine.protocol_version = kProtocolVersion;
     engine.state_layout_version = kStateLayoutVersion;

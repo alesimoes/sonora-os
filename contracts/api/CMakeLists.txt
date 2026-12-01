@@ -138,6 +138,11 @@ add_executable(test_api_state_view_buses tests/test_state_view_buses.cpp)
 target_link_libraries(test_api_state_view_buses PRIVATE sonora_api)
 add_test(NAME api_state_view_buses COMMAND test_api_state_view_buses)
 
+# Layout 12: the meters' correlation and stereo balances.
+add_executable(test_api_state_stereo_meter tests/test_state_stereo_meter.cpp)
+target_link_libraries(test_api_state_stereo_meter PRIVATE sonora_api)
+add_test(NAME api_state_stereo_meter COMMAND test_api_state_stereo_meter)
+
 add_executable(test_api_fake_engine tests/test_fake_engine.cpp)
 target_link_libraries(test_api_fake_engine PRIVATE sonora_api_fake sonora_api_conformance
                                                    sonora_model)

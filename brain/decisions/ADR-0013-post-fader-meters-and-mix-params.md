@@ -184,3 +184,16 @@ part). This amendment does §1's track part and §2 differently.
   as that meter's peak for the tick.
 - **Not done.** `Session::set_bus_gain()` still accepts a non-finite value,
   and a NaN `bus_applied_` never recovers; a follow-up.
+
+## Amendment, 2026-12-01: stereo readings in `MeterState` (state layout 12)
+
+- **Layout 12.** `MeterState` gains three relaxed-read floats after
+  `nonfinite`: `correlation` (Pearson L/R over a 1 s exponential window,
+  [-1, +1], 2 for none yet), `balance_lr_db` (right minus left level over
+  400 ms, clamped to +-40 dB, 0 when silent) and `balance_ms_db` (side minus
+  mid level, M = (L+R)/2, S = (L-R)/2, over 400 ms, -200 for none yet).
+  Layout 11 readers are refused by the version check, as every bump.
+- **Audio thread.** `common/dsp`'s `StereoImage` (stereo_image.h), owned by
+  `TrackMeter`, runs on the meter's sanitised copy for two-channel meters:
+  seven one-pole powers, no allocation, flushed below 1e-30, cleared by the
+  meter reset. Every stereo meter publishes them; the UI reads the master's.

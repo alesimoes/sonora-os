@@ -53,7 +53,9 @@ namespace sonora::api {
 //   capacity_buses and bus_count, and the Master's insert slots.
 // 11 (ADR-0289): kMaxInterfaces InterfaceState entries after the buses, one
 //   per audio interface of the device set (state_interfaces.h).
-constexpr uint32_t kStateLayoutVersion = 11;
+// 12: MeterState's stereo readings, correlation, balance_lr_db and
+//   balance_ms_db, after nonfinite (the master's feed a stereo screen).
+constexpr uint32_t kStateLayoutVersion = 12;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -167,6 +169,12 @@ struct MeterState {
     std::atomic<float> range_lu;
     std::atomic<float> true_peak_max_db;
     std::atomic<uint32_t> nonfinite;   // samples replaced since the meter's reset
+    // Layout 12. Pearson L/R over 1 s, 2 for none yet; right minus left
+    // level over 400 ms, +-40 dB, 0 when silent; side minus mid level over
+    // 400 ms, -200 for none yet.
+    std::atomic<float> correlation;
+    std::atomic<float> balance_lr_db;
+    std::atomic<float> balance_ms_db;
 };
 
 struct MeterFields {
@@ -178,6 +186,9 @@ struct MeterFields {
     float range_lu = 0.0f;
     float true_peak_max_db = -200.0f;
     uint32_t nonfinite = 0;
+    float correlation = 2.0f;
+    float balance_lr_db = 0.0f;
+    float balance_ms_db = -200.0f;
 };
 
 struct alignas(64) TrackState {

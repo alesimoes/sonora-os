@@ -163,6 +163,9 @@ struct LoudnessReading {
     float range_lu = 0.0f;
     float true_peak_max_db = -200.0f;
     uint32_t nonfinite = 0;
+    float correlation = 2.0f;      // none yet
+    float balance_lr_db = 0.0f;
+    float balance_ms_db = -200.0f; // none yet
 };
 
 // An aux return's or the Master's insert chain (state block layout 10,
