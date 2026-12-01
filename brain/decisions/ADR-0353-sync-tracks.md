@@ -182,3 +182,27 @@ v1 analysis. Section numbers refer to that design.
 8. New: settings `strength`, `tolerance_ms`, `keep_feel`,
    `min_piece_beats`, on the command line (`--strength`, `--tolerance`,
    `--keep-feel`, `--min-piece-beats`) and in the window.
+
+### Integration deviations (2026-12-01, pending the designer's validation)
+
+Measured on the synthetic suites (SONORA_DSP_QUICK=1); none loosens a threshold.
+
+- Onset timing (4.2b): the timing band uses a window a quarter as long,
+  refined at a quarter hop. The 5.8 ms S7 bias was not low-bin drag: the
+  control table now spreads 0.62 ms click to hat.
+- S7/S7b control: the S7 notes' jitter is centred on its own median
+  (seed 71 had a +5.8 ms sample median, which looked like detector bias). The
+  bias is checked against the matched notes' true deviations, weighted as the
+  report weights them (6.3).
+- Fit (6.6): a piece holding a match with confidence >= 0.5 stands even
+  under 0.25 w_typ. Before this, a clear note with a slow attack took its
+  neighbour's opposite shift (S17: +34.6 ms residual). The clean-up refuses a
+  merge that would leave a clear note more than the tolerance from the
+  merged shift.
+- Grid (5.4): click-class targets come from a trimmed least-squares line
+  through (sixteenth index, reference onset), not t0 plus a median offset.
+- Auto reference (5.4): tightness is measured against tracked beats
+  smoothed by a 9-beat local line. Raw tracked beats follow a loose part's
+  own onsets.
+- I2 (validation 4), as the designer restated it, is now checked: exact
+  wherever no fade touches [t - delay, t], and bounded inside a fade.

@@ -248,8 +248,36 @@ BeatGrid beat_grid(const TempoEstimate& t, const SessionTempo& s, double rate, d
     return g;
 }
 
-double tightness(const std::vector<Onset>& onsets, const std::vector<double>& beats) {
-    if (beats.size() < 2) return 0.0;
+namespace {
+
+// Each beat replaced by a least-squares line through it and its four
+// neighbours each side. Tracked beats follow the onsets they were tracked
+// from, so a part with 25 ms of jitter measured tight (0.93) against its
+// own beats and was chosen as reference (S29, measured 2026-12-01); the
+// line keeps a drift or a tempo step (over a few beats) and drops the
+// per-beat scatter.
+std::vector<double> smooth_beats(const std::vector<double>& beats) {
+    const std::size_t n = beats.size();
+    if (n < 9) return beats;
+    std::vector<double> out(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const std::size_t lo = i >= 4 ? std::min(i - 4, n - 9) : 0, hi = lo + 9;
+        double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
+        for (std::size_t k = lo; k < hi; ++k) {
+            const double x = double(k) - double(i);
+            sx += x, sy += beats[k], sxx += x * x, sxy += x * beats[k];
+        }
+        const double m = 9.0, b = (m * sxy - sx * sy) / (m * sxx - sx * sx);
+        out[i] = (sy - b * sx) / m;
+    }
+    return out;
+}
+
+}  // namespace
+
+double tightness(const std::vector<Onset>& onsets, const std::vector<double>& tracked) {
+    if (tracked.size() < 2) return 0.0;
+    const std::vector<double> beats = smooth_beats(tracked);
     double best = 0.0;
     for (int sub : {4, 3}) {
         std::complex<double> acc(0.0, 0.0);

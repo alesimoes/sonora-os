@@ -78,19 +78,38 @@ void join_two(std::vector<Piece>& p, std::size_t i) {
 }
 
 // Merge neighbours whose shifts differ by no more than the tolerance, the
-// closest pair first, until none is left (6.6 clean-up).
+// closest pair first, until none is left (6.6 clean-up). A merge that would
+// leave one of its clear notes more than the tolerance from the merged
+// shift is not made: chained merges carried a note 21.1 ms late on a
+// -15.7 ms shift (S9, tolerance 5 ms, measured 2026-12-01).
+bool merge_keeps_tolerance(const Piece& p, const std::vector<Match>& m, double tol) {
+    for (std::size_t k = p.m_lo; k < p.m_hi; ++k)
+        if (m[k].conf >= 0.5 && m[k].want != 0.0 && std::fabs(m[k].want - double(p.shift)) > tol) return false;
+    return true;
+}
+
 void clean_up(std::vector<Piece>& p, const std::vector<Match>& m, const FitSettings& s, double w_typ) {
     const double tol = effective_tolerance(s);
+    std::vector<bool> refused(p.size(), false);  // pair (i, i + 1) tried and kept apart
     for (;;) {
         std::size_t best = p.size();
         double bd = 0.0;
         for (std::size_t i = 0; i + 1 < p.size(); ++i) {
             const double d = std::fabs(double(p[i].shift - p[i + 1].shift));
-            if (d <= tol && (best == p.size() || d < bd)) best = i, bd = d;
+            if (!refused[i] && d <= tol && (best == p.size() || d < bd)) best = i, bd = d;
         }
         if (best == p.size()) return;
+        Piece q = p[best];
+        q.m_hi = p[best + 1].m_hi;
+        settle(q, m, s, w_typ);
+        if (!merge_keeps_tolerance(q, m, tol)) {
+            refused[best] = true;
+            continue;
+        }
         join_two(p, best);
-        settle(p[best], m, s, w_typ);
+        p[best] = q;
+        refused.erase(refused.begin() + std::ptrdiff_t(best));
+        refused.assign(refused.size(), false);
     }
 }
 
@@ -156,6 +175,14 @@ std::vector<Piece> fit_pieces(const std::vector<Onset>& onsets, const std::vecto
         changed = false;
         for (std::size_t i = 0; i < out.size(); ++i) {
             if (out[i].weight >= 0.25 * w_typ) continue;
+            // A clear match is evidence whatever its sigma: weights span 25x
+            // across one part (1/sigma^2), so a clearly matched note with a
+            // slow attack fell under the weight bar and its piece took the
+            // neighbour's shift, opposite to its own (S17: a note 16.9 ms late
+            // moved 17.7 ms later; measured 2026-12-01).
+            bool clear = false;
+            for (std::size_t k = out[i].m_lo; k < out[i].m_hi; ++k) clear = clear || m[k].conf >= 0.5;
+            if (clear) continue;
             const bool left = i > 0 && (i + 1 >= out.size() || out[i - 1].weight >= out[i + 1].weight);
             const std::size_t keep = left ? i - 1 : i + 1;
             const double want = out[keep].want;

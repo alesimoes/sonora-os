@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "sync_scenes.h"
+#include "synctracks/sync_math.h"
 
 using namespace sync_test;
 
@@ -82,7 +83,15 @@ Notes s6_burst_notes(const Scene& sc, double bias_ms, double sd) {
 void s7(bool keep) {
     std::printf("S7%s: bias +15 ms, jitter 8 ms, keep_feel %s\n", keep ? "" : "b", keep ? "on" : "off");
     const Scene sc = make_scene();
-    const Notes n = s6_burst_notes(sc, 15.0, 8.0);
+    // The bias is the scenario's +15 ms: the jitter is centred on its own
+    // median so that a seed's sample median (+5.8 ms for seed 71 over these
+    // notes, measured 2026-12-01) does not pose as detector bias.
+    Notes n = s6_burst_notes(sc, 0.0, 8.0);
+    std::vector<double> devs;
+    for (const Note& x : n) devs.push_back(x.dev);
+    std::nth_element(devs.begin(), devs.begin() + std::ptrdiff_t(devs.size() / 2), devs.end());
+    const double centre = devs[devs.size() / 2];
+    for (Note& x : n) x.dev = std::round(x.dev - centre + frames(15.0));
     SyncSettings s;
     if (keep) s.keep_feel = {1};  // run_pair names the unit
     const Pair p = run_pair(sc, Material::burst, n, s, false);
@@ -97,9 +106,25 @@ void s7(bool keep) {
     const double med = signed_res[signed_res.size() / 2];
     std::printf("    median deviation after %+.2f ms, bias %.2f ms, dev %.2f -> %.2f ms\n", med, ms(d->stats.bias),
                 ms(d->stats.dev), ms(d->dev_after));
-    CHECK(std::fabs(ms(d->stats.bias) - 15.0) <= 1.5);
+    // The per-note control (validation S7): the bias the matched notes
+    // really carry, their true deviations' weighted median, which a seed's draw
+    // moves off the scenario's +15 ms; asserted near 15 as well.
+    std::vector<double> truth, tw;
+    for (const auto& m : d->matches) {
+        std::size_t b = 0;
+        for (std::size_t i = 0; i < n.size(); ++i)
+            if (std::fabs(n[i].at() - m.at) < std::fabs(n[b].at() - m.at)) b = i;
+        truth.push_back(ms(n[b].dev));
+        tw.push_back(m.weight);
+    }
+    // Weighted as the report weights its matches (design 6.3): heads count
+    // more, so the control is the same weighted median of the true values.
+    const double control = truth.empty() ? 15.0 : sonora::analyze::synctracks::weighted_median(truth, tw);
+    std::printf("    the matched notes' true bias %+.2f ms\n", control);
+    CHECK(std::fabs(control - 15.0) <= 3.0);
+    CHECK(std::fabs(ms(d->stats.bias) - control) <= 1.5);
     if (keep) {
-        CHECK(std::fabs(med - 15.0) <= 1.5);
+        CHECK(std::fabs(med - control) <= 1.5);
         CHECK(d->dev_after <= 0.4 * d->stats.dev);
     } else {
         CHECK(std::fabs(med) <= 1.5);
@@ -144,7 +169,9 @@ void s9() {
     const auto alone = standalone(n, kMinPiece);
     double worst = 0.0;
     for (std::size_t i = 0; i < n.size(); ++i)
-        if (alone[i] && std::fabs(ms(n[i].dev)) > 8.0) worst = std::max(worst, std::fabs(ms(n[i].dev + shift_at(*u, n[i].at()))));
+        if (alone[i] && std::fabs(ms(n[i].dev)) > 8.0) {
+            worst = std::max(worst, std::fabs(ms(n[i].dev + shift_at(*u, n[i].at()))));
+        }
     std::printf("    worst residual of notes over 8 ms: %.2f ms\n", worst);
     CHECK(worst <= 1.5);
 }

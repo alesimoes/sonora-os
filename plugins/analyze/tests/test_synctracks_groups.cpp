@@ -46,11 +46,20 @@ void s16() {
     if (!u) return;
     std::vector<std::vector<double>> before, after;
     for (const auto& x : mics) before.emplace_back(x.begin(), x.end()), after.push_back(virtual_apply(x, *u));
-    // One segment and join list for the unit is I2 by construction. The
-    // delay between members holds exactly outside the fades; inside one,
-    // members delayed against each other see the same timeline gain at
-    // different source frames, so y_m(t) = g * y_0(t - delay) cannot hold
-    // there (reported as a finding against validation section 4, I2).
+    // I2 as the designer restated it (validation section 4, ruling
+    // 2026-12-01): y_m(t) = g * y_0(t - delay) exactly wherever no fade
+    // touches [t - delay, t]; where one does, the two see the fade at
+    // positions delay apart, so the difference is bounded by
+    // min(1, c * delay / L) * |g| * (|a| + |b|), a and b member 0's two sides
+    // and c the fade's largest gain slope (1 linear, pi/2 equal power and
+    // S-curve).
+    const auto fade_of = [&](std::int64_t lo, std::int64_t hi) -> const SyncJoin* {
+        for (const auto& j : u->joins) {
+            const std::int64_t a0 = j.at - j.crossfade / 2;
+            if (a0 <= hi && a0 + j.crossfade > lo) return &j;
+        }
+        return nullptr;
+    };
     for (int m = 1; m < 4; ++m) {
         const std::int64_t lb = lag_between(before[0], before[std::size_t(m)]);
         const std::int64_t la = lag_between(after[0], after[std::size_t(m)]);
@@ -58,10 +67,23 @@ void s16() {
         CHECK(lb == la);
         const double g = std::pow(10.0, gain[m] / 20.0) * (m == 2 ? -1.0 : 1.0);
         const std::int64_t d = std::int64_t(frames(delay[m]));
-        double worst = 0.0;
-        for (std::int64_t t = d; t < std::int64_t(after[0].size()); ++t)
-            if (!in_fade(*u, t) && !in_fade(*u, t - d)) worst = std::max(worst, std::fabs(after[std::size_t(m)][std::size_t(t)] - g * after[0][std::size_t(t - d)]));
-        std::printf("    member %d: largest |y_m(t) - g * y_0(t - delay)| %.2e\n", m, worst);
+        double worst = 0.0, worst_fade = 0.0;
+        for (std::int64_t t = d; t < std::int64_t(after[0].size()); ++t) {
+            const double diff = std::fabs(after[std::size_t(m)][std::size_t(t)] - g * after[0][std::size_t(t - d)]);
+            const SyncJoin* j = fade_of(t - d, t);
+            if (!j) {
+                worst = std::max(worst, diff);
+                continue;
+            }
+            const double c = j->shape == SyncFade::linear ? 1.0 : 0.5 * sync_synth::kPi;
+            const double a = sample(mics[0], t - d - j->left_offset), b = sample(mics[0], t - d - j->right_offset);
+            const double bound = std::min(1.0, c * double(d) / double(std::max<std::int64_t>(1, j->crossfade))) *
+                                 std::fabs(g) * (std::fabs(a) + std::fabs(b));
+            worst_fade = std::max(worst_fade, diff - bound);
+        }
+        std::printf("    member %d: largest |y_m(t) - g * y_0(t - delay)| %.2e outside fades, %.2e over the bound inside\n", m,
+                    worst, worst_fade);
+        CHECK(worst_fade <= 1e-6);
         CHECK(worst <= 1e-6);
     }
 }
