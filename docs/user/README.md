@@ -18,6 +18,7 @@ contract, or only a command, says so.
 | [Shared tone library](tone-library.md) ([pt](tone-library.pt.md)) | import your own `.nam` captures and cabinet `.wav` responses once per machine; licences |
 | [Tonal Trim](tonal-trim.md) | adaptive +/-3 dB master EQ, its controls, latency and limits (ADR-0333) |
 | [Finisher and Finisher Track](finisher.md) ([português](finisher.pt.md)) | the adaptive last stage of the master and its per-instrument variant: how to use it, stages, ceilings, profiles, what the tips mean, limits |
+| [Sync Tracks](sync-tracks.md) | align every track's note heads to a reference: cuts, slides and crossfades as one undo step; tempo and key (ADR-0353) |
 | [Command-line analysis](command-line-analysis.md) | `sonora-analyze vocalglue harmony`, `master`, `mixbalance` |
 | [Model licences](model-licences.md) | the "NC model" label, personal use only (ADR-0321) |
 
