@@ -2,18 +2,42 @@
 #include "synctracks/sync_pipeline.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <complex>
 
 #include "synctracks/matching.h"
 #include "synctracks/song.h"
 #include "synctracks/sync_math.h"
+#include "synctracks/work_pool.h"
 
 namespace sonora::analyze::synctracks {
 
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+
+using Clock = std::chrono::steady_clock;
+
+double seconds_since(Clock::time_point t) { return std::chrono::duration<double>(Clock::now() - t).count(); }
+
+bool render_failed(std::string& e) {
+    if (e.empty()) e = "sync-tracks: a unit could not be rendered";
+    return false;
+}
+
+// The members summed in order from zero, exactly as the mix accumulator
+// sums them, so handing it this one buffer adds the same floats. A lone
+// member is moved, not copied.
+std::vector<float> mono_sum(std::vector<std::vector<float>>& members) {
+    if (members.size() == 1) return std::move(members.front());
+    std::vector<float> acc;
+    for (const auto& m : members) {
+        if (acc.size() < m.size()) acc.resize(m.size(), 0.0f);
+        for (std::size_t i = 0; i < m.size(); ++i) acc[i] += m[i];
+    }
+    return acc;
+}
 
 double transient_share(const std::vector<Onset>& on) {
     std::size_t strong = 0, sharp = 0;
@@ -118,18 +142,43 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     SyncDiagnostics& dg = diag ? *diag : local;
     dg = SyncDiagnostics{};
 
-    std::vector<UnitFeatures> f(units.size());
+    const int threads = set.threads > 0 ? std::min(set.threads, 64) : default_sync_threads();
+    dg.threads = threads;
+    const std::size_t n = units.size();
+    std::vector<std::string> errors(n);
+    auto first_error = [&] {
+        for (const auto& e : errors)
+            if (!e.empty()) return e;
+        return std::string("cancelled");
+    };
+    const auto t_start = Clock::now();
+
+    // Pass 1, parallel over units. A worker keeps only the unit's mono sum
+    // for the consumer; the members go when it finishes.
+    std::vector<UnitFeatures> f(n);
+    std::vector<std::vector<float>> mono(n);
     SongAccumulator song(rate);
-    std::vector<std::vector<float>> members;
-    for (std::size_t i = 0; i < units.size(); ++i) {
-        if (!renderer.render(units[i], members, error)) return false;
+    auto pass1 = [&](std::size_t i) {
+        std::vector<std::vector<float>> members;
+        if (!renderer.render(units[i], members, errors[i])) return render_failed(errors[i]);
         for (const auto& m : members) f[i].frames = std::max(f[i].frames, std::int64_t(m.size()));
-        if (!detect_onsets(members, rate, cancel, f[i].onsets) || cancelled()) return error = "cancelled", false;
+        if (!detect_onsets(members, rate, cancel, f[i].onsets) || cancelled()) return errors[i] = "cancelled", false;
         f[i].strong = strong_count(f[i].onsets);
         f[i].perc = transient_share(f[i].onsets);
-        song.add(i, members, f[i]);
+        mono[i] = mono_sum(members);
+        return true;
+    };
+    // The mix is the one cross-unit sum: added here, in unit order, so the
+    // floating-point result is the same for any thread count (I9).
+    auto add_to_song = [&](std::size_t i) {
+        song.add(i, std::vector<std::vector<float>>{std::move(mono[i])}, f[i]);
+        mono[i] = std::vector<float>();
         if (progress) progress(int(i) + 1, total);
-    }
+        return !cancelled();
+    };
+    if (!run_ordered(n, threads, std::size_t(threads), pass1, add_to_song)) return error = first_error(), false;
+    dg.timing.pass1_s = seconds_since(t_start);
+    const auto t_song = Clock::now();
     std::vector<TempoSource> sources;
     if (!song.tempo_sources(f, cancel, sources)) return error = "cancelled", false;
     SessionTempo session{set.session_bpm, set.session_bpm_set, std::max(1, set.beats_per_bar)};
@@ -177,9 +226,15 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     if (grid)
         for (const Target& t : targets) dg.targets.push_back(t.at);
 
-    dg.units.resize(units.size());
-    for (std::size_t i = 0; i < units.size(); ++i) {
-        SyncUnit u;
+    dg.timing.song_s = seconds_since(t_song);
+    const auto t_pass2 = Clock::now();
+
+    // Pass 2, parallel over units, each rendered again (holding forty
+    // tracks at once would cost gigabytes) into its own result slot.
+    dg.units.resize(n);
+    r.units.resize(n);
+    auto pass2 = [&](std::size_t i) {
+        SyncUnit& u = r.units[i];
         u.name = units[i].name;
         u.track_ids = units[i].track_ids;
         u.onsets = int(f[i].onsets.size());
@@ -187,16 +242,23 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         if (i == ref && !grid) {
             u.confidence = r.bpm_confidence;
             u.reason = "reference";
-        } else {
-            if (!renderer.render(units[i], members, error)) return false;
-            const UnitSettings us = unit_settings(set, rate, tempo, keeps_feel(set, units[i]));
-            sync_unit(members, f[i].onsets, targets, beats, us, u, dg.units[i]);
-            if (grid && swung(f[i].onsets, beats.beats)) append_reason(u, "swing detected: the grid is straight, use a reference track");
+            return true;
         }
-        r.units.push_back(std::move(u));
-        if (cancelled()) return error = "cancelled", false;
-        if (progress) progress(int(units.size() + i) + 1, total);
-    }
+        std::vector<std::vector<float>> members;
+        if (!renderer.render(units[i], members, errors[i])) return render_failed(errors[i]);
+        const UnitSettings us = unit_settings(set, rate, tempo, keeps_feel(set, units[i]));
+        sync_unit(members, f[i].onsets, targets, beats, us, u, dg.units[i]);
+        if (grid && swung(f[i].onsets, beats.beats)) append_reason(u, "swing detected: the grid is straight, use a reference track");
+        if (cancelled()) return errors[i] = "cancelled", false;
+        return true;
+    };
+    auto pass2_done = [&](std::size_t i) {
+        if (progress) progress(int(n + i) + 1, total);
+        return !cancelled();
+    };
+    if (!run_ordered(n, threads, n, pass2, pass2_done)) return error = first_error(), false;
+    dg.timing.pass2_s = seconds_since(t_pass2);
+    const auto t_same = Clock::now();
     // v1's half of same-source linking (8.6): a warning naming both.
     for (std::size_t a = 0; a < units.size(); ++a)
         for (std::size_t b = a + 1; b < units.size(); ++b)
@@ -205,6 +267,8 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
                 append_reason(r.units[a], units[a].name + " and " + units[b].name + " look like the same source: group them before applying");
                 append_reason(r.units[b], units[a].name + " and " + units[b].name + " look like the same source: group them before applying");
             }
+    dg.timing.same_source_s = seconds_since(t_same);
+    dg.timing.total_s = seconds_since(t_start);
     if (!sync_report_valid(r, error)) return false;
     out = std::move(r);
     return true;

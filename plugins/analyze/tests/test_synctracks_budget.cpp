@@ -68,11 +68,14 @@ int main() {
         last = now;
         stage_done = done;
     };
-    const bool ok = run_sync(r, units, s, nullptr, progress, rep, error);
+    SyncDiagnostics diag;
+    const bool ok = run_sync(r, units, s, nullptr, progress, rep, error, &diag);
     const double secs = std::chrono::duration<double>(clock::now() - t0).count();
     const double mb = peak_mb();
     std::printf("40 tracks x 5 min: %s in %.1f s, peak memory %.0f MB (%d steps)\n", ok ? "analysed" : error.c_str(), secs, mb,
                 stage_done);
+    std::printf("  threads %d: pass1 %.1f s, song %.1f s, pass2 %.1f s, same-source %.1f s\n", diag.threads,
+                diag.timing.pass1_s, diag.timing.song_s, diag.timing.pass2_s, diag.timing.same_source_s);
     CHECK(ok);
     CHECK(secs <= 180.0);
     CHECK(mb < 1024.0);

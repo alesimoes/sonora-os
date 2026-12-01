@@ -12,7 +12,9 @@
 // the reference (tightness and coverage, or the stop), the key from the
 // pitched mix. Pass 2, per unit: rendered again (holding forty tracks at
 // once would cost gigabytes), matched, fitted, joined and gated.
-// Single-threaded, so the report is the same byte for byte (I9).
+// Both passes run on worker threads (work_pool.h); every unit writes its
+// own slot and the mix is summed in unit order, so the report is the same
+// byte for byte for any thread count (I9).
 #pragma once
 
 #include <atomic>
@@ -37,7 +39,8 @@ public:
     virtual ~UnitRenderer() = default;
     virtual double rate() const = 0;
     // Each member's audio over [0, frames) of the timeline, one buffer per
-    // member, never summed: a summed pair can cancel (4.5).
+    // member, never summed: a summed pair can cancel (4.5). Called from
+    // several worker threads at once, for different units.
     virtual bool render(const UnitSpec& unit, std::vector<std::vector<float>>& members, std::string& error) = 0;
 };
 
@@ -52,6 +55,16 @@ struct SyncSettings {
     double session_bpm = 120.0;
     bool session_bpm_set = false;    // false: the untouched default
     int beats_per_bar = 4;
+    int threads = 0;                 // workers; 0: default_sync_threads()
+};
+
+// Wall time by stage, for the budget print-out (design section 12).
+struct SyncTiming {
+    double pass1_s = 0.0;        // render, flux, onsets, the mix
+    double song_s = 0.0;         // beat passes, fusion, reference, key
+    double pass2_s = 0.0;        // render, matching, fit, joins
+    double same_source_s = 0.0;
+    double total_s = 0.0;
 };
 
 struct SyncDiagnostics {
@@ -62,6 +75,8 @@ struct SyncDiagnostics {
     std::vector<std::string> warnings;
     std::vector<std::pair<std::size_t, std::size_t>> same_source;
     std::vector<double> targets;  // grid mode: the grid used, frames
+    int threads = 1;
+    SyncTiming timing;
 };
 
 // False with `error` when the pass cannot run (no unit, no reference, a
