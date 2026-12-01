@@ -33,7 +33,7 @@ FacePanel {
     // The wordmark: ours, plain, one straight rule.
     Text {
         x: 78; y: 38
-        text: "SN-LUME"
+        text: "AS-2A"
         color: "#8f1f24"
         font { family: Theme.fontFamily; pixelSize: 24; weight: Font.Bold; letterSpacing: 1 }
     }
@@ -90,7 +90,7 @@ FacePanel {
         id: meter
         objectName: "faceVu"
         x: 355; y: 50
-        wordmark: "SN-LUME"
+        wordmark: "AS-2A"
         readonly property var gr: lume.face.meter("gain_reduction")
         readonly property var out: lume.face.meter("output")
         valid: lume.meterView === 0 ? gr.valid === true : out.valid === true

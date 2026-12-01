@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Every faceplate on a real engine with the real bundles
-// (sonora-ui --demo-on-engine --engine-socket S --scene mix-face-real-lume):
+// (sonora-ui --demo-on-engine --engine-socket S --scene mix-face-real-opto):
 // one scene per faceplate, drawn or rack. The scene waits for the session
 // to open on the engine, makes a track through the engine when the session
 // has none, waits for the engine's own catalog to list the processor's LV2
@@ -153,9 +153,8 @@ void step(ShotContext c, std::shared_ptr<Run> r) {
 
 ShotScene real(const Faceplate& face) {
     ShotScene s;
-    std::string product = face.product.substr(3);   // "SN-LUME" -> "lume"
-    for (char& ch : product) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
-    s.name = QStringLiteral("mix-face-real-") + QString::fromStdString(product);
+    // Named by the processor's directory: the panel's own wordmark is not a stable key.
+    s.name = QStringLiteral("mix-face-real-") + QString::fromStdString(face.native);
     s.window = QStringLiteral("mix");
     // No take: the engine starts no plug-in scan while it records, so a
     // rolling demo would keep its catalog empty for as long as the scene waits.

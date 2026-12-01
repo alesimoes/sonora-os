@@ -48,7 +48,7 @@ api::PluginInfo plain() {
 
 int choosing() {
     const Faceplate* f = faceplate_for(facecat::opto());
-    CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "SN-LUME");
+    CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "AS-2A");
     CHECK(std::string(faceplate_for(facecat::fet())->kind) == "talon");
     CHECK(std::string(faceplate_for(facecat::passiveeq())->kind) == "aurea");
     CHECK(std::string(faceplate_for(facecat::tape())->kind) == "tape");
@@ -61,7 +61,7 @@ int choosing() {
     // The mono bundle a mono track gets ("<name>-mono", "... (mono)") has the same faceplate.
     api::PluginInfo mono = facecat::opto();
     mono.id = "urn:sonora:native:opto-mono";
-    mono.name = "Sonora Opto (mono)";
+    mono.name = "AS-2A (mono)";
     CHECK(faceplate_for(mono) != nullptr && faceplate_for(mono)->kind == "lume");
     mono.id = "0123456789ABCDEF";
     CHECK(faceplate_for(mono) != nullptr);
@@ -70,8 +70,8 @@ int choosing() {
     cut.params.erase(cut.params.begin() + 1);   // peak_reduction (the first is the bundle's enable switch)
     CHECK(faceplate_for(cut) == nullptr);
     CHECK(faceplate_for(plain()) == nullptr);
-    // Our names only on the panels.
-    for (const Faceplate& each : faceplates()) CHECK(std::string(each.product).rfind("SN-", 0) == 0);
+    // The panels carry the AS- series names (owner, 2026-12-01).
+    for (const Faceplate& each : faceplates()) CHECK(std::string(each.product).rfind("AS-", 0) == 0);
     return 0;
 }
 

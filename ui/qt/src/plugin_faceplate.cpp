@@ -26,11 +26,11 @@ bool is_native(const api::PluginInfo& p, const Faceplate& f) {
 
 std::vector<Faceplate> build() {
     std::vector<Faceplate> all = {
-        {"lume", "opto", "Sonora Opto", "SN-LUME", {"peak_reduction", "gain", "mode"}},
-        {"talon", "fet", "Sonora FET", "SN-TALON", {"input", "output", "attack", "release", "ratio"}},
-        {"aurea", "passiveeq", "Sonora Passive EQ", "SN-AUREA",
+        {"lume", "opto", "AS-2A", "AS-2A", {"peak_reduction", "gain", "mode"}},
+        {"talon", "fet", "AS-1175", "AS-1175", {"input", "output", "attack", "release", "ratio"}},
+        {"aurea", "passiveeq", "AS-PASSIVE EQ", "AS-PASSIVE EQ",
          {"lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten", "hf_atten_freq"}},
-        {"tape", "tape", "Sonora Tape", "SN-FITA", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq"}},
+        {"tape", "tape", "AS-TAPE", "AS-TAPE", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq"}},
     };
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};

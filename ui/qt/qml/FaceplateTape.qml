@@ -99,7 +99,7 @@ FacePanel {
 
     // The name plate and the lamp.
     Text {
-        x: 44; y: 20; text: "SN-FITA"; color: tape.cream
+        x: 44; y: 20; text: "AS-TAPE"; color: tape.cream
         font { family: Theme.fontFamily; pixelSize: 17; weight: Font.Black; letterSpacing: 1.6 }
     }
     Text {

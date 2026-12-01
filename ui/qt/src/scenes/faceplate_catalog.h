@@ -86,7 +86,7 @@ inline api::PluginInfo entry(const char* native, const char* name, std::vector<a
 const std::vector<std::string> kQualities = {"eco (no latency)", "standard (4x)", "high (8x)"};
 
 inline api::PluginInfo opto() {
-    return entry("opto", "Sonora Opto",
+    return entry("opto", "AS-2A",
                  {knob("peak_reduction", "Peak reduction", 0.0f, 100.0f, 70.0f, "%", "Compression"),
                   knob("gain", "Gain", -12.0f, 40.0f, 0.0f, "dB", "Compression"),
                   choice("mode", "Mode", {"compress", "limit"}, "Mode"),
@@ -98,7 +98,7 @@ inline api::PluginInfo opto() {
 }
 
 inline api::PluginInfo fet() {
-    return entry("fet", "Sonora FET",
+    return entry("fet", "AS-1175",
                  {knob("input", "Input", -24.0f, 24.0f, 0.0f, "dB", "Level"),
                   knob("output", "Output", -24.0f, 24.0f, 0.0f, "dB", "Level"),
                   knob("attack", "Attack", 0.1034f, 5.6034f, 0.5f, "ms", "Timing"),
@@ -111,7 +111,7 @@ inline api::PluginInfo fet() {
 }
 
 inline api::PluginInfo passiveeq() {
-    return entry("passiveeq", "Sonora Passive EQ",
+    return entry("passiveeq", "AS-PASSIVE EQ",
                  {knob("lf_boost", "Low boost", 0.0f, 14.0f, 0.0f, "dB", "Low"),
                   knob("lf_atten", "Low cut", 0.0f, 16.0f, 0.0f, "dB", "Low"),
                   choice("lf_freq", "Low frequency", {"20 Hz", "30 Hz", "60 Hz", "100 Hz"}, "Low"),
@@ -128,7 +128,7 @@ inline api::PluginInfo passiveeq() {
 }
 
 inline api::PluginInfo tape() {
-    return entry("tape", "Sonora Tape",
+    return entry("tape", "AS-TAPE",
                  {knob("drive", "Drive", -12.0f, 24.0f, 0.0f, "dB", "Level"),
                   knob("output", "Output", -24.0f, 12.0f, 0.0f, "dB", "Level"),
                   choice("speed", "Speed", {"7.5 in/s", "15 in/s", "30 in/s"}, "Transport"),

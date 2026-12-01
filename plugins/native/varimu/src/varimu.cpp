@@ -36,7 +36,7 @@ const ParamInfo kParams[kParamCount] = {
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
 };
 
-const Descriptor kDesc = {"org.sonora.varimu", "Sonora Vari-Mu", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
+const Descriptor kDesc = {"org.sonora.varimu", "AS-VARI-MU", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
 
 constexpr std::uint32_t kMaxCh = 2;
 constexpr std::uint32_t kControl = 16;

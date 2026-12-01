@@ -19,7 +19,7 @@ struct StepKind {
 
 StepKind kind_of(const std::string& plugin_id) {
     return plugin_id == "multiband" ? StepKind{MixBalancePlanner::kMultibandUri, "Sonora Multiband"}
-                                    : StepKind{MixBalancePlanner::kEqUri, "Sonora EQ"};
+                                    : StepKind{MixBalancePlanner::kEqUri, "AS-EQ"};
 }
 
 // The diff lines of one strip: "Track 3: ..." or "Bus: ...".

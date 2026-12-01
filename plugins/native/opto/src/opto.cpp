@@ -35,7 +35,7 @@ const ParamInfo kParams[kParamCount] = {
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
 };
 
-const Descriptor kDesc = {"org.sonora.opto", "Sonora Opto", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
+const Descriptor kDesc = {"org.sonora.opto", "AS-2A", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
 
 // The peak reduction law and the pre-emphasis coefficients are worked out
 // at this rate (base-rate samples); the cell has milliseconds of inertia,
