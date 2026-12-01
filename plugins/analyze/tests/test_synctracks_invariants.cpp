@@ -38,7 +38,7 @@ Case make_case(const Scene& sc, Material m) {
 
 void i1(const Case& c) {
     const SyncUnit* u = c.run.unit("unit");
-    if (!u || !u->applied) return CHECK(false);
+    if (!u || !u->applied) { CHECK(false); return; }
     const auto y = virtual_apply(c.x, *u);
     std::size_t bad = 0, checked = 0;
     for (std::int64_t t = 0; t < std::int64_t(y.size()); ++t) {
@@ -58,7 +58,7 @@ void i1(const Case& c) {
 void i4_i7_i8_i10(const Case& c, double min_piece) {
     const SyncUnit* u = c.run.unit("unit");
     const UnitDiagnostics* d = c.run.diag_of("unit");
-    if (!u || !d || !u->applied) return CHECK(false);
+    if (!u || !d || !u->applied) { CHECK(false); return; }
     for (std::size_t k = 0; k < u->joins.size(); ++k) {
         CHECK(u->joins[k].level_db <= 3.0 && u->joins[k].jump <= 3.0 && d->joins[k].kink <= 4.0);
         const JoinFigures f = measure(c.x, virtual_apply(c.x, *u), u->joins[k]);
@@ -91,7 +91,7 @@ void i9(const Scene& sc, const Case& c) {
 
 void i11(const Scene& sc, const Case& c, double max_ms) {
     const SyncUnit* u = c.run.unit("unit");
-    if (!u || !u->applied) return CHECK(false);
+    if (!u || !u->applied) { CHECK(false); return; }
     Renderer r;
     r.add("kit", sc.ref);
     r.add("unit", to_float(virtual_apply(c.x, *u)));
