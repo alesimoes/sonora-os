@@ -33,6 +33,7 @@
 #include <dlfcn.h>
 #endif
 
+#include "plugin_description.h"
 #include "DistrhoPlugin.hpp"
 #include "sonora/native/format/bridge.h"
 #include "sonora/native/format/entry.h"
@@ -160,7 +161,9 @@ public:
 
 protected:
     const char* getLabel() const override { return bridge_.descriptor().id; }
-    const char* getDescription() const override { return bridge_.descriptor().category; }
+    const char* getDescription() const override {
+        return sonora::native::format::plugin_description(bridge_.descriptor().id, bridge_.descriptor().category);
+    }
     const char* getMaker() const override { return "Sonora"; }
     const char* getLicense() const override { return "GPL-3.0-or-later"; }
     // The suite's version, not the state version (that one travels in the

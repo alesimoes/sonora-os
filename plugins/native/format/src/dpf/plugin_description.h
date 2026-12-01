@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The one-or-two sentence description a host shows for a plugin. It lives
+// here, keyed by the descriptor's id, so the SDK's Descriptor (a contract
+// every processor builds against) stays as it is. An id with no entry falls
+// back to its category, which is what the hosts showed before.
+//
+// Our own words only: no brand, model number or artist name (ADR-0011 §5).
+#pragma once
+
+#include <cstring>
+
+namespace sonora::native::format {
+
+struct PluginText {
+    const char* id;
+    const char* text;
+};
+
+inline constexpr PluginText kPluginTexts[] = {
+    {"org.sonora.amp", "Guitar amplifier: preamp, tone stack and power stage with a built-in speaker cabinet."},
+    {"org.sonora.cab", "Speaker cabinet and microphone simulation by impulse response, with a file loader for your own IRs."},
+    {"org.sonora.chorus", "Stereo chorus: a short modulated delay that thickens a signal with a gentle detune."},
+    {"org.sonora.compressor", "Clean, transparent compressor with threshold, ratio, knee, attack, release and an optional side-chain."},
+    {"org.sonora.deesser", "De-esser: tames harsh sibilance on vocals, either by cutting the band or compressing the whole signal."},
+    {"org.sonora.delay", "Stereo delay with feedback, tone shaping on the repeats and tempo-synced times."},
+    {"org.sonora.eq", "Parametric equaliser: shelves and bells with frequency, gain and Q, plus high and low cuts."},
+    {"org.sonora.fet", "Fast, aggressive compressor modelled on a solid-state FET gain stage; adds bite to drums and vocals."},
+    {"org.sonora.finisher", "Master finisher: holds the spectrum on a target, corrects the stereo balance and ends in a look-ahead ceiling. Last in the master chain."},
+    {"org.sonora.finisher_track", "Track finisher: the master finisher tuned for one instrument, with a profile per source (vocal, guitar, bass, drums, keys, strings)."},
+    {"org.sonora.gate", "Noise gate and expander: closes on silence to remove bleed and noise between notes."},
+    {"org.sonora.imager", "Stereo imager: sets the width of the low, mid and high bands separately, keeping the bass centred and mono-safe."},
+    {"org.sonora.limiter", "Look-ahead peak limiter: raises the level up to a ceiling without letting the peaks through."},
+    {"org.sonora.mastering", "Mastering console: EQ, compressor, saturation, width and limiter in one chain, with a loudness meter and auto-level."},
+    {"org.sonora.mixbus", "Mix bus processor: a glue compressor with a stepped ratio and auto release, followed by console colour and width."},
+    {"org.sonora.multiband", "Multiband compressor with three or four bands and a choice of minimum-phase or linear-phase crossovers."},
+    {"org.sonora.opto", "Smooth, slow-reacting optical-style leveling compressor; well suited to vocals and bass."},
+    {"org.sonora.passiveeq", "Passive-style equaliser: broad boost and cut shelves with a bell, and an optional iron-core output stage for weight."},
+    {"org.sonora.phaser", "Phaser: a swept all-pass filter chain that adds moving notches and a swirling stereo motion."},
+    {"org.sonora.reverb", "Algorithmic reverb with pre-delay, decay, damping and size, from small rooms to long halls."},
+    {"org.sonora.saturator", "Saturator: adds harmonic warmth and gentle level control, from light colour to heavy drive."},
+        {"org.sonora.tape", "Tape machine: saturation and head bump at 7.5, 15 or 30 in/s with NAB or IEC equalisation, plus optional wow and flutter."},
+    {"org.sonora.tonaltrim", "Adaptive equaliser for the master: trims tonal build-ups it measures, with a level-matched A/B. Linear-phase, with reported latency."},
+    {"org.sonora.tonematch", "Guitar tone match: runs a fitted neural amp model with gate, gain and cabinet stage to match a reference tone."},
+    {"org.sonora.tonematch_drum", "Kick and snare tone match: shapes the transient and tone of a drum to a reference with a fitted neural timbre model."},
+    {"org.sonora.transformer", "Audio transformer colour: low-end thickening and soft saturation from an iron-core stage."},
+    {"org.sonora.transient", "Transient shaper: raises or lowers the attack and the sustain independently of the signal level."},
+    {"org.sonora.tremolo", "Tremolo: periodic level modulation with rate, depth, shape and optional stereo auto-pan."},
+    {"org.sonora.tube", "Triode tube stage: warm even-order harmonics and soft clipping as the drive rises."},
+    {"org.sonora.tubeneural", "Tube drive captured by a neural network trained on our own triode stage. Needs no files or model folder."},
+    {"org.sonora.tuner", "Vocal pitch corrector: detects the pitch and snaps it to a chosen key and scale, with adjustable speed."},
+    {"org.sonora.utility", "Utility: gain, polarity per channel, left/right swap, balance, mid/side width, mono sum and a DC blocker."},
+    {"org.sonora.varimu", "Variable-mu tube-style compressor: slow, gentle gain reduction for gluing buses and the master."},
+    {"org.sonora.vocal_balance", "Dynamic resonance suppressor for vocals: three to five bands that cut only the resonances standing over the surrounding level."},
+};
+
+// The description for a descriptor id, or `fallback` when none is written.
+inline const char* plugin_description(const char* id, const char* fallback) {
+    for (const PluginText& t : kPluginTexts) {
+        if (std::strcmp(t.id, id) == 0) return t.text;
+    }
+    return fallback;
+}
+
+}  // namespace sonora::native::format
