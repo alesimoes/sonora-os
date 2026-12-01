@@ -1744,10 +1744,12 @@ Rectangle {
         vocalGlue: root.vocalGlue
         onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
-    // The Finisher's tips: a pill in the corner, a list when open (FinisherTipsPanel.qml).
+    // The Finisher's tips: a pill above the footer, a list when open (FinisherTipsPanel.qml).
     FinisherTipsPanel {
         objectName: "finisherTipsPanel"; tips: root.finisherTips; z: 11
-        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.space * 2 }
+        // Bottom left, standing on the footer: the toasts take the right corner.
+        // (A margin from a name Theme does not have broke the anchors and put it at 0,0.)
+        anchors { left: parent.left; bottom: footer.top; leftMargin: Theme.space4; bottomMargin: Theme.space2 }
         onShowStrip: (strip, slot, isTrack) => { if (isTrack && root.session) root.session.selectTrack(strip); if (root.inserts) root.inserts.openPanel(strip, slot) }
     }
 

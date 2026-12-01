@@ -1014,7 +1014,7 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # What the interface says about its own controls, one test per area: the
 # hardware-style faceplates, the generic insert panel, a Mix strip, the track
 # heights of the Edit window, and the tooltip every one of them uses.
-foreach(_t faceplates plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip)
+foreach(_t faceplates plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_ui_${_t} PRIVATE src tests)
   target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)
@@ -1031,6 +1031,7 @@ set_tests_properties(ui_app_smoke PROPERTIES TIMEOUT 120 ENVIRONMENT
 target_compile_definitions(test_ui_faceplates PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Its help files are checked against the same parameter sources, and against the brand list.
 target_compile_definitions(test_ui_plugin_help PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_compile_definitions(test_ui_theme_names PRIVATE SONORA_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
 add_executable(test_ui_band_text tests/test_band_text.cpp)
 target_link_libraries(test_ui_band_text PRIVATE sonora_ui_qt)
 add_test(NAME ui_band_text COMMAND test_ui_band_text)
