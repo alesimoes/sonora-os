@@ -42,19 +42,30 @@ Onset before(const std::vector<Onset>& on, std::size_t o) {
 // Plans the joins left to right. A join that leaves no room, fails the gate
 // or would not keep the segments in order merges its two pieces (7.2, 7.6),
 // and planning starts over: the merged piece's shift moved both its joins.
+// A join may move its incoming piece by the phase slack (7.4); each join then
+// uses its left neighbour's applied shift, and the applied shifts replace the
+// wanted ones only once a pass completes, so a restart never compounds them.
+// The slack is bounded by the tolerance less 0.25 ms, so a moved attack stays
+// inside it.
 void plan_joins(const Members& audio, const std::vector<Onset>& on, const std::vector<Match>& m,
                 const UnitSettings& s, std::vector<Piece>& pieces, std::vector<JoinPlan>& joins, int& skipped) {
+    Gate gate = s.gate;
+    gate.phase_slack = std::max(0.0, std::min(0.006 * s.rate, effective_tolerance(s.fit) - 0.00025 * s.rate));
+    std::vector<std::int64_t> applied;
     for (bool again = true; again;) {
         again = false;
         joins.clear();
+        applied.assign(pieces.size(), 0);
+        for (std::size_t i = 0; i < pieces.size(); ++i) applied[i] = pieces[i].shift;
         for (std::size_t i = 1; i < pieces.size(); ++i) {
             const std::size_t o = pieces[i].onset;
             JoinPlan j;
-            bool ok = o < on.size() && plan_join(audio, s.rate, on[o], before(on, o), pieces[i - 1].shift, pieces[i].shift, j, s.gate);
+            bool ok = o < on.size() && plan_join(audio, s.rate, on[o], before(on, o), applied[i - 1], pieces[i].shift, j, gate);
             if (ok) {
+                applied[i] = j.join.right_offset;
                 const std::int64_t a0 = j.join.at - j.join.crossfade / 2;
-                const std::int64_t seg = j.join.at - pieces[i].shift;
-                const std::int64_t prev_seg = joins.empty() ? 0 : joins.back().join.at - pieces[i - 1].shift;
+                const std::int64_t seg = j.join.at - applied[i];
+                const std::int64_t prev_seg = joins.empty() ? 0 : joins.back().join.at - applied[i - 1];
                 const std::int64_t prev_end = joins.empty() ? std::numeric_limits<std::int64_t>::min()
                                                             : joins.back().join.at - joins.back().join.crossfade / 2 +
                                                                   joins.back().join.crossfade;
@@ -70,6 +81,7 @@ void plan_joins(const Members& audio, const std::vector<Onset>& on, const std::v
             break;
         }
     }
+    for (std::size_t i = 0; i < pieces.size() && i < applied.size(); ++i) pieces[i].shift = applied[i];
 }
 
 double unit_confidence(const UnitStats& st, const std::vector<Piece>& p, bool ambiguous) {

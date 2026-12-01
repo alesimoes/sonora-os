@@ -146,9 +146,13 @@ const char* join_case_name(JoinCase c) {
     return "splice";
 }
 
-bool plan_join(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
-               JoinPlan& out, const Gate& gate) {
-    if (members.empty()) return false;
+namespace {
+
+// One placement of the incoming piece (dB fixed): the options of 7.3, the
+// first measured, then one retry (7.6). False when nothing fits or passes;
+// `out` then holds the first option, if any.
+bool place(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
+           const Gate& gate, JoinPlan& out) {
     Geometry g;
     g.lo = std::int64_t(std::ceil(p.end + double(std::max(dA, dB)))) + ms(rate, 2.0);
     g.hi = std::int64_t(std::floor(o.start + double(std::min(dA, dB)))) - ms(rate, 1.0);
@@ -166,7 +170,6 @@ bool plan_join(const Members& members, double rate, const Onset& o, const Onset&
         if (options.size() > 2) options.resize(2);
         if (options.size() < 2 && splice_option(s, pool, g, rate, x)) options.push_back(x);
     }
-    // The first option, then one retry (7.6).
     for (std::size_t i = 0; i < options.size() && i < 2; ++i) {
         measure_join(members, rate, options[i]);
         options[i].passed = passes(options[i], gate);
@@ -177,6 +180,83 @@ bool plan_join(const Members& members, double rate, const Onset& o, const Onset&
     }
     if (!options.empty()) out = options.front();
     return false;
+}
+
+// The local period (7.4): the first autocorrelation peak, pooled over the
+// members, of the 30 ms of source before the attack. 0 when none is found.
+std::int64_t local_period(const Members& members, double rate, double onset_start) {
+    const std::int64_t n = ms(rate, 30.0), t1 = std::int64_t(std::floor(onset_start)), t0 = t1 - n;
+    const auto r = [&](std::int64_t lag) {
+        double ab = 0.0, aa = 0.0;
+        for (const auto& x : members)
+            for (std::int64_t t = t0 + lag; t < t1; ++t) ab += at(x, t) * at(x, t - lag), aa += at(x, t) * at(x, t);
+        return aa > 1e-12 ? ab / aa : 0.0;
+    };
+    bool crossed = false;
+    std::int64_t best = 0;
+    double bv = 0.0;
+    for (std::int64_t lag = 1; lag < n * 2 / 3; ++lag) {
+        const double v = r(lag);
+        if (!crossed) {
+            crossed = v < 0.0;
+            continue;
+        }
+        if (v > bv) bv = v, best = lag;
+        else if (best > 0 && v < bv - 0.2) break;
+    }
+    return bv > 0.3 ? best : 0;
+}
+
+// Phase slack (7.4, WSOLA's tolerance search, Verhelst and Roelands 1993):
+// the incoming piece may move by eps, |eps| <= the cap, so that it meets the
+// outgoing audio in phase on sustained material. eps is ranked by
+// rho(J; dB + eps) - 0.15 * |eps| / cap at the latest feasible J, and the
+// best few are placed and gated as any join; the attack moves with the
+// piece, so its timing error is |eps|, which the caller bounds.
+bool slack_search(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
+                  const Gate& gate, JoinPlan& out) {
+    std::int64_t cap = std::int64_t(std::floor(gate.phase_slack));
+    if (const std::int64_t period = local_period(members, rate, o.start); period > 0) cap = std::min(cap, period / 2 + 1);
+    if (cap < 1) return false;
+    struct Cand { double score; std::int64_t eps; };
+    std::vector<Cand> c;
+    for (std::int64_t eps = -cap; eps <= cap; ++eps) {
+        if (eps == 0) continue;
+        const std::int64_t b = dB + eps;
+        const std::int64_t hi = std::int64_t(std::floor(o.start + double(std::min(dA, b)))) - ms(rate, 1.0);
+        const std::int64_t L = ms(rate, 10.0);
+        const Sides s{members, dA, b};
+        const Pooled pool(s, hi - L, hi);
+        c.push_back({pool.rho(hi - L, hi) - 0.15 * double(std::llabs(eps)) / double(cap), eps});
+    }
+    std::sort(c.begin(), c.end(), [](const Cand& x, const Cand& y) { return x.score > y.score; });
+    for (std::size_t i = 0; i < c.size() && i < 3; ++i) {
+        JoinPlan x;
+        if (place(members, rate, o, p, dA, dB + c[i].eps, gate, x)) {
+            out = x;
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace
+
+bool plan_join(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
+               JoinPlan& out, const Gate& gate) {
+    if (members.empty()) return false;
+    const bool placed = place(members, rate, o, p, dA, dB, gate, out);
+    // A short fade (T or S) across a phase offset passes the gate with a
+    // slope break the synthetic bar (3x, three quarters of the gate) still
+    // hears; the slack is then tried too and the smaller kink kept. An
+    // in-phase join needs no slack.
+    if (placed && (out.kase == JoinCase::in_phase || out.kink <= 0.75 * gate.kink)) return true;
+    JoinPlan moved;
+    if (slack_search(members, rate, o, p, dA, dB, gate, moved) && (!placed || moved.kink < out.kink)) {
+        out = moved;
+        return true;
+    }
+    return placed;
 }
 
 void measure_join(const Members& members, double rate, JoinPlan& p) {
