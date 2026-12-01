@@ -150,3 +150,35 @@ the scan's progress, with a Cancel that stops it cleanly and changes nothing.
 - Unverified until a person listens to real multitrack recordings: the
   thresholds above are tuned on synthetic material (clicks, drum-like
   bursts, sustained bass and distorted-guitar-like tones).
+
+## Amendments (2026-12-01)
+
+From `brain/research/sync-tracks-algorithm.md` section 15, adopted with the
+v1 analysis. Section numbers refer to that design.
+
+1. Decision 1, segmentation: "the fewest constant-offset segments, a new
+   one when two consecutive deltas leave 1.5 ms and 3 x MAD" becomes the
+   penalised fit of 6.6 (dynamic programming over the shifts each note
+   wants, a price per cut). The 1.5 ms threshold stays as the merge and gate
+   tolerance.
+2. Decision 1, "every segment is at least one beat" reads "about one beat"
+   (`min_piece_beats`, default 0.75): a piece from one played beat head to
+   the next is shorter than a beat half the time.
+3. Decision 1, "a segment with too few matches takes its neighbour's
+   offset": too few is "under a quarter of a typical match's weight", so one
+   clear head can move its piece.
+4. Decision 1, Auto reference: the score adds tightness and coverage
+   (5.4), and the pass stops with "no track is steady enough to follow"
+   when the best unit has tightness or coverage under 0.5.
+5. Decision 1, grid: the fitted grid, click class only (5.3, 5.4); the key
+   from the pitched units (5.5); the tempo fused from the mix and the top
+   units (5.2).
+6. Decision 2: join bounds from the attack's start and end, not the flux
+   peak (7.2); the correlation over the fade span (7.3); every join
+   measured and gated, with the new `kink` figure (7.6); a join before a
+   transient placed late.
+7. Decision 3: report schema 2 (design 11) is v1.1; v1 keeps schema 1, and
+   the figures schema 2 adds stay in the analysis for now.
+8. New: settings `strength`, `tolerance_ms`, `keep_feel`,
+   `min_piece_beats`, on the command line (`--strength`, `--tolerance`,
+   `--keep-feel`, `--min-piece-beats`) and in the window.
