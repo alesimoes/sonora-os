@@ -158,9 +158,19 @@ TempoEstimate fuse_tempo(const std::vector<TempoSource>& sources, double rate, c
     for (std::size_t s = 0; s < src.size(); ++s) wsum += w[s] = std::max(1e-6, src[s].confidence) * std::log(1.0 + double(src[s].strong));
     double target = fused_winner(src, w);
     // The operator's number settles what a tracker cannot (5.2).
+    bool settled = false;
     if (session.set)
         for (double f : {0.5, 1.0, 2.0})
             if (near_ratio(f * session.bpm, target, 0.02)) {
+                target /= f;
+                settled = true;
+                break;
+            }
+    // S6: the kit said 120 while the mix and a jittered bassline said 60;
+    // the named reference is the operator's choice, as the session's number.
+    if (!settled && session.reference_bpm > 0.0)
+        for (double f : {0.5, 2.0})
+            if (near_ratio(f * session.reference_bpm, target, 0.02)) {
                 target /= f;
                 break;
             }

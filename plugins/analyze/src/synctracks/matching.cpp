@@ -153,6 +153,51 @@ double onset_similarity(const std::vector<Onset>& a, const std::vector<Onset>& b
     return std::min(best, best2);
 }
 
+namespace {
+
+// Sparse targets (6.2, brought forward from v1.1): a note where the
+// reference plays nothing (a syncopated sixteenth of the bass against a
+// kit on eighths, S6) is paired with the sixteenth slot the reference's
+// own neighbours imply, at half confidence. The slots come from the two
+// strong targets around the note, whose gap must be a whole number of
+// grid sixteenths within 10 %, so detector bias and local tempo are the
+// reference's, not the fitted grid's. Mutual as for real targets: no other
+// strong unit onset is nearer the slot.
+bool sparse_match(const std::vector<Onset>& unit, const std::vector<double>& u_at, const std::vector<Point>& r,
+                  std::size_t index, double c, double lag, const BeatGrid& grid, const MatchSettings& s, Match& m) {
+    if (!(grid.period > 0.0) || r.size() < 2) return false;
+    const double six = grid.period / 4.0;
+    const auto it = std::lower_bound(r.begin(), r.end(), c, [](const Point& q, double v) { return q.at < v; });
+    if (it == r.begin() || it == r.end()) return false;
+    const double a = (it - 1)->at, b = it->at, gap = b - a;
+    const double k = std::round(gap / six);
+    if (k < 2.0 || k > 8.0 || std::fabs(gap / k - six) > 0.1 * six) return false;
+    const double step = gap / k;
+    const double j = std::round((c - a) / step);
+    if (j < 1.0 || j > k - 1.0) return false;  // the slot is a real target's
+    const double slot = a + j * step;
+    const double w = std::min(s.max_lag, 0.45 * step);
+    const double d1 = std::fabs(c - slot);
+    if (d1 > w) return false;
+    for (std::size_t q = 0; q < u_at.size(); ++q)
+        if (std::fabs(u_at[q] - lag - slot) < d1 && std::fabs(u_at[q] - unit[index].peak) > 1e-9) return false;
+    const double d2 = step - d1;  // the next slot on the other side
+    const double amb = d1 <= 1e-9 ? 1.0 : std::clamp(d2 / d1 - 1.0, 0.0, 1.0);
+    const Onset& o = unit[index];
+    m = Match{};
+    m.onset = index;
+    m.at = o.peak;
+    m.target = slot;
+    m.delta = o.peak - slot;
+    m.conf = 0.5 * std::min(double(o.strength), std::min(it[-1].s, it->s)) * amb;
+    if (m.conf < 0.15) return false;
+    const double sigma = std::max(1.0, double(o.sigma));
+    m.weight = m.conf / (sigma * sigma);
+    return true;
+}
+
+}  // namespace
+
 std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<Target>& target, const CoarseLag& lag,
                               const BeatGrid& grid, const MatchSettings& s) {
     std::vector<Match> out;
@@ -166,12 +211,22 @@ std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<
     for (std::size_t i = 0; i < unit.size(); ++i)
         if (unit[i].strength >= kStrongOnset) u.push_back({unit[i].peak, i});
     const double head_tol = ms_to_frames(s.rate, 20.0);
+    const auto u_points = [](const std::vector<UPoint>& v) {
+        std::vector<double> a;
+        for (const UPoint& x : v) a.push_back(x.at);
+        return a;
+    };
+    const std::vector<double> u_at = u_points(u);
     for (const UPoint& p : u) {
         const double c = p.at - lag.lag;
         const auto it = std::lower_bound(r.begin(), r.end(), c, [](const Point& q, double v) { return q.at < v; });
         const double w = std::min(s.max_lag, 0.45 * local_spacing(r, std::size_t(it - r.begin())));
         const Near n = nearest_two(r, c, w);
-        if (n.best == SIZE_MAX) continue;
+        if (n.best == SIZE_MAX) {
+            Match m;
+            if (sparse_match(unit, u_at, r, p.index, c, lag.lag, grid, s, m)) out.push_back(m);
+            continue;
+        }
         // Mutual: the target's nearest strong unit onset is this one.
         const Near back = nearest_two(u, r[n.best].at + lag.lag, w);
         if (back.best == SIZE_MAX || u[back.best].index != p.index) continue;

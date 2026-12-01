@@ -132,7 +132,11 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     }
     std::vector<TempoSource> sources;
     if (!song.tempo_sources(f, cancel, sources)) return error = "cancelled", false;
-    const SessionTempo session{set.session_bpm, set.session_bpm_set, std::max(1, set.beats_per_bar)};
+    SessionTempo session{set.session_bpm, set.session_bpm_set, std::max(1, set.beats_per_bar)};
+    if (set.reference != "auto" && set.reference != "grid") {
+        const std::size_t named_ref = named_unit(units, set.reference);
+        if (named_ref < f.size() && f[named_ref].has_beat) session.reference_bpm = f[named_ref].beat.bpm;
+    }
     dg.tempo = fuse_tempo(sources, rate, session);
     const TempoEstimate& tempo = dg.tempo;
 

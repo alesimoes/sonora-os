@@ -54,6 +54,10 @@ struct SessionTempo {
     double bpm = 120.0;
     bool set = false;  // false: the untouched default, which settles nothing
     int beats_per_bar = 4;
+    // The named reference track's own beat pass, bpm (0: none). The
+    // operator chose that track as the rhythm's authority, so like the
+    // session's number it settles the octave a tracker cannot (5.2).
+    double reference_bpm = 0.0;
 };
 
 TempoEstimate fuse_tempo(const std::vector<TempoSource>& sources, double rate, const SessionTempo& session);

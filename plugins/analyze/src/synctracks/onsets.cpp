@@ -120,7 +120,12 @@ Shape member_shape(const std::vector<float>& x, double rate, double peak) {
             break;
         }
     }
-    s.start = std::max(s.start, peak - ms(15.0));
+    // Never after the peak: the flux frame is named by its window's centre,
+    // so the peak leads the audible start by about 1.5 ms, while the 2 ms
+    // envelope over a ringing note (bass) crosses its 10 % mark late. A
+    // start past the peak let a join's fade reach into the attack (S10
+    // bass: the start sat 11 ms after the peak and 9 ms after the note).
+    s.start = std::min(std::max(s.start, peak - ms(15.0)), peak);
     s.end = std::clamp(s.t_max, peak + ms(3.0), peak + ms(30.0));
     return s;
 }
