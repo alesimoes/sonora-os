@@ -30,6 +30,8 @@
 //                  (app/cmd_models.cpp; ADR-0328)
 //   sonora-analyze render-batch <job.json> --out rows.jsonl [--count N] [--first N]
 //                  (app/cmd_render_batch.cpp; ADR-0310)
+//   sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--out report.json]
+//                  (app/cmd_synctracks.cpp; ADR-0353)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -104,7 +106,8 @@ int usage() {
                "       sonora-analyze models --licences [--distributable] ...\n"
                "       sonora-analyze render-batch <job.json> --out rows.jsonl [--count N] [--first N]\n"
                "       sonora-analyze predictor-gate <job.json> --out rows.jsonl [--warm-start auto|<model>]\n"
-               "       sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b] [--dry ROLE=FILE] ...\n",
+               "       sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b] [--dry ROLE=FILE] ...\n"
+               "       sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--tracks ID,...] ...\n",
                stderr);
     return 2;
 }
@@ -233,6 +236,7 @@ const Command kCommands[] = {
     {"render-batch", sonora::analyze::app::run_render_batch_command},
     {"predictor-gate", sonora::analyze::app::run_predictor_gate_command},
     {"reference-fx", sonora::analyze::app::run_reference_fx_command},
+    {"sync-tracks", sonora::analyze::app::run_sync_tracks_command},
 };
 
 }  // namespace
