@@ -48,12 +48,28 @@ measured figure; a threshold is not loosened to get green
   control or in the run is excluded and counted; a scenario fails if more
   than 5 % are excluded. The bounds are the ones in the tables: a control
   never has bounds of its own, looser or otherwise.
-- **Free notes.** A piece cannot be shorter than `L_min` (0.75 beat), so
-  two notes closer than that share one shift and cannot both be put right.
-  A note is *free* when it is at least `L_min` from both neighbours (by
-  the truth's nominal times). Per-note bounds are asserted on free notes;
-  every scenario that uses them must have at least 60 % free notes, and
-  asserts on all notes that `dev_after <= 0.6 * dev_before`.
+- **Free notes, and dense material.** A piece cannot be shorter than
+  `L_min` (0.75 beat), so two notes closer than that share one shift and
+  cannot both be put right. A note is *free* when it is at least `L_min`
+  from both neighbours (by the truth's nominal times). Two kinds of
+  scenario follow, and a scenario is one or the other, never "free notes
+  if there are any":
+  - *sparse* (S6, S7 to S10): per-note bounds on free notes; the generator
+    must give at least 60 % free notes (asserted), and all notes together
+    satisfy `dev_after <= 0.6 * dev_before`.
+  - *dense* (S6b, S26, S27): no note is free, so the deviations come from
+    `human(sd_beat, sd_note)` and the bounds are on **all matched notes**,
+    derived from the mechanics. A piece of about a beat removes the shared
+    part; what is left of a note is its own `sd_note` part against its
+    piece's weighted median, at worst against one other note:
+    sd `sqrt(2) * sd_note`. Hence
+
+        median |r| <= sd_note            (0.674 * sqrt(2) = 0.95)
+        90 % of |r| <= 2.4 * sd_note     (1.645 * sqrt(2) = 2.33)
+        dev_after <= 0.45 * dev_before   (expected sqrt(2) * sd_note / sqrt(sd_beat^2 + sd_note^2), 0.33 to 0.34 for the defaults; the rest is room for a skipped join)
+
+    Independent per-note jitter on dense notes is a different question (can
+    one shift fix notes that err independently: no), asked once, in S6c.
 - **Truth on whole frames.** Offsets and deviations are whole frames (one
   frame is 0.02 ms), so a generator never has to interpolate.
 - **Like with like.** The detector times a click and a bass note differently
@@ -93,7 +109,7 @@ Modifiers, applied to a note list or a signal:
 | `walk(pct)` | tempo random walk, per-beat step sd `pct` |
 | `step(bpm@bar)` | tempo changes at a bar |
 | `swing(r)` | off-beat eighths at fraction `r` of the beat |
-| `human(sd_beat, sd_limb)` | a player on a click: every note at one metrical position shares a deviation N(0, sd_beat), independent from position to position (no accumulation), and each instrument adds its own N(0, sd_limb). Default 8 ms and 3 ms: limbs flam by a few ms, as people do, never by 30 |
+| `human(sd_beat, sd_note)` | how a part is really late or early: every note inside one beat (the on-beat note and all that follow it before the next beat, on every instrument of the unit) shares one deviation N(0, sd_beat), independent from beat to beat (no accumulation), and each note adds its own N(0, sd_note). Default 8 ms and 3 ms. Limbs flam by a few ms, never by 30 |
 | `noise(snr)` | white noise added at the given SNR |
 | `bleed(other, db, delay)` | another signal mixed in at `db`, delayed |
 | `mic(delay, gain, invert)` | a member of a group: the same source delayed, scaled, optionally inverted |
@@ -130,7 +146,7 @@ tests the report's meaning, not the analyser's opinion of itself.
 |---|---|
 | I1 exactness | virtual apply; for every frame outside all crossfades, `y[t] == x[t - d_k]` exactly (integer compare of the float bits) |
 | I2 group coherence | every member's segments and joins are the same list (exact). For two members that are `mic` copies with delay `tau` and gain `g`: outside every fade widened by `tau` on both sides, `y_2[t] == g * y_1[t - tau]` to 1e-6; inside, `|y_2[t] - g * y_1[t - tau]| <= min(1, c * tau / L) * g * (|a_1(t - tau)| + |b_1(t - tau)|) + 1e-6`, `a_1`, `b_1` the first member's two sides, `c = 1` linear, `pi/2` equal power. The bound is the gain curve's largest change over `tau`; it is exact arithmetic, not a tolerance chosen to pass |
-| I3 attacks | attack count is exactly 1.0 on S6, S10, S11, S12a (a strum is one onset); no source onset's `[start, end]` intersects a fade |
+| I3 attacks | counted on the unit's own onsets (tails and foreign onsets, design 4.2c, are not attacks of the unit): attack count is exactly 1.0 on S6, S10, S11, S12a (a strum is one onset); no source onset's `[start, end]` intersects a fade |
 | I4 gate | every join's measured level, jump and kink are under the gate; on synthetic signals under 1.5 dB, 2x and kink 2.2 (kink as redefined in design 7.6: `K_y / max(K_sides, K_fade)`; 2 is its bound for an S-curve, so 2.2 is tighter in meaning than the old 3x, which a clean join on low bass could not meet); every join's shape is `s_curve` |
 | I5 regions | the planner's output through the operation's own validation: sorted, no overlap, in source bounds |
 | I6 untouched | units not applied and the reference: no operation emitted for their tracks |
@@ -161,7 +177,8 @@ deviation, settings at their defaults (Tight), reference mode "track".
 | # | Scenario | Assert |
 |---|---|---|
 | S6 | `burst` in quarter notes with a syncopated sixteenth every second bar (so over 80 % of notes are free) with `jitter(12 ms, 40 ms)`; the same with `bass`; the same with `gtr` high-gain strummed chords at two per bar (was the `guitar` generator; guitar addendum 8.3) | **applied**. Free notes, `r_i` as defined in section 1: median `|r|` <= 1.5 ms and 90 % within 3 ms (burst); median <= 4 ms and 85 % within 8 ms (bass, guitar). These bounds stand as first written; an earlier test compared against a control with 4 ms and 85 %, which is not a control (section 1). All notes: `dev_after <= 0.6 * dev_before`. Cuts: at least 0.6 of the free notes whose deviation exceeds the tolerance; I3, I4, I7 hold |
-| S6b | the dense `bassline` (two to four notes a beat) with `jitter(12 ms)`, `burst` | applied; free notes as S6; all notes `dev_after <= 0.75 * dev_before` (most notes share a piece: this is the limit of cut-and-slide at one beat, printed, and the case for `min_piece_beats` 0.25) |
+| S6b | dense: the `bassline` (two to four notes a beat, no free note), `burst`, with `human(12 ms, 3 ms)` | applied; all matched notes (section 1, dense): median `|r|` <= 3 ms, 90 % within 7.2 ms, `dev_after <= 0.45 * dev_before`; matched share >= 0.9; cuts: at least 0.6 of the beats whose shared deviation differs from the previous beat's by more than the tolerance |
+| S6c | the same `bassline` with independent `jitter(12 ms)` per note | the limit of cut-and-slide, stated: one shift for k notes that err independently leaves `sqrt(1 - 1/k)` of the scatter at best. Asserted: either not applied ("no clean improvement") or applied with `dev_after <= 0.8 * dev_before` (I10); never worse than before. Printed: the ratio, and the same run with `min_piece_beats` 0.25 |
 | S7 | S6 burst with `bias(+15 ms)` and `jitter(8 ms)`, `keep_feel` on | relative to the per-note control: median deviation after within 15 +- 1.5 ms; `dev` about the bias reduced by >= 60 % |
 | S7b | the same, `keep_feel` off | relative to the per-note control: median deviation after within 1.5 ms of 0; the report's `bias` less the control's `bias` is 15 +- 1.5 ms. (The first run read 20.8: 15 plus the kick's 5.8 ms of detector error, design 4.2b. After M12 the control's `bias` must itself be under 1.5 ms, asserted by the control table) |
 | S8 | S6 burst, `strength` 0.5, against the same run at 1.0 | the same joins (same onsets) at the fit's output; every piece's shift is 0.5 of its shift at 1.0, within one frame (`d_k = round(strength * D_k)`, design 6.4); so each note's residual is `dev_i + 0.5 * D_piece(i)`, not `0.5 * dev_i`: the two differ whenever a piece holds notes of different deviations, which is what the first wording missed (and why 4.56 ms was read as an error). After joins: a piece may differ only where a join skipped at 1.0 is feasible at 0.5 |
@@ -209,7 +226,9 @@ click; strums are printed.
 | S20b | accented: `burst` `bassline` (syncopated, levels +-6 dB, not periodic within a bar) with `offset(+85 ms)` | not applied; the reason names a whole-track offset of 85 +- 3 ms (rule 2); never applied with the alias's shift |
 | S20c | two-sided alias: unaccented thirty-second notes (62.5 ms apart) with `offset(+31 ms)` | ambiguous (+31 and -31.5 about equally far, rule 5): not applied or applied with no shift; never a shift of either sign over 5 ms |
 | S20d | broad peak: S6 burst (`jitter(12 ms)`) | one peak, not ambiguous: the ripples of a jittered part's peak have no dip of 0.7 between them |
-| S21 | `bass` playing against the reference with `bleed(reference, -25 dB, 0)` and `offset(+20 ms)` | recovered +20 ms within 1.5 ms relative to control. The bound stands: the first measured 18.04 is a bias, not noise. Print the deltas: two groups (near 0 and near 20) means the bleed's onsets were matched as notes; one group near 18 means each note's peak was pulled toward the bleed 20 ms before it. Design 4.2b removes both (position from linear magnitudes; satellites under -20 dB not matched). Also asserted without bleed: the same run recovers 20 within 1.5 ms |
+| S21 | `bass` playing against the `kit` reference with `bleed(reference, -25 dB, 0)` and `offset(+20 ms)` | recovered +20 ms within 1.5 ms relative to control (the bound stands; measured 18.08 with bleed, 19.44 without, so the bleed costs 1.4 ms and is the fault). The bleed's onsets, the off-beat hats included, are *foreign* (design 4.2c): asserted that every onset of the unit within 3 ms of a kit hit and more than 100 ms from any bass note is marked foreign, that no bass note is, and that the unit is one piece (no cut at a hat). Printed: `A_i / A_top` and `own_i` for both groups |
+| S21b | the same with the bleed at -12 dB | rule (2) of 4.2c: the hats are foreign by spectrum (`own < 0.3`); recovered within 1.5 ms |
+| S21c | a `burst` part with ghost notes 14 dB under its accents, no bleed | no ghost note is foreign (`own` near 1, level over 0.1): they are matched and corrected as S6 |
 
 ### Tempo, grid, key
 
@@ -220,9 +239,9 @@ click; strums are printed.
 | S23 | octave: `kit` at 87 bpm with busy sixteenth hats; session tempo set to 87, then to 174, then unset | reports 87, then 174, then either with the other in the report's candidates; never 130.5 or 58 |
 | S24 | ensemble: `kit` at 120, a `bass` in half notes (reads as 60), a `gtr` (clean strums) in dotted quarters | fused tempo 120; `agree` under 1 and over 0.5 |
 | S25 | `drift(120, 123)` over 24 s; `walk(0.4 %)`; `step(120 -> 140 @ bar 5)` | class steady or variable, never click; grid mode refused by name; reference mode "track" still syncs a `bass` unit generated on the same drifting timeline (residual as S6) |
-| S26 | grid mode: `kit` at 120 with `human(8 ms, 3 ms)`, 12 bars, the only unit | class **click** (design 5.3: scatter of 8 ms per beat does not accumulate); the unit is moved; free notes' median `|r|` against the *fitted* grid <= 1.5 ms; the fitted grid against the true click: within `3 * sd_beat / sqrt(M)` at the middle of the song and twice that at its ends, `M` the number of beats (3.5 ms and 7 ms here). That is three standard errors of a line through `M` scattered beats: no estimator can place a click more closely from the playing alone, which is why the first bound, 1.5 ms, was not meetable and why the session's own grid is used when it agrees. The first generator, independent `jitter(10 ms)` per instrument, made limbs flam by up to 30 ms on one beat, which is not how a kit is played |
+| S26 | grid mode: `kit` at 120 with `human(8 ms, 3 ms)`, 12 bars, the only unit (dense: hats on eighths, no free note) | class **click** (design 5.3: scatter of 8 ms per beat does not accumulate); the unit is moved; all matched notes against the *fitted* grid (section 1, dense): median `|r|` <= 3 ms, 90 % within 7.2 ms, `dev_after <= 0.45 * dev_before`; the fitted grid against the true click: within `3 * sd_beat / sqrt(M)` at the middle of the song and twice that at its ends, `M` the number of beats (3.5 ms and 7 ms here). That is three standard errors of a line through `M` scattered beats: no estimator can place a click more closely from the playing alone, which is why the first bound, 1.5 ms, was not meetable and why the session's own grid is used when it agrees |
 | S26b | the same with `human(15 ms, 3 ms)`; and `walk(0.4 %)` with no other scatter | click; not click |
-| S27 | `swing(0.62)` on reference and unit, unit with `jitter(8 ms)` | reference mode "track": as S6 (free notes, `r_i` against the swung truth); nothing is straightened. Grid mode: the swing warning; on-beat free notes 90 % within 3 ms of the grid; **the swing is kept**: the median off-beat position of the output is within 0.01 of the input's 0.62 (off-beat positions are not targets, design 5.4). A share of all notes within 3 ms of a straight grid is not asserted: on swung material it would be a measure of damage |
+| S27 | `swing(0.62)` on reference and unit; the unit's deviations are `human(8 ms, 2 ms)` (dense: swung eighths are 0.62 and 0.38 beat apart, no free note) | reference mode "track": all matched notes against the swung truth (section 1, dense): median `|r|` <= 2 ms, 90 % within 4.8 ms, `dev_after <= 0.45 * dev_before`; nothing is straightened: the output's median off-beat position within 0.01 of 0.62. Grid mode: the swing warning; on-beat notes 90 % within 4.8 ms of the grid; the swing kept, same 0.01 (off-beat positions are not targets, design 5.4). A share of all notes within 3 ms of a straight grid is not asserted: on swung material it would be a measure of damage |
 | S28 | key: a `guitar` unit playing A minor chords and a `kit` reference | key "A minor" (or its relative, C major, accepted) from the pitched unit; with only the `kit` (no unit with `perc < 0.5`), the key is empty with confidence 0, not read from the mix (design 5.5) |
 | S29 | reference choice: `kit` tight, `bass` with `jitter(12 ms)`, `gtr` (clean strums) with `jitter(6 ms)`, a `poisson` shaker with twice the kit's onsets | Auto picks the kit; printed: each unit's `spread_ms`. With every unit loose (`jitter(25 ms)`) no unit has `spread_ms <= 15 ms` (design 5.4; the bass reads about 22) and the pass stops with "no track is steady enough to follow"; it does not switch to the grid by itself. At 80 bpm the same loose units are still refused (the limit is a time, not a phase) |
 

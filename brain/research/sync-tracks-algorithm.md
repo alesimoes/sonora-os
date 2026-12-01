@@ -7,7 +7,7 @@ I10; and after the join implementer's run on low bass: 7.3 (every join an
 S-curve), 7.4 (slack rules), 7.6 (the kink measure and its gate); and after
 the integrator's run (branch `sync-final`): 4.2b, 5.3 (class by wander),
 5.4 (tightness in ms, grid line), 6.3 (the rhythm test), 6.4 (strength
-applied last), 6.6 (clear notes). Each revised passage says so.
+applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets). Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
 Guitars and every other sustained, distorted or slurred source have an
@@ -230,19 +230,62 @@ with a window a quarter as long (`N/4`), refined at a quarter hop (`H/4`,
 0.33 ms). A shorter window cannot be dragged by slow low-frequency
 build-up and resolves the attack four times finer.
 
-One addition (for bleed, validation S21): the parabola for the position is
-taken on the timing band's flux of **linear** magnitudes, not log
-magnitudes. The log is right for detection (it finds quiet notes) and
-wrong for position: it lifts a -25 dB event to nearly the height of the
-main one, so a quiet neighbour 20 ms away (bleed of another instrument)
-pulls the peak. In linear magnitude that neighbour weighs 6 %. For the
-same reason an onset whose linear timing-band peak is under 0.1 (-20 dB)
-of the largest within +-40 ms is a *satellite*: kept as a cut-guard (its
-`start` and `end` still protect it) but not strong, so never matched.
+Position from linear magnitudes (for bleed, validation S21): the parabola
+for the position is taken on the timing band's flux of **linear**
+magnitudes, not log magnitudes. The log is right for detection (it finds
+quiet notes) and wrong for position: it lifts a -25 dB event to nearly the
+height of the main one, so a quiet neighbour pulls the peak.
 
 Acceptance: validation section 5, control table: click, burst, kick, snare
 and hat with one true start time are placed within 1.5 ms of each other
 (measured by the integrator: 0.62 ms).
+
+### 4.2c Whose onset is it (added 2026-12-01 after integration)
+
+Not every onset in a unit's audio is one of the unit's notes. Two kinds
+are not, and both are **ignored**: not matched, not counted in the matched
+share's base, not cut candidates, not join guards, not counted by I3.
+
+**Tail** (the implementer's rule, validated): a non-transient onset under
+half the strength of the onset just before it and within 50 ms of it is
+that note's own decay ringing. Left in, it stole its note's target (the
+S8 and S9 outliers). A real soft note that close to a louder one could not
+have a piece of its own anyway.
+
+**Foreign** (bleed). An earlier rule compared an onset only with louder
+ones within +-40 ms. The bleed that broke S21 was the kit's off-beat hats
+in the bass track, 230 ms from any bass note: nothing louder is near them.
+A bleed onset is not defined by its neighbours but by not being the unit's
+own sound, and that shows in two measurable ways:
+
+    A_i     = the onset's peak in the timing band's linear-magnitude flux (4.2b)
+    A_top   = the 90th percentile of A over the unit's onsets within +-2 bars of i
+              (the whole unit when fewer than 8 onsets lie there, or no tempo: +-4 s)
+    p_i(b)  = the rise in linear power at the onset in band b, 8 octave bands from 50 Hz to 12.8 kHz
+              (power over [peak, end] less power over the 10 ms before start, negatives as 0)
+    P_u(b)  = the unit's total linear power in band b over the whole pass
+    own_i   = sum_b p_i(b) * P_u(b) / ( |p_i| * |P_u| )            cosine, 0..1
+
+    foreign  when  A_i < 0.1 * A_top                               (1) faint: 20 dB under the unit's own notes
+             or    A_i < 0.5 * A_top  and  own_i < 0.3             (2) quiet and not the unit's spectrum
+
+(1) is level: played dynamics within four bars rarely span 20 dB, and
+bleed through a close mic or a DI's crosstalk is usually below that. The
+percentile is taken over bars, not milliseconds, so a hat between two bass
+notes is compared with the bass notes. (2) is timbre: `P_u` is dominated by
+the unit's own loud content, so a hat's rise (all above 5 kHz) against a
+bass's power (nearly all under 400 Hz) has `own` near 0, while the bass's
+own notes are near 1. (2) is limited to onsets 6 dB under the top so that
+a loud note with an unusual attack is never dropped. For a group unit `A`,
+`p` and `P` are summed over the members.
+
+What it costs when wrong: a real ghost note 20 dB down is not corrected on
+its own and rides with its piece. That is the cheap error. The dear one,
+bleed taken for notes, pins pieces of the unit to the reference at zero
+and splits it between its real notes.
+
+The report counts `foreign_onsets` per unit (schema 2); the window can say
+"bleed from other instruments ignored".
 
 ### 4.3 The onset record (M2)
 
@@ -784,6 +827,16 @@ of the union); clamp `|D_k| <= max_lag`. The second condition (the
 integrator's, validated) is what makes the tolerance a promise:
 
     a clear matched note that has a piece ends within tolerance_eff of its target
+
+Split (the implementer's addition, validated 2026-12-01 with one
+condition): after the clean-up, a piece in which a clear match would end
+beyond `tolerance_eff` of the piece's shift is split at that note's onset,
+**when both parts are at least `L_min` long** and the join is feasible
+(7.2). The squared cost undervalues a light note (6.6 above), so the fit
+can leave one in a neighbour's piece; the split restores the promise. It
+never overrides the minimum piece: a clear note closer than `L_min` to its
+neighbours shares their piece, and that limit is what the validation's
+bounds for dense material are derived from.
 
 Then `d_k = round(strength * D_k)` (6.4).
 
