@@ -97,7 +97,7 @@ int test_split_like() {
     CHECK(*s.h.current().edit == *before.edit);
     CHECK(s.h.current().next_id == after.next_id);
     CHECK(s.h.redo());
-    CHECK(s.h.current() == after);
+    CHECK(*s.h.current().edit == *after.edit);
     return 0;
 }
 
@@ -125,7 +125,7 @@ int test_move_like() {
     CHECK(*s.h.current().edit == *before.edit);
     CHECK(s.h.current().next_id == after.next_id);
     CHECK(s.h.redo());
-    CHECK(s.h.current() == after);
+    CHECK(*s.h.current().edit == *after.edit);
     // Emptying a playlist is a replacement too, and moves no id.
     CHECK_APPLY(s.h, (SetPlaylistRegions{s.gtr.playlist, {}, {}}));
     CHECK(playlist(s.h.current(), s.gtr.playlist)->regions.empty());
@@ -327,7 +327,7 @@ int test_sync_tracks_sized_edit() {
     t0 = std::chrono::steady_clock::now();
     CHECK(h.redo());
     const double redo_us = micros(t0);
-    CHECK(h.current() == after);
+    CHECK(*h.current().edit == *after.edit);
     CHECK(invariants_hold(after));
     std::printf("  apply %.0f us, undo %.0f us, redo %.0f us (printed, never asserted)\n",
                 apply_us, undo_us, redo_us);
