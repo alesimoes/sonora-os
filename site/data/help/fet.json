@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "native": "fet",
+  "name": "AS-1175",
+  "product": "AS-1175",
+  "family": "Dynamics",
+  "title": "AS-1175 FET peak limiter",
+  "tagline": "A fast, aggressive FET compressor: grab drum transients, add presence to a vocal, or smash a room mic.",
+  "what": "The gain-reduction stage and side chain of a 1960s FET limiter, from its published circuit: a JFET is the lower leg of a voltage divider, its gate linearised by the drain signal, and a feedback side chain with a full-wave rectifier charges a control capacitor. Four ratio buttons and an all-buttons-in position change the side-chain tap.",
+  "when": [
+    "Fast, punchy compression on drums, bass and guitars.",
+    "Pulling a vocal forward with the ratio at 4:1 and a fast attack.",
+    "All buttons in for a heavy, distorted room-mic squash, then Mix to taste."
+  ],
+  "how_to": [
+    "Set Ratio first: 4:1 is gentle, 20:1 limits. A higher ratio also raises the threshold.",
+    "Push Input to drive more of the signal over the threshold; this raises the output too.",
+    "Set Attack (about 0.1 to 5.6 ms) and Release (about 59 ms to 1.16 s) by ear while watching the meter.",
+    "Use Output to make up the level.",
+    "Use Mix to blend the dry signal back for parallel compression."
+  ],
+  "controls": [
+    {
+      "key": "input",
+      "label": "Input",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "Level into the divider: sets how far over the threshold the signal sits. It raises the output as well; Output makes it up.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "Level after the preamplifier. 0 dB in and out is unity below the threshold.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0.1034 to 5.6034 ms",
+      "default": "0.5 ms",
+      "what": "The attack network time constant, (R54 + R55) C22: about 0.10 to 5.6 ms. The measured gain-reduction attack is shorter and depends on the step.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "59.4 to 1159.4 ms",
+      "default": "250 ms",
+      "what": "The release network time constant, about 59 ms to 1.16 s. Reduction recovers in two stages; the second, which this control does not set, dominates at depth.",
+      "tips": ""
+    },
+    {
+      "key": "ratio",
+      "label": "Ratio",
+      "range": "4:1, 8:1, 12:1, 20:1, all buttons",
+      "default": "4:1",
+      "what": "4, 8, 12, 20 or all buttons in. Each position moves the side-chain tap and the rectifier bias, so a higher ratio also sets a higher threshold. Measured steepest slopes: about 3.4, 6.1, 9.4 and 18.1 to 1. All buttons in is the circuit with every switch closed, not a preset curve.",
+      "tips": "Smoothed over 20 ms."
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "off, on",
+      "default": "on",
+      "what": "Joins the two control nodes, as two units joined through a stereo adapter.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against processed, for parallel compression.",
+      "tips": ""
+    },
+    {
+      "key": "external_sc",
+      "label": "External key",
+      "range": "off, on",
+      "default": "off",
+      "what": "The side chain listens to the key through a second FET divider on the same gate. A key that is the input is identical to off.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (no latency), standard (4x), high (8x)",
+      "default": "eco (no latency)",
+      "what": "Eco runs at the session rate with no latency; standard runs the gain cell 4x oversampled and high 8x, both with latency. Changing it reconfigures the plug-in, so it cannot be automated.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Input gain, R5 / FET divider, preamplifier, output gain, mix with the dry input. The side chain takes the preamplifier output (or the key), a ratio tap, an amplifier, a full-wave rectifier, the attack network and capacitor C22 into the FET gate (common/dsp fet.h)."
+    },
+    {
+      "topic": "Timing",
+      "text": "Release recovers in two stages: C22 follows half at once and half through C9 over about a second. From 11 dB of reduction at the fastest setting, the reduction halves in about 0.36 s. Unverified against hardware."
+    },
+    {
+      "topic": "Quality",
+      "text": "Eco is the base rate with no latency; standard 4x and high 8x oversampling through a half-band filter, each with latency."
+    },
+    {
+      "topic": "Eco limit",
+      "text": "Eco sees a high tone only at the samples: a tone locked to a quarter of the sample rate is reduced up to 2.5 dB less than in standard."
+    },
+    {
+      "topic": "Side chain",
+      "text": "External key supported through its own divider."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/fet.svg",
+  "circuit_caption": "The JFET is the lower leg of a divider with R5. The side chain rectifies the output, filters it with the attack and release network and drives the gate."
+}

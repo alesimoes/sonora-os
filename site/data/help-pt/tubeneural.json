@@ -1,0 +1,61 @@
+{
+  "title": "AS-NEURAL TUBE drive valvulado (neural)",
+  "tagline": "Uma rede treinada em nosso próprio estágio a triodo: um som de válvula fixo, sem arquivos para carregar.",
+  "what": "A rede que treinamos em nosso próprio estágio a triodo (o Tube Drive com +12 dB de drive), como um processador à parte. A captura é compilada dentro do plug-in, então basta adicionar o insert. Ele é mono na essência: uma entrada estéreo é somada e a saída vai para todos os canais.",
+  "when": [
+    "Um som de drive valvulado pronto, sem configuração.",
+    "Engrossar um baixo ou um DI de guitarra.",
+    "Economizar CPU em relação ao Tube Drive resolvido por circuito."
+  ],
+  "how_to": [
+    "Adicione o insert; o som é fixo.",
+    "Ajuste Input para saturar mais; não ultrapasse 0 dBFS na entrada da rede.",
+    "Use Output e Mix para misturar."
+  ],
+  "controls": [
+    {
+      "key": "input",
+      "label": "Input",
+      "range": "-24 a 12 dB",
+      "default": "0 dB",
+      "what": "O nível que chega à rede: o único controle de drive. Acima de 0 dBFS o sinal fica fora do que a rede foi treinada para tratar.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 a 12 dB",
+      "default": "0 dB",
+      "what": "Nível de saída.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Seco contra processado.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Entrada somada em mono, ganho de entrada, rede (uma captura em formato NAM), saída e mix."
+    },
+    {
+      "topic": "Rede",
+      "text": "Treinada em plugins/native/tube com drive de +12 dB; compilada dentro da biblioteca. O tempo de processamento é verificado no carregamento contra o orçamento da classe de CPU E (ADR-0011 3.5); se recusado, a entrada passa direto e um aviso fixo diz o motivo."
+    },
+    {
+      "topic": "Latência",
+      "text": "0 a 48 kHz; o atraso de grupo do par de resampler em qualquer outra taxa."
+    },
+    {
+      "topic": "Canais",
+      "text": "Processamento mono; o resultado é enviado a todos os canais de saída."
+    }
+  ],
+  "circuit_caption": "A rede treinada substitui o solver do circuito: ganho de entrada, rede, ganho de saída.",
+  "family": "Distorção"
+}

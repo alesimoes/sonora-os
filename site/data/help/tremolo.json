@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "native": "tremolo",
+  "name": "Sonora Tremolo",
+  "product": "AS-TREMOLO",
+  "family": "Modulation",
+  "title": "AS-TREMOLO tremolo and auto-pan",
+  "tagline": "Rhythmic level or pan modulation from a smooth LFO.",
+  "what": "Tremolo: the gain follows a unipolar LFO, g = 1 - depth (1 - u) / 2, so the signal swings between unity and 1 - depth. Auto-pan: the LFO moves the pan position with the constant-power sin/cos law.",
+  "when": [
+    "Guitar and keys tremolo.",
+    "Auto-pan on pads and effects.",
+    "Slow movement on a loop."
+  ],
+  "how_to": [
+    "Choose Mode.",
+    "Set Rate and Depth; choose a LFO Shape.",
+    "Use Stereo spread to offset the channels."
+  ],
+  "controls": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "tremolo, auto-pan",
+      "default": "tremolo",
+      "what": "Tremolo (gain) or auto-pan (pan law).",
+      "tips": ""
+    },
+    {
+      "key": "rate",
+      "label": "Rate",
+      "range": "0.1 to 20 Hz",
+      "default": "4 Hz",
+      "what": "LFO rate, 0.1 to 20 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "How far the gain or the pan swings. Depth 0 is bit-exact.",
+      "tips": ""
+    },
+    {
+      "key": "shape",
+      "label": "LFO shape",
+      "range": "sine, triangle, soft square",
+      "default": "sine",
+      "what": "Sine, triangle or soft square (tanh(4 sin) / tanh(4)).",
+      "tips": ""
+    },
+    {
+      "key": "spread",
+      "label": "Stereo spread",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "Right channel LFO offset: 100 % is half a cycle.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Tremolo",
+      "text": "g = 1 - depth (1 - u) / 2 with u in [-1, 1]."
+    },
+    {
+      "topic": "Auto-pan",
+      "text": "Constant-power law (Blumlein): gL = sqrt2 cos(pi (p + 1) / 4), gR = sqrt2 sin(pi (p + 1) / 4), applied as a balance."
+    },
+    {
+      "topic": "Latency",
+      "text": "None: the signal path is a gain."
+    },
+    {
+      "topic": "Smoothing",
+      "text": "Every parameter is smoothed."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/tremolo.svg",
+  "circuit_caption": "An LFO shapes either the gain or the pan position."
+}

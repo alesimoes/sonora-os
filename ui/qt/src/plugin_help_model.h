@@ -4,7 +4,7 @@
 // processor (docs/plugins/help/<native>.json) and its circuit drawing
 // (docs/plugins/circuits/<native>.svg), both compiled into the interface as
 // resources, so the help is on the stick and never a download. The same JSON
-// builds the site (tools/build-plugin-site.py).
+// feeds the public site (https://sonoraos.web.app, copied from docs/plugins/help by its generator).
 //
 // A file that does not parse, or lacks a section, is refused with its reason
 // (error()) and the panel shows no "?": a help page that is half there would

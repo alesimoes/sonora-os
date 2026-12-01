@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "native": "phaser",
+  "name": "Sonora Phaser",
+  "product": "AS-PHASER",
+  "family": "Modulation",
+  "title": "AS-PHASER phase shifter and flanger",
+  "tagline": "Sweeping notches: a classic phaser with 2 to 12 stages, or a flanger.",
+  "what": "One processor with two modes. The phaser is a cascade of 2 to 12 first-order allpass stages whose break frequency sweeps exponentially around a centre; notches appear where the phase reaches an odd multiple of 180 degrees against the dry signal. The flanger is a short delay swept exponentially, summed with the dry signal.",
+  "when": [
+    "Slow sweeps on guitars and keys.",
+    "Jet-plane flanging on drums.",
+    "Stereo movement with Spread."
+  ],
+  "how_to": [
+    "Choose Mode.",
+    "Set Rate and Depth for the sweep.",
+    "In phaser mode set Frequency and Stages; in flanger mode set Delay.",
+    "Use Feedback for resonance and Mix for the amount."
+  ],
+  "controls": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "phaser, flanger",
+      "default": "phaser",
+      "what": "Phaser or flanger.",
+      "tips": ""
+    },
+    {
+      "key": "rate",
+      "label": "Rate",
+      "range": "0.05 to 10 Hz",
+      "default": "0.5 Hz",
+      "what": "LFO rate, 0.05 to 10 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 to 100 %",
+      "default": "60 %",
+      "what": "Sweep depth.",
+      "tips": ""
+    },
+    {
+      "key": "freq",
+      "label": "Frequency",
+      "range": "50 Hz to 5 kHz",
+      "default": "700 Hz",
+      "what": "Phaser centre frequency, 50 Hz to 5 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "delay",
+      "label": "Delay",
+      "range": "0.2 to 10 ms",
+      "default": "1.5 ms",
+      "what": "Flanger centre delay, 0.2 to 10 ms.",
+      "tips": ""
+    },
+    {
+      "key": "stages",
+      "label": "Stages",
+      "range": "2, 4, 6, 8, 12",
+      "default": "4",
+      "what": "Allpass stages: 2, 4, 6, 8 or 12 (structural).",
+      "tips": ""
+    },
+    {
+      "key": "spread",
+      "label": "Stereo spread",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "Offsets the right channel LFO.",
+      "tips": ""
+    },
+    {
+      "key": "feedback",
+      "label": "Feedback",
+      "range": "-85 to +85 %",
+      "default": "+30 %",
+      "what": "Signed feedback, -85 to +85 %.",
+      "tips": ""
+    },
+    {
+      "key": "shape",
+      "label": "LFO shape",
+      "range": "sine, triangle",
+      "default": "sine",
+      "what": "LFO shape: sine or triangle.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "Dry against wet.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Phaser stage",
+      "text": "H(z) = (a + z^-1) / (1 + a z^-1), with a = (tan(pi f/fs) - 1) / (tan(pi f/fs) + 1), giving exactly -90 degrees at f (J. O. Smith)."
+    },
+    {
+      "topic": "Flanger",
+      "text": "Short delay swept exponentially, read with third-order Lagrange interpolation."
+    },
+    {
+      "topic": "Latency",
+      "text": "None: the dry path is direct."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/phaser.svg",
+  "circuit_caption": "A cascade of allpass stages (or a swept delay) summed with the dry signal, swept by an LFO."
+}

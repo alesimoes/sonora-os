@@ -1,0 +1,69 @@
+{
+  "title": "AS-TRANSFORMER transformador de ferro",
+  "tagline": "A cor que um transformador acrescenta: peso nos graves e saturação suave que cresce conforme você aumenta o nível.",
+  "what": "O ferro de um transformador de linha ou de saída como insert. Uma resistência de fonte alimenta o primário, uma carga fica em paralelo com ele e o ramo de magnetização é um núcleo Jiles-Atherton resolvido amostra a amostra. As baixas frequências saturam primeiro porque o fluxo é a integral da tensão.",
+  "when": [
+    "Engrossar baixo, bateria e vocais.",
+    "Adicionar uma cor harmônica suave a um bus.",
+    "Escolher um núcleo menor para uma saturação mais precoce e fechada."
+  ],
+  "how_to": [
+    "Escolha o Core: small, line input ou large.",
+    "Aumente o Drive para empurrar o núcleo.",
+    "Use Output para igualar o nível."
+  ],
+  "controls": [
+    {
+      "key": "drive",
+      "label": "Drive",
+      "range": "0 a 24 dB",
+      "default": "6 dB",
+      "what": "0 a 24 dB antes do circuito, divididos de volta depois dele: ganho de pequeno sinal unitário em qualquer drive; muda quanto fluxo o núcleo recebe.",
+      "tips": ""
+    },
+    {
+      "key": "core",
+      "label": "Core",
+      "range": "small, line input, large",
+      "default": "line input",
+      "what": "Três tamanhos de ferro. Cada um tem uma frequência de canto de campo baixo e um fluxo de saturação; um núcleo menor tem canto mais alto e satura mais cedo. Os números são nossos e genéricos.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Um ganho simples após o circuito.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Entrada, drive, resistência de fonte Rs e núcleo em paralelo com a carga RL, depois 1/g e saída."
+    },
+    {
+      "topic": "Modelo",
+      "text": "common/dsp OutputStage com um driver rígido e praticamente sem clipping: um núcleo de magnetização Jiles-Atherton resolvido amostra a amostra. 1,0 de escala completa representa 100 V no primário."
+    },
+    {
+      "topic": "Oversampling",
+      "text": "Desnecessário: a não linearidade do núcleo é função de uma grandeza filtrada por passa-baixa."
+    },
+    {
+      "topic": "Não modelado",
+      "text": "Indutância de dispersão, capacitância de enrolamento, distorção do driver e aquecimento por resistência do enrolamento."
+    },
+    {
+      "topic": "Latência",
+      "text": "Zero em todas as configurações."
+    },
+    {
+      "topic": "Canais",
+      "text": "Mono ou estéreo."
+    }
+  ],
+  "circuit_caption": "Resistência de fonte, ramo de magnetização e carga; o núcleo saturante é um laço de Jiles-Atherton.",
+  "family": "Distorção"
+}

@@ -1,0 +1,180 @@
+{
+  "schema": 1,
+  "native": "gate",
+  "name": "Sonora Gate",
+  "product": "AS-GATE",
+  "family": "Dynamics",
+  "title": "AS-GATE gate and expander",
+  "tagline": "Clean up spill and noise between notes: a gate with hysteresis and hold, or a gentle downward expander.",
+  "what": "Gate mode opens when the key envelope reaches the threshold and closes when it falls below threshold minus hysteresis and the hold time has run out. Expander mode uses the Giannoulis gain computer mirrored below the threshold with a ratio and soft knee. In both, the attenuation is limited to the range and smoothed with attack and release.",
+  "when": [
+    "Tightening toms and snares by removing hi-hat and cymbal spill.",
+    "Cutting noise between phrases on a guitar or a vocal.",
+    "Using Expander for subtle, natural noise reduction."
+  ],
+  "how_to": [
+    "Pick Mode: gate or expander.",
+    "Lower the Threshold until the gate just opens on the wanted sound.",
+    "Add Hysteresis so it does not chatter around the threshold; add Hold to keep it open through a decay.",
+    "Set Range: -80 dB closes fully, a smaller value only turns the noise down.",
+    "Use the key filters to make it listen only to the wanted band; switch Key listen on to hear what the detector hears."
+  ],
+  "controls": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "gate, expander",
+      "default": "gate",
+      "what": "Gate (open or closed with hysteresis) or expander (smooth downward expansion with ratio and knee).",
+      "tips": ""
+    },
+    {
+      "key": "threshold",
+      "label": "Threshold",
+      "range": "-80 to 0 dB",
+      "default": "-40 dB",
+      "what": "Level where the gate opens.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "-80 to 0 dB",
+      "default": "-80 dB",
+      "what": "The most the signal is attenuated when closed.",
+      "tips": ""
+    },
+    {
+      "key": "ratio",
+      "label": "Ratio",
+      "range": "1:1 to 1:10",
+      "default": "1:2",
+      "what": "Expander only: how steeply the level falls below the threshold.",
+      "tips": ""
+    },
+    {
+      "key": "knee",
+      "label": "Knee",
+      "range": "0 to 24 dB",
+      "default": "6 dB",
+      "what": "Expander only: softness of the transition.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0.01 to 100 ms",
+      "default": "0.5 ms",
+      "what": "How fast it opens.",
+      "tips": ""
+    },
+    {
+      "key": "hold",
+      "label": "Hold",
+      "range": "0 to 2000 ms",
+      "default": "20 ms",
+      "what": "How long it stays open after the level falls below the close threshold.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "1 to 5000 ms",
+      "default": "100 ms",
+      "what": "How fast it closes.",
+      "tips": ""
+    },
+    {
+      "key": "hysteresis",
+      "label": "Hysteresis",
+      "range": "0 to 20 dB",
+      "default": "4 dB",
+      "what": "Gap between the open and the close threshold (the close threshold is the threshold minus this).",
+      "tips": ""
+    },
+    {
+      "key": "key_hpf_on",
+      "label": "Key high-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "High-pass the key signal.",
+      "tips": ""
+    },
+    {
+      "key": "key_hpf_freq",
+      "label": "Key high-pass frequency",
+      "range": "20 Hz to 2 kHz",
+      "default": "80 Hz",
+      "what": "Cut-off of the key high-pass.",
+      "tips": ""
+    },
+    {
+      "key": "key_lpf_on",
+      "label": "Key low-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Low-pass the key signal.",
+      "tips": ""
+    },
+    {
+      "key": "key_lpf_freq",
+      "label": "Key low-pass frequency",
+      "range": "500 Hz to 20 kHz",
+      "default": "12 kHz",
+      "what": "Cut-off of the key low-pass.",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "How much of the louder channel the detectors share.",
+      "tips": ""
+    },
+    {
+      "key": "external_sc",
+      "label": "External key",
+      "range": "off, on",
+      "default": "off",
+      "what": "Use the key input instead of the signal.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Key listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Sends the filtered key to the output so you can hear what the detector hears.",
+      "tips": "Switch it off before printing."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Gate: separate open and close thresholds, hold and range (Reiss and McPherson, Audio Effects, ch. 6). Expander: Giannoulis gain computer mirrored below the threshold. The envelope is a peak follower with a fixed 10 ms fall so low notes do not chatter."
+    },
+    {
+      "topic": "Smoothing",
+      "text": "The attenuation is smoothed by the branching detector: closing with the release time, opening with the attack time."
+    },
+    {
+      "topic": "Latency",
+      "text": "None; no look-ahead."
+    },
+    {
+      "topic": "Quality modes",
+      "text": "None."
+    },
+    {
+      "topic": "Side chain",
+      "text": "Key high-pass and low-pass, external key, key listen."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo, linkable."
+    }
+  ],
+  "circuit": "circuits/gate.svg",
+  "circuit_caption": "The key is filtered, its envelope compared against the threshold with hysteresis and hold, and the smoothed result drives the gain stage."
+}

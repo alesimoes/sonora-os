@@ -340,7 +340,7 @@ qt_add_resources(sonora_ui_about sonora_about_credits
 
 # The help of the native plug-ins (the "?" on the insert panel): one JSON and one
 # circuit drawing per processor, from docs/plugins, compiled in so the help is on
-# the stick. The same JSON builds the site (tools/build-plugin-site.py).
+# the stick. The same JSON feeds the public site (sonoraos.web.app).
 sonora_ui_library(sonora_ui_pluginhelp QT SOURCES src/plugin_help_model.h src/plugin_help_model.cpp)
 file(GLOB SONORA_PLUGIN_HELP_FILES CONFIGURE_DEPENDS
   ${PROJECT_SOURCE_DIR}/docs/plugins/help/*.json ${PROJECT_SOURCE_DIR}/docs/plugins/circuits/*.svg)

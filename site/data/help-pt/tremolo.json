@@ -1,0 +1,81 @@
+{
+  "title": "AS-TREMOLO: tremolo e auto-pan",
+  "tagline": "Modulação rítmica de nível ou de pan a partir de um LFO suave.",
+  "what": "Tremolo: o ganho segue um LFO unipolar, g = 1 - depth (1 - u) / 2, de modo que o sinal oscila entre o ganho unitário e 1 - depth. Auto-pan: o LFO move a posição de pan com a lei de potência constante sin/cos.",
+  "when": [
+    "Tremolo de guitarra e teclados.",
+    "Auto-pan em pads e efeitos.",
+    "Movimento lento em um loop."
+  ],
+  "how_to": [
+    "Escolha Mode.",
+    "Ajuste Rate e Depth; escolha um LFO Shape.",
+    "Use Stereo spread para defasar os canais."
+  ],
+  "controls": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "tremolo, auto-pan",
+      "default": "tremolo",
+      "what": "Tremolo (ganho) ou auto-pan (lei de pan).",
+      "tips": ""
+    },
+    {
+      "key": "rate",
+      "label": "Rate",
+      "range": "0.1 a 20 Hz",
+      "default": "4 Hz",
+      "what": "Rate do LFO, de 0,1 a 20 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 a 100 %",
+      "default": "50 %",
+      "what": "Quanto o ganho ou o pan oscila. Depth 0 é bit-exact.",
+      "tips": ""
+    },
+    {
+      "key": "shape",
+      "label": "LFO shape",
+      "range": "sine, triangle, soft square",
+      "default": "sine",
+      "what": "Sine, triangle ou soft square (tanh(4 sin) / tanh(4)).",
+      "tips": ""
+    },
+    {
+      "key": "spread",
+      "label": "Stereo spread",
+      "range": "0 a 100 %",
+      "default": "0 %",
+      "what": "Defasagem do LFO do canal direito: 100 % é meio ciclo.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Tremolo",
+      "text": "g = 1 - depth (1 - u) / 2, com u em [-1, 1]."
+    },
+    {
+      "topic": "Auto-pan",
+      "text": "Lei de potência constante (Blumlein): gL = sqrt2 cos(pi (p + 1) / 4), gR = sqrt2 sin(pi (p + 1) / 4), aplicada como um balance."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma: o caminho do sinal é um ganho."
+    },
+    {
+      "topic": "Suavização",
+      "text": "Todo parâmetro é suavizado."
+    },
+    {
+      "topic": "Canais",
+      "text": "Estéreo."
+    }
+  ],
+  "circuit_caption": "Um LFO molda o ganho ou a posição de pan.",
+  "family": "Modulação"
+}

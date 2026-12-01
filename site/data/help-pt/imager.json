@@ -1,0 +1,78 @@
+{
+  "title": "AS-IMAGER imager por bandas",
+  "tagline": "Ajuste a largura estéreo separadamente nos graves, médios e agudos.",
+  "what": "Um imager estéreo que ajusta a largura separadamente em três bandas. Estreitar os graves mantém baixo e bumbo no centro e seguros em mono; alargar os agudos abre uma sala ou um par de overheads sem mover o corpo do som. As bandas vêm de crossovers Linkwitz-Riley de quarta ordem; a largura é um escalonamento mid/side do sinal side.",
+  "when": [
+    "Tornar o baixo compatível com mono.",
+    "Alargar pratos, microfones de sala ou cordas.",
+    "Estreitar uma mixagem larga demais."
+  ],
+  "how_to": [
+    "Ajuste os dois crossovers.",
+    "Ajuste Low width abaixo de 100 % para apertar o grave.",
+    "Aumente High width para dar ar.",
+    "Deixe uma banda em 100 % para nenhuma alteração."
+  ],
+  "controls": [
+    {
+      "key": "low_xover",
+      "label": "Low crossover",
+      "range": "40 a 500 Hz",
+      "default": "150 Hz",
+      "what": "Crossover grave/médio, de 40 a 500 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "high_xover",
+      "label": "High crossover",
+      "range": "1 kHz a 12 kHz",
+      "default": "4 kHz",
+      "what": "Crossover médio/agudo, de 1 a 12 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "width_low",
+      "label": "Low width",
+      "range": "0 a 200 %",
+      "default": "100 %",
+      "what": "Largura da banda grave: 0 é mono, 100 % inalterado, 200 % o dobro do side.",
+      "tips": ""
+    },
+    {
+      "key": "width_mid",
+      "label": "Mid width",
+      "range": "0 a 200 %",
+      "default": "100 %",
+      "what": "Largura da banda média.",
+      "tips": ""
+    },
+    {
+      "key": "width_high",
+      "label": "High width",
+      "range": "0 a 200 %",
+      "default": "100 %",
+      "what": "Largura da banda aguda.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Crossovers Linkwitz-Riley de quarta ordem (Linkwitz, JAES 24(1), 1976): as seções somam um all-pass, de modo que, com todas as larguras em 100 %, o processador é plano em magnitude. A banda grave também passa pelo all-pass do crossover superior, para que as bandas permaneçam alinhadas."
+    },
+    {
+      "topic": "Largura",
+      "text": "Escalonamento mid/side do sinal side (Blumlein, 1931)."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma."
+    },
+    {
+      "topic": "Canais",
+      "text": "Estéreo."
+    }
+  ],
+  "circuit_caption": "Os crossovers dividem três bandas; cada uma tem sua própria largura mid/side antes de as bandas serem somadas.",
+  "family": "Estéreo e utilidade"
+}

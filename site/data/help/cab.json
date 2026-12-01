@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "native": "cab",
+  "name": "Sonora Cabinet",
+  "product": "AS-CAB",
+  "family": "Guitar and amp",
+  "title": "AS-CAB speaker cabinet",
+  "tagline": "Load an impulse response and play through a speaker cabinet with zero latency.",
+  "what": "A mono impulse response convolved with the input by a zero-latency partitioned convolver, the same response on every channel. The response is data, loaded by a control thread and swapped in with a short fade.",
+  "when": [
+    "After the amp capture.",
+    "Putting a speaker character on a DI.",
+    "Any convolution with a short response."
+  ],
+  "how_to": [
+    "Load an impulse response (.wav) into the ir slot.",
+    "Use Trim to remove leading and trailing silence and Normalise for unit energy.",
+    "Use Output and Mix to balance."
+  ],
+  "controls": [
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to 12 dB",
+      "default": "0 dB",
+      "what": "Output gain.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against processed.",
+      "tips": ""
+    },
+    {
+      "key": "trim",
+      "label": "Trim",
+      "range": "off, on",
+      "default": "off",
+      "what": "Drops leading and trailing near-silence. Takes effect at the next prepare.",
+      "tips": ""
+    },
+    {
+      "key": "normalise",
+      "label": "Normalise",
+      "range": "off, on",
+      "default": "off",
+      "what": "Scales the response to unit energy. Takes effect at the next prepare.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Zero-latency partitioned convolver (Gardner 1995, Wefers 2015): the same response on every channel."
+    },
+    {
+      "topic": "Hand-over",
+      "text": "A new response is faded out over 4 ms, swapped, held for one partition and faded in: about 2 x 4 ms + 3 ms of dip, inaudible as a click."
+    },
+    {
+      "topic": "Length",
+      "text": "Responses longer than 1 s are cut and faded over their last 10 ms."
+    },
+    {
+      "topic": "Latency",
+      "text": "0."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono response on every channel."
+    }
+  ],
+  "circuit": "circuits/cab.svg",
+  "circuit_caption": "The impulse response is convolved in partitions with no added latency."
+}

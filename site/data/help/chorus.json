@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "native": "chorus",
+  "name": "Sonora Chorus",
+  "product": "AS-CHORUS",
+  "family": "Modulation",
+  "title": "AS-CHORUS string chorus",
+  "tagline": "Up to four modulated voices for width and shimmer.",
+  "what": "A chorus with up to four voices, each a delay modulated by its own phase of one LFO (sine or triangle), read with third-order Lagrange interpolation. Stereo spread offsets the right channel phases; signed feedback adds a flanger-like colour.",
+  "when": [
+    "Thickening guitars and keys.",
+    "Widening a synth or a vocal double.",
+    "Subtle movement on a bass."
+  ],
+  "how_to": [
+    "Set Rate for the speed and Delay for the centre delay; set Depth for how far it sweeps.",
+    "Choose the number of Voices.",
+    "Increase Stereo spread for width.",
+    "Adjust Mix; add Feedback for more colour."
+  ],
+  "controls": [
+    {
+      "key": "rate",
+      "label": "Rate",
+      "range": "0.05 to 10 Hz",
+      "default": "0.8 Hz",
+      "what": "LFO rate, 0.05 to 10 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 to 10 ms",
+      "default": "2.5 ms",
+      "what": "How far the delay swings around its centre, 0 to 10 ms.",
+      "tips": ""
+    },
+    {
+      "key": "delay",
+      "label": "Delay",
+      "range": "1 to 30 ms",
+      "default": "8 ms",
+      "what": "Centre delay time, 1 to 30 ms.",
+      "tips": ""
+    },
+    {
+      "key": "voices",
+      "label": "Voices",
+      "range": "1 to 4",
+      "default": "2",
+      "what": "Number of voices, 1 to 4. Structural: declicked.",
+      "tips": ""
+    },
+    {
+      "key": "spread",
+      "label": "Stereo spread",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "Offsets the right channel LFO phases.",
+      "tips": ""
+    },
+    {
+      "key": "feedback",
+      "label": "Feedback",
+      "range": "-70 to +70 %",
+      "default": "0 %",
+      "what": "Signed feedback, -70 to +70 %.",
+      "tips": ""
+    },
+    {
+      "key": "shape",
+      "label": "LFO shape",
+      "range": "sine, triangle",
+      "default": "sine",
+      "what": "LFO shape: sine or triangle.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "Dry against wet.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Delay lines modulated by one LFO with per-voice phase offsets; third-order Lagrange interpolation (Laakso et al., 1996)."
+    },
+    {
+      "topic": "Reference",
+      "text": "Dattorro, Effect Design Part 2, JAES 45(10), 1997."
+    },
+    {
+      "topic": "Latency",
+      "text": "None: the dry path is direct."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/chorus.svg",
+  "circuit_caption": "One LFO drives several delay lines at different phases; the wet signal is spread and mixed."
+}

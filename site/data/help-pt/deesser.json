@@ -1,0 +1,138 @@
+{
+  "title": "AS-DE-ESSER compressor de sibilância",
+  "tagline": "Controle os sons ásperos de S e T com um corte que segue a sibilância, não a voz inteira.",
+  "what": "Um compressor de sibilância. O modo band corta com um filtro bell na frequência da sibilância pela redução que o detector pede; o modo wide aplica a mesma redução ao sinal inteiro. O detector é um passa-banda da mesma frequência e largura, calibrado como nível RMS de senoide, passando pelo gain computer de Giannoulis.",
+  "when": [
+    "Controlar a sibilância em vocais após a compressão.",
+    "Domar um prato brilhante ou a palhetada de um violão.",
+    "Modo wide para o efeito mais antigo e mais rude que combina com alguns cantores."
+  ],
+  "how_to": [
+    "Ligue o Listen e varra a Frequency até ouvir a sibilância na banda do detector.",
+    "Estreite ou alargue a banda com Width (Q).",
+    "Baixe o Threshold até os \"esses\" serem reduzidos; Range limita o corte máximo.",
+    "Desligue o Listen e confira o resultado com o sinal completo."
+  ],
+  "controls": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "band, wide",
+      "default": "band",
+      "what": "Band corta apenas em torno da frequência da sibilância; wide reduz o sinal inteiro.",
+      "tips": ""
+    },
+    {
+      "key": "frequency",
+      "label": "Frequency",
+      "range": "2 kHz a 16 kHz",
+      "default": "6.5 kHz",
+      "what": "Centro do detector e do corte.",
+      "tips": ""
+    },
+    {
+      "key": "q",
+      "label": "Width (Q)",
+      "range": "0,5 a 4",
+      "default": "1,4",
+      "what": "Largura da banda do detector e do corte bell: maior é mais estreito.",
+      "tips": ""
+    },
+    {
+      "key": "threshold",
+      "label": "Threshold",
+      "range": "-60 a 0 dB",
+      "default": "-30 dB",
+      "what": "Nível na banda do detector acima do qual a redução começa.",
+      "tips": ""
+    },
+    {
+      "key": "ratio",
+      "label": "Ratio",
+      "range": "1:1 a 20:1",
+      "default": "4:1",
+      "what": "Quão forte ele reduz acima do threshold.",
+      "tips": ""
+    },
+    {
+      "key": "knee",
+      "label": "Knee",
+      "range": "0 a 24 dB",
+      "default": "6 dB",
+      "what": "Largura do soft knee.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "0 a 40 dB",
+      "default": "12 dB",
+      "what": "Redução máxima.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0,05 a 50 ms",
+      "default": "0,5 ms",
+      "what": "Com que rapidez o corte entra.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "5 a 1000 ms",
+      "default": "60 ms",
+      "what": "Com que rapidez ele se recupera.",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Quanto do canal mais alto os dois canais compartilham.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 a +12 dB",
+      "default": "0 dB",
+      "what": "Ganho de saída.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Envia à saída a banda do detector para que você encontre a sibilância.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Detector passa-banda (RMS calibrado em senoide), gain computer de Giannoulis, smoother ramificado; corte por um filtro bell (projeto matched de Vicanek) no modo band, ganho por amostra no modo wide."
+    },
+    {
+      "topic": "Por que um bell",
+      "text": "Uma divisão Linkwitz-Riley com a perna alta reduzida soma como um all-pass e acrescenta de 3 a 5 amostras de latência. O bell é a identidade com redução zero: sem latência, sem mudança de fase."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma."
+    },
+    {
+      "topic": "Modos de qualidade",
+      "text": "Nenhum."
+    },
+    {
+      "topic": "Canais",
+      "text": "Mono ou estéreo, linkável."
+    }
+  ],
+  "circuit_caption": "O passa-banda do detector encontra a sibilância; o gain computer e o smoother definem o corte aplicado por um filtro bell na mesma frequência.",
+  "family": "Dinâmica"
+}

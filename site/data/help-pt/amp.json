@@ -1,0 +1,74 @@
+{
+  "title": "AS-AMP amplificador neural",
+  "tagline": "Carregue uma captura de um amplificador real e toque através dela.",
+  "what": "Uma captura de amplificador em formato NAM, uma WaveNet ou uma LSTM, executada sobre a entrada. É mono no fundo: uma entrada estéreo é somada em um único sinal, a captura roda uma vez e sua saída vai para todos os canais. A captura é dado, carregado por uma thread de controle, nunca pela thread de áudio.",
+  "when": [
+    "Timbres de amplificador de guitarra e baixo a partir de capturas.",
+    "Re-amping de faixas DI.",
+    "Combinar com o plug-in Cabinet."
+  ],
+  "how_to": [
+    "Carregue um arquivo de captura (.nam) no slot de modelo.",
+    "Ajuste o Input para que a captura receba o nível certo.",
+    "Use Output e Mix para equilibrar.",
+    "Adicione o AS-CAB depois dele para uma resposta de alto-falante."
+  ],
+  "controls": [
+    {
+      "key": "input",
+      "label": "Input",
+      "range": "-24 a 24 dB",
+      "default": "0 dB",
+      "what": "Ganho de entrada, -24 a +24 dB.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 a 12 dB",
+      "default": "0 dB",
+      "what": "Ganho de saída, -24 a +12 dB.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Dry contra processado.",
+      "tips": ""
+    },
+    {
+      "key": "normalise",
+      "label": "Normalise",
+      "range": "off, on",
+      "default": "on",
+      "what": "Ajusta a saída da captura de seu loudness nos metadados para -18 dB; uma captura sem ele fica em ganho unitário.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Rede em formato NAM de common/dsp/neural, executada sobre uma soma mono."
+    },
+    {
+      "topic": "Carregamento",
+      "text": "Uma thread de controle constrói e prepara o kernel, mede um bloco q128 contra o orçamento da classe E e recusa uma captura acima do orçamento com um aviso mantido; nunca é executada em qualidade menor."
+    },
+    {
+      "topic": "Hand-over",
+      "text": "Dois slots, release store, acquire load na fronteira de bloco, fade out de 4 ms, troca, hold, fade in. Nada é alocado em process()."
+    },
+    {
+      "topic": "Latência",
+      "text": "O atraso de grupo do par de resamplers quando a taxa da captura difere da sessão; caso contrário 0. Sem captura, informa o que uma captura de 48 kHz precisaria."
+    },
+    {
+      "topic": "Canais",
+      "text": "Processamento mono; o resultado vai para todos os canais."
+    }
+  ],
+  "circuit_caption": "A captura é uma rede neural entre um ganho de entrada e um estágio de saída.",
+  "family": "Guitarra e amp"
+}

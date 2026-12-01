@@ -1,0 +1,155 @@
+{
+  "title": "AS-REVERB reverb de plate e câmara",
+  "tagline": "Um reverb algorítmico suave com decay em três bandas, freeze e sem latência: para sends ou inserts.",
+  "what": "Um reverberador algorítmico em uma feedback delay network de dezesseis linhas com matriz de Hadamard e um tempo de reverberação em três bandas por linha. Pre-delay, quatro difusores allpass em série, largura mid/side, low cut e high cut cercam a rede.",
+  "when": [
+    "Um reverb de send para vocais, bateria e guitarras.",
+    "Caudas ambientes mais longas em pads e teclados.",
+    "Freeze para texturas sustentadas infinitas."
+  ],
+  "how_to": [
+    "Insira em um aux/send e mantenha o Mix em 100 % ali (ou insira direto e ajuste o Mix ao gosto).",
+    "Ajuste o Pre-delay para manter a fonte à frente da cauda.",
+    "Ajuste o Decay e depois use Size e Diffusion para mudar o caráter.",
+    "Modele a cauda com Low decay e High decay e seus crossovers.",
+    "Use Low cut e High cut para tirar a cauda do caminho."
+  ],
+  "controls": [
+    {
+      "key": "predelay",
+      "label": "Pre-delay",
+      "range": "0 a 250 ms",
+      "default": "10 ms",
+      "what": "A primeira amostra wet chega exatamente este tempo depois da dry, até 250 ms.",
+      "tips": ""
+    },
+    {
+      "key": "decay",
+      "label": "Decay",
+      "range": "0.2 a 20 s",
+      "default": "2 s",
+      "what": "O tempo de reverberação T60 na banda média, como a ISO 3382-1 o mede. Não muda com o size.",
+      "tips": ""
+    },
+    {
+      "key": "size",
+      "label": "Size",
+      "range": "0 a 100 %",
+      "default": "70 %",
+      "what": "O comprimento das linhas (25 a 83 ms em 100 %, 15 % disso em 0 %): espaçamento dos ecos e densidade modal, não o decay.",
+      "tips": ""
+    },
+    {
+      "key": "diffusion",
+      "label": "Diffusion",
+      "range": "0 a 100 %",
+      "default": "70 %",
+      "what": "O coeficiente allpass dos quatro difusores.",
+      "tips": ""
+    },
+    {
+      "key": "low_ratio",
+      "label": "Low decay",
+      "range": "0.5 a 2 x",
+      "default": "1 x",
+      "what": "Decay abaixo do crossover grave como múltiplo do decay médio.",
+      "tips": ""
+    },
+    {
+      "key": "low_freq",
+      "label": "Low crossover",
+      "range": "50 Hz a 1 kHz",
+      "default": "250 Hz",
+      "what": "Frequência do crossover grave.",
+      "tips": ""
+    },
+    {
+      "key": "high_ratio",
+      "label": "High decay",
+      "range": "0.1 a 1 x",
+      "default": "0.5 x",
+      "what": "Decay acima do crossover agudo como múltiplo do decay médio.",
+      "tips": ""
+    },
+    {
+      "key": "high_freq",
+      "label": "High crossover",
+      "range": "1 kHz a 16 kHz",
+      "default": "5 kHz",
+      "what": "Frequência do crossover agudo.",
+      "tips": ""
+    },
+    {
+      "key": "low_cut",
+      "label": "Low cut",
+      "range": "20 Hz a 1 kHz",
+      "default": "20 Hz",
+      "what": "Passa-altas no sinal wet.",
+      "tips": ""
+    },
+    {
+      "key": "high_cut",
+      "label": "High cut",
+      "range": "1 kHz a 20 kHz",
+      "default": "20 kHz",
+      "what": "Passa-baixas no sinal wet.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Largura mid/side do sinal wet.",
+      "tips": ""
+    },
+    {
+      "key": "freeze",
+      "label": "Freeze",
+      "range": "off, on",
+      "default": "off",
+      "what": "Decay até o infinito e entrada fechada, ao longo de 50 ms. A rede é sem perdas, então a cauda se sustenta sem crescer.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "25 %",
+      "what": "Dry contra wet.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Entrada, pre-delay, quatro allpasses de Schroeder em série, FDN de 16 linhas com matriz de Hadamard e T60 em três bandas por linha, width, low e high cut, mix (common/dsp fdn.h)."
+    },
+    {
+      "topic": "Modelo de decay",
+      "text": "Low e high decay são múltiplos do decay médio abaixo e acima de seus crossovers (Jot e Chaigne, AES 1991); a absorção de cada linha segue seu próprio comprimento, então o decay é independente do size."
+    },
+    {
+      "topic": "Freeze",
+      "text": "Rede sem perdas (Schlecht e Habets, IEEE TSP 2017)."
+    },
+    {
+      "topic": "Suavização",
+      "text": "Size e pre-delay não têm rampa: uma mudança faz crossfade entre os taps antigos e novos ao longo de 30 ms."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma: o caminho dry é direto."
+    },
+    {
+      "topic": "Canais",
+      "text": "Estéreo."
+    },
+    {
+      "topic": "Ainda não",
+      "text": "Modulação das linhas e um estágio separado de early reflections."
+    }
+  ],
+  "circuit_caption": "Pre-delay e difusão alimentam uma feedback delay network de 16 linhas com decay dependente da frequência.",
+  "family": "Tempo e espaço"
+}

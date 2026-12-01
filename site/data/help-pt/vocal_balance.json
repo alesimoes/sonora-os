@@ -1,0 +1,122 @@
+{
+  "title": "AS-VOCAL BALANCE supressor dinâmico de ressonâncias",
+  "tagline": "Encontre e acalme as ressonâncias ásperas de uma voz, somente quando elas se destacam.",
+  "what": "Um supressor dinâmico de ressonâncias com 3 a 5 bandas. Uma banda se explica em três números: onde ela está, quanto seu nível estreito se destaca do nível local ao redor e quanto ela corta. Nada nele é um modelo.",
+  "when": [
+    "Domar picos ásperos em um vocal.",
+    "Uma de-ressonância sutil em um instrumento acústico.",
+    "Conferir o que é removido com Listen."
+  ],
+  "how_to": [
+    "Escolha o número de Bands.",
+    "Aumente Depth até a aspereza sumir; aumente Threshold para atuar apenas em picos maiores.",
+    "Use Listen: delta mostra o que é removido, solo mostra as regiões monitoradas.",
+    "Ajuste Attack e Release."
+  ],
+  "controls": [
+    {
+      "key": "bands",
+      "label": "Bands",
+      "range": "3, 4, 5",
+      "default": "4",
+      "what": "3, 4 ou 5 bandas.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 a 100 %",
+      "default": "60 %",
+      "what": "Quanto do excesso é removido.",
+      "tips": ""
+    },
+    {
+      "key": "sharpness",
+      "label": "Sharpness",
+      "range": "1 a 16",
+      "default": "4",
+      "what": "O Q do corte em bell (1 a 16).",
+      "tips": ""
+    },
+    {
+      "key": "selectivity",
+      "label": "Selectivity",
+      "range": "4 a 24",
+      "default": "8",
+      "what": "O Q do que conta como pico (4 a 24).",
+      "tips": ""
+    },
+    {
+      "key": "threshold",
+      "label": "Threshold",
+      "range": "0 a 24 dB",
+      "default": "6 dB",
+      "what": "O excesso, em dB, acima do qual uma banda começa a cortar.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0.5 a 50 ms",
+      "default": "8 ms",
+      "what": "Quão rápido um corte entra.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "10 a 1000 ms",
+      "default": "80 ms",
+      "what": "Quão rápido ele se recupera.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Seco contra processado.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 a +12 dB",
+      "default": "0 dB",
+      "what": "Ganho de saída.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, delta, solo",
+      "default": "off",
+      "what": "Off, delta (o que as bandas removeram) ou solo (as bandas estreitas do detector somadas).",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Detecção",
+      "text": "Cada banda compara um passa-banda estreito (selectivity) com um largo (Q 2, cerca de um terço de oitava para cada lado). O excesso é o nível estreito sobre o nível ao redor, em dB."
+    },
+    {
+      "topic": "Redução",
+      "text": "O excesso acima do threshold passa por um soft knee de 6 dB, multiplicado por depth, limitado pelo corte da própria banda, suavizado por attack e release e vinculado entre canais."
+    },
+    {
+      "topic": "Corte",
+      "text": "Um bell (projeto casado de Vicanek) na frequência da banda com Q = sharpness, em série."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma: o detector escuta a entrada; o bell é a única coisa no caminho do áudio."
+    },
+    {
+      "topic": "Análise",
+      "text": "A análise que define as bandas roda offline (vocal_balance_analysis.h)."
+    }
+  ],
+  "circuit_caption": "Detectores estreito e largo por banda comandam cortes em bell em série.",
+  "family": "Pitch e vocal"
+}

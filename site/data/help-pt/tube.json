@@ -1,0 +1,126 @@
+{
+  "title": "AS-TUBE drive valvulado",
+  "tagline": "Um estágio a triodo real resolvido a partir do circuito: de um calor suave a um drive espesso e rico em harmônicos.",
+  "what": "Um estágio de triodo de alto mu em catodo comum, resolvido a partir do circuito em taxa com oversampling. O perfil harmônico em cada drive e frequência é o do próprio circuito, conferido com uma simulação ngspice do mesmo netlist. Ruído de estágio opcional, hum da fonte, um transformador de saída e sag da fonte completam o modelo.",
+  "when": [
+    "Adicionar calor e harmônicos a vocais, baixo e synths.",
+    "Saturar levemente o bus de mix para dar densidade.",
+    "Auto level permite comparar quantidades de drive com a mesma sonoridade."
+  ],
+  "how_to": [
+    "Aumente o Drive a gosto: mais drive é mais distorção.",
+    "Deixe o Auto level ligado para comparar com nível igual; desligue-o para usar o Drive como ganho de entrada.",
+    "Misture com Mix para saturação paralela.",
+    "Adicione Noise, Hum, Transformer e Sag para um caráter vintage."
+  ],
+  "controls": [
+    {
+      "key": "drive",
+      "label": "Drive",
+      "range": "-12 a 36 dB",
+      "default": "6 dB",
+      "what": "Volts na entrada do estágio por unidade de escala completa, em dB: a 0 dB uma senoide em escala completa tem 1 V de pico.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 a 12 dB",
+      "default": "0 dB",
+      "what": "Nível de saída após o estágio.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Seco contra processado; o sinal seco é atrasado para casar com a latência do oversampler.",
+      "tips": ""
+    },
+    {
+      "key": "auto_level",
+      "label": "Auto level",
+      "range": "off, on",
+      "default": "on",
+      "what": "Divide a saída pelo drive para que um sinal limpo saia no mesmo nível em que entrou.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (2x), standard (4x), high (8x), off (no latency)",
+      "default": "off (no latency)",
+      "what": "O oversampling da não linearidade: eco 2x, standard 4x, high 8x ou off (sem latência, o padrão), que roda na taxa da sessão e gera mais aliasing que eco. Cada modo com oversampling informa sua latência. Reconfigura, portanto não é automatizável.",
+      "tips": ""
+    },
+    {
+      "key": "noise",
+      "label": "Noise",
+      "range": "0 a 100 %",
+      "default": "0 %",
+      "what": "Os ruídos térmico e shot do estágio no nível modelado a 100 %, silencioso a 0 %.",
+      "tips": ""
+    },
+    {
+      "key": "hum",
+      "label": "Hum",
+      "range": "0 a 100 %",
+      "default": "0 %",
+      "what": "A ondulação da fonte na saída no nível modelado a 100 %, silenciosa a 0 %.",
+      "tips": ""
+    },
+    {
+      "key": "mains",
+      "label": "Mains",
+      "range": "50 Hz, 60 Hz",
+      "default": "50 Hz",
+      "what": "50 ou 60 Hz: as frequências da ondulação. Reconfigura.",
+      "tips": ""
+    },
+    {
+      "key": "transformer",
+      "label": "Transformer",
+      "range": "0 a 100 %",
+      "default": "0 %",
+      "what": "A parcela do caminho processado que passa pelo estágio de saída; 0 % o contorna exatamente.",
+      "tips": ""
+    },
+    {
+      "key": "sag",
+      "label": "Sag",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "A resistência de fonte da alimentação: 0 % é um trilho rígido.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Entrada, drive, oversample, estágio a triodo, decimação, normalização e reinversão, auto level e saída, mix com o sinal seco atrasado."
+    },
+    {
+      "topic": "Estágio",
+      "text": "O estágio inverte; o processador o inverte de volta, então seco e processado nunca se cancelam. A saída é normalizada pelo ganho de pequeno sinal em 1 kHz."
+    },
+    {
+      "topic": "Estágio de saída",
+      "text": "Um driver push-pull em uma fonte com sag, ligado a um transformador com núcleo Jiles-Atherton. O núcleo satura primeiro nos graves."
+    },
+    {
+      "topic": "Latência",
+      "text": "A latência do oversampler; nenhuma quando Quality está off."
+    },
+    {
+      "topic": "Precisão",
+      "text": "O gráfico do editor omite a corrente de grade: até 1 V no estágio ele coincide com o processador a 0,2 dB (transferência) e 0,6 dB (harmônicos)."
+    },
+    {
+      "topic": "Canais",
+      "text": "Mono ou estéreo."
+    }
+  ],
+  "circuit_caption": "Um triodo em catodo comum com carga de placa, bias de catodo e capacitores de acoplamento, com oversampling em torno do estágio.",
+  "family": "Distorção"
+}

@@ -1,0 +1,298 @@
+{
+  "title": "AS-DRUM MATCH: tone match de bumbo e caixa",
+  "tagline": "Aproxime um bumbo ou uma caixa de uma referência com um shape e um timbre ajustados.",
+  "what": "A metade em tempo real do tone match de bumbo/caixa: ganho de entrada, um estágio Shape com DSP próprio (gate, transient, compressor, quatro bells, saturator), um estágio Timbre (uma rede ajustada ou sua variante eco LSTM) e um trim de quatro bandas. Mono por natureza, como um microfone de bateria.",
+  "when": [
+    "Depois de um ajuste (fit) de tone match de bateria.",
+    "Para igualar um bumbo ou uma caixa de referência.",
+    "Para fazer o trim depois do modelo ajustado."
+  ],
+  "how_to": [
+    "Execute o fit; os parâmetros de Shape e Timbre são definidos a partir dele.",
+    "Ajuste Shape para misturar mais ou menos o shape em DSP.",
+    "Faça o ajuste fino com o EQ de trim, Output e Mix.",
+    "Ligue Aligned se o modelo precisar de alinhamento por look-ahead."
+  ],
+  "controls": [
+    {
+      "key": "input_db",
+      "label": "Input",
+      "range": "-24 a 24 dB",
+      "default": "0 dB",
+      "what": "Ganho de entrada.",
+      "tips": ""
+    },
+    {
+      "key": "shape_amount",
+      "label": "Shape",
+      "range": "0 a 1",
+      "default": "1",
+      "what": "Quantidade do estágio Shape, de 0 a 1.",
+      "tips": ""
+    },
+    {
+      "key": "gate_threshold_db",
+      "label": "Gate",
+      "range": "-96 a 0 dB",
+      "default": "-96 dB",
+      "what": "Threshold do gate; -96 é desligado.",
+      "tips": ""
+    },
+    {
+      "key": "gate_range_db",
+      "label": "Gate range",
+      "range": "-80 a 0 dB",
+      "default": "-80 dB",
+      "what": "Range do gate.",
+      "tips": ""
+    },
+    {
+      "key": "gate_release_ms",
+      "label": "Gate release",
+      "range": "1 a 2000 ms",
+      "default": "100 ms",
+      "what": "Release do gate.",
+      "tips": ""
+    },
+    {
+      "key": "transient_attack_db",
+      "label": "Attack",
+      "range": "-15 a +15 dB",
+      "default": "0 dB",
+      "what": "Ganho de attack do transient.",
+      "tips": ""
+    },
+    {
+      "key": "transient_sustain_db",
+      "label": "Sustain",
+      "range": "-15 a +15 dB",
+      "default": "0 dB",
+      "what": "Ganho de sustain do transient.",
+      "tips": ""
+    },
+    {
+      "key": "comp_threshold_db",
+      "label": "Threshold",
+      "range": "-60 a 0 dB",
+      "default": "0 dB",
+      "what": "Threshold do compressor.",
+      "tips": ""
+    },
+    {
+      "key": "comp_ratio",
+      "label": "Ratio",
+      "range": "1:1 a 20:1",
+      "default": "1:1",
+      "what": "Ratio do compressor.",
+      "tips": ""
+    },
+    {
+      "key": "comp_attack_ms",
+      "label": "Comp attack",
+      "range": "0.05 a 300 ms",
+      "default": "10 ms",
+      "what": "Attack do compressor.",
+      "tips": ""
+    },
+    {
+      "key": "comp_release_ms",
+      "label": "Comp release",
+      "range": "5 a 3000 ms",
+      "default": "150 ms",
+      "what": "Release do compressor.",
+      "tips": ""
+    },
+    {
+      "key": "eq1_freq_hz",
+      "label": "Bell 1",
+      "range": "20 Hz a 20 kHz",
+      "default": "60 Hz",
+      "what": "Frequência do Bell 1.",
+      "tips": ""
+    },
+    {
+      "key": "eq1_gain_db",
+      "label": "Bell 1 gain",
+      "range": "-18 a +18 dB",
+      "default": "0 dB",
+      "what": "Ganho do Bell 1.",
+      "tips": ""
+    },
+    {
+      "key": "eq2_freq_hz",
+      "label": "Bell 2",
+      "range": "20 Hz a 20 kHz",
+      "default": "400 Hz",
+      "what": "Frequência do Bell 2.",
+      "tips": ""
+    },
+    {
+      "key": "eq2_gain_db",
+      "label": "Bell 2 gain",
+      "range": "-18 a +18 dB",
+      "default": "0 dB",
+      "what": "Ganho do Bell 2.",
+      "tips": ""
+    },
+    {
+      "key": "eq3_freq_hz",
+      "label": "Bell 3",
+      "range": "20 Hz a 20 kHz",
+      "default": "2.5 kHz",
+      "what": "Frequência do Bell 3.",
+      "tips": ""
+    },
+    {
+      "key": "eq3_gain_db",
+      "label": "Bell 3 gain",
+      "range": "-18 a +18 dB",
+      "default": "0 dB",
+      "what": "Ganho do Bell 3.",
+      "tips": ""
+    },
+    {
+      "key": "eq4_freq_hz",
+      "label": "Bell 4",
+      "range": "20 Hz a 20 kHz",
+      "default": "8 kHz",
+      "what": "Frequência do Bell 4.",
+      "tips": ""
+    },
+    {
+      "key": "eq4_gain_db",
+      "label": "Bell 4 gain",
+      "range": "-18 a +18 dB",
+      "default": "0 dB",
+      "what": "Ganho do Bell 4.",
+      "tips": ""
+    },
+    {
+      "key": "sat_drive_db",
+      "label": "Drive",
+      "range": "0 a 36 dB",
+      "default": "0 dB",
+      "what": "Drive do saturator.",
+      "tips": ""
+    },
+    {
+      "key": "timbre_variant",
+      "label": "Timbre",
+      "range": "off, auto, feather, eco",
+      "default": "auto",
+      "what": "Off, auto, o modelo feather ou a variante eco.",
+      "tips": ""
+    },
+    {
+      "key": "voice_blend",
+      "label": "Voice",
+      "range": "0 a 1",
+      "default": "0",
+      "what": "Reservado: o estágio Voice está inerte (kVoiceAvailable é false).",
+      "tips": ""
+    },
+    {
+      "key": "voice_sensitivity",
+      "label": "Voice sensitivity",
+      "range": "0 a 1",
+      "default": "0.5",
+      "what": "Reservado: inerte.",
+      "tips": ""
+    },
+    {
+      "key": "voice_delay_ms",
+      "label": "Voice delay",
+      "range": "-5 a 5 ms",
+      "default": "0 ms",
+      "what": "Reservado: inerte.",
+      "tips": ""
+    },
+    {
+      "key": "voice_polarity",
+      "label": "Voice polarity",
+      "range": "normal, inverted",
+      "default": "normal",
+      "what": "Reservado: inerte.",
+      "tips": ""
+    },
+    {
+      "key": "aligned",
+      "label": "Aligned",
+      "range": "off, on",
+      "default": "off",
+      "what": "Acrescenta um look-ahead de 1,5 ms para alinhamento; altera a latência.",
+      "tips": ""
+    },
+    {
+      "key": "trim_low_db",
+      "label": "Low",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim do low shelf.",
+      "tips": ""
+    },
+    {
+      "key": "trim_low_mid_db",
+      "label": "Low mid",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim do bell de médios graves.",
+      "tips": ""
+    },
+    {
+      "key": "trim_high_mid_db",
+      "label": "High mid",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim do bell de médios agudos.",
+      "tips": ""
+    },
+    {
+      "key": "trim_high_db",
+      "label": "High",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim do high shelf.",
+      "tips": ""
+    },
+    {
+      "key": "output_db",
+      "label": "Output",
+      "range": "-24 a 12 dB",
+      "default": "0 dB",
+      "what": "Ganho de saída.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 1",
+      "default": "1",
+      "what": "Dry contra processado, de 0 a 1.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Fluxo do sinal",
+      "text": "Entrada somada em mono, ganho de entrada, look-ahead alinhado opcional, Shape (gate, transient, compressor, quatro bells, saturator; amount), rede Timbre, Voice opcional (reservado), trim de quatro bandas, saída e mix."
+    },
+    {
+      "topic": "Shape",
+      "text": "DSP fixo próprio: os processadores Gate, Transient, Compressor e Saturator comandados pelos parâmetros de Shape como eventos com precisão de amostra, mais quatro bells ajustados."
+    },
+    {
+      "topic": "Timbre",
+      "text": "O processador Amp em ganho unitário: rede, temporização classe E no carregamento, resampler para outra taxa de amostragem, transição sem cliques."
+    },
+    {
+      "topic": "Latência",
+      "text": "O estágio Timbre (0 a 48 kHz) mais Aligned (1,5 ms, desligado por padrão)."
+    },
+    {
+      "topic": "Voice",
+      "text": "Reservado: seus parâmetros existem para que o estado já seja final; não fazem nada."
+    }
+  ],
+  "circuit_caption": "Nosso DSP próprio molda a bateria, uma rede ajustada acrescenta o timbre e um trim de quatro bandas finaliza.",
+  "family": "Guitarra e amp"
+}

@@ -1,0 +1,73 @@
+{
+  "title": "AS-CAB caixa de alto-falante",
+  "tagline": "Carregue uma resposta ao impulso e toque através de uma caixa de alto-falante com latência zero.",
+  "what": "Uma resposta ao impulso mono convoluída com a entrada por um convolver particionado de latência zero, a mesma resposta em todos os canais. A resposta é um dado, carregado por uma thread de controle e trocada com um fade curto.",
+  "when": [
+    "Depois da captura do amp.",
+    "Dar caráter de alto-falante a um DI.",
+    "Qualquer convolução com uma resposta curta."
+  ],
+  "how_to": [
+    "Carregue uma resposta ao impulso (.wav) no slot ir.",
+    "Use Trim para remover o silêncio no início e no fim e Normalise para energia unitária.",
+    "Use Output e Mix para equilibrar."
+  ],
+  "controls": [
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 a 12 dB",
+      "default": "0 dB",
+      "what": "Ganho de saída.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Sinal seco contra processado.",
+      "tips": ""
+    },
+    {
+      "key": "trim",
+      "label": "Trim",
+      "range": "off, on",
+      "default": "off",
+      "what": "Descarta o quase-silêncio no início e no fim. Tem efeito no próximo prepare.",
+      "tips": ""
+    },
+    {
+      "key": "normalise",
+      "label": "Normalise",
+      "range": "off, on",
+      "default": "off",
+      "what": "Escala a resposta para energia unitária. Tem efeito no próximo prepare.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Convolver particionado de latência zero (Gardner 1995, Wefers 2015): a mesma resposta em todos os canais."
+    },
+    {
+      "topic": "Troca",
+      "text": "Uma nova resposta sofre fade out em 4 ms, é trocada, mantida por uma partição e entra com fade in: cerca de 2 x 4 ms + 3 ms de queda, inaudível como clique."
+    },
+    {
+      "topic": "Comprimento",
+      "text": "Respostas maiores que 1 s são cortadas e recebem fade nos últimos 10 ms."
+    },
+    {
+      "topic": "Latência",
+      "text": "0."
+    },
+    {
+      "topic": "Canais",
+      "text": "Resposta mono em todos os canais."
+    }
+  ],
+  "circuit_caption": "A resposta ao impulso é convoluída em partições, sem latência adicionada.",
+  "family": "Guitarra e amp"
+}

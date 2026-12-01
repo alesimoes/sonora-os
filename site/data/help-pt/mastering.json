@@ -1,0 +1,203 @@
+{
+  "title": "AS-MASTERING console de masterização",
+  "tagline": "Toda a cadeia de masterização em um único insert: EQ, compressor, saturação, largura, ganho e um limiter true-peak.",
+  "what": "A cadeia master como um único processador, construída com nossos próprios estágios: o EQ Sonora (um low shelf em 100 Hz, dois bells e um high shelf em 10 kHz), o compressor (knee de 12 dB, linkado, lento), o saturador em qualidade eco, um estágio de largura mid/side, um ganho e o limiter true-peak, com um auto-level lento opcional em direção a um alvo de loudness.",
+  "when": [
+    "Equilíbrio tonal e loudness finais em uma mixagem pronta.",
+    "Aplicar uma sugestão do assistente de masterização.",
+    "Ajuste rápido de loudness com o auto-level."
+  ],
+  "how_to": [
+    "Faça movimentos amplos de EQ com os dois shelves e os dois bells.",
+    "Adicione compressão suave: ratio 1 é transparente.",
+    "Adicione saturação com Drive e Saturation.",
+    "Ajuste Width, Gain e Ceiling; escolha a Latency.",
+    "Opcionalmente, ative o Auto-level e defina o Target."
+  ],
+  "controls": [
+    {
+      "key": "comp_ratio",
+      "label": "Ratio",
+      "range": "1:1 a 6:1",
+      "default": "1:1",
+      "what": "Ratio do compressor; 1 é transparente.",
+      "tips": ""
+    },
+    {
+      "key": "auto_level",
+      "label": "Auto-level",
+      "range": "off, on",
+      "default": "off",
+      "what": "Mede o loudness de curto prazo da saída e move um trim de no máximo +-12 dB, no máximo 0,9 dB por segundo. Começa após 3 s de programa.",
+      "tips": ""
+    },
+    {
+      "key": "low_gain",
+      "label": "Low shelf",
+      "range": "-9 a +9 dB",
+      "default": "0 dB",
+      "what": "Low shelf em 100 Hz, -9 a +9 dB.",
+      "tips": ""
+    },
+    {
+      "key": "lowmid_freq",
+      "label": "Low-mid frequency",
+      "range": "80 Hz a 1 kHz",
+      "default": "300 Hz",
+      "what": "Frequência do bell low-mid.",
+      "tips": ""
+    },
+    {
+      "key": "lowmid_gain",
+      "label": "Low-mid",
+      "range": "-9 a +9 dB",
+      "default": "0 dB",
+      "what": "Ganho do bell low-mid; o Q é fixo em 0,7.",
+      "tips": ""
+    },
+    {
+      "key": "highmid_freq",
+      "label": "High-mid frequency",
+      "range": "1 kHz a 8 kHz",
+      "default": "3 kHz",
+      "what": "Frequência do bell high-mid.",
+      "tips": ""
+    },
+    {
+      "key": "highmid_gain",
+      "label": "High-mid",
+      "range": "-9 a +9 dB",
+      "default": "0 dB",
+      "what": "Ganho do bell high-mid; o Q é fixo em 0,7.",
+      "tips": ""
+    },
+    {
+      "key": "high_gain",
+      "label": "High shelf",
+      "range": "-9 a +9 dB",
+      "default": "0 dB",
+      "what": "High shelf em 10 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "comp_threshold",
+      "label": "Threshold",
+      "range": "-40 a 0 dB",
+      "default": "-18 dB",
+      "what": "Threshold do compressor.",
+      "tips": ""
+    },
+    {
+      "key": "comp_attack",
+      "label": "Attack",
+      "range": "5 a 100 ms",
+      "default": "30 ms",
+      "what": "Attack do compressor, lento por padrão.",
+      "tips": ""
+    },
+    {
+      "key": "comp_release",
+      "label": "Release",
+      "range": "50 a 1000 ms",
+      "default": "200 ms",
+      "what": "Release do compressor.",
+      "tips": ""
+    },
+    {
+      "key": "comp_mix",
+      "label": "Compressor mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Sinal seco contra processado do compressor.",
+      "tips": ""
+    },
+    {
+      "key": "sat_drive",
+      "label": "Drive",
+      "range": "0 a 24 dB",
+      "default": "6 dB",
+      "what": "Drive do saturador, curva suave.",
+      "tips": ""
+    },
+    {
+      "key": "sat_mix",
+      "label": "Saturation",
+      "range": "0 a 100 %",
+      "default": "0 %",
+      "what": "Quantidade de saturação; 0 é exatamente o sinal seco.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 a 200 %",
+      "default": "100 %",
+      "what": "Largura mid/side, 0 a 200 %; 100 % é a identidade.",
+      "tips": ""
+    },
+    {
+      "key": "gain",
+      "label": "Gain",
+      "range": "-12 a +12 dB",
+      "default": "0 dB",
+      "what": "Ganho antes do limiter, -12 a +12 dB, mais o trim do auto-level.",
+      "tips": ""
+    },
+    {
+      "key": "ceiling",
+      "label": "Ceiling",
+      "range": "-6 a 0 dB",
+      "default": "-1 dB",
+      "what": "O ceiling do limiter, -6 a 0 dBTP.",
+      "tips": ""
+    },
+    {
+      "key": "limit_release",
+      "label": "Limiter release",
+      "range": "10 a 1000 ms",
+      "default": "100 ms",
+      "what": "Release do limiter.",
+      "tips": ""
+    },
+    {
+      "key": "target_lufs",
+      "label": "Target",
+      "range": "-24 a -6 dB",
+      "default": "-14 dB",
+      "what": "O loudness de curto prazo para o qual o auto-level se move.",
+      "tips": ""
+    },
+    {
+      "key": "latency",
+      "label": "Latency",
+      "range": "zero latency, true-peak look-ahead",
+      "default": "zero latency",
+      "what": "Latência zero (ceiling de sample-peak) ou look-ahead true-peak (saturador em 2x, limiter com look-ahead e guarda). Reconfigura.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Fluxo de sinal",
+      "text": "Entrada, EQ, compressor, saturação, largura, ganho, limiter, medidor de loudness (e um trim lento de auto-level sobre o ganho)."
+    },
+    {
+      "topic": "Latência",
+      "text": "A soma dos estágios: zero no modo de latência zero; no modo true-peak, o look-ahead e a guarda do limiter mais o oversampler do saturador, informada com exatidão."
+    },
+    {
+      "topic": "Auto-level",
+      "text": "Loudness de curto prazo (BS.1770 / EBU Tech 3341) da saída; a cada 100 ms o trim se move em direção ao alvo. Com estado: um render com ele ligado depende do programa que veio antes."
+    },
+    {
+      "topic": "Compatibilidade",
+      "text": "Uma sessão salva antes de a Latency existir é carregada como look-ahead true-peak."
+    },
+    {
+      "topic": "Canais",
+      "text": "Estéreo."
+    }
+  ],
+  "circuit_caption": "Seis estágios de processamento em série; o medidor de loudness comanda um trim lento sobre o ganho.",
+  "family": "Masterização"
+}

@@ -1,0 +1,86 @@
+{
+  "title": "AS-TUNER corretor de afinação",
+  "tagline": "Correção de afinação clássica: encaixe uma voz em uma tonalidade e escala, de forma rígida ou natural.",
+  "what": "Detecção e deslocamento de afinação vocal ajustados a uma tonalidade. Nada nele é aprendido: um detector YIN, uma mediana de três, um seletor de nota na escala, uma correção em cents suavizada pelo Speed e um shifter PSOLA.",
+  "when": [
+    "Correção suave de um vocal principal.",
+    "Efeitos de afinação rígida com Speed 0.",
+    "Manter uma harmonia na tonalidade."
+  ],
+  "how_to": [
+    "Ajuste Key e Scale.",
+    "Escolha o Voice range que cobre o cantor.",
+    "Ajuste o Speed: 0 é rígido, algumas centenas de ms mantêm os glides naturais.",
+    "Ajuste o Amount; verifique a Reference se a faixa não estiver em 440 Hz."
+  ],
+  "controls": [
+    {
+      "key": "key",
+      "label": "Key",
+      "range": "C a B (12 valores)",
+      "default": "C",
+      "what": "A nota da tonalidade (C a B).",
+      "tips": ""
+    },
+    {
+      "key": "scale",
+      "label": "Scale",
+      "range": "chromatic, major, minor, harmonic minor, major pentatonic, minor pentatonic",
+      "default": "chromatic",
+      "what": "Chromatic, major, minor, harmonic minor, major pentatonic ou minor pentatonic.",
+      "tips": ""
+    },
+    {
+      "key": "speed",
+      "label": "Retune speed",
+      "range": "0 a 400 ms",
+      "default": "50 ms",
+      "what": "Constante de tempo da correção em ms: 0 é rígido.",
+      "tips": ""
+    },
+    {
+      "key": "amount",
+      "label": "Amount",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Quanto da distância até a nota é corrigido.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Voice range",
+      "range": "low (65-500 Hz), medium (100-800 Hz), high (160-1100 Hz)",
+      "default": "medium (100-800 Hz)",
+      "what": "Menor e maior afinação pesquisadas: low 65-500 Hz, medium 100-800 Hz, high 160-1100 Hz. Define o alcance do shifter e a latência. Reconfigura.",
+      "tips": ""
+    },
+    {
+      "key": "reference",
+      "label": "Reference A4",
+      "range": "415 a 466 Hz",
+      "default": "440 Hz",
+      "what": "A afinação do A4 a partir da qual as notas são medidas, 415 a 466 Hz.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Fluxo de sinal",
+      "text": "Soma mono, detector YIN, mediana de três, nota na escala, correção em cents suavizada pelo Speed, shifter PSOLA na razão suavizada, saída com latência compensada."
+    },
+    {
+      "topic": "Som não vozeado",
+      "text": "O shifter não é acionado: a saída é a entrada atrasada exatamente pela latência."
+    },
+    {
+      "topic": "Latência",
+      "text": "Definida pelo Range: um range mais grave custa mais latência. Com Amount em 0 é exatamente a latência; com correção, o atraso oscila dentro de um período."
+    },
+    {
+      "topic": "Canais",
+      "text": "Análise mono; a saída segue os canais da entrada."
+    }
+  ],
+  "circuit_caption": "Um detector decide a nota; um shifter PSOLA move a voz pela correção suavizada.",
+  "family": "Pitch e vocal"
+}

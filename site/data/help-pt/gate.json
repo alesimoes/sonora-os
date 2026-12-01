@@ -1,0 +1,175 @@
+{
+  "title": "AS-GATE gate e expansor",
+  "tagline": "Limpe vazamento e ruído entre as notas: um gate com hysteresis e hold, ou um expansor descendente suave.",
+  "what": "O modo gate abre quando o envelope do key alcança o threshold e fecha quando cai abaixo do threshold menos a hysteresis e o tempo de hold se esgotou. O modo expander usa o gain computer de Giannoulis espelhado abaixo do threshold, com ratio e soft knee. Em ambos, a atenuação é limitada pelo range e suavizada com attack e release.",
+  "when": [
+    "Deixar toms e caixas mais definidos removendo o vazamento de hi-hat e pratos.",
+    "Cortar o ruído entre frases em uma guitarra ou um vocal.",
+    "Usar o Expander para uma redução de ruído sutil e natural."
+  ],
+  "how_to": [
+    "Escolha Mode: gate ou expander.",
+    "Diminua o Threshold até o gate abrir apenas no som desejado.",
+    "Adicione Hysteresis para que ele não fique tremulando em torno do threshold; adicione Hold para mantê-lo aberto durante um decay.",
+    "Ajuste Range: -80 dB fecha totalmente, um valor menor apenas abaixa o ruído.",
+    "Use os filtros do key para que ele escute apenas a banda desejada; ligue Key listen para ouvir o que o detector ouve."
+  ],
+  "controls": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "gate, expander",
+      "default": "gate",
+      "what": "Gate (aberto ou fechado, com hysteresis) ou expander (expansão descendente suave com ratio e knee).",
+      "tips": ""
+    },
+    {
+      "key": "threshold",
+      "label": "Threshold",
+      "range": "-80 a 0 dB",
+      "default": "-40 dB",
+      "what": "Nível em que o gate abre.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "-80 a 0 dB",
+      "default": "-80 dB",
+      "what": "O máximo que o sinal é atenuado quando fechado.",
+      "tips": ""
+    },
+    {
+      "key": "ratio",
+      "label": "Ratio",
+      "range": "1:1 a 1:10",
+      "default": "1:2",
+      "what": "Somente expander: quão íngreme o nível cai abaixo do threshold.",
+      "tips": ""
+    },
+    {
+      "key": "knee",
+      "label": "Knee",
+      "range": "0 a 24 dB",
+      "default": "6 dB",
+      "what": "Somente expander: suavidade da transição.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0,01 a 100 ms",
+      "default": "0,5 ms",
+      "what": "Quão rápido ele abre.",
+      "tips": ""
+    },
+    {
+      "key": "hold",
+      "label": "Hold",
+      "range": "0 a 2000 ms",
+      "default": "20 ms",
+      "what": "Por quanto tempo ele permanece aberto depois que o nível cai abaixo do threshold de fechamento.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "1 a 5000 ms",
+      "default": "100 ms",
+      "what": "Quão rápido ele fecha.",
+      "tips": ""
+    },
+    {
+      "key": "hysteresis",
+      "label": "Hysteresis",
+      "range": "0 a 20 dB",
+      "default": "4 dB",
+      "what": "Diferença entre o threshold de abertura e o de fechamento (o threshold de fechamento é o threshold menos este valor).",
+      "tips": ""
+    },
+    {
+      "key": "key_hpf_on",
+      "label": "Key high-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Aplica high-pass ao sinal do key.",
+      "tips": ""
+    },
+    {
+      "key": "key_hpf_freq",
+      "label": "Key high-pass frequency",
+      "range": "20 Hz a 2 kHz",
+      "default": "80 Hz",
+      "what": "Frequência de corte do high-pass do key.",
+      "tips": ""
+    },
+    {
+      "key": "key_lpf_on",
+      "label": "Key low-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Aplica low-pass ao sinal do key.",
+      "tips": ""
+    },
+    {
+      "key": "key_lpf_freq",
+      "label": "Key low-pass frequency",
+      "range": "500 Hz a 20 kHz",
+      "default": "12 kHz",
+      "what": "Frequência de corte do low-pass do key.",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Quanto do canal mais forte os detectores compartilham.",
+      "tips": ""
+    },
+    {
+      "key": "external_sc",
+      "label": "External key",
+      "range": "off, on",
+      "default": "off",
+      "what": "Usa a entrada key em vez do sinal.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Key listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Envia o key filtrado para a saída para que você ouça o que o detector ouve.",
+      "tips": "Desligue antes de gravar o print."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Gate: thresholds de abertura e fechamento separados, hold e range (Reiss e McPherson, Audio Effects, cap. 6). Expander: gain computer de Giannoulis espelhado abaixo do threshold. O envelope é um peak follower com queda fixa de 10 ms para que notas graves não tremulem."
+    },
+    {
+      "topic": "Suavização",
+      "text": "A atenuação é suavizada pelo detector ramificado: fechando com o tempo de release, abrindo com o tempo de attack."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma; sem look-ahead."
+    },
+    {
+      "topic": "Modos de qualidade",
+      "text": "Nenhum."
+    },
+    {
+      "topic": "Side-chain",
+      "text": "High-pass e low-pass do key, key externo, key listen."
+    },
+    {
+      "topic": "Canais",
+      "text": "Mono ou estéreo, com link."
+    }
+  ],
+  "circuit_caption": "O key é filtrado, seu envelope é comparado ao threshold com hysteresis e hold, e o resultado suavizado controla o estágio de ganho.",
+  "family": "Dinâmica"
+}

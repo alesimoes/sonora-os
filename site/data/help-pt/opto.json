@@ -1,0 +1,116 @@
+{
+  "title": "AS-2A compressor óptico de nivelamento",
+  "tagline": "Um nivelador óptico lento e suave para vocais, baixo e qualquer coisa que precise ficar no lugar sem soar espremida.",
+  "what": "Um amplificador eletro-óptico de nivelamento modelado a partir do circuito publicado de uma unidade dos anos 1960 e da física do dispositivo. Uma lâmpada acende um fotorresistor; quanto mais ela é excitada, menor a resistência da célula e maior a atenuação do sinal. Attack e release pertencem à célula: um attack rápido e um release em dois estágios cuja cauda se alonga após reduções mais longas e mais profundas.",
+  "when": [
+    "Nivelar um vocal principal ou um baixo para que fique na mixagem sem pumping audível.",
+    "Compressão suave de bus ou paralela (use Mix) em que o release deve seguir o programa por conta própria.",
+    "Um caráter de limiting com Peak reduction mais alto e Mode em limit."
+  ],
+  "how_to": [
+    "Insira no canal e ajuste Mode: compress para um ratio baixo e suave, limit para um mais firme.",
+    "Aumente Peak reduction até o medidor de gain reduction mostrar de 2 a 6 dB nas frases mais fortes. Não há controle de threshold: Peak reduction define threshold e quantidade juntos.",
+    "Use Gain para compensar o nível (make-up); ele não altera a compressão.",
+    "Adicione Side-chain emphasis se os graves fazem o compressor bombear e você quer comprimir mais os agudos.",
+    "Para compressão paralela, reduza Mix abaixo de 100 %.",
+    "Deixe Quality em eco, a menos que você ouça aliasing em material muito brilhante."
+  ],
+  "controls": [
+    {
+      "key": "peak_reduction",
+      "label": "Peak reduction",
+      "range": "0 a 100 %",
+      "default": "70 %",
+      "what": "O ganho do side-chain, por um controle de curva logarítmica (audio taper): define threshold e quantidade juntos. Em 0 não há compressão.",
+      "tips": "Comece perto do padrão de 70 % e acompanhe o medidor: de 2 a 6 dB de redução é típico."
+    },
+    {
+      "key": "gain",
+      "label": "Gain",
+      "range": "-12 a +40 dB",
+      "default": "0 dB",
+      "what": "Nível de saída após o atenuador. Não altera a compressão; 0 dB é ganho unitário sem redução.",
+      "tips": "Compense o nível de ouvido depois de ajustar a redução."
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "compress, limit",
+      "default": "compress",
+      "what": "Compress curto-circuita o R7, de modo que o side-chain fica sobre a célula (um laço de feedback, ratio baixo). Limit insere o R7, de modo que o side-chain enxerga parte da entrada, resultando em ratio mais alto. A chave é suavizada ao longo de 20 ms.",
+      "tips": ""
+    },
+    {
+      "key": "emphasis",
+      "label": "Side-chain emphasis",
+      "range": "0 a 100 %",
+      "default": "0 %",
+      "what": "Pré-ênfase no side-chain. Em 0 é plana; em direção a 100 o side-chain perde até 6 dB abaixo de cerca de 160 Hz, de modo que as frequências altas são mais comprimidas.",
+      "tips": "Aumente em fontes com muito grave que bombeiam."
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "off, on",
+      "default": "on",
+      "what": "Une os drivers dos dois canais, como duas unidades ligadas pelos terminais estéreo, de modo que ambos os canais recebem a mesma gain reduction.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Seco contra processado, para compressão paralela. (O hardware em que este se baseia não tem esse controle.)",
+      "tips": ""
+    },
+    {
+      "key": "external_sc",
+      "label": "External key",
+      "range": "off, on",
+      "default": "off",
+      "what": "O side-chain escuta a entrada key em vez da entrada, pela mesma parcela do atenuador, de modo que o key é nivelado da forma como a entrada seria. Sem nada roteado para o key, comporta-se como off.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (sem latência), standard (4x), high (8x)",
+      "default": "eco (sem latência)",
+      "what": "Eco roda na taxa da sessão sem latência; standard roda a célula de ganho com oversampling de 4x e high de 8x, ambos com latência. Alterá-lo reconfigura o plug-in, portanto não pode ser automatizado.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Entrada, atenuador (R6, R7 e o fotorresistor), ganho, mix com a entrada seca, saída. O side-chain tira o sinal do atenuador ou do key, passa por um high-pass (C6), aplica peak reduction, um amplificador e pré-ênfase, um stereo link opcional, um driver e o painel EL que acende o fotorresistor. O modelo da célula está em common/dsp opto.h."
+    },
+    {
+      "topic": "Attack e release",
+      "text": "Não são parâmetros. Attack rápido; release em dois estágios cuja cauda se alonga após reduções mais longas e mais profundas."
+    },
+    {
+      "topic": "Latência e qualidade",
+      "text": "Eco: taxa base, sem latência (aliasing de cerca de -71 dBc a 44,1 kHz no nível nominal, dentro do limite do eco de -70). Standard: oversampling half-band de 4x. High: 8x. Cada modo com oversampling informa sua latência ao host."
+    },
+    {
+      "topic": "Limite do eco",
+      "text": "Um tom travado em um quarto da taxa de amostragem (12 kHz a 48 kHz) é reduzido com diferença de cerca de 0,7 dB em relação ao standard; a variação conforme sua fase é de cerca de 1,2 dB."
+    },
+    {
+      "topic": "Side-chain",
+      "text": "Key externo suportado. Um key igual à entrada é idêntico à chave desligada, que é o que um key não roteado deve ser."
+    },
+    {
+      "topic": "Canais",
+      "text": "Mono ou estéreo; o stereo link une os dois caminhos de controle."
+    },
+    {
+      "topic": "Medição",
+      "text": "O medidor de gain reduction mostra o estado da própria célula, não uma estimativa a partir do sinal."
+    }
+  ],
+  "circuit_caption": "O resistor em série R6 e o fotorresistor formam um divisor. O side-chain, tirado após o atenuador, acende um painel EL que ajusta o fotorresistor.",
+  "family": "Dinâmica"
+}

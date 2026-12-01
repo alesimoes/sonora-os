@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "native": "tonaltrim",
+  "name": "Sonora Tonal Trim",
+  "product": "AS-TONAL TRIM",
+  "family": "Mastering",
+  "title": "AS-TONAL TRIM adaptive tonal balance",
+  "tagline": "A few gentle dB toward a target tonal balance, applied by a linear-phase filter.",
+  "what": "An insert for the Master, placed last before the limiter, that moves the 24-band spectrum by at most a few dB toward a target tonal balance. It is adaptive DSP, not a loudness tool: an analysis steers deciders that drive a linear-phase FIR.",
+  "when": [
+    "Final tonal balance.",
+    "Matching a reference shape loaded from a file.",
+    "Gentle, level-matched A/B comparison."
+  ],
+  "how_to": [
+    "Choose a Target: Neutral, Warm, Open or File.",
+    "Set Depth and Range; keep Range at 3 dB or below.",
+    "Compare with the A/B bypass and turn Level match on.",
+    "Use Mid/Side to limit the side channel."
+  ],
+  "controls": [
+    {
+      "key": "stereo",
+      "label": "Stereo",
+      "range": "Linked, Mid/Side",
+      "default": "Linked",
+      "what": "Linked or Mid/Side; Mid/Side limits the side channel to 1.5 dB.",
+      "tips": ""
+    },
+    {
+      "key": "match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off",
+      "what": "Moves the wet level to the dry one.",
+      "tips": ""
+    },
+    {
+      "key": "target",
+      "label": "Target",
+      "range": "Neutral, Warm, Open, File",
+      "default": "Neutral",
+      "what": "Neutral (pink noise), Warm, Open, or File (a JSON shape of 24 values).",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "Scales the whole correction.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "0.5 to 3 dB",
+      "default": "3 dB",
+      "what": "The ceiling on any band: 0.5 to 3 dB.",
+      "tips": ""
+    },
+    {
+      "key": "speed",
+      "label": "Speed",
+      "range": "0.5:1 to 4:1",
+      "default": "1:1",
+      "what": "Divides the time constants.",
+      "tips": ""
+    },
+    {
+      "key": "tonal",
+      "label": "Tonal / Peaks",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "100 % follows slow trends only, 0 % only short peaks.",
+      "tips": ""
+    },
+    {
+      "key": "low",
+      "label": "Low limit",
+      "range": "30 Hz to 16 kHz",
+      "default": "30 Hz",
+      "what": "Bands below this frequency are left alone.",
+      "tips": ""
+    },
+    {
+      "key": "high",
+      "label": "High limit",
+      "range": "30 Hz to 16 kHz",
+      "default": "16 kHz",
+      "what": "Bands above this frequency are left alone.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "A fixed hop grid, analysis, deciders and a linear-phase FIR."
+    },
+    {
+      "topic": "Quality",
+      "text": "Only Live: 256 taps, 1024-point analysis, 256 samples of latency at 48 kHz. High measured over the CPU class and is not offered."
+    },
+    {
+      "topic": "A/B",
+      "text": "Bypass is the latency-compensated crossfade; Level match moves the wet level to the dry one by the ratio of their 3 s mean powers."
+    },
+    {
+      "topic": "Target",
+      "text": "A change glides over 250 ms. A bad file is refused with its reason."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/tonaltrim.svg",
+  "circuit_caption": "An analysis and a target feed the deciders that set a linear-phase filter."
+}

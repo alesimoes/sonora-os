@@ -1,0 +1,114 @@
+{
+  "title": "AS-TONAL TRIM balanço tonal adaptativo",
+  "tagline": "Alguns dB suaves em direção a um balanço tonal alvo, aplicados por um filtro de fase linear.",
+  "what": "Um insert para o Master, colocado por último antes do limiter, que move o espectro de 24 bandas em no máximo alguns dB em direção a um balanço tonal alvo. É DSP adaptativo, não uma ferramenta de loudness: uma análise controla deciders que conduzem um FIR de fase linear.",
+  "when": [
+    "Balanço tonal final.",
+    "Igualar o formato de uma referência carregada de um arquivo.",
+    "Comparação A/B suave e com nível igualado."
+  ],
+  "how_to": [
+    "Escolha um Target: Neutral, Warm, Open ou File.",
+    "Ajuste Depth e Range; mantenha Range em 3 dB ou menos.",
+    "Compare com o bypass A/B e ligue Level match.",
+    "Use Mid/Side para limitar o canal side."
+  ],
+  "controls": [
+    {
+      "key": "stereo",
+      "label": "Stereo",
+      "range": "Linked, Mid/Side",
+      "default": "Linked",
+      "what": "Linked ou Mid/Side; Mid/Side limita o canal side a 1,5 dB.",
+      "tips": ""
+    },
+    {
+      "key": "match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off",
+      "what": "Move o nível wet para o nível do dry.",
+      "tips": ""
+    },
+    {
+      "key": "target",
+      "label": "Target",
+      "range": "Neutral, Warm, Open, File",
+      "default": "Neutral",
+      "what": "Neutral (ruído rosa), Warm, Open ou File (um formato JSON de 24 valores).",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 a 100 %",
+      "default": "50 %",
+      "what": "Escala toda a correção.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "0,5 a 3 dB",
+      "default": "3 dB",
+      "what": "O teto em qualquer banda: de 0,5 a 3 dB.",
+      "tips": ""
+    },
+    {
+      "key": "speed",
+      "label": "Speed",
+      "range": "0,5:1 a 4:1",
+      "default": "1:1",
+      "what": "Divide as constantes de tempo.",
+      "tips": ""
+    },
+    {
+      "key": "tonal",
+      "label": "Tonal / Peaks",
+      "range": "0 a 100 %",
+      "default": "50 %",
+      "what": "100 % acompanha somente tendências lentas, 0 % somente picos curtos.",
+      "tips": ""
+    },
+    {
+      "key": "low",
+      "label": "Low limit",
+      "range": "30 Hz a 16 kHz",
+      "default": "30 Hz",
+      "what": "Bandas abaixo desta frequência não são alteradas.",
+      "tips": ""
+    },
+    {
+      "key": "high",
+      "label": "High limit",
+      "range": "30 Hz a 16 kHz",
+      "default": "16 kHz",
+      "what": "Bandas acima desta frequência não são alteradas.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Uma grade fixa de hop, análise, deciders e um FIR de fase linear."
+    },
+    {
+      "topic": "Qualidade",
+      "text": "Somente Live: 256 taps, análise de 1024 pontos, 256 amostras de latência a 48 kHz. High, medido acima da classe de CPU, não é oferecido."
+    },
+    {
+      "topic": "A/B",
+      "text": "Bypass é o crossfade com latência compensada; Level match move o nível wet para o dry pela razão de suas potências médias de 3 s."
+    },
+    {
+      "topic": "Target",
+      "text": "Uma mudança desliza ao longo de 250 ms. Um arquivo inválido é recusado com o motivo."
+    },
+    {
+      "topic": "Canais",
+      "text": "Estéreo."
+    }
+  ],
+  "circuit_caption": "Uma análise e um alvo alimentam os deciders que ajustam um filtro de fase linear.",
+  "family": "Masterização"
+}

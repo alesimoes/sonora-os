@@ -1,0 +1,122 @@
+{
+  "title": "AS-TONE MATCH tone match de guitarra",
+  "tagline": "Toque através de um modelo ajustado de um timbre de guitarra de referência.",
+  "what": "A metade em tempo real do tone match de guitarra: uma rede ajustada no formato NAM (WaveNet leve, ou uma variante LSTM eco), com uma IR de caixa opcional e um trim de quatro bandas depois dela. Mono em essência; o resultado vai para todos os canais de saída.",
+  "when": [
+    "Depois de um ajuste (fit) de tone match.",
+    "Igualar o som de guitarra de uma referência.",
+    "Ajustar o timbre com as quatro bandas."
+  ],
+  "how_to": [
+    "Execute um fit de tone match para criar o asset do modelo.",
+    "Ajuste Input para que a rede veja o nível correto.",
+    "Use Gate se a guitarra tiver ruído.",
+    "Ajuste com Low, Low mid, High mid e High; defina Output e Mix."
+  ],
+  "controls": [
+    {
+      "key": "input_db",
+      "label": "Input",
+      "range": "-24 a 24 dB",
+      "default": "0 dB",
+      "what": "Ganho de entrada.",
+      "tips": ""
+    },
+    {
+      "key": "gate_threshold_db",
+      "label": "Gate",
+      "range": "-96 a 0 dB",
+      "default": "-96 dB",
+      "what": "Um gate antes da rede; -96 dB é desligado.",
+      "tips": ""
+    },
+    {
+      "key": "model_variant",
+      "label": "Model",
+      "range": "auto, model, eco",
+      "default": "auto",
+      "what": "Auto, o modelo completo ou a variante eco.",
+      "tips": ""
+    },
+    {
+      "key": "cab_ir",
+      "label": "Cab IR",
+      "range": "off, on",
+      "default": "off",
+      "what": "Inclui a resposta ao impulso da caixa depois da rede.",
+      "tips": ""
+    },
+    {
+      "key": "eq_low_db",
+      "label": "Low",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim de low shelf.",
+      "tips": ""
+    },
+    {
+      "key": "eq_low_mid_db",
+      "label": "Low mid",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim do bell low-mid (a região do embolado).",
+      "tips": ""
+    },
+    {
+      "key": "eq_high_mid_db",
+      "label": "High mid",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim do bell high-mid (presença).",
+      "tips": ""
+    },
+    {
+      "key": "eq_high_db",
+      "label": "High",
+      "range": "-12 a 12 dB",
+      "default": "0 dB",
+      "what": "Trim de high shelf (chiado).",
+      "tips": ""
+    },
+    {
+      "key": "output_db",
+      "label": "Output",
+      "range": "-24 a 12 dB",
+      "default": "0 dB",
+      "what": "Ganho de saída.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 1",
+      "default": "1",
+      "what": "Sinal seco contra processado, 0 a 1.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Fluxo de sinal",
+      "text": "Entrada somada em mono, gate, ganho de entrada, rede, IR de caixa opcional, EQ de trim de quatro bandas, saída e mix."
+    },
+    {
+      "topic": "Carregamento",
+      "text": "O modelo é um asset da sessão; o estado guarda seu sha256 e o caminho, nunca os pesos. O modelo completo é tentado primeiro; se recusado pelo orçamento da classe E, a variante eco é tentada; se ambos forem recusados, a entrada passa direto e um aviso diz o motivo."
+    },
+    {
+      "topic": "EQ de trim",
+      "text": "Frequências de corte fixas, escolhidas para uma guitarra depois do amp: um low shelf, dois bells e um high shelf."
+    },
+    {
+      "topic": "Latência",
+      "text": "0 em 48 kHz; a latência de um par de resamplers em outras taxas."
+    },
+    {
+      "topic": "Canais",
+      "text": "Processamento mono."
+    }
+  ],
+  "circuit_caption": "Um gate e um ganho alimentam a rede ajustada; uma IR de caixa opcional e um trim de quatro bandas vêm em seguida.",
+  "family": "Guitarra e amp"
+}

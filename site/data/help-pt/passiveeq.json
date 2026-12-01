@@ -1,0 +1,131 @@
+{
+  "title": "AS-PASSIVE EQ equalizador de programa",
+  "tagline": "Boosts e cortes amplos e musicais de uma rede passiva: adicione peso e ar sem aspereza.",
+  "what": "A rede de boost e corte de um equalizador de programa passivo, com um estágio opcional de make-up com ferro. A arquitetura é a publicada; os valores são nossos e genéricos. O boost e o corte de baixa frequência são dois caminhos separados que atuam juntos: o corner do shelf de corte fica acima do boost, então ajustes iguais dão uma elevação embaixo e uma queda acima dela. O boost de agudos é uma ressonância com largura de banda variável; o corte de agudos é um shelf.",
+  "when": [
+    "Adicionar peso nos graves em bumbo, baixo e mixes.",
+    "Adicionar ar em vocais e instrumentos acústicos com o high boost.",
+    "Moldagem tonal suave de uma mix completa."
+  ],
+  "how_to": [
+    "Escolha a Low frequency e aumente o Low boost para dar peso.",
+    "Adicione um pouco de Low cut na mesma frequência para a clássica elevação firme.",
+    "Escolha a High boost frequency, ajuste a High bandwidth e aumente o High boost para dar ar.",
+    "Use o High cut para suavizar o topo.",
+    "Ligue o Iron para a coloração de transformador; o Drive define o quanto ele trabalha."
+  ],
+  "controls": [
+    {
+      "key": "lf_boost",
+      "label": "Low boost",
+      "range": "0 a 14 dB",
+      "default": "0 dB",
+      "what": "Boost de baixa frequência, 0 a 14 dB.",
+      "tips": ""
+    },
+    {
+      "key": "lf_atten",
+      "label": "Low cut",
+      "range": "0 a 16 dB",
+      "default": "0 dB",
+      "what": "Corte de baixa frequência, 0 a 16 dB. Seu corner fica acima do boost e ele alcança apenas parte do valor do botão.",
+      "tips": ""
+    },
+    {
+      "key": "lf_freq",
+      "label": "Low frequency",
+      "range": "20 Hz, 30 Hz, 60 Hz, 100 Hz",
+      "default": "20 Hz",
+      "what": "Seletor de baixa frequência: 20, 30, 60 ou 100 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "hf_boost",
+      "label": "High boost",
+      "range": "0 a 16 dB",
+      "default": "0 dB",
+      "what": "Boost de alta frequência, 0 a 16 dB: uma ressonância.",
+      "tips": ""
+    },
+    {
+      "key": "hf_q",
+      "label": "High bandwidth (Q)",
+      "range": "0.3 a 3",
+      "default": "0.8 Q",
+      "what": "Largura de banda do boost de agudos (Q): menor é mais amplo.",
+      "tips": ""
+    },
+    {
+      "key": "hf_freq",
+      "label": "High boost frequency",
+      "range": "3 kHz, 4 kHz, 5 kHz, 8 kHz, 10 kHz, 12 kHz, 16 kHz",
+      "default": "3 kHz",
+      "what": "Frequência do boost de agudos: 3, 4, 5, 8, 10, 12 ou 16 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "hf_atten",
+      "label": "High cut",
+      "range": "0 a 20 dB",
+      "default": "0 dB",
+      "what": "Shelf de corte de alta frequência, 0 a 20 dB.",
+      "tips": ""
+    },
+    {
+      "key": "hf_atten_freq",
+      "label": "High cut frequency",
+      "range": "5 kHz, 10 kHz, 20 kHz",
+      "default": "5 kHz",
+      "what": "Frequência do corte de agudos: 5, 10 ou 20 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "iron",
+      "label": "Iron",
+      "range": "off, on",
+      "default": "off",
+      "what": "Off, todo o processador é linear. On, a saída passa pelo núcleo grande do modelo de transformador.",
+      "tips": ""
+    },
+    {
+      "key": "drive",
+      "label": "Drive",
+      "range": "0 a 24 dB",
+      "default": "6 dB",
+      "what": "Drive no núcleo; ganho de pequeno sinal unitário em qualquer drive.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 a +12 dB",
+      "default": "0 dB",
+      "what": "Ganho de saída, ±12 dB.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Entrada, shelf de low boost, shelf de low cut, high boost (bell com largura de banda variável), shelf de high cut e, opcionalmente, drive no núcleo e saída por 1/drive."
+    },
+    {
+      "topic": "Seções",
+      "text": "Cada seção é um projeto de segunda ordem casado, executado como um SVF trapezoidal cujos coeficientes fazem rampa a cada bloco de controle."
+    },
+    {
+      "topic": "Iron",
+      "text": "O núcleo grande do OutputStage de common/dsp (o loop de Jiles-Atherton do transformador, corner de 5 Hz para que os graves não sejam cortados). O núcleo não usa oversampling."
+    },
+    {
+      "topic": "Latência",
+      "text": "Zero em qualquer configuração."
+    },
+    {
+      "topic": "Canais",
+      "text": "Mono ou estéreo."
+    }
+  ],
+  "circuit_caption": "Ramos shunt formam os shelves de boost e corte e um boost ressonante, seguidos de um amplificador de make-up e do ferro opcional.",
+  "family": "EQ"
+}

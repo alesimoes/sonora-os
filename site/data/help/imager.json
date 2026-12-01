@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "native": "imager",
+  "name": "Sonora Imager",
+  "product": "AS-IMAGER",
+  "family": "Stereo and utility",
+  "title": "AS-IMAGER band imager",
+  "tagline": "Set the stereo width separately in the lows, mids and highs.",
+  "what": "A stereo imager that sets width separately in three bands. Narrowing the lows keeps bass and kick centred and mono-safe; widening the highs opens a room or an overhead pair without moving the body. The bands come from fourth-order Linkwitz-Riley crossovers; width is mid/side scaling of the side signal.",
+  "when": [
+    "Making bass mono-compatible.",
+    "Widening cymbals, room mics or strings.",
+    "Narrowing a too-wide mix."
+  ],
+  "how_to": [
+    "Set the two crossovers.",
+    "Set Low width below 100 % to tighten the bass.",
+    "Increase High width for air.",
+    "Leave a band at 100 % for no change."
+  ],
+  "controls": [
+    {
+      "key": "low_xover",
+      "label": "Low crossover",
+      "range": "40 to 500 Hz",
+      "default": "150 Hz",
+      "what": "Low/mid crossover, 40 to 500 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "high_xover",
+      "label": "High crossover",
+      "range": "1 kHz to 12 kHz",
+      "default": "4 kHz",
+      "what": "Mid/high crossover, 1 to 12 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "width_low",
+      "label": "Low width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Low band width: 0 is mono, 100 % unchanged, 200 % double the side.",
+      "tips": ""
+    },
+    {
+      "key": "width_mid",
+      "label": "Mid width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Mid band width.",
+      "tips": ""
+    },
+    {
+      "key": "width_high",
+      "label": "High width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "High band width.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Linkwitz-Riley fourth-order crossovers (Linkwitz, JAES 24(1), 1976): the sections sum to an all-pass, so with every width at 100 % the processor is flat in magnitude. The low band passes through the upper crossover all-pass too, so the bands stay aligned."
+    },
+    {
+      "topic": "Width",
+      "text": "Mid/side scaling of the side signal (Blumlein, 1931)."
+    },
+    {
+      "topic": "Latency",
+      "text": "None."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/imager.svg",
+  "circuit_caption": "Crossovers split three bands; each has its own mid/side width before the bands are summed."
+}

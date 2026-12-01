@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "native": "delay",
+  "name": "Sonora Delay",
+  "product": "AS-ECHO",
+  "family": "Time and space",
+  "title": "AS-ECHO tape-style stereo delay",
+  "tagline": "A stereo delay in milliseconds or note values, with filtered feedback and ping-pong.",
+  "what": "A stereo delay with times in milliseconds or as note values (straight, dotted, triplet) synced to the host tempo, or to the Tempo parameter when the host gives none. Feedback passes through a high-pass and a low-pass in the loop; ping-pong cross-feeds the channels.",
+  "when": [
+    "Slapback on vocals and guitars.",
+    "Rhythmic delays synced to the song tempo.",
+    "Dub-style repeats with dark feedback."
+  ],
+  "how_to": [
+    "Switch Tempo sync on and choose a Note left and right, or switch it off and set Time in ms.",
+    "Link right to left to keep both channels on the same time.",
+    "Set Feedback for the number of repeats; filter the repeats with Feedback high-pass and low-pass.",
+    "Enable Ping-pong for alternating repeats.",
+    "Use Mix to set the level."
+  ],
+  "controls": [
+    {
+      "key": "sync",
+      "label": "Tempo sync",
+      "range": "off, on",
+      "default": "on",
+      "what": "Times from note values and the tempo, or from the Time controls in milliseconds.",
+      "tips": ""
+    },
+    {
+      "key": "time_l",
+      "label": "Time left",
+      "range": "1 to 4000 ms",
+      "default": "375 ms",
+      "what": "Left time, 1 ms to 4 s.",
+      "tips": ""
+    },
+    {
+      "key": "note_l",
+      "label": "Note left",
+      "range": "1/64 to 1/1 (18 values)",
+      "default": "1/4",
+      "what": "Left note value, 1/64 to 1/1 straight, dotted and triplet.",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Link right to left",
+      "range": "off, on",
+      "default": "off",
+      "what": "The right time and note follow the left.",
+      "tips": ""
+    },
+    {
+      "key": "time_r",
+      "label": "Time right",
+      "range": "1 to 4000 ms",
+      "default": "500 ms",
+      "what": "Right time, 1 ms to 4 s.",
+      "tips": ""
+    },
+    {
+      "key": "note_r",
+      "label": "Note right",
+      "range": "1/64 to 1/1 (18 values)",
+      "default": "1/8 D",
+      "what": "Right note value.",
+      "tips": ""
+    },
+    {
+      "key": "tempo",
+      "label": "Tempo (without host tempo)",
+      "range": "20 to 300 BPM",
+      "default": "120 BPM",
+      "what": "Tempo used when the host gives none, 20 to 300 BPM.",
+      "tips": ""
+    },
+    {
+      "key": "feedback",
+      "label": "Feedback",
+      "range": "0 to 95 %",
+      "default": "35 %",
+      "what": "Feedback, 0 to 95 %.",
+      "tips": ""
+    },
+    {
+      "key": "pingpong",
+      "label": "Ping-pong",
+      "range": "off, on",
+      "default": "off",
+      "what": "Cross-feeds the channels. A structural switch: the output fades out and back in around the change.",
+      "tips": ""
+    },
+    {
+      "key": "hpf",
+      "label": "Feedback high-pass",
+      "range": "20 Hz to 2 kHz",
+      "default": "20 Hz",
+      "what": "High-pass in the feedback loop.",
+      "tips": ""
+    },
+    {
+      "key": "lpf",
+      "label": "Feedback low-pass",
+      "range": "1 kHz to 20 kHz",
+      "default": "20 kHz",
+      "what": "Low-pass in the feedback loop.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "30 %",
+      "what": "Dry against wet.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Left and right delay lines; whole-sample times, so an echo lands exactly where the note value says. A time change crossfades between old and new taps over 30 ms (raised cosine): no pitch sweep, no click."
+    },
+    {
+      "topic": "Feedback",
+      "text": "Through a high-pass and a low-pass in the loop (Zolzer, DAFX; Dattorro, JAES 45(10))."
+    },
+    {
+      "topic": "Tempo",
+      "text": "Notes are quarter-note beats; a host tempo below 20 BPM is bounded at it and reported."
+    },
+    {
+      "topic": "Latency",
+      "text": "None: the delay is the effect; the dry path is undelayed."
+    },
+    {
+      "topic": "Memory",
+      "text": "The line holds up to 4 s per channel (rounded up to a power of two)."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/delay.svg",
+  "circuit_caption": "Left and right delay lines with a filtered, gained feedback loop and a dry/wet mix."
+}

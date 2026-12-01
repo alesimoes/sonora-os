@@ -1,0 +1,171 @@
+{
+  "title": "AS-FINISHER: finalizador de master",
+  "tagline": "O último insert do master: mantém o espectro no alvo, abre uma mixagem abafada, corrige largura e balanço, segura picos e termina em um ceiling.",
+  "what": "O Finisher mantém o espectro em um alvo, abre uma mixagem abafada, corrige o Side em relação ao Mid por banda e o balanço L/R, segura picos que se destacam do programa e termina em um ceiling com look-ahead, de modo que o que ele eleva não ultrapasse o nível definido pelo limiter.",
+  "when": [
+    "Último insert do master.",
+    "Um polimento automático final.",
+    "Igualar um perfil para um gênero."
+  ],
+  "how_to": [
+    "Insira-o por último, depois do limiter.",
+    "Escolha o Profile mais próximo da música (Balanced, se estiver em dúvida).",
+    "Compare com A/B e ligue Level match.",
+    "Leia os medidores e as dicas; corrija a mixagem em vez de aumentar Amount.",
+    "Deixe Ceiling ligado."
+  ],
+  "controls": [
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "Live, High",
+      "default": "Live",
+      "what": "Live ou High. High acrescenta latência; aplicado no próximo prepare.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Amount",
+      "range": "0 a 100 %",
+      "default": "60 %",
+      "what": "Amount: escala toda a correção espectral, de 0 a 100 %.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "0.5 a 6 dB",
+      "default": "4 dB",
+      "what": "O teto da correção espectral de qualquer banda, de 0,5 a 6 dB.",
+      "tips": ""
+    },
+    {
+      "key": "speed",
+      "label": "Speed",
+      "range": "0.5:1 a 4:1",
+      "default": "1:1",
+      "what": "Divide as constantes de tempo: mais alto reage mais rápido, de 0,5x a 4x.",
+      "tips": ""
+    },
+    {
+      "key": "low",
+      "label": "Low limit",
+      "range": "30 Hz a 16 kHz",
+      "default": "30 Hz",
+      "what": "Bandas abaixo desta frequência são deixadas intactas.",
+      "tips": ""
+    },
+    {
+      "key": "high",
+      "label": "High limit",
+      "range": "30 Hz a 16 kHz",
+      "default": "16 kHz",
+      "what": "Bandas acima desta frequência são deixadas intactas.",
+      "tips": ""
+    },
+    {
+      "key": "open",
+      "label": "Open",
+      "range": "0 a 100 %",
+      "default": "50 %",
+      "what": "Quanto de ar uma fonte abafada recebe: um shelf a partir de 3 kHz (cheio em 8 kHz) quando os agudos ficam abaixo dos médios, limitado pelo ar do perfil.",
+      "tips": ""
+    },
+    {
+      "key": "dynamics",
+      "label": "Dynamics",
+      "range": "0 a 100 %",
+      "default": "30 %",
+      "what": "Escala a lei de compressão do perfil: segura picos que se destacam do nível do programa de 3 s.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 a 100 %",
+      "default": "50 %",
+      "what": "Move o Side em direção ao nível Side-sobre-Mid do perfil, por banda (no máximo 3 dB por banda).",
+      "tips": ""
+    },
+    {
+      "key": "ambience",
+      "label": "Ambience",
+      "range": "0 a 100 %",
+      "default": "0 %",
+      "what": "Eleva o Side acima de 300 Hz (no máximo 2 dB). Não acrescenta reverb.",
+      "tips": ""
+    },
+    {
+      "key": "balance",
+      "label": "Balance",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Recentraliza uma mixagem que pende para a esquerda ou para a direita (no máximo 3 dB).",
+      "tips": ""
+    },
+    {
+      "key": "ceiling",
+      "label": "Ceiling",
+      "range": "-6 a 0 dB",
+      "default": "-0.3 dB",
+      "what": "O nível do ceiling, de -6 a 0 dB.",
+      "tips": ""
+    },
+    {
+      "key": "match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off",
+      "what": "Com A/B (bypass), move o nível wet para o do dry, para que o lado mais alto não leve vantagem.",
+      "tips": ""
+    },
+    {
+      "key": "target",
+      "label": "Target",
+      "range": "Profile, File",
+      "default": "Profile",
+      "what": "Profile usa o alvo espectral do perfil; File usa, em vez disso, a forma do slot do arquivo de alvo.",
+      "tips": ""
+    },
+    {
+      "key": "profile",
+      "label": "Profile",
+      "range": "Balanced, Warm, Bright, Acoustic, Electronic, Rock",
+      "default": "Balanced",
+      "what": "O que significa balanceado para este programa: Balanced, Warm, Bright, Acoustic, Electronic ou Rock.",
+      "tips": ""
+    },
+    {
+      "key": "guard",
+      "label": "Ceiling on",
+      "range": "off, on",
+      "default": "on",
+      "what": "Liga ou desliga o ceiling com look-ahead.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Estágios",
+      "text": "Balanço espectral, Open, Width, Ambience, Balance, Dynamics e, por fim, um ceiling com look-ahead. Balanço espectral, Open e Width terminam em um único filtro de fase linear."
+    },
+    {
+      "topic": "Latência",
+      "text": "328 amostras (Live) e 1352 (High) a 48 kHz, exatas. Quality reconfigura."
+    },
+    {
+      "topic": "Origem",
+      "text": "DSP adaptativo construído sobre blocos Tonal Trim (ADR-0333); não é um modelo aprendido."
+    },
+    {
+      "topic": "Ceiling",
+      "text": "Cada estágio tem um teto; o que passa dele não é corrigido."
+    },
+    {
+      "topic": "A/B",
+      "text": "O bypass é um crossfade com compensação de latência."
+    }
+  ],
+  "circuit_caption": "A análise comanda uma única curva de fase linear; os estágios estéreo e de picos vêm em seguida; um ceiling encerra a cadeia.",
+  "family": "Masterização"
+}
