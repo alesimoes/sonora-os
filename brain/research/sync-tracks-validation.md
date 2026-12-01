@@ -1,0 +1,262 @@
+# Sync Tracks: validation
+
+2026-12-01. Companion of `brain/research/sync-tracks-algorithm.md` ("the
+design"; section numbers such as 6.6 or I3 refer to it). For plan
+`planning/plans/session-sync-tracks.md` section 7 and ADR-0353.
+
+What this gives the implementer and the tester: synthetic generators with
+known truth (section 2), the metrics (3), a test for each invariant (4),
+the scenarios with the thresholds the tests assert (5), and a protocol for
+real recordings and listening, to run later (6).
+
+Nothing here was run. The thresholds are design targets derived from the
+method's resolution (hop 1.33 ms, parabola, whole-frame shifts). If the
+implementation cannot meet one, that is a finding to report with the
+measured figure; a threshold is not loosened to get green
+(`.claude/rules/gates-and-checks.md`).
+
+## 1. Principles
+
+- **Known truth.** Every generated note has a nominal time and a deviation
+  that the test put there. The test asserts what the pass recovered against
+  that, never against a stored output of an earlier run.
+- **No wall clock in an assertion** (`.claude/rules/testing-and-flakes.md`).
+  Times are printed for the performance cases, never compared.
+- **The same on every platform.** The nightly's MSVC job runs these. Use one
+  integer generator (SplitMix64) and derive uniform and normal values from
+  it by hand (Box-Muller); `std::normal_distribution` and friends give
+  different sequences on different standard libraries. Every scenario names
+  its seed.
+- **Short.** 16 to 24 s of audio per scenario at 48 kHz (the beat pass needs
+  4 s; 32 bars at 120 bpm is 16 s). The whole `analyze_synctracks_*` set
+  stays under 60 s in Release with `SONORA_DSP_QUICK=1`; split the suites by
+  behaviour (offsets, fit, joins, groups, tempo, invariants), one file each.
+- **Truth on whole frames.** Offsets and deviations are whole frames (one
+  frame is 0.02 ms), so a generator never has to interpolate.
+- **Like with like.** The detector times a click and a bass note differently
+  (design 3.1): that is a constant per pair of materials. A scenario that
+  mixes materials first runs its *control* (same signals, no deviation) and
+  measures recovery relative to the control's result.
+
+## 2. Generators
+
+All take `fs`, a seed, and a list of notes `{time, deviation, level, pitch}`
+and return mono float. Levels peak near -6 dBFS.
+
+| Name | Signal | Properties used |
+|---|---|---|
+| `click` | one cycle of a 2 kHz sine under a 0.5 ms raised-cosine rise and a 5 ms exponential decay | the sharpest attack; resolution tests |
+| `burst` | drum-like: white noise through a decay of 30 to 120 ms (`tau` per note), rise 1 ms; optional 60 Hz sine with a pitch drop for a kick; level varied +-6 dB by the seed | percussive, realistic strength spread |
+| `bass` | harmonics 1 to 8 of f0 (41 to 110 Hz, from a scale), amplitudes 1/h, harmonic h detuned by `0.0003 * h^2`; rise 8 ms raised cosine, decay `tau` 1.2 s; each note rings until 30 ms after the next one starts; a 4 ms high-passed noise pluck at -20 dB (switchable) | **no quiet frame**: the level never falls 20 dB below the peak; note changes are spectral |
+| `guitar` | three-note power chord (f0 82 to 196 Hz, harmonics to 5 kHz) through `tanh(8x)`, plus pink noise at -40 dB; chords crossfade into each other over 3 ms at **constant level**; a 2 ms pick click (switchable) | sustained and saturated: an energy detector sees nothing; the join must cope with dense harmonics |
+| `pad` | six slowly detuning sines with a 2 s swell | must be left alone |
+| `poisson` | bursts at random times, mean 3 per second | must be left alone |
+
+Modifiers, applied to a note list or a signal:
+
+| Name | Effect |
+|---|---|
+| `offset(d)` | every note late by `d` frames |
+| `piecewise(d1@t1, d2@t2, ...)` | the offset changes at given notes |
+| `jitter(sd, max)` | each note's deviation drawn from N(0, sd), cut at +-max |
+| `bias(b)` | every deviation plus `b` |
+| `drift(a, b)` | tempo ramps linearly from `a` to `b` bpm |
+| `walk(pct)` | tempo random walk, per-beat step sd `pct` |
+| `step(bpm@bar)` | tempo changes at a bar |
+| `swing(r)` | off-beat eighths at fraction `r` of the beat |
+| `noise(snr)` | white noise added at the given SNR |
+| `bleed(other, db, delay)` | another signal mixed in at `db`, delayed |
+| `mic(delay, gain, invert)` | a member of a group: the same source delayed, scaled, optionally inverted |
+| `regions(...)` | splits a signal into regions with gaps, butt joins or crossfades, for the planner tests |
+
+Rhythm patterns for the note lists: `eighths`, `sixteenths`, `kit` (kick on
+1 and 3, snare on 2 and 4, hat on eighths, as three bursts with different
+`tau`), `bassline` (one or two notes per beat with some syncopated
+sixteenths), `chords` (one per bar or per half bar).
+
+**Virtual apply.** A test helper renders what a report will play: given the
+unit's member signals and its segments and joins, it returns each member's
+output (`x(t - d_k)` on each piece, the reported crossfade at each join).
+It is ten lines, independent of the analyser's own join renderer, and it is
+what I1, I3 and I11 are checked on. Being independent is the point: it
+tests the report's meaning, not the analyser's opinion of itself.
+
+## 3. Metrics
+
+| Metric | Definition |
+|---|---|
+| Shift error | for a piece, `applied shift - (-true deviation of its head note)`, in ms, relative to the control when materials differ |
+| Recovery distribution | median, 95th percentile and maximum of `|shift error|` over the pieces of a scenario |
+| Residual deviation | per note, `true deviation + applied shift of its piece`; median `|.|` and the share within 3 ms |
+| Cut precision / recall | a true change point is found when a join's onset is the note where the truth changes; precision = found / joins made, recall = found / true changes |
+| False-correction rate | applied units over units, on material whose true deviations are all under the tolerance; and cuts made over notes |
+| Join level, jump, kink | design 7.6, measured by the test's own virtual apply, not read from the report; the report's figures must agree within 0.2 dB and 10 % |
+| Attack count | onsets with strength >= 0.5 found in the output over those in the source (I3) |
+| Tempo error | `|bpm - truth|`, and whether the class is right |
+
+## 4. One test per invariant
+
+| Invariant | Test |
+|---|---|
+| I1 exactness | virtual apply; for every frame outside all crossfades, `y[t] == x[t - d_k]` exactly (integer compare of the float bits) |
+| I2 group coherence | every member's segments and joins are the same list; and for two members that are `mic` copies, `y_2[t] == g * y_1[t - delay]` inside the fades too (to 1e-6) |
+| I3 attacks | attack count is exactly 1.0 on S6, S10, S11, S12; no source onset's `[start, end]` intersects a fade |
+| I4 gate | every join's measured level, jump and kink are under the gate; on synthetic sustained signals under 1.5 dB, 2x and 3x |
+| I5 regions | the planner's output through the operation's own validation: sorted, no overlap, in source bounds |
+| I6 untouched | units not applied and the reference: no operation emitted for their tracks |
+| I7 piece length | no piece shorter than `L_min` except at a span's edge |
+| I8 span | no `|d_k|` over `max_lag` |
+| I9 determinism | the report as JSON, run twice and with 1 and 4 workers: identical strings (same platform) |
+| I10 improvement | `dev_after < 0.8 * dev_before` for every applied unit; S4's units are not applied |
+| I11 idempotence | virtual apply, analyse the result against the same reference: at most 2 % of the first run's cuts, no proposed shift over 2 ms (click, burst) or 6 ms (bass, guitar) |
+| I12 undo | the planner test: apply, undo, compare with the snapshot (plan section 7) |
+
+## 5. Scenarios and thresholds
+
+Unless said otherwise: 120 bpm, 4/4, 48 kHz, reference = `kit` with no
+deviation, settings at their defaults (Tight), reference mode "track".
+
+### Offsets that hold
+
+| # | Scenario | Assert |
+|---|---|---|
+| S1 | `click` eighths, `offset` of each of -55, -40, -12, -2, +3, +25, +55 ms (whole frames near these) against a click reference | shift error <= 0.5 ms (aim 0.25); one piece, no cut; confidence >= 0.9 |
+| S2 | `burst` sixteenths, same offsets, `noise(30 dB)`, levels varied | shift error <= 1.0 ms (aim 0.5); no cut |
+| S3 | `burst`, `piecewise(+12 ms @ note 1, -8 ms @ bar 5, +20 ms @ bar 11, 0 @ bar 14)` | cut precision and recall 1.0; shift error <= 1.0 ms per piece |
+| S4 | `burst`, `jitter(0.4 ms, 1 ms)`: already tight | not applied, reason "already in time"; over seeds 1 to 20, false-correction rate 0 |
+| S5 | S1 with offsets +1 ms and -1 ms (inside the tolerance) | not applied |
+
+### Performance timing (the owner's case)
+
+| # | Scenario | Assert |
+|---|---|---|
+| S6 | `burst` `bassline` with `jitter(12 ms, 40 ms)`; the same with `bass`; the same with `guitar` `chords` at two per bar | **applied** (the first analysis is expected to leave it alone: this test is written first and shown failing). Residual deviation: median <= 1.5 ms and 90 % within 3 ms (burst); median <= 4 ms and 85 % within 8 ms (bass, guitar, relative to the control). Cuts: at least 0.6 of the notes whose deviation exceeds the tolerance and whose spacing allows a piece; I3, I4, I7 hold |
+| S7 | S6 burst with `bias(+15 ms)` and `jitter(8 ms)`, `keep_feel` on | median deviation after within 15 +- 1.5 ms; `dev` about the bias reduced by >= 60 % |
+| S7b | the same, `keep_feel` off | median deviation after within 1.5 ms of 0; the report's `bias` is 15 +- 1.5 ms |
+| S8 | S6 burst, `strength` 0.5 | each note's residual is 0.5 of its deviation, +- 1.5 ms |
+| S9 | S6 burst, `tolerance_ms` 5 | no note with a deviation under 5 ms is in a piece of its own; every note over 8 ms is corrected to within 1.5 ms |
+| S10 | one note 35 ms late among notes within 1 ms (`burst`, then `bass`) | that note is corrected (a cut before it and after it), nothing else moves: the "outlier" is the job, not noise (design 6.2) |
+
+### Sustained material and joins
+
+| # | Scenario | Assert |
+|---|---|---|
+| S11 | `bass` with `piecewise` offsets of +-5, +-12, +-25 ms at four note changes, pluck on | synced (shift error <= 2 ms relative to control); every join: level <= 1.5 dB, jump <= 2x, kink <= 3x; the minimum level of the output in any 20 ms window is within 1.5 dB of the source's minimum (no hole was opened) |
+| S12 | `guitar` chords at constant level, same offsets, pick off | the same thresholds; onsets are found although the level never moves |
+| S13 | join types: a `burst` unit (every join before a transient), S11 (sustained) | transient joins: crossfade 3 to 10 ms, ending before the attack's `start`; sustained in-phase joins: 20 to 80 ms, linear; splice joins: 4 ms. No join without a crossfade |
+| S14 | no room: two `burst` notes 9 ms apart with an offset change of 6 ms between them; an offset change of 40 ms before a note 45 ms after the previous one | no join there: the pieces are merged, `skipped_joins` counts it, I3 holds (no flam) |
+| S15 | replay guard: `burst` with `tau` 120 ms, offset change of +30 ms (later) at every bar | I3 exactly; the repeated stretch never includes a frame within the previous attack's `[start, end]` |
+
+### Groups
+
+| # | Scenario | Assert |
+|---|---|---|
+| S16 | a unit of four `mic` copies of a `kit` with `jitter(10 ms)`: delays 0, 0.4, 2.9, 7.1 ms, gains 0, -6, -12, -3 dB, the third inverted | I2; the inter-member lag (argmax of the cross-correlation of each pair) is the same before and after, exactly |
+| S17 | a pair of two tracks, the second the first inverted (their sum is silence) | analysed and synced as S6 burst: onsets must not vanish with the sum |
+| S18 | two *ungrouped* units that are `mic` copies of one source | v1: the report carries the same-source warning naming both; v1.1: they are linked and get identical edits |
+
+### Left alone
+
+| # | Scenario | Assert |
+|---|---|---|
+| S19 | `pad`; `poisson`; a track of three notes; silence; white noise | not applied, each with its own reason (design section 10); no operation for them |
+| S20 | `burst` with `offset(+85 ms)` (beyond the span), sixteenths | not applied; the reason names the whole-track offset or low confidence; never applied with a wrong shift (the alias at 85 - 125 = -40 ms must not be chosen) |
+| S21 | `bass` playing against the reference with `bleed(reference, -25 dB, 0)` and `offset(+20 ms)` | recovered +20 ms within 1.5 ms relative to control: the bleed's onsets, at the reference's own time, do not pull the result to 0 |
+
+### Tempo, grid, key
+
+| # | Scenario | Assert |
+|---|---|---|
+| S22 | `kit` at 63, 97.3, 120, 141.5, 174 bpm, session tempo unset | tempo error <= 0.05 bpm; class click; confidence >= 0.7 |
+| S23 | octave: `kit` at 87 bpm with busy sixteenth hats; session tempo set to 87, then to 174, then unset | reports 87, then 174, then either with the other in the report's candidates; never 130.5 or 58 |
+| S24 | ensemble: `kit` at 120, a `bass` in half notes (reads as 60), a `guitar` in dotted quarters | fused tempo 120; `agree` under 1 and over 0.5 |
+| S25 | `drift(120, 123)` over 24 s; `walk(0.4 %)`; `step(120 -> 140 @ bar 5)` | class steady or variable, never click; grid mode refused by name; reference mode "track" still syncs a `bass` unit generated on the same drifting timeline (residual as S6) |
+| S26 | grid mode, click class: `kit` at 120 with `jitter(10 ms)` as the only unit | the unit is moved; residual deviation against the true grid median <= 2 ms; the fitted grid's phase within 1.5 ms of the truth |
+| S27 | `swing(0.62)` on reference and unit, unit with `jitter(8 ms)` | reference mode "track": residual as S6, measured against the swung truth (nothing is straightened); grid mode: the swing warning |
+| S28 | key: a `guitar` unit playing A minor chords and a `kit` reference | key "A minor" (or its relative, C major, accepted) from the pitched unit; with only the `kit`, the key is empty, not a guess |
+| S29 | reference choice: `kit` tight, `bass` with `jitter(12 ms)`, `guitar` with `jitter(6 ms)`, a `poisson` shaker with twice the kit's onsets | Auto picks the kit; with every unit loose (`jitter(25 ms)`), the pass stops with "no track is steady enough to follow" |
+
+### Planner and regions (`ui_sync_tracks_*`)
+
+| # | Scenario | Assert |
+|---|---|---|
+| S30 | a span of two butting regions with an operator's crossfade, an offset change wanted on either side | the crossfade's position relative to both regions is unchanged; the two sides share one shift |
+| S31 | two regions 10 ms apart, the first shifted +20 ms, the second -5 ms | the first is trimmed to the second's start with a fade-out; no overlap; the second's first frame is intact |
+| S32 | a region starting at frame 100 with a wanted shift of -500 | clamped; the unit says so |
+| S33 | a region trimmed so that a loud click lies 5 ms outside its end in the source | no piece, fade or crossfade ever plays that click (I5: inside the parent's source span) |
+| S34 | region fade-in, fade-out, clip gain and a gain line across a cut | each piece carries its part; the rendered gain at every frame equals the original's at the corresponding source frame |
+| S35 | limits and size: 40 tracks by 300 regions planned, applied, undone | passes; the times printed, not asserted |
+
+### Printed, not asserted
+
+The analysis of 40 synthetic tracks of 5 minutes (a manual target, not in
+the PR gate): wall time by stage, peak memory, FFT count. The design's
+budget (section 12) is judged on this print-out.
+
+## 6. Real recordings
+
+No recording is in the tree and none is to be committed. Candidate public
+multitracks and annotated sets exist; their licences must be checked
+against `brain/research/open-data-and-dsp-sources.md` before anyone
+downloads them for this, and that check is the researcher's.
+
+### Part A: automated, no ears
+
+Run by a script over each session; results in a table in
+`docs/` or `planning/`, never asserted in CI.
+
+1. **Null test** (I1 on real audio). Bounce each applied track before and
+   after; outside the reported crossfades the difference of the after
+   bounce and the before bounce shifted by `d_k` is digital silence.
+2. **Perturb and recover.** Take a real multitrack that is already tight.
+   Cut one track at 20 to 40 known onsets and shift the pieces by known
+   amounts (uniform in +-30 ms), with the product's own edit operations.
+   Run Sync Tracks with the unperturbed drums as the reference. Recovery
+   distribution and cut precision and recall as in section 3: real audio,
+   exact truth, no annotation needed. Repeat on drums, bass (DI and amp),
+   rhythm guitar, acoustic guitar, keys.
+3. **Idempotence** (I11) on the applied result.
+4. **Join census.** Over every join made: the share by case (transient, in
+   phase, splice), the distributions of level, jump and kink, the share
+   that failed the gate and was skipped. A splice share over 30 % on bass
+   says phase slack (design 7.4) is needed.
+5. **Left-alone census.** Which tracks were left alone and why, checked by
+   a person against what the tracks are (a pad left alone is right; a
+   tight bass left alone is a finding).
+6. **Tempo.** The reported tempo and class against the session's known
+   click tempo.
+
+### Part B: listening
+
+Material: at least eight sessions: rock, metal with palm-muted guitars and
+double kick, funk with a busy bass, a ballad with long bass notes, acoustic
+with no drums, something swung, something live without a click, one with
+multi-miked drums in an edit group and a DI plus amp bass.
+
+Listeners: the owner and at least one more person; closed headphones and
+monitors; levels matched.
+
+1. **Joins, blind.** For each of bass, distorted guitar, clean guitar and
+   drums: 12 excerpts of 2 s around a join, soloed, each as the edited
+   audio and as the unedited source time-aligned to it, in ABX. Pass: a
+   listener identifies the edit in no more than 8 of 12 for each material
+   (not distinguishable from chance at 12 trials). A failed material names
+   its join case, from the census.
+2. **Joins, in the mix.** The same joins with all tracks playing: any click,
+   dip, flam or chorus-like colouring is written down with track, time and
+   join case.
+3. **The result, blind.** Thirty seconds before and after, full mix, level
+   matched, AB with the order hidden: which is tighter, which is preferred.
+   Tighter is expected; "preferred" may differ, and that is what the
+   Natural and Loose presets are for: repeat with each preset.
+4. **Feel.** For a bass and a rhythm guitar the players or the owner say
+   whether the part still feels like the take, with `keep_feel` off and on.
+5. **Same source.** A DI and its amp, ungrouped then grouped: the ungrouped
+   run is expected to colour (comb); record whether the warning (v1) was
+   shown and whether linking (v1.1) removes it.
+6. **Bleed.** Solo the drum overheads after the bass was moved: is the
+   bass's bleed heard as an echo?
+
+Every finding becomes a threshold change with its measurement, or a
+BACKLOG line; the thresholds listed as tuned on synthetic material only
+(design section 14, M-H) are reviewed against this.
