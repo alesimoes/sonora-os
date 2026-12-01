@@ -6,6 +6,8 @@
 #include <complex>
 
 #include "sonora/dsp/fft.h"
+#include "synctracks/guitar_heads.h"
+#include "synctracks/sustained.h"
 
 namespace sonora::analyze::synctracks {
 
@@ -419,6 +421,32 @@ bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, 
     std::vector<const std::vector<float>*> ptrs;
     for (const auto& m : members) {
         if (!onset_flux(m, rate, cancel, f, &f_hi)) return false;
+        if (sum.size() < f.size()) sum.resize(f.size(), 0.0f), sum_hi.resize(f.size(), 0.0f);
+        for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i], sum_hi[i] += f_hi[i];
+        ptrs.push_back(&m);
+    }
+    // Guitar addendum 3.1: a unit whose flux has no contrast (kappa below
+    // kCleanKappa) takes its heads from guitar_heads; every other unit is
+    // detected exactly as before.
+    std::vector<HeadInfo> info;
+    const bool sustained = flux_kappa(sum, activity(ptrs, rate, sum.size()), rate) < kCleanKappa;
+    if (sustained) {
+        if (!guitar_heads(ptrs, rate, cancel, out, info)) return false;
+    } else {
+        out = pick_onsets(sum, &sum_hi, rate);
+    }
+    refine_onsets(ptrs, rate, out);
+    shape_onsets(ptrs, rate, out);
+    if (sustained) apply_head_info(info, rate, out);
+    return true;
+}
+
+bool detect_onsets_clean(const std::vector<std::vector<float>>& members, double rate, std::vector<Onset>& out) {
+    out.clear();
+    std::vector<float> sum, sum_hi, f, f_hi;
+    std::vector<const std::vector<float>*> ptrs;
+    for (const auto& m : members) {
+        onset_flux(m, rate, nullptr, f, &f_hi);
         if (sum.size() < f.size()) sum.resize(f.size(), 0.0f), sum_hi.resize(f.size(), 0.0f);
         for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i], sum_hi[i] += f_hi[i];
         ptrs.push_back(&m);

@@ -13,11 +13,14 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/song.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/work_pool.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_pipeline.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/units.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/units.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sustained.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_curves.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_heads.cpp)
 
 # Validation scenarios (brain/research/sync-tracks-validation.md), one suite
 # per behaviour area.
-foreach(_suite offsets fit joins groups tempo invariants threads)
+foreach(_suite offsets fit joins groups tempo invariants threads gtrgen guitar)
   add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
   target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
   target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)

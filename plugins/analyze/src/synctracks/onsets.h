@@ -71,6 +71,10 @@ void shape_onsets(const std::vector<const std::vector<float>*>& members, double 
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
                    std::vector<Onset>& out);
 
+// The detector before the guitar switch, kept so a test can assert that a
+// clean unit (kappa >= kCleanKappa) is detected byte for byte as it was.
+bool detect_onsets_clean(const std::vector<std::vector<float>>& members, double rate, std::vector<Onset>& out);
+
 std::size_t strong_count(const std::vector<Onset>& v);
 
 }  // namespace sonora::analyze::synctracks
