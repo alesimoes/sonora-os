@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "native": "limiter",
+  "name": "Sonora Limiter",
+  "product": "AS-LIMITER",
+  "family": "Dynamics",
+  "title": "AS-LIMITER true-peak limiter",
+  "tagline": "A transparent ceiling for masters and buses: nothing gets past the level you set, even between samples.",
+  "what": "A look-ahead limiter with 4x true-peak detection (ITU-R BS.1770-5 Annex 2) and a sliding minimum over the look-ahead that makes a triangular gain ramp complete before each peak. A second true-peak guard (8x detection, 1 ms look-ahead) makes the ceiling hold on a BS.1770 meter and a 16x reference.",
+  "when": [
+    "Final protection on the master bus.",
+    "Raising loudness on a drum bus without clipping.",
+    "Setting a true-peak ceiling for streaming delivery."
+  ],
+  "how_to": [
+    "Set Ceiling (-1 dBTP is a common delivery value).",
+    "Raise Input to push the signal into the limiter; watch the gain reduction.",
+    "Choose Release: short is louder, long is more transparent.",
+    "Use Look-ahead above 0.5 ms for the true-peak chain; at 0 it is the instant, no-latency limiter with a sample-peak ceiling."
+  ],
+  "controls": [
+    {
+      "key": "input",
+      "label": "Input",
+      "range": "0 to +24 dB",
+      "default": "0 dB",
+      "what": "Drive into the limiter.",
+      "tips": ""
+    },
+    {
+      "key": "ceiling",
+      "label": "Ceiling",
+      "range": "-12 to 0 dBTP",
+      "default": "-1 dBTP",
+      "what": "Maximum output level, in dBTP.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "1 to 1000 ms",
+      "default": "50 ms",
+      "what": "How fast the gain recovers.",
+      "tips": ""
+    },
+    {
+      "key": "lookahead",
+      "label": "Look-ahead",
+      "range": "0 to 5 ms",
+      "default": "0 ms",
+      "what": "Look-ahead time. 0 (below 0.5 ms) is the instant limiter; 0.5 to 5 ms is the look-ahead chain. It sets the latency and reconfigures.",
+      "tips": ""
+    },
+    {
+      "key": "true_peak",
+      "label": "True peak",
+      "range": "off, on",
+      "default": "off",
+      "what": "True-peak or sample-peak detection (no effect at look-ahead 0).",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "unlinked, linked",
+      "default": "linked",
+      "what": "Linked: both channels take the same gain; unlinked: independent.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Look-ahead chain: 4x detection with a sinusoidal refinement between the 4x points, sliding minimum, triangular gain ramp, then the true-peak guard at 8x with its own 1 ms look-ahead (common/dsp limiter.h)."
+    },
+    {
+      "topic": "Latency",
+      "text": "Look-ahead 0: none. Otherwise look-ahead plus the 48-sample detector plus the guard 1 ms and its 8x alignment: about 262 samples at 48 kHz at the minimum look-ahead, reported exactly and unchanged by the detection switch."
+    },
+    {
+      "topic": "Quality modes",
+      "text": "Look-ahead selects the instant limiter or the chain."
+    },
+    {
+      "topic": "Ceiling",
+      "text": "The ceiling holds on the BS.1770 meter and a 16x reference, full-band noise included."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/limiter.svg",
+  "circuit_caption": "A 4x peak detector and a sliding minimum build a gain ramp that completes before each peak; the true-peak guard checks the ceiling at 8x."
+}

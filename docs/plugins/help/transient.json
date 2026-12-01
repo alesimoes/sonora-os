@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "native": "transient",
+  "name": "Sonora Transient",
+  "product": "AS-TRANSIENT",
+  "family": "Dynamics",
+  "title": "AS-TRANSIENT transient shaper",
+  "tagline": "More snap or less splash: shape the attack and the sustain without a threshold.",
+  "what": "A transient shaper that raises or lowers the attack and the sustain of a signal independently of its level. Fast and slow peak followers run on the rectified signal; their ratio in dB is positive while the level is rising (the attack) and negative while it falls (decay, release). Because the comparison is in dB, the result does not depend on input level.",
+  "when": [
+    "Adding crack to a close-miked snare.",
+    "Tightening a roomy drum bus.",
+    "Reducing sustain on a ringing tom or a bass."
+  ],
+  "how_to": [
+    "Raise Attack to bring out the front of notes; lower it to soften them.",
+    "Raise Sustain for longer tails or lower it to dry the signal.",
+    "Both are in dB from -15 to +15; leave a control at 0 for no change."
+  ],
+  "controls": [
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "-15 to +15 dB",
+      "default": "0 dB",
+      "what": "Gain on the rising part of the signal, -15 to +15 dB.",
+      "tips": ""
+    },
+    {
+      "key": "sustain",
+      "label": "Sustain",
+      "range": "-15 to +15 dB",
+      "default": "0 dB",
+      "what": "Gain on the falling part, -15 to +15 dB.",
+      "tips": ""
+    },
+    {
+      "key": "speed",
+      "label": "Speed",
+      "range": "0.25 to 4x",
+      "default": "1x",
+      "what": "Divides the follower time constants: higher reacts faster, 0.25x to 4x.",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "How much of the louder channel both channels share.",
+      "tips": ""
+    },
+    {
+      "key": "gain",
+      "label": "Output gain",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Output gain, +-12 dB.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Differential envelope detection: a fast and a slow follower on the rectified signal; their ratio in dB is weighted into the attack and sustain gains outside a 2 dB dead zone, smoothed over 2 ms."
+    },
+    {
+      "topic": "Level independence",
+      "text": "The comparison is in dB, so the effect does not depend on the input level."
+    },
+    {
+      "topic": "Latency",
+      "text": "None; no look-ahead, so the first 1 ms of an onset is not boosted."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    },
+    {
+      "topic": "Origin",
+      "text": "The design and constants are ours, measured in the test suite."
+    }
+  ],
+  "circuit": "circuits/transient.svg",
+  "circuit_caption": "Two followers compare level in dB; the difference weights an attack and a sustain gain."
+}

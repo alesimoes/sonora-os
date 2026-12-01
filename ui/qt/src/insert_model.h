@@ -72,6 +72,9 @@ class InsertModel : public QObject {
     // The hardware-style faceplate of the panel's plug-in ("lume", "talon",
     // "aurea"; plugin_faceplate.h), or "" for the generic panel alone.
     Q_PROPERTY(QString panelFaceplate READ panelFaceplate NOTIFY panelChanged)
+    // The native processor behind the faceplate ("opto", "eq"...): the key of
+    // the plug-in's help (plugin_help_model.h); "" when there is no faceplate.
+    Q_PROPERTY(QString panelNative READ panelNative NOTIFY panelChanged)
     // The table a "rack" faceplate is laid out from (FaceplateRack.qml):
     // {product, line, top, bottom, ink, finish, units, look, meter,
     //  controls: [{key, label, kind, row, marks}], covered}; empty otherwise.
@@ -180,6 +183,7 @@ public:
     QVariantMap panelValues() const { return panel_values_; }
     QString panelNote() const { return panel_note_; }
     QString panelFaceplate() const { return panel_faceplate_; }
+    QString panelNative() const { return panel_native_; }
     QVariantMap panelFaceSpec() const { return panel_face_spec_; }
     QVariantList panelSections() const { return panel_sections_; }
     QVariantMap panelBands() const { return panel_bands_; }
@@ -395,6 +399,7 @@ private:
     // The panel's insert's catalog id: the kind its folded sections are kept under.
     QString panel_kind_;
     QString panel_faceplate_;
+    QString panel_native_;
     QVariantMap panel_face_spec_;
     // insert_model_faceplate.cpp: the two above, from the panel's catalog entry.
     void refreshFaceplate(const api::PluginInfo* plugin);

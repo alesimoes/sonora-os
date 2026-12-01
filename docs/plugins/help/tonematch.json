@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "native": "tonematch",
+  "name": "Sonora Tone Match",
+  "product": "AS-TONE MATCH",
+  "family": "Guitar and amp",
+  "title": "AS-TONE MATCH guitar tone match",
+  "tagline": "Play through a fitted model of a reference guitar tone.",
+  "what": "The real-time half of the guitar tone match: a fitted NAM-format network (feather WaveNet, or an eco LSTM variant), with an optional cabinet IR and a four-band trim after it. Mono at heart; the result goes to every output channel.",
+  "when": [
+    "After a tone match fit.",
+    "Matching a reference guitar sound.",
+    "Trimming the tone with the four bands."
+  ],
+  "how_to": [
+    "Run a tone match fit to create the model asset.",
+    "Set Input so the network sees the right level.",
+    "Use Gate if the guitar is noisy.",
+    "Trim with Low, Low mid, High mid and High; set Output and Mix."
+  ],
+  "controls": [
+    {
+      "key": "input_db",
+      "label": "Input",
+      "range": "-24 to 24 dB",
+      "default": "0 dB",
+      "what": "Input gain.",
+      "tips": ""
+    },
+    {
+      "key": "gate_threshold_db",
+      "label": "Gate",
+      "range": "-96 to 0 dB",
+      "default": "-96 dB",
+      "what": "A gate before the network; -96 dB is off.",
+      "tips": ""
+    },
+    {
+      "key": "model_variant",
+      "label": "Model",
+      "range": "auto, model, eco",
+      "default": "auto",
+      "what": "Auto, the full model, or the eco variant.",
+      "tips": ""
+    },
+    {
+      "key": "cab_ir",
+      "label": "Cab IR",
+      "range": "off, on",
+      "default": "off",
+      "what": "Includes the cabinet impulse response after the network.",
+      "tips": ""
+    },
+    {
+      "key": "eq_low_db",
+      "label": "Low",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "Low shelf trim.",
+      "tips": ""
+    },
+    {
+      "key": "eq_low_mid_db",
+      "label": "Low mid",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "Low-mid bell trim (the mud region).",
+      "tips": ""
+    },
+    {
+      "key": "eq_high_mid_db",
+      "label": "High mid",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "High-mid bell trim (presence).",
+      "tips": ""
+    },
+    {
+      "key": "eq_high_db",
+      "label": "High",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "High shelf trim (fizz).",
+      "tips": ""
+    },
+    {
+      "key": "output_db",
+      "label": "Output",
+      "range": "-24 to 12 dB",
+      "default": "0 dB",
+      "what": "Output gain.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 1",
+      "default": "1",
+      "what": "Dry against processed, 0 to 1.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Signal flow",
+      "text": "Input summed to mono, gate, input gain, network, optional cab IR, four-band trim EQ, output and mix."
+    },
+    {
+      "topic": "Loading",
+      "text": "The model is a session asset; the state carries its sha256 and path, never the weights. The full model is tried first; if refused by the class E budget the eco variant is tried; if both are refused the input passes through and a notice says why."
+    },
+    {
+      "topic": "Trim EQ",
+      "text": "Fixed corners chosen for a guitar after the amp: a low shelf, two bells and a high shelf."
+    },
+    {
+      "topic": "Latency",
+      "text": "0 at 48 kHz; a resampler pair latency at other rates."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono processing."
+    }
+  ],
+  "circuit": "circuits/tonematch.svg",
+  "circuit_caption": "A gate and gain feed the fitted network; an optional cab IR and a four-band trim follow."
+}

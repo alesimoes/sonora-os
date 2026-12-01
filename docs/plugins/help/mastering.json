@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "native": "mastering",
+  "name": "Sonora Mastering Console",
+  "product": "AS-MASTERING",
+  "family": "Mastering",
+  "title": "AS-MASTERING mastering console",
+  "tagline": "The whole mastering chain in one insert: EQ, compressor, saturation, width, gain and a true-peak limiter.",
+  "what": "The master chain as one processor, built from our own stages: the Sonora EQ (a low shelf at 100 Hz, two bells and a high shelf at 10 kHz), the compressor (12 dB knee, linked, slow), the saturator at eco quality, a mid/side width stage, a gain and the true-peak limiter, with an optional slow auto-level toward a loudness target.",
+  "when": [
+    "Final tonal balance and loudness on a finished mix.",
+    "Applying a mastering assistant suggestion.",
+    "Quick loudness targeting with auto-level."
+  ],
+  "how_to": [
+    "Make broad EQ moves with the two shelves and two bells.",
+    "Add gentle compression: ratio 1 is transparent.",
+    "Add saturation with Drive and Saturation.",
+    "Set Width, Gain and Ceiling; choose Latency.",
+    "Optionally enable Auto-level and set Target."
+  ],
+  "controls": [
+    {
+      "key": "comp_ratio",
+      "label": "Ratio",
+      "range": "1:1 to 6:1",
+      "default": "1:1",
+      "what": "Compressor ratio; 1 is transparent.",
+      "tips": ""
+    },
+    {
+      "key": "auto_level",
+      "label": "Auto-level",
+      "range": "off, on",
+      "default": "off",
+      "what": "Measures short-term loudness of the output and moves a trim of at most +-12 dB, at most 0.9 dB per second. Starts after 3 s of programme.",
+      "tips": ""
+    },
+    {
+      "key": "low_gain",
+      "label": "Low shelf",
+      "range": "-9 to +9 dB",
+      "default": "0 dB",
+      "what": "Low shelf at 100 Hz, -9 to +9 dB.",
+      "tips": ""
+    },
+    {
+      "key": "lowmid_freq",
+      "label": "Low-mid frequency",
+      "range": "80 Hz to 1 kHz",
+      "default": "300 Hz",
+      "what": "Low-mid bell frequency.",
+      "tips": ""
+    },
+    {
+      "key": "lowmid_gain",
+      "label": "Low-mid",
+      "range": "-9 to +9 dB",
+      "default": "0 dB",
+      "what": "Low-mid bell gain; Q is fixed at 0.7.",
+      "tips": ""
+    },
+    {
+      "key": "highmid_freq",
+      "label": "High-mid frequency",
+      "range": "1 kHz to 8 kHz",
+      "default": "3 kHz",
+      "what": "High-mid bell frequency.",
+      "tips": ""
+    },
+    {
+      "key": "highmid_gain",
+      "label": "High-mid",
+      "range": "-9 to +9 dB",
+      "default": "0 dB",
+      "what": "High-mid bell gain; Q is fixed at 0.7.",
+      "tips": ""
+    },
+    {
+      "key": "high_gain",
+      "label": "High shelf",
+      "range": "-9 to +9 dB",
+      "default": "0 dB",
+      "what": "High shelf at 10 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "comp_threshold",
+      "label": "Threshold",
+      "range": "-40 to 0 dB",
+      "default": "-18 dB",
+      "what": "Compressor threshold.",
+      "tips": ""
+    },
+    {
+      "key": "comp_attack",
+      "label": "Attack",
+      "range": "5 to 100 ms",
+      "default": "30 ms",
+      "what": "Compressor attack, slow by default.",
+      "tips": ""
+    },
+    {
+      "key": "comp_release",
+      "label": "Release",
+      "range": "50 to 1000 ms",
+      "default": "200 ms",
+      "what": "Compressor release.",
+      "tips": ""
+    },
+    {
+      "key": "comp_mix",
+      "label": "Compressor mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Compressor dry against processed.",
+      "tips": ""
+    },
+    {
+      "key": "sat_drive",
+      "label": "Drive",
+      "range": "0 to 24 dB",
+      "default": "6 dB",
+      "what": "Saturator drive, soft curve.",
+      "tips": ""
+    },
+    {
+      "key": "sat_mix",
+      "label": "Saturation",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "Saturation amount; 0 is the dry signal exactly.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Mid/side width, 0 to 200 %; 100 % is the identity.",
+      "tips": ""
+    },
+    {
+      "key": "gain",
+      "label": "Gain",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Gain ahead of the limiter, -12 to +12 dB, plus the auto-level trim.",
+      "tips": ""
+    },
+    {
+      "key": "ceiling",
+      "label": "Ceiling",
+      "range": "-6 to 0 dB",
+      "default": "-1 dB",
+      "what": "The limiter ceiling, -6 to 0 dBTP.",
+      "tips": ""
+    },
+    {
+      "key": "limit_release",
+      "label": "Limiter release",
+      "range": "10 to 1000 ms",
+      "default": "100 ms",
+      "what": "Limiter release.",
+      "tips": ""
+    },
+    {
+      "key": "target_lufs",
+      "label": "Target",
+      "range": "-24 to -6 dB",
+      "default": "-14 dB",
+      "what": "The short-term loudness the auto-level moves toward.",
+      "tips": ""
+    },
+    {
+      "key": "latency",
+      "label": "Latency",
+      "range": "zero latency, true-peak look-ahead",
+      "default": "zero latency",
+      "what": "Zero latency (sample-peak ceiling) or true-peak look-ahead (saturator at 2x, limiter with look-ahead and guard). Reconfigures.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Signal flow",
+      "text": "Input, EQ, compressor, saturation, width, gain, limiter, loudness meter (and a slow auto-level trim on the gain)."
+    },
+    {
+      "topic": "Latency",
+      "text": "The sum of the stages: zero in zero-latency mode; in true-peak mode the limiter look-ahead and guard plus the saturator oversampler, reported exactly."
+    },
+    {
+      "topic": "Auto-level",
+      "text": "Short-term loudness (BS.1770 / EBU Tech 3341) of the output; every 100 ms the trim moves toward the target. Stateful: a render with it on depends on the programme before it."
+    },
+    {
+      "topic": "Compatibility",
+      "text": "A session saved before Latency existed loads as true-peak look-ahead."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/mastering.svg",
+  "circuit_caption": "Six processing stages in series; the loudness meter steers a slow trim on the gain."
+}

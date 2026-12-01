@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "native": "finisher_track",
+  "name": "Sonora Finisher Track",
+  "product": "AS-TRACK FINISHER",
+  "family": "Mastering",
+  "title": "AS-TRACK FINISHER per-instrument finisher",
+  "tagline": "The Finisher engine for one track, with a profile per instrument.",
+  "what": "The Finisher for one instrument. The operator picks the profile (Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads). It is lighter than the master: one analysis of the channel sum, one curve for both channels, a decision every fourth hop, no output ceiling.",
+  "when": [
+    "Per-track polish on a vocal or guitar.",
+    "Feeding the Finisher tips from each track.",
+    "Consistent tone across a session."
+  ],
+  "how_to": [
+    "Insert it on a track and pick the Profile.",
+    "Set Amount (Depth) and Range.",
+    "Compare with A/B and Level match."
+  ],
+  "controls": [
+    {
+      "key": "depth",
+      "label": "Amount",
+      "range": "0 to 100 %",
+      "default": "60 %",
+      "what": "Amount: scales the whole spectral correction.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "0.5 to 6 dB",
+      "default": "4 dB",
+      "what": "The ceiling on any band spectral correction, 0.5 to 6 dB.",
+      "tips": ""
+    },
+    {
+      "key": "speed",
+      "label": "Speed",
+      "range": "0.5:1 to 4:1",
+      "default": "1:1",
+      "what": "Divides the time constants: higher reacts faster, 0.5x to 4x.",
+      "tips": ""
+    },
+    {
+      "key": "low",
+      "label": "Low limit",
+      "range": "30 Hz to 16 kHz",
+      "default": "30 Hz",
+      "what": "Bands below this frequency are left alone.",
+      "tips": ""
+    },
+    {
+      "key": "high",
+      "label": "High limit",
+      "range": "30 Hz to 16 kHz",
+      "default": "16 kHz",
+      "what": "Bands above this frequency are left alone.",
+      "tips": ""
+    },
+    {
+      "key": "open",
+      "label": "Open",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "How much air a muffled source gets: a shelf from 3 kHz (full at 8 kHz) when the highs sit under the mids, capped by the profile air.",
+      "tips": ""
+    },
+    {
+      "key": "dynamics",
+      "label": "Dynamics",
+      "range": "0 to 100 %",
+      "default": "30 %",
+      "what": "Scales the profile compression law: holds peaks that stand over the 3 s programme level.",
+      "tips": ""
+    },
+    {
+      "key": "match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off",
+      "what": "With A/B (bypass), moves the wet level to the dry one so the louder side does not win.",
+      "tips": ""
+    },
+    {
+      "key": "target",
+      "label": "Target",
+      "range": "Profile, File",
+      "default": "Profile",
+      "what": "Profile uses the profile spectral target; File uses the shape in the target file slot instead.",
+      "tips": ""
+    },
+    {
+      "key": "profile",
+      "label": "Profile",
+      "range": "Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads",
+      "default": "Vocal",
+      "what": "The instrument: Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys or Strings and pads.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Latency",
+      "text": "256 samples at 48 kHz, exact."
+    },
+    {
+      "topic": "Image",
+      "text": "Never touched."
+    },
+    {
+      "topic": "Parameters",
+      "text": "The first eleven Finisher parameters: the same ids and indices."
+    },
+    {
+      "topic": "Telemetry",
+      "text": "Each track telemetry feeds the master tips."
+    }
+  ],
+  "circuit": "circuits/finisher_track.svg",
+  "circuit_caption": "A single analysis of the channel sum steers one curve applied to both channels."
+}

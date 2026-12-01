@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "native": "tube",
+  "name": "Sonora Tube Drive",
+  "product": "AS-TUBE",
+  "family": "Distortion",
+  "title": "AS-TUBE tube drive",
+  "tagline": "A real triode stage solved from its circuit: from gentle warmth to thick, harmonically rich drive.",
+  "what": "One common-cathode high-mu triode stage, solved from the circuit at an oversampled rate. The harmonic profile at each drive and frequency is the circuit own, held to an ngspice simulation of the same netlist. Optional stage noise, supply hum, an output transformer and supply sag complete the model.",
+  "when": [
+    "Adding warmth and harmonics to vocals, bass and synths.",
+    "Driving a mix bus lightly for density.",
+    "Auto level lets you compare drive amounts at the same loudness."
+  ],
+  "how_to": [
+    "Raise Drive to taste: higher drive is more distortion.",
+    "Leave Auto level on to compare at equal level; switch it off to use Drive as an input gain.",
+    "Blend with Mix for parallel saturation.",
+    "Add Noise, Hum, Transformer and Sag for a vintage character."
+  ],
+  "controls": [
+    {
+      "key": "drive",
+      "label": "Drive",
+      "range": "-12 to 36 dB",
+      "default": "6 dB",
+      "what": "Volts at the stage input per unit of full scale, in dB: at 0 dB a full-scale sine is 1 V peak.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to 12 dB",
+      "default": "0 dB",
+      "what": "Output level after the stage.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against processed; the dry signal is delayed to match the oversampler latency.",
+      "tips": ""
+    },
+    {
+      "key": "auto_level",
+      "label": "Auto level",
+      "range": "off, on",
+      "default": "on",
+      "what": "Divides the output by the drive so a clean signal comes out at the level it went in.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (2x), standard (4x), high (8x), off (no latency)",
+      "default": "off (no latency)",
+      "what": "The oversampling of the nonlinearity: eco 2x, standard 4x, high 8x, or off (no latency, the default), which runs at the session rate and aliases more than eco. Each oversampled mode reports its latency. Reconfigures, so not automatable.",
+      "tips": ""
+    },
+    {
+      "key": "noise",
+      "label": "Noise",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "The stage thermal and shot noise at its modelled level at 100 %, silent at 0 %.",
+      "tips": ""
+    },
+    {
+      "key": "hum",
+      "label": "Hum",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "The supply ripple at the output at its modelled level at 100 %, silent at 0 %.",
+      "tips": ""
+    },
+    {
+      "key": "mains",
+      "label": "Mains",
+      "range": "50 Hz, 60 Hz",
+      "default": "50 Hz",
+      "what": "50 or 60 Hz: the ripple frequencies. Reconfigures.",
+      "tips": ""
+    },
+    {
+      "key": "transformer",
+      "label": "Transformer",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "The share of the processed path that goes through the output stage; 0 % bypasses it exactly.",
+      "tips": ""
+    },
+    {
+      "key": "sag",
+      "label": "Sag",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "The supply source resistance: 0 % is a stiff rail.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Input, drive, oversample, triode stage, decimate, normalise and re-invert, auto level and output, mix with the delayed dry signal."
+    },
+    {
+      "topic": "Stage",
+      "text": "The stage inverts; the processor inverts it back, so dry and processed never cancel. Output is normalised by the small-signal gain at 1 kHz."
+    },
+    {
+      "topic": "Output stage",
+      "text": "A push-pull driver on a sagging supply into a transformer with a Jiles-Atherton core. The core saturates on bass first."
+    },
+    {
+      "topic": "Latency",
+      "text": "The oversampler latency, none when Quality is off."
+    },
+    {
+      "topic": "Accuracy",
+      "text": "The editor graph leaves out grid current: up to 1 V at the stage it matches the processor within 0.2 dB (transfer) and 0.6 dB (harmonics)."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/tube.svg",
+  "circuit_caption": "A common-cathode triode with plate load, cathode bias and coupling capacitors, oversampled around the stage."
+}

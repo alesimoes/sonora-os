@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "native": "opto",
+  "name": "AS-2A",
+  "product": "AS-2A",
+  "family": "Dynamics",
+  "title": "AS-2A optical levelling compressor",
+  "tagline": "A slow, smooth optical leveller for vocals, bass and anything that needs to sit still without sounding squeezed.",
+  "what": "An electro-optical levelling amplifier modelled from the published circuit of a 1960s unit and from device physics. A lamp lights a photoresistor; the more it is driven, the lower the cell resistance and the more the signal is attenuated. Attack and release belong to the cell: a fast attack and a two-stage release whose tail lengthens after longer, deeper reduction.",
+  "when": [
+    "Levelling a lead vocal or a bass guitar so it stays in the mix without audible pumping.",
+    "Gentle bus or parallel compression (use Mix) where the release should follow the programme by itself.",
+    "A limiting character at higher Peak reduction with Mode set to limit."
+  ],
+  "how_to": [
+    "Insert it on the track and set Mode: compress for a soft, low ratio, limit for a firmer one.",
+    "Raise Peak reduction until the gain-reduction meter shows 2 to 6 dB on the loudest phrases. There is no threshold control: Peak reduction sets threshold and amount together.",
+    "Use Gain to make up the level; it does not change the compression.",
+    "Add Side-chain emphasis if the low end pumps the compressor and you want the highs compressed more.",
+    "For parallel compression, pull Mix below 100 %.",
+    "Leave Quality on eco unless you hear aliasing on very bright material."
+  ],
+  "controls": [
+    {
+      "key": "peak_reduction",
+      "label": "Peak reduction",
+      "range": "0 to 100 %",
+      "default": "70 %",
+      "what": "The side-chain gain, through an audio-taper control: sets threshold and amount together. At 0 there is no compression.",
+      "tips": "Start near the default 70 % and listen to the meter: 2 to 6 dB of reduction is typical."
+    },
+    {
+      "key": "gain",
+      "label": "Gain",
+      "range": "-12 to +40 dB",
+      "default": "0 dB",
+      "what": "Output level after the attenuator. It does not change the compression; 0 dB is unity with no reduction.",
+      "tips": "Make up the level by ear after setting the reduction."
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "compress, limit",
+      "default": "compress",
+      "what": "Compress shorts R7 so the side chain sits across the cell (a feedback loop, low ratio). Limit puts R7 in so the side chain partly sees the input, giving a higher ratio. The switch is smoothed over 20 ms.",
+      "tips": ""
+    },
+    {
+      "key": "emphasis",
+      "label": "Side-chain emphasis",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "Pre-emphasis in the side chain. At 0 it is flat; towards 100 the side chain loses up to 6 dB below about 160 Hz, so high frequencies are compressed more.",
+      "tips": "Raise it on bass-heavy sources that pump."
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "off, on",
+      "default": "on",
+      "what": "Joins the two channels' drivers, as two units linked through their stereo terminals, so both channels get the same gain reduction.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against processed, for parallel compression. (The hardware this follows has no such control.)",
+      "tips": ""
+    },
+    {
+      "key": "external_sc",
+      "label": "External key",
+      "range": "off, on",
+      "default": "off",
+      "what": "The side chain listens to the key input instead of the input, through the same attenuator share, so the key is levelled the way the input would be. With nothing routed to the key it behaves as off.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (no latency), standard (4x), high (8x)",
+      "default": "eco (no latency)",
+      "what": "Eco runs at the session rate with no latency; standard runs the gain cell 4x oversampled and high 8x, both with latency. Changing it reconfigures the plug-in, so it cannot be automated.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Input, attenuator (R6, R7 and the photoresistor), gain, mix with the dry input, output. The side chain taps the attenuator or the key, high-passes (C6), applies peak reduction, an amplifier and pre-emphasis, an optional stereo link, a driver and the EL panel that lights the photoresistor. The cell model is in common/dsp opto.h."
+    },
+    {
+      "topic": "Attack and release",
+      "text": "Not parameters. Fast attack; a two-stage release whose tail lengthens after longer and deeper reduction."
+    },
+    {
+      "topic": "Latency and quality",
+      "text": "Eco: base rate, no latency (aliasing about -71 dBc at 44.1 kHz at the nominal level, inside the eco bar of -70). Standard: 4x half-band oversampling. High: 8x. Each oversampled mode reports its latency to the host."
+    },
+    {
+      "topic": "Eco limit",
+      "text": "A tone locked to a quarter of the sample rate (12 kHz at 48 kHz) is reduced within about 0.7 dB of standard; the spread over its phase is about 1.2 dB."
+    },
+    {
+      "topic": "Side chain",
+      "text": "External key supported. A key that is the input is identical to the switch off, which is what an unrouted key must be."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo; stereo link joins the two control paths."
+    },
+    {
+      "topic": "Metering",
+      "text": "The gain-reduction meter shows the cell own state, not an estimate from the signal."
+    }
+  ],
+  "circuit": "circuits/opto.svg",
+  "circuit_caption": "Series resistor R6 and the photoresistor form a divider. The side chain, tapped after the attenuator, lights an EL panel that sets the photoresistor."
+}

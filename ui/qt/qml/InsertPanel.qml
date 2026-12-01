@@ -119,6 +119,7 @@ Item {
         removeArmed = false
         faceChosen = true
         if (visible) forceActiveFocus()
+        else helpButton.close()
     }
     Connections {
         target: panelRoot.inserts
@@ -260,7 +261,7 @@ Item {
                 Text {
                     id: titleText
                     objectName: "insertPanelTitle"
-                    anchors { left: parent.left; right: floatButton.left; rightMargin: Theme.space2 }
+                    anchors { left: parent.left; right: helpButton.visible ? helpButton.left : floatButton.left; rightMargin: Theme.space2 }
                     elide: Text.ElideRight
                     text: panelRoot.inserts !== null ? panelRoot.inserts.panelTitle : ""
                     color: Theme.text
@@ -270,7 +271,7 @@ Item {
                 MouseArea {
                     id: titleDrag
                     objectName: "insertPanelDrag"
-                    anchors { left: parent.left; right: floatButton.left; top: parent.top; bottom: parent.bottom }
+                    anchors { left: parent.left; right: helpButton.visible ? helpButton.left : floatButton.left; top: parent.top; bottom: parent.bottom }
                     enabled: panelRoot.floating
                     cursorShape: panelRoot.floating ? Qt.SizeAllCursor : Qt.ArrowCursor
                     property point start
@@ -289,6 +290,12 @@ Item {
                         panelRoot.clampFloat()
                     }
                     onDoubleClicked: panelRoot.dock()
+                }
+                PluginHelpButton {
+                    id: helpButton
+                    anchors { right: floatButton.left; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter }
+                    plugin: panelRoot.inserts !== null ? panelRoot.inserts.panelNative : ""
+                    shell: panelRoot.shell
                 }
                 SButton {
                     id: floatButton

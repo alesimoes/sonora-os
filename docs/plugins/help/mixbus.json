@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "native": "mixbus",
+  "name": "AS-BUS COMPRESSOR",
+  "product": "AS-BUS COMPRESSOR",
+  "family": "Dynamics",
+  "title": "AS-BUS COMPRESSOR mix bus processor",
+  "tagline": "A glue compressor with stepped ratios, auto release, console colour and stereo width, built for the stereo bus.",
+  "what": "The compressor, colour and width of a mix-bus insert. The compressor is feed-forward in the log domain, fully linked so the image never moves, with the four stepped ratios of classic bus practice and a program-dependent auto release. After it come an oversampled line-transformer colour stage with a sagging supply and a mid/side width control.",
+  "when": [
+    "Glue on the stereo master or a drum bus.",
+    "Adding console-like transformer colour with Colour and Sag.",
+    "Narrowing or widening the mix with Width."
+  ],
+  "how_to": [
+    "Set Ratio (1.5:1 to 10:1) and lower Threshold until you see 1 to 3 dB of reduction.",
+    "Choose Attack and Release, or tick Auto release for program dependence.",
+    "Raise the side-chain high-pass so bass does not trigger the compressor.",
+    "Use Make-up to restore level and Mix for parallel compression.",
+    "Add Colour for the transformer stage; Sag sets the supply softness."
+  ],
+  "controls": [
+    {
+      "key": "threshold",
+      "label": "Threshold",
+      "range": "-40 to 0 dB",
+      "default": "-12 dB",
+      "what": "Level where compression starts.",
+      "tips": ""
+    },
+    {
+      "key": "ratio",
+      "label": "Ratio",
+      "range": "1.5:1, 2:1, 4:1, 10:1",
+      "default": "2:1",
+      "what": "The four stepped bus ratios: 1.5:1, 2:1, 4:1, 10:1. A change ramps in the log of the ratio, so the audio does not step.",
+      "tips": ""
+    },
+    {
+      "key": "knee",
+      "label": "Knee",
+      "range": "0 to 12 dB",
+      "default": "3 dB",
+      "what": "Soft knee width.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0.1 to 30 ms",
+      "default": "10 ms",
+      "what": "Attack time.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "50 to 1200 ms",
+      "default": "300 ms",
+      "what": "Release time (ignored while Auto release is on).",
+      "tips": ""
+    },
+    {
+      "key": "auto_release",
+      "label": "Auto release",
+      "range": "off, on",
+      "default": "off",
+      "what": "Program-dependent release: a fast path for transients and a slow one that charges only on sustained reduction.",
+      "tips": ""
+    },
+    {
+      "key": "sc_hpf_on",
+      "label": "Side-chain high-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Side-chain high-pass on or off.",
+      "tips": ""
+    },
+    {
+      "key": "sc_hpf_freq",
+      "label": "Side-chain high-pass frequency",
+      "range": "20 to 300 Hz",
+      "default": "90 Hz",
+      "what": "Corner of the side-chain high-pass.",
+      "tips": ""
+    },
+    {
+      "key": "makeup",
+      "label": "Make-up",
+      "range": "-6 to +18 dB",
+      "default": "0 dB",
+      "what": "Output gain after the compressor.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against compressed.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Scales the side signal S = (L - R) / 2 from 0 (mono) through 100 % (unchanged) to 200 %.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (2x), standard (4x), high (8x), off (no latency)",
+      "default": "off (no latency)",
+      "what": "The oversampling of the colour stage: eco 2x, standard 4x, high 8x, or off (no latency). Reconfigures.",
+      "tips": ""
+    },
+    {
+      "key": "colour",
+      "label": "Colour",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "The share of the line transformer colour stage mixed in. 0 % is the compressor output delayed by the latency, to the bit.",
+      "tips": ""
+    },
+    {
+      "key": "sag",
+      "label": "Sag",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "The driver supply source resistance: 0 % is a stiff rail, 100 % a sagging one.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Compressor, then colour stage, then mid/side width. Compressor after Giannoulis, Massberg and Reiss (JAES 60(6), 2012): quadratic soft knee gain computer, branching peak detector on the gain reduction."
+    },
+    {
+      "topic": "Linking",
+      "text": "Fully linked: both channels take the louder channel reduction. Feedback detection is not used: the time constants and the effective ratio would depend on each other."
+    },
+    {
+      "topic": "Auto release",
+      "text": "The reduction is the larger of a fast path and a slow path that charges only on sustained reduction; both are held by the test suite."
+    },
+    {
+      "topic": "Colour",
+      "text": "The line output transformer of common/dsp (a driver into a Jiles-Atherton core with the supply sag), run oversampled after the compressor."
+    },
+    {
+      "topic": "Latency",
+      "text": "The oversampler round trip, reported to the host; none when Quality is off."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo bus."
+    }
+  ],
+  "circuit": "circuits/mixbus.svg",
+  "circuit_caption": "The compressor is fed by a filtered detector; the colour stage is an oversampled transformer; width scales the side signal."
+}

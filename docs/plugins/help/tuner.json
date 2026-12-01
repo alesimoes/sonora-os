@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "native": "tuner",
+  "name": "Sonora Tuner",
+  "product": "AS-TUNER",
+  "family": "Pitch and vocal",
+  "title": "AS-TUNER pitch corrector",
+  "tagline": "Classical pitch correction: snap a voice to a key and scale, hard or natural.",
+  "what": "Vocal pitch detection and shifting snapped to a key. Nothing in it is learned: a YIN detector, a median of three, a note chooser in the scale, a correction in cents eased by Speed, and a PSOLA shifter.",
+  "when": [
+    "Gentle correction of a lead vocal.",
+    "Hard-tuned effects with Speed 0.",
+    "Keeping a harmony in key."
+  ],
+  "how_to": [
+    "Set Key and Scale.",
+    "Choose the Voice range that covers the singer.",
+    "Set Speed: 0 is hard, a few hundred ms keeps the natural glides.",
+    "Set Amount; check Reference if the track is not at 440 Hz."
+  ],
+  "controls": [
+    {
+      "key": "key",
+      "label": "Key",
+      "range": "C to B (12 values)",
+      "default": "C",
+      "what": "The key note (C to B).",
+      "tips": ""
+    },
+    {
+      "key": "scale",
+      "label": "Scale",
+      "range": "chromatic, major, minor, harmonic minor, major pentatonic, minor pentatonic",
+      "default": "chromatic",
+      "what": "Chromatic, major, minor, harmonic minor, major pentatonic or minor pentatonic.",
+      "tips": ""
+    },
+    {
+      "key": "speed",
+      "label": "Retune speed",
+      "range": "0 to 400 ms",
+      "default": "50 ms",
+      "what": "Time constant of the correction in ms: 0 is hard.",
+      "tips": ""
+    },
+    {
+      "key": "amount",
+      "label": "Amount",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "How much of the distance to the note is corrected.",
+      "tips": ""
+    },
+    {
+      "key": "range",
+      "label": "Voice range",
+      "range": "low (65-500 Hz), medium (100-800 Hz), high (160-1100 Hz)",
+      "default": "medium (100-800 Hz)",
+      "what": "Lowest and highest pitch searched: low 65-500 Hz, medium 100-800 Hz, high 160-1100 Hz. Sets the shifter reach and the latency. Reconfigures.",
+      "tips": ""
+    },
+    {
+      "key": "reference",
+      "label": "Reference A4",
+      "range": "415 to 466 Hz",
+      "default": "440 Hz",
+      "what": "The pitch of A4 the notes are measured from, 415 to 466 Hz.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Signal flow",
+      "text": "Mono sum, YIN detector, median of three, note in the scale, correction in cents eased by Speed, PSOLA shifter at the eased ratio, latency-matched output."
+    },
+    {
+      "topic": "Unvoiced sound",
+      "text": "The shifter is not engaged: the output is the input delayed by exactly the latency."
+    },
+    {
+      "topic": "Latency",
+      "text": "Set by Range: a lower range costs more latency. With Amount at 0 it is exactly the latency; with correction the delay wanders within one period."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono analysis; output follows the input channels."
+    }
+  ],
+  "circuit": "circuits/tuner.svg",
+  "circuit_caption": "A detector decides the note; a PSOLA shifter moves the voice by the eased correction."
+}

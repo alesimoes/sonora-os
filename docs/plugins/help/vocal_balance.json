@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "native": "vocal_balance",
+  "name": "Sonora Vocal Balance",
+  "product": "AS-VOCAL BALANCE",
+  "family": "Pitch and vocal",
+  "title": "AS-VOCAL BALANCE dynamic resonance suppressor",
+  "tagline": "Find and calm the harsh resonances in a voice, only when they stick out.",
+  "what": "A dynamic resonance suppressor with 3 to 5 bands. A band is explainable in three numbers: where it sits, how far its narrow level stands over the local level around it, and how much it cuts. Nothing in it is a model.",
+  "when": [
+    "Taming harsh peaks in a vocal.",
+    "A subtle de-resonance on an acoustic instrument.",
+    "Checking what is removed with Listen."
+  ],
+  "how_to": [
+    "Choose the number of Bands.",
+    "Raise Depth until the harshness is gone; raise Threshold to act on bigger peaks only.",
+    "Use Listen: delta shows what is removed, solo shows the watched regions.",
+    "Adjust Attack and Release."
+  ],
+  "controls": [
+    {
+      "key": "bands",
+      "label": "Bands",
+      "range": "3, 4, 5",
+      "default": "4",
+      "what": "3, 4 or 5 bands.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 to 100 %",
+      "default": "60 %",
+      "what": "How much of the excess is removed.",
+      "tips": ""
+    },
+    {
+      "key": "sharpness",
+      "label": "Sharpness",
+      "range": "1 to 16",
+      "default": "4",
+      "what": "The Q of the bell cut (1 to 16).",
+      "tips": ""
+    },
+    {
+      "key": "selectivity",
+      "label": "Selectivity",
+      "range": "4 to 24",
+      "default": "8",
+      "what": "The Q of what counts as a peak (4 to 24).",
+      "tips": ""
+    },
+    {
+      "key": "threshold",
+      "label": "Threshold",
+      "range": "0 to 24 dB",
+      "default": "6 dB",
+      "what": "The excess, in dB, over which a band starts to cut.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0.5 to 50 ms",
+      "default": "8 ms",
+      "what": "How fast a cut engages.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "10 to 1000 ms",
+      "default": "80 ms",
+      "what": "How fast it recovers.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against processed.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Output gain.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, delta, solo",
+      "default": "off",
+      "what": "Off, delta (what the bands removed), or solo (the narrow detector bands summed).",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Detection",
+      "text": "Each band compares a narrow band-pass (selectivity) to a wide one (Q 2, about a third of an octave each side). The excess is the narrow level over the around level, in dB."
+    },
+    {
+      "topic": "Reduction",
+      "text": "The excess over the threshold through a 6 dB soft knee, times depth, capped by the band own cut, smoothed by attack and release, linked across channels."
+    },
+    {
+      "topic": "Cut",
+      "text": "A bell (Vicanek matched design) at the band frequency with Q = sharpness, in series."
+    },
+    {
+      "topic": "Latency",
+      "text": "None: the detector listens to the input; the bell is the only thing in the audio path."
+    },
+    {
+      "topic": "Analysis",
+      "text": "The analysis that sets the bands runs offline (vocal_balance_analysis.h)."
+    }
+  ],
+  "circuit": "circuits/vocal_balance.svg",
+  "circuit_caption": "Narrow and wide detectors per band drive bell cuts in series."
+}

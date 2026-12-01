@@ -21,6 +21,13 @@ each cell is as tall as what is in it (ADR-0304).
   in all is drawn as segments. Anything longer is a drop-down: it shows the
   current label, opens a list over the panel, and steps with Up, Down or the
   mouse wheel.
+- **Help.** A plug-in with a faceplate has a **?** in the title row. It opens
+  a window over the whole application with what the plug-in is, how to use it
+  step by step, every control with its range and default, the technical
+  details (algorithm, latency, quality modes) and a drawing of its circuit.
+  Esc or Close shuts it; the panel is unchanged. The same pages are a static
+  site, `docs/site/index.html` (built by `tools/build-plugin-site.py` from
+  `docs/plugins`).
 - **Width.** Drag the panel's left edge. The width is kept between 360 and
   720 px (456 px by default) and is remembered.
 

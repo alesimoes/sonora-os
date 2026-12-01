@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "native": "utility",
+  "name": "Sonora Utility",
+  "product": "AS-UTILITY",
+  "family": "Stereo and utility",
+  "title": "AS-UTILITY gain and polarity",
+  "tagline": "The housekeeping at the head of a chain: gain, polarity, swap, balance, width, mono and DC.",
+  "what": "Gain, polarity per channel, left/right swap, balance, mid/side width, mono sum and a 5 Hz DC blocker. Every switch is a smoothed weight, so flipping one is a 10 ms crossfade, never a click. At its defaults the processor is bit-exact.",
+  "when": [
+    "Flipping a phase-inverted microphone.",
+    "Checking a mix in mono.",
+    "Trimming a level or fixing a DC offset."
+  ],
+  "how_to": [
+    "Use Gain for level.",
+    "Use Invert left/right and Swap to fix wiring or phase.",
+    "Use Mono sum to check compatibility.",
+    "Switch DC blocker on if a source has an offset."
+  ],
+  "controls": [
+    {
+      "key": "gain",
+      "label": "Gain",
+      "range": "-72 to 24 dB",
+      "default": "0 dB",
+      "what": "-72 to +24 dB.",
+      "tips": ""
+    },
+    {
+      "key": "polarity_l",
+      "label": "Invert left",
+      "range": "off, on",
+      "default": "off",
+      "what": "Inverts the left channel.",
+      "tips": ""
+    },
+    {
+      "key": "polarity_r",
+      "label": "Invert right",
+      "range": "off, on",
+      "default": "off",
+      "what": "Inverts the right channel.",
+      "tips": ""
+    },
+    {
+      "key": "swap",
+      "label": "Swap left and right",
+      "range": "off, on",
+      "default": "off",
+      "what": "Swaps left and right.",
+      "tips": ""
+    },
+    {
+      "key": "balance",
+      "label": "Balance",
+      "range": "-100 to +100 %",
+      "default": "0 %",
+      "what": "-100 to +100 %.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "0 to 200 %: mid/side width.",
+      "tips": ""
+    },
+    {
+      "key": "mono",
+      "label": "Mono sum",
+      "range": "off, on",
+      "default": "off",
+      "what": "Sums to mono.",
+      "tips": ""
+    },
+    {
+      "key": "dc_block",
+      "label": "DC blocker",
+      "range": "off, on",
+      "default": "off",
+      "what": "A 5 Hz DC blocker.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Gain, polarity, swap, balance, mid/side width, mono sum and DC blocker."
+    },
+    {
+      "topic": "Switches",
+      "text": "Every switch is a smoothed weight, a 10 ms crossfade."
+    },
+    {
+      "topic": "Accuracy",
+      "text": "Bit-exact at its defaults (Blumlein mid/side)."
+    },
+    {
+      "topic": "Latency",
+      "text": "None."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo."
+    }
+  ],
+  "circuit": "circuits/utility.svg",
+  "circuit_caption": "A serial chain of simple stages; each is bit-exact at its default."
+}

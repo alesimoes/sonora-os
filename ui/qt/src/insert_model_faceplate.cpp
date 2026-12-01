@@ -49,6 +49,7 @@ QVariantMap rack_map(const FaceRack& r) {
 void InsertModel::refreshFaceplate(const api::PluginInfo* plugin) {
     const Faceplate* face = plugin != nullptr ? faceplate_for(*plugin) : nullptr;
     panel_faceplate_ = face != nullptr ? QString::fromStdString(face->kind) : QString();
+    panel_native_ = face != nullptr ? QString::fromStdString(face->native) : QString();
     panel_face_spec_ = face != nullptr && face->rack != nullptr ? rack_map(*face->rack) : QVariantMap();
 }
 

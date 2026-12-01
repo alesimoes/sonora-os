@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "native": "transformer",
+  "name": "Sonora Transformer",
+  "product": "AS-TRANSFORMER",
+  "family": "Distortion",
+  "title": "AS-TRANSFORMER iron transformer",
+  "tagline": "The colour a transformer adds: low-end weight and soft saturation that grows as you push.",
+  "what": "The iron of a line or output transformer as an insert. A source resistance feeds the primary, a load sits across it, and the magnetising branch is a Jiles-Atherton core solved per sample. Low frequencies saturate first because the flux is the integral of the voltage.",
+  "when": [
+    "Thickening bass, drums and vocals.",
+    "Adding gentle harmonic colour to a bus.",
+    "Choosing a smaller core for an earlier, tighter saturation."
+  ],
+  "how_to": [
+    "Choose Core: small, line input or large.",
+    "Raise Drive to push the core.",
+    "Use Output to level-match."
+  ],
+  "controls": [
+    {
+      "key": "drive",
+      "label": "Drive",
+      "range": "0 to 24 dB",
+      "default": "6 dB",
+      "what": "0 to 24 dB ahead of the circuit, divided out again after it: unity small-signal gain at any drive; it moves how much flux the core sees.",
+      "tips": ""
+    },
+    {
+      "key": "core",
+      "label": "Core",
+      "range": "small, line input, large",
+      "default": "line input",
+      "what": "Three iron sizes. Each has a low-field corner frequency and a saturation flux; a smaller core has a higher corner and saturates sooner. The numbers are ours and generic.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "A plain gain after the circuit.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Input, drive, source resistance Rs and core in parallel with the load RL, then 1/g, then output."
+    },
+    {
+      "topic": "Model",
+      "text": "common/dsp OutputStage with a stiff, effectively unclipped driver: a Jiles-Atherton magnetising core solved per sample. 1.0 full scale stands for 100 V at the primary."
+    },
+    {
+      "topic": "Oversampling",
+      "text": "None needed: the core nonlinearity is a function of a low-passed quantity."
+    },
+    {
+      "topic": "Not modelled",
+      "text": "Leakage inductance, winding capacitance, driver distortion and winding resistance heating."
+    },
+    {
+      "topic": "Latency",
+      "text": "Zero in every configuration."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/transformer.svg",
+  "circuit_caption": "Source resistance, magnetising branch and load; the saturating core is a Jiles-Atherton loop."
+}

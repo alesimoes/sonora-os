@@ -321,7 +321,7 @@ set(SONORA_UI_QML_FILES
   qml/VocalGlueSlider.qml qml/VocalGlueStepper.qml
   qml/ToneMatchChainResults.qml qml/ToneMatchModeBlock.qml qml/ToneMatchFitProgress.qml qml/ToneMatchTierBadge.qml
   qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml qml/ToneMatchShelf.qml qml/InsertLibraryPicker.qml qml/MissingModelsDialog.qml qml/ToneMatchDrumBlock.qml
-  qml/AboutWindow.qml
+  qml/AboutWindow.qml qml/PluginHelpDialog.qml qml/PluginHelpControls.qml qml/PluginHelpButton.qml
   qml/UpdateStatusRow.qml qml/PreferencesUpdates.qml qml/UpdateFirstRunNotice.qml
 )
 # The About window's model (ADR-0343): common/version beside the engine's
@@ -336,6 +336,18 @@ qt_add_resources(sonora_ui_about sonora_about_texts
 qt_add_resources(sonora_ui_about sonora_about_credits
   PREFIX /sonora
   FILES about/CREDITS.txt
+)
+
+# The help of the native plug-ins (the "?" on the insert panel): one JSON and one
+# circuit drawing per processor, from docs/plugins, compiled in so the help is on
+# the stick. The same JSON builds the site (tools/build-plugin-site.py).
+sonora_ui_library(sonora_ui_pluginhelp QT SOURCES src/plugin_help_model.h src/plugin_help_model.cpp)
+file(GLOB SONORA_PLUGIN_HELP_FILES CONFIGURE_DEPENDS
+  ${PROJECT_SOURCE_DIR}/docs/plugins/help/*.json ${PROJECT_SOURCE_DIR}/docs/plugins/circuits/*.svg)
+qt_add_resources(sonora_ui_pluginhelp sonora_plugin_help
+  PREFIX /sonora/plugin-help
+  BASE ${PROJECT_SOURCE_DIR}/docs/plugins
+  FILES ${SONORA_PLUGIN_HELP_FILES}
 )
 
 # The update check (ADR-0344): the network edge (QNetworkAccessManager on a
@@ -354,7 +366,7 @@ target_link_libraries(sonora_ui_update PUBLIC sonora_ui_update_core sonora_ui_se
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_about sonora_ui_update sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_pluginhelp sonora_ui_about sonora_ui_update sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -1002,7 +1014,7 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # What the interface says about its own controls, one test per area: the
 # hardware-style faceplates, the generic insert panel, a Mix strip, the track
 # heights of the Edit window, and the tooltip every one of them uses.
-foreach(_t faceplates insert_panel_clarity mix_strip_clarity edit_track_heights tip)
+foreach(_t faceplates plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_ui_${_t} PRIVATE src tests)
   target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)
@@ -1017,6 +1029,8 @@ set_tests_properties(ui_app_smoke PROPERTIES TIMEOUT 120 ENVIRONMENT
   "QT_QPA_PLATFORM=offscreen;HOME=${CMAKE_CURRENT_BINARY_DIR}/ui_app_smoke_home;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/ui_app_smoke_home")
 # Its table of controls is checked against the processors' own parameter ids.
 target_compile_definitions(test_ui_faceplates PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+# Its help files are checked against the same parameter sources, and against the brand list.
+target_compile_definitions(test_ui_plugin_help PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 add_executable(test_ui_band_text tests/test_band_text.cpp)
 target_link_libraries(test_ui_band_text PRIVATE sonora_ui_qt)
 add_test(NAME ui_band_text COMMAND test_ui_band_text)
