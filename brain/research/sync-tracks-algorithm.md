@@ -1,6 +1,9 @@
 # Sync Tracks: algorithm design
 
 2026-12-01. For plan `planning/plans/session-sync-tracks.md` and ADR-0353.
+Revised the same day after the implementer's first measured run: 4.2b,
+5.3 (rounding), 5.5, 6.2 (coarse lag), 6.3 and 6.4 (already in time), I2,
+I10. Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
 The validation method, the synthetic generators and the thresholds the tests
@@ -77,6 +80,7 @@ Constant tempo is reported; alignment is onset-anchored, cut and slide only.
 | M9 | Strength, tolerance and keep-feel settings | 6.4 | none |
 | M10 | Confidence and vetoes as defined, with the reason shown | 10 | matched share times consistency |
 | M11 | The invariants of section 9 as tests | 9 | part |
+| M12 | Onset position from the high-band flux, so materials with the same attack are timed alike | 4.2b | full band: kick 5.8 ms late (measured by the implementer) |
 
 Order: M1 with its test first (it changes what the feature does), then M2
 and M3 (they protect the audio), then M4 and M5 (wrong results on drums and
@@ -196,6 +200,33 @@ median + 8 MAD)`, placed between hops by the parabola through the raw flux:
 `a, b, c` being the flux at `n-1, n, n+1`. The +-30 ms exclusion means two
 attacks closer than 30 ms give one onset. That is wanted: a flam is one
 event.
+
+### 4.2b Timing from the high band (M12, added 2026-12-01)
+
+The first measured run found the flux peak of a kick (a 1 ms noise attack
+plus a 60 Hz body) about 5.8 ms later than that of a plain noise burst
+with the same attack. Both attacks start together and are heard together:
+this is detector error, not perceptual timing. The likely cause (assumed,
+M-I): the 10.7 ms window holds less than one cycle of 60 Hz, so the low
+bins keep rising for several hops after the attack and drag the summed
+flux's maximum late.
+
+It is not to be calibrated per instrument. That would need to know the
+instrument, and against a kit it is not a constant: a note matched to the
+kick and a note matched to the hat get different errors, which is scatter
+written into the result. The cause is removed instead:
+
+- detection stays on the full band (4.1, 4.2): a bass note must be found;
+- the **position** of each onset is the parabola peak of the high-band
+  flux `LF_hi` (the same frames, bins from 1.5 kHz up) when `LF_hi` has a
+  local maximum within +-8 ms of the full-band peak that is at least 0.3
+  of its own local scale; otherwise the full-band peak, and `sigma` is
+  doubled for that onset.
+
+Acceptance: validation section 5, control table: click, burst, kick, snare
+and hat with one true start time are placed within 1.5 ms of each other.
+If the high band does not achieve it, that is a finding to report with the
+table, not something to calibrate away.
 
 ### 4.3 The onset record (M2)
 
@@ -328,9 +359,23 @@ Class, from the drift `D = max |e_k|` (after dropping the largest 2 %):
 Why the split is strict: a tempo wrong by 0.1 % is 300 ms out after five
 minutes. A constant grid is a valid target only for the click class.
 
-Snap, click class only: let `B` be the session tempo if within 0.2 % of
-`bpm`, else `bpm` rounded to 0.5. If refitting with `P` fixed to `B` still
-gives `D <= 20 ms`, report `B` and say "recorded to a click at B".
+Rounding (revised 2026-12-01 after the first measured run reported 97.3
+as 97.500). A measured tempo is replaced by a round one only when the round
+one lies inside the estimate's own uncertainty; otherwise rounding is an
+error we add, and at 0.2 % it is 40 ms of drift in 20 s. Click class only.
+Let `B` be the session tempo if it was set, else `bpm` rounded to the
+nearest 0.5. Report `B`, with "recorded to a click at B", only when both
+hold:
+
+    |bpm - B| <= 3 * sigma_bpm            sigma_bpm from the fit, with sd_e floored at 0.25 ms
+    D_B <= D + 2 ms                       D_B: the drift of the fit with P fixed to B's period
+
+Otherwise report the measured `bpm`. The floor is the detector's
+resolution, so a noiseless test signal cannot claim zero uncertainty. For
+48 beats with 1 ms scatter `3 * sigma_bpm` is about 0.005 bpm at 97 bpm:
+97.3 stays 97.3; a song truly at 120 measured as 120.003 becomes 120.
+The report carries `bpm` unrounded and `sigma_bpm`; the window shows two
+decimals when `sigma_bpm <= 0.01`, one when `<= 0.1`, else none.
 
 Tempo confidence:
 
@@ -388,9 +433,12 @@ bonus.
 ### 5.5 Key (M5)
 
 The key pass runs on the sum of the units with `perc_u < 0.5` (decimated,
-accumulated in pass 1 like the mix). If there is none, on the mix. The
-first analysis runs it on the reference, which is the drum kit whenever
-there is one: a key read from drums is noise with a confidence attached.
+accumulated in pass 1 like the mix). If there is no such unit the key is
+empty with confidence 0 (decided 2026-12-01; an earlier draft said "on the
+mix"): when every unit is percussive the mix is a drum kit, and a key read
+from drums is noise with a confidence attached. The same reason is why the
+first analysis's choice, the reference unit, was wrong. A key whose
+confidence is under the key pass's own floor is also reported empty.
 
 ### 5.6 The grid model by stage
 
@@ -418,16 +466,55 @@ validation document settles it and must be written first.
 
 ### 6.2 Matching (M8)
 
-**Coarse lag.** Before any note is paired, find the gross lag of the unit
-against the target, from the two onset envelopes at the flux hop:
+**Coarse lag** (rule revised 2026-12-01 after the first measured run).
+Before any note is paired, find the gross lag of the unit against the
+target, from the two onset envelopes at the flux hop, over twice the span:
 
-    C(l) = sum_n O_u(n) * O_ref(n - l) / sqrt(sum O_u^2 * sum O_ref^2),   |l| <= max_lag
+    C(l) = sum_n O_u(n) * O_ref(n - l) / sqrt(sum O_u^2 * sum O_ref^2),   |l| <= 2 * max_lag
 
-`l0 = argmax C`, refined by the parabola. Per region, when the region is at
-least 4 beats long and has 8 strong onsets (each take or punch may carry
-its own latency); otherwise the unit's. The unit is *ambiguous* when the
-second highest local maximum of `C`, more than 10 ms away, exceeds 0.85 of
-the highest: then the lag is 0 and the unit's confidence takes a factor 0.5.
+Per region, when the region is at least 4 beats long and has 8 strong
+onsets (each take or punch may carry its own latency); otherwise the
+unit's.
+
+*Peaks.* `C` is first smoothed with a triangular kernel of 5 hops (6.7 ms):
+a part with note-to-note scatter has one broad, rippled peak, and its
+ripples are not rival lags. A *peak* is a local maximum of the smoothed
+`C`; two maxima are distinct peaks only when they are at least 10 ms apart
+**and** the smoothed `C` between them falls under 0.7 of the lower one (a
+dip). Without a dip they are one peak, at the higher maximum. A peak's
+position is refined by the parabola.
+
+*Which peak.* A rhythm that repeats every `S` (unaccented sixteenths:
+125 ms at 120 bpm) is the same signal at lag `l` and at `l + S`, apart
+from its first and last note: the lag is knowable only modulo `S`, and no
+analysis can do better. Accents break the tie, and they are already in
+`C`: the envelopes carry onset strength, so a pattern with accents (a kick
+on the beat, a syncopation, a downbeat) correlates higher at the true lag
+than at its aliases. So: evidence first, then the smallest move.
+
+1. `best_in` = the highest peak with `|l| <= max_lag`; `best_out` = the
+   highest with `|l| > max_lag`.
+2. No peak inside the span, or `best_in < 0.85 * best_out`: the evidence
+   says the true lag is outside the span. The unit is left alone, "about N
+   ms off as a whole: move it by hand, then run again", `N` from
+   `best_out`.
+3. Else the candidates are the peaks inside the span with
+   `C >= 0.85 * best_in`. One candidate: it is `l0`.
+4. Several (aliases of equal evidence inside the span): `l0` is the one of
+   smallest `|l|`, when the next smallest `|l|` is at least 1.25 times
+   larger; the unit's confidence takes a factor 0.75. The smallest move
+   that explains the data is the least harmful when wrong, and on a truly
+   unaccented pattern it is not wrong: the notes land on the reference's
+   notes either way.
+5. Otherwise (two candidates about equally far, one early, one late): the
+   unit is *ambiguous*, `l0 = 0`, confidence factor 0.5.
+
+Consequences, which the scenarios assert: unaccented sixteenths 55 ms late
+are synced as +55 (the alias at -70 is outside the span and no better);
+the same 85 ms late are synced as 40 ms early, which is the same audio
+except at the edges and a correct result; an *accented* part 85 ms late is
+refused by rule 2. There is no veto for a lag merely near the edge of the
+span.
 
 **Pairs.** For each strong onset `t_i`, the candidates are the target's
 strong onsets within `W_i` of `t_i - l0`:
@@ -458,10 +545,12 @@ not moved on their own, they ride with their piece.
 - `bias_u` = weighted median of the deltas: how far the unit sits behind
   (positive) or ahead.
 - `spread_u = 1.4826 *` weighted MAD of the deltas.
-- `dev_u` = weighted median of `|delta_i - (keep_feel ? bias_u : 0)|`: how
-  far a typical note is from where it should be. This, not the spread, is
-  what the pass must reduce: removing a constant 12 ms offset leaves the
-  spread unchanged and is still the whole job.
+- `dev_u` = the weighted root mean square of `e_i = delta_i - (keep_feel ?
+  bias_u : 0)`, weights `w_i` of 6.6. This, not the spread, is what the pass
+  must reduce: removing a constant 12 ms offset leaves the spread unchanged
+  and is still the whole job. Root mean square, not a median (revised
+  2026-12-01): it is the quantity the fit minimises, and one late note
+  moves it where it cannot move a median.
 - `share_u` = matched strong onsets over `min(N_u, N_target in the unit's span)`
   (the sparser side, as the ADR says).
 
@@ -482,10 +571,20 @@ Settings:
 | `min_piece_beats` | 0.75 | 0.25 to 4 | shortest piece |
 
     e_i = delta_i - (keep_feel ? bias_u : 0)
-    u_i = (|e_i| > tolerance) ? -strength * e_i : 0
+    u_i = (|e_i| > max(tolerance, 2 * sigma_i)) ? -strength * e_i : 0
 
 `u_i` is the shift this note wants. The gate is hard, not a soft
 threshold: a soft one leaves every corrected note `tolerance` away.
+`2 * sigma_i` (added 2026-12-01) keeps the pass from cutting on its own
+measurement noise: a bass note timed to +-3 ms is not known to be 2 ms
+late. On drums `sigma` is under 0.75 ms and the tolerance rules.
+
+**Already in time** is defined by the plan, not by a statistic: a unit is
+"already in time" exactly when, after the fit and the clean-up of 6.6,
+every piece's shift is 0. One note 35 ms late among sixty tight ones makes
+a non-zero piece, so the unit is applied; a median would not notice that
+note, which is why the median is not the test (the first draft of I10 used
+it and contradicted scenario S10).
 
 Default `tolerance_ms` is the ADR's 1.5 ms change threshold. It is below
 what a listener hears as timing (asynchronies under about 5 to 10 ms are
@@ -830,7 +929,7 @@ Each is a test (validation document, section 4).
 | # | Invariant |
 |---|---|
 | I1 | Exactness: outside the crossfades, each member's output equals its source shifted by the piece's `d_k`, sample for sample |
-| I2 | Group coherence: all members of a unit have identical `J_k`, `d_k`, `L_k` and shape; the delay between any two members is unchanged at every frame, inside the fades too |
+| I2 | Group coherence: all members of a unit have identical `J_k`, `d_k`, `L_k` and shape. Outside the fades the delay between any two members is unchanged, exactly. Inside a fade each member's two sides keep that delay exactly, but the fade's gain is one curve on the timeline, so a member that hears the source `tau` later is faded `tau` earlier in its own waveform; the difference from a perfectly delayed copy is bounded by `min(1, c * tau / L)` of the two sides' sum, `c = 1` linear, `pi/2` equal power (restated 2026-12-01: the first wording, "inside the fades too", cannot hold and no group edit in any editor has it) |
 | I3 | Every source onset with strength >= 0.5 is played exactly once: none doubled, none lost, none inside a fade |
 | I4 | Every join passes the gate of 7.6 |
 | I5 | Regions sorted, not overlapping, inside their parents' source spans, positive length; a unit's extent changes by at most `max_lag` at each end |
@@ -838,7 +937,7 @@ Each is a test (validation document, section 4).
 | I7 | Pieces last at least `L_min`, except at a span's edge |
 | I8 | `|d_k| <= max_lag` |
 | I9 | Determinism: the same session and settings give the same report byte for byte, on any number of worker threads |
-| I10 | Improvement: `dev_u` predicted after (the deltas plus the applied shifts) is under `dev_u` before for every applied unit; a unit that does not improve by at least 20 %, or whose `dev_u` before is under `tolerance_eff`, is not applied ("already in time") |
+| I10 | Improvement: `dev_u` predicted after (the deltas plus the applied shifts) is at most 0.8 of `dev_u` before for every applied unit. A unit whose plan has no non-zero shift is "already in time" (6.4); one with non-zero shifts that misses 0.8 (joins skipped) is not applied, "no clean improvement" |
 | I11 | Idempotence: analysing the applied result proposes no shift above `max(tolerance_eff, 2 * sigma median, phase slack)` and at most 2 % of the first run's cuts |
 | I12 | One undo step restores the snapshot exactly (the planner's test) |
 
@@ -861,7 +960,7 @@ first analysis's "three matches" rule forbade.
 
 **Unit**:
 
-    C_unit = share_u * mean of C_piece weighted by W * (ambiguous ? 0.5 : 1)
+    C_unit = share_u * mean of C_piece weighted by W * lag_factor     (6.2: 1, 0.75 by rule 4, 0.5 ambiguous)
 
 Applied when `C_unit >= 0.5` (ADR-0353), and none of the vetoes holds:
 
@@ -869,8 +968,9 @@ Applied when `C_unit >= 0.5` (ADR-0353), and none of the vetoes holds:
 |---|---|
 | fewer than 8 strong onsets, or under 1 per 4 beats | "too few clear notes" |
 | `spread_u > 0.35 *` sixteenth | "does not follow the reference's rhythm" |
-| coarse lag at the edge of the span (within 5 ms of `max_lag`) | "about N ms off as a whole: move it by hand, then run again" |
-| I10 fails | "already in time" |
+| the coarse lag's evidence lies outside the span (6.2, rule 2) | "about N ms off as a whole: move it by hand, then run again" |
+| every piece's shift is 0 (6.4) | "already in time" |
+| I10 fails | "no clean improvement" |
 | every join skipped | "no clean place to cut" |
 
 **Per unit in the preview** (beyond today's columns): the bias in ms
@@ -916,7 +1016,7 @@ These are budgets, not measurements (M-B, M-C). By the estimate below the
 | Flux | 225,000 FFTs of 512 per track, 40 tracks: 9 M FFTs with 256 logs each | 90 to 180 s at 10 to 20 microseconds a frame |
 | Beat pass | mix and 4 units at 11 kHz | under 5 s |
 | Key | one pass at 11 kHz | under 2 s |
-| Coarse lag, matching, fit | per unit: 90 lags by 225,000, then `O(m^2)` | under 1 s in all |
+| Coarse lag, matching, fit | per unit: 180 lags by 225,000, then `O(m^2)` | under 1 s in all |
 | Joins | 40 units by up to 600 joins, 30 ms search with running sums, a 200 ms excerpt per member | under 5 s plus the excerpt reads |
 
 The flux is the cost. Levers, in order: (1) threads; (2) if still over,
@@ -977,6 +1077,7 @@ Handed to the researcher; none blocks v1.
 
 | # | Assumption | Measurement |
 |---|---|---|
+| M-I | The 5.8 ms kick-against-burst bias comes from the low bins filling the window (4.2b) | The control table before and after the high-band position, and with the kick's 60 Hz body switched off |
 | M-A | Onset timing repeatability: 0.3 to 1 ms on drums, 2 to 5 ms on bass; `sigma = rise / 6` | The generators of the validation document, 1,000 onsets per class with known times: the sd of the error by class and by rise time; then 20 hand-marked onsets on a real bass DI |
 | M-B | An FFT-512 frame with its logs costs 10 to 20 microseconds | Time `detect_onsets` on 300 s of noise at 48 kHz, Release, one core |
 | M-C | A USB 3 stick reads 100 MB/s while the engine is idle | `dd` read of a 1 GB session file from the shipped stick, cache dropped |
