@@ -49,6 +49,9 @@ class SyncTracksController : public QObject {
     Q_PROPERTY(QString referenceTrack READ referenceTrack NOTIFY changed)
     Q_PROPERTY(QVariantList audioTracks READ audioTracks NOTIFY changed)
     Q_PROPERTY(QString progressText READ progressText NOTIFY changed)
+    // The runner's own count; 0 steps until its first line: the bar is then indeterminate.
+    Q_PROPERTY(int progressStep READ progressStep NOTIFY changed)
+    Q_PROPERTY(int progressSteps READ progressSteps NOTIFY changed)
     Q_PROPERTY(QString notice READ notice NOTIFY changed)
     Q_PROPERTY(QVariantMap summary READ summary NOTIFY changed)
     Q_PROPERTY(QVariantList rows READ rows NOTIFY changed)
@@ -73,6 +76,8 @@ public:
     QString referenceTrack() const { return reference_track_; }
     QVariantList audioTracks() const;
     QString progressText() const { return progress_; }
+    int progressStep() const { return step_; }
+    int progressSteps() const { return steps_; }
     QString notice() const { return notice_; }
     QVariantMap summary() const { return summary_; }
     QVariantList rows() const { return rows_; }
@@ -137,6 +142,7 @@ private:
     int moves_ = 0;
     bool tempo_offer_ = false;
     bool cancelled_ = false;
+    int step_ = 0, steps_ = 0;
 
     std::unique_ptr<ui_sync_tracks::SyncJobRunner> runner_;
     analyze::SyncReport report_;

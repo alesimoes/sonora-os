@@ -111,6 +111,7 @@ void SyncTracksController::reset_results() {
     notes_.clear();
     summary_.clear();
     progress_.clear();
+    step_ = steps_ = 0;
     notice_.clear();
     moves_ = 0;
     tempo_offer_ = false;
@@ -190,6 +191,8 @@ void SyncTracksController::poll_job() {
     ui_sync_tracks::SyncJobOutcome out;
     if (!runner_->poll(p, out)) {
         if (p.known) {
+            step_ = p.step;
+            steps_ = p.steps;
             progress_ = QStringLiteral("Step %1 of %2").arg(p.step).arg(p.steps);
             emit changed();
         }
@@ -209,6 +212,7 @@ void SyncTracksController::poll_job() {
     }
     report_ = std::move(out.report);
     fingerprint_ = st::playlists_fingerprint(analysed_, st::applied_tracks(report_));
+    step_ = steps_ = 0;
     progress_ = QStringLiteral("Planning");
     start_plan();
     emit changed();

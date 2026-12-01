@@ -142,12 +142,41 @@ Item {
             }
         }
 
+        // The scan can take minutes: a bar on the runner's own step count,
+        // sliding (indeterminate) until its first line.
+        Rectangle {
+            id: bar
+            objectName: "stProgressBar"
+            readonly property bool indeterminate: win.st.progressSteps <= 0
+            readonly property real fraction: indeterminate ? 0 : Math.min(1, win.st.progressStep / win.st.progressSteps)
+            visible: win.st.state === "analysing"
+            anchors { top: controls.bottom; topMargin: 4; left: parent.left; right: parent.right
+                      leftMargin: Theme.space3; rightMargin: Theme.space3 }
+            height: 6
+            radius: 3
+            color: Theme.sunken
+            clip: true
+            Rectangle {
+                id: fill
+                height: parent.height
+                radius: 3
+                color: Theme.accent
+                width: bar.indeterminate ? parent.width * 0.2 : parent.width * bar.fraction
+                SequentialAnimation on x {
+                    running: bar.visible && bar.indeterminate
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 0; to: bar.width * 0.8; duration: 900 }
+                    NumberAnimation { from: bar.width * 0.8; to: 0; duration: 900 }
+                }
+            }
+        }
+
         // The held notice: a refusal stays until dismissed.
         Rectangle {
             id: noticeBox
             objectName: "stNotice"
             visible: win.st.notice.length > 0
-            anchors { top: controls.bottom; topMargin: Theme.space2; left: parent.left; right: parent.right
+            anchors { top: bar.bottom; topMargin: Theme.space2; left: parent.left; right: parent.right
                       leftMargin: Theme.space3; rightMargin: Theme.space3 }
             height: visible ? 34 : 0
             radius: Theme.radius

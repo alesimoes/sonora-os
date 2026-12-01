@@ -282,12 +282,14 @@ void cancel_changes_nothing() {
     r.c->analyse();
     CHECK(r.c->state() == "analysing" && r.c->busy() && !r.c->canAnalyse());
     r.c->pollNow();
-    CHECK(r.c->progressText() == "Step 1 of 3");
+    CHECK(r.c->progressText() == "Step 1 of 3" && r.c->progressStep() == 1 && r.c->progressSteps() == 3);
+    const auto revision = r.doc.snapshot().revision;
     r.c->cancel();
     CHECK(r.wait_while("analysing"));
     CHECK(r.c->state() == "idle" && r.c->rows().isEmpty());
     CHECK(r.c->notice().startsWith("Cancelled"));
-    CHECK(r.doc.snapshot() == before);
+    CHECK(r.doc.snapshot() == before && r.doc.snapshot().revision == revision);
+    CHECK(r.doc.undo_label() != "Sync Tracks" && r.c->progressSteps() == 0);
 }
 
 void a_failed_analysis_is_held_and_leaves_the_session_alone() {
@@ -365,6 +367,18 @@ void the_qml_shows_what_the_controller_says() {
     QObject* apply = find(o, "stApply");
     CHECK(apply != nullptr && !apply->property("available").toBool());  // nothing to apply yet
     CHECK(find(o, "stAnalyse") != nullptr && find(o, "stAnalyse")->property("available").toBool());
+    r.script->hang = true;
+    r.c->analyse();
+    QObject* bar = find(o, "stProgressBar");
+    CHECK(bar && bar->property("indeterminate").toBool());  // before the first line
+    r.c->pollNow();
+    CHECK(bar && !bar->property("indeterminate").toBool() &&
+          std::fabs(bar->property("fraction").toDouble() - 1.0 / 3.0) < 1e-9);
+    r.c->pollNow();
+    CHECK(bar && std::fabs(bar->property("fraction").toDouble() - 2.0 / 3.0) < 1e-9);
+    r.c->cancel();
+    CHECK(r.wait_while("analysing") && r.c->state() == "idle");
+    r.script->hang = false;
     CHECK(r.reach_preview());
     CHECK(apply && apply->property("available").toBool());
     QObject* rows = find(o, "stRows");
