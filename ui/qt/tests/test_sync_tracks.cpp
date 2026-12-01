@@ -375,7 +375,8 @@ void the_qml_shows_what_the_controller_says() {
     CHECK(setTempo && setTempo->property("available").toBool());
     r.c->apply();
     CHECK(apply && !apply->property("available").toBool());
-    CHECK(find(o, "stNotice") != nullptr && find(o, "stNotice")->property("visible").toBool());
+    QObject* held = find(o, "stNoticeText");
+    CHECK(held != nullptr && held->property("text").toString().startsWith("Synced 1 track"));
     delete o;
 }
 
