@@ -6,8 +6,9 @@
 // panel: a faceplate with a knob that moves nothing would be a control that
 // lies.
 //
-// Four are drawn each in a file of its own ("lume", "talon" and "aurea" from the
-// pictures in docs/images/plugins/mockups, "tape" the machine itself). The rest are a
+// Five are drawn each in a file of its own ("lume", "talon" and "aurea" from the
+// pictures in docs/images/plugins/mockups, "tape" the machine itself, "echo" the
+// tape echo). The rest are a
 // rack panel laid out from a table (plugin_face_racks.cpp, kind "rack").
 // The names are ours (SN-...); no brand, no model.
 #pragma once
@@ -47,7 +48,7 @@ struct FaceRack {
 };
 
 struct Faceplate {
-    std::string kind;      // what InsertModel::panelFaceplate says: "lume", "talon", "aurea", "rack"
+    std::string kind;      // what InsertModel::panelFaceplate says: "lume", "talon", "aurea", "tape", "echo", "rack"
     std::string native;
     std::string name;
     std::string product;

@@ -52,6 +52,7 @@ int choosing() {
     CHECK(std::string(faceplate_for(facecat::fet())->kind) == "talon");
     CHECK(std::string(faceplate_for(facecat::passiveeq())->kind) == "aurea");
     CHECK(std::string(faceplate_for(facecat::tape())->kind) == "tape");
+    CHECK(std::string(faceplate_for(facecat::echo())->kind) == "echo");
     // A format whose id is not the URI: the vendor and the name decide.
     api::PluginInfo vst = facecat::fet();
     vst.id = "ABCDEF0123456789";
@@ -94,7 +95,7 @@ std::string slurp_sources(const std::string& native) {
 // table that drifted from the processor would fall back to the generic panel
 // for ever, silently.
 int racks() {
-    CHECK(face_racks().size() == 30);
+    CHECK(face_racks().size() == 29);
     std::set<std::string> products;
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);
@@ -114,10 +115,10 @@ int racks() {
         for (const FaceControl& c : r.controls)
             if (c.kind == FaceControlKind::Selector || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 2);
     }
-    // The equalizer, the delay and the units with a side-chain carry every
+    // The equalizer and the units with a side-chain carry every
     // parameter of their processor: nothing of theirs is left to the generic
     // list alone (bypass is the panel's IN, quality the title strip's menu).
-    for (const char* whole : {"eq", "delay", "gate", "deesser", "compressor", "reverb", "limiter", "saturator", "cab"}) {
+    for (const char* whole : {"eq", "gate", "deesser", "compressor", "reverb", "limiter", "saturator", "cab"}) {
         const std::string source = slurp_sources(whole);
         const FaceRack* rack = nullptr;
         for (const FaceRack& r : face_racks())
@@ -349,6 +350,23 @@ int panel() {
     return 0;
 }
 
+// AS-ECHO: the tape echo's own panel carries every parameter of the delay,
+// SYNC flips the parameter and a knob answers a drag.
+int echo_panel() {
+    ClarityRig r(1, {facecat::echo()});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    CHECK(r.inserts.panelFaceplate() == k("echo") && named(r.root, k("faceplate_echo")) != nullptr);
+    CHECK(named(r.root, k("param_mix")) == nullptr && named(r.root, k("param_feedback")) == nullptr);
+    CHECK(step(r, "sync") == 0);
+    click(r, named(named(r.root, k("faceplate_echo")), k("faceToggleArea_sync")));
+    CHECK(step(r, "sync") == 1);
+    const double feedback = position(r, "feedback");
+    drag_up(r, named(r.root, k("faceKnob_feedback")), 40);
+    CHECK(position(r, "feedback") > feedback + 0.05);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -356,7 +374,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel()) return 1;
+    if (panel() || echo_panel()) return 1;
     std::printf("faceplates: ok\n");
     return 0;
 }

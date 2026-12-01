@@ -140,6 +140,23 @@ inline api::PluginInfo tape() {
                  false);
 }
 
+inline api::PluginInfo echo() {
+    const std::vector<std::string> notes = {"1/64", "1/32 T", "1/32", "1/16 T", "1/32 D", "1/16", "1/8 T", "1/16 D",
+                                            "1/8", "1/4 T", "1/8 D", "1/4", "1/2 T", "1/4 D", "1/2", "1/1 T",
+                                            "1/2 D", "1/1"};
+    return entry("delay", "AS-ECHO",
+                 {toggle("sync", "Tempo sync", 0.0f, "Time"), knob("time_l", "Time left", 1.0f, 4000.0f, 375.0f, "ms", "Time"),
+                  choice("note_l", "Note left", notes, "Time"), toggle("link", "Link right to left", 0.0f, "Time"),
+                  knob("time_r", "Time right", 1.0f, 4000.0f, 500.0f, "ms", "Time"),
+                  choice("note_r", "Note right", notes, "Time"), knob("tempo", "Tempo", 20.0f, 300.0f, 120.0f, "BPM", "Time"),
+                  knob("feedback", "Feedback", 0.0f, 95.0f, 35.0f, "%", "Repeats"),
+                  toggle("pingpong", "Ping-pong", 0.0f, "Repeats"), knob("hpf", "Feedback high-pass", 20.0f, 2000.0f, 20.0f, "Hz", "Repeats"),
+                  knob("lpf", "Feedback low-pass", 1000.0f, 20000.0f, 20000.0f, "Hz", "Repeats"),
+                  knob("mix", "Mix", 0.0f, 100.0f, 30.0f, "%", "Output"),
+                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off"}, "Quality")},
+                 false);
+}
+
 // The catalog entry of a rack faceplate's processor, from the faceplate's
 // own table: a parameter per control, of the control's kind. The ranges are
 // placeholders (0 to 1); the keys, the kinds and the choices' labels are the

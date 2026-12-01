@@ -65,13 +65,6 @@ std::vector<FaceRack> core_racks() {
          {big("input", "INPUT", {"0", "+6", "+12", "+18", "+24"}), big("ceiling", "CEILING", {"-12", "-9", "-6", "-3", "0"}),
           big("release", "RELEASE"), small("lookahead", "LOOK-AHEAD"), toggle("true_peak", "TRUE PEAK"),
           select("link", "CHANNELS", {"DUAL", "LINK"})}},
-        // A tape echo: sage green, chicken-head pointers, a note dial a side.
-        {"delay", "Sonora Delay", "AS-ECHO", "TAPE ECHO", 0xff8fa08c, 0xff7a8b78, 0xff1f2420, "grain", 4, "pointer",
-         false,
-         {notes("note_l", "NOTE LEFT"), big("time_l", "TIME LEFT"), big("feedback", "REPEATS"), big("mix", "MIX"),
-          big("time_r", "TIME RIGHT"), notes("note_r", "NOTE RIGHT"),
-          small("tempo", "TEMPO", 2), small("hpf", "LOW CUT", 2), small("lpf", "HIGH CUT", 2), toggle("sync", "SYNC", 2),
-          toggle("link", "LINK", 2), toggle("pingpong", "PING-PONG", 2)}},
         // A console gate: black, a meter, timing below.
         {"gate", "Sonora Gate", "AS-GATE", "NOISE GATE", 0xff24272b, 0xff17191c, 0xffe6e8ea, "paint", 3, "knurled",
          true,
