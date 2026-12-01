@@ -82,10 +82,14 @@ double unit_confidence(const UnitStats& st, const std::vector<Piece>& p, bool am
 void after_stats(const std::vector<Match>& m, const std::vector<Piece>& p, const UnitStats& st, const UnitSettings& s,
                  UnitDiagnostics& d) {
     std::vector<double> dev, w;
+    double sw = 0.0, sb = 0.0, sa = 0.0;
     const double centre = s.shift.keep_feel ? st.bias : 0.0;
     const double tol = effective_tolerance(s.fit);
     for (const Match& x : m) {
         const double r = x.delta + double(shift_at(p, x.at)) - centre;
+        const double e = x.delta - centre;
+        sw += x.weight, sb += x.weight * e * e, sa += x.weight * r * r;
+        d.worst_before = std::max(d.worst_before, std::fabs(e));
         dev.push_back(std::fabs(r));
         w.push_back(x.weight);
         if (x.head) {
@@ -94,6 +98,8 @@ void after_stats(const std::vector<Match>& m, const std::vector<Piece>& p, const
         }
     }
     d.dev_after = weighted_median(dev, w);
+    d.rms_before = sw > 0.0 ? std::sqrt(sb / sw) : 0.0;
+    d.rms_after = sw > 0.0 ? std::sqrt(sa / sw) : 0.0;
 }
 
 void left_alone(SyncUnit& u, const std::string& why) {
@@ -129,15 +135,15 @@ void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std
     d.confidence = unit_confidence(d.stats, d.pieces, d.lag.ambiguous);
     u.confidence = d.confidence;
     const double tol = effective_tolerance(s.fit);
-    // I10: a unit is moved only when it is out of time and the move takes
-    // its typical deviation down by at least 20 %.
-    if (d.stats.dev < tol) return left_alone(u, "already in time");
-    if (d.wanted_cuts > 0 && d.joins.empty() && d.skipped_joins > 0 && d.dev_after >= 0.8 * d.stats.dev)
+    // I10, measured on the weighted RMS rather than the median: a single
+    // note 35 ms late among tight ones (S10) leaves the median untouched
+    // and is still the job. Already in time: RMS under the tolerance and no
+    // note beyond three times it.
+    if (d.rms_before < tol && d.worst_before <= 3.0 * tol) return left_alone(u, "already in time");
+    const bool improves = d.rms_after < 0.8 * d.rms_before;
+    if (!improves && d.wanted_cuts > 0 && d.joins.empty() && d.skipped_joins > 0)
         return left_alone(u, "no clean place to cut: left alone");
-    if (d.dev_after >= 0.8 * d.stats.dev) return left_alone(u, "already in time");
-    if (d.wanted_cuts > 0 && d.joins.empty() && d.skipped_joins >= d.wanted_cuts && d.pieces.size() == 1 &&
-        d.skipped_joins > 0 && d.wanted_cuts > 1)
-        return left_alone(u, "no clean place to cut: left alone");
+    if (!improves) return left_alone(u, "already in time");
     if (d.confidence < kSyncMinConfidence) {
         char b[64];
         std::snprintf(b, sizeof b, "low confidence (%.2f): left alone", d.confidence);

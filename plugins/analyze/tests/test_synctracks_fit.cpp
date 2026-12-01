@@ -45,7 +45,7 @@ void s6(Material m) {
     }
     if (m == Material::burst) levels(n, 6.0, 62);
     jitter(n, 12.0, 40.0, 61);
-    const bool rel = m != Material::burst;
+    const bool rel = true;  // burst against the kit's kick is mixed material too: its control first
     const Pair p = run_pair(sc, m, n, SyncSettings{}, rel);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");

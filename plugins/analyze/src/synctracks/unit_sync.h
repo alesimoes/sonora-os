@@ -34,6 +34,7 @@ struct UnitDiagnostics {
     CoarseLag lag;
     UnitStats stats;
     double dev_after = 0.0;   // frames
+    double rms_before = 0.0, rms_after = 0.0, worst_before = 0.0;  // I10, frames
     int heads = 0;
     int heads_aligned = 0;
     int wanted_cuts = 0;      // cuts the fit made before any join was planned
