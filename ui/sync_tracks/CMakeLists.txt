@@ -23,3 +23,16 @@ foreach(_t plan regions job)
   add_test(NAME ui_sync_tracks_${_t} COMMAND test_ui_sync_tracks_${_t})
   set_tests_properties(ui_sync_tracks_${_t} PROPERTIES LABELS ui)
 endforeach()
+
+# End to end through the real child process (ADR-0353): a session and its
+# WAV files written by the test, `sonora-analyze sync-tracks`, the strict
+# report reader, the planner, apply and undo. Here and not in plugins/analyze
+# because the planner is this module's, and analyze must not depend on ui.
+add_executable(test_analyze_synctracks_e2e tests/test_sync_e2e.cpp)
+target_include_directories(test_analyze_synctracks_e2e PRIVATE
+  ${CMAKE_SOURCE_DIR}/common/model/tests ${CMAKE_SOURCE_DIR}/plugins/analyze/tests)
+target_link_libraries(test_analyze_synctracks_e2e PRIVATE sonora_ui_sync_tracks sonora_audiofile)
+target_compile_definitions(test_analyze_synctracks_e2e PRIVATE SONORA_ANALYZE_EXE="$<TARGET_FILE:sonora-analyze>")
+add_dependencies(test_analyze_synctracks_e2e sonora-analyze)
+add_test(NAME analyze_synctracks_e2e COMMAND test_analyze_synctracks_e2e)
+set_tests_properties(analyze_synctracks_e2e PROPERTIES LABELS "analyze;ui")

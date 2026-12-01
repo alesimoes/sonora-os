@@ -2,7 +2,8 @@
 //
 // sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK]
 //                [--tracks ID,...] [--max-lag MS] [--strength 0..1] [--tolerance MS]
-//                [--keep-feel all|ID,...] [--min-piece-beats B] [--out report.json]   (ADR-0353)
+//                [--keep-feel all|ID,...] [--min-piece-beats B] [--threads N] [--timing]
+//                [--out report.json]   (ADR-0353)
 //
 // Reads the session (never writes it), renders every audio track's unit
 // member by member, measures how far each one's notes sit from the reference, and
@@ -11,7 +12,9 @@
 // session as it is when the operator applies it.
 //
 // Exit (ADR-0046): 0 written, 1 failed, 2 usage, 130 cancelled with no file
-// written. Progress lines "sync-tracks: step N of M" go to stderr.
+// written. Progress lines "sync-tracks: step N of M" go to stderr, from the
+// calling thread in step order whatever the worker count; --timing adds
+// one "sync-tracks: timing ..." line with the wall time by stage.
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -33,7 +36,7 @@ namespace {
 int sync_usage() {
     std::fputs("usage: sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--tracks ID,...] "
                "[--max-lag MS] [--strength 0..1] [--tolerance MS] [--keep-feel all|ID,...] [--min-piece-beats B] "
-               "[--out report.json]\n",
+               "[--threads N] [--timing] [--out report.json]\n",
                stderr);
     return 2;
 }
@@ -59,7 +62,12 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
     std::string session, out_path;
     std::vector<std::uint64_t> only;
     synctracks::SyncSettings set;
+    bool timing = false;
     for (std::size_t i = 0; i < args.size(); ++i) {
+        if (args[i] == "--timing") {
+            timing = true;
+            continue;
+        }
         if (i + 1 >= args.size()) return sync_usage();
         const std::string& a = args[i];
         const std::string& v = args[++i];
@@ -80,6 +88,9 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
         } else if (a == "--min-piece-beats") {
             set.min_piece_beats = std::strtod(v.c_str(), nullptr);
             if (!(set.min_piece_beats >= 0.25 && set.min_piece_beats <= 4.0)) return sync_usage();
+        } else if (a == "--threads") {
+            set.threads = std::atoi(v.c_str());
+            if (set.threads < 1 || set.threads > 64) return sync_usage();
         } else if (a == "--keep-feel") {
             if (v == "all") set.keep_feel_all = true;
             else if (!parse_ids(v, set.keep_feel)) return sync_usage();
@@ -97,7 +108,12 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
     synctracks::SessionUnitRenderer renderer(bed);
     SyncReport report;
     auto progress = [](int done, int total) { std::fprintf(stderr, "sync-tracks: step %d of %d\n", done, total); };
-    if (!synctracks::run_sync(renderer, units, set, &cancel, progress, report, error)) return fail(error);
+    synctracks::SyncDiagnostics diag;
+    if (!synctracks::run_sync(renderer, units, set, &cancel, progress, report, error, &diag)) return fail(error);
+    if (timing)
+        std::fprintf(stderr, "sync-tracks: timing threads %d pass1 %.2f s song %.2f s pass2 %.2f s same-source %.2f s total %.2f s\n",
+                     diag.threads, diag.timing.pass1_s, diag.timing.song_s, diag.timing.pass2_s, diag.timing.same_source_s,
+                     diag.timing.total_s);
     if (cancel.load()) return 130;
 
     std::string text;
