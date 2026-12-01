@@ -229,15 +229,19 @@ bool slack_search(const Members& members, double rate, const Onset& o, const Ons
         const Pooled pool(s, hi - L, hi);
         c.push_back({pool.rho(hi - L, hi) - 0.15 * double(std::llabs(eps)) / double(cap), eps});
     }
+    // The best few by score, tried smallest move first: a join that clears
+    // the synthetic bar with less slack moves the attack less.
     std::sort(c.begin(), c.end(), [](const Cand& x, const Cand& y) { return x.score > y.score; });
-    for (std::size_t i = 0; i < c.size() && i < 3; ++i) {
+    if (c.size() > 6) c.resize(6);
+    std::sort(c.begin(), c.end(), [](const Cand& x, const Cand& y) { return std::llabs(x.eps) < std::llabs(y.eps); });
+    bool found = false;
+    for (const Cand& k : c) {
         JoinPlan x;
-        if (place(members, rate, o, p, dA, dB + c[i].eps, gate, x)) {
-            out = x;
-            return true;
-        }
+        if (!place(members, rate, o, p, dA, dB + k.eps, gate, x)) continue;
+        if (!found || x.kink < out.kink) out = x, found = true;
+        if (x.kink <= 0.75 * gate.kink) break;
     }
-    return false;
+    return found;
 }
 
 }  // namespace
