@@ -1,0 +1,133 @@
+# ADR-0353: Sync Tracks, offline multitrack time alignment
+
+- Status: Accepted
+- Date: 2026-12-01
+- Protocol: 118 (117 is ADR-0352's): the new operation `SetPlaylistRegions`.
+  No message layout, state layout, session or window format change.
+- Plan: `planning/plans/session-sync-tracks.md`
+
+## Summary
+
+"Sync Tracks" analyses every audio track of a session offline, finds where
+each track's notes drift from a reference (the tightest rhythmic track, or the
+beat grid), and proposes cuts, moves and crossfades that put every note head
+back on the reference. The operator sees a preview (measured song tempo and
+key, and for each track its confidence, its number of cuts and each piece's
+offset in ms) and accepts or cancels. Accepting is one undo step, one redo.
+
+Cuts are many when a take wanders (hundreds per track are fine; precision
+beats a low cut count), so the edit cannot be a Compound of Split, Move,
+Trim and SetCrossfade members: `kMaxCompoundMembers` is 256. One new
+operation, `SetPlaylistRegions`, replaces an audio playlist's regions and
+crossfades as a whole, checked as strictly as every other edit. The edit is
+one Compound of one member per track. That holds up to 256 tracks with any
+number of cuts, as long as each playlist stays under the region cap in
+Decision 2.
+
+## Decision
+
+1. **Analysis** is `sonora-analyze sync-tracks --session S [--reference
+   auto|grid|TRACK] [--tracks ID,...] [--out report.json]`. It reads the
+   session (it never writes it) and renders each *unit* in mono at the
+   session rate, through the Vocal Glue bed renderer. A unit is one track, or
+   the members of an active group with the Edit attribute, or the two sides of
+   a stereo pair (`stereo_names_pair`). Each unit gets:
+   - onsets from a full-rate spectral flux (hop 64 frames, about 1.3 ms at
+     48 kHz) with an adaptive threshold. Spectral, not energy, so a chord
+     change on a sustained guitar is an onset too.
+   - the song tempo and beats from the existing beat pass (ADR-0114,
+     `ClassicalBeatDetector`), and the key from the existing key pass, run on
+     the reference unit. The tempo is reported next to the session's. Setting
+     it is the existing beat-to-tempo path (`tempo_from_beats`). That path is
+     not part of the sync's undo step, because `SetSettings` is not undoable.
+   - a per-onset delta against the reference's onsets: the nearest one within
+     the search span (default 60 ms). Only deltas whose two onsets are both
+     strong count. The deltas are cut into the fewest constant-offset
+     segments: a new segment starts only when the offset really changes (two
+     consecutive deltas more than 1.5 ms and 3 x MAD from the running
+     median), and every segment is at least one beat long. Each segment's
+     offset is the median of its deltas.
+   - a confidence for each segment and for the unit, from the matched share
+     of onsets and their spread. A unit under 0.5 is listed and left alone,
+     never guessed. A segment with too few matches takes its neighbour's
+     offset and adds no cut.
+   The reference is chosen as the unit with the most onsets that fall
+   closest to its own beat grid, which is usually the drums. It is not moved
+   unless `--reference grid` is given; then the reference too is moved to
+   the detected beats, subdivided to sixteenths.
+
+2. **Cut points come from the music, not from silence** (owner,
+   2026-12-01): guitars and bass have no quiet frames.
+   - A join between segments A (offset dA) and B (offset dB) sits just
+     before an onset, 2 to 30 ms ahead of it, so the incoming attack masks
+     the join. The onset is the strongest one between the last onset of A
+     and the first of B whose delta agrees with dB. An onset on a beat
+     scores higher, and one on a downbeat higher still.
+   - The exact join frame J (final timeline) maximises the normalised
+     cross-correlation of the outgoing audio x(t - dA) and the incoming
+     audio x(t - dB) over a 10 ms window centred on J. A matching
+     zero-crossing direction earns a small bonus. Low bass cycles then meet
+     in phase and neither cancel nor click.
+   - The crossfade is equal power and centred on J. It is 3 to 10 ms when a
+     strong transient follows, and 20 to 80 ms on sustained material, but
+     never past the next attack and never longer than the handles allow.
+   - The analyser renders every join as it will play and measures it: the
+     level dip across the join (RMS of 5 ms windows) and the jump in the
+     first difference. The worst figures are in the report and the preview.
+     Tests hold them under 1.5 dB and 2x on sustained signals that have no
+     silence at all.
+   - A region whose neighbouring segments agree within 1.5 ms is not cut,
+     only shifted. A piece shorter than one beat at a region's edge is not
+     cut off: it keeps its neighbour's offset.
+
+3. **The report** (`pass: "sync-tracks"`, schema 1, strict reader in
+   `sonora/analyze/sync_tracks_report.h`) carries the tempo, the key, the
+   reference, and for each unit: its track ids, its confidence, whether it
+   is applied, its segments (start frame, offset, confidence) and its joins
+   (J, dA, dB, crossfade length, measured dip). Positions are session
+   frames, written as integers.
+
+4. **The planner** (`ui/sync_tracks`, pure, no Qt) turns a report and the
+   *current* snapshot into one Compound labelled "Sync Tracks": one
+   `SetPlaylistRegions` per member track of each applied unit. Every member
+   of a unit gets the same joins and the same offsets, so drum mics, stereo
+   pairs and edit-group members keep their phase. A region R gives, for
+   each segment k, the part of R shifted by d_k and clipped to
+   [J_(k-1), J_k). The first piece keeps R's id, name, fade in and clip
+   group. Later pieces get fresh ids and the names "R.2", "R.3", and so on.
+   Butting pieces get the crossfade from the report. Crossfades that already
+   join two regions are kept while those regions still butt. A track over
+   the region cap, a missing track, or a playlist that changed since the
+   analysis (another region count or other positions) is refused by name,
+   and nothing is applied.
+
+5. **`SetPlaylistRegions { playlist, regions, crossfades }`** joins the
+   PlaylistOp family (`sonora/model/playlist_regions.h`, so operations.h
+   only gains an include and one variant entry). It is undoable: History
+   restores the state itself (ADR-0009). Audio playlists only. It is checked
+   as a new region and a new crossfade are checked. Regions are sorted,
+   positive in length, never overlapping, within their sources, and carry
+   the track's channel count. An id is either one the playlist already has
+   or a fresh one at or above `next_id`; `next_id` moves past the largest.
+   Crossfades join butting regions that have the handles for them. At most
+   `kMaxPlaylistRegions` (65,536) regions per operation. The decoder refuses
+   more, and so does apply(). The encoded Compound is bounded by the wire's
+   `kMaxMessageBytes`, and the planner refuses an edit that would not fit.
+
+6. **Interface.** The command is "Sync Tracks..." in the Edit menu's AI
+   group and in the keymaps (`edit.sync_tracks`). It opens a window
+   modelled on Mix Assistant: Analyse (progress from the analyser's stderr),
+   the preview table, the measured tempo with "Set session tempo", then
+   Apply or Cancel. The analysis runs in the `sonora-analyze` child process.
+   The plan is built off the UI thread and submitted once.
+
+## Consequences
+
+- One operation per track keeps the undo step whole at any cut count, and
+  the history charges only the playlists it copied.
+- Out of scope: time-stretching inside a note (Elastic Audio does that),
+  tempo maps that change within the song (only the global tempo is
+  reported), and MIDI tracks (skipped).
+- Unverified until a person listens to real multitrack recordings: the
+  thresholds above are tuned on synthetic material (clicks, drum-like
+  bursts, sustained bass and distorted-guitar-like tones).
