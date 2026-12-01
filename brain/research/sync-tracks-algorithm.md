@@ -899,8 +899,13 @@ ratios as numbers, as schema 1.
 
 ## 12. Complexity and budget
 
-Target: **40 tracks, 5 minutes, 48 kHz: 60 s wall on 4 cores, 30 s on 8,
-under 1 GB of memory**, files in the page cache; from a cold USB 3 stick
+Target: **40 tracks, 5 minutes, 48 kHz: 3 minutes (180 s) wall on 4 cores,
+under 1 GB of memory** (owner, 2026-12-01; it replaces 60 s on 4 cores, 30 s
+on 8). The extra time goes to precision: the fine flux resolution, per-band
+onsets and the full correlation search windows, never a coarse-only shortcut
+that costs accuracy. A performance test asserts the 180 s on a synthetic
+40-track session (labels slow and timing, run serially in the nightly). Files
+are in the page cache; from a cold USB 3 stick
 the reads dominate (1.7 GB of 24-bit audio; at 100 MB/s, 17 s per pass).
 These are budgets, not measurements (M-B, M-C). By the estimate below the
 4-core figure is borderline with threads alone: expect to need lever 2.

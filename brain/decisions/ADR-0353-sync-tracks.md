@@ -121,6 +121,14 @@ Decision 2.
    Apply or Cancel. The analysis runs in the `sonora-analyze` child process.
    The plan is built off the UI thread and submitted once.
 
+## Budget (owner, 2026-12-01)
+
+The analysis of 40 tracks of 5 minutes at 48 kHz takes at most 3 minutes on
+4 cores, with under 1 GB of memory. Within that, precision comes first:
+fine flux, per-band onsets, full correlation windows. A performance test
+asserts it on synthetic material (labels slow and timing). The window shows
+the scan's progress, with a Cancel that stops it cleanly and changes nothing.
+
 ## Consequences
 
 - One operation per track keeps the undo step whole at any cut count, and

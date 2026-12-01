@@ -63,7 +63,7 @@ undone, with the time printed).
 - `sync_pipeline.*`: the reference choice and the whole pass.
 - `app/cmd_synctracks.cpp`: the CLI (exit codes 0/1/2/130, progress
   "sync-tracks: unit N of M" on stderr).
-CPU: offline only; no RT class.
+CPU: offline only, with no RT class. Budget (owner, 2026-12-01): 40 tracks x 5 min at 48 kHz in <= 3 minutes on 4 cores and < 1 GB, asserted by a slow/timing performance test; precision first within it. The UI shows progress and offers a clean Cancel.
 Acceptance: `analyze_synctracks_*` tests pass in under 60 s in Release with
 SONORA_DSP_QUICK=1.
 
