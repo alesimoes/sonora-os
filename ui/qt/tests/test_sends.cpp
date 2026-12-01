@@ -168,6 +168,27 @@ int new_bus_send_and_values() {
     return 0;
 }
 
+int rename_bus() {
+    Rig r;
+    CHECK(r.connect());
+    r.sends.newBus();
+    r.sends.newBus();
+    r.settle();
+    CHECK(r.ctl().aux(0).name == "Bus 1" && r.ctl().aux(1).name == "Bus 2");
+    CHECK(r.sends.renameBus(0, QStringLiteral("  Drums verb ")));
+    r.settle();
+    CHECK(r.ctl().aux(0).name == "Drums verb");   // trimmed, and the model took it
+    CHECK(!r.sends.renameBus(1, QStringLiteral("Drums verb")));   // another bus has the name
+    CHECK(!r.sends.renameBus(1, QStringLiteral("   ")));          // empty
+    CHECK(!r.sends.renameBus(9, QStringLiteral("x")));            // gone
+    CHECK(r.ctl().aux(1).name == "Bus 2");
+    std::string why;
+    CHECK(r.doc.undo(why));
+    r.settle();
+    CHECK(r.ctl().aux(0).name == "Bus 1");   // one undo step
+    return 0;
+}
+
 int reassign_loop_and_remove_bus() {
     Rig r;
     CHECK(r.connect());
@@ -644,6 +665,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     if (new_bus_send_and_values() != 0) return 1;
+    if (rename_bus() != 0) return 1;
     if (reassign_loop_and_remove_bus() != 0) return 1;
     if (outputs_and_aux_solo() != 0) return 1;
     if (implicit_solo_follows_routing() != 0) return 1;

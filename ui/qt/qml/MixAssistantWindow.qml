@@ -149,11 +149,14 @@ Rectangle {
                     onClicked: win.assistant.suggest()
                 }
             }
-            Row {
+            // A Flow: the three choices wrap onto a second line instead of running past the window.
+            Flow {
+                width: parent.width
                 spacing: Theme.space2
                 visible: win.assistant.available
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: 24
+                    verticalAlignment: Text.AlignVCenter
                     text: "Scope"
                     color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
@@ -168,7 +171,8 @@ Rectangle {
                     onReset: win.assistant.scope = 0
                 }
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: 24
+                    verticalAlignment: Text.AlignVCenter
                     text: "Style"
                     opacity: win.assistant.styleEnabled ? 1.0 : 0.4
                     color: Theme.textSecondary
@@ -212,6 +216,23 @@ Rectangle {
         objectName: "assistantScroll"
         anchors { left: parent.left; right: parent.right; top: intentBlock.bottom; bottom: footer.top }
         contentHeight: plan.implicitHeight
+
+        // What the window is for, while nothing has been suggested yet.
+        Text {
+            objectName: "assistantEmptyHelp"
+            visible: win.assistant.available && win.assistant.totalCount === 0 && !win.assistant.busy
+            x: Theme.space4; y: Theme.space3
+            width: scroller.width - 2 * Theme.space4
+            wrapMode: Text.WordWrap
+            lineHeight: 1.15
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            text: "Describe the mix you want (for example \"vocal forward, less mud\") and press Suggest. "
+                + "The assistant measures the session and proposes changes as a list of steps: gain, buses, "
+                + "parallel and space. Each step says why, and shows every value before and after.\n\n"
+                + "Tick the steps you want and press Apply: they go in as one undo step. "
+                + "\"From reference...\" takes the style of a track you like instead."
+        }
 
         Column {
             id: plan

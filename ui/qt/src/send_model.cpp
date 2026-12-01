@@ -486,6 +486,13 @@ void SendModel::newBus() {
     report(ctl_.new_bus(why), why);
 }
 
+bool SendModel::renameBus(int bus, const QString& name) {
+    std::string why;
+    const bool ok = ctl_.rename_bus(bus, name.toStdString(), why);
+    report(ok, why);
+    return ok;
+}
+
 void SendModel::removeBus(int bus) {
     if (ride_ == Ride::Aux && bus >= 0 && bus < ctl_.bus_count() && ctl_.aux(bus).id == ride_id_) {
         finishRide(true);

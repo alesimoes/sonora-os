@@ -352,6 +352,30 @@ bool SendController::new_bus(std::string& why) {
     return doc_.submit(op, why);
 }
 
+bool SendController::rename_bus(int bus, const std::string& raw, std::string& why) {
+    if (bus < 0 || bus >= bus_count()) {
+        why = "that bus is gone";
+        return false;
+    }
+    const EditState& e = *snapshot().edit;
+    const Bus& b = e.buses[static_cast<std::size_t>(bus)];
+    const auto first = raw.find_first_not_of(" \t");
+    const auto last = raw.find_last_not_of(" \t");
+    const std::string name = first == std::string::npos ? std::string() : raw.substr(first, last - first + 1);
+    if (name.empty()) {
+        why = "a bus needs a name";
+        return false;
+    }
+    for (const Bus& other : e.buses) {
+        if (other.id != b.id && other.name == name) {
+            why = "a bus is already called \"" + name + "\"";
+            return false;
+        }
+    }
+    if (name == b.name) return true;
+    return doc_.submit(SetBusPath{b.id, name, b.hardware, b.hardware_width}, why);
+}
+
 bool SendController::remove_bus(int bus, std::string& why) {
     if (bus < 0 || bus >= bus_count()) {
         why = "that bus is gone";

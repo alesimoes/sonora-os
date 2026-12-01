@@ -136,6 +136,8 @@ public:
     // Aux strips.
     Q_INVOKABLE void newBus();
     Q_INVOKABLE void removeBus(int bus);
+    // Gives bus `bus` a new name; true when it took (a refusal is reported).
+    Q_INVOKABLE bool renameBus(int bus, const QString& name);
     Q_INVOKABLE void beginAuxRide(int bus);
     Q_INVOKABLE void endAuxRide(int bus);
     Q_INVOKABLE void auxFaderDrag(int bus, qreal dy, qreal travel, bool fine);

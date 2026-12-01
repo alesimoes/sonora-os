@@ -128,6 +128,8 @@ public:
     // The bus and every send that feeds it: one step, so undo brings them
     // all back.
     bool remove_bus(int bus, std::string& why);
+    // Names bus `bus`; its output path (hardware pair and width) is kept as it is.
+    bool rename_bus(int bus, const std::string& raw, std::string& why);
 
     // --- values: mix state, never undone ---
     bool set_level(int strip, int slot, float db, std::string& why);

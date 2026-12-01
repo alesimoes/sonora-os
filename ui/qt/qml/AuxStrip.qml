@@ -384,13 +384,37 @@ Rectangle {
         radius: Theme.radiusSmall
         color: Theme.raised
         Text {
+            id: nameText
+            objectName: "auxName" + aux.bus
             anchors { left: parent.left; right: remove.left; top: parent.top; bottom: parent.bottom; margins: 2 }
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
             text: aux.info.name
             color: Theme.text
+            visible: !nameEdit.visible
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
+            // Double-click to rename.
+            MouseArea {
+                anchors.fill: parent
+                onDoubleClicked: { nameEdit.text = aux.info.name; nameEdit.visible = true; nameEdit.forceActiveFocus(); nameEdit.selectAll() }
+            }
+        }
+        TextInput {
+            id: nameEdit
+            objectName: "auxNameEdit" + aux.bus
+            visible: false
+            anchors { left: parent.left; right: remove.left; top: parent.top; bottom: parent.bottom; margins: 2 }
+            horizontalAlignment: TextInput.AlignHCenter
+            verticalAlignment: TextInput.AlignVCenter
+            clip: true
+            selectByMouse: true
+            color: Theme.text
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
+            function commit() { if (visible) { visible = false; aux.sends.renameBus(aux.bus, text) } }
+            onAccepted: commit()
+            onActiveFocusChanged: if (!activeFocus) commit()
+            Keys.onEscapePressed: visible = false
         }
         SButton {
             id: remove
