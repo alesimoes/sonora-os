@@ -20,6 +20,10 @@ Item {
     z: 12
     focus: visible
 
+    // Column widths of the table; the last column (the pieces) takes the rest.
+    readonly property var cols: [120, 300, 50, 44, 70, 70, 80]
+    readonly property int colsSum: 734
+
     function show() {
         st.open()
         visible = true
@@ -38,8 +42,8 @@ Item {
     Rectangle {
         id: sheet
         anchors.centerIn: parent
-        width: Math.min(parent.width - 2 * Theme.space4, 880)
-        height: Math.min(parent.height - 2 * Theme.space4, 640)
+        width: Math.min(parent.width - 2 * Theme.space4, 1040)
+        height: Math.min(parent.height - 2 * Theme.space4, st.rows.length > 0 ? 560 : 260)
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
@@ -228,8 +232,11 @@ Item {
             Row {
                 id: head
                 height: 22
+                visible: win.st.rows.length > 0
                 Repeater {
-                    model: [["Track", 150], ["Status", 250], ["Conf.", 50], ["Cuts", 44], ["Median", 70], ["Max", 70], ["Worst join", 76], ["Pieces", 150]]
+                    model: [["Track", win.cols[0]], ["Status and reason", win.cols[1]], ["Conf.", win.cols[2]], ["Cuts", win.cols[3]],
+                            ["Median", win.cols[4]], ["Max", win.cols[5]], ["Worst join", win.cols[6]],
+                            ["Offset of each piece", Math.max(60, table.width - win.colsSum)]]
                     Text {
                         required property var modelData
                         width: modelData[1]
@@ -238,6 +245,19 @@ Item {
                         font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
                     }
                 }
+            }
+            Text {
+                objectName: "stHint"
+                visible: win.st.rows.length === 0 && (win.st.state === "idle" || win.st.state === "analysing")
+                anchors { top: parent.top; topMargin: Theme.space3; left: parent.left; right: parent.right }
+                wrapMode: Text.WordWrap
+                text: win.running
+                      ? "Listening to every audio track. Nothing in the session changes while this runs; Cancel stops it."
+                      : "Analyse listens to every audio track, finds the tempo and where each one drifts from the "
+                        + "reference, and lists what it would do. Nothing changes until you press Apply, and Apply is "
+                        + "one undo step."
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
             }
             ListView {
                 id: list
@@ -251,21 +271,21 @@ Item {
                     objectName: "stRow_" + index
                     height: 24
                     readonly property color ink: modelData.moves || modelData.status === "Reference" ? Theme.text : Theme.textSecondary
-                    Text { width: 150; elide: Text.ElideRight; text: modelData.track; color: parent.ink
+                    Text { width: win.cols[0]; elide: Text.ElideRight; text: modelData.track; color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textBody } }
-                    Text { objectName: "stStatus_" + index; width: 250; elide: Text.ElideRight; text: modelData.status; color: parent.ink
+                    Text { objectName: "stStatus_" + index; width: win.cols[1] - 8; elide: Text.ElideRight; text: modelData.status; color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textBody } }
-                    Text { width: 50; text: modelData.confidence.toFixed(2); color: parent.ink
+                    Text { width: win.cols[2]; text: modelData.confidence.toFixed(2); color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textBody } }
-                    Text { width: 44; text: modelData.moves ? modelData.cuts : ""; color: parent.ink
+                    Text { width: win.cols[3]; text: modelData.moves ? modelData.cuts : ""; color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textBody } }
-                    Text { width: 70; text: modelData.moves ? modelData.medianMs.toFixed(1) + " ms" : ""; color: parent.ink
+                    Text { width: win.cols[4]; text: modelData.moves ? modelData.medianMs.toFixed(1) + " ms" : ""; color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textBody } }
-                    Text { width: 70; text: modelData.moves ? modelData.maxMs.toFixed(1) + " ms" : ""; color: parent.ink
+                    Text { width: win.cols[5]; text: modelData.moves ? modelData.maxMs.toFixed(1) + " ms" : ""; color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textBody } }
-                    Text { width: 76; text: modelData.moves ? modelData.worstJoinDb.toFixed(1) + " dB" : ""; color: parent.ink
+                    Text { width: win.cols[6]; text: modelData.moves ? modelData.worstJoinDb.toFixed(1) + " dB" : ""; color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textBody } }
-                    Text { width: 150; elide: Text.ElideRight; text: modelData.pieces.join("  "); color: parent.ink
+                    Text { width: Math.max(60, table.width - win.colsSum); elide: Text.ElideRight; text: modelData.pieces.join("  "); color: parent.ink
                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall } }
                 }
             }
