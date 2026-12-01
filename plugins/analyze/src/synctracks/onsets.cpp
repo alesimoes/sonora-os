@@ -244,7 +244,7 @@ bool onset_flux(const std::vector<float>& x, double rate, const std::atomic<bool
     if (!fft.prepare(std::uint32_t(N))) return true;
     const bool with_high = high && fft_hi.prepare(std::uint32_t(Nh));
     const Window win(N), win_hi(Nh);
-    std::vector<double> frame(std::size_t(N)), frame_hi(std::size_t(Nh));
+    std::vector<double> frame(static_cast<std::size_t>(N)), frame_hi(static_cast<std::size_t>(Nh));
     std::vector<double> prev(std::size_t(N / 2), 0.0), cur(prev.size(), 0.0);
     std::vector<double> prev_hi(std::size_t(Nh / 2), 0.0), cur_hi(prev_hi.size(), 0.0);
     std::vector<std::complex<double>> spec(std::size_t(N / 2) + 1), spec_hi(std::size_t(Nh / 2) + 1);
@@ -335,6 +335,83 @@ void shape_onsets(const std::vector<const std::vector<float>*>& members, double 
     }
 }
 
+namespace {
+
+// 4.2b at a quarter of the hop: the timing band's flux on frames 16
+// samples apart (48 kHz) around one onset, summed over the members. At the
+// detection hop the interpolated position carried a bias that depended on
+// where the attack fell between two frames (S1: 0.9 ms at +55 ms, exact at
+// whole hops); only these few frames per onset are computed.
+struct FineBand {
+    int window = 128, hop = 16;
+    std::size_t from = 0;  // first bin index of the band in a log spectrum
+    dsp::RealFft fft;
+    std::vector<double> win, frame, cur, prev;
+    std::vector<std::complex<double>> spec;
+    double wsum = 0.0;
+    std::vector<float> buf;
+
+    bool prepare(double rate) {
+        const FluxParams fp = flux_params(rate);
+        window = std::max(16, fp.window / kHighWindowDivisor);
+        hop = std::max(1, fp.hop / 4);
+        if (!fft.prepare(std::uint32_t(window))) return false;
+        const Window w(window);
+        win = w.w;
+        wsum = w.sum;
+        frame.assign(std::size_t(window), 0.0);
+        cur.assign(std::size_t(window / 2), 0.0);
+        prev = cur;
+        spec.assign(std::size_t(window / 2) + 1, std::complex<double>());
+        buf.assign(std::size_t(window), 0.0f);
+        from = std::size_t(std::max(0, int(std::ceil(kHighBandHz * window / rate)) - 1));
+        return from < cur.size();
+    }
+
+    // Log spectrum of the frame centred on `centre` into `cur`.
+    void spectrum(const std::vector<float>& x, std::int64_t centre) {
+        const std::int64_t a = centre - window / 2;
+        double e = 0.0;
+        for (int i = 0; i < window; ++i) {
+            const std::int64_t k = a + i;
+            buf[std::size_t(i)] = k >= 0 && k < std::int64_t(x.size()) ? x[std::size_t(k)] : 0.0f;
+            e += double(buf[std::size_t(i)]) * buf[std::size_t(i)];
+        }
+        log_spectrum(fft, buf.data(), win, wsum, std::sqrt(e / window) < kSilentRms, frame, spec, cur);
+    }
+};
+
+void refine_onset(const std::vector<const std::vector<float>*>& members, double rate, FineBand& fb, Onset& o) {
+    const int reach = std::max(2, int(std::lround(kHighNearSeconds * rate / fb.hop)));
+    const std::int64_t first = std::int64_t(std::llround(o.peak)) - std::int64_t(reach) * fb.hop;
+    std::vector<float> flux(std::size_t(2 * reach + 1), 0.0f);
+    for (const auto* m : members) {
+        fb.spectrum(*m, first - fb.hop);
+        std::swap(fb.prev, fb.cur);
+        for (std::size_t j = 0; j < flux.size(); ++j) {
+            fb.spectrum(*m, first + std::int64_t(j) * fb.hop);
+            flux[j] += static_cast<float>(rise(fb.cur, fb.prev, fb.from) / double(fb.cur.size() - fb.from));
+            std::swap(fb.prev, fb.cur);
+        }
+    }
+    // The coarse position is within a detection hop of the attack: look for
+    // the maximum within half the reach of it, the rise before it.
+    int best = -1;
+    for (int j = reach / 2; j <= reach + reach / 2; ++j)
+        if (best < 0 || flux[std::size_t(j)] > flux[std::size_t(best)]) best = j;
+    if (best < 0 || !(flux[std::size_t(best)] > 0.0f)) return;
+    o.peak = double(first) + rising_edge(flux, best, best) * fb.hop;
+}
+
+void refine_onsets(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets) {
+    FineBand fb;
+    if (!fb.prepare(rate)) return;
+    for (Onset& o : onsets)
+        if (o.high_band) refine_onset(members, rate, fb, o);
+}
+
+}  // namespace
+
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
                    std::vector<Onset>& out) {
     out.clear();
@@ -347,6 +424,7 @@ bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, 
         ptrs.push_back(&m);
     }
     out = pick_onsets(sum, &sum_hi, rate);
+    refine_onsets(ptrs, rate, out);
     shape_onsets(ptrs, rate, out);
     return true;
 }
