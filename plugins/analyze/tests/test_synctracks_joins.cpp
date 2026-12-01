@@ -161,6 +161,7 @@ void s14() {
         CHECK(!wanted || d->skipped_joins > 0);
         double ratio = 0.0;
         CHECK(attacks_kept(x, *u, ratio));
+        std::printf("    part %d: attack count %.3f\n", part + 1, ratio);
         CHECK(ratio == 1.0);
     }
 }

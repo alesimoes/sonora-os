@@ -55,11 +55,16 @@ struct Gate {
     double level_db = 3.0;
     double jump = 3.0;
     double kink = 4.0;
+    // Phase slack (7.4), frames: how far a join that fails the gate may move
+    // the incoming piece to meet the outgoing audio in phase. 0 turns it off.
+    // The applied shift is then join.right_offset, not the piece's wanted one.
+    double phase_slack = 0.0;
 };
 
 using Members = std::vector<std::vector<float>>;
 
-// False when the geometry leaves no room, or no option passes the gate.
+// False when the geometry leaves no room, or no option passes the gate,
+// with or without the phase slack.
 bool plan_join(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
                JoinPlan& out, const Gate& gate = Gate{});
 
