@@ -12,9 +12,11 @@
 // the scale would look like.
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <deque>
 #include <functional>
 
 #include "engine_adapter.h"
@@ -25,6 +27,20 @@ class LoudnessModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool alive READ alive NOTIFY changed)
     Q_PROPERTY(bool panelOpen READ panelOpen WRITE setPanelOpen NOTIFY panelChanged)
+    // The large meter screen (LoudnessScreen.qml): the history radar, the big
+    // numbers and the stereo meters, over the Mix window.
+    Q_PROPERTY(bool screenOpen READ screenOpen WRITE setScreenOpen NOTIFY screenChanged)
+    // Bumped each time the history takes a sample, so a drawing repaints.
+    Q_PROPERTY(int historyTick READ historyTick NOTIFY historyChanged)
+    Q_PROPERTY(double shortTerm READ shortTerm NOTIFY changed)
+    // The stereo image (state block layout 12): phase correlation -1..+1 (2 =
+    // none yet), the left-right balance in dB (positive = right louder) and the
+    // side-over-mid level in dB (-200 = none yet).
+    Q_PROPERTY(double correlation READ correlation NOTIFY changed)
+    Q_PROPERTY(double balanceLr READ balanceLr NOTIFY changed)
+    Q_PROPERTY(double balanceMs READ balanceMs NOTIFY changed)
+    Q_PROPERTY(double targetLufs READ targetLufs NOTIFY targetChanged)
+    Q_PROPERTY(double toleranceLu READ toleranceLu NOTIFY targetChanged)
     Q_PROPERTY(QString momentaryText READ momentaryText NOTIFY changed)
     Q_PROPERTY(QString shortTermText READ shortTermText NOTIFY changed)
     Q_PROPERTY(QString integratedText READ integratedText NOTIFY changed)
@@ -57,6 +73,28 @@ public:
     // The tick's feed (ShellModel::setLoudnessSink): the frame and whether
     // the engine is alive. Emits only when something changed.
     void onFrame(const EngineFrame& f, bool alive);
+
+    // The momentary loudness history, one sample every kSamplePeriodMs while
+    // the engine answers (the "none yet" level where it measured nothing), kept
+    // for kHistoryCapacity samples: the radar's memory.
+    static constexpr int kSamplePeriodMs = 500;
+    static constexpr int kHistoryCapacity = 3600;   // 30 minutes
+    int historyTick() const { return history_tick_; }
+    // `cells` levels covering the last `periodSec` seconds, oldest first, the
+    // mean momentary LUFS of each cell, -200 where nothing was measured.
+    Q_INVOKABLE QVariantList radarLevels(int periodSec, int cells) const;
+    // A sample fed by hand, for the tests and the demo.
+    void addSample(float momentary);
+    double correlation() const { return correlation_; }
+    double balanceLr() const { return balance_lr_; }
+    double balanceMs() const { return balance_ms_; }
+    void setStereo(float correlation, float balance_lr_db, float balance_ms_db);
+    double shortTerm() const { return r_.short_term; }
+    double targetLufs() const;
+    double toleranceLu() const;
+    bool screenOpen() const { return screen_open_; }
+    void setScreenOpen(bool on);
+    Q_INVOKABLE void toggleScreen() { setScreenOpen(!screen_open_); }
 
     bool alive() const { return alive_; }
     bool panelOpen() const { return panel_open_; }
@@ -101,6 +139,8 @@ public:
 signals:
     void changed();
     void panelChanged();
+    void screenChanged();
+    void historyChanged();
     void targetChanged();
     void refusalChanged();
 
@@ -112,6 +152,13 @@ private:
     LoudnessReading r_;
     bool alive_ = false;
     bool panel_open_ = false;
+    bool screen_open_ = false;
+    std::deque<float> history_;
+    QElapsedTimer sampled_;
+    int history_tick_ = 0;
+    float correlation_ = 2.0f;
+    float balance_lr_ = 0.0f;
+    float balance_ms_ = -200.0f;
     bool demo_ = false;
     int preset_ = -1;
     QString refusal_;

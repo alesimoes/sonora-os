@@ -2,6 +2,7 @@
 #include "loudness_model.h"
 
 #include <QVariantMap>
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -46,12 +47,69 @@ QString LoudnessModel::level(float v) {
 
 void LoudnessModel::onFrame(const EngineFrame& f, bool alive) {
     if (demo_) return;
+    // The history keeps its own clock: a sample every half second, whether or
+    // not the numbers moved.
+    if (!sampled_.isValid()) sampled_.start();
+    if (sampled_.elapsed() >= kSamplePeriodMs) {
+        sampled_.restart();
+        addSample(alive ? f.master_loudness.momentary : -200.0f);
+    }
     const LoudnessReading& n = alive ? f.master_loudness : LoudnessReading{};
     const bool same = alive == alive_ && std::memcmp(&n, &r_, sizeof(n)) == 0;
     if (same) return;
     alive_ = alive;
     r_ = n;
     emit changed();
+}
+
+void LoudnessModel::addSample(float momentary) {
+    history_.push_back(momentary > kNone ? momentary : -200.0f);
+    while (static_cast<int>(history_.size()) > kHistoryCapacity) history_.pop_front();
+    ++history_tick_;
+    emit historyChanged();
+}
+
+QVariantList LoudnessModel::radarLevels(int periodSec, int cells) const {
+    QVariantList out;
+    if (cells <= 0 || periodSec <= 0) return out;
+    const int total = std::min(periodSec * 1000 / kSamplePeriodMs, kHistoryCapacity);
+    const int have = static_cast<int>(history_.size());
+    for (int c = 0; c < cells; ++c) {
+        // The window's samples [from, to), counted back from the newest.
+        const int from = c * total / cells, to = (c + 1) * total / cells;
+        double sum = 0.0;
+        int n = 0;
+        for (int back = from; back < to; ++back) {
+            const int at = have - 1 - back;
+            if (at < 0 || at >= have || !(history_[static_cast<std::size_t>(at)] > kNone)) continue;
+            sum += static_cast<double>(history_[static_cast<std::size_t>(at)]);
+            ++n;
+        }
+        out.prepend(n > 0 ? sum / n : -200.0);
+    }
+    return out;
+}
+
+double LoudnessModel::targetLufs() const {
+    return preset_ >= 0 && preset_ < kPresetCount ? kPresets[preset_].lufs : -23.0;
+}
+
+double LoudnessModel::toleranceLu() const {
+    return preset_ >= 0 && preset_ < kPresetCount ? kPresets[preset_].tolerance_lu : 1.0;
+}
+
+void LoudnessModel::setStereo(float correlation, float balance_lr_db, float balance_ms_db) {
+    if (correlation == correlation_ && balance_lr_db == balance_lr_ && balance_ms_db == balance_ms_) return;
+    correlation_ = correlation;
+    balance_lr_ = balance_lr_db;
+    balance_ms_ = balance_ms_db;
+    emit changed();
+}
+
+void LoudnessModel::setScreenOpen(bool on) {
+    if (screen_open_ == on) return;
+    screen_open_ = on;
+    emit screenChanged();
 }
 
 void LoudnessModel::setPanelOpen(bool on) {
@@ -159,6 +217,9 @@ void LoudnessModel::sessionOpened() {
     setPreset(-1);
     hold(QString());
     r_ = LoudnessReading{};
+    history_.clear();
+    ++history_tick_;
+    emit historyChanged();
     emit changed();
 }
 
@@ -173,6 +234,14 @@ void LoudnessModel::showDemo() {
     r_.integrated = -23.2f;
     r_.range_lu = 6.4f;
     r_.true_peak_max_db = -2.3f;
+    history_.clear();
+    for (int i = 0; i < 360; ++i) {
+        const double swell = -23.0 + 5.0 * std::sin(i * 0.11) + 2.5 * std::sin(i * 0.43);
+        addSample(i < 40 ? -200.0f : static_cast<float>(swell));
+    }
+    correlation_ = 0.62f;
+    balance_lr_ = 1.4f;
+    balance_ms_ = -9.5f;
     preset_ = 2;
     panel_open_ = true;
     emit targetChanged();

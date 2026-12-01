@@ -373,6 +373,21 @@ Rectangle {
         }
     }
 
+    // The loudness meter screen, over the strips, opened from the panel.
+    Loader {
+        id: loudnessScreen
+        anchors.centerIn: parent
+        width: Math.min(parent.width - 2 * Theme.space4, 980)
+        height: Math.min(parent.height - 2 * Theme.space4, 620)
+        z: 20
+        active: mix.loudness !== null
+        visible: active && mix.loudness.screenOpen
+        sourceComponent: LoudnessScreen {
+            objectName: "loudnessScreen"
+            loudness: mix.loudness
+        }
+    }
+
     ChannelStrip {
         id: bus
         anchors { right: parent.right; top: note.bottom; bottom: parent.bottom

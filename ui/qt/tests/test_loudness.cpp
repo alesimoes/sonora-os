@@ -14,6 +14,7 @@
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -65,6 +66,37 @@ EngineFrame frame_with(float m, float s, float i, float lra, float tp) {
     f.master_loudness.range_lu = lra;
     f.master_loudness.true_peak_max_db = tp;
     return f;
+}
+
+// The radar's memory: a sample per half second, cells that average their
+// window, newest last, and a gap where nothing was measured.
+int history() {
+    Spy s;
+    CHECK(s.model.radarLevels(60, 4).size() == 4);
+    for (int i = 0; i < 4; ++i) CHECK(s.model.radarLevels(60, 4).at(i).toDouble() < -199.0);
+    // Four seconds of -30, then four of -20: two cells of the 8-second period.
+    for (int i = 0; i < 8; ++i) s.model.addSample(-30.0f);
+    for (int i = 0; i < 8; ++i) s.model.addSample(-20.0f);
+    const QVariantList cells = s.model.radarLevels(8, 2);
+    CHECK(cells.size() == 2);
+    CHECK(std::fabs(cells.at(0).toDouble() + 30.0) < 1e-6);
+    CHECK(std::fabs(cells.at(1).toDouble() + 20.0) < 1e-6);
+    // The tick moves with each sample; the memory is bounded.
+    const int before = s.model.historyTick();
+    s.model.addSample(-200.0f);
+    CHECK(s.model.historyTick() == before + 1);
+    CHECK(s.model.radarLevels(8, 2).at(1).toDouble() < -19.0);   // the gap is not counted
+    for (int i = 0; i < LoudnessModel::kHistoryCapacity + 10; ++i) s.model.addSample(-25.0f);
+    CHECK(std::fabs(s.model.radarLevels(1800, 1).at(0).toDouble() + 25.0) < 1e-6);
+    // The stereo image: none yet until the engine says so.
+    CHECK(s.model.correlation() > 1.0 && s.model.balanceMs() < -199.0);
+    s.model.setStereo(0.5f, 1.0f, -8.0f);
+    CHECK(std::fabs(s.model.correlation() - 0.5) < 1e-6 && std::fabs(s.model.balanceLr() - 1.0) < 1e-6);
+    // The screen opens and closes.
+    CHECK(!s.model.screenOpen());
+    s.model.toggleScreen();
+    CHECK(s.model.screenOpen());
+    return 0;
 }
 
 int formatting() {
@@ -329,6 +361,7 @@ int qml() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
+    if (history() != 0) return 1;
     if (formatting() != 0) return 1;
     if (targets() != 0) return 1;
     if (resetting() != 0) return 1;

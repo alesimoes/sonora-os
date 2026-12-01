@@ -139,6 +139,14 @@ Rectangle {
 
         Item { width: 1; height: Theme.space1 }
         SButton {
+            objectName: "loudnessScreenOpen"
+            text: "Meter screen"
+            width: parent.width
+            implicitHeight: 22
+            bold: false
+            onClicked: panel.loudness.screenOpen = true
+        }
+        SButton {
             objectName: "loudnessReset"
             text: "Reset"
             width: parent.width
