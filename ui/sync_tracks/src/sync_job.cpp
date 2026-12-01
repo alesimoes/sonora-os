@@ -159,9 +159,29 @@ std::vector<std::string> sync_job_args(const SyncJobRequest& r, const std::strin
         a.push_back("--tracks");
         a.push_back(ids);
     }
+    a.push_back("--tolerance");
+    a.push_back(sync_decimal(r.tolerance_ms, 1));
+    a.push_back("--strength");
+    a.push_back(sync_decimal(r.strength, 2));
+    if (!r.keep_feel.empty()) {
+        std::string ids;
+        for (auto id : r.keep_feel) ids += (ids.empty() ? "" : ",") + std::to_string(id);
+        a.push_back("--keep-feel");
+        a.push_back(ids);
+    }
     a.push_back("--out");
     a.push_back(report_path);
     return a;
+}
+
+std::string sync_decimal(double v, int decimals) {
+    long long scale = 1;
+    for (int i = 0; i < decimals; ++i) scale *= 10;
+    const bool neg = v < 0;
+    const long long n = static_cast<long long>((neg ? -v : v) * static_cast<double>(scale) + 0.5);
+    std::string frac = std::to_string(n % scale);
+    while (static_cast<int>(frac.size()) < decimals) frac.insert(0, "0");
+    return (neg ? "-" : "") + std::to_string(n / scale) + (decimals > 0 ? "." + frac : "");
 }
 
 bool parse_sync_progress(const std::string& line, int& step, int& steps) {

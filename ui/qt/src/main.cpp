@@ -10,6 +10,7 @@
 #include <QCommandLineParser>
 #include <QElapsedTimer>
 #include <QGuiApplication>
+#include <QSettings>
 #include <QImage>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -813,6 +814,18 @@ int main(int argc, char** argv) {
     // Sync Tracks (ADR-0353): Edit > Sync Tracks; the analyser runs as a separate process.
     sonora::ui::SyncTracksController::Hooks sync_tracks_hooks;
     sync_tracks_hooks.session_folder = [&session] { return session.engineFolder().toStdString(); };
+    sync_tracks_hooks.load_feel = [](sonora::ui_sync_tracks::SyncFeel& f) {
+        const QSettings store(QStringLiteral("Sonora"), QStringLiteral("sonora-ui"));
+        if (!store.contains(QStringLiteral("syncTracks/toleranceMs"))) return false;
+        f.tolerance_ms = store.value(QStringLiteral("syncTracks/toleranceMs")).toDouble();
+        f.strength = store.value(QStringLiteral("syncTracks/strength")).toDouble();
+        return true;
+    };
+    sync_tracks_hooks.save_feel = [](const sonora::ui_sync_tracks::SyncFeel& f) {
+        QSettings store(QStringLiteral("Sonora"), QStringLiteral("sonora-ui"));
+        store.setValue(QStringLiteral("syncTracks/toleranceMs"), f.tolerance_ms);
+        store.setValue(QStringLiteral("syncTracks/strength"), f.strength);
+    };
     const auto sync_tracks = sonora::ui::attach_sync_tracks(view.rootObject(), session.controller(),
                                                             std::move(sync_tracks_hooks));
     session.setSyncTracksAvailable(true);

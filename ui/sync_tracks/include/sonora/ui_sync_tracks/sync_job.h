@@ -23,7 +23,16 @@ struct SyncJobRequest {
     std::string session_path;            // the session folder or file
     std::string reference = "auto";      // "auto", "grid" or a track id
     std::vector<std::uint64_t> tracks;   // empty: every audio track
+    // Natural is the default preset (owner, 2026-12-01). Always passed, so
+    // the window's choice never depends on the analyzer's own default.
+    double tolerance_ms = 5.0;           // 0..30
+    double strength = 0.8;               // 0..1
+    std::vector<std::uint64_t> keep_feel;  // tracks whose groove is kept
 };
+
+// Fixed-point text independent of the process locale (Qt sets LC_NUMERIC
+// from the environment; a decimal comma would make the analyzer refuse).
+std::string sync_decimal(double v, int decimals);
 
 struct SyncJobProgress {
     bool known = false;

@@ -178,6 +178,9 @@ void show_window(ShotContext& c, bool hang, bool analyse) {
     window->setParent(c.view.rootObject());
     window->setParentItem(c.view.rootObject());
     QMetaObject::invokeMethod(window, "show");
+    // Idle shows the Advanced fold open, so the shot carries every control.
+    if (!analyse)
+        if (QObject* adv = window->findChild<QObject*>(QStringLiteral("stAdvancedRow"))) adv->setProperty("visible", true);
     if (analyse) host->controller->analyse();
 }
 
