@@ -368,7 +368,9 @@ struct FineBand {
         return from < cur.size();
     }
 
-    // Log spectrum of the frame centred on `centre` into `cur`.
+    // Linear magnitudes of the frame centred on `centre` into `cur` (4.2b,
+    // revised for S21): the log lifts a -25 dB bleed 20 ms away to nearly
+    // the main attack's height and pulled the vertex 1.8 ms toward it.
     void spectrum(const std::vector<float>& x, std::int64_t centre) {
         const std::int64_t a = centre - window / 2;
         double e = 0.0;
@@ -377,20 +379,27 @@ struct FineBand {
             buf[std::size_t(i)] = k >= 0 && k < std::int64_t(x.size()) ? x[std::size_t(k)] : 0.0f;
             e += double(buf[std::size_t(i)]) * buf[std::size_t(i)];
         }
-        log_spectrum(fft, buf.data(), win, wsum, std::sqrt(e / window) < kSilentRms, frame, spec, cur);
+        const bool silent = std::sqrt(e / window) < kSilentRms;
+        for (std::size_t i = 0; i < win.size(); ++i) frame[i] = buf[i] * win[i];
+        fft.forward(frame.data(), spec.data());
+        for (std::size_t k = 0; k < cur.size(); ++k) cur[k] = silent ? 0.0 : std::abs(spec[k + 1]) / wsum;
     }
 };
 
-void refine_onset(const std::vector<const std::vector<float>*>& members, double rate, FineBand& fb, Onset& o) {
+// The timing band's linear flux on the frames around `o`, from bin `from`
+// up, summed over the members; returns the index of its maximum near the
+// coarse position (-1: none) and fills `flux` and `first`.
+int fine_flux(const std::vector<const std::vector<float>*>& members, double rate, FineBand& fb, const Onset& o,
+              std::size_t from, std::vector<float>& flux, std::int64_t& first) {
     const int reach = std::max(2, int(std::lround(kHighNearSeconds * rate / fb.hop)));
-    const std::int64_t first = std::int64_t(std::llround(o.peak)) - std::int64_t(reach) * fb.hop;
-    std::vector<float> flux(std::size_t(2 * reach + 1), 0.0f);
+    first = std::int64_t(std::llround(o.peak)) - std::int64_t(reach) * fb.hop;
+    flux.assign(std::size_t(2 * reach + 1), 0.0f);
     for (const auto* m : members) {
         fb.spectrum(*m, first - fb.hop);
         std::swap(fb.prev, fb.cur);
         for (std::size_t j = 0; j < flux.size(); ++j) {
             fb.spectrum(*m, first + std::int64_t(j) * fb.hop);
-            flux[j] += static_cast<float>(rise(fb.cur, fb.prev, fb.from) / double(fb.cur.size() - fb.from));
+            flux[j] += static_cast<float>(rise(fb.cur, fb.prev, from) / double(fb.cur.size() - from));
             std::swap(fb.prev, fb.cur);
         }
     }
@@ -399,15 +408,51 @@ void refine_onset(const std::vector<const std::vector<float>*>& members, double 
     int best = -1;
     for (int j = reach / 2; j <= reach + reach / 2; ++j)
         if (best < 0 || flux[std::size_t(j)] > flux[std::size_t(best)]) best = j;
-    if (best < 0 || !(flux[std::size_t(best)] > 0.0f)) return;
-    o.peak = double(first) + rising_edge(flux, best, best) * fb.hop;
+    return best >= 0 && flux[std::size_t(best)] > 0.0f ? best : -1;
+}
+
+void refine_onset(const std::vector<const std::vector<float>*>& members, double rate, FineBand& fb, Onset& o) {
+    std::vector<float> flux;
+    std::int64_t first = 0;
+    const int best = fine_flux(members, rate, fb, o, fb.from, flux, first);
+    if (best >= 0) o.peak = double(first) + rising_edge(flux, best, best) * fb.hop;
+}
+
+// The onset's linear flux peak over the whole timing-band spectrum: the
+// satellite measure must see a bass note's attack, which the high band
+// alone does not (S21: the kit's bleed outweighed every bass note there).
+double linear_peak(const std::vector<const std::vector<float>*>& members, double rate, FineBand& fb, const Onset& o) {
+    std::vector<float> flux;
+    std::int64_t first = 0;
+    const int best = fine_flux(members, rate, fb, o, 0, flux, first);
+    return best >= 0 ? double(flux[std::size_t(best)]) : 0.0;
+}
+
+// 4.2b satellites: an onset whose linear timing-band peak is under 0.1
+// (-20 dB) of the largest within +-40 ms keeps its start and end as a
+// cut-guard but is no longer strong, so it is never matched nor cut at.
+void demote_satellites(const std::vector<double>& peak, double rate, std::vector<Onset>& onsets) {
+    const double reach = 0.040 * rate;
+    for (std::size_t i = 0; i < onsets.size(); ++i) {
+        if (!(peak[i] > 0.0)) continue;
+        double top = peak[i];
+        // Onsets are in time order: only the neighbours within the reach.
+        for (std::size_t j = i; j-- > 0 && onsets[i].peak - onsets[j].peak <= reach;) top = std::max(top, peak[j]);
+        for (std::size_t j = i + 1; j < onsets.size() && onsets[j].peak - onsets[i].peak <= reach; ++j)
+            top = std::max(top, peak[j]);
+        if (peak[i] < 0.1 * top) onsets[i].strength = std::min(onsets[i].strength, std::nextafter(kStrongOnset, 0.0f));
+    }
 }
 
 void refine_onsets(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets) {
     FineBand fb;
     if (!fb.prepare(rate)) return;
-    for (Onset& o : onsets)
-        if (o.high_band) refine_onset(members, rate, fb, o);
+    std::vector<double> peak(onsets.size(), 0.0);
+    for (std::size_t i = 0; i < onsets.size(); ++i) {
+        if (onsets[i].high_band) refine_onset(members, rate, fb, onsets[i]);
+        peak[i] = linear_peak(members, rate, fb, onsets[i]);
+    }
+    demote_satellites(peak, rate, onsets);
 }
 
 }  // namespace

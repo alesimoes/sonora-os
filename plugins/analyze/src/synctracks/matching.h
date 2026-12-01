@@ -57,7 +57,9 @@ struct Match {
     double weight = 0.0;    // h_i * c_i / sigma_i^2
     bool head = false;      // the target is on a beat
     double want = 0.0;      // u_i: the shift this note wants, frames
+    double full = 0.0;      // -e_i: the shift that would put it on its target, gated or not
     double sigma = 0.0;     // the onset's timing uncertainty, frames (6.4 gate)
+    double window = 0.0;    // W_i: the half-width it was paired within, frames (6.3 rhythm test)
 };
 
 struct MatchSettings {
@@ -79,7 +81,17 @@ struct UnitStats {
     double spread = 0.0;  // 1.4826 * weighted MAD, frames
     double dev = 0.0;     // weighted median |delta - (keep_feel ? bias : 0)|
     double share = 0.0;   // matched over the sparser side's strong onsets
+    double rm = 0.0;      // R_m, the weighted resultant of the deltas on their windows (6.3)
+    double n_eff = 0.0;   // (sum c)^2 / sum c^2
 };
+
+// Strong onsets that may be matched: not a note's own decay bump.
+std::size_t matchable_count(const std::vector<Onset>& unit, double rate);
+
+// 6.3: does the unit follow the reference? R_m against its closed-form
+// null, R_m >= min(0.8, max(0.35, sqrt(10 / n))).
+void rhythm_test(const std::vector<Match>& m, double l0, UnitStats& st);
+bool follows_reference(const UnitStats& st);
 
 UnitStats unit_stats(const std::vector<Match>& m, std::size_t unit_strong, std::size_t target_strong, bool keep_feel);
 

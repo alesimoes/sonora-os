@@ -35,10 +35,32 @@ bool pieces_long_enough(const UnitDiagnostics& d) {
     return true;
 }
 
+// Free notes, truth residuals and the all-notes bound shared by S6 and S6b
+// (validation section 1 and S6, 54fa0e7e2).
+void free_note_bounds(const char* what, const Notes& n, const Pair& p, double med, double within, double lim,
+                      double all_notes) {
+    const auto free = standalone(n, kMinPiece);
+    const double share = double(std::count(free.begin(), free.end(), true)) / double(n.size());
+    const TruthResiduals t = truth_residuals(n, p.run, p.control, free);
+    std::printf("    free notes %.0f %%, used %zu, excluded %zu\n", 100.0 * share, t.used, t.excluded);
+    print_residuals(what, t.r);
+    CHECK(t.excluded * 20 <= t.used + t.excluded);
+    if (t.used > 0) {  // S6b may hold no free note at all: then only the all-notes bound speaks
+        CHECK(t.r.median <= med);
+        CHECK((lim == 3.0 ? t.r.within3 : t.r.within8) >= within);
+    }
+    const UnitDiagnostics* d = p.run.diag_of("unit");
+    CHECK(d != nullptr);
+    if (!d) return;
+    std::printf("    all notes: dev %.2f -> %.2f ms (bound %.2f)\n", ms(d->stats.dev), ms(d->dev_after), all_notes);
+    CHECK(d->dev_after <= all_notes * d->stats.dev);
+    (void)share;
+}
+
 void s6(Material m) {
-    std::printf("S6 %s: bassline, jitter 12 ms (cut at 40)\n", material_name(m));
+    std::printf("S6 %s: quarters with a syncopated sixteenth, jitter 12 ms (cut at 40)\n", material_name(m));
     const Scene sc = make_scene();
-    Notes n = m == Material::guitar ? at_fractions(sc.beats, {0.0}) : bassline(sc.beats, 6);
+    Notes n = m == Material::guitar ? at_fractions(sc.beats, {0.0}) : quarters_syncopated(sc.beats);
     if (m == Material::guitar) {  // two chords a bar
         Notes two;
         for (std::size_t i = 0; i < n.size(); i += 2) two.push_back(n[i]);
@@ -46,26 +68,20 @@ void s6(Material m) {
     }
     if (m == Material::burst) levels(n, 6.0, 62);
     jitter(n, 12.0, 40.0, 61);
-    const bool rel = true;  // burst against the kit's kick is mixed material too: its control first
-    const Pair p = run_pair(sc, m, n, SyncSettings{}, rel);
+    const Pair p = run_pair(sc, m, n, SyncSettings{}, true);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");
     CHECK(p.run.ok && u && u->applied);
     if (!u || !u->applied) return;
-    const Residuals r = residuals(n, *u, rel ? p.control.unit("unit") : nullptr, rel ? &n : nullptr);
-    print_residuals(material_name(m), r);
-    // Validation S6: burst holds 1.5 ms / 90 % within 3 ms, measured against
-    // its control as well; only bass and guitar get 4 ms / 85 % within 8 ms.
-    if (m == Material::burst) {
-        CHECK(r.median <= 1.5);
-        CHECK(r.within3 >= 0.9);
-    } else if (rel) {
-        CHECK(r.median <= 4.0);
-        CHECK(r.within8 >= 0.85);
-    } else {
-        CHECK(r.median <= 1.5);
-        CHECK(r.within3 >= 0.9);
-    }
+    const auto free = standalone(n, kMinPiece);
+    CHECK(double(std::count(free.begin(), free.end(), true)) >= 0.6 * double(n.size()));
+    const UnitDiagnostics* dg = p.run.diag_of("unit");
+    std::printf("    rhythm test: R_m %.3f, n %.1f\n", dg ? dg->stats.rm : 0.0, dg ? dg->stats.n_eff : 0.0);
+    CHECK(dg && dg->stats.rm >= 0.6);
+    if (m == Material::burst)
+        free_note_bounds(material_name(m), n, p, 1.5, 0.9, 3.0, 0.6);
+    else
+        free_note_bounds(material_name(m), n, p, 4.0, 0.85, 8.0, 0.6);
     const double cuts = cut_share(n, *u, 1.5);
     std::printf("    cuts at %.0f %% of the qualifying notes, %zu joins\n", 100.0 * cuts, u->joins.size());
     CHECK(cuts >= 0.6);
@@ -77,8 +93,24 @@ void s6(Material m) {
     CHECK(pieces_long_enough(*p.run.diag_of("unit")));
 }
 
+// Validation S6b: the dense bassline; most notes share a piece, so the
+// all-notes bound is 0.75 (the limit of cut-and-slide at one beat).
+void s6b() {
+    std::printf("S6b: dense bassline, burst, jitter 12 ms\n");
+    const Scene sc = make_scene();
+    Notes n = dense_bassline(sc.beats, 6);
+    levels(n, 6.0, 62);
+    jitter(n, 12.0, 40.0, 61);
+    const Pair p = run_pair(sc, Material::burst, n, SyncSettings{}, true);
+    describe(p.run, "unit");
+    const SyncUnit* u = p.run.unit("unit");
+    CHECK(p.run.ok && u && u->applied);
+    if (!u || !u->applied) return;
+    free_note_bounds("dense burst", n, p, 1.5, 0.9, 3.0, 0.75);
+}
+
 Notes s6_burst_notes(const Scene& sc, double bias_ms, double sd) {
-    Notes n = bassline(sc.beats, 6);
+    Notes n = quarters_syncopated(sc.beats);
     levels(n, 6.0, 62);
     jitter(n, sd, 40.0, 71);
     offset(n, bias_ms);
@@ -136,76 +168,89 @@ void s7(bool keep) {
     }
 }
 
-// Prints the piece holding `at` and its matches, for a note a check failed on.
-void explain_piece(const Run& run, double at) {
-    const UnitDiagnostics* d = run.diag_of("unit");
-    if (!d || d->pieces.empty()) return;
-    std::size_t k = 0;
-    for (std::size_t j = 0; j < d->pieces.size(); ++j)
-        if (d->pieces[j].start <= at) k = j;
-    const auto& pc = d->pieces[k];
-    std::printf("      piece %zu shift %+.2f:", k, ms(double(pc.shift)));
-    for (std::size_t j = pc.m_lo; j < pc.m_hi; ++j)
-        std::printf(" [%.3f s d%+.1f w%+.1f c%.2f]", d->matches[j].at / 48000.0, ms(d->matches[j].delta),
-                    ms(d->matches[j].want), d->matches[j].conf);
-    std::printf("\n");
-}
-
+// Validation S8 (54fa0e7e2): strength scales each piece after the fit, so
+// the run at 0.5 cuts where the run at 1.0 does and each piece moves half
+// as far, within one frame; a note's residual is dev + 0.5 * D_piece.
 void s8() {
-    std::printf("S8: strength 0.5\n");
+    std::printf("S8: strength 0.5 against the same run at 1.0\n");
     const Scene sc = make_scene();
     const Notes n = s6_burst_notes(sc, 0.0, 12.0);
     SyncSettings s;
     s.strength = 0.5;
-    const Pair p = run_pair(sc, Material::burst, n, s, false);
-    describe(p.run, "unit");
-    const SyncUnit* u = p.run.unit("unit");
-    CHECK(u && u->applied);
-    if (!u) return;
-    const auto alone = standalone(n, kMinPiece);
+    const Pair half = run_pair(sc, Material::burst, n, s, false);
+    const Pair whole = run_pair(sc, Material::burst, n, SyncSettings{}, false);
+    describe(half.run, "unit");
+    const SyncUnit* u = half.run.unit("unit");
+    const UnitDiagnostics* dh = half.run.diag_of("unit");
+    const UnitDiagnostics* dw = whole.run.diag_of("unit");
+    CHECK(u && u->applied && dh && dw);
+    if (!u || !dh || !dw) return;
+    std::printf("    cuts wanted %d at 0.5, %d at 1.0; pieces %zu and %zu\n", dh->wanted_cuts, dw->wanted_cuts,
+                dh->pieces.size(), dw->pieces.size());
+    CHECK(dh->wanted_cuts == dw->wanted_cuts);
+    std::size_t same = 0;
     double worst = 0.0;
-    for (std::size_t i = 0; i < n.size(); ++i)
-        if (alone[i]) {
-            const double err = std::fabs(ms(n[i].dev + shift_at(*u, n[i].at())) - 0.5 * ms(n[i].dev));
-            if (err > 1.5)
-                std::printf("    note %zu at %.3f s: deviation %+.2f ms, shift %+.2f ms\n", i, n[i].at() / 48000.0,
-                            ms(n[i].dev), ms(double(shift_at(*u, n[i].at()))));
-            if (err > 1.5) explain_piece(p.run, n[i].at());
-            worst = std::max(worst, err);
+    for (std::size_t i = 0; i < dh->pieces.size(); ++i)
+        for (std::size_t j = 0; j < dw->pieces.size(); ++j) {
+            if (dh->pieces[i].start != dw->pieces[j].start) continue;
+            ++same;
+            const double h = double(dh->pieces[i].shift - dh->slack[i]);
+            const double w = double(dw->pieces[j].shift - dw->slack[j]);
+            worst = std::max(worst, std::fabs(h - std::round(0.5 * w)));
         }
-    std::printf("    worst |residual - deviation/2| %.2f ms\n", worst);
-    CHECK(worst <= 1.5);
+    std::printf("    %zu pieces in common, worst |d - round(D/2)| %.0f frame(s)\n", same, worst);
+    // After joins a piece may differ only where a join skipped at 1.0 is
+    // feasible at 0.5: every piece of the 1.0 run is still there.
+    CHECK(same == dw->pieces.size());
+    CHECK(worst <= 1.0);
 }
 
+// Validation S9 (54fa0e7e2): pieces within the tolerance of each other
+// merge (6.6), so a clear matched free note ends within the tolerance plus
+// rounding; the matched share keeps that from passing by going unmatched.
 void s9() {
     std::printf("S9: tolerance 5 ms\n");
     const Scene sc = make_scene();
     const Notes n = s6_burst_notes(sc, 0.0, 12.0);
     SyncSettings s;
     s.tolerance_ms = 5.0;
-    const Pair p = run_pair(sc, Material::burst, n, s, false);
+    const Pair p = run_pair(sc, Material::burst, n, s, true);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");
     const UnitDiagnostics* d = p.run.diag_of("unit");
     CHECK(u && u->applied && d);
     if (!u || !d) return;
-    // A small deviation never gets a shift of its own: alone in its piece,
-    // that piece does not move.
-    for (const auto& pc : d->pieces)
-        if (pc.m_hi - pc.m_lo == 1 && std::fabs(ms(d->matches[pc.m_lo].delta)) < 5.0) CHECK(pc.shift == 0);
-    const auto alone = standalone(n, kMinPiece);
-    double worst = 0.0;
-    for (std::size_t i = 0; i < n.size(); ++i)
-        if (alone[i] && std::fabs(ms(n[i].dev)) > 8.0) {
-            const double err = std::fabs(ms(n[i].dev + shift_at(*u, n[i].at())));
-            if (err > 1.5) {
-                std::printf("    note %zu: deviation %+.2f ms, residual %+.2f ms\n", i, ms(n[i].dev), err);
-                explain_piece(p.run, n[i].at());
-            }
-            worst = std::max(worst, err);
+    for (const auto& pc : d->pieces) {
+        bool all_small = true, one_big = false;
+        for (std::size_t k = pc.m_lo; k < pc.m_hi; ++k) {
+            const double e = std::fabs(ms(d->matches[k].delta));
+            all_small = all_small && e < 5.0;
+            one_big = one_big || e > 5.0;
         }
-    std::printf("    worst residual of notes over 8 ms: %.2f ms\n", worst);
-    CHECK(worst <= 1.5);
+        if (pc.m_hi > pc.m_lo && all_small) CHECK(pc.shift == 0);
+        if (pc.shift != 0) CHECK(one_big);
+    }
+    const TruthResiduals t = truth_residuals(n, p.run, p.control, standalone(n, kMinPiece), true);
+    print_residuals("clear free notes", t.r);
+    std::printf("    matched share %.2f, worst %.2f ms (bound 5.25)\n", d->stats.share, t.r.max);
+    if (t.r.max > 5.25) {  // name the notes, with their piece, before failing
+        const auto free = standalone(n, kMinPiece);
+        for (std::size_t i = 0; i < n.size(); ++i) {
+            const Match* m = match_near(*d, n[i].at(), 720.0);
+            if (!free[i] || !m) continue;
+            const double r = ms(n[i].dev + double(shift_at(*u, n[i].at())));
+            if (std::fabs(r) <= 5.0) continue;
+            std::printf("    note %zu at %.3f s: dev %+.2f, shift %+.2f, conf %.2f, delta %+.2f\n", i, n[i].at() / kRate,
+                        ms(n[i].dev), ms(double(shift_at(*u, n[i].at()))), m->conf, ms(m->delta));
+            for (const auto& pc : d->pieces)
+                if (pc.start <= n[i].at() && (pc.m_hi == 0 || d->matches[pc.m_hi - 1].at >= n[i].at()))
+                    for (std::size_t k = pc.m_lo; k < pc.m_hi; ++k)
+                        std::printf("      piece %+.2f: match %.3f s delta %+.2f conf %.2f\n", ms(double(pc.shift)),
+                                    d->matches[k].at / kRate, ms(d->matches[k].delta), d->matches[k].conf);
+        }
+    }
+    CHECK(t.r.max <= 5.25);
+    CHECK(d->stats.share >= 0.9);
 }
 
 void s10(Material m) {
@@ -257,6 +302,7 @@ int main() {
     s6(Material::burst);
     s6(Material::bass);
     s6(Material::guitar);
+    s6b();
     s7(true);
     s7(false);
     s8();

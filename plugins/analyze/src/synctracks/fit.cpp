@@ -59,14 +59,19 @@ std::vector<Candidate> candidates(const std::vector<Onset>& on, const std::vecto
     return c;
 }
 
+// D_k, the piece's full shift: every fit and clean-up decision is taken on
+// it, so strength moves no cut (6.4).
+std::int64_t full(double want, const FitSettings& s) { return std::llround(std::clamp(want, -s.max_lag, s.max_lag)); }
+std::int64_t scaled(double want, const FitSettings& s) { return std::llround(s.strength * double(full(want, s))); }
+
 void settle(Piece& p, const std::vector<Match>& m, const FitSettings& s, double w_typ) {
     std::vector<double> u, w;
     for (std::size_t i = p.m_lo; i < p.m_hi; ++i) u.push_back(m[i].want), w.push_back(m[i].weight);
     p.weight = 0.0;
     for (double x : w) p.weight += x;
     p.want = u.empty() ? 0.0 : weighted_median(u, w);
-    p.shift = std::llround(std::clamp(p.want, -s.max_lag, s.max_lag));
-    p.resid = u.empty() ? 0.0 : weighted_mad(u, w, double(p.shift));
+    p.shift = scaled(p.want, s);
+    p.resid = u.empty() ? 0.0 : weighted_mad(u, w, double(full(p.want, s)));
     const double tol = effective_tolerance(s);
     const double first = w_typ > 0.0 ? 1.0 - std::exp(-2.0 * p.weight / w_typ) : 0.0;
     p.conf = first * std::clamp(1.0 - p.resid / std::max(ms_to_frames(s.rate, 4.0), 2.0 * tol), 0.0, 1.0);
@@ -81,10 +86,12 @@ void join_two(std::vector<Piece>& p, std::size_t i) {
 // closest pair first, until none is left (6.6 clean-up). A merge that would
 // leave one of its clear notes more than the tolerance from the merged
 // shift is not made: chained merges carried a note 21.1 ms late on a
-// -15.7 ms shift (S9, tolerance 5 ms, measured 2026-12-01).
-bool merge_keeps_tolerance(const Piece& p, const std::vector<Match>& m, double tol) {
+// -15.7 ms shift (S9, tolerance 5 ms, measured 2026-12-01). A clear note
+// inside the tolerance counts too: left where it is it stays inside it,
+// moved with a neighbour it ended 7.8 ms off (S9, 2026-12-01).
+bool merge_keeps_tolerance(const Piece& p, const std::vector<Match>& m, const FitSettings& s, double tol) {
     for (std::size_t k = p.m_lo; k < p.m_hi; ++k)
-        if (m[k].conf >= 0.5 && m[k].want != 0.0 && std::fabs(m[k].want - double(p.shift)) > tol) return false;
+        if (m[k].conf >= 0.5 && std::fabs(m[k].full - double(full(p.want, s))) > tol) return false;
     return true;
 }
 
@@ -95,14 +102,14 @@ void clean_up(std::vector<Piece>& p, const std::vector<Match>& m, const FitSetti
         std::size_t best = p.size();
         double bd = 0.0;
         for (std::size_t i = 0; i + 1 < p.size(); ++i) {
-            const double d = std::fabs(double(p[i].shift - p[i + 1].shift));
+            const double d = std::fabs(double(full(p[i].want, s) - full(p[i + 1].want, s)));
             if (!refused[i] && d <= tol && (best == p.size() || d < bd)) best = i, bd = d;
         }
         if (best == p.size()) return;
         Piece q = p[best];
         q.m_hi = p[best + 1].m_hi;
         settle(q, m, s, w_typ);
-        if (!merge_keeps_tolerance(q, m, tol)) {
+        if (!merge_keeps_tolerance(q, m, s, tol)) {
             refused[best] = true;
             continue;
         }
@@ -190,7 +197,7 @@ std::vector<Piece> fit_pieces(const std::vector<Onset>& onsets, const std::vecto
             Piece& q = out[left ? i - 1 : i];
             settle(q, m, s, w_typ);
             q.want = want;
-            q.shift = std::llround(std::clamp(want, -s.max_lag, s.max_lag));
+            q.shift = scaled(want, s);
             changed = true;
             break;
         }

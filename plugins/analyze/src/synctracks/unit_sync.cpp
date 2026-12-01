@@ -174,9 +174,13 @@ void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std
     d.matches = match_unit(onsets, targets, d.lag, grid, ms);
     if (d.matches.empty()) return left_alone(u, "no onset matches the reference: left alone");
     const double from = d.matches.front().at - s.max_lag, to = d.matches.back().at + s.max_lag;
-    d.stats = unit_stats(d.matches, d.strong, strong_targets_in(targets, from, to), s.shift.keep_feel);
-    if (grid.period > 0.0 && d.stats.spread > 0.35 * grid.period / 4.0)
-        return left_alone(u, "does not follow the reference's rhythm: left alone");
+    // The share's base leaves out a note's decay bumps: they are never
+    // matched, so counting them read a fully matched part as 84 % (S9).
+    d.stats = unit_stats(d.matches, matchable_count(onsets, s.rate), strong_targets_in(targets, from, to), s.shift.keep_feel);
+    // 6.3 (54fa0e7e2): the closed-form rhythm test replaces the spread
+    // veto, which a part paired only inside its windows could never trip.
+    rhythm_test(d.matches, d.lag.lag, d.stats);
+    if (!follows_reference(d.stats)) return left_alone(u, "does not follow the reference's rhythm: left alone");
     wanted_shifts(d.matches, d.stats, s.shift);
     d.pieces = fit_pieces(onsets, d.matches, grid, s.fit);
     d.wanted_cuts = int(d.pieces.size()) - 1;

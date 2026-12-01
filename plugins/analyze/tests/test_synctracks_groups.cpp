@@ -152,7 +152,31 @@ void s19() {
         describe(run1, name);
         const SyncUnit* u = run1.unit(name);
         CHECK(u && !u->applied && !u->reason.empty() && u->segments.empty());
+        if (const UnitDiagnostics* d = run1.diag_of(name); d && d->stats.n_eff > 0.0)
+            std::printf("      R_m %.3f, n %.1f\n", d->stats.rm, d->stats.n_eff);
     }
+    // 6.3's rhythm test against its closed-form null (54fa0e7e2): a random
+    // onset stream is refused on every seed.
+    int refused = 0;
+    for (std::uint64_t seed = 1; seed <= 20; ++seed) {
+        Renderer q;
+        q.add("kit", sc.ref);
+        auto x = silence(sc.seconds);
+        burst(x, poisson(sc.seconds, 3.0, 1000 + seed), 2000 + seed);
+        q.add("poisson", x);
+        const Run rq = run(q, with_reference(q, "kit"));
+        const SyncUnit* u = rq.unit("poisson");
+        // Refused earlier (no match, whole-track offset) is refused too;
+        // once it was matched, only the rhythm test may be the reason.
+        const UnitDiagnostics* d = rq.diag_of("poisson");
+        const bool tested = d && d->stats.n_eff > 0.0;
+        const bool ok = u && !u->applied && (!tested || u->reason.find("rhythm") != std::string::npos);
+        refused += ok;
+        std::printf("    poisson seed %llu: %s, R_m %.3f, n %.1f\n", static_cast<unsigned long long>(seed),
+                    u ? u->reason.c_str() : "?", tested ? d->stats.rm : 0.0, tested ? d->stats.n_eff : 0.0);
+    }
+    std::printf("    poisson refused on %d of 20 seeds\n", refused);
+    CHECK(refused == 20);
 }
 
 }  // namespace

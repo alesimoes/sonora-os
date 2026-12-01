@@ -91,6 +91,43 @@ inline Notes eighths(const std::vector<double>& b) { return at_fractions(b, {0.0
 inline Notes sixteenths(const std::vector<double>& b) { return at_fractions(b, {0.0, 0.25, 0.5, 0.75}, 1); }
 inline Notes quarters(const std::vector<double>& b) { return at_fractions(b, {0.0}, 1); }
 
+// Validation S6 (54fa0e7e2): quarter notes with a syncopated sixteenth on
+// beat 3's last quarter every second bar, so over 80 % of notes are free.
+inline Notes quarters_syncopated(const std::vector<double>& b) {
+    Notes v;
+    for (std::size_t k = 0; k + 1 < b.size(); ++k) {
+        Note n;
+        n.time = b[k];
+        n.pitch = int(k);
+        v.push_back(n);
+        if (k % 8 == 6) {
+            n.time = std::round(b[k] + 0.75 * (b[k + 1] - b[k]));
+            n.pitch = int(k) + 3;
+            v.push_back(n);
+        }
+    }
+    return v;
+}
+
+// Validation S6b: two to four notes a beat on the sixteenth grid.
+inline Notes dense_bassline(const std::vector<double>& b, std::uint64_t seed) {
+    Rng g(seed);
+    Notes v;
+    for (std::size_t k = 0; k + 1 < b.size(); ++k) {
+        const double u = g.uniform();
+        const std::vector<double> f = u < 0.34 ? std::vector<double>{0.0, 0.5}
+                                    : u < 0.67 ? std::vector<double>{0.0, 0.5, 0.75}
+                                               : std::vector<double>{0.0, 0.25, 0.5, 0.75};
+        for (double x : f) {
+            Note n;
+            n.time = std::round(b[k] + x * (b[k + 1] - b[k]));
+            n.pitch = int(v.size());
+            v.push_back(n);
+        }
+    }
+    return v;
+}
+
 // One note a beat, and in about one beat in ten a syncopated sixteenth on
 // the beat's last quarter ("bassline", validation 2).
 inline Notes bassline(const std::vector<double>& b, std::uint64_t seed) {

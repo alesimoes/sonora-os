@@ -35,6 +35,7 @@ struct FitSettings {
     double tolerance = 0.0;  // frames; the effective one is at least 1.5 ms
     double max_lag = 0.0;    // frames
     double min_piece = 0.0;  // L_min, frames
+    double strength = 1.0;   // applied to each piece after the fit (6.4): d_k = round(strength * D_k)
 };
 
 double effective_tolerance(const FitSettings& s);

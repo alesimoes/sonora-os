@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <functional>
 
 #include "synctracks/sync_math.h"
@@ -254,6 +255,7 @@ bool sparse_match(const std::vector<Onset>& unit, const std::vector<double>& u_a
     const double sigma = std::max(1.0, double(o.sigma));
     m.weight = m.conf / (sigma * sigma);
     m.sigma = double(o.sigma);
+    m.window = w;
     return true;
 }
 
@@ -269,6 +271,12 @@ bool in_tail(const std::vector<Onset>& unit, std::size_t i, double rate) {
 }
 
 }  // namespace
+
+std::size_t matchable_count(const std::vector<Onset>& unit, double rate) {
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < unit.size(); ++i) n += unit[i].strength >= kStrongOnset && !in_tail(unit, i, rate);
+    return n;
+}
 
 std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<Target>& target, const CoarseLag& lag,
                               const BeatGrid& grid, const MatchSettings& s) {
@@ -317,6 +325,7 @@ std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<
         const double sigma = std::max(1.0, double(o.sigma));
         m.weight = h * m.conf / (sigma * sigma);
         m.sigma = double(o.sigma);
+        m.window = w;
         out.push_back(m);
     }
     return out;
@@ -335,11 +344,34 @@ UnitStats unit_stats(const std::vector<Match>& m, std::size_t unit_strong, std::
     return st;
 }
 
+constexpr double kPi = 3.14159265358979323846;
+
+void rhythm_test(const std::vector<Match>& m, double l0, UnitStats& st) {
+    std::complex<double> acc;
+    double sc = 0.0, sc2 = 0.0;
+    for (const Match& x : m) {
+        if (!(x.window > 0.0)) continue;
+        const double z = kPi * std::clamp((x.delta - l0) / x.window, -1.0, 1.0);
+        acc += x.conf * std::polar(1.0, z);
+        sc += x.conf, sc2 += x.conf * x.conf;
+    }
+    st.rm = sc > 0.0 ? std::abs(acc) / sc : 0.0;
+    st.n_eff = sc2 > 0.0 ? sc * sc / sc2 : 0.0;
+}
+
+bool follows_reference(const UnitStats& st) {
+    if (!(st.n_eff > 0.0)) return false;
+    return st.rm >= std::min(0.8, std::max(0.35, std::sqrt(10.0 / st.n_eff)));
+}
+
 void wanted_shifts(std::vector<Match>& m, const UnitStats& st, const ShiftSettings& s) {
     for (Match& x : m) {
         const double e = x.delta - (s.keep_feel ? st.bias : 0.0);
         // 6.4: 2 sigma keeps the pass from cutting on its own measurement noise.
-        x.want = std::fabs(e) > std::max(s.tolerance, 2.0 * x.sigma) ? -s.strength * e : 0.0;
+        // No strength here: it scales each piece after the fit (6.4,
+        // 54fa0e7e2), so strength never changes where the cuts fall.
+        x.want = std::fabs(e) > std::max(s.tolerance, 2.0 * x.sigma) ? -e : 0.0;
+        x.full = -e;
     }
 }
 

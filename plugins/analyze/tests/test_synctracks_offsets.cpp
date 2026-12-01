@@ -302,15 +302,12 @@ void s20d() {
     CHECK(d && !d->lag.ambiguous && !d->lag.beyond);
 }
 
-void s21() {
-    std::printf("S21: bass with the kit bleeding in at -25 dB, offset +20 ms\n");
-    const Scene sc = make_scene();
-    Notes n = quarters(sc.beats);
-    offset(n, 20.0);
+// Validation S21: with the bleed and, as its own check, without it.
+double s21_recovered(const Scene& sc, const Notes& n, bool with_bleed) {
     Run runs[2];
     for (int pass = 0; pass < 2; ++pass) {
         auto x = render_notes(Material::bass, pass == 0 ? n : without_dev(n), sc.seconds, 211);
-        bleed(x, sc.ref, -25.0, 0.0);
+        if (with_bleed) bleed(x, sc.ref, -25.0, 0.0);
         Renderer r;
         r.add("kit", sc.ref);
         r.add("unit", x);
@@ -320,10 +317,29 @@ void s21() {
     const SyncUnit* u = runs[0].unit("unit");
     const SyncUnit* c = runs[1].unit("unit");
     CHECK(u && u->applied && c);
-    if (!u || !c) return;
-    const double got = ms(shift_at(*u, n[n.size() / 2].at()) - shift_at(*c, n[n.size() / 2].time));
+    if (!u || !c) return 0.0;
+    // Printed as the doc asks: two groups (near 0 and 20) would be bleed
+    // matched as notes; one group near 18 a peak pulled toward the bleed.
+    if (const UnitDiagnostics* d = runs[0].diag_of("unit")) {
+        std::vector<double> dl;
+        for (const auto& m : d->matches) dl.push_back(ms(m.delta));
+        std::sort(dl.begin(), dl.end());
+        if (!dl.empty()) std::printf("    deltas: min %+.2f, median %+.2f, max %+.2f ms\n", dl.front(), dl[dl.size() / 2], dl.back());
+    }
+    return ms(shift_at(*u, n[n.size() / 2].at()) - shift_at(*c, n[n.size() / 2].time));
+}
+
+void s21() {
+    std::printf("S21: bass with the kit bleeding in at -25 dB, offset +20 ms\n");
+    const Scene sc = make_scene();
+    Notes n = quarters(sc.beats);
+    offset(n, 20.0);
+    const double got = s21_recovered(sc, n, true);
     std::printf("    recovered %+.2f ms relative to the control (want -20)\n", got);
     CHECK(std::fabs(got + 20.0) <= 1.5);
+    const double clean = s21_recovered(sc, n, false);
+    std::printf("    without the bleed: recovered %+.2f ms\n", clean);
+    CHECK(std::fabs(clean + 20.0) <= 1.5);
 }
 
 }  // namespace

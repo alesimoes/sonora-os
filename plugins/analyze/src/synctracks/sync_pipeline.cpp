@@ -155,6 +155,7 @@ UnitSettings unit_settings(const SyncSettings& set, double rate, const TempoEsti
     s.fit.max_lag = s.max_lag;
     s.fit.min_piece = t.found ? set.min_piece_beats * t.period : 0.5 * rate;
     s.shift.strength = set.strength;
+    s.fit.strength = set.strength;
     s.shift.tolerance = s.fit.tolerance;
     s.shift.keep_feel = keep;
     return s;

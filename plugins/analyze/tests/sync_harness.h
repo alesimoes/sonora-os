@@ -252,6 +252,54 @@ inline Residuals residuals(const Notes& notes, const SyncUnit& u, const SyncUnit
     return r;
 }
 
+// Validation section 1 (54fa0e7e2): r_i = dev_i + d_piece(i) + c_i, with
+// c_i the delta the control run (every deviation 0) reports for the same
+// note. Only the notes in `use` count; a note unmatched in either run is
+// excluded and counted in `excluded`.
+struct TruthResiduals {
+    Residuals r;
+    std::size_t used = 0, excluded = 0;
+};
+
+inline const Match* match_near(const UnitDiagnostics& d, double at, double reach) {
+    const Match* best = nullptr;
+    for (const Match& m : d.matches)
+        if (std::fabs(m.at - at) <= reach && (!best || std::fabs(m.at - at) < std::fabs(best->at - at))) best = &m;
+    return best;
+}
+
+inline TruthResiduals truth_residuals(const Notes& n, const Run& run, const Run& control, const std::vector<bool>& use,
+                                      bool clear_only = false) {
+    TruthResiduals t;
+    const SyncUnit* u = run.unit("unit");
+    const UnitDiagnostics* d = run.diag_of("unit");
+    const UnitDiagnostics* c = control.diag_of("unit");
+    if (!u || !d || !c) return t;
+    const double reach = 0.015 * 48000.0;  // a note's own onset, never a neighbour's
+    std::vector<double> a;
+    for (std::size_t i = 0; i < n.size(); ++i) {
+        if (!use[i]) continue;
+        const Match* m = match_near(*d, n[i].at(), reach);
+        const Match* k = match_near(*c, n[i].time, reach);
+        if (!m || !k || (clear_only && m->conf < 0.5)) {
+            t.excluded += !m || !k;
+            continue;
+        }
+        const double v = ms(n[i].dev + double(shift_at(*u, n[i].at())) + k->delta);
+        t.r.per_note.push_back(v);
+        a.push_back(std::fabs(v));
+    }
+    t.used = a.size();
+    if (a.empty()) return t;
+    std::sort(a.begin(), a.end());
+    t.r.median = a[a.size() / 2];
+    t.r.p95 = a[std::min(a.size() - 1, std::size_t(0.95 * double(a.size())))];
+    t.r.max = a.back();
+    t.r.within3 = double(std::count_if(a.begin(), a.end(), [](double v) { return v <= 3.0; })) / double(a.size());
+    t.r.within8 = double(std::count_if(a.begin(), a.end(), [](double v) { return v <= 8.0; })) / double(a.size());
+    return t;
+}
+
 inline void print_residuals(const char* what, const Residuals& r) {
     std::printf("    %s residual: median %.2f ms, p95 %.2f ms, max %.2f ms, within 3 ms %.0f %%, within 8 ms %.0f %%\n", what,
                 r.median, r.p95, r.max, 100.0 * r.within3, 100.0 * r.within8);
