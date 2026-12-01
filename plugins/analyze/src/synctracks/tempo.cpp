@@ -49,8 +49,31 @@ double drift_of(const std::vector<double>& e) {
     return a.empty() ? 0.0 : a[a.size() - 1 - std::min(drop, a.size() - 1)];
 }
 
+// 5.3 (54fa0e7e2): what tells a click from a free pulse is whether the
+// error accumulates. s1 is the beat-to-beat scatter; wander the largest
+// 8-beat running median of e after dropping the largest 2 %.
+double s1_of(const std::vector<double>& e) {
+    if (e.size() < 3) return 0.0;
+    std::vector<double> d;
+    for (std::size_t k = 1; k < e.size(); ++k) d.push_back(e[k] - e[k - 1]);
+    const double med = median_of(d);
+    for (double& x : d) x = std::fabs(x - med);
+    return 1.4826 * median_of(d) / std::sqrt(2.0);
+}
+
+double wander_of(const std::vector<double>& e) {
+    if (e.empty()) return 0.0;
+    std::vector<double> m;
+    for (std::size_t k = 0; k < e.size(); ++k) {
+        const std::size_t w = std::min<std::size_t>(8, e.size());
+        const std::size_t a = std::min(k >= 4 ? k - 4 : 0, e.size() - w);
+        m.push_back(median_of({e.begin() + std::ptrdiff_t(a), e.begin() + std::ptrdiff_t(a + w)}));
+    }
+    return drift_of(m);
+}
+
 struct Line {
-    double t0 = 0.0, period = 0.0, sd = 0.0, drift = 0.0;
+    double t0 = 0.0, period = 0.0, sd = 0.0, drift = 0.0, s1 = 0.0, wander = 0.0;
     std::vector<double> n;
 };
 
@@ -97,6 +120,8 @@ Line fit_line(const std::vector<double>& b, double p0) {
     for (std::size_t k = 0; k < e.size(); ++k) dev[k] = std::fabs(e[k] - med);
     l.sd = 1.4826 * median_of(dev);
     l.drift = drift_of(e);
+    l.s1 = s1_of(e);
+    l.wander = wander_of(e);
     return l;
 }
 
@@ -206,8 +231,10 @@ TempoEstimate fuse_tempo(const std::vector<TempoSource>& sources, double rate, c
     t.drift = l.drift;
     t.bpm = 60.0 * rate / l.period;
     t.sigma_bpm = t.bpm * sigma_p / l.period;
-    const double ms20 = ms_to_frames(rate, 20.0), ms8 = ms_to_frames(rate, 8.0);
-    if (l.drift <= ms20 && l.sd <= ms8) t.klass = TempoClass::click;
+    const double ms20 = ms_to_frames(rate, 20.0), ms10 = ms_to_frames(rate, 10.0);
+    t.s1 = l.s1;
+    t.wander = l.wander;
+    if (l.wander <= std::max(ms10, 1.5 * l.s1) && l.s1 <= ms20) t.klass = TempoClass::click;
     else t.klass = locally_steady(t.beats, l.n) ? TempoClass::steady : TempoClass::variable;
     if (t.klass != TempoClass::click) return t;
     // 5.3 rounding: B (the session tempo, else the nearest 0.5) replaces the
@@ -218,7 +245,7 @@ TempoEstimate fuse_tempo(const std::vector<TempoSource>& sources, double rate, c
     if (std::fabs(t.bpm - snap) > 3.0 * t.sigma_bpm) return t;
     const double ps = 60.0 * rate / snap;
     const double t0s = intercept(t.beats, l.n, ps);
-    if (drift_of(residuals(t.beats, l.n, t0s, ps)) <= l.drift + ms_to_frames(rate, 2.0)) {
+    if (wander_of(residuals(t.beats, l.n, t0s, ps)) <= l.wander + ms_to_frames(rate, 2.0)) {
         t.snapped = true;
         t.bpm = snap;
         t.period = ps;

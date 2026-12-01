@@ -159,27 +159,35 @@ void s25() {
     }
 }
 
-void s26() {
-    std::printf("S26: grid mode, click class, a kit with jitter 10 ms as the only unit\n");
-    const Scene sc = make_scene();
-    Kit k = kit(sc.beats);
-    jitter(k.kick, 10.0, 30.0, 261);
-    jitter(k.snare, 10.0, 30.0, 262);
-    jitter(k.hat, 10.0, 30.0, 263);
+// A 12-bar kit at 120 played to a click by `human(sd_beat, 3 ms)`.
+std::vector<float> human_kit(const Scene& sc, double sd_beat, Kit& k) {
+    k = kit(sc.beats);
+    human({&k.kick, &k.snare, &k.hat}, sd_beat, 3.0, 261);
     auto x = silence(sc.seconds);
     kit_signal(x, k, 1);
+    return x;
+}
+
+// Validation S26 (54fa0e7e2): click class by accumulation; the unit moved;
+// free notes against the fitted grid within 1.5 ms; the fitted grid within
+// 3 sd_beat / sqrt(M) of the true click mid-song and twice that at the ends.
+void s26() {
+    std::printf("S26: grid mode, a kit played to a click, human(8 ms, 3 ms), 12 bars\n");
+    const Scene sc = make_scene(120.0, 1, 24.0);
+    Kit k;
     Renderer r;
-    r.add("kit", x);
+    r.add("kit", human_kit(sc, 8.0, k));
     SyncSettings s;
     s.reference = "grid";
     const Run run1 = run(r, s);
-    std::printf("    class %s, drift %.2f ms, sd %.2f ms\n", tempo_class_name(run1.diag.tempo.klass), ms(run1.diag.tempo.drift),
-                ms(run1.diag.tempo.sd));
+    const auto& te = run1.diag.tempo;
+    std::printf("    class %s, s1 %.2f ms, wander %.2f ms\n", tempo_class_name(te.klass), ms(te.s1), ms(te.wander));
+    CHECK(te.klass == TempoClass::click);
     describe(run1, "kit");
     const SyncUnit* u = run1.unit("kit");
     CHECK(run1.ok && u && u->applied);
-    if (!u || !u->applied) return;
-    // Detector time base: the same kit without jitter, its onsets near the beats.
+    if (!u || !u->applied || run1.diag.targets.empty()) return;
+    // Detector time base: the same kit without deviations, near the beats.
     const auto ctl = onsets_of(sc.ref);
     std::vector<double> bias;
     for (double b : sc.beats)
@@ -187,23 +195,67 @@ void s26() {
             if (std::fabs(o.peak - b) < 0.02 * kRate) bias.push_back(o.peak - b);
     std::sort(bias.begin(), bias.end());
     const double det = bias.empty() ? 0.0 : bias[bias.size() / 2];
-    std::vector<double> ph;
-    for (double b : sc.beats) {
+    const auto& tg = run1.diag.targets;
+    const auto grid_at = [&](double t) {
         double best = 1e18;
-        for (double t : run1.diag.targets)
-            if (std::fabs(t - b - det) < std::fabs(best)) best = t - b - det;
-        ph.push_back(best);
-    }
-    std::sort(ph.begin(), ph.end());
-    const double phase = ms(ph[ph.size() / 2]);
+        for (double x : tg)
+            if (std::fabs(x - t) < std::fabs(best - t)) best = x;
+        return best;
+    };
+    const double m = double(sc.beats.size());
+    const double mid_bound = 3.0 * 8.0 / std::sqrt(m), end_bound = 2.0 * mid_bound;
+    const double b_mid = sc.beats[sc.beats.size() / 2], b_first = sc.beats.front(), b_last = sc.beats[sc.beats.size() - 2];
+    const double p_mid = ms(grid_at(b_mid + det) - b_mid - det), p_first = ms(grid_at(b_first + det) - b_first - det),
+                 p_last = ms(grid_at(b_last + det) - b_last - det);
+    std::printf("    fitted grid against the click: mid %+.2f ms (bound %.2f), ends %+.2f / %+.2f ms (bound %.2f)\n", p_mid,
+                mid_bound, p_first, p_last, end_bound);
+    CHECK(std::fabs(p_mid) <= mid_bound);
+    CHECK(std::fabs(p_first) <= end_bound && std::fabs(p_last) <= end_bound);
+    // Free notes (one onset per metrical position) against the fitted grid.
     Notes all = k.kick;
     all.insert(all.end(), k.snare.begin(), k.snare.end());
     all.insert(all.end(), k.hat.begin(), k.hat.end());
-    const Residuals res = residuals(all, *u, nullptr, nullptr);
-    print_residuals("kit against the true grid", res);
-    std::printf("    grid phase %+.2f ms from the truth\n", phase);
-    CHECK(res.median <= 2.0);
-    CHECK(std::fabs(phase) <= 1.5);
+    std::sort(all.begin(), all.end(), [](const Note& x, const Note& y) { return x.time < y.time; });
+    Notes pos;
+    for (const Note& x : all)
+        if (pos.empty() || x.time != pos.back().time) pos.push_back(x);
+    const auto free = standalone(pos, 0.75 * 0.5 * kRate);
+    std::vector<double> res;
+    for (std::size_t i = 0; i < pos.size(); ++i)
+        if (free[i]) {
+            const double out = pos[i].at() + double(shift_at(*u, pos[i].at()));
+            res.push_back(std::fabs(ms(out - grid_at(out))));
+        }
+    std::sort(res.begin(), res.end());
+    const double med = res.empty() ? 0.0 : res[res.size() / 2];
+    std::printf("    free positions %zu of %zu, median |r| against the fitted grid %.2f ms\n", res.size(), pos.size(), med);
+    CHECK(!res.empty() && med <= 1.5);
+}
+
+// Validation S26b: human(15 ms, 3 ms) is still click; a 0.4 % walk with no
+// other scatter is not.
+void s26b() {
+    std::printf("S26b: human(15 ms, 3 ms) is click; walk 0.4 %% is not\n");
+    const Scene sc = make_scene(120.0, 1, 24.0);
+    Kit k;
+    Renderer r;
+    r.add("kit", human_kit(sc, 15.0, k));
+    SyncSettings s;
+    s.reference = "grid";
+    const Run a = run(r, s);
+    std::printf("    human 15: class %s, s1 %.2f ms, wander %.2f ms\n", tempo_class_name(a.diag.tempo.klass),
+                ms(a.diag.tempo.s1), ms(a.diag.tempo.wander));
+    CHECK(a.diag.tempo.klass == TempoClass::click);
+    Rng walk_rng(262);
+    std::vector<double> bpm{120.0};
+    for (int i = 1; i < 64; ++i) bpm.push_back(bpm.back() * (1.0 + 0.004 * walk_rng.normal()));
+    const auto beats = beat_times(46, 0.5, [&](int i) { return bpm[std::size_t(std::min(i, 63))]; });
+    Renderer w;
+    w.add("kit", kit_at(beats, 24.0, false, 5));
+    const Run b = run(w, s);
+    std::printf("    walk: class %s, s1 %.2f ms, wander %.2f ms\n", tempo_class_name(b.diag.tempo.klass), ms(b.diag.tempo.s1),
+                ms(b.diag.tempo.wander));
+    CHECK(b.diag.tempo.klass != TempoClass::click);
 }
 
 // Validation S27 (54fa0e7e2): track mode as S6 on free notes against the
@@ -349,6 +401,7 @@ int main() {
     s24();
     s25();
     s26();
+    s26b();
     s27();
     s28();
     s29();

@@ -99,7 +99,11 @@ std::vector<Target> grid_targets(const TempoEstimate& t, const BeatGrid& g, cons
                                  double frames) {
     std::vector<Target> out;
     double a = 0.0, b = 0.0;
-    if (!t.session_grid && t.period > 0.0 && fit_grid_line(t, ref, rate, a, b) && b > 0.0) {
+    // The line's slope must agree with the Theil-Sen period within 3 sigma_P
+    // (validated deviation c, 54fa0e7e2), else the tempo pass's grid stands.
+    const double sigma_p = t.bpm > 0.0 ? t.sigma_bpm * t.period / t.bpm : 0.0;
+    if (!t.session_grid && t.period > 0.0 && fit_grid_line(t, ref, rate, a, b) && b > 0.0 &&
+        std::fabs(4.0 * b - t.period) <= 3.0 * sigma_p) {
         for (double s = std::ceil(-a / b); a + s * b < frames; s += 1.0) out.push_back({a + s * b, 1.0f});
         return out;
     }
@@ -122,6 +126,16 @@ std::vector<Target> grid_targets(const TempoEstimate& t, const BeatGrid& g, cons
             const double at = x + bias + q * t.period / 4.0;
             if (at >= 0.0 && at < frames) out.push_back({at, 1.0f});
         }
+    return out;
+}
+
+// 5.4: tightness is measured against the fitted constant grid in the click
+// class, else against the tracked beats (smoothed inside `tightness`).
+std::vector<double> tight_beats(const TempoEstimate& t, const BeatGrid& g, double frames) {
+    if (t.klass != TempoClass::click || !(t.period > 0.0)) return g.beats;
+    std::vector<double> out;
+    const double first = t.t0 - std::floor(t.t0 / t.period) * t.period;
+    for (double x = first; x < frames; x += t.period) out.push_back(x);
     return out;
 }
 
@@ -252,10 +266,10 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         ref = named_unit(units, set.reference);
         if (ref == units.size())
             return error = "sync-tracks: the reference track " + set.reference + " is not among the analysed tracks", false;
-        dg.reference_tightness = tightness(f[ref].onsets, beats.beats);
+        dg.reference_tightness = tightness(f[ref].onsets, tight_beats(tempo, beats, double(r.frames)));
     } else {
         if (!tempo.found) return error = "sync-tracks: no track has a beat to follow", false;
-        ref = auto_reference(f, beats.beats, rate, tempo.klass == TempoClass::click, dg.reference_tightness, error);
+        ref = auto_reference(f, tight_beats(tempo, beats, double(r.frames)), rate, tempo.klass == TempoClass::click, dg.reference_tightness, error);
         if (ref == units.size()) return false;
     }
     if (grid && tempo.klass != TempoClass::click)

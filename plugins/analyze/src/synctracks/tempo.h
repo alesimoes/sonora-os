@@ -43,6 +43,8 @@ struct TempoEstimate {
     double t0 = 0.0;            // fitted beat 0, frames
     double period = 0.0;        // fitted, frames
     double drift = 0.0;         // D, frames
+    double s1 = 0.0;            // 5.3 beat-to-beat scatter, frames
+    double wander = 0.0;        // 5.3 largest 8-beat running median of e, frames
     double sd = 0.0;            // sd_e, frames
     bool snapped = false;       // reported at a round or the session's tempo
     bool session_grid = false;  // the session's own beats are the grid (5.4)
