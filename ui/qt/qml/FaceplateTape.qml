@@ -18,6 +18,10 @@ FacePanel {
     signal bypassClicked()
     readonly property var covered: ["drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality"]
     readonly property color cream: "#ece6d2"
+    // Wow and flutter act only with Motion on (the plug-in reads the tape
+    // through a moving delay then); with it off the two knobs are shown dim
+    // so nobody turns them and hears nothing.
+    readonly property bool motionOn: face.now("motion").step === 1
 
     objectName: "faceplate_tape"
     height: 330
@@ -185,7 +189,7 @@ FacePanel {
         model: [
             { key: "drive", label: "RECORD", x: 96, marks: ["-12", "0", "+12", "+24"] },
             { key: "output", label: "REPRO", x: 200, marks: ["-24", "-12", "0", "+12"] },
-            { key: "bump", label: "HEAD BUMP", x: 304, marks: ["0", "2", "4", "6", "8", "10"] }
+            { key: "bump", label: "HEAD BUMP", x: 304, marks: ["0", "25", "50", "75", "100"] }
         ]
         Item {
             required property var modelData
@@ -212,9 +216,11 @@ FacePanel {
                 face: tape.face; param: modelData.key
                 x: modelData.x - size / 2; y: 252 - size / 2
                 look: "knurled"; size: 32; ticks: false
+                opacity: tape.motionOn ? 1.0 : 0.35
             }
             Text {
                 x: modelData.x - width / 2; y: 296; text: modelData.label; color: tape.cream
+                opacity: tape.motionOn ? 1.0 : 0.35
                 font { family: Theme.fontFamily; pixelSize: 9; weight: Font.DemiBold; letterSpacing: 1.2 }
             }
         }
