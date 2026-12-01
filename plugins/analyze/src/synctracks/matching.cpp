@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 #include "synctracks/sync_math.h"
 
@@ -99,6 +100,60 @@ Near nearest_two(const std::vector<P>& v, double at, double w) {
 
 }  // namespace
 
+namespace {
+
+// 6.2 "Peaks": C smoothed by a triangle of 5 flux hops (6.7 ms), so the
+// ripples of a jittered part's one broad peak are not rival lags.
+std::vector<double> smooth_triangle(const std::vector<double>& c, double step, double rate) {
+    const int h = std::max(1, int(std::lround(ms_to_frames(rate, 3.35) / step)));
+    std::vector<double> o(c.size(), 0.0);
+    for (std::size_t k = 0; k < c.size(); ++k) {
+        double sum = 0.0, wsum = 0.0;
+        for (int j = -h; j <= h; ++j) {
+            const std::int64_t i = std::int64_t(k) + j;
+            if (i < 0 || i >= std::int64_t(c.size())) continue;
+            const double w = double(h + 1 - std::abs(j));
+            sum += w * c[std::size_t(i)], wsum += w;
+        }
+        o[k] = sum / wsum;
+    }
+    return o;
+}
+
+struct LagPeak {
+    std::size_t k;
+    double lag;  // frames, parabola-refined
+    double c;    // smoothed correlation at the maximum
+};
+
+// Distinct peaks of the smoothed C: two maxima are separate only when they
+// are at least 10 ms apart and C dips under 0.7 of the lower one between
+// them; otherwise they are one peak, at the higher maximum.
+std::vector<LagPeak> distinct_peaks(const std::vector<double>& cs, double step, double rate,
+                                    const std::function<double(std::size_t)>& lag_of) {
+    std::vector<std::size_t> maxima;
+    for (std::size_t k = 1; k + 1 < cs.size(); ++k)
+        if (cs[k] > cs[k - 1] && cs[k] >= cs[k + 1] && cs[k] > 0.0) maxima.push_back(k);
+    std::sort(maxima.begin(), maxima.end(), [&](std::size_t a, std::size_t b) { return cs[a] > cs[b]; });
+    const double apart = ms_to_frames(rate, 10.0);
+    std::vector<LagPeak> peaks;
+    for (std::size_t k : maxima) {
+        bool distinct = true;
+        for (const LagPeak& p : peaks) {
+            double dip = cs[k];
+            for (std::size_t j = std::min(k, p.k); j <= std::max(k, p.k); ++j) dip = std::min(dip, cs[j]);
+            if (std::fabs(lag_of(k) - lag_of(p.k)) < apart || dip >= 0.7 * cs[k]) {
+                distinct = false;
+                break;
+            }
+        }
+        if (distinct) peaks.push_back({k, lag_of(k) + parabola(cs, k) * step, cs[k]});
+    }
+    return peaks;
+}
+
+}  // namespace
+
 CoarseLag coarse_lag(const std::vector<Onset>& unit, const std::vector<Target>& target, double rate, double max_lag) {
     CoarseLag out;
     const auto u = strong_points(unit);
@@ -106,36 +161,41 @@ CoarseLag coarse_lag(const std::vector<Onset>& unit, const std::vector<Target>& 
     const double step = ms_to_frames(rate, 0.5), sigma = ms_to_frames(rate, 4.0);
     const auto c = envelope_xcorr(u, r, 2.0 * max_lag, step, sigma);
     const std::int64_t K = std::int64_t(c.size() / 2);
-    const auto lag_of = [&](std::size_t k) { return double(std::int64_t(k) - K) * step; };
-    std::size_t k0 = std::size_t(K);
-    for (std::size_t k = 0; k < c.size(); ++k)
-        if (std::fabs(lag_of(k)) <= max_lag && c[k] > c[k0]) k0 = k;
-    out.peak = c[k0];
-    if (!(out.peak > 0.0)) return out;
-    out.lag = lag_of(k0) + parabola(c, k0) * step;
-    out.at_edge = std::fabs(out.lag) >= max_lag - ms_to_frames(rate, 5.0);
-    // Ambiguity: a second local maximum more than 10 ms away within 0.85 of
-    // the first. Only a separate peak counts, one the correlation dips
-    // between (to 0.7 of it): the lumps of a jittered part's broad peak are
-    // not two lags.
-    for (std::size_t k = 1; k + 1 < c.size(); ++k) {
-        if (std::fabs(lag_of(k)) > max_lag || std::fabs(lag_of(k) - lag_of(k0)) <= ms_to_frames(rate, 10.0)) continue;
-        if (!(c[k] > c[k - 1] && c[k] >= c[k + 1]) || c[k] < 0.85 * out.peak) continue;
-        double dip = c[k];
-        for (std::size_t j = std::min(k, k0); j <= std::max(k, k0); ++j) dip = std::min(dip, c[j]);
-        if (dip <= 0.7 * c[k]) out.ambiguous = true;
+    const std::function<double(std::size_t)> lag_of = [&](std::size_t k) { return double(std::int64_t(k) - K) * step; };
+    const auto cs = smooth_triangle(c, step, rate);
+    const auto peaks = distinct_peaks(cs, step, rate, lag_of);
+    // 6.2 "Which peak": evidence first (rules 1, 2), then the smallest move
+    // among equal aliases inside the span (rules 3 to 5).
+    const LagPeak* best_in = nullptr;
+    const LagPeak* best_out = nullptr;
+    for (const LagPeak& p : peaks) {  // sorted by C, highest first
+        const bool inside = std::fabs(p.lag) <= max_lag;
+        if (inside && !best_in) best_in = &p;
+        if (!inside && !best_out) best_out = &p;
     }
-    // Beyond the span: a peak clearly higher than anything inside (above it
-    // by the same 0.85 margin) means the part is off by more than the span
-    // as a whole; the in-span peak is then an alias of a repeating pattern.
-    std::size_t kb = c.size();
-    for (std::size_t k = 0; k < c.size(); ++k)
-        if (std::fabs(lag_of(k)) > max_lag && c[k] * 0.85 > out.peak && (kb == c.size() || c[k] > c[kb])) kb = k;
-    if (kb != c.size()) {
+    if (!best_in && !best_out) return out;
+    if (!best_in || (best_out && best_in->c < 0.85 * best_out->c)) {
         out.beyond = true;
-        out.beyond_lag = lag_of(kb);
+        out.beyond_lag = best_out->lag;
+        out.peak = c[best_out->k];
+        return out;
     }
-    if (out.ambiguous) out.lag = 0.0;
+    std::vector<const LagPeak*> cand;
+    for (const LagPeak& p : peaks)
+        if (std::fabs(p.lag) <= max_lag && p.c >= 0.85 * best_in->c) cand.push_back(&p);
+    std::sort(cand.begin(), cand.end(), [](const LagPeak* a, const LagPeak* b) { return std::fabs(a->lag) < std::fabs(b->lag); });
+    if (cand.size() > 1) {
+        if (std::fabs(cand[1]->lag) >= 1.25 * std::fabs(cand[0]->lag)) {
+            out.conf_factor = 0.75;
+        } else {
+            out.ambiguous = true;
+            out.conf_factor = 0.5;
+            out.peak = c[cand[0]->k];
+            return out;  // l0 = 0
+        }
+    }
+    out.lag = cand[0]->lag;
+    out.peak = c[cand[0]->k];
     return out;
 }
 
@@ -193,6 +253,7 @@ bool sparse_match(const std::vector<Onset>& unit, const std::vector<double>& u_a
     if (m.conf < 0.15) return false;
     const double sigma = std::max(1.0, double(o.sigma));
     m.weight = m.conf / (sigma * sigma);
+    m.sigma = double(o.sigma);
     return true;
 }
 
@@ -244,6 +305,7 @@ std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<
         const double h = !m.head ? 1.0 : grid.downbeat[b] ? 3.0 : 2.0;
         const double sigma = std::max(1.0, double(o.sigma));
         m.weight = h * m.conf / (sigma * sigma);
+        m.sigma = double(o.sigma);
         out.push_back(m);
     }
     return out;
@@ -265,7 +327,8 @@ UnitStats unit_stats(const std::vector<Match>& m, std::size_t unit_strong, std::
 void wanted_shifts(std::vector<Match>& m, const UnitStats& st, const ShiftSettings& s) {
     for (Match& x : m) {
         const double e = x.delta - (s.keep_feel ? st.bias : 0.0);
-        x.want = std::fabs(e) > s.tolerance ? -s.strength * e : 0.0;
+        // 6.4: 2 sigma keeps the pass from cutting on its own measurement noise.
+        x.want = std::fabs(e) > std::max(s.tolerance, 2.0 * x.sigma) ? -s.strength * e : 0.0;
     }
 }
 

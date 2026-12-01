@@ -35,6 +35,32 @@ void s22() {
     }
 }
 
+// S22b: a kit truly at 120 snaps to it; a session tempo the measurement
+// rules out (120.2) is not reported.
+void s22b() {
+    std::printf("S22b: kit at 120 with jitter 3 ms, session tempo 120 then 120.2\n");
+    const double sec = 20.0;
+    Kit k = kit(constant_beats(120.0, sec), false);
+    jitter(k.kick, 3.0, 9.0, 221);
+    jitter(k.snare, 3.0, 9.0, 222);
+    jitter(k.hat, 3.0, 9.0, 223);
+    auto x = silence(sec);
+    kit_signal(x, k, 224);
+    for (double session : {120.0, 120.2}) {
+        Renderer r;
+        r.add("kit", x);
+        SyncSettings s;
+        s.session_bpm = session;
+        s.session_bpm_set = true;
+        const Run run1 = run(r, s);
+        std::printf("    session %.1f: reported %.4f (sigma %.4f), snapped %d, class %s\n", session, run1.report.bpm,
+                    run1.diag.tempo.sigma_bpm, run1.diag.tempo.snapped, tempo_class_name(run1.diag.tempo.klass));
+        CHECK(run1.ok && run1.diag.tempo.klass == TempoClass::click);
+        if (session == 120.0) CHECK(run1.report.bpm == 120.0 && run1.diag.tempo.snapped);
+        else CHECK(!run1.diag.tempo.snapped && std::fabs(run1.report.bpm - 120.0) <= 0.05);
+    }
+}
+
 void s23() {
     std::printf("S23: octave, kit at 87 bpm with sixteenth hats\n");
     const double sec = 20.0;
@@ -234,8 +260,8 @@ void s28() {
     Renderer only;
     only.add("kit", sc.ref);
     const Run run2 = run(only, SyncSettings{});
-    std::printf("    kit alone: \"%s\"\n", run2.report.key.c_str());
-    CHECK(run2.ok && run2.report.key.empty());
+    std::printf("    kit alone: \"%s\" (confidence %.2f)\n", run2.report.key.c_str(), run2.report.key_confidence);
+    CHECK(run2.ok && run2.report.key.empty() && run2.report.key_confidence == 0.0);
 }
 
 void s29() {
@@ -271,6 +297,8 @@ void s29() {
             CHECK(run1.ok && k && k->reference);
         } else {
             std::printf("    all loose: %s\n", run1.ok ? "a reference was chosen" : run1.error.c_str());
+            if (run1.ok)
+                std::printf("    chosen %s, tightness %.2f\n", run1.report.units[run1.diag.reference].name.c_str(), run1.diag.reference_tightness);
             CHECK(!run1.ok && run1.error.find("no track is steady enough to follow") != std::string::npos);
         }
     }
@@ -280,6 +308,7 @@ void s29() {
 
 int main() {
     s22();
+    s22b();
     s23();
     s24();
     s25();
