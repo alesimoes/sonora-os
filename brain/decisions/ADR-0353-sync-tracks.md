@@ -51,8 +51,11 @@ Decision 2.
      of onsets and their spread. A unit under 0.5 is listed and left alone,
      never guessed. A segment with too few matches takes its neighbour's
      offset and adds no cut.
-   The reference is chosen as the unit with the most onsets that fall
-   closest to its own beat grid, which is usually the drums. It is not moved
+   The matched share is counted against the sparser of the unit and the
+   reference, so a busy part over a sparse reference is not doubted.
+   Auto chooses as reference the unit with the best beat-pass confidence,
+   weighted by its number of strong onsets and by how many of them rise
+   from near quiet (percussive). That is the drums when there are drums. It is not moved
    unless `--reference grid` is given; then the reference too is moved to
    the detected beats, subdivided to sixteenths.
 
@@ -68,14 +71,22 @@ Decision 2.
      audio x(t - dB) over a 10 ms window centred on J. A matching
      zero-crossing direction earns a small bonus. Low bass cycles then meet
      in phase and neither cancel nor click.
-   - The crossfade is equal power and centred on J. It is 3 to 10 ms when a
-     strong transient follows, and 20 to 80 ms on sustained material, but
-     never past the next attack and never longer than the handles allow.
+   - The crossfade is centred on J. It is 3 to 10 ms (equal power) when a
+     strong transient follows. On sustained material whose two sides are in
+     phase over 10 ms (NCC >= 0.7) it is 20 to 80 ms and linear, because
+     equal power would add 3 dB to in-phase signals. It never runs past the
+     next attack and is never longer than the handles allow. On sustained
+     material whose sides are out of phase (a steady bass note shifted
+     against itself, which no choice of J can fix), the join is a 4 ms
+     splice. Its J is the frame where the two waveforms agree best over
+     1.5 ms in value and slope, the classic zero-crossing splice. A long
+     crossfade there would dip as the copies cancel.
    - The analyser renders every join as it will play and measures it: the
-     level dip across the join (RMS of 5 ms windows) and the jump in the
-     first difference. The worst figures are in the report and the preview.
-     Tests hold them under 1.5 dB and 2x on sustained signals that have no
-     silence at all.
+     level change across the join (RMS of 20 ms windows; shorter ones read
+     a bass cycle's phase as level) and the largest sample step relative
+     to the material's own steps. The worst figures are in the report and
+     the preview. Tests hold them under 1.5 dB and 2x on sustained signals
+     that have no silence at all.
    - A region whose neighbouring segments agree within 1.5 ms is not cut,
      only shifted. A piece shorter than one beat at a region's edge is not
      cut off: it keeps its neighbour's offset.

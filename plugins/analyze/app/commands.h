@@ -48,5 +48,7 @@ int run_render_batch_command(const std::vector<std::string>& args, const std::at
 int run_predictor_gate_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Reference mix analysis: separate, measure width/reverb/modulation per stem, fit our chain (ADR-0339); `reference-fx`.
 int run_reference_fx_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Align every track of a session to a reference in time: offsets, cuts and joins (ADR-0353); `sync-tracks`.
+int run_sync_tracks_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
