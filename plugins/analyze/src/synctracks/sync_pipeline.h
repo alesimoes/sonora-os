@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sync Tracks pass (ADR-0353 Decision 1) over units of audio that a
-// renderer hands it. The session renderer is units.h's, and tests hand it
+// The Sync Tracks pass (ADR-0353; design brain/research/
+// sync-tracks-algorithm.md section 12) over units that a renderer hands it,
+// member by member. The session renderer is units.h's; tests hand it
 // synthetic buffers.
 //
-// Pass 1 renders each unit, finds its onsets and runs the beat pass
-// (ADR-0114) on it. The reference is the unit whose beat grid is the most
-// confident, weighted by how many strong onsets it has, unless a track or
-// the grid is asked for. The song's tempo and key come from the reference.
-// Pass 2 renders every other unit again (holding forty tracks of audio at
-// once would cost gigabytes), matches its onsets, cuts the deltas into
-// stretches and plans the joins.
+// Pass 1, per unit: each member's flux, summed (4.5); onsets and their
+// attack geometry; descriptors; the unit's decimated mono added to the mix
+// and, when the unit is pitched, to the pitched mix. Then, once: the beat
+// pass on the mix and the top four units, the fused tempo and its class,
+// the reference (tightness and coverage, or the stop), the key from the
+// pitched mix. Pass 2, per unit: rendered again (holding forty tracks at
+// once would cost gigabytes), matched, fitted, joined and gated.
+// Single-threaded, so the report is the same byte for byte (I9).
 #pragma once
 
 #include <atomic>
@@ -20,6 +22,8 @@
 #include <vector>
 
 #include "sonora/analyze/sync_tracks_report.h"
+#include "synctracks/tempo.h"
+#include "synctracks/unit_sync.h"
 
 namespace sonora::analyze::synctracks {
 
@@ -32,23 +36,38 @@ class UnitRenderer {
 public:
     virtual ~UnitRenderer() = default;
     virtual double rate() const = 0;
-    // The unit's members summed to mono over [0, frames) of the timeline.
-    virtual bool render(const UnitSpec& unit, std::vector<float>& mono, std::string& error) = 0;
+    // Each member's audio over [0, frames) of the timeline, one buffer per
+    // member, never summed: a summed pair can cancel (4.5).
+    virtual bool render(const UnitSpec& unit, std::vector<std::vector<float>>& members, std::string& error) = 0;
 };
 
 struct SyncSettings {
     std::string reference = "auto";  // "auto", "grid", or a track id in decimal
-    double max_lag_ms = 60.0;
-    double change_ms = 1.5;
+    double max_lag_ms = 60.0;        // 20..120
+    double strength = 1.0;           // 0..1, share of the deviation removed
+    double tolerance_ms = 1.5;       // 0..30, deviations inside it are left
+    double min_piece_beats = 0.75;   // 0.25..4
+    bool keep_feel_all = false;
+    std::vector<std::uint64_t> keep_feel;  // a unit holding one of these keeps its bias
     double session_bpm = 120.0;
+    bool session_bpm_set = false;    // false: the untouched default
     int beats_per_bar = 4;
 };
 
-// False with `error` when the pass cannot run (no unit, no reference with
-// a beat, an unreadable file) or "cancelled". The report lists every unit,
-// including those left alone.
+struct SyncDiagnostics {
+    TempoEstimate tempo;
+    std::size_t reference = 0;
+    double reference_tightness = 0.0;
+    std::vector<UnitDiagnostics> units;
+    std::vector<std::string> warnings;
+    std::vector<std::pair<std::size_t, std::size_t>> same_source;
+    std::vector<double> targets;  // grid mode: the grid used, frames
+};
+
+// False with `error` when the pass cannot run (no unit, no reference, a
+// refused grid, an unreadable file) or "cancelled".
 bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const SyncSettings& settings,
               const std::atomic<bool>* cancel, const std::function<void(int done, int total)>& progress,
-              SyncReport& out, std::string& error);
+              SyncReport& out, std::string& error, SyncDiagnostics* diag = nullptr);
 
 }  // namespace sonora::analyze::synctracks

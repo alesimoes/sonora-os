@@ -10,179 +10,212 @@ namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-struct Signal {
-    const std::vector<float>& x;
-    double at(std::int64_t i) const { return i >= 0 && i < std::int64_t(x.size()) ? x[std::size_t(i)] : 0.0; }
-    double rms(std::int64_t a, std::int64_t b) const {
-        double e = 0.0;
-        for (std::int64_t i = a; i < b; ++i) e += at(i) * at(i);
-        return b > a ? std::sqrt(e / double(b - a)) : 0.0;
-    }
-};
-
 std::int64_t ms(double rate, double m) { return std::int64_t(std::llround(rate * m / 1000.0)); }
 
-double ncc(const Signal& s, std::int64_t j, std::int64_t dA, std::int64_t dB, std::int64_t half) {
-    double ab = 0.0, aa = 0.0, bb = 0.0;
-    for (std::int64_t i = -half; i < half; ++i) {
-        const double a = s.at(j + i - dA), b = s.at(j + i - dB);
-        ab += a * b;
-        aa += a * a;
-        bb += b * b;
-    }
-    if (aa < 1e-12 && bb < 1e-12) return 1.0;  // silence meets silence cleanly
-    return ab / std::sqrt(std::max(aa * bb, 1e-24));
+double at(const std::vector<float>& x, std::int64_t i) {
+    return i >= 0 && i < std::int64_t(x.size()) ? double(x[std::size_t(i)]) : 0.0;
 }
 
-bool same_slope(const Signal& s, std::int64_t j, std::int64_t dA, std::int64_t dB) {
-    const double a = s.at(j - dA) - s.at(j - dA - 1), b = s.at(j - dB) - s.at(j - dB - 1);
-    return (a >= 0.0) == (b >= 0.0);
-}
-
-double beat_bonus(const JoinContext& c, double o) {
-    if (!c.beats || c.beats->empty()) return 1.0;
-    const auto& b = *c.beats;
-    auto it = std::lower_bound(b.begin(), b.end(), std::int64_t(o));
-    double best = 1e18;
-    std::size_t idx = 0;
-    for (auto k : {it - b.begin() - 1, it - b.begin()}) {
-        if (k < 0 || std::size_t(k) >= b.size()) continue;
-        const double d = std::fabs(double(b[std::size_t(k)]) - o);
-        if (d < best) best = d, idx = std::size_t(k);
-    }
-    if (best > double(ms(c.rate, 20.0))) return 1.0;
-    return idx % std::size_t(std::max(1, c.beats_per_bar)) == 0 ? 2.25 : 1.5;
-}
-
-struct Candidate {
-    double frame = 0.0;
-    double score = 0.0;
+// The two sides on the final timeline: a(t) = x(t - dA), b(t) = x(t - dB).
+struct Sides {
+    const Members& m;
+    std::int64_t dA, dB;
+    double a(std::size_t k, std::int64_t t) const { return at(m[k], t - dA); }
+    double b(std::size_t k, std::int64_t t) const { return at(m[k], t - dB); }
 };
 
-// J and the crossfade for one incoming onset at `o`; false when it leaves
-// no room.
-bool try_onset(const JoinContext& c, const Signal& s, double o, double prev, double strength, std::int64_t dA,
-               std::int64_t dB, SyncJoin& out) {
-    const double r = c.rate;
-    const std::int64_t lo_d = std::min(dA, dB), hi_d = std::max(dA, dB);
-    // Neither side may sound the attack before J + crossfade/2.
-    const std::int64_t attack = std::int64_t(std::floor(o)) + lo_d - ms(r, 1.0);
-    // Nor may the crossfade reach back over the previous attack.
-    const std::int64_t floor_ = std::int64_t(std::ceil(prev)) + hi_d + ms(r, 1.0);
-    const std::int64_t j_hi = std::int64_t(std::floor(o)) + lo_d - ms(r, 2.0);
-    const std::int64_t j_lo = std::max(std::int64_t(std::floor(o)) + lo_d - ms(r, 30.0), floor_ + ms(r, 1.5));
-    if (j_hi <= j_lo) return false;
-    const bool transient =
-        strength >= 0.5 && s.rms(std::int64_t(o) - ms(r, 20.0), std::int64_t(o)) <
-                               0.35 * s.rms(std::int64_t(o), std::int64_t(o) + ms(r, 20.0));
-    const std::int64_t half = ms(r, 5.0);
-    auto room = [&](std::int64_t j) { return 2 * std::min(attack - j, j - floor_); };
-    auto score = [&](std::int64_t j) {
-        double v = ncc(s, j, dA, dB, half) + (same_slope(s, j, dA, dB) ? 0.05 : 0.0);
-        if (!transient) v += 0.1 * std::min(1.0, double(room(j)) / double(ms(r, 40.0)));
-        return v;
-    };
-    // Coarse then fine: the score is smooth over a few frames.
-    const std::int64_t step = std::max<std::int64_t>(1, ms(r, 0.1));
-    std::int64_t best = j_lo;
-    double bs = -1e9;
-    for (std::int64_t j = j_lo; j <= j_hi; j += step)
-        if (const double v = score(j); v > bs) bs = v, best = j;
-    for (std::int64_t j = std::max(j_lo, best - step); j <= std::min(j_hi, best + step); ++j)
-        if (const double v = score(j); v > bs) bs = v, best = j;
-    // In phase over 10 ms: a long equal-gain crossfade. Otherwise the two
-    // sides are one steady tone shifted against itself, and no J changes
-    // that, so the join becomes a short splice where the waveforms agree
-    // over 1.5 ms in value and slope (a zero-crossing splice). That stays
-    // short enough that the phase change never shows as a dip.
-    const bool in_phase = ncc(s, best, dA, dB, half) >= 0.7;
-    if (!in_phase && !transient) {
-        const std::int64_t short_half = std::max<std::int64_t>(2, ms(r, 0.75));
-        double bv = -1e9;
-        const std::int64_t from = best;
-        for (std::int64_t j = j_lo; j <= j_hi; ++j) {
-            if (room(j) < ms(r, 4.0)) continue;
-            const double v = ncc(s, j, dA, dB, short_half) + (same_slope(s, j, dA, dB) ? 0.2 : 0.0) -
-                             0.02 * std::fabs(double(j - from)) / double(ms(r, 1.0));
-            if (v > bv) bv = v, best = j;
+// Pooled prefix sums of a*b, a^2, b^2 over [from, to), so rho over any
+// window is O(1) (7.3: the search is O(range), not O(range * window)).
+struct Pooled {
+    std::int64_t from = 0;
+    std::vector<double> ab, aa, bb;
+    Pooled(const Sides& s, std::int64_t f, std::int64_t to) : from(f) {
+        const std::size_t n = std::size_t(std::max<std::int64_t>(0, to - f));
+        ab.assign(n + 1, 0.0), aa.assign(n + 1, 0.0), bb.assign(n + 1, 0.0);
+        for (std::size_t i = 0; i < n; ++i) {
+            double x = 0.0, y = 0.0, z = 0.0;
+            for (std::size_t k = 0; k < s.m.size(); ++k) {
+                const double a = s.a(k, f + std::int64_t(i)), b = s.b(k, f + std::int64_t(i));
+                x += a * b, y += a * a, z += b * b;
+            }
+            ab[i + 1] = ab[i] + x, aa[i + 1] = aa[i] + y, bb[i + 1] = bb[i] + z;
         }
     }
-    const std::int64_t space = room(best);
-    if (space < ms(r, 3.0)) return false;
-    std::int64_t xf = 0;
-    if (transient) xf = std::min(space, ms(r, 8.0));
-    else if (in_phase) xf = std::min(space, ms(r, 60.0));
-    else xf = std::min(space, ms(r, 4.0));
-    out.at = best;
-    out.left_offset = dA;
-    out.right_offset = dB;
-    out.crossfade = std::max<std::int64_t>(1, xf);
-    out.transient = transient;
-    out.shape = in_phase || !transient ? SyncFade::linear : SyncFade::equal_power;
+    double rho(std::int64_t t0, std::int64_t t1) const {
+        const std::int64_t n = std::int64_t(ab.size()) - 1;
+        const std::size_t i0 = std::size_t(std::clamp<std::int64_t>(t0 - from, 0, n));
+        const std::size_t i1 = std::size_t(std::clamp<std::int64_t>(t1 - from, 0, n));
+        const double x = ab[i1] - ab[i0], y = aa[i1] - aa[i0], z = bb[i1] - bb[i0];
+        if (y < 1e-12 && z < 1e-12) return 1.0;  // silence meets silence cleanly
+        return x / std::sqrt(std::max(y * z, 1e-24));
+    }
+};
+
+// Value and slope mismatch over [j - half, j + half], summed over members;
+// slope weighted as at 100 Hz so the two terms are comparable.
+double mismatch(const Sides& s, std::int64_t j, std::int64_t half, double rate) {
+    const double k = rate / (2.0 * kPi * 100.0);
+    double e = 0.0;
+    for (std::size_t m = 0; m < s.m.size(); ++m)
+        for (std::int64_t t = j - half; t <= j + half; ++t) {
+            const double da = s.a(m, t) - s.b(m, t);
+            const double ds = (s.a(m, t) - s.a(m, t - 1)) - (s.b(m, t) - s.b(m, t - 1));
+            e += da * da + k * k * ds * ds;
+        }
+    return e;
+}
+
+struct Geometry {
+    std::int64_t lo = 0, hi = 0, j_min = 0;
+    // J for a fade of length L: [max(lo + L/2, j_min), hi - (L - L/2)].
+    std::int64_t j_lo(std::int64_t L) const { return std::max(lo + L / 2, j_min); }
+    std::int64_t j_hi(std::int64_t L) const { return hi - (L - L / 2); }
+};
+
+JoinPlan make(JoinCase c, std::int64_t j, std::int64_t L, SyncFade shape, double rho, std::int64_t dA, std::int64_t dB) {
+    JoinPlan p;
+    p.kase = c;
+    p.rho = rho;
+    p.join.at = j;
+    p.join.left_offset = dA;
+    p.join.right_offset = dB;
+    p.join.crossfade = std::max<std::int64_t>(1, L);
+    p.join.shape = shape;
+    p.join.transient = c == JoinCase::transient;
+    return p;
+}
+
+double rho_at(const Pooled& pool, std::int64_t j, std::int64_t L, double rate) {
+    const std::int64_t w = std::max(L, ms(rate, 10.0));
+    return pool.rho(j - w / 2, j - w / 2 + w);
+}
+
+bool transient_option(const Sides& s, const Pooled& pool, const Geometry& g, double rate, JoinPlan& out) {
+    const std::int64_t L = std::min(g.hi - g.lo, ms(rate, 5.0));
+    const std::int64_t late = g.j_hi(L);
+    if (late < g.j_lo(L)) return false;
+    std::int64_t best = late;
+    double bv = mismatch(s, late, 0, rate);
+    for (std::int64_t j = std::max(g.j_lo(L), late - ms(rate, 1.0)); j < late; ++j)
+        if (const double v = mismatch(s, j, 0, rate); v < bv) bv = v, best = j;
+    const double r = rho_at(pool, best, L, rate);
+    out = make(JoinCase::transient, best, L, r >= 0.41 ? SyncFade::linear : SyncFade::equal_power, r, s.dA, s.dB);
     return true;
+}
+
+bool splice_option(const Sides& s, const Pooled& pool, const Geometry& g, double rate, JoinPlan& out) {
+    const std::int64_t L = std::min(g.hi - g.lo, ms(rate, 4.0));
+    const std::int64_t lo = g.j_lo(L), hi = g.j_hi(L);
+    if (hi < lo) return false;
+    const std::int64_t half = std::max<std::int64_t>(1, ms(rate, 0.75));
+    std::int64_t best = hi;
+    double bv = 1e300;
+    for (std::int64_t j = hi; j >= lo; --j)  // ties go late, nearer the masking attack
+        if (const double v = mismatch(s, j, half, rate); v < bv) bv = v, best = j;
+    out = make(JoinCase::splice, best, L, SyncFade::linear, rho_at(pool, best, L, rate), s.dA, s.dB);
+    return true;
+}
+
+std::vector<JoinPlan> phase_options(const Sides& s, const Pooled& pool, const Geometry& g, double rate) {
+    std::vector<JoinPlan> v;
+    for (double m : {80.0, 60.0, 40.0, 20.0}) {
+        const std::int64_t L = ms(rate, m);
+        const std::int64_t lo = g.j_lo(L), hi = g.j_hi(L);
+        if (hi < lo) continue;
+        std::int64_t best = hi;
+        double br = -2.0;
+        for (std::int64_t j = hi; j >= lo; --j)
+            if (const double r = rho_at(pool, j, L, rate); r > br) br = r, best = j;
+        if (br >= 0.7) v.push_back(make(JoinCase::in_phase, best, L, SyncFade::linear, br, s.dA, s.dB));
+    }
+    return v;
+}
+
+bool passes(const JoinPlan& p, const Gate& g) {
+    return p.join.level_db <= g.level_db && p.join.jump <= g.jump && p.kink <= g.kink;
 }
 
 }  // namespace
 
-bool plan_join(const JoinContext& c, double gap_lo, double gap_hi, std::int64_t dA, std::int64_t dB,
-               SyncJoin& out) {
-    const Signal s{*c.audio};
-    const auto& on = *c.onsets;
-    std::vector<Candidate> cands;
-    for (const Onset& o : on)
-        if (o.frame > gap_lo && o.frame <= gap_hi) cands.push_back({o.frame, o.strength * beat_bonus(c, o.frame)});
-    std::stable_sort(cands.begin(), cands.end(), [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
-    for (const Candidate& k : cands) {
-        double prev = 0.0, strength = 0.0;
-        for (const Onset& o : on) {
-            if (o.frame < k.frame) prev = o.frame;
-            if (o.frame == k.frame) strength = o.strength;
-        }
-        if (try_onset(c, s, k.frame, prev, strength, dA, dB, out)) {
-            measure_join(*c.audio, c.rate, out);
+const char* join_case_name(JoinCase c) {
+    switch (c) {
+    case JoinCase::transient: return "transient";
+    case JoinCase::in_phase: return "in_phase";
+    case JoinCase::splice: return "splice";
+    }
+    return "splice";
+}
+
+bool plan_join(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
+               JoinPlan& out, const Gate& gate) {
+    if (members.empty()) return false;
+    Geometry g;
+    g.lo = std::int64_t(std::ceil(p.end + double(std::max(dA, dB)))) + ms(rate, 2.0);
+    g.hi = std::int64_t(std::floor(o.start + double(std::min(dA, dB)))) - ms(rate, 1.0);
+    g.j_min = std::int64_t(std::floor(o.start + double(std::min(dA, dB)))) - ms(rate, 30.0);
+    if (g.hi - g.lo < ms(rate, 3.0)) return false;
+    const Sides s{members, dA, dB};
+    const Pooled pool(s, g.lo - ms(rate, 50.0), g.hi + ms(rate, 50.0));
+    std::vector<JoinPlan> options;
+    JoinPlan x;
+    if (o.transient) {
+        if (transient_option(s, pool, g, rate, x)) options.push_back(x);
+        if (splice_option(s, pool, g, rate, x)) options.push_back(x);
+    } else {
+        options = phase_options(s, pool, g, rate);
+        if (options.size() > 2) options.resize(2);
+        if (options.size() < 2 && splice_option(s, pool, g, rate, x)) options.push_back(x);
+    }
+    // The first option, then one retry (7.6).
+    for (std::size_t i = 0; i < options.size() && i < 2; ++i) {
+        measure_join(members, rate, options[i]);
+        options[i].passed = passes(options[i], gate);
+        if (options[i].passed) {
+            out = options[i];
             return true;
         }
     }
+    if (!options.empty()) out = options.front();
     return false;
 }
 
-void measure_join(const std::vector<float>& x, double rate, SyncJoin& j) {
-    const Signal s{x};
-    const std::int64_t a0 = j.at - j.crossfade / 2, a1 = a0 + j.crossfade;
-    auto gains = [&](std::int64_t t, double& ga, double& gb) {
-        const double u = std::clamp(double(t - a0) / double(std::max<std::int64_t>(1, j.crossfade)), 0.0, 1.0);
-        if (j.shape == SyncFade::linear) ga = 1.0 - u, gb = u;
-        else ga = std::cos(0.5 * kPi * u), gb = std::sin(0.5 * kPi * u);
-    };
-    auto out_at = [&](std::int64_t t) { return s.at(t - j.left_offset); };
-    auto in_at = [&](std::int64_t t) { return s.at(t - j.right_offset); };
-    auto y = [&](std::int64_t t) {
-        double ga = 0.0, gb = 0.0;
-        gains(t, ga, gb);
-        return ga * out_at(t) + gb * in_at(t);
-    };
-    // 20 ms windows: shorter ones read a bass cycle's phase as a level change.
-    const std::int64_t w = std::max<std::int64_t>(4, ms(rate, 20.0)), hop = std::max<std::int64_t>(1, w / 4);
-    double worst = 0.0;
-    for (std::int64_t t = a0 - w; t + w <= a1 + w; t += hop) {
-        double ey = 0.0, ea = 0.0, eb = 0.0;
-        for (std::int64_t i = t; i < t + w; ++i) {
-            ey += y(i) * y(i);
-            ea += out_at(i) * out_at(i);
-            eb += in_at(i) * in_at(i);
+void measure_join(const Members& members, double rate, JoinPlan& p) {
+    SyncJoin& j = p.join;
+    const std::int64_t L = std::max<std::int64_t>(1, j.crossfade);
+    const std::int64_t a0 = j.at - j.crossfade / 2, a1 = a0 + L;
+    const auto gain_b = [&](std::int64_t t) { return std::clamp(double(t - a0) / double(L), 0.0, 1.0); };
+    double worst_level = 0.0, worst_jump = 0.0, worst_kink = 0.0;
+    for (const auto& x : members) {
+        const auto A = [&](std::int64_t t) { return at(x, t - j.left_offset); };
+        const auto B = [&](std::int64_t t) { return at(x, t - j.right_offset); };
+        const auto y = [&](std::int64_t t) {
+            const double u = gain_b(t);
+            if (j.shape == SyncFade::linear) return (1.0 - u) * A(t) + u * B(t);
+            return std::cos(0.5 * kPi * u) * A(t) + std::sin(0.5 * kPi * u) * B(t);
+        };
+        // 20 ms windows: shorter ones read a bass cycle's phase as a level change.
+        const std::int64_t w = std::max<std::int64_t>(4, ms(rate, 20.0)), hop = std::max<std::int64_t>(1, ms(rate, 5.0));
+        for (std::int64_t t = a0 - w; t + w <= a1 + w; t += hop) {
+            double ey = 0.0, ea = 0.0, eb = 0.0;
+            for (std::int64_t i = t; i < t + w; ++i) ey += y(i) * y(i), ea += A(i) * A(i), eb += B(i) * B(i);
+            const double u = gain_b(t + w / 2);
+            const double expect = std::sqrt(((1.0 - u) * ea + u * eb) / double(w));
+            if (expect < 1e-5) continue;
+            worst_level = std::max(worst_level, std::fabs(20.0 * std::log10(std::max(std::sqrt(ey / double(w)), 1e-9) / expect)));
         }
-        const double u = std::clamp(double(t + w / 2 - a0) / double(std::max<std::int64_t>(1, j.crossfade)), 0.0, 1.0);
-        const double expect = std::sqrt(((1.0 - u) * ea + u * eb) / double(w));
-        if (expect < 1e-5) continue;
-        worst = std::max(worst, std::fabs(20.0 * std::log10(std::max(std::sqrt(ey / double(w)), 1e-9) / expect)));
+        double sy = 0.0, sab = 0.0, ky = 0.0, kab = 0.0;
+        for (std::int64_t t = a0 - ms(rate, 1.0); t <= a1 + ms(rate, 1.0); ++t) {
+            sy = std::max(sy, std::fabs(y(t) - y(t - 1)));
+            sab = std::max({sab, std::fabs(A(t) - A(t - 1)), std::fabs(B(t) - B(t - 1))});
+            ky = std::max(ky, std::fabs(y(t) - 2.0 * y(t - 1) + y(t - 2)));
+            kab = std::max({kab, std::fabs(A(t) - 2.0 * A(t - 1) + A(t - 2)), std::fabs(B(t) - 2.0 * B(t - 1) + B(t - 2))});
+        }
+        if (sab > 1e-6) worst_jump = std::max(worst_jump, sy / sab);
+        if (kab > 1e-6) worst_kink = std::max(worst_kink, ky / kab);
     }
-    j.level_db = worst;
-    double step_y = 0.0, step_ab = 1e-9;
-    for (std::int64_t t = a0 - ms(rate, 1.0); t <= a1 + ms(rate, 1.0); ++t) {
-        step_y = std::max(step_y, std::fabs(y(t) - y(t - 1)));
-        step_ab = std::max({step_ab, std::fabs(out_at(t) - out_at(t - 1)), std::fabs(in_at(t) - in_at(t - 1))});
-    }
-    j.jump = step_ab > 1e-6 ? step_y / step_ab : 0.0;
+    j.level_db = worst_level;
+    j.jump = worst_jump;
+    p.kink = worst_kink;
 }
 
 }  // namespace sonora::analyze::synctracks

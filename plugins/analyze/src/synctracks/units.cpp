@@ -79,6 +79,10 @@ double session_bpm(const model::Snapshot& s) {
     return s.settings.tempo.empty() ? 120.0 : double(s.settings.tempo.front().bpm);
 }
 
+bool session_bpm_set(const model::Snapshot& s) {
+    return !s.settings.tempo.empty() && double(s.settings.tempo.front().bpm) != 120.0;
+}
+
 int session_beats_per_bar(const model::Snapshot& s) {
     return s.settings.tempo.empty() ? 4 : int(std::max<std::uint32_t>(1, s.settings.tempo.front().meter[0]));
 }
@@ -94,8 +98,8 @@ SessionUnitRenderer::SessionUnitRenderer(const vocalglue::SessionBedRenderer& be
     }
 }
 
-bool SessionUnitRenderer::render(const UnitSpec& unit, std::vector<float>& mono, std::string& error) {
-    mono.assign(std::size_t(frames_), 0.0f);
+bool SessionUnitRenderer::render(const UnitSpec& unit, std::vector<std::vector<float>>& members, std::string& error) {
+    members.clear();
     if (frames_ <= 0) return error = "sync-tracks: the session holds no audio", false;
     // Rendered a frame long and cut back, so the rounding of seconds never
     // leaves the last frame out.
@@ -103,8 +107,8 @@ bool SessionUnitRenderer::render(const UnitSpec& unit, std::vector<float>& mono,
     std::vector<float> one;
     for (auto id : unit.track_ids) {
         if (!bed_.render_track(model::Id(id), 0.0, to_s, one, error)) return false;
-        const std::size_t k = std::min(one.size(), mono.size());
-        for (std::size_t i = 0; i < k; ++i) mono[i] += one[i];
+        one.resize(std::size_t(frames_), 0.0f);
+        members.push_back(one);
     }
     return true;
 }

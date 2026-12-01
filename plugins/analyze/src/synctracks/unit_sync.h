@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// One unit against its target, from onsets to the report's segments and
+// joins (design 6 and 7; section 10 for confidence and the vetoes). The
+// order: too few notes, a whole-part offset beyond the span, matching, the
+// rhythm veto, the fit, the joins (a join that cannot be made merges its
+// two pieces and is counted), then the improvement test (I10) and the
+// confidence. Every unit left alone carries the reason shown to the
+// operator.
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "sonora/analyze/sync_tracks_report.h"
+#include "synctracks/fit.h"
+#include "synctracks/joins.h"
+#include "synctracks/matching.h"
+
+namespace sonora::analyze::synctracks {
+
+struct UnitSettings {
+    double rate = 48000.0;
+    double max_lag = 0.0;  // frames
+    FitSettings fit;
+    ShiftSettings shift;
+    Gate gate;
+};
+
+// What the analysis knows of a unit beyond report schema 1 (design 11
+// lists these for schema 2): for the tests and, later, the preview.
+struct UnitDiagnostics {
+    std::size_t strong = 0;
+    CoarseLag lag;
+    UnitStats stats;
+    double dev_after = 0.0;   // frames
+    int heads = 0;
+    int heads_aligned = 0;
+    int wanted_cuts = 0;      // cuts the fit made before any join was planned
+    int skipped_joins = 0;
+    double confidence = 0.0;  // C_unit before the vetoes
+    std::vector<Match> matches;
+    std::vector<Piece> pieces;
+    std::vector<JoinPlan> joins;
+};
+
+void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std::vector<Target>& targets,
+               const BeatGrid& grid, const UnitSettings& s, SyncUnit& u, UnitDiagnostics& d);
+
+}  // namespace sonora::analyze::synctracks
