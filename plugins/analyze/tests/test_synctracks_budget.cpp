@@ -54,7 +54,7 @@ int main() {
     SessionRenderer r;
     std::vector<UnitSpec> units;
     for (int k = 0; k < kTracks; ++k) units.push_back({std::to_string(k), {std::uint64_t(k + 1)}});
-    SyncSettings s;
+    SyncSettings s = tight();
     s.reference = "1";
     // The budget is for 4 cores: SONORA_SYNC_THREADS=3 under taskset -c 0-3
     // reproduces the default pool there on a bigger machine.

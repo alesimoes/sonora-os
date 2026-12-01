@@ -100,8 +100,17 @@ inline Run run(Renderer& r, SyncSettings s) {
     return out;
 }
 
-inline SyncSettings with_reference(const Renderer& r, const std::string& name) {
+// The scenario tests assert Tight's numbers (1.5 ms, 100 %); the product
+// default is Natural (owner, 2026-12-01), so they ask for Tight explicitly.
+inline SyncSettings tight() {
     SyncSettings s;
+    s.tolerance_ms = 1.5;
+    s.strength = 1.0;
+    return s;
+}
+
+inline SyncSettings with_reference(const Renderer& r, const std::string& name) {
+    SyncSettings s = tight();
     s.reference = r.id_of(name);
     return s;
 }

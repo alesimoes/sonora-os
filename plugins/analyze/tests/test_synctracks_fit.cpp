@@ -70,7 +70,7 @@ void s6(Material m) {
     }
     if (m == Material::burst) levels(n, 6.0, 62);
     jitter(n, 12.0, 40.0, 61);
-    const Pair p = run_pair(sc, m, n, SyncSettings{}, true);
+    const Pair p = run_pair(sc, m, n, tight(), true);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");
     CHECK(p.run.ok && u && u->applied);
@@ -103,7 +103,7 @@ void s6b() {
     Notes n = dense_bassline(sc.beats, 6);
     levels(n, 6.0, 62);
     jitter(n, 12.0, 40.0, 61);
-    const Pair p = run_pair(sc, Material::burst, n, SyncSettings{}, true);
+    const Pair p = run_pair(sc, Material::burst, n, tight(), true);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");
     CHECK(p.run.ok && u && u->applied);
@@ -131,7 +131,7 @@ void s7(bool keep) {
     std::nth_element(devs.begin(), devs.begin() + std::ptrdiff_t(devs.size() / 2), devs.end());
     const double centre = devs[devs.size() / 2];
     for (Note& x : n) x.dev = std::round(x.dev - centre + frames(15.0));
-    SyncSettings s;
+    SyncSettings s = tight();
     if (keep) s.keep_feel = {1};  // run_pair names the unit
     const Pair p = run_pair(sc, Material::burst, n, s, false);
     describe(p.run, "unit");
@@ -177,10 +177,10 @@ void s8() {
     std::printf("S8: strength 0.5 against the same run at 1.0\n");
     const Scene sc = make_scene();
     const Notes n = s6_burst_notes(sc, 0.0, 12.0);
-    SyncSettings s;
+    SyncSettings s = tight();
     s.strength = 0.5;
     const Pair half = run_pair(sc, Material::burst, n, s, false);
-    const Pair whole = run_pair(sc, Material::burst, n, SyncSettings{}, false);
+    const Pair whole = run_pair(sc, Material::burst, n, tight(), false);
     describe(half.run, "unit");
     const SyncUnit* u = half.run.unit("unit");
     const UnitDiagnostics* dh = half.run.diag_of("unit");
@@ -214,7 +214,7 @@ void s9() {
     std::printf("S9: tolerance 5 ms\n");
     const Scene sc = make_scene();
     const Notes n = s6_burst_notes(sc, 0.0, 12.0);
-    SyncSettings s;
+    SyncSettings s = tight();
     s.tolerance_ms = 5.0;
     const Pair p = run_pair(sc, Material::burst, n, s, true);
     describe(p.run, "unit");
@@ -262,7 +262,7 @@ void s10(Material m) {
     jitter(n, 0.4, 1.0, 101);
     const std::size_t late = 12;
     n[late].dev += frames(35.0);
-    const Pair p = run_pair(sc, m, n, SyncSettings{}, true);
+    const Pair p = run_pair(sc, m, n, tight(), true);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");
     const SyncUnit* c = p.control.unit("unit");

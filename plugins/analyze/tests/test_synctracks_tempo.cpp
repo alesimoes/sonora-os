@@ -24,7 +24,7 @@ void s22() {
         const double sec = 20.0;
         Renderer r;
         r.add("kit", kit_at(constant_beats(bpm, sec), sec, false, 3));
-        const Run run1 = run(r, SyncSettings{});
+        const Run run1 = run(r, tight());
         const double err = std::fabs(run1.report.bpm - bpm);
         std::printf("    %.1f bpm: reported %.3f (sigma %.4f), class %s, confidence %.2f, error %.3f\n", bpm,
                     run1.report.bpm, run1.diag.tempo.sigma_bpm, tempo_class_name(run1.diag.tempo.klass),
@@ -49,7 +49,7 @@ void s22b() {
     for (double session : {120.0, 120.2}) {
         Renderer r;
         r.add("kit", x);
-        SyncSettings s;
+        SyncSettings s = tight();
         s.session_bpm = session;
         s.session_bpm_set = true;
         const Run run1 = run(r, s);
@@ -73,7 +73,7 @@ void s23() {
     for (const Case& c : cases) {
         Renderer r;
         r.add("kit", x);
-        SyncSettings s;
+        SyncSettings s = tight();
         s.session_bpm = c.session;
         s.session_bpm_set = c.set;
         const Run run1 = run(r, s);
@@ -108,7 +108,7 @@ void s24() {
     r.add("kit", sc.ref);
     r.add("bass", render_notes(Material::bass, bass_n, sc.seconds, 241));
     r.add("guitar", render_notes(Material::guitar, gtr, sc.seconds, 242));
-    const Run run1 = run(r, SyncSettings{});
+    const Run run1 = run(r, tight());
     std::printf("    fused %.2f bpm, agree %.2f, class %s\n", run1.report.bpm, run1.diag.tempo.agree,
                 tempo_class_name(run1.diag.tempo.klass));
     CHECK(run1.ok && std::fabs(run1.report.bpm - 120.0) <= 0.05);
@@ -133,7 +133,7 @@ void s25() {
         {
             Renderer r;
             r.add("kit", ref);
-            SyncSettings s;
+            SyncSettings s = tight();
             s.reference = "grid";
             const Run g = run(r, s);
             std::printf("    %s: class %s, %.2f bpm; grid: %s\n", names[m], tempo_class_name(g.diag.tempo.klass), g.diag.tempo.bpm,
@@ -177,7 +177,7 @@ void s26() {
     Kit k;
     Renderer r;
     r.add("kit", human_kit(sc, 8.0, k));
-    SyncSettings s;
+    SyncSettings s = tight();
     s.reference = "grid";
     const Run run1 = run(r, s);
     const auto& te = run1.diag.tempo;
@@ -240,7 +240,7 @@ void s26b() {
     Kit k;
     Renderer r;
     r.add("kit", human_kit(sc, 15.0, k));
-    SyncSettings s;
+    SyncSettings s = tight();
     s.reference = "grid";
     const Run a = run(r, s);
     std::printf("    human 15: class %s, s1 %.2f ms, wander %.2f ms\n", tempo_class_name(a.diag.tempo.klass),
@@ -293,7 +293,7 @@ void s27() {
     Renderer r;
     r.add("kit", ref);
     r.add("unit", render_notes(Material::burst, n, sc.seconds, 273));
-    SyncSettings s;
+    SyncSettings s = tight();
     s.reference = "grid";
     const Run g = run(r, s);
     bool warned = false;
@@ -345,7 +345,7 @@ void s28() {
     CHECK(run1.report.key == "A minor" || run1.report.key == "C major");
     Renderer only;
     only.add("kit", sc.ref);
-    const Run run2 = run(only, SyncSettings{});
+    const Run run2 = run(only, tight());
     std::printf("    kit alone: \"%s\" (confidence %.2f)\n", run2.report.key.c_str(), run2.report.key_confidence);
     CHECK(run2.ok && run2.report.key.empty() && run2.report.key_confidence == 0.0);
 }
@@ -376,7 +376,7 @@ void s29() {
         auto shaker = silence(sc.seconds);
         burst(shaker, poisson(sc.seconds, 8.0, 298), 299);
         r.add("shaker", shaker);
-        const Run run1 = run(r, SyncSettings{});
+        const Run run1 = run(r, tight());
         if (!loose) {
             const SyncUnit* k = run1.unit("kit");
             std::printf("    tight kit: reference is %s (tightness %.2f)\n",
