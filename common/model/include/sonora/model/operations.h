@@ -19,6 +19,7 @@
 #include "sonora/model/routing_ops.h"
 #include "sonora/model/model.h"
 #include "sonora/model/op_variant.h"
+#include "sonora/model/playlist_regions.h"
 #include "sonora/model/relink_source.h"
 
 namespace sonora::model {
@@ -679,7 +680,7 @@ using RegionOp = std::variant<PlaceRegion, RecordTake, RecordLoopTake, MoveRegio
 using ClipOp = std::variant<SetFade, SetCrossfade, RemoveCrossfade, SetRegionName,
                             SetRegionColour, SetRegionGain, SetClipGroup, SetRegionSources>;
 using PlaylistOp = std::variant<AddPlaylist, SetActivePlaylist, DuplicatePlaylist,
-                                SetPlaylistName, RemovePlaylist>;
+                                SetPlaylistName, RemovePlaylist, SetPlaylistRegions>;
 using InsertOp = std::variant<AddInsert, RemoveInsert, MoveInsert, SetInsertActive,
                               ReplaceInsert, SetInsertBypass, SetInsertParams, SetInsertState>;
 using MixOp = std::variant<SetMix, AddBus, RemoveBus, AddSend, RemoveSend, SetSendMix, SetBusMix,

@@ -52,7 +52,7 @@ bool through_wire(const EngineEvent& sent, EngineEvent& got, std::string& why) {
 
 void round_trip() {
     CHECK(static_cast<uint32_t>(EventKind::MissingMedia) == 16);
-    CHECK(kProtocolVersion == 117);
+    CHECK(kProtocolVersion == 118);
     const MissingMedia sent = kick_and_snare();
     const EngineEvent e = to_event(sent);
     CHECK(e.kind == EventKind::MissingMedia && e.flags == 0 && e.frame == 2);

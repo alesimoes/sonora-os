@@ -139,6 +139,7 @@ public:
     bool operator()(const DuplicatePlaylist& op);
     bool operator()(const SetPlaylistName& op);
     bool operator()(const RemovePlaylist& op);
+    bool operator()(const SetPlaylistRegions& op);
     bool operator()(const SetTrackName& op);
     bool operator()(const SetTrackColour& op);
     bool operator()(const SetRegionName& op);

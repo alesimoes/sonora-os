@@ -150,6 +150,7 @@ const char* const kNames[] = {
     "SetFade", "SetCrossfade", "RemoveCrossfade", "SetRegionName", "SetRegionColour",
     "SetRegionGain", "SetClipGroup", "SetRegionSources",
     "AddPlaylist", "SetActivePlaylist", "DuplicatePlaylist", "SetPlaylistName", "RemovePlaylist",
+    "SetPlaylistRegions",
     "AddInsert", "RemoveInsert", "MoveInsert", "SetInsertActive", "ReplaceInsert",
     "SetInsertBypass", "SetInsertParams", "SetInsertState",
     "SetMix", "AddBus", "RemoveBus", "AddSend", "RemoveSend", "SetSendMix", "SetBusMix",

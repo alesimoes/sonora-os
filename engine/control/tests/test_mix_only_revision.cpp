@@ -78,6 +78,7 @@ int test_allow_list_table() {
         ROW(SetClipGroup, false), ROW(SetRegionSources, false),
         ROW(AddPlaylist, false), ROW(SetActivePlaylist, false), ROW(DuplicatePlaylist, false),
         ROW(SetPlaylistName, false), ROW(RemovePlaylist, false),
+        ROW(SetPlaylistRegions, false),
         ROW(AddInsert, false), ROW(RemoveInsert, false), ROW(MoveInsert, false),
         ROW(SetInsertActive, false), ROW(ReplaceInsert, false), ROW(SetInsertBypass, false),
         ROW(SetInsertParams, false), ROW(SetInsertState, false),

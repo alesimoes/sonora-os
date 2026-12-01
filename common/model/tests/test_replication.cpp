@@ -206,6 +206,7 @@ std::vector<Operation> one_of_each() {
             DuplicatePlaylist{2, 3, 70, "Kick.02"},
             SetPlaylistName{2, 3, "Kick lead"},
             RemovePlaylist{2, 3},
+            SetPlaylistRegions{3, {r}, {x}},
             EditAutomation{2, AutomationParam::Volume, 0, 96000, {{0, -6.0f}, {48000, 0.0f}}},
             SetTrackColour{2, 13},
             SetRegionName{3, 11, "Verse \xC3\xA9"},

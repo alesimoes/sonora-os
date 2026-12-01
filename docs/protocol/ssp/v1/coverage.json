@@ -330,6 +330,12 @@
       "tool": "track.playlist_rename"
     },
     {
+      "id": "SetPlaylistRegions",
+      "source": "op",
+      "excluded": "engine_only",
+      "why": "Sync Tracks' whole-playlist edit, built by its planner from an analysis (ADR-0353), never forged region by region."
+    },
+    {
       "id": "SetRegionColour",
       "source": "op",
       "tool": "region.colour"

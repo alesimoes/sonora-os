@@ -19,6 +19,7 @@ set(SONORA_MODEL_SOURCES
   src/apply_region.cpp
   src/apply_clip.cpp
   src/apply_playlist.cpp
+  src/apply_playlist_regions.cpp
   src/apply_insert.cpp
   src/apply_mix.cpp
   src/apply_insert_key.cpp
@@ -225,6 +226,10 @@ add_test(NAME model_clip_groups COMMAND test_model_clip_groups)
 add_executable(test_model_playlists tests/test_playlists.cpp)
 target_link_libraries(test_model_playlists PRIVATE sonora_model_audited)
 add_test(NAME model_playlists COMMAND test_model_playlists)
+# SetPlaylistRegions, Sync Tracks' whole-playlist edit (ADR-0353 Decision 5).
+add_executable(test_model_playlist_regions tests/test_playlist_regions.cpp)
+target_link_libraries(test_model_playlist_regions PRIVATE sonora_model_audited)
+add_test(NAME model_playlist_regions COMMAND test_model_playlist_regions)
 
 add_executable(test_model_random_edits tests/test_random_edits.cpp)
 target_link_libraries(test_model_random_edits PRIVATE sonora_model_audited)

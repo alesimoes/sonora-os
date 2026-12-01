@@ -425,7 +425,13 @@ namespace sonora::api {
 //   A 116 decoder refuses a PluginInfo or a PluginTelemetry with a third
 //   curve, hence the bump; a peer of another version is refused at Hello.
 //   No message layout, state layout, session or window format change.
-constexpr uint32_t kProtocolVersion = 117;
+// 118 (ADR-0353, Sync Tracks): operation SetPlaylistRegions
+//   (model/playlist_regions.h), which replaces an audio playlist's regions
+//   and crossfades as a whole, at most kMaxPlaylistRegions of each. A 117
+//   decoder refuses it as an unknown op; a peer of another version is
+//   refused at Hello. No message layout, state layout, session or window
+//   format change.
+constexpr uint32_t kProtocolVersion = 118;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

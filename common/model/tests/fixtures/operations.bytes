@@ -941,3 +941,50 @@
   "first": 7,
   "width": 1
 }
+=== SetPlaylistRegions 767
+{
+  "op": "SetPlaylistRegions",
+  "playlist": 3,
+  "regions": [
+    {
+      "id": 11,
+      "name": "r11",
+      "colour": 255,
+      "position": 1000,
+      "length": 2000,
+      "source": [
+        {
+          "id": 7,
+          "channel": 0
+        },
+        {
+          "id": 7,
+          "channel": 1
+        }
+      ],
+      "source_offset": 50,
+      "gain_db": 2.5,
+      "gain_line": [],
+      "mute": true,
+      "fade_in": {
+        "length": 10,
+        "shape": "s_curve"
+      },
+      "fade_out": {
+        "length": 20,
+        "shape": "equal_power"
+      },
+      "clip_group": 0,
+      "loop": 0
+    }
+  ],
+  "crossfades": [
+    {
+      "left": 11,
+      "right": 12,
+      "length": 64,
+      "align": "post",
+      "shape": "linear"
+    }
+  ]
+}
