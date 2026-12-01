@@ -107,7 +107,7 @@ tests the report's meaning, not the analyser's opinion of itself.
 | I1 exactness | virtual apply; for every frame outside all crossfades, `y[t] == x[t - d_k]` exactly (integer compare of the float bits) |
 | I2 group coherence | every member's segments and joins are the same list (exact). For two members that are `mic` copies with delay `tau` and gain `g`: outside every fade widened by `tau` on both sides, `y_2[t] == g * y_1[t - tau]` to 1e-6; inside, `|y_2[t] - g * y_1[t - tau]| <= min(1, c * tau / L) * g * (|a_1(t - tau)| + |b_1(t - tau)|) + 1e-6`, `a_1`, `b_1` the first member's two sides, `c = 1` linear, `pi/2` equal power. The bound is the gain curve's largest change over `tau`; it is exact arithmetic, not a tolerance chosen to pass |
 | I3 attacks | attack count is exactly 1.0 on S6, S10, S11, S12; no source onset's `[start, end]` intersects a fade |
-| I4 gate | every join's measured level, jump and kink are under the gate; on synthetic sustained signals under 1.5 dB, 2x and 3x |
+| I4 gate | every join's measured level, jump and kink are under the gate; on synthetic signals under 1.5 dB, 2x and kink 2.2 (kink as redefined in design 7.6: `K_y / max(K_sides, K_fade)`; 2 is its bound for an S-curve, so 2.2 is tighter in meaning than the old 3x, which a clean join on low bass could not meet); every join's shape is `s_curve` |
 | I5 regions | the planner's output through the operation's own validation: sorted, no overlap, in source bounds |
 | I6 untouched | units not applied and the reference: no operation emitted for their tracks |
 | I7 piece length | no piece shorter than `L_min` except at a span's edge |
@@ -141,7 +141,8 @@ deviation, settings at their defaults (Tight), reference mode "track".
 | S7b | the same, `keep_feel` off | relative to the per-note control: median deviation after within 1.5 ms of 0; the report's `bias` less the control's `bias` is 15 +- 1.5 ms. (The first run read 20.8: 15 plus the kick's 5.8 ms of detector error, design 4.2b. After M12 the control's `bias` must itself be under 1.5 ms, asserted by the control table) |
 | S8 | S6 burst, `strength` 0.5 | each note's residual is 0.5 of its deviation, +- 1.5 ms |
 | S9 | S6 burst, `tolerance_ms` 5 | every piece whose notes all deviate by less than 5 ms has shift 0; every piece with a non-zero shift holds at least one note over 5 ms (a note under 5 ms never causes a cut, though it may ride in a neighbour's moved piece when it is too close to stand alone); every note over 8 ms that can have a piece of its own is corrected to within 1.5 ms |
-| S10 | one note 35 ms late among notes within 1 ms (`burst`, then `bass`) | that note is corrected (a cut before it and after it), nothing else moves: the "outlier" is the job, not noise (design 6.2) |
+| S10 | one note 35 ms late among notes within 1 ms (`burst`, then `bass`) | that note is corrected (a cut before it and after it): to within 1.5 ms when both its joins are case T (burst; bass with the pluck), to within 1.5 ms plus the reported `|eps|` (at most the slack cap) when a join is case S. Every other piece has shift exactly 0: slack never moves a piece whose wanted shift is 0 (design 7.4, rule 2). The "outlier" is the job, not noise (design 6.2) |
+| S10b | kink measure: a 5 ms join on a 41 Hz and a 60 Hz `bass` note with `rho` near 0.5, rendered as S-curve and as linear by the test's virtual apply | S-curve: kink <= 2.0 on both; linear: kink over 2.5 (the gate must still see the corner it was made for) |
 
 ### Control table (acceptance of design 4.2b)
 
@@ -156,9 +157,9 @@ asserted: its 8 ms rise is real attack time (design 3.1).
 
 | # | Scenario | Assert |
 |---|---|---|
-| S11 | `bass` with `piecewise` offsets of +-5, +-12, +-25 ms at four note changes, pluck on | synced (shift error <= 2 ms relative to control); every join: level <= 1.5 dB, jump <= 2x, kink <= 3x; the minimum level of the output in any 20 ms window is within 1.5 dB of the source's minimum (no hole was opened) |
+| S11 | `bass` with `piecewise` offsets of +-5, +-12, +-25 ms at four note changes, pluck on | synced (shift error <= 2 ms relative to control); every join: level <= 1.5 dB, jump <= 2x, kink <= 2.2; the minimum level of the output in any 20 ms window is within 1.5 dB of the source's minimum (no hole was opened) |
 | S12 | `guitar` chords at constant level, same offsets, pick off | the same thresholds; onsets are found although the level never moves |
-| S13 | join types: a `burst` unit (every join before a transient), S11 (sustained) | transient joins: crossfade 3 to 10 ms, ending before the attack's `start`; sustained in-phase joins: 20 to 80 ms, linear; splice joins: 4 ms. No join without a crossfade |
+| S13 | join types: a `burst` unit (every join before a transient), S11 (sustained) | transient joins: crossfade 3 to 10 ms, ending before the attack's `start`; sustained in-phase joins: 20 to 80 ms; splice joins: 4 ms; every one an S-curve. No join without a crossfade |
 | S14 | no room: two `burst` notes 9 ms apart with an offset change of 6 ms between them; an offset change of 40 ms before a note 45 ms after the previous one | no join there: the pieces are merged, `skipped_joins` counts it, I3 holds (no flam) |
 | S15 | replay guard: `burst` with `tau` 120 ms, offset change of +30 ms (later) at every bar | I3 exactly; the repeated stretch never includes a frame within the previous attack's `[start, end]` |
 

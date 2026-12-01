@@ -3,7 +3,9 @@
 2026-12-01. For plan `planning/plans/session-sync-tracks.md` and ADR-0353.
 Revised the same day after the implementer's first measured run: 4.2b,
 5.3 (rounding), 5.5, 6.2 (coarse lag), 6.3 and 6.4 (already in time), I2,
-I10. Each revised passage says so.
+I10; and after the join implementer's run on low bass: 7.3 (every join an
+S-curve), 7.4 (slack rules), 7.6 (the kink measure and its gate). Each
+revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
 The validation method, the synthetic generators and the thresholds the tests
@@ -743,19 +745,52 @@ over 60 ms; and never less than 10 ms).
 At the middle of a fade with gains `g, g`, the power relative to the two
 sides is `2 * g^2 * (1 + rho)`:
 
-    linear (g = 0.5):        level = 10*log10((1 + rho) / 2)    0 dB at rho = 1, -3 dB at rho = 0
+    equal gain (g = 0.5):    level = 10*log10((1 + rho) / 2)    0 dB at rho = 1, -3 dB at rho = 0
     equal power (g = 0.707): level = 10*log10(1 + rho)          0 dB at rho = 0, +3 dB at rho = 1
 
-So linear is within 1 dB for `rho >= 0.59`, equal power for
-`-0.21 <= rho <= 0.26`, and between 0.26 and 0.59 neither shape of a long
-fade holds 1 dB (they cross at `rho = 0.41`, both 1.5 dB out). That is why
-the ADR's rule has three cases, and it fixes their thresholds:
+So an equal-gain fade is within 1 dB for `rho >= 0.59`, equal power for
+`-0.21 <= rho <= 0.26`, and between 0.26 and 0.59 neither holds 1 dB over
+a long fade (they cross at `rho = 0.41`, both 1.5 dB out). That is why the
+ADR's rule has three cases, and it fixes their thresholds.
+
+**Shape: every join is an S-curve** (ruling of 2026-12-01, after the join
+implementer's measurements on low bass). The S-curve is the raised cosine
+the engine already plays (`FadeCurve::SCurve`, `model::FadeShape::SCurve`,
+`common/base/include/sonora/fade_curve.h`):
+
+    g_in(x) = 0.5 - 0.5 * cos(pi * x),   g_out(x) = 1 - g_in(x),   x = (t - (J - L/2)) / L
+
+It is an equal-gain fade like the linear one (the two gains sum to 1, the
+middle is 0.5 and 0.5, so the level figures above are unchanged), but its
+slope is zero at both ends. Why it replaces linear and equal power:
+
+- A linear fade's gain has a corner at each end: the slope jumps by `1/L`.
+  The output's second difference there is `|b - a| / L`: a slope break,
+  whose spectrum falls only as `1/f^2`. On a low bass, which has almost no
+  high-frequency content of its own to cover it, that is a real, if small,
+  click: measured as kink 4.1 on otherwise clean joins (dip 0.08 dB, step
+  0.93x). The S-curve's ends break only the second derivative, by
+  `pi^2 / (2 * L^2)`: smaller than the linear corner by `2 * L / pi^2`,
+  which is 49 times at 5 ms and 48 kHz, and the spectrum falls as `1/f^3`.
+  The cause is removed, not the measurement.
+- Equal power (`sin`, `cos`) has the same corners (`pi / (2 * L)` on each
+  side) and cannot be made smooth: the square root of the S-curve *is* the
+  sine. It would matter only for a long fade between uncorrelated signals,
+  and the design makes none: a long fade needs `rho >= 0.7`. On a fade of
+  3 to 5 ms the instantaneous level at the middle lasts about 2 ms, far
+  under the ear's level integration (the reason 7.6 measures level over
+  20 ms), so power compensation buys nothing there and smoothness does.
+
+No contract changes: the operation, the model, the session format and the
+engine already carry the S-curve. Only the report's shape gains the value
+`"s_curve"`; `linear` and `equal_power` stay readable and are no longer
+written.
 
 | Case | Condition | Fade | `J` |
 |---|---|---|---|
-| T: transient follows | `o.transient` | `L = min(room, 5 ms)`, at least 3; linear if `rho >= 0.41`, else equal power | as late as the geometry allows, then the best value-and-slope match within the last 1 ms |
-| P: in phase | not T, best `rho >= 0.7` over the search | linear, the longest of 80, 60, 40, 20 ms that fits and passes 7.6 | `argmax rho(J)` |
-| S: splice | not T, `rho < 0.7` | 4 ms, linear | the frame where `a` and `b` agree best over 1.5 ms in value and slope |
+| T: transient follows | `o.transient` | `L = min(room, 5 ms)`, at least 3 | as late as the geometry allows, then the best value-and-slope match within the last 1 ms |
+| P: in phase | not T, best `rho >= 0.7` over the search | the longest of 80, 60, 40, 20 ms that fits and passes 7.6 | `argmax rho(J)` |
+| S: splice | not T, `rho < 0.7` | 4 ms | the frame where `a` and `b` agree best over 1.5 ms in value and slope |
 
 Case T needs no phase agreement: a 5 ms fade ending 1 ms before a strong
 attack sits inside the attack's backward masking (a few milliseconds are
@@ -765,7 +800,7 @@ correlation happens to peak 25 ms earlier.
 Case S on a steady tone: `a` and `b` are the same note `D` apart, so their
 phase difference is `2*pi*D/T0` wherever `J` is (as the first analysis
 notes). A value match then has opposite slopes: a kink, not a step. A 4 ms
-fade rounds it. This is the weakest join the design makes, and 7.4 is how
+S-curve rounds it. This is the weakest join the design makes, and 7.4 is how
 v1.1 avoids most of them.
 
 Search cost: `rho(J)` for all `J` in a 30 ms range with a 10 to 80 ms
@@ -774,22 +809,41 @@ window is done with running sums (three prefix arrays of `a*b`, `a^2`,
 
 ### 7.4 Phase slack (v1.1)
 
+
 The owner's "phase-coherent join search" is, in the literature, WSOLA's
 tolerance search (Verhelst and Roelands 1993): let the incoming piece move
 by a small `eps` so that it meets the outgoing audio in phase.
 
-For a case-S join only: search `eps` in `[-eps_cap, +eps_cap]`
-(`phase_slack_ms`, default 6, range 0 to 12; never more than half the local
-period plus one frame, the period taken from the autocorrelation of the
-30 ms before `o.start`) for
+Rules (made exact 2026-12-01):
 
-    maximise  rho(J; dB + eps) - 0.15 * |eps| / eps_cap
+1. Slack is for **case-S joins only**. A case-T join is masked by its
+   attack and a case-P join is already in phase: neither takes slack.
+2. Slack never accumulates and never moves an anchored piece. Each piece
+   `k` has a wanted shift `want_k` from the fit and a final shift
+   `d_k = want_k + eps_k`. `eps_k = 0` whenever `want_k = 0`: a piece the
+   fit left in place stays exactly in place. (The implementer's run with a
+   6 ms cap moved the piece after a corrected note; that piece had
+   `want = 0` and must not take slack.)
+3. For a piece with `want_k != 0`:
 
-If the best `rho >= 0.7`, piece B's shift becomes `dB + eps` and the join
-is case P. Joins are planned left to right so each uses its left
-neighbour's final shift. The cost is a timing error of at most `eps_cap` on
-B, on material whose own onset uncertainty (`sigma`, 3 to 5 ms on bass) is
-of that size. The report keeps both the wanted and the applied shift.
+       cap_k = min(phase_slack_ms, T0 / 2 + 1 frame)        phase_slack_ms: default 6, range 0 to 12
+
+   `T0` from the autocorrelation of the 30 ms before `o.start`. The cap may
+   exceed the tolerance: on a sustained note the onset is only known to
+   `sigma` (3 to 5 ms on bass), and half a period is the least that can
+   turn the phase of a low note; a cap under the tolerance (1.25 ms) is
+   21 degrees at 41 Hz and cannot.
+4. `eps_k` is one number serving the piece's two joins. Over the joins of
+   piece `k` that are case S (its left one, its right one, or both), with
+   the neighbours' final shifts where already known and their wanted
+   shifts otherwise:
+
+       maximise over |eps| <= cap_k:   min over those joins of rho(J; eps)  -  0.15 * |eps| / cap_k
+
+   If a join's `rho` reaches 0.7 it becomes case P. Pieces are taken left
+   to right.
+5. The report keeps `wanted_offset` and the applied offset; the timing
+   error given up is `|eps_k| <= cap_k`, on the corrected piece only.
 
 ### 7.5 Group units (M4)
 
@@ -811,17 +865,47 @@ Each planned join is rendered as it will play, per member:
   level interpolated between the two sides (as today).
 - `jump`: the largest sample step in the fade +-1 ms, over the largest step
   of either side there (as today).
-- `kink` (new): the same ratio for the second difference
-  `y[t] - 2*y[t-1] + y[t-2]`. A step ratio does not see a slope break; the
-  second difference does, and case S makes slope breaks.
+- `kink` (redefined 2026-12-01): the largest second difference
+  `|y[t] - 2*y[t-1] + y[t-2]|` in the fade +-1 ms, `K_y`, over the larger
+  of what the material has and what a smooth fade of this length must
+  have:
 
-Gate: `level_db <= 3.0`, `jump <= 3.0`, `kink <= 4.0`. A join over the gate
-is retried once with the next option (P with a shorter fade, then S, then
-T's rule if a transient follows); if nothing passes, the join is not made:
-the pieces merge and `skipped_joins` counts it. Synthetic tests assert the
-tighter 1.5 dB and 2x of the ADR; the gate is looser because real material
-is rougher than a test tone, and it exists so that a bad join is never
-shipped, only a correction skipped.
+      kink = K_y / max(K_sides, K_fade)
+      K_sides = the largest second difference of either side there (as before)
+      K_fade  = pi * D1 / L + pi^2 * D0 / (2 * L^2)
+      D0 = max |b(t) - a(t)|,   D1 = max |(b(t) - b(t-1)) - (a(t) - a(t-1))|   over the fade, L in frames
+
+  Why `K_fade`: any transition of length `L` between two signals that
+  differ by `D0` has curvature of order `D0 / L^2`; that is the bandwidth
+  of a fade, not a click. Dividing by the sides' own curvature alone asks a
+  fade on a 41 Hz note to be as slow as the note, which no 5 ms fade can
+  be: the old ratio exploded on low material however clean the join.
+  `K_fade` is the exact bound for the S-curve (`max |g'| = pi / (2L)`,
+  `max |g''| = pi^2 / (2L^2)`, and the discrete product rule), so
+
+      K_y <= K_sides + K_fade,   hence kink <= 2 for a correctly rendered S-curve join
+
+  The measure therefore no longer judges the material. It catches what
+  should never happen: a fade of another shape (a linear one of 5 ms reads
+  up to `2L/pi^2`, about 49), a fade cut short by a region edge, a step at
+  a piece boundary.
+
+The level's expectation uses the fade's own gain: `(1 - g_in) * A^2 +
+g_in * B^2`.
+
+Gate: `level_db <= 3.0`, `jump <= 3.0`, `kink <= 2.5` (was 4.0 on the old
+ratio; 2 is the bound, 0.5 is room for rounding at the fade's ends). A
+join over the gate is retried once with the next option (P with a shorter
+fade, then S, then T's rule if a transient follows); if nothing passes,
+the join is not made: the pieces merge and `skipped_joins` counts it.
+Synthetic tests assert the tighter 1.5 dB, 2x and kink 2.2; the level and
+step gates are looser because real material is rougher than a test tone,
+and they exist so that a bad join is never shipped, only a correction
+skipped.
+
+What the gate does not prove: that a 4 ms phase turn on a low note with no
+attack after it (case S) is inaudible. Level and step bound it, slack
+(7.4) avoids most of them, and the listening protocol decides (M-D).
 
 ## 8. The edit plan
 
@@ -1106,7 +1190,8 @@ Proposals; the ADR binds until its owner amends it.
 5. Decision 1, grid: the fitted grid, click class only; key from pitched
    material; tempo fused.
 6. Decision 2: bounds from the attack's start and end, not the flux peak;
-   the correlation over the fade span; the gate; the `kink` measure; the
+   the correlation over the fade span; the gate; the `kink` measure; every
+   join an S-curve where the ADR says linear or equal power (7.3); the
    transient join placed late.
 7. Decision 3: schema 2 (section 11).
 8. New: settings `strength`, `tolerance_ms`, `keep_feel`, `min_piece_beats`
