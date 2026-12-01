@@ -55,6 +55,9 @@ Rectangle {
                    Math.max(Math.min(insertCount, Theme.stripMinSlots) * Theme.insertSlotHeight + 2 + 12,
                             room - sendsHeight))
 
+    // FaderScale reads these of its strip: a return is never "selected" like a track.
+    readonly property bool selected: false
+
     objectName: "aux" + bus
     color: Theme.panel
     radius: Theme.radius
@@ -127,6 +130,17 @@ Rectangle {
                 }
                 Rectangle { x: panTrack.width / 2; width: 1; height: parent.height; color: Theme.textTertiary }
             }
+            // A return is stereo: its pan is a balance, marked L and R with a
+            // centre detent, as a stereo track's.
+            Rectangle { x: parent.width / 2; width: 2; height: 12; color: Theme.textSecondary }
+            Text {
+                anchors { left: parent.left; bottom: parent.bottom }
+                text: "L"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
+            }
+            Text {
+                anchors { right: parent.right; bottom: parent.bottom }
+                text: "R"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
+            }
             Text {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
                 text: aux.info.panText
@@ -150,21 +164,26 @@ Rectangle {
             }
         }
 
-        SButton {
-            objectName: "auxMute" + aux.bus
+        // Mute and solo side by side, as the tracks' state row, then the
+        // height of their automation selector: the fader starts level.
+        Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "M"; implicitWidth: 18; implicitHeight: 18; fontPx: Theme.textCaption
-            active: aux.info.mute; activeColour: Theme.mute
-            onClicked: aux.sends.toggleAuxMute(aux.bus)
+            spacing: 2
+            SButton {
+                objectName: "auxMute" + aux.bus
+                text: "M"; implicitWidth: 22; implicitHeight: 18; fontPx: Theme.textCaption
+                active: aux.info.mute; activeColour: Theme.mute
+                onClicked: aux.sends.toggleAuxMute(aux.bus)
+            }
+            SButton {
+                objectName: "auxSolo" + aux.bus
+                text: "S"; implicitWidth: 22; implicitHeight: 18; fontPx: Theme.textCaption
+                active: aux.info.solo === true; activeColour: Theme.solo
+                border.color: active ? Qt.darker(Theme.solo, 1.15) : aux.info.implicitSolo === true ? Theme.solo : Theme.borderSubtle
+                onClicked: aux.sends.toggleAuxSolo(aux.bus)
+            }
         }
-        SButton {
-            objectName: "auxSolo" + aux.bus
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: "S"; implicitWidth: 18; implicitHeight: 18; fontPx: Theme.textCaption
-            active: aux.info.solo === true; activeColour: Theme.solo
-            border.color: active ? Qt.darker(Theme.solo, 1.15) : aux.info.implicitSolo === true ? Theme.solo : Theme.borderSubtle
-            onClicked: aux.sends.toggleAuxSolo(aux.bus)
-        }
+        Item { width: 1; height: 16 }
     }
 
     SectionHeader {
@@ -277,6 +296,9 @@ Rectangle {
                   topMargin: Theme.space3; bottomMargin: Theme.space2 }
         readonly property real capH: 26
         readonly property real travel: height - capH
+        // The fader's own dB marks, as the tracks' (0 dB is the heavy tick),
+        // so the cap is read against its scale and not the meter's.
+        FaderScale { strip: aux; capH: faderArea.capH; travel: faderArea.travel; slotX: slotWell.x }
         Rectangle {
             id: slotWell
             x: parent.width * 0.5 - width / 2
