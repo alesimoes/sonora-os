@@ -22,6 +22,9 @@ bool read_meter(const dsp::TrackMeter& m, api::MeterFields& to, uint64_t& seen) 
     to.integrated = m.integrated_lufs();
     to.range_lu = m.loudness_range_lu();
     to.true_peak_max_db = m.true_peak_max_dbtp();
+    to.correlation = m.correlation();
+    to.balance_lr_db = m.balance_lr_db();
+    to.balance_ms_db = m.balance_ms_db();
     const uint64_t n = m.nonfinite_samples();
     to.nonfinite = n > 0xFFFFFFFFull ? 0xFFFFFFFFu : static_cast<uint32_t>(n);
     const bool fresh = n != seen && n != 0;

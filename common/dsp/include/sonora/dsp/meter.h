@@ -27,6 +27,10 @@
 // (nonfinite_samples()) and metered as silence: a NaN must not hold the
 // K-weighting filters at NaN for the rest of the session.
 //
+// - Stereo picture (stereo_image.h), two-channel meters only: correlation
+//   over 1 s, L/R and mid/side balance over 400 ms, published per block.
+//   Other channel counts read the "none yet" values.
+//
 // Readers: every reading is a relaxed atomic, so values from one moment may
 // sit beside values one block older. A meter does not need more.
 #pragma once
@@ -37,6 +41,7 @@
 #include <vector>
 
 #include "sonora/dsp/loudness.h"
+#include "sonora/dsp/stereo_image.h"
 #include "sonora/dsp/true_peak.h"
 #include "sonora/rt.h"
 
@@ -99,6 +104,9 @@ public:
     float max_short_term_lufs() const noexcept { return load(max_short_term_); }
     float integrated_lufs() const noexcept { return load(integrated_); }
     float loudness_range_lu() const noexcept { return load(lra_); }
+    float correlation() const noexcept { return load(correlation_); }
+    float balance_lr_db() const noexcept { return load(balance_lr_db_); }
+    float balance_ms_db() const noexcept { return load(balance_ms_db_); }
     std::uint64_t nonfinite_samples() const noexcept {
         return nonfinite_.load(std::memory_order_relaxed);
     }
@@ -121,6 +129,7 @@ private:
     static void raise(std::atomic<float>& a, float v) noexcept SONORA_RT;
     void reset_now() noexcept SONORA_RT;
     void publish_loudness(std::uint64_t steps_before) noexcept SONORA_RT;
+    void publish_stereo(std::uint32_t frames) noexcept SONORA_RT;
 
     std::uint32_t channels_ = 0;
     std::uint32_t max_frames_ = 0;
@@ -132,6 +141,7 @@ private:
     std::vector<const float*> scratch_ptr_;
     LoudnessMeter loudness_;
     TruePeakDetector tp_;
+    StereoImage stereo_;
 
     std::atomic<bool> reset_requested_{false};
     std::atomic<std::uint64_t> nonfinite_{0};
@@ -140,6 +150,9 @@ private:
     std::atomic<float> momentary_{kFloorDb}, short_term_{kFloorDb};
     std::atomic<float> max_momentary_{kFloorDb}, max_short_term_{kFloorDb};
     std::atomic<float> integrated_{kFloorDb}, lra_{0.0f};
+    std::atomic<float> correlation_{StereoImage::kNoCorrelation};
+    std::atomic<float> balance_lr_db_{0.0f};
+    std::atomic<float> balance_ms_db_{StereoImage::kNoReading};
 };
 
 }  // namespace sonora::dsp

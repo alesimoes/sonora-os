@@ -30,6 +30,7 @@ bool TrackMeter::prepare(double sample_rate, std::uint32_t max_frames, std::uint
     loudness_on_ = options.loudness;
     tp_on_ = options.true_peak;
     fall_ = db_to_gain(-options.release_db_per_s / sample_rate);
+    stereo_.prepare(sample_rate);
     ch_.reset(new Channel[channels]);
     if (tp_on_) {
         tp_.prepare(channels);
@@ -80,6 +81,10 @@ void TrackMeter::reset_now() noexcept {
     // cost is stated in meter.h; staggering a "reset all" is the caller's.
     if (loudness_on_) loudness_.reset();
     if (tp_on_) tp_.reset();
+    stereo_.reset();
+    correlation_.store(StereoImage::kNoCorrelation, std::memory_order_relaxed);
+    balance_lr_db_.store(0.0f, std::memory_order_relaxed);
+    balance_ms_db_.store(StereoImage::kNoReading, std::memory_order_relaxed);
     for (std::uint32_t c = 0; c < channels_; ++c) {
         Channel& k = ch_[c];
         k.env = 0.0;
@@ -142,6 +147,7 @@ void TrackMeter::process(const float* const* in, std::uint32_t frames) noexcept 
         }
         if (bad != 0) nonfinite_.fetch_add(bad, std::memory_order_relaxed);
         if (tp_on_) tp_max_db_.store(to_db(tp_all), std::memory_order_relaxed);
+        if (channels_ == 2 && !scratch_.empty()) publish_stereo(n);
         if (loudness_on_) {
             const std::uint64_t before = loudness_.steps();
             loudness_.process(scratch_ptr_.data(), n);
@@ -149,6 +155,13 @@ void TrackMeter::process(const float* const* in, std::uint32_t frames) noexcept 
         }
         done += n;
     }
+}
+
+void TrackMeter::publish_stereo(std::uint32_t frames) noexcept {
+    stereo_.process(scratch_ptr_[0], scratch_ptr_[1], frames);
+    correlation_.store(stereo_.correlation(), std::memory_order_relaxed);
+    balance_lr_db_.store(stereo_.balance_lr_db(), std::memory_order_relaxed);
+    balance_ms_db_.store(stereo_.balance_ms_db(), std::memory_order_relaxed);
 }
 
 void TrackMeter::publish_loudness(std::uint64_t before) noexcept {

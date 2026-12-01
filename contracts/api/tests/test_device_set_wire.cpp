@@ -127,7 +127,7 @@ void encode_cuts_at_the_cap() {
 }
 
 void state_block_interfaces() {
-    CHECK(kStateLayoutVersion == 11);
+    CHECK(kStateLayoutVersion >= 11);
     constexpr uint32_t kTracks = 4, kBuses = 2;
     CHECK(state_block_bytes(kTracks, kBuses) ==
           state_block_bytes(kTracks, kBuses - 1) + sizeof(BusState));

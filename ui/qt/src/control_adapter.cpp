@@ -238,6 +238,9 @@ void ControlAdapter::frame(EngineFrame& out) const {
         l.range_lu = m.range_lu;
         l.true_peak_max_db = m.true_peak_max_db;
         l.nonfinite = m.nonfinite;
+        l.correlation = m.correlation;
+        l.balance_lr_db = m.balance_lr_db;
+        l.balance_ms_db = m.balance_ms_db;
     }
     out.tracks.resize(state_.tracks.size());
     for (std::size_t i = 0; i < state_.tracks.size(); ++i) {
