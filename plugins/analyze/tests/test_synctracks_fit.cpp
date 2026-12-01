@@ -45,10 +45,12 @@ void free_note_bounds(const char* what, const Notes& n, const Pair& p, double me
     std::printf("    free notes %.0f %%, used %zu, excluded %zu\n", 100.0 * share, t.used, t.excluded);
     print_residuals(what, t.r);
     CHECK(t.excluded * 20 <= t.used + t.excluded);
-    if (t.used > 0) {  // S6b may hold no free note at all: then only the all-notes bound speaks
-        CHECK(t.r.median <= med);
-        CHECK((lim == 3.0 ? t.r.within3 : t.r.within8) >= within);
-    }
+    // No guard for zero free notes: S6b's dense part has none, and a bound
+    // with nothing to measure fails rather than passes (question in the
+    // ADR-0353 amendments).
+    CHECK(t.used > 0);
+    CHECK(t.r.median <= med);
+    CHECK((lim == 3.0 ? t.r.within3 : t.r.within8) >= within);
     const UnitDiagnostics* d = p.run.diag_of("unit");
     CHECK(d != nullptr);
     if (!d) return;

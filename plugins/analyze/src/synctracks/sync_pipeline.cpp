@@ -125,6 +125,16 @@ std::vector<Target> grid_targets(const TempoEstimate& t, const BeatGrid& g, cons
     return out;
 }
 
+// Grid mode under swing (5.4, 54fa0e7e2): only the on-beat positions are
+// targets, so the off-beats keep their swing and ride with their pieces.
+std::vector<Target> on_beat(const std::vector<Target>& t, const BeatGrid& g, double rate) {
+    std::vector<Target> out;
+    const double tol = ms_to_frames(rate, 20.0);
+    for (const Target& x : t)
+        if (near_beat(g.beats, x.at, tol) < g.beats.size()) out.push_back(x);
+    return out;
+}
+
 // Grid mode is straight in v1: a swung part would be straightened (6.5).
 bool swung(const std::vector<Onset>& on, const std::vector<double>& beats) {
     std::vector<double> pos, w;
@@ -286,8 +296,9 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         std::vector<std::vector<float>> members;
         if (!renderer.render(units[i], members, errors[i])) return render_failed(errors[i]);
         const UnitSettings us = unit_settings(set, rate, tempo, keeps_feel(set, units[i]));
-        sync_unit(members, f[i].onsets, targets, beats, us, u, dg.units[i]);
-        if (grid && swung(f[i].onsets, beats.beats)) append_reason(u, "swing detected: the grid is straight, use a reference track");
+        const bool swing = grid && swung(f[i].onsets, beats.beats);
+        sync_unit(members, f[i].onsets, swing ? on_beat(targets, beats, rate) : targets, beats, us, u, dg.units[i]);
+        if (swing) append_reason(u, "swing detected: the grid is straight, use a reference track");
         if (cancelled()) return errors[i] = "cancelled", false;
         return true;
     };

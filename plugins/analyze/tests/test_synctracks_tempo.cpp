@@ -206,6 +206,9 @@ void s26() {
     CHECK(std::fabs(phase) <= 1.5);
 }
 
+// Validation S27 (54fa0e7e2): track mode as S6 on free notes against the
+// swung truth; grid mode warns, puts the on-beats on the grid and keeps the
+// swing (off-beats are not targets).
 void s27() {
     std::printf("S27: swing 0.62 on reference and unit, unit jitter 8 ms\n");
     const Scene sc = make_scene();
@@ -217,18 +220,27 @@ void s27() {
     swing(n, sc.beats, 0.62);
     levels(n, 6.0, 271);
     jitter(n, 8.0, 30.0, 272);
+    Pair p;
+    for (int pass = 0; pass < 2; ++pass) {
+        Renderer r;
+        r.add("kit", ref);
+        r.add("unit", render_notes(Material::burst, pass == 0 ? n : without_dev(n), sc.seconds, 273));
+        (pass == 0 ? p.run : p.control) = run(r, with_reference(r, "kit"));
+    }
+    describe(p.run, "unit");
+    const SyncUnit* u = p.run.unit("unit");
+    CHECK(u && u->applied);
+    const auto free = standalone(n, 0.75 * 0.5 * kRate);
+    if (u && u->applied) {
+        const TruthResiduals t = truth_residuals(n, p.run, p.control, free);
+        std::printf("    free notes: used %zu, excluded %zu\n", t.used, t.excluded);
+        print_residuals("swung unit, free notes", t.r);
+        CHECK(t.excluded * 20 <= t.used + t.excluded);
+        CHECK(t.r.median <= 1.5 && t.r.within3 >= 0.9);
+    }
     Renderer r;
     r.add("kit", ref);
     r.add("unit", render_notes(Material::burst, n, sc.seconds, 273));
-    const Run t = run(r, with_reference(r, "kit"));
-    describe(t, "unit");
-    const SyncUnit* u = t.unit("unit");
-    CHECK(u && u->applied);
-    if (u && u->applied) {
-        const Residuals res = residuals(n, *u, nullptr, nullptr);
-        print_residuals("swung unit", res);
-        CHECK(res.median <= 1.5 && res.within3 >= 0.9);
-    }
     SyncSettings s;
     s.reference = "grid";
     const Run g = run(r, s);
@@ -236,6 +248,28 @@ void s27() {
     for (const auto& x : g.report.units) warned = warned || x.reason.find("swing detected") != std::string::npos;
     std::printf("    grid mode: %s\n", g.ok ? (warned ? "swing warning shown" : "no warning") : g.error.c_str());
     CHECK(g.ok && warned);
+    const SyncUnit* gu = g.unit("unit");
+    if (!g.ok || !gu) return;
+    const double period = sc.beats[1] - sc.beats[0];
+    std::size_t on = 0, on_ok = 0;
+    std::vector<double> off;
+    for (std::size_t i = 0; i < n.size(); ++i) {
+        const double out = n[i].at() + double(shift_at(*gu, n[i].at()));
+        const double rel = (n[i].time - sc.beats[0]) / period;
+        const double beat = sc.beats[0] + std::floor(rel + 1e-9) * period;
+        if (rel - std::floor(rel + 1e-9) < 0.1) {
+            if (!free[i]) continue;
+            ++on;
+            on_ok += std::fabs(ms(out - n[i].time)) <= 3.0;
+        } else {
+            off.push_back((out - beat) / period);
+        }
+    }
+    std::sort(off.begin(), off.end());
+    const double off_med = off.empty() ? 0.0 : off[off.size() / 2];
+    std::printf("    grid: on-beat free notes within 3 ms %zu of %zu; off-beat median position %.3f\n", on_ok, on, off_med);
+    CHECK(on > 0 && double(on_ok) >= 0.9 * double(on));
+    CHECK(std::fabs(off_med - 0.62) <= 0.01);
 }
 
 void s28() {
