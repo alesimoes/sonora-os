@@ -156,11 +156,11 @@ FacePanel {
                         face: rack.face; param: slot.modelData.key
                         size: 40
                         x: -size / 2; y: -size / 2
-                        marks: slot.modelData.marks; spread: 150; radial: true
+                        marks: slot.modelData.marks; spread: slot.modelData.marks.length > 8 ? 150 : 115; radial: true
                         ink: rack.ink; markPx: 8
                     }
                     Text {
-                        x: -width / 2; y: 50
+                        x: -width / 2; y: slot.modelData.marks.length > 8 ? 50 : 60
                         text: slot.modelData.label
                         color: rack.ink
                         font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2; weight: Font.Bold }

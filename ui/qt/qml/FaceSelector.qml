@@ -100,7 +100,8 @@ Item {
             required property int index
             required property var modelData
             readonly property real rad: sel.degOf(index) * Math.PI / 180
-            readonly property real ring: sel.size * 0.5 + (sel.radial ? 18 : 13)
+            // Along the radius the word starts outside the hub and the handle, however long it is.
+            readonly property real ring: sel.radial ? sel.size * 0.5 + 8 + markText.implicitWidth / 2 : sel.size * 0.5 + 13
             x: sel.width / 2 + ring * Math.sin(rad)
             y: sel.height / 2 - ring * Math.cos(rad)
             Text {

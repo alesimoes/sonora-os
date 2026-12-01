@@ -89,13 +89,13 @@ std::vector<FaceRack> rest_racks() {
           wheel("scale", "SCALE", {"CHROM", "MAJOR", "MINOR", "HARM", "MAJ PENT", "MIN PENT"}),
           small("reference", "A4 REF", 1), select("range", "VOICE", {"LOW", "MID", "HIGH"}, 1)}},
         // The master finisher: warm graphite, the profile on a switch, a ceiling.
-        {"finisher", "Sonora Finisher", "SN-ACABA", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 3,
+        {"finisher", "Sonora Finisher", "SN-ACABA", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 4,
          "knurled", false,
          {big("depth", "AMOUNT"), big("range", "RANGE"), big("speed", "SPEED"), big("open", "OPEN"),
           big("dynamics", "DYNAMICS"), wheel("profile", "PROFILE", profiles_master),
           small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), small("width", "WIDTH"),
           small("ambience", "AMBIENCE"), small("balance", "BALANCE"),
-          small("ceiling", "CEILING"), toggle("match", "LEVEL MATCH", 2), toggle("guard", "CEILING ON", 2),
+          toggle("match", "LEVEL MATCH", 2), toggle("guard", "CEILING ON", 2), small("ceiling", "CEILING", 2),
           select("target", "TARGET", {"PROFILE", "FILE"}, 2)}},
         // The track finisher: the same hand on a single track.
         {"finisher_track", "Sonora Finisher Track", "SN-LAPIDA", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
