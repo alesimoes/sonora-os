@@ -18,6 +18,10 @@ Item {
 
     readonly property bool live: tips !== null && tips.available
     readonly property int rowCount: live ? tips.count : 0
+    // Folded, the pill is furniture: it must not read as an open window, or
+    // the Edit and Mix windows would ignore the wheel (zoom, scroll) under it.
+    // The open list is a panel, and counts (OverlayWatch.qml).
+    readonly property bool notAnOverlay: !(live && tips.expanded)
     visible: live
     implicitWidth: live && tips.expanded ? 420 : pill.implicitWidth
     implicitHeight: live && tips.expanded ? list.implicitHeight : pill.implicitHeight
