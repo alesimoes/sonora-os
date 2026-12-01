@@ -4,10 +4,15 @@
 Revised the same day after the implementer's first measured run: 4.2b,
 5.3 (rounding), 5.5, 6.2 (coarse lag), 6.3 and 6.4 (already in time), I2,
 I10; and after the join implementer's run on low bass: 7.3 (every join an
-S-curve), 7.4 (slack rules), 7.6 (the kink measure and its gate). Each
-revised passage says so.
+S-curve), 7.4 (slack rules), 7.6 (the kink measure and its gate); and after
+the integrator's run (branch `sync-final`): 4.2b, 5.3 (class by wander),
+5.4 (tightness in ms, grid line), 6.3 (the rhythm test), 6.4 (strength
+applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets). Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
+Guitars and every other sustained, distorted or slurred source have an
+addendum that extends sections 4, 6.2, 7, 8.6 and 10:
+`brain/research/sync-tracks-guitar.md` ("the guitar addendum").
 The validation method, the synthetic generators and the thresholds the tests
 must assert are in `brain/research/sync-tracks-validation.md`.
 
@@ -94,6 +99,15 @@ Same-source linking of ungrouped tracks (8.6), phase slack at sustained
 joins (7.4), a low-band pitch-aware onset supplement for bass (4.4),
 virtual targets between sparse reference onsets (6.2), the coarse-then-fine
 flux if the budget is missed (12), report schema 2 (11).
+
+### v1.1-guitar (added 2026-12-01)
+
+The guitar addendum, its section 9: PR 1, sustained units detected and
+aligned (excess flux, pick evidence, pitch and chroma heads, activity and
+phrases, strums, the joins by kind of head); PR 2, two guitars (same-source
+linking by head statistics, doubles with leader and follower, the
+offset-only level). It absorbs two items of the list above: the pitch-aware
+supplement of 4.4 and the same-source linking of 8.6.
 
 ### v2
 
@@ -203,32 +217,75 @@ median + 8 MAD)`, placed between hops by the parabola through the raw flux:
 attacks closer than 30 ms give one onset. That is wanted: a flam is one
 event.
 
-### 4.2b Timing from the high band (M12, added 2026-12-01)
+### 4.2b Timing band (M12; corrected 2026-12-01 after integration)
 
-The first measured run found the flux peak of a kick (a 1 ms noise attack
-plus a 60 Hz body) about 5.8 ms later than that of a plain noise burst
-with the same attack. Both attacks start together and are heard together:
-this is detector error, not perceptual timing. The likely cause (assumed,
-M-I): the 10.7 ms window holds less than one cycle of 60 Hz, so the low
-bins keep rising for several hops after the attack and drag the summed
-flux's maximum late.
+An earlier revision of this section blamed a 5.8 ms kick-against-burst
+bias on the low bins and prescribed a high-band flux. The integrator
+found the 5.8 ms was not the detector at all: the test's jitter sample for
+that seed had a median of +5.8 ms. That hypothesis (M-I) is withdrawn.
 
-It is not to be calibrated per instrument. That would need to know the
-instrument, and against a kit it is not a constant: a note matched to the
-kick and a note matched to the hat get different errors, which is scatter
-written into the result. The cause is removed instead:
+What is built and validated here: detection stays on the full band (4.1,
+4.2); the **position** of each onset comes from a timing band computed
+with a window a quarter as long (`N/4`), refined at a quarter hop (`H/4`,
+0.33 ms). A shorter window cannot be dragged by slow low-frequency
+build-up and resolves the attack four times finer.
 
-- detection stays on the full band (4.1, 4.2): a bass note must be found;
-- the **position** of each onset is the parabola peak of the high-band
-  flux `LF_hi` (the same frames, bins from 1.5 kHz up) when `LF_hi` has a
-  local maximum within +-8 ms of the full-band peak that is at least 0.3
-  of its own local scale; otherwise the full-band peak, and `sigma` is
-  doubled for that onset.
+Position from linear magnitudes (for bleed, validation S21): the parabola
+for the position is taken on the timing band's flux of **linear**
+magnitudes, not log magnitudes. The log is right for detection (it finds
+quiet notes) and wrong for position: it lifts a -25 dB event to nearly the
+height of the main one, so a quiet neighbour pulls the peak.
 
 Acceptance: validation section 5, control table: click, burst, kick, snare
-and hat with one true start time are placed within 1.5 ms of each other.
-If the high band does not achieve it, that is a finding to report with the
-table, not something to calibrate away.
+and hat with one true start time are placed within 1.5 ms of each other
+(measured by the integrator: 0.62 ms).
+
+### 4.2c Whose onset is it (added 2026-12-01 after integration)
+
+Not every onset in a unit's audio is one of the unit's notes. Two kinds
+are not, and both are **ignored**: not matched, not counted in the matched
+share's base, not cut candidates, not join guards, not counted by I3.
+
+**Tail** (the implementer's rule, validated): a non-transient onset under
+half the strength of the onset just before it and within 50 ms of it is
+that note's own decay ringing. Left in, it stole its note's target (the
+S8 and S9 outliers). A real soft note that close to a louder one could not
+have a piece of its own anyway.
+
+**Foreign** (bleed). An earlier rule compared an onset only with louder
+ones within +-40 ms. The bleed that broke S21 was the kit's off-beat hats
+in the bass track, 230 ms from any bass note: nothing louder is near them.
+A bleed onset is not defined by its neighbours but by not being the unit's
+own sound, and that shows in two measurable ways:
+
+    A_i     = the onset's peak in the timing band's linear-magnitude flux (4.2b)
+    A_top   = the 90th percentile of A over the unit's onsets within +-2 bars of i
+              (the whole unit when fewer than 8 onsets lie there, or no tempo: +-4 s)
+    p_i(b)  = the rise in linear power at the onset in band b, 8 octave bands from 50 Hz to 12.8 kHz
+              (power over [peak, end] less power over the 10 ms before start, negatives as 0)
+    P_u(b)  = the unit's total linear power in band b over the whole pass
+    own_i   = sum_b p_i(b) * P_u(b) / ( |p_i| * |P_u| )            cosine, 0..1
+
+    foreign  when  A_i < 0.1 * A_top                               (1) faint: 20 dB under the unit's own notes
+             or    A_i < 0.5 * A_top  and  own_i < 0.3             (2) quiet and not the unit's spectrum
+
+(1) is level: played dynamics within four bars rarely span 20 dB, and
+bleed through a close mic or a DI's crosstalk is usually below that. The
+percentile is taken over bars, not milliseconds, so a hat between two bass
+notes is compared with the bass notes. (2) is timbre: `P_u` is dominated by
+the unit's own loud content, so a hat's rise (all above 5 kHz) against a
+bass's power (nearly all under 400 Hz) has `own` near 0, while the bass's
+own notes are near 1. (2) is limited to onsets 6 dB under the top so that
+a loud note with an unusual attack is never dropped. For a group unit `A`,
+`p` and `P` are summed over the members.
+
+What it costs when wrong: a real ghost note 20 dB down is not corrected on
+its own and rides with its piece. That is the cheap error. The dear one,
+bleed taken for notes, pins pieces of the unit to the reference at zero
+and splits it between its real notes.
+
+The report counts `foreign_onsets` per unit (schema 2); the window can say
+"bleed from other instruments ignored".
 
 ### 4.3 The onset record (M2)
 
@@ -266,6 +323,11 @@ Assumption A1: the full-band flux finds a bass note change through its
 harmonics and finger noise. It will miss a legato change (hammer-on, slide)
 and time a soft one loosely. v1 accepts that: a missed onset costs only a
 missed correction, never a wrong one.
+
+(2026-12-01: the pitch track is now specified once, for bass and guitar,
+in the guitar addendum 3.3, with the octave rules a distorted signal needs;
+its `note_change` head replaces the "soft onset" below. What follows is
+the first wording, kept for the bass's range.)
 
 v1.1 supplement for units whose energy is mostly under 300 Hz: an f0 track
 on audio decimated to 4 kHz (difference function over a 50 ms window, hop
@@ -350,13 +412,30 @@ period's standard error, for `M` beats:
 With 600 beats and 5 ms scatter that is about 0.0003 bpm, so two decimals
 are honest for a click-recorded song.
 
-Class, from the drift `D = max |e_k|` (after dropping the largest 2 %):
+Class (rule revised 2026-12-01 after integration). The first rule, `max
+|e_k| <= 20 ms` and `sd_e <= 8 ms`, judged the *size* of the scatter, and
+a person playing to a click scatters by 10 to 15 ms per beat: a
+click-recorded song was classed "steady". What separates a click from a
+free pulse is not how far single beats stray but whether the error
+*accumulates*. Around a click the residuals stay near zero for the whole
+song (white); a free pulse wanders (its period errors add up).
+
+    s1     = 1.4826 * MAD of (e_k - e_(k-1)) / sqrt(2)      beat-to-beat scatter
+    m_k    = median of e over the 8 beats centred on k
+    wander = max |m_k|, after dropping the largest 2 %
+
+For white scatter of sd `s`, the median of 8 has sd about `0.44 * s` and
+its maximum over a song is about `1.1 * s`; `s1` equals `s`.
 
 | Class | Condition | Meaning |
 |---|---|---|
-| click | `D <= 20 ms` and `sd_e <= 8 ms` | recorded to a click: one tempo fits the whole song |
+| click | `wander <= max(10 ms, 1.5 * s1)` and `s1 <= 20 ms` | recorded to a click: one tempo fits the whole song, however loosely each beat was hit |
 | steady | not click, local period (median of 8 intervals) within 2 % of its median | live, steady: a mean tempo, but a constant grid drifts |
 | variable | otherwise | a tempo map is needed (v2) |
+
+A ramp from 120 to 123 bpm over 24 s leaves a wander of about 75 ms with
+`s1` near zero: not click. A per-beat period walk of 0.4 % wanders by
+hundreds of milliseconds: not click.
 
 Why the split is strict: a tempo wrong by 0.1 % is 300 ms out after five
 minutes. A constant grid is a valid target only for the click class.
@@ -370,7 +449,7 @@ nearest 0.5. Report `B`, with "recorded to a click at B", only when both
 hold:
 
     |bpm - B| <= 3 * sigma_bpm            sigma_bpm from the fit, with sd_e floored at 0.25 ms
-    D_B <= D + 2 ms                       D_B: the drift of the fit with P fixed to B's period
+    wander_B <= wander + 2 ms             wander_B: the wander of the fit with P fixed to B's period
 
 Otherwise report the measured `bpm`. The floor is the detector's
 resolution, so a noiseless test signal cannot claim zero uncertainty. For
@@ -410,19 +489,48 @@ reference for the verses. The first analysis's product is the first three
 factors with `N_u` linear; the log stops a busy shaker from beating the kit.
 The reference is not moved.
 
-If the best `score_u` belongs to a unit with `tight_u < 0.5` or
-`cover_u < 0.5`, there is no usable reference: the pass ends with "no track
-is steady enough to follow" rather than aligning the band to a loose part.
+Qualifying as a reference (revised 2026-12-01). The first rule, `tight_u
+>= 0.5`, was a phase on the sixteenth and so meant 23 ms at 120 bpm and
+47 ms at 60: a loose bass (25 ms of scatter, measured `R` 0.54) passed.
+The limit is a time:
+
+    spread_ms(u) = (P_16 / (2*pi)) * sqrt(-2 * ln R_u)  <=  15 ms,    and  cover_u >= 0.5
+
+15 ms because a reference must be clearly tighter than what it corrects: a
+part scattered by more than that is itself material for the pass. `R_u` is
+measured against
+
+- the fitted constant grid, in the click class;
+- otherwise the tracked beats smoothed by a local line over 9 beats (the
+  integrator's measure, validated: raw tracked beats sit on the unit's own
+  onsets and read every unit as tight; a 9-point line follows white
+  scatter by only `1/9` of its variance, so the measure reads 0.94 of the
+  true scatter; measured 22 ms for a true 25).
+
+`score_u` keeps `tight_u^2 = R_u^2` as its factor.
+
+When no unit qualifies the pass does not pick the least bad one and does
+not switch to the grid on its own (that would move every track, the drums
+included, without being asked). It ends with "no track is steady enough to
+follow", adding "the song was played to a click: choose Grid" when the
+class is click.
 
 Grid mode (M7). The first analysis subdivides the *tracked* beats, which
 sit on the reference's own onsets: moving the reference "to the grid" is
 then nearly a no-op on the beats and straightens only the notes between
 them. A grid must come from the fit, not from the tracker:
 
-- click class: targets are `t0 + P * (n + q / 4)`, `q = 0..3`, shifted by
-  the detector bias (the median distance from the fitted beats to the
-  reference's nearest onset peaks, as the first analysis does). If the
-  session tempo matched in 5.3 and the fitted `t0` lies within 15 ms of a
+- click class: targets are the sixteenth positions of a line fitted
+  through the reference's own strong onsets (the integrator's method,
+  validated 2026-12-01; it replaces "the beat fit plus a median detector
+  offset", using four times the points and needing no offset since it is
+  fitted on onset peaks). Each strong onset within a quarter sixteenth of
+  position `j` of the beat fit gives a point `(j, t)`; least squares,
+  twice dropping the 10 % largest residuals. Its slope must agree with the
+  Theil-Sen period within `3 * sigma_P`; if not, use the beat fit and the
+  median offset. With swing detected (6.5), only the on-beat positions
+  give points and only they are targets: nothing is pulled straight. If
+  the session tempo matched in 5.3 and the line lies within 15 ms of a
   session beat, use the session's own beat positions instead: then the
   result is on the ruler the operator sees, and bars are the session's.
 - steady and variable: grid mode is refused by name ("the song was not
@@ -556,9 +664,37 @@ not moved on their own, they ride with their piece.
 - `share_u` = matched strong onsets over `min(N_u, N_target in the unit's span)`
   (the sparser side, as the ADR says).
 
-A unit with `spread_u > 0.35 *` the sixteenth period is rhythmically
-independent of the reference (a pad, a vocal, an effect): left alone,
-reason "does not follow the reference's rhythm".
+**Does the unit follow the reference at all?** (rule replaced 2026-12-01
+after integration.) The first rule, `spread_u > 0.35 *` sixteenth, could
+never trip: a note is only ever paired inside its window `W_i`, so the
+deltas of a completely unrelated part are uniform on `[-W, W]`, with
+spread `W / sqrt(3)`: 32 ms for the 56 ms window at 120 bpm, under the
+43.75 ms limit. (The random-onset track of S19 measured 30 to 34 ms and
+was applied.) The matched share cannot tell either: a random note nearly
+always has some target in its window.
+
+The test is against that null distribution. Map each matched delta onto a
+circle by its own window and take the weighted resultant:
+
+    z_i = pi * (delta_i - l0) / W_i                       in [-pi, pi]
+    R_m = | sum_i c_i * exp(j * z_i) | / sum_i c_i
+    n   = (sum_i c_i)^2 / sum_i c_i^2                     effective count
+
+Unrelated (uniform): `R_m` is Rayleigh, `P(R_m > r) = exp(-n * r^2)`,
+typically `0.9 / sqrt(n)`. Related with scatter `s`:
+`R_m = exp(-(pi * s / W)^2 / 2)`: 0.80 for 12 ms, 0.37 for 25 ms (W = 56).
+The unit follows the reference when
+
+    R_m >= min(0.8, max(0.35, sqrt(10 / n)))
+
+`sqrt(10 / n)` is a chance of `exp(-10)`, 5e-5, under the null: 1e-3 after
+allowing for the 30 or so independent lags the coarse search tried. 0.35
+is the floor in scatter terms (`s = 0.46 * W`, 26 ms at 120 bpm): beyond
+it the part is too loose for pairings to be trusted even when not random.
+The cap 0.8 lets a short part of eight or nine clean notes pass. Below:
+left alone, "does not follow the reference's rhythm". No shuffled
+reference is needed: the null is known in closed form, and a closed form
+is deterministic (I9).
 
 ### 6.4 Desired shift per note (M9)
 
@@ -573,7 +709,15 @@ Settings:
 | `min_piece_beats` | 0.75 | 0.25 to 4 | shortest piece |
 
     e_i = delta_i - (keep_feel ? bias_u : 0)
-    u_i = (|e_i| > max(tolerance, 2 * sigma_i)) ? -strength * e_i : 0
+    u_i = (|e_i| > max(tolerance, 2 * sigma_i)) ? -e_i : 0
+
+`strength` is not in `u_i` (corrected 2026-12-01). The fit decides *where*
+to cut from what is wrong, at full size; the strength then scales what is
+done about it, once, at the end of 6.6: `d_k = round(strength * D_k)`,
+`D_k` the piece's full shift after the clean-up. Scaling `u_i` instead
+made the cuts depend on the strength (a halved step falls under the cut
+price) and left no exact statement of what 50 % means. Now it is exact:
+the same pieces at any strength, each moved by that share.
 
 `u_i` is the shift this note wants. The gate is hard, not a soft
 threshold: a soft one leaves every corrected note `tolerance` away.
@@ -608,7 +752,10 @@ places sixteenths straight and reports, per unit, the weighted circular
 median of the off-beat eighths' position in the beat (0.5 straight, 0.67
 triplet swing; Friberg and Sundstrom 2002 give 0.5 to 0.75 by tempo). If
 that median exceeds 0.54 with concentration `R > 0.6`, grid mode warns
-"swing detected: the grid is straight, use a reference track". v2 puts the
+"swing detected: the grid is straight, use a reference track". From then on
+only the on-beat positions are targets (5.4, revised 2026-12-01): the
+beats are aligned and the swung notes keep their place in the beat, since
+a straight target 60 ms from a swung eighth would flatten the feel. v2 puts the
 measured ratio into the grid and learns a per-position feel profile (the
 median deviation at each of the 16 positions of the bar, kept when
 consistent).
@@ -663,15 +810,35 @@ steps, a few milliseconds. No heuristic is needed.
 **Shifts.** The squared cost chooses the boundaries; the value of each
 piece is then the robust one:
 
-    d_k = round( weighted median of u_i in the piece, weights w_i )
+    D_k = weighted median of u_i in the piece, weights w_i
 
-A piece with no matched note, or whose matched weight is under
-`0.25 * w_typ`, takes the shift of the neighbour with the larger matched
-weight and its cut is removed.
+A piece takes the shift of the neighbour with the larger matched weight,
+and its cut is removed, when it has no evidence of its own: no matched
+note, or matched weight under `0.25 * w_typ` **and** no *clear* match. A
+match is clear when `c_i >= 0.5`. (The integrator's amendment, validated
+2026-12-01: weight is `c / sigma^2`, so a slow attack is light however
+certain the pairing. Lightness is imprecision, not absence; such a note
+was taking its neighbour's opposite shift, 34.6 ms off in S17.)
 
-**Clean-up**, repeated until nothing changes: merge adjacent pieces with
-`|d_k - d_(k+1)| <= tolerance_eff` (new shift: the weighted median of the
-union); clamp `|d_k| <= max_lag`.
+**Clean-up**, repeated until nothing changes: merge adjacent pieces when
+`|D_k - D_(k+1)| <= tolerance_eff` **and** every clear match of the union
+would lie within `tolerance_eff` of the merged shift (the weighted median
+of the union); clamp `|D_k| <= max_lag`. The second condition (the
+integrator's, validated) is what makes the tolerance a promise:
+
+    a clear matched note that has a piece ends within tolerance_eff of its target
+
+Split (the implementer's addition, validated 2026-12-01 with one
+condition): after the clean-up, a piece in which a clear match would end
+beyond `tolerance_eff` of the piece's shift is split at that note's onset,
+**when both parts are at least `L_min` long** and the join is feasible
+(7.2). The squared cost undervalues a light note (6.6 above), so the fit
+can leave one in a neighbour's piece; the split restores the promise. It
+never overrides the minimum piece: a clear note closer than `L_min` to its
+neighbours shares their piece, and that limit is what the validation's
+bounds for dense material are derived from.
+
+Then `d_k = round(strength * D_k)` (6.4).
 
 **Why this never moves a note mid-way**: `d` changes only at cut
 candidates, and every candidate is an onset. A long held note has no
@@ -978,6 +1145,16 @@ can make a mix worse, so v1.1 links them:
   they are fitted as one unit and the report says "moves with X (same
   source)".
 
+Refined 2026-12-01 by the guitar addendum 6.1 and 6.2: the decision is
+taken on the paired heads' scatter (two performances are never within
+0.7 ms of each other note after note; one performance through two paths
+always is), the waveform test only refines the lag; the search is +-40 ms
+(a re-amped copy can be 30 ms behind its DI); the members' flux is aligned
+by that lag before it is summed; times are read on the member that is
+heard; the lag is reported and never changed. Two *performances* of one
+part (doubles) are the opposite case and must not be linked this way:
+addendum 6.3.
+
 Until then (v1): the window says, for every pair of units whose onset
 envelopes correlate above 0.9 within 20 ms, "X and Y look like the same
 source: group them before applying". The cheap half of the test, as a
@@ -1042,6 +1219,12 @@ is shown as "not sure" and the button asks to confirm.
 factor: a single clear head is enough to move a one-beat piece, which the
 first analysis's "three matches" rule forbade.
 
+**Sustained units** (guitars; added 2026-12-01): an onset's `strength` is
+its head confidence, and three more reasons and an offset-only level exist
+between "applied" and "left alone": the guitar addendum, sections 4 and 7.
+The offset-only level is a proposed amendment of ADR-0353 and is off until
+the ADR says otherwise.
+
 **Unit**:
 
     C_unit = share_u * mean of C_piece weighted by W * lag_factor     (6.2: 1, 0.75 by rule 4, 0.5 ambiguous)
@@ -1051,7 +1234,7 @@ Applied when `C_unit >= 0.5` (ADR-0353), and none of the vetoes holds:
 | Veto | Reason shown |
 |---|---|
 | fewer than 8 strong onsets, or under 1 per 4 beats | "too few clear notes" |
-| `spread_u > 0.35 *` sixteenth | "does not follow the reference's rhythm" |
+| `R_m` under its limit (6.3) | "does not follow the reference's rhythm" |
 | the coarse lag's evidence lies outside the span (6.2, rule 2) | "about N ms off as a whole: move it by hand, then run again" |
 | every piece's shift is 0 (6.4) | "already in time" |
 | I10 fails | "no clean improvement" |
@@ -1161,12 +1344,13 @@ Handed to the researcher; none blocks v1.
 
 | # | Assumption | Measurement |
 |---|---|---|
-| M-I | The 5.8 ms kick-against-burst bias comes from the low bins filling the window (4.2b) | The control table before and after the high-band position, and with the kick's 60 Hz body switched off |
+| M-I | Withdrawn: the 5.8 ms kick-against-burst bias was the test seed's sample median, not the detector (4.2b) | none |
 | M-A | Onset timing repeatability: 0.3 to 1 ms on drums, 2 to 5 ms on bass; `sigma = rise / 6` | The generators of the validation document, 1,000 onsets per class with known times: the sd of the error by class and by rise time; then 20 hand-marked onsets on a real bass DI |
 | M-B | An FFT-512 frame with its logs costs 10 to 20 microseconds | Time `detect_onsets` on 300 s of noise at 48 kHz, Release, one core |
 | M-C | A USB 3 stick reads 100 MB/s while the engine is idle | `dd` read of a 1 GB session file from the shipped stick, cache dropped |
 | M-D | A 5 ms fade ending 1 ms before a transient is inaudible whatever the phase | Listening protocol, part B (validation document, section 6) |
 | M-E | The beat pass's behaviour on 3/4 and 6/8 | Synthetic 3/4 and 6/8 click-plus-burst tracks through `ClassicalBeatDetector` |
+| M-G0 to M-G11 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
 | M-F | `pyin_track` works on 30 to 400 Hz at an acceptable cost | Run it on the synthetic bass at 4 kHz; time and f0 error |
 | M-G | The first analysis leaves a jittered live track alone (6.1) | Test S6, written first |
 | M-H | Thresholds (0.7, the gate of 3 dB / 3x / 4x, 0.35 of a sixteenth, 0.85 ambiguity) | Tuned on synthetic material only; the real-recording protocol |
@@ -1196,6 +1380,10 @@ Proposals; the ADR binds until its owner amends it.
 7. Decision 3: schema 2 (section 11).
 8. New: settings `strength`, `tolerance_ms`, `keep_feel`, `min_piece_beats`
    on the command line and in the window.
+9. Guitars (2026-12-01; the guitar addendum, section 10, A1 to A4): a unit
+   under 0.5 may be moved as a whole by its coarse lag, never cut (off
+   until decided); same-source linking by head statistics over +-40 ms;
+   doubles as a linked kind of their own; the report fields for these.
 
 ## 16. Literature
 
