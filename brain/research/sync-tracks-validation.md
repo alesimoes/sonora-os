@@ -9,6 +9,11 @@ known truth (section 2), the metrics (3), a test for each invariant (4),
 the scenarios with the thresholds the tests assert (5), and a protocol for
 real recordings and listening, to run later (6).
 
+Guitars have their own generator (`gtr`), scenarios G0 to G11 and a
+real-recording request in `brain/research/sync-tracks-guitar.md` ("the
+guitar addendum"), section 8; the changes it makes to this document are
+marked here with its name.
+
 Nothing here was run. The thresholds are design targets derived from the
 method's resolution (hop 1.33 ms, parabola, whole-frame shifts). If the
 implementation cannot meet one, that is a finding to report with the
@@ -71,7 +76,8 @@ and return mono float. Levels peak near -6 dBFS.
 | `click` | one cycle of a 2 kHz sine under a 0.5 ms raised-cosine rise and a 5 ms exponential decay | the sharpest attack; resolution tests |
 | `burst` | drum-like: white noise through a decay of 30 to 120 ms (`tau` per note), rise 1 ms; optional 60 Hz sine with a pitch drop for a kick; level varied +-6 dB by the seed | percussive, realistic strength spread |
 | `bass` | harmonics 1 to 8 of f0 (41 to 110 Hz, from a scale), amplitudes 1/h, harmonic h detuned by `0.0003 * h^2`; rise 8 ms raised cosine, decay `tau` 1.2 s; each note rings until 30 ms after the next one starts; a 4 ms high-passed noise pluck at -20 dB (switchable) | **no quiet frame**: the level never falls 20 dB below the peak; note changes are spectral |
-| `guitar` | three-note power chord (f0 82 to 196 Hz, harmonics to 5 kHz) through `tanh(8x)`, plus pink noise at -40 dB; chords crossfade into each other over 3 ms at **constant level**; a 2 ms pick click (switchable) | sustained and saturated: an energy detector sees nothing; the join must cope with dense harmonics |
+| `guitar` | three-note power chord (f0 82 to 196 Hz, harmonics to 5 kHz) through `tanh(8x)`, plus pink noise at -40 dB; chords crossfade into each other over 3 ms at **constant level**; a 2 ms pick click (switchable) | sustained and saturated: an energy detector sees nothing; the join must cope with dense harmonics. **Not a guitar** (2026-12-01): no instrument changes chord at constant level with no attack; it is kept as the adversarial "organ" of G10, G11 and S28 |
+| `gtr`, `gtr_di`, `amp` | the guitar (guitar addendum 8.1): six Karplus-Strong strings with pick damping and pick noise, strums with a spread, hammer-ons, slides, bends, vibrato, mutes and rests; hum and hiss before the amplifier; an amplifier of two saturating stages and a cabinet, at three gains, with optional latency and gate; second takes by seed. Its own properties are asserted (GG1 to GG6) | attacks under compression, ringing chords, slurred notes, entrances and exits, doubles, DI with amplifier |
 | `pad` | six slowly detuning sines with a 2 s swell | must be left alone |
 | `poisson` | bursts at random times, mean 3 per second | must be left alone |
 
@@ -124,7 +130,7 @@ tests the report's meaning, not the analyser's opinion of itself.
 |---|---|
 | I1 exactness | virtual apply; for every frame outside all crossfades, `y[t] == x[t - d_k]` exactly (integer compare of the float bits) |
 | I2 group coherence | every member's segments and joins are the same list (exact). For two members that are `mic` copies with delay `tau` and gain `g`: outside every fade widened by `tau` on both sides, `y_2[t] == g * y_1[t - tau]` to 1e-6; inside, `|y_2[t] - g * y_1[t - tau]| <= min(1, c * tau / L) * g * (|a_1(t - tau)| + |b_1(t - tau)|) + 1e-6`, `a_1`, `b_1` the first member's two sides, `c = 1` linear, `pi/2` equal power. The bound is the gain curve's largest change over `tau`; it is exact arithmetic, not a tolerance chosen to pass |
-| I3 attacks | attack count is exactly 1.0 on S6, S10, S11, S12; no source onset's `[start, end]` intersects a fade |
+| I3 attacks | attack count is exactly 1.0 on S6, S10, S11, S12a (a strum is one onset); no source onset's `[start, end]` intersects a fade |
 | I4 gate | every join's measured level, jump and kink are under the gate; on synthetic signals under 1.5 dB, 2x and kink 2.2 (kink as redefined in design 7.6: `K_y / max(K_sides, K_fade)`; 2 is its bound for an S-curve, so 2.2 is tighter in meaning than the old 3x, which a clean join on low bass could not meet); every join's shape is `s_curve` |
 | I5 regions | the planner's output through the operation's own validation: sorted, no overlap, in source bounds |
 | I6 untouched | units not applied and the reference: no operation emitted for their tracks |
@@ -154,7 +160,7 @@ deviation, settings at their defaults (Tight), reference mode "track".
 
 | # | Scenario | Assert |
 |---|---|---|
-| S6 | `burst` in quarter notes with a syncopated sixteenth every second bar (so over 80 % of notes are free) with `jitter(12 ms, 40 ms)`; the same with `bass`; the same with `guitar` `chords` at two per bar | **applied**. Free notes, `r_i` as defined in section 1: median `|r|` <= 1.5 ms and 90 % within 3 ms (burst); median <= 4 ms and 85 % within 8 ms (bass, guitar). These bounds stand as first written; an earlier test compared against a control with 4 ms and 85 %, which is not a control (section 1). All notes: `dev_after <= 0.6 * dev_before`. Cuts: at least 0.6 of the free notes whose deviation exceeds the tolerance; I3, I4, I7 hold |
+| S6 | `burst` in quarter notes with a syncopated sixteenth every second bar (so over 80 % of notes are free) with `jitter(12 ms, 40 ms)`; the same with `bass`; the same with `gtr` high-gain strummed chords at two per bar (was the `guitar` generator; guitar addendum 8.3) | **applied**. Free notes, `r_i` as defined in section 1: median `|r|` <= 1.5 ms and 90 % within 3 ms (burst); median <= 4 ms and 85 % within 8 ms (bass, guitar). These bounds stand as first written; an earlier test compared against a control with 4 ms and 85 %, which is not a control (section 1). All notes: `dev_after <= 0.6 * dev_before`. Cuts: at least 0.6 of the free notes whose deviation exceeds the tolerance; I3, I4, I7 hold |
 | S6b | the dense `bassline` (two to four notes a beat) with `jitter(12 ms)`, `burst` | applied; free notes as S6; all notes `dev_after <= 0.75 * dev_before` (most notes share a piece: this is the limit of cut-and-slide at one beat, printed, and the case for `min_piece_beats` 0.25) |
 | S7 | S6 burst with `bias(+15 ms)` and `jitter(8 ms)`, `keep_feel` on | relative to the per-note control: median deviation after within 15 +- 1.5 ms; `dev` about the bias reduced by >= 60 % |
 | S7b | the same, `keep_feel` off | relative to the per-note control: median deviation after within 1.5 ms of 0; the report's `bias` less the control's `bias` is 15 +- 1.5 ms. (The first run read 20.8: 15 plus the kick's 5.8 ms of detector error, design 4.2b. After M12 the control's `bias` must itself be under 1.5 ms, asserted by the control table) |
@@ -170,14 +176,18 @@ deviation, settings at their defaults (Tight), reference mode "track".
 eighths with the same true start times, no deviation. Printed: each
 material's median onset position less the click's. Asserted: click, burst,
 kick, snare and hat within 1.5 ms of each other. The bass is printed, not
-asserted: its 8 ms rise is real attack time (design 3.1).
+asserted: its 8 ms rise is real attack time (design 3.1). Guitar rows (G0
+of the guitar addendum): `gtr_di` single notes, clean single notes and
+high-gain palm-muted chugs are asserted within the same 1.5 ms of the
+click; strums are printed.
 
 ### Sustained material and joins
 
 | # | Scenario | Assert |
 |---|---|---|
 | S11 | `bass` with `piecewise` offsets of +-5, +-12, +-25 ms at four note changes, pluck on | synced (shift error <= 2 ms relative to control); every join: level <= 1.5 dB, jump <= 2x, kink <= 2.2; the minimum level of the output in any 20 ms window is within 1.5 dB of the source's minimum (no hole was opened) |
-| S12 | `guitar` chords at constant level, same offsets, pick off | the same thresholds; onsets are found although the level never moves |
+| S12a | `gtr`, high gain, ringing chords at two per bar, picked (strum 20 ms), same offsets | the same thresholds as S11, unchanged (shift error <= 2 ms relative to control on the first string; joins level <= 1.5 dB, jump <= 2x, kink <= 2.2; no hole): onsets are found although the level barely moves |
+| S12b | the old S12: `guitar` chords at constant level, pick off, same offsets. It is scenario G11 of the guitar addendum | chord changes are found (recall >= 0.9 within 25 ms); **never a wrong correction**: every applied piece within 6 ms of the truth, or the unit is left alone or moved as a whole; joins pass the gate. The 2 ms first asserted here was a design error, not a measured bound: the signal has no event to time to 2 ms (its only cue is a spectral change seen through a 93 ms window, and design 6.4 forbids correcting inside `2 * sigma`). On what a guitar produces, S12a, the 2 ms stands |
 | S13 | join types: a `burst` unit (every join before a transient), S11 (sustained) | transient joins: crossfade 3 to 10 ms, ending before the attack's `start`; sustained in-phase joins: 20 to 80 ms; splice joins: 4 ms; every one an S-curve. No join without a crossfade |
 | S14 | no room: two `burst` notes 9 ms apart with an offset change of 6 ms between them; an offset change of 40 ms before a note 45 ms after the previous one | no join there: the pieces are merged, `skipped_joins` counts it, I3 holds (no flam) |
 | S15 | replay guard: `burst` with `tau` 120 ms, offset change of +30 ms (later) at every bar | I3 exactly; the repeated stretch never includes a frame within the previous attack's `[start, end]` |
@@ -208,13 +218,13 @@ asserted: its 8 ms rise is real attack time (design 3.1).
 | S22 | `kit` at 63, 97.3, 120, 141.5, 174 bpm, session tempo unset | tempo error <= 0.05 bpm; class click; confidence >= 0.7. 97.3 is reported as 97.3, not 97.5: a round value is taken only within `3 * sigma_bpm` (design 5.3); 120 and 141.5 may be reported exactly |
 | S22b | `kit` at 120 with `jitter(3 ms)`, session tempo 120 | reported exactly 120, "recorded to a click"; with the session tempo at 120.2 the measured value is reported, not 120.2 |
 | S23 | octave: `kit` at 87 bpm with busy sixteenth hats; session tempo set to 87, then to 174, then unset | reports 87, then 174, then either with the other in the report's candidates; never 130.5 or 58 |
-| S24 | ensemble: `kit` at 120, a `bass` in half notes (reads as 60), a `guitar` in dotted quarters | fused tempo 120; `agree` under 1 and over 0.5 |
+| S24 | ensemble: `kit` at 120, a `bass` in half notes (reads as 60), a `gtr` (clean strums) in dotted quarters | fused tempo 120; `agree` under 1 and over 0.5 |
 | S25 | `drift(120, 123)` over 24 s; `walk(0.4 %)`; `step(120 -> 140 @ bar 5)` | class steady or variable, never click; grid mode refused by name; reference mode "track" still syncs a `bass` unit generated on the same drifting timeline (residual as S6) |
 | S26 | grid mode: `kit` at 120 with `human(8 ms, 3 ms)`, 12 bars, the only unit | class **click** (design 5.3: scatter of 8 ms per beat does not accumulate); the unit is moved; free notes' median `|r|` against the *fitted* grid <= 1.5 ms; the fitted grid against the true click: within `3 * sd_beat / sqrt(M)` at the middle of the song and twice that at its ends, `M` the number of beats (3.5 ms and 7 ms here). That is three standard errors of a line through `M` scattered beats: no estimator can place a click more closely from the playing alone, which is why the first bound, 1.5 ms, was not meetable and why the session's own grid is used when it agrees. The first generator, independent `jitter(10 ms)` per instrument, made limbs flam by up to 30 ms on one beat, which is not how a kit is played |
 | S26b | the same with `human(15 ms, 3 ms)`; and `walk(0.4 %)` with no other scatter | click; not click |
 | S27 | `swing(0.62)` on reference and unit, unit with `jitter(8 ms)` | reference mode "track": as S6 (free notes, `r_i` against the swung truth); nothing is straightened. Grid mode: the swing warning; on-beat free notes 90 % within 3 ms of the grid; **the swing is kept**: the median off-beat position of the output is within 0.01 of the input's 0.62 (off-beat positions are not targets, design 5.4). A share of all notes within 3 ms of a straight grid is not asserted: on swung material it would be a measure of damage |
 | S28 | key: a `guitar` unit playing A minor chords and a `kit` reference | key "A minor" (or its relative, C major, accepted) from the pitched unit; with only the `kit` (no unit with `perc < 0.5`), the key is empty with confidence 0, not read from the mix (design 5.5) |
-| S29 | reference choice: `kit` tight, `bass` with `jitter(12 ms)`, `guitar` with `jitter(6 ms)`, a `poisson` shaker with twice the kit's onsets | Auto picks the kit; printed: each unit's `spread_ms`. With every unit loose (`jitter(25 ms)`) no unit has `spread_ms <= 15 ms` (design 5.4; the bass reads about 22) and the pass stops with "no track is steady enough to follow"; it does not switch to the grid by itself. At 80 bpm the same loose units are still refused (the limit is a time, not a phase) |
+| S29 | reference choice: `kit` tight, `bass` with `jitter(12 ms)`, `gtr` (clean strums) with `jitter(6 ms)`, a `poisson` shaker with twice the kit's onsets | Auto picks the kit; printed: each unit's `spread_ms`. With every unit loose (`jitter(25 ms)`) no unit has `spread_ms <= 15 ms` (design 5.4; the bass reads about 22) and the pass stops with "no track is steady enough to follow"; it does not switch to the grid by itself. At 80 bpm the same loose units are still refused (the limit is a time, not a phase) |
 
 ### Planner and regions (`ui_sync_tracks_*`)
 
@@ -267,6 +277,11 @@ Run by a script over each session; results in a table in
    click tempo.
 
 ### Part B: listening
+
+Guitars: what to ask the owner for (eight kinds of stem, every take with a
+DI beside the amplifier, so that the DI's attacks are the truth for the
+amplifier track), the figures to print and the joins to ABX by case are in
+the guitar addendum, 8.5.
 
 Material: at least eight sessions: rock, metal with palm-muted guitars and
 double kick, funk with a busy bass, a ballad with long bass notes, acoustic

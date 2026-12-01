@@ -10,6 +10,9 @@ the integrator's run (branch `sync-final`): 4.2b, 5.3 (class by wander),
 applied last), 6.6 (clear notes). Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
+Guitars and every other sustained, distorted or slurred source have an
+addendum that extends sections 4, 6.2, 7, 8.6 and 10:
+`brain/research/sync-tracks-guitar.md` ("the guitar addendum").
 The validation method, the synthetic generators and the thresholds the tests
 must assert are in `brain/research/sync-tracks-validation.md`.
 
@@ -96,6 +99,15 @@ Same-source linking of ungrouped tracks (8.6), phase slack at sustained
 joins (7.4), a low-band pitch-aware onset supplement for bass (4.4),
 virtual targets between sparse reference onsets (6.2), the coarse-then-fine
 flux if the budget is missed (12), report schema 2 (11).
+
+### v1.1-guitar (added 2026-12-01)
+
+The guitar addendum, its section 9: PR 1, sustained units detected and
+aligned (excess flux, pick evidence, pitch and chroma heads, activity and
+phrases, strums, the joins by kind of head); PR 2, two guitars (same-source
+linking by head statistics, doubles with leader and follower, the
+offset-only level). It absorbs two items of the list above: the pitch-aware
+supplement of 4.4 and the same-source linking of 8.6.
 
 ### v2
 
@@ -268,6 +280,11 @@ Assumption A1: the full-band flux finds a bass note change through its
 harmonics and finger noise. It will miss a legato change (hammer-on, slide)
 and time a soft one loosely. v1 accepts that: a missed onset costs only a
 missed correction, never a wrong one.
+
+(2026-12-01: the pitch track is now specified once, for bass and guitar,
+in the guitar addendum 3.3, with the octave rules a distorted signal needs;
+its `note_change` head replaces the "soft onset" below. What follows is
+the first wording, kept for the bass's range.)
 
 v1.1 supplement for units whose energy is mostly under 300 Hz: an f0 track
 on audio decimated to 4 kHz (difference function over a 50 ms window, hop
@@ -1075,6 +1092,16 @@ can make a mix worse, so v1.1 links them:
   they are fitted as one unit and the report says "moves with X (same
   source)".
 
+Refined 2026-12-01 by the guitar addendum 6.1 and 6.2: the decision is
+taken on the paired heads' scatter (two performances are never within
+0.7 ms of each other note after note; one performance through two paths
+always is), the waveform test only refines the lag; the search is +-40 ms
+(a re-amped copy can be 30 ms behind its DI); the members' flux is aligned
+by that lag before it is summed; times are read on the member that is
+heard; the lag is reported and never changed. Two *performances* of one
+part (doubles) are the opposite case and must not be linked this way:
+addendum 6.3.
+
 Until then (v1): the window says, for every pair of units whose onset
 envelopes correlate above 0.9 within 20 ms, "X and Y look like the same
 source: group them before applying". The cheap half of the test, as a
@@ -1138,6 +1165,12 @@ is shown as "not sure" and the button asks to confirm.
 `u_i - d_k` inside it. One well-matched note gives 0.86 by the first
 factor: a single clear head is enough to move a one-beat piece, which the
 first analysis's "three matches" rule forbade.
+
+**Sustained units** (guitars; added 2026-12-01): an onset's `strength` is
+its head confidence, and three more reasons and an offset-only level exist
+between "applied" and "left alone": the guitar addendum, sections 4 and 7.
+The offset-only level is a proposed amendment of ADR-0353 and is off until
+the ADR says otherwise.
 
 **Unit**:
 
@@ -1264,6 +1297,7 @@ Handed to the researcher; none blocks v1.
 | M-C | A USB 3 stick reads 100 MB/s while the engine is idle | `dd` read of a 1 GB session file from the shipped stick, cache dropped |
 | M-D | A 5 ms fade ending 1 ms before a transient is inaudible whatever the phase | Listening protocol, part B (validation document, section 6) |
 | M-E | The beat pass's behaviour on 3/4 and 6/8 | Synthetic 3/4 and 6/8 click-plus-burst tracks through `ClassicalBeatDetector` |
+| M-G0 to M-G11 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
 | M-F | `pyin_track` works on 30 to 400 Hz at an acceptable cost | Run it on the synthetic bass at 4 kHz; time and f0 error |
 | M-G | The first analysis leaves a jittered live track alone (6.1) | Test S6, written first |
 | M-H | Thresholds (0.7, the gate of 3 dB / 3x / 4x, 0.35 of a sixteenth, 0.85 ambiguity) | Tuned on synthetic material only; the real-recording protocol |
@@ -1293,6 +1327,10 @@ Proposals; the ADR binds until its owner amends it.
 7. Decision 3: schema 2 (section 11).
 8. New: settings `strength`, `tolerance_ms`, `keep_feel`, `min_piece_beats`
    on the command line and in the window.
+9. Guitars (2026-12-01; the guitar addendum, section 10, A1 to A4): a unit
+   under 0.5 may be moved as a whole by its coarse lag, never cut (off
+   until decided); same-source linking by head statistics over +-40 ms;
+   doubles as a linked kind of their own; the report fields for these.
 
 ## 16. Literature
 
