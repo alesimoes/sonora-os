@@ -87,6 +87,8 @@ public:
     int strip_count() const { return track_count() + bus_count(); }
     // A MIDI track has no audio to send.
     bool strip_sends(int strip) const;
+    // A stereo signal: an aux bus, or a track of two channels.
+    bool strip_stereo(int strip) const;
     std::string strip_name(int strip) const;
 
     SendSlotView slot(int strip, int slot) const;

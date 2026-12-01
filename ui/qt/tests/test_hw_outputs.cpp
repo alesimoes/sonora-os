@@ -134,6 +134,20 @@ int the_list_is_the_devices_outputs_and_no_more() {
     // Nothing is greyed: every device entry is a choice.
     for (const QVariant& v : items) CHECK(v.toMap()[QStringLiteral("refusal")].toString().isEmpty());
 
+    // A stereo signal (an aux bus) is offered the pairs first, and a single
+    // output is marked as the mono fold it is; a mono track keeps the plain list.
+    std::string why;
+    CHECK(r.ctl().new_bus(why));
+    r.settle();
+    r.sends.openOutputChooser(r.ctl().track_count());
+    const QVariantList bus_items = r.sends.chooserItems();
+    CHECK(bus_items[0].toMap()[QStringLiteral("width")].toInt() == 2);
+    CHECK(bus_items[index_of_hw(bus_items, 0, 1)].toMap()[QStringLiteral("name")].toString() ==
+          QStringLiteral("Out 1 (mono)"));
+    CHECK(bus_items[index_of_hw(bus_items, 0, 2)].toMap()[QStringLiteral("name")].toString() ==
+          QStringLiteral("Out 1-2"));
+    r.sends.closeChooser();
+
     Rig big(20);
     CHECK(big.connect());
     big.sends.openOutputChooser(0);
@@ -190,7 +204,8 @@ int a_pick_routes_a_track_and_a_bus_in_one_step() {
     r.sends.openOutputChooser(bus_strip);
     CHECK(r.sends.chooseItem(index_of_hw(r.sends.chooserItems(), 7, 1)));
     r.settle();
-    CHECK(r.sends.strips()[bus_strip].toMap()[QStringLiteral("outputLabel")].toString() == QStringLiteral("Out 8"));
+    // An aux bus is stereo: on one output it is folded to mono, and the strip says so.
+    CHECK(r.sends.strips()[bus_strip].toMap()[QStringLiteral("outputLabel")].toString() == QStringLiteral("Out 8 (mono)"));
     return 0;
 }
 

@@ -55,6 +55,12 @@ Id SendController::strip_id(int strip) const {
     return b < bus_count() ? e.buses[static_cast<std::size_t>(b)].id : kNoId;
 }
 
+bool SendController::strip_stereo(int strip) const {
+    if (strip < 0) return false;
+    if (strip < track_count()) return snapshot().edit->tracks[static_cast<std::size_t>(strip)]->channels >= 2;
+    return strip < strip_count();
+}
+
 bool SendController::strip_sends(int strip) const {
     if (strip >= 0 && strip < track_count()) {
         return snapshot().edit->tracks[static_cast<std::size_t>(strip)]->kind != TrackKind::Midi;
@@ -168,6 +174,11 @@ OutputRoute SendController::output_route(int strip) const {
     // An implicit path is named for its outputs; a named one by its name.
     r.label = path->implicit ? "Out " + path_numbers(path->hardware, width) : path->name;
     r.compact = path->implicit ? path_numbers(path->hardware, width) : path->name;
+    // A stereo signal on one output is folded to mono: say so where it is read.
+    if (width == 1 && strip_stereo(strip)) {
+        r.label += " (mono)";
+        r.compact += " (mono)";
+    }
     if (r.missing) {
         r.label += " (missing)";
         r.compact += " (missing)";
@@ -221,8 +232,16 @@ std::vector<SendDestination> SendController::output_choices(int strip) const {
         d.current = b == now;
         (d.section == "bus" ? buses : named_paths).push_back(std::move(d));
     }
-    for (const HardwareEntry& h : hardware_entries(dev_)) {
-        SendDestination d{-1, h.label, {}};
+    // A stereo signal reads best on a pair: the pairs come first, and one
+    // output is labelled for what it does to it, a fold to mono.
+    std::vector<HardwareEntry> entries = hardware_entries(dev_);
+    const bool stereo = strip_stereo(strip);
+    if (stereo) {
+        std::stable_sort(entries.begin(), entries.end(),
+                         [](const HardwareEntry& a, const HardwareEntry& b) { return a.width > b.width; });
+    }
+    for (const HardwareEntry& h : entries) {
+        SendDestination d{-1, stereo && h.width == 1 ? h.label + " (mono)" : h.label, {}};
         d.hw_first = h.first;
         d.hw_width = h.width;
         d.section = "output";
