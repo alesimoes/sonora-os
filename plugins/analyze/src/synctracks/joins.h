@@ -1,25 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Where two stretches of different offsets meet (ADR-0353 Decision 2). The
-// cut points come from the music, not from silence: guitars and bass have
-// none.
+// Where two pieces of different shifts meet (design section 7; ADR-0353
+// Decision 2). The join is just before the onset `o` that starts the
+// incoming piece; `p` is the onset before it in the source.
 //
-//  1. The incoming onset is the strongest one between the last matched
-//     onset of the outgoing stretch and the first of the incoming. An onset
-//     on a beat scores higher, and one on a downbeat higher still.
-//  2. The join J lies 2 to 30 ms ahead of that attack, as it will sound, so
-//     the attack masks the join. Neither side may reach the attack early,
-//     because that would play it twice. Within that window J maximises the
-//     normalised cross-correlation of the outgoing x(t - dA) and the
-//     incoming x(t - dB) over 10 ms, with a small bonus for a matching
-//     zero-crossing direction, so a bass cycle meets itself in phase.
-//  3. The crossfade is 3 to 10 ms before a strong transient, and 20 to 80 ms
-//     on sustained material. Its shape is linear (equal gain) where the two
-//     sides are in phase (NCC >= 0.7), because equal power would add 3 dB
-//     there. Elsewhere it is equal power.
-//  4. Each join is rendered as it will play and measured: the largest level
-//     change across it, from 20 ms RMS windows against the two sides, and the
-//     largest sample step relative to the steps of the material around it.
+// Geometry (7.2, M2), on the final timeline, with the crossfade
+// [J - L/2, J + L/2]:
+//   J + L/2 <= o.start + min(dA, dB) - 1 ms   neither side sounds the new attack in the fade
+//   J - L/2 >= p.end   + max(dA, dB) + 2 ms   neither side replays the previous attack
+// and J is searched no earlier than 30 ms before the attack as it sounds.
+//
+// Which fade (7.3), from rho, the normalised correlation of the two sides
+// over the fade span (never less than 10 ms):
+//   T  a transient follows: 3 to 5 ms, as late as allowed, linear when
+//      rho >= 0.41 (where it holds 1 dB), else equal power
+//   P  in phase (rho >= 0.7): linear, the longest of 80/60/40/20 ms that fits
+//   S  splice: 4 ms linear where the two sides agree in value and slope
+// A group unit's members share one J, L and shape; rho and the value match
+// are pooled over them (7.5).
+//
+// Gate (7.6, M3): each join is rendered as it will play, per member, and
+// measured: the level deviation (20 ms windows), the largest sample step
+// and the largest second difference ("kink"), each against the two sides.
+// Over 3 dB, 3x or 4x it is retried once with the next option, then not
+// made: the caller merges the pieces and counts a skipped join.
+//
+// The rendered join (also the report's meaning): with a0 = at - crossfade/2
+// (integer division), the incoming gain at frame t is u = clamp((t - a0) /
+// crossfade, 0, 1): linear gives (1 - u, u), equal power (cos, sin) of
+// u * pi/2. Before a0 only the outgoing side plays, from a0 + crossfade on
+// only the incoming side.
 #pragma once
 
 #include <cstdint>
@@ -30,22 +40,30 @@
 
 namespace sonora::analyze::synctracks {
 
-struct JoinContext {
-    const std::vector<float>* audio = nullptr;  // the unit, original timeline
-    double rate = 0.0;
-    const std::vector<Onset>* onsets = nullptr;
-    const std::vector<std::int64_t>* beats = nullptr;  // may be empty
-    int beats_per_bar = 4;
+enum class JoinCase { transient, in_phase, splice };
+const char* join_case_name(JoinCase c);
+
+struct JoinPlan {
+    SyncJoin join;
+    JoinCase kase = JoinCase::splice;
+    double rho = 0.0;
+    double kink = 0.0;
+    bool passed = false;
 };
 
-// The join between an outgoing stretch (offset dA, last matched onset at
-// `gap_lo`) and an incoming one (dB, first matched onset at `gap_hi`).
-// False when no onset in the gap leaves room for a clean join. The caller
-// then keeps the two stretches as one.
-bool plan_join(const JoinContext& c, double gap_lo, double gap_hi, std::int64_t dA, std::int64_t dB,
-               SyncJoin& out);
+struct Gate {
+    double level_db = 3.0;
+    double jump = 3.0;
+    double kink = 4.0;
+};
 
-// The measurement of item 4 on an already planned join.
-void measure_join(const std::vector<float>& x, double rate, SyncJoin& j);
+using Members = std::vector<std::vector<float>>;
+
+// False when the geometry leaves no room, or no option passes the gate.
+bool plan_join(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
+               JoinPlan& out, const Gate& gate = Gate{});
+
+// The measurement of 7.6 on a planned join, the worst over the members.
+void measure_join(const Members& members, double rate, JoinPlan& j);
 
 }  // namespace sonora::analyze::synctracks

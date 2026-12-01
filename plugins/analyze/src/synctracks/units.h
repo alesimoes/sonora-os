@@ -23,17 +23,19 @@ std::vector<UnitSpec> session_units(const model::Snapshot& s, const std::vector<
 
 // The session's first tempo entry, which is the tempo the operator set.
 double session_bpm(const model::Snapshot& s);
+// False for the untouched default (no entry, or 120 bpm), which settles no octave.
+bool session_bpm_set(const model::Snapshot& s);
 int session_beats_per_bar(const model::Snapshot& s);
 
 // Renders units from a loaded session through the Vocal Glue bed renderer:
-// each member's active playlist with its gains and fades, summed to mono,
-// every unit over the same [0, frames).
+// each member's active playlist with its gains and fades, one buffer per
+// member (a track renders as one mono member), every unit over [0, frames).
 class SessionUnitRenderer final : public UnitRenderer {
 public:
     explicit SessionUnitRenderer(const vocalglue::SessionBedRenderer& bed);
     double rate() const override { return bed_.sample_rate(); }
     std::int64_t frames() const { return frames_; }
-    bool render(const UnitSpec& unit, std::vector<float>& mono, std::string& error) override;
+    bool render(const UnitSpec& unit, std::vector<std::vector<float>>& members, std::string& error) override;
 
 private:
     const vocalglue::SessionBedRenderer& bed_;

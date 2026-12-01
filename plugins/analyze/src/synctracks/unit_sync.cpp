@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "synctracks/unit_sync.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <limits>
+
+#include "synctracks/sync_math.h"
+
+namespace sonora::analyze::synctracks {
+
+namespace {
+
+std::string ms_text(double frames, double rate) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.0f", std::fabs(1000.0 * frames / rate));
+    return b;
+}
+
+bool too_few(const std::vector<Onset>& on, std::size_t strong, const BeatGrid& g) {
+    if (strong < 8) return true;
+    if (!(g.period > 0.0)) return false;
+    double first = 0.0, last = 0.0;
+    bool any = false;
+    for (const Onset& o : on)
+        if (o.strength >= kStrongOnset) {
+            if (!any) first = o.peak;
+            last = o.peak, any = true;
+        }
+    return double(strong) < 0.25 * (last - first) / g.period;  // under 1 per 4 beats
+}
+
+// The onset before `o` in the source, or one that ended long ago.
+Onset before(const std::vector<Onset>& on, std::size_t o) {
+    if (o > 0 && o < on.size()) return on[o - 1];
+    Onset far;
+    far.peak = far.start = far.end = -std::numeric_limits<double>::max() / 4.0;
+    return far;
+}
+
+// Plans the joins left to right. A join that leaves no room, fails the gate
+// or would not keep the segments in order merges its two pieces (7.2, 7.6),
+// and planning starts over: the merged piece's shift moved both its joins.
+void plan_joins(const Members& audio, const std::vector<Onset>& on, const std::vector<Match>& m,
+                const UnitSettings& s, std::vector<Piece>& pieces, std::vector<JoinPlan>& joins, int& skipped) {
+    for (bool again = true; again;) {
+        again = false;
+        joins.clear();
+        for (std::size_t i = 1; i < pieces.size(); ++i) {
+            const std::size_t o = pieces[i].onset;
+            JoinPlan j;
+            bool ok = o < on.size() && plan_join(audio, s.rate, on[o], before(on, o), pieces[i - 1].shift, pieces[i].shift, j, s.gate);
+            if (ok) {
+                const std::int64_t a0 = j.join.at - j.join.crossfade / 2;
+                const std::int64_t seg = j.join.at - pieces[i].shift;
+                const std::int64_t prev_seg = joins.empty() ? 0 : joins.back().join.at - pieces[i - 1].shift;
+                const std::int64_t prev_end = joins.empty() ? std::numeric_limits<std::int64_t>::min()
+                                                            : joins.back().join.at - joins.back().join.crossfade / 2 +
+                                                                  joins.back().join.crossfade;
+                ok = seg > prev_seg && a0 >= prev_end;
+            }
+            if (ok) {
+                joins.push_back(j);
+                continue;
+            }
+            ++skipped;
+            merge_pieces(pieces, i - 1, m, s.fit);
+            again = true;
+            break;
+        }
+    }
+}
+
+double unit_confidence(const UnitStats& st, const std::vector<Piece>& p, bool ambiguous) {
+    double w = 0.0, wc = 0.0;
+    for (const Piece& x : p) w += x.weight, wc += x.weight * x.conf;
+    const double mean = w > 0.0 ? wc / w : 0.0;
+    return std::clamp(st.share * mean * (ambiguous ? 0.5 : 1.0), 0.0, 1.0);
+}
+
+void after_stats(const std::vector<Match>& m, const std::vector<Piece>& p, const UnitStats& st, const UnitSettings& s,
+                 UnitDiagnostics& d) {
+    std::vector<double> dev, w;
+    const double centre = s.shift.keep_feel ? st.bias : 0.0;
+    const double tol = effective_tolerance(s.fit);
+    for (const Match& x : m) {
+        const double r = x.delta + double(shift_at(p, x.at)) - centre;
+        dev.push_back(std::fabs(r));
+        w.push_back(x.weight);
+        if (x.head) {
+            ++d.heads;
+            d.heads_aligned += std::fabs(r) <= tol;
+        }
+    }
+    d.dev_after = weighted_median(dev, w);
+}
+
+void left_alone(SyncUnit& u, const std::string& why) {
+    u.applied = false;
+    u.reason = why;
+    u.segments.clear();
+    u.joins.clear();
+}
+
+}  // namespace
+
+void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std::vector<Target>& targets,
+               const BeatGrid& grid, const UnitSettings& s, SyncUnit& u, UnitDiagnostics& d) {
+    u.onsets = int(onsets.size());
+    d.strong = strong_count(onsets);
+    if (too_few(onsets, d.strong, grid)) return left_alone(u, "too few clear notes: left alone");
+    d.lag = coarse_lag(onsets, targets, s.rate, s.max_lag);
+    if (d.lag.beyond || d.lag.at_edge)
+        return left_alone(u, "about " + ms_text(d.lag.beyond ? d.lag.beyond_lag : d.lag.lag, s.rate) +
+                                 " ms off as a whole: move it by hand, then run again");
+    MatchSettings ms{s.max_lag, s.rate};
+    d.matches = match_unit(onsets, targets, d.lag, grid, ms);
+    if (d.matches.empty()) return left_alone(u, "no onset matches the reference: left alone");
+    const double from = d.matches.front().at - s.max_lag, to = d.matches.back().at + s.max_lag;
+    d.stats = unit_stats(d.matches, d.strong, strong_targets_in(targets, from, to), s.shift.keep_feel);
+    if (grid.period > 0.0 && d.stats.spread > 0.35 * grid.period / 4.0)
+        return left_alone(u, "does not follow the reference's rhythm: left alone");
+    wanted_shifts(d.matches, d.stats, s.shift);
+    d.pieces = fit_pieces(onsets, d.matches, grid, s.fit);
+    d.wanted_cuts = int(d.pieces.size()) - 1;
+    plan_joins(audio, onsets, d.matches, s, d.pieces, d.joins, d.skipped_joins);
+    after_stats(d.matches, d.pieces, d.stats, s, d);
+    d.confidence = unit_confidence(d.stats, d.pieces, d.lag.ambiguous);
+    u.confidence = d.confidence;
+    const double tol = effective_tolerance(s.fit);
+    // I10: a unit is moved only when it is out of time and the move takes
+    // its typical deviation down by at least 20 %.
+    if (d.stats.dev < tol) return left_alone(u, "already in time");
+    if (d.wanted_cuts > 0 && d.joins.empty() && d.skipped_joins > 0 && d.dev_after >= 0.8 * d.stats.dev)
+        return left_alone(u, "no clean place to cut: left alone");
+    if (d.dev_after >= 0.8 * d.stats.dev) return left_alone(u, "already in time");
+    if (d.wanted_cuts > 0 && d.joins.empty() && d.skipped_joins >= d.wanted_cuts && d.pieces.size() == 1 &&
+        d.skipped_joins > 0 && d.wanted_cuts > 1)
+        return left_alone(u, "no clean place to cut: left alone");
+    if (d.confidence < kSyncMinConfidence) {
+        char b[64];
+        std::snprintf(b, sizeof b, "low confidence (%.2f): left alone", d.confidence);
+        return left_alone(u, b);
+    }
+    u.applied = true;
+    u.reason.clear();
+    u.segments.clear();
+    u.joins.clear();
+    for (std::size_t k = 0; k < d.pieces.size(); ++k) {
+        SyncSegment seg;
+        seg.start = k == 0 ? 0 : d.joins[k - 1].join.at - d.pieces[k].shift;
+        seg.offset = d.pieces[k].shift;
+        seg.confidence = std::clamp(d.pieces[k].conf, 0.0, 1.0);
+        seg.matches = int(d.pieces[k].m_hi - d.pieces[k].m_lo);
+        u.segments.push_back(seg);
+    }
+    for (const JoinPlan& j : d.joins) u.joins.push_back(j.join);
+}
+
+}  // namespace sonora::analyze::synctracks
