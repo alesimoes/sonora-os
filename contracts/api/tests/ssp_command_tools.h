@@ -104,6 +104,8 @@ inline constexpr Exclusion kCommandExclusions[] = {
      "A window or window layout of the interface."},
     {"window.groups_list", "view_only",
      "A window or window layout of the interface."},
+    {"edit.sync_tracks", "view_only",
+     "Opens a window of the interface; its Apply is one undoable edit."},
     {"window.latency", "view_only",
      "A window or window layout of the interface."},
     {"window.loops", "view_only",
@@ -313,7 +315,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "window.transport", "window.undo_history", "window.memory_locations", "window.event_list",
     "track.height", "track.height_up", "track.height_down", "track.height_fit", "track.hide",
     "track.show_all", "window.tracks_list", "window.groups_list",
-    "window.latency", "window.loops", "window.step_sequencer", "window.bounce",
+    "edit.sync_tracks", "window.latency", "window.loops", "window.step_sequencer", "window.bounce",
     "window.preferences", "window.configurations", "window.config_store",
     "window.config_recall", "app.save", "app.quit",
     // The insert cursor and its keys (interface only).

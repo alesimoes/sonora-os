@@ -81,6 +81,11 @@
       "origin": "sonora",
       "comment": "Ours. One breakpoint at the insertion point holding the fader or pan as it stands, on the Event List's lane."
     },
+    "ctrl+alt+shift+y": {
+      "command": "edit.sync_tracks",
+      "origin": "sonora",
+      "comment": "Ours. Opens Sync Tracks, which aligns every track to the reference in time; neither Pro Tools nor Logic has a key for it."
+    },
     "o": {
       "command": "window.loops",
       "verified": false,

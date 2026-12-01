@@ -161,6 +161,11 @@
       "origin": "sonora",
       "comment": "Ours. Shows or hides the Edit window's Groups list (Pro Tools keeps it in the left column, opened by a corner arrow); this reaches it at any window width."
     },
+    "ctrl+alt+shift+y": {
+      "command": "edit.sync_tracks",
+      "origin": "sonora",
+      "comment": "Ours. Opens Sync Tracks, which aligns every track to the reference in time; neither Pro Tools nor Logic has a key for it."
+    },
     "ctrl+alt+o": {
       "command": "window.loops",
       "origin": "sonora",

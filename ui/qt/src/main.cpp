@@ -55,6 +55,9 @@
 #include "tone_match_controller.h"
 #include "tone_slots_hookup.h"
 #endif
+#ifdef SONORA_UI_SYNC_TRACKS
+#include "sync_tracks_controller.h"
+#endif
 #ifdef SONORA_UI_VOCAL_GLUE
 #include "vocal_glue_controller.h"
 #endif
@@ -805,6 +808,14 @@ int main(int argc, char** argv) {
     vocal_glue_hooks.session_folder = [&session] { return session.engineFolder().toStdString(); };
     const auto vocal_glue = sonora::ui::attach_vocal_glue(view.rootObject(), inserts.controller(),
                                                           session.controller(), std::move(vocal_glue_hooks));
+#endif
+#ifdef SONORA_UI_SYNC_TRACKS
+    // Sync Tracks (ADR-0353): Edit > Sync Tracks; the analyser runs as a separate process.
+    sonora::ui::SyncTracksController::Hooks sync_tracks_hooks;
+    sync_tracks_hooks.session_folder = [&session] { return session.engineFolder().toStdString(); };
+    const auto sync_tracks = sonora::ui::attach_sync_tracks(view.rootObject(), session.controller(),
+                                                            std::move(sync_tracks_hooks));
+    session.setSyncTracksAvailable(true);
 #endif
 #ifdef SONORA_UI_PITCH_ENTRY
     const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());

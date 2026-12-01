@@ -67,6 +67,14 @@ void SessionModel::installWindowCommands(CommandRegistry& local, const InstallSi
         setLoopsOpen(!loops_open_);
         return true;
     });
+    local.install("edit.sync_tracks", ExplainingHandler([this](const CommandContext&, Why& why) {
+        if (!sync_tracks_available_) {
+            why = "Sync Tracks needs the analyser, which this build does not have.";
+            return false;
+        }
+        emit syncTracksRequested();
+        return true;
+    }));
     local.install("window.step_sequencer", [this](const CommandContext&) {
         setStepSequencerOpen(!step_sequencer_open_);
         return true;

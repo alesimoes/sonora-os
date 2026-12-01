@@ -409,6 +409,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
          "Remove quiet stretches from the selected regions "
          "(argument: threshold dB, minimum silence ms, start pad ms, end pad ms)",
          true},
+        // Edit > Sync Tracks (ADR-0353): opens the window that aligns every
+        // track to the reference. Opening it changes nothing; Apply there is
+        // one undoable edit.
+        {"edit.sync_tracks", CommandTarget::None,
+         "Open Sync Tracks: align every track to the reference in time", false,
+         CommandDomain::Interface},
         {"edit.fade_to_start", CommandTarget::None,
          "Fade from the region start to the insertion point"},
         {"edit.fade_to_end", CommandTarget::None,

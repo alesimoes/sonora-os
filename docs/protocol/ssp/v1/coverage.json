@@ -793,6 +793,12 @@
       "tool": "edit.strip_silence"
     },
     {
+      "id": "edit.sync_tracks",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Opens a window of the interface; its Apply is one undoable edit."
+    },
+    {
       "id": "edit.trim_end_to_insertion",
       "source": "command",
       "tool": "edit.trim_end_to_insertion"

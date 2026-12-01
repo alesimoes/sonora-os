@@ -1141,6 +1141,7 @@ KeyMap KeyMap::built_in_default() {
     "ctrl+alt+shift+pagedown": { "command": "slot.move_down", "origin": "sonora" },
     "ctrl+alt+shift+left": { "command": "slot.previous", "origin": "sonora" },
     "ctrl+alt+shift+right": { "command": "slot.next", "origin": "sonora" },
+    "ctrl+alt+shift+y": { "command": "edit.sync_tracks", "origin": "sonora" },
     "q": "app.quit"
   }
 })JSON";

@@ -28,6 +28,7 @@ Rectangle {
     // The AI windows' controllers (Tone Match ADR-0309, Mix Balance ADR-0315,
     // Master Assistant ADR-0318); null where one is not wired.
     property var toneMatch: null; property var mixBalance: null; property var masterAssistant: null
+    property var syncTracks: null  // Sync Tracks controller (ADR-0353), null where not wired
     property var vocalGlue: null  // Vocal Glue controller (ADR-0312/0313), null where not wired
     property var finisherTips: null  // FinisherTipsController, null where not wired
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
@@ -1444,6 +1445,7 @@ Rectangle {
                     { name: "editGroupsList", label: "Groups List", command: "window.groups_list", on: true },
                     { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
                     { name: "editLoops", label: "Loops", command: "window.loops", on: true },
+                    { name: "editSyncTracks", label: "Sync Tracks…", command: "edit.sync_tracks", on: true },
                     { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
                     { name: "editWriteSelection", label: "Write Automation to Selection", command: "automation.write_selection", on: true },
                     { name: "editSnapshotAutomation", label: "Snapshot Automation", command: "automation.snapshot", on: true }
@@ -1735,6 +1737,10 @@ Rectangle {
         }
     }
 
+    Connections {
+        target: root.session
+        function onSyncTracksRequested() { aiWindows.showSyncTracks() }
+    }
     // --- Tone Match (ADR-0309) and Mix Balance (ADR-0315) ---------------------------
     AiWindows {
         id: aiWindows
@@ -1742,6 +1748,7 @@ Rectangle {
         z: 12
         toneMatch: root.toneMatch; mixBalance: root.mixBalance; masterAssistant: root.masterAssistant
         vocalGlue: root.vocalGlue
+        syncTracks: root.syncTracks
         onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
     // The Finisher's tips: a pill above the footer, a list when open (FinisherTipsPanel.qml).

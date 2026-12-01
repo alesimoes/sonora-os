@@ -705,7 +705,7 @@ void domains() {
                                id == "automation.toggle_follows_edit" ||
                                id == "window.transport" ||
                                id == "window.undo_history" ||
-                               id == "window.memory_locations" || id == "window.latency" || id == "window.preferences" ||
+                               id == "window.memory_locations" || id == "edit.sync_tracks" || id == "window.latency" || id == "window.preferences" ||
                                id == "window.bounce" || id == "window.step_sequencer" || id == "window.loops" ||
                                id == "window.configurations" || id == "window.config_store" ||
                                id == "window.config_recall" ||
