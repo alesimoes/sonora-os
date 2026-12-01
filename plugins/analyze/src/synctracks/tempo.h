@@ -73,7 +73,11 @@ struct BeatGrid {
 BeatGrid beat_grid(const TempoEstimate& t, const SessionTempo& s, double rate, double frames);
 
 // R in 0..1 over the strong onsets, the larger of 4 and 3 subdivisions.
-double tightness(const std::vector<Onset>& onsets, const std::vector<double>& beats);
+double tightness(const std::vector<Onset>& onsets, const std::vector<double>& beats, int* sub_out = nullptr);
+
+// 5.4: the circular sd of the tightness, as a time: (P_sub / 2 pi) *
+// sqrt(-2 ln R), P_sub the subdivision `tightness` chose (ms).
+double spread_ms(double r, const std::vector<double>& beats, int sub, double rate);
 // The share of beats with a strong onset within 30 ms.
 double coverage(const std::vector<Onset>& onsets, const std::vector<double>& beats, double rate);
 

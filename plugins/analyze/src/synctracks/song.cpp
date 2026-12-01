@@ -88,23 +88,31 @@ void SongAccumulator::key(SyncReport& r) const {
 }
 
 std::size_t auto_reference(const std::vector<UnitFeatures>& units, const std::vector<double>& beats, double rate,
-                           double& tight_out, std::string& error) {
+                           bool click, double& tight_out, std::string& error) {
     std::size_t best = units.size();
-    double bs = -1.0, bt = 0.0, bc = 0.0;
+    double bs = -1.0, bt = 0.0;
+    bool any_beat = false;
     for (std::size_t i = 0; i < units.size(); ++i) {
         if (!units[i].has_beat) continue;
-        const double t = tightness(units[i].onsets, beats);
+        any_beat = true;
+        int sub = 4;
+        const double t = tightness(units[i].onsets, beats, &sub);
         const double c = coverage(units[i].onsets, beats, rate);
+        // 5.4 (54fa0e7e2): a reference qualifies by a time, not a phase:
+        // spread_ms <= 15 and cover >= 0.5. A loose part is no reference:
+        // aligning the band to it is worse than nothing.
+        if (spread_ms(t, beats, sub, rate) > 15.0 || c < 0.5) continue;
         const double s = units[i].beat.confidence * std::log(1.0 + double(units[i].strong)) * (0.25 + units[i].perc) * t * t * c;
-        if (s > bs) bs = s, best = i, bt = t, bc = c;
+        if (s > bs) bs = s, best = i, bt = t;
+    }
+    if (!any_beat) {
+        error = "sync-tracks: no track has a beat to follow";
+        return units.size();
     }
     if (best == units.size()) {
-        error = "sync-tracks: no track has a beat to follow";
-        return best;
-    }
-    // A loose part is no reference: aligning the band to it is worse than nothing.
-    if (bt < 0.5 || bc < 0.5) {
-        error = "sync-tracks: no track is steady enough to follow";
+        // No automatic switch to the grid: the operator chooses it (5.4).
+        error = click ? "sync-tracks: no track is steady enough to follow; the song was played to a click: try the Grid reference"
+                      : "sync-tracks: no track is steady enough to follow";
         return units.size();
     }
     tight_out = bt;

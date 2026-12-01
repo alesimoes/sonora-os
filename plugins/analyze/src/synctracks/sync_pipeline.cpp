@@ -245,7 +245,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         dg.reference_tightness = tightness(f[ref].onsets, beats.beats);
     } else {
         if (!tempo.found) return error = "sync-tracks: no track has a beat to follow", false;
-        ref = auto_reference(f, beats.beats, rate, dg.reference_tightness, error);
+        ref = auto_reference(f, beats.beats, rate, tempo.klass == TempoClass::click, dg.reference_tightness, error);
         if (ref == units.size()) return false;
     }
     if (grid && tempo.klass != TempoClass::click)

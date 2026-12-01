@@ -418,9 +418,7 @@ void refine_onset(const std::vector<const std::vector<float>*>& members, double 
     if (best >= 0) o.peak = double(first) + rising_edge(flux, best, best) * fb.hop;
 }
 
-// The onset's linear flux peak over the whole timing-band spectrum: the
-// satellite measure must see a bass note's attack, which the high band
-// alone does not (S21: the kit's bleed outweighed every bass note there).
+// The onset's linear flux peak over the whole timing-band spectrum (4.2b).
 double linear_peak(const std::vector<const std::vector<float>*>& members, double rate, FineBand& fb, const Onset& o) {
     std::vector<float> flux;
     std::int64_t first = 0;

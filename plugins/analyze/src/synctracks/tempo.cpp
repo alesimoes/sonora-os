@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <complex>
 
 #include "synctracks/sync_math.h"
@@ -275,7 +276,7 @@ std::vector<double> smooth_beats(const std::vector<double>& beats) {
 
 }  // namespace
 
-double tightness(const std::vector<Onset>& onsets, const std::vector<double>& tracked) {
+double tightness(const std::vector<Onset>& onsets, const std::vector<double>& tracked, int* sub_out) {
     if (tracked.size() < 2) return 0.0;
     const std::vector<double> beats = smooth_beats(tracked);
     double best = 0.0;
@@ -292,9 +293,22 @@ double tightness(const std::vector<Onset>& onsets, const std::vector<double>& tr
             acc += double(o.strength) * std::polar(1.0, phi);
             sum += o.strength;
         }
-        if (sum > 0.0) best = std::max(best, std::abs(acc) / sum);
+        if (sum > 0.0 && std::abs(acc) / sum > best) {
+            best = std::abs(acc) / sum;
+            if (sub_out) *sub_out = sub;
+        }
     }
     return best;
+}
+
+double spread_ms(double r, const std::vector<double>& beats, int sub, double rate) {
+    if (beats.size() < 2 || sub <= 0) return std::numeric_limits<double>::infinity();
+    std::vector<double> d;
+    for (std::size_t i = 1; i < beats.size(); ++i) d.push_back(beats[i] - beats[i - 1]);
+    std::nth_element(d.begin(), d.begin() + std::ptrdiff_t(d.size() / 2), d.end());
+    const double p_sub = d[d.size() / 2] / double(sub);
+    if (!(r > 0.0)) return std::numeric_limits<double>::infinity();
+    return 1000.0 * (p_sub / (2.0 * kPi)) * std::sqrt(std::max(0.0, -2.0 * std::log(std::min(1.0, r)))) / rate;
 }
 
 std::size_t near_beat(const std::vector<double>& beats, double t, double tol) {

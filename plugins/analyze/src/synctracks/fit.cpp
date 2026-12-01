@@ -120,6 +120,40 @@ void clean_up(std::vector<Piece>& p, const std::vector<Match>& m, const FitSetti
     }
 }
 
+// Validation S9 (b), 54fa0e7e2: a clear note never ends beyond the
+// tolerance. The squared cost lets a low-weight clear note (large sigma)
+// ride in a neighbour's piece: one 2.4 ms early carried by a -5.4 ms shift
+// ended 7.8 ms off (S9, measured 2026-12-01). Such a piece is split at the
+// candidate inside it that leaves both halves the longest, when both halves
+// keep L_min (an edge piece may be short, as in the fit).
+void split_for_clear_notes(std::vector<Piece>& p, const std::vector<Candidate>& cand, const std::vector<Match>& m,
+                           const FitSettings& s, double w_typ) {
+    const double tol = effective_tolerance(s);
+    for (std::size_t i = 0; i < p.size(); ++i) {
+        if (merge_keeps_tolerance(p[i], m, s, tol)) continue;
+        const double from = p[i].onset == SIZE_MAX ? -std::numeric_limits<double>::infinity() : p[i].start;
+        const double to = i + 1 < p.size() ? p[i + 1].start : std::numeric_limits<double>::infinity();
+        std::size_t best = cand.size();
+        double room = -1.0;
+        for (std::size_t k = 0; k < cand.size(); ++k) {
+            const double a = cand[k].at - from, b = to - cand[k].at;
+            if (!(a > 0.0 && b > 0.0) || cand[k].idx <= p[i].m_lo || cand[k].idx >= p[i].m_hi) continue;
+            if (a < s.min_piece || b < s.min_piece) continue;
+            if (std::min(a, b) > room) room = std::min(a, b), best = k;
+        }
+        if (best == cand.size()) continue;
+        Piece q = p[i];
+        q.onset = cand[best].onset;
+        q.start = cand[best].at;
+        q.m_lo = cand[best].idx;
+        p[i].m_hi = cand[best].idx;
+        settle(p[i], m, s, w_typ);
+        settle(q, m, s, w_typ);
+        p.insert(p.begin() + std::ptrdiff_t(i + 1), q);
+        --i;  // the first half may still hold an offending note
+    }
+}
+
 }  // namespace
 
 double effective_tolerance(const FitSettings& s) { return std::max(s.tolerance, ms_to_frames(s.rate, 1.5)); }
@@ -203,6 +237,7 @@ std::vector<Piece> fit_pieces(const std::vector<Onset>& onsets, const std::vecto
         }
     }
     clean_up(out, m, s, w_typ);
+    split_for_clear_notes(out, cand, m, s, w_typ);
     return out;
 }
 

@@ -266,8 +266,9 @@ void s28() {
 
 void s29() {
     std::printf("S29: Auto reference\n");
-    const Scene sc = make_scene();
-    for (int loose = 0; loose < 2; ++loose) {
+    // Loose at 120 and, as its own check, at 80 bpm: the limit is a time.
+    for (int loose = 0; loose < 3; ++loose) {
+        const Scene sc = make_scene(loose == 2 ? 80.0 : 120.0);
         Renderer r;
         if (loose) {
             Kit k = kit(sc.beats);
@@ -296,7 +297,7 @@ void s29() {
                         run1.ok ? run1.report.units[run1.diag.reference].name.c_str() : run1.error.c_str(), run1.diag.reference_tightness);
             CHECK(run1.ok && k && k->reference);
         } else {
-            std::printf("    all loose: %s\n", run1.ok ? "a reference was chosen" : run1.error.c_str());
+            std::printf("    all loose at %s bpm: %s\n", loose == 2 ? "80" : "120", run1.ok ? "a reference was chosen" : run1.error.c_str());
             if (run1.ok)
                 std::printf("    chosen %s, tightness %.2f\n", run1.report.units[run1.diag.reference].name.c_str(), run1.diag.reference_tightness);
             for (const auto& u : run1.report.units) std::printf("    %s: %d onsets\n", u.name.c_str(), u.onsets);

@@ -308,6 +308,7 @@ double s21_recovered(const Scene& sc, const Notes& n, bool with_bleed) {
     for (int pass = 0; pass < 2; ++pass) {
         auto x = render_notes(Material::bass, pass == 0 ? n : without_dev(n), sc.seconds, 211);
         if (with_bleed) bleed(x, sc.ref, -25.0, 0.0);
+        }
         Renderer r;
         r.add("kit", sc.ref);
         r.add("unit", x);

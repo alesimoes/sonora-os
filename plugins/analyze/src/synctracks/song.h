@@ -59,6 +59,6 @@ private:
 // tight^2 * cover. Returns units.size() with `error` set when no unit
 // qualifies.
 std::size_t auto_reference(const std::vector<UnitFeatures>& units, const std::vector<double>& beats, double rate,
-                           double& tightness_out, std::string& error);
+                           bool click, double& tightness_out, std::string& error);
 
 }  // namespace sonora::analyze::synctracks
