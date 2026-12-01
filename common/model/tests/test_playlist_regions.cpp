@@ -92,8 +92,10 @@ int test_split_like() {
     CHECK(invariants_hold(after));
     // Bass's playlist is shared, not copied.
     CHECK(playlist(after, s.bass.playlist) == playlist(before, s.bass.playlist));
+    // Undo restores the edit; next_id stays, so no id is ever handed out twice.
     CHECK(s.h.undo());
-    CHECK(s.h.current() == before);
+    CHECK(*s.h.current().edit == *before.edit);
+    CHECK(s.h.current().next_id == after.next_id);
     CHECK(s.h.redo());
     CHECK(s.h.current() == after);
     return 0;
@@ -118,8 +120,10 @@ int test_move_like() {
     CHECK(playlist(after, s.gtr.playlist)->crossfades.empty());
     CHECK(after.next_id == n2 + 1);
     CHECK(invariants_hold(after));
+    // Undo restores the edit; next_id stays, so no id is ever handed out twice.
     CHECK(s.h.undo());
-    CHECK(s.h.current() == before);
+    CHECK(*s.h.current().edit == *before.edit);
+    CHECK(s.h.current().next_id == after.next_id);
     CHECK(s.h.redo());
     CHECK(s.h.current() == after);
     // Emptying a playlist is a replacement too, and moves no id.
@@ -319,7 +323,7 @@ int test_sync_tracks_sized_edit() {
     t0 = std::chrono::steady_clock::now();
     CHECK(h.undo());
     const double undo_us = micros(t0);
-    CHECK(h.current() == before);
+    CHECK(*h.current().edit == *before.edit);
     t0 = std::chrono::steady_clock::now();
     CHECK(h.redo());
     const double redo_us = micros(t0);
