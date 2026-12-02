@@ -39,3 +39,20 @@ Findings:
 3. Not done (unverified): the full `sonora-analyze sync-tracks` run on a
    fixture built from the manifest, idempotence, rendered join figures,
    and the analysis time on the real stems.
+
+## Revision 2 measurements (2026-12-01)
+
+Tool: `test_analyze_synctracks_gtrsel` with `SONORA_GTR_REAL` naming a
+scratch directory of tracks rendered from the manifest (whole timeline,
+213 s; nothing in the tree). Figures in ADR-0353 A5.
+
+- `s_u` separates the session as 0.3 expects: distorted guitars -1.7 to
+  -2.6 dB (all `compressed_u`), clean guitar -9.4, solo -13.1 to -13.9,
+  kit -10.2 to -26.2, bass -7.4 with `low_u` 0.92 (kept out).
+- The existing detector on `Guit L` / `Guit L 2` (30-90 s): 55 and 59
+  strong onsets, 42 within 1 ms of the pair's median: consistency 0.71,
+  `tight` 0.76 (the guitar path of the first look: 0.51).
+- `Guit L` / `Guit R 2`: `tight` 0.04, median +10 ms: not the same source.
+- Not done (unverified): the full `sonora-analyze sync-tracks` run on a
+  session assembled from the manifest, idempotence, join figures on real
+  audio and its analysis time.

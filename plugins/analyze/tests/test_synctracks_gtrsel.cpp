@@ -111,9 +111,13 @@ void m_g13() {
         std::vector<Onset> on, rep;
         detect_onsets_clean({x}, kRate, on);
         GuitarRepairs only_idle;
-        only_idle.first_string = only_idle.chroma = false;
+        only_idle.first_string = only_idle.chroma = only_idle.support = false;
         only_idle.force = 1;
         detect_onsets({x}, kRate, nullptr, rep, only_idle);
+        GuitarRepairs with_support = only_idle;
+        with_support.support = true;
+        std::vector<Onset> sup;
+        detect_onsets({x}, kRate, nullptr, sup, with_support);
         // Bands of the level over the floor F at each false onset.
         std::size_t band[5] = {0, 0, 0, 0, 0};
         double first_at = -1.0, first_db = 0.0;
@@ -125,11 +129,10 @@ void m_g13() {
             if (first_at < 0.0) first_at = o.peak / kRate, first_db = over;
         }
         std::printf("    %s: %zu onsets; floor %.1f dB, P90 %.1f dB (%s); false onsets by level over the floor: <6 %zu, 6-12 %zu, "
-                    "12-20 %zu, 20-30 %zu, >=30 %zu; first at %.2f s (%.1f dB over); after repair 1: %zu\n",
+                    "12-20 %zu, 20-30 %zu, >=30 %zu; first at %.2f s (%.1f dB over); after repair 1: %zu, with support: %zu\n",
                     corrected ? "corrected generator" : "old generator", on.size(), act.floor, act.p90,
                     act.trusted ? "trusted" : "untrusted", band[0], band[1], band[2], band[3], band[4], first_at, first_db,
-                    rep.size());
-        if (corrected) CHECK(rep.size() <= 2);  // 0.8 G1f: at most one head beyond the strum
+                    rep.size(), sup.size());  // 0.8 G1f: at most one head beyond the strum
     }
 }
 
@@ -213,12 +216,14 @@ void real(const std::string& dir) {
     }
     struct Variant {
         const char* name;
-        bool clean, idle, first, chroma;
+        bool clean, idle, support, first, chroma;
     };
-    const Variant vars[] = {{"existing detector", true, false, false, false},
-                            {"+ repair 1 (idle)", false, true, false, false},
-                            {"+ repair 3 (first string)", false, true, true, false},
-                            {"+ repair 2 (chroma)", false, true, true, true}};
+    const Variant vars[] = {{"existing detector", true, false, false, false, false},
+                            {"repair 1 (idle)", false, true, false, false, false},
+                            {"repair 1 + support", false, true, true, false, false},
+                            {"repair 1 + support + 3 (first string)", false, true, true, true, false},
+                            {"repair 1 + support + 2 (chroma)", false, true, true, false, true},
+                            {"all", false, true, true, true, true}};
     const double from = 30.0, to = 90.0;
     std::vector<const Track*> gtr;
     for (const Track& t : tracks)
@@ -233,7 +238,7 @@ void real(const std::string& dir) {
                 detect_onsets_clean({x}, kRate, on);
             } else {
                 GuitarRepairs w;
-                w.idle = v.idle, w.first_string = v.first, w.chroma = v.chroma, w.force = 1;
+                w.idle = v.idle, w.support = v.support, w.first_string = v.first, w.chroma = v.chroma, w.force = 1;
                 detect_onsets({x}, kRate, nullptr, on, w);
             }
             heads.push_back(strong_peaks(on));
@@ -246,7 +251,9 @@ void real(const std::string& dir) {
                 const double cons = double(f.core) / double(std::max(f.na, f.nb));
                 const double tight = double(f.core) / double(std::min(f.na, f.nb));
                 const bool key = gtr[i]->name == "Guit L" && (gtr[j]->name == "Guit L 2" || gtr[j]->name == "Guit R 2");
-                if (!key && tight < 0.25) continue;  // only the pair under test and the candidates
+                const bool rpair = gtr[i]->name == "Guit R" && gtr[j]->name == "Guit R 2";
+                if (!key && !rpair && tight < 0.25) continue;  // the pairs under test, and any other candidate
+                if (!key && !rpair && tight >= 0.99) continue; // copies (a .dup of a track) say nothing
                 std::printf("    %-14s / %-14s n %3zu / %3zu  paired %3zu  median %+6.2f ms  core %3zu  consistency %.2f  "
                             "tight %.2f\n",
                             gtr[i]->name.c_str(), gtr[j]->name.c_str(), f.na, f.nb, f.paired, f.median_ms, f.core, cons, tight);

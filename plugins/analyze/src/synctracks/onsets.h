@@ -100,9 +100,12 @@ private:
 
 // Which guitar repairs run (sync-tracks-guitar.md 0.4), so each can be
 // measured alone. `force`: 0 = the selector decides, 1 = treat the unit as
-// compressed, -1 = never.
+// compressed, -1 = never. Repairs 3 (first string) and 2 (chroma heads) are
+// built but off: each lowered the real same-source pair's consistency
+// (0.9 step 1: 0.71 -> 0.71 (39/55 vs 42/59) and 0.79 -> 0.76 for repair 3,
+// 0.71 -> 0.69 for repair 2), and 0.9 keeps no repair that does.
 struct GuitarRepairs {
-    bool idle = true, first_string = true, chroma = true;
+    bool idle = true, support = true, first_string = false, chroma = false;
     int force = 0;
 };
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,

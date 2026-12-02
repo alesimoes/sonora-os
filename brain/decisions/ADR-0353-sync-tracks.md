@@ -308,3 +308,45 @@ takes `--keep-feel`).
   string delays detune the fifth) the held chord has no clean period (20 ms,
   rho 0): the flicker there is not periodic, which is why `XF` alone does
   not explain the clean detector's 249 false onsets on it.
+  (Revision 2 of the research note, 0.2, restates the mechanism on this
+  figure; the `kappa` switch is not wired.)
+- **A5 revision 2, measured (2026-12-01, branch `sync-guitar`).** The
+  detector is the existing one for every unit; a unit is `compressed_u`
+  when `s_u = P50(L) - P95(L) >= -6 dB` (L: 10 ms RMS level over its
+  non-silent frames, or its active frames once repair 1's floor is
+  trusted), `low_u < 0.5` and at least 2 s of audio. Only such a unit
+  enters the guitar code; every other unit is byte-identical to
+  `detect_onsets_clean` (asserted, `test_analyze_synctracks_gtrsel` G12).
+  - M-G13: on the old generator 221 of the held chord's 248 false onsets
+    lie under 6 dB over the idle floor (idle noise, as the note supposed),
+    but the floor is untrusted there (P90 - F = 12.4 dB). On the corrected
+    generator 63 of 260 lie 20 to 40 dB over the floor: beating read as
+    attacks, a second, real problem. So the support rule of 0.4 is built
+    (an onset under strength 0.5 needs a chroma change within 40 ms or a
+    3 dB rise of the 20 ms level). Repair 1 then support: 255 -> 84 -> 41.
+    G1f's bar (at most one head beyond the strum) is not met.
+  - G12 findings (threshold not moved): `gtr` clean strums read -8.92 dB
+    over active frames (-10.44 over non-silent), above the -9 dB bar; high
+    chugs -3.66 (-4.95 over non-silent). The old `guitar` reads -1.30 dB
+    but `low_u` 0.56, so it is not compressed and G11 gets no chroma heads.
+    Real session: distorted guitars -1.7 to -2.6 dB, kit -10.2 to -26.2,
+    `Guit Clean` -9.41, bass -7.39 (low_u 0.92): all on their side.
+  - Consistency on the real same-source pair (`Guit L` / `Guit L 2`,
+    30-90 s): existing 0.71 (42 of 59), repair 1 and support unchanged,
+    repair 3 0.709 (39 of 55; `Guit R` / `Guit R 2` 0.79 -> 0.76), repair 2
+    0.69 (43 of 62). By 0.9 a repair that lowers consistency is not kept,
+    so repairs 3 and 2 are built and **off** (`GuitarRepairs`). Note for the
+    designer: 1 ms consistency counts a chroma head (sigma 6 or 12 ms) as
+    an error by construction; whether repair 2 should be judged within its
+    own sigma is a ruling, not taken here.
+  - `tight` (0.6): same-source pairs 0.74 to 0.81 (copies 1.00); `Guit L` /
+    `Guit R 2` 0.02 to 0.04: M-G16 holds on this session.
+  - Generator (0.7): pick ramp, `release_ms`, hum -85 / hiss -100 dBFS at
+    the high setting (idle 37.5 dB under the playing), gate before the
+    amplifier keyed on the DI (gated idle under -200 dBFS, first 5 ms
+    0.00 dB), GG2 compression (14 dB less velocity: 0.24 dB less level),
+    GG4 on the root period (12.00 ms): GG1 to GG6 pass.
+  - Not met (bounds unchanged): G1b-change 0.48 / 0.93 (with repair 2:
+    0.71 / 0.79), G1b release 30 0.67 / 0.93, G1c high recall 0.91, G1f,
+    S12a 2.27 ms (bound 2), S6 left alone by the rhythm test (detection is
+    within 1 ms on 13 of 15 strums, two strums missed).

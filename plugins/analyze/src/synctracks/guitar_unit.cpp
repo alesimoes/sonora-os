@@ -23,6 +23,9 @@ constexpr double kOffSeconds = 0.150, kAfterPeak = 0.060, kGapBefore = 0.020;
 // 0.4 repair 3.
 constexpr double kClusterFloor = 0.15, kStringFloor = 0.35;
 constexpr double kBridge = 0.008, kBefore = 0.060, kAfter = 0.045, kEndAfterLast = 0.005;
+// 0.4 repair 1, second part (called for by M-G13): a weak onset needs support.
+constexpr float kSupportBelow = 0.5f;
+constexpr double kSupportRiseDb = 3.0, kSupportWindow = 0.020;
 // 0.4 repair 2.
 constexpr double kChangeMin = 0.2, kChangeSpacing = 0.150, kChangeNear = 0.040;
 
@@ -186,6 +189,34 @@ void harmonic_changes(const GuitarState& gs, double rate, const std::vector<std:
     std::stable_sort(onsets.begin(), onsets.end(), [](const Onset& a, const Onset& b) { return a.peak < b.peak; });
 }
 
+double window_power(const std::vector<const std::vector<float>*>& members, std::int64_t a, std::int64_t b) {
+    double e = 0.0;
+    for (const auto* m : members)
+        for (std::int64_t i = std::max<std::int64_t>(0, a); i < std::min<std::int64_t>(std::int64_t(m->size()), b); ++i)
+            e += double((*m)[std::size_t(i)]) * (*m)[std::size_t(i)];
+    return e;
+}
+
+// M-G13 measured false onsets while the held chord is still 20 to 40 dB over
+// the floor (beating read as attacks), so the remedy 0.4 specifies is built:
+// an onset under strength 0.5 is kept only with a chroma change within 40 ms
+// or a rise of the 20 ms level of at least 3 dB across it.
+void require_support(const std::vector<const std::vector<float>*>& members, double rate,
+                     const std::vector<std::pair<double, float>>& peaks, std::vector<Onset>& onsets) {
+    const std::int64_t w = std::int64_t(std::lround(kSupportWindow * rate));
+    const double near = kChangeNear * rate, rise = std::pow(10.0, kSupportRiseDb / 10.0);
+    onsets.erase(std::remove_if(onsets.begin(), onsets.end(),
+                                [&](const Onset& o) {
+                                    if (o.strength >= kSupportBelow) return false;
+                                    for (const auto& p : peaks)
+                                        if (std::fabs(p.first - o.peak) <= near) return false;
+                                    const std::int64_t t = std::int64_t(std::llround(o.peak));
+                                    const double before = window_power(members, t - w, t), after = window_power(members, t, t + w);
+                                    return !(after >= rise * before && after > 0.0);
+                                }),
+                 onsets.end());
+}
+
 }  // namespace
 
 LevelCurve level_curve(const std::vector<const std::vector<float>*>& members, double rate) {
@@ -210,9 +241,13 @@ LevelCurve level_curve(const std::vector<const std::vector<float>*>& members, do
 Compression compression(const LevelCurve& level, const std::vector<const std::vector<float>*>& members, double rate,
                         bool always_low) {
     Compression c;
+    // 0.3: over the non-silent frames, or over the active ones once repair
+    // 1's floor is trusted (a held chord that sinks into the idle noise is
+    // judged by its sounding part, not by fifteen seconds of hiss).
+    const Activity act = activity_of(level);
     std::vector<float> l;
     for (std::size_t k = 0; k < level.db.size(); ++k)
-        if (!level.silent[k]) l.push_back(level.db[k]);
+        if (!level.silent[k] && (!act.trusted || act.on[k])) l.push_back(level.db[k]);
     c.seconds = double(l.size()) * level.hop / rate;
     if (!l.empty()) c.s_db = percentile(l, 0.50) - percentile(l, 0.95);
     const bool candidate = c.s_db >= kCompressedDb && c.seconds >= kMinSeconds;
@@ -291,10 +326,12 @@ bool guitar_after_shape(const std::vector<const std::vector<float>*>& members, d
     if (gs.activity.trusted)
         for (Onset& o : onsets)
             o.after_gap = !active_after(gs.activity, gs.level_hop, o.peak - kGapBefore * rate, o.peak - gs.level_hop);
-    if (!gs.which.chroma) return true;
+    if (!gs.which.support && !gs.which.chroma) return true;
     GuitarCurves c;
     if (!chroma_curves(members, rate, cancel, c)) return false;
-    harmonic_changes(gs, rate, chroma_peaks(c.change, c.change_at, rate), onsets);
+    const auto peaks = chroma_peaks(c.change, c.change_at, rate);
+    if (gs.which.support) require_support(members, rate, peaks, onsets);
+    if (gs.which.chroma) harmonic_changes(gs, rate, peaks, onsets);
     return true;
 }
 

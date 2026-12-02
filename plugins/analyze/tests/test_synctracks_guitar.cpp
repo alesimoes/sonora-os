@@ -222,6 +222,22 @@ void s6_gtr() {
     const SyncUnit* u = p.run.unit("unit");
     const SyncUnit* c = p.control.unit("unit");
     CHECK(u && u->applied && c);
+    // 0.8: per strum, the head each detector put nearest the truth.
+    {
+        const auto x = render(n);
+        std::vector<Onset> g, e;
+        detect_onsets({x}, kRate, nullptr, g);
+        detect_onsets_clean({x}, kRate, e);
+        const auto off = [](const std::vector<Onset>& v, double t) {
+            double best = 1e9;
+            for (const Onset& o : v)
+                if (o.strength >= 0.3f && std::fabs(o.peak - t) < std::fabs(best)) best = o.peak - t;
+            return ms(best);
+        };
+        std::printf("    per strum, head - first string (ms), existing -> repaired:");
+        for (const Note& t : n) std::printf(" %+.1f>%+.1f", off(e, t.at()), off(g, t.at()));
+        std::printf("\n");
+    }
     if (!u || !c) return;
     const Residuals r = residuals(n, *u, c, &n);
     print_residuals("S6 gtr", r);
