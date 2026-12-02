@@ -229,4 +229,17 @@ bool guitar_curves(const std::vector<const std::vector<float>*>& members, double
     return true;
 }
 
+// Revision 2 (sync-tracks-guitar.md 0.4, repair 2): only the chroma change;
+// the excess flux and the high band are not computed.
+bool chroma_curves(const std::vector<const std::vector<float>*>& members, double rate, const std::atomic<bool>* cancel,
+                   GuitarCurves& out) {
+    out = GuitarCurves{};
+    ChromaFrames cf;
+    int dec = 1;
+    for (const auto* mp : members)
+        if (!add_chroma(*mp, rate, cancel, cf, dec)) return false;
+    if (cf.frames > 0) chroma_change(cf, rate, dec, out);
+    return true;
+}
+
 }  // namespace sonora::analyze::synctracks

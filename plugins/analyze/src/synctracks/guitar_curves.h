@@ -28,6 +28,10 @@ bool guitar_curves(const std::vector<const std::vector<float>*>& members, double
 // the largest value it or a neighbour bin had in the previous `memory`
 // frames (3.1). Exposed for its unit test: a periodic input of period at
 // most `memory` frames gives zero once the memory is full.
+// The chroma change alone (`change`, `change_at`), for repair 2 of revision 2.
+bool chroma_curves(const std::vector<const std::vector<float>*>& members, double rate, const std::atomic<bool>* cancel,
+                   GuitarCurves& out);
+
 class ExcessFlux {
 public:
     void prepare(std::size_t bins, int memory);

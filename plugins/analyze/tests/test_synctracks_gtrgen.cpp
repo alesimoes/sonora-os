@@ -1,34 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sync Tracks, guitar: step 0 and the generator's self-tests
-// (brain/research/sync-tracks-guitar.md 9 step 0, M-G0, and 8.1 GG1 to GG6).
-// Step 0 prints `kappa` (3.1) and the first autocorrelation peak of the log
-// flux for every synthetic material, so the clean / sustained threshold is
-// placed in a measured gap, never tuned.
+// Sync Tracks, guitar: the generator's self-tests GG1 to GG6
+// (brain/research/sync-tracks-guitar.md 8.1, as corrected by 0.7).
 #include <cstdio>
 
 #include "sync_gtr.h"
 #include "sync_scenes.h"
-#include "synctracks/sustained.h"
 
 using namespace sync_test;
 using namespace sync_gtr;
 
 namespace {
-
-double kappa_of(const std::vector<float>& x) {
-    std::vector<float> f;
-    onset_flux(x, kRate, nullptr, f);
-    const std::vector<const std::vector<float>*> m{&x};
-    return flux_kappa(f, activity(m, kRate, f.size()), kRate);
-}
-
-double rho_of(const std::vector<float>& x) {
-    std::vector<float> f;
-    onset_flux(x, kRate, nullptr, f);
-    const std::vector<const std::vector<float>*> m{&x};
-    return flux_periodicity(f, activity(m, kRate, f.size()), kRate);
-}
 
 // The first local maximum of the flux's autocorrelation between 5 and 45 ms,
 // over [from, to) seconds: the period the flux flickers with.
@@ -59,7 +41,7 @@ Notes every(const Notes& n, std::size_t k) {
     return o;
 }
 
-std::vector<float> high(const GtrPart& p, double s, std::uint64_t seed) { return amp(gtr_di(p, s, seed), AmpOptions{}); }
+std::vector<float> high(const GtrPart& p, double s, std::uint64_t seed) { return high_gain(p, s, seed); }
 std::vector<float> clean(const GtrPart& p, double s, std::uint64_t seed) {
     AmpOptions o;
     o.gain = 2.0;
@@ -72,55 +54,6 @@ GtrPart held(const Grip& g, double spread_ms) {
     Rng r(9);
     strum(p, g, std::int64_t(0.5 * kRate), spread_ms * kRate / 1000.0, true, 0.8, false, r);
     return p;
-}
-
-void step0() {
-    std::printf("Step 0 (M-G0): kappa and the flux period of every material\n");
-    const Scene sc = make_scene();
-    const Notes e = eighth_notes(sc);
-    struct Row {
-        const char* name;
-        std::vector<float> x;
-    };
-    std::vector<Row> rows;
-    rows.push_back({"click", render_notes(Material::click, e, sc.seconds, 3)});
-    rows.push_back({"burst", render_notes(Material::burst, e, sc.seconds, 3)});
-    rows.push_back({"kit", sc.ref});
-    rows.push_back({"bass pluck", render_notes(Material::bass, quarters(sc.beats), sc.seconds, 3, true)});
-    rows.push_back({"bass soft", render_notes(Material::bass, quarters(sc.beats), sc.seconds, 3, false)});
-    rows.push_back({"old guitar pick", render_notes(Material::guitar, every(e, 4), sc.seconds, 3, true)});
-    rows.push_back({"old guitar nopick", render_notes(Material::guitar, every(e, 4), sc.seconds, 3, false)});
-    {
-        auto x = silence(sc.seconds);
-        guitar(x, every(e, 4), false, 3, Chord::minor);
-        rows.push_back({"old guitar minor", x});
-    }
-    {
-        auto x = silence(sc.seconds);
-        pad(x);
-        rows.push_back({"pad", x});
-    }
-    rows.push_back({"gtr DI chugs", gtr_di(chugs(e, 4), sc.seconds, 4)});
-    rows.push_back({"gtr clean chugs", clean(chugs(e, 4), sc.seconds, 4)});
-    rows.push_back({"gtr high chugs", high(chugs(e, 4), sc.seconds, 4)});
-    rows.push_back({"gtr high power riff", high(chords(e, true, 0.0, 5), sc.seconds, 5)});
-    rows.push_back({"gtr clean strums 2/bar", clean(chords(every(e, 4), false, 20.0, 6), sc.seconds, 6)});
-    rows.push_back({"gtr high strums 2/bar", high(chords(every(e, 4), false, 20.0, 6), sc.seconds, 6)});
-    rows.push_back({"gtr high held E", high(held(open_grip(0), 20.0), sc.seconds, 7)});
-    rows.push_back({"gtr high held E5", high(held(power_grip(0), 0.0), sc.seconds, 7)});
-    for (const auto& r : rows)
-        std::printf("    %-24s kappa %7.2f   rho %5.3f   flux period %5.1f ms\n", r.name, kappa_of(r.x), rho_of(r.x),
-                    flux_period_ms(r.x, 2.0, 6.0));
-    // M-G0 on the old generator: one held E power chord (root 82.4 Hz, f/2
-    // period 24.3 ms) and an A one (110 Hz, 18.2 ms).
-    for (int root : {0, 1}) {
-        Notes one = every(e, 1000);
-        one[0].pitch = root;
-        auto x = silence(sc.seconds);
-        guitar(x, one, false, 3);
-        std::printf("    old guitar held %s: flux period %.1f ms (predicted %.1f)\n", root ? "A5" : "E5",
-                    flux_period_ms(x, 2.0, 6.0), root ? 18.2 : 24.3);
-    }
 }
 
 double rms_db(const std::vector<float>& x, std::int64_t a, std::int64_t b) {
@@ -161,14 +94,27 @@ void gg1() {
     }
 }
 
+// 0.7: compression itself. Every pick's velocity cut from 1.0 to 0.2 (14 dB)
+// changes the held chord's 50 ms level by at most 3 dB; the level range
+// across a re-pick stays within 3 dB. The crest factor is printed only (a
+// cabinet filter after a clipper restores it: 8.3 dB is ordinary).
 void gg2() {
-    std::printf("GG2: high-gain held chord, re-picked\n");
-    GtrPart p;
-    Rng r(3);
+    std::printf("GG2: high-gain held chord, re-picked; compression\n");
     const std::int64_t t1 = std::int64_t(0.5 * kRate), t2 = std::int64_t(2.0 * kRate);
-    strum(p, power_grip(0), t1, 0.0, true, 0.8, false, r);
-    strum(p, power_grip(0), t2, 0.0, true, 0.8, false, r);
-    const auto x = high(p, 4.0, 12);
+    const auto render = [&](double vel, AmpOptions o) {
+        GtrPart p;
+        Rng r(3);
+        strum(p, power_grip(0), t1, 0.0, true, vel, false, r);
+        strum(p, power_grip(0), t2, 0.0, true, vel, false, r);
+        for (auto& e : p.ev) e.vel = vel;  // exactly, not jittered
+        return high_gain(p, 4.0, 12, o);
+    };
+    AmpOptions fixed;
+    fixed.scale = 1.0;
+    const auto loud = render(1.0, fixed), soft = render(0.2, fixed);
+    const std::int64_t m = std::int64_t(1.0 * kRate), w50 = std::int64_t(0.05 * kRate);
+    const double dl = rms_db(loud, m, m + w50) - rms_db(soft, m, m + w50);
+    const auto x = render(0.8, AmpOptions{});
     double pk = 0.0, s = 0.0;
     const std::int64_t a = std::int64_t(1.0 * kRate), b = std::int64_t(1.9 * kRate);
     for (std::int64_t i = a; i < b; ++i) pk = std::max(pk, double(std::fabs(x[std::size_t(i)]))), s += double(x[std::size_t(i)]) * x[std::size_t(i)];
@@ -180,8 +126,9 @@ void gg2() {
         const double l = rms_db(x, i, i + w);
         lo = std::min(lo, l), hi = std::max(hi, l);
     }
-    std::printf("    crest %.2f dB, level range across the re-pick %.2f dB\n", crest, hi - lo);
-    CHECK(crest <= 6.0);
+    std::printf("    14 dB less velocity: %.2f dB less level; crest %.2f dB (printed); range across the re-pick %.2f dB\n", dl,
+                crest, hi - lo);
+    CHECK(std::fabs(dl) <= 3.0);
     CHECK(hi - lo <= 3.0);
 }
 
@@ -191,7 +138,7 @@ void gg3() {
     std::printf("GG3: pick evidence under high gain (printed)\n");
     const Scene sc = make_scene();
     const Notes n = every(eighth_notes(sc), 2);
-    const auto x = high(chords(n, true, 0.0, 13, false), sc.seconds, 13);
+    const auto x = high(chords(n, true, 0.0, 13, false, 0.0), sc.seconds, 13);
     Biquad h1 = Biquad::highpass(2000.0, kRate), h2 = Biquad::highpass(2000.0, kRate), l1 = Biquad::lowpass(8000.0, kRate);
     std::vector<float> b(x.size());
     for (std::size_t i = 0; i < x.size(); ++i) b[i] = float(l1.run(h2.run(h1.run(x[i]))));
@@ -209,49 +156,49 @@ void gg3() {
     std::printf("    pick over the 40 ms maximum: median %.1f dB, min %.1f dB\n", rise[rise.size() / 2], rise.front());
 }
 
+// 0.2: on the old, exactly tuned generator the flux repeats at the root's
+// period (E5 12.1 ms, A5 9.1 ms), asserted within one hop (1.33 ms). On
+// `gtr` (strings a few cents apart) there is no period: printed only.
 void gg4() {
-    std::printf("GG4: flicker of a held E power chord\n");
-    const double p = flux_period_ms(high(held(power_grip(0), 0.0), 8.0, 14), 1.5, 6.0);
-    std::printf("    flux period %.2f ms (24.3 +- 1.4 expected)\n", p);
-    CHECK(std::fabs(p - 24.3) <= 1.4);
+    std::printf("GG4: flicker of a held power chord\n");
+    const Scene sc = make_scene();
+    const Notes e = eighth_notes(sc);
+    for (int root : {0, 1}) {
+        Notes one = every(e, 1000);
+        one[0].pitch = root;
+        auto x = silence(sc.seconds);
+        guitar(x, one, false, 3);
+        const double p = flux_period_ms(x, 2.0, 6.0), want = root ? 9.1 : 12.1;
+        std::printf("    old guitar held %s: flux period %.2f ms (root period %.1f)\n", root ? "A5" : "E5", p, want);
+        CHECK(std::fabs(p - want) <= 1.4);
+    }
+    std::printf("    gtr held E5: flux period %.2f ms (printed)\n", flux_period_ms(high(held(power_grip(0), 0.0), 8.0, 14), 1.5, 6.0));
 }
 
+// 0.7: at the high setting the idle noise is 25 to 40 dB under the played
+// level; the gate (before the amplifier, keyed on the DI) takes the idle
+// under -80 dBFS and does not touch a note's first 5 ms by more than 1 dB.
 void gg5() {
-    std::printf("GG5: idle amplifier noise\n");
-    GtrPart none;
-    const auto di = gtr_di(none, 3.0, 15);
-    const auto open = amp(di, AmpOptions{});
-    AmpOptions g;
-    g.gate = true;
-    const auto gated = amp(di, g);
-    // amp() normalises its peak to -6 dBFS; idle has nothing else, so its
-    // level is measured without the normalisation: a reference note first.
-    GtrPart one;
+    std::printf("GG5: idle amplifier noise, and the gate\n");
+    GtrPart m;
     GtrEvent e;
     e.t = std::int64_t(0.2 * kRate);
     e.string = 0;
-    one.ev.push_back(e);
-    auto ref_di = gtr_di(one, 3.0, 15);
-    const auto played = amp(ref_di, AmpOptions{});
-    AmpOptions gp;
-    gp.gate = true;
-    const auto played_g = amp(ref_di, gp);
-    (void)open, (void)gated;
-    const std::int64_t a = std::int64_t(2.6 * kRate), b = std::int64_t(2.99 * kRate);
-    // The note has died by 2.6 s only in its muted form; use a muted one.
-    GtrPart m;
-    e.muted = true;
+    e.muted = true;  // dies well before 2.6 s
     m.ev.push_back(e);
-    const auto md = gtr_di(m, 3.0, 15);
-    const auto mo = amp(md, AmpOptions{});
-    const auto mg = amp(md, gp);
-    const double idle = rms_db(mo, a, b), idle_g = rms_db(mg, a, b);
-    std::printf("    idle after a muted note: %.1f dBFS, gated %.1f dBFS (played %.1f / %.1f)\n", idle, idle_g,
-                rms_db(played, 0, 9600 * 2), rms_db(played_g, 0, 9600 * 2));
-    // Asserted on the open amplifier only: 8.1's gate threshold (-45 dB) sits
-    // above the idle level 8.1 asks for (-45 to -30), so the gate as specified
-    // never closes on idle noise. Printed; reported as a spec inconsistency.
-    CHECK(idle >= -45.0 && idle <= -30.0);
+    AmpOptions open, gated;
+    open.scale = gated.scale = 0.05;  // the same fixed gain, so the two are comparable
+    gated.gate = true;
+    const auto mo = high_gain(m, 3.0, 15, open), mg = high_gain(m, 3.0, 15, gated);
+    const std::int64_t a = std::int64_t(2.6 * kRate), b = std::int64_t(2.99 * kRate);
+    const std::int64_t p0 = e.t, p1 = e.t + std::int64_t(0.05 * kRate), f5 = e.t + std::int64_t(0.005 * kRate);
+    const double played = rms_db(mo, p0, p1), idle = rms_db(mo, a, b), idle_g = rms_db(mg, a, b);
+    const double first = rms_db(mo, p0, f5) - rms_db(mg, p0, f5);
+    std::printf("    played %.1f dBFS, idle %.1f dBFS (%.1f dB under), gated idle %.1f dBFS, first 5 ms %.2f dB down\n", played,
+                idle, played - idle, idle_g, first);
+    CHECK(played - idle >= 25.0 && played - idle <= 40.0);
+    CHECK(idle_g < -80.0);
+    CHECK(first <= 1.0);
 }
 
 void gg6() {
@@ -277,7 +224,6 @@ void gg6() {
 }  // namespace
 
 int main() {
-    step0();
     gg1();
     gg2();
     gg3();

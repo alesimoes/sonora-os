@@ -41,6 +41,10 @@ struct Onset {
     float sigma = 0.0f;       // timing uncertainty, frames
     bool transient = false;   // a sharp rise in level follows (9 dB)
     bool high_band = false;   // placed from the high-band flux (4.2b); else sigma is doubled
+    // Guitar revision 2 (sync-tracks-guitar.md 0.4, 0.5), set on compressed units only.
+    bool added = false;         // repair 2: a harmonic change; matched and weighted, never a cut candidate
+    bool chord_change = false;  // repair 2: the pitch-class profile changes here
+    bool after_gap = false;     // the preceding 20 ms are inactive (repair 1): a free cut
 };
 
 constexpr float kStrongOnset = 0.3f;
@@ -71,8 +75,41 @@ void shape_onsets(const std::vector<const std::vector<float>*>& members, double 
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
                    std::vector<Onset>& out);
 
-// The detector before the guitar switch, kept so a test can assert that a
-// clean unit (kappa >= kCleanKappa) is detected byte for byte as it was.
+// Guitar repair 3 (sync-tracks-guitar.md 0.4): the normalised full-band
+// residual of 4.2 and pick_onsets' own placement (4.2b) at any frame of it.
+class OnsetPlacer {
+public:
+    bool prepare(const std::vector<float>& flux, const std::vector<float>& high, double rate);
+    const std::vector<float>& residual() const { return o_; }
+    double hop() const { return hop_; }
+    // The residual frame an onset's peak was picked at (its largest within 30 ms).
+    int frame_of(double peak) const;
+    // Places `on` at frame t exactly as pick_onsets does (peak, high_band, sigma).
+    void place(int t, Onset& on) const;
+    // The full-band placement only (repair 2's added heads).
+    double place_full(int t) const;
+
+private:
+    const std::vector<float>* f_ = nullptr;
+    const std::vector<float>* high_ = nullptr;
+    std::vector<float> o_, o_hi_;
+    bool use_high_ = false;
+    double rate_ = 0.0, hop_ = 1.0, half_window_ = 0.0;
+    int near_ = 1;
+};
+
+// Which guitar repairs run (sync-tracks-guitar.md 0.4), so each can be
+// measured alone. `force`: 0 = the selector decides, 1 = treat the unit as
+// compressed, -1 = never.
+struct GuitarRepairs {
+    bool idle = true, first_string = true, chroma = true;
+    int force = 0;
+};
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out, const GuitarRepairs& which);
+
+// The detector without the guitar repairs, kept so a test can assert that a
+// unit that is not compressed (G12) is detected byte for byte as it was.
 bool detect_onsets_clean(const std::vector<std::vector<float>>& members, double rate, std::vector<Onset>& out);
 
 std::size_t strong_count(const std::vector<Onset>& v);

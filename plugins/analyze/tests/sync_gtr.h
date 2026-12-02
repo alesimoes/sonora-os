@@ -153,11 +153,19 @@ inline std::vector<float> gtr_di(const GtrPart& p, double seconds, std::uint64_t
                     }
                 }
             }
-            // The pick rests on the string for 6 ms before it releases.
-            bool resting = false;
-            if (k < ev.size() && ev[k].kind == Ev::pick && ev[k].t - i <= std::int64_t(0.006 * kRate)) resting = true;
-            const double lg = stopped ? 0.5 : (resting ? 0.6 : v.gain);
-            y[std::size_t(i)] += v.step(i, lg);
+            // Revision 2 (sync-tracks-guitar.md 0.7): the pick stops the
+            // string. Its output ramps to -20 dB (raised cosine) over the 3 ms
+            // before the pick, whatever the pitch, then excite() refills the
+            // line. The old 0.6 loop gain for 6 ms was half a pass on the low
+            // E (a 2 dB dip) and nothing under high gain.
+            double ramp = 1.0;
+            const std::int64_t rl = std::int64_t(0.003 * kRate);
+            if (!stopped && k < ev.size() && ev[k].kind == Ev::pick && ev[k].t - i <= rl) {
+                const double u = double(ev[k].t - i) / double(rl);  // 1 -> 0 at the pick
+                ramp = 0.1 + 0.9 * (0.5 - 0.5 * std::cos(kPi * u));
+            }
+            const double lg = stopped ? 0.5 : v.gain;
+            y[std::size_t(i)] += ramp * v.step(i, lg);
         }
     }
     const double base = hum60 ? 60.0 : 50.0;
@@ -224,10 +232,50 @@ inline const std::vector<double>& os_table() {
 struct AmpOptions {
     double gain = 80.0;          // clean 2, crunch 12, high 80
     std::int64_t latency = 0;    // whole frames
-    bool gate = false;           // -45 dB, 2 ms open, 80 ms close
+    // 0.7: before the amplifier, keyed on the DI (2 ms look-ahead): open
+    // above the DI's idle RMS + 12 dB, closed 80 ms after falling under + 6 dB.
+    bool gate = false;
+    double scale = 0.0;          // > 0: a fixed output gain instead of the -6 dBFS peak normalisation
 };
 
-inline std::vector<float> amp(const std::vector<float>& di, const AmpOptions& o) {
+// The DI's idle RMS: the 5th percentile of its 10 ms RMS.
+inline double di_idle_rms(const std::vector<float>& di) {
+    const std::size_t w = std::size_t(0.010 * kRate);
+    std::vector<double> r;
+    for (std::size_t i = 0; i + w <= di.size(); i += w) {
+        double s = 0.0;
+        for (std::size_t j = i; j < i + w; ++j) s += double(di[j]) * di[j];
+        r.push_back(std::sqrt(s / double(w)));
+    }
+    if (r.empty()) return 0.0;
+    std::nth_element(r.begin(), r.begin() + std::ptrdiff_t(r.size() / 20), r.end());
+    return r[r.size() / 20];
+}
+
+inline std::vector<float> gate_di(const std::vector<float>& di) {
+    const double idle = di_idle_rms(di), on = 4.0 * idle, off = 2.0 * idle;
+    const std::int64_t n = std::int64_t(di.size()), ahead = std::int64_t(0.002 * kRate), hold = std::int64_t(0.080 * kRate);
+    const double a = std::exp(-1.0 / (0.002 * kRate)), step = 1.0 / (0.002 * kRate);
+    std::vector<float> out(di.size());
+    double p = 0.0, g = 0.0;
+    std::int64_t under = hold;
+    bool open = false;
+    for (std::int64_t i = -ahead; i < n; ++i) {
+        const std::int64_t k = i + ahead;
+        const double x = k < n ? di[std::size_t(k)] : 0.0;
+        p = a * p + (1.0 - a) * x * x;
+        const double env = std::sqrt(p);
+        if (env > on) open = true, under = 0;
+        else if (env < off && ++under >= hold) open = false;
+        if (i < 0) continue;
+        g = open ? std::min(1.0, g + step) : std::max(0.0, g - step);
+        out[std::size_t(i)] = float(g * di[std::size_t(i)]);
+    }
+    return out;
+}
+
+inline std::vector<float> amp(const std::vector<float>& di_in, const AmpOptions& o) {
+    const std::vector<float> di = o.gate ? gate_di(di_in) : di_in;
     const std::size_t n = di.size();
     const auto& h = os_table();
     const int taps = int(h.size());
@@ -269,22 +317,20 @@ inline std::vector<float> amp(const std::vector<float>& di, const AmpOptions& o)
         v = c3.run(c2.run(c1.run(v)));
         peak = std::max(peak, std::fabs(v));
     }
-    const double scale = peak > 0.0 ? 0.5 / peak : 1.0;
+    const double scale = o.scale > 0.0 ? o.scale : peak > 0.0 ? 0.5 / peak : 1.0;
     std::vector<float> r(n, 0.0f);
-    double env = 0.0, open = 0.0;
-    const double thr = std::pow(10.0, -45.0 / 20.0);
-    const double att = 1.0 / (0.002 * kRate), rel = 1.0 / (0.080 * kRate);
     for (std::size_t i = 0; i < n; ++i) {
-        double v = out[i] * scale;
-        if (o.gate) {
-            env = std::max(std::fabs(v), env * 0.999);
-            open = env > thr ? std::min(1.0, open + att) : std::max(0.0, open - rel);
-            v *= open;
-        }
+        const double v = out[i] * scale;
         const std::size_t d = i + std::size_t(o.latency);
         if (d < n) r[d] = float(v);
     }
     return r;
+}
+
+// The high-gain setting (0.7): hum -85 and hiss -100 dBFS at the DI, so the
+// amplifier idles 25 to 40 dB under the playing (GG5).
+inline std::vector<float> high_gain(const GtrPart& p, double seconds, std::uint64_t seed, AmpOptions o = AmpOptions{}) {
+    return amp(gtr_di(p, seconds, seed, -85.0, false, -100.0), o);
 }
 
 // ---- part builders: the truth is each head's time ----
@@ -344,12 +390,28 @@ inline void strum(GtrPart& p, const Grip& gr, std::int64_t t, double spread_fram
 
 // Chords, one per note: `power` two-string fifths, else open grips; strings
 // left ringing into the next chord unless the next grip replays them.
+// `release_ms` (0.7; < 0: 30 in power parts, else 0): every string of the
+// previous chord is stopped that long before the next, as a fretting hand
+// that lets go to move does.
 inline GtrPart chords(const sync_synth::Notes& notes, bool power, double spread_ms, std::uint64_t seed,
-                      bool alternate = true) {
+                      bool alternate = true, double release_ms = -1.0) {
     GtrPart p;
     Rng g(seed);
+    if (release_ms < 0.0) release_ms = power ? 30.0 : 0.0;
     for (std::size_t k = 0; k < notes.size(); ++k) {
         const Grip gr = power ? power_grip(notes[k].pitch) : open_grip(notes[k].pitch);
+        if (k > 0 && release_ms > 0.0) {
+            const Grip prev = power ? power_grip(notes[k - 1].pitch) : open_grip(notes[k - 1].pitch);
+            const std::int64_t at = std::int64_t(notes[k].at()) - std::int64_t(std::lround(release_ms * kRate / 1000.0));
+            for (int st = 0; st < 6; ++st)
+                if (prev.fret[st] >= 0 && at > std::int64_t(notes[k - 1].at())) {
+                    GtrEvent e;
+                    e.t = at;
+                    e.string = st;
+                    e.kind = Ev::stop;
+                    p.ev.push_back(e);
+                }
+        }
         strum(p, gr, std::int64_t(notes[k].at()), spread_ms * kRate / 1000.0, !alternate || k % 2 == 0, 0.8 * notes[k].level,
               false, g);
     }

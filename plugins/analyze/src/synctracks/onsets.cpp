@@ -6,8 +6,7 @@
 #include <complex>
 
 #include "sonora/dsp/fft.h"
-#include "synctracks/guitar_heads.h"
-#include "synctracks/sustained.h"
+#include "synctracks/guitar_unit.h"
 
 namespace sonora::analyze::synctracks {
 
@@ -313,6 +312,43 @@ std::vector<Onset> pick_onsets(const std::vector<float>& f, const std::vector<fl
     return out;
 }
 
+bool OnsetPlacer::prepare(const std::vector<float>& flux, const std::vector<float>& high, double rate) {
+    const FluxParams fp = flux_params(rate);
+    const double frame_rate = rate / fp.hop;
+    f_ = &flux;
+    high_ = &high;
+    rate_ = rate;
+    hop_ = fp.hop;
+    half_window_ = 0.5 * fp.window;
+    near_ = std::max(1, int(std::lround(kHighNearSeconds * frame_rate)));
+    if (!normalise(flux, frame_rate, o_)) return false;
+    use_high_ = high.size() == flux.size() && normalise(high, frame_rate, o_hi_);
+    return true;
+}
+
+int OnsetPlacer::frame_of(double peak) const {
+    // The rising edge lies before the residual's maximum, within the 30 ms
+    // the picker calls one event.
+    const int n = int(o_.size());
+    const int from = std::max(0, int(std::floor((peak - half_window_) / hop_)) - 2);
+    const int to = std::min(n - 1, from + 4 + int(std::lround(kPeakSeconds * rate_ / hop_)));
+    int best = std::clamp(from, 0, std::max(0, n - 1));
+    for (int k = from; k <= to; ++k)
+        if (o_[std::size_t(k)] > o_[std::size_t(best)]) best = k;
+    return best;
+}
+
+void OnsetPlacer::place(int t, Onset& on) const {
+    const int th = use_high_ ? high_peak(o_hi_, t, near_) : -1;
+    on.high_band = th >= 0;
+    on.peak = (on.high_band ? rising_edge(*high_, th, near_) : rising_edge(*f_, t, near_)) * hop_ + half_window_;
+    on.start = on.peak - rate_ * 0.005;
+    on.end = on.peak + rate_ * 0.005;
+    on.sigma = float(rate_ * (on.high_band ? 0.003 : 0.006));
+}
+
+double OnsetPlacer::place_full(int t) const { return rising_edge(*f_, t, near_) * hop_ + half_window_; }
+
 void shape_onsets(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets) {
     for (Onset& o : onsets) {
         bool any = false;
@@ -459,6 +495,11 @@ void refine_onsets(const std::vector<const std::vector<float>*>& members, double
 
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
                    std::vector<Onset>& out) {
+    return detect_onsets(members, rate, cancel, out, GuitarRepairs{});
+}
+
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out, const GuitarRepairs& which) {
     out.clear();
     std::vector<float> sum, sum_hi, f, f_hi;
     std::vector<const std::vector<float>*> ptrs;
@@ -468,19 +509,18 @@ bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, 
         for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i], sum_hi[i] += f_hi[i];
         ptrs.push_back(&m);
     }
-    // Guitar addendum 3.1: a unit whose flux has no contrast (kappa below
-    // kCleanKappa) takes its heads from guitar_heads; every other unit is
-    // detected exactly as before.
-    std::vector<HeadInfo> info;
-    const bool sustained = flux_kappa(sum, activity(ptrs, rate, sum.size()), rate) < kCleanKappa;
-    if (sustained) {
-        if (!guitar_heads(ptrs, rate, cancel, out, info)) return false;
-    } else {
-        out = pick_onsets(sum, &sum_hi, rate);
-    }
+    // Guitar revision 2 (sync-tracks-guitar.md 0.3): only a compressed unit
+    // enters the guitar repairs; every other unit is detected exactly as
+    // before (G12 asserts it against detect_onsets_clean).
+    const LevelCurve level = level_curve(ptrs, rate);
+    const bool compressed = which.force != 0 ? which.force > 0 : compression(level, ptrs, rate).compressed;
+    out = pick_onsets(sum, &sum_hi, rate);
+    GuitarState gs;
+    gs.which = which;
+    if (compressed) guitar_before_refine(sum, sum_hi, rate, level, out, gs);
     refine_onsets(ptrs, rate, out);
     shape_onsets(ptrs, rate, out);
-    if (sustained) apply_head_info(info, rate, out);
+    if (compressed && !guitar_after_shape(ptrs, rate, cancel, gs, out)) return false;
     return true;
 }
 
