@@ -30,6 +30,11 @@ struct SyncJobRequest {
     double scan_ms = 50.0;               // 10..60, --scan
     double max_lag_ms = 120.0;           // 20..120, --max-lag
     std::vector<std::uint64_t> keep_feel;  // tracks whose groove is kept
+    // Phase 2 (design 18): off unless the operator switched "Align drums" on.
+    bool align_drums = false;                // --align-drums
+    std::string kit_preset = "minimal";      // --kit-preset minimal|natural|tight
+    std::vector<std::uint64_t> kit;          // --kit, only once the list is confirmed
+    bool write_tempo_map = false;            // --write-tempo-map: target the map's beats
 };
 
 // Fixed-point text independent of the process locale (Qt sets LC_NUMERIC
