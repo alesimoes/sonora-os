@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <limits>
 
+#include "synctracks/foreign.h"
 #include "synctracks/sync_math.h"
 
 namespace sonora::analyze::synctracks {
@@ -161,9 +162,13 @@ void left_alone(SyncUnit& u, const std::string& why) {
 
 }  // namespace
 
-void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std::vector<Target>& targets,
+void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::vector<Target>& targets,
                const BeatGrid& grid, const UnitSettings& s, SyncUnit& u, UnitDiagnostics& d) {
-    u.onsets = int(onsets.size());
+    u.onsets = int(all.size());
+    d.onsets = all;
+    d.foreign = foreign_count(all);
+    // 4.2c: bleed and a note's decay bumps are ignored entirely from here on.
+    const std::vector<Onset> onsets = own_onsets(all, s.rate);
     d.strong = strong_count(onsets);
     if (too_few(onsets, d.strong, grid)) return left_alone(u, "too few clear notes: left alone");
     d.lag = coarse_lag(onsets, targets, s.rate, s.max_lag);
@@ -174,8 +179,6 @@ void sync_unit(const Members& audio, const std::vector<Onset>& onsets, const std
     d.matches = match_unit(onsets, targets, d.lag, grid, ms);
     if (d.matches.empty()) return left_alone(u, "no onset matches the reference: left alone");
     const double from = d.matches.front().at - s.max_lag, to = d.matches.back().at + s.max_lag;
-    // The share's base leaves out a note's decay bumps: they are never
-    // matched, so counting them read a fully matched part as 84 % (S9).
     d.stats = unit_stats(d.matches, matchable_count(onsets, s.rate), strong_targets_in(targets, from, to), s.shift.keep_feel);
     // 6.3 (54fa0e7e2): the closed-form rhythm test replaces the spread
     // veto, which a part paired only inside its windows could never trip.

@@ -95,20 +95,77 @@ void s6(Material m) {
     CHECK(pieces_long_enough(*p.run.diag_of("unit")));
 }
 
-// Validation S6b: the dense bassline; most notes share a piece, so the
-// all-notes bound is 0.75 (the limit of cut-and-slide at one beat).
+// The share of beats whose shared deviation differs from the previous
+// beat's by more than the tolerance that start a piece: a join at the
+// beat's first note (S6b).
+double beat_cut_share(const Notes& n, const std::vector<double>& beats, const std::vector<double>& shared,
+                      const SyncUnit& u, double tol_ms) {
+    std::size_t want = 0, got = 0;
+    for (std::size_t k = 1; k + 1 < beats.size(); ++k) {
+        if (std::fabs(shared[k] - shared[k - 1]) <= tol_ms) continue;
+        std::size_t first = n.size();
+        for (std::size_t i = 0; i < n.size() && first == n.size(); ++i)
+            if (n[i].time >= beats[k]) first = i;
+        if (first == n.size()) continue;
+        ++want;
+        for (const auto& j : u.joins) got += join_note(n, j) == first;
+    }
+    return want ? double(got) / double(want) : 1.0;
+}
+
+// Validation S6b (822db682f): the dense bassline played human(12 ms, 3 ms);
+// the bounds are on all matched notes (section 1, dense).
 void s6b() {
-    std::printf("S6b: dense bassline, burst, jitter 12 ms\n");
+    std::printf("S6b: dense bassline, burst, human(12 ms, 3 ms)\n");
     const Scene sc = make_scene();
     Notes n = dense_bassline(sc.beats, 6);
     levels(n, 6.0, 62);
-    jitter(n, 12.0, 40.0, 61);
+    std::vector<double> shared;
+    human({&n}, sc.beats, 12.0, 3.0, 61, &shared);
     const Pair p = run_pair(sc, Material::burst, n, tight(), true);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");
     CHECK(p.run.ok && u && u->applied);
     if (!u || !u->applied) return;
-    free_note_bounds("dense burst", n, p, 1.5, 0.9, 3.0, 0.75);
+    dense_bounds("dense burst", n, p, 3.0);
+    const UnitDiagnostics* d = p.run.diag_of("unit");
+    std::printf("    matched share %.2f (bound 0.9)\n", d ? d->stats.share : 0.0);
+    CHECK(d && d->stats.share >= 0.9);
+    const double cuts = beat_cut_share(n, sc.beats, shared, *u, 1.5);
+    std::printf("    cuts at %.0f %% of the beats whose shared deviation steps (bound 60)\n", 100.0 * cuts);
+    CHECK(cuts >= 0.6);
+}
+
+// Validation S6c (822db682f): independent jitter on dense notes, the limit
+// of cut-and-slide stated: left alone, or applied with dev_after <= 0.8
+// dev_before (I10); never worse. The ratio is printed, and again with
+// min_piece_beats 0.25.
+double s6c_ratio(const Scene& sc, const Notes& n, double min_piece_beats, bool assert_bound) {
+    SyncSettings s = tight();
+    s.min_piece_beats = min_piece_beats;
+    const Pair p = run_pair(sc, Material::burst, n, s, false);
+    const SyncUnit* u = p.run.unit("unit");
+    const UnitDiagnostics* d = p.run.diag_of("unit");
+    CHECK(p.run.ok && u && d);
+    if (!u || !d) return 0.0;
+    const double ratio = d->stats.dev > 0.0 ? d->dev_after / d->stats.dev : 0.0;
+    std::printf("    min_piece_beats %.2f: %s (%s), dev %.2f -> %.2f ms, ratio %.2f\n", min_piece_beats,
+                u->applied ? "applied" : "left alone", u->reason.c_str(), ms(d->stats.dev), ms(d->dev_after), ratio);
+    if (assert_bound && u->applied) {
+        CHECK(d->dev_after <= 0.8 * d->stats.dev);
+        CHECK(d->rms_after <= d->rms_before);
+    }
+    return ratio;
+}
+
+void s6c() {
+    std::printf("S6c: dense bassline, burst, independent jitter 12 ms per note\n");
+    const Scene sc = make_scene();
+    Notes n = dense_bassline(sc.beats, 6);
+    levels(n, 6.0, 62);
+    jitter(n, 12.0, 40.0, 63);
+    s6c_ratio(sc, n, 0.75, true);
+    s6c_ratio(sc, n, 0.25, false);
 }
 
 Notes s6_burst_notes(const Scene& sc, double bias_ms, double sd) {
@@ -305,6 +362,7 @@ int main() {
     s6(Material::bass);
     s6(Material::guitar);
     s6b();
+    s6c();
     s7(true);
     s7(false);
     s8();

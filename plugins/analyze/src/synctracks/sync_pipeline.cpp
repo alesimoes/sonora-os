@@ -6,6 +6,7 @@
 #include <cmath>
 #include <complex>
 
+#include "synctracks/foreign.h"
 #include "synctracks/matching.h"
 #include "synctracks/song.h"
 #include "synctracks/sync_math.h"
@@ -55,7 +56,8 @@ std::size_t named_unit(const std::vector<UnitSpec>& units, const std::string& wa
 
 std::vector<Target> onset_targets(const std::vector<Onset>& on) {
     std::vector<Target> t;
-    for (const Onset& o : on) t.push_back({o.peak, o.strength});
+    for (const Onset& o : on)
+        if (!o.foreign) t.push_back({o.peak, o.strength});  // bleed is no target (4.2c)
     return t;
 }
 
@@ -260,6 +262,11 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     r.reference_mode = grid ? "grid" : named ? "track" : "auto";
     r.session_bpm = set.session_bpm;
     const BeatGrid beats = beat_grid(tempo, session, rate, double(r.frames));
+    // 4.2c: A_top over +-2 bars now that the tempo is known (+-4 s before).
+    if (tempo.found && tempo.bpm > 0.0) {
+        const double window = 2.0 * double(session.beats_per_bar) * 60.0 / tempo.bpm * rate;
+        for (UnitFeatures& x : f) mark_foreign(x.onsets, window);
+    }
 
     std::size_t ref = units.size();
     if (named) {

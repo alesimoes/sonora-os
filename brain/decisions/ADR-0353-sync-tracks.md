@@ -267,3 +267,51 @@ asserting Tight's numbers by asking for it (`tight()` in
 `plugins/analyze/tests/sync_harness.h`). A per-track "Keep feel" toggle in
 the window is not built yet (the request carries `keep_feel`; the CLI
 takes `--keep-feel`).
+
+### Rulings implemented (822db682f) and evidence for the designer
+
+Implemented: design 4.2c (foreign and tail onsets ignored entirely, in
+`plugins/analyze/src/synctracks/foreign.cpp`; the +-40 ms satellite rule is
+gone; the pass marks again over +-2 bars once the tempo is known; reference
+targets skip foreign onsets; `UnitDiagnostics::foreign` counts them, the
+schema-2 report field is not added yet); 6.6 split at the clear note's onset
+(or the first candidate after it) only when both parts keep `L_min`;
+validation section 1 dense scenarios with `human(sd_beat, sd_note)` shared
+per beat (S6b, S26, S27), S6c, S21b, S21c. Measured (QUICK=1, this machine,
+Tight):
+
+- S26: 90 of 90 positions matched, median |r| 1.27 ms (3), 98 % within
+  7.2 ms, dev ratio 0.00 (0.45); passes. S27 track: 58 used, 0 excluded,
+  median 0.36 ms (2), 91 % within 4.8 ms, off-beat 0.620; grid: on-beats
+  100 % within 4.8 ms, off-beat 0.618; passes. S6b: median 1.03 ms (3), 95 %
+  within 7.2 ms, ratio 0.00, share 1.00, cuts 93 % of the stepping beats;
+  **fails only on exclusions**: 5 of 85 notes (5.9 %, bound 5 %), 4 of them
+  unmatched in the control as well. S6c: applied, dev ratio 0.00 at 0.75
+  and 0.25 beat (the dev is the weighted median, design 6.3, which piece
+  heads dominate; the ratio does not show the limit the scenario states).
+  S9 (b) max 3.11 ms (5.25). S21c: no ghost foreign, 17 of 17 found ghosts
+  matched (own 1.00); the detector finds 17 of 31 ghosts (printed).
+
+Deviations taken (each measured) and the open question:
+
+- `A_i` is the amplitude of the onset's power rise, `sqrt(sum_b p_i(b))`,
+  not the timing band's flux peak: in a 2.7 ms window a bass fundamental
+  sits in the excluded DC bin, so a -25 dB hat read A/A_top 0.50 against
+  the bass notes (S21) and neither clause could hold it.
+- Clause (2) applies only to a unit of one timbre (median `own` of its
+  strong onsets >= 0.5). As written it marked 45 of 90 onsets of a kit
+  foreign (its hats: A/A_top 0.34, own 0.18), failing S26 and, through the
+  reference's targets, S27.
+- The rise is measured over at least 20 ms after the peak. Over `[peak,
+  end]` (5 ms for a soft onset) S21 passed (bleed 5 of 5 foreign, one piece,
+  recovered -19.58 ms) but 4 of 29 bass notes were foreign and S6 bass lost
+  7 of 22 free notes (their rise over the previous note's ringing read as the
+  -20 dB pluck: A/A_top 0.30, own 0.27). Over 20 ms S6 bass passes again, but
+  the hats' rise is swamped by the bass's own change (own 0.84): **S21 stays
+  red** (no off-beat hat foreign, 9 pieces, -18.08 ms, as before). Asked: a
+  timbre measure that separates a hat in a bass from a bass note over its
+  predecessor's ringing.
+- **S21b stays red** for a reason outside 4.2c: with the kit at -12 dB the
+  bass notes, 20 ms after each kit hit, are never detected (the 30 ms
+  peak-picking window gives the hit the peak), so the unit is matched on the
+  bleed at lag 0.

@@ -6,6 +6,7 @@
 #include <complex>
 
 #include "sonora/dsp/fft.h"
+#include "synctracks/foreign.h"
 
 namespace sonora::analyze::synctracks {
 
@@ -418,39 +419,13 @@ void refine_onset(const std::vector<const std::vector<float>*>& members, double 
     if (best >= 0) o.peak = double(first) + rising_edge(flux, best, best) * fb.hop;
 }
 
-// The onset's linear flux peak over the whole timing-band spectrum (4.2b).
-double linear_peak(const std::vector<const std::vector<float>*>& members, double rate, FineBand& fb, const Onset& o) {
-    std::vector<float> flux;
-    std::int64_t first = 0;
-    const int best = fine_flux(members, rate, fb, o, 0, flux, first);
-    return best >= 0 ? double(flux[std::size_t(best)]) : 0.0;
-}
-
-// 4.2b satellites: an onset whose linear timing-band peak is under 0.1
-// (-20 dB) of the largest within +-40 ms keeps its start and end as a
-// cut-guard but is no longer strong, so it is never matched nor cut at.
-void demote_satellites(const std::vector<double>& peak, double rate, std::vector<Onset>& onsets) {
-    const double reach = 0.040 * rate;
-    for (std::size_t i = 0; i < onsets.size(); ++i) {
-        if (!(peak[i] > 0.0)) continue;
-        double top = peak[i];
-        // Onsets are in time order: only the neighbours within the reach.
-        for (std::size_t j = i; j-- > 0 && onsets[i].peak - onsets[j].peak <= reach;) top = std::max(top, peak[j]);
-        for (std::size_t j = i + 1; j < onsets.size() && onsets[j].peak - onsets[i].peak <= reach; ++j)
-            top = std::max(top, peak[j]);
-        if (peak[i] < 0.1 * top) onsets[i].strength = std::min(onsets[i].strength, std::nextafter(kStrongOnset, 0.0f));
-    }
-}
-
+// The foreign-onset rule (foreign.cpp, design 4.2c) replaced the +-40 ms
+// satellite rule, which missed bleed far from any note.
 void refine_onsets(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets) {
     FineBand fb;
     if (!fb.prepare(rate)) return;
-    std::vector<double> peak(onsets.size(), 0.0);
-    for (std::size_t i = 0; i < onsets.size(); ++i) {
-        if (onsets[i].high_band) refine_onset(members, rate, fb, onsets[i]);
-        peak[i] = linear_peak(members, rate, fb, onsets[i]);
-    }
-    demote_satellites(peak, rate, onsets);
+    for (Onset& o : onsets)
+        if (o.high_band) refine_onset(members, rate, fb, o);
 }
 
 }  // namespace
@@ -469,6 +444,9 @@ bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, 
     out = pick_onsets(sum, &sum_hi, rate);
     refine_onsets(ptrs, rate, out);
     shape_onsets(ptrs, rate, out);
+    measure_ownership(ptrs, rate, out);
+    // No tempo yet: +-4 s (4.2c); the pipeline marks again over two bars.
+    mark_foreign(out, 4.0 * rate);
     return true;
 }
 

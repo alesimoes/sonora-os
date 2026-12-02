@@ -162,7 +162,7 @@ void s25() {
 // A 12-bar kit at 120 played to a click by `human(sd_beat, 3 ms)`.
 std::vector<float> human_kit(const Scene& sc, double sd_beat, Kit& k) {
     k = kit(sc.beats);
-    human({&k.kick, &k.snare, &k.hat}, sd_beat, 3.0, 261);
+    human({&k.kick, &k.snare, &k.hat}, sc.beats, sd_beat, 3.0, 261);
     auto x = silence(sc.seconds);
     kit_signal(x, k, 1);
     return x;
@@ -211,7 +211,8 @@ void s26() {
                 mid_bound, p_first, p_last, end_bound);
     CHECK(std::fabs(p_mid) <= mid_bound);
     CHECK(std::fabs(p_first) <= end_bound && std::fabs(p_last) <= end_bound);
-    // Free notes (one onset per metrical position) against the fitted grid.
+    // Dense (validation section 1, 822db682f): every matched position (one
+    // onset per metrical position) against the fitted grid.
     Notes all = k.kick;
     all.insert(all.end(), k.snare.begin(), k.snare.end());
     all.insert(all.end(), k.hat.begin(), k.hat.end());
@@ -219,17 +220,27 @@ void s26() {
     Notes pos;
     for (const Note& x : all)
         if (pos.empty() || x.time != pos.back().time) pos.push_back(x);
-    const auto free = standalone(pos, 0.75 * 0.5 * kRate);
+    const UnitDiagnostics* d = run1.diag_of("kit");
+    if (d) print_ownership("kit", d->onsets);
     std::vector<double> res;
-    for (std::size_t i = 0; i < pos.size(); ++i)
-        if (free[i]) {
-            const double out = pos[i].at() + double(shift_at(*u, pos[i].at()));
+    for (const Note& x : pos)
+        if (d && match_near(*d, x.at(), 0.015 * kRate)) {
+            const double out = x.at() + double(shift_at(*u, x.at()));
             res.push_back(std::fabs(ms(out - grid_at(out))));
         }
-    std::sort(res.begin(), res.end());
-    const double med = res.empty() ? 0.0 : res[res.size() / 2];
-    std::printf("    free positions %zu of %zu, median |r| against the fitted grid %.2f ms\n", res.size(), pos.size(), med);
-    CHECK(!res.empty() && med <= 1.5);
+    std::vector<double> sorted(res);
+    std::sort(sorted.begin(), sorted.end());
+    const double med = sorted.empty() ? 0.0 : sorted[sorted.size() / 2];
+    const double w = share_within(res, 7.2);
+    std::printf("    matched positions %zu of %zu: median |r| against the fitted grid %.2f ms (bound 3), within 7.2 ms %.0f %%\n",
+                res.size(), pos.size(), med, 100.0 * w);
+    CHECK(res.size() * 20 >= pos.size() * 19);
+    CHECK(!res.empty() && med <= 3.0 && w >= 0.9);
+    if (d) {
+        std::printf("    dev %.2f -> %.2f ms, ratio %.2f (bound 0.45)\n", ms(d->stats.dev), ms(d->dev_after),
+                    d->stats.dev > 0.0 ? d->dev_after / d->stats.dev : 0.0);
+        CHECK(d->dev_after <= 0.45 * d->stats.dev);
+    }
 }
 
 // Validation S26b: human(15 ms, 3 ms) is still click; a 0.4 % walk with no
@@ -258,11 +269,25 @@ void s26b() {
     CHECK(b.diag.tempo.klass != TempoClass::click);
 }
 
-// Validation S27 (54fa0e7e2): track mode as S6 on free notes against the
-// swung truth; grid mode warns, puts the on-beats on the grid and keeps the
-// swing (off-beats are not targets).
+// The median off-beat position, in beats, of the notes as `u` plays them.
+double off_beat_median(const Notes& n, const SyncUnit& u, const std::vector<double>& beats) {
+    const double period = beats[1] - beats[0];
+    std::vector<double> off;
+    for (const Note& x : n) {
+        const double out = x.at() + double(shift_at(u, x.at()));
+        const double rel = (x.time - beats[0]) / period;
+        if (rel - std::floor(rel + 1e-9) >= 0.1) off.push_back((out - (beats[0] + std::floor(rel + 1e-9) * period)) / period);
+    }
+    std::sort(off.begin(), off.end());
+    return off.empty() ? 0.0 : off[off.size() / 2];
+}
+
+// Validation S27 (822db682f): dense. Track mode: all matched notes against
+// the swung truth, human(8 ms, 2 ms), and nothing straightened. Grid mode
+// warns, puts the on-beats on the grid and keeps the swing (off-beats are
+// not targets).
 void s27() {
-    std::printf("S27: swing 0.62 on reference and unit, unit jitter 8 ms\n");
+    std::printf("S27: swing 0.62 on reference and unit, unit human(8 ms, 2 ms)\n");
     const Scene sc = make_scene();
     Kit k = kit(sc.beats);
     swing(k.hat, sc.beats, 0.62);
@@ -271,7 +296,7 @@ void s27() {
     Notes n = eighths(sc.beats);
     swing(n, sc.beats, 0.62);
     levels(n, 6.0, 271);
-    jitter(n, 8.0, 30.0, 272);
+    human({&n}, sc.beats, 8.0, 2.0, 272);
     Pair p;
     for (int pass = 0; pass < 2; ++pass) {
         Renderer r;
@@ -280,15 +305,14 @@ void s27() {
         (pass == 0 ? p.run : p.control) = run(r, with_reference(r, "kit"));
     }
     describe(p.run, "unit");
+    print_ownership("reference kit", onsets_of(ref));
     const SyncUnit* u = p.run.unit("unit");
     CHECK(u && u->applied);
-    const auto free = standalone(n, 0.75 * 0.5 * kRate);
     if (u && u->applied) {
-        const TruthResiduals t = truth_residuals(n, p.run, p.control, free);
-        std::printf("    free notes: used %zu, excluded %zu\n", t.used, t.excluded);
-        print_residuals("swung unit, free notes", t.r);
-        CHECK(t.excluded * 20 <= t.used + t.excluded);
-        CHECK(t.r.median <= 1.5 && t.r.within3 >= 0.9);
+        dense_bounds("swung unit", n, p, 2.0);
+        const double sw = off_beat_median(n, *u, sc.beats);
+        std::printf("    track mode: off-beat median position %.3f (want 0.62 +- 0.01)\n", sw);
+        CHECK(std::fabs(sw - 0.62) <= 0.01);
     }
     Renderer r;
     r.add("kit", ref);
@@ -303,24 +327,16 @@ void s27() {
     const SyncUnit* gu = g.unit("unit");
     if (!g.ok || !gu) return;
     const double period = sc.beats[1] - sc.beats[0];
-    std::size_t on = 0, on_ok = 0;
-    std::vector<double> off;
-    for (std::size_t i = 0; i < n.size(); ++i) {
-        const double out = n[i].at() + double(shift_at(*gu, n[i].at()));
-        const double rel = (n[i].time - sc.beats[0]) / period;
-        const double beat = sc.beats[0] + std::floor(rel + 1e-9) * period;
-        if (rel - std::floor(rel + 1e-9) < 0.1) {
-            if (!free[i]) continue;
-            ++on;
-            on_ok += std::fabs(ms(out - n[i].time)) <= 3.0;
-        } else {
-            off.push_back((out - beat) / period);
-        }
+    std::vector<double> on;
+    for (const Note& x : n) {
+        const double rel = (x.time - sc.beats[0]) / period;
+        if (rel - std::floor(rel + 1e-9) < 0.1) on.push_back(ms(x.at() + double(shift_at(*gu, x.at())) - x.time));
     }
-    std::sort(off.begin(), off.end());
-    const double off_med = off.empty() ? 0.0 : off[off.size() / 2];
-    std::printf("    grid: on-beat free notes within 3 ms %zu of %zu; off-beat median position %.3f\n", on_ok, on, off_med);
-    CHECK(on > 0 && double(on_ok) >= 0.9 * double(on));
+    const double on_ok = share_within(on, 4.8);
+    const double off_med = off_beat_median(n, *gu, sc.beats);
+    std::printf("    grid: on-beat notes within 4.8 ms %.0f %% of %zu (bound 90); off-beat median position %.3f\n",
+                100.0 * on_ok, on.size(), off_med);
+    CHECK(!on.empty() && on_ok >= 0.9);
     CHECK(std::fabs(off_med - 0.62) <= 0.01);
 }
 

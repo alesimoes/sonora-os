@@ -85,7 +85,8 @@ struct UnitStats {
     double n_eff = 0.0;   // (sum c)^2 / sum c^2
 };
 
-// Strong onsets that may be matched: not a note's own decay bump.
+// Strong onsets that may be matched; `unit` holds the unit's own onsets
+// (own_onsets, design 4.2c: no tail, no bleed).
 std::size_t matchable_count(const std::vector<Onset>& unit, double rate);
 
 // 6.3: does the unit follow the reference? R_m against its closed-form

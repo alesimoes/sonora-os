@@ -179,23 +179,22 @@ inline void jitter(Notes& v, double sd_ms, double max_ms, std::uint64_t seed) {
     Rng g(seed);
     for (Note& n : v) n.dev += frames(std::clamp(sd_ms * g.normal(), -max_ms, max_ms));
 }
-// Validation 2, `human(sd_beat, sd_limb)` (54fa0e7e2): a player on a
-// click. Every note at one metrical position shares one N(0, sd_beat)
-// deviation, independent from position to position (no accumulation), and
-// each instrument adds its own N(0, sd_limb), so limbs flam by a few ms.
-inline void human(std::vector<Notes*> parts, double sd_beat, double sd_limb, std::uint64_t seed) {
-    std::vector<double> pos;
-    for (const Notes* v : parts)
-        for (const Note& n : *v) pos.push_back(n.time);
-    std::sort(pos.begin(), pos.end());
-    pos.erase(std::unique(pos.begin(), pos.end()), pos.end());
+// Validation 2, `human(sd_beat, sd_note)` (822db682f): how a part is
+// really late or early. Every note inside one beat (the on-beat note and all
+// that follow it before the next beat, on every part given) shares one
+// N(0, sd_beat) deviation, independent from beat to beat (no accumulation),
+// and each note adds its own N(0, sd_note).
+inline void human(std::vector<Notes*> parts, const std::vector<double>& beats, double sd_beat, double sd_note,
+                  std::uint64_t seed, std::vector<double>* shared_out = nullptr) {
     Rng g(seed);
     std::vector<double> shared;
-    for (std::size_t i = 0; i < pos.size(); ++i) shared.push_back(sd_beat * g.normal());
+    for (std::size_t i = 0; i <= beats.size(); ++i) shared.push_back(sd_beat * g.normal());
+    if (shared_out) *shared_out = shared;  // ms, one per beat
     for (Notes* v : parts)
         for (Note& n : *v) {
-            const auto it = std::lower_bound(pos.begin(), pos.end(), n.time);
-            n.dev += frames(shared[std::size_t(it - pos.begin())] + sd_limb * g.normal());
+            const auto it = std::upper_bound(beats.begin(), beats.end(), n.time);
+            const std::size_t b = it == beats.begin() ? 0 : std::size_t(it - beats.begin()) - 1;
+            n.dev += frames(shared[b] + sd_note * g.normal());
         }
 }
 

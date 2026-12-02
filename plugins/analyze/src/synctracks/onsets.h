@@ -41,6 +41,9 @@ struct Onset {
     float sigma = 0.0f;       // timing uncertainty, frames
     bool transient = false;   // a sharp rise in level follows (9 dB)
     bool high_band = false;   // placed from the high-band flux (4.2b); else sigma is doubled
+    float amp = 0.0f;         // A_i: peak of the timing band's linear flux (4.2c)
+    float own = 1.0f;         // own_i: its rise's spectrum against the unit's, 0..1 (4.2c)
+    bool foreign = false;     // not the unit's own sound: ignored (4.2c)
 };
 
 constexpr float kStrongOnset = 0.3f;

@@ -302,12 +302,49 @@ void s20d() {
     CHECK(d && !d->lag.ambiguous && !d->lag.beyond);
 }
 
-// Validation S21: with the bleed and, as its own check, without it.
-double s21_recovered(const Scene& sc, const Notes& n, bool with_bleed) {
+// Validation S21 (822db682f, design 4.2c): the unit's onsets near a kit
+// hit and far from every bass note are foreign; no bass note is; one piece.
+void check_foreign(const Scene& sc, const Notes& n, const Run& run, bool assert_one_piece) {
+    const UnitDiagnostics* d = run.diag_of("unit");
+    const SyncUnit* u = run.unit("unit");
+    CHECK(d && u);
+    if (!d || !u) return;
+    Notes hits = sc.kit.kick;
+    hits.insert(hits.end(), sc.kit.snare.begin(), sc.kit.snare.end());
+    hits.insert(hits.end(), sc.kit.hat.begin(), sc.kit.hat.end());
+    const auto nearest = [](const Notes& v, double t) {
+        double best = 1e18;
+        for (const Note& x : v) best = std::min(best, std::fabs(x.at() - t));
+        return best;
+    };
+    std::size_t bleed = 0, bleed_foreign = 0, notes = 0, notes_foreign = 0;
+    double b_amp = 0.0, b_own = 0.0, n_amp = 0.0, n_own = 0.0;
+    std::vector<double> amps;
+    for (const Onset& o : d->onsets) amps.push_back(o.amp);
+    std::sort(amps.begin(), amps.end());
+    const double top = amps.empty() ? 1.0 : std::max(1e-12, double(amps[std::size_t(0.9 * double(amps.size() - 1))]));
+    for (const Onset& o : d->onsets) {
+        if (nearest(hits, o.peak) <= frames(3.0) && nearest(n, o.peak) > frames(100.0)) {
+            ++bleed, bleed_foreign += o.foreign, b_amp += o.amp / top, b_own += o.own;
+        } else if (nearest(n, o.peak) <= frames(15.0)) {
+            ++notes, notes_foreign += o.foreign, n_amp += o.amp / top, n_own += o.own;
+        }
+    }
+    std::printf("    bleed onsets %zu, foreign %zu (mean A/A_top %.3f, own %.2f); bass notes %zu, foreign %zu (A/A_top %.3f, own %.2f); %zu pieces\n",
+                bleed, bleed_foreign, bleed ? b_amp / double(bleed) : 0.0, bleed ? b_own / double(bleed) : 0.0, notes,
+                notes_foreign, notes ? n_amp / double(notes) : 0.0, notes ? n_own / double(notes) : 0.0, d->pieces.size());
+    CHECK(bleed_foreign == bleed);
+    CHECK(notes > 0 && notes_foreign == 0);
+    if (assert_one_piece) CHECK(d->pieces.size() == 1 && u->joins.empty());
+}
+
+// Recovered shift relative to the control, with the kit bleeding in at
+// `bleed_db` (0: none).
+double s21_recovered(const Scene& sc, const Notes& n, double bleed_db) {
     Run runs[2];
     for (int pass = 0; pass < 2; ++pass) {
         auto x = render_notes(Material::bass, pass == 0 ? n : without_dev(n), sc.seconds, 211);
-        if (with_bleed) bleed(x, sc.ref, -25.0, 0.0);
+        if (bleed_db < 0.0) bleed(x, sc.ref, bleed_db, 0.0);
         Renderer r;
         r.add("kit", sc.ref);
         r.add("unit", x);
@@ -318,14 +355,8 @@ double s21_recovered(const Scene& sc, const Notes& n, bool with_bleed) {
     const SyncUnit* c = runs[1].unit("unit");
     CHECK(u && u->applied && c);
     if (!u || !c) return 0.0;
-    // Printed as the doc asks: two groups (near 0 and 20) would be bleed
-    // matched as notes; one group near 18 a peak pulled toward the bleed.
-    if (const UnitDiagnostics* d = runs[0].diag_of("unit")) {
-        std::vector<double> dl;
-        for (const auto& m : d->matches) dl.push_back(ms(m.delta));
-        std::sort(dl.begin(), dl.end());
-        if (!dl.empty()) std::printf("    deltas: min %+.2f, median %+.2f, max %+.2f ms\n", dl.front(), dl[dl.size() / 2], dl.back());
-    }
+    if (const UnitDiagnostics* d = runs[0].diag_of("unit")) print_ownership("bass unit", d->onsets);
+    if (bleed_db < 0.0) check_foreign(sc, n, runs[0], true);
     return ms(shift_at(*u, n[n.size() / 2].at()) - shift_at(*c, n[n.size() / 2].time));
 }
 
@@ -334,12 +365,52 @@ void s21() {
     const Scene sc = make_scene();
     Notes n = quarters(sc.beats);
     offset(n, 20.0);
-    const double got = s21_recovered(sc, n, true);
+    const double got = s21_recovered(sc, n, -25.0);
     std::printf("    recovered %+.2f ms relative to the control (want -20)\n", got);
     CHECK(std::fabs(got + 20.0) <= 1.5);
-    const double clean = s21_recovered(sc, n, false);
+    const double clean = s21_recovered(sc, n, 0.0);
     std::printf("    without the bleed: recovered %+.2f ms\n", clean);
     CHECK(std::fabs(clean + 20.0) <= 1.5);
+    std::printf("S21b: the same with the bleed at -12 dB\n");
+    const double loud = s21_recovered(sc, n, -12.0);
+    std::printf("    recovered %+.2f ms relative to the control (want -20)\n", loud);
+    CHECK(std::fabs(loud + 20.0) <= 1.5);
+}
+
+// Validation S21c: ghost notes 14 dB under the accents are the part's own
+// notes (own near 1, level over 0.1 of the top): none is foreign.
+void s21c() {
+    std::printf("S21c: burst with ghost notes 14 dB down, no bleed\n");
+    const Scene sc = make_scene();
+    Notes n = eighths(sc.beats);
+    const double ghost = std::pow(10.0, -14.0 / 20.0);
+    for (std::size_t i = 0; i < n.size(); ++i)
+        if (i % 2 == 1) n[i].level *= ghost;
+    Renderer r;
+    r.add("kit", sc.ref);
+    r.add("unit", render_notes(Material::burst, n, sc.seconds, 215));
+    const Run run1 = run(r, with_reference(r, "kit"));
+    const UnitDiagnostics* d = run1.diag_of("unit");
+    CHECK(d != nullptr);
+    if (!d) return;
+    print_ownership("burst unit", d->onsets);
+    std::size_t ghosts = 0, ghosts_foreign = 0, ghosts_matched = 0;
+    double own = 0.0;
+    for (std::size_t i = 1; i < n.size(); i += 2) {
+        const Onset* best = nullptr;
+        for (const Onset& o : d->onsets)
+            if (std::fabs(o.peak - n[i].at()) <= frames(15.0) && (!best || std::fabs(o.peak - n[i].at()) < std::fabs(best->peak - n[i].at())))
+                best = &o;
+        if (!best) continue;
+        ++ghosts, ghosts_foreign += best->foreign, own += best->own;
+        ghosts_matched += match_near(*d, n[i].at(), frames(15.0)) != nullptr;
+    }
+    std::printf("    ghost notes found %zu, foreign %zu, matched %zu, mean own %.2f; foreign onsets in the unit %zu\n", ghosts,
+                ghosts_foreign, ghosts_matched, ghosts ? own / double(ghosts) : 0.0, d->foreign);
+    // Printed, not asserted: a ghost the detector does not find is not a
+    // 4.2c question (the count found is in the ADR-0353 amendments).
+    CHECK(ghosts_foreign == 0);
+    CHECK(ghosts_matched * 10 >= ghosts * 9);
 }
 
 }  // namespace
@@ -356,6 +427,7 @@ int main() {
     s20c();
     s20d();
     s21();
+    s21c();
     std::printf("worst shift error: S1 %.3f ms, S2 %.3f ms\n", worst_s1, worst_s2);
     return finish("analyze_synctracks_offsets");
 }

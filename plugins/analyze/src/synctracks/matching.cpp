@@ -259,22 +259,11 @@ bool sparse_match(const std::vector<Onset>& unit, const std::vector<double>& u_a
     return true;
 }
 
-// A soft onset under half the strength of the one just before it, inside
-// that note's first 50 ms, is the note's own decay ringing (a burst's noise
-// bump), not a note: left in, it stole the target from its note whenever
-// the coarse lag leaned its way (S8/S9: a note 9.1 ms early matched by its
-// 0.31-strength bump 37 ms later at +28.4 ms, measured 2026-12-01).
-bool in_tail(const std::vector<Onset>& unit, std::size_t i, double rate) {
-    if (i == 0 || unit[i].transient) return false;
-    const Onset& prev = unit[i - 1];
-    return unit[i].strength < 0.5f * prev.strength && unit[i].peak - prev.peak < ms_to_frames(rate, 50.0);
-}
-
 }  // namespace
 
-std::size_t matchable_count(const std::vector<Onset>& unit, double rate) {
+std::size_t matchable_count(const std::vector<Onset>& unit, double) {
     std::size_t n = 0;
-    for (std::size_t i = 0; i < unit.size(); ++i) n += unit[i].strength >= kStrongOnset && !in_tail(unit, i, rate);
+    for (std::size_t i = 0; i < unit.size(); ++i) n += unit[i].strength >= kStrongOnset;
     return n;
 }
 
@@ -289,7 +278,7 @@ std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<
     };
     std::vector<UPoint> u;
     for (std::size_t i = 0; i < unit.size(); ++i)
-        if (unit[i].strength >= kStrongOnset && !in_tail(unit, i, s.rate)) u.push_back({unit[i].peak, i});
+        if (unit[i].strength >= kStrongOnset) u.push_back({unit[i].peak, i});
     const double head_tol = ms_to_frames(s.rate, 20.0);
     const auto u_points = [](const std::vector<UPoint>& v) {
         std::vector<double> a;
