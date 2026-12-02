@@ -16,8 +16,8 @@
     "argument": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 40,
-      "description": "dB from -144 to 6, or -inf"
+      "maxLength": 512,
+      "description": "The command's argument, as its description says; omitted when it has a default."
     },
     "reason": {
       "type": "string",
@@ -27,7 +27,6 @@
     }
   },
   "required": [
-    "argument",
     "reason"
   ],
   "additionalProperties": false

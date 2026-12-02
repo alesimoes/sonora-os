@@ -155,7 +155,7 @@ int test_controller_rebinds() {
     return 0;
 }
 
-// A file this build wrote (format 32) opens with every unit as saved and
+// A file this build wrote (the current format) opens with every unit as saved and
 // binds the same way the document did.
 int test_v32_file_binds_unchanged() {
     Doc d;
@@ -163,7 +163,7 @@ int test_v32_file_binds_unchanged() {
     std::string file, error;
     CHECK(serialize(d.h.current(), WriteInfo{"test", 1}, file, error));
     std::int64_t version = 0;
-    CHECK(file_format_version(file, version) && version == 32);
+    CHECK(file_format_version(file, version) && version == kFormatVersion);
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
