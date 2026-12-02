@@ -166,11 +166,13 @@ int run() {
     CHECK(panel->height() > panel0 + 90);
     CHECK(kit->width() > kit0 + 20);
 
-    // Clamped to the window, and never below the minimum.
-    drag(view, Qt::LeftButton, centre(corner), QPoint(3000, 3000));
-    CHECK(sheet->x() + sheet->width() <= 1600.5 && sheet->y() + sheet->height() <= 1000.5);
-    drag(view, Qt::LeftButton, centre(corner), QPoint(-3000, -3000));
-    CHECK(sheet->width() >= 759.5 && sheet->height() >= 399.5);
+    // Clamped to the window, and never below the minimum. The pointer stays
+    // inside the view (QTest drops events outside it); the grip's centre
+    // sits inside the sheet's corner, so the window's own corner is past it.
+    drag(view, Qt::LeftButton, centre(corner), QPoint(1599, 999) - centre(corner));
+    CHECK(near(sheet->x() + sheet->width(), 1600) && near(sheet->y() + sheet->height(), 1000));
+    drag(view, Qt::LeftButton, centre(corner), QPoint(0, 0) - centre(corner));
+    CHECK(near(sheet->width(), 760) && near(sheet->height(), 400));
     drag(view, Qt::LeftButton, centre(corner), QPoint(300, 200));
     const double w1 = sheet->width();
     const double h1 = sheet->height();

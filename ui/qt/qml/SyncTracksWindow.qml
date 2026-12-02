@@ -72,13 +72,24 @@ Item {
     Keys.onEscapePressed: if (running) st.cancel(); else close()
     Keys.onReturnPressed: if (st.canAnalyse && st.state !== "preview") st.analyse()
 
-    // Everything the pointer does over the window stays in it: every button
-    // (a middle press would otherwise reach the Edit window's middle-drag pan
-    // and move the session), the wheel and hover, whatever is underneath.
+    // Everything the pointer does over the window stays in it: every button,
+    // the wheel and hover, whatever is underneath. Accepting the press is not
+    // enough for the middle button: Qt still hands the press to pointer
+    // handlers below, and the Edit window's middle-drag pan (a DragHandler
+    // that may take over from anything) would steal the drag and move the
+    // session. So the window keeps the press (preventStealing) and holds the
+    // middle drag in a handler of its own that grants no takeover.
     component Sink: MouseArea {
         acceptedButtons: Qt.AllButtons
         hoverEnabled: true
+        preventStealing: true
         onWheel: (w) => w.accepted = true
+        DragHandler {
+            acceptedButtons: Qt.MiddleButton
+            target: null
+            dragThreshold: 0
+            grabPermissions: PointerHandler.CanTakeOverFromAnything
+        }
     }
     Sink { objectName: "stBackdrop"; anchors.fill: parent }
 
