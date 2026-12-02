@@ -21,7 +21,16 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_unit.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_zones.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_rules.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/same_source.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/same_source.cpp
+  # Phase 2, the drum analysis (design 18.1 to 18.6, 18.8's filler).
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/drum_roles.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/drum_beats.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/drum_grid.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/drum_windows.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/drum_runover.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/drum_analysis.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/drum_inputs.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/phase2_fill.cpp)
 
 # Validation scenarios (brain/research/sync-tracks-validation.md), one suite
 # per behaviour area.
@@ -34,6 +43,7 @@ foreach(_suite offsets foreign fit joins groups tempo invariants threads gtrgen 
 endforeach()
 
 sonora_analyze_cli_test(analyze_cli_synctracks_usage 2 "usage: sonora-analyze sync-tracks" sync-tracks)
+sonora_analyze_cli_test(analyze_cli_synctracks_kit_needs_align 2 "usage: sonora-analyze sync-tracks" sync-tracks --session /nonexistent-sync-session --kit 1)
 sonora_analyze_cli_test(analyze_cli_synctracks_missing 1 "sonora-analyze:" sync-tracks --session /nonexistent-sync-session)
 
 # The owner's budget: 40 tracks x 5 min in 180 s, under 1 GB. Wall clock by
@@ -69,3 +79,18 @@ target_include_directories(test_analyze_synctracks_kit_pipeline PRIVATE tests)
 target_link_libraries(test_analyze_synctracks_kit_pipeline PRIVATE sonora_analyze sonora_dsp)
 add_test(NAME analyze_synctracks_kit_pipeline COMMAND test_analyze_synctracks_kit_pipeline)
 set_tests_properties(analyze_synctracks_kit_pipeline PROPERTIES LABELS "analyze;slow")
+
+# Phase 2 drum analysis (validation D1 to D8, D16). The drummer's songs are
+# 70 s each, which the validation allows outside the 60 s suite budget:
+# `slow`, their own targets. The guard (D16) is quick.
+foreach(_suite phase2_steady phase2_tempo phase2_runover phase2_roles phase2_guard)
+  add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
+  target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
+  target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)
+  add_test(NAME analyze_synctracks_${_suite} COMMAND test_analyze_synctracks_${_suite})
+  if(_suite STREQUAL "phase2_guard")
+    set_tests_properties(analyze_synctracks_${_suite} PROPERTIES LABELS analyze)
+  else()
+    set_tests_properties(analyze_synctracks_${_suite} PROPERTIES LABELS "analyze;slow")
+  endif()
+endforeach()

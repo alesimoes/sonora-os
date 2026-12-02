@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include "synctracks/phase2/drum_beats.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace sonora::analyze::synctracks::phase2 {
+
+namespace {
+
+bool is_backbone(const DrumHit& h) { return !h.ghost && !h.secondary; }
+
+double reach_of(double period, double rate) { return std::min(0.050 * rate, 0.2 * period); }
+
+void merge_role(std::vector<DrumHit>& role_hits, double rate, std::vector<DrumHit>& out) {
+    std::sort(role_hits.begin(), role_hits.end(), [](const DrumHit& a, const DrumHit& b) { return a.t < b.t; });
+    const double join = 0.008 * rate;
+    std::vector<DrumHit> merged;
+    for (const DrumHit& h : role_hits) {
+        if (!merged.empty() && h.t - merged.back().t <= join) {
+            merged.back().amp = std::max(merged.back().amp, h.amp);
+            continue;  // the earliest member keeps its time and geometry
+        }
+        merged.push_back(h);
+    }
+    // Ghost notes against the local top (4.2c): the loudest of the role within +-2 s.
+    const double span = 2.0 * rate;
+    std::size_t lo = 0, hi = 0;
+    for (std::size_t i = 0; i < merged.size(); ++i) {
+        while (merged[lo].t < merged[i].t - span) ++lo;
+        while (hi < merged.size() && merged[hi].t <= merged[i].t + span) ++hi;
+        double top = 0.0;
+        for (std::size_t j = lo; j < hi; ++j) top = std::max(top, merged[j].amp);
+        merged[i].ghost = merged[i].amp < 0.25 * top;
+    }
+    out.insert(out.end(), merged.begin(), merged.end());
+}
+
+}  // namespace
+
+std::vector<DrumHit> backbone_hits(const std::vector<TrackRole>& roles, const std::vector<TrackHits>& tracks, double rate) {
+    std::vector<DrumHit> by_role[6];
+    for (std::size_t i = 0; i < roles.size() && i < tracks.size(); ++i) {
+        if (!roles[i].in_kit) continue;
+        const DrumRole r = roles[i].role;
+        if (r == DrumRole::none || r == DrumRole::overhead) continue;  // overheads hear all: never a role's own hit
+        const TrackHits& t = tracks[i];
+        for (std::size_t j = 0; j < t.onsets.size(); ++j) {
+            const DrumRole c = t.classes[j];
+            // A close mic's own drum: a kick mic's snare bleed is not a kick.
+            const bool own = r == DrumRole::kick ? c == DrumRole::kick
+                             : r == DrumRole::snare ? (c == DrumRole::snare || c == DrumRole::hat || c == DrumRole::overhead)
+                             : c != DrumRole::none;
+            if (!own) continue;
+            DrumHit h;
+            h.t = t.onsets[j].peak;
+            h.start = t.onsets[j].start;
+            h.end = t.onsets[j].end;
+            h.amp = t.profiles[j].amp;
+            h.role = r;
+            h.track = t.id;
+            h.secondary = r == DrumRole::tom || r == DrumRole::hat;
+            by_role[int(r)].push_back(h);
+        }
+    }
+    std::vector<DrumHit> out;
+    for (int r = 1; r < 6; ++r) merge_role(by_role[r], rate, out);
+    std::sort(out.begin(), out.end(), [](const DrumHit& a, const DrumHit& b) { return a.t < b.t; });
+    return out;
+}
+
+double pulse_period(const std::vector<DrumHit>& hits, double rate, double prior_bpm) {
+    std::vector<double> t;
+    for (const DrumHit& h : hits)
+        if (is_backbone(h)) t.push_back(h.t);
+    if (t.size() < 8) return 0.0;
+    const double max_gap = 4.2 * rate;  // four beats at 60 bpm
+    std::vector<double> gaps;
+    for (std::size_t i = 0; i < t.size(); ++i)
+        for (std::size_t j = i + 1; j < t.size() && t[j] - t[i] <= max_gap; ++j) gaps.push_back(t[j] - t[i]);
+    std::sort(gaps.begin(), gaps.end());
+    const double tol = 0.015 * rate;
+    auto count_near = [&](double x) {
+        const auto a = std::lower_bound(gaps.begin(), gaps.end(), x - tol), b = std::upper_bound(gaps.begin(), gaps.end(), x + tol);
+        return double(b - a);
+    };
+    const double centre = prior_bpm > 0.0 ? prior_bpm : 115.0;
+    auto score = [&](double bpm) {
+        const double p = 60.0 * rate / bpm;
+        double s = 0.0;
+        for (int n = 1; n <= 4; ++n) s += count_near(n * p);
+        const double o = std::log2(bpm / centre);
+        return s * std::exp(-0.5 * o * o / (0.6 * 0.6));
+    };
+    double best = 0.0, best_bpm = 0.0;
+    for (double bpm = 60.0; bpm <= 200.0; bpm += 0.25) {
+        const double s = score(bpm);
+        if (s > best) best = s, best_bpm = bpm;
+    }
+    if (best <= 0.0) return 0.0;
+    double fine = best_bpm;
+    for (double bpm = best_bpm - 0.5; bpm <= best_bpm + 0.5; bpm += 0.01) {
+        const double s = score(bpm);
+        if (s > best) best = s, fine = bpm;
+    }
+    return 60.0 * rate / fine;
+}
+
+double first_bar(const std::vector<DrumHit>& hits, double period, double rate) {
+    std::vector<double> t;
+    for (const DrumHit& h : hits)
+        if (is_backbone(h)) t.push_back(h.t);
+    const double reach = reach_of(period, rate);
+    auto has_hit = [&](double x) {
+        const auto it = std::lower_bound(t.begin(), t.end(), x - reach);
+        return it != t.end() && *it <= x + reach;
+    };
+    for (double c : t) {
+        bool stays = true;
+        for (int m = 1; m <= 4 && stays; ++m) stays = has_hit(c + m * period);
+        if (stays) return c;
+    }
+    return t.empty() ? -1.0 : t.front();
+}
+
+double weighted_median(std::vector<std::pair<double, double>> vw) {
+    std::sort(vw.begin(), vw.end());
+    double total = 0.0;
+    for (const auto& p : vw) total += p.second;
+    double acc = 0.0;
+    for (const auto& p : vw) {
+        acc += p.second;
+        if (acc >= 0.5 * total) return p.first;
+    }
+    return vw.back().first;
+}
+
+std::vector<BeatEvidence> track_beats(std::vector<DrumHit>& hits, double bar1, double period, double rate,
+                                      int beats_per_bar, double end_frame) {
+    std::vector<BeatEvidence> beats;
+    if (period <= 0.0 || hits.empty()) return beats;
+    double last_t = 0.0;
+    for (const DrumHit& h : hits) last_t = std::max(last_t, h.t);
+    const double stop = std::min(end_frame, last_t + 2.0 * beats_per_bar * period);
+    const double reach = reach_of(period, rate);
+    std::vector<std::pair<int, double>> found;  // (k, y) with evidence, for the prediction
+    int last_evidence = -1, since_backbone = 0;
+    double rough = bar1;
+    for (int k = 0; rough <= stop; ++k) {
+        BeatEvidence b;
+        b.k = k;
+        b.rough = rough;
+        // Toms and hats stand in only where the backbone is silent for over two bars (18.1).
+        const bool allow_secondary = since_backbone > 2 * beats_per_bar;
+        std::vector<std::pair<double, double>> vw;
+        std::vector<std::size_t> used;
+        const auto first = std::lower_bound(hits.begin(), hits.end(), rough - reach,
+                                            [](const DrumHit& h, double x) { return h.t < x; });
+        bool backbone = false;
+        for (auto it = first; it != hits.end() && it->t <= rough + reach; ++it) {
+            if (it->ghost || (it->secondary && !allow_secondary)) continue;
+            const double w = std::max(1e-6, it->amp) * (it->secondary ? 0.25 : 1.0);
+            vw.emplace_back(it->t, w);
+            used.push_back(std::size_t(it - hits.begin()));
+            backbone = backbone || !it->secondary;
+            b.weight += w;
+        }
+        if (!vw.empty()) {
+            b.y = weighted_median(vw);
+            b.sources = int(vw.size());
+            for (auto i : used) hits[i].beat_used = k;
+            found.emplace_back(k, b.y);
+            last_evidence = k;
+        }
+        since_backbone = backbone ? 0 : since_backbone + 1;
+        beats.push_back(b);
+        // The rough pulse: a line through the last 16 beats with evidence,
+        // its slope held within 15 % of the song's period.
+        const std::size_t n = std::min<std::size_t>(16, found.size());
+        if (n >= 4) {
+            double sk = 0, sy = 0, skk = 0, sky = 0;
+            for (std::size_t i = found.size() - n; i < found.size(); ++i) {
+                sk += found[i].first, sy += found[i].second;
+                skk += double(found[i].first) * found[i].first, sky += found[i].first * found[i].second;
+            }
+            const double den = n * skk - sk * sk;
+            double slope = den > 0.0 ? (n * sky - sk * sy) / den : period;
+            slope = std::max(0.85 * period, std::min(1.15 * period, slope));
+            const double mk = sk / n, my = sy / n;
+            rough = my + slope * (k + 1 - mk);
+        } else {
+            rough = (b.weight > 0.0 ? b.y : rough) + period;
+        }
+    }
+    if (last_evidence < 0) return {};
+    beats.resize(std::size_t(last_evidence) + 1);
+    return beats;
+}
+
+double beat_scatter(const std::vector<BeatEvidence>& beats, double rate) {
+    std::vector<double> d2;
+    for (std::size_t k = 1; k + 1 < beats.size(); ++k)
+        if (beats[k - 1].weight > 0 && beats[k].weight > 0 && beats[k + 1].weight > 0)
+            d2.push_back(beats[k + 1].y - 2.0 * beats[k].y + beats[k - 1].y);
+    const double floor = 0.001 * rate;
+    if (d2.size() < 3) return floor;
+    std::vector<double> s = d2;
+    std::nth_element(s.begin(), s.begin() + s.size() / 2, s.end());
+    const double med = s[s.size() / 2];
+    for (double& x : s) x = std::fabs(x - med);
+    std::nth_element(s.begin(), s.begin() + s.size() / 2, s.end());
+    return std::max(floor, 1.4826 * s[s.size() / 2] / std::sqrt(6.0));
+}
+
+}  // namespace sonora::analyze::synctracks::phase2
