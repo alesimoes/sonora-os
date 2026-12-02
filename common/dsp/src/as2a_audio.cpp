@@ -28,6 +28,7 @@ constexpr int kCalibrationWarmPeriods = 40, kCalibrationMeasurePeriods = 40;
 bool As2aAudioPath::prepare(double sample_rate, std::uint32_t oversample_factor, std::uint32_t max_block) {
     if (!(sample_rate >= 8000.0) || max_block == 0) return false;
     if (!os_.prepare(oversample_factor, 1, max_block)) return false;
+    if (!key_os_.prepare(oversample_factor, 1, max_block)) return false;
     factor_ = oversample_factor;
     max_block_ = max_block;
     sample_rate_ = sample_rate;
@@ -45,9 +46,13 @@ bool As2aAudioPath::prepare(double sample_rate, std::uint32_t oversample_factor,
     input_.prepare(dt);
     input_.set_limit_closed(true);
     input_.snap_limit();
+    key_input_.prepare(dt);
+    key_input_.set_limit_closed(true);
+    key_input_.snap_limit();
     if (!pre_.prepare(dt, &tube_ax7_)) return false;
     if (!out_.prepare(dt, &tube_out_, pre_)) return false;
     scratch_.assign(max_block, 0.0f);
+    key_scratch_.assign(max_block, 0.0f);
     gain_coef_ = 1.0 - std::exp(-1.0 / (kGainSmoothSeconds * sample_rate));
     gain_target_ = 1.0;
 
@@ -79,7 +84,9 @@ double As2aAudioPath::measure_circuit_gain() {
 
 void As2aAudioPath::reset() noexcept SONORA_RT {
     os_.reset();
+    key_os_.reset();
     input_.reset();
+    key_input_.reset();
     pre_.reset();
     out_.reset();
     gain_ = gain_target_;
@@ -128,6 +135,33 @@ void As2aAudioPath::process(const float* in, float* out, int n, const float* shu
             if (node_a_out != nullptr) node_a_out[pos + i] = static_cast<float>(tap_sum * tap_scale);
         }
         os_.down(0, out + pos, static_cast<std::uint32_t>(nn));
+        pos += nn;
+    }
+}
+
+void As2aAudioPath::process_key(const float* key, int n, const float* shunt_ohms,
+                                float* node_a_out) noexcept SONORA_RT {
+    if (n <= 0 || node_a_out == nullptr) return;
+    const DenormalGuard guard;
+    const int f = static_cast<int>(factor_);
+    const double tap_scale = (1.0 / f) / trim_;  // as process(): the mean of the sub-steps, at the plan's scale
+    int pos = 0;
+    while (pos < n) {
+        const int nn = std::min(n - pos, static_cast<int>(max_block_));
+        for (int i = 0; i < nn; ++i) {
+            const double v = static_cast<double>(key[pos + i]);
+            key_scratch_[static_cast<std::size_t>(i)] =
+                static_cast<float>(std::isfinite(v) ? clamp(v, -kInputClampUnits, kInputClampUnits) : 0.0);
+        }
+        const double* hi = key_os_.up(0, key_scratch_.data(), static_cast<std::uint32_t>(nn));
+        for (int i = 0; i < nn; ++i) {
+            const double shunt = shunt_ohms != nullptr ? static_cast<double>(shunt_ohms[pos + i])
+                                                       : as2a::kCellDarkOhms;
+            double tap_sum = 0.0;
+            for (int k = 0; k < f; ++k)
+                tap_sum += key_input_.node_a(hi[i * f + k] * as2a::kRefPeakVolts * trim_, shunt);
+            node_a_out[pos + i] = static_cast<float>(tap_sum * tap_scale);
+        }
         pos += nn;
     }
 }

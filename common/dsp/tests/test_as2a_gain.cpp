@@ -116,6 +116,33 @@ int test_gain_knob() {
     return 0;
 }
 
+// A key equal to the input gives the tap process() reports, bit for bit, at
+// every factor, with a moving cell and the Limit switch open: the external
+// key with nothing routed is the switch off (plugins/native/format nokey).
+int test_key_path_is_the_tap() {
+    for (unsigned f : {1u, 4u, 8u}) {
+        As2aAudioPath p;
+        CHECK(p.prepare(48000.0, f, 16));
+        p.set_limit_closed(false);
+        const std::size_t n = 4000;
+        std::vector<float> x(n), y(n), tap(n), key(n), shunt(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            x[i] = static_cast<float>(0.25 * std::sin(2.0 * kPi * static_cast<double>(i) / 97.0));
+            shunt[i] = static_cast<float>(1.0e6 / (1.0 + static_cast<double>(i) / 40.0));
+        }
+        p.reset();
+        for (std::size_t s = 0; s < n; s += 16) {
+            p.process(x.data() + s, y.data() + s, 16, shunt.data() + s, tap.data() + s);
+            p.process_key(x.data() + s, 16, shunt.data() + s, key.data() + s);
+        }
+        std::size_t differ = 0;
+        for (std::size_t i = 0; i < n; ++i) differ += tap[i] != key[i];
+        std::printf("key path %ux: %zu of %zu samples differ from the tap\n", f, differ, n);
+        CHECK(differ == 0);
+    }
+    return 0;
+}
+
 int test_eco_and_standard_agree() {
     As2aAudioPath eco, std4;
     CHECK(eco.prepare(48000.0, 1, 512));
@@ -140,6 +167,7 @@ int main() {
     failed += test_tap_is_node_a_at_plan_scale();
     failed += test_gain_knob();
     failed += test_eco_and_standard_agree();
+    failed += test_key_path_is_the_tap();
     if (failed != 0) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

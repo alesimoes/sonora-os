@@ -61,7 +61,17 @@ public:
     void reset() noexcept SONORA_RT;
 
     // The Limit switch (closed = compress, the 10k bypassed). Applied smoothly.
-    void set_limit_closed(bool closed) noexcept { input_.set_limit_closed(closed); }
+    void set_limit_closed(bool closed) noexcept {
+        input_.set_limit_closed(closed);
+        key_input_.set_limit_closed(closed);
+    }
+    // Lands the smoothed controls (GAIN, the Limit switch) on their targets
+    // at once: for a value that is the initial state, not automation.
+    void snap_controls() noexcept SONORA_RT {
+        gain_ = gain_target_;
+        input_.snap_limit();
+        key_input_.snap_limit();
+    }
     // The make-up gain after T2, clamped to -12 .. +24 dB, smoothed.
     void set_output_gain_db(float db) noexcept;
 
@@ -74,6 +84,14 @@ public:
     // (volts, plan scale), or null. `in` and `out` may be the same buffer.
     // A non-finite input sample is read as 0.
     void process(const float* in, float* out, int n, const float* shunt_ohms, float* node_a_out) noexcept SONORA_RT;
+
+    // The side chain's tap for an external key: `key` through the same
+    // oversampler and the same input network (T1, the pads, the Limit
+    // switch, the cell's shunt) as process() sends the input through, so a
+    // key equal to the input gives the tap process() reports, bit for bit.
+    // `shunt_ohms` as in process(); `node_a_out` receives n frames. It has
+    // state of its own, advanced by every call, which reset() clears.
+    void process_key(const float* key, int n, const float* shunt_ohms, float* node_a_out) noexcept SONORA_RT;
 
     // Measurement and reporting.
     struct OperatingPoint {
@@ -105,11 +123,11 @@ private:
 
     as2a::TubeTable table_ax7_, table_out_;
     as2a::TubeEval tube_ax7_, tube_out_;
-    as2a::InputNetwork input_;
+    as2a::InputNetwork input_, key_input_;
     as2a::Preamp pre_;
     as2a::PushPull out_;
-    Oversampler os_;
-    std::vector<float> scratch_;
+    Oversampler os_, key_os_;
+    std::vector<float> scratch_, key_scratch_;
 };
 
 }  // namespace sonora::dsp

@@ -4,8 +4,10 @@
 // against 1 kHz (ADR-0356: +-0.5 dB from 30 Hz to 15 kHz; 20 Hz within 1 dB).
 // The ends are the circuit's: the couplings (4.8 and 3.4 Hz), the output
 // transformer's magnetising corner (about 7 Hz, a stand-in core, sized
-// against the ngspice study dist/simulacao/asa.py: -1.04 dB at 20 Hz, -0.46
-// dB at 30 Hz, -0.10 dB at 60 Hz) and the Miller pole at V1's grid. The
+// against the ngspice study dist/simulacao/asa.py at its default 2:1 T2:
+// -1.04 dB at 20 Hz, -0.46 dB at 30 Hz, -0.10 dB at 60 Hz; at 3200:600 with the
+// study's 10 H halves it would read -5.0 dB at 20 Hz, so the iron is larger
+// than the study's, see as2a_tubes.h) and the Miller pole at V1's grid. The
 // 20 Hz bar is the ADR's 1 dB, not the study's own figure, which is a
 // hundredth of a dB past it. Also the latency: measured, at every factor
 // and rate, against the reported figure (ADR-0011 1.5).

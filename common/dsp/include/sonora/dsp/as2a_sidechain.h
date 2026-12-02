@@ -106,6 +106,9 @@ public:
     // in the audio path hears them, only the cell does).
     void set_peak_reduction(float position_0_to_1) noexcept SONORA_RT;
     void set_hp_150(bool on) noexcept SONORA_RT;
+    // The pot lands on its target at once, for a value that is the initial
+    // state, not automation (what reset() does to it, without the signal).
+    void snap_controls() noexcept SONORA_RT;
     // true = COMPRESS (10k bypassed), false = LIMIT; changes the meter's
     // reading and, for As2aSource::NodeB, the tap.
     void set_limit_closed(bool closed) noexcept SONORA_RT;

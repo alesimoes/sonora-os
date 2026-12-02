@@ -26,7 +26,7 @@ void InputNetwork::reset() noexcept SONORA_RT {
     snap_limit();
 }
 
-InputNetwork::Drive InputNetwork::tick(double v_primary, double shunt_ohms) noexcept SONORA_RT {
+InputNetwork::Front InputNetwork::front(double v_primary, double shunt_ohms) noexcept SONORA_RT {
     // T1: the magnetising high-pass (input minus its one-pole low-pass),
     // then the leakage low-pass.
     mag_lp_ += a_hp_ * (v_primary - mag_lp_);
@@ -40,10 +40,23 @@ InputNetwork::Drive InputNetwork::tick(double v_primary, double shunt_ohms) noex
     const double rb = 1.0 / (1.0 / kGridLeakOhms + 1.0 / shunt_ohms);
     const double rs = kPadSeriesOhms + r10;
     const double inv = 1.0 / (rs + rb);
+    Front f;
+    f.rth = rs * rb * inv;
+    f.vd_open = vs * rb * inv;
+    f.node_a = vs * (r10 + rb) * inv;
+    return f;
+}
+
+double InputNetwork::node_a(double v_primary, double shunt_ohms) noexcept SONORA_RT {
+    return front(v_primary, shunt_ohms).node_a;
+}
+
+InputNetwork::Drive InputNetwork::tick(double v_primary, double shunt_ohms) noexcept SONORA_RT {
+    const Front f = front(v_primary, shunt_ohms);
     Drive d;
-    d.rth = rs * rb * inv;
-    const double vd_open = vs * rb * inv;
-    d.node_a = vs * (r10 + rb) * inv;
+    d.rth = f.rth;
+    d.node_a = f.node_a;
+    const double vd_open = f.vd_open;
 
     // The Miller pole. Its coefficient is refreshed when Rth has moved by
     // more than a part in a thousand: the exp is the dearest thing here.

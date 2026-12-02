@@ -42,10 +42,16 @@
 // Stereo link: the side chain is fed the mean of the two channels' node A,
 // as `opto` joins its grids (an anti-phase pair cancels, as there; unlink
 // for it). One cell, both channels get the same shunt.
-// External key: the key at the node-A scale of the input, through the same
-// share of the divider the cell gives the input, so a key that is the input
-// is the switch off up to the audio path's own nonlinearity (the host
-// connects the input there when nothing is routed).
+// External key: the key goes through its own copy of the audio path's front
+// end (the same oversampler, T1, pads, Limit switch and the held cell's share
+// of the divider: As2aAudioPath::process_key), so a key that is the input is
+// the switch off to the bit (the host connects the input there when nothing is
+// routed). It runs whether or not the switch is on.
+//
+// Initial state. A value delivered as a jump (the host's first block, a
+// re-activation) lands the audio path's GAIN and Limit and the side chain's
+// pot on it at once (on_param), so a fresh instance and a re-prepared one
+// render the same bits; the sub-block grid restarts at reset().
 //
 // Calibration (accepted, S1): the plan's literal "0 dBFS = +12 dBu at the
 // primary and unity gain" cannot hold with the circuit's +38 dB of gain (the

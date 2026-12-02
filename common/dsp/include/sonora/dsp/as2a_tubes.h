@@ -95,9 +95,12 @@ inline TriodeDevice device_output_standin() {
 // the 67 H of the anhysteretic slope the first stand-in was sized on, and
 // against the push-pull pair's 2.5 kohm (rp 6.1k in parallel with R_pp/4)
 // the corner was 19.9 Hz: -3.4 dB at 20 Hz. The owner's circuit
-// (dist/simulacao/asa.py, ac at 20 Hz: -1.04 dB; 30 Hz: -0.46 dB; with the
-// couplings' 0.5 dB taken out, T2 is a single pole near 7.3 Hz) wants about
-// 7 Hz, so L_low about 57 H.
+// (dist/simulacao/asa.py, its default 2:1 T2 with 10 H halves, ac against
+// 1 kHz: -1.04 dB at 20 Hz, -0.46 dB at 30 Hz; with the couplings' 0.5 dB
+// taken out, T2 is a single pole near 7.3 Hz) wants about 7 Hz, so L_low
+// about 57 H. The same netlist at the real 3200:600 reads -5.0 dB at 20 Hz:
+// 40 H of primary is a study's figure, the ADR's 20 Hz bar asks for more
+// iron, and the iron is a stand-in (the drawing gives turns only).
 //
 // The current axis of the loop is scaled by kT2CurrentScale (a, k and alpha,
 // all currents); l_core and m_sat are kept, so the saturation flux

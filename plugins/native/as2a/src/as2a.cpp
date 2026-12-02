@@ -59,9 +59,6 @@ const ParamHint kHints[] = {
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 4, nullptr, 0};
 
-// The photocell as the audio path sees it: the 100k leak is in parallel.
-double effective_ohms(double cell) noexcept { return 1.0 / (1.0 / cell + 1.0e-5); }
-
 class As2a final : public ProcessorBase {
 public:
     As2a() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
@@ -85,7 +82,6 @@ protected:
         set_latency(latency_);
         for (std::uint32_t c = 0; c < chs; ++c) dry_[c].prepare(latency_ + 1);
         mix_.assign(max_frames(), 0.0);
-        key_scale_ = measure_node_a_per_input();
         // The targets first: reset() then lands the smoothed controls on them, as a fresh run does.
         apply_controls();
         restart();
@@ -94,11 +90,23 @@ protected:
 
     void on_reset() noexcept override { restart(); }
 
+    // A value set as the initial state (the host's first block, a re-activation)
+    // starts the audio path and the side chain on it, as prepare() does; a
+    // smoothed control left to ramp from its default made a fresh instance
+    // render differently from one that was re-prepared.
+    void on_param(std::uint32_t, bool jump) noexcept override {
+        apply_controls();
+        if (!jump) return;
+        for (std::uint32_t c = 0; c < channels(); ++c) {
+            path_[c].snap_controls();
+            sc_[c].snap_controls();
+        }
+    }
+
     void render(const float* const* in, float* const* out, const float* const* sc, std::uint32_t,
                 std::uint32_t frames) noexcept override {
         const std::uint32_t chs = channels();
         const bool keyed = value(kExternalSc) >= 0.5f;
-        const bool limit_closed = value(kMode) < 0.5f;
         apply_controls();
         for (std::uint32_t k = 0; k < frames; ++k) mix_[k] = smoother(kMix).next() * 0.01;
         // The segments end on the sub-block grid wherever the host's block
@@ -106,9 +114,14 @@ protected:
         std::uint32_t pos = 0;
         while (pos < frames) {
             const std::uint32_t m = std::min(frames - pos, kSubBlock - phase_);
-            for (std::uint32_t c = 0; c < chs; ++c)
+            for (std::uint32_t c = 0; c < chs; ++c) {
                 path_[c].process(in[c] + pos, out[c] + pos, static_cast<int>(m), shunt_[c], stage_[c] + phase_);
-            if (keyed) stage_key(sc, chs, pos, m, limit_closed);
+                // The key runs through the divider whether or not it is used, so
+                // switching it on never starts from a stale history; with the
+                // switch off it lands in a sink and the audio's own node A stands.
+                path_[c].process_key(sc[c] + pos, static_cast<int>(m), shunt_[c],
+                                     keyed ? stage_[c] + phase_ : sink_);
+            }
             phase_ += m;
             pos += m;
             if (phase_ == kSubBlock) close_sub_block(chs);
@@ -134,18 +147,6 @@ private:
             sc_[c].set_hp_150(value(kScHp) >= 0.5f);
             sc_[c].set_limit_closed(limit_closed);
         }
-    }
-
-    // The key at the node-A scale of the input, through the share of the
-    // divider the held cell gives the input (the reissue's key law).
-    void stage_key(const float* const* sc, std::uint32_t chs, std::uint32_t pos, std::uint32_t m,
-                   bool limit_closed) noexcept {
-        const double dark = effective_ohms(dsp::as2a::kCellDarkOhms);
-        const double share = dsp::As2aSideChain::node_a_per_input(effective_ohms(shunt_[0][0]), limit_closed) /
-                             dsp::As2aSideChain::node_a_per_input(dark, limit_closed);
-        const float g = static_cast<float>(key_scale_ * share);
-        for (std::uint32_t c = 0; c < chs; ++c)
-            for (std::uint32_t i = 0; i < m; ++i) stage_[c][phase_ + i] = sc[c][pos + i] * g;
     }
 
     // The side chain consumes the sub-block's node A; its last shunt value is
@@ -187,22 +188,6 @@ private:
         gr_ = lamp_ = 0.0f;
     }
 
-    // Node A per unit of input (volts per full scale, plan scale) of the dark
-    // cell, from a short tone: the key's scale. Not real-time (prepare()).
-    double measure_node_a_per_input() {
-        constexpr int kN = 4096;
-        std::vector<float> x(kN), y(kN), a(kN);
-        for (int i = 0; i < kN; ++i)
-            x[i] = static_cast<float>(0.03 * std::sin(2.0 * 3.14159265358979323846 * 1000.0 * i / sample_rate()));
-        path_[0].process(x.data(), y.data(), kN, nullptr, a.data());
-        double ra = 0.0, rx = 0.0;
-        for (int i = kN / 2; i < kN; ++i) {
-            ra += static_cast<double>(a[i]) * a[i];
-            rx += static_cast<double>(x[i]) * x[i];
-        }
-        return rx > 0.0 ? std::sqrt(ra / rx) : 1.0;
-    }
-
     dsp::As2aAudioPath path_[kMaxCh];
     dsp::As2aSideChain sc_[kMaxCh];
     dsp::DelayLine dry_[kMaxCh];
@@ -210,9 +195,9 @@ private:
     // Node A of the sub-block in progress, and the shunt held for it.
     float stage_[kMaxCh][kSubBlock] = {};
     float shunt_[kMaxCh][kSubBlock] = {};
+    float sink_[kSubBlock] = {};  // where an unused key's node A lands
     std::uint32_t phase_ = 0;
     std::uint32_t latency_ = 0;
-    double key_scale_ = 1.0;
     float gr_ = 0.0f, lamp_ = 0.0f;
 };
 

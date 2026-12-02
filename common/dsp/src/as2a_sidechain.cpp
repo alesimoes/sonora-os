@@ -124,6 +124,12 @@ void As2aSideChain::set_peak_reduction(float p) noexcept {
     pos_target_ = !(p > 0.0f) ? 0.0f : (p > 1.0f ? 1.0f : p);
 }
 
+void As2aSideChain::snap_controls() noexcept {
+    pos_ = pos_target_;
+    share_ = peak_reduction_share(pos_);
+    update_wiper();
+}
+
 void As2aSideChain::set_hp_150(bool on) noexcept {
     if (on == hp_150_) return;
     hp_150_ = on;

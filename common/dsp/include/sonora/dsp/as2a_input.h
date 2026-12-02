@@ -48,8 +48,16 @@ public:
     void snap_limit() noexcept SONORA_RT;
     // `v_primary` is the volts across T1's primary, `shunt_ohms` the cell.
     Drive tick(double v_primary, double shunt_ohms) noexcept SONORA_RT;
+    // Node A alone, from the same arithmetic as tick() (so the same bits),
+    // without the Miller pole: for a key that goes through the divider the
+    // audio does.
+    double node_a(double v_primary, double shunt_ohms) noexcept SONORA_RT;
 
 private:
+    struct Front {
+        double vd_open, rth, node_a;
+    };
+    Front front(double v_primary, double shunt_ohms) noexcept SONORA_RT;
     double dt_ = 1.0;
     double a_hp_ = 0.0, a_lp_ = 1.0, a_limit_ = 0.0;
     double mag_lp_ = 0.0, lp_state_ = 0.0;
