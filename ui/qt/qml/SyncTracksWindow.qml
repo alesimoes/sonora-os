@@ -175,7 +175,6 @@ Item {
             SButton {
                 objectName: "stAdvanced"
                 text: advRow.visible ? "Advanced \u25BE" : "Advanced \u25B8"
-                active: advRow.visible
                 onClicked: advRow.visible = !advRow.visible
             }
             Text {
