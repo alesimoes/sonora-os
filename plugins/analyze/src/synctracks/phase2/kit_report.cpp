@@ -13,9 +13,8 @@ SyncKitFigures kit_report_figures(const KitPlan& plan) {
     k.hits_total = f.hits_total;
     k.largest_shift_ms = f.largest_shift_ms;
     k.skipped_joins = f.skipped_joins;
-    k.worst_level_db = f.worst_level_db;
-    k.worst_jump = f.worst_jump;
-    k.worst_kink = f.worst_kink;
+    k.worst_join_level_db = f.worst_level_db;  // SyncKitFigures' names (sync_tracks_phase2.h, 18.8)
+    k.worst_join_kink = f.worst_kink;
     return k;
 }
 
