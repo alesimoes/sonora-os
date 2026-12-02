@@ -57,7 +57,7 @@ std::size_t named_unit(const std::vector<UnitSpec>& units, const std::string& wa
 std::vector<Target> onset_targets(const std::vector<Onset>& on) {
     std::vector<Target> t;
     for (const Onset& o : on)
-        if (!o.foreign) t.push_back({o.peak, o.strength});  // bleed is no target (4.2c)
+        if (!o.foreign && !o.beating) t.push_back({o.peak, o.strength});  // bleed is no target (4.2c)
     return t;
 }
 

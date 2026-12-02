@@ -43,7 +43,7 @@ std::vector<Candidate> candidates(const std::vector<Onset>& on, const std::vecto
     std::vector<Candidate> c;
     const double room = ms_to_frames(s.rate, 6.0), beat_tol = ms_to_frames(s.rate, 20.0);
     for (std::size_t j = 0; j < on.size(); ++j) {
-        if (on[j].strength < kStrongOnset) continue;
+        if (on[j].strength < kStrongOnset || on[j].no_cut) continue;  // no_cut: guitar 00.4 rule 3
         if (j > 0 && on[j].start - on[j - 1].end < room) continue;
         Candidate k;
         k.onset = j;

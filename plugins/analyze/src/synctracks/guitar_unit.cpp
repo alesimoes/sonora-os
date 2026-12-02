@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "synctracks/guitar_unit.h"
+#include "synctracks/guitar_zones.h"
 
 #include <algorithm>
 #include <cmath>
@@ -202,7 +203,8 @@ double window_power(const std::vector<const std::vector<float>*>& members, std::
 // an onset under strength 0.5 is kept only with a chroma change within 40 ms
 // or a rise of the 20 ms level of at least 3 dB across it.
 void require_support(const std::vector<const std::vector<float>*>& members, double rate,
-                     const std::vector<std::pair<double, float>>& peaks, std::vector<Onset>& onsets) {
+                     const std::vector<std::pair<double, float>>& peaks, std::vector<Onset>& onsets,
+                     std::vector<double>& rejected) {
     const std::int64_t w = std::int64_t(std::lround(kSupportWindow * rate));
     const double near = kChangeNear * rate, rise = std::pow(10.0, kSupportRiseDb / 10.0);
     onsets.erase(std::remove_if(onsets.begin(), onsets.end(),
@@ -212,7 +214,9 @@ void require_support(const std::vector<const std::vector<float>*>& members, doub
                                         if (std::fabs(p.first - o.peak) <= near) return false;
                                     const std::int64_t t = std::int64_t(std::llround(o.peak));
                                     const double before = window_power(members, t - w, t), after = window_power(members, t, t + w);
-                                    return !(after >= rise * before && after > 0.0);
+                                    const bool no = !(after >= rise * before && after > 0.0);
+                                    if (no) rejected.push_back(o.peak);  // 00.3: a rejection marks beating
+                                    return no;
                                 }),
                  onsets.end());
 }
@@ -326,12 +330,17 @@ bool guitar_after_shape(const std::vector<const std::vector<float>*>& members, d
     if (gs.activity.trusted)
         for (Onset& o : onsets)
             o.after_gap = !active_after(gs.activity, gs.level_hop, o.peak - kGapBefore * rate, o.peak - gs.level_hop);
-    if (!gs.which.support && !gs.which.chroma) return true;
-    GuitarCurves c;
-    if (!chroma_curves(members, rate, cancel, c)) return false;
-    const auto peaks = chroma_peaks(c.change, c.change_at, rate);
-    if (gs.which.support) require_support(members, rate, peaks, onsets);
-    if (gs.which.chroma) harmonic_changes(gs, rate, peaks, onsets);
+    std::vector<double> rejected;
+    if (gs.which.support || gs.which.chroma) {
+        GuitarCurves c;
+        if (!chroma_curves(members, rate, cancel, c)) return false;
+        const auto peaks = chroma_peaks(c.change, c.change_at, rate);
+        if (gs.which.support) require_support(members, rate, peaks, onsets, rejected);
+        if (gs.which.chroma) harmonic_changes(gs, rate, peaks, onsets);
+    }
+    // Revision 3 (00.3, 00.4): zones, phrases and the cut candidates.
+    mark_guitar_onsets(gs.which.zones ? beating_zones(rejected, rate) : std::vector<std::pair<double, double>>{}, gs.activity,
+                       gs.level_hop, rate, onsets);
     return true;
 }
 

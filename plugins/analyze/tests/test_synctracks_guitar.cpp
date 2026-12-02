@@ -39,12 +39,12 @@ Score score(const std::vector<Onset>& on, const std::vector<double>& truth, doub
     std::size_t found = 0, good = 0;
     for (double t : truth)
         for (const Onset& o : on)
-            if (o.strength >= 0.3f && std::fabs(o.peak - t) <= win(o)) {
+            if (!o.beating && o.strength >= 0.3f && std::fabs(o.peak - t) <= win(o)) {
                 ++found;
                 break;
             }
     for (const Onset& o : on) {
-        if (o.strength < 0.3f) continue;
+        if (o.beating || o.strength < 0.3f) continue;  // 00.3: ignored as a foreign onset is
         ++s.heads;
         for (double t : truth)
             if (std::fabs(o.peak - t) <= win(o)) {
@@ -64,10 +64,26 @@ std::vector<double> times(const Notes& n) {
 }
 
 // The pipeline's detector against the existing one; `want` < 0: printed only.
+// 00.3: a zone exists exactly when the support rule rejected an onset, so
+// the rejections are the count with support off less the count with it on.
+std::size_t rejections(const std::vector<float>& x, std::size_t with_support) {
+    GuitarRepairs off;
+    off.support = false;
+    std::vector<Onset> v;
+    detect_onsets({x}, kRate, nullptr, v, off);
+    return v.size() >= with_support ? v.size() - with_support : 0;
+}
+
+std::size_t g_rejected = 0;
+
 Score detect(const char* name, const std::vector<float>& x, const std::vector<double>& truth, double win_ms, double want) {
     std::vector<Onset> g, c;
     detect_onsets({x}, kRate, nullptr, g);
     detect_onsets_clean({x}, kRate, c);
+    std::size_t beating = 0;
+    for (const auto& o : g) beating += o.beating;
+    g_rejected = rejections(x, g.size());
+    std::printf("    %-30s support rejected %zu, beating ignored %zu\n", name, g_rejected, beating);
     const Score sg = score(g, truth, win_ms), scl = score(c, truth, win_ms);
     std::size_t chord = 0, added = 0;
     for (const auto& o : g) chord += o.chord_change, added += o.added;
@@ -76,6 +92,15 @@ Score detect(const char* name, const std::vector<float>& x, const std::vector<do
                 name, sg.heads, sg.recall, sg.precision, chord, added, scl.heads, scl.recall, scl.precision, truth.size());
     if (want > 0.0) CHECK(sg.recall >= want && sg.precision >= want);
     return sg;
+}
+
+// The detector's heads with zones (00.3), none ignored.
+std::vector<Onset> heads_of(const std::vector<float>& x) {
+    std::vector<Onset> g, out;
+    detect_onsets({x}, kRate, nullptr, g);
+    for (const Onset& o : g)
+        if (!o.beating) out.push_back(o);
+    return out;
 }
 
 // The chord-change picks of a riff (the grip differs from the one before)
@@ -90,12 +115,17 @@ void g1() {
     const Scene sc = make_scene();
     const Notes e = at_fractions(sc.beats, {0.0, 0.5}, 1);
     detect("G1a chugs, high gain", high(chugs(e, 4), sc.seconds, 4), times(e), 10.0, 0.97);
+    CHECK(g_rejected == 0);  // 00.3: zero zones on G1a
     {
-        const auto x = high(chords(e, true, 0.0, 5, true, 0.0), sc.seconds, 5);
+        // 00.7: the corrected generator; every row printed, none asserted.
+        const Notes r = repick_runs(e, 5);
+        const auto x = high(chords(r, true, 0.0, 5, true, 0.0), sc.seconds, 5);
         Notes change, repick;
-        split_riff(e, change, repick);
-        std::vector<Onset> g;
-        detect_onsets({x}, kRate, nullptr, g);
+        split_riff(r, change, repick);
+        const std::vector<Onset> g = heads_of(x);
+        const std::size_t rej = rejections(x, [&] { std::vector<Onset> v; detect_onsets({x}, kRate, nullptr, v); return v.size(); }());
+        std::printf("    G1b riff (corrected generator): support rejected %zu\n", rej);
+        CHECK(rej == 0);  // 00.3: zero zones on G1b
         // Precision of each row is over the heads not matched by the other row's truth.
         std::vector<Onset> for_change, for_repick;
         const auto near_any = [&](const Onset& o, const Notes& n) {
@@ -120,14 +150,21 @@ void g1() {
                     sc1.precision, flag_share, change.size());
         std::printf("    G1b-repick (printed, M-G1)        recall %.2f precision %.2f [%zu true]\n", sc2.recall, sc2.precision,
                     repick.size());
-        CHECK(sc1.recall >= 0.95 && sc1.precision >= 0.95 && flag_share >= 0.90);
     }
-    detect("G1b riff, release 30 ms", high(chords(e, true, 0.0, 5), sc.seconds, 5), times(e), 10.0, 0.95);
+    {
+        const Notes r = repick_runs(e, 5);
+        detect("G1b riff, release 30 ms", high(chords(r, true, 0.0, 5), sc.seconds, 5), times(r), 10.0, -1.0);
+    }
     // 0.8: scenes with fewer than 30 events run 24 s.
     const Scene sc24 = make_scene(120.0, 1, 24.0);
     const Notes half = every(at_fractions(sc24.beats, {0.0, 0.5}, 1), 4);
-    detect("G1c strums 20 ms, clean", clean(chords(half, false, 20.0, 6), sc24.seconds, 6), times(half), 10.0, 0.95);
-    detect("G1c strums 20 ms, high", high(chords(half, false, 20.0, 6), sc24.seconds, 6), times(half), 10.0, 0.95);
+    // 00.7: clean printed (not a compressed unit); high: precision asserted,
+    // recall printed (a missed strum is a missed correction, v2).
+    detect("G1c strums 20 ms, clean", clean(chords(half, false, 20.0, 6), sc24.seconds, 6), times(half), 10.0, -1.0);
+    CHECK(g_rejected == 0);
+    const Score g1c = detect("G1c strums 20 ms, high", high(chords(half, false, 20.0, 6), sc24.seconds, 6), times(half), 10.0, -1.0);
+    CHECK(g_rejected == 0);
+    CHECK(g1c.precision >= 0.95);
     {
         GtrPart p;
         Rng r(9);
@@ -160,21 +197,53 @@ void sustained_offsets(Notes& n) {
     piecewise(n, [&](std::size_t i, const Note&) { return step[std::min<std::size_t>(4, i * 5 / n.size())]; });
 }
 
+// 00.7: per piece, the truth it covers, its matches' sigma, the shift the
+// fit wanted and the one applied (M-G19: why cuts were wanted).
+void print_pieces(const Run& run, const Notes& n) {
+    const UnitDiagnostics* d = run.diag_of("unit");
+    if (!d) return;
+    for (const Piece& p : d->pieces) {
+        double sig = 0.0, lo = 1e9, hi = -1e9;
+        for (std::size_t k = p.m_lo; k < p.m_hi && k < d->matches.size(); ++k) sig += d->matches[k].sigma;
+        if (p.m_hi > p.m_lo) sig /= double(p.m_hi - p.m_lo);
+        for (const Note& x : n)
+            if (x.at() >= p.start && shift_at(d->pieces, x.at()) == p.shift) lo = std::min(lo, ms(x.dev)), hi = std::max(hi, ms(x.dev));
+        std::printf("    piece at %6.3f s: true %+.1f..%+.1f ms, sigma %.1f ms, wanted %+.2f ms, applied %+.2f ms, %zu matches\n",
+                    p.start / kRate, lo, hi, ms(sig), ms(p.want), ms(double(p.shift)), p.m_hi - p.m_lo);
+    }
+    for (const GuitarPhrase& ph : d->guitar.phrases)
+        std::printf("    phrase %d at %.3f s: l0 %+.2f ms%s, matched %zu, inliers %zu, c %+.2f ms, se %.2f ms, rhythm %s, %s%s%s\n",
+                    ph.phrase, ph.start / kRate, ms(ph.l0), ph.l0_ok ? "" : " (refused)", ph.matched, ph.inliers, ms(ph.c),
+                    ms(ph.se), ph.rhythm ? "yes" : "no", ph.cut ? "cuts" : ph.known ? "offset only" : "left",
+                    ph.reason.empty() ? "" : ": ", ph.reason.c_str());
+}
+
 void s12a() {
-    std::printf("S12a: gtr high gain, ringing picked chords, piecewise +5 / -12 / +25 / -5 ms\n");
+    std::printf("S12a: gtr high gain, ringing picked chords, piecewise +5 / -12 / +25 / -5 ms (00.7 restated)\n");
     const Scene sc = make_scene();
     Notes n = every(at_fractions(sc.beats, {0.0, 0.5}, 1), 4);
     sustained_offsets(n);
     const auto render = [&](const Notes& v) { return high(chords(v, true, 0.0, 41), sc.seconds, 41); };
     const Pair p = run_gtr(sc, render, n);
     describe(p.run, "unit");
+    print_pieces(p.run, n);
     const SyncUnit* u = p.run.unit("unit");
     const SyncUnit* c = p.control.unit("unit");
     CHECK(u && u->applied && c);
     if (!u || !c) return;
     const Residuals r = residuals(n, *u, c, &n);
     print_residuals("S12a", r);
-    CHECK(r.median <= 2.0);
+    // (a) pieces offset by >= 12 ms land within 2 ms; (b) every note within
+    // 7.5 ms (2 sigma + the tolerance) and none more than 2 ms worse.
+    std::size_t big_bad = 0, far = 0, worse = 0;
+    for (std::size_t i = 0; i < n.size(); ++i) {
+        const double res = std::fabs(r.per_note[i]), was = std::fabs(ms(n[i].dev));
+        big_bad += was >= 12.0 && res > 2.0;
+        far += res > 7.5;
+        worse += res > was + 2.0;
+    }
+    std::printf("    S12a: >= 12 ms notes over 2 ms %zu, notes over 7.5 ms %zu, notes > 2 ms worse %zu\n", big_bad, far, worse);
+    CHECK(big_bad == 0 && far == 0 && worse == 0);
     const auto x = render(n);
     const auto y = virtual_apply(x, *u);
     for (const auto& j : u->joins) {
@@ -206,14 +275,17 @@ void s12b() {
         ++moved;
         if (std::fabs(ms(x.dev + s)) > 6.0) ++wrong;
     }
+    // 00.7: never a wrong correction: left alone, or moved as a whole within
+    // 2 ms of the truth.
     std::printf("    %s: %zu notes moved, %zu of them left more than 6 ms from the truth\n", u->applied ? "applied" : "left alone",
                 moved, wrong);
     CHECK(wrong == 0);
+    CHECK(!u->applied || u->segments.size() == 1);
 }
 
 void s6_gtr() {
-    std::printf("S6 gtr: high-gain strummed chords two a bar, jitter 12 ms (cut at 40)\n");
-    const Scene sc = make_scene();
+    std::printf("S6 gtr: high-gain strummed chords two a bar, jitter 12 ms (cut at 40), 24 s (00.7)\n");
+    const Scene sc = make_scene(120.0, 1, 24.0);
     Notes n = every(at_fractions(sc.beats, {0.0}), 2);
     jitter(n, 12.0, 40.0, 61);
     const auto render = [&](const Notes& v) { return high(chords(v, false, 15.0, 61), sc.seconds, 61); };
@@ -222,6 +294,8 @@ void s6_gtr() {
     const SyncUnit* u = p.run.unit("unit");
     const SyncUnit* c = p.control.unit("unit");
     CHECK(u && u->applied && c);
+    if (const UnitDiagnostics* d = p.run.diag_of("unit"); d && u && !u->applied)
+        std::printf("    refused: R_m %.3f, n_eff %.1f, %zu matches\n", d->stats.rm, d->stats.n_eff, d->matches.size());
     // 0.8: per strum, the head each detector put nearest the truth.
     {
         const auto x = render(n);

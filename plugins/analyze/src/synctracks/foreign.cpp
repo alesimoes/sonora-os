@@ -165,7 +165,7 @@ std::vector<Onset> own_onsets(const std::vector<Onset>& onsets, double rate) {
     const Onset* prev = nullptr;
     const double reach = 0.050 * rate;
     for (const Onset& o : onsets) {
-        if (o.foreign) continue;
+        if (o.foreign || o.beating) continue;  // 00.3: a beating zone is ignored the same way
         const bool tail = prev && !o.transient && o.strength < 0.5f * prev->strength && o.peak - prev->peak < reach;
         prev = &o;
         if (!tail) out.push_back(o);

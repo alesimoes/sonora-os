@@ -48,6 +48,10 @@ struct Onset {
     float amp = 0.0f;         // A_i: peak of the timing band's linear flux (4.2c)
     float own = 1.0f;         // own_i: its rise's spectrum against the unit's, 0..1 (4.2c)
     bool foreign = false;     // not the unit's own sound: ignored (4.2c)
+    // Guitar revision 3 (sync-tracks-guitar.md 00.3, 00.4), compressed units only.
+    bool beating = false;     // inside a beating zone: ignored exactly as a foreign onset
+    bool no_cut = false;      // fails 00.4 rule 3: matched and weighted, never starts a piece
+    int phrase = -1;          // activity phrase (>= 400 ms apart); -1: not a compressed unit
 };
 
 constexpr float kStrongOnset = 0.3f;
@@ -109,6 +113,7 @@ private:
 // 0.71 -> 0.69 for repair 2), and 0.9 keeps no repair that does.
 struct GuitarRepairs {
     bool idle = true, support = true, first_string = false, chroma = false;
+    bool zones = true;  // revision 3 (00.3): beating zones from the support rule's rejections
     int force = 0;
 };
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,

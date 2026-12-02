@@ -186,6 +186,15 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
     if (!follows_reference(d.stats)) return left_alone(u, "does not follow the reference's rhythm: left alone");
     wanted_shifts(d.matches, d.stats, s.shift);
     d.pieces = fit_pieces(onsets, d.matches, grid, s.fit);
+    if (is_compressed_unit(all)) {
+        // Guitar revision 3 (00.4): per phrase, a constant by consensus or
+        // the cuts rule 3 admitted; neither anywhere leaves it alone (rule 4).
+        std::vector<Piece> g;
+        guitar_pieces(all, onsets, targets, d.matches, s.fit, s.shift.keep_feel, d.pieces, g, d.guitar);
+        d.pieces.swap(g);
+        const bool moves = std::any_of(d.pieces.begin(), d.pieces.end(), [](const Piece& p) { return p.shift != 0; });
+        if (!moves) return left_alone(u, d.guitar.reason.empty() ? "already in time" : d.guitar.reason);
+    }
     d.wanted_cuts = int(d.pieces.size()) - 1;
     plan_joins(audio, onsets, d.matches, s, d.pieces, d.joins, d.skipped_joins, d.slack);
     after_stats(d.matches, d.pieces, d.stats, s, d);

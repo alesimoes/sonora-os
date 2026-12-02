@@ -418,4 +418,22 @@ inline GtrPart chords(const sync_synth::Notes& notes, bool power, double spread_
     return p;
 }
 
+// The riff generator, corrected (sync-tracks-guitar.md 00.7, G1b): each
+// chord is picked two to four times before it changes, so the re-pick row
+// is not empty; as first written every pick changed the chord.
+inline sync_synth::Notes repick_runs(sync_synth::Notes n, std::uint64_t seed) {
+    Rng g(seed);
+    int chord = 0;
+    std::size_t left = 0;
+    for (auto& x : n) {
+        if (left == 0) {
+            ++chord;
+            left = 2 + std::size_t(g.uniform() * 3.0) % 3;
+        }
+        x.pitch = chord;
+        --left;
+    }
+    return n;
+}
+
 }  // namespace sync_gtr

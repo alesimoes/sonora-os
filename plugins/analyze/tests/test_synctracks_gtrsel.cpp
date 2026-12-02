@@ -54,7 +54,7 @@ Compression figures(const std::vector<float>& x) {
 enum class Want { low, high, any };
 
 void g12() {
-    std::printf("G12: the selector s_u = P50(L) - P95(L); kit-like and clean <= -9 dB, high gain >= -4 dB\n");
+    std::printf("G12: the selector s_u = P50(L) - P95(L); non-compressed <= -8 dB, compressed >= -4 dB (00.2: 2 dB each side of -6)\n");
     const Scene sc = make_scene();
     const Notes e = at_fractions(sc.beats, {0.0, 0.5}, 1);
     struct Row {
@@ -89,7 +89,7 @@ void g12() {
         const bool ident = same(a, b);
         std::printf("    %-22s s_u %6.2f dB  low_u %.2f  %5.1f s  %-10s onsets %3zu  %s\n", r.name, c.s_db, c.low, c.seconds,
                     c.compressed ? "compressed" : "-", a.size(), ident ? "identical" : "repaired");
-        if (r.want == Want::low) CHECK(c.s_db <= -9.0);
+        if (r.want == Want::low) CHECK(c.s_db <= -8.0);
         if (r.want == Want::high) CHECK(c.s_db >= -4.0);
         if (!c.compressed) CHECK(ident);
     }

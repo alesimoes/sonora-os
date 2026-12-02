@@ -14,6 +14,7 @@
 
 #include "sonora/analyze/sync_tracks_report.h"
 #include "synctracks/fit.h"
+#include "synctracks/guitar_rules.h"
 #include "synctracks/joins.h"
 #include "synctracks/matching.h"
 
@@ -45,6 +46,7 @@ struct UnitDiagnostics {
     std::vector<Match> matches;
     std::vector<Piece> pieces;
     std::vector<JoinPlan> joins;
+    GuitarRuling guitar;      // compressed units (sync-tracks-guitar.md 00.4)
     std::vector<std::int64_t> slack;  // eps_k per piece (7.4): applied shift - wanted shift, frames
 };
 
