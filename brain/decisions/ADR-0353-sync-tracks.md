@@ -579,3 +579,6 @@ one wins for v1.
   session is the next step.
 - Parked, not v1: tick-grid mode, operator BPM/tap/count, BPM rounding,
   first-entry stage, guide toggle, tempo map, stretching.
+- Next goal (owner, 2026-12-01), after the first test of v1 on the real
+  session: align the drums themselves: measure the whole drum set's tempo and
+  bring the whole kit, as one group, onto the measured BPM grid.

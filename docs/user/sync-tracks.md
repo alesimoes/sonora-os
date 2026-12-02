@@ -150,6 +150,12 @@ guess (confidence under 0.5). MIDI tracks are not analysed.
 Tick-grid mode, operator BPM / tap / count, BPM rounding, a first-entry
 stage, a guide toggle, a tempo map, stretching.
 
+**Next goal (owner, 2026-12-01): align the drums themselves.** Measure the
+tempo of the whole drum set and bring the whole kit (kick, snare, hats, toms,
+overheads, moving together as a group) onto the measured BPM, so the drums sit
+on the grid too. In v1 the kick and snare are the reference and are not moved.
+This comes after the first test of v1 on the owner's real session.
+
 ## Command line
 
     sonora-analyze sync-tracks --session S [--reference auto|TRACK]
