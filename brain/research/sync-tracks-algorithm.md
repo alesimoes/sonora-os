@@ -100,14 +100,20 @@ joins (7.4), a low-band pitch-aware onset supplement for bass (4.4),
 virtual targets between sparse reference onsets (6.2), the coarse-then-fine
 flux if the budget is missed (12), report schema 2 (11).
 
-### v1.1-guitar (added 2026-12-01)
+### v1.1-guitar (added 2026-12-01, revised the same day after step 0)
 
-The guitar addendum, its section 9: PR 1, sustained units detected and
-aligned (excess flux, pick evidence, pitch and chroma heads, activity and
-phrases, strums, the joins by kind of head); PR 2, two guitars (same-source
-linking by head statistics, doubles with leader and follower, the
-offset-only level). It absorbs two items of the list above: the pitch-aware
-supplement of 4.4 and the same-source linking of 8.6.
+The guitar addendum, its section 0 (revision 2; the first version's
+`kappa` switch, excess flux and pick evidence were measured and
+withdrawn). A unit whose level does not fall between notes and that is not
+a bass (`compressed_u`) keeps the existing detector and gets three
+repairs: no onset in idle noise, a strum timed at its first string, heads
+added where the pitch-class profile changes and the flux saw nothing.
+Added heads are matched, never cut. Gaps are free cuts and phrases take
+their own lag. Offset only is on (ADR-0353 guitar amendment A1). Same
+source is decided by the share of heads within 1 ms; doubles are detected
+and reported. Every other unit is untouched by construction. Second PR:
+the two-guitar part. The pitch-aware supplement of 4.4 is v2 with the
+addendum's pitch track.
 
 ### v2
 
@@ -1350,7 +1356,7 @@ Handed to the researcher; none blocks v1.
 | M-C | A USB 3 stick reads 100 MB/s while the engine is idle | `dd` read of a 1 GB session file from the shipped stick, cache dropped |
 | M-D | A 5 ms fade ending 1 ms before a transient is inaudible whatever the phase | Listening protocol, part B (validation document, section 6) |
 | M-E | The beat pass's behaviour on 3/4 and 6/8 | Synthetic 3/4 and 6/8 click-plus-burst tracks through `ClassicalBeatDetector` |
-| M-G0 to M-G11 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
+| M-G0 to M-G16 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
 | M-F | `pyin_track` works on 30 to 400 Hz at an acceptable cost | Run it on the synthetic bass at 4 kHz; time and f0 error |
 | M-G | The first analysis leaves a jittered live track alone (6.1) | Test S6, written first |
 | M-H | Thresholds (0.7, the gate of 3 dB / 3x / 4x, 0.35 of a sixteenth, 0.85 ambiguity) | Tuned on synthetic material only; the real-recording protocol |

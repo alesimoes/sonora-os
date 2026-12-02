@@ -9,6 +9,8 @@ known truth (section 2), the metrics (3), a test for each invariant (4),
 the scenarios with the thresholds the tests assert (5), and a protocol for
 real recordings and listening, to run later (6).
 
+(Revised 2026-12-01 after the implementer's first measured run: the guitar
+addendum's section 0 rules, including how G scenarios are scored, 0.8.)
 Guitars have their own generator (`gtr`), scenarios G0 to G11 and a
 real-recording request in `brain/research/sync-tracks-guitar.md` ("the
 guitar addendum"), section 8; the changes it makes to this document are
@@ -93,7 +95,7 @@ and return mono float. Levels peak near -6 dBFS.
 | `burst` | drum-like: white noise through a decay of 30 to 120 ms (`tau` per note), rise 1 ms; optional 60 Hz sine with a pitch drop for a kick; level varied +-6 dB by the seed | percussive, realistic strength spread |
 | `bass` | harmonics 1 to 8 of f0 (41 to 110 Hz, from a scale), amplitudes 1/h, harmonic h detuned by `0.0003 * h^2`; rise 8 ms raised cosine, decay `tau` 1.2 s; each note rings until 30 ms after the next one starts; a 4 ms high-passed noise pluck at -20 dB (switchable) | **no quiet frame**: the level never falls 20 dB below the peak; note changes are spectral |
 | `guitar` | three-note power chord (f0 82 to 196 Hz, harmonics to 5 kHz) through `tanh(8x)`, plus pink noise at -40 dB; chords crossfade into each other over 3 ms at **constant level**; a 2 ms pick click (switchable) | sustained and saturated: an energy detector sees nothing; the join must cope with dense harmonics. **Not a guitar** (2026-12-01): no instrument changes chord at constant level with no attack; it is kept as the adversarial "organ" of G10, G11 and S28 |
-| `gtr`, `gtr_di`, `amp` | the guitar (guitar addendum 8.1): six Karplus-Strong strings with pick damping and pick noise, strums with a spread, hammer-ons, slides, bends, vibrato, mutes and rests; hum and hiss before the amplifier; an amplifier of two saturating stages and a cabinet, at three gains, with optional latency and gate; second takes by seed. Its own properties are asserted (GG1 to GG6) | attacks under compression, ringing chords, slurred notes, entrances and exits, doubles, DI with amplifier |
+| `gtr`, `gtr_di`, `amp` | the guitar (guitar addendum 8.1): six Karplus-Strong strings with pick damping and pick noise, strums with a spread, hammer-ons, slides, bends, vibrato, mutes and rests; hum and hiss before the amplifier; an amplifier of two saturating stages and a cabinet, at three gains, with optional latency and gate; second takes by seed. Its own properties are asserted (GG1 to GG6). Corrected after the first measured run (guitar addendum 0.7): the pick stops the string, idle noise is 25 to 40 dB under the playing, the gate sits before the amplifier, compression is asserted instead of the crest factor | attacks under compression, ringing chords, slurred notes, entrances and exits, doubles, DI with amplifier |
 | `pad` | six slowly detuning sines with a 2 s swell | must be left alone |
 | `poisson` | bursts at random times, mean 3 per second | must be left alone |
 
