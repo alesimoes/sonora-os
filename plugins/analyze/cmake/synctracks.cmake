@@ -18,7 +18,8 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_curves.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_unit.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_zones.cpp
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_rules.cpp)
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_rules.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/same_source.cpp)
 
 # Validation scenarios (brain/research/sync-tracks-validation.md), one suite
 # per behaviour area.

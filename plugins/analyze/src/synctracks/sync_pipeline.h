@@ -25,6 +25,7 @@
 
 #include "sonora/analyze/sync_tracks_report.h"
 #include "synctracks/tempo.h"
+#include "synctracks/same_source.h"
 #include "synctracks/unit_sync.h"
 
 namespace sonora::analyze::synctracks {
@@ -74,6 +75,7 @@ struct SyncDiagnostics {
     std::vector<UnitDiagnostics> units;
     std::vector<std::string> warnings;
     std::vector<std::pair<std::size_t, std::size_t>> same_source;
+    std::vector<SourceLink> links;  // compressed units, 0.6 / 00.5
     std::vector<double> targets;  // grid mode: the grid used, frames
     int threads = 1;
     SyncTiming timing;

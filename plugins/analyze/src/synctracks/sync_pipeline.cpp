@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <complex>
+#include <cstdio>
 
 #include "synctracks/foreign.h"
 #include "synctracks/matching.h"
@@ -296,6 +297,16 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     if (grid)
         for (const Target& t : targets) dg.targets.push_back(t.at);
 
+    // Guitar revision 3 (00.5): same-source compressed units are one unit.
+    // The anchor's onsets need a partner to start a piece (00.4 rule 3);
+    // the follower takes the anchor's edits after pass 2.
+    {
+        std::vector<const std::vector<Onset>*> on;
+        for (const UnitFeatures& x : f) on.push_back(&x.onsets);
+        dg.links = source_links(on, rate, ms_to_frames(rate, set.max_lag_ms));
+        for (const SourceLink& l : dg.links)
+            if (l.linked && l.follower != ref && l.anchor != ref) confirm_heads(f[l.anchor].onsets, f[l.follower].onsets, l.lag, rate);
+    }
     dg.timing.song_s = seconds_since(t_song);
     const auto t_pass2 = Clock::now();
 
@@ -329,6 +340,24 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     };
     if (!run_ordered(n, threads, n, pass2, pass2_done)) return error = first_error(), false;
     dg.timing.pass2_s = seconds_since(t_pass2);
+    for (const SourceLink& l : dg.links) {
+        char b[160];
+        std::snprintf(b, sizeof b, "same source as %s (tight %.2f, lag %+.2f ms)%s", units[l.anchor].name.c_str(), l.tight,
+                      1000.0 * l.lag / rate, l.linked ? ": edited with it" : ", unsure: check by ear");
+        if (!l.linked || l.follower == ref || l.anchor == ref) {
+            append_reason(r.units[l.follower], b);
+            continue;
+        }
+        // I2: identical edits on both; the follower's own lag is kept.
+        SyncUnit& fu = r.units[l.follower];
+        const SyncUnit& au = r.units[l.anchor];
+        fu.applied = au.applied;
+        fu.segments = au.segments;
+        fu.joins = au.joins;
+        fu.confidence = au.confidence;
+        fu.reason = au.reason;
+        append_reason(fu, b);
+    }
     const auto t_same = Clock::now();
     // v1's half of same-source linking (8.6): a warning naming both.
     for (std::size_t a = 0; a < units.size(); ++a)
