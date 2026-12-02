@@ -24,6 +24,7 @@
 
 #include "sonora/measure/measure.h"
 #include "sonora/native/amp.h"
+#include "sonora/native/as2a.h"
 #include "sonora/native/cab.h"
 #include "sonora/native/chorus.h"
 #include "sonora/native/compressor.h"
@@ -89,6 +90,7 @@ std::vector<Entry> zero_latency_processors() {
         {"mastering", [] { return make_mastering(); }},
         {"mixbus", [] { return make_mixbus(); }},
         {"multiband", [] { return make_multiband(); }},
+        {"as2a", [] { return make_as2a(); }},
         {"opto", [] { return make_opto(); }},
         {"passiveeq", [] { return make_passiveeq(); }},
         {"phaser", [] { return make_phaser(); }},
@@ -148,6 +150,8 @@ void explicit_modes_report_latency() {
         {"eq analog matched (2x)", [] { return make_eq(); }, {{"mode", 1.0f}}},
         {"fet standard (4x)", [] { return make_fet(); }, {{"quality", 1.0f}}},
         {"fet high (8x)", [] { return make_fet(); }, {{"quality", 2.0f}}},
+        {"as2a standard (4x)", [] { return make_as2a(); }, {{"quality", 1.0f}}},
+        {"as2a high (8x)", [] { return make_as2a(); }, {{"quality", 2.0f}}},
         {"opto standard (4x)", [] { return make_opto(); }, {{"quality", 1.0f}}},
         {"varimu standard (2x)", [] { return make_varimu(); }, {{"quality", 1.0f}}},
         {"saturator eco (2x)", [] { return make_saturator(); }, {{"quality", 0.0f}}},

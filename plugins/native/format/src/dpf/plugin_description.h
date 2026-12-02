@@ -19,6 +19,7 @@ struct PluginText {
 
 inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.amp", "Guitar amplifier: preamp, tone stack and power stage with a built-in speaker cabinet."},
+    {"org.sonora.as2a", "Tube levelling amplifier after a classic electro-optical unit: input and output transformers, a tube side chain, peak reduction and gain."},
     {"org.sonora.cab", "Speaker cabinet and microphone simulation by impulse response, with a file loader for your own IRs."},
     {"org.sonora.chorus", "Stereo chorus: a short modulated delay that thickens a signal with a gentle detune."},
     {"org.sonora.compressor", "Clean, transparent compressor with threshold, ratio, knee, attack, release and an optional side-chain."},

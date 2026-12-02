@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "sonora/native/as2a.h"
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/gate.h"
@@ -204,6 +205,12 @@ void dynamics() {
         hints_are_coherent(*r.p, "opto");
         r.set(opto::kPeakReduction, 100.0f);
         publishes_meters(r, "opto", 0, 1, 2, -6.0);
+    }
+    {
+        Rig r(make_as2a());
+        hints_are_coherent(*r.p, "as2a");
+        r.set(as2a::kPeakReduction, 100.0f);
+        publishes_meters(r, "as2a", as2a::kMeterGr, as2a::kMeterIn, as2a::kMeterOut, -6.0);
     }
     {
         Rig r(make_limiter());
