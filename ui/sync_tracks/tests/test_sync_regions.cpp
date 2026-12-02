@@ -229,6 +229,33 @@ int test_kit_apply_has_no_overlaps() {
     return 0;
 }
 
+// Pieces of one region pushed forward must not leave silence between them:
+// the source between two pieces is played by the earlier one (measured on the
+// owner's session: 50-90 ms of real signal lost per join).
+int test_pushed_forward_parts_leave_no_gap() {
+    One o;
+    if (make_track(o, 20 * kRate)) return 1;
+    Ids ids(o.h.current());
+    const Frames span = 12 * kRate;
+    CHECK_APPLY(o.h, (PlaceRegion{o.playlist, region(ids(), o.source, 200, span, kRate)}));
+    std::vector<std::int64_t> offs;
+    std::vector<Frames> joins;
+    const std::int64_t pattern[] = {0, 960, 1440, 480, 1920, 720, 2400, 0};
+    for (int k = 0; k < 16; ++k) {
+        offs.push_back(pattern[k % 8]);
+        if (k > 0) joins.push_back(200 + Frames(k) * kRate * 3 / 4);
+    }
+    SyncPlan plan;
+    if (plan_and_apply(o, report(o.track, offs, joins, 480), plan)) return 1;
+    const Playlist& after = pl(o.h, o.track);
+    CHECK(after.regions.size() > 3);
+    std::size_t gaps = 0;
+    for (std::size_t i = 0; i + 1 < after.regions.size(); ++i)
+        if (after.regions[i].end() < after.regions[i + 1].position) ++gaps;
+    CHECK(gaps == 0);
+    return 0;
+}
+
 int test_s33_nothing_from_outside_the_span() {
     One o;
     if (make_track(o, 10 * kRate)) return 1;
@@ -282,6 +309,7 @@ int main() {
     failed += test_s31_overlap_trimmed_with_a_fade_out();
     failed += test_s32_clamped_at_the_session_start();
     failed += test_kit_apply_has_no_overlaps();
+    failed += test_pushed_forward_parts_leave_no_gap();
     failed += test_s33_nothing_from_outside_the_span();
     failed += test_s34_fades_and_gain_carried_by_each_part();
     if (failed) std::fprintf(stderr, "%d test(s) failed\n", failed);

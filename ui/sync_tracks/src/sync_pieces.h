@@ -26,6 +26,7 @@ struct Piece {
     std::size_t origin = 0;        // index of the region it came from
     std::size_t part = 0;          // 0 for the region's first part
     bool trimmed = false;          // its end was cut back to the next region's start
+    model::Frames reach = 0;       // where its source ends on the final timeline (region end + offset)
 };
 
 // The parts of `r` (index `origin`), in timeline order. A shift that would

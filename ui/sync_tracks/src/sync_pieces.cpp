@@ -27,7 +27,10 @@ std::vector<Piece> cut_region(const model::Region& r, std::size_t origin, const 
         const model::Frames lo = std::max<model::Frames>(want_lo, 0);
         if (lo != want_lo) clamped = true;
         const model::Frames hi = std::min(r.end() + d, w1);
-        if (hi > lo) parts.push_back({lo, hi, d, s, origin, 0, false});
+        if (hi > lo) {
+            parts.push_back({lo, hi, d, s, origin, 0, false});
+            parts.back().reach = r.end() + d;
+        }
     }
     // Edge fragments keep the neighbour's offset; a short middle part (only
     // when two joins are close) goes to the part before it.
@@ -72,6 +75,19 @@ bool settle(std::vector<Piece>& pieces) {
             pieces[i].trimmed = true;
         }
         if (pieces[i].hi <= pieces[i].lo) return false;
+    }
+    // A later part pushed forward leaves a gap after its neighbour; the source
+    // between them would be played nowhere. The earlier part runs on over it
+    // (its own tail, as far as its source reaches), so no audio is dropped and
+    // the join can be crossfaded like any other (measured on the owner's
+    // session: 50-90 ms of real signal lost per join).
+    for (std::size_t i = 0; i + 1 < pieces.size(); ++i) {
+        Piece& a = pieces[i];
+        const Piece& b = pieces[i + 1];
+        if (a.origin != b.origin || b.stretch != a.stretch + 1 || a.hi >= b.lo) continue;
+        a.hi = std::min(b.lo, a.reach);
+        if (a.hi < b.lo) continue;
+        a.trimmed = true;
     }
     return true;
 }
