@@ -492,6 +492,20 @@ bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, 
         out = pick_onsets(sum, &sum_hi, rate);
     }
     refine_onsets(ptrs, rate, out);
+    // The timing band reads the unmasked audio: a pick placed within the
+    // mask, or within the band's own reach (8 ms) beyond it, is timed on
+    // the foreign onset's tail (deviation, ADR-0353 amendments: S21b had
+    // two bass notes placed 13.5 and 15.9 ms after a hit instead of 20,
+    // each wanting a piece of its own). Dropped, it rides with its piece.
+    if (!mask.empty()) {
+        const double reach = mask_half + kHighNearSeconds * rate;
+        out.erase(std::remove_if(out.begin(), out.end(),
+                                 [&](const Onset& o) {
+                                     const auto it = std::lower_bound(mask.begin(), mask.end(), o.peak - reach);
+                                     return it != mask.end() && *it <= o.peak + reach;
+                                 }),
+                  out.end());
+    }
     shape_onsets(ptrs, rate, out);
     measure_amplitude(ptrs, rate, out);
     // No tempo yet: +-4 s (4.2c); the pipeline marks again over two bars.

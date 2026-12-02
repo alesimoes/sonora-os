@@ -144,8 +144,9 @@ void s21a() {
             if (!d) continue;
             if (d->spike.found) {
                 ++spikes[k];
-                std::printf("    seed %d %s: spike at %+.2f ms, n_c %zu, rate %.2f\n", seed,
-                            k == 0 ? "S6 burst" : k == 1 ? "S6 bass" : "S6b", ms(d->spike.d_c), d->spike.n_c, d->spike.rate);
+                std::printf("    seed %d %s: spike at %+.2f ms, n_c %zu of %zu, rate %.2f, runs %zu, quieter %d -> foreign %d\n",
+                            seed, k == 0 ? "S6 burst" : k == 1 ? "S6 bass" : "S6b", ms(d->spike.d_c), d->spike.n_c,
+                            d->spike.deltas.size(), d->spike.rate, d->spike.runs, int(d->spike.quieter), int(d->spike.foreign));
             }
         }
     }
@@ -199,6 +200,10 @@ void s21b() {
     CHECK(d->spike.foreign);
     // In no case cuts at kit hits or a shift under 15 ms.
     const Notes hits = kit_hits(sc);
+    for (const Match& m : d->matches)
+        if (std::fabs(m.delta - d->stats.bias) > frames(3.0))
+            std::printf("    outlier match at %.3f s: delta %+.2f ms, hit %.2f ms away\n", m.at / kRate, ms(m.delta),
+                        ms(nearest(hits, m.at)));
     if (u->applied) {
         for (const SyncSegment& s : u->segments) CHECK(std::fabs(ms(double(s.offset))) >= 15.0);
         for (const SyncJoin& j : u->joins) CHECK(nearest(hits, double(j.at)) > frames(3.0));

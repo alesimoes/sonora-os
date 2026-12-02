@@ -69,6 +69,7 @@ bool second_pick(const Members& audio, const std::vector<Target>& targets, const
                  const Matched& x, Spike& sp, Matched& out) {
     std::vector<double> mask;
     for (std::size_t k : sp.members) mask.push_back(x.own[x.m[k].onset].peak);
+    std::sort(mask.begin(), mask.end());
     std::vector<Onset> re;
     detect_onsets(audio, s.rate, nullptr, re, mask, ms_to_frames(s.rate, 6.0));
     if (s.foreign_window > 0.0) mark_foreign(re, s.foreign_window);
