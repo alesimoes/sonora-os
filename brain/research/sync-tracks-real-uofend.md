@@ -56,3 +56,25 @@ scratch directory of tracks rendered from the manifest (whole timeline,
 - Not done (unverified): the full `sonora-analyze sync-tracks` run on a
   session assembled from the manifest, idempotence, join figures on real
   audio and its analysis time.
+
+## Revision 3 (2026-12-01): to be measured
+
+Written on branch `sync-guitar` (research note section 00); nothing below
+has been run yet: the owner holds builds until one build of everything.
+
+To fill in, from a full `sonora-analyze sync-tracks` run on a session
+assembled from the manifest in a scratch directory outside the repository
+(kit as the reference group; no audio in the tree):
+
+| Unit | Compressed | Beating zones / ignored | Phrases: c (ms), known | Result | Cuts | Same source |
+|---|---|---|---|---|---|---|
+| (per guitar track) | | | | moves / offset only / left alone: reason | | link, tight, lag |
+
+Also to record: idempotence (the run on the output moves nothing), join
+figures on the real audio (level, step, kink), analysis time, M-G17 (zones
+on all twelve guitar tracks, three checked by ear) and M-G20 (distribution
+of the unconfirmed pairs' differences on both real pairs).
+
+Not yet written: the manifest-to-session converter for the scratch run
+(the manifest lists tracks, groups and regions; the session is a
+`model::Snapshot`).
