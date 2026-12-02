@@ -436,6 +436,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.toggle_loop_record", "transport.toggle_cycle",
         "transport.cycle_selection", "transport.punch_selection", "transport.clear_punch",
         "transport.set_pre_roll", "transport.set_post_roll", "transport.record_ready", "meters.reset",
+        "loudness.monitor.source", "loudness.monitor.reset",
         "transport.toggle_input_only", "transport.toggle_pre_post_roll",
         "transport.toggle_quick_punch", "transport.varispeed",
         "click.set_level", "click.toggle_mute", "click.set_output",
@@ -1995,6 +1996,9 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     const std::string& id = r.command;
     if (id.compare(0, 8, "latency.") == 0) return latency_command(r, why);
     if (id == kLtcSyncCommand) return ltc_command(r, why);
+    if (id == kCommandLoudnessMonitorSource || id == kCommandLoudnessMonitorReset) {
+        return loudness_command(r, why);
+    }
     // The words of engine/control's handlers. The fake renders nothing: it
     // says Running, then Done on the next poll, so an interface can be
     // driven; the render is test_bounce's.
@@ -2669,6 +2673,7 @@ void FakeEngine::publish() {
         bus[side] = bus_peaks_[side] >= 0.0f ? bus_peaks_[side] : loudest;
     }
     writer_.publish(tf, tracks.data(), peaks.data(), bus, post.data());
+    publish_loudness_tap(t0, t1);
 }
 
 // As engine/control's LtcSyncControl: the shared parser and checks, the

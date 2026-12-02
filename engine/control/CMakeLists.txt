@@ -4,6 +4,9 @@
 add_library(sonora_control STATIC
   src/automation_writer.cpp
   src/session_commands.cpp
+  src/monitor_tap_commands.cpp
+  src/monitor_tap_follower.cpp
+  src/monitor_tap_publisher.cpp
   src/group_arm.cpp
   src/varispeed_command.cpp
   src/state_publisher.cpp
@@ -417,6 +420,12 @@ add_test(NAME loop_take_late COMMAND test_loop_take_late)
 add_executable(test_session_commands tests/test_session_commands.cpp)
 target_link_libraries(test_session_commands PRIVATE sonora_control)
 add_test(NAME session_commands COMMAND test_session_commands)
+
+# The loudness monitor tap's commands and its following of the document
+# (ADR-0354).
+add_executable(test_monitor_tap_follower tests/test_monitor_tap_follower.cpp)
+target_link_libraries(test_monitor_tap_follower PRIVATE sonora_control)
+add_test(NAME control_monitor_tap_follower COMMAND test_monitor_tap_follower)
 
 add_executable(test_group_arm_overlap tests/test_group_arm_overlap.cpp)
 target_link_libraries(test_group_arm_overlap PRIVATE sonora_control)

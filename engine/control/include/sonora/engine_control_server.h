@@ -108,6 +108,7 @@ class FactoryPresetReader;
 class LtcSyncControl;
 class MixAnalysisRunner;
 class MixAssistService;
+class MonitorTapFollower;
 class DeviceSetControl;
 class DeviceSetHost;
 class PlaybackController;
@@ -603,6 +604,8 @@ private:
     // Built after document_ and destroyed before it; touched only by the
     // control thread, or before start() and after stop().
     std::unique_ptr<PlaybackController> playback_;
+    // The loudness monitor tap's selection (ADR-0354): control thread only.
+    std::unique_ptr<MonitorTapFollower> monitor_follower_;
     // The plugin scan worker (ADR-0012, amendment of 2026-10-19, item 3):
     // for the life of the server, which is the engine process's, so a
     // reopen at another period does not rescan. Null when no host is

@@ -506,8 +506,8 @@ void version_check() {
     // 116: mix.refx.register (ADR-0349).
     // 117: four telemetry curves per plug-in (ADR-0352).
     // 118: operation SetPlaylistRegions (ADR-0353).
-    // 119: the click strip, settings.click and click.* (ADR-0355).
-    CHECK(kProtocolVersion == 119);
+    // 120: loudness.monitor.source/reset and state layout 14 (ADR-0354).
+    CHECK(kProtocolVersion == 120);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

@@ -891,6 +891,18 @@
       "tool": "loop.preview.stop"
     },
     {
+      "id": "loudness.monitor.reset",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Chooses which strip the operator's loudness monitor shows, not the session."
+    },
+    {
+      "id": "loudness.monitor.source",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Chooses which strip the operator's loudness monitor shows, not the session."
+    },
+    {
       "id": "marker.add",
       "source": "command",
       "tool": "marker.add"

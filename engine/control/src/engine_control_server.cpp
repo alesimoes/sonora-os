@@ -40,6 +40,8 @@
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
+#include "sonora/monitor_tap_commands.h"
+#include "sonora/monitor_tap_follower.h"
 #include "sonora/playback_controller.h"
 #include "sonora/revision_kind.h"
 #include "sonora/plugin_block_list.h"
@@ -222,6 +224,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
         opts_.initial_document ? *opts_.initial_document : engine_document(session_),
         model::History::kDefaultBudget, opts_.midi_max_entries);
     playback_ = std::make_unique<PlaybackController>(session_);
+    monitor_follower_ = std::make_unique<MonitorTapFollower>(
+        session_.monitor_tap(), static_cast<uint32_t>(session_.tracks().size()),
+        session_.max_buses());
     playback_->set_input_monitoring(opts_.input_monitoring);
     DiskThread& disk = session_.disk();
     saver_ = std::make_unique<SessionSaver>([&disk]() { return disk.checkpoints(); },
@@ -642,6 +647,8 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_graph_commands();
     install_retry_command();
     install_stereo_commands();
+    install_monitor_tap_commands(registry_, *monitor_follower_,
+                                 [this]() { return document_->current(); });
     for (const auto& spec : command_catalog()) {
         if (spec.domain == CommandDomain::Engine && registry_.implemented(spec.id)) {
             implemented_.push_back(spec.id);

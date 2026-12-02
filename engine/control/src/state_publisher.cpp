@@ -240,6 +240,7 @@ void StatePublisher::publish_once() {
     mix.peaks = aux_peaks_.data();
     writer_.publish(t, tracks_.data(), peaks_.data(), bus, post_peaks_.data(), &mix);
     writer_.publish_meters(&meters_[master_at], meters_.data());
+    monitor_tap_.publish(session_.monitor_tap(), writer_);
     publishes_.fetch_add(1, std::memory_order_relaxed);
 }
 

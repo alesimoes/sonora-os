@@ -186,9 +186,6 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0342](decisions/ADR-0342-windows-setup-inno.md) - Accepted. "Sonora Setup for Windows": one Inno Setup 6 `.exe` installing only what works on Windows (VST3 plugins, Stick Writer, optional WSL preview off by default); native engine/UI is later `release.windows_native_app` (needs Windows ADR + ASIO licence record); per-machine default/per-user choice, fixed AppId, in-place upgrade, uninstall never removes `%APPDATA%\Sonora`/sessions/WSL distro, static CRT `/MT`, unsigned + SignTool hook behind a CI secret, GPL-3.0 + notices, no model weights; no protocol change.
 - [ADR-0345](decisions/ADR-0345-tonal-trim-editor-contracts.md) - Proposed (contract). Tonal Trim editor: `plugin.file.set` + `plugin.file.get` (insert.info, file slots from the UI), `PluginLayoutKind::BandTrim`, host wire 7; telemetry needs no wire change; protocol 113.
 - [ADR-0349](decisions/ADR-0349-refx-style-register-command.md) - Accepted (contract). Command `mix.refx.register`: a reference style's tag and seven numbers (no report, audio or path), filled into the engine's `RefStyleStore` (ADR-0346) by the reference panel and `analyze.reference_fx`; ranges refused never clamped; protocol 116.
-<<<<<<< HEAD
 - [Sync Tracks algorithm design](research/sync-tracks-algorithm.md): onsets, tempo, matching, fit, joins, confidence (ADR-0353)
 - [Sync Tracks validation](research/sync-tracks-validation.md): generators, invariants, scenarios S1-S35, thresholds (ADR-0353)
-=======
 - ADR-0354 AS-LOUDNESS loudness/stereo monitor: own window, goniometer scope ring, one switchable strip tap (layout 14, protocol 120)
->>>>>>> origin/loud-plan

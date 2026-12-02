@@ -5,6 +5,7 @@
 #include "engine_control_server_internal.h"
 #include "sonora/missing_source.h"
 #include "sonora/mix_assist_service.h"
+#include "sonora/monitor_tap_follower.h"
 
 #include <algorithm>
 #include <chrono>
@@ -64,6 +65,9 @@ void EngineControlServer::send_update(const model::ReplicationUpdate& update) {
 void EngineControlServer::show_document(bool mix_changed) {
     const model::Snapshot& doc = document_->current();
     if (mix_changed) apply_mix();
+    // Before the plan: a strip the document no longer has is off the tap
+    // before its buffers can go (ADR-0354 §4).
+    if (monitor_follower_) monitor_follower_->follow(doc);
     std::string why;
     if (playback_->show(doc, why)) {
         unplayable_said_.clear();
