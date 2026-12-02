@@ -57,16 +57,18 @@ As2aSideChain make(const As2aSideChainConfig& cfg = {}) {
     return sc;
 }
 
-// The quiescent point: plate near 110 V, screen near the supply, cathode
-// bias a few tenths of a volt, as the drawing's divider and 330R fix it.
+// The quiescent point of the 6AQ5 set on the schematic's network (10k plate
+// load, screen from 220 V through 220k, 330R cathode), by calculation: plate
+// 151.4 V, screen 58.1 V (220 V less 220k x 0.74 mA), cathode 2.51 V
+// (Ik 7.6 mA). Bars are the calculated values with a few volts of slack.
 int test_operating_point() {
     As2aSideChain sc = make();
     const auto p = sc.probe();  // a copy: the probe moves with every sample
     std::printf("  pentode at rest: plate %.1f V, screen %.1f V, cathode %.3f V\n", p.pentode_plate,
                 p.screen, p.cathode);
-    CHECK(std::fabs(p.pentode_plate - 110.0) < 2.0);
-    CHECK(p.screen > 200.0 && p.screen < 220.0);
-    CHECK(p.cathode > 0.1 && p.cathode < 0.4);
+    CHECK(std::fabs(p.pentode_plate - 151.4) < 3.0);
+    CHECK(std::fabs(p.screen - 58.1) < 4.0);
+    CHECK(std::fabs(p.cathode - 2.51) < 0.2);
     // Silence holds it there.
     float z[256] = {}, o[256];
     for (int i = 0; i < 200; ++i) sc.process(z, o, 256, nullptr, nullptr);
@@ -116,7 +118,9 @@ int test_pentode_gain() {
     const Peaks p = drive(sc, 1000.0, 0.2e-3, 0.3);
     const double gp = 0.5 * (p.pent_hi - p.pent_lo) / p.grid_hi;
     std::printf("  pentode gain %.1f (grid peak %.4f V)\n", gp, p.grid_hi);
-    CHECK(gp > 60.0 && gp < 120.0);
+    // Calculated small-signal gain on the 10k load at the rest point: 23.6
+    // (gm about 3.6 mS there into rp || 10k); the old 60 to 120 was the stand-in's.
+    CHECK(gp > 19.0 && gp < 28.0);
     return 0;
 }
 

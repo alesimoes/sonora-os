@@ -110,7 +110,7 @@ void As2aSideChain::reset() noexcept {
     update_wiper();
     update_coupling();
     lp_x1_ = lp_y1_ = hp_x1_ = hp_y1_ = 0.0;
-    vg2_ = vg2_0_;
+    vg2_ = vc2_ = vg2_0_;
     vk_ = vk_0_;
     vp_ = vp_0_;
     // The block's input starts at the quiescent plate, so it opens at 0 V.
@@ -187,11 +187,12 @@ void As2aSideChain::process(const float* in, float* shunt, int n, float* gr_db_o
         hp_y1_ = flush(grid);
         // The pentode: bounded plate solve, then the two slow states.
         const double vgk = grid - vk_;
+        vg2_ = pentode_screen_node(vgk, vc2_, vg2_);
         const double core = pentode_core(vgk, vg2_);
         vp_ = pentode_plate(core, vp_);
         const double ig2 = pentode_screen_current(vgk, vg2_);
         const double ik = core * std::atan(vp_ / pen.kvb) + ig2;
-        vg2_ = clamp(vg2_ + dt_ * ((kPentodeSupplyV - vg2_) / kScreenOhms - ig2) / kScreenF, 5.0, 300.0);
+        vc2_ += dt_ * (vg2_ - vc2_) / (kScreenSeriesOhms * kScreenF);
         vk_ = clamp(vk_ + dt_ * (ik - vk_ / kPentodeCathodeOhms) / kPentodeCathodeF, 0.0, 50.0);
         // The panel: DC block, then light and carriers.
         const double el = dc_a_ * dc_y1_ + dc_b_ * (vp_ - dc_x1_);

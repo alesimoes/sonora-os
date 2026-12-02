@@ -149,6 +149,20 @@ double pentode_screen_current(double vgk, double vg2, const PentodeSet& p) noexc
     return e > 0.0 ? std::pow(e, p.ex) / p.kg2 : 0.0;
 }
 
+double pentode_screen_node(double vgk, double vc, double v_guess) noexcept {
+    const PentodeSet& p = kPentode;
+    double v = clamp(v_guess, 5.0, 300.0);
+    for (int i = 0; i < 2; ++i) {
+        const double e = v / p.mu + vgk;
+        const double ig2 = e > 0.0 ? std::pow(e, p.ex) / p.kg2 : 0.0;
+        const double dig2 = e > 0.0 ? p.ex * std::pow(e, p.ex - 1.0) / (p.mu * p.kg2) : 0.0;
+        const double g = (kPentodeSupplyV - v) / kScreenFeedOhms - ig2 - (v - vc) / kScreenSeriesOhms;
+        const double d = -1.0 / kScreenFeedOhms - dig2 - 1.0 / kScreenSeriesOhms;
+        v = clamp(v - g / d, 5.0, 300.0);
+    }
+    return v;
+}
+
 double pentode_plate(double core, double vp_guess) noexcept {
     const PentodeSet& p = kPentode;
     double vp = clamp(vp_guess, 0.0, kPentodeSupplyV);
@@ -168,9 +182,16 @@ struct PentodeRow {
 };
 
 PentodeRow pentode_row(double vk) {
-    double vg2 = 200.0;
-    for (int i = 0; i < 80; ++i)
-        vg2 = 0.5 * vg2 + 0.5 * (kPentodeSupplyV - kScreenOhms * pentode_screen_current(-vk, vg2));
+    // DC: no current in the bypass branch, so Vg2 = supply - 220k x Ig2;
+    // the residual rises with Vg2, so bisection is safe (a damped fixed
+    // point diverges against 220k).
+    double a = 0.0, b = kPentodeSupplyV;
+    for (int i = 0; i < 80; ++i) {
+        const double m = 0.5 * (a + b);
+        if (m - (kPentodeSupplyV - kScreenFeedOhms * pentode_screen_current(-vk, m)) > 0.0) b = m;
+        else a = m;
+    }
+    const double vg2 = 0.5 * (a + b);
     const double core = pentode_core(-vk, vg2);
     double lo = 0.0, hi = kPentodeSupplyV;
     for (int i = 0; i < 60; ++i) {

@@ -31,8 +31,13 @@ constexpr double kGridLeakOhms = 1e6;
 // drawn part.
 constexpr double kAmpRoutOhms = 82.5e3;
 constexpr double kPentodeSupplyV = 220.0;
-constexpr double kPentodePlateOhms = 230e3;  // 10k + 220k
-constexpr double kScreenOhms = 22e3;
+// Read from the owner's schematic (2026-12-02): 220 V -- 10k -- plate, and
+// separately 220 V -- 220k -- screen (the 220k line crosses the plate wire
+// with no junction). The screen node has 22k in series with 47u to ground
+// (a bypass: no DC path), so at DC the screen is 220 V - 220k x Ig2.
+constexpr double kPentodePlateOhms = 10e3;
+constexpr double kScreenFeedOhms = 220e3;
+constexpr double kScreenSeriesOhms = 22e3;
 constexpr double kScreenF = 47e-6;
 constexpr double kPentodeCathodeOhms = 330.0;
 constexpr double kPentodeCathodeF = 330e-6;
@@ -46,28 +51,28 @@ constexpr double kPanelBlockF = 22e-9;
 constexpr double kTableSpanV = 32.0;
 constexpr int kTableSize = 4096;
 
-// Koren's pentode form (see as2a_sidechain.h). kPentode is the set the
-// stage runs on. It is still the small-signal stand-in: the owner's tube is
-// a 6P1P-EV = EL90 = 6AQ5 (2026-12-02), whose set is k6aq5 below, but on the
-// DRAWN network (230k plate load, 220 V, 22k screen, 330R cathode) that tube
-// bottoms at the knee (plate about 1.3 V, gain 0.14, by calculation, research
-// note 4.3), so it is not wired in until the network is settled.
+// Koren's pentode form (see as2a_sidechain.h): the owner's tube, a
+// 6P1P-EV = EL90 = 6AQ5, fitted to the published nominal point Va = Vg2 =
+// 250 V, Vg1 = -12.5 V: Ip 45 mA, Ig2 4.5 mA, gm 4.5 mS, rp 52 k. mu
+// (screen) 9.5 puts cutoff at -26 V; kp 100 a soft knee; ex 1.35 as Koren's
+// power pentodes. kvb 39 sets rp (slope / Ip = 1 / (52k x 45 mA) solved for
+// kvb); kg1 and kg2 then give the two currents. Calculated here: Ip 45.04
+// mA, Ig2 4.50 mA, gm 4.38 mS, rp 51.6 k.
 struct PentodeSet {
-    double mu = 300.0, ex = 1.5, kg1 = 6048.0, kg2 = 2800.0, kp = 200.0, kvb = 24.0;
+    double mu, ex, kg1, kg2, kp, kvb;
 };
-constexpr PentodeSet kPentode{};
-// 6AQ5, fitted to the published nominal point Va = Vg2 = 250 V, Vg1 = -12.5 V:
-// Ip 45 mA, Ig2 4.5 mA, gm 4.5 mS, rp 52 k. mu (screen) 9.5 puts cutoff at
-// -26 V; kp 100 a soft knee; ex 1.35 as Koren's power pentodes. kvb 39 sets
-// rp (rp = 1 / (C / (kvb (1 + (Va/kvb)^2)))); kg1 and kg2 then give the two
-// currents. Calculated here: Ip 45.04 mA, Ig2 4.50 mA, gm 4.38 mS, rp 51.6 k.
 constexpr PentodeSet k6aq5{9.5, 1.35, 2180.0, 7700.0, 100.0, 39.0};
+constexpr PentodeSet kPentode = k6aq5;
 
 // Plate current is core * atan(vpk / kvb); the screen current needs no plate.
 double pentode_core(double vgk, double vg2, const PentodeSet& p = kPentode) noexcept SONORA_RT;
 double pentode_screen_current(double vgk, double vg2, const PentodeSet& p = kPentode) noexcept SONORA_RT;
-// Plate voltage on the 230k load for the given core, from a guess: bounded
+// Plate voltage on the 10k load for the given core, from a guess: bounded
 // Newton, six steps, clamped to [0, supply].
+// The screen node: 220k from the supply, the tube's Ig2, and the bypass
+// capacitor's voltage vc behind 22k; two Newton steps from the last node
+// voltage, clamped to [5, 300].
+double pentode_screen_node(double vgk, double vc, double v_guess) noexcept SONORA_RT;
 double pentode_plate(double core, double vp_guess) noexcept SONORA_RT;
 
 struct PentodeOp {

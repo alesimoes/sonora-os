@@ -34,8 +34,9 @@ in):
  cathodes joined to 1k to gnd, grids joined through 2k
  pair plate --.022-- node H --[HP 150 Hz sw: .001 in series with 4.7k path]--
  node H: 1M to gnd, 4.7k stopper --> pentode grid (pin 7)
- pentode: plate 1 --10k + 220k network to 220 V; screen 2 --22k to 220 V,
-   47u/450 V to gnd; cathode 3 --330R || 330u to gnd
+ pentode: plate 1 --10k to 220 V; screen 2 --220k to 220 V (this line
+   crosses the plate wire, no junction), screen node --22k + 47u/450 V to
+   gnd (a bypass, no DC path); cathode 3 --330R || 330u to gnd
  pentode plate --.022--> T4B pin 3 (the electroluminescent panel), shielded
  T4B 7-8: the photocell (shunt at node B).  T4B 5-6: the VU feed.
  VU: 10k trim, 100k to gnd, 180 V reference, 0 R to the "+" end.
@@ -60,7 +61,7 @@ the 4.7k. 6.3 V heaters for every tube.
 | side chain pot, 470p, 4.7k | `as2a_sidechain` | exact RC at base rate | |
 | pair + 220k + decoupling | `as2a_sidechain` | one Koren triode pair as a single device with the 1k unbypassed cathode (a local feedback) | see 5.2 |
 | .022, HP 150 Hz | `as2a_sidechain` | exact RC pair; switch adds the .001 branch | |
-| pentode driver | `as2a_sidechain` | Koren pentode (see 4.3), screen supply sag through 22k/47u | |
+| pentode driver | `as2a_sidechain` | Koren pentode (see 4.3), screen fed by 220k, 22k + 47u bypass | |
 | EL law | `OptoCell` | B = B0 exp(-b / sqrt(V)) on the plate swing | as the reissue model |
 | VU | telemetry | meter reads the cell light (GR) or the output (OUT) | |
 | supply | `supply.h` | 180 V and 220 V rails as reservoirs behind resistances (existing helper) | sag on loud programme; the choke is the series part |
@@ -77,7 +78,7 @@ the 4.7k. 6.3 V heaters for every tube.
   600 ohm = 600 x (3200/600)^2 = 17.07k, centre tap 220 V (the owner's
   study: T1 reflects about 17k).
 - Side chain: 100k pot, 470p, 4.7k, 2k, 1k, 220k, 10k + 47u, .022, HP
-  .001 with 4.7k, 4.7k stopper, 1M, pentode 10k + 220k, 22k + 47u screen,
+  .001 with 4.7k, 4.7k stopper, 1M, pentode 10k plate load, 220k screen feed, 22k + 47u screen bypass,
   330 || 330u, .022 to the EL.
 - High-pass of the side chain: .022 into 1M is 7 Hz; the HP switch (.001
   with 4.7k, in the path) gives roughly 1 / (2 pi 4.7k .001u) = 34 kHz for
@@ -143,21 +144,32 @@ solved for kvb), kg1 2180, kg2 7700. Calculated reproduction: Ip 45.04 mA,
 Ig2 4.50 mA, gm 4.38 mS, rp 51.6 k (not a measurement of a tube; the test
 `test_6aq5_nominal` checks the set against these numbers).
 
-**Finding: not wired in.** On the drawn network (230k plate load to 220 V,
-22k + 47u screen, 330R cathode) the calculated rest point of this 6AQ5 is
-screen 134 V, cathode 1.6 V, plate 1.3 V, Ik 4.9 mA: the plate is at the
-knee, the gain is 0.14 (the stand-in's test bar is 60 to 120) and a grid
-swing of 1 V moves the plate by 0.1 V. A power pentode cannot sit at 0.5 mA
-on 330R: its cutoff is -26 V and 330R gives -0.2 V. So either the plate
-load or the cathode/screen network read from the drawing is not what drives
-a 6AQ5 (a larger cathode resistor, a transformer or another plate load), or
-the stage is a driver that swings the panel from a low plate impedance. The
-sidechain's 40 dB target needs plate swing of tens of volts at the panel;
-what the 6AQ5 set would reach on the correct network cannot be said until
-that network is known (a calculation then: swing = gm x swing_grid x
-(rp || load)). Until then the stand-in stays active (about 19 dB at full
-peak reduction, tests unchanged). Needed from the owner: the pentode's
-plate load, cathode resistor and screen feed as built.
+**Network (corrected 2026-12-02, read from the schematic image):** 220 V
+-- 10k -- plate (pin 1), the plate also feeds the EL panel through .022;
+220 V -- 220k -- screen (pin 2), the 220k crossing the plate wire with no
+junction; the screen node has 22k in series with 47u/450 V to ground (an AC
+bypass, no DC path), so Vg2 = 220 V - 220k x Ig2; cathode 330R || 330u;
+grid 4.7k series, 1M leak. An earlier version of this note and of the first
+commit read a 230k plate load and a 22k screen feed: both wrong, and the
+"bottoms at the knee" finding drawn from them was wrong with them.
+
+**Rest point of k6aq5 on this network (calculation, not measurement):**
+Vg2 58.1 V, Vk 2.51 V, Vp 151.4 V, Ik 7.59 mA (Ip 6.86, Ig2 0.74). The
+screen is starved by the 220k, which is what holds a power pentode to 7 mA
+on a 330R cathode. Small-signal gain with the panel behind its .022 (the
+panel's load is high and capacitive, neglected): about -23.6. Plate swing
+for a grid step: -3 V gives 210.8 V, -1 V 174.5 V, +0.3 V (the grid clamp)
+144.3 V; cutoff gives 220 V. So +69 V / -7 V about rest.
+
+**Expected reduction (calculation of limits only):** the stand-in had gain
+about 90 and swung 0 to 220 V (about +-110) and reached about 19 dB at full
+peak reduction. The 6AQ5 has about a quarter of that gain and about +69/-7 V
+of swing, so the plate drive into the EL law (B = B0 exp(-b/sqrt(V))) is
+smaller: I expect the reduction at full peak reduction to be at or below the
+stand-in's 19 dB (10 to 19 dB), not 40 dB, unless the panel's constants
+(not published; the owner's hardware) or the amplifier ahead differ. That is
+an estimate; the first harness run gives the figure. If it is short of 40 dB
+the lever is the EL law's b and the panel's block, not the tube.
 
 ### 4.4 Transformers
 `OutputStage` (`transformer.h`) already holds the Jiles-Atherton core, the
@@ -200,9 +212,8 @@ THD at 0.3 V in); hysteresis grows with level and low frequency as in
    The note's other items (shielded EL cable, star ground, filament
    supply, plus the idea of biasing the concertina grid) are not audio
    path and are not modelled.
-8. **Tube types** of V3A/V3B (power triode stand-in); the pentode is
-   the 6AQ5 (4.3) but its network is unresolved. V3A/V3B:
-   unnamed. The study's 15 mA and 3 W per side exceed a 12AU7 section's
+8. **Tube types** of V3A/V3B (power triode stand-in): unnamed; the
+   pentode is the 6AQ5 (4.3). The study's 15 mA and 3 W per side exceed a 12AU7 section's
    rating (about 2.75 W); a larger low-mu triode is likely. Default:
    stand-in sets, a table in one header, one place to change.
 9. **Supply values** (680u, 330u, 4.7k, 18k, choke inductance, zener 180 V)

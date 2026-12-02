@@ -9,7 +9,7 @@
 //     (grids joined by 2k, plates joined, 220k to 180 V through 10k + 47u,
 //      unbypassed 1k cathode)
 //   --.022 (or .001, HP 150 Hz)--1M to gnd--4.7k--> pentode driver
-//     (plate 10k + 220k to 220 V, screen 22k + 47u, cathode 330R || 330u)
+//     (plate 10k to 220 V, screen 220k from 220 V with a 22k + 47u bypass, cathode 330R || 330u)
 //   --.022--> electroluminescent panel --> photocell (OptoCell, opto.h).
 //
 // What each block is, and the readings made (the owner list in the research
@@ -33,13 +33,13 @@
 //   (The research note's other reading, .001 with 4.7k, would put the
 //   corner at 34 kHz and is not what the switch's label says.)
 // - The pentode is the owner's 6P1P-EV = EL90 = 6AQ5 (2026-12-02), a
-//   beam power pentode. Koren's pentode form (N. Koren, "Improved vacuum
-//   tube models for SPICE simulations", Glass Audio 1996) with a 6AQ5 set
-//   (k6aq5, fitted to the published nominal point) exists, but the stage
-//   still runs on a small-signal STAND-IN set: on the drawn 230k / 220 V
-//   network the 6AQ5 bottoms at the knee (research note 4.3). The stand-in
-//   holds the drawing's point (about 0.6 mA, plate near 110 V; about 0.4
-//   mA/V). The screen's sag (22k x 47u) and the cathode's bias
+//   beam power pentode: Koren's pentode form (N. Koren, "Improved vacuum
+//   tube models for SPICE simulations", Glass Audio 1996) with a set fitted
+//   to the published nominal point (k6aq5). Network as drawn: 10k plate
+//   load, screen fed by 220k with a 22k + 47u bypass, 330R || 330u cathode.
+//   Calculated rest: plate 151 V, screen 58 V, cathode 2.5 V, Ik 7.6 mA,
+//   gain about -24. The screen's sag (220k x 47u, 22k series) and the
+//   cathode's bias
 //   (330R x 330u) are the two slow states; the grid conducts above +0.3 V,
 //   charging the coupling capacitor (the real circuit's blocking).
 // - The EL panel and the cell are opto.h's, unchanged: B = B0 exp(-b/sqrt(V))
@@ -161,6 +161,7 @@ private:
     double dc_a_ = 0.0, dc_b_ = 0.0, dc_x1_ = 0.0, dc_y1_ = 0.0;
     // The pentode's slow states and its plate.
     double vg2_ = 0.0, vk_ = 0.0, vp_ = 0.0;
+    double vc2_ = 0.0;  // the screen bypass capacitor's voltage
     double vg2_0_ = 0.0, vk_0_ = 0.0, vp_0_ = 0.0;
     double lamp_ = 0.0, lamp_coeff_ = 0.0, lamp_full_ = 1.0, dark_ohms_ = 5.0e6;
     As2aSideChainProbe probe_;
