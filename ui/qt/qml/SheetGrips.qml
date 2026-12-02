@@ -24,10 +24,10 @@ Item {
 
     component Grip: MouseArea {
         id: g
-        property bool left: false
-        property bool right: false
-        property bool top: false
-        property bool bottom: false
+        property bool leftEdge: false
+        property bool rightEdge: false
+        property bool topEdge: false
+        property bool bottomEdge: false
         property real px: 0
         property real py: 0
         property rect start: Qt.rect(0, 0, 0, 0)
@@ -46,13 +46,13 @@ Item {
             const minW = Math.min(grips.minWidth, box.width)
             const minH = Math.min(grips.minHeight, box.height)
             let x = start.x, y = start.y, w = start.width, h = start.height
-            if (right) w = grips.clampRange(start.width + p.x - px, minW, box.width - start.x)
-            if (bottom) h = grips.clampRange(start.height + p.y - py, minH, box.height - start.y)
-            if (left) {
+            if (rightEdge) w = grips.clampRange(start.width + p.x - px, minW, box.width - start.x)
+            if (bottomEdge) h = grips.clampRange(start.height + p.y - py, minH, box.height - start.y)
+            if (leftEdge) {
                 x = grips.clampRange(start.x + p.x - px, 0, Math.max(0, start.x + start.width - minW))
                 w = start.x + start.width - x
             }
-            if (top) {
+            if (topEdge) {
                 y = grips.clampRange(start.y + p.y - py, 0, Math.max(0, start.y + start.height - minH))
                 h = start.y + start.height - y
             }
@@ -60,26 +60,26 @@ Item {
         }
     }
 
-    Grip { objectName: "sheetGripTop"; top: true; cursorShape: Qt.SizeVerCursor
+    Grip { objectName: "sheetGripTop"; topEdge: true; cursorShape: Qt.SizeVerCursor
            anchors { left: parent.left; right: parent.right; top: parent.top }
            anchors.leftMargin: grips.grip; anchors.rightMargin: grips.grip; height: grips.grip }
-    Grip { objectName: "sheetGripBottom"; bottom: true; cursorShape: Qt.SizeVerCursor
+    Grip { objectName: "sheetGripBottom"; bottomEdge: true; cursorShape: Qt.SizeVerCursor
            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
            anchors.leftMargin: grips.grip; anchors.rightMargin: grips.grip; height: grips.grip }
-    Grip { objectName: "sheetGripLeft"; left: true; cursorShape: Qt.SizeHorCursor
+    Grip { objectName: "sheetGripLeft"; leftEdge: true; cursorShape: Qt.SizeHorCursor
            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
            anchors.topMargin: grips.grip; anchors.bottomMargin: grips.grip; width: grips.grip }
-    Grip { objectName: "sheetGripRight"; right: true; cursorShape: Qt.SizeHorCursor
+    Grip { objectName: "sheetGripRight"; rightEdge: true; cursorShape: Qt.SizeHorCursor
            anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
            anchors.topMargin: grips.grip; anchors.bottomMargin: grips.grip; width: grips.grip }
-    Grip { objectName: "sheetGripTopLeft"; top: true; left: true; cursorShape: Qt.SizeFDiagCursor
+    Grip { objectName: "sheetGripTopLeft"; topEdge: true; leftEdge: true; cursorShape: Qt.SizeFDiagCursor
            anchors { left: parent.left; top: parent.top } width: grips.grip; height: grips.grip }
-    Grip { objectName: "sheetGripTopRight"; top: true; right: true; cursorShape: Qt.SizeBDiagCursor
+    Grip { objectName: "sheetGripTopRight"; topEdge: true; rightEdge: true; cursorShape: Qt.SizeBDiagCursor
            anchors { right: parent.right; top: parent.top } width: grips.grip; height: grips.grip }
-    Grip { objectName: "sheetGripBottomLeft"; bottom: true; left: true; cursorShape: Qt.SizeBDiagCursor
+    Grip { objectName: "sheetGripBottomLeft"; bottomEdge: true; leftEdge: true; cursorShape: Qt.SizeBDiagCursor
            anchors { left: parent.left; bottom: parent.bottom } width: grips.grip; height: grips.grip }
     // The corner the hand goes to first: larger than the others, and marked.
-    Grip { objectName: "sheetGripCorner"; bottom: true; right: true; cursorShape: Qt.SizeFDiagCursor
+    Grip { objectName: "sheetGripCorner"; bottomEdge: true; rightEdge: true; cursorShape: Qt.SizeFDiagCursor
            anchors { right: parent.right; bottom: parent.bottom } width: 3 * grips.grip; height: 3 * grips.grip
         Repeater {
             model: 3
