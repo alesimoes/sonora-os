@@ -21,6 +21,7 @@
 #include "sonora/latency_probe.h"
 #include "sonora/loop_preview_voice.h"
 #include "sonora/master_tap.h"
+#include "sonora/monitor_tap.h"
 #include "sonora/track_tap.h"
 #include "sonora/plan_exchange.h"
 #include "sonora/process_callback.h"
@@ -573,6 +574,8 @@ public:
     dsp::TrackMeter& track_meter(std::size_t track) { return track_meters_[track]; }
     std::size_t track_meter_count() const { return tracks_.size(); }
     dsp::TrackMeter& master_meter() { return master_meter_; }
+    // The loudness monitor's one switchable tap (ADR-0354), off by default.
+    MonitorTap& monitor_tap() { return monitor_tap_; }
     // An aux return's meter (ADR-0244), by engine bus, below max_buses():
     // what the return sends on, after its fader, peak only.
     dsp::TrackMeter& aux_meter(uint32_t bus) { return aux_meters_[bus]; }
@@ -1397,6 +1400,7 @@ private:
     std::unique_ptr<dsp::TrackMeter[]> track_meters_;   // one per engine track
     std::unique_ptr<dsp::TrackMeter[]> aux_meters_;     // one per engine bus
     dsp::TrackMeter master_meter_;
+    MonitorTap monitor_tap_;
     std::atomic<uint32_t> meter_reset_gen_{0};
     uint32_t meter_reset_seen_ = 0;     // audio thread only
     std::size_t meter_reset_next_ = ~std::size_t{0};  // audio thread; past the last meter: idle

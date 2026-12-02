@@ -15,6 +15,7 @@ file(GLOB _sonora_core_graph_sources CONFIGURE_DEPENDS src/graph_*.cpp)
 add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
+  src/monitor_tap.cpp
   src/edge_ramp.cpp
   src/path_sink.cpp
   src/click.cpp
@@ -193,6 +194,12 @@ add_test(NAME loop_preview_voice COMMAND test_loop_preview_voice)
 add_executable(test_heap_counter tests/test_heap_counter.cpp)
 target_link_libraries(test_heap_counter PRIVATE sonora_core)
 add_test(NAME heap_counter COMMAND test_heap_counter)
+
+# The loudness monitor tap on the audio thread (ADR-0354): no heap in
+# process() with it off or on; RTSan's job catches a lock or allocation.
+add_executable(test_monitor_tap_rt tests/test_monitor_tap_rt.cpp)
+target_link_libraries(test_monitor_tap_rt PRIVATE sonora_core)
+add_test(NAME engine_monitor_tap_rt COMMAND test_monitor_tap_rt)
 
 # Loop record (ADR-0016): one file per track through every wrap, each wrap
 # marked in band and kept in the take's wrap list, a lost one keeping its
