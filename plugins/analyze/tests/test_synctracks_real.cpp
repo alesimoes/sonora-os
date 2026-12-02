@@ -119,6 +119,30 @@ int main() {
         std::printf(" ms\n");
     }
     CHECK(refused_rhythm == 0);
+    // The drum scan runs first (owner, lvl2): the kit list holds the tom
+    // mics, the tempo and each piece's distance from the line are printed.
+    for (const std::string& line : synctracks::drum_scan_lines(diag.drum_scan)) std::printf("  %s\n", line.c_str());
+    CHECK(diag.drum_scan.ran);
+    CHECK(diag.drum_scan.bpm > 0.0 && !diag.drum_scan.windows.empty());
+    bool kit_t2 = false, kit_t3 = false;
+    for (std::size_t i : diag.kit_members) {
+        kit_t2 = kit_t2 || report.units[i].name == "T2";
+        kit_t3 = kit_t3 || report.units[i].name == "T3";
+        CHECK(!report.units[i].applied);
+    }
+    CHECK(kit_t2 && kit_t3);
+    CHECK(diag.drum_scan.pieces.size() == diag.kit_members.size());
+    // Level 2: subdivision targets from the kit's hits, and each moved
+    // unit's subdivision coverage reported beside its beat coverage.
+    std::printf("  subdivision targets %zu\n", diag.sub_targets);
+    CHECK(diag.sub_targets > 0);
+    for (const auto& u : report.units) {
+        if (!u.applied) continue;
+        CHECK(u.reason.find("subdivisions") != std::string::npos);
+        // The planner's no-overlap invariant needs strictly ordered joins.
+        CHECK(u.joins.size() + 1 == u.segments.size());
+        for (std::size_t j = 1; j < u.joins.size(); ++j) CHECK(u.joins[j].at > u.joins[j - 1].at);
+    }
     CHECK(moved >= 7);
     for (const auto& u : report.units)
         if (u.name == "Baixo" || u.name == "BaixoM") CHECK(u.applied);

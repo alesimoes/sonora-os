@@ -33,6 +33,7 @@ struct UnitSettings {
     // beat heads, a note within +-scan of a head is its match, and the
     // share of heads matched is the confidence; no rhythm test.
     bool simple = false;
+    int beats_per_bar = 4;  // live level 2: the local lag's 4-bar windows
 };
 
 // What the analysis knows of a unit beyond report schema 1 (design 11
@@ -42,6 +43,11 @@ struct UnitDiagnostics {
     std::size_t foreign = 0;
     int edge_skipped = 0;         // live rule: heads whose note sat at the window's edge, not used
     int beyond_window = 0;        // live rule: heads where it plays whose nearest note is beyond the window
+    int sub_active = 0;           // live level 2: subdivision targets where the unit plays
+    int sub_matched = 0;          // ... and has a note in reach
+    int ambiguous = 0;            // notes near the midpoint of two targets, not moved
+    int lag_windows = 0;          // local lag windows looked at
+    int lag_confident = 0;        // ... and confident
     int no_note = 0;              // live rule: heads with no note within two beats      // onsets marked foreign (4.2c)
     Spike spike;                  // the acoustic-copy rule (4.2c, rule 2)
     std::vector<Onset> onsets;    // every onset found, foreign and tails included

@@ -642,3 +642,33 @@ tolerance merge. The scan's default is 80 ms in the CLI and the window,
 range 20..150 (was 50, 10..60); the analysis's own default stays 50 for
 the validation scenarios. The reason line reports the beats whose nearest
 note lies beyond the scan and those with no note within two beats.
+
+### Live path level 2, the drum scan and an overlap-free apply (owner, lvl2)
+
+- Drum scan first (`live_kit.h`): whenever the live backbone exists. Kit
+  list = backbone, plus every unit with transient share >= 0.6 whose strong
+  onsets coincide (15 ms) with the backbone's hits for half of them, plus
+  every unit whose name says drum (kick, snare, tom, hat, overhead, room;
+  the owner's BMB, CX, T1..T3, CH, OVERS) with share >= 0.45. Members are
+  left as played and never moved alone or as a same-source follower (T2,
+  T3 were). The tempo is shown global and by windows (18.3's programme over
+  bar lines, fed by the kit's heads); each member gets its distance from
+  the fitted line at eighth resolution: median, 1.4826 MAD, hits beyond
+  5 / 15 / 30 ms. Printed on stderr (`sync-tracks: drum scan ...`), and in
+  short on the reference's reason line.
+- Level 2 (`live_level2.h`): the kit's real hits at the eighth and the
+  sixteenths are extra targets (never the grid point). Window per target
+  min(scan, 0.45 x distance to the neighbouring target); heads first and
+  own their note; a note with |d - spacing/2| <= 0.2 spacing is ambiguous
+  and not moved. Beat coverage stays the confidence; subdivision coverage is
+  reported apart.
+- Local lag: the peak of onset - head in 4-bar windows, hop 2 bars, within
+  +-max_lag; confident (>= 4 heads, share >= 0.25) windows interpolated,
+  the constant lag elsewhere; it centres each target's window.
+- Apply (`ui/sync_tracks`): a shift that would start before frame 0 keeps
+  its offset and trims the piece's head (was: offset reduced, off the
+  beat). Sync-made joins are crossfades wholly before the cut
+  (`Align::Pre`, at least 5 ms where the handle allows), so the earlier
+  piece's body never sums with the later attack. The planner refuses any
+  region before frame 0, empty, or running into the next (post-build
+  invariant).

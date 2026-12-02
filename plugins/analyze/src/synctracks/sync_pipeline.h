@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "sonora/analyze/sync_tracks_report.h"
+#include "synctracks/live_kit.h"
 #include "synctracks/phase2/kit_stage.h"
 #include "synctracks/tempo.h"
 #include "synctracks/same_source.h"
@@ -78,6 +79,9 @@ struct SyncDiagnostics {
     double reference_tightness = 0.0;
     bool live = false;                   // the tempo came from the units' onsets (live_tempo.h)
     std::vector<std::size_t> backbone;   // live: the kit units that are the reference together
+    std::vector<std::size_t> kit_members;  // live: the proposed kit, backbone included (live_kit.h)
+    DrumScan drum_scan;                  // live: the drum scan, run first
+    std::size_t sub_targets = 0;         // live level 2: subdivision targets from the kit's hits
     std::vector<UnitDiagnostics> units;
     std::vector<std::string> warnings;
     std::vector<std::pair<std::size_t, std::size_t>> same_source;

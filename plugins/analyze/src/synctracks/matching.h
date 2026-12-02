@@ -29,6 +29,7 @@ namespace sonora::analyze::synctracks {
 struct Target {
     double at = 0.0;  // session frames, the onset detector's time base
     float strength = 1.0f;
+    bool sub = false;  // live level 2: a kit hit at a subdivision, not a beat head (live_level2.h)
 };
 
 struct CoarseLag {

@@ -8,6 +8,8 @@
 #include <cstdio>
 
 #include "synctracks/foreign.h"
+#include "synctracks/live_kit.h"
+#include "synctracks/live_level2.h"
 #include "synctracks/live_tempo.h"
 #include "synctracks/matching.h"
 #include "synctracks/phase2/kit_pieces.h"
@@ -190,6 +192,7 @@ UnitSettings unit_settings(const SyncSettings& set, double rate, const TempoEsti
     s.fit.strength = set.strength;
     s.shift.tolerance = s.fit.tolerance;
     s.shift.keep_feel = keep;
+    s.beats_per_bar = std::max(1, set.beats_per_bar);
     return s;
 }
 
@@ -338,7 +341,27 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         }
     }
     dg.backbone = backbone;
-    const auto in_backbone = [&](std::size_t i) { return std::find(backbone.begin(), backbone.end(), i) != backbone.end(); };
+    // The live drum scan runs first (live_kit.h): the kit list, every member
+    // left as played with the backbone (T2 and T3 are never moved alone),
+    // the windowed tempo and each piece against the fitted line.
+    std::vector<Target> live_targets;
+    if (!backbone.empty()) {
+        std::vector<std::string> names;
+        for (const UnitSpec& u : units) names.push_back(u.name);
+        const std::vector<Target> bb_hits = backbone_targets(f, backbone, rate);
+        dg.kit_members = live_kit_members(f, names, backbone, bb_hits, rate);
+        const std::vector<Target> heads = beat_heads(bb_hits, beats.beats, rate);
+        dg.drum_scan = drum_scan(f, names, dg.kit_members, heads, beats.beats, tempo.bpm, session.beats_per_bar, rate);
+        // Level 2 (live_level2.h): the kit's real hits at the subdivisions.
+        const std::vector<Target> subs = subdivision_targets(backbone_targets(f, dg.kit_members, rate), heads, beats.beats,
+                                                             ms_to_frames(rate, set.scan_ms), rate);
+        dg.sub_targets = subs.size();
+        live_targets = merge_targets(heads, subs);
+    }
+    const std::vector<std::size_t>& kit_members = dg.kit_members;
+    const auto in_backbone = [&](std::size_t i) {
+        return std::find(kit_members.begin(), kit_members.end(), i) != kit_members.end();
+    };
     if (grid && tempo.klass != TempoClass::click)
         return error = "sync-tracks: the song was not played to a click; use a reference track", false;
     dg.reference = ref;
@@ -352,7 +375,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     song.key(r);
 
     std::vector<Target> targets = grid ? grid_targets(tempo, beats, f[ref].onsets, rate, double(r.frames))
-                                  : !backbone.empty() ? beat_heads(backbone_targets(f, backbone, rate), beats.beats, rate)
+                                  : !backbone.empty() ? live_targets
                                                       : onset_targets(f[ref].onsets);
     if (grid)
         for (const Target& t : targets) dg.targets.push_back(t.at);
@@ -399,11 +422,13 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         if (i == ref && !grid) {
             u.confidence = backbone.empty() ? r.bpm_confidence : backbone_cover;
             u.reason = "reference";
+            if (dg.drum_scan.ran) u.reason += "; " + drum_scan_brief(dg.drum_scan);
             return true;
         }
         if (in_backbone(i)) {
             u.confidence = backbone_cover;
-            u.reason = "reference (with " + units[ref].name + ", the kit's backbone)";
+            const bool steady = std::find(backbone.begin(), backbone.end(), i) != backbone.end();
+            u.reason = "reference (with " + units[ref].name + (steady ? ", the kit's backbone)" : ", a kit member left as played)");
             return true;
         }
         std::vector<std::vector<float>> members;
@@ -426,7 +451,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         char b[160];
         std::snprintf(b, sizeof b, "same source as %s (tight %.2f, lag %+.2f ms)%s", units[l.anchor].name.c_str(), l.tight,
                       1000.0 * l.lag / rate, l.linked ? ": edited with it" : ", unsure: check by ear");
-        if (!l.linked || l.follower == ref || l.anchor == ref) {
+        if (!l.linked || l.follower == ref || l.anchor == ref || in_backbone(l.follower)) {
             append_reason(r.units[l.follower], b);
             continue;
         }

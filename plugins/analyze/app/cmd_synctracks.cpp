@@ -200,6 +200,7 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
                      diag.threads, diag.timing.pass1_s, diag.timing.song_s, diag.timing.pass2_s, diag.timing.same_source_s,
                      diag.timing.total_s);
     if (cancel.load()) return 130;
+    for (const std::string& line : synctracks::drum_scan_lines(diag.drum_scan)) std::fprintf(stderr, "sync-tracks: %s\n", line.c_str());
 
     std::string text;
     if (align_drums) {

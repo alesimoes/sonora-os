@@ -7,6 +7,7 @@
 #include <limits>
 
 #include "synctracks/foreign.h"
+#include "synctracks/live_level2.h"
 #include "synctracks/simple_sync.h"
 #include "synctracks/sync_math.h"
 
@@ -182,70 +183,6 @@ void fill_applied(SyncUnit& u, const UnitDiagnostics& d) {
     for (const JoinPlan& j : d.joins) u.joins.push_back(j.join);
 }
 
-// Per head, the unit's strongest own onset within +-scan; the share of
-// heads that have one comes back.
-struct HeadCounts {
-    std::size_t active = 0;   // heads with a note within a beat: the unit plays there
-    std::size_t beyond = 0;   // active heads whose nearest note lies beyond the window
-    std::size_t silent = 0;   // heads with no note at all within two beats
-    std::size_t edge = 0;     // matched notes in the window's outer 10 %, not used
-};
-
-// Per head, the unit's strongest own onset within w = min(scan, 0.45 of
-// the local head spacing) of head + lag (6.8's window). Only heads where
-// the unit plays count (a guitar resting through a verse is not off the
-// beat there). A note in the outer 10 % of w may be the next beat's: it is
-// not used and its stretch keeps its piece's shift (owner, 2026-12-02).
-// Returns matched over active heads.
-double head_matches(const std::vector<Onset>& on, const std::vector<Target>& heads, double scan, double beat,
-                    double lag, std::vector<Match>& m, HeadCounts& c) {
-    m.clear();
-    c = HeadCounts{};
-    std::size_t matched = 0;
-    for (std::size_t hi = 0; hi < heads.size(); ++hi) {
-        const double at = heads[hi].at + lag;
-        double spacing = 2.0 * beat;
-        if (hi > 0) spacing = std::min(spacing, heads[hi].at - heads[hi - 1].at);
-        if (hi + 1 < heads.size()) spacing = std::min(spacing, heads[hi + 1].at - heads[hi].at);
-        const double w = std::min(scan, 0.45 * spacing);
-        auto it = std::lower_bound(on.begin(), on.end(), at - 2.0 * beat, [](const Onset& o, double v) { return o.peak < v; });
-        double nearest = std::numeric_limits<double>::infinity();
-        std::size_t best = on.size();
-        for (; it != on.end() && it->peak <= at + 2.0 * beat; ++it) {
-            const double dd = std::fabs(it->peak - at);
-            nearest = std::min(nearest, dd);
-            if (dd <= w && (best == on.size() || it->strength > on[best].strength)) best = std::size_t(it - on.begin());
-        }
-        if (!std::isfinite(nearest)) {
-            ++c.silent;
-            continue;
-        }
-        if (nearest > beat) continue;
-        ++c.active;
-        if (best == on.size()) {
-            ++c.beyond;
-            continue;
-        }
-        ++matched;
-        if (std::fabs(on[best].peak - at) > 0.9 * w) {
-            ++c.edge;
-            continue;
-        }
-        Match x;
-        x.onset = best;
-        x.at = on[best].peak;
-        x.target = heads[hi].at;
-        x.delta = x.at - x.target;
-        x.conf = on[best].strength;
-        x.sigma = std::max(1.0, double(on[best].sigma));
-        x.weight = x.conf / (x.sigma * x.sigma);
-        x.head = true;
-        x.window = w;
-        m.push_back(x);
-    }
-    return c.active ? double(matched) / double(c.active) : 0.0;
-}
-
 constexpr double kSimpleCover = 0.30;
 constexpr double kLagHold = 0.25;    // the lag peak holds a quarter of the heads (owner's acceptance)
 
@@ -255,17 +192,27 @@ void simple_unit(const Members& audio, const Matched& x, const std::vector<Targe
     const double beat = grid.period > 0.0 ? grid.period : 0.5 * s.rate;
     d.onsets = x.all;
     d.strong = strong_count(x.own);
-    char b[320];
+    char b[512];
     // The design's coarse stage first: one rigid lag, the peak of the head
     // deltas within +-max_lag (the rhythm guitars sit ~42 ms off as a
     // whole); no peak holding a quarter of the heads: no lag.
-    const LagPeak peak = constant_lag(x.own, heads, s.max_lag, s.rate);
+    std::vector<Target> head_only;
+    for (const Target& t : heads)
+        if (!t.sub) head_only.push_back(t);
+    const LagPeak peak = constant_lag(x.own, head_only, s.max_lag, s.rate);
     const double lag = peak.share >= kLagHold ? peak.lag : 0.0;
-    HeadCounts hc;
-    const double cover = head_matches(x.own, heads, scan, beat, lag, d.matches, hc);
+    // Level 2 (live_level2.h): the local lag centres each target's window.
+    const LagCurve curve = local_lag_curve(x.own, head_only, grid.beats, s.beats_per_bar, s.max_lag, s.rate);
+    Level2Counts hc;
+    const double cover = level2_matches(x.own, heads, scan, beat, curve, lag, d.matches, hc);
     d.edge_skipped = int(hc.edge);
     d.beyond_window = int(hc.beyond);
     d.no_note = int(hc.silent);
+    d.sub_active = int(hc.sub_active);
+    d.sub_matched = int(hc.sub_matched);
+    d.ambiguous = int(hc.ambiguous);
+    d.lag_windows = int(curve.windows);
+    d.lag_confident = int(curve.at.size());
     d.confidence = cover;
     u.confidence = cover;
     if (cover < kSimpleCover) {
@@ -291,11 +238,14 @@ void simple_unit(const Members& audio, const Matched& x, const std::vector<Targe
     if (!moves) return left_alone(u, "already in time");
     fill_applied(u, d);
     const double act = double(std::max<std::size_t>(1, hc.active));
+    const double sub_cover = hc.sub_active ? double(hc.sub_matched) / double(hc.sub_active) : 0.0;
     std::snprintf(b, sizeof b,
-                  "moved: constant lag %+.0f ms; %.0f %% already within %s ms; %zu at the window edge not used; "
+                  "moved: constant lag %+.0f ms, local lag in %zu of %zu windows; beats %.0f %%, subdivisions %.0f %% "
+                  "(%zu of %zu); %.0f %% already within %s ms; %zu at the window edge and %zu ambiguous not used; "
                   "%.0f %% of the beats have their nearest note beyond +-%s ms; %zu beats with no note within 2 beats",
-                  1000.0 * lag / s.rate, 100.0 * double(in_time) / double(d.matches.size()), ms_text(tol, s.rate).c_str(), hc.edge,
-                  100.0 * double(hc.beyond) / act, ms_text(scan, s.rate).c_str(), hc.silent);
+                  1000.0 * lag / s.rate, curve.at.size(), curve.windows, 100.0 * cover, 100.0 * sub_cover, hc.sub_matched,
+                  hc.sub_active, 100.0 * double(in_time) / double(d.matches.size()), ms_text(tol, s.rate).c_str(), hc.edge,
+                  hc.ambiguous, 100.0 * double(hc.beyond) / act, ms_text(scan, s.rate).c_str(), hc.silent);
     u.reason = b;
 }
 

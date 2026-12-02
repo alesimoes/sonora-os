@@ -2378,6 +2378,16 @@ Bar 1: the first backbone hit after which the kit keeps playing (5A.4's
 "stays" rule; a count-in of sticks before it is not it). The operator can
 move it by whole beats. It only decides where bars, and so knots, fall.
 
+### 18.3b The live path's drum scan and level 2 (owner, lvl2)
+
+On the live path (no click, live_tempo.h) the same window programme runs
+on the kit's beat heads before anything else, with the kit list, the
+windowed tempo and each drum's distance from the fitted line (median, MAD,
+hits beyond 5 / 15 / 30 ms). The other units then align to the heads and
+to the kit's real hits at the eighths and sixteenths, each window centred
+by a local lag (4 bars, hop 2). Rules and constants: ADR-0353, amendment
+"Live path level 2"; code `live_kit.cpp`, `live_level2.cpp`.
+
 ### 18.4 The tempo map (opt-in)
 
 The windows can be written to the session's tempo map, so that the click
