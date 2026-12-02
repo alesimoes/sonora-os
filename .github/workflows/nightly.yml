@@ -107,7 +107,17 @@ jobs:
       - name: Test
         run: >-
           docker exec -e SONORA_DSP_QUICK=1 build
-          bash -c 'ctest --test-dir build --output-on-failure -j"$(nproc)"'
+          bash -c 'ctest --test-dir build --output-on-failure -j"$(nproc)" -LE "^poc$"'
+
+      # The owner-approved proof-of-concept checks (label "poc": the guitar
+      # alignment, ADR-0353 amendment of 2026-12-01) run every night and
+      # their result is shown here, but they are known red until the guitar
+      # work lands, so this one step does not fail the nightly.
+      - name: Test (proof of concept, reported)
+        continue-on-error: true
+        run: >-
+          docker exec -e SONORA_DSP_QUICK=1 build
+          bash -c 'ctest --test-dir build --output-on-failure -j"$(nproc)" -L "^poc$"'
 
       # ADR-0007 follow-up: a quit (q, SIGTERM, the unit's stop) during a
       # take the disk refused exits 1, gives the terminal back and leaves

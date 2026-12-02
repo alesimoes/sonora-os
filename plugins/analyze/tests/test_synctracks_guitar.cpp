@@ -326,5 +326,5 @@ int main() {
     s12a();
     s12b();
     s6_gtr();
-    return finish("analyze_synctracks_guitar");
+    return finish("poc_analyze_synctracks_guitar");
 }

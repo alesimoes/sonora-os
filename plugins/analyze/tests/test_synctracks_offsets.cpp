@@ -272,6 +272,17 @@ void s20b() {
     offset(n, 85.0);
     const Run run1 = alias_run(sc, n, 204);
     print_lag(run1);
+    // Read on 2026-12-01 as 3 pieces with dev 85.03 -> 0.13 ms: the pieces
+    // and any match off the bias by over 3 ms are printed to find which
+    // note asks for the cuts.
+    if (const UnitDiagnostics* d = run1.diag_of("unit")) {
+        for (const auto& pc : d->pieces)
+            std::printf("    piece at %.3f s: shift %+.2f ms, want %+.2f ms\n", pc.start / kRate, ms(double(pc.shift)), ms(pc.want));
+        for (const Match& m : d->matches)
+            if (std::fabs(m.delta - d->stats.bias) > frames(3.0))
+                std::printf("    match at %.3f s: delta %+.2f ms, conf %.2f, sigma %.2f ms\n", m.at / kRate, ms(m.delta), m.conf,
+                            ms(m.sigma));
+    }
     const SyncUnit* u = run1.unit("unit");
     CHECK(u && u->applied && u->segments.size() == 1);
     if (!u || u->segments.empty()) return;

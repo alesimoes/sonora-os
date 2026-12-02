@@ -36,6 +36,12 @@ if command -v mold >/dev/null; then
         -DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=mold)
 fi
 JUNIT="$(dirname "$PLAN")/ctest.xml"
+# The gate leaves out the long suites (label "slow", the nightly runs them)
+# and the owner-approved proof-of-concept checks (label "poc", ADR-0353
+# amendment of 2026-12-01: the guitar alignment, not working yet). Both
+# still build here and run in the nightly's full ctest; nothing else is
+# excluded, and only by label, so the exclusion is visible in CMake.
+GATE_LE='slow|^poc$'
 # shellcheck source=tools/lib/ctest-names.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/ctest-names.sh"
 
@@ -101,7 +107,7 @@ case "$scope" in
       echo "micro-build: build only (ccache seed)"; exit 0
     fi
     echo "micro-build: running every test (not slow)"
-    QT_QPA_PLATFORM=offscreen ctest --test-dir "$BUILD" --output-on-failure -j"$(nproc)" -LE slow       --output-junit "$JUNIT" ;;
+    QT_QPA_PLATFORM=offscreen ctest --test-dir "$BUILD" --output-on-failure -j"$(nproc)" -LE "$GATE_LE" --output-junit "$JUNIT" ;;
   targets)
     if ((${#targets[@]})); then
       printf '  target %s\n' "${targets[@]}"
@@ -119,7 +125,7 @@ case "$scope" in
       echo "micro-build: ctest, ${#tests[@]} test(s) by name"
       : >"$BUILD/micro-ctest.log"
       QT_QPA_PLATFORM=offscreen ctest_names "$BUILD" "$names" "$BUILD/micro-ctest.log" \
-        --output-on-failure -j"$(nproc)" -LE slow
+        --output-on-failure -j"$(nproc)" -LE "$GATE_LE"
       phase test
     else
       echo "micro-build: no test runs an affected target"

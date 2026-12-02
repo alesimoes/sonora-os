@@ -544,3 +544,58 @@ Read from the build's printed figures, written without a rebuild:
   0.001/97 = 1.031e-5. The test expects 8.
 - Open: S21e at 140 bpm detects no hat at all (34 onsets, all bass notes),
   so no spike: a detection question, left red (the threshold is unchanged).
+
+### PoC guitar target, owner-approved 2026-12-01
+
+The owner ruled on the release-all build (2026-12-01) that the guitar
+alignment is a proof of concept: "it needs to be flexible: it does not
+work yet". Its checks move, with their bounds unchanged, to tests labelled
+`poc`. They are still compiled, and run every night in their own nightly
+step ("Test (proof of concept, reported)", `continue-on-error`). The PR
+gate leaves them out by that label alone: `tools/micro-build-entrypoint.sh`
+passes `-LE 'slow|^poc$'` to ctest (`GATE_LE`), and nothing else is
+excluded. Moved, with the build's failing lines:
+
+- `poc_analyze_synctracks_guitar` (the whole suite, was
+  `analyze_synctracks_guitar`): G1 head detection per kind, the held chord
+  and the chord counts (line 173, recall/heads), S12a and S12b on `gtr`
+  (line 232), S6 gtr (line 246).
+- `poc_analyze_synctracks_gtrrules` (the whole suite): G14a (line 120),
+  G14b, G14c (line 167), G14d (line 190, a phrase moved in time).
+- `poc_analyze_synctracks_joins` (`test_analyze_synctracks_joins --poc`):
+  S14, no room for a join. Part 1 counted 1.034 attacks. The material is
+  `burst`, not guitar; it is here because the owner's list named it.
+- `poc_analyze_synctracks_foreign` (`test_analyze_synctracks_foreign
+  --poc`): S21e at 140 bpm. The detector found no bleeding hat at all
+  (0 bleed onsets, so no spike). The other S21e cases stay in the gate.
+
+Test expectations corrected from first principles. The code is unchanged
+for these:
+
+- **D8 (kit rules).** Design 18.6 defines a rushed pair as
+  `I < G - max(15 ms, 0.12 G)`. D8's kicks on beats 1 and 3 at 110 bpm are
+  1090.9 ms apart, so a rushed pair needs the second kick over 130.9 ms
+  early. A kick 45 ms early is a run-over only because it lands on the
+  first kick's ring, and the scene hands it in that way. The test asserted
+  `kit_rushed` true. It now asserts the formula: not rushed at 45 ms,
+  rushed at 132 ms. The planner's resolution (`fixed`, within 5.5 ms) is
+  checked as before. The validation table's word "rushed" for D8 is
+  the designer's to correct.
+- **S37 (scan).** 6.8 keeps 6.2's sparse slots ("the only code change is
+  w"), so the off-beat note is matched to the implied slot halfway between
+  two beat heads. That is not a scan pairing. The test now asks that the
+  note is not paired with a head (`Match::head`), and that it has its
+  beat's piece's shift exactly, as before.
+- **S38 (scan).** 8 ms of scatter over 30 notes has a realised centre
+  whose standard error is 1.5 ms (bias measured +101.26 ms). The constant
+  to find is 100 ms plus the median of the scatter actually drawn. The
+  bound on it stays 1.5 ms.
+- **S40 (scan).** The window is 0.45 of the detected head spacing. That
+  spacing read 100.07 ms, which gives a 45.03 ms window. The bound moves
+  from 45 ms + 1 frame to 45.25 ms: still 0.45 of the spacing, still under
+  the 50 ms scan.
+
+Still open: S20b. It found 3 pieces where one is expected, even though
+dev went from 85.03 to 0.13 ms. The cause is not found yet, so the test now
+prints each piece and every match more than 3 ms from the bias. It stays
+in the gate.

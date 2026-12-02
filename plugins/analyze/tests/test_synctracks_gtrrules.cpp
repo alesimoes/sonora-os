@@ -197,5 +197,5 @@ int main() {
     g14b();
     g14c();
     g14d();
-    return finish("analyze_synctracks_gtrrules");
+    return finish("poc_analyze_synctracks_gtrrules");
 }

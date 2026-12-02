@@ -240,13 +240,19 @@ void s10b() {
     }
 }
 
-int main() {
+int main(int argc, char** argv) {
+    // S14 is a proof-of-concept scenario (ADR-0353 amendment, owner
+    // 2026-12-01): part 1 counted 1.034 attacks (a close pair 9 ms apart
+    // read twice after the join, measured 2026-12-01). Same bounds.
+    if (poc_mode(argc, argv)) {
+        s14();
+        return finish("poc_analyze_synctracks_joins");
+    }
     s10b();
     check_sustained(Material::bass);
     check_sustained(Material::guitar);
     s13();
     s13_sustained();
-    s14();
     s15();
     return finish("analyze_synctracks_joins");
 }

@@ -34,12 +34,29 @@ target_sources(sonora_analyze PRIVATE
 
 # Validation scenarios (brain/research/sync-tracks-validation.md), one suite
 # per behaviour area.
-foreach(_suite offsets foreign fit joins groups tempo invariants threads gtrgen guitar gtrsel gtrrules scan)
+foreach(_suite offsets foreign fit joins groups tempo invariants threads gtrgen gtrsel scan)
   add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
   target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
   target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)
   add_test(NAME analyze_synctracks_${_suite} COMMAND test_analyze_synctracks_${_suite})
   set_tests_properties(analyze_synctracks_${_suite} PROPERTIES LABELS analyze)
+endforeach()
+
+# Proof of concept (ADR-0353 amendment, owner 2026-12-01): the guitar
+# alignment does not work yet. Its suites, and S14 and S21e at 140 bpm (run
+# from their suites' executables with --poc), carry the label "poc": built
+# and run by the nightly and reported there, left out of the PR gate by that
+# label alone (tools/micro-build-entrypoint.sh GATE_LE). Bounds unchanged.
+foreach(_suite guitar gtrrules)
+  add_executable(test_poc_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
+  target_include_directories(test_poc_analyze_synctracks_${_suite} PRIVATE tests)
+  target_link_libraries(test_poc_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)
+  add_test(NAME poc_analyze_synctracks_${_suite} COMMAND test_poc_analyze_synctracks_${_suite})
+  set_tests_properties(poc_analyze_synctracks_${_suite} PROPERTIES LABELS "analyze;poc")
+endforeach()
+foreach(_suite joins foreign)
+  add_test(NAME poc_analyze_synctracks_${_suite} COMMAND test_analyze_synctracks_${_suite} --poc)
+  set_tests_properties(poc_analyze_synctracks_${_suite} PROPERTIES LABELS "analyze;poc")
 endforeach()
 
 sonora_analyze_cli_test(analyze_cli_synctracks_usage 2 "usage: sonora-analyze sync-tracks" sync-tracks)

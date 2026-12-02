@@ -86,7 +86,16 @@ void d8_rules() {
     KitInput in = backbeat(dev, 8.0);
     KitRunOver r;
     r.first = first, r.second = second, r.kind = "rushed", r.on_body = true, r.bar = 12, r.beat = 3;
-    CHECK(kit_rushed(in.hits[first].at, in.hits[second].at, in.hits[first].grid, in.hits[second].grid, kRate));
+    // Design 18.6 defines a rushed pair as I < G - max(15 ms, 0.12 G). The
+    // kicks on beats 1 and 3 at 110 bpm are G = 1090.9 ms apart, so rushed
+    // needs the second over 130.9 ms early: 45 ms is not a rushed pair by
+    // the formula (validation D8 calls it rushed; the formula is the
+    // definition, ADR-0353 amendment 2026-12-01). D8's kick is a run-over
+    // because it lands on the first kick's ring (on_body), which is how the
+    // scene hands it in; the planner's resolution is what D8 measures.
+    CHECK(!kit_rushed(in.hits[first].at, in.hits[second].at, in.hits[first].grid, in.hits[second].grid, kRate));
+    CHECK(kit_rushed(in.hits[first].at, in.hits[first].at + (in.hits[second].grid - in.hits[first].grid) - frames(132.0),
+                     in.hits[first].grid, in.hits[second].grid, kRate));
     in.runovers.push_back(r);
     const KitPlan p = plan_kit_shifts(in, settings(KitPreset::minimal));
     CHECK(p.runovers.size() == 1);

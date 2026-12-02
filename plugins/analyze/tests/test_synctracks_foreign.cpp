@@ -135,10 +135,17 @@ void s21e() {
         std::printf("S21e: seed %llu, 120 bpm\n", static_cast<unsigned long long>(seed));
         s21_case(120.0, seed, false);
     }
-    for (double bpm : {100.0, 140.0}) {
-        std::printf("S21e: seed 1, %.0f bpm\n", bpm);
-        s21_case(bpm, 1, false);
-    }
+    std::printf("S21e: seed 1, 100 bpm\n");
+    s21_case(100.0, 1, false);
+}
+
+// Proof of concept (ADR-0353 amendment, owner 2026-12-01): at 140 bpm the
+// detector found no bleeding hat at all (0 bleed onsets, no spike, measured
+// 2026-12-01), so the spike rule had nothing to see. Same bounds, run by
+// poc_analyze_synctracks_foreign until hat detection at 140 bpm is fixed.
+void s21e_140_poc() {
+    std::printf("S21e (poc): seed 1, 140 bpm\n");
+    s21_case(140.0, 1, false);
 }
 
 // The Poisson tail against the designer's table: the least n_c that is a
@@ -314,7 +321,11 @@ void s21d() {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (poc_mode(argc, argv)) {
+        s21e_140_poc();
+        return finish("poc_analyze_synctracks_foreign");
+    }
     spike_table();
     s21();
     s21e();

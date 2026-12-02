@@ -41,6 +41,11 @@ inline int finish(const char* suite) {
     return g_failures ? 1 : 0;
 }
 
+// The proof-of-concept scenarios (ADR-0353 amendment, owner 2026-12-01):
+// the same executable run with --poc runs only them, as the ctest test
+// poc_<suite> labelled "poc", which the PR gate leaves out by label.
+inline bool poc_mode(int argc, char** argv) { return argc > 1 && std::string(argv[1]) == "--poc"; }
+
 inline double ms(double frames) { return 1000.0 * frames / kRate; }
 
 // Units in insertion order; track ids 1, 2, ... in that order.
