@@ -229,8 +229,14 @@ int test_window() {
     QQuickItem* root = view.rootObject();
 
     std::fprintf(stderr, "window step 1\n");
-    // Edit > Automation Event List opens it.
+    // Edit > Automation > Automation Event List opens it.
     click(view, named(root, QStringLiteral("editMenuButton")));
+    QQuickItem* automation = nullptr;
+    CHECK(QTest::qWaitFor([&]() {
+        automation = named(root, QStringLiteral("editAutomationMenu"));
+        return automation != nullptr && automation->isVisible();
+    }));
+    click(view, automation);
     QQuickItem* entry = nullptr;
     CHECK(QTest::qWaitFor([&]() {
         entry = named(root, QStringLiteral("editEventList"));

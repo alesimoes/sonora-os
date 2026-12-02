@@ -1404,130 +1404,18 @@ Rectangle {
         }
     }
 
-    // --- the Edit menu ---------------------------------------------------------
-    // Every item sends the command its key sends, through the same router, so
-    // the menu and the keyboard cannot disagree. An item with nothing to act
-    // on is dimmed and still answers, on the status line, with the reason.
-    MouseArea {
-        anchors.fill: parent
-        visible: editMenu.visible
-        z: 9
-        onClicked: editMenu.visible = false
-    }
-    Rectangle {
+    // --- the Edit menu (EditMenu.qml) -------------------------------------------
+    EditMenu {
         id: editMenu
-        objectName: "editMenu"
-        visible: false
-        z: 10
-        function show(px, py) {
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = py + Theme.space1
-            visible = true
-        }
-        width: 220
-        height: editColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }  // a click between items does not fall through
-
-        Column {
-            id: editColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Repeater {
-                model: [
-                    { name: "editUndo", label: root.session.undoText, command: "edit.undo", on: root.session.canUndo },
-                    { name: "editRedo", label: root.session.redoText, command: "edit.redo", on: root.session.canRedo },
-                    { name: "editUndoHistory", label: "Undo History", command: "window.undo_history", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editCut", label: "Cut", command: "edit.cut", on: true },
-                    { name: "editCopy", label: "Copy", command: "edit.copy", on: true },
-                    { name: "editPaste", label: "Paste", command: "edit.paste", on: root.session.canPaste },
-                    { name: "editClear", label: "Clear", command: "edit.clear", on: true },
-                    { name: "editDuplicate", label: "Duplicate", command: "edit.duplicate", on: true },
-                    { name: "editRepeat", label: "Repeat…", command: "edit.repeat", on: true },
-                    { name: "editInsertTime", label: "Insert Time", command: "edit.insert_time", on: true },
-                    { name: "editDeleteTime", label: "Delete Time", command: "edit.delete_time", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editRenameRegion", label: "Rename Region…", command: "region.rename", on: true },
-                    { name: "editRegionColour", label: "Region Colour…", command: "region.colour", on: true },
-                    { name: "editFades", label: "Fades…", command: "edit.fades", on: true },
-                    { name: "editClipGain", label: "Clip Gain…", command: "clip.gain", on: true },
-                    { name: "editTempo", label: "Tempo…", command: "tempo.edit", on: true },
-                    { name: "editTempoUndo", label: "Undo Tempo", command: "tempo.undo", on: true },
-                    { name: "editTempoRedo", label: "Redo Tempo", command: "tempo.redo", on: true },
-                    { name: "editTempoTrack", label: "Tempo Track", command: "tempo.track", on: true },
-                    { name: "editSessionKey", label: "Session Key…", command: "session.key", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editGroupClips", label: "Group Clips", command: "clip.group", on: true },
-                    { name: "editUngroupClips", label: "Ungroup Clips", command: "clip.ungroup", on: true },
-                    { name: "editLoopClip", label: "Loop Clip…", command: "clip.loop", on: true },
-                    { name: "editUnloopClip", label: "Unloop Clip", command: "clip.unloop", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editSampleRepair", label: "Repair Selected Samples", command: "sample.repair", on: true },
-                    { name: "editSampleSilence", label: "Silence Selected Samples", command: "sample.silence", on: true },
-                    { name: "editSampleReverse", label: "Reverse Selected Samples", command: "sample.reverse", on: true },
-                    { name: "editSampleInvert", label: "Invert Selected Samples", command: "sample.invert", on: true },
-                    { name: "editSampleFadeIn", label: "Fade In Selected Samples", command: "sample.fade_in", on: true },
-                    { name: "editSampleFadeOut", label: "Fade Out Selected Samples", command: "sample.fade_out", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editSelectAll", label: "Select All", command: "edit.select_all", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
-                    { name: "editMemoryLocations", label: "Memory Locations", command: "window.memory_locations",on: true },
-                    { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
-                    { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },
-                    { name: "editGroupsList", label: "Groups List", command: "window.groups_list", on: true },
-                    { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
-                    { name: "editLoops", label: "Loops", command: "window.loops", on: true },
-                    { name: "editSyncTracks", label: "Sync Tracks…", command: "edit.sync_tracks", on: true },
-                    { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
-                    { name: "editWriteSelection", label: "Write Automation to Selection", command: "automation.write_selection", on: true },
-                    { name: "editSnapshotAutomation", label: "Snapshot Automation", command: "automation.snapshot", on: true }
-                ]
-                Item {
-                    required property var modelData
-                    width: editColumn.width
-                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
-                    Text {
-                        visible: modelData.note === true
-                        // Only a note carries the name: the entry's own button has it otherwise.
-                        objectName: modelData.note === true ? modelData.name : ""
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        text: modelData.label
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.textSecondary
-                        font.pixelSize: Theme.textSmall
-                    }
-                    Rectangle {
-                        visible: modelData.command.length === 0 && modelData.note !== true
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 1
-                        color: Theme.borderSubtle
-                    }
-                    SButton {
-                        objectName: modelData.name
-                        visible: modelData.command.length > 0
-                        anchors.fill: parent
-                        bold: false
-                        fontPx: Theme.textBody
-                        available: modelData.on
-                        text: modelData.label
-                        onClicked: {
-                            editMenu.visible = false
-                            if (modelData.command === "clip.loop") {
-                                repeatPanel.pending = "clip.loop"
-                                root.shell.invokeWith("clip.loop", -1, "ask")
-                                repeatPanel.pending = "edit.repeat"
-                            } else root.shell.invoke(modelData.command, -1)
-                        }
-                    }
-                }
-            }
+        anchors.fill: parent
+        shell: root.shell
+        session: root.session
+        onCommandChosen: (command) => {
+            if (command === "clip.loop") {
+                repeatPanel.pending = "clip.loop"
+                root.shell.invokeWith("clip.loop", -1, "ask")
+                repeatPanel.pending = "edit.repeat"
+            } else root.shell.invoke(command, -1)
         }
     }
 
