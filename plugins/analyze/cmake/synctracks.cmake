@@ -42,3 +42,29 @@ target_include_directories(test_analyze_synctracks_budget PRIVATE tests)
 target_link_libraries(test_analyze_synctracks_budget PRIVATE sonora_analyze sonora_dsp)
 add_test(NAME analyze_synctracks_budget COMMAND test_analyze_synctracks_budget)
 set_tests_properties(analyze_synctracks_budget PROPERTIES LABELS "analyze;slow;timing" RUN_SERIAL TRUE)
+
+# Phase 2, the kit planner (design 18.5 to 18.7): the kit as one group,
+# Minimal by default, run-overs, the others following the moved heads.
+target_sources(sonora_analyze PRIVATE
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_rules.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_check.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_pieces.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_plan.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_stage.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_input.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_report.cpp)
+
+foreach(_suite kit_rules kit_off)
+  add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
+  target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
+  target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)
+  add_test(NAME analyze_synctracks_${_suite} COMMAND test_analyze_synctracks_${_suite})
+  set_tests_properties(analyze_synctracks_${_suite} PROPERTIES LABELS analyze)
+endforeach()
+
+# D12 to D14 run 70 s scenes (validation, Phase 2): their own target, slow.
+add_executable(test_analyze_synctracks_kit_pipeline tests/test_synctracks_kit_pipeline.cpp)
+target_include_directories(test_analyze_synctracks_kit_pipeline PRIVATE tests)
+target_link_libraries(test_analyze_synctracks_kit_pipeline PRIVATE sonora_analyze sonora_dsp)
+add_test(NAME analyze_synctracks_kit_pipeline COMMAND test_analyze_synctracks_kit_pipeline)
+set_tests_properties(analyze_synctracks_kit_pipeline PROPERTIES LABELS "analyze;slow")
