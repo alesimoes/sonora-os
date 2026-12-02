@@ -1194,7 +1194,7 @@ struct SessionSettings {
     // Key and Scale are set to when it changes. Outside edit undo, as every
     // setting is.
     SessionKey key;
-    // The click's strip (ADR-0354): a setting, like the key.
+    // The click's strip (ADR-0355): a setting, like the key.
     ClickBus click;
     bool operator==(const SessionSettings& o) const {
         return name == o.name && sample_rate == o.sample_rate &&

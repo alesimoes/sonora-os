@@ -431,7 +431,12 @@ namespace sonora::api {
 //   decoder refuses it as an unknown op; a peer of another version is
 //   refused at Hello. No message layout, state layout, session or window
 //   format change.
-constexpr uint32_t kProtocolVersion = 118;
+// 119 (ADR-0355, the click strip): SetSettings may carry "click" (its
+//   fader, mute and hardware route; model/click_bus.h), and the commands
+//   click.set_level, click.toggle_mute and click.set_output. A 118 decoder
+//   refuses the key as unknown; a peer of another version is refused at
+//   Hello. No message layout or state layout change; session format 33.
+constexpr uint32_t kProtocolVersion = 119;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

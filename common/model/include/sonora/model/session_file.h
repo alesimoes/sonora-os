@@ -103,7 +103,7 @@ namespace sonora::model {
 //    file opens unchanged, every track on the master as before; one that
 //    holds the key is refused. A build of 31 or older refuses a version 32
 //    file whole, so it never records a track from the wrong interface.
-// 33 (ADR-0354, the click strip): the session may carry "click", its fader
+// 33 (ADR-0355, the click strip): the session may carry "click", its fader
 //    ("gain_db"), "mute" and hardware route ("hardware", "hardware_width"),
 //    only when it is not the default. A version 32 file opens with the click
 //    at 0 dB on the Master, as before; one that holds the key is refused.

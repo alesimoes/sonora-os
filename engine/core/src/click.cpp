@@ -84,6 +84,13 @@ void Click::set_count_off_bars(uint32_t bars) {
     bars_.store(std::min(std::max<uint32_t>(bars, 1), kMaxCountOffBars), std::memory_order_relaxed);
 }
 
+void Click::set_level(float gain_db, bool mute) {
+    const float db = std::min(gain_db, kMaxDb);
+    // Control thread: the pow is here so the audio thread only multiplies.
+    const float g = mute || !(db > kSilentDb) ? 0.0f : std::pow(10.0f, db / 20.0f);
+    level_.store(g, std::memory_order_relaxed);
+}
+
 bool Click::post_count_off(uint32_t start, uint64_t point) {
     const CountOffRecord r{start, count_off_bars(), point};
     return posted_->write(&r, 1) == 1;
@@ -126,6 +133,8 @@ void Click::render(const PlaybackPlan& plan, const backend::AudioBlock& block, b
     out_[1] = plan.click_out[1];
     done_ = 0;
     const uint32_t nframes = block.nframes;
+    ramp_to_ = level();
+    ramp_frames_ = nframes != 0 ? nframes : 1;
     if (counting_off_) {
         if (!set_up_) start_count_off(plan, point_now_ == kAtPlayhead ? playhead : point_now_, nframes);
         if (set_up_) count_off_beats(block, nframes);
@@ -144,6 +153,7 @@ void Click::render(const PlaybackPlan& plan, const backend::AudioBlock& block, b
         cursor_.at = ~uint64_t{0};
     }
     sound_to(block, nframes);
+    applied_ = ramp_to_;
 }
 
 void Click::seek(const PlaybackPlan& plan, uint64_t t) noexcept SONORA_RT {
@@ -282,7 +292,17 @@ void Click::sound_to(const backend::AudioBlock& block, uint32_t until) noexcept 
             const uint32_t o = out_[side];
             if (o >= block.output_count || (side == 1 && o == out_[0])) continue;
             float* const d = block.outputs[o] + done_;
-            for (uint32_t i = 0; i < n; ++i) d[i] += voice_[voice_pos_ + i];
+            if (applied_ == ramp_to_) {
+                if (applied_ == 0.0f) continue;
+                const float g = applied_;
+                for (uint32_t i = 0; i < n; ++i) d[i] += g * voice_[voice_pos_ + i];
+            } else {
+                const float step = (ramp_to_ - applied_) / static_cast<float>(ramp_frames_);
+                for (uint32_t i = 0; i < n; ++i) {
+                    const float g = applied_ + step * static_cast<float>(done_ + i);
+                    d[i] += g * voice_[voice_pos_ + i];
+                }
+            }
         }
         voice_pos_ += n;
         done_ += n;

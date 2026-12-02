@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/click.set_level.schema.json",
+  "title": "click.set_level",
+  "description": "Set the click's level in dB.",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "click.set_level",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "argument": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "dB from -144 to 6, or -inf"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "argument",
+    "reason"
+  ],
+  "additionalProperties": false
+}

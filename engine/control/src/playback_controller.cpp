@@ -140,6 +140,7 @@ bool PlaybackController::show(const model::Snapshot& snapshot, std::string& erro
     post_roll_ = tr.rolls_on ? static_cast<uint64_t>(std::max<model::Frames>(tr.post_roll, 0)) : 0;
     session_.set_input_only(tr.input_only);
     session_.click().set_count_off_bars(tr.count_off_bars);
+    session_.click().set_level(snapshot.settings.click.gain_db, snapshot.settings.click.mute);
     PlaybackPlan* plan = nullptr;
     PlanReport report;
     const SourceSlot slot = [this](const model::Source& s, uint32_t& out, std::string& e) {

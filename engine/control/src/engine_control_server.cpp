@@ -35,6 +35,7 @@
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
 #include "sonora/group_arm.h"
+#include "sonora/model/click_strip_edit.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
@@ -582,6 +583,23 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                 if (take_open_or_requested()) {
                     why = take_punch_refusal(was.transport, op.settings.transport);
                     if (!why.empty()) return false;
+                }
+                model::ReplicationUpdate u;
+                if (!document_->apply(model::Operation{std::move(op)}, u, why)) return false;
+                send_update(u);
+                show_document(false);
+                return true;
+            }));
+    }
+    // The click strip (ADR-0355): allowed under a take, as a fader move is.
+    for (const char* id : {"click.set_level", "click.toggle_mute", "click.set_output"}) {
+        registry_.install(
+            id, ExplainingHandler([this, id = std::string(id)](const CommandContext& ctx,
+                                                               std::string& why) {
+                model::SetSettings op{document_->current().settings};
+                if (!model::edit_click_strip(id, ctx.argument, model::kMaxOutputChannels,
+                                             op.settings.click, why)) {
+                    return false;
                 }
                 model::ReplicationUpdate u;
                 if (!document_->apply(model::Operation{std::move(op)}, u, why)) return false;

@@ -23,7 +23,7 @@ bool v29_to_v30(json::Value& root, std::vector<Repair>& repairs, std::string& er
 bool v30_to_v31(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 // v31 -> v32 (ADR-0289): an audio track may carry "input_unit".
 bool v31_to_v32(json::Value& root, std::vector<Repair>& repairs, std::string& error);
-// v32 -> v33 (ADR-0354): the session may carry "click".
+// v32 -> v33 (ADR-0355): the session may carry "click".
 bool v32_to_v33(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 
 // A bus's "hardware", "hardware_width" and "implicit" read into `b`: the

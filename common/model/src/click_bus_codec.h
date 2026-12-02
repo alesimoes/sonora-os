@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The click strip's JSON (ADR-0354), one spelling for the session file and
+// The click strip's JSON (ADR-0355), one spelling for the session file and
 // the operation codec: an object written only when the strip is not the
 // default, each key only when it says something.
 #pragma once

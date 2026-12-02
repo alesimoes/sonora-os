@@ -254,7 +254,7 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
     for (const std::string& path : s.settings.left_takes) left.push(Value::string(path));
     // Only when set (ADR-0247), so a file has one way to say no key.
     if (s.settings.key.set) root.set("key", Value::string(session_key_text(s.settings.key)));
-    // Only when it is not the default (ADR-0354), so an untouched click
+    // Only when it is not the default (ADR-0355), so an untouched click
     // writes the file a version 32 build wrote, bar the version.
     if (!s.settings.click.is_default()) {
         root.set("click", detail::click_bus_value(s.settings.click));

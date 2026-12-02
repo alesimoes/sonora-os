@@ -293,7 +293,7 @@ bool read_bus(Reader& rd, const Value& obj, MonitorBus& b) {
 bool read_settings(Reader& rd, const Value& obj, SessionSettings& s) {
     const Value& whole = *obj.find("settings");
     const std::string p = "settings";
-    // "click" is there only when the strip is not the default (ADR-0354);
+    // "click" is there only when the strip is not the default (ADR-0355);
     // read apart, and the rest checked as before without it.
     s.click = ClickBus{};
     Value rest;
