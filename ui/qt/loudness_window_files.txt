@@ -1,0 +1,23 @@
+# AS-LOUDNESS slice C: files for ui/qt/CMakeLists.txt (agent B wires them). qrc path = /sonora/<path as written>.
+# QML (add to SONORA_UI_QML_FILES; the qrc alias is the same relative path, e.g. qrc:/sonora/qml/loudness/GoniometerView.qml):
+qml/loudness/AlarmLedRow.qml
+qml/loudness/AsLoudnessFaceplate.qml
+qml/loudness/BalanceBar.qml
+qml/loudness/CorrelationNeedle.qml
+qml/loudness/DynamicsGraphView.qml
+qml/loudness/GoniometerView.qml
+qml/loudness/LedBarMeter.qml
+qml/loudness/LedFigure.qml
+qml/loudness/LoudnessHistogramView.qml
+qml/loudness/LoudnessMonitorWindow.qml
+qml/loudness/MonitorBinding.qml
+qml/loudness/MonitorSourceSelector.qml
+qml/loudness/PlateLabel.qml
+# C++ (add to the library that holds meter_item; needs Qt6::Quick; no moc beyond Q_OBJECT in the header):
+src/goniometer_item.h
+src/goniometer_item.cpp
+# Tests (link sonora_ui_qt + Qt6::Test; label ui; ENVIRONMENT QT_QPA_PLATFORM=offscreen; no AUTOMOC needed):
+tests/test_loudness_monitor_window.cpp   target test_ui_loudness_monitor_window   ctest ui_loudness_monitor_window
+tests/test_goniometer_item.cpp           target test_ui_goniometer_item           ctest ui_goniometer_item
+# Already edited (QML in the existing list): qml/Main.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MixWindow.qml qml/LoudnessScreen.qml; src/register_types.h (Goniometer registered).
+# Needed elsewhere: src/main.cpp initial property {"loudnessMonitor", <monitor_source_model*>} for Main.qml (next to "loudness").

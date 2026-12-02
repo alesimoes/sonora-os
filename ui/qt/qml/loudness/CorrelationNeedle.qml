@@ -40,7 +40,7 @@ Item {
             border.color: "#000000"
         }
         Canvas {
-            id: scale
+            objectName: "correlationScale"
             anchors { fill: parent; margins: 1 }
             renderTarget: Canvas.Image
             onWidthChanged: requestPaint()
