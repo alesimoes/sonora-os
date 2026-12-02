@@ -1,13 +1,13 @@
 {
   "processor": "org.sonora.as2a",
   "class": "B",
-  "note": "ADR-0356 'Measurement bars'. This file holds the plugin-level bars of native_as2a (neutrality, response below the threshold, the reduction rising with peak reduction, a hot input, the common checks, golden files at 44.1, 48 and 96 kHz). The circuit's bars sit in the dsp suites with the stand-in tube sets and are listed under 'dsp_reference' with what S1 and S2 printed, so a change to either is seen here: S2 - HP corner 147 Hz on, 6.7 Hz off; half release 51-78 ms; complete release 0.27 s after 50 ms and 3.9 s after 2 s; attack to 10 dB about 2.5 ms; S1 - 37.86 dB of gain at minimum reduction through the 3200:600 output (the trim of 1/G normalises it to unity), minus 2.95 / 5.68 / 14.07 dB for cells of 100k / 43.9k / 10k. Neutrality: peak reduction 0, GAIN 0 dB, 1 kHz at -40 dBFS, 0 dB +-0.3. Response: +-0.5 dB, 30 Hz to 15 kHz (ADR bar). KNOWN OPEN: the side chain reaches only about 19 dB of reduction at full peak reduction with the stand-in pentode (the owner has not named the tube); no bar forces 40 dB. Zipper sweeps the knobs the audio path and the side chain smooth; link, external key and quality are structural (declick or reconfigure). Class B (ADR-0011 3.5): eco meets it; standard and high report their cost.",
+  "note": "ADR-0356 'Measurement bars'. This file holds the plugin-level bars of native_as2a (neutrality, response below the threshold, the reduction rising with peak reduction, a hot input, the common checks, golden files at 44.1, 48 and 96 kHz). The circuit's bars sit in the dsp suites with the stand-in tube sets and are listed under 'dsp_reference' with what S1 and S2 printed, so a change to either is seen here: S2 - HP corner 147 Hz on, 6.7 Hz off; half release 51-78 ms; complete release 0.27 s after 50 ms and 3.9 s after 2 s; attack to 10 dB about 2.5 ms; S1 - 37.86 dB of gain at minimum reduction through the 3200:600 output (the trim of 1/G normalises it to unity), minus 2.95 / 5.68 / 14.07 dB for cells of 100k / 43.9k / 10k. Neutrality: peak reduction 0, GAIN 0 dB, 1 kHz at -40 dBFS, 0 dB +-0.3. Response: +-0.5 dB, 30 Hz to 15 kHz (ADR bar). KNOWN OPEN: the side chain reaches only about 19 dB of reduction at full peak reduction with the stand-in pentode (the owner has not named the tube); no bar forces 40 dB. Zipper sweeps every automatable control (sc_hp and link are declicked switches: the sweep proves the declick); external key and quality are not automatable (reconfigure). Class B (ADR-0011 3.5): eco meets it; standard and high report their cost.",
   "neutral_db": 0.3,
   "response_db": 0.5,
   "rise_db": 0.1,
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["peak_reduction", "gain", "mode", "mix"],
+  "zipper": ["peak_reduction", "gain", "mode", "sc_hp", "link", "mix"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 60.0,

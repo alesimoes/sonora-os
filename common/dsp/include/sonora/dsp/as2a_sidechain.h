@@ -101,7 +101,7 @@ public:
     void prepare(double sample_rate, int max_block, const As2aSideChainConfig& cfg = {});
     void reset() noexcept SONORA_RT;
 
-    // Controls; safe at any time. The pot is smoothed (20 ms) so a moved
+    // Controls; safe at any time. The pot is smoothed (two 10 ms poles) so a moved
     // knob does not step the amplifier; the switches act at once (nothing
     // in the audio path hears them, only the cell does).
     void set_peak_reduction(float position_0_to_1) noexcept SONORA_RT;
@@ -151,7 +151,7 @@ private:
     double table_step_inv_ = 0.0, table_min_ = 0.0;
     // Controls.
     float pos_target_ = 0.0f;
-    double pos_ = 0.0, pos_coeff_ = 0.0, share_ = 0.0;
+    double pos_ = 0.0, pos_mid_ = 0.0, pos_coeff_ = 0.0, share_ = 0.0;
     bool hp_150_ = false, limit_closed_ = true;
     // The first-order sections, bilinear (the corners are far below the
     // Nyquist at every rate): input pole, coupling, panel's DC block.

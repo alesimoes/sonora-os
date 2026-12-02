@@ -18,7 +18,12 @@ namespace {
 constexpr double kAx7GridLo = -8.0, kAx7GridHi = 8.0, kAx7GridStep = 0.0625;
 constexpr double kOutGridLo = -30.0, kOutGridHi = 8.0, kOutGridStep = 0.125;
 constexpr double kPlateHi = 480.0, kPlateStep = 4.0;
-constexpr double kGainSmoothSeconds = 0.005;
+// GAIN is smoothed by two cascaded one-pole sections, per sample. A host
+// delivers automation in steps (one per 128-frame block in the zipper sweep);
+// each step leaves a ripple at the block rate on the make-up gain, and a
+// second pole takes it down by about another 20 dB (the one 5 ms pole read
+// -47 dBFS of HF residue on a full-range GAIN sweep, bar -60).
+constexpr double kGainSmoothSeconds = 0.008;
 constexpr double kInputClampUnits = 64.0;  // +36 dBFS: beyond this the circuit is saturated anyway
 constexpr int kCalibrationPeriodSamples = 48;
 constexpr int kCalibrationWarmPeriods = 40, kCalibrationMeasurePeriods = 40;
@@ -71,7 +76,7 @@ double As2aAudioPath::measure_circuit_gain() {
     for (int i = 0; i < total; ++i)
         x[static_cast<std::size_t>(i)] =
             static_cast<float>(as2a::kCalibrationLevel * std::sin(kTwoPi * i / period));
-    gain_ = gain_target_ = 1.0;
+    gain_ = gain_mid_ = gain_target_ = 1.0;
     reset();
     process(x.data(), y.data(), total, nullptr, nullptr);
     double sx = 0.0, sy = 0.0;
@@ -89,7 +94,7 @@ void As2aAudioPath::reset() noexcept SONORA_RT {
     key_input_.reset();
     pre_.reset();
     out_.reset();
-    gain_ = gain_target_;
+    gain_ = gain_mid_ = gain_target_;
 }
 
 void As2aAudioPath::set_output_gain_db(float db) noexcept {
@@ -123,7 +128,8 @@ void As2aAudioPath::process(const float* in, float* out, int n, const float* shu
         }
         double* hi = os_.up(0, scratch_.data(), static_cast<std::uint32_t>(nn));
         for (int i = 0; i < nn; ++i) {
-            gain_ += gain_coef_ * (gain_target_ - gain_);
+            gain_mid_ += gain_coef_ * (gain_target_ - gain_mid_);
+            gain_ += gain_coef_ * (gain_mid_ - gain_);
             const double shunt = shunt_ohms != nullptr ? static_cast<double>(shunt_ohms[pos + i])
                                                        : as2a::kCellDarkOhms;
             double tap_sum = 0.0;

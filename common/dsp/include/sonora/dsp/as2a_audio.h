@@ -68,7 +68,7 @@ public:
     // Lands the smoothed controls (GAIN, the Limit switch) on their targets
     // at once: for a value that is the initial state, not automation.
     void snap_controls() noexcept SONORA_RT {
-        gain_ = gain_target_;
+        gain_ = gain_mid_ = gain_target_;
         input_.snap_limit();
         key_input_.snap_limit();
     }
@@ -119,7 +119,7 @@ private:
     std::uint32_t max_block_ = 0;
     double sample_rate_ = 48000.0;
     double trim_ = 1.0, circuit_gain_ = 1.0;
-    double gain_target_ = 1.0, gain_ = 1.0, gain_coef_ = 0.0;
+    double gain_target_ = 1.0, gain_mid_ = 1.0, gain_ = 1.0, gain_coef_ = 0.0;
 
     as2a::TubeTable table_ax7_, table_out_;
     as2a::TubeEval tube_ax7_, tube_out_;

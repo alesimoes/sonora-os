@@ -144,6 +144,28 @@ void mono_layout() {
     expect(max_abs_diff(ym[0], ys[0]) < 1e-6, "mono is the stereo left of a dual-mono signal");
 }
 
+// setupProcessing() on a running instance re-prepares it at the host's new
+// rate and block size; it must then sound as one prepared so from the start
+// (native_format_setup_vst3_as2a), whatever it had processed before.
+void reprepare_is_a_fresh_instance() {
+    for (std::uint32_t chs : {1u, 2u}) {
+        for (int q = 0; q <= 1; ++q) {
+            const Params set = {{"quality", static_cast<float>(q)}, {"gain", 4.0f}};
+            auto again = make(set, chs, 48000.0, 256);
+            run(*again, m::noise(48000.0, -6.0, 0.5, 11, chs), 256);
+            expect(again->prepare(44100.0, 128, chs), "re-prepare at 44.1 kHz");
+            auto fresh = make(set, chs, 44100.0, 128);
+            const Chans quiet = m::noise(44100.0, -60.0, 0.3, 12, chs);
+            const Chans ya = run(*again, quiet, 128), yb = run(*fresh, quiet, 128);
+            for (std::uint32_t c = 0; c < chs; ++c) {
+                const double d = max_abs_diff(ya[c], yb[c]);
+                expect(d == 0.0, "re-prepared equals fresh: " + std::to_string(chs) + " ch, quality " +
+                                     std::to_string(q) + ", ch " + std::to_string(c) + " (" + num(d) + ")");
+            }
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -153,6 +175,7 @@ int main() {
     link_against_unlinked();
     quality_latency();
     mono_layout();
+    reprepare_is_a_fresh_instance();
     if (failures() == 0) std::printf("native_as2a_params: all checks passed\n");
     return failures() == 0 ? 0 : 1;
 }

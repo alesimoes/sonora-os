@@ -18,7 +18,10 @@ using namespace as2a_sc;
 
 namespace {
 
-constexpr double kPotSmoothS = 0.020;   // control smoothing
+// Two cascaded poles of 10 ms (same ~20 ms settling as one 20 ms pole), so the
+// 128-frame automation steps of a host leave about 20 dB less ripple at the
+// block rate: the zipper sweep of PEAK REDUCTION read -57.1 dBFS with one pole.
+constexpr double kPotSmoothS = 0.010;
 constexpr double kLampSmoothS = 0.010;
 constexpr double kLampFullVolts = 150.0;  // the panel swing the lamp calls full
 constexpr double kInputLimitV = 1.0e3;   // far past any node the audio path has
@@ -102,7 +105,7 @@ void As2aSideChain::update_wiper() noexcept {
 
 void As2aSideChain::reset() noexcept {
     cell_.reset();
-    pos_ = pos_target_;
+    pos_ = pos_mid_ = pos_target_;
     share_ = peak_reduction_share(pos_);
     update_wiper();
     update_coupling();
@@ -125,7 +128,7 @@ void As2aSideChain::set_peak_reduction(float p) noexcept {
 }
 
 void As2aSideChain::snap_controls() noexcept {
-    pos_ = pos_target_;
+    pos_ = pos_mid_ = pos_target_;
     share_ = peak_reduction_share(pos_);
     update_wiper();
 }
@@ -140,9 +143,10 @@ void As2aSideChain::set_limit_closed(bool closed) noexcept { limit_closed_ = clo
 
 void As2aSideChain::update_pot() noexcept {
     const double target = pos_target_;
-    if (pos_ == target) return;
-    pos_ += pos_coeff_ * (target - pos_);
-    if (std::fabs(target - pos_) < 1e-6) pos_ = target;
+    if (pos_ == target && pos_mid_ == target) return;
+    pos_mid_ += pos_coeff_ * (target - pos_mid_);
+    pos_ += pos_coeff_ * (pos_mid_ - pos_);
+    if (std::fabs(target - pos_mid_) < 1e-6 && std::fabs(target - pos_) < 1e-6) pos_ = pos_mid_ = target;
     share_ = peak_reduction_share(pos_);
     update_wiper();
 }
