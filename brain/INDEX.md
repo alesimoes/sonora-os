@@ -188,4 +188,6 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0349](decisions/ADR-0349-refx-style-register-command.md) - Accepted (contract). Command `mix.refx.register`: a reference style's tag and seven numbers (no report, audio or path), filled into the engine's `RefStyleStore` (ADR-0346) by the reference panel and `analyze.reference_fx`; ranges refused never clamped; protocol 116.
 - [Sync Tracks algorithm design](research/sync-tracks-algorithm.md): onsets, tempo, matching, fit, joins, confidence (ADR-0353)
 - [Sync Tracks validation](research/sync-tracks-validation.md): generators, invariants, scenarios S1-S35, thresholds (ADR-0353)
-- ADR-0354 AS-LOUDNESS loudness/stereo monitor: own window, goniometer scope ring, one switchable strip tap (layout 14, protocol 120)
+- [ADR-0353](decisions/ADR-0353-sync-tracks.md) - Accepted. Sync Tracks, offline multitrack time alignment in `sonora-analyze`; operation `SetPlaylistRegions`; protocol 118.
+- [ADR-0354](decisions/ADR-0354-loudness-monitor.md) - AS-LOUDNESS loudness/stereo monitor: own window, goniometer scope ring, one switchable strip tap; state layout 14, protocol 120.
+- [ADR-0355](decisions/ADR-0355-click-strip.md) - Accepted. The click strip: level, mute and hardware output in the Mix window; settings key "click", commands click.*; protocol 119, session format 33, window format 27.
