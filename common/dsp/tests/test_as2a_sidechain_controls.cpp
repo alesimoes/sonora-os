@@ -34,7 +34,7 @@ int test_pot_range() {
         prev = gr;
     }
     // At the top of the travel: at least 14 dB. The published reissue goes
-    // to 40 dB; the drawn parts with the stand-in pentode go to about 19 dB
+    // to 40 dB; the drawn parts with the stand-in pentode go to about 19 dB (the 6AQ5 set is not wired in: research note 4.3)
     // (the grid's blocking limits the drive), reported, not forced.
     CHECK(prev >= 14.0);
     CHECK(prev <= 40.0);

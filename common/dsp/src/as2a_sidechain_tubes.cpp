@@ -139,14 +139,12 @@ double curve_at(const std::vector<Sample>& s, double x, double Sample::*field, s
 
 }  // namespace
 
-double pentode_core(double vgk, double vg2) noexcept {
-    const PentodeSet& p = kPentode;
+double pentode_core(double vgk, double vg2, const PentodeSet& p) noexcept {
     const double e1 = vg2 / p.kp * softplus(p.kp * (1.0 / p.mu + vgk / vg2));
     return 2.0 * std::pow(e1, p.ex) / p.kg1;
 }
 
-double pentode_screen_current(double vgk, double vg2) noexcept {
-    const PentodeSet& p = kPentode;
+double pentode_screen_current(double vgk, double vg2, const PentodeSet& p) noexcept {
     const double e = vg2 / p.mu + vgk;
     return e > 0.0 ? std::pow(e, p.ex) / p.kg2 : 0.0;
 }

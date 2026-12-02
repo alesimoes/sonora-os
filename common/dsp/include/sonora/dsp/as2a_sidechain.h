@@ -32,13 +32,14 @@
 //   the model has is hp_corner_hz(): 147 Hz, and 6.7 Hz without the switch.
 //   (The research note's other reading, .001 with 4.7k, would put the
 //   corner at 34 kHz and is not what the switch's label says.)
-// - The pentode's type is not drawn: Koren's published pentode equations
-//   (N. Koren, "Improved vacuum tube models for SPICE simulations", Glass
-//   Audio 1996, pentode section) with a STAND-IN parameter set; the
-//   drawing's operating point (about 0.6 mA, plate near 110 V) is what is
-//   held, the transconductance (about 0.4 mA/V) is set so that reduction
-//   starts near -30 dBu at full peak reduction. Replace it when the owner
-//   names the tube. The screen's sag (22k x 47u) and the cathode's bias
+// - The pentode is the owner's 6P1P-EV = EL90 = 6AQ5 (2026-12-02), a
+//   beam power pentode. Koren's pentode form (N. Koren, "Improved vacuum
+//   tube models for SPICE simulations", Glass Audio 1996) with a 6AQ5 set
+//   (k6aq5, fitted to the published nominal point) exists, but the stage
+//   still runs on a small-signal STAND-IN set: on the drawn 230k / 220 V
+//   network the 6AQ5 bottoms at the knee (research note 4.3). The stand-in
+//   holds the drawing's point (about 0.6 mA, plate near 110 V; about 0.4
+//   mA/V). The screen's sag (22k x 47u) and the cathode's bias
 //   (330R x 330u) are the two slow states; the grid conducts above +0.3 V,
 //   charging the coupling capacitor (the real circuit's blocking).
 // - The EL panel and the cell are opto.h's, unchanged: B = B0 exp(-b/sqrt(V))

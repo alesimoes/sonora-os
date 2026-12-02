@@ -11,6 +11,8 @@
 #include "as2a_sidechain_rig.h"
 #include "check.h"
 #include "sonora/dsp/math.h"
+// The tube sets are the library's private header: the test reads the set itself.
+#include "../src/as2a_sidechain_tubes.h"
 
 namespace {
 
@@ -19,6 +21,7 @@ using sonora::dsp::As2aSideChain;
 using sonora::dsp::As2aSideChainConfig;
 using sonora::dsp::As2aSource;
 using sonora::dsp::kTwoPi;
+using namespace sonora::dsp::as2a_sc;
 
 struct Peaks {
     double wiper = 0.0, tri_hi = -1e9, tri_lo = 1e9, pent_hi = -1e9, pent_lo = 1e9, grid_hi = -1e9;
@@ -84,6 +87,24 @@ int test_triode_gain() {
     std::printf("  triode pair gain at 1 kHz: %.1f (1 mV), %.1f (3 mV)\n", g1, g3);
     CHECK(g3 > 50.0 && g3 < 62.0);
     CHECK(std::fabs(g1 / g3 - 1.0) < 0.03);
+    return 0;
+}
+
+// The 6AQ5 set reproduces the published nominal point (calculated:
+// 45.04 mA, 4.50 mA, 4.38 mS, 51.6 k). Plate current is core * atan(Vp/kvb).
+int test_6aq5_nominal() {
+    const PentodeSet& s = k6aq5;
+    auto ip = [&](double vg, double vp) { return pentode_core(vg, 250.0, s) * std::atan(vp / s.kvb); };
+    const double i0 = ip(-12.5, 250.0), h = 0.01;
+    const double gm = (ip(-12.5 + h, 250.0) - ip(-12.5 - h, 250.0)) / (2 * h);
+    const double rp = 2 * h / (ip(-12.5, 250.0 + h) - ip(-12.5, 250.0 - h));
+    const double ig2 = pentode_screen_current(-12.5, 250.0, s);
+    std::printf("  6AQ5: Ip %.2f mA, Ig2 %.2f mA, gm %.2f mS, rp %.1f k\n", i0 * 1e3, ig2 * 1e3,
+                gm * 1e3, rp / 1e3);
+    CHECK(std::fabs(i0 - 0.045) < 0.002);
+    CHECK(std::fabs(ig2 - 0.0045) < 0.0003);
+    CHECK(std::fabs(gm - 0.0045) < 0.0003);
+    CHECK(std::fabs(rp - 52e3) < 2e3);
     return 0;
 }
 
@@ -164,6 +185,7 @@ int main() {
     failed += test_operating_point();
     failed += test_triode_gain();
     failed += test_pentode_gain();
+    failed += test_6aq5_nominal();
     failed += test_clipping();
     failed += test_long_tailed_wiring();
     failed += test_source_choice();

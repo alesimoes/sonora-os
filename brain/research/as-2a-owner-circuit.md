@@ -130,12 +130,34 @@ evaluation modes, one law:
 ### 4.3 Pentode
 Koren's pentode form (same article, section on the screen-grid tubes):
 plate current from the screen and the grid voltage, the screen current as
-a fraction of the cathode current. The tube type is **not named** in the
-drawing (a seven-pin miniature, pins 4-5 heater). Default: a small-signal
-sharp-cutoff pentode parameter set taken from a published datasheet set of
-one tube and cited in the header; the operating point the test holds is
-the drawing's (plate near the 220 V supply through 10k + 220k, screen via
-22k), not the tube's name.
+a fraction of the cathode current. **Type known (owner, 2026-12-02):** the
+6P1P-EV = EL90 = 6AQ5, a beam power pentode. The circuit has one pentode
+(the driver); the "4x" in section 6 is the oversampling, not a tube count.
+
+6AQ5 set (`k6aq5` in `as2a_sidechain_tubes.h`), fitted by calculation to the
+published nominal point Va = Vg2 = 250 V, Vg1 = -12.5 V: Ip 45 mA, Ig2
+4.5 mA, gm 4.5 mS, rp 52 k. Form: E1 = Vg2/kp ln(1+exp(kp(1/mu + Vg1/Vg2))),
+Ip = 2 E1^ex / kg1 atan(Vp/kvb), Ig2 = (Vg2/mu + Vg1)^ex / kg2. mu 9.5
+(cutoff -26 V), kp 100, ex 1.35, kvb 39 (from rp: slope/Ip = 1/(52k x 45mA)
+solved for kvb), kg1 2180, kg2 7700. Calculated reproduction: Ip 45.04 mA,
+Ig2 4.50 mA, gm 4.38 mS, rp 51.6 k (not a measurement of a tube; the test
+`test_6aq5_nominal` checks the set against these numbers).
+
+**Finding: not wired in.** On the drawn network (230k plate load to 220 V,
+22k + 47u screen, 330R cathode) the calculated rest point of this 6AQ5 is
+screen 134 V, cathode 1.6 V, plate 1.3 V, Ik 4.9 mA: the plate is at the
+knee, the gain is 0.14 (the stand-in's test bar is 60 to 120) and a grid
+swing of 1 V moves the plate by 0.1 V. A power pentode cannot sit at 0.5 mA
+on 330R: its cutoff is -26 V and 330R gives -0.2 V. So either the plate
+load or the cathode/screen network read from the drawing is not what drives
+a 6AQ5 (a larger cathode resistor, a transformer or another plate load), or
+the stage is a driver that swings the panel from a low plate impedance. The
+sidechain's 40 dB target needs plate swing of tens of volts at the panel;
+what the 6AQ5 set would reach on the correct network cannot be said until
+that network is known (a calculation then: swing = gm x swing_grid x
+(rp || load)). Until then the stand-in stays active (about 19 dB at full
+peak reduction, tests unchanged). Needed from the owner: the pentode's
+plate load, cathode resistor and screen feed as built.
 
 ### 4.4 Transformers
 `OutputStage` (`transformer.h`) already holds the Jiles-Atherton core, the
@@ -178,7 +200,8 @@ THD at 0.3 V in); hysteresis grows with level and low frequency as in
    The note's other items (shielded EL cable, star ground, filament
    supply, plus the idea of biasing the concertina grid) are not audio
    path and are not modelled.
-8. **Tube types** of V3A/V3B (power triode stand-in) and the pentode:
+8. **Tube types** of V3A/V3B (power triode stand-in); the pentode is
+   the 6AQ5 (4.3) but its network is unresolved. V3A/V3B:
    unnamed. The study's 15 mA and 3 W per side exceed a 12AU7 section's
    rating (about 2.75 W); a larger low-mu triode is likely. Default:
    stand-in sets, a table in one header, one place to change.
