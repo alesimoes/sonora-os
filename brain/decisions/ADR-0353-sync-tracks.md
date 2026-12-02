@@ -672,3 +672,18 @@ note lies beyond the scan and those with no note within two beats.
   piece's body never sums with the later attack. The planner refuses any
   region before frame 0, empty, or running into the next (post-build
   invariant).
+
+### Confirmed kit: the search reads its mics (2026-12-02)
+
+With Align drums and a confirmed kit, the owner's session stopped with "no
+track is steady enough to follow" where the same tracks, only proposed,
+were followed at 107 bpm. The confirmed kit is one unit (18.1), and the
+tempo and reference search read that unit's pooled onsets, overheads, hat,
+toms and a snare reverb included, instead of the mics the unconfirmed run
+reads. Now the search sees a confirmed kit of two or more tracks as its
+mics (`kit_view.h`): the beat pass, the live tempo, the steadiness tests
+and the drum scan run on them exactly as in the unconfirmed run, and the
+reference, backbone or kit member they pick is the kit unit. No threshold
+changed. When even the mics are not steady the stop adds "with Align
+drums, choose a kit track as the reference" (a named reference is the
+operator's choice and the kit stage runs on it).

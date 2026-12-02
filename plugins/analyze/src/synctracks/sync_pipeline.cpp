@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "synctracks/foreign.h"
+#include "synctracks/kit_view.h"
 #include "synctracks/live_kit.h"
 #include "synctracks/live_level2.h"
 #include "synctracks/live_tempo.h"
@@ -257,20 +258,42 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     std::vector<UnitFeatures> f(n);
     std::vector<std::vector<float>> mono(n);
     SongAccumulator song(rate);
+    // A confirmed kit is searched by its mics (kit_view.h); the song
+    // accumulator's indices are the view's entries.
+    const KitView view =
+        make_kit_view(units, set.kit.align ? kit_unit_of(units, set.kit.kit_ids) : n, set.kit.track_names);
+    std::vector<UnitFeatures> mic_f;
+    Members mic_audio;
+    const UnitFeaturesOf features = [&](const Members& members, UnitFeatures& x) {
+        for (const auto& m : members) x.frames = std::max(x.frames, std::int64_t(m.size()));
+        if (!detect_onsets(members, rate, cancel, x.onsets) || cancelled()) return false;
+        x.strong = strong_count(x.onsets);
+        x.perc = transient_share(x.onsets);
+        return true;
+    };
     auto pass1 = [&](std::size_t i) {
         std::vector<std::vector<float>> members;
         if (!renderer.render(units[i], members, errors[i])) return render_failed(errors[i]);
-        for (const auto& m : members) f[i].frames = std::max(f[i].frames, std::int64_t(m.size()));
-        if (!detect_onsets(members, rate, cancel, f[i].onsets) || cancelled()) return errors[i] = "cancelled", false;
-        f[i].strong = strong_count(f[i].onsets);
-        f[i].perc = transient_share(f[i].onsets);
-        mono[i] = mono_sum(members);
+        if (!features(members, f[i])) return errors[i] = "cancelled", false;
+        if (i != view.kit) {
+            mono[i] = mono_sum(members);
+            return true;
+        }
+        if (!mic_features(members, features, mic_f)) return errors[i] = "cancelled", false;
+        mic_audio = std::move(members);
         return true;
     };
     // The mix is the one cross-unit sum: added here, in unit order, so the
     // floating-point result is the same for any thread count (I9).
     auto add_to_song = [&](std::size_t i) {
-        song.add(i, std::vector<std::vector<float>>{std::move(mono[i])}, f[i]);
+        if (i == view.kit) {
+            // Mic by mic, as the unconfirmed run adds them: the same mix.
+            for (std::size_t k = 0; k < mic_audio.size(); ++k)
+                song.add(view.first[i] + k, Members{std::move(mic_audio[k])}, mic_f[k]);
+            mic_audio = Members();
+        } else {
+            song.add(view.first[i], std::vector<std::vector<float>>{std::move(mono[i])}, f[i]);
+        }
         mono[i] = std::vector<float>();
         if (progress) progress(int(i) + 1, total);
         return !cancelled();
@@ -279,11 +302,15 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     dg.timing.pass1_s = seconds_since(t_start);
     const auto t_song = Clock::now();
     std::vector<TempoSource> sources;
-    if (!song.tempo_sources(f, cancel, sources)) return error = "cancelled", false;
+    // `fs`, the search's units: `f` itself unless a kit is split.
+    std::vector<UnitFeatures> split_f;
+    if (view.split()) split_f = view_features(view, f, std::move(mic_f));
+    std::vector<UnitFeatures>& fs = view.split() ? split_f : f;
+    if (!song.tempo_sources(fs, cancel, sources)) return error = "cancelled", false;
     SessionTempo session{set.session_bpm, set.session_bpm_set, std::max(1, set.beats_per_bar)};
     if (set.reference != "auto" && set.reference != "grid") {
-        const std::size_t named_ref = named_unit(units, set.reference);
-        if (named_ref < f.size() && f[named_ref].has_beat) session.reference_bpm = f[named_ref].beat.bpm;
+        const std::size_t named_ref = view_entry(view, units, named_unit(units, set.reference), set.reference);
+        if (named_ref < fs.size() && fs[named_ref].has_beat) session.reference_bpm = fs[named_ref].beat.bpm;
     }
     dg.tempo = fuse_tempo(sources, rate, session);
     std::int64_t all_frames = 0;
@@ -292,11 +319,11 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     // kept a beat in no unit, so every run it serves is unchanged. On the
     // owner's session the mix alone kept one, at 160.4 bpm, the triplet
     // feel's 3:2 relative of the drummer's 107 (measured 2026-12-02).
-    const bool unit_beat = std::any_of(f.begin(), f.end(), [](const UnitFeatures& x) { return x.has_beat; });
+    const bool unit_beat = std::any_of(fs.begin(), fs.end(), [](const UnitFeatures& x) { return x.has_beat; });
     bool live = false;
     if ((!dg.tempo.found || !unit_beat) && set.reference != "grid") {
         TempoSource ls;
-        if (live_tempo_source(f, rate, all_frames, ls)) {
+        if (live_tempo_source(fs, rate, all_frames, ls)) {
             dg.tempo = fuse_tempo({ls}, rate, session);
             live = dg.tempo.found;
         }
@@ -316,10 +343,13 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     if (tempo.found && tempo.bpm > 0.0) {
         const double window = 2.0 * double(session.beats_per_bar) * 60.0 / tempo.bpm * rate;
         for (UnitFeatures& x : f) mark_foreign(x.onsets, window);
+        if (view.split())
+            for (UnitFeatures& x : split_f) mark_foreign(x.onsets, window);
     }
 
     std::size_t ref = units.size();
-    std::vector<std::size_t> backbone;
+    std::vector<std::size_t> backbone;  // units
+    std::vector<std::size_t> entries;   // live: the backbone as the search's entries (`fs`)
     double backbone_cover = 0.0;  // live: the kit rows' confidence, the beats it covers
     if (named) {
         ref = named_unit(units, set.reference);
@@ -328,32 +358,37 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         dg.reference_tightness = tightness(f[ref].onsets, tight_beats(tempo, beats, double(r.frames)));
     } else {
         if (!tempo.found) return error = "sync-tracks: no track has a beat to follow", false;
+        std::size_t entry = fs.size();
         if (live) {
             LiveReference lr;
-            if (!live_reference(f, beats.beats, rate, lr, error)) return false;
-            ref = lr.reference;
-            backbone = lr.backbone;
-            backbone_cover = lr.cover;
-            dg.reference_tightness = tightness(f[ref].onsets, tight_beats(tempo, beats, double(r.frames)));
+            if (live_reference(fs, beats.beats, rate, lr, error)) {
+                entry = lr.reference;
+                entries = lr.backbone;
+                backbone_cover = lr.cover;
+                dg.reference_tightness = tightness(fs[entry].onsets, tight_beats(tempo, beats, double(r.frames)));
+            }
         } else {
-            ref = auto_reference(f, tight_beats(tempo, beats, double(r.frames)), rate, tempo.klass == TempoClass::click, dg.reference_tightness, error);
-            if (ref == units.size()) return false;
+            entry = auto_reference(fs, tight_beats(tempo, beats, double(r.frames)), rate, tempo.klass == TempoClass::click,
+                                   dg.reference_tightness, error);
         }
+        if (entry >= fs.size()) return error += view.split() ? kit_search_hint() : std::string(), false;
+        ref = view.unit_of[entry];
+        backbone = view_units(view, entries);
     }
     dg.backbone = backbone;
     // The live drum scan runs first (live_kit.h): the kit list, every member
     // left as played with the backbone (T2 and T3 are never moved alone),
-    // the windowed tempo and each piece against the fitted line.
+    // the windowed tempo and each piece against the fitted line. It reads
+    // the search's entries, so a confirmed kit is scanned mic by mic.
     std::vector<Target> live_targets;
-    if (!backbone.empty()) {
-        std::vector<std::string> names;
-        for (const UnitSpec& u : units) names.push_back(u.name);
-        const std::vector<Target> bb_hits = backbone_targets(f, backbone, rate);
-        dg.kit_members = live_kit_members(f, names, backbone, bb_hits, rate);
+    if (!entries.empty()) {
+        const std::vector<Target> bb_hits = backbone_targets(fs, entries, rate);
+        const std::vector<std::size_t> members = live_kit_members(fs, view.names, entries, bb_hits, rate);
+        dg.kit_members = view_units(view, members);
         const std::vector<Target> heads = beat_heads(bb_hits, beats.beats, rate);
-        dg.drum_scan = drum_scan(f, names, dg.kit_members, heads, beats.beats, tempo.bpm, session.beats_per_bar, rate);
+        dg.drum_scan = drum_scan(fs, view.names, members, heads, beats.beats, tempo.bpm, session.beats_per_bar, rate);
         // Level 2 (live_level2.h): the kit's real hits at the subdivisions.
-        const std::vector<Target> subs = subdivision_targets(backbone_targets(f, dg.kit_members, rate), heads, beats.beats,
+        const std::vector<Target> subs = subdivision_targets(backbone_targets(fs, members, rate), heads, beats.beats,
                                                              ms_to_frames(rate, set.scan_ms), rate);
         dg.sub_targets = subs.size();
         live_targets = merge_targets(heads, subs);

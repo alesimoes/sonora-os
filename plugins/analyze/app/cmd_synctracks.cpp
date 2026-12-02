@@ -196,6 +196,7 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
             set.kit.tolerance_ms = set.tolerance_ms;
             set.kit.scan_ms = set.scan_ms;
             set.kit.kit_ids = p2.kit_ids;
+            set.kit.track_names = p2.track_names;
             set.kit.analyse = synctracks::drum_kit_analysis(std::make_shared<const synctracks::SyncSettings>(set), p2, kept);
         }
     }

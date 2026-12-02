@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "synctracks/matching.h"
@@ -36,6 +37,9 @@ struct KitStageSettings {
     double tolerance_ms = 5.0;
     double scan_ms = 50.0;
     std::vector<std::uint64_t> kit_ids;  // the kit's tracks; the unit holding them is the kit
+    // Each kit track's own name, for the reference search's drum scan
+    // (kit_view.h); a track missing here reads "<kit unit> #k".
+    std::vector<std::pair<std::uint64_t, std::string>> track_names;
     KitAnalysis analyse;
 };
 
