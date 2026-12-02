@@ -248,15 +248,19 @@ void real(const std::string& dir) {
             for (std::size_t j = i + 1; j < gtr.size(); ++j) {
                 const PairFigures f = pair_figures(heads[i], heads[j]);
                 if (f.na == 0 || f.nb == 0) continue;
+                // 00.6: consistency split by kind. Repair 2 is off, so every
+                // head is a detector onset: consistency_attack is the 1 ms
+                // core, consistency_added has no heads, existence pairs at 30 ms.
                 const double cons = double(f.core) / double(std::max(f.na, f.nb));
+                const double exist = double(f.paired) / double(std::max(f.na, f.nb));
                 const double tight = double(f.core) / double(std::min(f.na, f.nb));
                 const bool key = gtr[i]->name == "Guit L" && (gtr[j]->name == "Guit L 2" || gtr[j]->name == "Guit R 2");
                 const bool rpair = gtr[i]->name == "Guit R" && gtr[j]->name == "Guit R 2";
                 if (!key && !rpair && tight < 0.25) continue;  // the pairs under test, and any other candidate
                 if (!key && !rpair && tight >= 0.99) continue; // copies (a .dup of a track) say nothing
-                std::printf("    %-14s / %-14s n %3zu / %3zu  paired %3zu  median %+6.2f ms  core %3zu  consistency %.2f  "
-                            "tight %.2f\n",
-                            gtr[i]->name.c_str(), gtr[j]->name.c_str(), f.na, f.nb, f.paired, f.median_ms, f.core, cons, tight);
+                std::printf("    %-14s / %-14s n %3zu / %3zu  paired %3zu  median %+6.2f ms  core %3zu  consistency_attack %.2f  "
+                            "existence %.2f  tight %.2f\n",
+                            gtr[i]->name.c_str(), gtr[j]->name.c_str(), f.na, f.nb, f.paired, f.median_ms, f.core, cons, exist, tight);
             }
     }
 }

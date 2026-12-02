@@ -350,6 +350,39 @@ takes `--keep-feel`).
     0.71 / 0.79), G1b release 30 0.67 / 0.93, G1c high recall 0.91, G1f,
     S12a 2.27 ms (bound 2), S6 left alone by the rhythm test (detection is
     within 1 ms on 13 of 15 strums, two strums missed).
+- **A5 revision 3, section 00 of the research note (2026-12-01, branch
+  `sync-guitar`; written, not yet built or measured).** Section 00 rules
+  over section 0. What a compressed unit gets, in order:
+  - Selector unchanged; G12's bar is a 2 dB margin each side of -6 dB
+    (non-compressed <= -8, compressed >= -4, over active frames). The -9 dB
+    bar was a prediction (00.2), not a requirement: no bound is loosened.
+  - Detection: the existing detector, repair 1 and the support rule;
+    repairs 2 and 3 off (00.6: confirmed heads fell 42 -> 39 and 67 -> 59).
+    Beating zones (`guitar_zones.cpp`): a maximal run of support-rejected
+    onsets each within 500 ms of the next, widened 150 ms; an onset inside
+    is ignored as a foreign onset (4.2c), except strength >= 0.5 in the
+    widening.
+  - Decision (`guitar_rules.cpp`), per phrase (activity >= 400 ms apart):
+    rule 1, the constant `c` by consensus around 6.2's coarse lag accepted
+    by its rule 3 alone (inliers within 5 ms, weighted median,
+    `se = 1.25 * 1.4826 * MAD / sqrt(n)`, known with >= 8 inliers, half the
+    matches, 6.3 passing and `|c| >= max(3 ms, tol_eff, 3 se)`); rule 2,
+    offset only by `-c` when no cut is admitted (owner: A1 on by default;
+    `keep_feel` moves nothing); rule 3, a cut candidate needs strength
+    >= 0.5, a timing-band position, no zone over it or 300 ms before it,
+    and in a same-source group a partner head within 1 ms; rule 4, left
+    alone byte-identical with "sustained: no clear note starts", "too
+    short to be sure", the rhythm test's reason or "already in time".
+  - Same source (`same_source.cpp`): `tight` >= 0.5 links two compressed
+    units, the anchor (more strong heads) is fitted and the follower gets
+    identical edits, its lag reported; 0.25 to 0.5 is reported "unsure"
+    and not linked until GCC-PHAT (8.6) is built. Doubles: not built.
+  - Restated bars (00.7): S12a per piece (>= 12 ms pieces within 2 ms,
+    every note within 7.5 ms and none 2 ms worse, joins unchanged, a
+    per-piece print); S12b never a wrong correction; S6 gtr at 24 s; G1c
+    high precision >= 0.95; G1b on the corrected generator (each chord
+    picked 2 to 4 times), printed; G14 new (a to d). Palm-mute criterion
+    rejected (the flag fired on 4 of 59 chugs).
 
 ### Rulings implemented (822db682f) and evidence for the designer
 
