@@ -5,6 +5,7 @@
 #include <QtQml>
 
 #include "about_model.h"
+#include "goniometer_item.h"
 #include "insert_model.h"
 #include "click_strip_model.h"
 #include "loudness/loudness_monitor_model.h"
@@ -43,6 +44,7 @@ inline void register_types() {
     registered = true;
     qmlRegisterType<MeterItem>("Sonora", 1, 0, "Meter");
     qmlRegisterType<IconItem>("Sonora", 1, 0, "Icon");
+    qmlRegisterType<GoniometerItem>("Sonora", 1, 0, "Goniometer");
     qmlRegisterType<TimelineItem>("Sonora", 1, 0, "Timeline");
     qmlRegisterType<RulerItem>("Sonora", 1, 0, "Ruler");
     qmlRegisterType<MarkerRulerItem>("Sonora", 1, 0, "MarkerRuler");
