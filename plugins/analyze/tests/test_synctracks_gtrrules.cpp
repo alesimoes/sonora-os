@@ -5,7 +5,7 @@
 // phrase moved by one constant found by consensus, cuts only where a pick
 // is clear, and nothing moved on a part already in time. Run at Tight
 // (tight(): 1.5 ms, 100 %) like every scenario, so a 2 ms bound measures the
-// rule and not the preset's 80 %.
+// rule and not the preset's strength.
 #include <cstdio>
 #include <cstdlib>
 

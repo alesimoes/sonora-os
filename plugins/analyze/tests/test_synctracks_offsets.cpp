@@ -242,7 +242,9 @@ void print_lag(const Run& run1) {
 }
 
 // Design 6.2 "Which peak": unaccented sixteenths 85 ms late are the same
-// signal as 40 ms early except at the ends; that is applied.
+// signal as 40 ms early except at the ends; that is applied. With the
+// 120 ms span (6.8) both are inside it with equal evidence: rule 4 takes
+// the smaller, confidence factor 0.75.
 void s20a() {
     std::printf("S20a: unaccented burst sixteenths, offset +85 ms\n");
     const Scene sc = make_scene();
@@ -257,10 +259,11 @@ void s20a() {
     const double err = std::fabs(ms(double(u->segments[0].offset)) - 40.0);
     std::printf("    shift %+.2f ms, error %.3f ms\n", ms(double(u->segments[0].offset)), err);
     CHECK(err <= 1.0);
-    CHECK(d->lag.conf_factor == 1.0 && !d->lag.ambiguous);
+    CHECK(std::fabs(d->lag.conf_factor - 0.75) < 1e-9);
 }
 
-// Accents make the true lag the strongest peak, outside the span: refused.
+// Accents make the true lag the one strong peak; inside the 120 ms span
+// (6.8) it is a constant lag, applied as one piece, never the +40 alias.
 void s20b() {
     std::printf("S20b: accented burst bassline, offset +85 ms\n");
     const Scene sc = make_scene();
@@ -270,8 +273,25 @@ void s20b() {
     const Run run1 = alias_run(sc, n, 204);
     print_lag(run1);
     const SyncUnit* u = run1.unit("unit");
+    CHECK(u && u->applied && u->segments.size() == 1);
+    if (!u || u->segments.empty()) return;
+    const double shift = ms(double(u->segments[0].offset));
+    std::printf("    shift %+.2f ms\n", shift);
+    CHECK(std::fabs(shift + 85.0) <= 1.0);
+}
+
+// Beyond the span: refused, the reason names the whole-track offset.
+void s20b2() {
+    std::printf("S20b2: accented burst bassline, offset +130 ms\n");
+    const Scene sc = make_scene();
+    Notes n = bassline(sc.beats, 202);
+    levels(n, 6.0, 203);
+    offset(n, 130.0);
+    const Run run1 = alias_run(sc, n, 204);
+    print_lag(run1);
+    const SyncUnit* u = run1.unit("unit");
     CHECK(u && !u->applied && u->reason.find("off as a whole") != std::string::npos);
-    CHECK(u && std::fabs(reason_ms(*u) - 85.0) <= 3.0);
+    CHECK(u && std::fabs(reason_ms(*u) - 130.0) <= 3.0);
 }
 
 // Two aliases about equally far, one early, one late: ambiguous, no move.
@@ -316,6 +336,7 @@ int main() {
     s5();
     s20a();
     s20b();
+    s20b2();
     s20c();
     s20d();
     std::printf("worst shift error: S1 %.3f ms, S2 %.3f ms\n", worst_s1, worst_s2);

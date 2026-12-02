@@ -50,7 +50,7 @@ Matched match_onsets(std::vector<Onset> all, const std::vector<Target>& targets,
     x.all = std::move(all);
     x.own = own_onsets(x.all, s.rate);
     x.lag = coarse_lag(x.own, targets, s.rate, s.max_lag);
-    if (!x.lag.beyond) x.m = match_unit(x.own, targets, x.lag, grid, MatchSettings{s.max_lag, s.rate});
+    if (!x.lag.beyond) x.m = match_unit(x.own, targets, x.lag, grid, MatchSettings{s.max_lag, s.rate, s.scan});
     return x;
 }
 

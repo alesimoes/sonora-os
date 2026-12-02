@@ -23,7 +23,8 @@ namespace sonora::analyze::synctracks {
 
 struct UnitSettings {
     double rate = 48000.0;
-    double max_lag = 0.0;  // frames
+    double max_lag = 0.0;  // frames: the whole-unit constant lag span
+    double scan = 0.0;     // frames: the per-note scan half-width (6.8)
     double foreign_window = 0.0;  // A_top's half-width (4.2c), frames
     FitSettings fit;
     ShiftSettings shift;
@@ -43,6 +44,7 @@ struct UnitDiagnostics {
     double rms_before = 0.0, rms_after = 0.0, worst_before = 0.0;  // I10, frames
     int heads = 0;
     int heads_aligned = 0;
+    int heads_unscanned = 0;  // heads with no note within +-scan (6.8), neutral
     int wanted_cuts = 0;      // cuts the fit made before any join was planned
     int skipped_joins = 0;
     double confidence = 0.0;  // C_unit before the vetoes

@@ -24,7 +24,7 @@ target_sources(sonora_analyze PRIVATE
 
 # Validation scenarios (brain/research/sync-tracks-validation.md), one suite
 # per behaviour area.
-foreach(_suite offsets foreign fit joins groups tempo invariants threads gtrgen guitar gtrsel gtrrules)
+foreach(_suite offsets foreign fit joins groups tempo invariants threads gtrgen guitar gtrsel gtrrules scan)
   add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
   target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
   target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)

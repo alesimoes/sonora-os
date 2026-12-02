@@ -61,7 +61,12 @@ std::vector<Candidate> candidates(const std::vector<Onset>& on, const std::vecto
 
 // D_k, the piece's full shift: every fit and clean-up decision is taken on
 // it, so strength moves no cut (6.4).
-std::int64_t full(double want, const FitSettings& s) { return std::llround(std::clamp(want, -s.max_lag, s.max_lag)); }
+std::int64_t full(double want, const FitSettings& s) {
+    double lo = -s.max_lag, hi = s.max_lag;
+    if (s.scan > 0.0) lo = std::max(lo, s.center - s.scan), hi = std::min(hi, s.center + s.scan);
+    if (lo > hi) lo = hi = std::clamp(s.center, -s.max_lag, s.max_lag);
+    return std::llround(std::clamp(want, lo, hi));
+}
 std::int64_t scaled(double want, const FitSettings& s) { return std::llround(s.strength * double(full(want, s))); }
 
 void settle(Piece& p, const std::vector<Match>& m, const FitSettings& s, double w_typ) {

@@ -65,6 +65,7 @@ struct CopySettings {
     double rate = 48000.0;
     double max_lag = 0.0;         // frames
     double foreign_window = 0.0;  // A_top's half-width, frames
+    double scan = 0.0;            // per-note scan half-width (6.8), frames
 };
 
 // Applies rule 2 to a first matching `x`, which it may replace: the spike's

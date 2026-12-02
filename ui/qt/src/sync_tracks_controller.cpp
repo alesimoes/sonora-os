@@ -142,7 +142,7 @@ void SyncTracksController::set_feel(ui_sync_tracks::SyncFeel f) {
 }
 
 void SyncTracksController::setPreset(const QString& name) {
-    ui_sync_tracks::SyncFeel f;
+    ui_sync_tracks::SyncFeel f = feel_;
     if (ui_sync_tracks::sync_feel_preset(name.toStdString(), f)) set_feel(f);
 }
 
@@ -155,6 +155,18 @@ void SyncTracksController::setToleranceMs(double ms) {
 void SyncTracksController::setStrengthPercent(int percent) {
     ui_sync_tracks::SyncFeel f = feel_;
     f.strength = percent / 100.0;
+    set_feel(f);
+}
+
+void SyncTracksController::setScanMs(int ms) {
+    ui_sync_tracks::SyncFeel f = feel_;
+    f.scan_ms = ms;
+    set_feel(f);
+}
+
+void SyncTracksController::setMaxLagMs(int ms) {
+    ui_sync_tracks::SyncFeel f = feel_;
+    f.max_lag_ms = ms;
     set_feel(f);
 }
 
@@ -191,6 +203,8 @@ void SyncTracksController::analyse() {
     req.reference = reference;
     req.tolerance_ms = feel_.tolerance_ms;
     req.strength = feel_.strength;
+    req.scan_ms = feel_.scan_ms;
+    req.max_lag_ms = feel_.max_lag_ms;
     if (!runner_->start(req, why)) {
         runner_.reset();
         return fail(why.empty() ? "The analyser could not be started." : why);

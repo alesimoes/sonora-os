@@ -34,6 +34,10 @@ struct FitSettings {
     double rate = 48000.0;
     double tolerance = 0.0;  // frames; the effective one is at least 1.5 ms
     double max_lag = 0.0;    // frames
+    // v1 (design 6.8): a piece's shift stays within +-scan of the
+    // whole-unit shift `center` (= -l0), and within +-max_lag overall.
+    double scan = 0.0;       // frames; 0: no scan clamp
+    double center = 0.0;     // frames, shift units
     double min_piece = 0.0;  // L_min, frames
     double strength = 1.0;   // applied to each piece after the fit (6.4): d_k = round(strength * D_k)
 };

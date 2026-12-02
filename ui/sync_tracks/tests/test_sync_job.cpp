@@ -60,14 +60,16 @@ SyncJobOutcome run_to_end(SyncJobRunner& r, SyncJobProgress& last) {
 void test_feel_presets() {
     SyncFeel f;
     CHECK(sync_feel_name(f) == "natural");
-    CHECK(sync_feel_caption(f) == "Natural: corrects only notes off by more than 5 ms and removes 80 % of the error.");
+    CHECK(sync_feel_caption(f) == "Natural: corrects only notes off by more than 5 ms and removes 100 % of the error.");
     CHECK(sync_feel_preset("tight", f) && f.tolerance_ms == 1.5 && f.strength == 1.0 && sync_feel_name(f) == "tight");
     CHECK(sync_feel_preset("loose", f) && f.tolerance_ms == 10.0 && f.strength == 0.5);
     CHECK(!sync_feel_preset("custom", f));
     f.strength = 0.65;
     CHECK(sync_feel_name(f) == "custom");
-    const SyncFeel c = sync_feel_clamped({40.0, -1.0});
-    CHECK(c.tolerance_ms == 30.0 && c.strength == 0.0);
+    f.scan_ms = 30.0;
+    CHECK(sync_feel_preset("natural", f) && f.strength == 1.0 && f.scan_ms == 30.0);  // presets keep the scan
+    const SyncFeel c = sync_feel_clamped({40.0, -1.0, 5.0, 200.0});
+    CHECK(c.tolerance_ms == 30.0 && c.strength == 0.0 && c.scan_ms == 10.0 && c.max_lag_ms == 120.0);
 }
 
 void test_args_and_progress() {
@@ -77,14 +79,16 @@ void test_args_and_progress() {
     q.tracks = {3, 7};
     const auto a = sync_job_args(q, "/r.json");
     // Natural is what a fresh request carries (owner, 2026-12-01).
-    CHECK(a.size() == 13 && a[0] == "sync-tracks" && a[4] == "grid" && a[6] == "3,7");
-    CHECK(a[7] == "--tolerance" && a[8] == "5.0" && a[9] == "--strength" && a[10] == "0.80");
-    CHECK(a[11] == "--out" && a[12] == "/r.json");
+    CHECK(a.size() == 17 && a[0] == "sync-tracks" && a[4] == "grid" && a[6] == "3,7");
+    CHECK(a[7] == "--tolerance" && a[8] == "5.0" && a[9] == "--strength" && a[10] == "1.00");
+    CHECK(a[11] == "--scan" && a[12] == "50" && a[13] == "--max-lag" && a[14] == "120");
+    CHECK(a[15] == "--out" && a[16] == "/r.json");
     q.tolerance_ms = 1.5;
-    q.strength = 1.0;
+    q.strength = 0.5;
+    q.scan_ms = 30.0;
     q.keep_feel = {7};
     const auto t = sync_job_args(q, "/r.json");
-    CHECK(t.size() == 15 && t[8] == "1.5" && t[10] == "1.00" && t[11] == "--keep-feel" && t[12] == "7");
+    CHECK(t.size() == 19 && t[8] == "1.5" && t[10] == "0.50" && t[12] == "30" && t[15] == "--keep-feel" && t[16] == "7");
     CHECK(sync_decimal(0.5, 2) == "0.50" && sync_decimal(10, 1) == "10.0");
     int s = 0, n = 0;
     CHECK(parse_sync_progress("sync-tracks: step 3 of 8", s, n) && s == 3 && n == 8);

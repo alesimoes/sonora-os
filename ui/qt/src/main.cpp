@@ -819,12 +819,16 @@ int main(int argc, char** argv) {
         if (!store.contains(QStringLiteral("syncTracks/toleranceMs"))) return false;
         f.tolerance_ms = store.value(QStringLiteral("syncTracks/toleranceMs")).toDouble();
         f.strength = store.value(QStringLiteral("syncTracks/strength")).toDouble();
+        f.scan_ms = store.value(QStringLiteral("syncTracks/scanMs"), 50.0).toDouble();
+        f.max_lag_ms = store.value(QStringLiteral("syncTracks/maxLagMs"), 120.0).toDouble();
         return true;
     };
     sync_tracks_hooks.save_feel = [](const sonora::ui_sync_tracks::SyncFeel& f) {
         QSettings store(QStringLiteral("Sonora"), QStringLiteral("sonora-ui"));
         store.setValue(QStringLiteral("syncTracks/toleranceMs"), f.tolerance_ms);
         store.setValue(QStringLiteral("syncTracks/strength"), f.strength);
+        store.setValue(QStringLiteral("syncTracks/scanMs"), f.scan_ms);
+        store.setValue(QStringLiteral("syncTracks/maxLagMs"), f.max_lag_ms);
     };
     const auto sync_tracks = sonora::ui::attach_sync_tracks(view.rootObject(), session.controller(),
                                                             std::move(sync_tracks_hooks));

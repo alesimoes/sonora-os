@@ -325,10 +325,15 @@ void a_track_reference_goes_to_the_runner_by_id() {
 
 void the_feel_defaults_to_natural_and_goes_to_the_runner() {
     Rig r;
-    CHECK(r.c->preset() == "natural" && r.c->toleranceMs() == 5.0 && r.c->strengthPercent() == 80);
+    CHECK(r.c->preset() == "natural" && r.c->toleranceMs() == 5.0 && r.c->strengthPercent() == 100);
+    CHECK(r.c->scanMs() == 50 && r.c->maxLagMs() == 120);
+    r.c->setScanMs(30);
+    r.c->setMaxLagMs(200);
+    CHECK(r.c->scanMs() == 30 && r.c->maxLagMs() == 120);
     r.c->setPreset("tight");
     CHECK(r.reach_preview());
     CHECK(r.script->seen.back().tolerance_ms == 1.5 && r.script->seen.back().strength == 1.0);
+    CHECK(r.script->seen.back().scan_ms == 30.0 && r.script->seen.back().max_lag_ms == 120.0);
     // Editing a number leaves the presets: the window says Custom, never a preset it is not.
     Rig q;
     q.c->setToleranceMs(7.0);
@@ -351,6 +356,8 @@ void the_last_feel_is_kept_through_the_hooks() {
     CHECK(r.c->preset() == "natural");
     r.c->setPreset("loose");
     CHECK(have && stored.tolerance_ms == 10.0);
+    r.c->setScanMs(40);
+    CHECK(stored.scan_ms == 40.0);
     r.c->setPreset("tight");
     r.c->open();
     CHECK(r.c->preset() == "tight");

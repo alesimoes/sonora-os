@@ -53,6 +53,8 @@ class SyncTracksController : public QObject {
     Q_PROPERTY(QString presetCaption READ presetCaption NOTIFY changed)
     Q_PROPERTY(double toleranceMs READ toleranceMs NOTIFY changed)
     Q_PROPERTY(int strengthPercent READ strengthPercent NOTIFY changed)
+    Q_PROPERTY(int scanMs READ scanMs NOTIFY changed)
+    Q_PROPERTY(int maxLagMs READ maxLagMs NOTIFY changed)
     Q_PROPERTY(QString progressText READ progressText NOTIFY changed)
     // The runner's own count; 0 steps until its first line: the bar is then indeterminate.
     Q_PROPERTY(int progressStep READ progressStep NOTIFY changed)
@@ -87,6 +89,8 @@ public:
     QString presetCaption() const { return QString::fromStdString(ui_sync_tracks::sync_feel_caption(feel_)); }
     double toleranceMs() const { return feel_.tolerance_ms; }
     int strengthPercent() const { return static_cast<int>(feel_.strength * 100.0 + 0.5); }
+    int scanMs() const { return static_cast<int>(feel_.scan_ms + 0.5); }
+    int maxLagMs() const { return static_cast<int>(feel_.max_lag_ms + 0.5); }
     QString progressText() const { return progress_; }
     int progressStep() const { return step_; }
     int progressSteps() const { return steps_; }
@@ -107,6 +111,8 @@ public:
     Q_INVOKABLE void setPreset(const QString& name);  // tight, natural or loose
     Q_INVOKABLE void setToleranceMs(double ms);        // the preset becomes "custom" unless it matches one
     Q_INVOKABLE void setStrengthPercent(int percent);
+    Q_INVOKABLE void setScanMs(int ms);    // 10..60
+    Q_INVOKABLE void setMaxLagMs(int ms);  // 20..120
     Q_INVOKABLE void analyse();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void apply();

@@ -247,6 +247,62 @@ Item {
                 available: !win.running && win.st.strengthPercent < 100
                 onClicked: if (available) win.st.setStrengthPercent(win.st.strengthPercent + 5)
             }
+            Item { width: Theme.space3; height: 1 }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Scan"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stScanDown"
+                text: "\u2212"
+                available: !win.running && win.st.scanMs > 10
+                onClicked: if (available) win.st.setScanMs(Math.max(10, win.st.scanMs - 5))
+            }
+            Text {
+                objectName: "stScanValue"
+                anchors.verticalCenter: parent.verticalCenter
+                width: 56
+                horizontalAlignment: Text.AlignHCenter
+                text: win.st.scanMs + " ms"
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stScanUp"
+                text: "+"
+                available: !win.running && win.st.scanMs < 60
+                onClicked: if (available) win.st.setScanMs(Math.min(60, win.st.scanMs + 5))
+            }
+            Item { width: Theme.space3; height: 1 }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Max offset"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stMaxLagDown"
+                text: "\u2212"
+                available: !win.running && win.st.maxLagMs > 20
+                onClicked: if (available) win.st.setMaxLagMs(Math.max(20, win.st.maxLagMs - 10))
+            }
+            Text {
+                objectName: "stMaxLagValue"
+                anchors.verticalCenter: parent.verticalCenter
+                width: 56
+                horizontalAlignment: Text.AlignHCenter
+                text: win.st.maxLagMs + " ms"
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stMaxLagUp"
+                text: "+"
+                available: !win.running && win.st.maxLagMs < 120
+                onClicked: if (available) win.st.setMaxLagMs(Math.min(120, win.st.maxLagMs + 10))
+            }
         }
 
         // The scan can take minutes: a bar on the runner's own step count,

@@ -180,14 +180,19 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
     if (x.lag.beyond)
         return left_alone(u, "about " + ms_text(x.lag.beyond_lag, s.rate) +
                                  " ms off as a whole: move it by hand, then run again", x.all, d);
-    x.m = match_unit(x.own, targets, x.lag, grid, MatchSettings{s.max_lag, s.rate});
-    d.spike = resolve_copies(audio, targets, grid, CopySettings{s.rate, s.max_lag, s.foreign_window}, x);
+    x.m = match_unit(x.own, targets, x.lag, grid, MatchSettings{s.max_lag, s.rate, s.scan});
+    d.spike = resolve_copies(audio, targets, grid, CopySettings{s.rate, s.max_lag, s.foreign_window, s.scan}, x);
     d.onsets = x.all;
     d.foreign = foreign_count(x.all);
     const std::vector<Onset>& onsets = x.own;
     d.strong = strong_count(onsets);
     d.lag = x.lag;
     d.matches = x.m;
+    if (s.scan > 0.0) d.heads_unscanned = int(heads_unscanned(x.own, targets, d.lag.lag, s.scan));
+    // 6.8: pieces move within +-scan of the whole-unit shift.
+    UnitSettings sl = s;
+    sl.fit.scan = s.scan;
+    sl.fit.center = -d.lag.lag;
     if (d.lag.beyond)
         return left_alone(u, "about " + ms_text(d.lag.beyond_lag, s.rate) + " ms off as a whole: move it by hand, then run again");
     if (d.matches.empty()) return left_alone(u, "no onset matches the reference: left alone");
@@ -198,12 +203,12 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
     rhythm_test(d.matches, d.lag.lag, d.stats);
     if (!follows_reference(d.stats)) return left_alone(u, "does not follow the reference's rhythm: left alone");
     wanted_shifts(d.matches, d.stats, s.shift);
-    d.pieces = fit_pieces(onsets, d.matches, grid, s.fit);
+    d.pieces = fit_pieces(onsets, d.matches, grid, sl.fit);
     if (is_compressed_unit(x.all)) {
         // Guitar revision 3 (00.4): per phrase, a constant by consensus or
         // the cuts rule 3 admitted; neither anywhere leaves it alone (rule 4).
         std::vector<Piece> g;
-        guitar_pieces(x.all, onsets, targets, d.matches, s.fit, s.shift.keep_feel, d.pieces, g, d.guitar);
+        guitar_pieces(x.all, onsets, targets, d.matches, sl.fit, s.shift.keep_feel, d.pieces, g, d.guitar);
         d.pieces.swap(g);
         const bool moves = std::any_of(d.pieces.begin(), d.pieces.end(), [](const Piece& p) { return p.shift != 0; });
         if (!moves) return left_alone(u, d.guitar.reason.empty() ? "already in time" : d.guitar.reason);
@@ -213,10 +218,10 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
     // compressed unit 00.7 (S12a a) promises every corrected piece within
     // 2 ms, so its slack is capped there (S12a measured -2.75 and -3.49 ms of
     // slack on two pieces, 2026-12-01).
-    UnitSettings sj = s;
+    UnitSettings sj = sl;
     if (d.guitar.compressed) sj.gate.phase_slack = 0.002 * s.rate;
     plan_joins(audio, onsets, d.matches, sj, d.pieces, d.joins, d.skipped_joins, d.slack);
-    after_stats(d.matches, d.pieces, d.stats, s, d);
+    after_stats(d.matches, d.pieces, d.stats, sl, d);
     d.confidence = unit_confidence(d.stats, d.pieces, d.lag.conf_factor);
     u.confidence = d.confidence;
     const double tol = effective_tolerance(s.fit);

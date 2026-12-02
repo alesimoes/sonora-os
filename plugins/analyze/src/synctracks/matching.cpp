@@ -237,7 +237,7 @@ bool sparse_match(const std::vector<Onset>& unit, const std::vector<double>& u_a
     const double j = std::round((c - a) / step);
     if (j < 1.0 || j > k - 1.0) return false;  // the slot is a real target's
     const double slot = a + j * step;
-    const double w = std::min(s.max_lag, 0.45 * step);
+    const double w = std::min(s.scan > 0.0 ? s.scan : s.max_lag, 0.45 * step);
     const double d1 = std::fabs(c - slot);
     if (d1 > w) return false;
     for (std::size_t q = 0; q < u_at.size(); ++q)
@@ -289,7 +289,7 @@ std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<
     for (const UPoint& p : u) {
         const double c = p.at - lag.lag;
         const auto it = std::lower_bound(r.begin(), r.end(), c, [](const Point& q, double v) { return q.at < v; });
-        const double w = std::min(s.max_lag, 0.45 * local_spacing(r, std::size_t(it - r.begin())));
+        const double w = std::min(s.scan > 0.0 ? s.scan : s.max_lag, 0.45 * local_spacing(r, std::size_t(it - r.begin())));
         const Near n = nearest_two(r, c, w);
         if (n.best == SIZE_MAX) {
             Match m;
@@ -366,6 +366,16 @@ void wanted_shifts(std::vector<Match>& m, const UnitStats& st, const ShiftSettin
         x.want = std::fabs(e) > std::max(s.tolerance, 2.0 * x.sigma) ? -e : 0.0;
         x.full = -e;
     }
+}
+
+std::size_t heads_unscanned(const std::vector<Onset>& unit, const std::vector<Target>& target, double lag, double scan) {
+    const auto u = strong_points(unit);
+    std::size_t n = 0;
+    for (const Point& h : strong_points(target)) {
+        const auto it = std::lower_bound(u.begin(), u.end(), h.at + lag - scan, [](const Point& q, double v) { return q.at < v; });
+        n += it == u.end() || it->at > h.at + lag + scan;
+    }
+    return n;
 }
 
 std::size_t strong_targets_in(const std::vector<Target>& t, double from, double to) {

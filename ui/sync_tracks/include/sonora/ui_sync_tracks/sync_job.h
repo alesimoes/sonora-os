@@ -26,7 +26,9 @@ struct SyncJobRequest {
     // Natural is the default preset (owner, 2026-12-01). Always passed, so
     // the window's choice never depends on the analyzer's own default.
     double tolerance_ms = 5.0;           // 0..30
-    double strength = 0.8;               // 0..1
+    double strength = 1.0;               // 0..1
+    double scan_ms = 50.0;               // 10..60, --scan
+    double max_lag_ms = 120.0;           // 20..120, --max-lag
     std::vector<std::uint64_t> keep_feel;  // tracks whose groove is kept
 };
 

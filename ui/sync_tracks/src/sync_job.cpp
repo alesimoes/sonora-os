@@ -163,6 +163,10 @@ std::vector<std::string> sync_job_args(const SyncJobRequest& r, const std::strin
     a.push_back(sync_decimal(r.tolerance_ms, 1));
     a.push_back("--strength");
     a.push_back(sync_decimal(r.strength, 2));
+    a.push_back("--scan");
+    a.push_back(sync_decimal(r.scan_ms, 0));
+    a.push_back("--max-lag");
+    a.push_back(sync_decimal(r.max_lag_ms, 0));
     if (!r.keep_feel.empty()) {
         std::string ids;
         for (auto id : r.keep_feel) ids += (ids.empty() ? "" : ",") + std::to_string(id);

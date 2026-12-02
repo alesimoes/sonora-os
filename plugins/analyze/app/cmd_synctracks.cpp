@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK]
-//                [--tracks ID,...] [--max-lag MS] [--strength 0..1] [--tolerance MS]
+//                [--tracks ID,...] [--max-lag MS] [--scan MS] [--strength 0..1] [--tolerance MS]
 //                [--keep-feel all|ID,...] [--min-piece-beats B] [--threads N] [--timing]
 //                [--out report.json]   (ADR-0353)
 //
@@ -35,7 +35,7 @@ namespace {
 
 int sync_usage() {
     std::fputs("usage: sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--tracks ID,...] "
-               "[--max-lag MS] [--strength 0..1] [--tolerance MS] [--keep-feel all|ID,...] [--min-piece-beats B] "
+               "[--max-lag MS] [--scan MS] [--strength 0..1] [--tolerance MS] [--keep-feel all|ID,...] [--min-piece-beats B] "
                "[--threads N] [--timing] [--out report.json]\n",
                stderr);
     return 2;
@@ -79,6 +79,9 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
         } else if (a == "--max-lag") {
             set.max_lag_ms = std::strtod(v.c_str(), nullptr);
             if (!(set.max_lag_ms >= 20.0 && set.max_lag_ms <= 120.0)) return sync_usage();
+        } else if (a == "--scan") {
+            set.scan_ms = std::strtod(v.c_str(), nullptr);
+            if (!(set.scan_ms >= 10.0 && set.scan_ms <= 60.0)) return sync_usage();
         } else if (a == "--strength") {
             set.strength = std::strtod(v.c_str(), nullptr);
             if (!(set.strength >= 0.0 && set.strength <= 1.0)) return sync_usage();

@@ -65,7 +65,14 @@ struct Match {
 struct MatchSettings {
     double max_lag = 0.0;    // frames
     double rate = 48000.0;
+    // v1 (design 6.8): the per-note scan half-width around each head,
+    // frames; 0 falls back to max_lag.
+    double scan = 0.0;
 };
+
+// Heads (strong targets) with no strong unit onset within +-scan once the
+// whole-unit lag is removed: a neutral diagnostics count (design 6.8).
+std::size_t heads_unscanned(const std::vector<Onset>& unit, const std::vector<Target>& target, double lag, double scan);
 
 std::vector<Match> match_unit(const std::vector<Onset>& unit, const std::vector<Target>& target, const CoarseLag& lag,
                               const BeatGrid& grid, const MatchSettings& s);

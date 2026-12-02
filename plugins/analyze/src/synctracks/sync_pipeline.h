@@ -47,8 +47,9 @@ public:
 
 struct SyncSettings {
     std::string reference = "auto";  // "auto", "grid", or a track id in decimal
-    double max_lag_ms = 60.0;        // 20..120
-    double strength = 0.8;           // 0..1, share of the deviation removed
+    double max_lag_ms = 120.0;       // 20..120, the whole-unit constant lag span only
+    double scan_ms = 50.0;           // 10..60, per-note scan half-width around each head (6.8)
+    double strength = 1.0;           // 0..1, share of the deviation removed
     double tolerance_ms = 5.0;       // 0..30, deviations inside it are left
     double min_piece_beats = 0.75;   // 0.25..4
     bool keep_feel_all = false;
