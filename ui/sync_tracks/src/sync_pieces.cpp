@@ -17,11 +17,15 @@ std::vector<Piece> cut_region(const model::Region& r, std::size_t origin, const 
     std::vector<Piece> parts;
     const std::size_t k = u.offsets.size();
     for (std::size_t s = 0; s < k; ++s) {
-        const std::int64_t d = std::max<std::int64_t>(u.offsets[s], -r.position);
-        if (d != u.offsets[s]) clamped = true;
+        // A shift that would put audio before frame 0 keeps its offset and
+        // loses the head instead (owner, lvl2): reducing the offset, as
+        // before, moved the whole piece off the beat it was planned for.
+        const std::int64_t d = u.offsets[s];
         const model::Frames w0 = s == 0 ? kMin : u.joins[s - 1].at;
         const model::Frames w1 = s + 1 == k ? kMax : u.joins[s].at;
-        const model::Frames lo = std::max(r.position + d, w0);
+        const model::Frames want_lo = std::max(r.position + d, w0);
+        const model::Frames lo = std::max<model::Frames>(want_lo, 0);
+        if (lo != want_lo) clamped = true;
         const model::Frames hi = std::min(r.end() + d, w1);
         if (hi > lo) parts.push_back({lo, hi, d, s, origin, 0, false});
     }
@@ -36,7 +40,7 @@ std::vector<Piece> cut_region(const model::Region& r, std::size_t origin, const 
             }
         if (i == parts.size()) break;
         if (i == 0) {
-            parts[1].lo = r.position + parts[1].offset;
+            parts[1].lo = std::max<model::Frames>(r.position + parts[1].offset, 0);
         } else if (i + 1 == parts.size()) {
             parts[i - 1].hi = r.end() + parts[i - 1].offset;
         } else {
@@ -49,6 +53,15 @@ std::vector<Piece> cut_region(const model::Region& r, std::size_t origin, const 
     // start ends in a fade-out, not a hard cut (design 8.2).
     if (!parts.empty() && parts.back().hi < r.end() + parts.back().offset) parts.back().trimmed = true;
     return parts;
+}
+
+std::size_t count_overlaps(const std::vector<model::Region>& regions) {
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < regions.size(); ++i) {
+        if (regions[i].position < 0 || regions[i].length <= 0) ++n;
+        if (i + 1 < regions.size() && regions[i].end() > regions[i + 1].position) ++n;
+    }
+    return n;
 }
 
 bool settle(std::vector<Piece>& pieces) {

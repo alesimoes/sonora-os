@@ -186,11 +186,46 @@ int test_s32_clamped_at_the_session_start() {
     SyncPlan plan;
     if (plan_and_apply(o, report(o.track, {-500}, {}, 0), plan)) return 1;
     const Region* na = find(pl(o.h, o.track), a);
-    CHECK(na && na->position == 0 && na->source_offset == kRate && na->length == 2 * kRate);
+    // The offset is kept and the head trimmed: the source frame that was at
+    // 100 + 500 is at 100 - 500 + 500 after the move, on the planned beat.
+    CHECK(na && na->position == 0 && na->source_offset == kRate + 400 && na->length == 2 * kRate - 400);
     CHECK(!plan.tracks.empty() && plan.tracks[0].clamped);
     bool said = false;
-    for (const auto& n : plan.notes) said = said || n.find("clamped") != std::string::npos;
+    for (const auto& n : plan.notes) said = said || n.find("session start") != std::string::npos;
     CHECK(said);
+    return 0;
+}
+
+// A drum track as "Align drums" leaves it: three abutting regions, a join
+// every half second with shifts of either sign up to 30 ms, the first one
+// early enough to try to go before frame 0. The applied playlist has no
+// region over another, none before frame 0, and every join it made is a
+// crossfade before the cut (owner, lvl2: the "encavaladinhas").
+int test_kit_apply_has_no_overlaps() {
+    One o;
+    if (make_track(o, 20 * kRate)) return 1;
+    Ids ids(o.h.current());
+    const Frames span = 4 * kRate;
+    for (int i = 0; i < 3; ++i)
+        CHECK_APPLY(o.h, (PlaceRegion{o.playlist, region(ids(), o.source, 200 + i * span, span, kRate + i * span)}));
+    std::vector<std::int64_t> offs;
+    std::vector<Frames> joins;
+    const std::int64_t pattern[] = {-1440, 960, -480, 1440, -960, 0, 720, -1200};
+    for (int k = 0; k < 24; ++k) {
+        offs.push_back(pattern[k % 8]);
+        if (k > 0) joins.push_back(200 + Frames(k) * kRate / 2);
+    }
+    SyncPlan plan;
+    if (plan_and_apply(o, report(o.track, offs, joins, 480), plan)) return 1;
+    const Playlist& after = pl(o.h, o.track);
+    CHECK(after.regions.size() > 3);
+    std::size_t overlaps = 0;
+    for (std::size_t i = 0; i < after.regions.size(); ++i) {
+        if (after.regions[i].position < 0) ++overlaps;
+        if (i + 1 < after.regions.size() && after.regions[i].end() > after.regions[i + 1].position) ++overlaps;
+    }
+    CHECK(overlaps == 0);
+    for (const Crossfade& x : after.crossfades) CHECK(x.align == Align::Pre && x.length >= 240);
     return 0;
 }
 
@@ -246,6 +281,7 @@ int main() {
     failed += test_s30_one_shift_across_an_operator_crossfade();
     failed += test_s31_overlap_trimmed_with_a_fade_out();
     failed += test_s32_clamped_at_the_session_start();
+    failed += test_kit_apply_has_no_overlaps();
     failed += test_s33_nothing_from_outside_the_span();
     failed += test_s34_fades_and_gain_carried_by_each_part();
     if (failed) std::fprintf(stderr, "%d test(s) failed\n", failed);

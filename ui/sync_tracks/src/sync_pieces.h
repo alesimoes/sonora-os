@@ -36,6 +36,13 @@ std::vector<Piece> cut_region(const model::Region& r, std::size_t origin, const 
 // Sorted by position. A part that would overlap the next one ends where the
 // next one starts (only the edge-fragment rule can make them overlap), and
 // a part before frame 0 starts at 0. False when a part would vanish.
+// The post-apply invariant (owner, lvl2): regions in timeline order, none
+// before frame 0, none empty, and no region's body running into the next
+// one's. Joins are crossfades placed before the cut (Align::Pre), never two
+// bodies summed. Returns how many places break it; the planner refuses a
+// non-zero count.
+std::size_t count_overlaps(const std::vector<model::Region>& regions);
+
 bool settle(std::vector<Piece>& pieces);
 
 // The region a part plays: `r` shifted and trimmed to the part. The fade-in

@@ -42,16 +42,17 @@ std::uint64_t mix(std::uint64_t h, std::uint64_t v) {
     return h;
 }
 
-// The crossfade at a join, as long as the report asks and the handles and
-// parts allow; 0 when nothing fits. The handles come only from inside the
-// parents' spans: material the operator trimmed away is never heard (design
-// 8.3).
-model::Frames fit_crossfade(model::Frames want, const model::Region& left, const model::Region& right,
-                            const model::Region& left_parent, const model::Region& right_parent) {
-    const model::Frames tail =
-        (left_parent.source_offset + left_parent.length) - (left.source_offset + left.length);
+// The crossfade at a join, placed wholly before the cut (Align::Pre) so the
+// earlier piece ends at the cut and its body never sums with the later
+// piece's attack (owner, lvl2: the "encavaladinhas" after Align drums). At
+// least `floor` (5 ms) when the handle allows, as long as the report asks
+// otherwise; 0 when nothing fits. It draws only on the right part's own
+// material before its start inside its parent's span: material the operator
+// trimmed away is never heard (design 8.3).
+model::Frames fit_crossfade(model::Frames want, model::Frames floor, const model::Region& left,
+                            const model::Region& right, const model::Region& right_parent) {
     const model::Frames head = right.source_offset - right_parent.source_offset;
-    model::Frames x = std::min(want, 2 * std::min(tail, head));
+    model::Frames x = std::min(std::max(want, floor), head);
     x = std::min({x, left.length / 2, right.length / 2});
     return x >= 2 ? x : 0;
 }
@@ -77,7 +78,7 @@ void share_shift_across_crossfades(const model::Playlist& pl, std::vector<std::v
         if (head.offset == d) continue;
         const model::Region& r = pl.regions[i + 1];
         head.offset = d;
-        head.lo = r.position + d;
+        head.lo = std::max<model::Frames>(r.position + d, 0);
         if (right.size() == 1) head.hi = r.end() + d;
     }
 }
@@ -125,6 +126,10 @@ struct TrackBuild {
             last_part[r.id] = nr.id;
             op.regions.push_back(std::move(nr));
         }
+        if (const std::size_t bad = detail::count_overlaps(op.regions))
+            return why = "Sync Tracks would overlap " + std::to_string(bad) + " region(s) of " + t.name +
+                         "; nothing was applied.",
+                   false;
         add_crossfades(pl, pieces, u, last_part, op, stat);
         stat.track = t.id;
         stat.name = t.name;
@@ -146,11 +151,11 @@ struct TrackBuild {
             model::Crossfade x;
             x.left = a.id;
             x.right = b.id;
-            x.align = model::Align::Centre;
+            x.align = model::Align::Pre;
             if (pa.origin == pb.origin && pb.stretch == pa.stretch + 1 && pb.stretch - 1 < u.joins.size()) {
                 const auto& j = u.joins[pb.stretch - 1];
                 x.shape = to_fade_shape(j.shape);
-                x.length = fit_crossfade(j.crossfade, a, b, pl.regions[pa.origin], pl.regions[pb.origin]);
+                x.length = fit_crossfade(j.crossfade, min_fade, a, b, pl.regions[pb.origin]);
                 if (x.length > 0) {
                     op.crossfades.push_back(x);
                     ++stat.crossfades;
@@ -240,7 +245,7 @@ bool build_sync_plan(const analyze::SyncReport& report, const model::Snapshot& s
             if (!build.run(*t, *pl, cuts, max_regions, op, stat, why)) return false;
             plan.compound.ops.push_back(std::move(op));
             plan.tracks.push_back(stat);
-            if (stat.clamped) plan.notes.push_back(t->name + ": clamped at the session start (a shift would have put audio before frame 0).");
+            if (stat.clamped) plan.notes.push_back(t->name + ": head trimmed at the session start (a shift would have put audio before frame 0).");
             if (stat.alternate_playlists)
                 plan.notes.push_back(t->name + ": " + std::to_string(stat.alternate_playlists) +
                                      " alternate playlist(s) not synced; switching to one after Apply plays unsynced audio.");
