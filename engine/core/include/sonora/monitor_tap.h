@@ -16,7 +16,7 @@
 // Strips are named by engine index: a track by engine track, a bus by engine
 // bus (the document's display order), the Master by 0. A strip being
 // removed is the control thread's to switch off first (engine/control
-// follow_monitor_tap); the tap holds no pointer into strip buffers, so a
+// MonitorTapFollower); the tap holds no pointer into strip buffers, so a
 // stale index only ever compares unequal or measures silence.
 #pragma once
 
@@ -54,10 +54,6 @@ public:
     uint32_t selected_index() const noexcept;
     // The integrated, LRA and true-peak hold start again at the next callback.
     void request_reset() noexcept { reset_.store(true, std::memory_order_release); }
-    // The document strip the selection names, so a reorder or a removal can
-    // be followed (engine/control). The control thread's own; 0 for none.
-    uint64_t document_id() const noexcept { return document_id_; }
-    void set_document_id(uint64_t id) noexcept { document_id_ = id; }
 
     // --- audio thread ---
     // Once per callback, before the graph runs.
@@ -111,7 +107,6 @@ private:
     uint32_t sample_rate_ = 0;
     uint32_t decimation_ = 1;
     uint32_t phase_ = 0;       // audio thread: pairs to skip before the next kept one
-    uint64_t document_id_ = 0;
 };
 
 }  // namespace sonora

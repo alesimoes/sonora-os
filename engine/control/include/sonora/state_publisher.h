@@ -29,6 +29,7 @@
 
 #include "sonora/api/state_block.h"
 #include "sonora/bus_state_table.h"
+#include "sonora/monitor_tap_publisher.h"
 
 namespace sonora {
 
@@ -126,6 +127,8 @@ private:
     std::vector<api::BusFields> bus_fields_;   // per engine bus
     std::vector<float> aux_peaks_;             // bus * kPostPeakSides + side
     std::vector<uint64_t> aux_nonfinite_seen_;
+    // The loudness monitor tap's readings and scope (layout 14, ADR-0354).
+    MonitorTapPublisher monitor_tap_;
 
     std::atomic<bool> stop_{false};
     std::atomic<uint64_t> publishes_{0};

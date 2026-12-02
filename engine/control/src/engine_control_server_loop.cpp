@@ -2,6 +2,7 @@
 //
 // EngineControlServer: its threads, the control loop and its turn.
 #include "sonora/engine_control_server.h"
+#include "sonora/monitor_tap_follower.h"
 #include "engine_control_server_internal.h"
 #include "sonora/missing_source.h"
 #include "sonora/mix_assist_service.h"
