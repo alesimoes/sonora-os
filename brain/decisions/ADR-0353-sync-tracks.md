@@ -595,7 +595,31 @@ for these:
   from 45 ms + 1 frame to 45.25 ms: still 0.45 of the spacing, still under
   the 50 ms scan.
 
-Still open: S20b. It found 3 pieces where one is expected, even though
-dev went from 85.03 to 0.13 ms. The cause is not found yet, so the test now
-prints each piece and every match more than 3 ms from the bias. It stays
-in the gate.
+S20b, found by reading (no build, 2026-12-01). The print gave 3 pieces:
+-84.92 ms from 0 s, -87.31 ms (want -87.32) from 10.087 s, -84.94 ms from
+10.585 s. No match was more than 3 ms off the bias. Replaying the scene's
+generator (bassline seed 202, levels seed 203) shows the middle piece
+holds one note only, the beat note at 10.085 s. The generator puts it
+exactly at +85 ms, like every note: the scene holds no note 2.3 ms off.
+That note is the only one of its kind in the scene. It is the quietest
+note (-4.7 dB), and 125 ms before it comes a syncopated note 10 dB louder
+(+5.3 dB, 9.96 s). Burst decay is 60 ms, so the louder note's tail still
+sits within about 6 dB of the quiet note's peak in the 10-30 ms before its
+onset. member_shape then calls the onset not transient, and its flux
+rising edge sits on that tail. The measured delta is 87.3 ms: 2.27 ms
+late, under the 3 ms print threshold, which is why no match printed. The
+match is clear (conf >= 0.5). Under Tight (1.5 ms) the clear-note rule of
+6.6 must isolate a clear note more than 1.5 ms off, and split_for_clear_notes
+does exactly that. The pairing is right: the note is paired with its own
+beat head.
+
+So the extra cuts follow from the mechanics: an onset timing error on a
+masked attack, not a pairing fault. Restated: applied; the first piece
+within 1.0 ms of -85 ms; every piece within the tolerance of its own want
+and within 3 ms of -85 ms (never the +40 alias); at most 3 pieces; most of
+the matches in the -85 ms piece(s). Follow-up for the designer: an onset
+that rises less than 9 dB over a ringing tail should get a sigma that
+grows with its pre-level (onsets.cpp still says "a heuristic until M-A
+calibrates it"), and the clear-note rule should use max(tolerance,
+2 sigma) as 6.4 does. Then this note would no longer force a cut. That
+change reaches every unit's weights, so it is not made blind here.

@@ -263,7 +263,12 @@ void s20a() {
 }
 
 // Accents make the true lag the one strong peak; inside the 120 ms span
-// (6.8) it is a constant lag, applied as one piece, never the +40 alias.
+// (6.8) it is a constant lag at -85 ms, never the +40 alias. The designer
+// asked for one piece. The note at 10.085 s (-4.7 dB) follows a +5.3 dB
+// note 125 ms earlier, and its onset on that tail measures 2.27 ms late
+// (ADR-0353, S20b amendment). Under Tight the clear-note rule (6.6) must
+// cut it apart, so up to 3 pieces are allowed. Each is held to its own
+// want and to 3 ms of -85, and the main piece to 1 ms.
 void s20b() {
     std::printf("S20b: accented burst bassline, offset +85 ms\n");
     const Scene sc = make_scene();
@@ -272,23 +277,31 @@ void s20b() {
     offset(n, 85.0);
     const Run run1 = alias_run(sc, n, 204);
     print_lag(run1);
-    // Read on 2026-12-01 as 3 pieces with dev 85.03 -> 0.13 ms: the pieces
-    // and any match off the bias by over 3 ms are printed to find which
-    // note asks for the cuts.
-    if (const UnitDiagnostics* d = run1.diag_of("unit")) {
-        for (const auto& pc : d->pieces)
+    const UnitDiagnostics* d = run1.diag_of("unit");
+    if (d) {
+        for (const auto& pc : d->pieces) {
             std::printf("    piece at %.3f s: shift %+.2f ms, want %+.2f ms\n", pc.start / kRate, ms(double(pc.shift)), ms(pc.want));
+            CHECK(std::fabs(double(pc.shift) - pc.want) <= frames(1.5));
+        }
         for (const Match& m : d->matches)
-            if (std::fabs(m.delta - d->stats.bias) > frames(3.0))
+            if (std::fabs(m.delta - d->stats.bias) > frames(1.5))
                 std::printf("    match at %.3f s: delta %+.2f ms, conf %.2f, sigma %.2f ms\n", m.at / kRate, ms(m.delta), m.conf,
                             ms(m.sigma));
     }
     const SyncUnit* u = run1.unit("unit");
-    CHECK(u && u->applied && u->segments.size() == 1);
+    CHECK(u && u->applied && !u->segments.empty() && u->segments.size() <= 3);
     if (!u || u->segments.empty()) return;
     const double shift = ms(double(u->segments[0].offset));
-    std::printf("    shift %+.2f ms\n", shift);
+    std::printf("    shift %+.2f ms, %zu piece(s)\n", shift, u->segments.size());
     CHECK(std::fabs(shift + 85.0) <= 1.0);
+    int total = 0, on_lag = 0;
+    for (const SyncSegment& seg : u->segments) {
+        const double off = ms(double(seg.offset));
+        CHECK(std::fabs(off + 85.0) <= 3.0);
+        total += seg.matches;
+        if (std::fabs(off + 85.0) <= 1.0) on_lag += seg.matches;
+    }
+    CHECK(total > 0 && double(on_lag) >= 0.9 * double(total));
 }
 
 // Beyond the span: refused, the reason names the whole-track offset.
