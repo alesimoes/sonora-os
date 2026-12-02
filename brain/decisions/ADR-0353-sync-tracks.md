@@ -315,3 +315,67 @@ Deviations taken (each measured) and the open question:
   bass notes, 20 ms after each kit hit, are never detected (the 30 ms
   peak-picking window gives the hit the peak), so the unit is matched on the
   bleed at lag 0.
+
+### Rulings implemented (e696d33d3) and evidence for the designer
+
+Implemented: 4.2c's spectral clause (`own_i`) and its median-own guard are
+removed (the faint rule stays, `A_i = sqrt(sum_b p_i(b))` over at least
+20 ms after the peak); rule 2, the acoustic copy
+(`plugins/analyze/src/synctracks/copy_rule.cpp`: one sort of the deltas,
+`n(d)` over +-0.5 ms in 0.25 ms steps, quieter / interleaved for a spike
+under 80 %, the second pick for one of 80 % or more, no new peak window);
+6.3's `dev` as the weighted RMS (`unit_stats` and `dev_after`); S6b's
+eligibility (matched in the control, >= 90 % of the notes; excluded <= 5 %
+of the eligible); every `dev_after <= x * dev_before` bound in the tests on
+the test's own unweighted RMS over eligible, non-excluded notes (S6 all
+notes, S6b, S7 about the feel, S26 against the grid); S6c's limit asserted.
+The S21 family moved to `test_synctracks_foreign.cpp` (S21, S21a, S21b,
+S21c, S21d). The schema-2 `foreign_onsets` field is still not added (it
+needs the strict reader and the UI planner changed together).
+
+Measured (QUICK=1, this machine, Tight):
+
+- S21: spike at -0.25 ms, n_c 5 of 29, rate 0.00/ms, quieter; 5 of 5 bleed
+  onsets foreign, 0 of 29 bass notes, one piece; recovered -19.58 ms
+  (-19.44 without bleed). Histogram: all 5 in one 0.5 ms bin (the bleed is
+  timed within +-0.5 ms, as assumed).
+- S21b: spike of 54 at -0.25 ms (all one bin); the second pick finds 26
+  bass matches at median +19.74 ms, A 1.92 times the spike's; recovered
+  -19.83 ms; no segment under 15 ms, no cut at a hit.
+- S21d: spike 58 of 58 at +6.75 ms; second pick 0 matches; one piece,
+  shift -6.98 ms, nothing foreign.
+- S6b: 85 notes, 80 eligible, 0 excluded; truth RMS 13.79 -> 2.89 ms
+  (0.21, bound 0.45); report dev 13.68 -> 2.32. S6c: truth ratio 0.84 at
+  0.75 beat (asserted >= 0.6), 0.45 at 0.25 beat (printed: a piece may
+  hold one note there, `sqrt(1 - 1/k)` is 0 for k = 1, so (a) is asserted
+  at the default only); report dev ratio 0.75 and 0.24, applied, I10 holds.
+- S26: RMS against the grid 9.22 -> 3.22 ms (0.35, bound 0.45).
+
+Deviations taken (each measured):
+
+- `d_c` is searched over +-12 ms (the acoustic path 4.2c states), not
+  +-max_lag: S21's bass, offset +20 ms with no scatter, was the larger spike
+  (29 at +19.5 ms), took the second pick, which masked every bass note and
+  kept the bleed (29 bass notes foreign).
+- The second pick keeps a pick only where the unmasked function has a
+  local maximum of its own outside the mask within 3 frames, drops picks
+  within 6 + 8 ms (the timing band's reach) of a masked onset, and accepts
+  its population only when its median A is at least the spike's (4.2c does
+  not attempt bleed louder than the unit). Without these every zero-scatter
+  control (S1 click, S6 controls) took the second pick and was replaced by
+  the mask's edge or the hit's tail at a fixed delay: S1 erred by 29.6 ms,
+  S6 burst kept 15 of 22 eligible notes; S21b had two bass notes timed at
+  +13.7 and +16.0 ms that wanted pieces of their own (shift under 15 ms).
+- The second pick recomputes the flux (pass 1 does not keep it: about
+  1.8 MB per 5-min unit for a rare case).
+
+**Evidence that rule 2's threshold does not hold (S21a red):** over seeds
+1..5 the spike test fires on 2 of 5 S6 burst, 2 of 5 S6 bass and 1 of 5
+S6b draws (n_c 5 at rate 0.75-0.80/ms; S6b n_c 9 at 2.2/ms, at +7 ms), and
+each is interleaved (4-6 runs), so 5 to 9 real notes become foreign. The
+0.002 in 4.2c is the chance for one window; about 100 independent windows
+are searched, and `human()`'s shared beat deviation clusters a dense beat's
+notes inside 1 ms by construction. S3's spikes (48 at -8 ms, one run, not
+quieter) are correctly not foreign. Asked: a threshold with the search's
+multiplicity in it, or a narrower spike (bleed measured inside one 0.5 ms
+bin in S21, S21b, S21d).
