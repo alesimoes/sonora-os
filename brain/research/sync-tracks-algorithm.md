@@ -296,17 +296,62 @@ tenths of a millisecond. Nobody plays with that scatter. So bleed shows as
 a **spike** in the histogram of the unit's matched deltas, and a played
 part cannot make one. After the first matching (6.2), over all matches:
 
-    n(d)  = number of matches with delta in [d - 0.5 ms, d + 0.5 ms]
-    d_c   = argmax n(d), searched in steps of 0.25 ms over +-max_lag
-    n_c   = n(d_c)
-    rate  = (matches with 0.5 ms < |delta - d_c| <= 10.5 ms) / 20         per ms, around the spike
+    n(d)   = number of DISTINCT BEATS holding a match with delta in [d - 0.5 ms, d + 0.5 ms]
+    d_c    = argmax n(d), searched in steps of 0.25 ms over +-12 ms
+    n_c    = n(d_c)
+    W      = the number of steps searched (97)
+    lambda = max( rate, n / (2 * max_lag_ms) ) * 1 ms
+             rate = (matches with 0.5 ms < |delta - d_c| <= 10.5 ms) / 20      per ms, around the spike
+             n    = all the unit's matches
 
-    spike  when  n_c >= 5  and  n_c >= 4 * max(rate, 0.25)
+    spike  when  Q(n_c, lambda) <= alpha / W,     alpha = 0.001
+           Q(k, lambda) = P(Poisson(lambda) >= k) = 1 - sum_{j<k} exp(-lambda) * lambda^j / j!
 
-A unit of 50 notes scattered by 12 ms has about 1.7 matches per ms at its
-densest and would need 7 in one millisecond: a chance of 0.002. Five hats
-at one delay with nothing within 10 ms of them is a spike at once. Cost: a
-sort of the deltas.
+(Threshold corrected 2026-12-01. The first form, `n_c >= 5 and n_c >= 4 *
+rate`, was sized for one window; `d_c` is the best of about a hundred, and
+on played parts it fired in 5 of 15 draws, costing 5 to 9 real notes each.)
+
+Why this form, term by term:
+
+- *Poisson.* If the unit is a played part, its deltas have a smooth
+  density, and the count in a 1 ms window is Poisson with mean `lambda`,
+  the local density. `rate` estimates it from the 20 ms around the window;
+  the floor `n / (2 * max_lag)` is the density if the matches were spread
+  over the whole span, so an empty neighbourhood cannot claim `lambda = 0`.
+- *`alpha / W`.* The spike is the largest of `W` windows, so each must be
+  that much rarer (Bonferroni; the windows overlap, which makes it
+  conservative). The chance that a played unit shows any spike is then at
+  most `alpha`, one unit in a thousand, whatever its size and scatter.
+- *Distinct beats.* Notes inside one beat are not independent: a beat
+  played late is late together (validation's `human` generator, and real
+  playing), so two or three of them fall in one millisecond far more often
+  than Poisson allows. Counting beats, not notes, removes that: beats err
+  independently. It is also the answer to "is the spike spread over the
+  song": `n_c` beats are `n_c` separate places. A further demand on bars or
+  on the share of the duration would add nothing against the null: a
+  chance cluster of independent notes is scattered over the song as evenly
+  as bleed is. Since the expected number of beats in a window is at most
+  the expected number of notes, using the notes' `lambda` stays
+  conservative.
+- *+-12 ms* (the implementer's deviation, validated): a copy's delay is a
+  physical path, at most about 4 m between two mics of one room, either
+  sign. Searching the whole +-max_lag found the unit's own tight notes
+  instead (S21's bass at +20 ms) and quadruples `W`.
+
+Check values of the smallest `n_c` that is a spike, for `W` = 97
+(computed by hand; the code evaluates `Q`):
+
+| `lambda` | 0.25 | 0.5 | 1.0 | 1.7 | 2.5 | 4.0 |
+|---|---|---|---|---|---|---|
+| least `n_c` | 5 | 7 | 9 | 11 | 13 | 16 |
+
+Against the measured cases: S21, 29 matches, 5 hats (in 5 beats, assumed:
+print it), nothing around: `lambda` = 29/120 = 0.24, `Q(5, 0.24)` = 5.7e-6
+against 1.03e-5: a spike, by a factor of two; a sixth hat would make it
+about 2e-7. S21b, 54: a spike at any plausible `lambda`. S21d, 58 of 58:
+`lambda` 0.48, least 7. A played part of 50 notes scattered by 12 ms
+(`lambda` 1.7) needs 11 beats in one millisecond. Cost: a sort of the
+deltas and a short sum per step.
 
 What a spike means depends on what else the unit has:
 
@@ -332,7 +377,15 @@ What a spike means depends on what else the unit has:
   onset records and match again. If the new onsets give at least 6 matches
   that pass the rhythm test (6.3) and whose median is more than 3 ms from
   `d_c` or whose spread exceeds 3 ms, they are the unit's notes and the
-  spike is foreign. If not, the spike is the unit: it is used as it is
+  spike is foreign. Three conditions on the second pick (the
+  implementer's, validated): a peak the mask itself created (its maximum
+  at the mask's edge) or one timed on the masked hit's decay is dropped;
+  the new notes count only if their median `A` is at least the spike's
+  (bleed is, within this rule's scope, quieter than the unit: a quieter
+  second population is residue, and the spike is the unit); and the flux
+  may be recomputed for the second pick instead of kept from pass 1 (one
+  more transform pass, only for the rare unit whose spike holds 80 %; the
+  result is the same). If not, the spike is the unit: it is used as it is
   (one constant offset, or "already in time").
 
 This is the general answer to "a note swallowed by a louder foreign event
