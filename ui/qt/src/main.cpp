@@ -633,6 +633,20 @@ int main(int argc, char** argv) {
         [&model]() { return model.implemented(QStringLiteral("meters.reset")); });
     model.setLoudnessSink([&loudness](const EngineFrame& f, bool alive) { loudness.onFrame(f, alive); });
     QObject::connect(&session, &SessionModel::sessionOpened, &loudness, &LoudnessModel::sessionOpened);
+    // The click's strip (ADR-0355): reads the replica's settings, sends the
+    // three click commands, and lists the device's outputs as the Out buttons do.
+    ClickModel click_strip(ClickModel::Hooks{
+        [&model](const QString& command, const QString& argument) {
+            model.invokeWith(command, -1, argument);
+            return true;
+        },
+        [&model](const QString& command) { return model.implemented(command); },
+        [&document]() -> const sonora::model::ClickBus& { return document.snapshot().settings.click; },
+        [&model]() { return model.deviceOutputInfo(); },
+        [&session](const QString& why) { session.reportRouting(false, why.toStdString()); }});
+    QObject::connect(&session, &SessionModel::mixChanged, &click_strip, &ClickModel::refresh);
+    QObject::connect(&model, &ShellModel::engineFormatChanged, &click_strip, &ClickModel::refresh);
+    QObject::connect(&model, &ShellModel::engineAliveChanged, &click_strip, &ClickModel::refresh);
     // Missing audio files (ADR-0301): the engine's standing set, the Notifications
     // entries with Locate and Skip, and the hatched clips in the Edit window.
     MissingMediaModel missing_media(MissingMediaModel::Hooks{
@@ -709,6 +723,7 @@ int main(int argc, char** argv) {
                                {QStringLiteral("inserts"), QVariant::fromValue(&inserts)},
                                {QStringLiteral("sends"), QVariant::fromValue(&sends)},
                                {QStringLiteral("loudness"), QVariant::fromValue(&loudness)},
+                               {QStringLiteral("clickModel"), QVariant::fromValue(&click_strip)},
                                {QStringLiteral("mixer"), QVariant::fromValue(&mixer)}});
     QObject::connect(view.engine(), &QQmlEngine::quit, &app, &QCoreApplication::quit);
     probe_render_path(&view, &model, on_render_path, &a);

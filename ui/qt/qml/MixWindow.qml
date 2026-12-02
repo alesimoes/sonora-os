@@ -48,6 +48,10 @@ Rectangle {
     property MixModel mixer: null
     // The master's loudness (LoudnessModel); null where it is not wired.
     property LoudnessModel loudness: null
+    // The click's strip (ClickModel) and the transport's click switch; the
+    // strip is not made where the model is not wired.
+    property ClickModel clickModel: null
+    property bool clickOn: false
     // A group chip on a strip: select its members, or open its menu.
     signal groupClicked(int group)
     // "Tone Match..." in a track's insert menu (ADR-0309): the display track.
@@ -234,7 +238,7 @@ Rectangle {
         id: strips
         objectName: "mixStrips"
         anchors {
-            left: mixGroups.right; right: vBar.visible ? vBar.left : (loudnessPanel.visible ? loudnessPanel.left : bus.left)
+            left: mixGroups.right; right: vBar.visible ? vBar.left : (loudnessPanel.visible ? loudnessPanel.left : clickHost.left)
             top: note.bottom; bottom: hBar.top
             leftMargin: Theme.space3; rightMargin: Theme.space3; topMargin: Theme.space2
             bottomMargin: Theme.space1
@@ -351,7 +355,7 @@ Rectangle {
         id: vBar
         flick: strips
         vertical: true
-        anchors { right: loudnessPanel.visible ? loudnessPanel.left : bus.left; top: strips.top; bottom: strips.bottom
+        anchors { right: loudnessPanel.visible ? loudnessPanel.left : clickHost.left; top: strips.top; bottom: strips.bottom
                   rightMargin: Theme.space1 }
         width: 12
     }
@@ -361,7 +365,7 @@ Rectangle {
     // model in every binding, shown or not.
     Loader {
         id: loudnessPanel
-        anchors { right: bus.left; top: note.bottom; bottom: parent.bottom
+        anchors { right: clickHost.left; top: note.bottom; bottom: parent.bottom
                   rightMargin: Theme.space2; topMargin: Theme.space2; bottomMargin: Theme.space3 }
         width: 176
         active: mix.loudness !== null
@@ -386,6 +390,36 @@ Rectangle {
             objectName: "loudnessScreen"
             loudness: mix.loudness
         }
+    }
+
+    // The click's strip beside the Master: open while the click is on, a
+    // narrow tab saying it is off otherwise. No width where it is not wired.
+    Item {
+        id: clickHost
+        objectName: "clickHost"
+        anchors { right: bus.left; top: note.bottom; bottom: parent.bottom
+                  rightMargin: Theme.space2; topMargin: Theme.space2; bottomMargin: Theme.space3 }
+        width: clickLoader.active ? clickLoader.width : 0
+        Loader {
+            id: clickLoader
+            anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+            active: mix.clickModel !== null && mix.clickModel.available
+            width: item !== null ? item.width : 0
+            sourceComponent: ClickStrip {
+                shell: mix.shell
+                click: mix.clickModel
+                clickOn: mix.clickOn
+                openWidth: mix.stripWidth
+            }
+        }
+    }
+    Loader {
+        id: clickChooser
+        anchors.fill: parent
+        z: 20
+        active: mix.clickModel !== null
+        visible: active && mix.clickModel.chooserOpen
+        sourceComponent: ClickChooser { click: mix.clickModel }
     }
 
     ChannelStrip {

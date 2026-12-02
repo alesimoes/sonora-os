@@ -22,6 +22,8 @@ Rectangle {
     property MixModel mixer: null
     // The master's loudness readout and its panel; null where not wired.
     property LoudnessModel loudness: null
+    // The click's strip in the Mix window; null where not wired.
+    property ClickModel clickModel: null
     // Split into stems (ADR-0223); null where it is not wired, and then the
     // playlist menu does not offer it.
     property var stemSplit: null
@@ -139,6 +141,8 @@ Rectangle {
             io: root.io
             mixer: root.mixer
             loudness: root.loudness
+            clickModel: root.clickModel
+            clickOn: root.transport !== null && root.transport.clickOn
             onToneMatchRequested: (track) => aiWindows.showToneMatch(track)
             onMixBalanceRequested: aiWindows.showMixBalance()
             onMasterAssistantRequested: aiWindows.showMasterAssistant()

@@ -1497,6 +1497,7 @@ include(finisher_tips.cmake)
 include(vocal_glue.cmake)
 include(sync_tracks.cmake)
 include(agent.cmake)
+include(click_strip.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)
