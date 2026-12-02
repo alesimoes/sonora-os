@@ -15,6 +15,8 @@
 #include <string_view>
 #include <vector>
 
+#include "sonora/analyze/sync_tracks_phase2.h"
+
 namespace sonora::analyze {
 
 constexpr int kSyncReportSchema = 1;
@@ -76,6 +78,10 @@ struct SyncReport {
     double key_confidence = 0.0;
     std::vector<std::int64_t> beats;   // the reference's beats, session frames
     std::vector<SyncUnit> units;
+    // Phase 2 ("Align drums") ran: the block below is written and the
+    // schema is kSyncReportSchemaPhase2. False: schema 1, as before.
+    bool has_phase2 = false;
+    SyncPhase2 phase2;
 };
 
 // Sorted segments starting at 0, joins between them in order, finite
@@ -84,9 +90,14 @@ bool sync_report_valid(const SyncReport& r, std::string& why);
 
 bool sync_report_to_json(const SyncReport& r, std::string& out, std::string& error);
 
-// Strict: pass "sync-tracks", schema exactly kSyncReportSchema, every key
-// typed, no unknown key, and the report valid.
+// Strict: pass "sync-tracks", every key typed, no unknown key, and the
+// report valid. Schema kSyncReportSchema has no "phase2" key; schema
+// kSyncReportSchemaPhase2 must carry it. Any other schema is refused.
 bool parse_sync_report(std::string_view text, SyncReport& out, std::string& error);
+
+// The Phase 2 block alone: windows contiguous and in order, beats sorted,
+// figures finite and in range, outcomes known.
+bool sync_phase2_valid(const SyncPhase2& p, std::string& why);
 
 // The median and the largest |offset| over a unit's segments, in ms, for
 // the preview.

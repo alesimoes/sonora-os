@@ -94,11 +94,54 @@ confidence under 0.5). MIDI tracks are not analysed.
 - Time-stretching inside a note and tempo maps that change within the song
   are not done; the slides are cut and slide only.
 
+## Align drums (Phase 2)
+
+In the first stage the drums are the reference and are never moved. Align
+drums, off by default, also lines the kit up with its own measured tempo,
+so that no kick lands on the one before it (a run-over).
+
+1. Switch **Align drums** on and pick a kit preset:
+   - **Minimal** (the default) moves only the hits that sit outside the
+     tolerance and the run-over kicks, and only to the edge of the
+     tolerance, not onto the grid. Most hits are not touched at all.
+   - **Natural** brings every hit beyond 5 ms to 20 % of its deviation.
+   - **Tight** puts every hit beyond 5 ms on the grid.
+2. Press **Analyse**. The window lists the tracks it thinks are the kit,
+   with their roles (kick, snare, overhead...), and every other audio track
+   unticked. Tick what belongs with the kit (a reverb return fed only by
+   the drums, for example), untick what does not, and press **Confirm kit**.
+   Nothing is applied to the drums until the list is confirmed and the
+   analysis ran on exactly that list: if you changed it, analyse again.
+3. Read the tempo windows: "bars 1-24: 109.8 bpm, bars 25-40: 111.6 bpm",
+   each with its confidence and hit count, or "one tempo fits: 110.2 bpm".
+   A window under 0.5 (a break, a solo out of time) is listed and not used:
+   no hit in it moves.
+4. Read the run-overs: bar, beat, what happened and "fixed" or "too close
+   to separate". Click one to go there.
+5. Press **Apply**: the kit and every other track move as one undo step.
+
+**Write the tempo map (N windows)**, off by default, writes one tempo entry
+per window, so that the click and the ruler follow the performance. Turn it
+on before you analyse: the alignment then targets the beats of that exact
+map, so the ruler and the audio agree to the frame (the window refuses a
+map the analysis did not target). The map is written as its own step,
+before the audio, on the Undo Tempo stack: undoing Sync Tracks leaves the
+map. **Restore the previous tempo** puts back the map it replaced, exactly;
+after any other tempo edit it refuses and Undo Tempo is the way back. MIDI
+and instrument tracks follow the new map, so their notes may move against
+the audio; the window warns when the session has any.
+
+Status: Align drums is checked only on synthetic drum kits (steady, speeding
+up, slowing, an abrupt change, fills, a break, run-overs). It has not yet
+been checked on a real recorded kit.
+
 ## Command line
 
     sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK]
                    [--tracks ID,...] [--tolerance MS] [--strength 0..1]
                    [--keep-feel all|ID,...] [--out report.json]
+                   [--align-drums [--kit-preset minimal|natural|tight]
+                    [--kit ID,...] [--write-tempo-map]]
 
 Without `--tolerance` / `--strength` it uses Natural (5 ms, 0.8).
 

@@ -173,6 +173,19 @@ std::vector<std::string> sync_job_args(const SyncJobRequest& r, const std::strin
         a.push_back("--keep-feel");
         a.push_back(ids);
     }
+    // Phase 2 flags only when it is on, so a v1 run's command line is unchanged.
+    if (r.align_drums) {
+        a.push_back("--align-drums");
+        a.push_back("--kit-preset");
+        a.push_back(r.kit_preset);
+        if (!r.kit.empty()) {
+            std::string ids;
+            for (auto id : r.kit) ids += (ids.empty() ? "" : ",") + std::to_string(id);
+            a.push_back("--kit");
+            a.push_back(ids);
+        }
+        if (r.write_tempo_map) a.push_back("--write-tempo-map");
+    }
     a.push_back("--out");
     a.push_back(report_path);
     return a;

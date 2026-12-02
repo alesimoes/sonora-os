@@ -34,6 +34,7 @@
 #include <optional>
 
 #include "edit_controller.h"
+#include "sync_drums_controller.h"
 #include "sonora/analyze/sync_tracks_report.h"
 #include "sonora/ui_sync_tracks/sync_feel.h"
 #include "sonora/ui_sync_tracks/sync_job.h"
@@ -67,6 +68,8 @@ class SyncTracksController : public QObject {
     Q_PROPERTY(bool canApply READ canApply NOTIFY changed)
     Q_PROPERTY(bool canSetTempo READ canSetTempo NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    // Phase 2, "Align drums" (design 18): its own object, off by default.
+    Q_PROPERTY(QObject* drums READ drumsObject CONSTANT)
 
 public:
     using RunnerFactory = std::function<std::unique_ptr<ui_sync_tracks::SyncJobRunner>(std::string& why)>;
@@ -102,6 +105,8 @@ public:
     bool canApply() const { return state_ == State::Preview && moves_ > 0; }
     bool canSetTempo() const { return tempo_offer_ && (state_ == State::Preview || state_ == State::Done); }
     bool busy() const { return state_ == State::Analysing || state_ == State::Applying; }
+    QObject* drumsObject() const { return const_cast<SyncDrumsController*>(&drums_); }
+    SyncDrumsController& drums() { return drums_; }
 
     // A new window session: nothing of an earlier one stays. Ignored while a job runs.
     Q_INVOKABLE void open();
@@ -174,6 +179,7 @@ private:
     std::uint64_t generation_ = 0;
     std::future<Prepared> plan_future_;
     std::optional<Prepared> prepared_;
+    SyncDrumsController drums_;
 };
 
 // Sets the window's `syncTracks` property; the caller keeps the result alive.

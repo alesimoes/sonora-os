@@ -4,6 +4,7 @@
 # vocalglue pass's bed renderer (vocalglue.cmake).
 target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_report.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_report_phase2.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/onsets.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/foreign.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/copy_rule.cpp

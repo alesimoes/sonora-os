@@ -43,7 +43,11 @@ QString format_ms(double v) {
 }  // namespace
 
 SyncTracksController::SyncTracksController(EditController& edit, Hooks hooks, RunnerFactory factory, QObject* parent)
-    : QObject(parent), edit_(edit), hooks_(std::move(hooks)), factory_(std::move(factory)) {
+    : QObject(parent),
+      edit_(edit),
+      hooks_(std::move(hooks)),
+      factory_(std::move(factory)),
+      drums_(edit, SyncDrumsController::Host{[this] { return busy(); }, [this](const std::string& t) { set_notice(t); }}) {
     if (!factory_) factory_ = [](std::string& why) { return st::make_sync_process_runner({}, why); };
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
@@ -117,6 +121,7 @@ void SyncTracksController::reset_results() {
     moves_ = 0;
     tempo_offer_ = false;
     fingerprint_ = 0;
+    drums_.clear_report();
 }
 
 bool SyncTracksController::session_changed() const { return edit_.document().session_generation() != generation_; }
@@ -127,6 +132,7 @@ void SyncTracksController::open() {
     reference_ = QStringLiteral("auto");
     reference_track_.clear();
     feel_ = {};
+    drums_.reset();
     if (hooks_.load_feel) {
         ui_sync_tracks::SyncFeel kept;
         if (hooks_.load_feel(kept)) feel_ = ui_sync_tracks::sync_feel_clamped(kept);
@@ -205,6 +211,7 @@ void SyncTracksController::analyse() {
     req.strength = feel_.strength;
     req.scan_ms = feel_.scan_ms;
     req.max_lag_ms = feel_.max_lag_ms;
+    drums_.fill(req);
     if (!runner_->start(req, why)) {
         runner_.reset();
         return fail(why.empty() ? "The analyser could not be started." : why);
@@ -257,6 +264,7 @@ void SyncTracksController::poll_job() {
         return fail(out.kind == Kind::Interrupted ? "The analysis was interrupted: " + why : "The analysis failed: " + why);
     }
     report_ = std::move(out.report);
+    drums_.take_report(report_);
     fingerprint_ = st::playlists_fingerprint(analysed_, st::applied_tracks(report_));
     step_ = steps_ = 0;
     progress_ = QStringLiteral("Planning");
@@ -373,8 +381,22 @@ void SyncTracksController::apply() {
         emit changed();
         return;
     }
+    // Nothing reaches the drums before the kit list is confirmed and the
+    // analysis ran on it; refused loudly, never applied half.
+    const std::string blocker = drums_.apply_blocker(report_);
+    if (!blocker.empty()) {
+        set_notice("Sync Tracks was not applied: " + blocker);
+        return;
+    }
     set_state(State::Applying);
     std::string why;
+    // The tempo map first, as its own step on the Undo Tempo stack: the
+    // audio's undo step must not hold it (SetSettings is not undoable).
+    if (!drums_.write_map_before_apply(report_, why)) {
+        set_state(State::Preview);
+        set_notice("Sync Tracks was not applied: the tempo map was not written: " + why);
+        return;
+    }
     if (!edit_.document().submit(model::Operation{p.plan.compound}, why)) {
         prepared_->ok = false;
         prepared_->why = why;
