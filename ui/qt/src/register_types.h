@@ -6,6 +6,8 @@
 
 #include "about_model.h"
 #include "insert_model.h"
+#include "loudness/loudness_monitor_model.h"
+#include "loudness/monitor_source_model.h"
 #include "loudness_model.h"
 #include "io_setup_model.h"
 #include "icon_item.h"
@@ -56,6 +58,10 @@ inline void register_types() {
                                          QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<LoudnessModel>("Sonora", 1, 0, "LoudnessModel",
                                               QStringLiteral("made once, in main()"));
+    qmlRegisterUncreatableType<LoudnessMonitorModel>("Sonora", 1, 0, "LoudnessMonitorModel",
+                                                     QStringLiteral("made once, in main()"));
+    qmlRegisterUncreatableType<MonitorSourceModel>("Sonora", 1, 0, "MonitorSourceModel",
+                                                   QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<IoSetupModel>("Sonora", 1, 0, "IoSetupModel",
                                              QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<PluginManagerModel>("Sonora", 1, 0, "PluginManagerModel",

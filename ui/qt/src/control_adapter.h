@@ -48,6 +48,9 @@ public:
     bool engine_alive(uint64_t now_ns) const override;
     uint64_t send_track_param(uint32_t track, api::ParamId param, float value,
                               api::Gesture gesture) override;
+    uint64_t send_monitor_source(MonitorKind kind, uint64_t strip_id) override;
+    uint64_t send_monitor_reset() override;
+    bool read_scope(ScopeCopy& out) const override;
     uint64_t send_send_level(uint64_t send, float linear) override;
     uint64_t send_aux_gain(uint64_t bus, float linear) override;
     uint64_t send_plugin_parameter(uint64_t insert, const std::string& key, float value) override;
@@ -101,6 +104,12 @@ public:
     using AgentReplySink = std::function<void(const std::string& command, bool ok,
                                               const std::string& message)>;
     void setAgentReplySink(AgentReplySink sink) { agent_reply_sink_ = std::move(sink); }
+    // The replies to loudness.monitor.source and .reset (ADR-0354), for the
+    // loudness monitor's held notice: an engine's "no such strip" must stay
+    // on the window, not flash on the status line.
+    using MonitorReplySink = std::function<void(const std::string& command, bool ok,
+                                                const std::string& message)>;
+    void setMonitorReplySink(MonitorReplySink sink) { monitor_reply_sink_ = std::move(sink); }
 
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
@@ -125,6 +134,9 @@ public:
     api::EngineControl& backend() { return engine_; }
 
 private:
+    // The monitor tap's readings into the frame (control_adapter_monitor.cpp).
+    void fill_monitor_tap(EngineFrame& out) const;
+
     api::EngineControl& engine_;
     EngineInfo info_;
     ModelSink model_sink_;
@@ -136,6 +148,7 @@ private:
     MissingMediaSink missing_media_sink_;
     AgentSink agent_sink_;
     AgentReplySink agent_reply_sink_;
+    MonitorReplySink monitor_reply_sink_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

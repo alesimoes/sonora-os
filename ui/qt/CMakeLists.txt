@@ -65,7 +65,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/model_access.h
   src/theme.h
   src/hw_outputs.h src/hw_outputs.cpp
-  src/control_adapter.h src/control_adapter.cpp
+  src/control_adapter.h src/control_adapter.cpp src/control_adapter_monitor.cpp
   src/meter_model.h src/meter_model.cpp
   src/key_router.h src/key_router.cpp
   src/keymap_profiles.h src/keymap_profiles.cpp
@@ -141,6 +141,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/shell_model.h src/shell_model.cpp
   src/qt_keys.h src/qt_keys.cpp
   src/meter_item.h src/meter_item.cpp
+  src/goniometer_item.h src/goniometer_item.cpp
   src/meter_scale_object.h src/meter_scale_object.cpp
   src/icon_item.h src/icon_item.cpp
   src/render_path.h src/render_path.cpp
@@ -363,6 +364,13 @@ target_link_libraries(sonora_ui_update_core PUBLIC sonora_update Qt6::Network)
 sonora_ui_library(sonora_ui_update QT SOURCES src/update_host.h src/update_host.cpp)
 target_link_libraries(sonora_ui_update PUBLIC sonora_ui_update_core sonora_ui_session PRIVATE sonora_version)
 
+# AS-LOUDNESS window (ADR-0354, slice C): its QML, in the same qrc as the rest.
+list(APPEND SONORA_UI_QML_FILES
+  qml/loudness/AlarmLedRow.qml qml/loudness/AsLoudnessFaceplate.qml qml/loudness/BalanceBar.qml
+  qml/loudness/CorrelationNeedle.qml qml/loudness/DynamicsGraphView.qml qml/loudness/GoniometerView.qml
+  qml/loudness/LedBarMeter.qml qml/loudness/LedFigure.qml qml/loudness/LoudnessHistogramView.qml
+  qml/loudness/LoudnessMonitorWindow.qml qml/loudness/MonitorBinding.qml
+  qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
@@ -1497,6 +1505,7 @@ include(finisher_tips.cmake)
 include(vocal_glue.cmake)
 include(sync_tracks.cmake)
 include(agent.cmake)
+include(loudness_monitor.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)

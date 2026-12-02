@@ -69,6 +69,12 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             o.live = it->second.live;
             pending_.erase(it);
         }
+        // The loudness monitor's replies are its own held notice, not the
+        // status line's flash (ADR-0354).
+        if (monitor_reply_sink_ && o.command.compare(0, 17, "loudness.monitor.") == 0) {
+            monitor_reply_sink_(o.command, r.result == DispatchResult::Ok, r.message);
+            continue;
+        }
         if (agent_reply_sink_ && o.command.compare(0, 6, "agent.") == 0) {
             agent_reply_sink_(o.command, r.result == DispatchResult::Ok, r.message);
             continue;
@@ -242,6 +248,7 @@ void ControlAdapter::frame(EngineFrame& out) const {
         l.balance_lr_db = m.balance_lr_db;
         l.balance_ms_db = m.balance_ms_db;
     }
+    fill_monitor_tap(out);
     out.tracks.resize(state_.tracks.size());
     for (std::size_t i = 0; i < state_.tracks.size(); ++i) {
         const api::TrackSnapshot& a = state_.tracks[i];
