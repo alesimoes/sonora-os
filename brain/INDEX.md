@@ -191,3 +191,4 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0353](decisions/ADR-0353-sync-tracks.md) - Accepted. Sync Tracks, offline multitrack time alignment in `sonora-analyze`; operation `SetPlaylistRegions`; protocol 118.
 - [ADR-0354](decisions/ADR-0354-loudness-monitor.md) - AS-LOUDNESS loudness/stereo monitor: own window, goniometer scope ring, one switchable strip tap; state layout 14, protocol 120.
 - [ADR-0355](decisions/ADR-0355-click-strip.md) - Accepted. The click strip: level, mute and hardware output in the Mix window; settings key "click", commands click.*; protocol 119, session format 33, window format 27.
+- [ADR-0356](decisions/ADR-0356-as-2a-owner-circuit.md) - Proposed. AS-2A native plugin following the owner's circuit (tube audio path, tube side chain); reissue `opto` renamed AS-2R; no contract change. Research: research/as-2a-owner-circuit.md.
