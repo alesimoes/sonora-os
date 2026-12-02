@@ -75,6 +75,13 @@ void s6(Material m) {
     const Pair p = run_pair(sc, m, n, tight(), true);
     describe(p.run, "unit");
     const SyncUnit* u = p.run.unit("unit");
+    // sync-tracks-guitar.md 00.7: S6's guitar leg runs on `gtr` at 24 s
+    // (test_synctracks_guitar); the old `guitar` generator is the organ case
+    // and may only be left alone or corrected, never moved wrong.
+    if (m == Material::guitar && p.run.ok && u && !u->applied) {
+        std::printf("    old guitar: left alone (00.7)\n");
+        return;
+    }
     CHECK(p.run.ok && u && u->applied);
     if (!u || !u->applied) return;
     const auto free = standalone(n, kMinPiece);

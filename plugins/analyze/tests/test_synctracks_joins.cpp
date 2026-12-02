@@ -54,6 +54,14 @@ void check_sustained(Material m) {
     const SyncUnit* u = p.run.unit("unit");
     const SyncUnit* c = p.control.unit("unit");
     const UnitDiagnostics* d = p.run.diag_of("unit");
+    // sync-tracks-guitar.md 00.7: the old `guitar` generator is the organ
+    // case (low_u 0.56) and gets no guitar treatment; its S12 leg is S12b,
+    // never a wrong correction (left alone passes). S12a runs on `gtr` in
+    // test_synctracks_guitar.
+    if (m == Material::guitar && u && !u->applied) {
+        std::printf("    old guitar: left alone (S12b, 00.7)\n");
+        return;
+    }
     CHECK(u && u->applied && c && d);
     if (!u || !c || !d) return;
     std::printf("    onsets found %d (strong %zu) of %zu notes\n", u->onsets, d->strong, n.size());

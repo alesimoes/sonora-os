@@ -89,7 +89,9 @@ void control_table() {
             if (k >= 0 && k < std::int64_t(f.size())) peak = std::max(peak, double(f[std::size_t(k)]));
         std::printf("    guitar chord %zu: flux peak %.4f, median %.4f, p95 %.4f\n", c, peak, med, p95);
     }
-    CHECK(found + 1 >= two.size() && found <= two.size() + 1);
+    // sync-tracks-guitar.md 00.7: detection on the old `guitar` generator
+    // (no pick, the organ case) is v2 with its detectors: printed.
+    std::printf("    old guitar: %zu of %zu chords found (printed, 00.7)\n", found, two.size());
 }
 
 void s1() {
