@@ -14,6 +14,8 @@ Rectangle {
     id: screen
     required property LoudnessModel loudness
     property int periodSec: 180
+    // "AS-LOUDNESS...": the full monitor window (ADR-0354), on the master.
+    signal monitorRequested()
     readonly property bool live: loudness.alive
     readonly property double target: loudness.targetLufs
     readonly property double tol: loudness.toleranceLu
@@ -126,10 +128,18 @@ Rectangle {
         font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 1; weight: Font.DemiBold }
     }
     SButton {
+        id: closeButton
         objectName: "loudnessScreenClose"
         anchors { right: parent.right; top: parent.top; margins: Theme.space2 }
         text: "×"; implicitWidth: 22; implicitHeight: 22; bold: false
         onClicked: screen.loudness.screenOpen = false
+    }
+    // The goniometer, the history and the alarms live in the monitor window.
+    SButton {
+        objectName: "loudnessScreenMonitor"
+        anchors { right: closeButton.left; rightMargin: Theme.space2; verticalCenter: closeButton.verticalCenter }
+        text: "AS-LOUDNESS…"; implicitHeight: 22; fontPx: Theme.textCaption; bold: false
+        onClicked: { screen.loudness.screenOpen = false; screen.monitorRequested() }
     }
 
     // --- the radar -------------------------------------------------------------

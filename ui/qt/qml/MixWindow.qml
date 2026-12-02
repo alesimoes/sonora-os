@@ -55,6 +55,8 @@ Rectangle {
     // "Mix Balance..." in the group controls (ADR-0315).
     signal mixBalanceRequested()
     signal masterAssistantRequested()
+    // The loudness screen's "AS-LOUDNESS...": the monitor window on the master.
+    signal loudnessMonitorRequested()
     signal vocalGlueRequested(int track)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
@@ -385,6 +387,7 @@ Rectangle {
         sourceComponent: LoudnessScreen {
             objectName: "loudnessScreen"
             loudness: mix.loudness
+            onMonitorRequested: mix.loudnessMonitorRequested()
         }
     }
 

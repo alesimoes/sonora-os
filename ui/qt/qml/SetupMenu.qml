@@ -15,6 +15,8 @@ Item {
     required property var syncLoader
     required property var interfacesLoader
     required property var assistantLoader
+    // AS-LOUDNESS (ADR-0354): toggled by its Loader's `active`.
+    required property var loudnessMonitorLoader
     property var about: null
     visible: false
     z: 10
@@ -94,6 +96,19 @@ Item {
                 onClicked: {
                     menu.visible = false
                     menu.assistantLoader.item.assistant.toggleOpen()
+                }
+            }
+            SButton {
+                objectName: "setupLoudnessMonitor"
+                width: setupColumn.width
+                implicitHeight: 26
+                bold: false
+                fontPx: Theme.textBody
+                text: "AS-LOUDNESS…"
+                active: menu.loudnessMonitorLoader.active
+                onClicked: {
+                    menu.visible = false
+                    menu.loudnessMonitorLoader.active = !menu.loudnessMonitorLoader.active
                 }
             }
             SButton {

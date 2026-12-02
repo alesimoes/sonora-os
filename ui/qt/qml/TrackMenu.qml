@@ -16,6 +16,8 @@ Rectangle {
     property real hostWidth: 0
     property real hostHeight: 0
     signal processWithRequested(real x, real y)
+    // "Monitor loudness": AS-LOUDNESS on this track (ADR-0354); the host opens it.
+    signal monitorLoudnessRequested(int track)
     visible: false
     z: 10
     // The track whose name was right-clicked: the reference state of Mute, Solo
@@ -96,6 +98,7 @@ Rectangle {
                     { name: "trackMoveUp", label: "Move Up", command: "track.move_up", needsOne: true, on: sel > 0 && one },
                     { name: "trackMoveDown", label: "Move Down", command: "track.move_down", needsOne: true, on: sel >= 0 && sel < n - 1 && one },
                     { name: "", label: "", command: "", on: false },
+                    { name: "trackMonitorLoudness", label: "Monitor loudness", command: "", monitor: true, needsOne: true, on: sel >= 0 && one },
                     { name: "trackBounceTracks", label: "Bounce Tracks…", command: "window.bounce", argument: "tracks", on: bounceOn },
                     { name: "", label: "", command: "", on: false },
                     { name: "trackFreeze", label: "Freeze", command: "track.freeze", render: "freeze", needsOne: true, on: render && sel >= 0 && !frozen && one },
@@ -109,8 +112,10 @@ Rectangle {
             }
             Item {
                 required property var modelData
+                // An entry that does something: a command, or the host's own action.
+                readonly property bool action: modelData.command.length > 0 || modelData.monitor === true
                 width: trackColumn.width
-                height: modelData.command.length > 0 ? 26 : (modelData.note === true ? (modelData.compact === true ? 24 : 40) : 7)
+                height: action ? 26 : (modelData.note === true ? (modelData.compact === true ? 24 : 40) : 7)
                 Text {
                     visible: modelData.note === true
                     // Only a note carries the name: the entry's own button has it otherwise.
@@ -125,14 +130,14 @@ Rectangle {
                     font.pixelSize: Theme.textSmall
                 }
                 Rectangle {
-                    visible: modelData.command.length === 0 && modelData.note !== true
+                    visible: !parent.action && modelData.note !== true
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                     height: 1
                     color: Theme.borderSubtle
                 }
                 SButton {
                     objectName: modelData.name
-                    visible: modelData.command.length > 0
+                    visible: parent.action
                     anchors.fill: parent
                     bold: false
                     fontPx: Theme.textBody
@@ -140,12 +145,14 @@ Rectangle {
                     text: modelData.label
                     onClicked: {
                         // Dimmed for the count or the engine: a click says nothing.
+                        if (!modelData.on && modelData.monitor === true) return
                         if (!modelData.on && (modelData.needsOne === true || modelData.name === "trackBounceTracks")) return
                         if (modelData.render === "with") {
                             menu.processWithRequested(menu.x + menu.width, menu.y + parent.y)
                             return
                         }
                         menu.visible = false
+                        if (modelData.monitor === true) { menu.monitorLoudnessRequested(menu.reference); return }
                         if (modelData.fold) { session.foldStereo(modelData.fold); return }
                         if (modelData.alone === "arm") {
                             shell.armClick(menu.reference, Qt.ControlModifier | Qt.ShiftModifier, [])

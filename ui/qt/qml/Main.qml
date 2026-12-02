@@ -9,6 +9,7 @@
 // The workflow is Pro Tools' and the look is ours (ADR-0004, ADR-0006).
 import QtQuick
 import Sonora
+import "loudness"
 
 Rectangle {
     id: root
@@ -22,6 +23,10 @@ Rectangle {
     property MixModel mixer: null
     // The master's loudness readout and its panel; null where not wired.
     property LoudnessModel loudness: null
+    // AS-LOUDNESS (ADR-0354): the monitor source model (the source list, the
+    // scope, the analysis); null where it is not wired, and then the window
+    // says so instead of showing a dead scope.
+    property QtObject loudnessMonitor: null
     // Split into stems (ADR-0223); null where it is not wired, and then the
     // playlist menu does not offer it.
     property var stemSplit: null
@@ -142,6 +147,7 @@ Rectangle {
             onToneMatchRequested: (track) => aiWindows.showToneMatch(track)
             onMixBalanceRequested: aiWindows.showMixBalance()
             onMasterAssistantRequested: aiWindows.showMasterAssistant()
+            onLoudnessMonitorRequested: root.openLoudnessMonitor("master", -1)
             onVocalGlueRequested: (track) => aiWindows.showVocalGlue(track)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
@@ -330,6 +336,32 @@ Rectangle {
             shell: root.shell
             mover: assistantLoader
         }
+    }
+    // --- AS-LOUDNESS (Setup > AS-LOUDNESS, a strip's "Monitor loudness"): ADR-0354 ---
+    // Made only while it is open: closing destroys the window and the tap goes
+    // back to Off. The Loader keeps the place and the size meanwhile.
+    Loader {
+        id: loudnessMonitorLoader
+        objectName: "loudnessMonitorLoader"
+        property real winW: 920
+        property real winH: 620
+        x: root.width - width - Theme.space6
+        y: body.y + Theme.space6
+        z: 8
+        active: false
+        sourceComponent: LoudnessMonitorWindow {
+            loudness: root.loudness
+            monitor: root.loudnessMonitor
+            mover: loudnessMonitorLoader
+            onCloseRequested: loudnessMonitorLoader.active = false
+        }
+    }
+    // Opens the window on a source ("master", "bus", "track" and its id), or
+    // on the master when none is given.
+    function openLoudnessMonitor(kind, sourceId) {
+        loudnessMonitorLoader.active = true
+        if (loudnessMonitorLoader.item !== null && kind !== undefined && kind !== "")
+            loudnessMonitorLoader.item.chooseSource(kind, sourceId === undefined ? -1 : sourceId)
     }
     // The missing-interface dialog and the lost-interface banners.
     Loader {
@@ -1511,6 +1543,7 @@ Rectangle {
         hostWidth: root.width
         hostHeight: root.height
         onProcessWithRequested: (x, y) => processWithMenu.show(x, y)
+        onMonitorLoudnessRequested: (track) => root.openLoudnessMonitor("track", track)
     }
 
     // --- Track > Process Selection With: the one insert (ADR-0087) ----------------
@@ -2106,6 +2139,7 @@ Rectangle {
         syncLoader: syncLoader
         interfacesLoader: interfacesLoader
         assistantLoader: assistantLoader
+        loudnessMonitorLoader: loudnessMonitorLoader
         about: root.aboutShown
     }
 
