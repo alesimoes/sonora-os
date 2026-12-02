@@ -84,15 +84,35 @@ inline TriodeDevice device_output_standin() {
 }
 
 // ---- T2's iron (STAND-IN) ------------------------------------------------
-// OutputStage's Jiles-Atherton core with the winding inductance raised from
-// its tube-amp default so the low-frequency corner (about 6 Hz against the
-// two plates' parallel resistance) leaves 20 Hz within -0.5 dB, and the core
-// saturates only well below 20 Hz at the circuit's own swing. The signal
-// unit of the stage is kT2VoltsPerUnit volts of one plate's swing.
+// OutputStage's Jiles-Atherton core. The signal unit of the stage is
+// kT2VoltsPerUnit volts of one plate's swing.
+//
+// Low-field inductance. At the levels a -40 dBFS tone makes (microamperes of
+// magnetising current, far under the coercivity k) the irreversible part of
+// the core does not move, and the slope is the reversible one:
+//     L_low = l_core (1 + c m_sat / (3 a)) / (1 - alpha c m_sat / a)
+// With the tube-amp defaults (a 0.02 A, l_core 0.05 H) that is 20 H, not
+// the 67 H of the anhysteretic slope the first stand-in was sized on, and
+// against the push-pull pair's 2.5 kohm (rp 6.1k in parallel with R_pp/4)
+// the corner was 19.9 Hz: -3.4 dB at 20 Hz. The owner's circuit
+// (dist/simulacao/asa.py, ac at 20 Hz: -1.04 dB; 30 Hz: -0.46 dB; with the
+// couplings' 0.5 dB taken out, T2 is a single pole near 7.3 Hz) wants about
+// 7 Hz, so L_low about 57 H.
+//
+// The current axis of the loop is scaled by kT2CurrentScale (a, k and alpha,
+// all currents); l_core and m_sat are kept, so the saturation flux
+// l_core m_sat (4 V s) and the shape of the curve against flux are
+// the iron they were: the same material wound with more turns, which draws
+// less magnetising current for the same flux. L_low is then 57.7 H, the
+// corner 6.9 Hz.
 inline constexpr double kT2VoltsPerUnit = 100.0;
+inline constexpr double kT2CurrentScale = 0.35;
 inline CoreParams t2_core() {
     CoreParams p;
     p.l_core = 0.05;
+    p.a *= kT2CurrentScale;
+    p.k *= kT2CurrentScale;
+    p.alpha *= kT2CurrentScale;
     return p;
 }
 

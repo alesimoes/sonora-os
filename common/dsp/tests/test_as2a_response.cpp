@@ -3,10 +3,12 @@
 // The AS-2A audio path's frequency response at minimum reduction, -40 dBFS,
 // against 1 kHz (ADR-0356: +-0.5 dB from 30 Hz to 15 kHz; 20 Hz within 1 dB).
 // The ends are the circuit's: the couplings (4.8 and 3.4 Hz), the output
-// transformer's magnetising corner (about 6 Hz, a stand-in core) and the
-// Miller pole at V1's grid. The prototype read -0.7 dB at 20 Hz, -0.4 dB at
-// 15 kHz. Also the latency: measured, at every factor and rate, against the
-// reported figure (ADR-0011 1.5).
+// transformer's magnetising corner (about 7 Hz, a stand-in core, sized
+// against the ngspice study dist/simulacao/asa.py: -1.04 dB at 20 Hz, -0.46
+// dB at 30 Hz, -0.10 dB at 60 Hz) and the Miller pole at V1's grid. The
+// 20 Hz bar is the ADR's 1 dB, not the study's own figure, which is a
+// hundredth of a dB past it. Also the latency: measured, at every factor
+// and rate, against the reported figure (ADR-0011 1.5).
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -55,10 +57,14 @@ int test_response() {
     return 0;
 }
 
-// The lag at which `a` best matches `b` delayed, over 0..max_lag samples.
-int best_lag(const std::vector<float>& a, const std::vector<float>& b, int from, int n, int max_lag) {
+// The lag at which `a` best matches `b` delayed, over 0..max_lag samples,
+// and the energy left over there as a fraction of a's.
+int best_lag(const std::vector<float>& a, const std::vector<float>& b, int from, int n, int max_lag,
+             double& residual) {
     int best = 0;
-    double best_err = 1e300;
+    double best_err = 1e300, energy = 0.0;
+    for (int i = from; i < from + n; ++i)
+        energy += static_cast<double>(a[static_cast<std::size_t>(i)]) * a[static_cast<std::size_t>(i)];
     for (int lag = 0; lag <= max_lag; ++lag) {
         double e = 0.0;
         for (int i = from; i < from + n; ++i) {
@@ -71,6 +77,7 @@ int best_lag(const std::vector<float>& a, const std::vector<float>& b, int from,
             best = lag;
         }
     }
+    residual = energy > 0.0 ? best_err / energy : 1.0;
     return best;
 }
 
@@ -97,9 +104,20 @@ int test_latency_is_exact() {
             p.reset();
             p.process(x.data(), y.data(), n, nullptr, nullptr);
             // The eco output leads by the reported latency: y[i] ~ ref[i - latency].
-            const int lag = best_lag(y, ref, 2048, 4096, 64);
-            std::printf("latency %.0f Hz, %ux: reported %u, measured %d\n", fs, f, p.latency(), lag);
+            // The search reaches past the reported figure (a fixed 64 stopped
+            // short of 69 at 44.1 kHz and read 0), yet stays under the
+            // signal's 441-sample period (100 Hz common fundamental at
+            // 44.1 kHz) so the match is unique.
+            const int max_lag = static_cast<int>(p.latency()) + 64;
+            CHECK(max_lag < 2048);
+            double residual = 1.0;
+            const int lag = best_lag(y, ref, 2048, 4096, max_lag, residual);
+            std::printf("latency %.0f Hz, %ux: reported %u, measured %d, residual %.4f\n", fs, f, p.latency(),
+                        lag, residual);
             CHECK(static_cast<unsigned>(lag) == p.latency());
+            // A copy of the eco output, not just the least bad lag: one sample
+            // off leaves about 9 % of the energy at this signal's 3.1 kHz.
+            CHECK(residual < 0.05);
         }
     }
     return 0;
