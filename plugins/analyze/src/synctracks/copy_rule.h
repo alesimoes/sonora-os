@@ -22,8 +22,11 @@ namespace sonora::analyze::synctracks {
 struct Spike {
     bool found = false;
     double d_c = 0.0;                  // frames
-    std::size_t n_c = 0;
+    std::size_t n_c = 0;               // distinct beats with a match within +-0.5 ms of d_c
     double rate = 0.0;                 // matches per ms within 10.5 ms of it, outside +-0.5
+    double lambda = 0.0;               // the null rate per 1 ms window
+    double q = 1.0;                    // P(Poisson(lambda) >= n_c)
+    int windows = 0;                   // W, the steps searched
     std::vector<std::size_t> members;  // match indices within +-0.5 ms of d_c
     std::vector<double> deltas;        // the first matching's deltas, frames (printed by S21)
     bool nearly_all = false;           // n_c >= 80 % of the matches
@@ -35,10 +38,19 @@ struct Spike {
     bool foreign = false;              // the spike's onsets were marked foreign
 };
 
-// The spike statistic over one matching: n(d) over +-0.5 ms, d_c its argmax
-// in 0.25 ms steps over +-max_lag, a spike when n_c >= 5 and
-// n_c >= 4 * max(rate, 0.25). Fills `quieter` and `runs` from `own[m.onset].amp`.
-Spike find_spike(const std::vector<Match>& m, const std::vector<Onset>& own, double rate, double max_lag);
+constexpr double kSpikeAlpha = 0.001;
+
+// P(Poisson(lambda) >= k), stable for small lambda (the upper series).
+double poisson_tail(int k, double lambda);
+
+// The spike statistic over one matching (4.2c, 8507ece2d): n(d) = distinct
+// beats (of `beats`; each match its own when empty) with a match within
+// +-0.5 ms of d; d_c its argmax in 0.25 ms steps over +-12 ms (W steps);
+// lambda = max(rate, matches / (2 * max_lag in ms)); a spike when
+// P(Poisson(lambda) >= n_c) <= 0.001 / W. Fills `quieter` and `runs` from
+// `own[m.onset].amp`.
+Spike find_spike(const std::vector<Match>& m, const std::vector<Onset>& own, const std::vector<double>& beats, double rate,
+                 double max_lag);
 
 // What one set of onsets gives against the targets: its own onsets, the
 // coarse lag and the matches.

@@ -379,3 +379,18 @@ notes inside 1 ms by construction. S3's spikes (48 at -8 ms, one run, not
 quieter) are correctly not foreign. Asked: a threshold with the search's
 multiplicity in it, or a narrower spike (bleed measured inside one 0.5 ms
 bin in S21, S21b, S21d).
+
+### Corrected spike statistic (8507ece2d), written without a build
+
+The designer replaced rule 2's threshold after the S21a evidence above and
+validated deviations (a) d_c over +-12 ms, (b) the second pick's
+conditions, (c) the recomputed flux. Implemented in `copy_rule.cpp`:
+`n(d)` counts distinct beats (not notes) with a match within +-0.5 ms;
+`W` = the steps searched (97 at 48 kHz); `lambda = max(rate, n / (2 *
+max_lag_ms))` per 1 ms window; a spike when `P(Poisson(lambda) >= n_c) <=
+0.001 / W` (`poisson_tail`, the upper series, stable for small lambda).
+The quieter/interleaved guard and the 80 % second pick are unchanged. Tests:
+the tail against the designer's table (least n_c 5, 7, 9, 11, 13, 16 for
+lambda 0.25 to 4.0), S21a over 60 played units with n_c, lambda, Q and
+0.001/W printed, and S21e (S21 over seeds 1..10 and at 100 and 140 bpm).
+Not yet built or run: the figures above predate this change.
