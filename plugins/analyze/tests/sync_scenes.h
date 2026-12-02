@@ -5,6 +5,9 @@
 // against it. Whole-frame truth throughout.
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -90,6 +93,58 @@ inline Pair run_pair(const Scene& sc, Material m, const Notes& notes, SyncSettin
         (pass == 0 ? p.run : p.control) = run(r, s);
     }
     return p;
+}
+
+// Printed (validation S21): A_i / A_top and own_i of the foreign onsets and
+// of the rest, over a unit's onsets as the pass found them.
+inline void print_ownership(const char* what, const std::vector<Onset>& on) {
+    std::vector<double> amps;
+    for (const Onset& o : on) amps.push_back(o.amp);
+    if (amps.empty()) return;
+    std::sort(amps.begin(), amps.end());
+    const double top = std::max(1e-12, amps[std::size_t(0.9 * double(amps.size() - 1))]);
+    double fa = 0.0, fo = 0.0, ka = 0.0, ko = 0.0;
+    std::size_t nf = 0, nk = 0;
+    for (const Onset& o : on) {
+        if (o.foreign) ++nf, fa += o.amp / top, fo += o.own;
+        else ++nk, ka += o.amp / top, ko += o.own;
+    }
+    std::printf("    %s: %zu onsets, %zu foreign (mean A/A_top %.2f, own %.2f), kept: mean A/A_top %.2f, own %.2f\n", what,
+                on.size(), nf, nf ? fa / double(nf) : 0.0, nf ? fo / double(nf) : 0.0, nk ? ka / double(nk) : 0.0,
+                nk ? ko / double(nk) : 0.0);
+}
+
+// The share of |r| within `x` ms.
+inline double share_within(const std::vector<double>& r, double x) {
+    if (r.empty()) return 0.0;
+    return double(std::count_if(r.begin(), r.end(), [&](double v) { return std::fabs(v) <= x; })) / double(r.size());
+}
+
+// Validation section 1, dense scenarios (822db682f): no note is free, the
+// deviations are human(sd_beat, sd_note), and the bounds are on all matched
+// notes: median |r| <= sd_note, 90 % within 2.4 sd_note, dev_after <= 0.45
+// dev_before. Not a check on free notes: a dense part has none.
+inline void dense_bounds(const char* what, const Notes& n, const Pair& p, double sd_note) {
+    const TruthResiduals t = truth_residuals(n, p.run, p.control, std::vector<bool>(n.size(), true));
+    const double w = share_within(t.r.per_note, 2.4 * sd_note);
+    std::printf("    %s, all matched notes: used %zu, excluded %zu; median |r| %.2f ms (bound %.2f), within %.1f ms %.0f %% (bound 90)\n",
+                what, t.used, t.excluded, t.r.median, sd_note, 2.4 * sd_note, 100.0 * w);
+    for (const Note& x : n) {
+        const bool in_run = p.run.diag_of("unit") && match_near(*p.run.diag_of("unit"), x.at(), 0.015 * kRate);
+        const bool in_ctl = p.control.diag_of("unit") && match_near(*p.control.diag_of("unit"), x.time, 0.015 * kRate);
+        if (!in_run || !in_ctl)
+            std::printf("    excluded note at %.3f s, dev %+.2f ms: %s\n", x.time / kRate, ms(x.dev),
+                        !in_run && !in_ctl ? "unmatched in both" : in_run ? "unmatched in the control" : "unmatched in the run");
+    }
+    CHECK(t.used > 0 && t.excluded * 20 <= t.used + t.excluded);
+    CHECK(t.r.median <= sd_note);
+    CHECK(w >= 0.9);
+    const UnitDiagnostics* d = p.run.diag_of("unit");
+    CHECK(d != nullptr);
+    if (!d) return;
+    const double ratio = d->stats.dev > 0.0 ? d->dev_after / d->stats.dev : 0.0;
+    std::printf("    dev %.2f -> %.2f ms, ratio %.2f (bound 0.45)\n", ms(d->stats.dev), ms(d->dev_after), ratio);
+    CHECK(d->dev_after <= 0.45 * d->stats.dev);
 }
 
 }  // namespace sync_test

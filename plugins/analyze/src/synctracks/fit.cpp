@@ -123,9 +123,36 @@ void clean_up(std::vector<Piece>& p, const std::vector<Match>& m, const FitSetti
 // Validation S9 (b), 54fa0e7e2: a clear note never ends beyond the
 // tolerance. The squared cost lets a low-weight clear note (large sigma)
 // ride in a neighbour's piece: one 2.4 ms early carried by a -5.4 ms shift
-// ended 7.8 ms off (S9, measured 2026-12-01). Such a piece is split at the
-// candidate inside it that leaves both halves the longest, when both halves
-// keep L_min (an edge piece may be short, as in the fit).
+// ended 7.8 ms off (S9, measured 2026-12-01). Design 6.6 (822db682f): the
+// piece is split at that note's onset (or just after it), the worst such note first, only
+// when both parts keep L_min (an edge piece may be short, as in the fit)
+// and the onset is a cut candidate (room for a join). It never overrides
+// the minimum piece: dense notes share their piece.
+std::size_t split_at(const Piece& p, double from, double to, const std::vector<Candidate>& cand,
+                     const std::vector<Match>& m, const FitSettings& s, double tol) {
+    std::vector<std::pair<double, std::size_t>> bad;  // (error, match)
+    for (std::size_t k = p.m_lo; k < p.m_hi; ++k) {
+        const double e = std::fabs(m[k].full - double(full(p.want, s)));
+        if (m[k].conf >= 0.5 && e > tol) bad.push_back({e, k});
+    }
+    std::sort(bad.begin(), bad.end(), [](const auto& x, const auto& y) { return x.first > y.first; });
+    // At the note's onset (it heads the second part) or at the first
+    // candidate after it (it ends the first part): either isolates it.
+    const auto fits = [&](std::size_t c) {
+        return cand[c].idx > p.m_lo && cand[c].idx < p.m_hi && cand[c].at - from >= s.min_piece &&
+               to - cand[c].at >= s.min_piece;
+    };
+    for (const auto& b : bad) {
+        std::size_t after = cand.size();
+        for (std::size_t c = 0; c < cand.size(); ++c) {
+            if (cand[c].idx == b.second && cand[c].at == m[b.second].at && fits(c)) return c;
+            if (after == cand.size() && cand[c].idx == b.second + 1) after = c;
+        }
+        if (after < cand.size() && fits(after)) return after;
+    }
+    return cand.size();
+}
+
 void split_for_clear_notes(std::vector<Piece>& p, const std::vector<Candidate>& cand, const std::vector<Match>& m,
                            const FitSettings& s, double w_typ) {
     const double tol = effective_tolerance(s);
@@ -133,14 +160,7 @@ void split_for_clear_notes(std::vector<Piece>& p, const std::vector<Candidate>& 
         if (merge_keeps_tolerance(p[i], m, s, tol)) continue;
         const double from = p[i].onset == SIZE_MAX ? -std::numeric_limits<double>::infinity() : p[i].start;
         const double to = i + 1 < p.size() ? p[i + 1].start : std::numeric_limits<double>::infinity();
-        std::size_t best = cand.size();
-        double room = -1.0;
-        for (std::size_t k = 0; k < cand.size(); ++k) {
-            const double a = cand[k].at - from, b = to - cand[k].at;
-            if (!(a > 0.0 && b > 0.0) || cand[k].idx <= p[i].m_lo || cand[k].idx >= p[i].m_hi) continue;
-            if (a < s.min_piece || b < s.min_piece) continue;
-            if (std::min(a, b) > room) room = std::min(a, b), best = k;
-        }
+        const std::size_t best = split_at(p[i], from, to, cand, m, s, tol);
         if (best == cand.size()) continue;
         Piece q = p[i];
         q.onset = cand[best].onset;
@@ -150,7 +170,7 @@ void split_for_clear_notes(std::vector<Piece>& p, const std::vector<Candidate>& 
         settle(p[i], m, s, w_typ);
         settle(q, m, s, w_typ);
         p.insert(p.begin() + std::ptrdiff_t(i + 1), q);
-        --i;  // the first half may still hold an offending note
+        --i;  // the first part may still hold an offending note
     }
 }
 

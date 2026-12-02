@@ -45,6 +45,9 @@ struct Onset {
     bool added = false;         // repair 2: a harmonic change; matched and weighted, never a cut candidate
     bool chord_change = false;  // repair 2: the pitch-class profile changes here
     bool after_gap = false;     // the preceding 20 ms are inactive (repair 1): a free cut
+    float amp = 0.0f;         // A_i: peak of the timing band's linear flux (4.2c)
+    float own = 1.0f;         // own_i: its rise's spectrum against the unit's, 0..1 (4.2c)
+    bool foreign = false;     // not the unit's own sound: ignored (4.2c)
 };
 
 constexpr float kStrongOnset = 0.3f;

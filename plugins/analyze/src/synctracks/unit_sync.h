@@ -31,6 +31,8 @@ struct UnitSettings {
 // lists these for schema 2): for the tests and, later, the preview.
 struct UnitDiagnostics {
     std::size_t strong = 0;
+    std::size_t foreign = 0;      // onsets marked foreign (4.2c)
+    std::vector<Onset> onsets;    // every onset found, foreign and tails included
     CoarseLag lag;
     UnitStats stats;
     double dev_after = 0.0;   // frames

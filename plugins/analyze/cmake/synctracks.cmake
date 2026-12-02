@@ -5,6 +5,7 @@
 target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_report.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/onsets.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/foreign.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/tempo.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/matching.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/fit.cpp
