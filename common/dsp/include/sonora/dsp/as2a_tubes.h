@@ -38,6 +38,7 @@ inline constexpr double kPadSeriesOhms = 68e3;    // the 68k shunt sits across T
 inline constexpr double kLimitOhms = 10e3;        // shorted by the Limit switch when closed
 inline constexpr double kGridLeakOhms = 100e3;    // the cell's shunt is in parallel with this
 inline constexpr double kCellMinOhms = 50.0;      // keeps the divider finite
+inline constexpr double kCellDarkOhms = 1.0e9;      // as2a_link.h: the largest value the side chain gives
 inline constexpr double kLimitSmoothSeconds = 0.002;
 
 // ---- V1, V2: 12AX7 -------------------------------------------------------

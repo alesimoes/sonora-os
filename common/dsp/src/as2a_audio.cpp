@@ -118,7 +118,7 @@ void As2aAudioPath::process(const float* in, float* out, int n, const float* shu
         for (int i = 0; i < nn; ++i) {
             gain_ += gain_coef_ * (gain_target_ - gain_);
             const double shunt = shunt_ohms != nullptr ? static_cast<double>(shunt_ohms[pos + i])
-                                                       : static_cast<double>(kAs2aCellDarkOhms);
+                                                       : as2a::kCellDarkOhms;
             double tap_sum = 0.0;
             for (int k = 0; k < f; ++k) {
                 double a = 0.0;

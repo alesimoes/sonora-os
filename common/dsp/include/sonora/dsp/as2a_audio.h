@@ -69,7 +69,7 @@ public:
     std::uint32_t latency() const noexcept { return os_.latency(); }
     std::uint32_t oversample_factor() const noexcept { return factor_; }
 
-    // `n` frames. `shunt_ohms`: the cell's resistance per frame, or null for
+    // `n` frames. `shunt_ohms`: the photocell alone, ohms per frame (the 100k leak is put in parallel here), or null for
     // a dark cell. `node_a_out`: receives the side chain's tap per frame
     // (volts, plan scale), or null. `in` and `out` may be the same buffer.
     // A non-finite input sample is read as 0.
