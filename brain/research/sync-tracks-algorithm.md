@@ -7,7 +7,8 @@ I10; and after the join implementer's run on low bass: 7.3 (every join an
 S-curve), 7.4 (slack rules), 7.6 (the kink measure and its gate); and after
 the integrator's run (branch `sync-final`): 4.2b, 5.3 (class by wander),
 5.4 (tightness in ms, grid line), 6.3 (the rhythm test), 6.4 (strength
-applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets). Each revised passage says so.
+applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets;
+rewritten once: the spectral clause withdrawn for the acoustic-copy spike). Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
 Guitars and every other sustained, distorted or slurred source have an
@@ -100,14 +101,21 @@ joins (7.4), a low-band pitch-aware onset supplement for bass (4.4),
 virtual targets between sparse reference onsets (6.2), the coarse-then-fine
 flux if the budget is missed (12), report schema 2 (11).
 
-### v1.1-guitar (added 2026-12-01)
+### v1.1-guitar (added 2026-12-01, revised twice the same day on measurements)
 
-The guitar addendum, its section 9: PR 1, sustained units detected and
-aligned (excess flux, pick evidence, pitch and chroma heads, activity and
-phrases, strums, the joins by kind of head); PR 2, two guitars (same-source
-linking by head statistics, doubles with leader and follower, the
-offset-only level). It absorbs two items of the list above: the pitch-aware
-supplement of 4.4 and the same-source linking of 8.6.
+The guitar addendum, its section 00 (revision 3). A unit whose level does
+not fall between notes and that is not a bass (`compressed_u`, measured
+with a 5.3 dB gap on synthetic and real tracks) keeps the existing
+detector, loses onsets in idle noise and in beating zones, and then: it
+moves by one constant per phrase, found by consensus, as the default
+result (ADR-0353 guitar amendment A1); it is cut note by note only before
+a strong, timing-band onset outside any beating zone, confirmed on a
+second member when the unit is a same-source group, and only for errors
+over `2 * sigma` (6 ms); otherwise it is left alone with its reason.
+Tracks that share a source (the share of heads within 1 ms: 0.74 to 0.81
+on real pairs, 0.02 to 0.04 otherwise) are one unit. Every other unit is
+untouched by construction. Chroma heads, the strum's first string, the
+pitch track, excess flux and follower targets for doubles are v2.
 
 ### v2
 
@@ -252,37 +260,149 @@ that note's own decay ringing. Left in, it stole its note's target (the
 S8 and S9 outliers). A real soft note that close to a louder one could not
 have a piece of its own anyway.
 
-**Foreign** (bleed). An earlier rule compared an onset only with louder
-ones within +-40 ms. The bleed that broke S21 was the kit's off-beat hats
-in the bass track, 230 ms from any bass note: nothing louder is near them.
-A bleed onset is not defined by its neighbours but by not being the unit's
-own sound, and that shows in two measurable ways:
+**Foreign** (bleed; rewritten 2026-12-01 after the implementer's
+measurements on `sync-final`). Two rules; the second replaces the spectral
+clause (`own_i`) of the previous revision, which is **withdrawn**.
 
-    A_i     = the onset's peak in the timing band's linear-magnitude flux (4.2b)
-    A_top   = the 90th percentile of A over the unit's onsets within +-2 bars of i
-              (the whole unit when fewer than 8 onsets lie there, or no tempo: +-4 s)
-    p_i(b)  = the rise in linear power at the onset in band b, 8 octave bands from 50 Hz to 12.8 kHz
-              (power over [peak, end] less power over the 10 ms before start, negatives as 0)
-    P_u(b)  = the unit's total linear power in band b over the whole pass
-    own_i   = sum_b p_i(b) * P_u(b) / ( |p_i| * |P_u| )            cosine, 0..1
+*Why the spectral clause goes.* It asked whether an onset's rise has the
+unit's spectrum. Measured, the answer depends on the window, with no
+window right for both errors: over `[peak, end]` (5 ms) a real bass note
+riding its predecessor's ringing read `own` 0.27 (4 of 29 bass notes lost);
+over 20 ms a bleeding hat read `own` 0.84, because the sustained bass's own
+fluctuation in those 20 ms is larger than a -25 dB hat. And it needed a
+guard to spare a kit's own hats. A power difference of two short windows
+on a sustained signal measures that signal's fluctuation, not the event.
+A classifier that fails in both directions is not kept behind guards.
 
-    foreign  when  A_i < 0.1 * A_top                               (1) faint: 20 dB under the unit's own notes
-             or    A_i < 0.5 * A_top  and  own_i < 0.3             (2) quiet and not the unit's spectrum
+*(1) Faint* (kept, with the implementer's two deviations validated):
 
-(1) is level: played dynamics within four bars rarely span 20 dB, and
-bleed through a close mic or a DI's crosstalk is usually below that. The
-percentile is taken over bars, not milliseconds, so a hat between two bass
-notes is compared with the bass notes. (2) is timbre: `P_u` is dominated by
-the unit's own loud content, so a hat's rise (all above 5 kHz) against a
-bass's power (nearly all under 400 Hz) has `own` near 0, while the bass's
-own notes are near 1. (2) is limited to onsets 6 dB under the top so that
-a loud note with an unusual attack is never dropped. For a group unit `A`,
-`p` and `P` are summed over the members.
+    p_i(b) = rise in linear power at the onset in 8 octave bands from 50 Hz to 12.8 kHz:
+             power over the 20 ms (at least) after the peak, less power over the 10 ms before start, negatives as 0
+    A_i    = sqrt( sum_b p_i(b) )                                  the amplitude of the onset's power rise
+    A_top  = the 90th percentile of A over the unit's onsets within +-2 bars of i
+             (the whole unit when fewer than 8 onsets lie there; +-4 s when no tempo)
+    foreign when A_i < 0.1 * A_top                                 20 dB under the unit's own notes
 
-What it costs when wrong: a real ghost note 20 dB down is not corrected on
-its own and rides with its piece. That is the cheap error. The dear one,
-bleed taken for notes, pins pieces of the unit to the reference at zero
-and splits it between its real notes.
+`A` from the power rise, not from the timing band's flux peak as first
+written: in the timing band's 2.7 ms window a bass fundamental falls in
+the excluded DC bin, so that measure read a -25 dB hat at half a bass
+note. The 20 ms window is right for a *level*: it holds a cycle of the
+lowest notes.
+
+*(2) Acoustic copy.* Bleed of the reference is the same acoustic event as
+the reference's onset: it sits at one fixed delay (the path between the
+two mics, under 12 ms for 4 m) with only the detector's scatter, a few
+tenths of a millisecond. Nobody plays with that scatter. So bleed shows as
+a **spike** in the histogram of the unit's matched deltas, and a played
+part cannot make one. After the first matching (6.2), over all matches:
+
+    n(d)   = number of DISTINCT BEATS holding a match with delta in [d - 0.5 ms, d + 0.5 ms]
+    d_c    = argmax n(d), searched in steps of 0.25 ms over +-12 ms
+    n_c    = n(d_c)
+    W      = the number of steps searched (97)
+    lambda = max( rate, n / (2 * max_lag_ms) ) * 1 ms
+             rate = (matches with 0.5 ms < |delta - d_c| <= 10.5 ms) / 20      per ms, around the spike
+             n    = all the unit's matches
+
+    spike  when  Q(n_c, lambda) <= alpha / W,     alpha = 0.001
+           Q(k, lambda) = P(Poisson(lambda) >= k) = 1 - sum_{j<k} exp(-lambda) * lambda^j / j!
+
+(Threshold corrected 2026-12-01. The first form, `n_c >= 5 and n_c >= 4 *
+rate`, was sized for one window; `d_c` is the best of about a hundred, and
+on played parts it fired in 5 of 15 draws, costing 5 to 9 real notes each.)
+
+Why this form, term by term:
+
+- *Poisson.* If the unit is a played part, its deltas have a smooth
+  density, and the count in a 1 ms window is Poisson with mean `lambda`,
+  the local density. `rate` estimates it from the 20 ms around the window;
+  the floor `n / (2 * max_lag)` is the density if the matches were spread
+  over the whole span, so an empty neighbourhood cannot claim `lambda = 0`.
+- *`alpha / W`.* The spike is the largest of `W` windows, so each must be
+  that much rarer (Bonferroni; the windows overlap, which makes it
+  conservative). The chance that a played unit shows any spike is then at
+  most `alpha`, one unit in a thousand, whatever its size and scatter.
+- *Distinct beats.* Notes inside one beat are not independent: a beat
+  played late is late together (validation's `human` generator, and real
+  playing), so two or three of them fall in one millisecond far more often
+  than Poisson allows. Counting beats, not notes, removes that: beats err
+  independently. It is also the answer to "is the spike spread over the
+  song": `n_c` beats are `n_c` separate places. A further demand on bars or
+  on the share of the duration would add nothing against the null: a
+  chance cluster of independent notes is scattered over the song as evenly
+  as bleed is. Since the expected number of beats in a window is at most
+  the expected number of notes, using the notes' `lambda` stays
+  conservative.
+- *+-12 ms* (the implementer's deviation, validated): a copy's delay is a
+  physical path, at most about 4 m between two mics of one room, either
+  sign. Searching the whole +-max_lag found the unit's own tight notes
+  instead (S21's bass at +20 ms) and quadruples `W`.
+
+Check values of the smallest `n_c` that is a spike, for `W` = 97
+(computed by hand; the code evaluates `Q`):
+
+| `lambda` | 0.25 | 0.5 | 1.0 | 1.7 | 2.5 | 4.0 |
+|---|---|---|---|---|---|---|
+| least `n_c` | 5 | 7 | 9 | 11 | 13 | 16 |
+
+Against the measured cases: S21, 29 matches, 5 hats (in 5 beats, assumed:
+print it), nothing around: `lambda` = 29/120 = 0.24, `Q(5, 0.24)` = 5.7e-6
+against 1.03e-5: a spike, by a factor of two; a sixth hat would make it
+about 2e-7. S21b, 54: a spike at any plausible `lambda`. S21d, 58 of 58:
+`lambda` 0.48, least 7. A played part of 50 notes scattered by 12 ms
+(`lambda` 1.7) needs 11 beats in one millisecond. Cost: a sort of the
+deltas and a short sum per step.
+
+What a spike means depends on what else the unit has:
+
+- **The spike is part of the matches** (fewer than 80 % of them). A spike
+  can also be honest: a region nudged by a fixed amount, or a synthetic
+  test, has stretches with no scatter (validation S3). Bleed differs from
+  those in two ways, and either is enough:
+
+      quieter:      median A of the spike's onsets <= 0.5 * median A of the other matched onsets
+      interleaved:  in time order, the spike's onsets form at least n_c / 2 separate runs
+                    (bleed falls between the unit's notes all along; a nudged region is one run)
+
+  Then the spike's onsets are foreign. This is S21: off-beat hats at delay
+  0 between bass notes 20 ms late. Otherwise the spike is the unit's own
+  and nothing is marked.
+- **The spike is nearly all of them** (80 % or more): either the unit's
+  own notes were never detected, hidden behind the bleed (S21b: a bass
+  note 20 ms after a louder kit hit lies inside the 30 ms peak window of
+  4.2 and loses it), or the unit really is locked to the reference (a
+  triggered sample, a printed copy). To tell: **pick again without the
+  spike**. Set the detection function to 0 within +-6 ms of each spike
+  onset, run the peak picking of 4.2 again (no new transform), build the
+  onset records and match again. If the new onsets give at least 6 matches
+  that pass the rhythm test (6.3) and whose median is more than 3 ms from
+  `d_c` or whose spread exceeds 3 ms, they are the unit's notes and the
+  spike is foreign. Three conditions on the second pick (the
+  implementer's, validated): a peak the mask itself created (its maximum
+  at the mask's edge) or one timed on the masked hit's decay is dropped;
+  the new notes count only if their median `A` is at least the spike's
+  (bleed is, within this rule's scope, quieter than the unit: a quieter
+  second population is residue, and the spike is the unit); and the flux
+  may be recomputed for the second pick instead of kept from pass 1 (one
+  more transform pass, only for the rare unit whose spike holds 80 %; the
+  result is the same). If not, the spike is the unit: it is used as it is
+  (one constant offset, or "already in time").
+
+This is the general answer to "a note swallowed by a louder foreign event
+close by": the peak window is not made adaptive (that would split flams
+everywhere); the foreign event is removed once it is known to be foreign,
+and what it hid is picked. v1 tests copies of the reference only. v1.1
+tests against every other unit's onsets too (a guitar bleeding into the
+drum mics), the same statistic.
+
+Not attempted: bleed louder than the unit's own notes, or bleed with no
+onset-level timing of its own. Then the unit is, measurably, mostly
+another instrument, and 8.6's same-source warning is the right outcome.
+
+What a wrong call costs: a real note marked foreign is not corrected on
+its own and rides with its piece. Bleed taken for notes pins the unit to
+the reference at zero between its real notes and cuts it there (9 pieces
+and 1.9 ms of error in S21).
 
 The report counts `foreign_onsets` per unit (schema 2); the window can say
 "bleed from other instruments ignored".
@@ -655,6 +775,10 @@ not moved on their own, they ride with their piece.
 - `bias_u` = weighted median of the deltas: how far the unit sits behind
   (positive) or ahead.
 - `spread_u = 1.4826 *` weighted MAD of the deltas.
+- (`dev_u` is a root mean square. The code on `sync-final` still computed
+  the weighted median of `|e_i|` when measured on 2026-12-01, which piece
+  heads dominate: it read 0.00 where the truth was about 0.3. I10 and the
+  preview's before and after need the definition below.)
 - `dev_u` = the weighted root mean square of `e_i = delta_i - (keep_feel ?
   bias_u : 0)`, weights `w_i` of 6.6. This, not the spread, is what the pass
   must reduce: removing a constant 12 ms offset leaves the spread unchanged
@@ -1350,7 +1474,7 @@ Handed to the researcher; none blocks v1.
 | M-C | A USB 3 stick reads 100 MB/s while the engine is idle | `dd` read of a 1 GB session file from the shipped stick, cache dropped |
 | M-D | A 5 ms fade ending 1 ms before a transient is inaudible whatever the phase | Listening protocol, part B (validation document, section 6) |
 | M-E | The beat pass's behaviour on 3/4 and 6/8 | Synthetic 3/4 and 6/8 click-plus-burst tracks through `ClassicalBeatDetector` |
-| M-G0 to M-G11 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
+| M-G0 to M-G20 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
 | M-F | `pyin_track` works on 30 to 400 Hz at an acceptable cost | Run it on the synthetic bass at 4 kHz; time and f0 error |
 | M-G | The first analysis leaves a jittered live track alone (6.1) | Test S6, written first |
 | M-H | Thresholds (0.7, the gate of 3 dB / 3x / 4x, 0.35 of a sixteenth, 0.85 ambiguity) | Tuned on synthetic material only; the real-recording protocol |

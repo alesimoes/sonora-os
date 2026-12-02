@@ -11,8 +11,12 @@ at the **tone, the pitch and the note** of a guitar, not only at its energy:
 note changes, chord ("grip") changes, entrances and exits, the session key
 as a prior, all fused with the pick attack into one list of note heads.
 
-How to read it: section 9 is the build list, in order. Sections 2 to 7 are
-the specification, section 8 the validation, section 10 what is not known.
+How to read it: **section 00 is what v1.1 ships** (revision 3); it rules
+over section 0, which it narrows.
+Section 0 is the specification behind it (revision 2,
+written after the implementer measured the first one and found it wrong in
+seven places). Sections 1 to 10 are the first design: they stand where
+section 0 does not say otherwise, and what section 0 withdraws is marked.
 
 Every claim carries one of three marks:
 
@@ -25,7 +29,649 @@ Every claim carries one of three marks:
   in sections 2 to 6 is an initial value of this kind unless marked
   otherwise: the acceptance is the scenario in section 8, never the value.
 
+## 00. Revision 3: the shippable v1.1, after revision 2 was measured (2026-12-01)
+
+**This section rules over section 0**, which rules over sections 1 to 10.
+Written after reading the implementer's run of revision 2 (worktree
+`sync-guitar` at `21ab11875`: `test_analyze_synctracks_gtrsel`, `_gtrgen`,
+`_guitar`, ADR-0353 guitar amendment A5, the real-session note). I ran
+nothing; "measured" is the implementer's.
+
+### 00.1 What v1.1 does to a guitar, in order of how well it is supported
+
+| # | Behaviour | Evidence | Status |
+|---|---|---|---|
+| 1 | Tracks that share a source move together | real session: `tight` 0.74 to 0.81 on same-source pairs, 1.00 on copies, 0.02 to 0.04 on unrelated guitars | **ships** (00.5) |
+| 2 | A compressed guitar follows the reference by **one constant shift per phrase**, never a cut | needs only a consensus of heads, not every head; the existing detector's heads are confirmed across the real pairs at 0.71 and 0.79 | **ships, and is the default result** for a compressed unit (00.4) |
+| 3 | Note-by-note cuts on a compressed guitar, **only before a head that passes the cut-evidence rule**, and never in a beating zone | S12a: 9 joins, at most 0.25 dB, step and kink at most 1.00, every note within 8 ms | **ships, narrowed** (00.3, 00.4) |
+| 4 | Heads the flux does not see (slurs, chord changes in a ringing riff), a strum's first string, re-picks | repair 2 raised riff recall 0.48 to 0.71 and cut precision 0.93 to 0.79; repairs 2 and 3 both lowered the real pairs' consistency | **v2**, off (00.6) |
+
+Everything else about a compressed guitar is left alone with its reason.
+A clean guitar is not a compressed unit and is treated as any v1 unit.
+
+### 00.2 The selector stands; its bar was my arithmetic
+
+`compressed_u` is unchanged: `s_u >= -6 dB` over **active** frames,
+`low_u < 0.5`, at least 2 s.
+
+Measured over active frames, 14 synthetic materials and 24 real tracks:
+every compressed guitar reads -0.44 to -3.66 dB (real distorted guitars
+-1.67 to -2.56), every other unit -8.92 dB or lower (clean strums -8.92,
+real clean guitar -9.35, the real kit -10.06 to -25.8, solos -13.1 and
+-13.9). The gap is 5.3 dB wide and the threshold sits in it, 2.3 dB and
+2.9 dB from its edges.
+
+The -9 dB bar that clean strums missed by 0.08 dB was not a requirement of
+the design: it was my *prediction* of where clean strums would read ("near
+-9 dB", 0.3), written down as a bar. The requirement is a margin around
+the threshold. **G12 asserts: every non-compressed unit at most -8 dB,
+every compressed unit at least -4 dB, over active frames** (2 dB each side
+of -6). Non-silent frames are not used: they measured worse on both sides.
+
+The old `guitar` generator (`low_u` 0.56) and the real bass (0.92) are
+kept out by `low_u`, as intended: the first is the organ case and gets no
+guitar treatment, the second has its own passing path.
+
+### 00.3 Detection in a compressed unit: beating zones
+
+The existing detector, repair 1 (no onset in idle noise) and the support
+rule as built (an onset under strength 0.5 needs a pitch-class change
+within 40 ms or a 3 dB rise of the 20 ms level). Repairs 2 and 3 are off.
+
+M-G13's answer: on the corrected generator a held high-gain chord still
+gives onsets 20 to 40 dB above the floor: beating read as attacks. Repair
+1 and support take 255 to 84 to 41. No function I can name has been shown
+to tell one beating burst from one attack under high gain: the level does
+not step for an attack either (GG2: 14 dB of velocity is 0.24 dB of
+level), the beating has no period on detuned strings (0.2), and a clipper
+spreads a narrow-band fluctuation over the whole spectrum, so counting
+bands is a guess too. I will not specify a fourth unmeasured detector.
+
+What *is* measured is that the support rule rejects **nothing** on regular
+material (chugs 58 of 58 kept, riff 30 of 30, strums 21 of 21, and the
+real pairs' counts unchanged) and **half** the onsets of the held chord
+(43 of 84). A rejection is therefore itself the sign of beating, and the
+onsets that survive beside rejected ones are not to be trusted:
+
+    zone = a maximal run of support-rejected onsets, each within 500 ms of the next, widened by 150 ms at both ends
+    an onset inside a zone is **ignored** exactly as a foreign or tail onset is (4.2c):
+        not matched, not a cut candidate, not a join guard, not counted
+    except an onset of strength >= 0.5 lying in the 150 ms widening, which is kept (the next real attack)
+
+Honest limits: a real pick inside a zone is lost (a missed correction);
+the first beating burst before the first rejection, if it has support, is
+kept. **G1f keeps its bar** (at most one head beyond the strum in 16 s);
+if zones do not reach it, that is a finding with the count, and the
+behaviour is still safe through 00.4's rule 3. Asserted beside it: zero
+zones in G1a, G1b, G1c and on the real pairs (M-G17).
+
+The report counts `beating_ignored` per unit; the window can say "held
+chords: beating ignored".
+
+### 00.4 What moves: the decision rules
+
+Per compressed unit (a same-source group is one unit, 00.5), per phrase
+(0.4: activity separated by at least 400 ms; a unit with an untrusted
+floor is one phrase).
+
+**Rule 1: the phrase's constant, by consensus.**
+
+    l0      = the coarse lag of design 6.2 on the detector's flux, accepted only by its rule 3 (one candidate)
+    inliers = matched heads with |delta_i - l0| <= 5 ms
+    c       = weighted median of the inliers' deltas
+    se      = 1.25 * (1.4826 * MAD of the inliers' deltas) / sqrt(n_inliers)
+
+The constant `c` is *known* when: `n_inliers >= 8`; inliers are at least
+half of the matched heads; the rhythm test of 6.3 passes for the phrase;
+and `|c| >= max(3 ms, tolerance_eff, 3 * se)`. The correlation peak is the
+consensus (heads that pair at random, beating survivors included, spread
+over the whole window and do not move it); the median over the inliers
+only refines it. A phrase too short or too loose for these is left alone:
+"too short to be sure" or the rhythm test's own reason, with `l0` shown.
+
+**Rule 2: offset only is the default.** If `c` is known and rule 3 admits
+no cut in the phrase, every region of the phrase moves by `-c`, rounded:
+no cut, no join. `keep_feel`: nothing moves. This is ADR-0353's guitar
+amendment A1, on.
+
+**Rule 3: a cut needs evidence at that cut.** The fit of 6.6 runs as for
+any unit, with one change for a compressed unit: an onset is a **cut
+candidate** only if all hold:
+
+- strength >= 0.5;
+- its position came from the timing band (4.2b: the band had its own peak);
+- it is not in a beating zone and no zone lies within 300 ms before it;
+- in a same-source group of two or more audible members: it is
+  *confirmed*, an onset of at least one other member lies within 1 ms of it
+  after the members' lag (00.5).
+
+Onsets that fail are still matched and still weigh in their piece's shift;
+they cannot start a piece. And the design's gate applies as written
+(6.4): a head is corrected only beyond `max(tolerance, 2 * sigma)`, which
+for these heads (`sigma` 3 ms) is **6 ms**. That is the promise for a
+compressed guitar in v1.1, and the user page says it in these words:
+"distorted guitars: timing errors over about 6 ms are corrected note by
+note where the pick is clear; smaller ones are left; where the picks are
+not clear the phrase is moved as a whole".
+
+**Rule 4: nothing else.** A compressed unit with neither a known constant
+nor an admitted cut is left alone, byte-identical (I6), with the first
+reason that applies: "sustained: no clear note starts", "too short to be
+sure", "does not follow the reference's rhythm", "already in time".
+
+Why not "cut only on palm mutes, by a palm-mute test": the `muted` flag
+fired on 4 of 59 generated chugs, so a criterion built on it would be
+tuned to nothing. Rule 3 admits chugs by what was measured on them
+(strength, timing band, no rejection: recall and precision 1.00) and
+refuses held and ringing passages by what was measured on those (zones).
+
+### 00.5 Same source, and the heads that agree
+
+`tight` as 0.6 defined it, with 0.6's thresholds: measured 0.74 to 0.81 on
+the real same-source pairs and 0.02 to 0.04 between unrelated guitars, so
+0.5 and 0.25 both sit far inside the gap. Linked units are one unit with
+identical edits (I2), the lag reported and unchanged, the anchor the
+audible member (6.2).
+
+The pair is also the only per-head evidence the real session offers:
+about nine heads in ten have a partner within 30 ms and seven to eight in
+ten within 1 ms. So in a linked unit only a confirmed head may start a
+piece (rule 3). A track with no partner has rule 3's other three
+conditions only.
+
+Doubles (0.6, steps 1 to 5): detected and reported with `lag_LR` and
+`gap_LR`; no real double was found in the measured window, so nothing
+about them is asserted on real audio. No follower targets.
+
+### 00.6 Rulings on the repairs and on the consistency measure
+
+The implementer is right about the measure: consistency at 1 ms counts a
+head timed to 6 or 12 ms as an error by construction. Ruled:
+
+    consistency_attack  = detector onsets (not added heads) with a partner within 1 ms / max(n_A, n_B)
+    consistency_added   = added heads with any partner within 2 * sigma / max(added_A, added_B)
+    existence           = onsets with a partner within 30 ms / max(n_A, n_B)
+
+A change to the detector is kept when `consistency_attack` and `existence`
+do not fall and the **count of confirmed heads** does not fall.
+
+- **Repair 3 (first string): not kept.** Confirmed heads fell on both real
+  pairs (42 to 39, 67 to 59) and on the synthetic strums it changed no
+  head (the per-strum print shows the same values before and after). v2.
+- **Repair 2 (chroma heads): not kept in v1.1**, on the new measure too:
+  it adds 3 to 7 heads per track in 60 s, which cannot start a piece, and
+  on the riff it trades recall 0.48 to 0.71 for precision 0.93 to 0.79.
+  Nothing that ships in 00.1 needs it: the phrase constant comes from a
+  consensus. v2, with the pitch track.
+
+### 00.7 Scenarios: what is asserted in v1.1
+
+A bar is restated only where the behaviour it measured is no longer
+promised, and each says so.
+
+| Scenario | v1.1 | Why |
+|---|---|---|
+| GG1 to GG6 | asserted (all pass) | |
+| G12 selector | asserted at -8 and -4 dB over active frames; non-compressed units byte-identical | 00.2: the -9 was a prediction, not a margin |
+| G1a chugs, high gain | asserted, 0.97 both (measured 1.00 / 1.00) | |
+| G1c strums, high gain, 24 s | **precision >= 0.95 asserted** (measured 1.00); recall printed (0.91: two strums of 23 missed) | a missed strum is a missed correction; finding every strum needs repair 3 or better, v2 |
+| G1c strums, clean | printed (1.00 / 0.88) | a clean guitar is not repaired in v1.1 (0.3); the three extra heads are later strings, and 4.2c's tail rule is the place to look first |
+| G1b riff | **generator corrected**: each chord is picked two to four times before it changes (as written, every pick changed the chord, so the re-pick row was empty). All rows printed | picks in a ringing high-gain riff are found at 0.48 to 0.67: per-pick detection there is not promised. What is promised is G14 |
+| G1f held chord | asserted, at most one head beyond the strum, with zones | 00.3 |
+| G1d, G1e, G1g, G1h, G5, G5b, G11 detection | v2 with their detectors (G1g's entrances and exits: asserted as phrases only, through G14c) | |
+| **S12a** | restated: (a) every piece whose true offset is at least 12 ms: shift error <= 2 ms; (b) every note ends within 7.5 ms of its target (`2 * sigma` plus the tolerance) and no note ends more than 2 ms further from its target than it began; (c) joins as before (level <= 1.5 dB, jump <= 2x, kink <= 2.2); the median is printed (2.27 ms) with, per piece: true offset, `sigma`, wanted and applied shift | the first bar, 2 ms on every piece, asked the pass to correct +-5 ms on heads it knows to 3 ms, which design 6.4 forbids. The print is required because I have not seen why 9 cuts were wanted for 4 changes: if a piece was cut on a head's own error, that is a finding against rule 3, not a tolerance |
+| **S12b** (G11) | never a wrong correction: left alone, or moved as a whole within 2 ms of the truth | "changes are found" needed repair 2 |
+| **S6, `gtr` leg** | 24 s (23 chords); bounds unchanged: applied, free notes median <= 4 ms, 85 % within 8 ms | at 16 s the rhythm test (6.3) needs 14 notes to scatter under 12 ms, which is the jitter the scenario puts in: the scene was too short for its own test, the same slip as G1c's 15 strums. If it is still refused at 24 s, print `R_m`, `n` and the two missed strums' matches |
+| **G14, new: the default result** | (a) the corrected G1b riff, high gain, `offset(+14 ms)` plus `jitter(4 ms)`: the unit's median deviation ends within 2 ms of 0; no note ends more than 2 ms further from its target than it began; (b) held chords, one per two bars, `offset(+14 ms)`: moved as a whole within 2 ms, or left alone with the figure shown within 2 ms; no cut; (c) two phrases two beats apart, `+14 ms` and `-9 ms`: each phrase within 2 ms; the cut between them is in the gap; (d) each of (a) to (c) in time, seeds 1 to 10: nothing moves | this is behaviour 2 of 00.1, the one every compressed guitar gets |
+| G2 chugs, `jitter(20 ms)` | as written (rule 3 admits chugs), with the 6 ms gate stated: at `min_piece_beats` 0.5, notes whose deviation exceeds 6 ms end within 2 ms; the others are not moved | 6.4 |
+| G3, G4 | G3 high gain as S12a's restated bounds; clean legs and G4 are clean units: as any v1 unit, printed in v1.1 | |
+| G7 DI and amplifier | asserted, `tight` as the statistic | |
+| G6 | reduced to detection and report (0.6) | |
+| G8, G9, G10 | asserted as written; G9 adds "no cut in or within 300 ms after a beating zone" | |
+| Real session (by hand, no audio in the tree) | `Guit L` / `Guit L 2` and `Guit R` / `Guit R 2` link as same source; `Guit L` / `Guit R 2` does not; zero beating zones is **printed**, not assumed | |
+
+### 00.8 Build order and what is still unmeasured
+
+1. G12 at -8 / -4. 2. Zones (00.3); G1f, and the zero-zone assertion.
+3. Rules 1 to 4 (00.4) with the confirmed-head condition; G14, G10, S12a
+with its per-piece print, S6 at 24 s. 4. G1b generator; prints. 5. Same
+source as one unit (00.5); G7; the real rows. Repairs 2 and 3 stay in the
+tree, off.
+
+| # | Assumption | Measurement |
+|---|---|---|
+| M-G17 | The support rule rejects nothing on real regular playing, so zones mark only beating | zones and `beating_ignored` on all twelve real guitar tracks, whole timeline; a person checks three zones by ear |
+| M-G18 | The consensus constant (rule 1) is within 2 ms on a riff whose picks are half found | G14a |
+| M-G19 | S12a's extra cuts are corrections of real offsets, not of head errors | the per-piece print |
+| M-G20 | On real compressed guitars, heads timed over 1 ms apart between the two paths differ by a few ms, not tens | the distribution of the unconfirmed pairs' differences on both real pairs |
+| M-G1 | still open: the real pick's trace (0.9, step 2) | not yet run |
+
+Still not done by anyone, and listed so it is not mistaken for passing:
+the full `sonora-analyze sync-tracks` run on the real session, idempotence
+and join figures on real audio, the runtime on real stems, any listening.
+
+## 0. Revision 2: after the implementer's step 0 (2026-12-01)
+
+*Superseded in part by section 00: the -9 dB bar (0.3), repairs 2 and 3
+(0.4), what is cut (0.5) and the scenario list (0.8, 0.10).*
+
+**This section rules.** Where it and sections 1 to 10 disagree, this
+section is the specification; the passages it withdraws carry a line saying
+so. It was written after reading the implementer's measurements (branch
+`sync-guitar` at `7eabd1cf3`: `test_analyze_synctracks_gtrgen`,
+`test_analyze_synctracks_guitar`, ADR-0353 guitar amendments A3 and A4,
+`brain/research/sync-tracks-real-uofend.md`) and its code (`sustained.*`,
+`guitar_curves.*`, `guitar_heads.*`, `tests/sync_gtr.h`). I ran nothing
+myself; "measured" below means measured by the implementer.
+
+### 0.1 What the measurements say, and what I had wrong
+
+| # | Section 1 to 10 said | Measured | Ruling |
+|---|---|---|---|
+| E1 | `kappa < 4` selects the units whose flux flickers (3.1) | nothing reads under 4: synthetic guitars 5.1 to 28, real distorted guitars 6.7 to 7.2, pad and soft bass 8.5, kit 18.4, the held high-gain chord 20. No gap; `rho` separates nothing either | **`kappa` is withdrawn**, with the idea behind it. Flux contrast does not tell a guitar from a kit: a distorted guitar's flux is bursty, not a ripple. The selector is 0.3 |
+| E2 | the flicker has the chord's `f/2` period: 24.3 ms for E (section 1) | old generator, exactly tuned: 12.0 ms (E5) and 9.3 ms (A5), the **root's** period (12.1, 9.1). `gtr`, strings a few cents apart: no period at all (`rho` 0) | section 1's mechanism is restated in 0.2 |
+| E3 | a pick rises 6 dB in 2 to 8 kHz over its 40 ms maximum (3.2) | GG3: median **3.3 dB**, minimum -0.8 dB | **`PT` no longer decides anything.** It was the only source of attacks in the guitar path, so that path found fewer than half the picks by construction: this, not the fusion, is why it lost recall on riffs and strums (0.4) |
+| E4 | the existing detector is unusable on distorted guitar | it is not: recall / precision 1.00 / 0.97 on high-gain chugs, 0.93 / 1.00 on high-gain strums, 1.00 / 0.88 on clean strums. It fails in three places: 249 false onsets on a held chord, recall 0.31 on the ringing power riff, 0 of 15 on slurred changes | **the existing detector stays the detector**, for guitars too; three repairs, one per failure (0.4) |
+| E5 | chroma finds harmonic changes (3.4) | confirmed where it was the only cue: G11, 15 of 15 found, precision 1.00, against 0 for the flux | kept, as the only new detector in v1.1 |
+| E6 | same source: paired share >= 0.8 (6.1) | a real same-source pair (`Guit L`, `Guit L 2`): 67 of 102 heads paired, median difference 0.16 ms, p90 4.4 ms | the share was the wrong statistic: detector noise differs between the two paths. 0.6 |
+| E7 | crest factor <= 6 dB, idle -45 to -30 dBFS, gate at -45 dB (8.1) | crest 8.3 dB; idle -25.4 dBFS, 10 dB under the playing; the gate never closes | my specification was wrong three times. 0.7 |
+
+What the measurements do not show, and I do not claim: that excess flux
+helps (it was never measured as a detector by itself; its one use, "a 3 dB
+pick counts when an `XF` peak is near", cost G11 its precision, 1.00 to
+0.44), that the pitch track works on guitar (not built), that the key prior
+helps (not built). All three leave v1.1.
+
+### 0.2 The mechanism, restated
+
+A flux window of 10.7 ms has a main lobe 375 Hz wide (Hann: four bins of
+94 Hz). Every pair of strong partials closer than that falls in one
+analysis band and beats at their difference.
+
+- **Exactly tuned** (the old generator): the strong partials of a power
+  chord on `f` are at `f, 1.5f, 2f, 3f, 4f, 4.5f, 6f`. They beat at `f` and
+  at `f/2`; the `f` beat dominates because the pairs `f, 2f`, `2f, 3f`,
+  `3f, 4f` are the strongest partials. The flux repeats at the **root's
+  period**, 12.1 ms for E, as measured. The `f/2` products I named exist
+  (third order: `1.5f - 2f + f`) but are weak. I predicted the wrong one of
+  the two. [derived, now agreeing with the measurement]
+- **Strings a few cents apart** (`gtr`, and every real guitar): the fifth
+  is not `1.5f`, so the combination tones do not land on a common grid.
+  The beating has no period: it drifts, and under high gain the drift is
+  turned into bursts. That is the kit-like `kappa` of 20 with `rho` 0.
+
+What this does to excess flux: its exact guarantee ("a periodic input of
+period up to the memory gives no excess", which the implementer's unit
+test confirms) covers only the first case, and the first case is the one
+no guitar produces. On real, aperiodic beating it can only help
+statistically, by an amount nobody has measured. It is **withdrawn from
+v1.1** and stays a v2 candidate with a measurement attached (M-G12).
+
+One more reading of the same numbers [hypothesis, M-G13, an hour to
+check]: the 249 false onsets on the held chord are mostly **not**
+flicker. The chord was played at -15.4 dBFS, the amplifier idles at
+-25.4 dBFS, and a string decays 60 dB in 3.35 s: within a second or two the
+chord has sunk into the amplified hum and hiss, and for the remaining
+fourteen seconds the detector is reading saturated noise. The check: print
+each false onset's time against the level. If they start where the level
+reaches the idle level, the failure is "no activity gate" (0.4, repair 1)
+and the generator's idle noise (0.7), not the flux.
+
+### 0.3 The selector: compression, not flux contrast
+
+What sets a distorted guitar apart from a kit is not how its flux looks
+but that **its level does not fall between notes**. That is a property of
+the signal's envelope, it is what "high gain" means, and it is measured in
+one line:
+
+    L(n)  = RMS level over 10 ms, hop 10 ms, in dB
+    s_u   = P50(L) - P95(L)       over the unit's non-silent frames (the design's silence rule; active frames once 0.4's floor is trusted)
+
+    compressed_u  :=  s_u >= -6 dB   and   low_u < 0.5   and   at least 2 s of non-silent audio
+
+`low_u` (4.6) keeps the bass out: a bass also holds its level, its
+scenarios pass on the existing path today, and they are not to move.
+
+Expected, from the generators' own definitions [derived; **not measured**,
+M-G14 is the first thing to print]: kit, click, burst under -20 dB (they
+decay to nothing between hits); DI and clean palm mutes under -12 dB;
+clean ringing strums near -9 dB (a 4 s decay loses 9 dB over a half bar);
+every high-gain guitar between -1 and -4 dB; pad about -1 dB.
+
+The acceptance of the selector, stated so that it can fail: print `s_u`
+and `low_u` for every synthetic material and for every track of the real
+session. Every kit-like and every clean guitar unit must read at most
+**-9 dB** and every high-gain guitar at least **-4 dB**; if any unit falls
+between, or on the wrong side, that is a finding to send back, and the
+threshold is not moved to accommodate it.
+
+**Clean units are untouched by construction**, not by measurement: a unit
+that is not `compressed_u` never enters any code of this document. Its
+onsets are today's, byte for byte, and the implementer's existing equality
+test (`detect_onsets` against `detect_onsets_clean`) asserts it for click,
+burst, kit, both basses, DI chugs, clean chugs and clean strums.
+
+Clean guitars are therefore v1 units in v1.1: they are detected as today
+(1.00 / 0.88 on strums). Their one known weakness, the strum, is repair 3,
+which is safe to give them later and is not given now, to keep the
+guarantee simple.
+
+A pad is `compressed_u`. It must still end "does not follow the reference's
+rhythm" (S19, unchanged, asserted).
+
+### 0.4 Detection in a compressed unit: the existing detector and three repairs
+
+The head list starts as the existing detector's onsets, unchanged
+(4.1, 4.2, 4.2b, 4.2c). Then, in this order:
+
+**Repair 1: no onset in idle noise** (for the held chord's 249).
+
+    F      = P5(L) over the unit           the floor; trusted only when F <= P90(L) - 20 dB
+    active = L >= max(F + 12 dB, P90(L) - 30 dB), entered at once; left when L < F + 6 dB for 150 ms
+
+An onset is dropped when no frame in the 60 ms after its peak is active.
+With an untrusted floor nothing is dropped. Activity stretches give the
+entrances, exits and phrases of 3.5; the spectral measure `A_spec` of 3.5
+is not needed for this and leaves v1.1. Flux is not zeroed anywhere: the
+detector's input is unchanged, only its output is filtered, so the scale
+and the gate of 4.2 are what they are today.
+
+If M-G13 shows false onsets while the chord is still well above the floor,
+that is a second, real problem (beating read as attacks), and the remedy
+is specified here so that nobody has to guess it: in a compressed unit an
+onset under strength 0.5 is kept only with support, a chroma change within
+40 ms (repair 2's function) or a rise of the 20 ms level of at least 3 dB
+across it. It is **not built** unless M-G13 calls for it: on regular
+material the detector's precision is already 0.95 to 1.00 and this rule
+can only cost recall there.
+
+**Repair 2: harmonic changes the flux does not see** (for the slurred
+changes, 0 of 15, and for the chord changes of the power riff).
+
+The chroma change of 3.4 as the implementer built it (`guitar_curves`: the
+pitch-class profile's `1 - cos` across the change, peaks of at least 0.2,
+one per 150 ms), which measured 15 of 15 on G11. For each peak:
+
+- an existing onset within 40 ms takes the `chord_change` flag and keeps
+  its own time: nothing else changes for it;
+- otherwise a head is **added**. Its time: the largest local maximum of
+  the detector's own mean-removed flux (4.2's residual, before any
+  threshold) within +-40 ms of the chroma peak, if it is at least twice
+  the median of that residual over the same 80 ms; then `sigma` = 6 ms
+  (the implementer's figure for a full-band position). If there is no such
+  maximum: the chroma peak's centre, `sigma` = 12 ms.
+- strength of an added head: `0.3 + 0.7 * clamp((change - 0.2) / 0.4, 0,
+  1)`; `transient` false.
+
+Why the guitar path scored 0.49 precision on the power riff with 33
+chord heads found: they were timed by the 93 ms chroma window (or by an
+`XF` peak, where one stood within 30 ms) and scored against a 10 ms
+window, so a found change counted as one miss and one false head. The
+score in 0.8 uses the window the event's own uncertainty warrants.
+
+`note_change` and `chord_change` are one detector in v1.1: a change of the
+pitch-class profile. The kind is by the profile after the head: one class
+above 0.3 of the largest is `note_change`, more is `chord_change`. A slur
+that keeps the pitch class (an octave) is not found; that is the pitch
+track's job, v2.
+
+**Repair 3: a strum's head is its first string** (for S12a's 4.08 ms and
+S6's 4.58 ms).
+
+The existing picker keeps the largest peak within +-30 ms, which on a
+20 ms strum is whichever string was loudest, a different one from strum to
+strum: a scatter of the size measured. The first string cannot be found in
+the timing band (the same 3.3 dB: the band's pitch pulses before the pick
+are nearly as high as the pick). It is found on the function that
+demonstrably sees strums, the full-band residual `r` of 4.2:
+
+    for an onset whose peak is at frame t with value r(t):
+    cluster = the run of frames around t with r >= 0.15 * r(t), bridging gaps up to 8 ms, at most 60 ms before t and 45 ms after
+    first   = the earliest local maximum of r in the cluster with r >= 0.35 * r(t)
+    last    = the latest such maximum
+
+- the onset's position is taken at `first` exactly as 4.2b takes it at a
+  peak (timing band within +-8 ms when it has its own peak there, else
+  the full band);
+- `spread = last - first`; `sigma = max(today's, spread / 8)`; `end` is at
+  least `last + 5 ms`, so no join starts inside the strum;
+- two onsets whose clusters overlap are one onset.
+
+0.35 and 0.15 are safe against the beating by an argument from the
+measurement: where notes are regular the detector's precision is 0.95 to
+1.00 with a threshold at 6 % of the local maximum (0.2 of 0.3), so the
+beating there is under 6 % of a strum's flux. [derived from E4; the
+acceptance is S12a and G1h]
+
+**What is not repaired in v1.1: a re-picked chord that is still ringing,
+under high gain** (the rest of the power riff's 0.31). The pick left a
+median of 3.3 dB in the high band and too little in the flux to pass the
+detector, and the harmony does not change. No measured function sees it.
+Whether that is the generator (its pick neither stops the string nor is
+followed by a gap: 0.7) or the truth about high-gain guitars is M-G1, and
+the real session can now answer it without a DI (0.9, step 2). Until then
+those picks are missed: a missed correction, never a wrong one.
+
+`PT` survives as a printed figure and as the `muted` flag (3.2), at its
+6 dB. It adds no head, drops none and does not set `transient`.
+
+### 0.5 Fit, cuts, joins and the offset-only level
+
+- Heads from the existing detector are matched, fitted and cut exactly as
+  today: S12a's joins measured level 0.05 to 0.58 dB, step and kink at or
+  under 1.00.
+- **Added heads (repair 2) are matched and weighted, never cut
+  candidates** in v1.1. Their join would be the splice of case S in
+  sustained sound, which nothing has measured on a guitar. With `sigma`
+  6 or 12 ms they carry a quarter or a sixteenth of the weight of an onset
+  timed to 3 ms and are corrected only beyond `2 * sigma` (6.4): they
+  steady a piece's shift and the coarse lag, they do not create pieces.
+- **Gaps are free cuts.** A head whose preceding 20 ms are inactive (repair
+  1's activity) has `material_factor` 0.25, and its join is 5.2's case Q
+  (10 ms at the quietest 20 ms of the gap). Each phrase (3.5: activity
+  separated by 400 ms or more) of at least 4 beats and 8 strong heads has
+  its own coarse lag.
+- 5.3's other prices, `ring`, the high-band `transient` and slack bounded
+  by `sigma` (5.1, 5.2) leave v1.1: they refine joins that are measured
+  clean already, on evidence that does not exist yet.
+- **Offset only** (section 7, level B) is accepted by the owner (ADR-0353
+  guitar amendment A1) and is **on by default**. For guitars it is the
+  main result whenever the heads are too few to cut by: a ringing riff
+  with a third of its picks found still has a sharp correlation peak. Its
+  conditions are section 7's, computed on the detector's flux, per phrase.
+
+### 0.6 Two guitars, on the real pair's evidence
+
+**Same source.** The statistic is the *core* of the difference
+distribution, not the paired share. After the coarse lag (6.1, step 2),
+with `d_i` the differences of mutually nearest heads within 30 ms and `m`
+their median:
+
+    tight = (number of pairs with |d_i - m| <= 1 ms) / min(n_A, n_B)
+
+| `tight` | Verdict |
+|---|---|
+| >= 0.5 | **same source**. Two performances cannot have half their notes within a millisecond |
+| 0.25 to 0.5 | same source if GCC-PHAT (8.6: three 2 s excerpts at 8 kHz) peaks at least 0.2 within 1 ms of `m` in two excerpts; otherwise same source, marked "unsure" (the harmless side) |
+| under 0.25 | not the same source |
+
+Chance level: unrelated heads paired within +-30 ms are spread over 60 ms,
+so about 3 % fall within 1 ms of their median; a double with 5 ms of
+scatter gives about 15 %. The real pair, with a median of 0.16 ms over 67
+pairs of 102, should read well above 0.25 [the implementer did not print
+this figure; it is the first line of 0.9, step 1].
+
+**Doubles.** "They pair often" proves nothing: the real `Guit L` against
+`Guit R 2` paired a quarter to a third of the heads at 12 to 17 ms, which
+is what any two parts on one grid do. A double must pass a test against
+that chance, and must be the same part:
+
+1. the rhythm test of design 6.3 between the two units (one as the other's
+   reference, after their coarse lag): `R_m >= max(0.6, sqrt(10 / n))`;
+2. mutual pairing against the **denser** side: paired heads over
+   `max(n_A, n_B)` at least 0.6 (the same notes, not a subset);
+3. the same harmony: the median over common active frames of the cosine
+   between the two units' chroma is at least 0.8;
+4. the same instrument: 6.1's long-term spectrum within 6 dB RMS;
+5. not the same source.
+
+Judged in blocks of 8 bars of common activity; the units are doubles in
+the blocks that pass, and are called doubles in the report when at least
+half of the common blocks pass. On the real window `Guit L` and
+`Guit R 2` fail 1 and 2: not doubles there, which is what the data says.
+
+In v1.1 a double is **detected, reported and levelled**: `lag_LR` and
+`gap_LR` (6.3) are shown; under `keep_feel` the bias kept is the group's;
+the one-side-only warning stands. The leader-and-follower targets of 6.3
+are v2: they need trusted heads on the very notes the kit does not play,
+which is where a ringing riff's heads are weakest.
+
+### 0.7 The generator, corrected
+
+What a high-gain amplifier and cabinet must do *for this purpose*, and
+nothing more: (a) compress: a large change of input level leaves the
+output level nearly unchanged and changes its brightness instead; (b) a
+high-pass before the clipping and a low-pass near 5 kHz after it; (c) idle
+noise far enough under the playing that a rest is a rest; (d) the
+non-linearity oversampled. Sag, speaker break-up and a measured impulse
+response change the tone, not the timing cues.
+
+| Was | Fault | Now |
+|---|---|---|
+| GG2: crest factor <= 6 dB | wrong measure: a cabinet filter after a clipper restores the crest (measured 8.3 dB, which is ordinary for a recorded distorted guitar) [practice] | compression itself: with every pick's velocity cut from 1.0 to 0.2 (14 dB) the held chord's 50 ms level changes by at most 3 dB; the level range across a re-pick stays <= 3 dB (measured 1.58). Crest printed |
+| GG4: flux period 24.3 +- 1.4 ms on `gtr` | wrong mechanism (0.2), and `gtr` is detuned by design | on the *old* generator, exactly tuned: the root's period within one hop (12.1 for E5, 9.1 for A5; measured 12.0, 9.3). On `gtr`: `rho` printed, no assertion |
+| GG5: idle -45 to -30 dBFS with hum at -55 and hiss at -75 dBFS at the DI | 50 dB of small-signal gain puts that hum 10 dB under the playing: an amplifier nobody would record | hum -85 dBFS and hiss -100 dBFS at the DI for the high setting (-55 and -75 stay for clean and crunch). Asserted on the result, not the input: idle is 25 to 40 dB under the played level |
+| gate: -45 dB after the amplifier | above the idle level it was meant to cut: self-contradictory | the gate sits **before** the amplifier, keyed on the DI: open above the DI's idle RMS + 12 dB (2 ms), closed 80 ms after falling under + 6 dB. Asserted: gated idle under -80 dBFS; no note's first 5 ms attenuated by more than 1 dB |
+| pick: loop gain 0.6 per pass for 6 ms | on the low E that is half a pass: a dip of 2 dB; and the refill replaces the string at the same level, so under high gain nothing marks the pick | the pick **stops the string**: the string's output is ramped to -20 dB over the 3 ms before the pick (raised cosine), whatever its pitch, then the line is refilled as now. New option `release_ms` (default 30 in `power` parts, 0 otherwise): strings of the old grip that the new grip does not play are stopped that long before the new chord, as a hand moving position does |
+| GG3 (printed) | 3.3 dB with the old pick | printed again with the new pick, beside the real figure from 0.9 step 2. The generator's pick is then set to the real stems' median, and only then is G1b's re-pick row asserted |
+
+GG1 and GG6 stand (measured: passing).
+
+### 0.8 Scenarios: what changes, and why no bound is bought
+
+No bound is loosened to fit a result. Three are restated because they
+asserted something the scenario could not express or the event does not
+support; each says why.
+
+- **Scoring windows follow the head's own uncertainty.** A head is found
+  when it lies within `max(10 ms, 2 * sigma)` of the truth: 10 ms for an
+  attack as before, 12 ms for a flux-timed change, 24 ms for a
+  chroma-timed one (8.2 already gave changes without attack 25 ms; this
+  makes the rule one rule).
+- **Scenes are 24 s when they have fewer than 30 events.** G1c has 15
+  strums in 16 s; "precision >= 0.95" there is zero tolerance in disguise
+  (one false head reads 0.94, the measured clean result). At 24 s, 23
+  strums, one false head reads 0.958. The bar stays 0.95.
+- **G1b is two rows**, because the riff holds two different events:
+  - *G1b-change*: picks where the chord differs from the one before:
+    recall >= 0.95, precision >= 0.95, `chord_change` on >= 90 %. Asserted.
+  - *G1b-repick*: the same chord picked again while it rings, high gain:
+    **printed**, with GG3 beside it, until M-G1 is answered (0.4). The
+    original single bar assumed a 6 dB pick trace; the trace measured
+    3.3 dB with a minimum under 0, and a bar on an event with no measured
+    trace would only be met by tuning to the generator.
+  - the same riff with `release_ms` 30 (a hand that moves): all picks,
+    recall and precision >= 0.95. Asserted: a gap before the chord is the
+    cue real riffs have.
+- **G1f** (held chord): at most one head beyond the strum in 16 s, on the
+  corrected generator. Before the correction it is printed with the false
+  onsets' times against the level (M-G13).
+- **G1d, G1e, G5, G5b** (pitch-track heads, slack joins) are v2 with their
+  detector. G11 stands as the slurred case of v1.1 (measured 15 of 15).
+- **G2, G2b, G3, G4, G8, G9, G10, S12a, S6**: bounds unchanged. S12a (2 ms)
+  and S6 (4 ms, 85 %) fail today at 4.08 and 4.58 ms; repair 3 is the
+  intended cure, and its test prints, per strum, which string's maximum
+  was taken before and after. S6's largest residual, 54 ms, is one note:
+  print which, with its match, before anything is concluded from it.
+- **G6**: detection, `lag_LR` and the report only (no follower targets);
+  a real-data row is added: the session's `Guit L` / `Guit L 2` must link
+  as same source, `Guit L` / `Guit R 2` must not link (run by hand from
+  the scratch tool; no audio in the tree).
+- **G7** (DI and amplifier): unchanged, with `tight` as the statistic.
+- New, **G12, the selector**: the table of 0.3 printed and asserted at -9
+  and -4 dB; every non-compressed unit's onsets identical to
+  `detect_onsets_clean`.
+
+### 0.9 Ground truth from the real session, cheapest first
+
+1. **The same-source pair is a free label** (today, no listening). A head
+   on `Guit L` that is real is on `Guit L 2` as well, at the pair's lag.
+   So for any detector:
+
+       consistency = pairs within 1 ms of the pair's median / max(n_A, n_B)
+
+   A head without a partner is false on one track or missed on the other;
+   either way the detector erred. This bounds precision times recall from
+   above without any annotation. The guitar path measured 67 of 131: at
+   most 0.51. Print it for the existing detector (55 and 59 onsets) and
+   after each repair. **A repair that lowers consistency is not kept.**
+   Also print `tight` (0.6) for all pairs of the 12 guitar tracks.
+2. **Consistent heads are near-truth for the pick's shape.** Over the
+   heads confirmed on both tracks: the high-band rise (GG3's figure), the
+   level 20 ms before against after, the gap before. That is M-G1 on real
+   distorted guitar, and the calibration of 0.7's pick.
+3. **Perturb and recover** (8.5), with the cut points chosen in gaps and
+   at confirmed heads only, so the truth does not depend on the detector
+   under test: exact truth for the whole pipeline on real audio.
+4. **Markers for count, not for time.** One person marks the note starts
+   of 8 bars on four tracks in the editor, by eye on the waveform beside
+   the kit: about 15 minutes a track. Good to perhaps 5 ms: enough for
+   recall and precision at 25 ms (which of the "twice as many heads" are
+   notes), not for timing. Tapping along by ear is good to 30 ms and is
+   not worth doing.
+5. **The kit is not truth** for these guitars: in this passage a quarter
+   of the heads pair with the kick at 16 ms, chance level.
+6. For future sessions the request of 8.5 stands: every take with a DI.
+
+### 0.10 v1.1-guitar, as it now stands
+
+One PR for 1 to 6, a second for 7 (the first is complete without it).
+
+0. **Measure, an hour each, before building**: M-G13 (where the 249 lie),
+   M-G14 (`s_u` and `low_u` for every material and every real track),
+   `consistency` and `tight` on the real pair (0.9, step 1).
+1. Generator corrections and GG tests (0.7).
+2. Selector `compressed_u` replacing the `kappa` switch; G12.
+3. Repair 1 (activity, phrases); repair 3 (first string); repair 2
+   (chroma heads). In that order: each is measured alone on G1 and on the
+   real pair's consistency before the next goes in.
+4. Added heads matched but never cut; gaps as free cuts; phrase lags.
+5. Offset only, on by default; G10.
+6. S12a, S6, G1 to G4, G8, G9 on the corrected generator; the user page.
+7. Same source by `tight`, with 6.2's anchor and aligned flux; doubles
+   detected, reported and levelled (0.6); G6 (reduced), G7.
+
+Removed from the code already on the branch: the `kappa` switch
+(`sustained.*` as a selector), `XF` as a source of candidates, `PT` as
+the source of attacks. `guitar_curves`' chroma change and level curves
+stay; the high band stays for `muted` and for the prints.
+
+**v2**, each with the measurement that admits it: excess flux (M-G12);
+the pick as evidence (M-G1); re-picks on ringing chords; the pitch track
+and octave-keeping slurs (M-G3); the key prior (M-G4); cuts at soft heads
+with slack (the ABX of 8.5); 5.3's graded prices and `ring`; the first
+string for clean guitars; leader and follower for doubles; one detector
+path for every unit.
+
+New entries for section 10:
+
+| # | Assumption | Measurement |
+|---|---|---|
+| M-G12 | Excess flux lowers false onsets on aperiodic beating without costing recall | On the corrected generator and the real pair: the existing detector's picking on `XF` against on `LF`, by G1 and by consistency |
+| M-G13 | The held chord's 249 false onsets lie in the idle noise, not in the sounding chord | Print each one's time against the 10 ms level |
+| M-G14 | `s_u` separates high-gain guitars (>= -4 dB) from kit-like and clean units (<= -9 dB) | The table of 0.3 on every synthetic material and every real track |
+| M-G15 | The first string is the earliest maximum over 0.35 of the cluster's largest in the full-band residual | S12a and G1h, with the per-strum print |
+| M-G16 | `tight` >= 0.5 on real same-source pairs and under 0.25 on real doubles | 0.9, step 1, on all pairs of the session |
+
+Runtime: less than 8.4 estimated. No pitch track and no excess flux; the
+chroma runs on compressed units only (four to twelve tracks of a typical
+forty). Expected under 5 s of wall time added to today's 37 to 105 s
+[derived; the stage print decides].
+
 ## 1. Diagnosis of the measured failure
+
+*Revised by 0.2: the flicker's period is the root's, not `f/2`, and a real
+(detuned) chord has none. The rest of this section is the first wording.*
 
 The implementer measured, on the validation's `guitar` generator: 133
 onsets for 15 notes in one setting, 0 onsets for 15 chord changes in
@@ -95,6 +741,9 @@ None runs on the audio thread.
 
 ### 3.1 Excess flux `XF`: flux with the periodic part removed
 
+*Withdrawn from v1.1 by 0.1 (E1) and 0.2: the `kappa` switch selects
+nothing and `XF`'s benefit on real beating is unmeasured. v2, M-G12.*
+
 The log flux of design 4.1 compares each bin with the frame before. `XF`
 compares it with the largest value the bin, or a neighbouring bin, had in
 the recent past:
@@ -151,6 +800,9 @@ becomes one only with evidence (section 4).
 
 ### 3.2 Pick evidence `PT`: the high band against its own recent peak
 
+*Demoted by 0.1 (E3): measured 3.3 dB, not 6. `PT` decides nothing in
+v1.1; it is printed and it sets `muted`.*
+
 High gain compresses the level: a picked note on a ringing chord may not be
 louder at all. What the pick still does: for a few milliseconds the pick
 (or the palm) stops the string, then the release puts a broadband pulse
@@ -184,6 +836,9 @@ The flag is used twice: the head's weight in the fit is multiplied by 1.5
 the report counts them. [hypothesis, both figures: M-G1]
 
 ### 3.3 Pitch track: note changes
+
+*v2 (0.10): not built, not measured. In v1.1 a note change is a change of
+the pitch-class profile (0.4, repair 2).*
 
 For riffs and leads the note is the event. The tree has the tracker:
 `plugins/analyze/src/vocalglue/pyin_track.*` [practice: YIN, de Cheveigne
@@ -342,6 +997,8 @@ is not known to be late by less than about 10 ms (`2 * sigma`, the gate of
 
 ### 3.7 The key as a prior
 
+*v2 (0.10): not built, not measured.*
+
 The session key comes from the pitched units (5.5). It needs their chroma,
 which 3.4 now computes per unit: compute it once, sum it for the key, then
 use the key back on the labels.
@@ -374,6 +1031,10 @@ and off; if it changes neither by 2 points, drop it.]
 | Bleed of another instrument | the 30 dB line (3.5); satellites (4.2b) |
 
 ## 4. Fusion: one list of heads
+
+*Replaced for v1.1 by 0.4: the list is the existing detector's onsets,
+filtered by activity, re-timed to the first string, plus chroma heads.
+Rule 2 below (dropping candidates without evidence) is not built.*
 
 Per sustained unit. Candidates: `XF` peaks (3.1), pitch transitions (3.3),
 `HC` peaks (3.4), activity crossings (3.5).
@@ -460,6 +1121,9 @@ change for a sustained unit.
 
 ### 5.2 Which join, by the kind of head
 
+*v1.1 keeps only case Q and the existing cases as they are (0.5). The
+slack rows are v2.*
+
 Every join is an S-curve; the gate of 7.6 (`level_db <= 3.0`, `jump <= 3.0`,
 `kink <= 2.5`) is unchanged and no threshold here is looser than the
 design's.
@@ -496,6 +1160,9 @@ lead note needs. 7.4's other rules stand: no slack on a piece whose wanted
 shift is 0, never accumulated, one `eps` per piece.
 
 ### 5.3 What a cut costs
+
+*v1.1 keeps only the first row (0.25 after a gap) and "an added head is
+not a cut candidate" (0.5). The other prices are v2.*
 
 The fit (6.6) is unchanged; only the factor that multiplies `gamma` is
 finer. `beat_factor` still applies on top.
@@ -543,6 +1210,10 @@ Two relations that look alike in a session and must be treated oppositely.
 | Must | get **identical** edits (they comb otherwise) | be edited **separately**, each to its own heads |
 
 ### 6.1 Telling them apart
+
+*The statistics are replaced by 0.6 (`tight` for same source; a rhythm
+test, the denser side's share and chroma agreement for doubles). The
+prefilter, the coarse lag and the spectrum test below stand.*
 
 Cheap first, over the units' head lists, not their audio:
 
@@ -609,6 +1280,9 @@ confirmed action is later scope.
 I2 holds over the linked unit: identical `J_k`, `d_k`, `L_k`.
 
 ### 6.3 Doubles: leader and follower
+
+*`lag_LR`, `gap_LR`, the `keep_feel` rule, exits and the one-side warning
+are v1.1. Leader and follower targets are v2 (0.6).*
 
 What "tight" means between two doubles is two numbers, both over the
 paired heads:
@@ -700,7 +1374,8 @@ the worst outcome is a constant error, which is what there was before.
 Shown as "moved as a whole by 11.5 ms: notes not clear enough to align one
 by one".
 
-This contradicts ADR-0353 as written ("a unit under 0.5 is listed and left
+*Decided since: the owner accepted this level, on by default (ADR-0353
+guitar amendment A1; 0.5).* This contradicted ADR-0353 as written ("a unit under 0.5 is listed and left
 alone"), so it is a **proposed amendment** (section 10, A1). Until the ADR
 is amended the level is built behind the setting `offset_only`, default
 **off**, and the report always carries the figure, so the operator can do
@@ -730,6 +1405,8 @@ whole frames, SplitMix64, no wall clock, residuals from the truth with the
 per-note control, free notes).
 
 ### 8.1 Generator `gtr`
+
+*Corrected by 0.7: the pick, the idle noise, the gate, GG2, GG4, GG5.*
 
 Replaces `guitar` for everything except G11 and S28. Deterministic, cheap
 (a delay line per string, not a sum of sines), and physical enough that the
@@ -792,6 +1469,9 @@ inside the real stems' middle half. Until then GG3 is a guess with a
 number.
 
 ### 8.2 Scenarios
+
+*Restated in part by 0.8 (scoring windows, 24 s scenes, G1b in rows, G1f,
+what is v2).*
 
 120 bpm, 4/4, 48 kHz, 16 s, reference = `kit` with no deviation, defaults
 (Tight), unless said. "High gain" is `amp(gtr_di, 80)`, "clean" `amp(.., 2)`.
@@ -955,6 +1635,8 @@ blind: which is wider, which is tighter, which is preferred.
 ## 9. Scope
 
 ### v1.1-guitar: build now, in this order
+
+*Replaced by 0.10.*
 
 Two PRs, both in `plugins/analyze` (one context, one gate each), the first
 complete without the second.
