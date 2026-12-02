@@ -209,7 +209,13 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
         if (!moves) return left_alone(u, d.guitar.reason.empty() ? "already in time" : d.guitar.reason);
     }
     d.wanted_cuts = int(d.pieces.size()) - 1;
-    plan_joins(audio, onsets, d.matches, s, d.pieces, d.joins, d.skipped_joins, d.slack);
+    // 7.4's phase slack moves a piece up to 6 ms from its wanted shift; in a
+    // compressed unit 00.7 (S12a a) promises every corrected piece within
+    // 2 ms, so its slack is capped there (S12a measured -2.75 and -3.49 ms of
+    // slack on two pieces, 2026-12-01).
+    UnitSettings sj = s;
+    if (d.guitar.compressed) sj.gate.phase_slack = 0.002 * s.rate;
+    plan_joins(audio, onsets, d.matches, sj, d.pieces, d.joins, d.skipped_joins, d.slack);
     after_stats(d.matches, d.pieces, d.stats, s, d);
     d.confidence = unit_confidence(d.stats, d.pieces, d.lag.conf_factor);
     u.confidence = d.confidence;

@@ -383,6 +383,21 @@ takes `--keep-feel`).
     high precision >= 0.95; G1b on the corrected generator (each chord
     picked 2 to 4 times), printed; G14 new (a to d). Palm-mute criterion
     rejected (the flag fired on 4 of 59 chugs).
+  - First build (sync-all 47e0c9df2, 2026-12-01): G1a 1.00 / 1.00, zero
+    rejections on G1a, G1b (corrected generator) and G1c; G1b-change
+    0.58 / 1.00, G1b-repick 0.41 / 1.00 (printed); G1c high 0.91 / 1.00.
+    **G1f finding (bar kept):** zones ignore 28 onsets (43 rejected) and
+    13 heads remain beyond the strum, bar 2: zones do not reach it; rule 3
+    keeps them from starting pieces. G14a first run: c +13.08 ms (se 0.62)
+    but the fit cut 14 times at Tight on the 4 ms jitter; G14d moved 7 of 30
+    in-time cases by 2 to 4 ms. Fix: 6.4's gate applied to pieces against
+    the phrase constant (00.4 rule 3's last sentence), and 7.4's phase slack
+    capped at 2 ms in a compressed unit (S12a had -2.75 and -3.49 ms of
+    slack on corrected pieces, against 00.7's 2 ms). Seed 2 of G14d held
+    chords locked at +48 ms (5 matches, 2 inliers): open.
+  - The old `guitar` generator's legs in the joins (S12), offsets (chord
+    detection) and fit (S6) suites are restated as 00.7 says: printed, or
+    left alone (the organ case gets no guitar treatment).
 
 ### Rulings implemented (822db682f) and evidence for the designer
 
