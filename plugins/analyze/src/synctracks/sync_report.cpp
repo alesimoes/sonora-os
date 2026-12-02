@@ -5,73 +5,17 @@
 
 #include "sonora/analyze/sync_tracks_report.h"
 #include "sonora/json/json.h"
+#include "sync_report_cursor.h"
 
 namespace sonora::analyze {
 
 namespace {
 
 using json::Value;
+using report_detail::Obj;
+using report_detail::num;
 
-Value num(double v) { return Value::number_float(static_cast<float>(v)); }
-
-bool finite01(double v) { return std::isfinite(v) && v >= 0.0 && v <= 1.0; }
-
-// The reader's cursor over one object: every key it asks for is marked, so
-// the unknown ones are found at the end.
-struct Obj {
-    const Value& v;
-    std::string where;
-    std::string& error;
-    std::vector<std::string> seen;
-
-    const Value* get(const char* key) {
-        seen.emplace_back(key);
-        const Value* f = v.find(key);
-        if (!f) error = "sync report: " + where + "'" + key + "' missing";
-        return f;
-    }
-    bool i64(const char* key, std::int64_t& out) {
-        const Value* f = get(key);
-        if (!f) return false;
-        if (!f->is_number() || !f->to_int64(out)) return error = "sync report: " + where + "'" + key + "' is not an integer", false;
-        return true;
-    }
-    bool dbl(const char* key, double& out) {
-        const Value* f = get(key);
-        if (!f) return false;
-        if (!f->is_number() || !f->to_double(out) || !std::isfinite(out))
-            return error = "sync report: " + where + "'" + key + "' is not a finite number", false;
-        return true;
-    }
-    bool boolean(const char* key, bool& out) {
-        const Value* f = get(key);
-        if (!f) return false;
-        if (!f->is_bool()) return error = "sync report: " + where + "'" + key + "' is not a boolean", false;
-        out = f->as_bool();
-        return true;
-    }
-    bool str(const char* key, std::string& out) {
-        const Value* f = get(key);
-        if (!f) return false;
-        if (!f->is_string()) return error = "sync report: " + where + "'" + key + "' is not a string", false;
-        out = f->text();
-        return true;
-    }
-    const Value* array(const char* key) {
-        const Value* f = get(key);
-        if (f && !f->is_array()) {
-            error = "sync report: " + where + "'" + key + "' is not an array";
-            return nullptr;
-        }
-        return f;
-    }
-    bool no_unknown() {
-        for (const auto& m : v.members())
-            if (std::find(seen.begin(), seen.end(), m.first) == seen.end())
-                return error = "sync report: " + where + "unknown key '" + m.first + "'", false;
-        return true;
-    }
-};
+using report_detail::finite01;
 
 Value segment_json(const SyncSegment& s) {
     Value o = Value::object();
@@ -205,14 +149,14 @@ bool sync_report_valid(const SyncReport& r, std::string& why) {
     if (!std::is_sorted(r.beats.begin(), r.beats.end())) return why = "sync report: beats unsorted", false;
     for (const auto& u : r.units)
         if (!unit_valid(u, why)) return false;
-    return true;
+    return !r.has_phase2 || sync_phase2_valid(r.phase2, why);
 }
 
 bool sync_report_to_json(const SyncReport& r, std::string& out, std::string& error) {
     if (!sync_report_valid(r, error)) return false;
     Value root = Value::object();
     root.set("pass", Value::string("sync-tracks"));
-    root.set("schema", Value::integer(kSyncReportSchema));
+    root.set("schema", Value::integer(r.has_phase2 ? kSyncReportSchemaPhase2 : kSyncReportSchema));
     root.set("sample_rate", Value::integer(r.sample_rate));
     root.set("frames", Value::integer(r.frames));
     root.set("reference_mode", Value::string(r.reference_mode));
@@ -228,6 +172,8 @@ bool sync_report_to_json(const SyncReport& r, std::string& out, std::string& err
     Value units = Value::array();
     for (const auto& u : r.units) units.push(unit_json(u));
     root.set("units", std::move(units));
+    // Only when Phase 2 ran, so a report without it stays byte for byte v1's (D16).
+    if (r.has_phase2) root.set("phase2", report_detail::phase2_json(r.phase2));
     return json::write(root, out, error);
 }
 
@@ -245,7 +191,7 @@ bool parse_sync_report(std::string_view text, SyncReport& out, std::string& erro
     if (!o.str("pass", pass)) return false;
     if (pass != "sync-tracks") return error = "sync report: 'pass' is not \"sync-tracks\"", false;
     if (!o.i64("schema", schema)) return false;
-    if (schema != kSyncReportSchema)
+    if (schema != kSyncReportSchema && schema != kSyncReportSchemaPhase2)
         return error = "sync report: schema " + std::to_string(schema) + " is not supported", false;
     SyncReport r;
     if (!o.i64("sample_rate", rate) || !o.i64("frames", r.frames) || !o.str("reference_mode", r.reference_mode) ||
@@ -266,6 +212,11 @@ bool parse_sync_report(std::string_view text, SyncReport& out, std::string& erro
     for (const Value& u : units->items()) {
         r.units.emplace_back();
         if (!read_unit(u, r.units.back(), error)) return false;
+    }
+    if (schema == kSyncReportSchemaPhase2) {
+        const Value* p2 = o.get("phase2");
+        if (!p2 || !report_detail::read_phase2(*p2, r.phase2, error)) return false;
+        r.has_phase2 = true;
     }
     if (!o.no_unknown() || !sync_report_valid(r, error)) return false;
     out = std::move(r);
