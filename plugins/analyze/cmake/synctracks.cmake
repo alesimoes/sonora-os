@@ -112,12 +112,12 @@ set_tests_properties(analyze_synctracks_kit_pipeline PROPERTIES LABELS "analyze;
 # Phase 2 drum analysis (validation D1 to D8, D16). The drummer's songs are
 # 70 s each, which the validation allows outside the 60 s suite budget:
 # `slow`, their own targets. The guard (D16) is quick.
-foreach(_suite phase2_steady phase2_tempo phase2_runover phase2_roles phase2_guard)
+foreach(_suite phase2_steady phase2_tempo phase2_runover phase2_roles phase2_guard phase2_fill)
   add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
   target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
   target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)
   add_test(NAME analyze_synctracks_${_suite} COMMAND test_analyze_synctracks_${_suite})
-  if(_suite STREQUAL "phase2_guard")
+  if(_suite STREQUAL "phase2_guard" OR _suite STREQUAL "phase2_fill")
     set_tests_properties(analyze_synctracks_${_suite} PROPERTIES LABELS analyze)
   else()
     set_tests_properties(analyze_synctracks_${_suite} PROPERTIES LABELS "analyze;slow")

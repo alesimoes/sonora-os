@@ -45,6 +45,7 @@ struct SyncJobProgress {
     bool known = false;
     int step = 0;
     int steps = 0;
+    bool drums = false;  // the drum scan's "drums N of M", a phase of its own
 };
 
 struct SyncJobOutcome {

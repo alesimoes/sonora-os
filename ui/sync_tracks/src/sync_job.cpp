@@ -24,15 +24,21 @@ std::string read_file(const std::string& path) {
     return ss.str();
 }
 
-std::string first_message(const std::string& text) {
+// The line that explains a failure: the last "sonora-analyze: ..." (the
+// analyzer's own error), else the last line that is not progress. The first
+// non-progress line was a progress line of a phase the parser did not know.
+std::string failure_message(const std::string& text) {
+    static const std::string kTag = "sonora-analyze: ";
     std::istringstream in(text);
-    std::string line;
+    std::string line, tagged, other;
     int a = 0, b = 0;
     while (std::getline(in, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-        if (!line.empty() && !parse_sync_progress(line, a, b)) return line;
+        if (line.empty() || parse_sync_progress(line, a, b)) continue;
+        if (line.compare(0, kTag.size(), kTag) == 0) tagged = line.substr(kTag.size());
+        else other = line;
     }
-    return {};
+    return tagged.empty() ? other : tagged;
 }
 
 std::string unique_path(const char* tag, const char* ext) {
@@ -112,7 +118,7 @@ private:
         std::string line;
         while (std::getline(in, line)) {
             int a = 0, b = 0;
-            if (parse_sync_progress(line, a, b)) progress_ = {true, a, b};
+            if (parse_sync_progress(line, a, b)) progress_ = {true, a, b, line.compare(0, 19, "sync-tracks: drums ") == 0};
         }
     }
 
@@ -126,7 +132,7 @@ private:
         if (code == 130) return o.kind = SyncJobOutcome::Kind::Cancelled, o;
         if (code == 1 || code == 2) {
             o.kind = SyncJobOutcome::Kind::Failed;
-            o.message = first_message(read_file(err_));
+            o.message = failure_message(read_file(err_));
             if (o.message.empty()) o.message = "the analysis failed";
             return o;
         }
@@ -203,7 +209,10 @@ std::string sync_decimal(double v, int decimals) {
 
 bool parse_sync_progress(const std::string& line, int& step, int& steps) {
     int a = 0, b = 0;
-    if (std::sscanf(line.c_str(), "sync-tracks: step %d of %d", &a, &b) != 2 || a < 0 || b <= 0 || a > b) return false;
+    // "drums N of M" is the drum scan's own progress (cmd_synctracks p2_progress).
+    const bool step_line = std::sscanf(line.c_str(), "sync-tracks: step %d of %d", &a, &b) == 2;
+    if (!step_line && std::sscanf(line.c_str(), "sync-tracks: drums %d of %d", &a, &b) != 2) return false;
+    if (a < 0 || b <= 0 || a > b) return false;
     step = a;
     steps = b;
     return true;

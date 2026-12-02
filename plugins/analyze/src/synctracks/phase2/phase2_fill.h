@@ -14,7 +14,8 @@
 namespace sonora::analyze::synctracks::phase2 {
 
 // One entry per window with a tempo at its first bar line, equal (float)
-// neighbours merged (18.4).
+// neighbours merged (18.4), and always an entry at frame 0 (the lead-in bar
+// when the first window starts later; the format needs it).
 std::vector<TempoEntry> proposed_tempo_entries(const DrumAnalysis& a, int meter);
 
 // The beat frames the written map gives (18.4: the targets are the map's

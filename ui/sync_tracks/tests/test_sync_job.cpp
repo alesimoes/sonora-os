@@ -122,6 +122,22 @@ void test_done_and_failed(const std::string& dir) {
     if (!rb) return;
     const auto f = run_to_end(*rb, p);
     CHECK(f.kind == SyncJobOutcome::Kind::Failed && f.message.find("no track has a beat") != std::string::npos);
+
+    // Regression: the drum scan's progress line came last and was shown as the error.
+    const std::string drums = script(dir, "drums.sh",
+                                     "echo 'sync-tracks: drums 0 of 35' >&2\n"
+                                     "echo 'sonora-analyze: sync report: the proposed tempo map does not start at frame 0' >&2\n"
+                                     "echo 'sync-tracks: drums 1 of 35' >&2\nexit 1\n");
+    auto rd = make_sync_process_runner(drums, why);
+    CHECK(rd && rd->start(q, why));
+    if (!rd) return;
+    SyncJobProgress pd;
+    const auto fd = run_to_end(*rd, pd);
+    CHECK(fd.kind == SyncJobOutcome::Kind::Failed);
+    CHECK(fd.message == "sync report: the proposed tempo map does not start at frame 0");
+    CHECK(pd.known && pd.drums && pd.step == 1 && pd.steps == 35);
+    int a = 0, b = 0;
+    CHECK(parse_sync_progress("sync-tracks: drums 3 of 35", a, b) && a == 3 && b == 35);
 }
 
 void test_cancel(const std::string& dir) {
