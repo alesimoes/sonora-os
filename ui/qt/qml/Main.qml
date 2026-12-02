@@ -1425,21 +1425,32 @@ Rectangle {
             visible = true
         }
         width: 220
-        height: editColumn.implicitHeight + 2 * Theme.space1
+        // Taller than the window: the list scrolls (wheel) instead of running off the screen.
+        height: Math.max(120, Math.min(editColumn.implicitHeight + 2 * Theme.space1,
+                                       root.height - y - Theme.space2))
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
         MouseArea { anchors.fill: parent }  // a click between items does not fall through
 
+        Flickable {
+            id: editFlick
+            objectName: "editMenuFlick"
+            anchors { fill: parent; margins: Theme.space1 }
+            contentWidth: width
+            contentHeight: editColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
         Column {
             id: editColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
+            width: editFlick.width
             spacing: 2
             Repeater {
                 model: [
                     { name: "editUndo", label: root.session.undoText, command: "edit.undo", on: root.session.canUndo },
                     { name: "editRedo", label: root.session.redoText, command: "edit.redo", on: root.session.canRedo },
                     { name: "editUndoHistory", label: "Undo History", command: "window.undo_history", on: true },
+                    { name: "editSyncTracks", label: "Sync Tracks…", command: "edit.sync_tracks", on: true },
                     { name: "", label: "", command: "", on: false },
                     { name: "editCut", label: "Cut", command: "edit.cut", on: true },
                     { name: "editCopy", label: "Copy", command: "edit.copy", on: true },
@@ -1481,7 +1492,6 @@ Rectangle {
                     { name: "editGroupsList", label: "Groups List", command: "window.groups_list", on: true },
                     { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
                     { name: "editLoops", label: "Loops", command: "window.loops", on: true },
-                    { name: "editSyncTracks", label: "Sync Tracks…", command: "edit.sync_tracks", on: true },
                     { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
                     { name: "editWriteSelection", label: "Write Automation to Selection", command: "automation.write_selection", on: true },
                     { name: "editSnapshotAutomation", label: "Snapshot Automation", command: "automation.snapshot", on: true }
@@ -1528,6 +1538,7 @@ Rectangle {
                     }
                 }
             }
+        }
         }
     }
 
