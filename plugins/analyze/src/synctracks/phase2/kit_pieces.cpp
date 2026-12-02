@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <tuple>
 
 namespace sonora::analyze::synctracks {
 
@@ -49,8 +51,25 @@ bool in_order(const std::vector<JoinPlan>& joins, const JoinPlan& j, std::int64_
     return seg > prev_seg && a0 >= prev_end;
 }
 
+// plan_join's verdict for (onset, shift before, shift after): it reads only
+// those and the audio, so a pass that starts over after a dropped move asks
+// the same questions again for every join before it. Each join gates every
+// mic; without the memo a live kit's 32nd-note runs (hundreds of drops, each
+// a fresh pass over all joins) held the run for minutes (2026-12-02).
+using JoinMemo = std::map<std::tuple<std::size_t, std::int64_t, std::int64_t>, std::pair<bool, JoinPlan>>;
+
+bool memo_join(const Members& members, const KitInput& in, const KitSettings& s, std::size_t o, std::int64_t prev_shift,
+               std::int64_t shift, JoinPlan& j, JoinMemo& memo) {
+    const auto key = std::make_tuple(o, prev_shift, shift);
+    const auto it = memo.find(key);
+    if (it != memo.end()) return j = it->second.second, it->second.first;
+    const bool ok = plan_join(members, s.rate, in.onsets[o], before_onset(in.onsets, o), prev_shift, shift, j, s.gate);
+    memo.emplace(key, std::make_pair(ok, j));
+    return ok;
+}
+
 // One planning pass; false (after dropping a move) when it must start over.
-bool plan_pass(const Members& members, const KitInput& in, const KitSettings& s, KitPlan& plan) {
+bool plan_pass(const Members& members, const KitInput& in, const KitSettings& s, KitPlan& plan, JoinMemo& memo) {
     plan.pieces = kit_pieces(in, plan);
     plan.joins.clear();
     const std::vector<Piece>& p = plan.pieces;
@@ -64,8 +83,7 @@ bool plan_pass(const Members& members, const KitInput& in, const KitSettings& s,
         }
         const std::size_t o = p[k].onset;
         JoinPlan j;
-        bool ok = o < in.onsets.size() &&
-                  plan_join(members, s.rate, in.onsets[o], before_onset(in.onsets, o), p[k - 1].shift, p[k].shift, j, s.gate);
+        bool ok = o < in.onsets.size() && memo_join(members, in, s, o, p[k - 1].shift, p[k].shift, j, memo);
         ok = ok && in_order(plan.joins, j, p[k - 1].shift, p[k].shift);
         if (ok) {
             plan.joins.push_back(j);
@@ -101,8 +119,9 @@ std::vector<Piece> kit_pieces(const KitInput& in, const KitPlan& plan) {
 void kit_plan_joins(const Members& members, const KitInput& in, const KitSettings& s, KitPlan& plan) {
     plan.figures.skipped_joins = 0;
     // Each failed pass drops at least one move, so this ends within one pass a hit.
+    JoinMemo memo;
     for (std::size_t guard = 0; guard <= in.hits.size() + 1; ++guard)
-        if (plan_pass(members, in, s, plan)) break;
+        if (plan_pass(members, in, s, plan, memo)) break;
     KitFigures& f = plan.figures;
     f.joins = int(plan.joins.size());
     f.worst_level_db = f.worst_jump = f.worst_kink = 0.0;

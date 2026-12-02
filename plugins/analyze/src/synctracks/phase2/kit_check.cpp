@@ -51,10 +51,17 @@ bool check_once(const KitInput& in, const KitSettings& s, KitPlan& p, int& dropp
         }
         prev_kick = i;
     }
+    // The hits are in time order (kit_input_from), so the snares within
+    // 60 ms of a kick are a run of neighbours. Scanning every hit for every
+    // kick made a pass O(N^2) and the check O(N^3): on the owner's live kit,
+    // once its windows were usable (about 2,000 backbone hits), the run sat
+    // for minutes here (2026-12-02). Same pairs, same order.
     const double near_frames = ms_frames(60.0, s.rate);
+    std::size_t lo = 0;
     for (std::size_t i = 0; i < in.hits.size(); ++i) {
         if (in.hits[i].role != KitRole::kick) continue;
-        for (std::size_t j = 0; j < in.hits.size(); ++j) {
+        while (lo < i && in.hits[lo].at < in.hits[i].at - near_frames) ++lo;
+        for (std::size_t j = lo; j < in.hits.size() && in.hits[j].at <= in.hits[i].at + near_frames; ++j) {
             if (in.hits[j].role != KitRole::snare || std::fabs(in.hits[j].at - in.hits[i].at) > near_frames) continue;
             if (p.shift[i] == 0 && p.shift[j] == 0) continue;
             const KitHit& k = in.hits[i];

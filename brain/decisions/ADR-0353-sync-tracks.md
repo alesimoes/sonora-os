@@ -720,6 +720,17 @@ spacing. Two causes, neither the gate:
   bend) was tried and rejected: it flung the rough beat across validation
   D7's break.
 
+With the windows usable the kit planner met hundreds of moves for the
+first time and sat for minutes: the plan check scanned every hit for
+every kick (O(N^3) over its passes) and each restart of the join planner
+gated every join on every mic again. The check now scans the time-ordered
+neighbours within 60 ms (same pairs, same order) and the planner memoises
+plan_join by (onset, shift before, shift after). Owner's session, same
+command, installed v12 against this build: windows usable 1 of 13 -> 6 of
+12 (bars 1-21, 28-42, 47-55, 58-72, 85-90), hits moved 18 -> 263 of 628,
+largest shift 60 -> 63 ms; the left windows are 2-bar stretches with no
+beat evidence (breaks) and bars 73-84 at 0.44.
+
 Test: `analyze_synctracks_phase2_live` (108 bpm +-3 % over 32 bars, 12 ms
 scatter, ghosts, hats, 32nd kick runs every other bar). Old code: 0 of 130
 beats in usable windows, grid 1158 ms from the truth, 0 of 347 hits moved.
