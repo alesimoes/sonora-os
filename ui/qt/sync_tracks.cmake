@@ -10,7 +10,8 @@ if(NOT TARGET sonora_ui_sync_tracks)
   add_subdirectory(${CMAKE_SOURCE_DIR}/ui/sync_tracks ${CMAKE_BINARY_DIR}/ui/sync_tracks)
 endif()
 sonora_ui_library(sonora_ui_synctracks QT SOURCES
-  src/sync_tracks_controller.h src/sync_tracks_controller.cpp)
+  src/sync_tracks_controller.h src/sync_tracks_controller.cpp
+  src/sync_drums_controller.h src/sync_drums_controller.cpp)
 target_link_libraries(sonora_ui_synctracks PUBLIC sonora_ui_sync_tracks sonora_ui_edit)
 target_compile_definitions(sonora_ui_synctracks PUBLIC SONORA_UI_SYNC_TRACKS=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_synctracks)
@@ -23,4 +24,14 @@ add_executable(test_ui_sync_tracks_window tests/test_sync_tracks.cpp)
 target_link_libraries(test_ui_sync_tracks_window PRIVATE sonora_ui_qt)
 add_test(NAME ui_sync_tracks_window COMMAND test_ui_sync_tracks_window)
 set_tests_properties(ui_sync_tracks_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# Phase 2, Align drums (design 18.4, 18.8): off by default, the kit list
+# confirmed before anything is applied, the tempo map as its own step and
+# Restore giving back the old map exactly, a run-over click locating, and
+# the drums panel's QML.
+add_executable(test_ui_sync_tracks_drums_window tests/test_sync_drums.cpp)
+target_link_libraries(test_ui_sync_tracks_drums_window PRIVATE sonora_ui_qt)
+add_test(NAME ui_sync_tracks_drums_window COMMAND test_ui_sync_tracks_drums_window)
+set_tests_properties(ui_sync_tracks_drums_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")

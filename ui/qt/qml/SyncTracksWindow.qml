@@ -43,7 +43,8 @@ Item {
         id: sheet
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.space4, 1040)
-        height: Math.min(parent.height - 2 * Theme.space4, st.rows.length > 0 ? 620 : 330)
+        height: Math.min(parent.height - 2 * Theme.space4,
+                         (st.rows.length > 0 ? 620 : 330) + (st.drums.alignDrums ? drumsPanel.height + 30 + Theme.space2 : 30))
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
@@ -305,6 +306,14 @@ Item {
             }
         }
 
+        // Phase 2: Align drums and its preset (off by default).
+        SyncDrumsRow {
+            id: drumsRow
+            anchors { top: advRow.visible ? advRow.bottom : feelRow.bottom; topMargin: Theme.space1; left: parent.left; leftMargin: Theme.space3 }
+            drums: win.st.drums
+            running: win.running
+        }
+
         // The scan can take minutes: a bar on the runner's own step count,
         // sliding (indeterminate) until its first line.
         Rectangle {
@@ -313,7 +322,7 @@ Item {
             readonly property bool indeterminate: win.st.progressSteps <= 0
             readonly property real fraction: indeterminate ? 0 : Math.min(1, win.st.progressStep / win.st.progressSteps)
             visible: win.st.state === "analysing"
-            anchors { top: advRow.visible ? advRow.bottom : feelRow.bottom; topMargin: 4; left: parent.left; right: parent.right
+            anchors { top: drumsRow.bottom; topMargin: 4; left: parent.left; right: parent.right
                       leftMargin: Theme.space3; rightMargin: Theme.space3 }
             height: 6
             radius: 3
@@ -382,10 +391,19 @@ Item {
             }
         }
 
+        // Phase 2: the kit list, the tempo windows and the run-overs.
+        SyncDrumsPanel {
+            id: drumsPanel
+            anchors { top: summaryBox.bottom; topMargin: Theme.space2; left: parent.left; right: parent.right
+                      leftMargin: Theme.space3; rightMargin: Theme.space3 }
+            drums: win.st.drums
+            running: win.running
+        }
+
         // One row per track.
         Item {
             id: table
-            anchors { top: summaryBox.bottom; topMargin: Theme.space2; bottom: footer.top; bottomMargin: Theme.space2
+            anchors { top: drumsPanel.bottom; topMargin: Theme.space2; bottom: footer.top; bottomMargin: Theme.space2
                       left: parent.left; right: parent.right; leftMargin: Theme.space3; rightMargin: Theme.space3 }
             clip: true
             Row {

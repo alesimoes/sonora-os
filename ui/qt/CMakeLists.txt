@@ -319,6 +319,7 @@ set(SONORA_UI_QML_FILES
   qml/MasterChainCard.qml qml/MasterChip.qml
   qml/VocalGlueWindow.qml qml/VocalGlueSeat.qml qml/VocalGlueHarmony.qml qml/VocalGlueFeatureRow.qml
   qml/VocalGlueSlider.qml qml/VocalGlueStepper.qml qml/SyncTracksWindow.qml
+  qml/SyncDrumsRow.qml qml/SyncDrumsPanel.qml
   qml/ToneMatchChainResults.qml qml/ToneMatchModeBlock.qml qml/ToneMatchFitProgress.qml qml/ToneMatchTierBadge.qml
   qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml qml/ToneMatchShelf.qml qml/InsertLibraryPicker.qml qml/MissingModelsDialog.qml qml/ToneMatchDrumBlock.qml
   qml/AboutWindow.qml qml/PluginHelpDialog.qml qml/PluginHelpControls.qml qml/PluginHelpButton.qml
