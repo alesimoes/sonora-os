@@ -143,7 +143,9 @@ struct TrackMenuRig {
     // A menu button's own click, as a test of the menu rather than of the pointer.
     void press(const char* name) {
         QQuickItem* it = item(name);
-        if (it != nullptr) QMetaObject::invokeMethod(it, "clicked", Q_ARG(QVariant, QVariant()));
+        // A menu row (MenuRow) has clicked(); other buttons carry a mouse argument.
+        if (it != nullptr && !QMetaObject::invokeMethod(it, "clicked"))
+            QMetaObject::invokeMethod(it, "clicked", Q_ARG(QVariant, QVariant()));
         QCoreApplication::processEvents();
     }
     bool available(const char* name) {
