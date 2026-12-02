@@ -34,6 +34,8 @@
 #include "panel_settings_qt.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
+#include "loudness/alarm_settings_qt.h"
+#include "loudness/loudness_monitor_model.h"
 #include "measure.h"
 #include "peak_source.h"
 #include "ltc_sync_hookup.h"
@@ -632,7 +634,30 @@ int main(int argc, char** argv) {
             return true;
         },
         [&model]() { return model.implemented(QStringLiteral("meters.reset")); });
-    model.setLoudnessSink([&loudness](const EngineFrame& f, bool alive) { loudness.onFrame(f, alive); });
+    // AS-LOUDNESS (ADR-0354): the monitor window's model. The window being
+    // open is the engine's tap being on; the alarm thresholds are the user's.
+    QSettingsAlarmStore loudness_alarm_store;
+    LoudnessMonitorModel::Hooks monitor_hooks;
+    monitor_hooks.send_source = [&engine](MonitorKind kind, uint64_t id) {
+        return engine.send_monitor_source(kind, id);
+    };
+    monitor_hooks.send_reset = [&engine]() { return engine.send_monitor_reset(); };
+    monitor_hooks.fetch_scope = [&engine](ScopeCopy& out) { return engine.read_scope(out); };
+    monitor_hooks.clock_ms = []() {
+        return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                        std::chrono::steady_clock::now().time_since_epoch())
+                                        .count());
+    };
+    monitor_hooks.store = &loudness_alarm_store;
+    LoudnessMonitorModel loudness_monitor(std::move(monitor_hooks));
+    model.setLoudnessSink([&loudness, &loudness_monitor](const EngineFrame& f, bool alive) {
+        loudness.onFrame(f, alive);
+        loudness_monitor.onFrame(f, alive);
+    });
+    // The engine's refusals of the monitor's commands, held on its window.
+    engine.setMonitorReplySink([&loudness_monitor](const std::string& command, bool ok, const std::string& message) {
+        loudness_monitor.onCommandReply(command, ok, message);
+    });
     QObject::connect(&session, &SessionModel::sessionOpened, &loudness, &LoudnessModel::sessionOpened);
     // The click's strip (ADR-0355): reads the replica's settings, sends the
     // three click commands, and lists the device's outputs as the Out buttons do.
@@ -648,6 +673,11 @@ int main(int argc, char** argv) {
     QObject::connect(&session, &SessionModel::mixChanged, &click_strip, &ClickModel::refresh);
     QObject::connect(&model, &ShellModel::engineFormatChanged, &click_strip, &ClickModel::refresh);
     QObject::connect(&model, &ShellModel::engineAliveChanged, &click_strip, &ClickModel::refresh);
+    QObject::connect(&session, &SessionModel::sessionOpened, &loudness_monitor,
+                     &LoudnessMonitorModel::sessionOpened);
+    QObject::connect(&session, &SessionModel::contentChanged, &loudness_monitor,
+                     [&session, &loudness_monitor]() { loudness_monitor.setTrackNames(session.trackNames()); });
+    loudness_monitor.setTrackNames(session.trackNames());
     // Missing audio files (ADR-0301): the engine's standing set, the Notifications
     // entries with Locate and Skip, and the hatched clips in the Edit window.
     MissingMediaModel missing_media(MissingMediaModel::Hooks{
@@ -725,6 +755,7 @@ int main(int argc, char** argv) {
                                {QStringLiteral("sends"), QVariant::fromValue(&sends)},
                                {QStringLiteral("loudness"), QVariant::fromValue(&loudness)},
                                {QStringLiteral("clickModel"), QVariant::fromValue(&click_strip)},
+                               {QStringLiteral("loudnessMonitor"), QVariant::fromValue(&loudness_monitor)},
                                {QStringLiteral("mixer"), QVariant::fromValue(&mixer)}});
     QObject::connect(view.engine(), &QQmlEngine::quit, &app, &QCoreApplication::quit);
     probe_render_path(&view, &model, on_render_path, &a);

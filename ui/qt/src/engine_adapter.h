@@ -44,6 +44,7 @@
 #include <string>
 #include <vector>
 
+#include "loudness/monitor_types.h"
 #include "sonora/api/messages.h"
 #include "sonora/command.h"
 
@@ -179,6 +180,9 @@ struct ChainSnapshot {
 // Master's chain from one publish.
 struct EngineFrame {
     LoudnessReading master_loudness;
+    // The monitor tap's readings (state layout 14, ADR-0354): the same fields
+    // for the one strip SetLoudnessMonitorSource chose; "none yet" while Off.
+    LoudnessReading monitor_tap;
     TransportSnapshot transport;
     std::vector<TrackSnapshot> tracks;   // info().track_count entries
     std::vector<ChainSnapshot> buses;    // the engine's buses, the document's order
@@ -296,6 +300,14 @@ public:
     // refusal comes back through poll() as a command's does.
     virtual uint64_t send_track_param(uint32_t track, api::ParamId param, float value,
                                       api::Gesture gesture) = 0;
+
+    // AS-LOUDNESS (ADR-0354, protocol 120): which strip the engine's one
+    // monitor tap listens to, and a reset of its gates. The sequence number,
+    // 0 when the command was not sent (an adapter without the command).
+    virtual uint64_t send_monitor_source(MonitorKind /*kind*/, uint64_t /*strip_id*/) { return 0; }
+    virtual uint64_t send_monitor_reset() { return 0; }
+    // The latest pairs of the scope ring and its header; false without a ring.
+    virtual bool read_scope(ScopeCopy& /*out*/) const { return false; }
 
     // A send's level or an aux bus's gain being ridden (ADR-0022 update of
     // 2026-10-31): the model id of the send (api::ParamId::SendLevel) or of
