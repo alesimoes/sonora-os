@@ -317,6 +317,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
 
     std::size_t ref = units.size();
     std::vector<std::size_t> backbone;
+    double backbone_cover = 0.0;  // live: the kit rows' confidence, the beats it covers
     if (named) {
         ref = named_unit(units, set.reference);
         if (ref == units.size())
@@ -329,6 +330,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
             if (!live_reference(f, beats.beats, rate, lr, error)) return false;
             ref = lr.reference;
             backbone = lr.backbone;
+            backbone_cover = lr.cover;
             dg.reference_tightness = tightness(f[ref].onsets, tight_beats(tempo, beats, double(r.frames)));
         } else {
             ref = auto_reference(f, tight_beats(tempo, beats, double(r.frames)), rate, tempo.klass == TempoClass::click, dg.reference_tightness, error);
@@ -395,12 +397,12 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
             return true;
         }
         if (i == ref && !grid) {
-            u.confidence = r.bpm_confidence;
+            u.confidence = backbone.empty() ? r.bpm_confidence : backbone_cover;
             u.reason = "reference";
             return true;
         }
         if (in_backbone(i)) {
-            u.confidence = r.bpm_confidence;
+            u.confidence = backbone_cover;
             u.reason = "reference (with " + units[ref].name + ", the kit's backbone)";
             return true;
         }

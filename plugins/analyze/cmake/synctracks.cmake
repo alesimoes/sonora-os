@@ -15,6 +15,7 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/unit_sync.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/song.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/live_tempo.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/simple_sync.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/work_pool.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_pipeline.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/units.cpp

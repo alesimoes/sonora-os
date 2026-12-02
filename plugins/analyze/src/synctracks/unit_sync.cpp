@@ -7,6 +7,7 @@
 #include <limits>
 
 #include "synctracks/foreign.h"
+#include "synctracks/simple_sync.h"
 #include "synctracks/sync_math.h"
 
 namespace sonora::analyze::synctracks {
@@ -186,16 +187,16 @@ void fill_applied(SyncUnit& u, const UnitDiagnostics& d) {
 // Only heads where the unit plays count: a note within a beat of the head
 // (a guitar resting through a verse is not off the beat there).
 double head_matches(const std::vector<Onset>& on, const std::vector<Target>& heads, double scan, double beat,
-                    std::vector<Match>& m) {
+                    double lag, std::vector<Match>& m) {
     m.clear();
     std::size_t lo = 0, active = 0, near = 0;
     for (const Target& h : heads) {
         while (near < on.size() && on[near].peak < h.at - beat) ++near;
         if (near == on.size() || on[near].peak > h.at + beat) continue;
         ++active;
-        while (lo < on.size() && on[lo].peak < h.at - scan) ++lo;
+        while (lo < on.size() && on[lo].peak < h.at + lag - scan) ++lo;
         std::size_t best = on.size();
-        for (std::size_t k = lo; k < on.size() && on[k].peak <= h.at + scan; ++k)
+        for (std::size_t k = lo; k < on.size() && on[k].peak <= h.at + lag + scan; ++k)
             if (best == on.size() || on[k].strength > on[best].strength) best = k;
         if (best == on.size()) continue;
         Match x;
@@ -214,33 +215,63 @@ double head_matches(const std::vector<Onset>& on, const std::vector<Target>& hea
 }
 
 constexpr double kSimpleCover = 0.30;
+constexpr double kLagHold = 0.25;    // the lag peak holds a quarter of the heads (owner's acceptance)
+constexpr double kResidMs = 15.0;    // median |delta - lag|
+constexpr double kEdgeMs = 45.0;     // "at the window edge"
+constexpr double kEdgeShare = 0.05;
 
 void simple_unit(const Members& audio, const Matched& x, const std::vector<Target>& heads, const BeatGrid& grid,
                  const UnitSettings& s, SyncUnit& u, UnitDiagnostics& d) {
     const double scan = s.scan > 0.0 ? s.scan : s.max_lag;
-    const double cover = head_matches(x.own, heads, scan, grid.period > 0.0 ? grid.period : 0.5 * s.rate, d.matches);
+    const double beat = grid.period > 0.0 ? grid.period : 0.5 * s.rate;
     d.onsets = x.all;
     d.strong = strong_count(x.own);
+    char b[160];
+    // The design's coarse stage first: one rigid lag, the peak of the head
+    // deltas within +-max_lag (the rhythm guitars sit ~42 ms off as a whole).
+    const LagPeak lag = constant_lag(x.own, heads, s.max_lag, s.rate);
+    const double cover = head_matches(x.own, heads, scan, beat, lag.lag, d.matches);
     d.confidence = cover;
     u.confidence = cover;
     if (cover < kSimpleCover) {
-        char b[96];
         std::snprintf(b, sizeof b, "only %.0f %% of the beats it plays on have a note within +-%s ms: left alone", 100.0 * cover,
                       ms_text(scan, s.rate).c_str());
         return left_alone(u, b);
     }
+    if (lag.share < kLagHold) {
+        std::snprintf(b, sizeof b, "no constant lag (%.0f %% of the beats near the best one): left alone", 100.0 * lag.share);
+        return left_alone(u, b);
+    }
+    std::vector<double> r;
+    std::size_t edge = 0;
+    for (const Match& m : d.matches) {
+        r.push_back(std::fabs(m.delta - lag.lag));
+        edge += std::fabs(m.delta - lag.lag) > ms_to_frames(s.rate, kEdgeMs);
+    }
+    const double med = 1000.0 * median_of(r) / s.rate, edge_share = double(edge) / double(d.matches.size());
     d.stats = unit_stats(d.matches, matchable_count(x.own, s.rate), heads.size(), s.shift.keep_feel);
-    wanted_shifts(d.matches, d.stats, s.shift);
     UnitSettings sl = s;
     sl.fit.scan = scan;
-    d.pieces = fit_pieces(x.own, d.matches, grid, sl.fit);
+    const double tol = effective_tolerance(s.fit);
+    d.pieces = simple_pieces(d.matches, tol, s.fit.min_piece > 0.0 ? s.fit.min_piece : 0.75 * beat);
+    const double bars = double(grid.beats.size()) / 4.0;
+    if (med > kResidMs || edge_share > kEdgeShare) {
+        std::snprintf(b, sizeof b, "notes too far from the beat after a %+.0f ms lag (median %.0f ms, %.0f %% at the window edge): left alone",
+                      1000.0 * lag.lag / s.rate, med, 100.0 * edge_share);
+        return left_alone(u, b);
+    }
+    if (bars > 0.0 && double(d.pieces.size()) > 0.5 * bars) {
+        std::snprintf(b, sizeof b, "would need %zu pieces: left alone", d.pieces.size());
+        return left_alone(u, b);
+    }
+    for (Match& m : d.matches) m.want = m.full = -m.delta;
     d.wanted_cuts = int(d.pieces.size()) - 1;
     plan_joins(audio, x.own, d.matches, sl, d.pieces, d.joins, d.skipped_joins, d.slack);
     after_stats(d.matches, d.pieces, d.stats, sl, d);
-    const double tol = effective_tolerance(s.fit);
     if (d.rms_before < tol && d.worst_before <= 3.0 * tol) return left_alone(u, "already in time");
-    if (!(d.rms_after < d.rms_before)) return left_alone(u, "already in time");
     fill_applied(u, d);
+    std::snprintf(b, sizeof b, "constant lag %+.0f ms", 1000.0 * lag.lag / s.rate);
+    u.reason = b;
 }
 
 }  // namespace
