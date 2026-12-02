@@ -164,6 +164,19 @@ bool live_tempo_source(const std::vector<UnitFeatures>& units, double rate, std:
     return true;
 }
 
+std::vector<Target> beat_heads(const std::vector<Target>& merged, const std::vector<double>& beats, double rate) {
+    std::vector<Target> out;
+    const double reach = ms_to_frames(rate, kOnBeatMs);
+    for (double b : smoothed_beats(beats)) {
+        const Target* best = nullptr;
+        auto it = std::lower_bound(merged.begin(), merged.end(), b - reach, [](const Target& t, double v) { return t.at < v; });
+        for (; it != merged.end() && it->at <= b + reach; ++it)
+            if (!best || it->strength > best->strength) best = &*it;
+        if (best && (out.empty() || best->at > out.back().at)) out.push_back({best->at, 1.0f});
+    }
+    return out;
+}
+
 double on_beat_spread_ms(const std::vector<Onset>& onsets, const std::vector<double>& beats, double rate,
                          std::size_t* near) {
     if (near) *near = 0;

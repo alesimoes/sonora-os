@@ -29,6 +29,10 @@ struct UnitSettings {
     FitSettings fit;
     ShiftSettings shift;
     Gate gate;
+    // The live-band rule (owner, 2026-12-02): the targets are the kit's
+    // beat heads, a note within +-scan of a head is its match, and the
+    // share of heads matched is the confidence; no rhythm test.
+    bool simple = false;
 };
 
 // What the analysis knows of a unit beyond report schema 1 (design 11

@@ -64,6 +64,10 @@ bool live_reference(const std::vector<UnitFeatures>& units, const std::vector<do
 std::vector<Target> backbone_targets(const std::vector<UnitFeatures>& units, const std::vector<std::size_t>& backbone,
                                      double rate);
 
+// The kit's beat heads: per beat of the tracked line, the strongest of
+// `merged` within 60 ms of it (none where the kit rests).
+std::vector<Target> beat_heads(const std::vector<Target>& merged, const std::vector<double>& beats, double rate);
+
 // On-beat scatter of one unit's strong own onsets against smoothed beats,
 // in ms (infinity with fewer than eight near a beat); `near` receives how
 // many lie within 60 ms of one.

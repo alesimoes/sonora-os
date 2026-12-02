@@ -107,6 +107,19 @@ int main() {
         }
     }
     CHECK(saw_kick && saw_snare);
+    // The live rule (owner, 2026-12-02): no unit is refused by the rhythm
+    // test or a low-confidence cut; the confidence is the beat coverage.
+    int moved = 0, refused_rhythm = 0;
+    for (const auto& u : report.units) {
+        refused_rhythm += u.reason.find("rhythm") != std::string::npos || u.reason.find("low confidence") != std::string::npos;
+        if (!u.applied) continue;
+        ++moved;
+        std::printf("  moves %-16s cover %.0f %%, %zu piece(s):", u.name.c_str(), 100.0 * u.confidence, u.segments.size());
+        for (const auto& g : u.segments) std::printf(" %+.1f", 1000.0 * double(g.offset) / double(report.sample_rate));
+        std::printf(" ms\n");
+    }
+    CHECK(refused_rhythm == 0);
+    CHECK(moved >= 3);
     std::printf("%s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

@@ -350,7 +350,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     song.key(r);
 
     std::vector<Target> targets = grid ? grid_targets(tempo, beats, f[ref].onsets, rate, double(r.frames))
-                                  : !backbone.empty() ? backbone_targets(f, backbone, rate)
+                                  : !backbone.empty() ? beat_heads(backbone_targets(f, backbone, rate), beats.beats, rate)
                                                       : onset_targets(f[ref].onsets);
     if (grid)
         for (const Target& t : targets) dg.targets.push_back(t.at);
@@ -406,7 +406,8 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         }
         std::vector<std::vector<float>> members;
         if (!renderer.render(units[i], members, errors[i])) return render_failed(errors[i]);
-        const UnitSettings us = unit_settings(set, rate, tempo, keeps_feel(set, units[i]));
+        UnitSettings us = unit_settings(set, rate, tempo, keeps_feel(set, units[i]));
+        us.simple = !backbone.empty();
         const bool swing = grid && swung(f[i].onsets, beats.beats);
         sync_unit(members, f[i].onsets, swing ? on_beat(targets, beats, rate) : targets, beats, us, u, dg.units[i]);
         if (swing) append_reason(u, "swing detected: the grid is straight, use a reference track");

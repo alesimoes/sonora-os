@@ -165,6 +165,84 @@ void left_alone(SyncUnit& u, const std::string& why, const std::vector<Onset>& a
     left_alone(u, why);
 }
 
+void fill_applied(SyncUnit& u, const UnitDiagnostics& d) {
+    u.applied = true;
+    u.reason.clear();
+    u.segments.clear();
+    u.joins.clear();
+    for (std::size_t k = 0; k < d.pieces.size(); ++k) {
+        SyncSegment seg;
+        seg.start = k == 0 ? 0 : d.joins[k - 1].join.at - d.pieces[k].shift;
+        seg.offset = d.pieces[k].shift;
+        seg.confidence = std::clamp(d.pieces[k].conf, 0.0, 1.0);
+        seg.matches = int(d.pieces[k].m_hi - d.pieces[k].m_lo);
+        u.segments.push_back(seg);
+    }
+    for (const JoinPlan& j : d.joins) u.joins.push_back(j.join);
+}
+
+// Per head, the unit's strongest own onset within +-scan; the share of
+// heads that have one comes back.
+// Only heads where the unit plays count: a note within a beat of the head
+// (a guitar resting through a verse is not off the beat there).
+double head_matches(const std::vector<Onset>& on, const std::vector<Target>& heads, double scan, double beat,
+                    std::vector<Match>& m) {
+    m.clear();
+    std::size_t lo = 0, active = 0, near = 0;
+    for (const Target& h : heads) {
+        while (near < on.size() && on[near].peak < h.at - beat) ++near;
+        if (near == on.size() || on[near].peak > h.at + beat) continue;
+        ++active;
+        while (lo < on.size() && on[lo].peak < h.at - scan) ++lo;
+        std::size_t best = on.size();
+        for (std::size_t k = lo; k < on.size() && on[k].peak <= h.at + scan; ++k)
+            if (best == on.size() || on[k].strength > on[best].strength) best = k;
+        if (best == on.size()) continue;
+        Match x;
+        x.onset = best;
+        x.at = on[best].peak;
+        x.target = h.at;
+        x.delta = x.at - x.target;
+        x.conf = on[best].strength;
+        x.sigma = std::max(1.0, double(on[best].sigma));
+        x.weight = x.conf / (x.sigma * x.sigma);
+        x.head = true;
+        x.window = scan;
+        m.push_back(x);
+    }
+    return active ? double(m.size()) / double(active) : 0.0;
+}
+
+constexpr double kSimpleCover = 0.30;
+
+void simple_unit(const Members& audio, const Matched& x, const std::vector<Target>& heads, const BeatGrid& grid,
+                 const UnitSettings& s, SyncUnit& u, UnitDiagnostics& d) {
+    const double scan = s.scan > 0.0 ? s.scan : s.max_lag;
+    const double cover = head_matches(x.own, heads, scan, grid.period > 0.0 ? grid.period : 0.5 * s.rate, d.matches);
+    d.onsets = x.all;
+    d.strong = strong_count(x.own);
+    d.confidence = cover;
+    u.confidence = cover;
+    if (cover < kSimpleCover) {
+        char b[96];
+        std::snprintf(b, sizeof b, "only %.0f %% of the beats it plays on have a note within +-%s ms: left alone", 100.0 * cover,
+                      ms_text(scan, s.rate).c_str());
+        return left_alone(u, b);
+    }
+    d.stats = unit_stats(d.matches, matchable_count(x.own, s.rate), heads.size(), s.shift.keep_feel);
+    wanted_shifts(d.matches, d.stats, s.shift);
+    UnitSettings sl = s;
+    sl.fit.scan = scan;
+    d.pieces = fit_pieces(x.own, d.matches, grid, sl.fit);
+    d.wanted_cuts = int(d.pieces.size()) - 1;
+    plan_joins(audio, x.own, d.matches, sl, d.pieces, d.joins, d.skipped_joins, d.slack);
+    after_stats(d.matches, d.pieces, d.stats, sl, d);
+    const double tol = effective_tolerance(s.fit);
+    if (d.rms_before < tol && d.worst_before <= 3.0 * tol) return left_alone(u, "already in time");
+    if (!(d.rms_after < d.rms_before)) return left_alone(u, "already in time");
+    fill_applied(u, d);
+}
+
 }  // namespace
 
 void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::vector<Target>& targets,
@@ -175,6 +253,7 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
     x.all = all;
     x.own = own_onsets(all, s.rate);
     d.strong = strong_count(x.own);
+    if (s.simple) return simple_unit(audio, x, targets, grid, s, u, d);
     if (too_few(x.own, d.strong, grid)) return left_alone(u, "too few clear notes: left alone", x.all, d);
     x.lag = coarse_lag(x.own, targets, s.rate, s.max_lag);
     if (x.lag.beyond)
@@ -239,19 +318,7 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
         std::snprintf(b, sizeof b, "low confidence (%.2f): left alone", d.confidence);
         return left_alone(u, b);
     }
-    u.applied = true;
-    u.reason.clear();
-    u.segments.clear();
-    u.joins.clear();
-    for (std::size_t k = 0; k < d.pieces.size(); ++k) {
-        SyncSegment seg;
-        seg.start = k == 0 ? 0 : d.joins[k - 1].join.at - d.pieces[k].shift;
-        seg.offset = d.pieces[k].shift;
-        seg.confidence = std::clamp(d.pieces[k].conf, 0.0, 1.0);
-        seg.matches = int(d.pieces[k].m_hi - d.pieces[k].m_lo);
-        u.segments.push_back(seg);
-    }
-    for (const JoinPlan& j : d.joins) u.joins.push_back(j.join);
+    fill_applied(u, d);
 }
 
 }  // namespace sonora::analyze::synctracks
