@@ -8,7 +8,10 @@ S-curve), 7.4 (slack rules), 7.6 (the kink measure and its gate); and after
 the integrator's run (branch `sync-final`): 4.2b, 5.3 (class by wander),
 5.4 (tightness in ms, grid line), 6.3 (the rhythm test), 6.4 (strength
 applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets;
-rewritten once: the spectral clause withdrawn for the acoustic-copy spike). Each revised passage says so.
+rewritten once: the spectral clause withdrawn for the acoustic-copy spike).
+Section 6.8 (the +-50 ms scan around each reference head) is the owner's
+last addition of that day. Section 17 parks ideas that are not
+to be built. Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
 Guitars and every other sustained, distorted or slurred source have an
@@ -77,6 +80,7 @@ Constant tempo is reported; alignment is onset-anchored, cut and slide only.
 
 | # | Item | Section | State in the first analysis |
 |---|---|---|---|
+| M13 | Scan +-50 ms around each reference head (`scan_ms`), separate from the whole-unit lag span (`max_lag_ms`, default now 120) | 6.8 | added 2026-12-01 (owner); one new setting, one line in `match_unit`, the piece clamp |
 | M1 | Shift fit by dynamic programming over desired shifts, so note-to-note scatter is corrected, not only constant offsets | 6 | missing: greedy running median |
 | M2 | Onsets carry `start`, `peak`, `end`; join guards use them (no replayed or clipped attack) | 4.3, 7.2 | guards are 1 to 2.5 ms from the flux peak |
 | M3 | Every join is measured and gated; a join that fails is not made | 7.6 | measured, not gated |
@@ -829,7 +833,8 @@ Settings:
 | `strength` | 1.0 | 0 to 1 | share of the deviation removed |
 | `tolerance_ms` | 1.5 | 0 to 30 | deviations inside it are not corrected |
 | `keep_feel` | off | per unit | correct the scatter, keep the unit's bias |
-| `max_lag_ms` | 60 | 20 to 120 | search span, and the largest shift |
+| `max_lag_ms` | 120 | 20 to 120 | the largest constant lag of a whole unit (6.8; was 60, and was also the pairing window's cap) |
+| `scan_ms` | 50 | 10 to 60 | how far from a reference head, after the unit's constant lag, a note is looked for and aligned (6.8) |
 | `min_piece_beats` | 0.75 | 0.25 to 4 | shortest piece |
 
     e_i = delta_i - (keep_feel ? bias_u : 0)
@@ -973,6 +978,112 @@ held note is not correctable without stretch (v3).
 per change (a Potts functional; Friedrich 2008), which is smoothing that
 keeps edges. A moving average or a spline would bend shifts across
 attacks, which cut-and-slide cannot realise.
+
+### 6.8 The scan window: +-50 ms around each reference head (owner, 2026-12-01)
+
+The owner's rule, in its final form: the reference is the kick and
+snare's beat heads, as the pipeline already takes them. Around each head,
+scan 50 ms before and 50 ms after for the unit's note. A note found there
+more than 5 ms off the head is aligned to it (cut just before it, shift,
+S-curve join, all as built); within 5 ms it is in time and left. A note
+further than 50 ms from every head is simply not looked at: not an error,
+not flagged, not moved for its own sake.
+
+5 ms is the tolerance (already the default). 50 ms is the reach of the
+scan. Nothing else is new: no new stage, no new mode, no flag.
+
+**What is already there** (read on `sync-final`, not run for this):
+`tolerance_ms` defaults to 5 and `strength` to 0.8 (the Natural preset).
+`max_lag_ms` defaults to 60, range 20 to 120, and does two jobs: the span
+of the whole-unit coarse lag (`coarse_lag`), and the cap of each note's
+pairing window, `w = min(max_lag, 0.45 * local target spacing)`, centred
+on the head plus the unit's constant lag (`match_unit`, two places). The
+targets are the reference's own strong onsets: its heads. So the pipeline
+already scans a window around each reference head; the window's cap is
+tied to the lag span, at 60.
+
+**The change: give the two jobs their own numbers.**
+
+    max_lag_ms   the whole-unit constant lag (recording latency), searched first:  default 120, range 20 to 120
+    scan_ms      the reach of the scan around each head, after that lag:           default 50,  range 10 to 60   (--scan)
+
+    match_unit:  w = min(scan_ms, 0.45 * local target spacing)        was min(max_lag, ...); the only code change in the analysis
+    I8:          |l0| <= max_lag_ms  and  |d_k + l0| <= scan_ms        the piece clamp, was |d_k| <= max_lag
+
+`MatchSettings` gains `scan`; the window's Advanced fold shows "Max
+offset: 20-120 ms" and "Scan: 50 ms". `wanted_shifts`, the fit, the
+joins, the foreign and tail rules and the planner are untouched.
+
+What a note does, against a reference with a head every eighth at 110 bpm:
+
+| The note is off its head by | Today (window 60) | With 6.8 (scan 50) |
+|---|---|---|
+| 3 ms | in time, left | the same |
+| 35 ms, 48 ms | paired, aligned | the same |
+| 55 ms | paired, aligned | outside the scan: not paired, not aligned |
+| 70 ms | outside the window: not paired | the same |
+
+A note that is not paired has no shift of its own: it keeps the shift of
+the piece it lies in, which is what every onset between heads has always
+done (an off-beat note far from any head moves with its beat's piece and
+keeps its distance from that piece's head). It is not reported as a fault.
+A neutral count, "heads with no note within +-50 ms", is printed with the
+unit's diagnostics; it becomes a report field only when the report's
+schema next changes for another reason.
+
+`0.45` of the spacing still limits the window where the reference's heads
+are closer than 111 ms (sixteenths above 135 bpm): two heads' windows
+must not overlap, or a note could be given to the wrong head.
+
+**The constant lag stays first**, and its default span becomes 120 ms
+(the owner's decision of the same day: a whole track late by a constant
+is recording latency, corrected rigidly; beyond 120 ms the unit is
+refused, "about 130 ms off as a whole", 6.2 rule 2). The scan is centred
+on each head plus that lag, so a track 100 ms late whose notes scatter by
+8 ms is scanned exactly as a track that is not late. Consequences of the
+wider span, checked:
+
+- Aliases: a sixteenth at 110 bpm is 136 ms, so a part of even sixteenths
+  85 ms late also fits at 51 ms early, both now inside the span. 6.2's
+  rules decide as before, evidence first: the correlation is on
+  strength-valued envelopes and the kick and snare mark the beat, so an
+  accent, a rest or a syncopation in the unit scores the true lag above
+  its sixteenth aliases; the reference's own beat aliases are 545 ms
+  away. Only a part with no accent at all leaves the two equal, and then
+  rule 4 takes the smaller move at confidence 0.75: for such a part the
+  two are the same audio. Validation S20a and S20b are restated for it.
+- Cost: the coarse search covers +-240 ms instead of +-120: about 360
+  lags of the onset envelopes a unit, a second or two in all for 40
+  tracks of five minutes (estimated, not timed).
+- The acoustic-copy search of 4.2c stays at +-12 ms on the raw deltas.
+- 8.6 kept the span at 60 ms because a moved track leaves its bleed in
+  other mics behind. A track with a constant latency was overdubbed and
+  has no bleed elsewhere, and the per-note reach, 50 ms, is under the old
+  60.
+
+**Reading only the windows, for speed: not now.** The scan is a rule
+about which notes are *paired*; the onset detection still reads the whole
+track, and should in v1:
+
+- the reference must be read whole to find its heads, and with Follow:
+  Automatic every unit is a candidate reference in pass 1;
+- the constant lag is found from the unit's onsets over +-240 ms round
+  the heads, before any window can be placed;
+- a join needs the note before the head (its `end` bounds the cut, 7.2),
+  up to 130 ms earlier, and the foreign and tail rules need the onsets
+  between heads.
+
+So the audio that could be skipped is what lies outside about
+`[head - 300 ms, head + 130 ms]`. With heads every beat at 110 bpm that is
+a fifth of a non-reference track, and nothing once the reference plays
+eighths; and only when the reference is named. Against a measured 37 to
+64 s for 40 tracks of five minutes and a budget of three minutes, a
+saving of at most a fifth of one stage does not pay for a second code path
+through a validated detector. If the budget is ever missed, section 12's
+coarse-then-fine flux saves three quarters and comes first.
+
+The measured tempo in the report and the "Set session tempo" button stay
+exactly as they are.
 
 ### 6.7 Sub-sample precision
 
@@ -1320,7 +1431,7 @@ Each is a test (validation document, section 4).
 | I5 | Regions sorted, not overlapping, inside their parents' source spans, positive length; a unit's extent changes by at most `max_lag` at each end |
 | I6 | Units not applied, and the reference in track mode, have byte-identical playlists |
 | I7 | Pieces last at least `L_min`, except at a span's edge |
-| I8 | `|d_k| <= max_lag` |
+| I8 | `|l0| <= max_lag_ms` for a unit's constant lag, and `|d_k + l0| <= scan_ms` for every piece (6.8) |
 | I9 | Determinism: the same session and settings give the same report byte for byte, on any number of worker threads |
 | I10 | Improvement: `dev_u` predicted after (the deltas plus the applied shifts) is at most 0.8 of `dev_u` before for every applied unit. A unit whose plan has no non-zero shift is "already in time" (6.4); one with non-zero shifts that misses 0.8 (joins skipped) is not applied, "no clean improvement" |
 | I11 | Idempotence: analysing the applied result proposes no shift above `max(tolerance_eff, 2 * sigma median, phase slack)` and at most 2 % of the first run's cuts |
@@ -1547,3 +1658,612 @@ Cited from the published record; not fetched again for this document.
   1979.
 - A. Friberg, A. Sundstrom, "Swing ratios and ensemble timing in jazz
   performance", Music Perception 19(3), 2002.
+
+## 17. Ideas parked (not v1, not requested now)
+
+**Nothing in this section is to be built.** It was written on 2026-12-01
+while the owner was shaping the feature, and the owner's final word that
+day set it aside: no tempo-first stage, no first-entry stage, no operator
+BPM, tap or count, no BPM rounding rule, no guide-exclusion toggle, no
+Tick grid mode, no per-note "re-record" flag, chip or report line (5A.10
+below: the owner's 50 ms is the reach of the scan, not a fault limit), no
+T-series scenarios. The reference stays the kick and
+snare's beat heads as the existing pipeline finds them, and the only
+change asked for is section 6.8. The text is kept so the thinking is not
+lost if any of it is asked for later. Where it says "v1", "default" or
+"must", read "if this is ever taken up". Its numbering (5A.x) is as
+written.
+
+One fact from it that is evidence and not an idea: on the owner's real
+session the guide track read 159.7 bpm against the kit's 108 to 112. That
+is a case for the tempo-outlier handling the pipeline already has (5.2),
+nothing more.
+
+
+Added 2026-12-01 on the owner's requirements of that day.
+
+**Scope (owner's correction, same day): this is a helper layered on what
+is built, not a replacement.** The reference-following pipeline of
+sections 4 to 8 (onsets, matching, the fit, joins, foreign and
+acoustic-copy rules, the guitar rules, the planner, the window) is not
+redone and none of its algorithms or thresholds changes. Its modes,
+"Follow: Automatic / Session grid / A track", and their default preset
+stay the default behaviour. What 5A adds:
+
+- **M0, "Tempo and first entry"**: a stage that runs before the pipeline
+  and reports the song's tempo (from the kick and snare, or given by the
+  operator), the first entry, and a proposed tempo map; and tells the
+  pipeline which tracks not to use (a guide at another tempo).
+- **The Tick grid**: one more choice in the Follow list, selected by the
+  operator, never chosen for him.
+- report fields and window rows for both.
+
+Which mode is for what:
+
+| Mode | Best when |
+|---|---|
+| Follow: Automatic (the tightest track, usually the drums) or A track | the drummer, or one player, is the reference: a band that played together, a live take, anything with feel. Nothing is forced onto a ruler |
+| Follow: Session grid | as built (5.4) |
+| Follow: Tick grid (new, optional) | the tempo is known (a click, or the operator says it) and everything should sit on the grid: programmed or click-recorded productions, overdubs to tighten against the click |
+
+Implementation constraints, binding on whoever builds 5A:
+
+- New code in new files (for instance `synctracks/drum_roles.*`,
+  `song_tempo.*`, `song_entry.*`, `tick_grid.*`, and their tests); the
+  existing files get call sites only.
+- Three hooks, no more: (1) the pipeline calls M0 first when asked
+  (`--tempo-first`; the window always asks) and removes from its unit list
+  the tracks M0 rejected or the operator excluded, exactly as `--tracks`
+  already narrows it; with nothing rejected the pipeline's input, and so
+  its output, is unchanged; (2) the mode switch that hands a unit to
+  `tick_grid` instead of matching and fit; (3) the report writer appends
+  5A.8's block when M0 ran.
+- The Tick grid **calls** the existing detectors (4.1 to 4.3, 4.2c), the
+  join planner and gate (7), the S-curve, the unit and group handling and
+  the planner. It has its own piece rule (5A.6) and nothing else of its
+  own.
+- Every existing scenario (the S series and the guitar G series of the
+  validation documents) must give the same report, byte for byte, with M0
+  not asked for. The new scenarios are the T series.
+- Order of work: A1 (M0 and the set-tempo action), then A2 (the Tick
+  grid).
+
+The owner's rules, which this section turns into numbers:
+
+1. The first thing is the song's first entry on the tick.
+2. The tempo is measured and set before anything is aligned.
+3. The BPM is rhythm: it comes from the drums, kick and snare first.
+4. The operator can say the BPM (type it, tap it, or count it).
+5. A track with a wrong tempo (the guide track) is rejected, listed, never
+   followed.
+6. With the BPM set, every beat head within +-50 ms of its tick, early or
+   late, is moved onto the tick; one already within 5 ms is not touched;
+   one further out than 50 ms is not moved and is flagged as a re-record.
+
+Real evidence behind 2, 3 and 5 (the owner's session, session tempo at the
+untouched 120.0, the existing single-pass `sonora-analyze beat` per file):
+guide track 159.67 bpm (confidence 0.53, 557 beats); mix 107.93 (0.30);
+overheads 112.05 (0.31); kick 109.08 (0.12); snare 109.48 (0.19). The
+drums agree on 109 to 112 and each alone is weak; the guide is confident
+and wrong, at 1.43 times the kit, which is no musical ratio. A fusion that
+weights by confidence and matches within 2 % (5.2) is led by the guide
+here: 107.93 and 112.05 are 3.8 % apart and do not match each other. M0
+does not alter 5.2; it measures the tempo its own way and keeps the guide
+out of the pipeline's input.
+
+Nothing in 5A was run. What is assumed is listed in 5A.9.
+
+### 5A.1 Who may speak about the tempo
+
+- **Excluded tracks.** The operator can exclude any track ("Exclude from
+  analysis" per row; `--exclude ID,...`). An excluded track is not a tempo
+  source, not a reference, not in the mix sums, not moved.
+- **Guide and click tracks** are excluded by default when the name says so
+  (a hint list, case-insensitive, whole words: `click`, `clique`, `guide`,
+  `guia`, `metronome`, `metronomo`, `tick`) or when the track is
+  *click-like*: its strong onsets are evenly spaced (interval MAD under
+  0.5 % of the median) and alike (`A` within 3 dB). The row shows why and
+  the operator may include it. A click-like track that is included is
+  never a reference (following a click is the Tick grid, 5A.6); it may
+  confirm the tempo (5A.3).
+- **Drums.** A unit is a drum unit when `perc_u >= 0.6`. Each of its own
+  strong onsets gets a role from the power rise per band it already has
+  (4.2c's `p_i(b)`, 8 octave bands from 50 Hz):
+
+      kick   when at least 60 % of the rise lies under 200 Hz
+      snare  when transient, at least 60 % in 200 Hz to 6.4 kHz, with at least 15 % in each of 200-800 Hz and 1.6-6.4 kHz
+      hat    when at least 60 % lies above 3.2 kHz
+      tom    otherwise, when transient
+
+  Roles are per onset, so one overhead track yields kicks, snares and
+  hats. A track is "a kick track" when 60 % of its onsets are kicks; the
+  names (`kick`, `bd`, `bmb`, `bumbo`; `snare`, `sn`, `cx`, `caixa`; `hh`,
+  `hat`, `ch`; `tom`, `t1`..; `oh`, `over`) only break a tie between two
+  roles within 10 points. Names are a hint, never the evidence.
+
+### 5A.2 The drum rhythm and the nominal tempo
+
+**One onset train.** All drum units' own onsets, merged: onsets of the
+same role within 8 ms across tracks are one hit, at the earliest time (the
+close mic) with the largest strength. The **backbone** is the kicks and
+snares, weight 1 each. Hats and toms are **secondary**, weight 0.25: they
+refine, and they stand in only when the backbone is missing (fewer than 16
+kick-or-snare hits or fewer than 8 bars of them). With no drum unit at
+all, the train is the own onsets of the four strongest rhythmic units
+(5.1's ranking), and every confidence below takes a factor 0.6.
+
+**Operator tempo, when given**, is the nominal tempo and detection is
+skipped (5A.5). Otherwise:
+
+**Coarse tempo from intervals**, not from a whole-spectrum flux. With the
+trains as impulse trains smoothed by a 10 ms Gaussian, `a_X(tau)` the
+normalised autocorrelation of train X and `x_KS(tau)` the normalised
+correlation of kicks against snares `tau` later:
+
+    score(P) = a_B(P) + a_B(2P) + 0.5 * a_B(P/2)                          B: backbone plus 0.25 * secondary
+             + 0.5 * [ x_KS(P) + a_K(2P) + a_S(2P) ]                      when kicks and snares both exist
+
+over beat periods `P` for 40 to 300 bpm, in 1 ms steps. The second line is
+the backbeat: kick on 1 and 3, snare on 2 and 4 means a snare one beat
+after a kick, and each of them every two beats. It is what tells the beat
+from its half and its double when hats play sixteenths: the hats raise
+`a_B` at every multiple alike, the backbeat only at the beat. The nominal
+tempo is the best `P`. Between `P`, `2P` and `P/2` scoring within 10 %: the
+session tempo if it was set and matches one; else the one with the largest
+`x_KS(P)`; else the one in 70 to 140 bpm (a prior breaks ties only).
+
+**Consensus, and who is rejected.** Every other source (each non-drum unit
+among the eight strongest, and an included click-like track) is tested
+against the nominal tempo `T*`, by its onsets, not by a tracker's number:
+
+    R_u(T) = the concentration (5.3's R, sixteenths or triplets) of the unit's own strong onsets
+             on the grid of tempo T with the unit's own best phase,
+             taken as the median over windows of 8 bars (so slow drift does not blur it)
+    T_u    = the unit's own best tempo: the coarse score above on its own onsets
+
+    agrees     when  R_u(T*) >= 0.3
+    disagrees  when  R_u(T*) < 0.3  and  R_u(T_u) >= 0.5  and  T_u is not T* times 1/2 or 2 within 3 %
+    no rhythm  otherwise
+
+A unit that **disagrees** follows another pulse. It is left alone, never a
+reference, never a tempo source, and listed: "tempo disagrees with the
+drums: 159.7 against 111.2". When `T_u / T*` is within 3 % of 2/3, 3/2,
+3/4 or 4/3 the line adds the ratio (a part in another metre is not a
+mistake, but it is still not followed). This is rule 5: the guide at 1.43
+times fails `R_u(T*)` by construction, since its notes slide across the
+kit's grid, and its confidence never enters.
+
+With drums, the drums decide and the others only confirm: M0's `agree`
+is the share of the tested units that agree. Without
+drums the nominal tempo needs two units that agree with each other within
+3 %, or it is reported as "not sure".
+
+A unit that disagrees is removed from the pipeline's unit list (hook 1),
+so the automatic reference of 5.4 can never pick it and nothing is aligned
+to it; 5.4 itself is not touched.
+
+### 5A.3 The exact tempo and the phase: the fine grid
+
+The nominal tempo is rough (a tracker's median is good to a percent). The
+exact one is the tempo whose grid the drum hits actually sit on. For a
+period `P` and the hits `t_i` with weights `w_i` (backbone 1, secondary
+0.25):
+
+    R_m(P) = | sum_i w_i * exp(j * 2*pi * m * t_i / P) | / sum_i w_i       m = 1 beat, 2 eighth, 4 sixteenth
+    S(P)   = ( R_1 + R_2 + 0.5 * R_4 ) / 2.5
+    P^     = argmax S(P)  over +-4 % of the nominal (operator-given: +-2 %; tapped: +-3 %)
+             in steps of min(0.01 bpm, 1.9 / D bpm), D the drums' span in seconds, then a parabola through the top three
+    phase  = the angle of the beat-level sum at P^: beats at t0 + k * P^
+
+This is a search for the frequency at which the hits line up, and its
+sharpness grows with the length of the song: the peak is `60 / D` bpm
+wide (0.33 at three minutes), and its top is found to
+
+    sigma_bpm = bpm * sigma_t * sqrt(12 / N) / D
+
+for `N` hits scattered by `sigma_t`: 0.001 bpm for 600 hits at 10 ms over
+180 s; 0.014 bpm for 80 hits at 8 ms over 24 s. The owner's 0.05 bpm over
+three minutes is met with a factor of fifty, on a click-recorded song.
+A line fit like 5.3's is run on the beats of this grid as the cross-check: the
+two must agree within three of their standard errors, or the confidence is
+halved and both are reported. An included click-like track that agrees is the best witness there is: its
+own fitted tempo replaces `P^` when the two are within 0.1 %.
+
+**Rounding** (owner, 2026-12-01: the BPM can be rounded; M0's own rule,
+beside 5.3's, which is left as built). Songs are recorded to clicks at round tempos,
+so a round number is preferred, but only when it is true: a tempo wrong by
+`e` bpm moves the last tick by `D * e / bpm` seconds, and the ticks must
+stay where the playing is for the whole song. The candidates, in
+order: the session tempo if the operator set it, the nearest integer, the
+nearest half. For a candidate `B`, with its grid's phase fitted on the
+first 8 bars from the downbeat (so the entry is on the tick, 5A.4):
+
+    dev_B = the largest distance, over the song, between B's ticks and the fitted grid's beats
+            (2 % trimmed; for one tempo against another this is D * |B - bpm| / bpm, reached at the end)
+
+    take B  when  dev_B <= tolerance_ms          5 ms: a rounded grid must not by itself push a head out of "untouched"
+
+The first candidate that passes is the tempo ("Tempo 110 bpm (rounded from
+109.998)"). If none passes the fitted value stands, to two decimals, and
+the window says what rounding would cost: "Tempo 109.97 bpm: a round 110
+would be 49 ms out by the end". Over three minutes at 110 bpm the integer
+passes only within 0.003 bpm of it: in practice, only a song that really
+was recorded to that click. A typed operator tempo is used as typed and is
+not rounded. Worked cases over 180 s: true 110.00 gives 110; true 109.97
+gives 109.97 (110 drifts 49 ms); true 111.40 gives 111.40 (111 drifts
+649 ms, 111.5 drifts 162 ms).
+
+**Is one tempo true for the whole song?** `S(P^)` over the whole song,
+against the same fit made in windows of 8 bars stepping 2 bars, each
+searched within +-1.5 % of the window before it (`S_w`, `P_w`, phase kept
+continuous: a whole number of beats between neighbouring windows):
+
+    click     when 5.3's wander test passes on the windows' beats            one tempo; the grid is t0 + k * P^
+    steady / variable otherwise (5.3)                                        no single tempo is true
+
+A live drummer drifting by +-3 % has no single `P^`; the windows follow
+him. A window with `S_w < 0.3` (a fill, a break) takes its beats from its
+neighbours' line. **v1 still reports and sets one tempo** for such a song:
+the median `P_w`, to one decimal, with its range and the drift ("about
+110.4 bpm, live: 108.9 to 112.6; one tempo is up to 1.9 s out"). Its grid
+is honest only near the entry, the Tick grid's fit test (5A.6) fails and
+says so; the existing Follow: Automatic is the mode for such a song. A tempo map that follows
+the windows (piecewise, re-anchored every 2 bars: the windows' beats
+through `tempo_from_beats(..., follow)`, which exists) and the Tick grid
+on it are v2; the windows are computed in v1 because the class and the
+range need them.
+
+**Beat 1.** The backbone gives the parity (which beats carry kicks, which
+snares): the bar starts on a kick beat. Which of the kick beats is beat 1
+comes from the entry (5A.4). If the entry's downbeat falls on a snare
+beat, the downbeat confidence is halved and the report says "the entry
+looks like a backbeat".
+
+### 5A.4 The song's entry
+
+**Per unit**, over its own onsets (not tails, not foreign, not excluded):
+the unit's entry is its first strong onset `t` after which the unit stays:
+
+    at least 4 own strong onsets in [t, t + 4 beats] (3 s when no tempo yet),
+    or the unit's 50 ms RMS stays within 30 dB of its own 90th percentile for 60 % of [t, t + 4 s]
+
+A stray hit, a cough, a cable click fail both and are reported as
+"ignored before the entry". Hum or hiss has no onset.
+
+**Count-in.** If a unit's first `k` onsets (`k` from 2 to 8) are evenly
+spaced at the beat or two beats (within 6 %), each dying back to the floor
+before the next, and are followed within two beats of the last by a jump
+(twice the onsets per beat, or 6 dB of level), they are a count-in: sticks
+or a click. They are reported ("count-in: 4 at 00:02.1"), they are not the
+entry, and the first beat after them is beat 1 with full confidence.
+
+**The song's entry** `T_e` is the earliest unit entry among units that
+agree with the tempo (5A.2) or have no rhythm of their own but stay (a
+pad, a vocal: an intro may be one instrument, and a solo guitar for eight
+bars is the song's entry). The drums' entry is reported beside it when it
+is later.
+
+**Downbeat** `T_d`, in order:
+
+1. after a count-in: the first beat after it;
+2. an *arrival* within one bar after `T_e`: at least two more units enter
+   within 60 ms of one grid beat, or the summed level jumps 6 dB there.
+   Then `T_e` is a pickup of `round((T_d - T_e) / sixteenth)` sixteenths
+   and `T_d` is beat 1;
+3. otherwise `T_d` is the grid beat nearest `T_e`: the entry is beat 1.
+
+A free intro: when the grid does not fit between `T_e` and the first
+window with `S_w >= 0.3` and that is more than a bar, the intro is
+reported as free ("free intro 00:04.5 to 00:21.0") and `T_d` is the first
+kick beat of the pulse. The operator can move beat 1 by whole beats in the
+window, and can set the entry at the playhead; both override.
+
+    C_entry = min(1, m / 8) for a rhythmic entry, m = own strong onsets in the two bars after T_e within 30 ms of a grid sixteenth
+            = 0.5 for an entry by staying only
+    under 0.5: the window asks; nothing about the entry is applied until confirmed
+
+**Where the tick goes.** `entry_anchor`:
+
+- `fit` (default): the grid's phase is the fit's (5A.3; in a follow grid,
+  the first windows'). The entry is then on the tick to within its own
+  playing: the report says by how much ("the entry is 3.1 ms after the
+  tick"), and the Tick grid (5A.6) moves it on.
+- `exact`: the grid is shifted so the tick is on the entry's onset. One
+  hit then sets the phase of the whole song; right when the entry is a
+  count-in click or a programmed part.
+
+### 5A.5 The operator's tempo
+
+    window:  Tempo: ( Auto | BPM [ 110.00 ] | Tap | Count )          BPM 40.00 to 300.00, two decimals
+    CLI:     --bpm N
+             --tap f1,f2,...,fN                 session frames of the taps, at least 8
+             --count-span START:END --count-beats N        frames; bpm = 60 * N * fs / (END - START)
+
+- **BPM typed** is the nominal tempo.
+- **Tap**: the intervals between consecutive taps; drop those beyond 25 %
+  of their median; the tempo is 60 over the mean of the rest. At least 7
+  intervals must remain, or the window says "tap again". A person taps to
+  20 or 30 ms, so eight taps give about 1 %: the fine search is +-3 %.
+- **Count**: exact arithmetic on the selection; the operator marks two
+  points and says how many beats lie between (bars times the meter in the
+  window).
+
+With an operator tempo there is no detection: the fine grid (5A.3) runs in
+its narrow range to find the phase, the drift and the class. Auto
+detection still runs beside it, as a check only. The report and the window
+say both:
+
+    Tempo: 110.00 bpm (given by the operator); the drum rhythm fits 109.82
+
+The grid uses **the operator's number**, with the fit's phase, unless the
+operator ticks "use 109.82". It is never replaced silently. Warnings, each
+with its suggestion:
+
+    fit and given differ by more than max(3 * sigma_bpm, 0.05 bpm):   "the drums fit 109.82: use it?"
+    no fit in the range (S under 0.3) and auto finds T_d:              "the drums play 109.8; you gave 120.0"
+    T_d within 3 % of given times 1/2, 2, 2/3, 3/2, 3/4, 4/3:          "... did you mean 55.0 (half)?"
+
+and the safety net is 5A.6's grid-fit test: on a wrong tempo the heads do
+not gather round their ticks, and then nothing is applied.
+
+### 5A.6 Follow: the Tick grid
+
+The window's Follow list gains one entry: **Automatic | Session grid | A
+track | Tick grid**. The first three are sections 5.4 and 6 as they stand,
+with their presets, and Automatic stays the default. The Tick grid is the
+owner's rule 6: an assistive mode the operator selects when the tempo is
+known and everything should sit on the grid. It is never selected for him;
+when the BPM was given or confirmed and the class is click, the window
+only says that it is available. It needs M0's grid.
+
+**Ticks.** The grid of 5A.3 with the phase of 5A.4, on the detector's time
+base (it was fitted on onset peaks, so no offset is needed). `ticks`:
+`beat` (default), `8`, `16`.
+
+**Defaults** (owner, 2026-12-01; they replace an earlier 10 ms capture and
+its optional wider pass): **capture 50 ms, tolerance 5 ms, snap 100 %.**
+Everything within 50 ms of its tick, early or late, is put on the tick; a
+head already within 5 ms is not touched; beyond 50 ms is a re-record
+(5A.10: `capture_ms` and `rerecord_ms` are the same 50 here).
+
+**Capture.** For each unit and each tick `g`, with `t` the onset's time
+less the unit's constant lag (5A.10):
+
+    w_g   = min( capture_ms, 0.45 * distance from g to the nearer neighbouring tick )
+    candidates = the unit's own strong onsets with |t - g| <= w_g, each usable for one tick only
+                 (an onset inside two windows belongs to the nearer tick)
+    weight of a candidate = its strength, times 4 for a kick or a snare in a drum unit
+
+    one candidate                        -> the head
+    several: C the closest, S the heaviest
+        C is S                           -> the head
+        weight(S) >= 2 * weight(C)       -> S     (an accent with a grace or ghost note before it)
+        |t_C - g| <= 0.5 * |t_S - g|     -> C     (two like notes, one clearly nearer)
+        otherwise                        -> ambiguous: no head; nothing at this tick is moved
+    none inside w_g, one within min(max_lag_ms, 0.45 * tick spacing)   -> a re-record head (5A.10)
+    none at all                          -> no note at this tick
+
+`0.45` of the tick spacing keeps two neighbouring windows apart, so a note
+can never be pulled to the wrong tick. On beat ticks the limit never binds
+under 270 bpm (0.45 of a beat is 100 ms at 270); on sixteenths it binds
+above 135 bpm (at 140 bpm a sixteenth is 107 ms and the window is 48 ms).
+Ticks whose window was reduced, and ambiguous ticks, are counted in the
+report.
+
+**Snap.** With `e = t - g`:
+
+    |e| <= tolerance_ms (5)     within: wants 0, untouched
+    otherwise (captured)        wants u = -e, all of it, as a real number; applied rounded to a frame,
+                                so the head lands within half a frame of its tick
+
+A within head, an ambiguous tick's notes and a re-record head each **start
+their own piece with shift 0** (plus the constant lag): they stay exactly
+where they are and are not dragged by the note before them. Onsets
+between ticks are not targets: ghost notes and off-beat notes ride with
+the piece they are in, keeping their distance from its head.
+
+**Pieces.** No fit is needed. A cut is made before every head whose wanted
+shift differs from the running piece's by more than 0.5 ms; each piece's
+shift is its head's `u` (here the head alone decides: that is the owner's
+rule). The shortest piece is half the tick spacing: two neighbouring beat
+heads moved 50 ms towards each other are still 445 ms apart at 110 bpm.
+`strength` scales the shifts at the end as in 6.4; its default here is
+100 %. `keep_feel` moves the unit's ticks by its bias (the median `e` of
+its heads) before the capture: heads snap to the unit's own pocket, and a
+part played deliberately behind, a flam or a push is protected by it.
+
+**Joins at these sizes.** Two neighbours can now differ by up to 100 ms
+(one 50 ms early, the next 50 ms late). Section 7.2 holds as written: the
+join needs `(o.start - p.end) - |D| - 3 ms >= 3 ms`, where `p` is the note
+before the head. After a note a beat earlier there is room at any `D`.
+After a sixteenth 136 ms earlier with a 20 ms attack there are about
+110 ms: enough for `D` up to 100. At 140 bpm with sixteenths (107 ms)
+there is not: the join is not made, the two pieces merge at the earlier
+head's shift, and the later head is counted "not snapped: no room to cut"
+(a kind of skipped join). When `D > 0`, up to 100 ms of the previous
+note's tail is heard twice: on a sustained note that is a longer note, and
+it is exactly what the gate of 7.6 measures; a fade is never longer than
+7.3 allows (80 ms) nor than the room. Between regions, 8.2 is unchanged:
+a gap that opens stays silent, an overlap trims the earlier region.
+
+**Groups.** A drum group captures on its summed onsets with kicks and
+snares preferred, and every mic moves with them (7.5, I2).
+
+**Swing.** Beat ticks leave swing untouched. With `8` or `16` and swing
+detected (6.5), the off-beat ticks are dropped with the warning.
+
+**Never shred on a wrong grid.** With a 50 ms window, a wrong tempo still
+finds some note near most ticks, so a count of captures proves nothing.
+What a fitting grid has and a wrong one has not is that the heads' `e`
+gather round one value. The rhythm test of 6.3, on the heads' `e` with
+`W_i = w_g`:
+
+    R_m >= min(0.8, max(0.35, sqrt(10 / n)))       else the unit is not applied:
+                                                   "the grid does not fit this track"
+
+and when the drums themselves fail it the whole pass says "the grid does
+not fit the drums: check the tempo" and applies nothing. A tempo 0.5 % out
+slides the heads through the whole window within twenty seconds: `R_m`
+falls to that of chance. I10 in this mode is computed on the heads.
+
+**The window** in this mode shows Tolerance 5 ms, Capture 50 ms, Snap
+100 %, with all three in the Advanced fold beside "Max offset". The
+presets Tight, Natural and Loose belong to the three existing modes,
+where they set the tolerance and the strength against a played reference
+exactly as today; they are not shown for the Tick grid.
+
+    Beat heads: 312 ticks, 241 snapped, 52 within 5 ms (untouched), 12 ambiguous, 7 beyond 50 ms (re-record)
+
+### 5A.7 The action, and the order of Apply
+
+Apply does, in this order, from one click:
+
+    step 0   the tempo map (when its box is ticked)
+    step 1   the Compound "Sync Tracks" (the per-track edits)
+
+**Step 0 keeps the audio where it is and brings the grid to it** (the
+lead's option b, the default and the only one in v1): the session tempo
+becomes the measured or given BPM, and the map is placed so that `T_d` is
+a bar line. That is `tempo_from_beats` as it exists, fed the grid's beats
+from `T_d` on: `constant` for the click class, `follow` otherwise; its
+lead-in entry at frame 0 makes `T_d` start a bar. No region, marker,
+automation point or selection moves: they are all in frames
+(`model::Marker::position` is frames). Moving every track rigidly instead
+(option a) would have to move markers, automation, loop and punch points
+and MIDI with it in one step, to change nothing audible; it is v2, as
+"Move the song to bar N".
+
+The box is ticked by default when the session tempo is the untouched
+default or already agrees; when the operator had set another tempo it is
+offered unticked ("the session says 96.0, measured 110.2"). When the
+session has MIDI or other content placed in musical time, the box is
+unticked with "changing the tempo moves the MIDI against the audio"
+(what exactly is anchored in ticks is not verified here, 5A.9).
+
+**Undo.** `SetSettings` is not undoable (operations.h), and ADR-0353 kept
+the tempo out of the undo step for that reason. v1: step 0 is applied
+first and is not in the undo step; the window keeps the map it replaced,
+says "Tempo set to 110.2 (was 120.0). Undo restores the edits, not the
+tempo", and offers "Restore the previous tempo". v1.1, asked of the
+contract's owner: an undoable `SetTempoMap` operation as member 0 of the
+same Compound, so that one Undo restores both. That is a protocol change
+and is not this document's to make.
+
+### 5A.10 How far a correction may go (owner, 2026-12-01)
+
+Two different faults, two limits.
+
+Scope: these limits are the Tick grid's. The three existing modes keep
+`max_lag_ms` at the 60 they were built and validated with, and their
+scenarios run at 60; the window's Advanced fold shows "Max offset: 20-120
+ms" for whichever mode is selected. (The owner asked for 120 as the
+default and, later the same day, for no change to what already passes.
+Taken here: 120 in the new mode, 60 where it was. Raising the existing
+modes to 120 is one setting, and waits on the owner's word because S20b's
+expected result changes with it.) Re-record flags likewise: in the
+existing modes nothing changes in v1.
+
+**A whole track late by a constant** is recording latency, not playing. It
+is corrected rigidly, as one shift of the whole unit, up to `max_lag_ms`,
+**120** in this mode (range 20 to 120; `--max-lag`). The constant lag `l0` is 6.2's
+coarse lag. Beyond the span the unit is refused: "about 130 ms off as a
+whole: move it by hand, then run again" (6.2, rule 2). Reported: "constant
+lag -83 ms (latency), then per-note within 50 ms".
+
+**A note off by itself** is playing. The pass works on errors up to
+`rerecord_ms`, default **50** (the owner: 30 to 50 ms is what Sync Tracks
+is for; more is a re-record). With `e_i` the note's deviation after the
+constant lag is removed:
+
+    |e_i| <= rerecord_ms    corrected as the mode and preset say
+    |e_i| >  rerecord_ms    not moved; wants 0; starts its own piece so no neighbour's shift drags it;
+                            does not enter any piece's shift; listed as a re-record candidate with its bar|beat and time
+
+    unit: more than half of its matched notes (Tick grid: of its heads) beyond rerecord_ms
+          ->  "too loose: re-record", left alone entirely, the constant lag included
+
+So a piece's shift is `-l0 + (its own correction)`, and in this mode I8
+reads `|d_k + l0| <= rerecord_ms` with `|l0| <= max_lag_ms`. The presets
+of the existing modes are unchanged.
+
+Consequences of the wider span, checked:
+
+- **Aliases.** At 110 bpm a sixteenth is 136 ms, so a unit of sixteenths
+  85 ms late also fits at 51 ms early, and both are now inside the span.
+  In the Tick grid the constant lag is found against the **beat ticks**
+  (6.2's correlation and rules, called as they are, with the tick train as
+  the target and the unit's onsets weighted by strength, kicks and snares
+  times 4). Beat ticks repeat every 545 ms: no alias of the grid lies
+  inside +-120 ms at any tempo under 250 bpm, and what marks the beat in
+  the unit (an accent, a rest, a syncopation) scores the true lag above
+  the unit's own sixteenth aliases. Only a part with no accent at all
+  leaves 85 late and 51 early equal; then 6.2's rule 4 takes the smaller
+  move at confidence 0.75 and the report names the other ("could also be
+  85 ms late"): for such a part the two are the same audio. Should the
+  existing modes be raised to 120, the same holds there against a
+  reference whose kicks and snares mark the beat; S20a to S20c would have
+  to be re-derived first.
+- **Cost.** The coarse search covers +-2 * max_lag: 360 lags of the onset
+  envelopes (225,000 values for five minutes), 81 million multiply-adds a
+  unit, about 3 billion for 40: a second or two against a budget of three
+  minutes (estimated, not timed).
+- **Order of the windows.** The song's tempo and entry first (5A.2 to
+  5A.4); then the constant lag (up to 120 ms, one number per unit or per
+  region, rigid); then the per-note work on what is left: the capture
+  window of +-50 ms around each tick, or the pairing of 6.2. The acoustic-copy
+  search of 4.2c stays at +-12 ms on the raw deltas, before the lag is
+  removed: a bleed's delay is a path in the room, not a latency.
+- **Bleed.** Section 8.6 kept the span at 60 ms because moving a track
+  leaves its bleed in other mics behind. A track with a constant latency
+  was overdubbed, so it has no bleed elsewhere; and the per-note limit, 50
+  ms, is under the old 60. The concern is met, not dropped.
+
+The run's summary line:
+
+    Tracks: 9 fixed, 2 left alone, 1 re-record (Guit R: 61 % of notes beyond 50 ms after a -83 ms latency)
+
+and the preview shows a "Re-record" status on the track's row, the count
+of re-record notes on rows that are otherwise fixed, and their list.
+
+### 5A.8 What the report and the window carry
+
+    tempo:      bpm, sigma_bpm, class, source ("drums", "units", "operator: typed | tap | count"), fit_bpm,
+                session_bpm, session_set, range (follow grid), agree
+    sources[]:  unit, role, bpm, verdict (agrees | disagrees | no rhythm | excluded | click-like), ratio, reason
+    drums:      tracks with their roles, kicks, snares, secondary hits used
+    entry:      frame, unit, tracks, confidence, kind (downbeat | pickup), pickup_sixteenths,
+                count_in {clicks, first, period}, downbeat, downbeat_from (count-in | arrival | entry | operator),
+                free_intro {from, to}, ignored_before[], offset_to_tick
+    map:        the entries step 0 would write, and whether its box is ticked
+    per unit:   constant_lag, status (fixed | left alone | re-record), rerecord[] {frame, bar, beat, off_ms},
+                rerecord_share; Tick grid: ticks, snapped, within, ambiguous, rerecord, none, reduced_windows, skipped_joins
+    run:        fixed, left_alone, rerecord (counts), and the summary line of 5A.10
+
+    Song entry: 00:04.5 on Kick; tempo 110.2 bpm (set from 120.0)
+    Tempo: 110.00 bpm (given by the operator); the drum rhythm fits 109.82
+    Guia: left alone: tempo disagrees with the drums: 159.7 against 111.2      [ ] Exclude from analysis
+    Beat heads: 312 ticks, 241 snapped, 52 within 5 ms (untouched), 12 ambiguous, 7 beyond 50 ms (re-record)
+
+These are a new block of the report, written only when M0 ran, under the
+next schema number; a report without it is unchanged.
+
+### 5A.9 Stage, and what is assumed
+
+v1: 5A.1 (exclusion, guide and click-like, roles), 5A.2, 5A.3 with the
+windows and the rounding rule, one tempo even for a live song, 5A.4 (rules
+1 to 3; the free intro reported, not acted on), 5A.5, 5A.6 with beat ticks
+(8 and 16 offered), capture 50 and tolerance 5, 5A.7 step 0 by the existing tempo path, 5A.8, 5A.10.
+v1.1: undoable tempo; the lead-in written as a
+partial bar so a pickup sits on the song's own grid. v2: the tempo map
+that follows a live drummer and the Tick grid on it; moving the song
+rigidly; beat 1 from more than parity; swung off-beat ticks.
+
+Assumed, with what settles each:
+
+| # | Assumption | Measurement |
+|---|---|---|
+| M-J | The band rule separates kick, snare and hat on real close mics and on overheads | the owner's session: roles per track against the names (BMB, CX, T1.., CH, OVERS) |
+| M-K | The fused drum train resolves the owner's song where single passes gave 109 to 112 at confidence under 0.31 | run 5A.2 and 5A.3 on that session; `S(P^)`, the windows' range, the class |
+| M-L | Windows of 8 bars follow a +-3 % drift without losing the beat count | validation E13; then the owner's session by ear against the follow grid's click |
+| M-M | What moves when the tempo map changes (MIDI, tick-anchored items) | read `musical_map.h` and the MIDI spec; a test that changes the map with a MIDI region present |
+| M-N | Snapping heads by up to 50 ms gives joins that pass the gate on real bass and guitar | the join census of validation section 6 on the owner's session, by size of `D` |

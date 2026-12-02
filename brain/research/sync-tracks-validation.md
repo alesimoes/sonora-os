@@ -239,8 +239,9 @@ click; strums are printed.
 | # | Scenario | Assert |
 |---|---|---|
 | S19 | `pad`; `poisson`; a track of three notes; silence; white noise | not applied, each with its own reason (design section 10); no operation for them. `poisson` and `pad` are refused by the rhythm test of design 6.3 (`R_m` under `min(0.8, max(0.35, sqrt(10 / n)))`), printed with `R_m` and `n`; over seeds 1 to 20 `poisson` is refused every time. The same test on S6 (all three materials) passes with `R_m >= 0.6` |
-| S20a | unaccented: `burst` sixteenths, equal levels, `offset(+85 ms)` | applied with a shift of +40 ms (the part is read as 40 ms early: the same signal as 85 ms late except at its first and last note), error <= 1.0 ms; confidence factor 1 (one peak inside the span, none stronger outside) |
-| S20b | accented: `burst` `bassline` (syncopated, levels +-6 dB, not periodic within a bar) with `offset(+85 ms)` | not applied; the reason names a whole-track offset of 85 +- 3 ms (rule 2); never applied with the alias's shift |
+| S20a | unaccented: `burst` sixteenths, equal levels, `offset(+85 ms)` | applied with a shift of +40 ms (the part is read as 40 ms early: the same signal as 85 ms late except at its first and last note), error <= 1.0 ms. With the lag span at 120 ms (design 6.8) both +85 and -40 are inside it with equal evidence: rule 4 takes the smaller, confidence factor 0.75 (it was 1 at a span of 60, when +85 lay outside) |
+| S20b | accented: `burst` `bassline` (syncopated, levels +-6 dB, not periodic within a bar) with `offset(+85 ms)` | restated for the 120 ms span: the accents make +85 the one strong peak, and it is inside the span: applied as a constant lag, shift -85 ms within 1.0 ms, one piece; never the alias's +40. (At a span of 60 this was a refusal) |
+| S20b2 | the same with `offset(+130 ms)` | not applied; the reason names a whole-track offset of 130 +- 3 ms (rule 2) |
 | S20c | two-sided alias: unaccented thirty-second notes (62.5 ms apart) with `offset(+31 ms)` | ambiguous (+31 and -31.5 about equally far, rule 5): not applied or applied with no shift; never a shift of either sign over 5 ms |
 | S20d | broad peak: S6 burst (`jitter(12 ms)`) | one peak, not ambiguous: the ripples of a jittered part's peak have no dip of 0.7 between them |
 | S21 | `bass` playing against the `kit` reference with `bleed(reference, -25 dB, 0)` and `offset(+20 ms)` | recovered +20 ms within 1.5 ms relative to control (the bound stands; measured 18.08 with bleed and 9 pieces, 19.44 without). The off-beat hats are an acoustic-copy spike (design 4.2c, rule 2): asserted that the spike is found at a delay within 0.5 ms of 0, that every onset of the unit within 3 ms of a kit hit and more than 100 ms from any bass note is foreign, that no bass note is, and that the unit is one piece. Printed: the matched deltas' histogram around the spike, `n_c`, `rate` |
@@ -249,6 +250,25 @@ click; strums are printed.
 | S21b | the same as S21 with the bleed at -12 dB: the bass notes, 20 ms after each kit hit, lose the 30 ms peak window to the hit, so every onset first found is bleed | the spike holds 80 % or more of the matches; picked again without it (design 4.2c), the bass notes are found: recovered +20 ms within 1.5 ms relative to control. If the second pick does not find them the scenario fails, and what is reported is how many bass notes it found and their deltas. In no case is the unit applied with cuts at kit hits or with a shift under 15 ms |
 | S21d | locked part: the unit is the kit's own hits re-rendered as `burst` at a fixed +7 ms (a triggered sample) | spike holding nearly all matches; the second pick finds no other population; the unit is used as it is: one piece, shift -7 ms within 0.5 ms, nothing foreign |
 | S21c | a `burst` part with ghost notes 14 dB under its accents, no bleed | no ghost note is foreign (level over 0.1 of `A_top`; no spike): they are matched and corrected as S6 |
+
+### The scan window and the constant lag (design 6.8)
+
+Reference: `kit` with a head every eighth at 110 bpm; `strength` 1.0 so
+that "aligned" is exact; `tolerance_ms` 5, `scan_ms` 50, `max_lag_ms` 120.
+
+| # | Scenario | Assert |
+|---|---|---|
+| S36 | `burst` quarter notes, all in time except, each surrounded by in-time notes: one at +35 ms, one at -48 ms, one at +3 ms, one at +55 ms, one at -70 ms | the +35 and -48 notes are aligned: `|r|` <= 1.5 ms, a cut before each and after each; the +3 note is untouched (its piece's shift is 0); the +55 and -70 notes are not paired, their pieces' shifts are exactly 0 and no cut is made at them; every other note has shift 0; the unit's diagnostics print 2 heads with no note within 50 ms; nothing in the report calls any note a fault |
+| S37 | an off-beat note: reference kick and snare on the beats only; the unit plays the beats and one note half a beat after a beat that is 20 ms late | the off-beat note is not paired (no head within 50 ms of it) and has exactly its beat's piece's shift: its distance to that piece's head is unchanged to the frame |
+| S38 | latency: `burst` with `offset(+100 ms)` and `jitter(8 ms, 20 ms)` | constant lag 100 +- 1.5 ms reported; then per note as S6 (free notes, `r_i` from the truth: median <= 1.5 ms, 90 % within 3 ms); I8: every `|d_k + l0| <= 50 ms` |
+| S39 | whole-unit offsets of 20, 60, 90 and 120 ms (accented `bassline`), and 130 ms | 20 to 120: applied as one piece, shift error <= 1.0 ms; 130: refused, "about 130 ms off as a whole" |
+| S40 | the window follows the heads' spacing: reference sixteenths at 150 bpm (100 ms apart), a note 48 ms off its head | the window there is 45 ms (0.45 of the spacing): the note is not paired and not moved; at 110 bpm the same note is aligned |
+| S41 | nothing else moved: S6 burst, S6 bass, S10, S11 run with `scan_ms` 50 and `max_lag_ms` 120 | their own assertions unchanged (their deviations are all under 50 ms); printed: any note that was paired at a window of 60 and is not at 50 |
+
+Existing scenarios whose expected result changes with these two settings:
+S20a (confidence factor) and S20b (now a constant lag), restated above.
+No other S or G scenario has a deviation beyond 50 ms or a whole offset
+between 60 and 120 ms.
 
 ### Tempo, grid, key
 
