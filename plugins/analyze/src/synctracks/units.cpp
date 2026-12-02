@@ -110,7 +110,9 @@ bool SessionUnitRenderer::render(const UnitSpec& unit, std::vector<std::vector<f
     members.reserve(unit.track_ids.size());
     for (auto id : unit.track_ids) {
         std::vector<float> one;
-        if (!bed_.render_track(model::Id(id), 0.0, to_s, one, error)) return false;
+        // Pre-fader: the edit moves the take whatever its fader, and the
+        // owner's session parks duplicates at -140 dB (BMB, BMB.dup2).
+        if (!bed_.render_track(model::Id(id), 0.0, to_s, one, error, true)) return false;
         one.resize(std::size_t(frames_), 0.0f);
         members.push_back(std::move(one));
     }

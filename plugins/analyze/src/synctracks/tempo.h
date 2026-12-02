@@ -76,6 +76,9 @@ BeatGrid beat_grid(const TempoEstimate& t, const SessionTempo& s, double rate, d
 
 // R in 0..1 over the strong onsets, the larger of 4 and 3 subdivisions.
 double tightness(const std::vector<Onset>& onsets, const std::vector<double>& beats, int* sub_out = nullptr);
+// The tracked beats as `tightness` reads them: each one on a line through
+// it and four neighbours each side.
+std::vector<double> smoothed_beats(const std::vector<double>& tracked);
 
 // 5.4: the circular sd of the tightness, as a time: (P_sub / 2 pi) *
 // sqrt(-2 ln R), P_sub the subdivision `tightness` chose (ms).

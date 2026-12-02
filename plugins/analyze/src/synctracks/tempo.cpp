@@ -303,6 +303,8 @@ std::vector<double> smooth_beats(const std::vector<double>& beats) {
 
 }  // namespace
 
+std::vector<double> smoothed_beats(const std::vector<double>& tracked) { return smooth_beats(tracked); }
+
 double tightness(const std::vector<Onset>& onsets, const std::vector<double>& tracked, int* sub_out) {
     if (tracked.size() < 2) return 0.0;
     const std::vector<double> beats = smooth_beats(tracked);
