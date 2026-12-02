@@ -39,7 +39,10 @@ struct UnitSettings {
 // lists these for schema 2): for the tests and, later, the preview.
 struct UnitDiagnostics {
     std::size_t strong = 0;
-    std::size_t foreign = 0;      // onsets marked foreign (4.2c)
+    std::size_t foreign = 0;
+    int edge_skipped = 0;         // live rule: heads whose note sat at the window's edge, not used
+    int beyond_window = 0;        // live rule: heads where it plays whose nearest note is beyond the window
+    int no_note = 0;              // live rule: heads with no note within two beats      // onsets marked foreign (4.2c)
     Spike spike;                  // the acoustic-copy rule (4.2c, rule 2)
     std::vector<Onset> onsets;    // every onset found, foreign and tails included
     CoarseLag lag;

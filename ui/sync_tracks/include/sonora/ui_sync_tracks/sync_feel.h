@@ -16,7 +16,7 @@ struct SyncFeel {
     double strength = 1.0;      // 0..1 (v1: Natural aligns a note to the head)
     // Advanced, outside the presets (design 6.8): the per-note scan around
     // each head, and the whole-track constant lag span.
-    double scan_ms = 50.0;      // 10..60
+    double scan_ms = 80.0;      // 20..150 (owner, 2026-12-02: 50 missed loose playing)
     double max_lag_ms = 120.0;  // 20..120
 };
 
@@ -35,7 +35,7 @@ inline bool sync_feel_preset(const std::string& name, SyncFeel& out) {
 inline SyncFeel sync_feel_clamped(SyncFeel f) {
     f.tolerance_ms = std::fmin(30.0, std::fmax(0.0, f.tolerance_ms));
     f.strength = std::fmin(1.0, std::fmax(0.0, f.strength));
-    f.scan_ms = std::fmin(60.0, std::fmax(10.0, f.scan_ms));
+    f.scan_ms = std::fmin(150.0, std::fmax(20.0, f.scan_ms));
     f.max_lag_ms = std::fmin(120.0, std::fmax(20.0, f.max_lag_ms));
     return f;
 }

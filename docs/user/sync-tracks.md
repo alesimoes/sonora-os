@@ -33,6 +33,16 @@ Tracks", and one Undo puts every region back where it was (ADR-0353).
    The line under the choice says what the current one does in words.
    **Advanced** shows the two numbers; changing either one shows the
    preset as **Custom**. The window remembers your last choice.
+
+   | Advanced | Default | Range | What it does |
+   |---|---|---|---|
+   | Scan | 80 ms | 20..150 ms | a note within this of a beat head is that beat's and is aligned to it; a note in the outer 10 % of the window is left where its piece puts it |
+   | Max lag | 120 ms | 20..120 ms | the largest constant offset of a whole track found before the per-beat alignment |
+
+   On a band played without a click, each track first takes one constant
+   lag, then every beat it plays on is aligned within the scan. A track
+   with notes near under 30 % of the beats it plays on is left alone. The
+   reason line says how many beats had their nearest note beyond the scan.
 4. Press **Analyse** (save the session first: unsaved edits are not seen). The analysis runs outside the audio engine and shows
    its progress (a large session can take up to 3 minutes). Cancel stops
    it cleanly and changes nothing.

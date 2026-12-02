@@ -12,7 +12,6 @@ namespace {
 
 constexpr double kBinMs = 2.0;
 constexpr double kHoldMs = 10.0;
-constexpr std::size_t kMedianSpan = 9;
 
 std::vector<double> strong_peaks(const std::vector<Onset>& own) {
     std::vector<double> t;
@@ -76,17 +75,10 @@ LagPeak constant_lag(const std::vector<Onset>& own, const std::vector<Target>& h
 std::vector<Piece> simple_pieces(const std::vector<Match>& m, double tol, double min_len) {
     std::vector<Piece> out;
     if (m.empty()) return out;
-    std::vector<double> run(m.size());
-    for (std::size_t i = 0; i < m.size(); ++i) {
-        const std::size_t a = i >= kMedianSpan / 2 ? i - kMedianSpan / 2 : 0, b = std::min(m.size(), i + kMedianSpan / 2 + 1);
-        std::vector<double> d;
-        for (std::size_t k = a; k < b; ++k) d.push_back(m[k].delta);
-        run[i] = median_of(d);
-    }
     std::vector<std::size_t> cuts{0};
-    double level = run[0];
+    double level = m[0].delta;
     for (std::size_t i = 1; i < m.size(); ++i)
-        if (std::fabs(run[i] - level) > 2.0 * tol && m[i].at - m[cuts.back()].at >= min_len) cuts.push_back(i), level = run[i];
+        if (std::fabs(m[i].delta - level) > tol && m[i].at - m[cuts.back()].at >= min_len) cuts.push_back(i), level = m[i].delta;
     // A last piece shorter than L_min joins the one before it.
     if (cuts.size() > 1 && m.back().at - m[cuts.back()].at < min_len) cuts.pop_back();
     cuts.push_back(m.size());

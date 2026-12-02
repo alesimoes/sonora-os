@@ -23,10 +23,10 @@ struct LagPeak {
 // smoothed); its peak.
 LagPeak constant_lag(const std::vector<Onset>& own, const std::vector<Target>& heads, double reach, double rate);
 
-// Pieces over time-ordered matches: a new piece where the 9-match running
-// median of the delta moves more than twice `tol` from the piece's level
-// and the piece is at least `min_len` long; then neighbours closer than
-// `tol` merge. Each shift is the piece's median -delta.
+// Pieces over time-ordered matches, about one per beat: a new piece where a
+// note's delta differs from the piece's first by more than `tol` and the
+// piece is at least `min_len` long; then neighbours closer than `tol`
+// merge. Each piece wants its notes' median -delta.
 std::vector<Piece> simple_pieces(const std::vector<Match>& m, double tol, double min_len);
 
 }  // namespace sonora::analyze::synctracks

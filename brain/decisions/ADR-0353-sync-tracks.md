@@ -623,3 +623,22 @@ grows with its pre-level (onsets.cpp still says "a heuristic until M-A
 calibrates it"), and the clear-note rule should use max(tolerance,
 2 sigma) as 6.4 does. Then this note would no longer force a cut. That
 change reaches every unit's weights, so it is not made blind here.
+
+### Live band without a click (owner, 2026-12-02)
+
+On the owner's first real session (a live drummer near 107 bpm, kit on
+separate mics, no click) v1 stopped with "no track has a beat to follow".
+Deviation, owner-approved: when the beat pass keeps a beat in no unit, the
+tempo comes from the percussive units' own onsets (live_tempo.h) and the
+kit is the reference. Every other unit follows the owner's simple rule
+(unit_sync.cpp `simple_unit`, simple_sync.h): one constant lag (the peak of
+its head deltas, held by >= 25 % of the heads within 10 ms; else none),
+then per beat head the strongest note within w = min(scan, 0.45 x head
+spacing) of head + lag is aligned; a note in the outer 10 % of w is not
+used. The confidence is the coverage (heads matched over heads it plays
+on); under 30 % the unit is left alone. No rhythm test, no low-confidence
+cut on this path. Pieces of at least 0.75 beat; neighbours within the
+tolerance merge. The scan's default is 80 ms in the CLI and the window,
+range 20..150 (was 50, 10..60); the analysis's own default stays 50 for
+the validation scenarios. The reason line reports the beats whose nearest
+note lies beyond the scan and those with no note within two beats.

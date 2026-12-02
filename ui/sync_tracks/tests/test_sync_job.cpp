@@ -69,7 +69,7 @@ void test_feel_presets() {
     f.scan_ms = 30.0;
     CHECK(sync_feel_preset("natural", f) && f.strength == 1.0 && f.scan_ms == 30.0);  // presets keep the scan
     const SyncFeel c = sync_feel_clamped({40.0, -1.0, 5.0, 200.0});
-    CHECK(c.tolerance_ms == 30.0 && c.strength == 0.0 && c.scan_ms == 10.0 && c.max_lag_ms == 120.0);
+    CHECK(c.tolerance_ms == 30.0 && c.strength == 0.0 && c.scan_ms == 20.0 && c.max_lag_ms == 120.0);
 }
 
 void test_args_and_progress() {
@@ -81,7 +81,7 @@ void test_args_and_progress() {
     // Natural is what a fresh request carries (owner, 2026-12-01).
     CHECK(a.size() == 17 && a[0] == "sync-tracks" && a[4] == "grid" && a[6] == "3,7");
     CHECK(a[7] == "--tolerance" && a[8] == "5.0" && a[9] == "--strength" && a[10] == "1.00");
-    CHECK(a[11] == "--scan" && a[12] == "50" && a[13] == "--max-lag" && a[14] == "120");
+    CHECK(a[11] == "--scan" && a[12] == "80" && a[13] == "--max-lag" && a[14] == "120");
     CHECK(a[15] == "--out" && a[16] == "/r.json");
     q.tolerance_ms = 1.5;
     q.strength = 0.5;

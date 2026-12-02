@@ -119,7 +119,9 @@ int main() {
         std::printf(" ms\n");
     }
     CHECK(refused_rhythm == 0);
-    CHECK(moved >= 3);
+    CHECK(moved >= 7);
+    for (const auto& u : report.units)
+        if (u.name == "Baixo" || u.name == "BaixoM") CHECK(u.applied);
     std::printf("%s\n", failures ? "FAILED" : "ok");
     return failures ? 1 : 0;
 }

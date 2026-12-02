@@ -326,7 +326,7 @@ void a_track_reference_goes_to_the_runner_by_id() {
 void the_feel_defaults_to_natural_and_goes_to_the_runner() {
     Rig r;
     CHECK(r.c->preset() == "natural" && r.c->toleranceMs() == 5.0 && r.c->strengthPercent() == 100);
-    CHECK(r.c->scanMs() == 50 && r.c->maxLagMs() == 120);
+    CHECK(r.c->scanMs() == 80 && r.c->maxLagMs() == 120);
     r.c->setScanMs(30);
     r.c->setMaxLagMs(200);
     CHECK(r.c->scanMs() == 30 && r.c->maxLagMs() == 120);

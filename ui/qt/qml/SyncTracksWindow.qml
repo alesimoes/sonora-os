@@ -258,8 +258,8 @@ Item {
             SButton {
                 objectName: "stScanDown"
                 text: "\u2212"
-                available: !win.running && win.st.scanMs > 10
-                onClicked: if (available) win.st.setScanMs(Math.max(10, win.st.scanMs - 5))
+                available: !win.running && win.st.scanMs > 20
+                onClicked: if (available) win.st.setScanMs(Math.max(20, win.st.scanMs - 5))
             }
             Text {
                 objectName: "stScanValue"
@@ -273,8 +273,8 @@ Item {
             SButton {
                 objectName: "stScanUp"
                 text: "+"
-                available: !win.running && win.st.scanMs < 60
-                onClicked: if (available) win.st.setScanMs(Math.min(60, win.st.scanMs + 5))
+                available: !win.running && win.st.scanMs < 150
+                onClicked: if (available) win.st.setScanMs(Math.min(150, win.st.scanMs + 5))
             }
             Item { width: Theme.space3; height: 1 }
             Text {

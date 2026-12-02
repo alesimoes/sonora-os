@@ -27,7 +27,7 @@ struct SyncJobRequest {
     // the window's choice never depends on the analyzer's own default.
     double tolerance_ms = 5.0;           // 0..30
     double strength = 1.0;               // 0..1
-    double scan_ms = 50.0;               // 10..60, --scan
+    double scan_ms = 80.0;               // 20..150, --scan
     double max_lag_ms = 120.0;           // 20..120, --max-lag
     std::vector<std::uint64_t> keep_feel;  // tracks whose groove is kept
     // Phase 2 (design 18): off unless the operator switched "Align drums" on.

@@ -77,6 +77,9 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
     std::string session, out_path;
     std::vector<std::uint64_t> only;
     synctracks::SyncSettings set;
+    // The CLI's and the window's default scan (owner, 2026-12-02); the
+    // analysis's own default stays 50 for the validation scenarios.
+    set.scan_ms = 80.0;
     bool timing = false;
     bool align_drums = false, write_map = false;
     synctracks::KitPreset preset = synctracks::KitPreset::minimal;
@@ -111,7 +114,7 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
             if (!(set.max_lag_ms >= 20.0 && set.max_lag_ms <= 120.0)) return sync_usage();
         } else if (a == "--scan") {
             set.scan_ms = std::strtod(v.c_str(), nullptr);
-            if (!(set.scan_ms >= 10.0 && set.scan_ms <= 60.0)) return sync_usage();
+            if (!(set.scan_ms >= 20.0 && set.scan_ms <= 150.0)) return sync_usage();
         } else if (a == "--strength") {
             set.strength = std::strtod(v.c_str(), nullptr);
             if (!(set.strength >= 0.0 && set.strength <= 1.0)) return sync_usage();
