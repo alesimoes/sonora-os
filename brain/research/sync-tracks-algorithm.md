@@ -7,7 +7,8 @@ I10; and after the join implementer's run on low bass: 7.3 (every join an
 S-curve), 7.4 (slack rules), 7.6 (the kink measure and its gate); and after
 the integrator's run (branch `sync-final`): 4.2b, 5.3 (class by wander),
 5.4 (tightness in ms, grid line), 6.3 (the rhythm test), 6.4 (strength
-applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets). Each revised passage says so.
+applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets;
+rewritten once: the spectral clause withdrawn for the acoustic-copy spike). Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
 Guitars and every other sustained, distorted or slurred source have an
@@ -258,37 +259,96 @@ that note's own decay ringing. Left in, it stole its note's target (the
 S8 and S9 outliers). A real soft note that close to a louder one could not
 have a piece of its own anyway.
 
-**Foreign** (bleed). An earlier rule compared an onset only with louder
-ones within +-40 ms. The bleed that broke S21 was the kit's off-beat hats
-in the bass track, 230 ms from any bass note: nothing louder is near them.
-A bleed onset is not defined by its neighbours but by not being the unit's
-own sound, and that shows in two measurable ways:
+**Foreign** (bleed; rewritten 2026-12-01 after the implementer's
+measurements on `sync-final`). Two rules; the second replaces the spectral
+clause (`own_i`) of the previous revision, which is **withdrawn**.
 
-    A_i     = the onset's peak in the timing band's linear-magnitude flux (4.2b)
-    A_top   = the 90th percentile of A over the unit's onsets within +-2 bars of i
-              (the whole unit when fewer than 8 onsets lie there, or no tempo: +-4 s)
-    p_i(b)  = the rise in linear power at the onset in band b, 8 octave bands from 50 Hz to 12.8 kHz
-              (power over [peak, end] less power over the 10 ms before start, negatives as 0)
-    P_u(b)  = the unit's total linear power in band b over the whole pass
-    own_i   = sum_b p_i(b) * P_u(b) / ( |p_i| * |P_u| )            cosine, 0..1
+*Why the spectral clause goes.* It asked whether an onset's rise has the
+unit's spectrum. Measured, the answer depends on the window, with no
+window right for both errors: over `[peak, end]` (5 ms) a real bass note
+riding its predecessor's ringing read `own` 0.27 (4 of 29 bass notes lost);
+over 20 ms a bleeding hat read `own` 0.84, because the sustained bass's own
+fluctuation in those 20 ms is larger than a -25 dB hat. And it needed a
+guard to spare a kit's own hats. A power difference of two short windows
+on a sustained signal measures that signal's fluctuation, not the event.
+A classifier that fails in both directions is not kept behind guards.
 
-    foreign  when  A_i < 0.1 * A_top                               (1) faint: 20 dB under the unit's own notes
-             or    A_i < 0.5 * A_top  and  own_i < 0.3             (2) quiet and not the unit's spectrum
+*(1) Faint* (kept, with the implementer's two deviations validated):
 
-(1) is level: played dynamics within four bars rarely span 20 dB, and
-bleed through a close mic or a DI's crosstalk is usually below that. The
-percentile is taken over bars, not milliseconds, so a hat between two bass
-notes is compared with the bass notes. (2) is timbre: `P_u` is dominated by
-the unit's own loud content, so a hat's rise (all above 5 kHz) against a
-bass's power (nearly all under 400 Hz) has `own` near 0, while the bass's
-own notes are near 1. (2) is limited to onsets 6 dB under the top so that
-a loud note with an unusual attack is never dropped. For a group unit `A`,
-`p` and `P` are summed over the members.
+    p_i(b) = rise in linear power at the onset in 8 octave bands from 50 Hz to 12.8 kHz:
+             power over the 20 ms (at least) after the peak, less power over the 10 ms before start, negatives as 0
+    A_i    = sqrt( sum_b p_i(b) )                                  the amplitude of the onset's power rise
+    A_top  = the 90th percentile of A over the unit's onsets within +-2 bars of i
+             (the whole unit when fewer than 8 onsets lie there; +-4 s when no tempo)
+    foreign when A_i < 0.1 * A_top                                 20 dB under the unit's own notes
 
-What it costs when wrong: a real ghost note 20 dB down is not corrected on
-its own and rides with its piece. That is the cheap error. The dear one,
-bleed taken for notes, pins pieces of the unit to the reference at zero
-and splits it between its real notes.
+`A` from the power rise, not from the timing band's flux peak as first
+written: in the timing band's 2.7 ms window a bass fundamental falls in
+the excluded DC bin, so that measure read a -25 dB hat at half a bass
+note. The 20 ms window is right for a *level*: it holds a cycle of the
+lowest notes.
+
+*(2) Acoustic copy.* Bleed of the reference is the same acoustic event as
+the reference's onset: it sits at one fixed delay (the path between the
+two mics, under 12 ms for 4 m) with only the detector's scatter, a few
+tenths of a millisecond. Nobody plays with that scatter. So bleed shows as
+a **spike** in the histogram of the unit's matched deltas, and a played
+part cannot make one. After the first matching (6.2), over all matches:
+
+    n(d)  = number of matches with delta in [d - 0.5 ms, d + 0.5 ms]
+    d_c   = argmax n(d), searched in steps of 0.25 ms over +-max_lag
+    n_c   = n(d_c)
+    rate  = (matches with 0.5 ms < |delta - d_c| <= 10.5 ms) / 20         per ms, around the spike
+
+    spike  when  n_c >= 5  and  n_c >= 4 * max(rate, 0.25)
+
+A unit of 50 notes scattered by 12 ms has about 1.7 matches per ms at its
+densest and would need 7 in one millisecond: a chance of 0.002. Five hats
+at one delay with nothing within 10 ms of them is a spike at once. Cost: a
+sort of the deltas.
+
+What a spike means depends on what else the unit has:
+
+- **The spike is part of the matches** (fewer than 80 % of them). A spike
+  can also be honest: a region nudged by a fixed amount, or a synthetic
+  test, has stretches with no scatter (validation S3). Bleed differs from
+  those in two ways, and either is enough:
+
+      quieter:      median A of the spike's onsets <= 0.5 * median A of the other matched onsets
+      interleaved:  in time order, the spike's onsets form at least n_c / 2 separate runs
+                    (bleed falls between the unit's notes all along; a nudged region is one run)
+
+  Then the spike's onsets are foreign. This is S21: off-beat hats at delay
+  0 between bass notes 20 ms late. Otherwise the spike is the unit's own
+  and nothing is marked.
+- **The spike is nearly all of them** (80 % or more): either the unit's
+  own notes were never detected, hidden behind the bleed (S21b: a bass
+  note 20 ms after a louder kit hit lies inside the 30 ms peak window of
+  4.2 and loses it), or the unit really is locked to the reference (a
+  triggered sample, a printed copy). To tell: **pick again without the
+  spike**. Set the detection function to 0 within +-6 ms of each spike
+  onset, run the peak picking of 4.2 again (no new transform), build the
+  onset records and match again. If the new onsets give at least 6 matches
+  that pass the rhythm test (6.3) and whose median is more than 3 ms from
+  `d_c` or whose spread exceeds 3 ms, they are the unit's notes and the
+  spike is foreign. If not, the spike is the unit: it is used as it is
+  (one constant offset, or "already in time").
+
+This is the general answer to "a note swallowed by a louder foreign event
+close by": the peak window is not made adaptive (that would split flams
+everywhere); the foreign event is removed once it is known to be foreign,
+and what it hid is picked. v1 tests copies of the reference only. v1.1
+tests against every other unit's onsets too (a guitar bleeding into the
+drum mics), the same statistic.
+
+Not attempted: bleed louder than the unit's own notes, or bleed with no
+onset-level timing of its own. Then the unit is, measurably, mostly
+another instrument, and 8.6's same-source warning is the right outcome.
+
+What a wrong call costs: a real note marked foreign is not corrected on
+its own and rides with its piece. Bleed taken for notes pins the unit to
+the reference at zero between its real notes and cuts it there (9 pieces
+and 1.9 ms of error in S21).
 
 The report counts `foreign_onsets` per unit (schema 2); the window can say
 "bleed from other instruments ignored".
@@ -661,6 +721,10 @@ not moved on their own, they ride with their piece.
 - `bias_u` = weighted median of the deltas: how far the unit sits behind
   (positive) or ahead.
 - `spread_u = 1.4826 *` weighted MAD of the deltas.
+- (`dev_u` is a root mean square. The code on `sync-final` still computed
+  the weighted median of `|e_i|` when measured on 2026-12-01, which piece
+  heads dominate: it read 0.00 where the truth was about 0.3. I10 and the
+  preview's before and after need the definition below.)
 - `dev_u` = the weighted root mean square of `e_i = delta_i - (keep_feel ?
   bias_u : 0)`, weights `w_i` of 6.6. This, not the spread, is what the pass
   must reduce: removing a constant 12 ms offset leaves the spread unchanged

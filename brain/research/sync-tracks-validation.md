@@ -46,10 +46,22 @@ measured figure; a threshold is not loosened to get green
   control term: the delta the pass reports for the same note in the
   control run (same signals, same seed, every deviation 0). `c_i` is how
   the detector reads that note against its target when nothing is wrong,
-  so the pass leaves `-c_i` behind by design. A note unmatched in the
-  control or in the run is excluded and counted; a scenario fails if more
-  than 5 % are excluded. The bounds are the ones in the tables: a control
-  never has bounds of its own, looser or otherwise.
+  so the pass leaves `-c_i` behind by design. Two different losses, two bounds
+  (separated 2026-12-01; the first wording lumped them under 5 %):
+  - *eligible* notes are those matched in the control. A note the pass
+    cannot find or pair when nothing is wrong is a detection matter, not
+    an effect of the correction: eligible notes must be at least 90 % of
+    all notes (the same 0.9 the matched share must reach);
+  - *excluded* notes are eligible notes unmatched in the run. They are the
+    ones a test could hide behind: at most 5 % **of the eligible notes**.
+  Both shares are printed with the notes' times. The bounds are the ones
+  in the tables: a control never has bounds of its own.
+- **Ratios come from the truth too.** Wherever a scenario asserts
+  `dev_after <= x * dev_before`, both are the test's own figures: the
+  unweighted root mean square over the eligible, not excluded notes of
+  `r_i` (after) and of `dev_i + c_i` (before). Not the report's `dev`:
+  that is the pass's opinion, weighted its own way, and is checked
+  separately against these (within 25 %, I10's test).
 - **Free notes, and dense material.** A piece cannot be shorter than
   `L_min` (0.75 beat), so two notes closer than that share one shift and
   cannot both be put right. A note is *free* when it is at least `L_min`
@@ -180,7 +192,7 @@ deviation, settings at their defaults (Tight), reference mode "track".
 |---|---|---|
 | S6 | `burst` in quarter notes with a syncopated sixteenth every second bar (so over 80 % of notes are free) with `jitter(12 ms, 40 ms)`; the same with `bass`; the same with `gtr` high-gain strummed chords at two per bar (was the `guitar` generator; guitar addendum 8.3) | **applied**. Free notes, `r_i` as defined in section 1: median `|r|` <= 1.5 ms and 90 % within 3 ms (burst); median <= 4 ms and 85 % within 8 ms (bass, guitar). These bounds stand as first written; an earlier test compared against a control with 4 ms and 85 %, which is not a control (section 1). All notes: `dev_after <= 0.6 * dev_before`. Cuts: at least 0.6 of the free notes whose deviation exceeds the tolerance; I3, I4, I7 hold |
 | S6b | dense: the `bassline` (two to four notes a beat, no free note), `burst`, with `human(12 ms, 3 ms)` | applied; all matched notes (section 1, dense): median `|r|` <= 3 ms, 90 % within 7.2 ms, `dev_after <= 0.45 * dev_before`; matched share >= 0.9; cuts: at least 0.6 of the beats whose shared deviation differs from the previous beat's by more than the tolerance |
-| S6c | the same `bassline` with independent `jitter(12 ms)` per note | the limit of cut-and-slide, stated: one shift for k notes that err independently leaves `sqrt(1 - 1/k)` of the scatter at best. Asserted: either not applied ("no clean improvement") or applied with `dev_after <= 0.8 * dev_before` (I10); never worse than before. Printed: the ratio, and the same run with `min_piece_beats` 0.25 |
+| S6c | the same `bassline` with independent `jitter(12 ms)` per note | the limit of cut-and-slide, stated: one shift for k notes that err independently leaves `sqrt(1 - 1/k)` of the scatter at best (0.71 for k = 2, 0.87 for k = 4). Asserted, with the ratio from the truth (section 1): (a) the ratio is at least 0.6: nothing can do better here, so a smaller figure means the measure is wrong (the first run printed 0.00 from a weighted median that only saw the piece heads); (b) the ratio is at most 1.0: never worse than before; (c) the outcome follows I10 on the report's own `dev`: applied only if that is at most 0.8 of before, else "no clean improvement". Printed: the ratio at `min_piece_beats` 0.75 and 0.25 |
 | S7 | S6 burst with `bias(+15 ms)` and `jitter(8 ms)`, `keep_feel` on | relative to the per-note control: median deviation after within 15 +- 1.5 ms; `dev` about the bias reduced by >= 60 % |
 | S7b | the same, `keep_feel` off | relative to the per-note control: median deviation after within 1.5 ms of 0; the report's `bias` less the control's `bias` is 15 +- 1.5 ms. (The first run read 20.8: 15 plus the kick's 5.8 ms of detector error, design 4.2b. After M12 the control's `bias` must itself be under 1.5 ms, asserted by the control table) |
 | S8 | S6 burst, `strength` 0.5, against the same run at 1.0 | the same joins (same onsets) at the fit's output; every piece's shift is 0.5 of its shift at 1.0, within one frame (`d_k = round(strength * D_k)`, design 6.4); so each note's residual is `dev_i + 0.5 * D_piece(i)`, not `0.5 * dev_i`: the two differ whenever a piece holds notes of different deviations, which is what the first wording missed (and why 4.56 ms was read as an error). After joins: a piece may differ only where a join skipped at 1.0 is feasible at 0.5 |
@@ -228,9 +240,11 @@ click; strums are printed.
 | S20b | accented: `burst` `bassline` (syncopated, levels +-6 dB, not periodic within a bar) with `offset(+85 ms)` | not applied; the reason names a whole-track offset of 85 +- 3 ms (rule 2); never applied with the alias's shift |
 | S20c | two-sided alias: unaccented thirty-second notes (62.5 ms apart) with `offset(+31 ms)` | ambiguous (+31 and -31.5 about equally far, rule 5): not applied or applied with no shift; never a shift of either sign over 5 ms |
 | S20d | broad peak: S6 burst (`jitter(12 ms)`) | one peak, not ambiguous: the ripples of a jittered part's peak have no dip of 0.7 between them |
-| S21 | `bass` playing against the `kit` reference with `bleed(reference, -25 dB, 0)` and `offset(+20 ms)` | recovered +20 ms within 1.5 ms relative to control (the bound stands; measured 18.08 with bleed, 19.44 without, so the bleed costs 1.4 ms and is the fault). The bleed's onsets, the off-beat hats included, are *foreign* (design 4.2c): asserted that every onset of the unit within 3 ms of a kit hit and more than 100 ms from any bass note is marked foreign, that no bass note is, and that the unit is one piece (no cut at a hat). Printed: `A_i / A_top` and `own_i` for both groups |
-| S21b | the same with the bleed at -12 dB | rule (2) of 4.2c: the hats are foreign by spectrum (`own < 0.3`); recovered within 1.5 ms |
-| S21c | a `burst` part with ghost notes 14 dB under its accents, no bleed | no ghost note is foreign (`own` near 1, level over 0.1): they are matched and corrected as S6 |
+| S21 | `bass` playing against the `kit` reference with `bleed(reference, -25 dB, 0)` and `offset(+20 ms)` | recovered +20 ms within 1.5 ms relative to control (the bound stands; measured 18.08 with bleed and 9 pieces, 19.44 without). The off-beat hats are an acoustic-copy spike (design 4.2c, rule 2): asserted that the spike is found at a delay within 0.5 ms of 0, that every onset of the unit within 3 ms of a kit hit and more than 100 ms from any bass note is foreign, that no bass note is, and that the unit is one piece. Printed: the matched deltas' histogram around the spike, `n_c`, `rate` |
+| S21a | no false call: S6 burst, S6 bass and S6b over seeds 1 to 20; and S3 (stretches with no scatter: spikes that are the unit's own, one run each, same level) | S6, S6b: no spike found. S3: spikes may be found, none is foreign (neither quieter nor interleaved); S3's own assertions unchanged |
+| S21b | the same as S21 with the bleed at -12 dB: the bass notes, 20 ms after each kit hit, lose the 30 ms peak window to the hit, so every onset first found is bleed | the spike holds 80 % or more of the matches; picked again without it (design 4.2c), the bass notes are found: recovered +20 ms within 1.5 ms relative to control. If the second pick does not find them the scenario fails, and what is reported is how many bass notes it found and their deltas. In no case is the unit applied with cuts at kit hits or with a shift under 15 ms |
+| S21d | locked part: the unit is the kit's own hits re-rendered as `burst` at a fixed +7 ms (a triggered sample) | spike holding nearly all matches; the second pick finds no other population; the unit is used as it is: one piece, shift -7 ms within 0.5 ms, nothing foreign |
+| S21c | a `burst` part with ghost notes 14 dB under its accents, no bleed | no ghost note is foreign (level over 0.1 of `A_top`; no spike): they are matched and corrected as S6 |
 
 ### Tempo, grid, key
 
