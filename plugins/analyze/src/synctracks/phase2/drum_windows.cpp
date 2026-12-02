@@ -187,24 +187,41 @@ DrumGrid fit_grid(const std::vector<BeatEvidence>& beats, const WindowCut& cut, 
     return g;
 }
 
-std::vector<TempoWindow> describe_windows(const DrumGrid& grid, const WindowCut& cut, const std::vector<DrumHit>& hits,
-                                          double rate, int bpb) {
+// The window's concentration (design 18.3, R_j) is taken on the beat
+// evidence y_k the grid was fitted to, one value per beat, on the circle of
+// g's sixteenth. It used to be taken on every backbone hit at 4 and 3
+// cycles per beat: a live kit's 32nd-note double kick (a stroke every P/8,
+// 70 ms at 107 bpm) puts every other stroke at phase pi on the sixteenth
+// circle, so the runs cancelled and a steady drummer read 0.07 to 0.56
+// (owner's live session, 2026-12-02; ADR-0353 amendment "Window confidence
+// on the beat evidence"). y_k is the weighted median of the backbone near
+// the beat, so what the kit plays between beats (32nds, triplets, flams)
+// no longer enters, and the sixteenth scale is kept: scatter s gives
+// R = exp(-(2 pi s / (P/4))^2 / 2), 0.63 for 21.5 ms at 107 bpm, while
+// evidence spread evenly over track_beats' +-50 ms reach gives
+// sinc(2 pi 50 / 140) = 0.35, under the 0.5 gate.
+std::vector<TempoWindow> describe_windows(const DrumGrid& grid, const WindowCut& cut, const std::vector<BeatEvidence>& beats,
+                                          const std::vector<DrumHit>& hits, double rate, int bpb) {
     std::vector<TempoWindow> out;
     if (grid.empty()) return out;
     bpb = std::max(1, bpb);
     const std::size_t nw = cut.knots.size() - 1;
-    std::vector<int> count(nw, 0);
-    std::vector<std::complex<double>> z4(nw), z3(nw);
+    std::vector<int> count(nw, 0), evidence(nw, 0);
+    std::vector<std::complex<double>> z(nw);
+    const double front = grid.knot_k.front(), back = grid.knot_k.back();
     for (const DrumHit& h : hits) {
         if (h.ghost || h.secondary) continue;
         const double u = grid.position(h.t);
-        const double front = grid.knot_k.front(), back = grid.knot_k.back();
         if (u < front - 0.5 || u > back + 0.5) continue;
         const int j = grid.window_of(std::max(front, std::min(back, u)));
+        if (j >= 0) ++count[std::size_t(j)];
+    }
+    for (const BeatEvidence& b : beats) {
+        if (b.weight <= 0.0 || b.k < front || b.k > back) continue;
+        const int j = grid.window_of(double(b.k));
         if (j < 0) continue;
-        ++count[std::size_t(j)];
-        z4[std::size_t(j)] += std::polar(1.0, 2.0 * kPi * 4.0 * u);
-        z3[std::size_t(j)] += std::polar(1.0, 2.0 * kPi * 3.0 * u);
+        ++evidence[std::size_t(j)];
+        z[std::size_t(j)] += std::polar(1.0, 2.0 * kPi * 4.0 * (grid.position(b.y) - double(b.k)));
     }
     for (std::size_t j = 0; j < nw; ++j) {
         TempoWindow w;
@@ -220,9 +237,12 @@ std::vector<TempoWindow> describe_windows(const DrumGrid& grid, const WindowCut&
         w.bpm = w.period > 0.0 ? 60.0 * rate / w.period : 0.0;
         w.phase_s = w.from_frame / rate;
         w.hits = count[j];
-        const double n = std::max(1, count[j]);
-        const double r = count[j] ? std::max(std::abs(z4[j]), std::abs(z3[j])) / n : 0.0;
-        w.confidence = std::min(1.0, count[j] / 16.0) * r;
+        const int n = evidence[j];
+        const double r = n ? std::abs(z[j]) / n : 0.0;
+        // Two bars of 4/4 with evidence on every beat earn full weight: the
+        // shortest window the programme cuts (the first rule's 16 hits were
+        // two bars of a two-hit-per-beat backbone).
+        w.confidence = std::min(1.0, n / 8.0) * r;
         w.is_break = cut.is_break[j];
         w.usable = !w.is_break && w.confidence >= 0.5;
         out.push_back(w);

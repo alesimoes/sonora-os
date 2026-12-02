@@ -687,3 +687,45 @@ reference, backbone or kit member they pick is the kit unit. No threshold
 changed. When even the mics are not steady the stop adds "with Align
 drums, choose a kit track as the reference" (a named reference is the
 operator's choice and the kit stage runs on it).
+
+### Window confidence on the beat evidence (2026-12-02)
+
+Align drums moved 18 of 628 hits on the owner's live session: 13 windows
+at 107 to 112.6 bpm, confidences 0.07 to 0.56, only bars 1-6 over the 0.5
+gate. Measured on the stems: the kick plays 32nd-note runs (strokes 61 to
+85 ms apart at 107 bpm, P/8 = 70 ms) and the snare rolls at the same
+spacing. Two causes, neither the gate:
+
+- **The measure.** R_j (18.3) was the resultant of every backbone hit at
+  4 (and 3) cycles per beat. A 32nd-note stroke between sixteenths sits at
+  phase pi on that circle, so a run cancels itself and the beat hits with
+  it; the drummer's hits measured R4 0.02 to 0.20 against the report's
+  own grid in every window. R_j is now taken on the beat evidence y_k the
+  grid was fitted to, one value per beat, still on the sixteenth circle:
+  `R_j = |mean exp(j 2 pi 4 (pos_g(y_k) - k))|`, and
+  `confidence_j = min(1, beats with evidence / 8) * R_j` (8 beats: the
+  two-bar shortest window; the first rule's 16 hits were two bars of a
+  two-hit backbone). Scatter s gives `R = exp(-(2 pi s / (P/4))^2 / 2)`,
+  0.63 for 21.5 ms at 107 bpm; evidence spread evenly over the 50 ms
+  reach gives 0.35. The 0.5 gate is unchanged.
+- **The beat tracker (18.2).** The rough pulse was a line through the
+  last 16 beats with evidence: one beat past n beats of a bending tempo
+  `y = c k^2` it lags by about `c (n^2 / 6 + n / 2)`, 42 ms for +-3 % over
+  16 bars. Once it lagged 20 ms a run's neighbour stroke entered the reach,
+  the weighted median took it, and the beat count slipped (grid a beat or
+  more from the truth: confidence low because the grid was wrong). Now the
+  line takes 8 beats (12 ms lag, 0.78 s prediction noise), and when the
+  reach holds hits more than P/16 from each other only the note nearest
+  the rough beat is evidence. A parabola through 16 beats (no lag on a
+  bend) was tried and rejected: it flung the rough beat across validation
+  D7's break.
+
+Test: `analyze_synctracks_phase2_live` (108 bpm +-3 % over 32 bars, 12 ms
+scatter, ghosts, hats, 32nd kick runs every other bar). Old code: 0 of 130
+beats in usable windows, grid 1158 ms from the truth, 0 of 347 hits moved.
+New: all windows usable, grid within 26 ms, Tight moves 132 of 347. The
+tracker still loses the beat at 15 ms scatter with the same runs (grid
+134 ms off at bar 28): a follow-up, the 8-bar S(P) rough pulse 18.2
+describes. `--reference grid` with Align drums is refused by design (Grid
+needs a click, and the kit is the reference); on a live song it now says
+"the song was not played to a click" instead of "no track has a beat".

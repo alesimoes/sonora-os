@@ -25,9 +25,11 @@ WindowCut cut_windows(const std::vector<BeatEvidence>& beats, int beats_per_bar,
 // The grid through the beats with those knots (Huber IRLS, tridiagonal).
 DrumGrid fit_grid(const std::vector<BeatEvidence>& beats, const WindowCut& cut, double scatter);
 
-// Windows from the grid: bpm, bounds, hits and confidence (min(1, hits/16) * R).
-std::vector<TempoWindow> describe_windows(const DrumGrid& grid, const WindowCut& cut, const std::vector<DrumHit>& hits,
-                                          double rate, int beats_per_bar);
+// Windows from the grid: bpm, bounds, backbone hits and confidence
+// (min(1, beats with evidence / 8) * R, R the concentration of the beat
+// evidence on g's sixteenth circle).
+std::vector<TempoWindow> describe_windows(const DrumGrid& grid, const WindowCut& cut, const std::vector<BeatEvidence>& beats,
+                                          const std::vector<DrumHit>& hits, double rate, int beats_per_bar);
 
 // Exposed for the tests: the Huber cost of the best line through beats [k0, k1).
 double window_cost(const std::vector<BeatEvidence>& beats, int k0, int k1, double huber_c, double mean_weight);

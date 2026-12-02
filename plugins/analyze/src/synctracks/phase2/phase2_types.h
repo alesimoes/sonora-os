@@ -96,7 +96,7 @@ struct TempoWindow {
     double from_frame = 0.0, to_frame = 0.0;
     double bpm = 0.0;
     double period = 0.0;              // frames per beat (the slope of g)
-    double confidence = 0.0;          // min(1, hits/16) * R
+    double confidence = 0.0;          // min(1, beats with evidence / 8) * R (beat evidence on the sixteenth)
     double phase_s = 0.0;             // g(k_first), seconds
     int hits = 0;                     // backbone hits inside, ghosts excluded
     bool usable = false;              // confidence >= 0.5: hits inside may be moved

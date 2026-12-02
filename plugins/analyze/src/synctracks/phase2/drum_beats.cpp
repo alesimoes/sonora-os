@@ -36,6 +36,26 @@ void merge_role(std::vector<DrumHit>& role_hits, double rate, std::vector<DrumHi
     out.insert(out.end(), merged.begin(), merged.end());
 }
 
+// Within the reach, hits more than a 32nd apart are different notes: a
+// 32nd-note double kick (P/8, 70 ms at 107 bpm) puts its neighbours of the
+// beat at 1.3 to 1.4 times the 50 ms reach, inside it as soon as the rough
+// beat is 20 ms off, and the median of the beat's kick and its neighbour
+// lands on the neighbour (owner's live session, 2026-12-02). Keep the note
+// nearest the rough beat: its members, within P/16 of it, the flam and the
+// mics of one stroke that the 8 ms merge left apart.
+void keep_nearest_note(std::vector<std::pair<double, double>>& vw, std::vector<std::size_t>& used, double rough, double period) {
+    if (vw.size() < 2) return;
+    std::size_t near = 0;
+    for (std::size_t i = 1; i < vw.size(); ++i)
+        if (std::fabs(vw[i].first - rough) < std::fabs(vw[near].first - rough)) near = i;
+    const double anchor = vw[near].first, half = period / 16.0;
+    std::size_t out = 0;
+    for (std::size_t i = 0; i < vw.size(); ++i)
+        if (std::fabs(vw[i].first - anchor) <= half) vw[out] = vw[i], used[out] = used[i], ++out;
+    vw.resize(out);
+    used.resize(out);
+}
+
 }  // namespace
 
 std::vector<DrumHit> backbone_hits(const std::vector<TrackRole>& roles, const std::vector<TrackHits>& tracks, double rate) {
@@ -163,8 +183,9 @@ std::vector<BeatEvidence> track_beats(std::vector<DrumHit>& hits, double bar1, d
             vw.emplace_back(it->t, w);
             used.push_back(std::size_t(it - hits.begin()));
             backbone = backbone || !it->secondary;
-            b.weight += w;
         }
+        keep_nearest_note(vw, used, rough, period);
+        for (const auto& p : vw) b.weight += p.second;
         if (!vw.empty()) {
             b.y = weighted_median(vw);
             b.sources = int(vw.size());
@@ -174,9 +195,17 @@ std::vector<BeatEvidence> track_beats(std::vector<DrumHit>& hits, double bar1, d
         }
         since_backbone = backbone ? 0 : since_backbone + 1;
         beats.push_back(b);
-        // The rough pulse: a line through the last 16 beats with evidence,
-        // its slope held within 15 % of the song's period.
-        const std::size_t n = std::min<std::size_t>(16, found.size());
+        // The rough pulse: a line through the last 8 beats with evidence,
+        // its slope held within 15 % of the song's period. A line lags a
+        // drummer whose tempo bends: one beat past n beats of y = c k^2 it
+        // is off by about c (n^2 / 6 + n / 2) for n >> 1. The first rule took
+        // 16 beats, 42 ms behind a drift of +-3 % over 16 bars at 108 bpm:
+        // with the scatter the rough beat left the 50 ms reach and the
+        // tracker lost the beat (live kit, 2026-12-02). 8 beats lag 12 ms
+        // and predict within 0.78 times the beat scatter. (A parabola
+        // through 16 beats has no lag on a steady bend, but it flings the
+        // rough beat away across a break: validation D7 lost bar 17.)
+        const std::size_t n = std::min<std::size_t>(8, found.size());
         if (n >= 4) {
             double sk = 0, sy = 0, skk = 0, sky = 0;
             for (std::size_t i = found.size() - n; i < found.size(); ++i) {

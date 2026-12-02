@@ -246,6 +246,11 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
             return error = "sync-tracks: the reference track " + set.reference + " is not among the analysed tracks", false;
         dg.reference_tightness = tightness(f[ref].onsets, tight_beats(tempo, beats, double(r.frames)));
     } else {
+        // Grid skips the live tempo (it needs a click, 5.4), so a live song
+        // reaches here with no tempo: say why, not that nothing has a beat.
+        if (!tempo.found && grid)
+            return error = "sync-tracks: the song was not played to a click; use a reference track"
+                           + std::string(view.split() ? " (with Align drums, a kit track)" : ""), false;
         if (!tempo.found) return error = "sync-tracks: no track has a beat to follow", false;
         std::size_t entry = fs.size();
         if (live) {

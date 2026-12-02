@@ -75,7 +75,7 @@ DrumAnalysis analyze_drums(const std::vector<DrumTrackInput>& tracks, const Sync
     out.scatter = beat_scatter(out.beats, rate);
     const WindowCut cut = cut_windows(out.beats, bpb, out.scatter);
     out.grid = fit_grid(out.beats, cut, out.scatter);
-    out.windows = describe_windows(out.grid, cut, out.hits, rate, bpb);
+    out.windows = describe_windows(out.grid, cut, out.beats, out.hits, rate, bpb);
     step();
     if (cancelled(cancel)) return out;
     const AudioOf audio = [&tracks](std::uint64_t id) -> const std::vector<float>* {

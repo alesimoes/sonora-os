@@ -106,7 +106,7 @@ void fit_line(const std::vector<Target>& heads, const std::vector<double>& beats
     const phase2::DrumGrid grid = phase2::fit_grid(ev, cut, scatter);
     if (grid.empty()) return;
     s.line = grid.beat_times();
-    for (const phase2::TempoWindow& w : phase2::describe_windows(grid, cut, hits, rate, bpb))
+    for (const phase2::TempoWindow& w : phase2::describe_windows(grid, cut, ev, hits, rate, bpb))
         s.windows.push_back({w.bar_first, w.bar_last, w.bpm, w.confidence});
 }
 
