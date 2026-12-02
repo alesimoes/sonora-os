@@ -253,3 +253,17 @@ least-squares line; tightness against a 9-beat local line.
   0.620, bound 0.62 +- 0.01). Asked: which notes the bound is meant for.
 - S26/S26b (accumulation class test, `human` generator, phase bound) are
   not implemented yet.
+
+### Default feel: Natural (owner, 2026-12-01)
+
+The default correction is **Natural** (tolerance 5 ms, strength 80 %), not
+Tight. Presets: Tight 1.5 ms / 100 %, Natural 5 ms / 80 %, Loose 10 ms /
+50 %. `SyncSettings` and the CLI default to Natural; the window offers the
+three presets next to Follow, with an Advanced fold for the two numbers
+(any other pair reads "Custom"), always passes `--tolerance` and
+`--strength` explicitly, and keeps the last choice in the app settings
+(`syncTracks/toleranceMs`, `syncTracks/strength`). The scenario tests keep
+asserting Tight's numbers by asking for it (`tight()` in
+`plugins/analyze/tests/sync_harness.h`). A per-track "Keep feel" toggle in
+the window is not built yet (the request carries `keep_feel`; the CLI
+takes `--keep-feel`).
