@@ -9,6 +9,7 @@
 
 #include "synctracks/foreign.h"
 #include "synctracks/matching.h"
+#include "synctracks/phase2/kit_pieces.h"
 #include "synctracks/song.h"
 #include "synctracks/sync_math.h"
 #include "synctracks/work_pool.h"
@@ -198,6 +199,31 @@ bool keeps_feel(const SyncSettings& set, const UnitSpec& u) {
     return false;
 }
 
+// Phase 2's kit stage (18.7 steps 1 and 2), off the v1 path. The kit unit
+// is rendered once more here, serially, because every other unit's targets
+// wait on its plan. A refusal leaves the kit alone and v1 runs as before.
+bool kit_stage(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const SyncSettings& set, double rate,
+               const std::vector<UnitFeatures>& f, std::size_t ref, std::vector<Target>& targets,
+               std::vector<std::string>& errors, SyncDiagnostics& dg) {
+    const std::size_t kit = kit_unit_of(units, set.kit.kit_ids);
+    if (kit == units.size()) {
+        dg.kit.refusal = "drums not aligned: the kit's tracks must be one group";
+        dg.warnings.push_back(dg.kit.refusal);
+        return true;
+    }
+    dg.kit.unit = kit;
+    if (set.reference == "grid" || (ref != kit && set.reference != "auto")) {
+        dg.kit.refusal = "drums not aligned: with Align drums the kit is the reference";
+        dg.warnings.push_back(dg.kit.refusal);
+        return true;
+    }
+    Members mics;
+    if (!renderer.render(units[kit], mics, errors[kit])) return render_failed(errors[kit]);
+    run_kit_stage(set.kit, rate, units[kit], kit, mics, f[kit].onsets, targets, dg.kit);
+    if (!dg.kit.ran) dg.warnings.push_back(dg.kit.refusal);
+    return true;
+}
+
 }  // namespace
 
 bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const SyncSettings& set,
@@ -295,7 +321,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     }
     song.key(r);
 
-    const std::vector<Target> targets =
+    std::vector<Target> targets =
         grid ? grid_targets(tempo, beats, f[ref].onsets, rate, double(r.frames)) : onset_targets(f[ref].onsets);
     if (grid)
         for (const Target& t : targets) dg.targets.push_back(t.at);
@@ -310,6 +336,12 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         for (const SourceLink& l : dg.links)
             if (l.linked && l.follower != ref && l.anchor != ref) confirm_heads(f[l.anchor].onsets, f[l.follower].onsets, l.lag, rate);
     }
+    // Phase 2 (18.7): the kit first, then its heads at their new positions
+    // are every other unit's targets. Guarded: off, nothing here runs.
+    if (set.kit.align) {
+        if (!kit_stage(renderer, units, set, rate, f, ref, targets, errors, dg)) return error = first_error(), false;
+        if (dg.kit.ran) ref = dg.reference = dg.kit.unit;
+    }
     dg.timing.song_s = seconds_since(t_song);
     const auto t_pass2 = Clock::now();
 
@@ -323,6 +355,16 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         u.track_ids = units[i].track_ids;
         u.onsets = int(f[i].onsets.size());
         u.reference = i == ref;
+        if (dg.kit.ran && i == dg.kit.unit) {
+            kit_to_unit(dg.kit.plan, u);
+            u.confidence = r.bpm_confidence;
+            return true;
+        }
+        if (set.kit.align && !dg.kit.ran && i == dg.kit.unit) {
+            u.applied = false;
+            u.reason = dg.kit.refusal;  // 18.1: nothing applied to the kit before it is confirmed
+            return true;
+        }
         if (i == ref && !grid) {
             u.confidence = r.bpm_confidence;
             u.reason = "reference";

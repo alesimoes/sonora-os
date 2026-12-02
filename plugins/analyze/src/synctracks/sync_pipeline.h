@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "sonora/analyze/sync_tracks_report.h"
+#include "synctracks/phase2/kit_stage.h"
 #include "synctracks/tempo.h"
 #include "synctracks/same_source.h"
 #include "synctracks/unit_sync.h"
@@ -58,6 +59,8 @@ struct SyncSettings {
     bool session_bpm_set = false;    // false: the untouched default
     int beats_per_bar = 4;
     int threads = 0;                 // workers; 0: default_sync_threads()
+    // Phase 2 (design 18.7): off by default, and then nothing below changes.
+    KitStageSettings kit;
 };
 
 // Wall time by stage, for the budget print-out (design section 12).
@@ -80,6 +83,7 @@ struct SyncDiagnostics {
     std::vector<double> targets;  // grid mode: the grid used, frames
     int threads = 1;
     SyncTiming timing;
+    KitStageResult kit;  // Phase 2: the kit's plan (ran == false when off)
 };
 
 // False with `error` when the pass cannot run (no unit, no reference, a
