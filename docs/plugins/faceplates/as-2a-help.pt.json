@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "native": "opto",
+  "name": "AS-2A",
+  "product": "AS-2A",
+  "family": "Dinâmica",
+  "note": "Rascunho dos campos when, how_to, controls de docs/plugins/help/opto.json. Vale quando sc_hp e meter_mode existirem.",
+  "when": [
+    "Nivelar voz principal ou baixo para que fiquem na mix sem bombeamento audível.",
+    "Compressão suave de bus ou paralela, em que a liberação deve seguir o programa.",
+    "Caráter de limitador com Peak reduction alto e Mode em LIMIT."
+  ],
+  "how_to": [
+    "Escolha o MODE: COMPRESS é suave e de razão baixa, LIMIT é mais firme.",
+    "Gire PEAK REDUCTION até o medidor, em GR, mostrar 2 a 6 dB nas frases mais fortes. Não há threshold: este botão ajusta limiar e quantidade juntos.",
+    "Recupere o nível com GAIN; ele não muda a compressão.",
+    "Ponha METER em OUT para ver o nível de saída e volte a GR para ver o trabalho do compressor.",
+    "Ligue HP SC se o grave faz o compressor bombear: o side-chain deixa de ouvir abaixo de 150 Hz.",
+    "A lâmpada é a luz de ligado: brilha mais quanto mais o compressor trabalha. Clique nela para bypass.",
+    "Voz: COMPRESS, PEAK REDUCTION perto de 5 a 6, GR com picos de 3 a 5 dB, HP SC ligado se houver plosivas ou ruído de sala. Baixo: COMPRESS ou LIMIT, PEAK REDUCTION 4 a 6, HP SC desligado para as notas graves comandarem o nivelamento, depois ajuste com GAIN."
+  ],
+  "controls": [
+    {
+      "key": "gain",
+      "label": "GAIN",
+      "range": "-12 a +40 dB",
+      "default": "0 dB",
+      "what": "Nível de saída depois da compressão. Não muda quanto é comprimido.",
+      "tips": "Ajuste de ouvido depois da redução."
+    },
+    {
+      "key": "peak_reduction",
+      "label": "PEAK REDUCTION",
+      "range": "0 a 100 % (impresso 0 a 10)",
+      "default": "70 % (7)",
+      "what": "Limiar e quantidade juntos. Em 0 não há compressão.",
+      "tips": "2 a 6 dB de redução é o típico."
+    },
+    {
+      "key": "mode",
+      "label": "MODE",
+      "range": "COMPRESS, LIMIT",
+      "default": "COMPRESS",
+      "what": "COMPRESS tem razão suave; LIMIT é mais firme e segura mais os picos.",
+      "tips": "Use LIMIT em material com picos."
+    },
+    {
+      "key": "sc_hp",
+      "label": "HP SC",
+      "range": "OFF, 150 Hz",
+      "default": "OFF",
+      "what": "Filtro passa-altas de 150 Hz só no side-chain; o áudio não é filtrado.",
+      "tips": "Ligue em mixes pesados no grave que bombeiam."
+    },
+    {
+      "key": "meter_mode",
+      "label": "METER",
+      "range": "GR, OUT",
+      "default": "GR",
+      "what": "GR mostra a redução de ganho em dB (a agulha vai para a esquerda); OUT mostra o nível de saída em VU. Só muda o visor.",
+      "tips": "A agulha é de VU: leva cerca de 300 ms para assentar."
+    }
+  ]
+}
