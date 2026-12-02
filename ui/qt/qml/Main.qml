@@ -83,7 +83,7 @@ Rectangle {
         fileMenuOpen: fileMenu.visible
         onEditMenuRequested: (x, y) => editMenu.show(x, y)
         editMenuOpen: editMenu.visible
-        onTrackMenuRequested: (x, y) => trackMenu.show(x, y)
+        onTrackMenuRequested: (x, y) => trackMenu.showOn(x, y, -1)
         trackMenuOpen: trackMenu.visible
         trailingReserve: notifications.indicatorsWidth
         onSetupMenuRequested: (x, y) => setupMenu.show(x, y)

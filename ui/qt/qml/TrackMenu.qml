@@ -21,8 +21,8 @@ MenuPopup {
     // and Record Arm (every selected track is set to the opposite of its state).
     // -1 from the toolbar button: the first selected track is the reference.
     property int clickedTrack: -1
-    // The toolbar's button opens it with no clicked track.
-    onVisibleChanged: if (!visible) clickedTrack = -1
+    // Not reset on close: an item reads `reference` after the menu has closed.
+    // The toolbar's button opens it through showOn(x, y, -1).
     function showOn(px, py, track) {
         clickedTrack = track
         show(px, py)
