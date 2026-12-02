@@ -60,7 +60,7 @@ struct SyncRunOver {
     bool on_body = false;      // landed on the previous kick's ring
     double interval_ms = 0.0;  // as played
     double grid_ms = 0.0;      // as the grid wants it
-    std::string outcome;       // "fixed" or "too_close"
+    std::string outcome;       // "fixed", "too_close", or "detected" (no kit confirmed yet)
 };
 
 struct SyncTempoEntry {

@@ -153,7 +153,9 @@ std::string sync_runover_text(const analyze::SyncRunOver& r) {
     std::string kind = r.kind == "on_snare" ? "kick on the snare" : r.on_body ? "run-over on the ring" : "run-over";
     return "bar " + std::to_string(r.bar) + " beat " + fmt("%g", r.beat) + ": " + kind + ", " +
            fmt("%.1f ms", r.interval_ms) + fmt(" (grid %.1f ms): ", r.grid_ms) +
-           (r.outcome == "fixed" ? "fixed" : "too close to separate");
+           (r.outcome == "fixed"      ? "fixed"
+            : r.outcome == "detected" ? "detected (kit not confirmed)"
+                                      : "too close to separate");
 }
 
 std::string sync_kit_figures_text(const analyze::SyncKitFigures& k) {

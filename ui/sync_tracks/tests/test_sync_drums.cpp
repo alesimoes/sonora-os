@@ -182,6 +182,15 @@ void test_texts() {
     CHECK(sync_one_tempo_text(one) == "one tempo fits: 109.8 bpm");
     CHECK(sync_runover_text(r.phase2.runovers[0]) == "bar 12 beat 3: run-over on the ring, 41.0 ms (grid 136.4 ms): fixed");
     CHECK(sync_runover_text(r.phase2.runovers[1]).find("too close to separate") != std::string::npos);
+    // No kit confirmed yet: the analysis reports "detected", the reader keeps it.
+    analyze::SyncReport seen = phase2_report(false);
+    seen.phase2.runovers[0].outcome = "detected";
+    std::string seen_json, seen_why;
+    analyze::SyncReport seen_back;
+    CHECK(analyze::sync_report_to_json(seen, seen_json, seen_why));
+    CHECK(analyze::parse_sync_report(seen_json, seen_back, seen_why));
+    CHECK(seen_back.phase2.runovers[0].outcome == "detected");
+    CHECK(sync_runover_text(seen_back.phase2.runovers[0]).find("detected (kit not confirmed)") != std::string::npos);
     CHECK(sync_kit_figures_text(r.phase2.kit) == "Minimal: 3 of 412 hits moved, largest 25.5 ms; worst join 0.4 dB");
     CHECK(sync_used_windows(r.phase2) == 2);
 }

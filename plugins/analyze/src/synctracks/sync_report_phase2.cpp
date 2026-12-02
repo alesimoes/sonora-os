@@ -250,7 +250,7 @@ bool sync_phase2_valid(const SyncPhase2& p, std::string& why) {
         !std::isfinite(k.largest_shift_ms) || k.largest_shift_ms < 0.0 || !std::isfinite(k.worst_join_kink))
         return why = "sync report: kit figures out of range", false;
     for (const auto& r : p.runovers)
-        if (r.bar < 1 || !std::isfinite(r.beat) || r.beat < 1.0 || r.kind.empty() || (r.outcome != "fixed" && r.outcome != "too_close") ||
+        if (r.bar < 1 || !std::isfinite(r.beat) || r.beat < 1.0 || r.kind.empty() || (r.outcome != "fixed" && r.outcome != "too_close" && r.outcome != "detected") ||
             !std::isfinite(r.interval_ms) || !std::isfinite(r.grid_ms))
             return why = "sync report: a run-over is out of range", false;
     for (std::size_t i = 0; i < p.tempo_entries.size(); ++i) {
