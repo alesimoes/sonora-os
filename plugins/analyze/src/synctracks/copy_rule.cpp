@@ -40,7 +40,9 @@ void classify(const std::vector<Match>& m, const std::vector<Onset>& own, Spike&
         (in_spike[k] ? a_spike : a_rest).push_back(m[k].onset < own.size() ? double(own[m[k].onset].amp) : 0.0);
     sp.quieter = !a_spike.empty() && !a_rest.empty() && median_of(a_spike) <= 0.5 * median_of(a_rest);
     sp.runs = runs_of(m, in_spike);
-    sp.nearly_all = double(sp.n_c) >= 0.8 * double(m.size());
+    // Shares and runs count onsets (the members); n_c counts beats, for the
+    // test only (S21b's 54 bleed onsets are 30 beats of 54 matches).
+    sp.nearly_all = double(sp.members.size()) >= 0.8 * double(m.size());
 }
 
 Matched match_onsets(std::vector<Onset> all, const std::vector<Target>& targets, const BeatGrid& grid, const CopySettings& s) {
@@ -153,7 +155,11 @@ Spike find_spike(const std::vector<Match>& m, const std::vector<Onset>& own, con
     // The null rate per 1 ms window: the local one, or the unit's matches
     // spread evenly over +-max_lag, whichever is larger.
     const double lag_ms = 1000.0 * max_lag / rate;
-    sp.lambda = std::max(sp.rate, lag_ms > 0.0 ? double(m.size()) / (2.0 * lag_ms) : 0.0);
+    // The null is the unit without the spike under test: its own matches
+    // spread over +-max_lag (S21: 29 bass matches, lambda 0.24; with the 5
+    // hats counted 0.28, Q 1.2e-5, and the spike was missed).
+    const double rest = double(m.size() - inner);
+    sp.lambda = std::max(sp.rate, lag_ms > 0.0 ? rest / (2.0 * lag_ms) : 0.0);
     sp.q = poisson_tail(int(sp.n_c), sp.lambda);
     sp.found = sp.windows > 0 && sp.q <= kSpikeAlpha / double(sp.windows);
     if (!sp.found) return sp;
@@ -170,7 +176,7 @@ Spike resolve_copies(const Members& audio, const std::vector<Target>& targets, c
     if (!sp.nearly_all) {
         // A nudged region or a synthetic stretch has a spike too (S3); bleed
         // is quieter than the notes or falls between them all along.
-        if (!sp.quieter && 2 * sp.runs < sp.n_c) return sp;
+        if (!sp.quieter && 2 * sp.runs < sp.members.size()) return sp;
         std::vector<Onset> all = x.all;
         mark_spike(x, sp, all);
         x = match_onsets(std::move(all), targets, grid, s);

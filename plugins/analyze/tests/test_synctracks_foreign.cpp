@@ -146,7 +146,9 @@ void s21e() {
 void spike_table() {
     std::printf("Spike threshold: least n_c for W = 97\n");
     const double lambdas[] = {0.25, 0.5, 1.0, 1.7, 2.5, 4.0};
-    const int want[] = {5, 7, 9, 11, 13, 16};
+    // 8 at lambda 1.0, not the table's 9: Q(8, 1) = 1.025e-5 <= 0.001/97 =
+    // 1.031e-5 (exact sum; recorded in the ADR-0353 amendments).
+    const int want[] = {5, 7, 8, 11, 13, 16};
     for (int i = 0; i < 6; ++i) {
         int k = 0;
         while (poisson_tail(k, lambdas[i]) > kSpikeAlpha / 97.0) ++k;

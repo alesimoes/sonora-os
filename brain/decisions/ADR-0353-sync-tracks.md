@@ -510,3 +510,22 @@ the tail against the designer's table (least n_c 5, 7, 9, 11, 13, 16 for
 lambda 0.25 to 4.0), S21a over 60 played units with n_c, lambda, Q and
 0.001/W printed, and S21e (S21 over seeds 1..10 and at 100 and 140 bpm).
 Not yet built or run: the figures above predate this change.
+
+### Spike statistic fixes after the first combined build (sync-all 47e0c9df2)
+
+Read from the build's printed figures, written without a rebuild:
+
+- `nearly_all` (80 %) and the interleaved test (runs >= half) counted
+  `n_c`, which is now beats, against onsets: S21b's 54 bleed onsets are 30
+  beats, so 30/54 was "under 80 %" and the second pick never ran; S3's
+  spike of 42 onsets in 13 beats with 7 runs read as interleaved and was
+  marked foreign. Both now count the spike's onsets (members), as 4.2c
+  wrote them.
+- lambda's floor uses the unit's matches less the spike under test: S21 had
+  5 hats in 5 beats, lambda 0.28 with the hats counted (Q 1.20e-5 against
+  1.03e-5, missed); without them 29/120 = 0.24, the designer's figure,
+  Q 5.8e-6.
+- The table's least n_c at lambda 1.0 is 8, not 9: Q(8, 1) = 1.025e-5 <=
+  0.001/97 = 1.031e-5. The test expects 8.
+- Open: S21e at 140 bpm detects no hat at all (34 onsets, all bass notes),
+  so no spike: a detection question, left red (the threshold is unchanged).
