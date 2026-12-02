@@ -12,6 +12,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <cmath>
 #include <cstdio>
 #include <thread>
@@ -272,6 +273,14 @@ void the_qml_shows_the_drums_panel() {
     if (o == nullptr) std::fprintf(stderr, "%s\n", qPrintable(comp.errorString()));
     CHECK(o != nullptr);
     if (o == nullptr) return;
+    // An item with no window is never effectively visible; the sheet fills
+    // its parent, so it gets a window's content item of a real size.
+    QQuickWindow win;
+    win.resize(1280, 1080);
+    auto* item = qobject_cast<QQuickItem*>(o);
+    CHECK(item != nullptr);
+    if (item == nullptr) return;
+    item->setParentItem(win.contentItem());
     QMetaObject::invokeMethod(o, "show");
     QObject* panel = find(o, "stDrumsPanel");
     CHECK(find(o, "stAlignDrums") != nullptr);

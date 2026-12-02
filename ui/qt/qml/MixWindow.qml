@@ -397,11 +397,13 @@ Rectangle {
 
     // The click's strip beside the Master: open while the click is on, a
     // narrow tab saying it is off otherwise. No width where it is not wired.
+    // A small gap to the Master: the strips already keep their own margin, and
+    // 18 strips must still fit a 1920 px window with the 22 px tab (mix layout test).
     Item {
         id: clickHost
         objectName: "clickHost"
         anchors { right: bus.left; top: note.bottom; bottom: parent.bottom
-                  rightMargin: Theme.space2; topMargin: Theme.space2; bottomMargin: Theme.space3 }
+                  rightMargin: Theme.space1; topMargin: Theme.space2; bottomMargin: Theme.space3 }
         width: clickLoader.active ? clickLoader.width : 0
         Loader {
             id: clickLoader
