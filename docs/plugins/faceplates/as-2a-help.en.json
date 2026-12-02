@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "native": "opto",
+  "name": "AS-2A",
+  "product": "AS-2A",
+  "family": "Dynamics",
+  "note": "Draft for docs/plugins/help/opto.json fields: when, how_to, controls. Takes effect once sc_hp and meter_mode exist.",
+  "when": [
+    "Levelling a lead vocal or a bass so it stays in the mix without audible pumping.",
+    "Gentle bus or parallel compression where the release should follow the programme.",
+    "Limiting character with Peak reduction high and Mode on LIMIT."
+  ],
+  "how_to": [
+    "Set MODE: COMPRESS is soft and low-ratio, LIMIT is firmer.",
+    "Turn PEAK REDUCTION up until the meter, in GR, shows 2 to 6 dB on the loudest phrases. There is no threshold: this knob sets threshold and amount together.",
+    "Make up the level with GAIN; it does not change the compression.",
+    "Switch METER to OUT to check the output level, back to GR to watch the work.",
+    "Switch HP SC on if bass makes the compressor pump: the side chain stops listening below 150 Hz.",
+    "The lamp is the power light: it glows brighter the more the compressor works. Click it to bypass.",
+    "Vocals: COMPRESS, PEAK REDUCTION near 5 to 6, GR peaking around 3 to 5 dB, HP SC on if the voice has plosives or room rumble. Bass: COMPRESS or LIMIT, PEAK REDUCTION 4 to 6, HP SC off so the low notes drive the levelling, then trim with GAIN."
+  ],
+  "controls": [
+    {
+      "key": "gain",
+      "label": "GAIN",
+      "range": "-12 to +40 dB",
+      "default": "0 dB",
+      "what": "Output level after the compression. Does not change how much is compressed.",
+      "tips": "Set it by ear after the reduction."
+    },
+    {
+      "key": "peak_reduction",
+      "label": "PEAK REDUCTION",
+      "range": "0 to 100 % (printed 0 to 10)",
+      "default": "70 % (7)",
+      "what": "Threshold and amount together. At 0 nothing is compressed.",
+      "tips": "2 to 6 dB of reduction is typical."
+    },
+    {
+      "key": "mode",
+      "label": "MODE",
+      "range": "COMPRESS, LIMIT",
+      "default": "COMPRESS",
+      "what": "COMPRESS is a gentle ratio; LIMIT is firmer and catches peaks harder.",
+      "tips": "Use LIMIT on peaky material."
+    },
+    {
+      "key": "sc_hp",
+      "label": "HP SC",
+      "range": "OFF, 150 Hz",
+      "default": "OFF",
+      "what": "A 150 Hz high-pass in the side chain only; the audio is not filtered.",
+      "tips": "On for bass-heavy mixes that pump."
+    },
+    {
+      "key": "meter_mode",
+      "label": "METER",
+      "range": "GR, OUT",
+      "default": "GR",
+      "what": "GR shows gain reduction in dB (needle moves left); OUT shows the output level in VU. Only changes the display.",
+      "tips": "Needle is a VU meter: it takes about 300 ms to settle."
+    }
+  ]
+}
