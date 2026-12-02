@@ -63,6 +63,8 @@
 #include <vector>
 
 #include "sonora/api/about.h"
+#include "sonora/api/fake_scope_writer.h"
+#include "sonora/api/loudness_monitor.h"
 #include "sonora/api/plugin_files.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/bounce_report.h"
@@ -763,6 +765,14 @@ private:
     // with Config::capabilities holding kCapabilityPluginFiles.
     bool files_enabled_ = false;
     bool files_command(const CommandRequest& r, std::string& text);
+    // loudness.monitor.source and .reset (fake_engine_loudness.cpp,
+    // ADR-0354): the tap's source, and each publish's scope pairs and
+    // readings.
+    MonitorSourceKind tap_kind_ = MonitorSourceKind::Off;
+    uint32_t tap_id_ = 0;
+    std::unique_ptr<FakeScopeWriter> scope_writer_;
+    bool loudness_command(const CommandRequest& r, std::string& why);
+    void publish_loudness_tap(uint64_t t0_ns, uint64_t t1_ns);
 };
 
 }  // namespace sonora::api::testing

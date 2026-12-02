@@ -6,6 +6,7 @@ add_library(sonora_api_fake STATIC src/fake_engine.cpp src/fake_engine_editors.c
             src/fake_engine_rate.cpp src/fake_engine_missing.cpp
             src/fake_engine_autosave.cpp src/fake_engine_mix_assist.cpp
             src/fake_engine_about.cpp src/fake_engine_files.cpp
+            src/fake_engine_loudness.cpp src/fake_scope_writer.cpp
             src/fake_trim_plugin.cpp
             src/fake_agent_session.cpp
             src/fake_band_plugin.cpp src/fake_meter_channel_plugin.cpp)

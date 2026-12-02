@@ -26,6 +26,7 @@
 #include <memory>
 #include <new>
 
+#include "sonora/api/scope_ring.h"
 #include "sonora/api/state_interfaces.h"
 
 namespace sonora::api {
@@ -55,7 +56,10 @@ namespace sonora::api {
 //   per audio interface of the device set (state_interfaces.h).
 // 12: MeterState's stereo readings, correlation, balance_lr_db and
 //   balance_ms_db, after nonfinite (the master's feed a stereo screen).
-constexpr uint32_t kStateLayoutVersion = 12;
+// 13: left for the click strip (ADR-0354 Context).
+// 14 (ADR-0354): the loudness monitor tap, a MonitorTapState and a
+//   ScopeRing after the interfaces (state_monitor.h).
+constexpr uint32_t kStateLayoutVersion = 14;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -191,6 +195,12 @@ struct MeterFields {
     float balance_ms_db = -200.0f;
 };
 
+// Layout 14 (ADR-0354): the monitor tap's readings, for the source its
+// ScopeRing names. Not under the seqlock, as the master meter is not.
+struct alignas(64) MonitorTapState {
+    MeterState meter;
+};
+
 struct alignas(64) TrackState {
     // Under the header's seqlock.
     std::atomic<uint32_t> flags;
@@ -301,7 +311,8 @@ constexpr std::size_t state_header_bytes() {
 constexpr std::size_t state_block_bytes(uint32_t capacity_tracks, uint32_t capacity_buses = 0) {
     return state_header_bytes() + std::size_t{capacity_tracks} * sizeof(TrackState) +
            std::size_t{capacity_buses} * sizeof(BusState) +
-           std::size_t{kMaxInterfaces} * sizeof(InterfaceState);
+           std::size_t{kMaxInterfaces} * sizeof(InterfaceState) + sizeof(MonitorTapState) +
+           sizeof(ScopeRing);
 }
 
 // Anonymous memory for a block, 64-byte aligned: the in-process home of
@@ -432,6 +443,11 @@ public:
     // was last written. Never loops, never waits.
     void publish_meters(const MeterFields* master, const MeterFields* tracks);
 
+    // Layout 14 (ADR-0354): the monitor tap's readings, and its scope ring,
+    // which this writer's thread alone fills (scope_ring_write/_switch).
+    void publish_monitor_tap(const MeterFields& readings);
+    ScopeRing* scope_ring() { return scope_; }
+
     // A publish that stops after opening the seqlock, for the test that a
     // reader gives up and says "stale" instead of spinning. finish_write()
     // closes it.
@@ -455,6 +471,8 @@ private:
     TrackState* tracks_ = nullptr;
     BusState* buses_ = nullptr;
     InterfaceState* interfaces_ = nullptr;
+    MonitorTapState* monitor_tap_ = nullptr;
+    ScopeRing* scope_ = nullptr;
     uint32_t capacity_buses_ = 0;
     uint32_t track_count_ = 0;
     uint64_t tick_ = 0;

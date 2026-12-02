@@ -200,6 +200,10 @@ inline constexpr Exclusion kCommandExclusions[] = {
      "Applies the assistant's plan on the operator's approval; the agent stages its own writes."},
     {"mix.refx.register", "engine_only",
      "Carrier of analyze.reference_fx's numbers; that tool registers the style through it."},
+    {"loudness.monitor.source", "view_only",
+     "Chooses which strip the operator's loudness monitor shows, not the session."},
+    {"loudness.monitor.reset", "view_only",
+     "Chooses which strip the operator's loudness monitor shows, not the session."},
 };
 
 // Catalogue ids a hand-written schema already serves.
@@ -274,7 +278,8 @@ inline constexpr const char* kHarmlessCommands[] = {
     "transport.toggle_input_only", "transport.toggle_pre_post_roll",
     "transport.toggle_quick_punch", "transport.toggle_click", "transport.toggle_count_off",
     "transport.play_half_speed", "transport.varispeed", "track.arm", "track.disarm",
-    "track.toggle_arm", "track.arm_all", "meters.reset", "mix.bounce_cancel", "track.freeze",
+    "track.toggle_arm", "track.arm_all", "meters.reset", "loudness.monitor.source",
+    "loudness.monitor.reset", "mix.bounce_cancel", "track.freeze",
     "track.process_selection", "track.unfreeze", "track.render_cancel", "track.disarm_all",
     "track.toggle_mute", "track.toggle_solo", "track.toggle_input_monitor",
     "track.toggle_track_punch", "track.toggle_record_safe", "track.step_automation_mode",

@@ -154,6 +154,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // callback), "master", or a track's index, decimal from 0.
         {"meters.reset", CommandTarget::None,
          "Reset the loudness, true-peak and clip readings of one meter or all", true},
+        // Protocol 120 (ADR-0354, api/loudness_monitor.h): the monitor tap's
+        // strip, "off", "master", "bus:<n>" or "track:<n>"; and its reset.
+        {"loudness.monitor.source", CommandTarget::None,
+         "Choose the strip the loudness monitor watches", true},
+        {"loudness.monitor.reset", CommandTarget::None,
+         "Restart the loudness monitor's integrated, range and true-peak readings"},
         // Protocol 49. The argument is api/bounce.h's. The reply says only
         // whether the render started; progress and the end are Bounce events.
         {"mix.bounce", CommandTarget::None,

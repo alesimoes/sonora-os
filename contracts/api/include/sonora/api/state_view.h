@@ -160,6 +160,11 @@ public:
     // published; none-yet values for a track past track_count.
     MeterFields master_meter() const;
     MeterFields track_meter(uint32_t index) const;
+    // Layout 14 (ADR-0354): the loudness monitor tap's readings, none-yet
+    // values unattached, and its scope ring, null unattached; read the ring
+    // with copy_latest() (scope_ring.h).
+    MeterFields monitor_tap() const;
+    const ScopeRing* scope_ring() const;
 
     // False once the heartbeat has stood still for the timeout, judged on
     // the caller's monotonic clock, so no clock is shared with the engine.

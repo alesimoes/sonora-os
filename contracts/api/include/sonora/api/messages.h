@@ -431,7 +431,12 @@ namespace sonora::api {
 //   decoder refuses it as an unknown op; a peer of another version is
 //   refused at Hello. No message layout, state layout, session or window
 //   format change.
-constexpr uint32_t kProtocolVersion = 118;
+// 119: left for the click strip (ADR-0354 Context).
+// 120 (ADR-0354, loudness monitor): commands loudness.monitor.source and
+//   loudness.monitor.reset (api/loudness_monitor.h), and state layout 14,
+//   the monitor tap's readings and scope ring (api/state_monitor.h). A peer
+//   of another version is refused at Hello.
+constexpr uint32_t kProtocolVersion = 120;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

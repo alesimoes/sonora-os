@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/api/state_view.h"
 
+#include "sonora/api/state_monitor.h"
+
 #include <algorithm>
 #include <chrono>
 #include <cstring>
@@ -369,6 +371,14 @@ MeterFields load_meter(const MeterState& m) {
 
 MeterFields StateView::master_meter() const {
     return header_ == nullptr ? MeterFields{} : load_meter(header_->master_meter);
+}
+
+MeterFields StateView::monitor_tap() const {
+    return header_ == nullptr ? MeterFields{} : load_meter(state_monitor_tap(*header_)->meter);
+}
+
+const ScopeRing* StateView::scope_ring() const {
+    return header_ == nullptr ? nullptr : state_scope_ring(*header_);
 }
 
 MeterFields StateView::track_meter(uint32_t index) const {

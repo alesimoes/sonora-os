@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/api/state_block.h"
 
+#include "sonora/api/state_monitor.h"
+
 #include <cstdint>
 #include <cstring>
 #include <new>
@@ -126,6 +128,20 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
     }
     InterfaceState* in = state_interfaces(memory, capacity_tracks, capacity_buses);
     for (uint32_t i = 0; i < kMaxInterfaces; ++i) store_interface(*new (&in[i]) InterfaceState, {});
+    // Layout 14: the tap reads "none yet", the ring is empty and names Off.
+    MonitorTapState* tap = new (state_monitor_tap(memory, capacity_tracks, capacity_buses))
+        MonitorTapState;
+    init_meter(tap->meter);
+    ScopeRing* scope = new (state_scope_ring(memory, capacity_tracks, capacity_buses)) ScopeRing;
+    scope->write_count.store(0, std::memory_order_relaxed);
+    scope->generation_start.store(0, std::memory_order_relaxed);
+    scope->generation.store(0, std::memory_order_relaxed);
+    scope->source_kind.store(static_cast<uint32_t>(MonitorSourceKind::Off),
+                             std::memory_order_relaxed);
+    scope->source_id.store(0, std::memory_order_relaxed);
+    scope->decimation.store(1, std::memory_order_relaxed);
+    scope->sample_rate.store(0, std::memory_order_relaxed);
+    for (auto& slot : scope->pairs) slot.store(0, std::memory_order_relaxed);
     // Everything above happens-before a reader that learns of the block
     // through whatever hands it over (a thread start, a mutex, SCM_RIGHTS).
 
@@ -133,6 +149,8 @@ bool StateWriter::init(void* memory, std::size_t bytes, uint32_t capacity_tracks
     tracks_ = t;
     buses_ = b;
     interfaces_ = in;
+    monitor_tap_ = tap;
+    scope_ = scope;
     capacity_buses_ = capacity_buses;
     track_count_ = track_count;
     tick_ = 0;
@@ -299,6 +317,10 @@ void StateWriter::publish_meters(const MeterFields* master, const MeterFields* t
     if (master != nullptr) store_meter(header_->master_meter, *master);
     if (tracks == nullptr) return;
     for (uint32_t i = 0; i < track_count_; ++i) store_meter(tracks_[i].meter, tracks[i]);
+}
+
+void StateWriter::publish_monitor_tap(const MeterFields& readings) {
+    if (monitor_tap_ != nullptr) store_meter(monitor_tap_->meter, readings);
 }
 
 void StateWriter::begin_write_for_test() {

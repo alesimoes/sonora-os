@@ -24,6 +24,7 @@ add_library(sonora_api STATIC
   src/agent_policy.cpp
   src/agent_command_wire.cpp
   src/about_wire.cpp
+  src/loudness_monitor_wire.cpp
 )
 target_include_directories(sonora_api PUBLIC include)
 target_link_libraries(sonora_api PUBLIC sonora_base Threads::Threads)
@@ -210,6 +211,15 @@ add_test(NAME api_mix_plan_ab COMMAND test_api_mix_plan_ab)
 add_executable(test_api_refx_style tests/test_refx_style_wire.cpp)
 target_link_libraries(test_api_refx_style PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_refx_style COMMAND test_api_refx_style)
+
+# The loudness monitor's scope ring and tap in the state block (ADR-0354,
+# layout 14), and its two commands on the wire (protocol 120).
+add_executable(test_contract_scope_ring tests/test_scope_ring.cpp)
+target_link_libraries(test_contract_scope_ring PRIVATE sonora_api_fake Threads::Threads)
+add_test(NAME contract_scope_ring COMMAND test_contract_scope_ring)
+add_executable(test_api_loudness_monitor tests/test_loudness_monitor_wire.cpp)
+target_link_libraries(test_api_loudness_monitor PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_loudness_monitor COMMAND test_api_loudness_monitor)
 
 # The banded panel layout hint on the wire, and the fake banded plug-in
 # (ADR-0308, protocol 107).
