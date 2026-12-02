@@ -11,7 +11,8 @@ applied last), 6.6 (clear notes, split), 4.2c (tail and foreign onsets;
 rewritten once: the spectral clause withdrawn for the acoustic-copy spike).
 Section 6.8 (the +-50 ms scan around each reference head) is the owner's
 last addition of that day. Section 17 parks ideas that are not
-to be built. Each revised passage says so.
+to be built. Section 18 is the design of Phase 2 (aligning the drums on a
+windowed tempo), for after v1. Each revised passage says so.
 Design only: no production code is in this change. Written for the engineer
 who implements `plugins/analyze/src/synctracks/` and `ui/sync_tracks/`.
 Guitars and every other sustained, distorted or slurred source have an
@@ -1674,6 +1675,11 @@ lost if any of it is asked for later. Where it says "v1", "default" or
 "must", read "if this is ever taken up". Its numbering (5A.x) is as
 written.
 
+Three of these ideas are taken up by Phase 2 (section 18), which is also
+not v1: the drum roles (5A.1), the grid fitted to the drum hits (5A.3) and
+the tempo map write-back (5A.7). They are used there by reference; the
+rest stays parked.
+
 One fact from it that is evidence and not an idea: on the owner's real
 session the guide track read 159.7 bpm against the kit's 108 to 112. That
 is a case for the tempo-outlier handling the pipeline already has (5.2),
@@ -2267,3 +2273,276 @@ Assumed, with what settles each:
 | M-L | Windows of 8 bars follow a +-3 % drift without losing the beat count | validation E13; then the owner's session by ear against the follow grid's click |
 | M-M | What moves when the tempo map changes (MIDI, tick-anchored items) | read `musical_map.h` and the MIDI spec; a test that changes the map with a MIDI region present |
 | M-N | Snapping heads by up to 50 ms gives joins that pass the gate on real bass and guitar | the join census of validation section 6 on the owner's session, by size of `D` |
+
+## 18. Phase 2: drum alignment on a windowed tempo
+
+Design only, written 2026-12-01 on the owner's request. **Not v1.** It
+comes after the v1 package and the real-session guitar test, and nothing
+here changes v1: in v1 the reference (the kick and snare) is never moved.
+Phase 2 adds one thing the owner asked for: align the drums themselves to
+their measured tempo, "even if the BPM is cut into windows in case the
+drummer speeds up or slows down", and at the least so that no kick is run
+over (*bumbo atropelado*).
+
+Nothing here was run. What it rests on is listed in 18.9, with the
+measurements to take on the owner's session first.
+
+From the parked ideas (section 17) Phase 2 takes three and leaves the
+rest parked: the drum roles per onset (5A.1), the fit of a grid to the
+drum hits (5A.3), and writing the tempo map through the existing path
+(5A.7 step 0). It does not take the operator's BPM, tap or count, the
+rounding rule, the first-entry stage as such, or the Tick grid for other
+tracks.
+
+### 18.1 The kit
+
+The kit is one unit for everything below: its tracks get the same cuts
+and shifts, so the mics keep their phase (7.5, I2).
+
+- Members: the tracks whose onsets are drums by role (5A.1: kick, snare,
+  tom, hat, by the band of the rise; names such as BMB, CX, T1, CH, OVERS
+  only break ties), plus every track that is the same source as one of
+  them (8.6's test: duplicates and parallel copies), plus what the
+  operator adds. A printed effect of a drum (a snare reverb return) has
+  no attacks to be recognised by: the window lists the kit and the
+  operator ticks it in. A track left out of the kit by mistake would be
+  cut differently from its drum, which is the one way this phase can
+  damage a mix, so the kit list is shown before anything is planned and
+  nothing is applied to the kit until it is confirmed.
+- The **backbone**: kicks and snares, merged across mics (hits of one
+  role within 8 ms are one hit, at the earliest time). Hits under a
+  quarter of the local top level (`A_i < 0.25 * A_top`, 4.2c) are ghost
+  notes: they are kept as onsets and never used as beat evidence. Toms
+  and hats are secondary (weight 0.25) and stand in only where the
+  backbone is silent for more than two bars.
+
+### 18.2 The beats the drummer played
+
+1. A rough local pulse: 5A.3's fit `S(P)` on the backbone in windows of 8
+   bars stepping 2 bars, each searched within +-3 % of the one before, the
+   beat count kept whole between windows. This only has to be good enough
+   to say which hit belongs to which beat.
+2. For each beat `k`: `y_k` = the weighted median time of the backbone
+   hits within `min(50 ms, 0.2 beat)` of the rough beat, weight the hit's
+   strength; no hit, no `y_k` (weight 0). A fill's extra hits fall on
+   other sixteenths and are simply not near the beat; in a double-kick
+   passage the kicks on the beats are used and the ones between are not.
+3. The beat scatter, free of any tempo model:
+   `s = 1.4826 * MAD(y_(k+1) - 2*y_k + y_(k-1)) / sqrt(6)` over
+   consecutive triples (a second difference removes any locally constant
+   tempo; its variance is six times one beat's).
+
+### 18.3 Windows: a piecewise-constant tempo
+
+One tempo per window, as few windows as the playing allows.
+
+    a window = a run of whole bars, at least 2 bars; knots only on bar lines
+    cost of a window = the weighted residual sum of squares of the best straight line through its (k, y_k),
+                       with Huber's loss at 2.5 * s     (prefix sums: O(1) a window)
+    total = sum of the windows' costs + gamma * (number of windows - 1)
+    gamma = 4 * s^2 * ln(M)                             M = number of beats with a y_k
+
+minimised exactly by dynamic programming over the bar lines (as 6.6:
+`O(bars^2)`, a few thousand steps). `gamma` is the usual price of two more
+parameters (a slope and an offset) at `2 ln M` each: a second window must
+explain more than chance does.
+
+What that does, for scatter `s` = 10 ms at 110 bpm:
+
+- a steady drummer: splitting gains about `2 * s^2`, far under `gamma`
+  (2,560 ms^2 for 600 beats): **one window**, however loose each hit;
+- a change of 1 % between two stretches of 4 bars each bends the path by
+  about 21 ms at the knot and gains roughly 2,900 ms^2: just found. Smaller or
+  shorter changes are left in one window: they are inside what the
+  scatter can hide;
+- a drummer who speeds up 3 % over 16 bars is a curve; constant windows
+  approximate it, and the price settles on about four windows of four
+  bars (the residual of the curve against `K` windows falls as `1/K^2`:
+  131 ms for one, 8 ms for four).
+
+Then the **grid**, continuous: with the knots fixed, fit one continuous
+piecewise-linear function `g(k)` (unknowns: its value at each knot;
+weighted least squares with the same Huber loss; a tridiagonal system).
+So each window's phase is fitted to its own hits and the grid has no jump
+where windows meet: the last beat of one window is the first of the next.
+Sixteenths are interpolated inside each beat.
+
+    window j:  bars a_j to b_j,  P_j = slope of g,  bpm_j = 60 * fs / P_j
+               confidence_j = min(1, hits_j / 16) * R_j      R_j: the concentration (5.3) of its backbone hits on g
+    report:    "bars 1-24: 109.8 bpm, bars 25-40: 111.6 bpm"
+
+Windows with `confidence < 0.5` (a break, a drum solo out of time) are
+reported and not used: no hit inside them is moved.
+
+Bar 1: the first backbone hit after which the kit keeps playing (5A.4's
+"stays" rule; a count-in of sticks before it is not it). The operator can
+move it by whole beats. It only decides where bars, and so knots, fall.
+
+### 18.4 The tempo map (opt-in)
+
+The windows can be written to the session's tempo map, so that the click
+and the ruler follow the performance: one entry `{at, bpm, meter}` per
+window at its first bar line, and the existing lead-in entry at frame 0
+so that bar 1 is a bar line (`tempo_from_beats` already builds exactly
+this from beats; it is fed `g`'s beats and merges equal neighbours).
+
+- It is a checkbox, off by default: "Write the tempo map (4 windows)".
+- When it is on, the targets of 18.5 are the beat positions **of the map
+  that will be written**, computed by `musical_map` from the entries, not
+  `g` itself: an entry's `bpm` is a 32-bit float and its `at` a whole
+  frame, and the ruler and the audio must agree to the frame.
+- `SetSettings` is not undoable. As in v1's "Set session tempo", the map
+  is its own step, before the audio edits, outside their undo step; the
+  window keeps the map it replaced and offers "Restore the previous
+  tempo". An undoable tempo operation would put it in the same step; that
+  is a protocol change for the contract's owner, not part of this design.
+- Content placed in musical time (MIDI) moves against the audio when the
+  map changes: the box warns when the session has any (unverified what
+  exactly is anchored, 18.9).
+
+### 18.5 Aligning the kit: as little as needed
+
+For every backbone hit, against the grid position it belongs to (the
+nearest beat; the nearest sixteenth for a hit between beats), after the
+kit's constant lag is removed (none is expected: the kit defined the
+grid):
+
+    e = hit - g            scanned within min(scan_ms 50, 0.45 * spacing of the positions) as 6.8
+
+The owner's principle is that the drums are **minimally** aligned: take
+out what is audibly wrong and leave the drummer's feel. Three presets for
+the kit; the default is the first:
+
+| Kit preset | Which hits move | To where |
+|---|---|---|
+| **Minimal** (default) | a hit in a run-over (18.6), and a hit that is far outside the drummer's own scatter: `|e| > max(15 ms, 2.5 * s_j)`, `s_j` the scatter in its window | to the edge of "in time": `e' = sign(e) * tolerance` (5 ms). The smallest move that makes the hit right, by the owner's own definition of right |
+| Natural | every hit with `|e| > tolerance` | 80 % of the way to the grid |
+| Tight | every hit with `|e| > tolerance` | onto the grid |
+
+With scatter of 10 ms, Minimal moves about one hit in eighty (2.5 sigma)
+and the run-overs; Natural and
+Tight move most of them, which is straightening the feel and is therefore
+never the default.
+
+Everything else is the pipeline as built: the kit's pieces are cut before
+the moved heads and before the next unmoved head (so a moved hit does not
+drag its neighbours), hats, ghost notes and cymbals between heads ride
+with their piece, joins are section 7 pooled over every kit mic, gated,
+S-curve. `strength` and the split and merge rules of 6.6 apply as they
+are; the fit's input is each backbone hit's wanted shift from the table.
+
+A plan is checked before it is offered: with the planned shifts, no pair
+of kick hits may be closer than before unless both end within the
+tolerance of the grid, and no new run-over (18.6) may appear. A move that
+would cause one is dropped and reported.
+
+### 18.6 The run-over kick
+
+Measured on the merged kick hits, with `I` the time between two
+consecutive kicks and `G` the time between the grid positions they belong
+to (a sixteenth apart in a double-kick passage, a beat or more otherwise):
+
+    rushed pair      I < G - max(15 ms, 0.12 * G)          the second kick comes much too soon
+    on the body      the second kick is not `transient` on the kick's close mic (4.3):
+                     the level in the 20 ms before it is over 0.35 of the level after, i.e. it lands on the first kick's ring
+    on the snare     a kick and a snare that belong to different grid positions less than 30 ms apart,
+                     or to the same position more than 15 ms apart (a split unison)
+
+    run-over = rushed pair, or on the snare;   "on the body" is reported with it as the severity
+
+A fast double-kick roll is not a run-over: its `G` is a sixteenth and its
+kicks are that far apart.
+
+**Resolving it.** The hit further from its grid position is moved by the
+Minimal rule (both, if both are out), which restores the interval to
+within the tolerance of `G`. How the audio copes is section 7.2 as it
+stands, and it is why nothing can clip or double:
+
+- the kit's tracks are one timeline each: pieces never overlap, so two
+  kick bodies are never summed;
+- moving the second kick later (`D > 0`) repeats up to `D` of the first
+  kick's tail before it: the join lies after the first kick's `end` and
+  before the second's `start`, so no attack is heard twice and none is
+  cut;
+- moving a kick earlier truncates the tail before it with the S-curve.
+
+When there is no room (the second attack begins within 6 ms of the first
+one's `end`, so no join fits), sliding cannot separate them: the pair is
+reported, "run-over at bar 12, beat 3: too close to separate", with its
+time, and left. That is a re-take or a sample, and the pass says so
+rather than produce a flam.
+
+### 18.7 Then the others follow the new heads
+
+In v1 the reference's heads do not move. With "Align drums" on, the order
+is: (1) the kit: windows, grid, plan (18.1 to 18.6); (2) the kit's heads
+at their **new** positions, by arithmetic on the onsets
+(`t' = t + d(t)` with the kit's planned shifts; nothing is rendered or
+detected again); (3) the existing pipeline, unchanged, for every other
+unit against those moved heads. The hook is one transform of the target
+list.
+
+Apply is one Compound, "Sync Tracks", holding the kit's
+`SetPlaylistRegions` members and the others': **one undo step for all the
+audio**, as now. The tempo map, when asked for, is its separate step
+before it (18.4). I6 changes accordingly: with "Align drums" on the kit
+is edited; with it off, v1's rule holds.
+
+### 18.8 Window and report
+
+Window, all off or empty until Phase 2 is switched on:
+
+- "Align drums" (off by default), with the kit preset beside it (Minimal,
+  Natural, Tight);
+- the kit list (tracks and their roles, ticked or not), to confirm;
+- the windows table: bars, bpm, confidence, hits; and the line "one tempo
+  fits: 110.2 bpm" when there is one window;
+- "Write the tempo map (N windows)" (off by default);
+- run-overs: bar, beat, kind, "fixed" or "too close", each a jump to the
+  place.
+
+Report (a new block, written only when Phase 2 ran):
+
+    drums:    tracks[] {id, role, in_kit, linked_to}, backbone_hits, ghost_hits, scatter_ms
+    windows[] {from_bar, to_bar, from_frame, to_frame, bpm, confidence, hits}
+    beats[]   the grid's beat frames (the map's own when the map is written)
+    kit:      preset, hits_moved, hits_total, largest_shift_ms, skipped_joins, worst join figures
+    runovers[] {frame, bar, beat, kind, on_body, interval_ms, grid_ms, outcome}
+    tempo_map: the entries proposed, and whether written
+
+### 18.9 Stages, risks, and what to measure first
+
+| Stage | Deliverable |
+|---|---|
+| P2-a (first) | **measurement only**: roles, backbone, beats, windows, the run-over list, in the report and the window. No edit, no map. It is what shows on the owner's session whether the rest is worth building, and it cannot harm anything |
+| P2-b | the tempo map write-back (opt-in) |
+| P2-c | kit alignment, Minimal only, with the others following the moved heads |
+| P2-d | Natural and Tight for the kit |
+
+Risks, each with the default taken:
+
+| Risk | Default |
+|---|---|
+| A kit track left out of the kit (a duplicate, a reverb return) is cut differently and combs | the kit list is confirmed by the operator; same-source tracks are linked automatically; nothing applied before confirmation |
+| Cymbals ring through every cut in the overheads; repeating or dropping up to 50 ms of wash may be heard as a chop | Minimal moves few hits; every join is gated on every mic (7.6); the listening protocol decides whether Natural and Tight ship for kits with open cymbals |
+| The windows over-split on a fill or a sloppy bar | Huber loss, ghost notes excluded, at least 2 bars, the price `gamma`; D1 and D6 assert it |
+| A slow curve is cut into steps, and a step is a small tempo jump at a knot | the grid is continuous in position; the jump is in tempo only (about 0.75 % a window for 3 % over 16 bars). A ramp per window is the later refinement if it is heard in the click |
+| Bleed: the bass or guitars in the kit mics move with the kit | bounded by 50 ms, usually far less in Minimal; the others then follow the same heads, so the bleed and its source move nearly together |
+| Bar 1 or the meter is wrong, so knots fall mid-bar | knots are then a beat or two off a bar line, which costs fit quality only slightly; the operator can shift bar 1 |
+
+To measure on the owner's session before P2-a is trusted. The stems are in
+`/mnt/dados/sonora-test-stems/uofend` (its `manifest.json`, read for
+this: 48 kHz; kit tracks BMB with two duplicates, CX with one duplicate
+and CXVerb, T1 to T3, CH, OVERS in stereo; the manifest's own group
+`kit_bass_guide` also holds the basses, the guide and the mix, so it
+cannot serve as the kit). The earlier single-pass beat runs gave 109 to
+112 bpm at confidence 0.12 to 0.31.
+
+| # | Measure | Why |
+|---|---|---|
+| P-1 | roles per track against the names; onset similarity of BMB and CX with their duplicates; what the test says of CXVerb | 18.1: is the kit found without help, and which tracks need the operator |
+| P-2 | the backbone: hits, ghost share, the histogram of intervals between consecutive beats' `y_k`, the scatter `s` | is the kick and snare evidence as strong as assumed where single passes were weak |
+| P-3 | the local tempo per 4 bars over the song; the windows at the stated `gamma`, and at half and double it | how much this drummer drifts, and whether the window count is stable against the price |
+| P-4 | the residuals of the backbone against the windowed grid: the shares beyond 5, 15 and 50 ms | how many hits each preset would move |
+| P-5 | the run-over candidates by kind, with times; ten of them listened to by the owner | whether the definition matches what he calls a run-over kick |
+| P-6 | a dry-run plan at Minimal: the joins' gate figures per mic, OVERS above all | whether cuts through cymbal wash pass |

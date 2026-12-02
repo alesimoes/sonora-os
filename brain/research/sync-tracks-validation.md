@@ -302,6 +302,42 @@ The analysis of 40 synthetic tracks of 5 minutes (a manual target, not in
 the PR gate): wall time by stage, peak memory, FFT count. The design's
 budget (section 12) is judged on this print-out.
 
+### Phase 2: drum alignment on a windowed tempo (design section 18; not v1)
+
+These are for Phase 2 and are not part of the v1 suites. None of the S or
+G scenarios changes: with "Align drums" off the pipeline is v1's.
+
+Generator `drummer(tempo curve, s, pattern)`: a kit as separate tracks
+(kick, snare, hat, two toms, a stereo overhead that hears all of them
+1.5 to 4 ms late with cymbal `burst`s of `tau` 600 ms), 110 bpm unless
+said, `human(s, 2 ms)` scatter with `s` = 8 ms, backbeat pattern (kick on
+1 and 3, snare on 2 and 4, hats on eighths), 32 bars (70 s; these
+scenarios are allowed that length and are outside the 60 s suite budget:
+they run in their own target). The truth is the tempo curve's beat times
+and every hit's deviation from them. `fill(bar)` replaces a bar's last
+two beats by snare and tom sixteenths with ghost notes 14 dB down;
+`double(bars)` puts kicks on every sixteenth; `runover(bar, beat, ms)`
+moves one kick early by `ms`.
+
+| # | Scenario | Assert |
+|---|---|---|
+| D1 | steady: constant 110.00, `s` 8 ms; and the same with `s` 15 ms | **one window** over seeds 1 to 20 (no over-splitting); its bpm within 0.05; the grid within `3 * s / sqrt(M)` of the true beats mid-song |
+| D2 | speeds up 3 % linearly over bars 9 to 24, steady before and after | 3 to 6 windows over the ramp, one before, one after; every true beat within 15 ms of the grid; the grid has no jump: consecutive grid beats differ by a window's period to the frame at every knot |
+| D3 | slows 2 % linearly over 8 bars | 2 to 4 windows over the ramp; true beats within 15 ms of the grid |
+| D4 | abrupt: 110 to 116 bpm at bar 17 | exactly two windows, the knot at bar 17 (within one bar); bpm of each within 0.1 |
+| D5 | a change too small to matter: 110 to 110.4 at bar 17 | one window, or two: either is accepted; asserted only that true beats stay within 10 ms of the grid (the price hides what the scatter hides) |
+| D6 | fills with ghost notes at bars 8, 16, 24; `double` in bars 20 to 23 | the window count equals D1's (one); no ghost note and no between-beat kick is used as a beat (printed: the `y_k` sources); bpm within 0.05 |
+| D7 | a break: the kit silent in bars 13 to 16 | the beat count across the break is whole (bar 17's downbeat is on a grid beat within 10 ms); the break's window has confidence under 0.5 and no hit in it is moved |
+| D8 | run-over: `runover(12, 3, 45 ms)` (a rushed kick 45 ms early, landing on the previous kick's ring), and a split unison (kick 20 ms before the snare on beat 2 of bar 20) | both reported with bar and beat, the first with `on_body`; at Minimal both are resolved: after apply the interval is within 5.5 ms of the grid's, no kick attack is doubled or cut (I3 on the kit), and no pair of kicks is closer than before unless within tolerance of the grid |
+| D9 | too close to separate: a kick 12 ms after another | reported "too close to separate", not moved, no cut made between them |
+| D10 | Minimal moves little: D1 with three hits displaced by 30 ms | exactly those three (and any run-over) are moved, each to within 5.5 ms of the grid and no nearer than 4.5 (the edge, not the centre); every other hit's shift is exactly 0; hits moved under 5 % of all |
+| D11 | Natural and Tight on D1 | Natural: every hit beyond 5 ms ends at 20 % of its deviation, within 1 ms; Tight: within 0.5 ms of the grid; hits within 5 ms untouched in both |
+| D12 | mic-group coherence: any of D8, D10, D11 | I2 on all kit tracks (identical segments and joins; the overheads' lag to the kick unchanged outside fades, bounded inside); every join passes the gate on every mic, the overheads included; kink <= 2.2 |
+| D13 | a kit track left out: the kick's duplicate not in the kit | the plan is not offered: the duplicate is linked by the same-source test and shown in the kit list; with linking forced off, the window refuses to apply to the kit until the list is confirmed |
+| D14 | the others follow: D10's kit with a `bass` whose notes sit on the kit's original hits | the bass notes that sat on the three moved hits are moved with them (within 1.5 ms of the kick's new position, relative to control); every other bass note's shift is 0; one Compound, one undo step restores kit and bass |
+| D15 | tempo map write-back on D2 and D4 | the written entries, read back through `musical_map`, give beat positions equal to the alignment targets to the frame; bar 1 is a bar line; "Restore the previous tempo" restores the old map exactly; the audio edits' undo does not touch the map |
+| D16 | Phase 2 off | every S and G scenario's report is unchanged, byte for byte |
+
 ## 6. Real recordings
 
 No recording is in the tree and none is to be committed. Candidate public
