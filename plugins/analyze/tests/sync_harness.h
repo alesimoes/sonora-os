@@ -263,11 +263,18 @@ inline Residuals residuals(const Notes& notes, const SyncUnit& u, const SyncUnit
 
 // Validation section 1 (54fa0e7e2): r_i = dev_i + d_piece(i) + c_i, with
 // c_i the delta the control run (every deviation 0) reports for the same
-// note. Only the notes in `use` count; a note unmatched in either run is
-// excluded and counted in `excluded`.
+// note. Only the notes in `use` count. S6b's ruling (2026-12-01): a note is
+// eligible when matched in the control (at least 90 % of the notes must
+// be); an eligible note unmatched in the run is excluded (at most 5 % of the
+// eligible). `rms_before` and `rms_after` are the test's own unweighted RMS
+// over the eligible, non-excluded notes of dev_i + c_i and of r_i (ms):
+// every `dev_after <= x * dev_before` bound is asserted on them.
 struct TruthResiduals {
     Residuals r;
-    std::size_t used = 0, excluded = 0;
+    std::size_t notes = 0, eligible = 0, used = 0, excluded = 0;
+    double rms_before = 0.0, rms_after = 0.0;
+    bool exclusions_ok() const { return eligible * 10 >= notes * 9 && excluded * 20 <= eligible; }
+    double ratio() const { return rms_before > 0.0 ? rms_after / rms_before : 0.0; }
 };
 
 inline const Match* match_near(const UnitDiagnostics& d, double at, double reach) {
@@ -286,20 +293,29 @@ inline TruthResiduals truth_residuals(const Notes& n, const Run& run, const Run&
     if (!u || !d || !c) return t;
     const double reach = 0.015 * 48000.0;  // a note's own onset, never a neighbour's
     std::vector<double> a;
+    double sb = 0.0, sa = 0.0;
     for (std::size_t i = 0; i < n.size(); ++i) {
         if (!use[i]) continue;
-        const Match* m = match_near(*d, n[i].at(), reach);
+        ++t.notes;
         const Match* k = match_near(*c, n[i].time, reach);
-        if (!m || !k || (clear_only && m->conf < 0.5)) {
-            t.excluded += !m || !k;
+        if (!k) continue;
+        ++t.eligible;
+        const Match* m = match_near(*d, n[i].at(), reach);
+        if (!m) {
+            ++t.excluded;
             continue;
         }
+        if (clear_only && m->conf < 0.5) continue;
+        const double before = ms(n[i].dev + k->delta);
         const double v = ms(n[i].dev + double(shift_at(*u, n[i].at())) + k->delta);
+        sb += before * before, sa += v * v;
         t.r.per_note.push_back(v);
         a.push_back(std::fabs(v));
     }
     t.used = a.size();
     if (a.empty()) return t;
+    t.rms_before = std::sqrt(sb / double(a.size()));
+    t.rms_after = std::sqrt(sa / double(a.size()));
     std::sort(a.begin(), a.end());
     t.r.median = a[a.size() / 2];
     t.r.p95 = a[std::min(a.size() - 1, std::size_t(0.95 * double(a.size())))];

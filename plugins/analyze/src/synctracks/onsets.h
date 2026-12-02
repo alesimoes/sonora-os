@@ -45,8 +45,7 @@ struct Onset {
     bool added = false;         // repair 2: a harmonic change; matched and weighted, never a cut candidate
     bool chord_change = false;  // repair 2: the pitch-class profile changes here
     bool after_gap = false;     // the preceding 20 ms are inactive (repair 1): a free cut
-    float amp = 0.0f;         // A_i: peak of the timing band's linear flux (4.2c)
-    float own = 1.0f;         // own_i: its rise's spectrum against the unit's, 0..1 (4.2c)
+    float amp = 0.0f;         // A_i: amplitude of its power rise (4.2c)
     bool foreign = false;     // not the unit's own sound: ignored (4.2c)
     // Guitar revision 3 (sync-tracks-guitar.md 00.3, 00.4), compressed units only.
     bool beating = false;     // inside a beating zone: ignored exactly as a foreign onset
@@ -122,6 +121,14 @@ bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, 
 // The detector without the guitar repairs, kept so a test can assert that a
 // unit that is not compressed (G12) is detected byte for byte as it was.
 bool detect_onsets_clean(const std::vector<std::vector<float>>& members, double rate, std::vector<Onset>& out);
+
+// The second pick (4.2c, S21b): the same, with the detection function set
+// to 0 within +-mask_half frames of each position in `mask` (the spike's
+// onsets), so what a louder foreign onset hid inside its peak window is
+// picked. Recomputes the flux (deviation: not kept from pass 1, which
+// would hold about 1.8 MB per 5-min unit for a rare case).
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out, const std::vector<double>& mask, double mask_half);
 
 std::size_t strong_count(const std::vector<Onset>& v);
 

@@ -42,20 +42,22 @@ void free_note_bounds(const char* what, const Notes& n, const Pair& p, double me
     const auto free = standalone(n, kMinPiece);
     const double share = double(std::count(free.begin(), free.end(), true)) / double(n.size());
     const TruthResiduals t = truth_residuals(n, p.run, p.control, free);
-    std::printf("    free notes %.0f %%, used %zu, excluded %zu\n", 100.0 * share, t.used, t.excluded);
+    std::printf("    free notes %.0f %%, eligible %zu of %zu, used %zu, excluded %zu\n", 100.0 * share, t.eligible, t.notes,
+                t.used, t.excluded);
     print_residuals(what, t.r);
-    CHECK(t.excluded * 20 <= t.used + t.excluded);
+    CHECK(t.exclusions_ok());
     // No guard for zero free notes: S6b's dense part has none, and a bound
     // with nothing to measure fails rather than passes (question in the
     // ADR-0353 amendments).
     CHECK(t.used > 0);
     CHECK(t.r.median <= med);
     CHECK((lim == 3.0 ? t.r.within3 : t.r.within8) >= within);
+    // The all-notes bound on the test's own RMS (ruling 2026-12-01).
+    const TruthResiduals all = truth_residuals(n, p.run, p.control, std::vector<bool>(n.size(), true));
     const UnitDiagnostics* d = p.run.diag_of("unit");
-    CHECK(d != nullptr);
-    if (!d) return;
-    std::printf("    all notes: dev %.2f -> %.2f ms (bound %.2f)\n", ms(d->stats.dev), ms(d->dev_after), all_notes);
-    CHECK(d->dev_after <= all_notes * d->stats.dev);
+    std::printf("    all notes: truth RMS %.2f -> %.2f ms, ratio %.2f (bound %.2f); report dev %.2f -> %.2f ms\n",
+                all.rms_before, all.rms_after, all.ratio(), all_notes, d ? ms(d->stats.dev) : 0.0, d ? ms(d->dev_after) : 0.0);
+    CHECK(all.used > 0 && all.rms_after <= all_notes * all.rms_before);
     (void)share;
 }
 
@@ -136,26 +138,32 @@ void s6b() {
     CHECK(cuts >= 0.6);
 }
 
-// Validation S6c (822db682f): independent jitter on dense notes, the limit
-// of cut-and-slide stated: left alone, or applied with dev_after <= 0.8
-// dev_before (I10); never worse. The ratio is printed, and again with
-// min_piece_beats 0.25.
-double s6c_ratio(const Scene& sc, const Notes& n, double min_piece_beats, bool assert_bound) {
+// Validation S6c (822db682f, ruling 2026-12-01): independent jitter on dense
+// notes, the limit of cut-and-slide stated. One shift for k notes that err
+// independently leaves sqrt(1 - 1/k) of the scatter at best (0.71 to 0.87
+// here), so the truth ratio is at least 0.6 (a smaller figure means the
+// measure is wrong) and at most 1.0; the outcome follows I10 on the
+// report's own dev. Printed at min_piece_beats 0.75 and 0.25.
+void s6c_ratio(const Scene& sc, const Notes& n, double min_piece_beats) {
     SyncSettings s = tight();
     s.min_piece_beats = min_piece_beats;
-    const Pair p = run_pair(sc, Material::burst, n, s, false);
+    const Pair p = run_pair(sc, Material::burst, n, s, true);
     const SyncUnit* u = p.run.unit("unit");
     const UnitDiagnostics* d = p.run.diag_of("unit");
     CHECK(p.run.ok && u && d);
-    if (!u || !d) return 0.0;
-    const double ratio = d->stats.dev > 0.0 ? d->dev_after / d->stats.dev : 0.0;
-    std::printf("    min_piece_beats %.2f: %s (%s), dev %.2f -> %.2f ms, ratio %.2f\n", min_piece_beats,
-                u->applied ? "applied" : "left alone", u->reason.c_str(), ms(d->stats.dev), ms(d->dev_after), ratio);
-    if (assert_bound && u->applied) {
-        CHECK(d->dev_after <= 0.8 * d->stats.dev);
-        CHECK(d->rms_after <= d->rms_before);
-    }
-    return ratio;
+    if (!u || !d) return;
+    const TruthResiduals t = truth_residuals(n, p.run, p.control, std::vector<bool>(n.size(), true));
+    const double report = d->stats.dev > 0.0 ? d->dev_after / d->stats.dev : 0.0;
+    std::printf("    min_piece_beats %.2f: %s (%s); truth RMS %.2f -> %.2f ms, ratio %.2f; report dev %.2f -> %.2f ms, ratio %.2f\n",
+                min_piece_beats, u->applied ? "applied" : "left alone", u->reason.c_str(), t.rms_before, t.rms_after,
+                t.ratio(), ms(d->stats.dev), ms(d->dev_after), report);
+    CHECK(t.used > 0);
+    // (a) at the default only: at 0.25 beat a piece may hold one note, and
+    // sqrt(1 - 1/k) is 0 for k = 1 (ADR-0353 amendments).
+    if (min_piece_beats >= 0.75) CHECK(t.ratio() >= 0.6);
+    CHECK(t.ratio() <= 1.0);
+    if (u->applied) CHECK(report <= 0.8);
+    if (!u->applied) CHECK(report >= 0.8 || d->confidence < kSyncMinConfidence || d->skipped_joins > 0);
 }
 
 void s6c() {
@@ -164,8 +172,8 @@ void s6c() {
     Notes n = dense_bassline(sc.beats, 6);
     levels(n, 6.0, 62);
     jitter(n, 12.0, 40.0, 63);
-    s6c_ratio(sc, n, 0.75, true);
-    s6c_ratio(sc, n, 0.25, false);
+    s6c_ratio(sc, n, 0.75);
+    s6c_ratio(sc, n, 0.25);
 }
 
 Notes s6_burst_notes(const Scene& sc, double bias_ms, double sd) {
@@ -221,7 +229,15 @@ void s7(bool keep) {
     CHECK(std::fabs(ms(d->stats.bias) - control) <= 1.5);
     if (keep) {
         CHECK(std::fabs(med - control) <= 1.5);
-        CHECK(d->dev_after <= 0.4 * d->stats.dev);
+        // The test's own unweighted RMS about the feel (ruling 2026-12-01).
+        double sb = 0.0, sa = 0.0;
+        for (std::size_t i = 0; i < n.size(); ++i) {
+            const double e = ms(n[i].dev) - control, a = r.per_note[i] - control;
+            sb += e * e, sa += a * a;
+        }
+        std::printf("    about the feel: RMS %.2f -> %.2f ms (bound 0.4)\n", std::sqrt(sb / double(n.size())),
+                    std::sqrt(sa / double(n.size())));
+        CHECK(sa <= 0.16 * sb);
     } else {
         CHECK(std::fabs(med) <= 1.5);
     }

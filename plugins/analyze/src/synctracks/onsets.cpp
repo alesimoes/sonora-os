@@ -468,54 +468,135 @@ void refine_onsets(const std::vector<const std::vector<float>*>& members, double
 
 }  // namespace
 
-bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
-                   std::vector<Onset>& out) {
-    return detect_onsets(members, rate, cancel, out, GuitarRepairs{});
+namespace {
+
+// Sets the detection function to 0 within +-half of each frame in `mask`
+// (4.2c's second pick) and flags those frames. Flux frame t is centred on
+// t * hop + window / 2.
+std::vector<bool> mask_flux(const std::vector<double>& mask, double half, double rate, std::vector<float>& f,
+                            std::vector<float>& hi) {
+    const FluxParams fp = flux_params(rate);
+    std::vector<bool> masked(f.size(), false);
+    for (double p : mask) {
+        const double c = p - 0.5 * fp.window;
+        const std::int64_t a = std::max<std::int64_t>(0, std::int64_t(std::ceil((c - half) / fp.hop)));
+        const std::int64_t b = std::min<std::int64_t>(std::int64_t(f.size()) - 1, std::int64_t(std::floor((c + half) / fp.hop)));
+        for (std::int64_t t = a; t <= b; ++t) f[std::size_t(t)] = 0.0f, hi[std::size_t(t)] = 0.0f, masked[std::size_t(t)] = true;
+    }
+    return masked;
 }
 
-bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
-                   std::vector<Onset>& out, const GuitarRepairs& which) {
-    out.clear();
-    std::vector<float> sum, sum_hi, f, f_hi;
-    std::vector<const std::vector<float>*> ptrs;
+// A peak the mask made is not an onset (deviation, ADR-0353 amendments):
+// cut at +-6 ms, the foreign attack's own slope stands as a peak at the
+// mask's edge, one per masked onset at one fixed delay, which passed the
+// second pick's test as "the unit's notes" in every zero-scatter control.
+// A real hidden note (S21b) has a rise of its own: a local maximum of the
+// unmasked function, outside the mask, within 3 frames of the pick.
+bool own_rise(const std::vector<float>& f, const std::vector<bool>& masked, const Onset& o, double rate) {
+    const FluxParams fp = flux_params(rate);
+    const std::int64_t t0 = std::llround((o.peak - 0.5 * fp.window) / fp.hop);
+    for (std::int64_t t = std::max<std::int64_t>(1, t0 - 3); t <= t0 + 3 && t + 1 < std::int64_t(f.size()); ++t) {
+        const std::size_t k = std::size_t(t);
+        if (!masked[k] && f[k] > 0.0f && f[k] >= f[k - 1] && f[k] >= f[k + 1]) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+namespace {
+
+bool sum_flux(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+              std::vector<float>& sum, std::vector<float>& sum_hi, std::vector<const std::vector<float>*>& ptrs) {
+    std::vector<float> f, f_hi;
     for (const auto& m : members) {
         if (!onset_flux(m, rate, cancel, f, &f_hi)) return false;
         if (sum.size() < f.size()) sum.resize(f.size(), 0.0f), sum_hi.resize(f.size(), 0.0f);
         for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i], sum_hi[i] += f_hi[i];
         ptrs.push_back(&m);
     }
-    // Guitar revision 2 (sync-tracks-guitar.md 0.3): only a compressed unit
-    // enters the guitar repairs; every other unit is detected exactly as
-    // before (G12 asserts it against detect_onsets_clean).
+    return true;
+}
+
+// The detector: 4.2c's second pick when `mask` is not empty, and the guitar
+// repairs (sync-tracks-guitar.md 0.3, 00.3) on a compressed unit only;
+// every other unit is detected exactly as before (G12 asserts it against
+// detect_onsets_clean).
+bool detect_core(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                 std::vector<Onset>& out, const GuitarRepairs& which, const std::vector<double>& mask, double mask_half) {
+    out.clear();
+    std::vector<float> sum, sum_hi;
+    std::vector<const std::vector<float>*> ptrs;
+    if (!sum_flux(members, rate, cancel, sum, sum_hi, ptrs)) return false;
     const LevelCurve level = level_curve(ptrs, rate);
     const bool compressed = which.force != 0 ? which.force > 0 : compression(level, ptrs, rate).compressed;
-    out = pick_onsets(sum, &sum_hi, rate);
+    if (!mask.empty()) {
+        const std::vector<float> unmasked = sum;
+        const std::vector<bool> masked = mask_flux(mask, mask_half, rate, sum, sum_hi);
+        out = pick_onsets(sum, &sum_hi, rate);
+        out.erase(std::remove_if(out.begin(), out.end(), [&](const Onset& o) { return !own_rise(unmasked, masked, o, rate); }),
+                  out.end());
+    } else {
+        out = pick_onsets(sum, &sum_hi, rate);
+    }
     GuitarState gs;
     gs.which = which;
     if (compressed) guitar_before_refine(sum, sum_hi, rate, level, out, gs);
     refine_onsets(ptrs, rate, out);
+    // The timing band reads the unmasked audio: a pick placed within the
+    // mask, or within the band's own reach (8 ms) beyond it, is timed on
+    // the foreign onset's tail (deviation, ADR-0353 amendments: S21b had
+    // two bass notes placed 13.5 and 15.9 ms after a hit instead of 20,
+    // each wanting a piece of its own). Dropped, it rides with its piece.
+    if (!mask.empty()) {
+        const double reach = mask_half + kHighNearSeconds * rate;
+        const auto near_mask = [&](const Onset& o) {
+            const auto it = std::lower_bound(mask.begin(), mask.end(), o.peak - reach);
+            return it != mask.end() && *it <= o.peak + reach;
+        };
+        // Repair 3's per-onset state follows the onsets it belongs to.
+        if (compressed && gs.last.size() == out.size()) {
+            std::size_t w = 0;
+            for (std::size_t i = 0; i < out.size(); ++i)
+                if (!near_mask(out[i])) gs.last[w] = gs.last[i], gs.spread[w] = gs.spread[i], ++w;
+            gs.last.resize(w), gs.spread.resize(w);
+        }
+        out.erase(std::remove_if(out.begin(), out.end(), near_mask), out.end());
+    }
     shape_onsets(ptrs, rate, out);
-    measure_ownership(ptrs, rate, out);
+    measure_amplitude(ptrs, rate, out);
     // No tempo yet: +-4 s (4.2c); the pipeline marks again over two bars.
     mark_foreign(out, 4.0 * rate);
     if (compressed && !guitar_after_shape(ptrs, rate, cancel, gs, out)) return false;
     return true;
 }
 
+}  // namespace
+
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out) {
+    return detect_core(members, rate, cancel, out, GuitarRepairs{}, {}, 0.0);
+}
+
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out, const GuitarRepairs& which) {
+    return detect_core(members, rate, cancel, out, which, {}, 0.0);
+}
+
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out, const std::vector<double>& mask, double mask_half) {
+    return detect_core(members, rate, cancel, out, GuitarRepairs{}, mask, mask_half);
+}
+
 bool detect_onsets_clean(const std::vector<std::vector<float>>& members, double rate, std::vector<Onset>& out) {
     out.clear();
-    std::vector<float> sum, sum_hi, f, f_hi;
+    std::vector<float> sum, sum_hi;
     std::vector<const std::vector<float>*> ptrs;
-    for (const auto& m : members) {
-        onset_flux(m, rate, nullptr, f, &f_hi);
-        if (sum.size() < f.size()) sum.resize(f.size(), 0.0f), sum_hi.resize(f.size(), 0.0f);
-        for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i], sum_hi[i] += f_hi[i];
-        ptrs.push_back(&m);
-    }
+    sum_flux(members, rate, nullptr, sum, sum_hi, ptrs);
     out = pick_onsets(sum, &sum_hi, rate);
     refine_onsets(ptrs, rate, out);
     shape_onsets(ptrs, rate, out);
-    measure_ownership(ptrs, rate, out);
+    measure_amplitude(ptrs, rate, out);
     // No tempo yet: +-4 s (4.2c); the pipeline marks again over two bars.
     mark_foreign(out, 4.0 * rate);
     return true;

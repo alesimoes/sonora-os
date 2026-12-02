@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include <vector>
 #include <cstdint>
 
 #include "sonora/dsp/fft.h"
@@ -15,7 +16,6 @@ namespace {
 
 constexpr int kBands = 8;
 constexpr double kLowestHz = 50.0;  // octaves 50 Hz .. 12.8 kHz (4.2c)
-constexpr double kPi = 3.14159265358979323846;
 using Bands = std::array<double, kBands>;
 
 // One transform size for every segment: the attack ([peak, end], at most
@@ -65,25 +65,7 @@ struct BandMeter {
         for (std::size_t k = 1; k < spec.size(); ++k)
             if (band[k] >= 0) out[std::size_t(band[k])] += scale * std::norm(spec[k]);
     }
-
-    // The member's total power per band over the whole pass (Hann frames, no overlap).
-    void add_total(const std::vector<float>& x, Bands& out) {
-        const std::size_t n = frame.size();
-        for (std::size_t a = 0; a + n <= x.size(); a += n) {
-            for (std::size_t i = 0; i < n; ++i) frame[i] = x[a + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * double(i) / double(n)));
-            add_spectrum(1.0, out);
-        }
-    }
 };
-
-double cosine(const Bands& a, const Bands& b) {
-    double ab = 0.0, aa = 0.0, bb = 0.0;
-    for (int k = 0; k < kBands; ++k) ab += a[std::size_t(k)] * b[std::size_t(k)], aa += a[std::size_t(k)] * a[std::size_t(k)],
-                                     bb += b[std::size_t(k)] * b[std::size_t(k)];
-    // No measurable rise is no evidence of being foreign: the level clause decides.
-    if (!(aa > 0.0) || !(bb > 0.0)) return 1.0;
-    return std::clamp(ab / std::sqrt(aa * bb), 0.0, 1.0);
-}
 
 double percentile90(std::vector<double>& v) {
     if (v.empty()) return 0.0;
@@ -94,19 +76,16 @@ double percentile90(std::vector<double>& v) {
 
 }  // namespace
 
-void measure_ownership(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets) {
+void measure_amplitude(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets) {
     BandMeter bm;
     if (!bm.prepare(rate)) return;
-    Bands total{};
-    for (const auto* m : members) bm.add_total(*m, total);
     const std::int64_t before = std::int64_t(std::llround(0.010 * rate));
     for (Onset& o : onsets) {
         Bands post{}, pre{};
         const std::int64_t peak = std::int64_t(std::llround(o.peak));
         // At least 20 ms after the peak (deviation, ADR-0353 amendments): a
         // soft onset's `end` is peak + 5 ms, too short to hold one period of
-        // a bass note, whose rise then read as its -20 dB pluck alone (own
-        // 0.27; S6 bass lost 7 of 22 free notes as foreign).
+        // a bass note, whose rise then read as its -20 dB pluck alone.
         const std::int64_t end = std::max(peak + std::int64_t(std::llround(0.020 * rate)), std::int64_t(std::llround(o.end)));
         const std::int64_t start = std::int64_t(std::llround(o.start));
         for (const auto* m : members) {
@@ -115,7 +94,6 @@ void measure_ownership(const std::vector<const std::vector<float>*>& members, do
         }
         Bands rise{};
         for (int k = 0; k < kBands; ++k) rise[std::size_t(k)] = std::max(0.0, post[std::size_t(k)] - pre[std::size_t(k)]);
-        o.own = float(cosine(rise, total));
         // A_i as the amplitude of the power rise, not the timing band's flux
         // peak (deviation, ADR-0353 amendments): in a 2.7 ms window a bass
         // fundamental sits in the excluded DC bin, so a -25 dB hat's flux
@@ -127,19 +105,9 @@ void measure_ownership(const std::vector<const std::vector<float>*>& members, do
 }
 
 void mark_foreign(std::vector<Onset>& onsets, double window) {
-    // The timbre clause needs a unit of one timbre (deviation, ADR-0353
-    // amendments): a kit's hats are its own notes, 6 dB under its kick and
-    // all above 5 kHz, and clause (2) dropped all 45 of them (S26). A unit
-    // whose strong onsets mostly do not look like its own total spectrum
-    // (median own under 0.5: kit 0.27, bass with bleed 0.74) has several.
-    std::vector<double> owns;
-    for (const Onset& o : onsets)
-        if (o.strength >= kStrongOnset) owns.push_back(o.own);
-    bool one_timbre = !owns.empty();
-    if (one_timbre) {
-        std::nth_element(owns.begin(), owns.begin() + std::ptrdiff_t(owns.size() / 2), owns.end());
-        one_timbre = owns[owns.size() / 2] >= 0.5;
-    }
+    // The faint rule alone (4.2c, 2026-12-01): the spectral clause is
+    // withdrawn; bleed above 0.1 of A_top is the acoustic-copy rule's
+    // (copy_rule.h), which needs the matches.
     std::vector<double> near;
     std::vector<double> all;
     for (const Onset& o : onsets) all.push_back(o.amp);
@@ -156,7 +124,7 @@ void mark_foreign(std::vector<Onset>& onsets, double window) {
             top = percentile90(near);
         }
         const double a = onsets[i].amp;
-        onsets[i].foreign = top > 0.0 && (a < 0.1 * top || (one_timbre && a < 0.5 * top && onsets[i].own < 0.3f));
+        onsets[i].foreign = top > 0.0 && a < 0.1 * top;
     }
 }
 
