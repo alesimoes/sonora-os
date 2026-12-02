@@ -36,9 +36,11 @@ double nearest(const Notes& v, double t) {
 // within +-0.5 ms): the matched deltas in 0.5 ms bins around the spike.
 void print_spike(const UnitDiagnostics& d) {
     const Spike& s = d.spike;
-    std::printf("    spike %s: d_c %+.2f ms, n_c %zu of %zu matches, rate %.2f /ms, quieter %d, runs %zu, nearly all %d, foreign %d\n",
-                s.found ? "found" : "none", ms(s.d_c), s.n_c, d.matches.size(), s.rate, int(s.quieter), s.runs,
-                int(s.nearly_all), int(s.foreign));
+    std::printf("    spike %s: d_c %+.2f ms, n_c %zu beats (%zu matches), lambda %.2f, Q %.2e vs 0.001/W %.2e (W %d), "
+                "quieter %d, runs %zu, nearly all %d, foreign %d\n",
+                s.found ? "found" : "none", ms(s.d_c), s.n_c, s.members.size(), s.lambda, s.q,
+                kSpikeAlpha / double(std::max(1, s.windows)), s.windows, int(s.quieter), s.runs, int(s.nearly_all),
+                int(s.foreign));
     int bins[48] = {};
     for (double x : s.deltas) {
         const int b = int(std::floor((ms(x) - ms(s.d_c) + 12.0) / 0.5));
@@ -97,9 +99,10 @@ double recovered(const BassRuns& b, const Notes& n) {
     return ms(shift_at(*u, n[n.size() / 2].at()) - shift_at(*c, n[n.size() / 2].time));
 }
 
-void s21() {
-    std::printf("S21: bass with the kit bleeding in at -25 dB, offset +20 ms\n");
-    const Scene sc = make_scene();
+// One S21 run: the off-beat hats bleeding at -25 dB are a spike at 0 and
+// foreign; no bass note is; one piece; +20 ms recovered within 1.5 ms.
+void s21_case(double bpm, std::uint64_t seed, bool clean_too) {
+    const Scene sc = make_scene(bpm, seed);
     Notes n = quarters(sc.beats);
     offset(n, 20.0);
     const BassRuns b = bass_runs(sc, n, -25.0);
@@ -108,14 +111,50 @@ void s21() {
     if (!d) return;
     print_ownership("bass unit", d->onsets);
     print_spike(*d);
+    // The margin is thin (Q(5, 0.24) = 5.7e-6 against 1.03e-5): fewer than
+    // 5 hats in 5 distinct beats fails, and the fix is detecting more hats.
     CHECK(d->spike.found && std::fabs(ms(d->spike.d_c)) <= 0.5);
     check_foreign(sc, n, b.run);
     const double got = recovered(b, n);
     std::printf("    recovered %+.2f ms relative to the control (want -20)\n", got);
     CHECK(std::fabs(got + 20.0) <= 1.5);
+    if (!clean_too) return;
     const double clean = recovered(bass_runs(sc, n, 0.0), n);
     std::printf("    without the bleed: recovered %+.2f ms\n", clean);
     CHECK(std::fabs(clean + 20.0) <= 1.5);
+}
+
+void s21() {
+    std::printf("S21: bass with the kit bleeding in at -25 dB, offset +20 ms\n");
+    s21_case(120.0, 1, true);
+}
+
+// S21e (8507ece2d): S21 over scene seeds 1..10 and at 100 and 140 bpm.
+void s21e() {
+    for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+        std::printf("S21e: seed %llu, 120 bpm\n", static_cast<unsigned long long>(seed));
+        s21_case(120.0, seed, false);
+    }
+    for (double bpm : {100.0, 140.0}) {
+        std::printf("S21e: seed 1, %.0f bpm\n", bpm);
+        s21_case(bpm, 1, false);
+    }
+}
+
+// The Poisson tail against the designer's table: the least n_c that is a
+// spike for W = 97 (alpha 0.001).
+void spike_table() {
+    std::printf("Spike threshold: least n_c for W = 97\n");
+    const double lambdas[] = {0.25, 0.5, 1.0, 1.7, 2.5, 4.0};
+    const int want[] = {5, 7, 9, 11, 13, 16};
+    for (int i = 0; i < 6; ++i) {
+        int k = 0;
+        while (poisson_tail(k, lambdas[i]) > kSpikeAlpha / 97.0) ++k;
+        std::printf("    lambda %.2f: %d (want %d), Q %.2e\n", lambdas[i], k, want[i], poisson_tail(k, lambdas[i]));
+        CHECK(k == want[i]);
+    }
+    CHECK(std::fabs(poisson_tail(1, 0.5) - (1.0 - std::exp(-0.5))) < 1e-12);
+    CHECK(poisson_tail(0, 0.3) == 1.0);
 }
 
 // S21a: no false call. A played part makes no spike; S3's zero-scatter
@@ -126,7 +165,7 @@ const UnitDiagnostics* first_run(const Scene& sc, Material m, const Notes& n, Ru
 }
 
 void s21a() {
-    const int seeds = quick() ? 5 : 20;
+    const int seeds = 20;
     std::printf("S21a: no spike on S6 burst, S6 bass, S6b over seeds 1..%d; S3's spikes not foreign\n", seeds);
     const Scene sc = make_scene();
     int spikes[3] = {0, 0, 0};
@@ -142,12 +181,10 @@ void s21a() {
             const UnitDiagnostics* d = first_run(sc, k == 1 ? Material::bass : Material::burst, n, r);
             CHECK(d != nullptr);
             if (!d) continue;
-            if (d->spike.found) {
-                ++spikes[k];
-                std::printf("    seed %d %s: spike at %+.2f ms, n_c %zu of %zu, rate %.2f, runs %zu, quieter %d -> foreign %d\n",
-                            seed, k == 0 ? "S6 burst" : k == 1 ? "S6 bass" : "S6b", ms(d->spike.d_c), d->spike.n_c,
-                            d->spike.deltas.size(), d->spike.rate, d->spike.runs, int(d->spike.quieter), int(d->spike.foreign));
-            }
+            spikes[k] += d->spike.found;
+            std::printf("    seed %2d %-8s: d_c %+.2f ms, n_c %zu, lambda %.2f, Q %.2e vs 0.001/W %.2e%s\n", seed,
+                        k == 0 ? "S6 burst" : k == 1 ? "S6 bass" : "S6b", ms(d->spike.d_c), d->spike.n_c, d->spike.lambda,
+                        d->spike.q, kSpikeAlpha / double(std::max(1, d->spike.windows)), d->spike.found ? "  SPIKE" : "");
         }
     }
     std::printf("    spikes: S6 burst %d, S6 bass %d, S6b %d of %d seeds each\n", spikes[0], spikes[1], spikes[2], seeds);
@@ -276,7 +313,9 @@ void s21d() {
 }  // namespace
 
 int main() {
+    spike_table();
     s21();
+    s21e();
     s21a();
     s21b();
     s21c();

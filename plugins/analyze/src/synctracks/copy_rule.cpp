@@ -96,7 +96,40 @@ bool second_pick(const Members& audio, const std::vector<Target>& targets, const
 
 }  // namespace
 
-Spike find_spike(const std::vector<Match>& m, const std::vector<Onset>& own, double rate, double max_lag) {
+double poisson_tail(int k, double lambda) {
+    if (k <= 0) return 1.0;
+    if (!(lambda > 0.0)) return 0.0;
+    // The upper series from i = k: no cancellation for small lambda, where
+    // 1 - sum_{i<k} loses every digit.
+    double term = std::exp(-lambda);
+    for (int i = 1; i <= k; ++i) term *= lambda / double(i);
+    double sum = 0.0;
+    for (int i = k; i < k + 200 && term > sum * 1e-17; ++i) {
+        sum += term;
+        term *= lambda / double(i + 1);
+    }
+    return std::min(1.0, sum);
+}
+
+namespace {
+
+// Distinct beats among the matches with delta in [lo, hi] (4.2c, 8507ece2d):
+// a dense beat's notes share one played deviation and count once.
+std::size_t beats_in(const std::vector<Match>& m, const std::vector<double>& beats, double lo, double hi) {
+    std::vector<std::ptrdiff_t> ids;
+    for (std::size_t k = 0; k < m.size(); ++k) {
+        if (m[k].delta < lo || m[k].delta > hi) continue;
+        ids.push_back(beats.empty() ? std::ptrdiff_t(k)
+                                    : std::upper_bound(beats.begin(), beats.end(), m[k].target) - beats.begin());
+    }
+    std::sort(ids.begin(), ids.end());
+    return std::size_t(std::unique(ids.begin(), ids.end()) - ids.begin());
+}
+
+}  // namespace
+
+Spike find_spike(const std::vector<Match>& m, const std::vector<Onset>& own, const std::vector<double>& beats, double rate,
+                 double max_lag) {
     Spike sp;
     if (m.empty()) return sp;
     std::vector<double> d;
@@ -104,21 +137,25 @@ Spike find_spike(const std::vector<Match>& m, const std::vector<Onset>& own, dou
     std::sort(d.begin(), d.end());
     sp.deltas = d;
     const double half = ms_to_frames(rate, 0.5), step = ms_to_frames(rate, 0.25);
-    // Over the acoustic path only (deviation, ADR-0353 amendments): a copy
+    // Over the acoustic path only (validated deviation, ADR-0353): a copy
     // of the reference sits within the mics' distance, under 12 ms (4.2c).
-    // Searched over +-max_lag, S21's own bass line, offset +20 ms with no
-    // scatter, was the larger spike, and the second pick then masked every
-    // bass note and kept the bleed.
     const int steps = int(std::floor(std::min(max_lag, ms_to_frames(rate, kCopyPathMs)) / step));
+    sp.windows = 2 * steps + 1;
     for (int k = -steps; k <= steps; ++k) {
         const double c = double(k) * step;
-        const std::size_t n = count_in(d, c - half, c + half);
+        const std::size_t n = beats_in(m, beats, c - half, c + half);
         if (n > sp.n_c) sp.n_c = n, sp.d_c = c;
     }
     const double outer = ms_to_frames(rate, 10.5);
     const std::size_t near = count_in(d, sp.d_c - outer, sp.d_c + outer);
-    sp.rate = double(near - sp.n_c) / 20.0;
-    sp.found = sp.n_c >= 5 && double(sp.n_c) >= 4.0 * std::max(sp.rate, 0.25);
+    const std::size_t inner = count_in(d, sp.d_c - half, sp.d_c + half);
+    sp.rate = double(near - inner) / 20.0;
+    // The null rate per 1 ms window: the local one, or the unit's matches
+    // spread evenly over +-max_lag, whichever is larger.
+    const double lag_ms = 1000.0 * max_lag / rate;
+    sp.lambda = std::max(sp.rate, lag_ms > 0.0 ? double(m.size()) / (2.0 * lag_ms) : 0.0);
+    sp.q = poisson_tail(int(sp.n_c), sp.lambda);
+    sp.found = sp.windows > 0 && sp.q <= kSpikeAlpha / double(sp.windows);
     if (!sp.found) return sp;
     for (std::size_t k = 0; k < m.size(); ++k)
         if (std::fabs(m[k].delta - sp.d_c) <= half) sp.members.push_back(k);
@@ -128,7 +165,7 @@ Spike find_spike(const std::vector<Match>& m, const std::vector<Onset>& own, dou
 
 Spike resolve_copies(const Members& audio, const std::vector<Target>& targets, const BeatGrid& grid,
                      const CopySettings& s, Matched& x) {
-    Spike sp = find_spike(x.m, x.own, s.rate, s.max_lag);
+    Spike sp = find_spike(x.m, x.own, grid.beats, s.rate, s.max_lag);
     if (!sp.found) return sp;
     if (!sp.nearly_all) {
         // A nudged region or a synthetic stretch has a spike too (S3); bleed
