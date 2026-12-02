@@ -178,7 +178,7 @@ int modal() {
     CHECK(dialog->isVisible());
     // It covers the window, not the strip of the panel.
     CHECK(dialog->width() >= r.root->width() - 1 && dialog->height() >= r.root->height() - 1);
-    CHECK(named(dialog, k("pluginHelpTitle"))->property("text").toString().contains(k("AS-2A")));
+    CHECK(named(dialog, k("pluginHelpTitle"))->property("text").toString().contains(k("AS-2R")));
     for (const char* section : {"overview", "how", "controls", "technical", "circuit"})
         CHECK(named(dialog, k("pluginHelpSection_") + k(section)) != nullptr);
     CHECK(named(dialog, k("pluginHelpControl_peak_reduction")) != nullptr);

@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "native": "as2a",
+  "name": "AS-2A",
+  "product": "AS-2A",
+  "family": "Dynamics",
+  "title": "AS-2A optical levelling compressor, tube circuit",
+  "tagline": "A warm, slow optical leveller with a tube audio path: vocals, bass and buses that need to sit still without sounding squeezed.",
+  "what": "An optical levelling amplifier modelled from its own schematic, solved as a circuit: an input transformer and a pad, a photoresistor as the shunt element, tube gain stages, a phase splitter and a push-pull output stage into an output transformer. A tube side chain lights an electroluminescent panel that sets the photoresistor, so attack and release belong to the cell: fast to grab, with a two-stage release that lengthens after longer, deeper reduction. At hot levels the circuit clips the way it does, and that is the colour. The reissue of the published manual circuit is a separate plug-in, AS-2R.",
+  "when": [
+    "Levelling a lead vocal or a bass so it stays in the mix without audible pumping.",
+    "Gentle bus or parallel compression where the release should follow the programme.",
+    "Limiting character with Peak reduction high and Mode on LIMIT."
+  ],
+  "how_to": [
+    "Set MODE: COMPRESS is soft and low-ratio, LIMIT is firmer.",
+    "Turn PEAK REDUCTION up until the meter, in GR, shows 2 to 6 dB on the loudest phrases. There is no threshold: this knob sets threshold and amount together.",
+    "Make up the level with GAIN; it does not change the compression.",
+    "Switch METER to OUT to check the output level, back to GR to watch the work.",
+    "Switch HP SC on if bass makes the compressor pump: the side chain stops listening below 150 Hz.",
+    "The lamp is the power light: it glows brighter the more the compressor works. Click it to bypass.",
+    "Vocals: COMPRESS, PEAK REDUCTION near 5 to 6, GR peaking around 3 to 5 dB, HP SC on if the voice has plosives or room rumble. Bass: COMPRESS or LIMIT, PEAK REDUCTION 4 to 6, HP SC off so the low notes drive the levelling, then trim with GAIN."
+  ],
+  "controls": [
+    {
+      "key": "gain",
+      "label": "GAIN",
+      "range": "-12 to +24 dB",
+      "default": "0 dB",
+      "what": "Make-up level after the output transformer. It does not change how much is compressed.",
+      "tips": "Set it by ear after the reduction."
+    },
+    {
+      "key": "peak_reduction",
+      "label": "PEAK REDUCTION",
+      "range": "0 to 100 % (printed 0 to 10)",
+      "default": "70 % (7)",
+      "what": "Threshold and amount together. At 0 nothing is compressed.",
+      "tips": "2 to 6 dB of reduction is typical."
+    },
+    {
+      "key": "mode",
+      "label": "MODE",
+      "range": "COMPRESS, LIMIT",
+      "default": "COMPRESS",
+      "what": "COMPRESS is a gentle ratio; LIMIT is firmer and catches peaks harder.",
+      "tips": "Use LIMIT on peaky material."
+    },
+    {
+      "key": "meter_mode",
+      "label": "METER",
+      "range": "GR, OUT",
+      "default": "GR",
+      "what": "GR shows gain reduction in dB (needle moves left); OUT shows the output level in VU. Only changes the display.",
+      "tips": "Needle is a VU meter: it takes about 300 ms to settle."
+    },
+    {
+      "key": "sc_hp",
+      "label": "HP SC",
+      "range": "OFF, 150 Hz",
+      "default": "OFF",
+      "what": "A 150 Hz high-pass in the side chain only; the audio is not filtered.",
+      "tips": "On for bass-heavy mixes that pump."
+    },
+    {
+      "key": "link",
+      "label": "STEREO LINK",
+      "range": "off, on",
+      "default": "on",
+      "what": "Joins the two channels' control paths so both get the same reduction and the stereo image holds. Off lets each side level on its own.",
+      "tips": "Leave it on for a stereo mix; turn it off only for two unrelated mono sources."
+    },
+    {
+      "key": "mix",
+      "label": "MIX",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Blend of the processed sound with the dry input: 0 is all dry, 100 is all processed. A parallel-compression control the hardware does not have.",
+      "tips": "Try 40 to 60 % for a gentle parallel squeeze."
+    },
+    {
+      "key": "external_sc",
+      "label": "EXT KEY",
+      "range": "off, on",
+      "default": "off",
+      "what": "The side-chain input drives the compressor instead of the signal itself, so another track can control the reduction.",
+      "tips": "An unrouted key behaves as if the switch were off."
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (no latency), standard (4x), high (8x)",
+      "default": "eco (no latency)",
+      "what": "Eco runs at the session rate with no latency; standard and high run the tube audio path oversampled 4x or 8x and report the latency to the host. Changing it reconfigures the plug-in, so it cannot be automated.",
+      "tips": "Eco for tracking, standard or high for the final mix."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Audio path",
+      "text": "Input transformer, 68k series and 68k shunt pad, the optical cell as the shunt, a first triode gain stage, a concertina phase splitter, a push-pull triode pair into the output transformer. GAIN is an output make-up after the transformer."
+    },
+    {
+      "topic": "Side chain",
+      "text": "The peak reduction pot feeds a paralleled triode amplifier, an optional 150 Hz high-pass, and a pentode driver into the electroluminescent panel law. The high-pass acts on the control path only, never on the audio."
+    },
+    {
+      "topic": "Attack and release",
+      "text": "Not parameters. The cell has a fast attack and a two-stage release whose tail lengthens after longer and deeper reduction."
+    },
+    {
+      "topic": "Latency and quality",
+      "text": "Eco: base rate, tables for the tubes, no latency (the default). Standard: 4x oversampling of the audio path. High: 8x. Each oversampled mode reports its latency to the host and delays the dry signal for MIX."
+    },
+    {
+      "topic": "Calibration",
+      "text": "0 dBFS at the input maps to +12 dBu at the transformer primary. With minimum reduction, GAIN at 0 dB and a small signal the gain at 1 kHz is 0 dB, so the plug-in is neutral when inserted."
+    },
+    {
+      "topic": "Metering",
+      "text": "The needle reads the cell's own state, not an estimate from the signal. GR shows the reduction (0 to -20 dB); OUT shows the output level in VU with 0 VU at -18 dBFS. It settles in about 300 ms like a VU meter, and METER changes only the display."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo; STEREO LINK joins the two control paths."
+    }
+  ],
+  "circuit": "circuits/as2a.svg",
+  "circuit_caption": "Signal path: transformer and pad, the photoresistor as the shunt, the tube gain, phase-split and push-pull stages into the output transformer. The tube side chain, tapped from the signal, lights the panel that sets the photoresistor."
+}

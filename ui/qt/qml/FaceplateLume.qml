@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-2A: the faceplate of our optical levelling amplifier
-// (plugins/native/opto): a brushed silver 3U panel with rack ears, one large
+// AS-2R: the faceplate of our optical levelling amplifier, the reissue
+// (plugins/native/opto; AS-2A is the owner's circuit, FaceplateAs2a.qml): a brushed silver 3U panel with rack ears, one large
 // backlit VU in the centre, a knurled GAIN knob on its left and a PEAK
 // REDUCTION knob on its right, the mode and link toggles at the left edge,
 // the side-chain and mix trimmers under the meter, and the meter selector,
@@ -62,7 +62,7 @@ FacePanel {
     // The wordmark: ours, plain, one straight rule.
     Text {
         x: 62; y: 26
-        text: "AS-2A"
+        text: "AS-2R"
         color: lume.accent
         font { family: Theme.fontFamily; pixelSize: 32; weight: Font.Bold; letterSpacing: 1.5 }
     }
@@ -106,7 +106,7 @@ FacePanel {
         id: meter
         objectName: "faceVu"
         x: 335; y: 20; width: 230; height: 124
-        wordmark: "AS-2A"
+        wordmark: "AS-2R"
         readonly property var gr: lume.face.meter("gain_reduction")
         readonly property var out: lume.face.meter("output")
         valid: lume.meterView === 0 ? gr.valid === true : out.valid === true

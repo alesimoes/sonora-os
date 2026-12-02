@@ -26,7 +26,9 @@ bool is_native(const api::PluginInfo& p, const Faceplate& f) {
 
 std::vector<Faceplate> build() {
     std::vector<Faceplate> all = {
-        {"lume", "opto", "AS-2A", "AS-2A", {"peak_reduction", "gain", "mode"}},
+        // The reissue of the manual's circuit, shown as AS-2R; AS-2A is the owner's circuit (ADR-0356).
+        {"lume", "opto", "AS-2R", "AS-2R", {"peak_reduction", "gain", "mode"}},
+        {"as2a", "as2a", "AS-2A", "AS-2A", {"gain", "peak_reduction", "mode", "meter_mode", "sc_hp"}},
         {"talon", "fet", "AS-1175", "AS-1175", {"input", "output", "attack", "release", "ratio"}},
         {"aurea", "passiveeq", "AS-PASSIVE EQ", "AS-PASSIVE EQ",
          {"lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten", "hf_atten_freq"}},

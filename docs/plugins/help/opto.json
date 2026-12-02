@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "opto",
-  "name": "AS-2A",
-  "product": "AS-2A",
+  "name": "AS-2R",
+  "product": "AS-2R",
   "family": "Dynamics",
-  "title": "AS-2A optical levelling compressor",
+  "title": "AS-2R optical levelling compressor (reissue)",
   "tagline": "A slow, smooth optical leveller for vocals, bass and anything that needs to sit still without sounding squeezed.",
   "what": "An electro-optical levelling amplifier modelled from the published circuit of a 1960s unit and from device physics. A lamp lights a photoresistor; the more it is driven, the lower the cell resistance and the more the signal is attenuated. Attack and release belong to the cell: a fast attack and a two-stage release whose tail lengthens after longer, deeper reduction.",
   "when": [
