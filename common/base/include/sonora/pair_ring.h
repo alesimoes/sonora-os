@@ -8,12 +8,12 @@
 // storage.
 //
 // A pair is packed into one 8-byte atomic, so a reader never sees half of a
-// pair and the slots are plain atomics in shared memory. `count` is the
+// pair and the cells are plain atomics in shared memory. `count` is the
 // number of pairs ever written; pair i lives in slot i % capacity.
 //
 // Order: for pair i the producer issues a release fence, stores the slot,
 // then stores count = i + 1 with release. A reader loads count (acquire),
-// copies slots, issues an acquire fence and loads count again. A slot it
+// copies cells, issues an acquire fence and loads count again. A slot it
 // read that was being overwritten by pair j was stored after the fence that
 // followed count = j, so the second load sees at least j: every pair index
 // below count2 + 1 - capacity may be torn and is dropped.
@@ -42,12 +42,12 @@ inline void unpack_pair(std::uint64_t bits, float& left, float& right) noexcept 
 }
 
 // The producer's side: one pair. Bounded, no loop, no wait.
-inline void pair_ring_push(std::atomic<std::uint64_t>* slots, std::size_t capacity,
+inline void pair_ring_push(std::atomic<std::uint64_t>* cells, std::size_t capacity,
                            std::atomic<std::uint64_t>& count, float left,
                            float right) noexcept {
     const std::uint64_t i = count.load(std::memory_order_relaxed);
     std::atomic_thread_fence(std::memory_order_release);
-    slots[i % capacity].store(pack_pair(left, right), std::memory_order_relaxed);
+    cells[i % capacity].store(pack_pair(left, right), std::memory_order_relaxed);
     count.store(i + 1, std::memory_order_release);
 }
 
@@ -56,7 +56,7 @@ inline void pair_ring_push(std::atomic<std::uint64_t>* slots, std::size_t capaci
 // and returns how many it kept. `*first` is the index of out[0] (of the
 // next pair to come when none is kept). Pairs overwritten while it read
 // are dropped from the front.
-inline std::size_t pair_ring_copy(const std::atomic<std::uint64_t>* slots, std::size_t capacity,
+inline std::size_t pair_ring_copy(const std::atomic<std::uint64_t>* cells, std::size_t capacity,
                                   const std::atomic<std::uint64_t>& count, std::uint64_t from,
                                   float* out, std::size_t max, std::uint64_t* first) noexcept {
     const std::uint64_t end = count.load(std::memory_order_acquire);
@@ -66,7 +66,7 @@ inline std::size_t pair_ring_copy(const std::atomic<std::uint64_t>* slots, std::
     if (end - start > max) start = end - max;
     const auto n = static_cast<std::size_t>(end - start);
     for (std::size_t k = 0; k < n; ++k) {
-        unpack_pair(slots[(start + k) % capacity].load(std::memory_order_relaxed), out[2 * k],
+        unpack_pair(cells[(start + k) % capacity].load(std::memory_order_relaxed), out[2 * k],
                     out[2 * k + 1]);
     }
     std::atomic_thread_fence(std::memory_order_acquire);
