@@ -124,7 +124,7 @@ std::string with_version(std::string text, std::int64_t version) {
 }
 
 int test_session_file() {
-    CHECK(kFormatVersion == 32);
+    CHECK(kFormatVersion == 33);
     Rig r;
     if (build(r) != 0) return 1;
     std::string plain, error;
@@ -138,7 +138,7 @@ int test_session_file() {
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
-    CHECK(l.file_version == 32 && l.repairs.empty());
+    CHECK(l.file_version == kFormatVersion && l.repairs.empty());
     CHECK(same_document(l.snapshot, r.h.current()));
     CHECK(l.snapshot.mix.find(r.vox.track)->input_unit == kUnit2);
     std::string again;
@@ -197,8 +197,8 @@ int test_newer_refused_loudly() {
     Loaded l;
     LoadError le;
     CHECK(!deserialize(newer, l, le));
-    CHECK(mentions(le.text(), "format version 33, newer than this program, which reads up to "
-                              "version 32"));
+    CHECK(mentions(le.text(), "format version 34, newer than this program, which reads up to "
+                              "version 33"));
     CHECK(le.path == "sonora_session");
     return 0;
 }

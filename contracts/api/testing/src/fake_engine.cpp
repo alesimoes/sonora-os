@@ -19,6 +19,7 @@
 #include "sonora/api/varispeed.h"
 #include "sonora/api/wire.h"
 #include "sonora/frame_text.h"
+#include "sonora/model/click_strip_edit.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/record_arm.h"
 #include "sonora/model/replication.h"
@@ -437,6 +438,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.set_pre_roll", "transport.set_post_roll", "transport.record_ready", "meters.reset",
         "transport.toggle_input_only", "transport.toggle_pre_post_roll",
         "transport.toggle_quick_punch", "transport.varispeed",
+        "click.set_level", "click.toggle_mute", "click.set_output",
         "mix.bounce", "mix.bounce_cancel", "mix.stems", "track.freeze", "track.commit", "track.process_selection",
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
@@ -2262,6 +2264,17 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
             uint64_t to = 0;
             if (!parse_play_range(r.argument, from, to, why)) return false;
             tr.loop = {{static_cast<model::Frames>(from), static_cast<model::Frames>(to)}};
+        }
+        model::ReplicationUpdate u;
+        if (!document_->apply(model::Operation{std::move(op)}, u, why)) return false;
+        broadcast(u);
+        return true;
+    }
+    if (model::is_click_strip_command(id)) {
+        model::SetSettings op{document_->current().settings};
+        if (!model::edit_click_strip(id, r.argument, model::kMaxOutputChannels, op.settings.click,
+                                     why)) {
+            return false;
         }
         model::ReplicationUpdate u;
         if (!document_->apply(model::Operation{std::move(op)}, u, why)) return false;

@@ -591,6 +591,10 @@ add_test(NAME playlist_switch COMMAND test_playlist_switch)
 add_executable(test_click_control tests/test_click.cpp)
 target_link_libraries(test_click_control PRIVATE sonora_control)
 add_test(NAME click_control COMMAND test_click_control)
+# The click strip from the document: fader, mute, route (ADR-0355).
+add_executable(test_click_strip_plan tests/test_click_strip_plan.cpp)
+target_link_libraries(test_click_strip_plan PRIVATE sonora_control)
+add_test(NAME click_strip_plan COMMAND test_click_strip_plan)
 
 # State block layout 5 from a playing session (ADR-0009 update of
 # 2026-11-01): bus peaks per side, the miss count, "Locating…".

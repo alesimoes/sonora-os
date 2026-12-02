@@ -396,9 +396,17 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     plan->monitor_out[0] = bus.outputs[0];
     plan->monitor_out[1] = bus.outputs[1];
     plan->pan_exponent = pan_exponent_for(bus.pan_law_db);
-    // Phase 2's click goes where the monitor bus goes (ADR-0020 §2).
-    plan->click_out[0] = bus.outputs[0];
-    plan->click_out[1] = bus.outputs[1];
+    // The click plays where the Master plays (ADR-0020 §2), or on the device
+    // outputs its strip routes it to, and then only there (ADR-0355).
+    const model::ClickBus& click_bus = snapshot.settings.click;
+    if (click_bus.hardware == model::kClickOnMaster) {
+        plan->click_out[0] = bus.outputs[0];
+        plan->click_out[1] = bus.outputs[1];
+    } else {
+        plan->click_out[0] = click_bus.hardware;
+        plan->click_out[1] = click_bus.hardware_width == 2 ? click_bus.hardware + 1u
+                                                           : click_bus.hardware;
+    }
     std::copy(click.begin(), click.end(), plan->click);
     uint32_t at = 0;
     for (uint32_t t = 0; t < limits.engine_tracks; ++t) {

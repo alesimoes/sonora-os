@@ -37,7 +37,7 @@ MixPlanAb side_b() {
 }
 
 void catalog() {
-    CHECK(kProtocolVersion == 118);
+    CHECK(kProtocolVersion == 119);
     CHECK(std::string(kCapabilityMixAbMatch) == "mix.ab_match");
     const sonora::CommandSpec* ab = sonora::find_command(kCommandMixPlanAb);
     CHECK(ab != nullptr && ab->takes_argument && sonora::is_engine_command(ab->id));

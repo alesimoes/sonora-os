@@ -203,7 +203,7 @@ int test_codec_window_and_file() {
 
     // A version 23 file may not hold a group.
     std::string old = file;
-    const std::size_t v = old.find("\"sonora_session\": 32");
+    const std::size_t v = old.find("\"sonora_session\": 33");
     CHECK(v != std::string::npos);
     old.replace(v, 20, "\"sonora_session\": 23");
     CHECK(!deserialize(old, loaded, le));

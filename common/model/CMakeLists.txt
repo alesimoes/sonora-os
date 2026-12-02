@@ -70,6 +70,8 @@ set(SONORA_MODEL_SOURCES
   src/session_file_groups.cpp
   src/session_file_record_safe.cpp
   src/session_file_input_unit.cpp
+  src/session_file_click.cpp
+  src/click_bus.cpp
   src/session_key.cpp
   src/session_template.cpp
   src/tempo_edit.cpp
@@ -168,6 +170,10 @@ add_test(NAME model_record_safe COMMAND test_model_record_safe)
 add_executable(test_model_session_key tests/test_session_key.cpp)
 target_link_libraries(test_model_session_key PRIVATE sonora_model_audited)
 add_test(NAME model_session_key COMMAND test_model_session_key)
+# The click strip (ADR-0355).
+add_executable(test_model_click_bus tests/test_click_bus.cpp)
+target_link_libraries(test_model_click_bus PRIVATE sonora_model_audited)
+add_test(NAME model_click_bus COMMAND test_model_click_bus)
 # The tuner's key values per format, VST3 by the measured table (ADR-0294).
 add_executable(test_model_key_follow_vst3 tests/test_key_follow_vst3.cpp)
 target_include_directories(test_model_key_follow_vst3 PRIVATE src)

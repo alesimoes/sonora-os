@@ -555,6 +555,21 @@
       "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
     },
     {
+      "id": "click.set_level",
+      "source": "command",
+      "tool": "click.set_level"
+    },
+    {
+      "id": "click.set_output",
+      "source": "command",
+      "tool": "click.set_output"
+    },
+    {
+      "id": "click.toggle_mute",
+      "source": "command",
+      "tool": "click.toggle_mute"
+    },
+    {
       "id": "clip.gain",
       "source": "command",
       "tool": "clip.gain"

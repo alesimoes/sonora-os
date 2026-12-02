@@ -45,6 +45,15 @@ public:
     // The document's transport.count_off_bars; clamped to [1, kMaxCountOffBars].
     void set_count_off_bars(uint32_t bars);
     uint32_t count_off_bars() const { return bars_.load(std::memory_order_relaxed); }
+    // The click strip's fader and mute (ADR-0355): the document's
+    // settings.click. At or below kSilentDb, or muted, nothing is mixed. The
+    // audio thread ramps to a new level across one block, so a fader move
+    // never clicks the click. The count-off follows the same fader.
+    static constexpr float kSilentDb = -144.0f;
+    static constexpr float kMaxDb = 6.0f;
+    void set_level(float gain_db, bool mute);
+    // The linear gain set_level() left: 0 when muted.
+    float level() const { return level_.load(std::memory_order_relaxed); }
     // Session::begin_take(), before the take's transport store: the take
     // set_recording() starts as `start` (Transport::next_start()) counts
     // off first. Its start, not its number: a take in another session
@@ -112,6 +121,7 @@ private:
     std::atomic<bool> on_{false};
     std::atomic<bool> count_off_{false};
     std::atomic<uint32_t> bars_{kDefaultCountOffBars};
+    std::atomic<float> level_{1.0f};
     std::atomic<bool> counting_{false};
     std::unique_ptr<RingBuffer<CountOffRecord>> posted_;
 
@@ -120,6 +130,11 @@ private:
     uint32_t voice_pos_ = 0;
     uint32_t done_ = 0;               // frames of this block the voice has sounded
     uint32_t out_[2] = {0, 1};        // this block's click outputs
+    // The gain the last block ended on, and this block's ramp to level_
+    // over `ramp_frames_`.
+    float applied_ = 1.0f;
+    float ramp_to_ = 1.0f;
+    uint32_t ramp_frames_ = 1;
     Cursor cursor_;
     // A count-off posted, not yet begun, for the take started as
     // `pending_start_`.

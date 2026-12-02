@@ -273,6 +273,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "transport.clear_punch", "transport.set_pre_roll", "transport.set_post_roll",
     "transport.toggle_input_only", "transport.toggle_pre_post_roll",
     "transport.toggle_quick_punch", "transport.toggle_click", "transport.toggle_count_off",
+    "click.set_level", "click.toggle_mute", "click.set_output",
     "transport.play_half_speed", "transport.varispeed", "track.arm", "track.disarm",
     "track.toggle_arm", "track.arm_all", "meters.reset", "mix.bounce_cancel", "track.freeze",
     "track.process_selection", "track.unfreeze", "track.render_cancel", "track.disarm_all",

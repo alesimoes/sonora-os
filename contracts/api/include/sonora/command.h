@@ -139,6 +139,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"transport.toggle_click", CommandTarget::None, "Turn the click on or off"},
         {"transport.toggle_count_off", CommandTarget::None,
          "Turn the count-off before a take on or off"},
+        // ADR-0355: the click strip, a SetSettings each, outside edit undo
+        // like a fader. Arguments in model/click_strip_edit.h.
+        {"click.set_level", CommandTarget::None, "Set the click's level in dB", true},
+        {"click.toggle_mute", CommandTarget::None, "Mute or unmute the click"},
+        {"click.set_output", CommandTarget::None,
+         "Route the click to the Master or to device outputs", true},
         {"transport.play_half_speed", CommandTarget::None, "Play at half speed"},
         // ADR-0190 (amends ADR-0033 §4): argument the playback ratio as
         // decimal text, 0.5 to 2.0, "1" resets; pitch follows, as tape.

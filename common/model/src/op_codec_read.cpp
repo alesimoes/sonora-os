@@ -291,8 +291,24 @@ bool read_bus(Reader& rd, const Value& obj, MonitorBus& b) {
 }
 
 bool read_settings(Reader& rd, const Value& obj, SessionSettings& s) {
-    const Value& v = *obj.find("settings");
+    const Value& whole = *obj.find("settings");
     const std::string p = "settings";
+    // "click" is there only when the strip is not the default (ADR-0355);
+    // read apart, and the rest checked as before without it.
+    s.click = ClickBus{};
+    Value rest;
+    const Value* vp = &whole;
+    if (whole.is_object() && whole.find("click") != nullptr) {
+        std::string where;
+        const std::string why = detail::read_click_bus(*whole.find("click"), s.click, where);
+        if (!why.empty()) return rd.fail(where.empty() ? p + ".click" : p + ".click." + where, why);
+        rest = Value::object();
+        for (const auto& m : whole.members()) {
+            if (m.first != "click") rest.set(m.first, m.second);
+        }
+        vp = &rest;
+    }
+    const Value& v = *vp;
     // "key" is there only when the session has one (ADR-0247).
     const bool keyed = v.is_object() && v.find("key") != nullptr;
     if (keyed ? !rd.keys(v, p, {"name", "sample_rate", "audio_format", "timecode", "tempo",
