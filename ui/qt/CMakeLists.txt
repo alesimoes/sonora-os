@@ -302,7 +302,7 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
+  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/MixToolbar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
@@ -1507,6 +1507,20 @@ target_compile_definitions(test_ui_edit_menu PRIVATE
 add_test(NAME ui_edit_menu COMMAND test_ui_edit_menu)
 set_tests_properties(ui_edit_menu PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# The File, Track, Setup and playlist menus in the Edit menu's layout
+# (MenuPopup.qml on MenuList.qml): inside the window at 1080p and 720p,
+# every row of the old list present, the old item count.
+foreach(menu file track setup playlist)
+  add_executable(test_ui_${menu}_menu tests/test_${menu}_menu.cpp)
+  target_include_directories(test_ui_${menu}_menu PRIVATE src tests)
+  target_link_libraries(test_ui_${menu}_menu PRIVATE sonora_ui_qt Qt6::Test)
+  target_compile_definitions(test_ui_${menu}_menu PRIVATE
+    SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+  add_test(NAME ui_${menu}_menu COMMAND test_ui_${menu}_menu)
+  set_tests_properties(ui_${menu}_menu PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                       FAIL_REGULAR_EXPRESSION "Binding loop")
+endforeach()
 
 # Missing audio files (ADR-0301): notice entries with Locate and Skip.
 include(missing_media.cmake)

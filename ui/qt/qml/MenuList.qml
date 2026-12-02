@@ -5,6 +5,7 @@
 //   { header: "Clipboard" }                          a small section title
 //   { name, label, command, on }                     a command row
 //   { name, label, submenu: "samples" }              opens a submenu
+//   { note: true, name, label, compact }             a line of text, not a row
 // Rows carry `name` as their objectName so tests and help can find them.
 // The list scrolls only when the window is shorter than the menu.
 // Keys: Up/Down move, Return/Enter act, Right opens a submenu, Left/Esc
@@ -25,14 +26,16 @@ Rectangle {
     signal backRequested()
 
     width: 260
-    height: Math.max(60, Math.min(column.implicitHeight + 2 * Theme.space1, maxHeight))
+    // The height the whole list wants: hosts place the panel with it.
+    readonly property real fullHeight: column.implicitHeight + 2 * Theme.space1
+    height: Math.max(60, Math.min(fullHeight, maxHeight))
     radius: Theme.radius
     color: Theme.panel
     border.color: Theme.borderStrong
 
     function selectable(i) {
         const e = entries[i]
-        return e !== undefined && e.header === undefined && e.label !== undefined
+        return e !== undefined && e.header === undefined && e.note !== true && e.label !== undefined
     }
     function step(dir) {
         const n = entries.length
@@ -117,9 +120,10 @@ Rectangle {
                     required property var modelData
                     required property int index
                     readonly property bool isHeader: modelData.header !== undefined
+                    readonly property bool isNote: modelData.note === true
                     property alias row: menuRow
                     width: column.width
-                    height: isHeader ? (index === 0 ? 18 : 25) : 24
+                    height: isHeader ? (index === 0 ? 18 : 25) : (isNote ? (modelData.compact === true ? 24 : 40) : 24)
                     Rectangle {
                         visible: slot.isHeader && slot.index > 0
                         anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 3 }
@@ -135,16 +139,30 @@ Rectangle {
                         font.family: Theme.fontFamily
                         font.letterSpacing: 0.8
                     }
+                    Text {
+                        visible: slot.isNote
+                        // Only a note carries the name: a row has its own.
+                        objectName: slot.isNote ? (slot.modelData.name || "") : ""
+                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                        text: slot.isNote ? slot.modelData.label : ""
+                        wrapMode: Text.WordWrap
+                        elide: Text.ElideRight
+                        maximumLineCount: 2
+                        verticalAlignment: Text.AlignVCenter
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.textSmall
+                        font.family: Theme.fontFamily
+                    }
                     MenuRow {
                         id: menuRow
-                        objectName: slot.isHeader ? "" : (slot.modelData.name || "")
-                        visible: !slot.isHeader
+                        objectName: slot.isHeader || slot.isNote ? "" : (slot.modelData.name || "")
+                        visible: !slot.isHeader && !slot.isNote
                         anchors.fill: parent
-                        text: slot.isHeader ? "" : slot.modelData.label
+                        text: slot.isHeader || slot.isNote ? "" : slot.modelData.label
                         submenu: slot.modelData.submenu !== undefined
                         available: slot.modelData.on !== false
                         current: list.currentIndex === slot.index
-                        shortcut: slot.isHeader || slot.modelData.submenu !== undefined || !list.shortcutFor ? ""
+                        shortcut: slot.isHeader || slot.isNote || !slot.modelData.command || slot.modelData.submenu !== undefined || !list.shortcutFor ? ""
                                   : list.pretty(list.shortcutFor(slot.modelData.command))
                         onEntered: {
                             list.currentIndex = slot.index

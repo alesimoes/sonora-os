@@ -129,7 +129,7 @@ Rectangle {
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y, track) => trackMenu.showOn(x, y, track)
-            onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
+            onPlaylistMenuRequested: (track, x, y) => playlistMenu.showFor(track, x, y)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
         }
@@ -706,92 +706,18 @@ Rectangle {
         }
     }
 
-    // --- the File menu ---------------------------------------------------------
-    // Save, Save As and Save Copy In send what their keys send; Open is the
-    // panel the Open button shows.
-    MouseArea {
-        anchors.fill: parent
-        visible: fileMenu.visible
-        z: 9
-        onClicked: fileMenu.visible = false
-    }
-    Rectangle {
+    // --- the File menu (FileMenu.qml) -------------------------------------------
+    // Open, New Session and Import Session are panels this window shows; the
+    // rest send what their keys send.
+    FileMenu {
         id: fileMenu
-        objectName: "fileMenu"
-        visible: false
-        z: 10
-        function show(px, py) {
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = py + Theme.space1
-            visible = true
-        }
-        width: 220
-        height: fileColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        Column {
-            id: fileColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Repeater {
-                model: [
-                    { name: "fileNewSession", label: "New Session…", command: "new" },
-                    { name: "", label: "", command: "" },
-                    { name: "fileSave", label: "Save", command: "app.save" },
-                    { name: "fileSaveAs", label: "Save As…", command: "app.save_as" },
-                    { name: "fileSaveCopyIn", label: "Save Copy In…", command: "app.save_copy_in" },
-                    { name: "fileSaveAsTemplate", label: "Save as Template…", command: "app.save_as_template" },
-                    { name: "", label: "", command: "" },
-                    { name: "fileBounceMix", label: "Bounce Mix…", command: "window.bounce" },
-                    { name: "", label: "", command: "" },
-                    { name: "fileOpen", label: "Open…", command: "open" },
-                    { name: "fileImportAudio", label: "Import Audio…", command: "session.import_audio" },
-                    { name: "fileImportSession", label: "Import Session…", command: "import_session" },
-                    { name: "fileNewFromTemplate", label: "New from Template…", command: "app.new_from_template" }
-                ]
-                Item {
-                    required property var modelData
-                    width: fileColumn.width
-                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
-                    Text {
-                        visible: modelData.note === true
-                        // Only a note carries the name: the entry's own button has it otherwise.
-                        objectName: modelData.note === true ? modelData.name : ""
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        text: modelData.label
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.textSecondary
-                        font.pixelSize: Theme.textSmall
-                    }
-                    Rectangle {
-                        visible: modelData.command.length === 0 && modelData.note !== true
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 1
-                        color: Theme.borderSubtle
-                    }
-                    SButton {
-                        objectName: modelData.name
-                        visible: modelData.command.length > 0
-                        anchors.fill: parent
-                        bold: false
-                        fontPx: Theme.textBody
-                        text: modelData.label
-                        onClicked: {
-                            fileMenu.visible = false
-                            if (modelData.command === "open") openPanel.show()
-                            else if (modelData.command === "new") newSessionPanel.show()
-                            else if (modelData.command === "import_session") foreignImportPanel.show()
-                            else root.shell.invoke(modelData.command, -1)
-                        }
-                    }
-                }
-            }
+        anchors.fill: parent
+        shell: root.shell
+        onCommandChosen: (command) => {
+            if (command === "open") openPanel.show()
+            else if (command === "new") newSessionPanel.show()
+            else if (command === "import_session") foreignImportPanel.show()
+            else root.shell.invoke(command, -1)
         }
     }
 
@@ -1419,83 +1345,13 @@ Rectangle {
         }
     }
 
-    // --- the Track menu ---------------------------------------------------------
-    // Pro Tools' Track menu (ADR-0023), on the selected track: each item sends
-    // the command its key sends.
-    MouseArea {
-        anchors.fill: parent
-        visible: trackMenu.visible
-        z: 9
-        onClicked: trackMenu.visible = false
-    }
+    // --- the Track menu (TrackMenu.qml, with its Process Selection With submenu) ---
     TrackMenu {
         id: trackMenu
+        anchors.fill: parent
         shell: root.shell
         session: root.session
-        hostWidth: root.width
-        hostHeight: root.height
-        onProcessWithRequested: (x, y) => processWithMenu.show(x, y)
         onMonitorLoudnessRequested: (track) => root.openLoudnessMonitor("track", track)
-    }
-
-    // --- Track > Process Selection With: the one insert (ADR-0087) ----------------
-    // The selected track's active, non-bypassed inserts, read when it opens;
-    // a pick sends track.process_selection with insert=<id>.
-    Rectangle {
-        id: processWithMenu
-        objectName: "processWithMenu"
-        visible: false
-        z: 11
-        property var inserts: []
-        width: 200
-        height: processWithColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        function show(px, py) {
-            inserts = root.session.selectedTrackInserts()
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = Math.min(py, root.height - height - Theme.space2)
-            visible = true
-        }
-        Connections {
-            target: trackMenu
-            function onVisibleChanged() { if (!trackMenu.visible) processWithMenu.visible = false }
-        }
-        MouseArea { anchors.fill: parent }
-        Column {
-            id: processWithColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Text {
-                visible: processWithMenu.inserts.length === 0
-                width: parent.width
-                height: 26
-                verticalAlignment: Text.AlignVCenter
-                leftPadding: Theme.space1
-                text: "No active plug-in on this track"
-                color: Theme.textSecondary
-                font.pixelSize: Theme.textBody
-            }
-            Repeater {
-                model: processWithMenu.inserts
-                SButton {
-                    required property var modelData
-                    required property int index
-                    objectName: "processWith" + index
-                    width: processWithColumn.width
-                    height: 26
-                    bold: false
-                    fontPx: Theme.textBody
-                    text: modelData.name
-                    // Sent before the menus close: closing them ends this delegate.
-                    onClicked: {
-                        root.session.renderInPlace("process", modelData.id)
-                        trackMenu.visible = false
-                    }
-                }
-            }
-        }
     }
 
     // --- New Tracks (ADR-0274) and what Track > Delete asks -------------------------
@@ -1529,124 +1385,15 @@ Rectangle {
         session: root.session
     }
 
-    // --- the playlist menu --------------------------------------------------------
-    // Pro Tools' playlist selector (ADR-0026), from a track header: New,
-    // Duplicate, Rename and Delete Unused, then the track's playlists, the
-    // active one ticked. Each item sends the command its key sends.
-    MouseArea {
-        anchors.fill: parent
-        visible: playlistMenu.visible
-        z: 9
-        onClicked: playlistMenu.visible = false
-    }
-    Rectangle {
+    // --- the playlist menu (PlaylistMenu.qml) -----------------------------------
+    PlaylistMenu {
         id: playlistMenu
-        objectName: "playlistMenu"
-        visible: false
-        z: 10
-        property int track: -1
-        property var names: []
-        // Re-read each time the menu opens: offered only with a region selected.
-        property bool canSplit: false
-        property bool offerPitch: false
-        property bool canPitch: false
-        property string pitchWhy: ""
-        function show(t, px, py) {
-            track = t
-            canSplit = root.stemSplit !== null && root.stemSplit.hasRegion()
-            offerPitch = root.pitchPanel !== null && root.pitchPanel.available()
-            canPitch = offerPitch && root.pitchPanel.canOpen()
-            pitchWhy = offerPitch ? root.pitchPanel.disabledReason() : ""
-            names = root.session.trackPlaylists(t)
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = Math.min(py + Theme.space1, root.height - height - Theme.space2)
-            visible = true
-        }
-        width: 240
-        height: playlistColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        Column {
-            id: playlistColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Repeater {
-                model: {
-                    const active = root.session.playlistNames[playlistMenu.track] || ""
-                    const items = [
-                        { name: "playlistNew", label: "New", command: "track.playlist_new", argument: "", on: true },
-                        { name: "playlistDuplicate", label: "Duplicate", command: "track.playlist_duplicate", argument: "", on: true },
-                        { name: "playlistRename", label: "Rename…", command: "track.playlist_rename", argument: "", on: true },
-                        { name: "playlistDeleteUnused", label: "Delete Unused", command: "track.playlist_delete_unused", argument: "", on: playlistMenu.names.length > 1 },
-                        { name: "", label: "", command: "", argument: "", on: false }
-                    ]
-                    if (playlistMenu.canSplit) {
-                        items.push({ name: "playlistSplitStems", label: "Split into stems…", command: "stems", argument: "", on: true })
-                        items.push({ name: "", label: "", command: "", argument: "", on: false })
-                    }
-                    if (playlistMenu.offerPitch) {
-                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch.edit", argument: "", on: playlistMenu.canPitch })
-                        // A greyed entry says why, where the operator reads it.
-                        if (!playlistMenu.canPitch && playlistMenu.pitchWhy.length > 0)
-                            items.push({ name: "playlistPitchWhy", label: playlistMenu.pitchWhy, command: "", note: true, argument: "", on: false })
-                        items.push({ name: "", label: "", command: "", argument: "", on: false })
-                    }
-                    for (let i = 0; i < playlistMenu.names.length; ++i) {
-                        const n = playlistMenu.names[i]
-                        items.push({ name: "playlistChoose" + i, label: (n === active ? "\u2713  " : "     ") + n,
-                                     command: "track.playlist_choose", argument: n, on: true })
-                    }
-                    return items
-                }
-                Item {
-                    required property var modelData
-                    width: playlistColumn.width
-                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
-                    Text {
-                        visible: modelData.note === true
-                        // Only a note carries the name: the entry's own button has it otherwise.
-                        objectName: modelData.note === true ? modelData.name : ""
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        text: modelData.label
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.textSecondary
-                        font.pixelSize: Theme.textSmall
-                    }
-                    Rectangle {
-                        visible: modelData.command.length === 0 && modelData.note !== true
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 1
-                        color: Theme.borderSubtle
-                    }
-                    SButton {
-                        objectName: modelData.name
-                        visible: modelData.command.length > 0
-                        anchors.fill: parent
-                        bold: false
-                        fontPx: Theme.textBody
-                        available: modelData.on
-                        alignLeft: true
-                        text: modelData.label
-                        onClicked: {
-                            playlistMenu.visible = false
-                            if (modelData.command === "pitch.edit") {
-                                root.shell.invoke("pitch.edit", -1)
-                            } else if (modelData.command === "stems") {
-                                if (stemSplitLoader.item) stemSplitLoader.item.show()
-                            } else {
-                                root.shell.invokeWith(modelData.command, playlistMenu.track, modelData.argument)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        anchors.fill: parent
+        shell: root.shell
+        session: root.session
+        stemSplit: root.stemSplit
+        pitchPanel: root.pitchPanel
+        stemSplitLoader: stemSplitLoader
     }
 
     // --- Split into stems (ADR-0223) ---------------------------------------------
