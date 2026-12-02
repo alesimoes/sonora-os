@@ -512,6 +512,8 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    "hardware_width" and "implicit".
 // 26 (ADR-0289, two or more interfaces): a track mix carries "input_unit"
 //    when it records from an interface other than the clock master.
-constexpr std::int64_t kWindowFormat = 26;
+// 27 (ADR-0355, the click strip): the settings carry "click" when the strip
+//    is not the default.
+constexpr std::int64_t kWindowFormat = 27;
 
 }  // namespace sonora::model::codec
